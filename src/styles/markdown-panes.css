@@ -161,6 +161,24 @@
   color: var(--fg-muted);
 }
 
+/* YAML frontmatter (`renderMarkdownFrontmatter`): a collapsed block of its
+   YAML in the muted colour, so the metadata reads as set apart from the body.
+   In the formatted editor it sits above the blocks, indented past their drag
+   gutter, and the space under it leaves room for the first block's tools. */
+.markdown-editor-preview .md-frontmatter {
+  margin-bottom: var(--space-3);
+  color: var(--fg-muted);
+}
+
+.markdown-editor-preview .md-frontmatter > summary {
+  cursor: pointer;
+}
+
+.markdown-visual > .md-frontmatter {
+  margin-bottom: 32px;
+  padding-left: 22px;
+}
+
 /* GFM-style tables (#486) — `src/core/markdown.ts`'s table block, rendered
    via `renderMarkdownBlocks`. Alignment classes come from the delimiter
    row's colons (`:---`/`:---:`/`---:`); a plain `---` cell (no colons) is

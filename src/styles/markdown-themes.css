@@ -64,6 +64,10 @@
   color: var(--md-muted);
 }
 
+.markdown-editor-preview[data-md-theme] .md-frontmatter {
+  color: var(--md-muted);
+}
+
 .markdown-editor-preview[data-md-theme] :is(th, td) {
   border-color: var(--md-rule);
 }

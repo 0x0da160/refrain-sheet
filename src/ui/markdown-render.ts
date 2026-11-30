@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
-import type { MarkdownBlock, MarkdownInline, MarkdownTableAlign } from '../core/markdown';
+import {
+  parseMarkdown,
+  type MarkdownBlock,
+  type MarkdownInline,
+  type MarkdownTableAlign,
+} from '../core/markdown';
+import { readFrontmatter } from '../core/markdown-frontmatter';
 import { tokenizeCode } from '../core/syntax-highlight';
+import { t } from '../app/i18n';
 import { el } from './dom';
 
 const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
@@ -120,4 +127,30 @@ export function renderMarkdownBlock(block: MarkdownBlock): HTMLElement {
 /** Render a full Markdown block AST as an array of DOM nodes, one per block. */
 export function renderMarkdownBlocks(blocks: MarkdownBlock[]): Node[] {
   return blocks.map(renderMarkdownBlock);
+}
+
+/**
+ * A document's YAML frontmatter as a collapsed block (`open` expands it): a
+ * "Frontmatter" summary over its YAML, highlighted as a `yaml` code block.
+ */
+export function renderMarkdownFrontmatter(yaml: string, open = false): HTMLElement {
+  const details = el('details', { className: 'md-frontmatter' }, [
+    el('summary', { text: t('dialog.markdownEditor.frontmatter') }),
+    renderMarkdownBlock({ type: 'codeBlock', text: yaml, lang: 'yaml' }),
+  ]);
+  details.open = open;
+  return details;
+}
+
+/**
+ * A whole Markdown document as DOM nodes: its frontmatter block first when it
+ * has one (`core/markdown-frontmatter.ts`), then its blocks. The frontmatter
+ * starts collapsed unless `frontmatterOpen` is set.
+ */
+export function renderMarkdownDocument(source: string, frontmatterOpen = false): Node[] {
+  const frontmatter = readFrontmatter(source);
+  return [
+    ...(frontmatter ? [renderMarkdownFrontmatter(frontmatter.yaml, frontmatterOpen)] : []),
+    ...renderMarkdownBlocks(parseMarkdown(source)),
+  ];
 }

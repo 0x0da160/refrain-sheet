@@ -335,6 +335,7 @@
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     .markdown-visual-row:not(:focus-within),
+  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual > .md-frontmatter,
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-block-tools,
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-block-gutter {
     display: none;

@@ -1626,6 +1626,7 @@
   "dialog.markdownEditor.mode.source": "Markdown",
   "dialog.markdownEditor.mode.visual": "見たまま",
   "dialog.markdownEditor.visual": "見たままの文書",
+  "dialog.markdownEditor.frontmatter": "フロントマター",
   "dialog.markdownEditor.newParagraph": "ここに入力して文章を追加",
   "dialog.markdownEditor.blockKind": "段落の種類",
   "dialog.markdownEditor.moveBlockUp": "ブロックを上へ移動",

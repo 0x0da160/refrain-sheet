@@ -475,3 +475,51 @@ describe('MarkdownVisualEditor: a finger held on a block moves it', () => {
     expect(changes).toEqual([]);
   });
 });
+
+describe('MarkdownVisualEditor: YAML frontmatter', () => {
+  const FRONT = '---\ntitle: Hello\ntags: [a, b]\n---';
+  const DOC = `${FRONT}\n\n# Title\n\nFirst *para*.`;
+  const tool = (visual: MarkdownVisualEditor, index: number, action: string): HTMLButtonElement =>
+    blocks(visual)[index].parentElement!.querySelector<HTMLButtonElement>(`.markdown-block-${action}`)!;
+  const frontmatterOf = (visual: MarkdownVisualEditor): HTMLDetailsElement =>
+    visual.element.firstElementChild as HTMLDetailsElement;
+
+  it('shows the frontmatter collapsed above the blocks, not as a rule or a paragraph', () => {
+    const { visual } = editor(DOC);
+    expect(frontmatterOf(visual).tagName).toBe('DETAILS');
+    expect(frontmatterOf(visual).open).toBe(false);
+    expect(frontmatterOf(visual).querySelector('summary')?.textContent).toBe('Frontmatter');
+    expect(frontmatterOf(visual).querySelector('pre code')?.textContent).toBe('title: Hello\ntags: [a, b]');
+    expect(blocks(visual).map((node) => node.tagName)).toEqual(['H1', 'P', 'P']);
+    expect(visual.element.querySelector('hr')).toBeNull();
+  });
+
+  it('is not editable, and the source keeps it exactly as written', () => {
+    const { visual, changes } = editor(DOC);
+    expect(frontmatterOf(visual).querySelector('[contenteditable]')).toBeNull();
+    expect(visual.source).toBe(DOC);
+    type(blocks(visual)[1], 'Edited text.');
+    expect(last(changes)).toBe(`${FRONT}\n\n# Title\n\nEdited text.`);
+  });
+
+  it('keeps the frontmatter on top when a block moves to the first place', () => {
+    const { visual, changes } = editor(DOC);
+    tool(visual, 0, 'down').click();
+    expect(last(changes)).toBe(`${FRONT}\n\nFirst *para*.\n\n# Title`);
+    expect(frontmatterOf(visual).tagName).toBe('DETAILS');
+    expect(blocks(visual).map((node) => node.tagName)).toEqual(['P', 'H1', 'P']);
+  });
+
+  it('keeps the frontmatter open or closed as the reader left it when the blocks reload', () => {
+    const { visual } = editor(DOC);
+    frontmatterOf(visual).open = true;
+    tool(visual, 0, 'down').click();
+    expect(frontmatterOf(visual).open).toBe(true);
+  });
+
+  it('takes new text after a document that is only frontmatter', () => {
+    const { visual, changes } = editor('---\na: 1\n---');
+    type(blocks(visual)[0], 'Hello');
+    expect(last(changes)).toBe('---\na: 1\n---\n\nHello');
+  });
+});

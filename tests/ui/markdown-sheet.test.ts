@@ -222,6 +222,23 @@ describe('MarkdownSheetView', () => {
     expect(preview.querySelector('th')?.textContent).toBe('A');
   });
 
+  it('shows frontmatter in the preview, and keeps it open while the source is typed in', () => {
+    const { view } = setup();
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
+    textarea.value = '---\ntitle: Hello\n---\n\n# Body';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    const frontmatter = preview.querySelector('details.md-frontmatter') as HTMLDetailsElement;
+    expect(frontmatter.open).toBe(false);
+    expect(preview.querySelector('hr')).toBeNull();
+
+    frontmatter.open = true;
+    textarea.value = '---\ntitle: Hello\n---\n\n# Body, edited';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    expect((preview.querySelector('details.md-frontmatter') as HTMLDetailsElement).open).toBe(true);
+    expect(preview.querySelector('h1')?.textContent).toBe('Body, edited');
+  });
+
   it('keeps the source textarea and preview pane scroll positions in sync', () => {
     const { view } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;

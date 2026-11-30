@@ -9,7 +9,10 @@
  * (`blockToMarkdown` of the block read back from the page); every other line
  * of the source stays exactly as it was, so switching to visual mode and
  * back never reformats a document by itself. A horizontal rule is not
- * editable here. An empty paragraph at the end takes new text.
+ * editable here. A frontmatter block at the top (`markdown-frontmatter.ts`) is
+ * shown collapsed above the blocks and is not editable here either: it stays
+ * in the source exactly as written, and the Markdown text is where it is
+ * edited. An empty paragraph at the end takes new text.
  *
  * Each block sits in a row with its tools (`markdown-block-tools.ts`): drag
  * it by the grip, or move it up or down, add a paragraph below it, or
@@ -26,12 +29,13 @@
  * pasted into the page can add markup or run anything.
  */
 import { parseMarkdownRanges, type MarkdownBlock } from '../core/markdown';
+import { frontmatterOf } from '../core/markdown-frontmatter';
 import { blockToMarkdown } from '../core/markdown-serialize';
 import { t } from '../app/i18n';
 import { el } from './dom';
 import { caretAtStart, placeCaret, selectionRange } from './caret';
 import { onKeyboardOpenChange } from './popup';
-import { renderMarkdownBlock } from './markdown-render';
+import { renderMarkdownBlock, renderMarkdownFrontmatter } from './markdown-render';
 import { moveMarkdownBlock } from '../core/markdown-blocks';
 import { buildBlockTools, type BlockAction } from './markdown-block-tools';
 import { typedBlock, typedCodeFence } from '../core/markdown-typed-blocks';
@@ -156,7 +160,13 @@ export class MarkdownVisualEditor {
     const tail = this.makeBlock({ type: 'paragraph', children: [] }, at, blank ? this.lines.length : at);
     tail.element.dataset.placeholder = t('dialog.markdownEditor.newParagraph');
     this.blocks.push(tail);
-    this.element.replaceChildren(...this.blocks.map((b) => b.row));
+    // The frontmatter sits above the blocks, outside them: no block can move above it.
+    const frontmatter = frontmatterOf(this.lines);
+    const open = this.element.querySelector<HTMLDetailsElement>(':scope > .md-frontmatter')?.open ?? false;
+    this.element.replaceChildren(
+      ...(frontmatter ? [renderMarkdownFrontmatter(frontmatter.yaml, open)] : []),
+      ...this.blocks.map((b) => b.row),
+    );
     this.focused = -1;
   }
 

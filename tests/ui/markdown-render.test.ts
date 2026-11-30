@@ -1,14 +1,55 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { setLocale } from '../../src/app/i18n';
 import { parseMarkdown } from '../../src/core/markdown';
-import { renderMarkdownBlocks } from '../../src/ui/markdown-render';
+import { renderMarkdownBlocks, renderMarkdownDocument } from '../../src/ui/markdown-render';
 
 function render(source: string): HTMLDivElement {
   const container = document.createElement('div');
   container.append(...renderMarkdownBlocks(parseMarkdown(source)));
   return container;
 }
+
+function renderDocument(source: string, frontmatterOpen?: boolean): HTMLDivElement {
+  const container = document.createElement('div');
+  container.append(...renderMarkdownDocument(source, frontmatterOpen));
+  return container;
+}
+
+describe('renderMarkdownDocument: YAML frontmatter', () => {
+  beforeEach(() => setLocale('en'));
+
+  it('shows the frontmatter first, as a collapsed block with its YAML highlighted', () => {
+    const container = renderDocument('---\n# note\ntitle: Hello\n---\n\n# Body');
+    expect(container.firstElementChild?.tagName).toBe('DETAILS');
+    const details = container.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent).toBe('Frontmatter');
+    expect(details.querySelector('pre code')?.textContent).toBe('# note\ntitle: Hello');
+    expect(details.querySelector('.tok-comment')?.textContent).toBe('# note');
+    // The body follows, and the delimiters are not drawn as rules.
+    expect(container.querySelector('h1')?.textContent).toBe('Body');
+    expect(container.querySelector('hr')).toBeNull();
+  });
+
+  it('expands the frontmatter when asked, as printing does', () => {
+    expect((renderDocument('---\na: 1\n---', true).querySelector('details') as HTMLDetailsElement).open).toBe(
+      true,
+    );
+  });
+
+  it('renders a document without frontmatter exactly as the blocks alone', () => {
+    const source = '# Body\n\n- one';
+    expect(renderDocument(source).innerHTML).toBe(render(source).innerHTML);
+  });
+
+  it('shows frontmatter text literally, never as markup', () => {
+    const container = renderDocument('---\nnote: <script>alert(1)</script>\n---');
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('pre code')?.textContent).toBe('note: <script>alert(1)</script>');
+  });
+});
 
 describe('renderMarkdownBlocks', () => {
   it('renders a GFM table as a real <table> with <th>/<td> cells', () => {

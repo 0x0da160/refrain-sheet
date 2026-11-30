@@ -1626,6 +1626,7 @@
   "dialog.markdownEditor.mode.source": "Markdown",
   "dialog.markdownEditor.mode.visual": "Formatted",
   "dialog.markdownEditor.visual": "Formatted document",
+  "dialog.markdownEditor.frontmatter": "Frontmatter",
   "dialog.markdownEditor.newParagraph": "Type here to add text",
   "dialog.markdownEditor.blockKind": "Block type",
   "dialog.markdownEditor.moveBlockUp": "Move Block Up",

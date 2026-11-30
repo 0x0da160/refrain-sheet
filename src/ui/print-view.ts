@@ -27,7 +27,6 @@ import type { BandLevel } from '../core/grid-look';
 import { t } from '../app/i18n';
 import { getPrintSettings, setPrintSettings } from '../app/settings';
 import { columnLabel } from '../core/formula';
-import { parseMarkdown } from '../core/markdown';
 import {
   MAX_PRINT_CELLS,
   PRINT_MARGIN_MM,
@@ -50,7 +49,7 @@ import { runsForText } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH } from './grid/geometry';
 import { openPrintPanel } from './dialogs/print-dialog';
-import { renderMarkdownBlocks } from './markdown-render';
+import { renderMarkdownDocument } from './markdown-render';
 import { paintFont } from './font-choices';
 import { richTextNodes } from './rich-text-render';
 import { drawObject } from './sheet-object-view';
@@ -126,9 +125,7 @@ export function printTab(
     if (part.kind === 'grid') {
       section.append(...gridTables(part, settings));
     } else if (part.kind === 'markdown') {
-      section.append(
-        el('div', { className: 'print-markdown' }, renderMarkdownBlocks(parseMarkdown(part.text))),
-      );
+      section.append(el('div', { className: 'print-markdown' }, renderMarkdownDocument(part.text, true)));
     } else {
       section.append(el('pre', { className: 'print-text', text: part.text }));
     }

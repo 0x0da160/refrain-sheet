@@ -75,8 +75,13 @@ lines, `blockToMarkdown` in
 `src/core/markdown-serialize.ts` writes it back), so switching modes never
 reformats the rest of a document. Enter starts a new paragraph,
 Shift+Enter breaks the line, Backspace at a paragraph's start joins it to
-the one before, and paste inserts plain text only. Horizontal rules and
-anything the Markdown parser does not model are edited in Markdown mode.
+the one before, and paste inserts plain text only. A YAML frontmatter block
+at the top (`---`, the YAML, and a closing `---`; see
+`src/core/markdown-frontmatter.ts`) is shown as a collapsed block above the
+blocks and is read-only here, so it is saved exactly as written and edited in
+Markdown mode. The preview panel shows it collapsed too, and printing shows it
+expanded. Horizontal rules and anything the Markdown parser does not model are
+edited in Markdown mode.
 
 Each block has tools just above its top left corner
 (`src/ui/markdown-block-tools.ts`, shown on hover or while the caret is in

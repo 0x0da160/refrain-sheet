@@ -13,6 +13,10 @@
  * never building an HTML string, not from escaping one, and this module
  * does not need to escape anything itself.
  *
+ * A YAML frontmatter block at the top of the source (`---` … `---`) is
+ * metadata, not body text, so it is left out of the blocks; see
+ * `markdown-frontmatter.ts`.
+ *
  * This is deliberately not a full CommonMark/GFM implementation: no nested
  * emphasis (`**a *b* c**`), no images, no footnotes, no setext (`===`/`---`
  * underline) headings. A single newline inside a paragraph is treated as a
@@ -25,6 +29,7 @@
  * highlighting at render time (`src/core/syntax-highlight.ts`), not here —
  * this module only ever produces plain block/inline AST nodes.
  */
+import { frontmatterOf } from './markdown-frontmatter';
 
 export type MarkdownInline =
   | { type: 'text'; text: string }
@@ -81,10 +86,13 @@ export function isSafeMarkdownUrl(href: string): boolean {
   return SAFE_URL_SCHEME_RE.test(trimmed);
 }
 
-/** Parse Markdown source into a block AST. Never throws; malformed input degrades to plain paragraphs. */
+/**
+ * Parse Markdown source into a block AST. Never throws; malformed input degrades to plain paragraphs.
+ * A frontmatter block at the top of the source is not part of the result.
+ */
 export function parseMarkdown(source: string): MarkdownBlock[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
-  return parseBlocks(lines);
+  return parseBlocks(lines.slice(frontmatterOf(lines)?.end ?? 0));
 }
 
 /** One top-level block and the source lines it came from (`start` inclusive, `end` exclusive). */
@@ -101,9 +109,15 @@ export interface MarkdownBlockRange {
  */
 export function parseMarkdownRanges(source: string): MarkdownBlockRange[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  // The body starts after any frontmatter, so the ranges are offset to count lines from the top of the source.
+  const offset = frontmatterOf(lines)?.end ?? 0;
   const ranges: Array<{ start: number; end: number }> = [];
-  const blocks = parseBlocks(lines, ranges);
-  return blocks.map((block, i) => ({ block, ...ranges[i] }));
+  const blocks = parseBlocks(lines.slice(offset), ranges);
+  return blocks.map((block, i) => ({
+    block,
+    start: ranges[i].start + offset,
+    end: ranges[i].end + offset,
+  }));
 }
 
 /** A fenced code block opened by `match` at line `i`; `next` is the line after its closing fence. */

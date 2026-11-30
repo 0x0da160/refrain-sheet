@@ -9,7 +9,6 @@ import {
   setMarkdownTheme,
   type MarkdownTheme,
 } from '../app/markdown-theme';
-import { parseMarkdown } from '../core/markdown';
 import {
   applySidePanelPosition,
   buildSidePanelChrome,
@@ -20,7 +19,7 @@ import { Bold, Code, Eye, Italic } from 'lucide';
 import { el } from './dom';
 import { SourceEditor } from './source-editor';
 import { syncScroll } from './editor-preview-perf';
-import { renderMarkdownBlocks } from './markdown-render';
+import { renderMarkdownDocument } from './markdown-render';
 import { createIcon } from './icon';
 import { MarkdownVisualEditor } from './markdown-visual';
 import { blockKind, MARKDOWN_BLOCK_KINDS, type MarkdownBlockKind } from './markdown-visual-blocks';
@@ -481,7 +480,10 @@ export class MarkdownSheetView {
     }
   }
 
+  /** Re-renders on every edit, so the frontmatter keeps the open or closed state the reader left it in. */
   private renderPreview(): void {
-    this.preview.replaceChildren(...renderMarkdownBlocks(parseMarkdown(this.textarea.value)));
+    const frontmatterOpen =
+      this.preview.querySelector<HTMLDetailsElement>(':scope > .md-frontmatter')?.open ?? false;
+    this.preview.replaceChildren(...renderMarkdownDocument(this.textarea.value, frontmatterOpen));
   }
 }

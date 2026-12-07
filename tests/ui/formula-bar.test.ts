@@ -14,6 +14,7 @@ import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { FormulaBar } from '../../src/ui/formula-bar';
+import { Grid } from '../../src/ui/grid';
 
 function stubUi(overrides: Partial<UiPort> = {}): UiPort {
   return {
@@ -82,6 +83,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
 
 beforeEach(() => {
   document.body.textContent = '';
+  localStorage.clear();
 });
 
 describe('FormulaBar.refresh on a hidden bar (Markdown/JSON worksheet)', () => {
@@ -120,5 +122,84 @@ describe('FormulaBar.refresh on a hidden bar (Markdown/JSON worksheet)', () => {
     bar.element.hidden = false;
     bar.refresh(true);
     expect(bar.element.querySelector('textarea')!.value).toBe('42');
+  });
+});
+
+/** A grid and a formula bar wired the way `src/ui/shell/surfaces.ts` wires them. */
+function setupGridAndBar(a1: string) {
+  const state = new AppState();
+  const commands = new Commands(state, stubUi(), document);
+  const grid = new Grid(state, commands);
+  Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
+  Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
+  document.body.append(grid.element);
+  const bar = new FormulaBar(state, commands, () => undefined);
+  document.body.append(bar.element);
+  grid.onEditorTextChange((text) => bar.showEditorText(text));
+  state.subscribe((e) => {
+    if (e === 'selection') {
+      grid.refreshSelection();
+    } else {
+      grid.refresh();
+    }
+    bar.refresh(e === 'selection');
+  });
+  const tab = state.addTab('book.rsf', RsfDocument.empty('book.rsf', 3, 3, 'Sheet1'), null);
+  state.editCell(tab, 0, 0, a1);
+  grid.refresh();
+  bar.refresh(true);
+  const barText = bar.element.querySelector('textarea')!;
+  return { grid, tab, barText };
+}
+
+function typeInCell(input: HTMLTextAreaElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+const key = (k: string, init: KeyboardEventInit = {}) =>
+  new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+
+describe('the formula bar while the cell editor is open', () => {
+  it('shows what is typed in the cell, keystroke by keystroke', () => {
+    const { grid, tab, barText } = setupGridAndBar('');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '=SU');
+    expect(barText.value).toBe('=SU');
+    typeInCell(input, '=SUM(B1:C1)');
+    expect(barText.value).toBe('=SUM(B1:C1)');
+    // Nothing is committed while typing.
+    expect(tab.doc.getValue(0, 0)).toBe('');
+  });
+
+  it('shows a line break inserted with Alt+Enter', () => {
+    const { grid, tab, barText } = setupGridAndBar('ab');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    input.setSelectionRange(1, 1);
+    input.dispatchEvent(key('Enter', { altKey: true }));
+    expect(barText.value).toBe('a\nb');
+  });
+
+  it('shows the committed value after Enter', () => {
+    const { grid, tab, barText } = setupGridAndBar('42');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '7');
+    input.dispatchEvent(key('Enter', { ctrlKey: true })); // commit and stay on A1
+    expect(tab.doc.getValue(0, 0)).toBe('7');
+    expect(barText.value).toBe('7');
+  });
+
+  it('goes back to the old value when the edit is cancelled with Escape', () => {
+    const { grid, tab, barText } = setupGridAndBar('42');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '7');
+    expect(barText.value).toBe('7');
+    input.dispatchEvent(key('Escape'));
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(barText.value).toBe('42');
   });
 });

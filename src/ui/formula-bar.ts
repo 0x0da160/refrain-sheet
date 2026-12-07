@@ -204,6 +204,25 @@ export class FormulaBar implements FormulaRefTarget {
     }
   }
 
+  /**
+   * Mirror the text being typed in the cell's own editor, so the bar never
+   * shows the old value while the cell shows new text. `null` means the
+   * editor closed: show the cell's value again (the committed text, or the
+   * old one after a cancel). Writing `value` fires no input event, so this
+   * never commits, completes or highlights anything from the bar itself.
+   */
+  showEditorText(text: string | null): void {
+    if (this.element.hidden || document.activeElement === this.textarea) {
+      return;
+    }
+    const tab = this.state.activeTab;
+    if (text !== null) {
+      this.textarea.value = text;
+    } else if (tab?.selection) {
+      this.textarea.value = tab.doc.getValue(tab.selection.row, tab.selection.col);
+    }
+  }
+
   refresh(selectionChanged: boolean): void {
     // Hidden on a Markdown/JSON worksheet (see `refreshSourceSheetViews`,
     // `src/main.ts`) — never pull that worksheet's whole-document text into

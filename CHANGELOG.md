@@ -42,6 +42,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - A Markdown sheet recognizes a YAML frontmatter block at the top of the document (a `---` line, the YAML, and a closing `---` line). The preview and the formatted editor show it as a collapsed Frontmatter block above the text, and the file keeps its YAML exactly as written. Printing shows it expanded. Before, its `---` lines showed as horizontal rules and its YAML as paragraph text.
 
+### Fixed
+
+- While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.
+
 ## [0.9.46] - 2026-11-16
 
 ### Changed

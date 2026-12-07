@@ -193,6 +193,16 @@ export class Grid {
   }
 
   /**
+   * The other direction: receive the text of the in-cell editor on every
+   * change, so the formula bar can show what is being typed in the cell.
+   * The listener gets `null` once the editor has closed (committed or
+   * cancelled).
+   */
+  onEditorTextChange(listener: ((text: string | null) => void) | null): void {
+    this.core.editing.setTextListener(listener);
+  }
+
+  /**
    * Auto-fit a column to the *measured* pixel width of its displayed values
    * (header included) under the active sheet font. Measurement uses
    * `CanvasRenderingContext2D.measureText` configured from the computed style

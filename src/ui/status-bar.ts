@@ -51,6 +51,25 @@ function formatStat(n: number): string {
   return Number(n.toFixed(10)).toLocaleString('en-US', { maximumFractionDigits: 10 });
 }
 
+/** Decimal places a value shows once floating-point noise is stripped, as {@link formatStat} shows it. */
+function fractionDigits(n: number): number {
+  const fixed = Math.abs(n).toFixed(10);
+  const dot = fixed.indexOf('.');
+  return dot < 0 ? 0 : fixed.slice(dot + 1).replace(/0+$/, '').length;
+}
+
+/**
+ * The average, rounded to two decimal places more than the selected values
+ * show (at most 10): whole numbers average to `1,241.61`, not
+ * `1,241.6111111111`. The values' places are read from the minimum, the
+ * maximum and the sum, which together carry the most precise value in all but
+ * contrived cases. The sum, minimum and maximum are shown as they are.
+ */
+function formatAverage(average: number, min: number, max: number, sum: number): string {
+  const places = Math.min(10, Math.max(fractionDigits(min), fractionDigits(max), fractionDigits(sum)) + 2);
+  return Number(average.toFixed(places)).toLocaleString('en-US', { maximumFractionDigits: places });
+}
+
 /** Items that a phone keeps behind Details even when they are set to show in the bar. */
 const PHONE_DETAILS: ReadonlySet<StatusItemId> = new Set([
   'kind',
@@ -657,7 +676,10 @@ export class StatusBar {
     }
     if (stats.numeric > 0 && stats.average !== null && stats.min !== null && stats.max !== null) {
       spans.push(
-        el('span', { className: 'sel-stat', text: t('status.sel.avg', { v: formatStat(stats.average) }) }),
+        el('span', {
+          className: 'sel-stat',
+          text: t('status.sel.avg', { v: formatAverage(stats.average, stats.min, stats.max, stats.sum) }),
+        }),
         el('span', { className: 'sel-stat', text: t('status.sel.min', { v: formatStat(stats.min) }) }),
         el('span', { className: 'sel-stat', text: t('status.sel.max', { v: formatStat(stats.max) }) }),
       );

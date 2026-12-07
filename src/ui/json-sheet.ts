@@ -2,6 +2,7 @@
 import { isWorkbook } from '../core/editor-document';
 import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
+import type { SourceSheetPort } from '../app/commands/source-port';
 import { t } from '../app/i18n';
 import { tokenizeCode } from '../core/syntax-highlight';
 import {
@@ -38,14 +39,15 @@ function renderJsonPreview(text: string): Array<Node | string> {
  * preview panel plus a debounced, undoable source textarea whose text lives
  * in cell (0, 0) — but the preview is a single syntax-highlighted `<pre>`
  * block (`src/core/syntax-highlight.ts`'s `tokenizeCode`) rather than a
- * rendered document, and the toolbar adds an explicit "Format" action that
+ * rendered document. Its tools are commands (`SourceSheetPort`, Format >
+ * JSON and YAML and the data toolbar, design system D-52): Format Document
  * pretty-prints valid JSON in place (never on save by itself — see issue
  * #529) and leaves invalid JSON untouched, reporting the parse error via
- * `Commands.notify` instead. A per-file "auto-format on commit" checkbox
- * (`RsfDocument.autoFormatSource`, default off) applies the same
+ * `Commands.notify` instead. A per-file "format on leaving the editor"
+ * setting (`RsfDocument.autoFormatSource`, default off) applies the same
  * pretty-print automatically each time an edit commits — still never
  * mid-keystroke, and still never guessing at invalid input, matching
- * `tryFormatJson`'s rule for both the button and the checkbox.
+ * `tryFormatJson`'s rule for both.
  *
  * The preview re-render itself is debounced and rAF-coalesced (a
  * `CoalescedRenderer`, see `editor-preview-perf.ts`) rather than run
@@ -58,7 +60,7 @@ function renderJsonPreview(text: string): Array<Node | string> {
  * The caller must append `panelElement` into the app shell alongside
  * `element` (see `main.ts`), not inside it.
  */
-export class JsonSheetView {
+export class JsonSheetView implements SourceSheetPort {
   readonly element: HTMLElement;
   readonly panelElement: HTMLElement;
   /** The editing surface (see `SourceEditor`); `textarea` is its element. */
@@ -67,9 +69,8 @@ export class JsonSheetView {
   readonly problemBar: SourceProblemBar;
   private readonly textarea: HTMLTextAreaElement;
   private readonly preview: HTMLElement;
-  private readonly previewToggle: HTMLButtonElement;
-  private readonly formatButton: HTMLButtonElement;
-  private readonly autoFormatCheckbox: HTMLInputElement;
+  /** Called when the preview opens or closes from the view itself (its header ×), so the toolbar can follow. */
+  onToolsChange: (() => void) | null = null;
   /** Coalesces the preview re-render triggered by every `input` event (see `editor-preview-perf.ts`). */
   private readonly previewRenderer = new CoalescedRenderer(() => this.renderPreview());
 
@@ -78,7 +79,7 @@ export class JsonSheetView {
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   /** Typed since the last load or auto-format: the next non-typing commit formats (when on). */
   private formatPending = false;
-  /** Whether the preview panel should be open while this view is active; opened by `previewToggle` and closed by its header ×, not persisted across reloads. A phone starts with it closed, so the source has the screen. */
+  /** Whether the preview panel should be open while this view is active; opened and closed by Preview (Format > JSON and YAML, or the toolbar), and closed by its header × too, not persisted across reloads. A phone starts with it closed, so the source has the screen. */
   private previewVisible = !isPhonePortrait();
 
   constructor(
@@ -98,33 +99,9 @@ export class JsonSheetView {
       this.textarea,
     ]);
 
-    this.previewToggle = el('button', { attrs: { type: 'button' } }) as HTMLButtonElement;
-    // Opens only: the preview panel closes from its header × alone.
-    this.previewToggle.addEventListener('click', () => this.setPreviewVisible(true));
-    this.formatButton = el('button', {
-      className: 'json-sheet-format',
-      attrs: { type: 'button' },
-      text: t('dialog.jsonEditor.format'),
-    }) as HTMLButtonElement;
-    this.formatButton.addEventListener('click', () => this.format());
-    this.autoFormatCheckbox = el('input', {
-      attrs: { type: 'checkbox', id: 'json-sheet-auto-format' },
-    }) as HTMLInputElement;
-    this.autoFormatCheckbox.addEventListener('change', () => this.setAutoFormatSource());
-    const autoFormatLabel = el(
-      'label',
-      { className: 'markdown-editor-toolbar-checkbox', attrs: { for: 'json-sheet-auto-format' } },
-      [this.autoFormatCheckbox, el('span', { text: t('dialog.jsonEditor.autoFormat') })],
-    );
-    const toolbar = el('div', { className: 'markdown-editor-toolbar' }, [
-      this.previewToggle,
-      this.formatButton,
-      autoFormatLabel,
-    ]);
-
     const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
 
-    this.element = el('div', { className: 'json-sheet-view' }, [toolbar, panes, this.problemBar.element]);
+    this.element = el('div', { className: 'json-sheet-view' }, [panes, this.problemBar.element]);
     this.element.hidden = true;
 
     // The preview's own dockable panel — same `buildSidePanelChrome` machinery
@@ -143,13 +120,15 @@ export class JsonSheetView {
       icon: Eye,
       title: t('dialog.jsonEditor.preview'),
       closeLabel: t('dialog.jsonEditor.hidePreview'),
-      onClose: () => this.setPreviewVisible(false),
+      onClose: () => {
+        this.setPreviewShown(false);
+        this.onToolsChange?.();
+      },
     });
     const body = el('div', { className: 'dialog-body' }, [this.preview]);
     this.panelElement.append(previewChrome.heading, body, previewChrome.resizeHandle);
     this.panelElement.hidden = true;
 
-    this.updatePreviewToggle();
     // Proportional two-way scroll sync between the source and its preview
     // (#557) — see `editor-preview-perf.ts`'s `syncScroll`.
     syncScroll(this.textarea, this.preview);
@@ -170,11 +149,15 @@ export class JsonSheetView {
     });
   }
 
-  /** Open/close the preview panel: `previewToggle` opens it, its header × closes it. */
-  private setPreviewVisible(visible: boolean): void {
-    this.previewVisible = visible;
+  /** Whether the preview panel is open beside the text (Format > JSON and YAML > Preview). */
+  previewShown(): boolean {
+    return this.previewVisible;
+  }
+
+  /** Open or close the preview panel: the toolbar's Preview, or the panel's header ×. */
+  setPreviewShown(shown: boolean): void {
+    this.previewVisible = shown;
     this.updatePanelVisibility();
-    this.updatePreviewToggle();
   }
 
   /** Reconciles the panel's actual open/closed state with `previewVisible && active`. */
@@ -191,13 +174,6 @@ export class JsonSheetView {
       this.panelElement.hidden = true;
       releaseSidePanel(this.panelElement);
     }
-  }
-
-  private updatePreviewToggle(): void {
-    this.previewToggle.textContent = t('dialog.jsonEditor.showPreview');
-    // Disabled while the preview is open instead of turning into a Hide
-    // button, so it never closes the panel.
-    this.previewToggle.disabled = this.previewVisible;
   }
 
   /** True when the active worksheet is a JSON sheet — the caller hides the grid exactly when this is true. */
@@ -237,30 +213,8 @@ export class JsonSheetView {
     // typing would otherwise be refused only when the edit is committed.
     const readOnly = tab.readOnly || sheet.locked;
     this.textarea.readOnly = readOnly;
-    this.formatButton.disabled = readOnly;
-    this.autoFormatCheckbox.checked = doc.autoFormatSource;
-    this.autoFormatCheckbox.disabled = tab.readOnly;
     this.element.hidden = false;
     this.updatePanelVisibility();
-  }
-
-  /**
-   * Toggle this file's auto-format-on-commit setting (default off; see
-   * `RsfDocument.setAutoFormatSource`). A per-file setting persisted in the
-   * saved container, not itself an undoable cell edit — like the version
-   * history toggles it sits alongside, it marks the document dirty without
-   * touching the evaluation memo.
-   */
-  private setAutoFormatSource(): void {
-    if (!this.bound) {
-      return;
-    }
-    const { tab } = this.bound;
-    if (!isWorkbook(tab.doc)) {
-      return;
-    }
-    tab.doc.setAutoFormatSource(this.autoFormatCheckbox.checked);
-    this.state.emit('doc');
   }
 
   /**
@@ -363,12 +317,12 @@ export class JsonSheetView {
   }
 
   /**
-   * Explicit, button-triggered pretty-print (issue #529) — never run on
+   * Format > JSON and YAML > Format Document (issue #529): never run on
    * save by itself; only actually commits when the reformat changed
-   * something (pressing Format on already-formatted JSON is a no-op, not a
+   * something (formatting already-formatted JSON is a no-op, not a
    * spurious dirty mark).
    */
-  private format(): void {
+  format(): void {
     if (!this.bound || this.textarea.readOnly) {
       return;
     }
@@ -376,5 +330,15 @@ export class JsonSheetView {
     if (this.tryFormatJson() && this.textarea.value !== before) {
       this.flushCommit();
     }
+  }
+
+  /** Format > JSON and YAML > Check Syntax: check now, and put the caret on the first error. */
+  checkSyntax(): boolean {
+    this.problemBar.check();
+    if (this.problemBar.current === null) {
+      return true;
+    }
+    this.problemBar.revealProblem();
+    return false;
   }
 }

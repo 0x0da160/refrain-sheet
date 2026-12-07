@@ -28,6 +28,7 @@ import {
   Maximize,
   Settings2,
   Underline,
+  WandSparkles,
   WrapText,
   type IconNode,
 } from 'lucide';
@@ -63,6 +64,8 @@ const CHECKABLE_ICONS: Partial<Record<CommandId, IconNode>> = {
   'markdown.bulletList': List,
   'markdown.code': Code,
   'markdown.preview': Eye,
+  'source.autoFormat': WandSparkles,
+  'source.preview': Eye,
 };
 
 /** A command the toolbar can hold. */

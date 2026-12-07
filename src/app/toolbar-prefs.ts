@@ -69,7 +69,7 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'markdown.source',
     'markdown.preview',
   ],
-  data: SAVE_AND_UNDO,
+  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'source.preview'],
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
 
@@ -82,7 +82,7 @@ const NAMED_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
   table: ['format.numberFormat', 'sheet.sort', 'sheet.filter'],
   csv: ['sheet.sort', 'sheet.filter', 'search.find'],
   markdown: ['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source'],
-  data: [],
+  data: ['source.format', 'source.checkSyntax'],
   text: ['search.find'],
 };
 

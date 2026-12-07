@@ -182,12 +182,12 @@ spreadsheet and CSV scenes, where it was made and used. Each scene starts
 from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
 then only what works there — a CSV file gets Cut/Copy/Paste, Sort, Filter
 and Find but no formatting it cannot keep, a spreadsheet the formatting
-commands and Number Format, plain text Cut/Copy/Paste and Find, Markdown
-its own tools (below), and JSON/YAML only Save/Undo/Redo for now, their own
-tools staying in the view's row below. A few commands per scene
+commands and Number Format, plain text Cut/Copy/Paste and Find, and
+Markdown, JSON and YAML their own tools (below). A few commands per scene
 (`isNamedToolbarItem`: Number Format, Sort and Filter on a spreadsheet;
 Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
-Text on Markdown; Find on text) show their name beside the icon wherever
+Text on Markdown; Format Document and Check Syntax on JSON and YAML; Find
+on text) show their name beside the icon wherever
 they sit, without the menu's "…"; at phone width they stay icons. A
 button keeps its element from one render to the next (only its state is
 updated), so a popover anchored under it stays put while the bar updates.
@@ -209,7 +209,20 @@ locked sheet, no caret yet). Paragraph Type… and Link… open small popovers
 under their button (`src/ui/markdown-popovers.ts`, D-53); a link made
 inside bold or italic text goes outside it, because Markdown keeps a link's
 text plain. On a phone with the keyboard up, the toolbar sits above the
-keyboard while a block is typed in (`markdown-sheet.css`). The scene also
+keyboard while a block is typed in (`markdown-sheet.css`).
+
+**JSON and YAML sheets have no tool row either**: their tools are the
+`source.*` commands (`src/app/commands/catalog/source.ts`), on the toolbar
+(Save, Undo, Redo, Format Document, Check Syntax, Preview) and in Format >
+JSON and YAML, with Format When Leaving the Editor, a check-marked setting
+kept in the file (`RsfDocument.autoFormatSource`). They reach the active
+sheet's view through `SourceSheetPort` (`src/app/commands/source-port.ts`),
+which `JsonSheetView` and `YamlSheetView` implement and the shell hands to
+`Commands.sourceEditors` by sheet kind. Check Syntax checks at once: with no
+error it says so, with one it puts the caret on it (the line under the
+editor names it, as before). A protected file or locked sheet turns off
+Format Document; a locked sheet still allows the file setting, which is not
+an edit of its text. The scene also
 decides the other bands: the formula bar shows only in the spreadsheet and
 CSV scenes, and the worksheet tabs always for a spreadsheet, never for a
 CSV file, and for a Markdown, JSON, YAML or text document only once it has
@@ -311,11 +324,10 @@ instead of separate popup layouts:
   beyond what the theme/font preferences already use).
 - **Dismissal.** Only the header's × (or Escape) closes a panel. No other
   button does: transient panels have no footer Close button, and the
-  commands that show a persistent panel (View > Comments Panel, the Show
-  preview button of JSON/YAML sheets) only open it — the preview button is
-  disabled while its panel is open rather than becoming Hide. A Markdown
-  sheet's Preview is a toggle command instead (Format > Markdown > Preview,
-  on its toolbar, shown pressed while the panel is open).
+  commands that show a persistent panel (View > Comments Panel) only open
+  it. The Markdown, JSON and YAML sheets' Preview is a toggle command
+  instead (Format > Markdown > Preview, Format > JSON and YAML > Preview, on
+  their toolbars, shown pressed while the panel is open).
   Apply and Clear never do: the command passes an `onApply` handler
   (`ApplyHandler` in `src/app/ui-port.ts`, run through `applyWhileOpen` in
   `src/app/commands/shared.ts`), so each press applies immediately — one

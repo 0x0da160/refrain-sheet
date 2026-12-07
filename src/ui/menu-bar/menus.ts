@@ -9,6 +9,7 @@ import {
   ClipboardPaste,
   Cloud,
   ArrowLeftRight,
+  Braces,
   ClipboardCopy,
   ClipboardList,
   Contrast,
@@ -48,6 +49,7 @@ import { getShiftPasteMode, type ShiftPasteMode } from '../../app/settings';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import type { MenuChecks, MenuDef, MenuItemDef } from './menu-model';
 import { markdownFormatItems, markdownInsertItems } from './markdown-items';
+import { sourceFormatItems } from './source-items';
 import {
   barItems,
   densityItems,
@@ -408,6 +410,7 @@ function formatMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.format.colorAndBorders', icon: SwatchBook, submenu: colorAndBordersItems() },
       { labelKey: 'menu.format.numbers', icon: Hash, submenu: numberFormatItems() },
       { labelKey: 'menu.markdown', icon: FilePenLine, submenu: markdownFormatItems(checks) },
+      { labelKey: 'menu.source', icon: Braces, submenu: sourceFormatItems(checks) },
       'separator',
       { labelKey: 'menu.format.conditionalFormatting', command: 'format.conditionalFormatting' },
       'separator',

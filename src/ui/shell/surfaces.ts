@@ -113,7 +113,7 @@ export function createSurfaces(
   const menuBar = new MenuBar(commands, checks);
   const scene = (): Scene => sceneOfDocument(state.activeTab?.doc);
   const toolbar = new AppToolbar(commands, defaultMenus(checks), scene);
-  wireMarkdownTools(commands, markdownSheetView, toolbar);
+  wireTextSheetTools(commands, toolbar, markdownSheetView, jsonSheetView, yamlSheetView);
   commands.panelActions = {
     customizeToolbar: () => openToolbarCustomizer(toolbar),
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
@@ -251,6 +251,25 @@ function wireMarkdownTools(commands: Commands, view: MarkdownSheetView, toolbar:
   };
 }
 
+/**
+ * The Markdown, JSON and YAML sheets' tools are commands (Format > Markdown,
+ * Format > JSON and YAML, their toolbars) that act on the sheets' editors.
+ * The toolbar is drawn again when a JSON or YAML preview closes from its own ×.
+ */
+function wireTextSheetTools(
+  commands: Commands,
+  toolbar: AppToolbar,
+  markdown: MarkdownSheetView,
+  json: JsonSheetView,
+  yaml: YamlSheetView,
+): void {
+  wireMarkdownTools(commands, markdown, toolbar);
+  commands.sourceEditors = { json, yaml };
+  for (const view of [json, yaml]) {
+    view.onToolsChange = () => toolbar.render();
+  }
+}
+
 /** View > Customize Toolbar…, for the scene open now (the home screen has no toolbar). */
 function openToolbarCustomizer(toolbar: AppToolbar): void {
   const scene = toolbar.scene();
@@ -330,6 +349,14 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
           }
         : null,
     markdownTheme: () => getMarkdownTheme(),
+    source: () => {
+      const doc = state.activeTab?.doc;
+      const kind = isWorkbook(doc) ? doc.activeSheet.kind : null;
+      const editor = kind === 'json' || kind === 'yaml' ? commands.sourceEditors[kind] : undefined;
+      return isWorkbook(doc) && editor
+        ? { autoFormat: doc.autoFormatSource, preview: editor.previewShown() }
+        : null;
+    },
     wrap: () => state.wrapCells,
     stickyFirstRow: () => state.stickyFirstRowShown,
     stickyFirstColumn: () => state.stickyFirstColumnShown,

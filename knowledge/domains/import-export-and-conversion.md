@@ -46,7 +46,7 @@ the other.
   it. A browser without the File System Access API downloads it instead.
   **File > New CSV** works the same way for a blank CSV.
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
-  **File > Import JSON as Table…** accepts a `.json`
+  **Data > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — one
   array element per row, columns as the union of every object's keys in
   first-seen order. A deeply nested value (an object or array as a
@@ -76,7 +76,7 @@ failure aborting the whole import).
 
 ### CSV
 
-**File > Export as CSV…** writes the computed values back out to plain
+**File > Export > Export as CSV…** writes the computed values back out to plain
 CSV. A CSV file holds exactly one sheet, so when the workbook has more
 than one worksheet, a dialog asks which worksheet to export before
 anything else — the export never silently takes the active worksheet. The
@@ -102,7 +102,7 @@ everything untouched.
 
 ### JSON
 
-**File > Export as JSON…** (`src/core/interchange/json-export.ts`) writes the active
+**File > Export > Export as JSON…** (`src/core/interchange/json-export.ts`) writes the active
 worksheet's calculated values back out as a JSON array of objects, using
 the first row as field names; a multi-worksheet workbook is asked which
 worksheet to export, exactly like Export as CSV. Like CSV export, this is
@@ -136,7 +136,7 @@ conversion when saving a CSV with options — see
 
 ## Version history is not import/export
 
-Recording and restoring a file's own past states (**Sheet > File Version
+Recording and restoring a file's own past states (**File > This File > File Version
 History…**) is a different feature from any of the above — it operates
 entirely inside one `.rsf` container and has no bearing on CSV/JSON/XLSX
 import or export. See

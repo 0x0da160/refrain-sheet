@@ -11,16 +11,12 @@ export function sourceFormatItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
   return [
     { labelKey: 'menu.source.format', command: 'source.format' },
     { labelKey: 'menu.source.checkSyntax', command: 'source.checkSyntax' },
+    // The setting has a check, so it is a group of its own (D-58).
+    'separator',
     {
       labelKey: 'menu.source.autoFormat',
       command: 'source.autoFormat',
       checked: () => checks.source?.()?.autoFormat === true,
-    },
-    'separator',
-    {
-      labelKey: 'menu.source.preview',
-      command: 'source.preview',
-      checked: () => checks.source?.()?.preview === true,
     },
   ];
 }

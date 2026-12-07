@@ -4,6 +4,9 @@ import ja from '../locales/ja.json';
 
 export type LocaleId = 'en' | 'ja';
 
+/** Every language the app is shown in. */
+export const LOCALES: readonly LocaleId[] = ['en', 'ja'];
+
 export const CATALOGS: Record<LocaleId, Record<string, string>> = { en, ja };
 
 const STORAGE_KEY = 'refrain-csv-html.locale';

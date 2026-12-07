@@ -63,9 +63,8 @@ const CHECKABLE_ICONS: Partial<Record<CommandId, IconNode>> = {
   'markdown.source': FileCode,
   'markdown.bulletList': List,
   'markdown.code': Code,
-  'markdown.preview': Eye,
   'source.autoFormat': WandSparkles,
-  'source.preview': Eye,
+  'view.preview': Eye,
 };
 
 /** A command the toolbar can hold. */

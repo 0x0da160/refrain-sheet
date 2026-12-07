@@ -6,12 +6,11 @@
 import { aiAssistantAvailable } from '../../app/ai/model';
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
-import { getAutoFitOnOpen, getEditHints, getSheetTabsVertical, getSheetZoom } from '../../app/settings';
+import type { SourceSheetPort } from '../../app/commands/source-port';
+import { getSheetTabsVertical, getSheetZoom } from '../../app/settings';
 import type { AppState } from '../../app/state';
 import { displayedSheetFont, resolveGridLook, showsProportionalFont } from '../../app/state/view-layers';
-import { getDensity } from '../../app/density';
 import { getMarkdownTheme } from '../../app/markdown-theme';
-import { getTheme } from '../../app/theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { validateDocument } from '../../core/csv/validation';
@@ -336,6 +335,13 @@ function wireCommandActions(
   document.addEventListener('fullscreenchange', () => state.emit('view'));
 }
 
+/** The active JSON or YAML sheet's editor, or null when neither is active. */
+function sourceEditor(state: AppState, commands: Commands): SourceSheetPort | null {
+  const doc = state.activeTab?.doc;
+  const kind = isWorkbook(doc) ? doc.activeSheet.kind : null;
+  return kind === 'json' || kind === 'yaml' ? (commands.sourceEditors[kind] ?? null) : null;
+}
+
 /** The live state the menus and the toolbar show (check marks, the current font). */
 function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheetView): MenuChecks {
   return {
@@ -345,18 +351,15 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
             formatted: markdown.formatted(),
             blockKind: markdown.blockKind(),
             code: markdown.markActive('code'),
-            preview: markdown.previewShown(),
           }
         : null,
     markdownTheme: () => getMarkdownTheme(),
     source: () => {
       const doc = state.activeTab?.doc;
-      const kind = isWorkbook(doc) ? doc.activeSheet.kind : null;
-      const editor = kind === 'json' || kind === 'yaml' ? commands.sourceEditors[kind] : undefined;
-      return isWorkbook(doc) && editor
-        ? { autoFormat: doc.autoFormatSource, preview: editor.previewShown() }
-        : null;
+      return isWorkbook(doc) && sourceEditor(state, commands) ? { autoFormat: doc.autoFormatSource } : null;
     },
+    preview: () =>
+      markdown.active ? markdown.previewShown() : (sourceEditor(state, commands)?.previewShown() ?? false),
     wrap: () => state.wrapCells,
     stickyFirstRow: () => state.stickyFirstRowShown,
     stickyFirstColumn: () => state.stickyFirstColumnShown,
@@ -367,17 +370,13 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
       const doc = state.activeTab?.doc;
       return isWorkbook(doc) && doc.activeSheet.kind !== 'grid';
     },
-    theme: () => getTheme(),
-    density: () => getDensity(),
     zoom: () => state.activeTab?.zoom ?? getSheetZoom(),
-    editHints: () => getEditHints(),
     toolbar: () => getToolbarShown(),
     sheetTabsVertical: () => getSheetTabsVertical(),
     bandedRows: () => resolveGridLook(state.activeTab?.doc ?? null).bands,
     gridlines: () => resolveGridLook(state.activeTab?.doc ?? null).gridlines,
     highlightRow: () => resolveGridLook(state.activeTab?.doc ?? null).rowHighlight,
     highlightCol: () => resolveGridLook(state.activeTab?.doc ?? null).colHighlight,
-    autoFitOnOpen: () => getAutoFitOnOpen(),
     fullscreen: () => commands.isFullscreen(),
     formatActive: (key) => {
       const tab = state.activeTab;

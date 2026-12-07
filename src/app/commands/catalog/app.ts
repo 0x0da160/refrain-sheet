@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** Application commands: settings, language, help, and document tabs (`app.*`, `lang.*`, `help.*`, `tab.*`). */
+/** Application commands: settings, help, and document tabs (`app.*`, `help.*`, `tab.*`). */
 import { workbookOf } from '../../../core/editor-document';
-import { setLocale, t } from '../../i18n';
+import { getLocale, setLocale, t } from '../../i18n';
 import {
+  getAutoFitOnOpen,
   getAutoGrowCells,
   getBrowserWrap,
   getBrowserZoom,
+  getEditHints,
   getMaxFileSize,
   getShiftPasteMode,
+  setAutoFitOnOpen,
   setAutoGrowCells,
   setBrowserWrap,
   setBrowserZoom,
+  setEditHints,
   setMaxFileSize,
   setShiftPasteMode,
 } from '../../settings';
+import { getDensity, setDensity } from '../../density';
+import { getTheme, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { getBrowserSheetFont, isSheetFontId, setBrowserSheetFont } from '../../sheet-font';
@@ -22,10 +28,19 @@ import { getPetsShown, setPetsShown } from '../../pets-prefs';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
 import { withTab, type CommandContext, type CommandSpec } from './types';
 
-/** File > Settings…: the per-device preferences and, for a workbook, its file-level display settings. */
+/**
+ * File > Settings…: the app's own settings (language, theme, density,
+ * editing tips, fitting columns on open: design system D-54), the other
+ * per-device preferences and, for a workbook, its file-level display settings.
+ */
 async function settings(ctx: CommandContext): Promise<void> {
   const rsf = workbookOf(ctx.tab?.doc);
   const chosen = await ctx.ui.chooseSettings({
+    locale: getLocale(),
+    theme: getTheme(),
+    density: getDensity(),
+    editHints: getEditHints(),
+    autoFitOnOpen: getAutoFitOnOpen(),
     maxFileSize: getMaxFileSize(),
     shiftPaste: getShiftPasteMode(),
     showToolbar: getToolbarShown(),
@@ -49,6 +64,10 @@ async function settings(ctx: CommandContext): Promise<void> {
   if (chosen === null) {
     return;
   }
+  setTheme(chosen.theme);
+  setDensity(chosen.density);
+  setEditHints(chosen.editHints);
+  setAutoFitOnOpen(chosen.autoFitOnOpen);
   const applied = setMaxFileSize(chosen.maxFileSize);
   setShiftPasteMode(chosen.shiftPaste);
   setToolbarShown(chosen.showToolbar);
@@ -86,6 +105,10 @@ async function settings(ctx: CommandContext): Promise<void> {
   // Re-resolve zoom/wrap everywhere; menus also label Ctrl+Shift+V on
   // whichever command it now runs.
   ctx.state.reapplyViewSettings();
+  // Last, so the confirmation below is worded in the language just chosen.
+  if (chosen.locale !== getLocale()) {
+    setLocale(chosen.locale);
+  }
   ctx.ui.notify(t('notify.settingsSaved', { size: Math.round(applied / (1024 * 1024)) }), 'info');
 }
 
@@ -112,8 +135,6 @@ function moveTab(move: TabMove): CommandSpec {
 
 export const APP_COMMANDS = {
   'app.settings': { run: settings },
-  'lang.en': { run: () => setLocale('en') },
-  'lang.ja': { run: () => setLocale('ja') },
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },
   'help.about': { run: (ctx) => ctx.ui.showAbout('about') },

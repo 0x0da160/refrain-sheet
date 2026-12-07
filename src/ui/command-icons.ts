@@ -102,6 +102,7 @@ import {
   Pilcrow,
   FileCheck,
   ListIndentIncrease,
+  Import,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -127,6 +128,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'file.newText': FileType,
   'file.open': FolderOpen,
   'file.openRecent': FolderClock,
+  'file.importJsonTable': Import,
   'drive.open': CloudDownload,
   'drive.save': CloudUpload,
   'drive.saveAs': CloudUpload,

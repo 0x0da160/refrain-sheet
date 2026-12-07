@@ -117,7 +117,7 @@ for formula-reference highlighting's own visual language).
 
 ## Go to Cell
 
-**Search > Go to Cell…** jumps the selection straight to any cell reference
+**Edit > Find and Replace > Go to Cell…** jumps the selection straight to any cell reference
 you type (e.g. `B12`), like Excel's Name Box or Ctrl+G. The field is seeded
 with the current cell, validates on every keystroke, and Enter confirms. It
 works on both CSV and RSF tabs and only moves the selection — nothing is

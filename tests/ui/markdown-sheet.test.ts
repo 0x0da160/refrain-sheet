@@ -186,20 +186,20 @@ describe('MarkdownSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('opens and closes the preview from Format > Markdown > Preview, beside the Markdown text only', async () => {
+  it('opens and closes the preview from View > Preview, beside the Markdown text only', async () => {
     const { view, commands } = setup();
-    expect(commands.isEnabled('markdown.preview')).toBe(false);
-    expect(commands.disabledReason('markdown.preview')).toMatch(/Markdown Text/);
+    expect(commands.isEnabled('view.preview')).toBe(false);
+    expect(commands.disabledReason('view.preview')).toMatch(/Markdown Text/);
 
     await commands.run('markdown.source');
     expect(view.panelElement.hidden).toBe(false);
     expect(view.previewShown()).toBe(true);
 
-    await commands.run('markdown.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);
     expect(view.previewShown()).toBe(false);
 
-    await commands.run('markdown.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(false);
   });
 

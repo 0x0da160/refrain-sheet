@@ -55,11 +55,11 @@ synchronously. Phones always give the tabs their own row at the top.
   keyboard shortcut, because Ctrl+W and Ctrl+Tab are intentionally left to
   the browser (switching tabs is done by clicking them in the tab bar).
 - **Reorder** by dragging a tab (an accent bar shows the drop position),
-  via **View > Move File Tab Left / Right / to Start / to End**, or from a tab's
-  right-click context menu. No shortcut is assigned by design: the
+  or from a tab's right-click context menu (Move File Tab Left / Right / to
+  Start / to End). No shortcut is assigned by design: the
   remaining Ctrl/Alt+arrow-style combinations conflict with browser/OS tab
   and history shortcuts, and the commands stay fully keyboard-reachable
-  through the menu. Moving a tab changes only its position — document,
+  through that menu. Moving a tab changes only its position — document,
   dirty state, selection, undo history, and file association all travel
   with it, the active tab stays active, and moves are announced to
   assistive technologies. Tab order lasts only for the session; it is not
@@ -83,10 +83,10 @@ context menu (right-click a worksheet tab), and the keyboard:
 | Action              | How                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | Switch worksheet    | Click a tab, `←` / `→`, `Home` / `End`, or `Ctrl+Alt+PageDown` / `Ctrl+Alt+PageUp` |
-| Add worksheet       | The `+` button, or Sheet > Manage Sheets > New Sheet; from a CSV file too (below)  |
-| Rename worksheet    | Double-click a tab or `F2` (typed on the tab), or Sheet > Rename Worksheet…        |
-| Duplicate worksheet | Sheet > Duplicate Worksheet…                                                       |
-| Delete worksheet    | Sheet > Delete Worksheet                                                           |
+| Add worksheet       | The `+` button, or Sheet > New Sheet; from a CSV file too (below)                  |
+| Rename worksheet    | Double-click a tab or `F2` (typed on the tab), or Sheet > Rename Sheet…            |
+| Duplicate worksheet | Sheet > Duplicate Sheet…                                                           |
+| Delete worksheet    | Sheet > Delete Sheet                                                               |
 | Reorder worksheet   | Drag a tab, `Alt`+`←` / `→`, `Alt`+`Home` / `End`, or the menu                     |
 
 Drag-and-drop reordering is a **convenience only** — every reorder has a
@@ -116,7 +116,7 @@ the browser's own `dblclick` never reaches the new tab: the strip treats a
 second click on the same tab or folder within 500 ms as the double-click,
 and a folder double-clicked is left open or closed as it was.
 
-**Adding sheets from CSV files.** Sheet > Manage Sheets > New Sheet > Add Sheet from CSV File… (also
+**Adding sheets from CSV files.** Sheet > New Sheet > Add Sheet from CSV File… (also
 the Add Sheet dialog's From a CSV File… button) adds each chosen CSV file
 as a new worksheet after the active one, named after the file and
 de-duplicated like any new name, one undoable step per file. The file is
@@ -150,7 +150,7 @@ nothing to a bottom dock's offset (`reserveAppEdge` and `sheetBarHeight`
 in `src/ui/dialogs/side-panel.ts`).
 
 **Sheet folders.** Worksheets can be grouped in folders, nested to any
-depth; a worksheet is in at most one folder. Sheet > Manage Sheets > Sheet Folders > New Folder…
+depth; a worksheet is in at most one folder. Sheet > Sheet Folders > New Folder…
 (or the icon-only folder button next to `+`) creates an empty folder at the
 top level, and worksheets are dragged into it; Move to New Folder… puts the
 active worksheet into a new folder where it is (so inside its current

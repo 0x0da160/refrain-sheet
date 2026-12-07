@@ -25,8 +25,11 @@
 import type { GridLookLayer } from '../core/grid-look';
 import { normalizePrintSettings, type PrintSettings } from '../core/print-layout';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/workbook/rsf-codec';
+import type { DensityChoice } from './density';
+import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
+import type { ThemeChoice } from './theme';
 
 const MIB = 1024 * 1024;
 
@@ -409,6 +412,16 @@ export interface DisplayLevelSettings {
 
 /** The values the Settings… dialog edits. */
 export interface LocalSettings {
+  /** The app's display language. */
+  locale: LocaleId;
+  /** The colour theme (pure CSS, never the document). */
+  theme: ThemeChoice;
+  /** How much room the bars, menus and dialogs take. */
+  density: DensityChoice;
+  /** Whether editing tips show on hover (see {@link getEditHints}). */
+  editHints: boolean;
+  /** Whether opening a file fits every column to its content (see {@link getAutoFitOnOpen}). */
+  autoFitOnOpen: boolean;
   /** Maximum file size to open, in bytes. */
   maxFileSize: number;
   shiftPaste: ShiftPasteMode;

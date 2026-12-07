@@ -35,7 +35,7 @@ export class AutoFitter {
    * the user is told so.
    */
   /**
-   * Sheet > Rows & Columns > Auto-Fit Column Width: fit every column
+   * Insert > Rows & Columns > Auto-Fit Column Width: fit every column
    * intersecting the current selection (whole-column selections, Select All,
    * or any cell range). Each column is measured independently, so columns
    * can shrink and grow on their own.

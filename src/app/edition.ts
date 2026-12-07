@@ -77,6 +77,7 @@ const LEFT_OUT = new Set<CommandId>([
   'sheet.exportJson',
   'sheet.exportSheetText',
   'view.commentsPanel',
+  'view.preview',
   'view.aiAssistant',
   'view.sheetTabsVertical',
   'help.formula',

@@ -56,7 +56,7 @@ one step:
 
 ## What is not undoable
 
-- **Sort** (`Sheet > Sort…`) is session-only view state, exactly like the
+- **Sort** (`Data > Sort…`) is session-only view state, exactly like the
   current selection. It is never written to the `.rsf` container, is
   **not** an undoable `HistoryEntry`, and never marks the document dirty.
   Clearing the sort restores document order directly — there is no Undo

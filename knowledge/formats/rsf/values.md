@@ -81,7 +81,7 @@ the whole workbook reads advances at exactly three moments:
 
 1. when the workbook is created or loaded,
 2. on any mutation (which invalidates the evaluation memo anyway),
-3. when **Sheet > Recalculate** is chosen.
+3. when **Data > Recalculate** is chosen.
 
 There is **no background timer**. An idle workbook never recalculates on
 its own, so an open tab cannot burn CPU and a document cannot appear to

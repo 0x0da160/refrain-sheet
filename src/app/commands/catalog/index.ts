@@ -11,6 +11,7 @@ import { FILE_COMMANDS } from './file';
 import { FORMAT_COMMANDS } from './format';
 import { INSERT_COMMANDS } from './insert';
 import { MARKDOWN_COMMANDS } from './markdown';
+import { PREVIEW_COMMANDS } from './preview';
 import { SEARCH_COMMANDS } from './search';
 import { SHEET_COMMANDS } from './sheet';
 import { SOURCE_COMMANDS } from './source';
@@ -27,6 +28,7 @@ const CATALOG = {
   ...FORMAT_COMMANDS,
   ...MARKDOWN_COMMANDS,
   ...SOURCE_COMMANDS,
+  ...PREVIEW_COMMANDS,
   ...DATA_COMMANDS,
   ...WORKSHEET_COMMANDS,
   ...VIEW_COMMANDS,

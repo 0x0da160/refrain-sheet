@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Markdown sheet's own commands (`markdown.*`, Format > Markdown and
- * Insert > Link… and Table): show the formatted view or the Markdown text,
- * change the kind of a paragraph, make a bulleted list, mark code, add a
- * link or a table, open the preview, and choose the display theme. They act on the active Markdown sheet's editor through
- * `Commands.markdownEditor` (`../markdown-port.ts`); Bold and Italic are the
- * shared `format.bold`/`format.italic` (see `./format.ts`). The Markdown
- * toolbar is built from these (design system D-52).
+ * The Markdown sheet's own commands (`markdown.*`): show the formatted view
+ * or the Markdown text and choose the display theme (View > Markdown),
+ * change the kind of a paragraph, make a bulleted list and mark code (Format
+ * > Markdown), and add a link or a table (Insert > Link… and Table). They act
+ * on the active Markdown sheet's editor through `Commands.markdownEditor`
+ * (`../markdown-port.ts`); Bold and Italic are the shared
+ * `format.bold`/`format.italic` (see `./format.ts`), and the preview is the
+ * shared `view.preview` (see `./preview.ts`). The Markdown toolbar is built
+ * from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { MARKDOWN_THEMES, setMarkdownTheme, type MarkdownTheme } from '../../markdown-theme';
@@ -16,7 +18,7 @@ import type { MarkdownEditorPort, MarkdownMark } from '../markdown-port';
 import type { CommandContext, CommandSpec } from './types';
 
 /** The active Markdown sheet's editor, or null when no Markdown sheet is active. */
-function markdownEditorOf(ctx: CommandContext): MarkdownEditorPort | null {
+export function markdownEditorOf(ctx: CommandContext): MarkdownEditorPort | null {
   return sceneOfDocument(ctx.tab?.doc) === 'markdown' ? ctx.commands.markdownEditor : null;
 }
 
@@ -128,17 +130,5 @@ export const MARKDOWN_COMMANDS = {
       2,
     ),
   ),
-  'markdown.preview': {
-    enabled: (ctx) => markdownEditorOf(ctx)?.formatted() === false,
-    disabledReason: (ctx) =>
-      markdownEditorOf(ctx) ? t('menu.markdown.previewTooltip') : t('menu.markdown.onlyMarkdownTooltip'),
-    run: (ctx) => {
-      const editor = markdownEditorOf(ctx);
-      if (editor && !editor.formatted()) {
-        editor.setPreviewShown(!editor.previewShown());
-        ctx.state.emit('view');
-      }
-    },
-  },
   ...THEME_COMMANDS,
 } satisfies Record<string, CommandSpec>;

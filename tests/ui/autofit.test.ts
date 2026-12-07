@@ -485,12 +485,16 @@ describe('auto-fit on open (settings + file-open integration)', () => {
     expect(state.activeTab!.colWidths).toEqual([]);
   });
 
-  it('the View > Auto-Fit Columns on Open command toggles the preference', async () => {
-    const { commands } = openSetup();
+  it('File > Settings turns fitting columns on open off and back on', async () => {
+    const flip: UiPort['chooseSettings'] = async (current) => ({
+      ...current,
+      autoFitOnOpen: !current.autoFitOnOpen,
+    });
+    const commands = new Commands(new AppState(), stubUi({ chooseSettings: flip }), document);
     expect(getAutoFitOnOpen()).toBe(true);
-    await commands.run('view.autoFitOnOpen');
+    await commands.run('app.settings');
     expect(getAutoFitOnOpen()).toBe(false);
-    await commands.run('view.autoFitOnOpen');
+    await commands.run('app.settings');
     expect(getAutoFitOnOpen()).toBe(true);
   });
 });

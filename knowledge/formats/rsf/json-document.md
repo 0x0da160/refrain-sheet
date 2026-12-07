@@ -103,7 +103,7 @@ keeps `"version": 1`.
 ### Print area
 
 `printArea` is the block File > Print… prints for "Print area" and for the
-sheet within "Entire file", set with File > Print Area or typed in the
+sheet within "Entire file", set with File > This File > Set Print Area to Selection or typed in the
 print panel (`src/core/workbook/print-area.ts`). It is written as an A1
 range in upper case without `$`, top-left corner first (a single cell is
 still `"B2:B2"`); any other spelling, a value that is not a string, or the

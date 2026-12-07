@@ -538,7 +538,7 @@ export class Commands {
   }
 
   /**
-   * Sheet > Filter & Sort > Filter… (also the column-header filter buttons
+   * Data > Filter… (also the column-header filter buttons
    * and the context menu): open the filter dialog and apply the result as
    * one atomic, undoable operation. See `FilterCommands.filterDialog` for
    * the full behavior contract.
@@ -547,13 +547,13 @@ export class Commands {
     return this.parts.filter.filterDialog(tab, targetCol);
   }
 
-  /** Sheet > Filter & Sort > Clear All Filters: every row becomes visible again (undoable). See `FilterCommands.clearAllFilters`. */
+  /** Data > Clear All Filters: every row becomes visible again (undoable). See `FilterCommands.clearAllFilters`. */
   clearAllFilters(tab: Tab): boolean {
     return this.parts.filter.clearAllFilters(tab);
   }
 
   /**
-   * Sheet > Filter & Sort > Filter & Sort from Headers: add or remove the
+   * Data > Filter & Sort from Headers: add or remove the
    * header row's filter buttons. See `FilterCommands.toggleHeaderFilter`.
    */
   async toggleHeaderFilter(tab: Tab): Promise<boolean> {
@@ -581,14 +581,14 @@ export class Commands {
   }
 
   /**
-   * Sheet > Filter & Sort > Sort…: open the sort dialog and apply the
+   * Data > Sort…: open the sort dialog and apply the
    * result. See `SortCommands.sortDialog` for the full behavior contract.
    */
   async sortDialog(tab: Tab): Promise<boolean> {
     return this.parts.sort.sortDialog(tab);
   }
 
-  /** Sheet > Filter & Sort > Clear Sort: rows return to document order. See `SortCommands.clearSort`. */
+  /** Data > Clear Sort: rows return to document order. See `SortCommands.clearSort`. */
   clearSort(tab: Tab): boolean {
     return this.parts.sort.clearSort(tab);
   }

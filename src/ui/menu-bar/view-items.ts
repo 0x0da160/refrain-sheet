@@ -7,8 +7,6 @@
 import type { CommandId } from '../../app/commands';
 import { SHEET_ZOOM_LEVELS } from '../../app/settings';
 import { isMonospaceSheetFont, SHEET_FONTS, sheetFontLabelKey, type SheetFontId } from '../../app/sheet-font';
-import { DENSITIES, densityLabelKey, type DensityChoice } from '../../app/density';
-import { THEMES, themeLabelKey, type ThemeChoice } from '../../app/theme';
 import type { MenuChecks, MenuItemDef } from './menus';
 
 /** View > Sticky Rows & Columns: which rows and columns stay put while scrolling. */
@@ -39,9 +37,11 @@ export function gridLookItems(checks: MenuChecks): MenuItemDef[] {
 }
 
 /** View > Toolbar & Status Bar: showing the toolbar and choosing what both bars hold. */
-export function barItems(checks: MenuChecks): MenuItemDef[] {
+export function barItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.view.toolbar', command: 'view.toolbar', checked: checks.toolbar },
+    // The toggle has a check, so it is a group of its own (D-58).
+    'separator',
     { labelKey: 'menu.view.customizeToolbar', command: 'view.customizeToolbar' },
     { labelKey: 'menu.view.customizeStatusBar', command: 'view.customizeStatusBar' },
   ];
@@ -91,47 +91,5 @@ export function sheetFontItems(checks: MenuChecks): MenuItemDef[] {
     ...SHEET_FONTS.filter(isMonospaceSheetFont).map(item),
     { labelKey: 'menu.view.sheetFont.proportional', heading: true },
     ...SHEET_FONTS.filter((id) => !isMonospaceSheetFont(id)).map(item),
-  ];
-}
-
-/** The four color-theme choices as checkable menu items (View > Theme). */
-export function themeItems(checks: MenuChecks): MenuItemDef[] {
-  const theme2command: Record<ThemeChoice, CommandId> = {
-    system: 'view.theme.system',
-    light: 'view.theme.light',
-    dark: 'view.theme.dark',
-    hybrid: 'view.theme.hybrid',
-  };
-  return THEMES.map((id) => ({
-    labelKey: themeLabelKey(id),
-    command: theme2command[id],
-    checked: () => checks.theme() === id,
-  }));
-}
-
-/** The three UI densities as checkable menu items (View > Density). */
-export function densityItems(checks: MenuChecks): MenuItemDef[] {
-  const density2command: Record<DensityChoice, CommandId> = {
-    compact: 'view.density.compact',
-    standard: 'view.density.standard',
-    comfortable: 'view.density.comfortable',
-  };
-  return DENSITIES.map((id) => ({
-    labelKey: densityLabelKey(id),
-    command: density2command[id],
-    checked: () => checks.density() === id,
-  }));
-}
-
-/**
- * Tab movement (View > Move Tab): reordering the open-file tab strip itself,
- * distinct from worksheet reordering inside a workbook (Sheet > Worksheet).
- */
-export function moveTabItems(): Array<MenuItemDef | 'separator'> {
-  return [
-    { labelKey: 'menu.view.moveTabFirst', command: 'tab.moveFirst' },
-    { labelKey: 'menu.view.moveTabLeft', command: 'tab.moveLeft' },
-    { labelKey: 'menu.view.moveTabRight', command: 'tab.moveRight' },
-    { labelKey: 'menu.view.moveTabLast', command: 'tab.moveLast' },
   ];
 }

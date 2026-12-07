@@ -41,7 +41,7 @@ focus itself.
 the current time, from the device clock, as text like `2026-09-25` and
 `13:45`. While editing (cell editor or formula bar) they go in at the
 caret; with the grid focused they replace the active cell's value as one
-undoable edit (also **Edit > Enter Date or Time**). The time key is matched
+undoable edit (also **Edit > Fill > Today's Date** and **Current Time**). The time key is matched
 by the `:` character, so it is Ctrl+Shift+; on a US layout and Ctrl+: on a
 Japanese one; Ctrl+Shift+; on a Japanese layout produces `+`, which stays
 the browser's zoom-in (`src/app/shortcuts.ts` `dateStampKeyOf`). Both surfaces stay in sync with the active cell and
@@ -107,8 +107,8 @@ text editing F4 does nothing (File > New has no shortcut).
   plain-text tooltip. A brand-new CSV (File > New CSV) has no original
   file to differ from, so nothing is tinted until its first save; from
   then on, edits since the last save are tinted as usual.
-- Right-click a cell for **Revert Cell to Original**; **Edit > Revert All
-  Edits** discards every edit in the document as one undoable step.
+- Right-click a cell for **Revert Cell to Original**; **Edit > Discard Edits >
+  Discard All Edits** discards every edit in the document as one undoable step.
 - The active cell's row is highlighted while a single cell is selected;
   a multi-cell range shows no row highlight, since the range fill already
   shows where the selection is. Whole-row selections stay highlighted.
@@ -118,8 +118,8 @@ text editing F4 does nothing (File > New has no shortcut).
 - The inline-editor / formula-bar usage guidance (Enter commits and moves
   down, Alt+Enter inserts a newline, Esc cancels, `=` starts a formula in
   RSF) is not persistent chrome — it is a **tooltip** on both surfaces plus
-  an equivalent ARIA description announced on focus. **View > Editing Help
-  Tooltips** toggles it (default: enabled); the preference lives only in
+  an equivalent ARIA description announced on focus. **Show tips while
+  editing** in File > Settings… turns it on and off (default: on); the preference lives only in
   `localStorage`, never in a document, and the tooltip never obscures the
   active cell, the caret, autocomplete, or IME composition UI.
 

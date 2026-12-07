@@ -22,7 +22,7 @@ narrowing.
 
 ## Auto-fit on open
 
-With **View > Auto-Fit Columns on Open** on (the default), opening a CSV
+With **Fit columns to their content when a file opens** on in File > Settings… (the default), opening a CSV
 file — or an `.xlsx`/`.json` file imported as a new workbook — fits every
 column to its content. An `.rsf` workbook is never auto-fitted on open: its
 worksheets keep the widths they were saved with (or the default width),
@@ -37,7 +37,7 @@ pointer:
   Shift+Click, or any selection spanning every row — including Select All)
   and the user double-clicks a boundary inside the selection, **all
   selected columns fit**.
-- **Sheet > Auto-Fit Column Width** (also on the context menu) fits every
+- **Insert > Rows & Columns > Auto-Fit Column Width** (also on the context menu) fits every
   column intersecting the current selection.
 - Each column is measured **independently** with its own header and
   values, so columns shrink and grow on their own — a wide column next to a

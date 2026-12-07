@@ -24,7 +24,7 @@ The older Ctrl+Shift+F / Ctrl+Shift+H still work. These keys are always the
 app's, wherever focus is, and take precedence over the browser's own find
 and history keys: the grid is virtualized, so the browser's find cannot see
 rows outside the viewport anyway (see [accessibility.md](accessibility.md)).
-Both commands are also on the Search menu. Escape or the header's × closes
+Both commands are also in Edit > Find and Replace. Escape or the header's × closes
 the panel.
 
 ## Find Next, Find Previous, and Find All
@@ -128,7 +128,7 @@ In workbook scope:
 
 ## Go to Cell
 
-**Search > Go to Cell…** jumps the selection straight to a typed cell
+**Edit > Find and Replace > Go to Cell…** jumps the selection straight to a typed cell
 reference (e.g. `B12`); **Ctrl+G / Cmd+G** opens it from anywhere. See
 [selection-and-navigation.md](selection-and-navigation.md) for its full
 behavior — it is covered there alongside the cell-reference box it shares a

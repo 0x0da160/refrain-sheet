@@ -20,7 +20,7 @@ generated:
 
 ## Theme choices: System, Light, Dark, and Hybrid
 
-**View > Theme** offers four choices — **System default**, **Light**,
+**Theme** in File > Settings… offers four choices — **System default**, **Light**,
 **Dark**, and **Hybrid**:
 
 - **System default** follows the OS/browser `prefers-color-scheme` setting
@@ -113,7 +113,7 @@ properties, used everywhere outside the grid instead of scattered literals
   Tailwind classes read it too, e.g. `gap-(--space-2)`.
 - **Corner radius** — `--radius-sm` (4px: fields, buttons, menu items),
   `--radius-md` (6px: tabs, cards, dialogs), `--radius-xl` (12px).
-- **Bars and controls follow the density** — **View > Density** offers
+- **Bars and controls follow the density** — **Density** in File > Settings… offers
   Compact, Standard (default) and Comfortable (`src/app/density.ts`), stored
   on this device only and applied as `data-density` on the document root.
   The menu bar, document tab row, formula bar, and worksheet strip share one

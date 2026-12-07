@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
-import { t, type LocaleId } from '../../app/i18n';
+import { t, LOCALES, type LocaleId } from '../../app/i18n';
+import { DENSITIES, densityLabelKey, type DensityChoice } from '../../app/density';
+import { THEMES, themeLabelKey, type ThemeChoice } from '../../app/theme';
 import {
   bytesToMiB,
   miBToBytes,
@@ -25,10 +27,12 @@ import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
  */
 export class AppSettingsDialogs {
   /**
-   * Edit local settings: the maximum file-size limit (in MiB), what
-   * Ctrl+Shift+V pastes, whether the toolbar and the pixel pets show, and
-   * the browser- and file-level zoom/wrap (the file level only when the
-   * active tab is an RSF file). Returns the chosen settings, or null when
+   * Edit local settings: the app's language, theme and density and whether
+   * the toolbar and the pixel pets show (first, design system D-54); the
+   * maximum file-size limit (in MiB), fitting columns on open, what
+   * Ctrl+Shift+V pastes, editing tips and growing rows while typing; and the
+   * browser- and file-level zoom/wrap (the file level only when the active
+   * tab is an RSF file). Returns the chosen settings, or null when
    * cancelled. The size is clamped into the supported
    * range before being returned.
    */
@@ -46,7 +50,6 @@ export class AppSettingsDialogs {
             min: String(minMiB),
             max: String(maxMiB),
             step: '1',
-            'data-autofocus': 'true',
             'aria-describedby': 'settings-maxsize-help',
           },
         });
@@ -63,13 +66,14 @@ export class AppSettingsDialogs {
           pasteSelect.append(option);
         }
 
-        const toolbarId = 'settings-show-toolbar';
-        const toolbarCheck = el('input', { attrs: { type: 'checkbox', id: toolbarId } }) as HTMLInputElement;
-        toolbarCheck.checked = current.showToolbar;
-
-        const petsId = 'settings-show-pets';
-        const petsCheck = el('input', { attrs: { type: 'checkbox', id: petsId } }) as HTMLInputElement;
-        petsCheck.checked = current.showPets;
+        const hints = el('input', {
+          attrs: { type: 'checkbox', id: 'settings-edit-hints' },
+        }) as HTMLInputElement;
+        hints.checked = current.editHints;
+        const autoFit = el('input', {
+          attrs: { type: 'checkbox', id: 'settings-auto-fit' },
+        }) as HTMLInputElement;
+        autoFit.checked = current.autoFitOnOpen;
 
         const growId = 'settings-auto-grow';
         const growCheck = el('input', { attrs: { type: 'checkbox', id: growId } }) as HTMLInputElement;
@@ -96,15 +100,16 @@ export class AppSettingsDialogs {
           for (const select of browserFields.selects.values()) select.addEventListener('change', relabel);
         }
 
+        const app = appSection(current);
         const subtitle = (key: string): HTMLElement => el('h4', { className: 'form-subtitle', text: t(key) });
-        const general = formSection(null, [
+        const general = formSection(t('dialog.settings.general'), [
           maxSizeField(input, minMiB, maxMiB),
+          formCheck(autoFit, t('dialog.settings.autoFitOnOpen')),
           labelledField(t('dialog.settings.shiftPaste'), pasteId, [
             pasteSelect,
             helpDetails(t('dialog.settings.shiftPasteNote')),
           ]),
-          formCheck(toolbarCheck, t('dialog.settings.showToolbar')),
-          formCheck(petsCheck, t('dialog.settings.showPets')),
+          formCheck(hints, t('dialog.settings.editHints')),
           formCheck(growCheck, t('dialog.settings.autoGrowCells')),
           helpDetails(t('dialog.settings.autoGrowNote')),
         ]);
@@ -121,6 +126,7 @@ export class AppSettingsDialogs {
           );
         }
         body.append(
+          app.element,
           general,
           display,
           helpDetails(t('dialog.settings.sheetLevelNote'), t('dialog.settings.local')),
@@ -133,10 +139,11 @@ export class AppSettingsDialogs {
             return;
           }
           close({
+            ...app.read(),
             maxFileSize: clampMaxFileSize(miBToBytes(mib)),
             shiftPaste: pasteSelect.value === 'formats' ? 'formats' : 'values',
-            showToolbar: toolbarCheck.checked,
-            showPets: petsCheck.checked,
+            editHints: hints.checked,
+            autoFitOnOpen: autoFit.checked,
             autoGrowCells: growCheck.checked,
             browserDisplay: browserFields.read(),
             fileDisplay: fileFields ? fileFields.read() : null,
@@ -224,6 +231,66 @@ export class AppSettingsDialogs {
 }
 
 /** A field whose control comes with more beside or below it than {@link formField} places. */
+/** A `<select>` of `values`, each shown as `label(value)`, with `current` chosen. */
+function choiceSelect<T extends string>(
+  id: string,
+  values: readonly T[],
+  current: T,
+  label: (value: T) => string,
+): HTMLSelectElement {
+  const select = el('select', { attrs: { id } }) as HTMLSelectElement;
+  for (const value of values) {
+    const option = el('option', { text: label(value), attrs: { value } }) as HTMLOptionElement;
+    option.selected = value === current;
+    select.append(option);
+  }
+  return select;
+}
+
+/** The names each language is shown by: its own, so it can be found in any language. */
+const LANGUAGE_NAMES: Record<LocaleId, string> = { en: 'English', ja: '日本語' };
+
+/**
+ * Settings' first section, how the app looks and speaks: its language,
+ * theme and density, which were in the View menu until the menus were
+ * reorganized (design system D-54), and whether the toolbar and the pets
+ * show.
+ */
+function appSection(current: LocalSettings): {
+  element: HTMLElement;
+  read: () => Pick<LocalSettings, 'locale' | 'theme' | 'density' | 'showToolbar' | 'showPets'>;
+} {
+  const language = choiceSelect('settings-language', LOCALES, current.locale, (id) => LANGUAGE_NAMES[id]);
+  language.dataset.autofocus = 'true';
+  const theme = choiceSelect('settings-theme', THEMES, current.theme, (id) => t(themeLabelKey(id)));
+  const density = choiceSelect('settings-density', DENSITIES, current.density, (id) =>
+    t(densityLabelKey(id)),
+  );
+  const toolbar = el('input', {
+    attrs: { type: 'checkbox', id: 'settings-show-toolbar' },
+  }) as HTMLInputElement;
+  toolbar.checked = current.showToolbar;
+  const pets = el('input', { attrs: { type: 'checkbox', id: 'settings-show-pets' } }) as HTMLInputElement;
+  pets.checked = current.showPets;
+  const element = formSection(t('dialog.settings.app'), [
+    labelledField(t('dialog.settings.language'), language.id, [language]),
+    labelledField(t('dialog.settings.theme'), theme.id, [theme]),
+    labelledField(t('dialog.settings.density'), density.id, [density]),
+    formCheck(toolbar, t('dialog.settings.showToolbar')),
+    formCheck(pets, t('dialog.settings.showPets')),
+  ]);
+  return {
+    element,
+    read: () => ({
+      locale: language.value as LocaleId,
+      theme: theme.value as ThemeChoice,
+      density: density.value as DensityChoice,
+      showToolbar: toolbar.checked,
+      showPets: pets.checked,
+    }),
+  };
+}
+
 function labelledField(label: string, controlId: string, children: Node[]): HTMLElement {
   return el('div', { className: 'form-field' }, [
     el('label', { className: 'form-field-label', text: label, attrs: { for: controlId } }),

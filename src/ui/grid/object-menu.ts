@@ -22,7 +22,9 @@ export function openObjectMenu(core: GridCore, x: number, y: number): void {
   });
   core.pointer.closeContextMenu();
   const align = (how: Arrangement): ContextMenuEntry => item(`object.${how}`, `menu.insert.${how}`);
-  // Grouped the way Insert > Arrange Objects is, so the menu stays short.
+  // The only place these commands are offered (design system D-54: arranging,
+  // deleting and saving an object belong to the object), grouped so the menu
+  // stays short.
   core.contextMenu = ContextMenu.open(
     [
       item('edit.cut', 'menu.edit.cut'),

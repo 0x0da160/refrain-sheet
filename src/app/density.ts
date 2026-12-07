@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * UI density preference (View > Density): compact / standard / comfortable.
+ * UI density preference (File > Settings > Density): compact / standard / comfortable.
  *
  * Like the theme and the spreadsheet font, the choice is an **application-level**
  * display preference stored only in `localStorage` on this device — it never

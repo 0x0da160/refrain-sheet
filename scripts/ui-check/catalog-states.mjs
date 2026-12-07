@@ -218,7 +218,12 @@ export const STATES = [
     group: 'documents',
     title: 'Compact density',
     doc: 'rsf',
-    act: command('view.density.compact'),
+    // Chosen in File > Settings (design system D-54).
+    act: async (app) => {
+      await app.command('app.settings');
+      await app.choose('#settings-density', 'compact', 'Density');
+      await app.click('dialog[open] button.primary', 'Save');
+    },
   },
   { id: 'markdown', group: 'documents', title: 'New Markdown document', doc: 'markdown' },
   {
@@ -284,12 +289,11 @@ export const STATES = [
   },
   menuState('menu.file', 'menu-file', 'File menu'),
   menuState('menu.edit', 'menu-edit', 'Edit menu'),
-  menuState('menu.search', 'menu-search', 'Search menu'),
-  menuState('menu.sheet', 'menu-sheet', 'Sheet menu'),
+  menuState('menu.view', 'menu-view', 'View menu'),
   menuState('menu.insert', 'menu-insert', 'Insert menu'),
   menuState('menu.format', 'menu-format', 'Format menu'),
   menuState('menu.data', 'menu-data', 'Data menu'),
-  menuState('menu.view', 'menu-view', 'View menu'),
+  menuState('menu.sheet', 'menu-sheet', 'Sheet menu'),
   menuState('menu.help', 'menu-help', 'Help menu'),
 
   // Submenus.
@@ -298,20 +302,22 @@ export const STATES = [
     ['submenu-file-export', 'File > Export', 'menu.file', 'menu.file.export'],
     ['submenu-file-document', 'File > This file', 'menu.file', 'menu.file.document'],
     ['submenu-edit-copy-as', 'Edit > Copy as', 'menu.edit', 'menu.edit.copyAs'],
-    ['submenu-sheet-worksheet', 'Sheet > Worksheet', 'menu.sheet', 'menu.sheet.worksheet'],
-    ['submenu-sheet-rows-columns', 'Sheet > Rows and columns', 'menu.sheet', 'menu.sheet.rowsAndColumns'],
-    ['submenu-sheet-filter-sort', 'Sheet > Filter and sort', 'menu.sheet', 'menu.sheet.filterSort'],
+    ['submenu-edit-paste-special', 'Edit > Paste special', 'menu.edit', 'menu.edit.pasteSpecial'],
+    ['submenu-edit-fill', 'Edit > Fill', 'menu.edit', 'menu.edit.fill'],
+    ['submenu-edit-find-replace', 'Edit > Find and replace', 'menu.edit', 'menu.edit.findReplace'],
+    ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
+    ['submenu-view-grid-look', 'View > Grid look', 'menu.view', 'menu.view.gridLook'],
+    ['submenu-view-bars', 'View > Toolbar and status bar', 'menu.view', 'menu.view.bars'],
+    ['submenu-insert-rows-columns', 'Insert > Rows and columns', 'menu.insert', 'menu.sheet.rowsAndColumns'],
     ['submenu-insert-shape', 'Insert > Shape', 'menu.insert', 'menu.insert.shape'],
     ['submenu-format-colors', 'Format > Colour and borders', 'menu.format', 'menu.format.colorAndBorders'],
     ['submenu-format-numbers', 'Format > Numbers', 'menu.format', 'menu.format.numbers'],
-    ['submenu-view-theme', 'View > Theme', 'menu.view', 'menu.view.theme'],
-    ['submenu-view-bars', 'View > Toolbar and status bar', 'menu.view', 'menu.view.bars'],
-    ['submenu-view-grid-look', 'View > Grid look', 'menu.view', 'menu.view.gridLook'],
-    ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
-    ['submenu-view-language', 'View > Language', 'menu.view', 'menu.language'],
+    ['submenu-sheet-new', 'Sheet > New sheet', 'menu.sheet', 'menu.sheet.newSheet'],
+    ['submenu-sheet-move', 'Sheet > Move sheet', 'menu.sheet', 'menu.sheet.moveSheet'],
   ].map(([id, title, ...keys]) => ({ id, group: 'submenus', title, doc: 'rsf', act: submenu(...keys) })),
   // Submenus for one kind of document, opened on that document.
   ...[
+    ['submenu-view-markdown', 'View > Markdown', 'markdown', 'menu.view', 'menu.markdown'],
     ['submenu-format-markdown', 'Format > Markdown', 'markdown', 'menu.format', 'menu.markdown'],
     ['submenu-format-source', 'Format > JSON and YAML', 'json', 'menu.format', 'menu.source'],
   ].map(([id, title, doc, ...keys]) => ({ id, group: 'submenus', title, doc, act: submenu(...keys) })),

@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 /**
  * The docked JSON worksheet view (`JsonSheetView`, #529): the source
- * textarea filling its pane, the preview toggle (mirroring
- * `MarkdownSheetView`), the syntax-highlighted read-only preview, and the
- * explicit, button-triggered Format action.
+ * textarea filling its pane, the syntax-highlighted read-only preview, and
+ * the commands that act on it (Format > JSON and YAML and the data toolbar:
+ * Format Document, Check Syntax, Format When Leaving the Editor, Preview).
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
@@ -83,6 +83,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
 /** An app state with one open workbook tab whose active worksheet is a JSON worksheet. */
 function setup(ui: UiPort = stubUi()): {
   view: JsonSheetView;
+  commands: Commands;
   state: AppState;
   tab: Tab;
   workbook: RsfDocument;
@@ -97,8 +98,9 @@ function setup(ui: UiPort = stubUi()): {
   workbook.setActiveSheetId(data.id);
   const tab = state.addTab('book.rsf', workbook, null);
   const view = new JsonSheetView(state, commands);
+  commands.sourceEditors = { json: view };
   view.refresh();
-  return { view, state, tab, workbook, data, ui };
+  return { view, commands, state, tab, workbook, data, ui };
 }
 
 // The preview render is debounced (120 ms) and then painted on an animation
@@ -120,21 +122,28 @@ describe('JsonSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('never closes the preview from the toolbar button: it is disabled while open and reopens after ×', () => {
+  it('has no tool row of its own: its tools are commands on the toolbar', () => {
     const { view } = setup();
-    const toggle = view.element.querySelector('.markdown-editor-toolbar button') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
+  });
 
-    toggle.click();
+  it('opens and closes the preview with the Preview command, and tells the toolbar when × closes it', async () => {
+    const { view, commands } = setup();
+    const toolsChanged = vi.fn();
+    view.onToolsChange = toolsChanged;
+    expect(view.previewShown()).toBe(true);
+
+    await commands.run('source.preview');
+    expect(view.panelElement.hidden).toBe(true);
+    expect(view.previewShown()).toBe(false);
+
+    await commands.run('source.preview');
     expect(view.panelElement.hidden).toBe(false);
 
     (view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement).click();
     expect(view.panelElement.hidden).toBe(true);
-    expect(toggle.disabled).toBe(false);
-
-    toggle.click();
-    expect(view.panelElement.hidden).toBe(false);
-    expect(toggle.disabled).toBe(true);
+    expect(view.previewShown()).toBe(false);
+    expect(toolsChanged).toHaveBeenCalledTimes(1);
   });
 
   it('renders the preview as syntax-highlighted tokens, reflecting the source', async () => {
@@ -214,59 +223,46 @@ describe('JsonSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('pretty-prints valid JSON in place when Format is clicked, as an undoable edit', () => {
-    const { view, tab } = setup();
+  it('pretty-prints valid JSON in place with Format Document, as an undoable edit', async () => {
+    const { view, commands, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{"a":1,"b":[1,2]}';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const formatBtn = view.element.querySelector('.json-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe(JSON.stringify({ a: 1, b: [1, 2] }, null, 2));
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.jsonText : '').toBe(textarea.value);
   });
 
-  it('leaves invalid JSON untouched and reports the parse error via notify, without touching the document', () => {
+  it('leaves invalid JSON untouched and reports the parse error via notify, without touching the document', async () => {
     const notify = vi.fn();
-    const { view, tab } = setup(stubUi({ notify }));
+    const { view, commands, tab } = setup(stubUi({ notify }));
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{not valid json';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const formatBtn = view.element.querySelector('.json-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('{not valid json');
     expect(notify).toHaveBeenCalledWith(expect.any(String), 'error');
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.jsonText : '').toBe('');
   });
 
-  it('the auto-format-on-commit checkbox is unchecked by default', () => {
-    const { view } = setup();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(checkbox.checked).toBe(false);
-  });
+  it("Format When Leaving the Editor turns the file's setting on and off (off by default)", async () => {
+    const { commands, workbook } = setup();
+    expect(workbook.autoFormatSource).toBe(false);
 
-  it('checking the auto-format-on-commit checkbox turns on autoFormatSource for the file', () => {
-    const { view, workbook } = setup();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change'));
+    await commands.run('source.autoFormat');
     expect(workbook.autoFormatSource).toBe(true);
 
-    checkbox.checked = false;
-    checkbox.dispatchEvent(new Event('change'));
+    await commands.run('source.autoFormat');
     expect(workbook.autoFormatSource).toBe(false);
   });
 
-  it('auto-formats valid JSON on commit (blur) once the checkbox is checked', () => {
-    const { view, tab, workbook } = setup();
-    workbook.setAutoFormatSource(true);
-    view.refresh();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(checkbox.checked).toBe(true);
+  it('auto-formats valid JSON on commit (blur) once the setting is on', async () => {
+    const { view, commands, tab } = setup();
+    await commands.run('source.autoFormat');
 
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{"a":1,"b":[1,2]}';
@@ -277,12 +273,12 @@ describe('JsonSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.jsonText : '').toBe(textarea.value);
   });
 
-  it('keeps numbers exactly as written when it formats', () => {
-    const { view } = setup();
+  it('keeps numbers exactly as written when it formats', async () => {
+    const { view, commands } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{"a":1.0,"b":12345678901234567890}';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    (view.element.querySelector('.json-sheet-format') as HTMLButtonElement).click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('{\n  "a": 1.0,\n  "b": 12345678901234567890\n}');
   });
@@ -306,15 +302,62 @@ describe('JsonSheetView', () => {
     }
   });
 
-  it('is read-only while its worksheet is locked', () => {
-    const { view, state, tab, data } = setup();
+  it('is read-only while its worksheet is locked: Format Document is off, the file setting is not', () => {
+    const { view, commands, state, tab, data } = setup();
     state.setSheetLocked(tab, data.id, true);
     view.refresh();
     expect((view.element.querySelector('textarea') as HTMLTextAreaElement).readOnly).toBe(true);
-    expect((view.element.querySelector('.json-sheet-format') as HTMLButtonElement).disabled).toBe(true);
+    expect(commands.isEnabled('source.format')).toBe(false);
+    expect(commands.disabledReason('source.format')).toMatch(/protected or locked/);
+    expect(commands.isEnabled('source.autoFormat')).toBe(true);
+    expect(commands.isEnabled('source.checkSyntax')).toBe(true);
+    expect(commands.isEnabled('source.preview')).toBe(true);
   });
 
-  it('leaves invalid JSON untouched on commit but still commits it, even with auto-format checked', () => {
+  it('turns off Format Document and the file setting in a protected file, and says why', () => {
+    const { view, commands, state, tab } = setup();
+    state.setReadOnly(tab, true);
+    view.refresh();
+    expect(commands.isEnabled('source.format')).toBe(false);
+    expect(commands.isEnabled('source.autoFormat')).toBe(false);
+    expect(commands.disabledReason('source.autoFormat')).toMatch(/file is protected/);
+    expect(commands.isEnabled('source.checkSyntax')).toBe(true);
+  });
+
+  it('offers none of its commands on a sheet that is not JSON or YAML', () => {
+    const { view, commands, state, tab, workbook } = setup();
+    state.setActiveSheet(tab, workbook.sheets[0].id);
+    view.refresh();
+    for (const id of [
+      'source.format',
+      'source.checkSyntax',
+      'source.autoFormat',
+      'source.preview',
+    ] as const) {
+      expect(commands.isEnabled(id)).toBe(false);
+      expect(commands.disabledReason(id)).toMatch(/JSON and YAML documents/);
+    }
+  });
+
+  it('Check Syntax says so when there is no error, and otherwise puts the caret on it', async () => {
+    const notify = vi.fn();
+    const { view, commands } = setup(stubUi({ notify }));
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = '{"a": 1}';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await commands.run('source.checkSyntax');
+    expect(notify).toHaveBeenCalledWith('No JSON syntax errors', 'info');
+
+    notify.mockClear();
+    textarea.value = '{\n "a": 1\n "b": 2}';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await commands.run('source.checkSyntax');
+    expect(notify).not.toHaveBeenCalled();
+    expect(textarea.selectionStart).toBe(11);
+    expect(view.element.querySelector('.source-problem-bar')?.classList.contains('has-problem')).toBe(true);
+  });
+
+  it('leaves invalid JSON untouched on commit but still commits it, even with auto-format on', () => {
     const notify = vi.fn();
     const { view, tab, workbook } = setup(stubUi({ notify }));
     workbook.setAutoFormatSource(true);
@@ -332,7 +375,7 @@ describe('JsonSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.jsonText : '').toBe('{not valid json');
   });
 
-  it('does not auto-format on commit when the checkbox is off (the default)', () => {
+  it('does not auto-format on commit when the setting is off (the default)', () => {
     const { view, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{"a":1,"b":[1,2]}';

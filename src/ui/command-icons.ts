@@ -100,6 +100,8 @@ import {
   FileInput,
   Link,
   Pilcrow,
+  FileCheck,
+  ListIndentIncrease,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -227,6 +229,8 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'markdown.blockKind': Pilcrow,
   'markdown.link': Link,
   'markdown.table': Table2,
+  'source.format': ListIndentIncrease,
+  'source.checkSyntax': FileCheck,
   'format.presetNumber': Hash,
   'format.presetCurrency': DollarSign,
   'format.presetPercent': Percent,

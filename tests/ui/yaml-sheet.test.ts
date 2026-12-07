@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 /**
  * The docked YAML worksheet view (`YamlSheetView`, #557): the source
- * textarea filling its pane, the preview toggle (mirroring
- * `JsonSheetView`/`MarkdownSheetView`), the syntax-highlighted read-only
- * preview, and the explicit, button-triggered Format action — backed by the
+ * textarea filling its pane, the syntax-highlighted read-only preview, and
+ * the commands that act on it (mirroring `JsonSheetView`: Format Document,
+ * Check Syntax, Format When Leaving the Editor, Preview) — backed by the
  * `yaml` package instead of `JSON.parse`/`JSON.stringify`.
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -84,6 +84,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
 /** An app state with one open workbook tab whose active worksheet is a YAML worksheet. */
 function setup(ui: UiPort = stubUi()): {
   view: YamlSheetView;
+  commands: Commands;
   state: AppState;
   tab: Tab;
   workbook: RsfDocument;
@@ -98,8 +99,9 @@ function setup(ui: UiPort = stubUi()): {
   workbook.setActiveSheetId(data.id);
   const tab = state.addTab('book.rsf', workbook, null);
   const view = new YamlSheetView(state, commands);
+  commands.sourceEditors = { yaml: view };
   view.refresh();
-  return { view, state, tab, workbook, data, ui };
+  return { view, commands, state, tab, workbook, data, ui };
 }
 
 // The preview render is debounced (120 ms) and then painted on an animation
@@ -121,21 +123,18 @@ describe('YamlSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('never closes the preview from the toolbar button: it is disabled while open and reopens after ×', () => {
-    const { view } = setup();
-    const toggle = view.element.querySelector('.markdown-editor-toolbar button') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
+  it('opens and closes the preview with the Preview command; × closes it too', async () => {
+    const { view, commands } = setup();
+    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
 
-    toggle.click();
+    await commands.run('source.preview');
+    expect(view.panelElement.hidden).toBe(true);
+    await commands.run('source.preview');
     expect(view.panelElement.hidden).toBe(false);
 
     (view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement).click();
     expect(view.panelElement.hidden).toBe(true);
-    expect(toggle.disabled).toBe(false);
-
-    toggle.click();
-    expect(view.panelElement.hidden).toBe(false);
-    expect(toggle.disabled).toBe(true);
+    expect(view.previewShown()).toBe(false);
   });
 
   it('renders the preview as syntax-highlighted tokens, reflecting the source', async () => {
@@ -215,75 +214,63 @@ describe('YamlSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('pretty-prints valid YAML in place when Format is clicked, as an undoable edit', () => {
-    const { view, tab } = setup();
+  it('pretty-prints valid YAML in place with Format Document, as an undoable edit', async () => {
+    const { view, commands, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'a: 1\nb: [1, 2]\n';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const formatBtn = view.element.querySelector('.yaml-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('a: 1\nb:\n  - 1\n  - 2\n');
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe(textarea.value);
   });
 
-  it('reformats non-canonical YAML into the canonical style', () => {
-    const { view, tab } = setup();
+  it('reformats non-canonical YAML into the canonical style', async () => {
+    const { view, commands, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = '{a: 1, b: 2}';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const formatBtn = view.element.querySelector('.yaml-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('a: 1\nb: 2\n');
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe(textarea.value);
   });
 
-  it('leaves invalid YAML untouched and reports the parse error via notify, without touching the document', () => {
+  it('leaves invalid YAML untouched and reports the parse error via notify, without touching the document', async () => {
     const notify = vi.fn();
-    const { view, tab } = setup(stubUi({ notify }));
+    const { view, commands, tab } = setup(stubUi({ notify }));
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'a: [1, 2\n';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
-    const formatBtn = view.element.querySelector('.yaml-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('a: [1, 2\n');
     expect(notify).toHaveBeenCalledWith(expect.any(String), 'error');
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe('');
   });
 
-  it('leaves an empty document alone when Format is clicked, rather than writing out a literal "null"', () => {
-    const { view, tab } = setup();
+  it('leaves an empty document alone with Format Document, rather than writing out a literal "null"', async () => {
+    const { view, commands, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.value).toBe('');
 
-    const formatBtn = view.element.querySelector('.yaml-sheet-format') as HTMLButtonElement;
-    formatBtn.click();
+    await commands.run('source.format');
 
     expect(textarea.value).toBe('');
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe('');
   });
 
-  it('the auto-format-on-commit checkbox is unchecked by default', () => {
-    const { view } = setup();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(checkbox.checked).toBe(false);
-  });
+  it("Format When Leaving the Editor turns the file's setting on and off (off by default)", async () => {
+    const { commands, workbook } = setup();
+    expect(workbook.autoFormatSource).toBe(false);
 
-  it('checking the auto-format-on-commit checkbox turns on autoFormatSource for the file', () => {
-    const { view, workbook } = setup();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change'));
+    await commands.run('source.autoFormat');
     expect(workbook.autoFormatSource).toBe(true);
 
-    checkbox.checked = false;
-    checkbox.dispatchEvent(new Event('change'));
+    await commands.run('source.autoFormat');
     expect(workbook.autoFormatSource).toBe(false);
   });
 
@@ -322,24 +309,21 @@ describe('YamlSheetView', () => {
   });
 
   it('is read-only while its worksheet is locked', () => {
-    const { view, state, tab, data } = setup();
+    const { view, commands, state, tab, data } = setup();
     state.setSheetLocked(tab, data.id, true);
     view.refresh();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.readOnly).toBe(true);
-    expect((view.element.querySelector('.yaml-sheet-format') as HTMLButtonElement).disabled).toBe(true);
+    expect(commands.isEnabled('source.format')).toBe(false);
 
     state.setSheetLocked(tab, data.id, false);
     view.refresh();
     expect(textarea.readOnly).toBe(false);
   });
 
-  it('auto-formats valid YAML on commit (blur) once the checkbox is checked', () => {
-    const { view, tab, workbook } = setup();
-    workbook.setAutoFormatSource(true);
-    view.refresh();
-    const checkbox = view.element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(checkbox.checked).toBe(true);
+  it('auto-formats valid YAML on commit (blur) once the setting is on', async () => {
+    const { view, commands, tab } = setup();
+    await commands.run('source.autoFormat');
 
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'a: 1\nb: [1, 2]\n';
@@ -350,7 +334,7 @@ describe('YamlSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe(textarea.value);
   });
 
-  it('leaves invalid YAML untouched on commit but still commits it, even with auto-format checked', () => {
+  it('leaves invalid YAML untouched on commit but still commits it, even with auto-format on', () => {
     const notify = vi.fn();
     const { view, tab, workbook } = setup(stubUi({ notify }));
     workbook.setAutoFormatSource(true);
@@ -366,7 +350,7 @@ describe('YamlSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe('a: [1, 2\n');
   });
 
-  it('never writes a literal "null" for an empty document on commit, even with auto-format checked', () => {
+  it('never writes a literal "null" for an empty document on commit, even with auto-format on', () => {
     const { view, tab, workbook } = setup();
     workbook.setAutoFormatSource(true);
     view.refresh();
@@ -380,7 +364,7 @@ describe('YamlSheetView', () => {
     expect(tab.doc.kind === 'rsf' ? tab.doc.activeSheet.yamlText : '').toBe('  ');
   });
 
-  it('does not auto-format on commit when the checkbox is off (the default)', () => {
+  it('does not auto-format on commit when the setting is off (the default)', () => {
     const { view, tab } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'a: 1\nb: [1, 2]\n';
@@ -406,6 +390,23 @@ describe('YamlSheetView', () => {
     textarea.dispatchEvent(new Event('blur'));
     expect(bar.classList.contains('has-problem')).toBe(true);
     expect(bar.textContent).toContain('Line 2, column 1');
+  });
+
+  it('Check Syntax says so when there is no error, and otherwise puts the caret on it', async () => {
+    const notify = vi.fn();
+    const { view, commands } = setup(stubUi({ notify }));
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = 'a: 1\n';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await commands.run('source.checkSyntax');
+    expect(notify).toHaveBeenCalledWith('No YAML syntax errors', 'info');
+
+    notify.mockClear();
+    textarea.value = 'a: 1\na: 2';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await commands.run('source.checkSyntax');
+    expect(notify).not.toHaveBeenCalled();
+    expect(textarea.selectionStart).toBe(5);
   });
 
   it('re-checks shortly after typing without waiting for the preview', async () => {

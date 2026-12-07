@@ -19,10 +19,6 @@
   display: none;
 }
 
-.yaml-sheet-view .markdown-editor-toolbar {
-  flex: none;
-}
-
 .yaml-sheet-view .markdown-editor-panes {
   flex: 1;
   min-height: 0;

@@ -13,6 +13,7 @@ import { INSERT_COMMANDS } from './insert';
 import { MARKDOWN_COMMANDS } from './markdown';
 import { SEARCH_COMMANDS } from './search';
 import { SHEET_COMMANDS } from './sheet';
+import { SOURCE_COMMANDS } from './source';
 import type { CommandSpec } from './types';
 import { VIEW_COMMANDS } from './view';
 import { WORKSHEET_COMMANDS } from './worksheet';
@@ -25,6 +26,7 @@ const CATALOG = {
   ...INSERT_COMMANDS,
   ...FORMAT_COMMANDS,
   ...MARKDOWN_COMMANDS,
+  ...SOURCE_COMMANDS,
   ...DATA_COMMANDS,
   ...WORKSHEET_COMMANDS,
   ...VIEW_COMMANDS,

@@ -103,6 +103,11 @@ export interface MenuChecks {
   } | null;
   /** The Markdown display theme (Format > Markdown > Display Theme). */
   markdownTheme?: () => MarkdownTheme;
+  /**
+   * The active JSON or YAML sheet's settings (Format > JSON and YAML's check
+   * marks), or null when neither is active.
+   */
+  source?: () => { autoFormat: boolean; preview: boolean } | null;
   /** Whether the active tab is read-only protected (see `Tab.readOnly`). */
   protectedDoc: () => boolean;
   /** Whether the active worksheet is locked (see `Worksheet.locked`). */

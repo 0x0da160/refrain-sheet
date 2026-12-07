@@ -30,7 +30,16 @@ export function setMinimalEditionForTests(on: boolean): void {
 }
 
 /** Whole command groups the minimal edition leaves out. */
-const LEFT_OUT_GROUPS = ['data.', 'drive.', 'format.', 'insert.', 'markdown.', 'object.', 'worksheet.'];
+const LEFT_OUT_GROUPS = [
+  'data.',
+  'drive.',
+  'format.',
+  'insert.',
+  'markdown.',
+  'object.',
+  'source.',
+  'worksheet.',
+];
 
 /** Single commands the minimal edition leaves out: each needs a workbook or is not about a CSV. */
 const LEFT_OUT = new Set<CommandId>([

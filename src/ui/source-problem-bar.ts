@@ -95,8 +95,8 @@ export class SourceProblemBar {
     this.text.title = this.text.textContent;
   }
 
-  /** Put the caret on the error and bring it into view. */
-  private revealProblem(): void {
+  /** Put the caret on the error and bring it into view (Go to Error, and Check Syntax). */
+  revealProblem(): void {
     if (!this.problem) {
       return;
     }

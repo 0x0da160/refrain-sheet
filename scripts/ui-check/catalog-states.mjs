@@ -249,6 +249,16 @@ export const STATES = [
     },
   },
   { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json' },
+  {
+    id: 'json-syntax-error',
+    group: 'documents',
+    title: 'JSON: Check Syntax finds an error',
+    doc: 'json',
+    act: async (app) => {
+      await app.page.locator('#json-sheet-source').fill('{\n  "region": "North",\n  "units" 12\n}\n');
+      await app.toolbar('source.checkSyntax');
+    },
+  },
   { id: 'yaml', group: 'documents', title: 'New YAML document', doc: 'yaml' },
   { id: 'text', group: 'documents', title: 'New text document', doc: 'text' },
   {
@@ -300,6 +310,11 @@ export const STATES = [
     ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
     ['submenu-view-language', 'View > Language', 'menu.view', 'menu.language'],
   ].map(([id, title, ...keys]) => ({ id, group: 'submenus', title, doc: 'rsf', act: submenu(...keys) })),
+  // Submenus for one kind of document, opened on that document.
+  ...[
+    ['submenu-format-markdown', 'Format > Markdown', 'markdown', 'menu.format', 'menu.markdown'],
+    ['submenu-format-source', 'Format > JSON and YAML', 'json', 'menu.format', 'menu.source'],
+  ].map(([id, title, doc, ...keys]) => ({ id, group: 'submenus', title, doc, act: submenu(...keys) })),
 
   // Context menus.
   {

@@ -145,7 +145,7 @@ export const STATES = [
   {
     id: 'csv-unlock-prompt',
     group: 'documents',
-    title: 'Typing into a protected CSV',
+    title: 'Typing into a protected CSV: the banner asks to start editing',
     doc: 'csv',
     act: async (app) => {
       await app.select(2, 1);

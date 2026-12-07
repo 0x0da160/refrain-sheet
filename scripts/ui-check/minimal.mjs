@@ -54,8 +54,8 @@ async function drop(page, name, text) {
 
 /**
  * Add `suffix` to a cell's value (F2, End, type, Enter). An opened file
- * starts protected, so the first edit asks to unlock it; unlocking then
- * applies that edit.
+ * starts protected, so the first Enter makes the protection banner ask to
+ * start editing; a second Enter starts editing and commits the text.
  */
 async function appendTo(page, row, col, suffix) {
   await page.click(`.vgrid-rows .vcell[data-row="${row}"][data-col="${col}"]`);
@@ -63,10 +63,9 @@ async function appendTo(page, row, col, suffix) {
   await page.keyboard.press('End');
   await page.keyboard.type(suffix);
   await page.keyboard.press('Enter');
-  const button = page.getByRole('button', { name: /^(Unlock|ロックを解除)$/ });
   try {
-    await button.waitFor({ timeout: 1_000 });
-    await button.click();
+    await page.locator('.protection-banner-attention').waitFor({ timeout: 1_000 });
+    await page.keyboard.press('Enter');
   } catch {
     // Not protected: the edit went through.
   }

@@ -27,21 +27,26 @@ export function isGridSurface(tab: Tab): boolean {
 export type ProtectedScope = 'book' | 'sheet';
 
 /**
- * Shows a blocking warning dialog explaining that `tab` (or its active
- * worksheet, for `scope: 'sheet'`) is protected/locked, and offers to
- * unlock it. Resolves true when the user unlocked it, so the caller can go
- * on with the edit that was blocked instead of making the user repeat it
- * (`AppState.warnBlocked` passes a retry for that; `ensureRsf` continues).
- * `sheetId` names the locked worksheet for `scope: 'sheet'` (default: the
- * active one), so the sheet that refused the edit is the one unlocked.
+ * Tells the person that `tab` is protected (`scope: 'book'`) or that its
+ * worksheet is locked (`scope: 'sheet'`), and offers the way in. Resolves
+ * true when they took it, so the caller can go on with the edit that was
+ * blocked instead of making them repeat it (`AppState.warnBlocked` passes a
+ * retry for that; `ensureRsf` continues).
+ *
+ * A protected file is a safety default every opened file starts with, so it
+ * never interrupts with a modal: the protection banner above the table asks
+ * to start editing (`NotifyPort.requestEditing`, design system D-57). A
+ * locked worksheet was locked on purpose, so it asks in a dialog offering to
+ * unlock it. `sheetId` names the locked worksheet for `scope: 'sheet'`
+ * (default: the active one), so the sheet that refused the edit is the one
+ * unlocked.
  *
  * Two callers: `AppState`'s own `refuseReadOnlyWrite`/`refuseLockedSheetWrite`
  * guards (wired through `AppState.warnBlocked`, since `AppState` holds no
- * `UiPort` of its own — this is what turns *every* blocked entry point,
- * including the Markdown/JSON worksheet textareas, into a warning dialog
- * instead of a passive toast) and `FileIoCommands.ensureRsf`'s own
- * protected-document guard, which already has direct `UiPort`/`AppState`
- * access and calls this the same way.
+ * `UiPort` of its own — this is what covers *every* blocked entry point,
+ * including the Markdown/JSON worksheet textareas) and the commands that
+ * guard a protected file themselves (`FileIoCommands.ensureRsf`,
+ * `reopenAs`), which already have direct `UiPort`/`AppState` access.
  */
 export async function warnProtectedAndOfferUnlock(
   ui: NotifyPort,
@@ -50,28 +55,29 @@ export async function warnProtectedAndOfferUnlock(
   scope: ProtectedScope,
   sheetId?: string,
 ): Promise<boolean> {
+  if (scope === 'book') {
+    if (!(await ui.requestEditing(tab))) {
+      return false;
+    }
+    state.setReadOnly(tab, false);
+    return true;
+  }
   const doc = tab.doc;
-  const lockedId = isWorkbook(doc) ? (sheetId ?? doc.activeSheetId) : '';
-  const sheetName = isWorkbook(doc) ? (doc.sheetById(lockedId)?.name ?? doc.activeSheet.name) : '';
-  const title = scope === 'book' ? t('dialog.warnProtected.bookTitle') : t('dialog.warnProtected.sheetTitle');
-  const message =
-    scope === 'book'
-      ? t('dialog.warnProtected.bookMessage', { name: tab.name })
-      : t('dialog.warnProtected.sheetMessage', { name: sheetName });
+  if (!isWorkbook(doc)) {
+    return false;
+  }
+  const lockedId = sheetId ?? doc.activeSheetId;
+  const sheetName = doc.sheetById(lockedId)?.name ?? doc.activeSheet.name;
   const unlock = await ui.confirm(
-    title,
-    message,
+    t('dialog.warnProtected.sheetTitle'),
+    t('dialog.warnProtected.sheetMessage', { name: sheetName }),
     t('dialog.warnProtected.unlock'),
     t('dialog.warnProtected.cancel'),
   );
   if (!unlock) {
     return false;
   }
-  if (scope === 'book') {
-    state.setReadOnly(tab, false);
-  } else if (isWorkbook(doc)) {
-    state.setSheetLocked(tab, lockedId, false);
-  }
+  state.setSheetLocked(tab, lockedId, false);
   return true;
 }
 

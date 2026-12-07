@@ -364,6 +364,11 @@ export type NumberFormatDialogResult = { action: 'apply'; format: NumberFormat }
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
 export interface NotifyPort {
   confirm(title: string, message: string, okLabel: string, cancelLabel: string): Promise<boolean>;
+  /**
+   * Ask in the protection banner, not a dialog, to start editing the protected `tab` (design system
+   * D-57). False on Esc, any other key or press, or another document; the caller turns protection off.
+   */
+  requestEditing(tab: Tab): Promise<boolean>;
   showMessage(title: string, message: string): Promise<void>;
   notify(text: string, kind: 'info' | 'warn' | 'error'): void;
   /**

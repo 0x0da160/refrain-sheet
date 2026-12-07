@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Protection banner (src/ui/protection-banner.ts) ---------- */
+
+/* Above the table while the file is protected (design system D-57): the
+   design system's information banner, a pale fill with a stripe on the
+   leading edge, stretched across the content as a bar. It stays calm until
+   an edit is refused; then it takes the warning colours, Start Editing
+   becomes the primary button, and the hint says what Enter and Esc do. */
+.protection-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--bar-h);
+  padding: var(--space-0-5) var(--space-2);
+  color: var(--fg-default);
+  background: var(--info-subtle);
+  border-bottom: 1px solid var(--border-default);
+  border-inline-start: var(--stroke-thick) solid var(--info);
+}
+
+/* `display: flex` above would otherwise beat the UA `[hidden]` rule. */
+.protection-banner[hidden] {
+  display: none;
+}
+
+.protection-banner-attention {
+  background: var(--warning-subtle);
+  border-inline-start-color: var(--warning);
+}
+
+.protection-banner-icon {
+  flex: none;
+}
+
+.protection-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  line-height: var(--leading-body);
+}
+
+.protection-banner-title {
+  font-weight: 600;
+}
+
+.protection-banner-hint:empty {
+  display: none;
+}
+
+.protection-banner-start {
+  flex: none;
+  gap: var(--space-1);
+}
+
+/* On a phone the colours and the primary button carry the request, and the
+   on-screen keyboard has no Esc: the hint about the keys would take three
+   lines of the table, so it is left to screen readers there. The button's
+   pencil goes too, so the title fits on one line beside it. */
+@media (max-width: 43.75em) {
+  .protection-banner-start-icon {
+    display: none;
+  }
+
+  .protection-banner-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .protection-banner {
+    border-inline-start-color: CanvasText;
+  }
+
+  .protection-banner-attention {
+    border-inline-start-color: Highlight;
+  }
+}

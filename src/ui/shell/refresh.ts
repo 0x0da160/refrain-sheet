@@ -37,6 +37,7 @@ export function subscribeSurfaces(
     s.refreshSourceSheetViews();
     s.grid.refresh();
     s.formulaBar.refresh(selectionChanged);
+    s.protectionBanner.render();
     s.statusBar.render();
     s.commentsPanel.render();
     s.validationCheckPanel.render();

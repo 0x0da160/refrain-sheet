@@ -64,6 +64,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),

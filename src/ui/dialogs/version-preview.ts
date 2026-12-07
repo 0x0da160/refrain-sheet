@@ -60,6 +60,7 @@ function noOpUiPort(): UiPort {
     confirmExportXlsx: async () => false,
     confirmExportJson: async () => false,
     confirm: async () => false,
+    requestEditing: async () => false,
     showMessage: async () => undefined,
     notify: () => {},
     openFindBar: () => {},
@@ -118,7 +119,7 @@ function openDecodeFailedDialog(title: string): void {
  * this snapshot's decoded bytes, marked `readOnly` from creation so every
  * edit path is refused centrally by `AppState` itself, with `noOpUiPort`
  * above suppressing what would otherwise be a "this book is protected"
- * warning dialog (see Commit 8 / `warnProtectedAndOfferUnlock`) on every
+ * prompt to start editing (see `warnProtectedAndOfferUnlock`) on every
  * attempt. `Restore` (in the version-history panel, which this opens over
  * rather than replaces) is completely unaffected — this
  * view never touches it.

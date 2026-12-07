@@ -53,13 +53,17 @@ const columnOnScreen = (app, col) =>
       .map(([, text]) => text),
   );
 
-/** Opens the sample CSV, edits D4, unlocks when asked, and saves. */
+/**
+ * Opens the sample CSV, edits D4, starts editing when the protection banner
+ * asks (Enter a second time), and saves.
+ */
 async function openEditSave(app) {
   await app.chooseFile(() => app.command('file.open'), CSV_FILE);
   await app.select(3, 3);
   await app.type('15');
   await app.press('Enter');
-  await app.click(app.page.getByRole('button', { name: /^(Unlock|ロックを解除)$/ }), 'unlock');
+  await app.page.locator('.protection-banner-attention').waitFor({ timeout: 5_000 });
+  await app.press('Enter');
   await app.toolbar('file.save');
 }
 

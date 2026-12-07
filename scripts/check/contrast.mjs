@@ -133,8 +133,9 @@ const THEMES = [
  *    bars and the welcome screen.
  *  - link on bg-raised: links in dialogs.
  *  - fg-default / warning-text on warning-subtle: the warning banner in
- *    dialogs and the diff panel, the warning toast, and the diff panel's
- *    "modified" badge.
+ *    dialogs and the diff panel, the warning toast, the diff panel's
+ *    "modified" badge, and the protection banner asking to start editing.
+ *  - fg-default on info-subtle: the protection banner above the table.
  *  - success-text on success-subtle, danger-text on danger-subtle: the diff
  *    panel's "added" and "deleted" badges.
  *  - danger-text on bg-raised / bg-surface: error text in dialogs and bars.
@@ -158,6 +159,7 @@ const PAIRS = [
   ['accent-text', 'bg-surface', 4.5],
   ['link', 'bg-raised', 4.5],
   ['fg-default', 'warning-subtle', 4.5],
+  ['fg-default', 'info-subtle', 4.5],
   ['warning-text', 'warning-subtle', 4.5],
   ['danger-text', 'bg-raised', 4.5],
   ['danger-text', 'bg-surface', 4.5],

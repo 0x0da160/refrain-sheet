@@ -188,6 +188,7 @@ const noopUi: UiPort = {
   promptGoToCell: async () => null,
   promptRowHeight: async () => null,
   confirm: async () => true,
+  requestEditing: async () => true,
   showMessage: async () => undefined,
   notify: () => undefined,
   openFindBar: () => undefined,

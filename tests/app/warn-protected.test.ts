@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * `warnProtectedAndOfferUnlock` (src/app/commands/shared.ts): the shared
- * blocking-warning-dialog primitive behind both `AppState.warnBlocked`
- * (wired in main.ts to cover every mutation entry point, including the
- * Markdown/JSON worksheet textareas — see #541) and
- * `FileIoCommands.ensureRsf`'s own protected-tab guard (covered in
- * commands.test.ts). This file exercises it directly, including the
- * worksheet-lock scope that ensureRsf never reaches.
+ * offer behind both `AppState.warnBlocked` (wired in the app shell to cover
+ * every mutation entry point, including the Markdown/JSON worksheet
+ * textareas — see #541) and the commands that guard a protected file
+ * themselves (`FileIoCommands.ensureRsf`, covered in commands.test.ts). A
+ * protected book asks through the protection banner, never a dialog
+ * (design system D-57); a locked worksheet asks in a dialog. This file
+ * exercises both scopes directly.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
@@ -20,29 +21,27 @@ function stubConfirm(result: boolean) {
 }
 
 describe('warnProtectedAndOfferUnlock', () => {
-  it('warns about a protected book and unlocks it when confirmed', async () => {
+  it('asks the banner to start editing a protected book, never a dialog, and unprotects it', async () => {
     const state = new AppState();
     const tab = state.addTab('a.csv', doc('a\n'), null, true);
     const confirm = stubConfirm(true);
+    const requestEditing = vi.fn(async () => true);
 
-    expect(await warnProtectedAndOfferUnlock({ confirm } as never, state, tab, 'book')).toBe(true);
-
-    expect(confirm).toHaveBeenCalledWith(
-      t('dialog.warnProtected.bookTitle'),
-      t('dialog.warnProtected.bookMessage', { name: 'a.csv' }),
-      t('dialog.warnProtected.unlock'),
-      t('dialog.warnProtected.cancel'),
+    expect(await warnProtectedAndOfferUnlock({ confirm, requestEditing } as never, state, tab, 'book')).toBe(
+      true,
     );
+
+    expect(requestEditing).toHaveBeenCalledWith(tab);
+    expect(confirm).not.toHaveBeenCalled();
     expect(tab.readOnly).toBe(false);
   });
 
-  it('leaves a protected book untouched when the warning is declined', async () => {
+  it('leaves a protected book untouched when the person keeps it protected', async () => {
     const state = new AppState();
     const tab = state.addTab('a.csv', doc('a\n'), null, true);
+    const requestEditing = vi.fn(async () => false);
 
-    expect(
-      await warnProtectedAndOfferUnlock({ confirm: stubConfirm(false) } as never, state, tab, 'book'),
-    ).toBe(false);
+    expect(await warnProtectedAndOfferUnlock({ requestEditing } as never, state, tab, 'book')).toBe(false);
 
     expect(tab.readOnly).toBe(true);
   });

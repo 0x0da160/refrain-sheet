@@ -128,7 +128,7 @@ describe('PivotDialogs.showPivot', () => {
 
     buttonNamed(panel, 'Update This Sheet')!.click();
     expect(status.textContent).toBe(
-      'The pivot table could not be updated. The sheet may be locked, or the file may be read-only.',
+      'The pivot table could not be updated. The sheet may be locked, or the file may be protected.',
     );
     expect(status.getAttribute('role')).toBe('alert');
     await close(panel, promise);

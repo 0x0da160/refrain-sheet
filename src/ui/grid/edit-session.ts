@@ -389,21 +389,30 @@ export class EditSession {
   /** Enter / Tab commit (and move), Escape cancels — for either cell editor field. */
   private editorNavigationKey(event: KeyboardEvent): void {
     const tab = this.core.state.activeTab;
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' || event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();
-      this.commitEditor();
+      const enter = event.key === 'Enter';
       // Ctrl+Enter (Cmd+Enter) commits and stays on the cell.
-      if (tab && !event.ctrlKey && !event.metaKey) {
-        this.core.navigation.moveSelection(tab, event.shiftKey ? -1 : 1, 0, false, 'enter');
+      const stay = enter && (event.ctrlKey || event.metaKey);
+      const step = event.shiftKey ? -1 : 1;
+      const move = (): void => {
+        if (tab && !stay) {
+          this.core.navigation.moveSelection(
+            tab,
+            enter ? step : 0,
+            enter ? 0 : step,
+            false,
+            enter ? 'enter' : 'tab',
+          );
+        }
+      };
+      if (tab?.readOnly && this.core.state.warnBlocked) {
+        this.askToStartEditing(tab, move);
+        return;
       }
-    } else if (event.key === 'Tab') {
-      event.preventDefault();
-      event.stopPropagation();
       this.commitEditor();
-      if (tab) {
-        this.core.navigation.moveSelection(tab, 0, event.shiftKey ? -1 : 1, false, 'tab');
-      }
+      move();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -411,6 +420,37 @@ export class EditSession {
       this.closeEditor(false);
       this.focusGrid();
     }
+  }
+
+  /**
+   * Enter or Tab in a cell of a protected file (design system D-57): the
+   * typed text stays in the editor and the protection banner asks to start
+   * editing. Starting (Enter again, or the banner's button) turns
+   * protection off and commits what was typed, then moves as the first key
+   * would have; Esc discards it and the file stays protected. The text is
+   * taken now because turning protection off closes the editor; any other
+   * key or press drops the request first (`ProtectionBanner`), so it is
+   * still the text the person sees when they start.
+   */
+  private askToStartEditing(tab: Tab, move: () => void): void {
+    const editor = this.core.editor;
+    if (!editor) {
+      return;
+    }
+    const runs = editor.rich?.runs();
+    const { row, col } = editor;
+    const value = editor.input.value;
+    const doc = tab.doc;
+    this.core.state.warnBlocked?.(tab, 'book', () => {
+      if (this.core.state.activeTab !== tab || tab.doc !== doc) {
+        return;
+      }
+      if (this.core.editor) {
+        this.closeEditor(false);
+      }
+      void this.core.commands.commitCellEdit(tab, row, col, value, runs);
+      move();
+    });
   }
 
   /** Handle an input event on the sink (both navigating and editing modes). */

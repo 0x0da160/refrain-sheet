@@ -31,7 +31,7 @@
 // mistaken for a clean screen.
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global document, getComputedStyle, innerHeight, innerWidth, navigator, NodeFilter, requestAnimationFrame, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
+/* global document, getComputedStyle, innerHeight, innerWidth, MutationObserver, navigator, setTimeout, clearTimeout, NodeFilter, requestAnimationFrame, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -58,6 +58,8 @@ const TIME_ZONE = 'Asia/Tokyo';
 const NATIVE_NAMES = new Set(['English', '日本語']);
 /** Prints a line of the run's progress or result. */
 const say = (line) => process.stdout.write(`${line}\n`);
+/** At most this many changed pixels count as rendering noise when comparing runs. */
+const NOISE_PIXELS = 4;
 const PROBLEM_KINDS = ['console-error', 'page-overflow', 'off-screen', 'clipped', 'raw-key', 'untranslated'];
 
 let options;
@@ -250,6 +252,16 @@ async function press(locator) {
   }
 }
 
+/**
+ * Scrolls the target into view and lets the scrolling stop before it is
+ * clicked: a menu or popover closes when the page under it scrolls, so a
+ * click that scrolls first can open it and close it again.
+ */
+async function steady(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  await settle(locator.page());
+}
+
 function createDriver(page, size) {
   const target = (t) => (typeof t === 'string' ? page.locator(t).first() : t);
   const menuItem = (id) => page.locator(`.menu-item[data-command="${id}"]`);
@@ -321,16 +333,19 @@ function createDriver(page, size) {
       if (r1 !== r0 || c1 !== c0) await app.cell(r1, c1).click({ modifiers: ['Shift'] });
     },
     async click(t) {
+      await steady(target(t));
       await target(t).click();
       await settle(page);
     },
     async rightClick(t) {
+      await steady(target(t));
       await target(t).click({ button: 'right' });
       await settle(page);
     },
     async toolbar(id) {
       const button = page.locator(`.app-toolbar-button[data-command="${id}"]`);
       if (!(await button.isVisible())) throw new Error(`the toolbar shows no ${id} button here`);
+      await steady(button);
       await button.click();
       await settle(page);
     },
@@ -343,6 +358,34 @@ function createDriver(page, size) {
     },
   };
   return app;
+}
+
+/**
+ * Runs in the page: resolves once the document has gone 200 ms without a
+ * change (at most 3 s), so a grid that paints its cells late is captured
+ * painted. Under load that can take longer than the fixed settle above.
+ */
+function quietDom() {
+  return new Promise((done) => {
+    let timer;
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, 200);
+    });
+    const finish = () => {
+      observer.disconnect();
+      clearTimeout(limit);
+      done();
+    };
+    const limit = setTimeout(finish, 3_000);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    timer = setTimeout(finish, 200);
+  });
 }
 
 /** Opens the document a state starts from. */
@@ -363,8 +406,19 @@ async function openDoc(app, doc) {
   }
   if (doc === 'rsf') {
     await app.command('file.new');
-    await app.cell(0, 0).click();
-    await app.paste(SAMPLE_ROWS.map((row) => row.join('\t')).join('\n'));
+    // Paste the rows, and paste again if they did not arrive (the grid may not have had focus yet).
+    for (let attempt = 0; ; attempt++) {
+      await app.cell(0, 0).click();
+      await app.paste(SAMPLE_ROWS.map((row) => row.join('\t')).join('\n'));
+      const arrived = await app
+        .cell(1, 0)
+        .filter({ hasText: SAMPLE_ROWS[1][0] })
+        .waitFor({ timeout: 2_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (arrived) break;
+      if (attempt === 2) throw new Error('the sample rows never arrived in the grid');
+    }
     await app.select(1, 2, 6, 4);
     return;
   }
@@ -433,6 +487,7 @@ async function capture(browser, item, texts) {
       throw error;
     }
     await settle(page, 250);
+    await page.evaluate(quietDom);
     problems.push(...(await page.evaluate(inspectPage, texts[locale])));
     await page.screenshot({ path: join(runDir, `${name}.png`), animations: 'disabled', caret: 'hide' });
     return { name, state: state.id, size, locale, look, ms: Date.now() - started, problems };
@@ -634,7 +689,8 @@ async function compareRuns(beforeLabel) {
     const b = readFileSync(join(runDir, `${name}.png`));
     if (a.equals(b)) continue;
     const result = await page.evaluate(diffImages, [a.toString('base64'), b.toString('base64')]);
-    if (result.changed === 0) continue;
+    // A few pixels are antialiasing noise (a selection handle's edge), not a change anyone sees.
+    if (result.changed >= 0 && result.changed <= NOISE_PIXELS) continue;
     if (result.image) writeFileSync(join(diffDir, `${name}.png`), Buffer.from(result.image, 'base64'));
     const total = b.readUInt32BE(16) * b.readUInt32BE(20);
     changed.push({ name, changed: result.changed, share: result.changed / total, detail: result.detail });

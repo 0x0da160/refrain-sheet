@@ -31,13 +31,14 @@
 // mistaken for a clean screen.
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global document, getComputedStyle, innerHeight, innerWidth, navigator, NodeFilter, requestAnimationFrame, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
+/* global document, getComputedStyle, innerHeight, innerWidth, MutationObserver, setTimeout, clearTimeout, NodeFilter, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { createDriver, press, settle } from './app-driver.mjs';
 import {
   expandMatrix,
   LOCALES,
@@ -58,6 +59,8 @@ const TIME_ZONE = 'Asia/Tokyo';
 const NATIVE_NAMES = new Set(['English', '日本語']);
 /** Prints a line of the run's progress or result. */
 const say = (line) => process.stdout.write(`${line}\n`);
+/** At most this many changed pixels count as rendering noise when comparing runs. */
+const NOISE_PIXELS = 4;
 const PROBLEM_KINDS = ['console-error', 'page-overflow', 'off-screen', 'clipped', 'raw-key', 'untranslated'];
 
 let options;
@@ -223,126 +226,34 @@ function inspectPage({ keys, foreign }) {
 }
 
 // ---------------------------------------------------------------------------
-// The app driver the states use (see catalog-states.mjs).
-
-/** Where each command was found in the menus, shared by every page of the run. */
-const commandPaths = new Map();
-
-async function settle(page, ms = 150) {
-  await page.evaluate(() =>
-    document.fonts.ready.then(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    ),
-  );
-  await page.waitForTimeout(ms);
-}
+// Reaching a state (the driver is ./app-driver.mjs).
 
 /**
- * Clicks like a person; when something covers the target (on the phone a
- * submenu can sit over its neighbours), sends the click to it directly so the
- * catalog still reaches the state. What the screen looks like is then captured as is.
+ * Runs in the page: resolves once the document has gone 200 ms without a
+ * change (at most 3 s), so a grid that paints its cells late is captured
+ * painted. Under load that can take longer than the fixed settle above.
  */
-async function press(locator) {
-  try {
-    await locator.click({ timeout: 2_000 });
-  } catch {
-    await locator.dispatchEvent('click');
-  }
-}
-
-function createDriver(page, size) {
-  const target = (t) => (typeof t === 'string' ? page.locator(t).first() : t);
-  const menuItem = (id) => page.locator(`.menu-item[data-command="${id}"]`);
-  const submenuItem = (key) => page.locator(`.menu-item[data-submenu="${key}"]`).last();
-  const submenuKeys = () =>
-    page.locator('.menu-item[data-submenu]').evaluateAll((els) => els.map((el) => el.dataset.submenu));
-
-  const app = {
-    page,
-    size,
-    async showMenuRow() {
-      const toggle = page.locator('.menu-bar-toggle');
-      if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await press(toggle);
-      }
-    },
-    async closeMenus() {
-      const open = page.locator('.menu-row [data-menu][aria-expanded="true"]');
-      if ((await open.count()) > 0) await press(open.first());
-    },
-    async openMenu(key) {
-      await app.showMenuRow();
-      const button = page.locator(`.menu-row [data-menu="${key}"]`);
-      if ((await button.getAttribute('aria-expanded')) !== 'true') await press(button);
-    },
-    async openSubmenu(menuKey, ...keys) {
-      await app.openMenu(menuKey);
-      for (const key of keys) await press(submenuItem(key));
-    },
-    /** Finds a command in the menus (at most two submenus deep) and remembers the way. */
-    async locate(id) {
-      const known = commandPaths.get(id);
-      if (known) {
-        await app.closeMenus();
-        await app.openSubmenu(...known);
-        if ((await menuItem(id).count()) > 0) return;
-      }
-      await app.closeMenus();
-      await app.showMenuRow();
-      const menus = await page
-        .locator('.menu-row [data-menu]')
-        .evaluateAll((els) => els.map((el) => el.dataset.menu));
-      for (const key of menus) {
-        await app.openMenu(key);
-        if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key]);
-        const first = await submenuKeys();
-        for (const k1 of first) {
-          await submenuItem(k1).dispatchEvent('click');
-          if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key, k1]);
-          for (const k2 of (await submenuKeys()).filter((k) => !first.includes(k))) {
-            await submenuItem(k2).dispatchEvent('click');
-            if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key, k1, k2]);
-          }
-        }
-        await app.closeMenus();
-      }
-      throw new Error(`no menu item runs ${id}`);
-    },
-    async command(id) {
-      await app.locate(id);
-      const item = menuItem(id).last();
-      if (await item.isDisabled()) throw new Error(`the menu item ${id} is disabled here`);
-      await press(item);
-      await settle(page);
-    },
-    cell: (row, col) => page.locator(`.vgrid-rows .vcell[data-row="${row}"][data-col="${col}"]`).first(),
-    async select(r0, c0, r1 = r0, c1 = c0) {
-      await app.cell(r0, c0).click();
-      if (r1 !== r0 || c1 !== c0) await app.cell(r1, c1).click({ modifiers: ['Shift'] });
-    },
-    async click(t) {
-      await target(t).click();
-      await settle(page);
-    },
-    async rightClick(t) {
-      await target(t).click({ button: 'right' });
-      await settle(page);
-    },
-    async toolbar(id) {
-      const button = page.locator(`.app-toolbar-button[data-command="${id}"]`);
-      if (!(await button.isVisible())) throw new Error(`the toolbar shows no ${id} button here`);
-      await button.click();
-      await settle(page);
-    },
-    press: (keys) => page.keyboard.press(keys),
-    type: (text) => page.keyboard.type(text),
-    async paste(text) {
-      await page.evaluate((t) => navigator.clipboard.writeText(t), text);
-      await page.keyboard.press('Control+V');
-      await settle(page);
-    },
-  };
-  return app;
+function quietDom() {
+  return new Promise((done) => {
+    let timer;
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(finish, 200);
+    });
+    const finish = () => {
+      observer.disconnect();
+      clearTimeout(limit);
+      done();
+    };
+    const limit = setTimeout(finish, 3_000);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    timer = setTimeout(finish, 200);
+  });
 }
 
 /** Opens the document a state starts from. */
@@ -363,8 +274,19 @@ async function openDoc(app, doc) {
   }
   if (doc === 'rsf') {
     await app.command('file.new');
-    await app.cell(0, 0).click();
-    await app.paste(SAMPLE_ROWS.map((row) => row.join('\t')).join('\n'));
+    // Paste the rows, and paste again if they did not arrive (the grid may not have had focus yet).
+    for (let attempt = 0; ; attempt++) {
+      await app.cell(0, 0).click();
+      await app.paste(SAMPLE_ROWS.map((row) => row.join('\t')).join('\n'));
+      const arrived = await app
+        .cell(1, 0)
+        .filter({ hasText: SAMPLE_ROWS[1][0] })
+        .waitFor({ timeout: 2_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (arrived) break;
+      if (attempt === 2) throw new Error('the sample rows never arrived in the grid');
+    }
     await app.select(1, 2, 6, 4);
     return;
   }
@@ -433,6 +355,7 @@ async function capture(browser, item, texts) {
       throw error;
     }
     await settle(page, 250);
+    await page.evaluate(quietDom);
     problems.push(...(await page.evaluate(inspectPage, texts[locale])));
     await page.screenshot({ path: join(runDir, `${name}.png`), animations: 'disabled', caret: 'hide' });
     return { name, state: state.id, size, locale, look, ms: Date.now() - started, problems };
@@ -634,7 +557,8 @@ async function compareRuns(beforeLabel) {
     const b = readFileSync(join(runDir, `${name}.png`));
     if (a.equals(b)) continue;
     const result = await page.evaluate(diffImages, [a.toString('base64'), b.toString('base64')]);
-    if (result.changed === 0) continue;
+    // A few pixels are antialiasing noise (a selection handle's edge), not a change anyone sees.
+    if (result.changed >= 0 && result.changed <= NOISE_PIXELS) continue;
     if (result.image) writeFileSync(join(diffDir, `${name}.png`), Buffer.from(result.image, 'base64'));
     const total = b.readUInt32BE(16) * b.readUInt32BE(20);
     changed.push({ name, changed: result.changed, share: result.changed / total, detail: result.detail });

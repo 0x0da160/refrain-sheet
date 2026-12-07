@@ -1,0 +1,119 @@
+---
+type: ui-concept
+title: Task measurements
+description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps and the menus and panels opened on the way, the keystroke-level model behind the time estimate, and the values before the overhaul (2026-12). Time-sensitive — measure again before relying on the numbers.
+sources:
+  - resource: ../../scripts/ui-check/tasks.mjs
+  - resource: ../../scripts/ui-check/tasks-list.mjs
+  - resource: ../../scripts/ui-check/tasks-model.mjs
+  - resource: ../../scripts/ui-check/app-driver.mjs
+  - resource: ../../tests/tooling/ui-tasks.test.ts
+status: stable
+stale_after: 2027-06-07T00:00:00Z
+generated:
+  by: claude-code
+  at: 2026-12-07T04:00:00Z
+---
+
+# Task measurements
+
+The UI plan judges each phase by whether everyday work got easier, not by
+impressions. `npm run ui:tasks` performs twelve representative tasks in the
+built app and reports, for each one, how many steps a person takes, how many
+menus and panels they open on the way, about how long a practised person
+needs, and how fast the app answers each step. Its companion, the screen
+catalog (`npm run ui:catalog`, see the `verify-ui` skill), covers how the
+screens look; this page covers how the work goes.
+
+## The tasks
+
+Each task is done the way a person finds it today: through the menus, the
+toolbar, the context menus and the panels, typing only data and the keys that
+commit it (Enter, Tab, Escape). Shortcuts are left out on purpose. A
+practised user who knows them is fast already; the plan measures for the
+person who does not. Every task ends with a check that reads the result back
+from the screen or from the saved file. A fast wrong path never counts.
+
+| Task                     | What it does                                                    | Check                                       |
+| ------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
+| `open-edit-save`         | File > Open, pick a CSV, change one cell, unlock, save          | the saved bytes equal the original but one  |
+| `sort-descending`        | turn on the header filter buttons, sort a column descending     | the column reads largest first              |
+| `filter-by-value`        | header filter buttons, keep only one value, apply               | only that value is left                     |
+| `sum-row`                | type `=SUM(E2:E7)` under a column                               | the total                                   |
+| `long-formula`           | type a 36-character `IF` formula, then select it again          | the result and the formula bar              |
+| `color-and-borders`      | fill colour and all borders from the toolbar                    | the fill                                    |
+| `thousands-separator`    | Format > Numbers > Number                                       | `1,440.00`                                  |
+| `conditional-format`     | Format > Conditional formatting, "greater than 999", apply      | exactly the cells of 1,000 or more coloured |
+| `chart-with-title`       | Insert > Chart, then type a title in the panel                  | the chart shows the title                   |
+| `markdown-heading-table` | File > New > Markdown, Markdown mode, type a heading and table  | the visual page shows both                  |
+| `print-one-page`         | File > Print, then Print                                        | the browser was asked to print              |
+| `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button | as `open-edit-save`                         |
+
+When the UI changes, the task's `run` in `scripts/ui-check/tasks-list.mjs` is
+rewritten to the new shortest way a person finds, never to a path the UI does
+not show. That is how a phase's effect shows up in the numbers.
+
+## What is measured
+
+- **Steps**: clicks (a `<select>` counts two, open and choose; picking a file
+  in the system picker counts one), key presses (a chord counts one), and
+  typed characters.
+- **Surfaces**: the menus, context menus, panels, dialogs and popovers that
+  appeared, each counted once by its title. The plan's measure of searching
+  is "at most one per task".
+- **Estimate**: the keystroke-level model of Card, Moran and Newell. K 0.28 s
+  a key (an average typist), P 1.1 s to point, B 0.1 s a button press or
+  release, H 0.4 s to move a hand between keyboard and mouse, and M 1.35 s to
+  decide before each action, except the Enter or Tab that ends what was just
+  typed. On the phone, taps count as pointing and no hand moves. The model
+  describes a practised person who makes no mistakes, so it is a floor: use it
+  to compare two runs, not as a promise to users.
+- **Response**: for each click or key, the time from the input to the second
+  frame after it. It includes Playwright's own overhead, so about 40 ms is
+  the floor. Typed strings are left out, since the automation types them as a
+  whole.
+
+The app opens from disk with the File System Access pickers removed, so Open
+uses its file input and Save a download; `window.print` is replaced by a
+counter. The run writes `ui-tasks/<label>.json` (untracked) and prints a
+table; `--compare <label>` adds the change from an earlier run.
+
+## Values before the overhaul
+
+Measured on 2026-12-07 at `main` 70ae1dd (v0.9.46) plus the menu attributes
+the catalog added, in Japanese, at 1400×900 (the phone task at 390×844), in
+headless Chromium on a 4-core Linux container. Steps and surfaces were the
+same in every run; response times varied by about 30 ms between runs.
+
+| Task                     | Steps | Clicks / keys / typed | Surfaces | Estimate (s) | Slowest step (ms) |
+| ------------------------ | ----: | --------------------- | -------: | -----------: | ----------------: |
+| `open-edit-save`         |     9 | 6 / 1 / 2             |        2 |         18.9 |               123 |
+| `sort-descending`        |     5 | 5 / 0 / 0             |        3 |         13.3 |               109 |
+| `filter-by-value`        |     7 | 7 / 0 / 0             |        3 |         18.6 |               154 |
+| `sum-row`                |    13 | 1 / 1 / 11            |        0 |          7.8 |                57 |
+| `long-formula`           |    39 | 2 / 1 / 36            |        0 |         17.8 |                62 |
+| `color-and-borders`      |     6 | 6 / 0 / 0             |        2 |         16.2 |                84 |
+| `thousands-separator`    |     5 | 5 / 0 / 0             |        2 |         13.5 |               109 |
+| `conditional-format`     |     9 | 6 / 0 / 3             |        2 |         19.2 |               105 |
+| `chart-with-title`       |    11 | 5 / 1 / 5             |        2 |         17.0 |               146 |
+| `markdown-heading-table` |    59 | 6 / 0 / 53            |        3 |         32.9 |               122 |
+| `print-one-page`         |     3 | 3 / 0 / 0             |        2 |          8.0 |               137 |
+| `phone-edit-save`        |    10 | 7 / 1 / 2             |        2 |         20.7 |               123 |
+
+What the numbers show, for the phases that follow:
+
+- Opening a file and typing into it costs a dialog and a click (the
+  protection prompt) before the first edit counts.
+- Sorting and filtering by value each start with three menu clicks to turn the
+  header filter buttons on, and open three surfaces, above the plan's target
+  of one.
+- Conditional formatting has no "at least" rule, so "1,000 or more" has to be
+  typed as "greater than 999".
+- Number formats, conditional formatting and charts are reached only through
+  the menus: none is on the default toolbar.
+- A Markdown table can be written only as Markdown text; the visual mode has
+  no table.
+- Print gives no page count before printing, so "fits on one page" cannot be
+  confirmed in the app; the check stops at "the browser was asked to print".
+- Every step answers within the plan's 200 ms. Opening a panel (chart, print)
+  is the slowest, at 140 to 150 ms.

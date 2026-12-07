@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: MIT
+// The twelve representative tasks of the UI plan, each done the way a person
+// finds it today: through the menus, the toolbar, the context menus and the
+// panels, typing only data and the keys that commit it (Enter, Tab, Escape).
+// Shortcuts are left out on purpose: a person who does not know them is the
+// one the plan measures for. ./tasks.mjs counts the steps of `run`, times
+// them, and runs `check` to prove the task really got done.
+//
+// When the UI changes, rewrite `run` to the new shortest way a person finds,
+// never to a path the UI does not show. `setup` (not counted) only prepares
+// the document; `check` reads the result from the screen or the saved file.
+
+/* The evaluate() callbacks below run in the browser, not in Node. */
+/* global getComputedStyle, window */
+
+import { SAMPLE_CSV } from './catalog-states.mjs';
+
+/** A small price list whose subtotals straddle 1,000 (for the conditional format task). */
+export const TASK_ROWS = [
+  ['Item', 'Category', 'Price', 'Qty', 'Subtotal'],
+  ['りんご', 'Fruit', '120', '12', '=C2*D2'],
+  ['みかん', 'Fruit', '80', '10', '=C3*D3'],
+  ['キャベツ', 'Vegetable', '198', '5', '=C4*D4'],
+  ['にんじん', 'Vegetable', '60', '20', '=C5*D5'],
+  ['牛乳', 'Dairy', '230', '4', '=C6*D6'],
+  ['チーズ', 'Dairy', '480', '3', '=C7*D7'],
+];
+const SUBTOTALS = [1440, 800, 990, 1200, 920, 1440];
+/** The sample CSV's amounts (column F), largest first. */
+const AMOUNTS_DESC = SAMPLE_CSV.split('\r\n')
+  .slice(1)
+  .map((line) => Number(line.split(',')[5]))
+  .sort((a, b) => b - a);
+
+const CSV_FILE = { name: 'sales.csv', mimeType: 'text/csv', buffer: Buffer.from(SAMPLE_CSV) };
+/** The sample CSV with row 4's units (D4) changed to 15: what a faithful save writes. */
+const EDITED_CSV = SAMPLE_CSV.split('\r\n')
+  .map((line, i) => (i === 3 ? line.split(',').with(3, '15').join(',') : line))
+  .join('\r\n');
+
+/** The text of a cell as shown. */
+const shown = async (app, row, col) => ((await app.cell(row, col).textContent()) ?? '').trim();
+
+/**
+ * The texts of a column's data cells as they appear from top to bottom (a
+ * sort or a filter changes the order on screen, not the rows' numbers).
+ */
+const columnOnScreen = (app, col) =>
+  app.page.locator(`.vgrid-rows .vcell[data-col="${col}"]:not([data-row="0"])`).evaluateAll((cells) =>
+    cells
+      .map((cell) => [cell.getBoundingClientRect().top, (cell.textContent ?? '').trim()])
+      .sort((a, b) => a[0] - b[0])
+      .map(([, text]) => text),
+  );
+
+/** Opens the sample CSV, edits D4, unlocks when asked, and saves. */
+async function openEditSave(app) {
+  await app.chooseFile(() => app.command('file.open'), CSV_FILE);
+  await app.select(3, 3);
+  await app.type('15');
+  await app.press('Enter');
+  await app.click(app.page.getByRole('button', { name: /^(Unlock|ロックを解除)$/ }), 'unlock');
+  await app.toolbar('file.save');
+}
+
+async function checkSaved(app, ctx) {
+  const saved = await ctx.download();
+  if (saved === null) return 'no file was saved';
+  return saved === EDITED_CSV ? null : 'the saved file differs from the original beyond the edited cell';
+}
+
+/** Turns on the header filter buttons (Sheet > Filter and sort > Header filter). */
+const headerFilterOn = (app) => app.command('sheet.headerFilter');
+
+export const TASKS = [
+  {
+    id: 'open-edit-save',
+    title: 'Open a CSV, fix one cell and save it in the same format',
+    doc: 'home',
+    run: openEditSave,
+    check: checkSaved,
+  },
+  {
+    id: 'sort-descending',
+    title: 'Sort a column in descending order',
+    doc: 'csv',
+    async run(app) {
+      await headerFilterOn(app);
+      await app.click(app.page.locator('.header-filter-button').nth(5), 'filter button of amount');
+      await app.click(app.page.locator('.column-menu-sort').last(), 'descending');
+    },
+    async check(app) {
+      const values = (await columnOnScreen(app, 5)).slice(0, 5).map(Number);
+      const top = AMOUNTS_DESC.slice(0, 5);
+      return values.every((v, i) => v === top[i]) ? null : `amount shows ${values.join(', ')} at the top`;
+    },
+  },
+  {
+    id: 'filter-by-value',
+    title: 'Filter rows by a value',
+    doc: 'csv',
+    async run(app) {
+      await headerFilterOn(app);
+      await app.click(app.page.locator('.header-filter-button').nth(1), 'filter button of region');
+      await app.click(app.page.locator('.column-menu-all'), 'all values');
+      await app.click(app.page.locator('.column-menu-value', { hasText: /^East$/ }), 'East');
+      await app.click(
+        app.page.locator('.column-menu .primary, [class*="column-menu"] button.primary').first(),
+        'apply',
+      );
+    },
+    async check(app) {
+      const regions = (await columnOnScreen(app, 1)).filter(Boolean);
+      const ok = regions.length > 0 && regions.every((r) => r === 'East');
+      return ok ? null : `region shows ${regions.slice(0, 8).join(', ')}`;
+    },
+  },
+  {
+    id: 'sum-row',
+    title: 'Add a total row with SUM',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(7, 4);
+      await app.type('=SUM(E2:E7)');
+      await app.press('Enter');
+    },
+    async check(app) {
+      const total = await shown(app, 7, 4);
+      return total === String(SUBTOTALS.reduce((a, b) => a + b)) ? null : `the total shows "${total}"`;
+    },
+  },
+  {
+    id: 'long-formula',
+    title: 'Type a long formula and check it',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(1, 5);
+      await app.type('=IF(E2>=1000,ROUND(E2*1.1,0),E2-100)');
+      await app.press('Enter');
+      await app.select(1, 5);
+    },
+    async check(app) {
+      const value = await shown(app, 1, 5);
+      const bar = await app.page.locator('.formula-bar textarea').first().inputValue();
+      if (value !== '1584') return `the cell shows "${value}"`;
+      return bar.startsWith('=IF(') ? null : `the formula bar shows "${bar}"`;
+    },
+  },
+  {
+    id: 'color-and-borders',
+    title: 'Give a range a fill colour and borders',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(0, 0, 6, 4);
+      await app.toolbar('format.backgroundColor');
+      await app.click(app.page.locator('.color-picker-swatches .color-swatch').nth(12), 'a colour');
+      await app.toolbar('format.borders');
+      await app.click('#format-borders-preset-all', 'all borders');
+    },
+    async check(app) {
+      const fill = await app.cell(3, 2).evaluate((el) => getComputedStyle(el).backgroundColor);
+      return /rgba?\(255, 255, 255|transparent|rgba\(0, 0, 0, 0\)/.test(fill) ? `the fill is ${fill}` : null;
+    },
+  },
+  {
+    id: 'thousands-separator',
+    title: 'Show numbers with a thousands separator',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(1, 4, 6, 4);
+      await app.command('format.presetNumber');
+    },
+    async check(app) {
+      const value = await shown(app, 1, 4);
+      return value.startsWith('1,440') ? null : `the subtotal shows "${value}"`;
+    },
+  },
+  {
+    id: 'conditional-format',
+    title: 'Colour subtotals of 1,000 or more red',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(1, 4, 6, 4);
+      await app.command('format.conditionalFormatting');
+      // The rule offers "greater than" but not "at least": 1,000 or more is "greater than 999".
+      await app.click('#cf-value1', 'value');
+      await app.type('999');
+      await app.click(app.page.locator('.side-panel button.primary').last(), 'apply rule');
+    },
+    async check(app) {
+      const colors = [];
+      for (let row = 1; row <= 6; row++) {
+        colors.push(await app.cell(row, 4).evaluate((el) => getComputedStyle(el).backgroundColor));
+      }
+      const marked = colors.map((c, i) => [c !== colors[1], SUBTOTALS[i] >= 1000]);
+      // Row 2 (800) stays plain; every 1,000-or-more row differs from it.
+      return marked.every(([differs, big]) => differs === big) ? null : `fills: ${colors.join(', ')}`;
+    },
+  },
+  {
+    id: 'chart-with-title',
+    title: 'Make a chart and give it a title',
+    doc: 'rsf',
+    async run(app) {
+      await app.select(0, 0, 6, 4);
+      await app.command('insert.chart');
+      await app.click(app.page.getByLabel(/^(Title|タイトル)$/), 'title');
+      await app.type('Sales');
+      await app.press('Enter');
+    },
+    async check(app) {
+      const titles = await app.page.locator('.sheet-object svg text').allTextContents();
+      return titles.includes('Sales') ? null : 'the chart shows no title "Sales"';
+    },
+  },
+  {
+    id: 'markdown-heading-table',
+    title: 'Write a heading and a table in Markdown',
+    doc: 'home',
+    async run(app) {
+      await app.command('file.newMarkdown');
+      await app.click(app.page.locator('.markdown-mode-button').first(), 'Markdown mode');
+      await app.click('#markdown-sheet-source', 'the text');
+      await app.type('# Report\n\n| Item | Qty |\n| --- | --- |\n| Apple | 12 |');
+      await app.click(app.page.locator('.markdown-mode-button').last(), 'visual mode');
+    },
+    async check(app) {
+      const pane = app.page.locator('.markdown-visual-pane');
+      const heading = await pane.locator('h1').count();
+      const table = await pane.locator('table').count();
+      return heading === 1 && table === 1
+        ? null
+        : `the page shows ${heading} heading(s) and ${table} table(s)`;
+    },
+  },
+  {
+    id: 'print-one-page',
+    title: 'Print on one page',
+    doc: 'rsf',
+    async run(app) {
+      await app.command('file.print');
+      await app.click(app.page.locator('.side-panel button.primary').last(), 'print');
+    },
+    async check(app) {
+      const printed = await app.page.evaluate(() => window.__uiTasksPrinted ?? 0);
+      // The page count is not shown before printing, so "one page" cannot be confirmed in the app.
+      return printed > 0 ? null : 'the browser was never asked to print';
+    },
+  },
+  {
+    id: 'phone-edit-save',
+    title: 'On a phone, fix one cell and save',
+    doc: 'home',
+    size: 'phone',
+    run: openEditSave,
+    check: checkSaved,
+  },
+];

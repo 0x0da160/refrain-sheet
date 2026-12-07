@@ -127,6 +127,7 @@ npm run check:dist      # assert dist/ is self-contained (embedded WASM, no netw
 npm run check:knowledge # OKF frontmatter validation for knowledge/
 npm run ui:check        # load dist/ in headless Chromium, fail on render/console errors
 npm run ui:catalog      # capture every screen at 4 sizes, 2 languages, 3 looks; check and compare runs
+npm run ui:tasks        # measure the steps and time of 12 representative tasks in the built app
 npm run audit:ci        # production-dependency vulnerability gate
 npm run release -- patch   # one-command release (see "Cutting a release")
 ```

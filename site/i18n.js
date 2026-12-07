@@ -301,10 +301,29 @@ export const I18N = {
     'privacy.drive.googleLink': 'Google プライバシーポリシー',
     'privacy.app.h2': 'CSVエディタ本体の通信',
     'privacy.app.p':
-      'Googleドライブ連携を使わない限り、CSVを開く・編集する・保存するといった操作は、いかなるネットワーク通信も発生させません。ファイルはすべてブラウザの中だけで処理され、外部に送信されることはありません。',
+      'Googleドライブ連携を使わない限り、CSVを開く・編集する・保存するといった操作は、いかなるネットワーク通信も発生させません。ファイルはすべてブラウザの中だけで処理され、外部に送信されることはありません。ホスト版アプリのAIアシスタントがAIモデルを取得するときの通信は、次の節で説明します。',
+    'privacy.ai.h2': 'ホスト版アプリのAIアシスタント',
+    'privacy.ai.p1':
+      'ホスト版アプリのAIアシスタントは、AIモデルをお使いのブラウザの中で動かします。入力した質問や開いているシートの内容は、外部に送信されません。ダウンロードして使う配布版には、AIアシスタントは含まれません。',
+    'privacy.ai.p2':
+      'AIモデルは、AIアシスタントの［AIモデルをダウンロード］を押したときだけ、Hugging Face（huggingface.co とその配信用サーバー）から取得します。ページやAIアシスタントを開いただけでは、Hugging Faceとは通信しません。この通信で送るのはモデルのファイルを受け取るための要求だけで、シートの内容や質問は含まれません。ただし、一般的なWebの通信と同じく、IPアドレスやブラウザの種類などの情報はHugging Faceに届きます。',
+    'privacy.ai.p3':
+      '取得したAIモデルは、次回からダウンロードし直さずに使えるよう、お使いのブラウザの中に保存されます。保存したモデルが消されないよう、ブラウザに保存の継続を求めますが、空き容量が少ないときなどには、ブラウザが削除することがあります。AIアシスタントの［AIモデルを削除］を押すか、ブラウザの設定でこのサイトのデータを削除すると、モデルは削除されます。',
+    'privacy.ai.hfLink': 'Hugging Face プライバシーポリシー',
     'privacy.storage.h2': 'Cookieとローカルストレージ',
     'privacy.storage.p':
       '紹介ページの同意設定（Analyticsに同意したかどうか）と、ライト・ダークを選んだときのテーマの設定は、お使いのブラウザのlocalStorageに保存されます。ブラウザの設定からいつでも削除できます。',
+    'privacy.storage.app':
+      'ホスト版アプリは、次の情報をお使いのブラウザの中（localStorage、IndexedDB、Cache Storageなど）に保存します。いずれもこのブラウザの中にだけ保存され、開発者に送られることはありません。編集するファイルにも書き込まれません。',
+    'privacy.storage.li1':
+      '言語、テーマ、表示、ツールバー、ステータスバー、印刷などの設定と、最近使った色や操作',
+    'privacy.storage.li2':
+      '［最近使ったファイル…］の一覧：ファイル名、開いた日時、ファイルを開き直すための参照（対応するブラウザのみ）。Googleドライブのファイルは、ファイル名とファイルIDです。ファイルの中身は保存しません。',
+    'privacy.storage.li3': 'SQLクエリの実行履歴と、保存したクエリ',
+    'privacy.storage.li4': 'オフラインでも開けるようにするための、アプリ自身のファイル',
+    'privacy.storage.li5': 'ダウンロードしたAIモデル（前の節を参照）',
+    'privacy.storage.clear':
+      '最近使ったファイルの一覧は［ファイル］メニューの［最近使ったファイル…］から、クエリ履歴は［SQLクエリ］の画面から、AIモデルは［AIモデルを削除］から消去できます。ブラウザの設定でこのサイトのデータを削除すると、これらはすべて消えます。',
     'privacy.changes.h2': '本ポリシーの変更',
     'privacy.changes.p':
       '機能の追加や法令の変更に応じて、本ポリシーを更新することがあります。重要な変更がある場合は、このページの内容を更新してお知らせします。',
@@ -329,7 +348,7 @@ export const I18N = {
       '本サービスに対して、法令に違反する行為、本サービスや関連インフラへ過度な負荷をかける行為、脆弱性を悪用する行為、その他本サービスの通常の提供を妨げる行為を行わないでください。',
     'terms.third.h2': '第三者サービス',
     'terms.third.p':
-      '本サービスは、紹介ページでのGoogle Analytics（同意時のみ）、ホスト版アプリでのGoogleドライブ連携など、第三者のサービスを利用する場合があります。これらの利用には、各サービス提供者自身の利用規約・プライバシーポリシーが別途適用されます。',
+      '本サービスは、紹介ページでのGoogle Analytics（同意時のみ）、ホスト版アプリでのGoogleドライブ連携、ホスト版アプリのAIアシスタントがモデルの取得に使うHugging Face（ダウンロードボタンを押したときのみ）など、第三者のサービスを利用する場合があります。これらの利用には、各サービス提供者自身の利用規約・プライバシーポリシーが別途適用されます。',
     'terms.changes.h2': '規約の変更',
     'terms.changes.p':
       '本規約は、機能の追加や法令の変更に応じて、予告なく変更されることがあります。変更後も本サービスの利用を継続した場合、変更後の規約に同意したものとみなします。',
@@ -637,10 +656,29 @@ export const I18N = {
     'privacy.drive.googleLink': 'Google Privacy Policy',
     'privacy.app.h2': 'The CSV editor itself',
     'privacy.app.p':
-      'Unless you use the Google Drive integration, opening, editing, and saving a CSV makes no network requests at all. Files are processed entirely inside your browser and are never sent anywhere.',
+      "Unless you use the Google Drive integration, opening, editing, and saving a CSV makes no network requests at all. Files are processed entirely inside your browser and are never sent anywhere. The connection the hosted app's AI assistant makes to download its AI model is described in the next section.",
+    'privacy.ai.h2': 'The AI assistant in the hosted app',
+    'privacy.ai.p1':
+      "The hosted app's AI assistant runs its AI model inside your browser. The questions you type and the contents of the open sheet are never sent anywhere. The downloadable build does not include the AI assistant.",
+    'privacy.ai.p2':
+      'The AI model is downloaded from Hugging Face (huggingface.co and its download servers) only when you press "Download AI Model" in the AI assistant. Opening the page or the AI assistant does not contact Hugging Face. The download only requests the model\'s files; it carries no sheet content and none of your questions. As with any web request, Hugging Face receives information such as your IP address and browser type.',
+    'privacy.ai.p3':
+      'The downloaded AI model is kept in your browser, so the assistant can start next time without downloading it again. The app asks the browser to keep it, but the browser may still remove it, for example when storage runs low. The model is removed when you press "Delete AI Model" in the AI assistant, or when you delete this site\'s data in your browser\'s settings.',
+    'privacy.ai.hfLink': 'Hugging Face Privacy Policy',
     'privacy.storage.h2': 'Cookies and local storage',
     'privacy.storage.p':
       "Your analytics consent choice on the introduction page, and the theme if you pick Light or Dark, are stored in your browser's localStorage. You can delete them at any time from your browser's settings.",
+    'privacy.storage.app':
+      'The hosted app keeps the following in your browser (localStorage, IndexedDB, Cache Storage, and similar storage). All of it stays in this browser and is never sent to the developer. None of it is written into the files you edit.',
+    'privacy.storage.li1':
+      'Settings such as language, theme, display, toolbar, status bar, and printing, and the colors and actions you used recently',
+    'privacy.storage.li2':
+      'The "Open Recent…" list: file names, when each was opened, and a reference the browser uses to reopen the file (in browsers that support it). For Google Drive files, the file name and its Drive file ID. File contents are never stored.',
+    'privacy.storage.li3': 'Your SQL query history and saved queries',
+    'privacy.storage.li4': "The app's own files, so it can open offline",
+    'privacy.storage.li5': 'A downloaded AI model (see the previous section)',
+    'privacy.storage.clear':
+      'You can clear the recent files list from File > Open Recent…, the query history in the SQL Query dialog, and the AI model with "Delete AI Model". Deleting this site\'s data in your browser\'s settings removes all of it.',
     'privacy.changes.h2': 'Changes to this policy',
     'privacy.changes.p':
       'This policy may be updated as features change or as required by law. Material changes will be reflected on this page.',
@@ -665,7 +703,7 @@ export const I18N = {
       "Do not use the Service to violate any law, to place undue load on the Service or its infrastructure, to exploit a vulnerability, or to otherwise interfere with the Service's normal operation.",
     'terms.third.h2': 'Third-party services',
     'terms.third.p':
-      "The Service may use third-party services, such as Google Analytics on the introduction page (only with consent) and the Google Drive integration in the hosted app. Use of those services is separately governed by each provider's own terms and privacy policy.",
+      "The Service may use third-party services, such as Google Analytics on the introduction page (only with consent), the Google Drive integration in the hosted app, and Hugging Face, from which the hosted app's AI assistant downloads its AI model (only when you press the download button). Use of those services is separately governed by each provider's own terms and privacy policy.",
     'terms.changes.h2': 'Changes to these Terms',
     'terms.changes.p':
       'These Terms may change without notice as features change or as required by law. Continuing to use the Service after a change means you accept the revised Terms.',

@@ -347,6 +347,7 @@ export class RichCellEditor {
       field.style[key] = this.host.input.style[key];
     }
     field.classList.toggle('grown', this.host.input.classList.contains('grown'));
+    field.classList.toggle('nowrap', this.host.input.classList.contains('nowrap'));
   }
 
   /** Rebuild the formatted field from the text and formats. */

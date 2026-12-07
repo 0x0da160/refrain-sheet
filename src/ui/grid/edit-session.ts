@@ -25,6 +25,9 @@ import { ValidationPicker } from '../validation-picker';
 import { RichCellEditor } from '../rich-cell-editor';
 import type { GridCore } from './core';
 
+/** Pixels kept free after the longest line of a widened editor, so the caret never sits on its border. */
+const EDITOR_CARET_ROOM = 8;
+
 export class EditSession {
   /** The pending {@link positionSink} frame, if one is requested. */
   private sinkFrame: number | null = null;
@@ -39,15 +42,24 @@ export class EditSession {
   }
 
   /**
-   * Tell the listener what the open editor holds now. Reading the value never
-   * disturbs an IME composition, so this also runs while one is in progress:
-   * the formula bar then shows the composing text too.
+   * After any change to the open editor's text: widen the editor if a line no
+   * longer fits (see {@link editorWidth}), and tell the listener what it holds
+   * now. Reading the value never disturbs an IME composition, so the listener
+   * hears about composing text too (the formula bar shows it), while the
+   * layout waits for the composition to end like the row growth does.
    */
-  private publishText(): void {
+  private editorTextChanged(): void {
     const editor = this.core.editor;
-    if (editor) {
-      this.textListener?.(editor.input.value);
+    if (!editor) {
+      return;
     }
+    if (!this.core.composing) {
+      const cell = this.core.pointer.cellAt(editor.row, editor.col);
+      if (cell) {
+        this.placeSinkOverCell(cell);
+      }
+    }
+    this.textListener?.(editor.input.value);
   }
 
   /** Attach the sink's IME and editing listeners (see `createSink`, `replaceSink`). */
@@ -68,7 +80,7 @@ export class EditSession {
         this.core.editor.autocomplete.update();
         this.core.editor.updateRefs();
         this.updateEditGrowth();
-        this.publishText();
+        this.editorTextChanged();
       } else {
         // A composition that never had a target cell leaves no stray text.
         this.core.sink.value = '';
@@ -204,6 +216,9 @@ export class EditSession {
     }
     const input = this.core.sink;
     input.classList.add('cell-editor');
+    // Wrap Long Cell Text off: a long line widens the editor instead of
+    // wrapping inside the cell box (see `editorWidth`).
+    input.classList.toggle('nowrap', !this.core.state.wrapCells);
     input.setAttribute('aria-label', t('formulaBar.label'));
     // Editing-help tooltip (preference-controlled): a native title for the
     // mouse plus an ARIA description for keyboard/screen-reader users.
@@ -235,7 +250,7 @@ export class EditSession {
       () => autocomplete.hide(),
       () => {
         updateRefs();
-        this.publishText();
+        this.editorTextChanged();
       },
     );
     // While editing a formula inline, the grid routes cell clicks into this
@@ -262,7 +277,7 @@ export class EditSession {
               focusLeft: () => this.commitEditor(),
               textChanged: () => {
                 this.updateEditGrowth();
-                this.publishText();
+                this.editorTextChanged();
               },
             },
             initial === null ? runsForText(doc.getStyle(row, col)?.runs, input.value) : null,
@@ -303,7 +318,7 @@ export class EditSession {
     rich?.begin(input.selectionStart ?? input.value.length);
     // A value that already spans several lines opens at its own height.
     this.updateEditGrowth();
-    this.publishText();
+    this.editorTextChanged();
   }
 
   /**
@@ -359,7 +374,7 @@ export class EditSession {
       editor.autocomplete.update();
       editor.updateRefs();
       editor.rich?.plainChanged();
-      this.publishText();
+      this.editorTextChanged();
       return;
     }
     if (editor.autocomplete.onKeyDown(event)) {
@@ -419,7 +434,7 @@ export class EditSession {
     }
     editor.updateRefs();
     editor.rich?.plainChanged();
-    this.publishText();
+    this.editorTextChanged();
   }
 
   /**
@@ -483,9 +498,46 @@ export class EditSession {
     const s = this.core.sink.style;
     s.left = `${rect.left - origin.left}px`;
     s.top = `${rect.top - origin.top}px`;
-    s.width = `${rect.width}px`;
+    s.width = `${this.editorWidth(rect)}px`;
     s.height = `${rect.height}px`;
     this.core.editor?.rich?.place();
+  }
+
+  /**
+   * The open editor's width over the cell at `rect`. With Wrap Long Cell Text
+   * off, a line too long for the cell widens the editor to the right, a whole
+   * column at a time, so the text being typed stays readable instead of
+   * wrapping inside a one-line box. It stops at the right edge of the visible
+   * grid: past it the line scrolls inside the editor. With wrapping on, the
+   * row grows instead (see {@link updateEditGrowth}), and the editor keeps the
+   * cell's width. Only the editor widens: the cells under it keep their
+   * widths and contents.
+   */
+  private editorWidth(rect: DOMRect): number {
+    const editor = this.core.editor;
+    const tab = this.core.state.activeTab;
+    if (!editor || !tab || !editor.input.classList.contains('nowrap')) {
+      return rect.width;
+    }
+    const measurer = this.core.wrap.buildWrapMeasurer();
+    if (!measurer) {
+      return rect.width;
+    }
+    let longest = 0;
+    for (const line of editor.input.value.split('\n')) {
+      longest = Math.max(longest, measurer.measure(line));
+    }
+    // The editor's 2px border on each side, and room for the caret after the last character.
+    const needed = longest + measurer.chrome + EDITOR_CARET_ROOM;
+    let width = rect.width;
+    for (let col = editor.col + 1; width < needed && col < tab.doc.columnCount; col++) {
+      width += this.core.metrics.colWidth(tab, col);
+    }
+    // Past the last column there is no boundary to stop at.
+    width = Math.max(width, needed);
+    const grid = this.core.element;
+    const visibleRight = grid.getBoundingClientRect().left + grid.clientLeft + grid.clientWidth;
+    return Math.max(rect.width, Math.min(width, visibleRight - rect.left));
   }
 
   /**
@@ -543,6 +595,7 @@ export class EditSession {
     }
     this.core.sink.classList.remove('cell-editor');
     this.core.sink.classList.remove('grown');
+    this.core.sink.classList.remove('nowrap');
     this.core.sink.value = '';
     this.core.sink.setAttribute('aria-label', t('grid.label'));
     this.core.sink.removeAttribute('title');

@@ -236,7 +236,13 @@ function wireMarkdownTools(commands: Commands, view: MarkdownSheetView, toolbar:
     requestAnimationFrame(() => {
       pending = false;
       const marks = (['strong', 'em', 'code'] as const).map((mark) => view.markActive(mark));
-      const now = [view.formatted(), view.blockKind(), view.caretInText(), view.previewShown(), ...marks].join();
+      const now = [
+        view.formatted(),
+        view.blockKind(),
+        view.caretInText(),
+        view.previewShown(),
+        ...marks,
+      ].join();
       if (now !== shown && view.active) {
         shown = now;
         toolbar.render();

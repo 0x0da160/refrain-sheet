@@ -63,7 +63,7 @@ export class FormulaBar implements FormulaRefTarget {
     // Editing guidance is no longer persistent visible chrome: it lives in a
     // native tooltip (mouse/touch long-press) plus this visually hidden,
     // ARIA-linked description (keyboard / screen readers), both controlled by
-    // the editing-help preference (View > Editing Help Tooltips).
+    // the editing-help preference (File > Settings, Show tips while editing).
     this.hintEl = el('span', { className: 'visually-hidden', attrs: { id: 'formula-hint' } });
     const field = el('div', { className: 'formula-field' }, [this.textarea, this.refsDescEl]);
     this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, this.hintEl]);

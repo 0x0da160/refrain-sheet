@@ -292,7 +292,7 @@ export class Workbook {
     this.touchIf(true);
   }
 
-  /** The workbook's stored IANA timezone, read by `TODAY()`/`NOW()` (Sheet > Timezone…). */
+  /** The workbook's stored IANA timezone, read by `TODAY()`/`NOW()` (File > This File > Timezone…). */
   get timezone(): string {
     return this.timezoneId;
   }
@@ -314,7 +314,7 @@ export class Workbook {
     this.engine.recalculate();
   }
 
-  /** The workbook's stored display language, read by `TEXT()`'s `ddd`/`dddd` tokens (Sheet > Display language…). */
+  /** The workbook's stored display language, read by `TEXT()`'s `ddd`/`dddd` tokens (File > This File > Date and Weekday Language…). */
   get displayLanguage(): DisplayLanguageId {
     return this.displayLanguageId;
   }

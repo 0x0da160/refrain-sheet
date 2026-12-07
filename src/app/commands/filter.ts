@@ -49,7 +49,7 @@ export class FilterCommands {
   }
 
   /**
-   * Sheet > Filter & Sort > Filter… (also the column-header filter buttons
+   * Data > Filter… (also the column-header filter buttons
    * and the context menu): open the filter dialog for `targetCol` (default:
    * the active cell's column) and apply the result as one atomic, undoable
    * operation (in a CSV table: on screen only, not undoable, saved unchanged —
@@ -157,7 +157,7 @@ export class FilterCommands {
   }
 
   /**
-   * Sheet > Filter & Sort > Filter & Sort from Headers: turn the header
+   * Data > Filter & Sort from Headers: turn the header
    * row's filter buttons on or off (one undoable step either way).
    *
    * Turning on creates a filter with no criteria over the selected rectangle
@@ -479,7 +479,7 @@ export class FilterCommands {
     return applied;
   }
 
-  /** Sheet > Filter & Sort > Clear All Filters: every row becomes visible again (undoable). */
+  /** Data > Clear All Filters: every row becomes visible again (undoable). */
   clearAllFilters(tab: Tab): boolean {
     const applied = this.state.setFilter(tab, null);
     if (applied) {

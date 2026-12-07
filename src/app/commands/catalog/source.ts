@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
  * The JSON and YAML sheets' own commands (`source.*`, Format > JSON and
- * YAML): indent the text the standard way, check its syntax, format it
- * automatically on leaving the editor (a setting kept in the file), and open
- * the preview. They act on the active sheet's editor through
- * `Commands.sourceEditors` (`../source-port.ts`). The data toolbar is built
- * from these (design system D-52).
+ * YAML): indent the text the standard way, check its syntax, and format it
+ * automatically on leaving the editor (a setting kept in the file). They act
+ * on the active sheet's editor through `Commands.sourceEditors`
+ * (`../source-port.ts`); the preview is the shared `view.preview` (see
+ * `./preview.ts`). The data toolbar is built from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
@@ -23,7 +23,7 @@ function dataKindOf(ctx: CommandContext): DataSheetKind | null {
 }
 
 /** The active JSON or YAML sheet's editor, or null when neither is active. */
-function sourceEditorOf(ctx: CommandContext): SourceSheetPort | null {
+export function sourceEditorOf(ctx: CommandContext): SourceSheetPort | null {
   const kind = dataKindOf(ctx);
   return kind === null ? null : (ctx.commands.sourceEditors[kind] ?? null);
 }
@@ -98,8 +98,4 @@ export const SOURCE_COMMANDS = {
       ctx.state.emit('doc');
     }
   }, false),
-  'source.preview': sourceCommand((editor, ctx) => {
-    editor.setPreviewShown(!editor.previewShown());
-    ctx.state.emit('view');
-  }),
 } satisfies Record<string, CommandSpec>;

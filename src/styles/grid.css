@@ -410,7 +410,7 @@
   }
 }
 
-/* The print area (File > Print Area): a still dashed line, thinner and
+/* The print area (File > This File > Set Print Area to Selection): a still dashed line, thinner and
    quieter than the copy source's moving one. An edge outside the rendered
    window is left open. */
 .print-area-outline {

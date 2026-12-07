@@ -243,12 +243,16 @@ describe('Select All corner control (no visible label)', () => {
 });
 
 describe('editing-help tooltips (configurable)', () => {
-  it('defaults to enabled and toggles through the shared command', async () => {
-    const { commands } = makeGrid();
+  it('defaults to enabled and toggles through File > Settings', async () => {
+    const flip: UiPort['chooseSettings'] = async (current) => ({
+      ...current,
+      editHints: !current.editHints,
+    });
+    const { commands } = makeGrid(stubUi({ chooseSettings: flip }));
     expect(getEditHints()).toBe(true);
-    await commands.run('view.editHints');
+    await commands.run('app.settings');
     expect(getEditHints()).toBe(false);
-    await commands.run('view.editHints');
+    await commands.run('app.settings');
     expect(getEditHints()).toBe(true);
   });
 

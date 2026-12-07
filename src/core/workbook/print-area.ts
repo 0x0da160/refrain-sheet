@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A worksheet's print area (File > Print Area): the one block of cells
+ * A worksheet's print area (File > This File > Set Print Area to Selection): the one block of cells
  * File > Print… prints for that sheet when "Print area" is chosen (and for
  * the sheet within "Entire file"). Kept in the worksheet's optional `.rsf`
  * key `printArea` as A1 text (`"A1:F40"`), and moved with inserted,

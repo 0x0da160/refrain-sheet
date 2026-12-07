@@ -94,7 +94,7 @@ untouched.
 Encoding is detected automatically: strict UTF-8 validation (`TextDecoder`
 with `fatal: true`) plus Japanese-encoding heuristics via the locally bundled
 `encoding-japanese` library. When detection is uncertain, CP932 is presented
-as the candidate. **File > Reopen with Encoding…** changes the encoding or
+as the candidate. **File > This File > Reopen with Encoding…** changes the encoding or
 delimiter interpretation at any time; reinterpreting never alters the
 original bytes. Undecodable bytes display as replacement characters (�) but
 are preserved on save unless their field is edited.

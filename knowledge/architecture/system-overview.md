@@ -129,10 +129,14 @@ a regression. `src/ui/context-menu.ts` (`ContextMenu`) is the one surface
 for every right-click menu (grid, document tab strip, worksheet strip),
 owning placement, roving-focus keyboard navigation, submenu open/flip, and
 dismissal.
-The menu bar (`src/ui/menu-bar/`) and `ContextMenu` both open a submenu
-inside a submenu; by convention menus go no deeper than that (a test
-checks the menu bar), and each keeps its long families in submenus so no
-top-level menu grows past about 16 entries.
+The menu bar (`src/ui/menu-bar/`) and `ContextMenu` can both open a submenu
+inside a submenu, but the menu bar's eight menus (File, Edit, View, Insert,
+Format, Data, Sheet, Help, grouped by what a command acts on) go no deeper
+than one submenu and hold at most 12 items each (design system D-54;
+`tests/ui/menu-reorg.test.ts` checks both, and the D-58 rule that a group
+between separators has icons on all its items or on none). The app's own
+settings (language, theme, density, editing tips, fitting columns on open)
+are in File > Settings…, not in the menus.
 
 ## The WASM boundary
 

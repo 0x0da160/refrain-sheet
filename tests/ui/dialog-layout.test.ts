@@ -66,6 +66,11 @@ describe('dialog layout', () => {
 
   it('opens Settings large', () => {
     void new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,

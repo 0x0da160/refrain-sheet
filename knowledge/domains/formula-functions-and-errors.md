@@ -130,13 +130,13 @@ A date is a **number**, not a separate kind of value:
   every machine.
 - **`TODAY()` and `NOW()` use the workbook's own timezone**, not the
   opening machine's clock. Every workbook stores an IANA timezone
-  (**Sheet > Timezone…**; a new workbook defaults to the browser's local
+  (**File > This File > Timezone…**; a new workbook defaults to the browser's local
   zone), so a `.rsf` file still computes the same `TODAY()`/`NOW()`
   wherever it is opened — the timezone travels with the file. Changing it
   recalculates the workbook immediately. A file saved before this setting
   existed has no stored timezone and defaults to UTC, its original
   behavior. `TODAY()`/`NOW()` are volatile: they change only when the
-  workbook is edited or **Sheet > Recalculate** is chosen — there is
+  workbook is edited or **Data > Recalculate** is chosen — there is
   deliberately no background recalculation timer.
 - **`TEXT()`'s date format codes** support `yyyy`, `yy`, `mm`, `dd`, `ddd`
   (abbreviated weekday), and `dddd` (full weekday), each usable at most
@@ -145,7 +145,7 @@ A date is a **number**, not a separate kind of value:
   is outside this documented subset and `TEXT()` returns `#VALUE!` rather
   than guessing.
 - **`ddd`/`dddd` render in the workbook's own stored display language**
-  (**Sheet > Display Language…**; a new workbook defaults to the
+  (**File > This File > Date and Weekday Language…**; a new workbook defaults to the
   application's current menu language), not the opening machine's UI
   language, for the same reproducibility reason as the timezone above. It
   is independent of the application's own English/日本語 menu-language

@@ -120,5 +120,5 @@
   color: var(--accent-contrast);
 }
 
-/* Editing guidance is tooltip/ARIA-only (View > Editing Help Tooltips);
+/* Editing guidance is tooltip/ARIA-only (File > Settings, Show tips while editing);
    the formula bar shows no persistent instruction text. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The active sheet's print area (File > Print Area, and the "Print area"
+ * The active sheet's print area (File > This File > Set Print Area to Selection, and the "Print area"
  * choice of File > Print…). An `.rsf` worksheet keeps it in the file and
  * changes it through an undoable history entry; a CSV table has nowhere to
  * keep it, so its tab remembers it until the tab is closed.

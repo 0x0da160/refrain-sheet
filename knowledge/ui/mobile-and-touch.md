@@ -214,7 +214,7 @@ that changes layout without touching desktop-width behavior:
 - Tap targets at this width: tabs, worksheet-strip tabs, menu items,
   dialog buttons, and the menu-bar toggle all carry explicit minimum
   height/width floors taken from the density tokens, so padding never
-  decides a target's size and **View > Density** works on a phone: the
+  decides a target's size and **Density** (File > Settings…) works on a phone: the
   menu toggle uses `--bar-h`, menu items `--control-h` + 4px, dialog
   buttons and welcome actions `--field-h`, and items in a strip of many —
   document-tab close buttons, worksheet-strip tabs and the status bar's

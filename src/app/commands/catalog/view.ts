@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * View commands (`view.*`): wrapping, pinned rows/columns, freeze, panels,
- * full screen, spreadsheet zoom, and the per-device display preferences.
- * None of them touches document content or CSV bytes.
+ * full screen, spreadsheet zoom, and how the spreadsheet looks. None of them
+ * touches document content or CSV bytes. The app's own settings (theme,
+ * density, language, editing tips, fitting columns on open) are in File >
+ * Settings… (`app.settings`, design system D-54).
  */
 import { workbookOf } from '../../../core/editor-document';
 import { aiAssistantAvailable } from '../../ai/model';
@@ -10,19 +12,9 @@ import { aiAssistantInput } from '../ai-assistant';
 import type { GridLook } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { resolveGridLook, showsProportionalFont } from '../../state/view-layers';
-import { setDensity, type DensityChoice } from '../../density';
 import { t } from '../../i18n';
-import {
-  DEFAULT_SHEET_ZOOM,
-  getAutoFitOnOpen,
-  getEditHints,
-  getSheetTabsVertical,
-  setAutoFitOnOpen,
-  setEditHints,
-  setSheetTabsVertical,
-} from '../../settings';
+import { DEFAULT_SHEET_ZOOM, getSheetTabsVertical, setSheetTabsVertical } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
-import { setTheme, type ThemeChoice } from '../../theme';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
 import { hasTab, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -101,16 +93,6 @@ function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
       ctx.state.emit('view');
     },
   };
-}
-
-/** Applying the theme is pure CSS (data-theme attribute); document bytes are never touched. */
-function theme(choice: ThemeChoice): CommandSpec {
-  return preference(() => setTheme(choice));
-}
-
-/** Pure CSS (data-density attribute), stored on this device only. */
-function density(choice: DensityChoice): CommandSpec {
-  return preference(() => setDensity(choice));
 }
 
 /**
@@ -195,14 +177,11 @@ export const VIEW_COMMANDS = {
     },
   },
   'view.customizeStatusBar': { run: (ctx) => ctx.commands.panelActions?.customizeStatusBar() },
-  'view.editHints': preference(() => setEditHints(!getEditHints())),
   'view.sheetTabsVertical': preference(() => setSheetTabsVertical(!getSheetTabsVertical())),
   'view.bandedRows': gridLook('bands'),
   'view.gridlines': gridLook('gridlines'),
   'view.highlightRow': gridLook('rowHighlight'),
   'view.highlightCol': gridLook('colHighlight'),
-  // Takes effect on the next file open; re-emitted so the checkbox updates now.
-  'view.autoFitOnOpen': preference(() => setAutoFitOnOpen(!getAutoFitOnOpen())),
   'view.sheetFont.bizUd': sheetFont('biz-ud'),
   'view.sheetFont.ms': sheetFont('ms'),
   'view.sheetFont.msUi': sheetFont('ms-ui'),
@@ -210,11 +189,4 @@ export const VIEW_COMMANDS = {
   'view.sheetFont.meiryoUi': sheetFont('meiryo-ui'),
   'view.sheetFont.yuGothicUi': sheetFont('yu-gothic-ui'),
   'view.proportionalFont': proportionalFont,
-  'view.theme.system': theme('system'),
-  'view.theme.light': theme('light'),
-  'view.theme.dark': theme('dark'),
-  'view.theme.hybrid': theme('hybrid'),
-  'view.density.compact': density('compact'),
-  'view.density.standard': density('standard'),
-  'view.density.comfortable': density('comfortable'),
 } satisfies Record<string, CommandSpec>;

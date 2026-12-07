@@ -55,7 +55,7 @@ model).
 
 ## Filter
 
-**Sheet > Filter…** (also the ▼ button in a filtered range's column header,
+**Data > Filter…** (also the ▼ button in a filtered range's column header,
 and the grid context menu) hides rows that do not match criteria —
 **visually only**; row identity, formulas, references, widths, heights, and
 undo/redo are all preserved.
@@ -76,7 +76,7 @@ undo/redo are all preserved.
 
 ## Sort
 
-**Sheet > Sort…** reorders how rows _display_ by up to **8 compound sort
+**Data > Sort…** reorders how rows _display_ by up to **8 compound sort
 levels** (column + ascending/descending) — visually only, exactly like
 Filter's hide-only model, but never persisted. Numbers compare numerically;
 everything else compares by code-point order; blanks always sort last;
@@ -326,8 +326,8 @@ instead of separate popup layouts:
   button does: transient panels have no footer Close button, and the
   commands that show a persistent panel (View > Comments Panel) only open
   it. The Markdown, JSON and YAML sheets' Preview is a toggle command
-  instead (Format > Markdown > Preview, Format > JSON and YAML > Preview, on
-  their toolbars, shown pressed while the panel is open).
+  instead (View > Preview, one command for all three, and on their toolbars,
+  shown pressed while the panel is open).
   Apply and Clear never do: the command passes an `onApply` handler
   (`ApplyHandler` in `src/app/ui-port.ts`, run through `applyWhileOpen` in
   `src/app/commands/shared.ts`), so each press applies immediately — one

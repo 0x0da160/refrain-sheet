@@ -127,9 +127,9 @@ describe('YamlSheetView', () => {
     const { view, commands } = setup();
     expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
 
-    await commands.run('source.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);
-    await commands.run('source.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(false);
 
     (view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement).click();

@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Markdown sheet's menu items (see `formatMenu` and `insertMenu` in
- * ./menus.ts): Format > Markdown (the view, the paragraph, the display
- * theme) and Insert > Link… and Table. They run the `markdown.*` commands,
- * which the Markdown toolbar runs too (design system D-52).
+ * The Markdown sheet's menu items (see ./menus.ts): View > Markdown (the
+ * formatted view or the Markdown text, and the display theme), Format >
+ * Markdown (the paragraph and code) and Insert > Link… and Table. They run
+ * the `markdown.*` commands, which the Markdown toolbar runs too (design
+ * system D-52, D-54).
  */
 import type { CommandId } from '../../app/commands';
 import { MARKDOWN_THEMES } from '../../app/markdown-theme';
 import type { MenuChecks, MenuItemDef } from './menu-model';
 
-/** Format > Markdown. */
-export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
-  const state = (): ReturnType<NonNullable<MenuChecks['markdown']>> => checks.markdown?.() ?? null;
+type MarkdownState = ReturnType<NonNullable<MenuChecks['markdown']>>;
+
+/** View > Markdown: how the Markdown sheet is shown. */
+export function markdownViewItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
+  const state = (): MarkdownState => checks.markdown?.() ?? null;
   return [
     {
       labelKey: 'menu.markdown.formatted',
@@ -24,26 +27,28 @@ export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'se
       checked: () => state()?.formatted === false,
     },
     'separator',
-    { labelKey: 'menu.markdown.blockKind', command: 'markdown.blockKind' },
-    {
-      labelKey: 'menu.markdown.bulletList',
-      command: 'markdown.bulletList',
-      checked: () => state()?.blockKind === 'bullets',
-    },
-    { labelKey: 'menu.markdown.code', command: 'markdown.code', checked: () => state()?.code === true },
-    'separator',
-    {
-      labelKey: 'menu.markdown.preview',
-      command: 'markdown.preview',
-      checked: () => state()?.preview === true,
-    },
-    'separator',
     { labelKey: 'menu.markdown.theme', heading: true },
     ...MARKDOWN_THEMES.map((theme) => ({
       labelKey: `dialog.markdownEditor.theme.${theme}`,
       command: `markdown.theme.${theme}` as CommandId,
       checked: () => checks.markdownTheme?.() === theme,
     })),
+  ];
+}
+
+/** Format > Markdown: the kind of the paragraph, and code. */
+export function markdownFormatItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
+  const state = (): MarkdownState => checks.markdown?.() ?? null;
+  return [
+    { labelKey: 'menu.markdown.blockKind', command: 'markdown.blockKind' },
+    // The two with a check are a group of their own (D-58).
+    'separator',
+    {
+      labelKey: 'menu.markdown.bulletList',
+      command: 'markdown.bulletList',
+      checked: () => state()?.blockKind === 'bullets',
+    },
+    { labelKey: 'menu.markdown.code', command: 'markdown.code', checked: () => state()?.code === true },
   ];
 }
 

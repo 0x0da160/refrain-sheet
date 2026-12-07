@@ -41,7 +41,7 @@ export class SortCommands {
   }
 
   /**
-   * Sheet > Filter & Sort > Sort… : open the sort dialog and apply the
+   * Data > Sort… : open the sort dialog and apply the
    * result as one (non-undoable) view-state change.
    *
    * A CSV table is sorted in place, on screen only: it stays a CSV and is
@@ -170,7 +170,7 @@ export class SortCommands {
     return applied;
   }
 
-  /** Sheet > Filter & Sort > Clear Sort: rows return to document order (not undoable). */
+  /** Data > Clear Sort: rows return to document order (not undoable). */
   clearSort(tab: Tab): boolean {
     const applied = this.state.setSort(tab, null);
     if (applied) {

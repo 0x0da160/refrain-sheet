@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * What changed between two saved versions of a file (Sheet > File Version
+ * What changed between two saved versions of a file (File > This File > File Version
  * History… > Preview): per worksheet, the cells whose input (value or
  * formula) changed and the cells whose formatting alone changed, plus the
  * worksheets added, removed and renamed. Worksheets are matched by their id,

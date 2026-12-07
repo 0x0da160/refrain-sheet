@@ -37,16 +37,12 @@ const checks = (bold = false): MenuChecks => ({
   stickyFirstColumn: () => false,
   freezeAtSelection: () => false,
   sheetFont: () => 'biz-ud',
-  theme: () => 'system',
-  density: () => 'standard',
   bandedRows: () => false,
   gridlines: () => true,
   highlightRow: () => true,
   highlightCol: () => false,
   zoom: () => 100,
-  editHints: () => true,
   toolbar: () => true,
-  autoFitOnOpen: () => true,
   fullscreen: () => false,
   formatActive: (key) => bold && key === 'bold',
   alignActive: () => false,
@@ -435,7 +431,7 @@ describe('toolbar: what each scene starts with', () => {
     expect(defaultToolbarItems('data').slice(3)).toEqual([
       'source.format',
       'source.checkSyntax',
-      'source.preview',
+      'view.preview',
     ]);
   });
 });

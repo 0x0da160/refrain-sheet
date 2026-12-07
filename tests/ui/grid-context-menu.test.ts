@@ -178,7 +178,7 @@ describe('the grid right-click menu (#396)', () => {
     }
   });
 
-  it('offers the same Copy As list as the menu bar, with header choices one level deeper', () => {
+  it('offers the same Copy As list as the menu bar, header choices included', () => {
     const { state, grid, tab } = grid3x3();
     state.setSelection(tab, { row: 0, col: 0 }, null);
     openCellContextMenu(grid);
@@ -186,29 +186,18 @@ describe('the grid right-click menu (#396)', () => {
     openSubmenu(t('menu.edit.copyAs'));
     expect(submenuLabels()).toEqual([
       t('menu.edit.copyScreenshot'),
-      t('menu.edit.copyAsMarkdownTable'),
-      t('menu.edit.copyAsBacklogTable'),
+      t('menu.edit.copyAsMarkdownHeaderRow'),
+      t('menu.edit.copyAsMarkdownNoHeader'),
+      t('menu.edit.copyAsBacklogNoHeader'),
+      t('menu.edit.copyAsBacklogHeaderRow'),
+      t('menu.edit.copyAsBacklogHeaderCol'),
     ]);
-    submenuItem(1, t('menu.edit.copyAsBacklogTable')).click();
-    expect(document.querySelectorAll('.context-menu.submenu')).toHaveLength(2);
-    const backlog = Array.from(
-      document.querySelectorAll('.context-menu.submenu')[1].querySelectorAll('.label'),
-    );
-    expect(backlog.map((el) => el.textContent)).toEqual([
-      t('menu.edit.tableNoHeader'),
-      t('menu.edit.tableHeaderRow'),
-      t('menu.edit.tableHeaderCol'),
-    ]);
-    // Opening a sibling closes the deeper list.
-    submenuItem(1, t('menu.edit.copyAsMarkdownTable')).click();
-    expect(document.querySelectorAll('.context-menu.submenu')).toHaveLength(2);
-    expect(submenuItem(2, t('menu.edit.tableHeaderRow'))).toBeDefined();
-    // Escape leaves only the innermost list, and focus returns to its parent item.
-    submenuItem(2, t('menu.edit.tableHeaderRow')).dispatchEvent(
+    // Escape closes only the submenu, and focus returns to Copy As.
+    submenuItem(1, t('menu.edit.copyAsBacklogHeaderRow')).dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
-    expect(document.querySelectorAll('.context-menu.submenu')).toHaveLength(1);
-    expect(document.activeElement).toBe(submenuItem(1, t('menu.edit.copyAsMarkdownTable')));
+    expect(document.querySelectorAll('.context-menu.submenu')).toHaveLength(0);
+    expect(document.activeElement?.textContent).toContain(t('menu.edit.copyAs'));
   });
 
   it('reaches every previously-flat row/column command inside the Rows & Columns submenu', () => {
@@ -237,8 +226,7 @@ describe('the grid right-click menu (#396)', () => {
     openSubmenu(t('menu.edit.copyAs'));
     // A Markdown table only needs a selection, like the top-level Copy
     // button does, so it is enabled here.
-    submenuItem(1, t('menu.edit.copyAsMarkdownTable')).click();
-    const noHeader = submenuItem(2, t('menu.edit.tableNoHeader'));
+    const noHeader = submenuItem(1, t('menu.edit.copyAsMarkdownNoHeader'));
     expect(noHeader.disabled).toBe(false);
     noHeader.click();
 

@@ -181,6 +181,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('submits the Settings dialog from the max file size input', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -198,6 +203,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
     const result = await promise;
     expect(result).toEqual({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: clampMaxFileSize(miBToBytes(128)),
       shiftPaste: 'values',
       showToolbar: true,
@@ -210,6 +220,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('saves the cell height while typing choice from the Settings dialog', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -231,6 +246,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('saves the Ctrl+Shift+V choice from the Settings dialog', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -245,6 +265,11 @@ describe('Enter submits single-line dialog inputs', () => {
     enter(dialog.querySelector<HTMLInputElement>('input[type="number"]')!);
 
     expect(await promise).toEqual({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'formats',
       showToolbar: true,
@@ -257,6 +282,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('edits the browser- and file-level zoom and wrap in the Settings dialog', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -285,6 +315,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('names the value that applies when a setting is not specified', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -319,6 +354,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('edits the grid look at the browser and file levels', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,
@@ -353,6 +393,11 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('omits the file level from the Settings dialog when no RSF file is active', async () => {
     const promise = new Dialogs().chooseSettings({
+      locale: 'en',
+      theme: 'system',
+      density: 'standard',
+      editHints: true,
+      autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,
       shiftPaste: 'values',
       showToolbar: true,

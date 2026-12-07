@@ -67,9 +67,9 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'markdown.table',
     'markdown.formatted',
     'markdown.source',
-    'markdown.preview',
+    'view.preview',
   ],
-  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'source.preview'],
+  data: [...SAVE_AND_UNDO, 'source.format', 'source.checkSyntax', 'view.preview'],
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
 

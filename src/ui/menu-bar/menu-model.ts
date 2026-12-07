@@ -8,11 +8,9 @@
  */
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
-import type { DensityChoice } from '../../app/density';
 import type { MarkdownTheme } from '../../app/markdown-theme';
 import type { MarkdownBlockKind } from '../../core/markdown-block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
-import type { ThemeChoice } from '../../app/theme';
 
 export interface MenuItemDef {
   /**
@@ -62,13 +60,8 @@ export interface MenuChecks {
   textSheet?: () => boolean;
   /** Whether the active worksheet shows a proportional font (View > Proportional Font). */
   proportionalFont?: () => boolean;
-  theme: () => ThemeChoice;
-  /** The UI density choice (View > Density). */
-  density: () => DensityChoice;
   /** The active tab's spreadsheet zoom percent (app default when no tab). */
   zoom: () => number;
-  /** Whether editing-help tooltips are enabled. */
-  editHints: () => boolean;
   /** Whether the toolbar is shown (View menu). */
   toolbar: () => boolean;
   /** Whether sheet tabs are listed down the left side (View menu). */
@@ -81,8 +74,6 @@ export interface MenuChecks {
   highlightRow: () => boolean;
   /** Whether the selected cell's column is tinted. */
   highlightCol: () => boolean;
-  /** Whether opening a file auto-fits every column to its content. */
-  autoFitOnOpen: () => boolean;
   /** Whether the app is shown full screen (View > Full Screen). */
   fullscreen: () => boolean;
   /** Whether Bold/Italic/Underline is "on" for the whole current selection. */
@@ -92,22 +83,23 @@ export interface MenuChecks {
   /** Whether the whole current selection sits at `align` up and down. */
   verticalAlignActive?: (align: 'top' | 'middle' | 'bottom') => boolean;
   /**
-   * The active Markdown sheet's view and caret (Format > Markdown's check
-   * marks), or null when no Markdown sheet is active.
+   * The active Markdown sheet's view and caret (View > Markdown's and Format
+   * > Markdown's check marks), or null when no Markdown sheet is active.
    */
   markdown?: () => {
     formatted: boolean;
     blockKind: MarkdownBlockKind | null;
     code: boolean;
-    preview: boolean;
   } | null;
-  /** The Markdown display theme (Format > Markdown > Display Theme). */
+  /** The Markdown display theme (View > Markdown > Display Theme). */
   markdownTheme?: () => MarkdownTheme;
   /**
    * The active JSON or YAML sheet's settings (Format > JSON and YAML's check
    * marks), or null when neither is active.
    */
-  source?: () => { autoFormat: boolean; preview: boolean } | null;
+  source?: () => { autoFormat: boolean } | null;
+  /** Whether the active Markdown, JSON or YAML sheet's preview is open (View > Preview). */
+  preview?: () => boolean;
   /** Whether the active tab is read-only protected (see `Tab.readOnly`). */
   protectedDoc: () => boolean;
   /** Whether the active worksheet is locked (see `Worksheet.locked`). */

@@ -59,7 +59,7 @@
    a narrow viewport (#462). Tap targets take their height from the density
    tokens (`--bar-h`, `--control-h`, `--field-h`), which a coarse pointer
    already raises to touch sizes — 36px controls at standard, 44px at
-   comfortable, 28px at compact — so View > Density works on a phone too
+   comfortable, 28px at compact — so File > Settings > Density works on a phone too
    and the rows stay compact; padding here never adds to that height. The
    16px input-zoom floor further below is left exactly as-is. */
 @media (max-width: 43.75em) {
@@ -191,12 +191,12 @@
      but a wrapped menu can still be taller than the viewport on a short
      phone screen; capping the height and scrolling vertically keeps it fully
      reachable without overflowing the page (#478). */
-  /* Laid out as an even grid of three columns, so the nine top-level menus
-     fill three full rows instead of leaving one alone on a third row (#594
-     used four) — still no horizontal scrolling. */
+  /* Laid out as an even grid of four columns, so the eight top-level menus
+     fill two full rows instead of leaving a gap on a third (design system
+     D-54) — still no horizontal scrolling. */
   .menu-row.open {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     /* The safe-area insets come off the same budget, since `#app` pads by them. */
     max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;

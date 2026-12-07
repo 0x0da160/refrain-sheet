@@ -59,9 +59,9 @@ this file only describes what a worksheet kind means to the person editing
 it.
 
 A `markdown` worksheet opens **formatted** (見たまま; the Formatted /
-Markdown Text buttons on the app toolbar and in Format > Markdown;
+Markdown Text buttons on the app toolbar and in View > Markdown;
 `src/ui/markdown-visual.ts`), and Markdown Text shows its text with the
-preview panel (Format > Markdown > Preview opens and closes it). The mode the
+preview panel (View > Preview opens and closes it). The mode the
 user picks holds for every Markdown worksheet until the page is reloaded; it
 is not stored in the file. Find works in the text, so while the find panel is
 open a formatted worksheet shows its Markdown (without the preview, which
@@ -119,10 +119,10 @@ context menu (right-click a worksheet tab), and the keyboard:
 | Action              | How                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------- |
 | Switch worksheet    | Click a tab, `←` / `→`, `Home` / `End`, or `Ctrl+Alt+PageDown` / `Ctrl+Alt+PageUp` |
-| Add worksheet       | The `+` button, or Sheet > Manage Sheets > New Sheet                               |
-| Rename worksheet    | Double-click a tab, `F2`, or Sheet > Rename Worksheet…                             |
-| Duplicate worksheet | Sheet > Duplicate Worksheet…                                                       |
-| Delete worksheet    | Sheet > Delete Worksheet                                                           |
+| Add worksheet       | The `+` button, or Sheet > New Sheet                                               |
+| Rename worksheet    | Double-click a tab, `F2`, or Sheet > Rename Sheet…                                 |
+| Duplicate worksheet | Sheet > Duplicate Sheet…                                                           |
+| Delete worksheet    | Sheet > Delete Sheet                                                               |
 | Reorder worksheet   | Drag a tab, `Alt`+`←` / `→`, `Alt`+`Home` / `End`, or the menu                     |
 
 Drag-and-drop reordering is a convenience only — every reorder has a

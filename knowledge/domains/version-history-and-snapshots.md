@@ -52,7 +52,7 @@ container's general "inert data only" guarantee (see
 
 Up to 20 snapshots are kept by default, oldest dropped first once a save
 would exceed the cap. The cap is configurable per file: it can be raised
-to a custom number or set to **unlimited**, from **Sheet > File Version
+to a custom number or set to **unlimited**, from **File > This File > File Version
 History…**. When a save would exceed a finite limit, a confirmation shows
 before the save happens (with a "don't show this warning again" option,
 saved locally in the browser); it never blocks a save when the limit is
@@ -81,7 +81,7 @@ the ones already saved.
   The oldest snapshot has nothing to compare with and says so. Shapes,
   charts and images join the comparison once they exist.
 
-**Sheet > Clear Version History** deletes every recorded snapshot for the
+**File > This File > Clear Version History** deletes every recorded snapshot for the
 current file, with a confirmation, since it can't be undone.
 
 ## In the file

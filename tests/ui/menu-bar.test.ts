@@ -87,16 +87,12 @@ function menuChecks(): MenuChecks {
     stickyFirstColumn: () => false,
     freezeAtSelection: () => false,
     sheetFont: () => 'biz-ud',
-    theme: () => 'system',
-    density: () => 'standard',
     bandedRows: () => false,
     gridlines: () => true,
     highlightRow: () => true,
     highlightCol: () => false,
     zoom: () => 100,
-    editHints: () => true,
     toolbar: () => true,
-    autoFitOnOpen: () => true,
     fullscreen: () => false,
     formatActive: () => false,
     alignActive: () => false,
@@ -151,27 +147,22 @@ describe('menu-bar dropdown keyboard navigation', () => {
     expect(document.activeElement?.textContent).toContain(t('menu.file.open'));
     expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
 
-    // Open Recent (the very next item) is disabled without the File System
-    // Access API: one ArrowDown must skip it and land on Import JSON as Table.
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect(document.activeElement?.textContent).toContain(t('menu.file.importJsonTable'));
-    expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
-
-    // Save (the very next item) is disabled with no document open: one
-    // ArrowDown must skip it and land on the Export submenu parent, which is
-    // always clickable regardless of its (all-disabled) contents.
+    // Open Recent is disabled without the File System Access API, and Save
+    // with no document open: one ArrowDown must skip both and land on the
+    // Export submenu parent, which is always clickable regardless of its
+    // (all-disabled) contents.
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement?.textContent).toContain(t('menu.file.export'));
     expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
 
-    // Cycling back up from Export must return to Import JSON as Table, skipping Save.
+    // Cycling back up from Export must return to Open, skipping Save and Open Recent.
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    expect(document.activeElement?.textContent).toContain(t('menu.file.importJsonTable'));
+    expect(document.activeElement?.textContent).toContain(t('menu.file.open'));
     expect((document.activeElement as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
-describe('menu-bar submenus inside submenus', () => {
+describe('menu-bar submenus', () => {
   const key = (target: Element | null, k: string): void => {
     target?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
   };
@@ -182,7 +173,7 @@ describe('menu-bar submenus inside submenus', () => {
   const submenus = (): HTMLElement[] =>
     Array.from(document.querySelectorAll<HTMLElement>('.menu-list.submenu'));
 
-  it('opens Edit > Copy As > Backlog Table by keyboard and walks back out one level at a time', () => {
+  it('opens Edit > Copy As by keyboard and walks back out to it', () => {
     document.body.textContent = '';
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
@@ -196,41 +187,42 @@ describe('menu-bar submenus inside submenus', () => {
     const dropDown = bar.element.querySelector('.menu > .menu-list')!;
     key(itemIn(dropDown, t('menu.edit.copyAs')), 'ArrowRight');
     expect(submenus()).toHaveLength(1);
-
-    const backlog = itemIn(submenus()[0], t('menu.edit.copyAsBacklogTable'));
-    key(backlog, 'ArrowRight');
-    expect(submenus()).toHaveLength(2);
-    const deepest = submenus()[1];
-    expect(Array.from(deepest.querySelectorAll('.label')).map((el) => el.textContent)).toEqual([
-      t('menu.edit.tableNoHeader'),
-      t('menu.edit.tableHeaderRow'),
-      t('menu.edit.tableHeaderCol'),
+    // The header choices are items of their own, one step from Copy As (D-54).
+    expect(Array.from(submenus()[0].querySelectorAll('.label')).map((el) => el.textContent)).toEqual([
+      t('menu.edit.copyScreenshot'),
+      t('menu.edit.copyAsMarkdownHeaderRow'),
+      t('menu.edit.copyAsMarkdownNoHeader'),
+      t('menu.edit.copyAsBacklogNoHeader'),
+      t('menu.edit.copyAsBacklogHeaderRow'),
+      t('menu.edit.copyAsBacklogHeaderCol'),
     ]);
-    expect(deepest.contains(document.activeElement)).toBe(true);
+    expect(submenus()[0].contains(document.activeElement)).toBe(true);
 
-    // ArrowLeft closes only the deepest list and returns to Backlog Table.
+    // ArrowLeft closes the list and returns to Copy As in the drop-down.
     key(document.activeElement, 'ArrowLeft');
+    expect(submenus()).toHaveLength(0);
+    expect(document.activeElement?.textContent).toContain(t('menu.edit.copyAs'));
+    // So does Escape.
+    key(document.activeElement, 'ArrowRight');
     expect(submenus()).toHaveLength(1);
-    expect(document.activeElement).toBe(itemIn(submenus()[0], t('menu.edit.copyAsBacklogTable')));
-    // Escape then closes Copy As and returns to it in the drop-down.
     key(document.activeElement, 'Escape');
     expect(submenus()).toHaveLength(0);
     expect(document.activeElement?.textContent).toContain(t('menu.edit.copyAs'));
   });
 
-  it('keeps the deeper list open while its parent is hovered, and closes it on a sibling', () => {
+  it('keeps a submenu open while its parent is hovered, and closes it on a sibling', () => {
     document.body.textContent = '';
     const bar = buildBar();
     Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button'))
       .find((b) => b.textContent === t('menu.edit'))!
       .click();
-    itemIn(bar.element.querySelector('.menu > .menu-list')!, t('menu.edit.copyAs')).click();
-    itemIn(submenus()[0], t('menu.edit.copyAsMarkdownTable')).click();
-    expect(submenus()).toHaveLength(2);
-    itemIn(submenus()[0], t('menu.edit.copyAsMarkdownTable')).dispatchEvent(new MouseEvent('mouseenter'));
-    expect(submenus()).toHaveLength(2);
-    itemIn(submenus()[0], t('menu.edit.copyScreenshot')).dispatchEvent(new MouseEvent('mouseenter'));
+    const dropDown = bar.element.querySelector('.menu > .menu-list')!;
+    itemIn(dropDown, t('menu.edit.copyAs')).click();
     expect(submenus()).toHaveLength(1);
+    itemIn(dropDown, t('menu.edit.copyAs')).dispatchEvent(new MouseEvent('mouseenter'));
+    expect(submenus()).toHaveLength(1);
+    itemIn(dropDown, t('menu.edit.paste')).dispatchEvent(new MouseEvent('mouseenter'));
+    expect(submenus()).toHaveLength(0);
   });
 });
 

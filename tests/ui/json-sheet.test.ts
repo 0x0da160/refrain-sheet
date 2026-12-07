@@ -133,11 +133,11 @@ describe('JsonSheetView', () => {
     view.onToolsChange = toolsChanged;
     expect(view.previewShown()).toBe(true);
 
-    await commands.run('source.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);
     expect(view.previewShown()).toBe(false);
 
-    await commands.run('source.preview');
+    await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(false);
 
     (view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement).click();
@@ -311,7 +311,7 @@ describe('JsonSheetView', () => {
     expect(commands.disabledReason('source.format')).toMatch(/protected or locked/);
     expect(commands.isEnabled('source.autoFormat')).toBe(true);
     expect(commands.isEnabled('source.checkSyntax')).toBe(true);
-    expect(commands.isEnabled('source.preview')).toBe(true);
+    expect(commands.isEnabled('view.preview')).toBe(true);
   });
 
   it('turns off Format Document and the file setting in a protected file, and says why', () => {
@@ -328,12 +328,7 @@ describe('JsonSheetView', () => {
     const { view, commands, state, tab, workbook } = setup();
     state.setActiveSheet(tab, workbook.sheets[0].id);
     view.refresh();
-    for (const id of [
-      'source.format',
-      'source.checkSyntax',
-      'source.autoFormat',
-      'source.preview',
-    ] as const) {
+    for (const id of ['source.format', 'source.checkSyntax', 'source.autoFormat', 'view.preview'] as const) {
       expect(commands.isEnabled(id)).toBe(false);
       expect(commands.disabledReason(id)).toMatch(/JSON and YAML documents/);
     }

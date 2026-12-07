@@ -81,7 +81,7 @@ export class LosslessDocument {
   /** Name of the engine that parsed this document ('wasm' or 'js'). */
   readonly engineName: string;
   /**
-   * The table's sort and filter (Sheet > Filter & Sort). They only change
+   * The table's sort and filter (the Data menu). They only change
    * which rows show and in what order: they are never written to the file,
    * so saving gives the same bytes with or without them. Set through
    * `AppState` (`setSort` / `setFilter`), never directly.

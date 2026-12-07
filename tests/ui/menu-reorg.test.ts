@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Sheet, Edit, and View menus were reorganized into grouped submenus
- * (#280) once they grew long enough to be hard to scan. This locks in the
- * new top-level shape and confirms every original command is still reachable
- * — nested one level deeper, but with the exact same `command` id, so no
- * caller (shortcuts, context menu, tests) needs to change.
+ * The menus are grouped by what a command acts on (design system D-54):
+ * File (the whole file), Edit (the content of the selection), View (how it
+ * looks now), Insert (what is added), Format, Data (sorting, filtering,
+ * checking), Sheet (the sheets themselves) and Help. A menu holds at most 12
+ * items (separators excluded) and nests at most one submenu deep, so every
+ * command is at most two steps from the menu bar. The app's own settings
+ * (language, theme, density, editing tips, fitting columns on open) moved to
+ * File > Settings; arranging, deleting and saving shapes and pictures is on
+ * their right-click menu; moving a file tab is on the tab's right-click menu.
  *
- * The File, Edit, and Format menus got the same treatment in #518: File in
- * particular had grown to ~14 flat entries (the "long" menu the issue named
- * explicitly), so its export variants and per-document actions (reopen,
- * protect, convert) were grouped into Export/Document submenus, mirroring
- * the Sheet/View precedent above. Edit and Format each had one small,
- * clearly-related family (alternate copy formats; revert actions; color and
- * border formatting) pulled into their own submenu for the same reason.
+ * Icons follow D-58: inside one group between separators, every item has an
+ * icon or none does, and a group with a checkable item has none (the check
+ * mark uses the icon's column).
+ *
+ * Every command keeps its id when it moves, so shortcuts, the right-click
+ * menus and the toolbar need no change.
  */
 import { describe, expect, it } from 'vitest';
+import { ICON_BY_COMMAND } from '../../src/ui/command-icons';
 import { defaultMenus, type MenuChecks, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
 
 function checks(): MenuChecks {
@@ -25,16 +29,12 @@ function checks(): MenuChecks {
     stickyFirstColumn: () => false,
     freezeAtSelection: () => false,
     sheetFont: () => 'biz-ud',
-    theme: () => 'system',
-    density: () => 'standard',
     bandedRows: () => false,
     gridlines: () => true,
     highlightRow: () => true,
     highlightCol: () => false,
     zoom: () => 100,
-    editHints: () => true,
     toolbar: () => true,
-    autoFitOnOpen: () => true,
     fullscreen: () => false,
     formatActive: () => false,
     alignActive: () => false,
@@ -45,10 +45,17 @@ function checks(): MenuChecks {
   };
 }
 
-const items = (menu: MenuDef): MenuItemDef[] => menu.items.filter((i): i is MenuItemDef => i !== 'separator');
+/** Every optional entry present: the longest each menu can be. */
+const everything = (): MenuChecks => ({ ...checks(), driveAvailable: () => true, aiAvailable: () => true });
 
-function menu(labelKey: string): MenuDef {
-  const found = defaultMenus(checks()).find((m) => m.labelKey === labelKey);
+const items = (list: ReadonlyArray<MenuItemDef | 'separator'>): MenuItemDef[] =>
+  list.filter((i): i is MenuItemDef => i !== 'separator');
+
+const labelOf = (item: MenuItemDef): string =>
+  typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
+
+function menu(labelKey: string, from: MenuChecks = checks()): MenuDef {
+  const found = defaultMenus(from).find((m) => m.labelKey === labelKey);
   if (!found) throw new Error(`menu not found: ${labelKey}`);
   return found;
 }
@@ -65,66 +72,258 @@ function nesting(list: ReadonlyArray<MenuItemDef | 'separator'>): number {
   return Math.max(0, ...list.map((i) => (i !== 'separator' && i.submenu ? 1 + nesting(i.submenu) : 0)));
 }
 
-function nestedOf(list: MenuItemDef[], labelKey: string): MenuItemDef[] {
-  const parent = list.find((i) => i.labelKey === labelKey);
+function submenuOf(list: ReadonlyArray<MenuItemDef | 'separator'>, labelKey: string): MenuItemDef[] {
+  const parent = items(list).find((i) => labelOf(i) === labelKey);
   if (!parent?.submenu) throw new Error(`no submenu for ${labelKey}`);
-  return parent.submenu.filter((i): i is MenuItemDef => i !== 'separator');
+  return items(parent.submenu);
 }
 
-function submenuOf(menuDef: MenuDef, labelKey: string): MenuItemDef[] {
-  const parent = items(menuDef).find((i) => i.labelKey === labelKey);
-  if (!parent?.submenu) throw new Error(`no submenu for ${labelKey}`);
-  return parent.submenu.filter((i): i is MenuItemDef => i !== 'separator');
+/** Top-level commands and submenu labels of a menu, in order: `▸ label` for a submenu. */
+function outline(menuDef: MenuDef): string[] {
+  return items(menuDef.items).map((i) => (i.submenu ? `▸ ${labelOf(i)}` : (i.command ?? labelOf(i))));
 }
 
-describe('Sheet menu reorganization', () => {
-  it('groups worksheet, row/column, and filter/sort commands into submenus', () => {
-    const sheet = menu('menu.sheet');
-    const topLevel = items(sheet);
-    expect(topLevel.find((i) => i.labelKey === 'menu.sheet.worksheet')?.submenu).toBeDefined();
-    expect(topLevel.find((i) => i.labelKey === 'menu.sheet.rowsAndColumns')?.submenu).toBeDefined();
-    expect(topLevel.find((i) => i.labelKey === 'menu.sheet.filterSort')?.submenu).toBeDefined();
-    // Commands that stayed at the top level (not grouped into a submenu).
-    expect(topLevel.some((i) => i.command === 'sheet.recalculate')).toBe(true);
-    // No longer directly on the top-level Sheet menu.
-    expect(topLevel.some((i) => i.command === 'worksheet.add')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'sheet.insertRowAbove')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'sheet.filter')).toBe(false);
-    // The Sheet menu's own Export CSV/XLSX entries were removed as an exact
-    // duplicate of the File menu's (#393); they still exist there, now
-    // nested inside File > Export (#518 — see the File menu describe block
-    // below for the full Export submenu assertion).
-    expect(topLevel.some((i) => i.command === 'sheet.exportCsv')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'sheet.exportXlsx')).toBe(false);
-    const fileExport = submenuOf(menu('menu.file'), 'menu.file.export');
-    expect(fileExport.some((i) => i.command === 'sheet.exportCsv')).toBe(true);
-    expect(fileExport.some((i) => i.command === 'sheet.exportXlsx')).toBe(true);
+describe('menus by what they act on (design system D-54)', () => {
+  it('has eight menus in order: File, Edit, View, Insert, Format, Data, Sheet, Help', () => {
+    expect(defaultMenus(everything()).map((m) => m.labelKey)).toEqual([
+      'menu.file',
+      'menu.edit',
+      'menu.view',
+      'menu.insert',
+      'menu.format',
+      'menu.data',
+      'menu.sheet',
+      'menu.help',
+    ]);
   });
 
-  it('keeps every worksheet command reachable inside the Worksheet submenu', () => {
-    const worksheet = submenuOf(menu('menu.sheet'), 'menu.sheet.worksheet');
-    const commands = commandsIn(worksheet);
-    expect(commands).toEqual(
-      expect.arrayContaining([
-        'worksheet.add',
-        'worksheet.addPaper',
-        'worksheet.addFromCsv',
-        'worksheet.createFolder',
-        'worksheet.newFolder',
-        'worksheet.moveToFolder',
-        'worksheet.rename',
-        'worksheet.duplicate',
-        'worksheet.delete',
-        'worksheet.next',
-        'worksheet.prev',
-        'worksheet.moveFirst',
-        'worksheet.moveLeft',
-        'worksheet.moveRight',
-        'worksheet.moveLast',
-      ]),
-    );
-    // The add, folder and move families are one level deeper.
-    expect(nestedOf(worksheet, 'menu.sheet.newSheet').map((i) => i.command)).toEqual([
+  it('keeps every menu and submenu to at most 12 items, not counting separators', () => {
+    const visit = (label: string, list: ReadonlyArray<MenuItemDef | 'separator'>): void => {
+      const real = items(list).filter((i) => !i.heading);
+      expect(real.length, label).toBeLessThanOrEqual(12);
+      for (const item of items(list)) if (item.submenu) visit(`${label} > ${labelOf(item)}`, item.submenu);
+    };
+    for (const m of defaultMenus(everything())) visit(m.labelKey, m.items);
+  });
+
+  it('nests no deeper than a menu and its submenus', () => {
+    for (const m of defaultMenus(everything())) {
+      expect(nesting(m.items), m.labelKey).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('File holds the whole file: new, open, save, export, this file, print, settings, close', () => {
+    expect(outline(menu('menu.file', everything()))).toEqual([
+      'file.new',
+      'file.newCsv',
+      '▸ menu.file.newOther',
+      'file.open',
+      'file.openRecent',
+      'file.save',
+      '▸ menu.file.export',
+      '▸ menu.file.document',
+      'file.print',
+      '▸ menu.file.drive',
+      'app.settings',
+      'file.closeTab',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
+      'file.saveOptions',
+      'sheet.exportCsv',
+      'sheet.exportXlsx',
+      'sheet.exportJson',
+      'sheet.exportSheetText',
+    ]);
+  });
+
+  it("puts this file's own settings in File > This File: format, protection, dates, versions, print area", () => {
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.document'))).toEqual([
+      'file.reopen',
+      'file.reopenAs',
+      'sheet.convert',
+      'file.toggleProtect',
+      'file.encrypt',
+      'sheet.timezone',
+      'sheet.displayLanguage',
+      'sheet.versionHistory',
+      'sheet.clearVersionHistory',
+      'file.setPrintArea',
+      'file.clearPrintArea',
+    ]);
+  });
+
+  it('Edit holds the content of the selection: undo, the clipboard, filling, finding', () => {
+    expect(outline(menu('menu.edit'))).toEqual([
+      'edit.undo',
+      'edit.redo',
+      'edit.cut',
+      'edit.copy',
+      '▸ menu.edit.copyAs',
+      'edit.paste',
+      '▸ menu.edit.pasteSpecial',
+      'edit.selectAll',
+      '▸ menu.edit.fill',
+      'edit.moveRange',
+      '▸ menu.edit.findReplace',
+      '▸ menu.edit.revert',
+    ]);
+    const edit = menu('menu.edit').items;
+    expect(commandsIn(submenuOf(edit, 'menu.edit.copyAs'))).toEqual([
+      'edit.copyScreenshot',
+      'edit.copyAsMarkdown',
+      'edit.copyAsMarkdownNoHeader',
+      'edit.copyAsBacklog',
+      'edit.copyAsBacklogHeaderRow',
+      'edit.copyAsBacklogHeaderCol',
+    ]);
+    expect(commandsIn(submenuOf(edit, 'menu.edit.pasteSpecial'))).toEqual([
+      'edit.pasteValues',
+      'edit.pasteFormats',
+      'edit.insertCopiedCells',
+      'edit.insertCopiedRows',
+      'edit.insertCopiedCols',
+    ]);
+    expect(commandsIn(submenuOf(edit, 'menu.edit.fill'))).toEqual([
+      'edit.fillDown',
+      'edit.flashFill',
+      'edit.insertDate',
+      'edit.insertTime',
+    ]);
+    expect(commandsIn(submenuOf(edit, 'menu.edit.findReplace'))).toEqual([
+      'search.find',
+      'search.replace',
+      'search.findNext',
+      'search.findPrev',
+      'search.goToCell',
+    ]);
+    expect(commandsIn(submenuOf(edit, 'menu.edit.revert'))).toEqual(['edit.revertCell', 'edit.revertAll']);
+  });
+
+  it('View holds how the document looks now, and one Preview for Markdown, JSON and YAML', () => {
+    expect(outline(menu('menu.view'))).toEqual([
+      '▸ menu.view.zoom',
+      '▸ menu.view.sheetFont',
+      '▸ menu.view.gridLook',
+      '▸ menu.view.freeze',
+      'view.wrap',
+      'view.proportionalFont',
+      '▸ menu.markdown',
+      'view.preview',
+      '▸ menu.view.bars',
+      'view.sheetTabsVertical',
+      'view.commentsPanel',
+      'view.fullscreen',
+    ]);
+    const view = menu('menu.view').items;
+    expect(commandsIn(submenuOf(view, 'menu.view.freeze'))).toEqual([
+      'view.stickyFirstRow',
+      'view.stickyFirstColumn',
+      'view.freezeAtSelection',
+    ]);
+    expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
+      'view.bandedRows',
+      'view.gridlines',
+      'view.highlightRow',
+      'view.highlightCol',
+    ]);
+    expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
+      'view.toolbar',
+      'view.customizeToolbar',
+      'view.customizeStatusBar',
+    ]);
+  });
+
+  it('Insert holds what is added: rows and columns, shapes, pictures, charts, comments, links', () => {
+    expect(outline(menu('menu.insert'))).toEqual([
+      '▸ menu.sheet.rowsAndColumns',
+      '▸ menu.insert.shape',
+      'insert.textBox',
+      'insert.image',
+      'insert.chart',
+      'insert.objectList',
+      'data.comment',
+      'markdown.link',
+      'markdown.table',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.sheet.rowsAndColumns'))).toEqual([
+      'sheet.insertRowAbove',
+      'sheet.insertRowBelow',
+      'sheet.deleteRows',
+      'sheet.insertColLeft',
+      'sheet.insertColRight',
+      'sheet.deleteCols',
+      'sheet.autoFitCols',
+    ]);
+  });
+
+  it('Format holds how the selection looks, with Markdown and JSON/YAML each in one submenu', () => {
+    expect(outline(menu('menu.format'))).toEqual([
+      'format.bold',
+      'format.italic',
+      'format.underline',
+      'format.font',
+      '▸ menu.format.alignment',
+      'format.rowHeight',
+      '▸ menu.format.colorAndBorders',
+      '▸ menu.format.numbers',
+      '▸ menu.markdown',
+      '▸ menu.source',
+      'format.conditionalFormatting',
+      'format.clear',
+    ]);
+    const format = menu('menu.format').items;
+    expect(commandsIn(submenuOf(format, 'menu.format.alignment'))).toEqual([
+      'format.alignLeft',
+      'format.alignCenter',
+      'format.alignRight',
+      'format.alignTop',
+      'format.alignMiddle',
+      'format.alignBottom',
+    ]);
+    expect(commandsIn(submenuOf(format, 'menu.format.numbers'))).toEqual([
+      'format.numberFormat',
+      'format.presetNumber',
+      'format.presetCurrency',
+      'format.presetPercent',
+    ]);
+    expect(commandsIn(submenuOf(format, 'menu.source'))).toEqual([
+      'source.format',
+      'source.checkSyntax',
+      'source.autoFormat',
+    ]);
+  });
+
+  it('Data holds sorting, filtering, checking, pivot tables, queries and comparing', () => {
+    expect(outline(menu('menu.data'))).toEqual([
+      'sheet.sort',
+      'sheet.sortClear',
+      'sheet.filter',
+      'sheet.filterClear',
+      'sheet.headerFilter',
+      'data.validation',
+      'data.checkValidation',
+      'data.pivotTable',
+      'data.runSqlQuery',
+      'data.compareDiff',
+      'sheet.recalculate',
+      'file.importJsonTable',
+    ]);
+  });
+
+  it('Sheet holds the sheets of the file: adding, naming, folders, moving, locking', () => {
+    expect(outline(menu('menu.sheet'))).toEqual([
+      '▸ menu.sheet.newSheet',
+      'worksheet.rename',
+      'worksheet.tabColor',
+      'worksheet.duplicate',
+      'worksheet.delete',
+      '▸ menu.sheet.folders',
+      '▸ menu.sheet.moveSheet',
+      'worksheet.next',
+      'worksheet.prev',
+      'worksheet.toggleLock',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.sheet').items, 'menu.sheet.newSheet'))).toEqual([
       'worksheet.add',
       'worksheet.addPaper',
       'worksheet.addMarkdown',
@@ -134,241 +333,53 @@ describe('Sheet menu reorganization', () => {
       'worksheet.addCsv',
       'worksheet.addFromCsv',
     ]);
-    expect(nestedOf(worksheet, 'menu.sheet.moveSheet').map((i) => i.command)).toEqual([
-      'worksheet.moveFirst',
-      'worksheet.moveLeft',
-      'worksheet.moveRight',
-      'worksheet.moveLast',
+  });
+
+  it('Help offers the AI assistant only where it exists', () => {
+    expect(outline(menu('menu.help'))).toEqual(['help.formula', 'help.shortcuts', 'help.about']);
+    expect(outline(menu('menu.help', everything()))).toEqual([
+      'help.formula',
+      'help.shortcuts',
+      'view.aiAssistant',
+      'help.about',
     ]);
-    expect(worksheet.some((i) => i.command === 'worksheet.add')).toBe(false);
   });
 
-  it('flips the Lock Sheet item label between its two states, distinct from book-protect wording', () => {
-    const resolve = (item: MenuItemDef): string =>
-      typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
-
-    const unlocked = submenuOf(menu('menu.sheet'), 'menu.sheet.worksheet').find(
-      (i) => i.command === 'worksheet.toggleLock',
-    )!;
-    expect(resolve(unlocked)).toBe('menu.sheet.lockSheet');
-
-    const locked = submenuOf(
-      defaultMenus({ ...checks(), sheetLocked: () => true }).find((m) => m.labelKey === 'menu.sheet')!,
-      'menu.sheet.worksheet',
-    ).find((i) => i.command === 'worksheet.toggleLock')!;
-    expect(resolve(locked)).toBe('menu.sheet.unlockSheet');
-  });
-
-  it('keeps every row/column command reachable inside the Rows & Columns submenu', () => {
-    const rowsAndColumns = submenuOf(menu('menu.sheet'), 'menu.sheet.rowsAndColumns');
-    const commands = rowsAndColumns.map((i) => i.command);
-    expect(commands).toEqual(
-      expect.arrayContaining([
-        'sheet.insertRowAbove',
-        'sheet.insertRowBelow',
-        'sheet.deleteRows',
-        'sheet.insertColLeft',
-        'sheet.insertColRight',
-        'sheet.deleteCols',
-        'sheet.autoFitCols',
-      ]),
-    );
-  });
-
-  it('keeps every filter/sort command reachable inside the Filter & Sort submenu', () => {
-    const filterSort = submenuOf(menu('menu.sheet'), 'menu.sheet.filterSort');
-    expect(filterSort.map((i) => i.command)).toEqual([
-      'sheet.headerFilter',
-      'sheet.filter',
-      'sheet.filterClear',
-      'sheet.sort',
-      'sheet.sortClear',
-    ]);
+  it("leaves the app's settings, shape arranging and file-tab moves to Settings and right-click menus", () => {
+    const all = defaultMenus(everything()).flatMap((m) => commandsIn(m.items));
+    expect(all.filter((c) => c.startsWith('object.') || c.startsWith('tab.move'))).toEqual([]);
+    expect(new Set(all).size, 'each command appears in one place').toBe(all.length);
   });
 });
 
-describe('Edit menu reorganization', () => {
-  it('groups the three "insert copied" commands into an Insert Copied submenu', () => {
-    const edit = menu('menu.edit');
-    const topLevel = items(edit);
-    const insertCopied = topLevel.find((i) => i.labelKey === 'menu.edit.insertCopied');
-    expect(insertCopied?.submenu).toBeDefined();
-    expect(topLevel.some((i) => i.command === 'edit.insertCopiedCells')).toBe(false);
-
-    const nested = insertCopied!.submenu!.filter((i): i is MenuItemDef => i !== 'separator');
-    expect(nested.map((i) => i.command)).toEqual([
-      'edit.insertCopiedCells',
-      'edit.insertCopiedRows',
-      'edit.insertCopiedCols',
-    ]);
-    // Unrelated Edit commands are unaffected.
-    expect(topLevel.some((i) => i.command === 'edit.undo')).toBe(true);
-    expect(submenuOf(edit, 'menu.edit.fill').map((i) => i.command)).toEqual([
-      'edit.fillDown',
-      'edit.flashFill',
-    ]);
+describe('menu item labels that carry state', () => {
+  it('flips the Lock Sheet item label between its two states, distinct from file protection', () => {
+    const lockOf = (from: MenuChecks): MenuItemDef =>
+      items(menu('menu.sheet', from).items).find((i) => i.command === 'worksheet.toggleLock')!;
+    expect(labelOf(lockOf(checks()))).toBe('menu.sheet.lockSheet');
+    expect(labelOf(lockOf({ ...checks(), sheetLocked: () => true }))).toBe('menu.sheet.unlockSheet');
   });
 
-  it('groups the alternate copy formats into a Copy As submenu, leaving Copy itself at the top level (#518)', () => {
-    const copyAs = submenuOf(menu('menu.edit'), 'menu.edit.copyAs');
-    expect(copyAs.map((i) => i.command ?? i.labelKey)).toEqual([
-      'edit.copyScreenshot',
-      'menu.edit.copyAsMarkdownTable',
-      'menu.edit.copyAsBacklogTable',
-    ]);
-    // Each text-table format offers its header choices one level deeper.
-    expect(nestedOf(copyAs, 'menu.edit.copyAsMarkdownTable').map((i) => [i.labelKey, i.command])).toEqual([
-      ['menu.edit.tableHeaderRow', 'edit.copyAsMarkdown'],
-      ['menu.edit.tableNoHeader', 'edit.copyAsMarkdownNoHeader'],
-    ]);
-    expect(nestedOf(copyAs, 'menu.edit.copyAsBacklogTable').map((i) => [i.labelKey, i.command])).toEqual([
-      ['menu.edit.tableNoHeader', 'edit.copyAsBacklog'],
-      ['menu.edit.tableHeaderRow', 'edit.copyAsBacklogHeaderRow'],
-      ['menu.edit.tableHeaderCol', 'edit.copyAsBacklogHeaderCol'],
-    ]);
-    const topLevel = items(menu('menu.edit'));
-    expect(topLevel.some((i) => i.command === 'edit.copy')).toBe(true);
-    expect(topLevel.some((i) => i.command === 'edit.copyScreenshot')).toBe(false);
+  it('flips the Protect File item label between its two states, distinct from the sheet lock', () => {
+    const protectOf = (from: MenuChecks): MenuItemDef =>
+      submenuOf(menu('menu.file', from).items, 'menu.file.document').find(
+        (i) => i.command === 'file.toggleProtect',
+      )!;
+    expect(labelOf(protectOf(checks()))).toBe('menu.file.protectBook');
+    expect(labelOf(protectOf({ ...checks(), protectedDoc: () => true }))).toBe('menu.file.unprotectBook');
   });
 
-  it('groups Revert Cell and Revert All into a Revert submenu (#518)', () => {
-    const revert = submenuOf(menu('menu.edit'), 'menu.edit.revert');
-    expect(revert.map((i) => i.command)).toEqual(['edit.revertCell', 'edit.revertAll']);
-    expect(items(menu('menu.edit')).some((i) => i.command === 'edit.revertCell')).toBe(false);
-  });
-});
-
-describe('File menu reorganization (#518)', () => {
-  it('keeps New, New CSV, Open, and Save at the top level and groups the rest into submenus', () => {
-    const file = menu('menu.file');
-    const topLevel = items(file);
-    for (const command of ['file.new', 'file.newCsv', 'file.open', 'file.save']) {
-      expect(topLevel.some((i) => i.command === command)).toBe(true);
-    }
-    expect(topLevel.find((i) => i.labelKey === 'menu.file.export')?.submenu).toBeDefined();
-    expect(topLevel.find((i) => i.labelKey === 'menu.file.document')?.submenu).toBeDefined();
-    // No longer directly on the top-level File menu.
-    expect(topLevel.some((i) => i.command === 'file.reopen')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'file.toggleProtect')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'sheet.convert')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'file.saveOptions')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'sheet.exportCsv')).toBe(false);
-    // Settings and Close Tab remain top-level, single-item actions.
-    expect(topLevel.some((i) => i.command === 'app.settings')).toBe(true);
-    expect(topLevel.some((i) => i.command === 'file.closeTab')).toBe(true);
+  it('shows Alt+Z on Wrap, worded for long lines on a text worksheet', () => {
+    const wrapOf = (from: MenuChecks): MenuItemDef =>
+      items(menu('menu.view', from).items).find((i) => i.command === 'view.wrap')!;
+    expect(wrapOf(checks()).shortcut).toBe('Alt+Z');
+    expect(labelOf(wrapOf(checks()))).toBe('menu.view.wrap');
+    expect(labelOf(wrapOf({ ...checks(), textSheet: () => true }))).toBe('menu.view.wrapLines');
   });
 
-  it('keeps every export command reachable inside the Export submenu', () => {
-    const exportSub = submenuOf(menu('menu.file'), 'menu.file.export');
-    expect(exportSub.map((i) => i.command)).toEqual([
-      'file.saveOptions',
-      'sheet.exportCsv',
-      'sheet.exportXlsx',
-      'sheet.exportJson',
-      'sheet.exportSheetText',
-    ]);
-  });
-
-  it('keeps every per-document command reachable inside the Document submenu', () => {
-    const documentSub = submenuOf(menu('menu.file'), 'menu.file.document');
-    expect(documentSub.map((i) => i.command)).toEqual([
-      'file.reopen',
-      'file.reopenAs',
-      'file.toggleProtect',
-      'file.encrypt',
-      'sheet.convert',
-    ]);
-  });
-
-  it('flips the Protect Book item label between its two states, distinct from worksheet-lock wording', () => {
-    const resolve = (item: MenuItemDef): string =>
-      typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
-
-    const unprotected = submenuOf(menu('menu.file'), 'menu.file.document').find(
-      (i) => i.command === 'file.toggleProtect',
-    )!;
-    expect(resolve(unprotected)).toBe('menu.file.protectBook');
-
-    const protectedItem = submenuOf(
-      defaultMenus({ ...checks(), protectedDoc: () => true }).find((m) => m.labelKey === 'menu.file')!,
-      'menu.file.document',
-    ).find((i) => i.command === 'file.toggleProtect')!;
-    expect(resolve(protectedItem)).toBe('menu.file.unprotectBook');
-  });
-
-  it('keeps the Google Drive submenu when Drive sync is available', () => {
-    const drive = defaultMenus({ ...checks(), driveAvailable: () => true }).find(
-      (m) => m.labelKey === 'menu.file',
-    );
-    const topLevel = items(drive!);
-    expect(topLevel.find((i) => i.labelKey === 'menu.file.drive')?.submenu).toBeDefined();
-  });
-});
-
-describe('Format menu reorganization (#518)', () => {
-  it('groups Text Color, Background Color, and Borders into a Color & Borders submenu', () => {
-    const colorAndBorders = submenuOf(menu('menu.format'), 'menu.format.colorAndBorders');
-    expect(colorAndBorders.map((i) => i.command)).toEqual([
-      'format.textColor',
-      'format.backgroundColor',
-      'format.borders',
-    ]);
-    const topLevel = items(menu('menu.format'));
-    expect(topLevel.some((i) => i.command === 'format.textColor')).toBe(false);
-    // Bold/Italic/Underline (the most frequently used Format commands) and
-    // the other single-item entries are unaffected.
-    expect(topLevel.some((i) => i.command === 'format.bold')).toBe(true);
-  });
-
-  it('groups text alignment and number formats into their own submenus', () => {
-    const format = menu('menu.format');
-    expect(submenuOf(format, 'menu.format.alignment').map((i) => i.command)).toEqual([
-      'format.alignLeft',
-      'format.alignCenter',
-      'format.alignRight',
-      'format.alignTop',
-      'format.alignMiddle',
-      'format.alignBottom',
-    ]);
-    expect(submenuOf(format, 'menu.format.numbers').map((i) => i.command)).toEqual([
-      'format.numberFormat',
-      'format.presetNumber',
-      'format.presetCurrency',
-      'format.presetPercent',
-    ]);
-    expect(items(format).some((i) => i.command === 'format.numberFormat')).toBe(false);
-  });
-});
-
-describe('View menu reorganization', () => {
-  it('turns Spreadsheet Font, Theme, and Move Tab into submenus alongside Zoom', () => {
-    const view = menu('menu.view');
-    const topLevel = items(view);
-    for (const key of ['menu.view.zoom', 'menu.view.sheetFont', 'menu.view.theme', 'menu.view.moveTab']) {
-      const entry = topLevel.find((i) => i.labelKey === key);
-      expect(entry?.submenu, `${key} should have a submenu`).toBeDefined();
-      expect(entry?.heading).toBeFalsy();
-    }
-    // Font and theme choices are no longer flattened directly into View.
-    expect(topLevel.some((i) => i.command === 'view.sheetFont.bizUd')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'view.theme.system')).toBe(false);
-    expect(topLevel.some((i) => i.command === 'tab.moveLeft')).toBe(false);
-  });
-
-  it('keeps the checked sheet-font and theme choices reachable in their submenus', () => {
-    const view = menu('menu.view');
-    const fontSub = submenuOf(view, 'menu.view.sheetFont');
-    const bizUd = fontSub.find((i) => i.command === 'view.sheetFont.bizUd');
-    expect(bizUd?.checked?.()).toBe(true);
-
-    const themeSub = submenuOf(view, 'menu.view.theme');
-    const system = themeSub.find((i) => i.command === 'view.theme.system');
-    expect(system?.checked?.()).toBe(true);
-  });
-
-  it('groups the sheet fonts into monospace and proportional', () => {
-    const fontSub = submenuOf(menu('menu.view'), 'menu.view.sheetFont');
-    expect(fontSub.map((i) => (i.heading ? `# ${String(i.labelKey)}` : i.command))).toEqual([
+  it('checks the chosen sheet font, grouped into monospace and proportional', () => {
+    const fonts = submenuOf(menu('menu.view').items, 'menu.view.sheetFont');
+    expect(fonts.map((i) => (i.heading ? `# ${labelOf(i)}` : i.command))).toEqual([
       '# menu.view.sheetFont.monospace',
       'view.sheetFont.bizUd',
       'view.sheetFont.ms',
@@ -378,97 +389,49 @@ describe('View menu reorganization', () => {
       'view.sheetFont.meiryoUi',
       'view.sheetFont.yuGothicUi',
     ]);
-  });
-
-  it('shows Alt+Z on Wrap, worded for long lines on a text worksheet', () => {
-    const wrap = items(menu('menu.view')).find((i) => i.command === 'view.wrap');
-    expect(wrap?.shortcut).toBe('Alt+Z');
-    expect(typeof wrap?.labelKey === 'function' ? wrap.labelKey() : wrap?.labelKey).toBe('menu.view.wrap');
-    const onText = defaultMenus({ ...checks(), textSheet: () => true })
-      .find((m) => m.labelKey === 'menu.view')!
-      .items.find((i): i is MenuItemDef => i !== 'separator' && i.command === 'view.wrap');
-    expect(typeof onText?.labelKey === 'function' ? onText.labelKey() : '').toBe('menu.view.wrapLines');
-  });
-
-  it('offers the hybrid theme choice alongside system/light/dark (#363)', () => {
-    const themeSub = submenuOf(menu('menu.view'), 'menu.view.theme');
-    const hybrid = themeSub.find((i) => i.command === 'view.theme.hybrid');
-    expect(hybrid).toBeDefined();
-    expect(hybrid?.labelKey).toBe('theme.hybrid');
-    expect(hybrid?.checked?.()).toBe(false);
+    expect(fonts.filter((i) => i.checked?.()).map((i) => i.command)).toEqual(['view.sheetFont.bizUd']);
   });
 
   it('offers Banded Rows as a View toggle, off by default', () => {
-    const banded = submenuOf(menu('menu.view'), 'menu.view.gridLook').find(
+    const banded = submenuOf(menu('menu.view').items, 'menu.view.gridLook').find(
       (i) => i.command === 'view.bandedRows',
     );
-    expect(banded?.labelKey).toBe('menu.view.bandedRows');
     expect(banded?.checked?.()).toBe(false);
-  });
-
-  it('offers the three densities in a View > Density submenu, standard checked (design system D-04)', () => {
-    const densitySub = submenuOf(menu('menu.view'), 'menu.view.density');
-    expect(densitySub.map((i) => i.command)).toEqual([
-      'view.density.compact',
-      'view.density.standard',
-      'view.density.comfortable',
-    ]);
-    expect(densitySub.map((i) => i.labelKey)).toEqual([
-      'density.compact',
-      'density.standard',
-      'density.comfortable',
-    ]);
-    expect(densitySub.filter((i) => i.checked?.()).map((i) => i.command)).toEqual(['view.density.standard']);
-  });
-
-  it('keeps every tab-movement command reachable inside the Move Tab submenu', () => {
-    const moveTab = submenuOf(menu('menu.view'), 'menu.view.moveTab');
-    expect(moveTab.map((i) => i.command)).toEqual([
-      'tab.moveFirst',
-      'tab.moveLeft',
-      'tab.moveRight',
-      'tab.moveLast',
-    ]);
-  });
-
-  it('groups sticky panes, the grid look, and the two bars into submenus', () => {
-    const view = menu('menu.view');
-    expect(submenuOf(view, 'menu.view.freeze').map((i) => i.command)).toEqual([
-      'view.stickyFirstRow',
-      'view.stickyFirstColumn',
-      'view.freezeAtSelection',
-    ]);
-    expect(submenuOf(view, 'menu.view.gridLook').map((i) => i.command)).toEqual([
-      'view.bandedRows',
-      'view.gridlines',
-      'view.highlightRow',
-      'view.highlightCol',
-    ]);
-    expect(submenuOf(view, 'menu.view.bars').map((i) => i.command)).toEqual([
-      'view.toolbar',
-      'view.customizeToolbar',
-      'view.customizeStatusBar',
-    ]);
-  });
-
-  it('puts the two languages in a Language submenu', () => {
-    expect(submenuOf(menu('menu.view'), 'menu.language').map((i) => i.command)).toEqual([
-      'lang.en',
-      'lang.ja',
-    ]);
   });
 });
 
-describe('menu length and depth', () => {
-  it('nests no deeper than a submenu inside a submenu', () => {
-    for (const m of defaultMenus(checks())) {
-      expect(nesting(m.items), m.labelKey).toBeLessThanOrEqual(2);
-    }
-  });
+describe('menu icons (design system D-58)', () => {
+  /** What the menu bar draws in the icon column: see `MenuBar.buildList`. */
+  function iconOf(item: MenuItemDef): unknown {
+    if (item.checked) return undefined;
+    if (item.submenu) return item.icon;
+    return item.icon ?? (item.command ? ICON_BY_COMMAND[item.command] : undefined);
+  }
 
-  it('keeps every top-level menu to at most 16 entries', () => {
-    for (const m of defaultMenus(checks())) {
-      expect(items(m).length, m.labelKey).toBeLessThanOrEqual(16);
+  /** The groups of a list: runs of items between separators or headings. */
+  function groupsOf(list: ReadonlyArray<MenuItemDef | 'separator'>): MenuItemDef[][] {
+    const groups: MenuItemDef[][] = [[]];
+    for (const item of list) {
+      if (item === 'separator' || item.heading) groups.push([]);
+      else groups[groups.length - 1].push(item);
     }
+    return groups.filter((g) => g.length > 0);
+  }
+
+  it('gives every item in a group an icon or none, and none in a group with a check', () => {
+    const offenders: string[] = [];
+    const visit = (label: string, list: ReadonlyArray<MenuItemDef | 'separator'>): void => {
+      for (const group of groupsOf(list)) {
+        const names = group.map(labelOf);
+        const withIcon = group.filter((i) => iconOf(i) !== undefined).map(labelOf);
+        const checkable = group.some((i) => i.checked);
+        if (checkable ? withIcon.length > 0 : withIcon.length > 0 && withIcon.length < group.length) {
+          offenders.push(`${label}: [${names.join(', ')}] icons on [${withIcon.join(', ')}]`);
+        }
+      }
+      for (const item of items(list)) if (item.submenu) visit(`${label} > ${labelOf(item)}`, item.submenu);
+    };
+    for (const m of defaultMenus(everything())) visit(m.labelKey, m.items);
+    expect(offenders).toEqual([]);
   });
 });

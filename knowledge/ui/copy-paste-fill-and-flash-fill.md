@@ -94,7 +94,7 @@ the clipboard.
 
 ## Insert Copied Cells / Rows / Columns
 
-- **Edit > Insert Copied Cells…** (also on the cell context menu) inserts
+- **Edit > Paste Special > Insert Copied Cells…** (also on the cell context menu) inserts
   the most recently copied block at the selection by **shifting existing
   cells right or down**. Shifting down inserts whole rows across the sheet;
   shifting right inserts whole columns — this keeps every formula
@@ -104,7 +104,7 @@ the clipboard.
   rewrites + values) is **one atomic undo step**. Structural insertion is
   spreadsheet-only, so on a CSV document the command explains and offers the
   explicit RSF conversion first.
-- **Edit > Insert Copied Rows** / **Insert Copied Columns** insert the
+- **Edit > Paste Special > Insert Copied Rows** / **Insert Copied Columns** insert the
   copied block as whole rows or columns. The placement rule (also stated by
   the completion notification): copied **rows go above the selection's top
   row**; copied **columns go to the left of the selection's left column**.

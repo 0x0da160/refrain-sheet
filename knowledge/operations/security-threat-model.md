@@ -85,7 +85,7 @@ Google Drive sync.
 
 ## Exception: opt-in AI assistant (hosted build only)
 
-The hosted build also offers an **opt-in** AI assistant (View > AI
+The hosted build also offers an **opt-in** AI assistant (Help > AI
 Assistant): a small language model run inside the browser. A browser with
 WebGPU (Safari on macOS, iOS and iPadOS 26, Chrome, Edge) runs the default
 model, gemma3-270m-japanese-webllm-04 (q4f32_1, Gemma Terms of Use), with

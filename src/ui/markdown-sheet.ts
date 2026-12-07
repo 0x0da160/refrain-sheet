@@ -35,7 +35,7 @@ const COMMIT_DEBOUNCE_MS = 600;
  * `.side-panel` — the same `buildSidePanelChrome`/`applySidePanelPosition`/
  * `currentSidePanelPlacement` machinery the Filter/Sort/Format/SQL Query
  * panels and the comments panel use (`src/ui/dialogs/side-panel.ts`,
- * `ui/comments-panel.ts`) — opened by Format > Markdown > Preview, rather
+ * `ui/comments-panel.ts`) — opened by View > Preview, rather
  * than a fixed inline split, per the Issue's request to dock the preview
  * like the Filter panel. The caller must append `panelElement` into the app
  * shell alongside `element` (see `main.ts`), not inside it.
@@ -86,7 +86,7 @@ export class MarkdownSheetView implements MarkdownEditorPort {
   /** The (tab, sheetId) the textarea currently reflects, so a pending debounced edit commits to the right place. */
   private bound: { tab: Tab; sheetId: string } | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Whether the preview panel should be open while this view is active (Format > Markdown > Preview, or its header ×), not persisted across reloads. */
+  /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. */
   private previewVisible = true;
 
   constructor(

@@ -52,6 +52,27 @@ describe('StatusBar selection stats', () => {
     const text = statusBar.element.textContent ?? '';
     expect(text).toContain('Sum 6');
   });
+
+  it.each([
+    ['whole numbers', '1\n2\n2\n', 'Avg 1.67'],
+    ['an exact average', '1\n2\n', 'Avg 1.5'],
+    ['values with one decimal place', '0.1\n0.2\n0.2\n', 'Avg 0.167'],
+    ['values with three decimal places', '0.125\n1\n1\n', 'Avg 0.70833'],
+    ['large whole numbers', '3600\n3600\n2376\n', 'Avg 3,192'],
+    ['very small values', '0.0000001\n0.0000002\n0.0000002\n', 'Avg 0.000000167'],
+  ])('rounds the average of %s to two places more than the values show', (_, csv, expected) => {
+    const state = new AppState();
+    const tab = state.addTab('n.csv', doc(csv), null);
+    const statusBar = new StatusBar(
+      state,
+      () => undefined,
+      () => undefined,
+    );
+    state.setSelection(tab, { row: tab.doc.rowCount - 1, col: 0 }, { row: 0, col: 0 });
+    statusBar.render();
+    const stats = [...statusBar.element.querySelectorAll('.sel-stat')].map((s) => s.textContent);
+    expect(stats).toContain(expected);
+  });
 });
 
 describe('StatusBar file details (#594)', () => {

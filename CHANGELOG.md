@@ -46,6 +46,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.
 - With Wrap Long Cell Text off, a cell being edited widens to the right as you type a line longer than the cell, one column at a time, up to the edge of the window. Before, the text wrapped inside the one-line box, so only its last few characters were visible.
+- The status bar rounds the average of a selection to two decimal places more than the selected values have, so whole numbers average to 1,241.61 instead of 1,241.6111111111.
 
 ## [0.9.46] - 2026-11-16
 

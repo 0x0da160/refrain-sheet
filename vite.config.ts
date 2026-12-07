@@ -223,6 +223,15 @@ export default defineConfig(({ command, mode }) => {
       modulePreload: false,
       cssCodeSplit: false,
       rolldownOptions: {
+        // `@wllama/wllama` (4.x) ends its module with a top-level static-field
+        // assignment on its `Wllama` class, which the bundler must assume has
+        // side effects. That alone kept the whole runtime in the offline build,
+        // where `__OFFLINE_BUILD__` leaves nothing that imports it. Importing
+        // the package does nothing the app relies on, so it is marked
+        // side-effect-free: bundled where it is used, dropped where it is not.
+        treeshake: {
+          moduleSideEffects: [{ test: /[\\/]node_modules[\\/]@wllama[\\/]wllama[\\/]/, sideEffects: false }],
+        },
         output: {
           format: 'iife' as const,
           // One classic script: IIFE output cannot be split into chunks.

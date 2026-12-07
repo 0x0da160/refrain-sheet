@@ -52,7 +52,7 @@
   },
   "dependencies": {
     "@mlc-ai/web-llm": "0.2.84",
-    "@wllama/wllama": "3.13.0",
+    "@wllama/wllama": "4.0.0",
     "@wllama/wllama-compat": "3.13.0",
     "encoding-japanese": "^2.5.0",
     "lucide": "1.81.0",

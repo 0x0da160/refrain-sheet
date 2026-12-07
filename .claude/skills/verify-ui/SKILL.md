@@ -130,6 +130,34 @@ process.exit(problems.length ? 1 : 0);
 - `UI_CHECK_SCREENSHOT_DIR=<dir> npm run ui:check` also saves the grid at each zoom level. Use it for a
   zoom or grid-geometry change.
 
+### The screen catalog: every screen at once
+
+For a change that reaches many screens (a token, the menus, a panel frame, a layout), or to compare
+before and after, use the screen catalog instead of a one-off script. `npm run ui:catalog` captures
+about 90 states (`scripts/ui-check/catalog-states.mjs`: the documents, every menu, the main submenus,
+the context menus, the toolbar popovers, and the dialogs and panels) at four sizes (desktop 1400×900,
+laptop 1024×768, tablet 820×1180 and phone 390×844, both with touch), in both languages and the light,
+dark and hybrid looks. The whole matrix is 2,160 images and takes about 20 minutes; narrow it with
+`--state`, `--size`, `--locale` and `--look` (`--help` and `--list` say how).
+
+```sh
+npm run build && npm run ui:catalog -- --label before   # on main
+# … make the change …
+npm run build && npm run ui:catalog -- --label after --compare before
+```
+
+Each run writes `ui-catalog/<label>/` (ignored by git): the images, `report.json`, `index.html` (a
+gallery) and, with `--compare`, `compare-<label>.html` with each changed image before, after and its
+changed pixels in red. Two runs of the same build on the same machine match pixel for pixel; compare
+runs from one machine only, since fonts differ between machines. Every capture is also checked for
+console errors, a page wider than the screen, a dialog or menu past the screen edge, clipped text, a
+raw translation key and a label of the other language; truncated text without a tooltip is listed as
+a note. A state it cannot reach makes it exit 1 and leaves `<name>--failed.png`.
+
+The catalog finds commands in the menus by id (`data-command`) and menus by label key (`data-menu`,
+`data-submenu`), so it keeps working when the menus move. Add a state there when you add a screen.
+Its checks do not replace step 4: open the images of the states your change affects.
+
 ## 4. Look at every image
 
 Open each PNG with a tool that can show images (Claude Code's Read tool does). You have not verified

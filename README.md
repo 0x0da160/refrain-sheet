@@ -126,6 +126,7 @@ npm run check:versions  # package.json ⇄ package-lock.json consistency
 npm run check:dist      # assert dist/ is self-contained (embedded WASM, no network)
 npm run check:knowledge # OKF frontmatter validation for knowledge/
 npm run ui:check        # load dist/ in headless Chromium, fail on render/console errors
+npm run ui:catalog      # capture every screen at 4 sizes, 2 languages, 3 looks; check and compare runs
 npm run audit:ci        # production-dependency vulnerability gate
 npm run release -- patch   # one-command release (see "Cutting a release")
 ```

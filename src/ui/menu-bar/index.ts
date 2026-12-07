@@ -168,6 +168,7 @@ export class MenuBar {
           type: 'button',
           'aria-haspopup': 'true',
           'aria-expanded': this.openIndex === index ? 'true' : 'false',
+          'data-menu': menu.labelKey,
         },
       });
       button.addEventListener('click', () => {
@@ -273,6 +274,9 @@ export class MenuBar {
             type: 'button',
             role: checked === null ? 'menuitem' : 'menuitemcheckbox',
             ...(checked === null ? {} : { 'aria-checked': String(checked) }),
+            // Names the command, as the toolbar's buttons do, so an automated
+            // check (the screen catalog) can find an item wherever the menus put it.
+            'data-command': command,
           },
         },
         [

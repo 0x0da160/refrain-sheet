@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: MIT
+// The screen catalog's states: every screen, menu, dialog and panel that
+// `npm run ui:catalog` captures, and how to reach each one from a fresh page.
+//
+// A state names the document it starts from (`doc`, opened by ./catalog.mjs)
+// and an `act` that takes it the rest of the way through the app driver:
+//
+//   app.command(id)            run a command from the menus, wherever they put it
+//   app.openMenu(key)          open a menu by its label key (menu.file, …)
+//   app.openSubmenu(key, …)    open a menu, then the submenus with those label keys
+//   app.select(r0, c0, r1, c1) select cells (rows and columns count from 0)
+//   app.cell(r, c)             the locator of a cell
+//   app.rightClick(target)     open a context menu on a selector or locator
+//   app.click(target)          click a selector or locator
+//   app.press(keys), app.type(text), app.paste(text)
+//   app.toolbar(id)            click a toolbar button by its command id
+//   app.page, app.size         the Playwright page and the size name
+//
+// Commands are found by id (`data-command`), and menus by their label keys, so
+// the states keep working when the menus are reorganized. Only made-up data is
+// used. Keep ids kebab-case and stable: a before/after comparison pairs images
+// by id.
+
+/** The groups, in the order the gallery shows them. */
+export const GROUPS = ['documents', 'menus', 'submenus', 'context-menus', 'toolbar', 'dialogs'];
+
+/** The documents a state can start from; ./catalog.mjs opens them. */
+export const DOCS = ['home', 'csv', 'rsf', 'markdown', 'json', 'yaml', 'text'];
+
+/** The sample CSV: 30 rows of made-up sales records, with quoting and an empty cell. */
+export const SAMPLE_CSV = [
+  'date,region,product,units,unit_price,amount,note',
+  ...Array.from({ length: 30 }, (_, i) => {
+    const units = 5 + ((i * 7) % 23);
+    const price = [120, 80, 198, 60, 230, 480][i % 6];
+    const note = i % 5 === 0 ? '"returned, partly"' : i % 3 === 0 ? 'カタログ経由' : '';
+    return [
+      `2026-11-${String(1 + (i % 28)).padStart(2, '0')}`,
+      ['East', 'West', 'North', 'South'][i % 4],
+      ['りんご', 'みかん', 'キャベツ', 'にんじん', '牛乳', 'チーズ'][i % 6],
+      units,
+      price,
+      units * price,
+      note,
+    ].join(',');
+  }),
+].join('\r\n');
+
+/** The spreadsheet's rows: a small price list with formulas and a total. */
+export const SAMPLE_ROWS = [
+  ['Item', 'Category', 'Price', 'Qty', 'Subtotal', 'Arrived'],
+  ['りんご', 'Fruit', '120', '30', '=C2*D2', '2026-11-01'],
+  ['みかん', 'Fruit', '80', '45', '=C3*D3', '2026-11-03'],
+  ['キャベツ', 'Vegetable', '198', '12', '=C4*D4', '2026-11-04'],
+  ['にんじん', 'Vegetable', '60', '50', '=C5*D5', '2026-11-05'],
+  ['牛乳', 'Dairy', '230', '20', '=C6*D6', '2026-11-06'],
+  ['チーズ', 'Dairy', '480', '8', '=C7*D7', '2026-11-07'],
+  ['Total', '', '', '', '=SUM(E2:E7)', ''],
+];
+
+/** What the new Markdown, JSON, YAML and text documents are filled with. */
+export const SAMPLE_TEXT = {
+  markdown: [
+    '# Weekly report',
+    '',
+    '## Done',
+    '',
+    '- [x] Price list updated',
+    '- [ ] Ask about the delivery date',
+    '',
+    '| Item | Qty |',
+    '| --- | ---: |',
+    '| りんご | 30 |',
+    '| みかん | 45 |',
+    '',
+    'See the **notes** in the shared folder.',
+    '',
+  ].join('\n'),
+  json: `${JSON.stringify(
+    {
+      store: 'East',
+      open: true,
+      items: [
+        { name: 'りんご', qty: 30 },
+        { name: 'みかん', qty: 45 },
+      ],
+    },
+    null,
+    2,
+  )}\n`,
+  yaml: [
+    'store: East',
+    'open: true',
+    'items:',
+    '  - name: りんご',
+    '    qty: 30',
+    '  - name: みかん',
+    '    qty: 45',
+    '',
+  ].join('\n'),
+  text: [
+    'Delivery notes',
+    '',
+    'Monday: East store, 30 boxes.',
+    'Tuesday: West store, call before arriving.',
+    '',
+  ].join('\n'),
+};
+
+/** Opens a menu bar submenu path, e.g. submenu('menu.view', 'menu.view.theme'). */
+const submenu =
+  (...keys) =>
+  (app) =>
+    app.openSubmenu(...keys);
+
+/** Runs one command from the menus. */
+const command = (id) => (app) => app.command(id);
+
+/** Adds a grid-paper sheet, accepting the suggested name. */
+async function addPaperSheet(app) {
+  await app.command('worksheet.addPaper');
+  await app.press('Enter');
+}
+
+const menuState = (key, id, title) => ({
+  id,
+  group: 'menus',
+  title,
+  doc: 'rsf',
+  act: (app) => app.openMenu(key),
+});
+
+const dialog = (id, title, commandId, doc = 'rsf') => ({
+  id,
+  group: 'dialogs',
+  title,
+  doc,
+  act: command(commandId),
+});
+
+export const STATES = [
+  // Documents and the grid.
+  { id: 'home', group: 'documents', title: 'Home screen, nothing open', doc: 'home' },
+  { id: 'csv-open', group: 'documents', title: 'CSV just opened (protected)', doc: 'csv' },
+  {
+    id: 'csv-unlock-prompt',
+    group: 'documents',
+    title: 'Typing into a protected CSV',
+    doc: 'csv',
+    act: async (app) => {
+      await app.select(2, 1);
+      await app.type('x');
+      await app.press('Enter');
+    },
+  },
+  {
+    id: 'csv-selection',
+    group: 'documents',
+    title: 'Numbers selected: the status bar sums them',
+    doc: 'csv',
+    act: (app) => app.select(1, 3, 12, 5),
+  },
+  {
+    id: 'csv-editing',
+    group: 'documents',
+    title: 'Editing a cell with long text',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('file.toggleProtect');
+      await app.select(3, 6);
+      await app.press('F2');
+      await app.type(' — delivered to the back door, call before arriving');
+    },
+  },
+  {
+    id: 'rsf-sheet',
+    group: 'documents',
+    title: 'Spreadsheet with formulas',
+    doc: 'rsf',
+    act: (app) => app.select(7, 4),
+  },
+  {
+    id: 'rsf-formula-edit',
+    group: 'documents',
+    title: 'Editing a formula: references are coloured',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.press('F2');
+    },
+  },
+  {
+    id: 'rsf-formula-suggest',
+    group: 'documents',
+    title: 'Typing a function name: suggestions',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(9, 4);
+      await app.type('=SU');
+    },
+  },
+  {
+    id: 'rsf-paper-sheet',
+    group: 'documents',
+    title: 'A grid-paper sheet added',
+    doc: 'rsf',
+    act: addPaperSheet,
+  },
+  {
+    id: 'rsf-sheet-tabs-vertical',
+    group: 'documents',
+    title: 'Sheet tabs in a vertical list',
+    doc: 'rsf',
+    act: command('view.sheetTabsVertical'),
+  },
+  {
+    id: 'rsf-density-compact',
+    group: 'documents',
+    title: 'Compact density',
+    doc: 'rsf',
+    act: command('view.density.compact'),
+  },
+  { id: 'markdown', group: 'documents', title: 'New Markdown document', doc: 'markdown' },
+  { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json' },
+  { id: 'yaml', group: 'documents', title: 'New YAML document', doc: 'yaml' },
+  { id: 'text', group: 'documents', title: 'New text document', doc: 'text' },
+  {
+    id: 'file-tabs-many',
+    group: 'documents',
+    title: 'Five files open: the file tabs',
+    doc: 'csv',
+    act: async (app) => {
+      for (const id of ['file.new', 'file.newMarkdown', 'file.newJson', 'file.newText']) {
+        await app.command(id);
+      }
+    },
+  },
+
+  // The menu bar.
+  {
+    id: 'menu-phone-row',
+    group: 'menus',
+    title: 'The phone menu button opened',
+    doc: 'rsf',
+    sizes: ['phone'],
+    act: (app) => app.showMenuRow(),
+  },
+  menuState('menu.file', 'menu-file', 'File menu'),
+  menuState('menu.edit', 'menu-edit', 'Edit menu'),
+  menuState('menu.search', 'menu-search', 'Search menu'),
+  menuState('menu.sheet', 'menu-sheet', 'Sheet menu'),
+  menuState('menu.insert', 'menu-insert', 'Insert menu'),
+  menuState('menu.format', 'menu-format', 'Format menu'),
+  menuState('menu.data', 'menu-data', 'Data menu'),
+  menuState('menu.view', 'menu-view', 'View menu'),
+  menuState('menu.help', 'menu-help', 'Help menu'),
+
+  // Submenus.
+  ...[
+    ['submenu-file-new-other', 'File > New (other documents)', 'menu.file', 'menu.file.newOther'],
+    ['submenu-file-export', 'File > Export', 'menu.file', 'menu.file.export'],
+    ['submenu-file-document', 'File > This file', 'menu.file', 'menu.file.document'],
+    ['submenu-edit-copy-as', 'Edit > Copy as', 'menu.edit', 'menu.edit.copyAs'],
+    ['submenu-sheet-worksheet', 'Sheet > Worksheet', 'menu.sheet', 'menu.sheet.worksheet'],
+    ['submenu-sheet-rows-columns', 'Sheet > Rows and columns', 'menu.sheet', 'menu.sheet.rowsAndColumns'],
+    ['submenu-sheet-filter-sort', 'Sheet > Filter and sort', 'menu.sheet', 'menu.sheet.filterSort'],
+    ['submenu-insert-shape', 'Insert > Shape', 'menu.insert', 'menu.insert.shape'],
+    ['submenu-format-colors', 'Format > Colour and borders', 'menu.format', 'menu.format.colorAndBorders'],
+    ['submenu-format-numbers', 'Format > Numbers', 'menu.format', 'menu.format.numbers'],
+    ['submenu-view-theme', 'View > Theme', 'menu.view', 'menu.view.theme'],
+    ['submenu-view-bars', 'View > Toolbar and status bar', 'menu.view', 'menu.view.bars'],
+    ['submenu-view-grid-look', 'View > Grid look', 'menu.view', 'menu.view.gridLook'],
+    ['submenu-view-zoom', 'View > Zoom', 'menu.view', 'menu.view.zoom'],
+    ['submenu-view-language', 'View > Language', 'menu.view', 'menu.language'],
+  ].map(([id, title, ...keys]) => ({ id, group: 'submenus', title, doc: 'rsf', act: submenu(...keys) })),
+
+  // Context menus.
+  {
+    id: 'ctx-cell',
+    group: 'context-menus',
+    title: 'Right-click on a cell',
+    doc: 'rsf',
+    act: (app) => app.rightClick(app.cell(2, 2)),
+  },
+  {
+    id: 'ctx-column-header',
+    group: 'context-menus',
+    title: 'Right-click on a column header',
+    doc: 'rsf',
+    act: (app) => app.rightClick('[data-colhead="2"]'),
+  },
+  {
+    id: 'ctx-row-header',
+    group: 'context-menus',
+    title: 'Right-click on a row header',
+    doc: 'rsf',
+    act: (app) => app.rightClick('[data-rowhead="3"]'),
+  },
+  {
+    id: 'ctx-sheet-tab',
+    group: 'context-menus',
+    title: 'Right-click on a sheet tab',
+    doc: 'rsf',
+    act: (app) => app.rightClick('.sheet-tab.active'),
+  },
+  {
+    id: 'ctx-file-tab',
+    group: 'context-menus',
+    title: 'Right-click on a file tab',
+    doc: 'rsf',
+    act: (app) => app.rightClick('.tab-bar .tab[aria-selected="true"]'),
+  },
+
+  // The toolbar and its popovers.
+  {
+    id: 'toolbar-text-color',
+    group: 'toolbar',
+    title: 'Toolbar: text colour',
+    doc: 'rsf',
+    act: (app) => app.toolbar('format.textColor'),
+  },
+  {
+    id: 'toolbar-fill-color',
+    group: 'toolbar',
+    title: 'Toolbar: fill colour',
+    doc: 'rsf',
+    act: (app) => app.toolbar('format.backgroundColor'),
+  },
+  {
+    id: 'toolbar-borders',
+    group: 'toolbar',
+    title: 'Toolbar: borders',
+    doc: 'rsf',
+    act: (app) => app.toolbar('format.borders'),
+  },
+  {
+    id: 'toolbar-customize',
+    group: 'toolbar',
+    title: 'Toolbar: customize',
+    doc: 'rsf',
+    act: (app) => app.click('.app-toolbar-customize'),
+  },
+  {
+    id: 'header-filter',
+    group: 'toolbar',
+    title: 'Header filter popover',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('sheet.headerFilter');
+      await app.click(app.page.locator('.header-filter-button').nth(1));
+    },
+  },
+  {
+    id: 'status-details',
+    group: 'toolbar',
+    title: 'Status bar: the file details',
+    doc: 'rsf',
+    act: (app) => app.click('.status-more:visible, .status-details-toggle:visible'),
+  },
+
+  // Dialogs and panels, each opened from its menu command.
+  dialog('settings', 'Settings', 'app.settings'),
+  dialog('save-options', 'Save options', 'file.saveOptions', 'csv'),
+  dialog('print', 'Print', 'file.print'),
+  dialog('find', 'Find', 'search.find'),
+  dialog('replace', 'Find and replace', 'search.replace'),
+  dialog('go-to-cell', 'Go to cell', 'search.goToCell'),
+  dialog('filter', 'Filter', 'sheet.filter', 'csv'),
+  dialog('sort', 'Sort', 'sheet.sort', 'csv'),
+  dialog('timezone', 'Time zone', 'sheet.timezone'),
+  dialog('display-language', 'Display language of the sheet', 'sheet.displayLanguage'),
+  dialog('version-history', 'Version history', 'sheet.versionHistory'),
+  dialog('chart', 'Chart inserted', 'insert.chart'),
+  dialog('object-list', 'Object list', 'insert.objectList'),
+  dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
+  dialog('text-box', 'Text box inserted', 'insert.textBox'),
+  dialog('font', 'Font', 'format.font'),
+  dialog('row-height', 'Row height', 'format.rowHeight'),
+  dialog('text-color', 'Text colour (from the menu)', 'format.textColor'),
+  dialog('fill-color', 'Fill colour (from the menu)', 'format.backgroundColor'),
+  dialog('borders', 'Borders (from the menu)', 'format.borders'),
+  dialog('number-format', 'Number format', 'format.numberFormat'),
+  dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
+  dialog('sql', 'SQL query', 'data.runSqlQuery', 'csv'),
+  dialog('pivot', 'Pivot table', 'data.pivotTable'),
+  dialog('validation', 'Data validation', 'data.validation'),
+  dialog('check-validation', 'Check the data', 'data.checkValidation'),
+  dialog('comment', 'Cell comment', 'data.comment'),
+  dialog('comments-panel', 'Comments panel', 'view.commentsPanel'),
+  dialog('formula-help', 'Formula help', 'help.formula'),
+  dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
+  dialog('about', 'About', 'help.about'),
+  dialog('add-sheet', 'Add a sheet', 'worksheet.add'),
+  dialog('rename-sheet', 'Rename the sheet', 'worksheet.rename'),
+  dialog('tab-color', 'Sheet tab colour', 'worksheet.tabColor'),
+  dialog('convert', 'Convert the file', 'sheet.convert', 'csv'),
+  {
+    id: 'reopen-as',
+    group: 'dialogs',
+    title: 'Reopen with another encoding',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('file.toggleProtect');
+      await app.command('file.reopenAs');
+    },
+  },
+  dialog('close-unsaved', 'Closing a file with unsaved changes', 'file.closeTab'),
+  {
+    id: 'delete-sheet',
+    group: 'dialogs',
+    title: 'Delete a sheet',
+    doc: 'rsf',
+    act: async (app) => {
+      await addPaperSheet(app);
+      await app.command('worksheet.delete');
+    },
+  },
+];

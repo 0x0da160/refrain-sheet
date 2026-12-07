@@ -4,24 +4,31 @@
  * The main toolbar and View > Customize Toolbar…: which commands it can
  * hold (menu commands with an icon), what it shows by default, its button
  * states, and that choosing, reordering, removing and resetting are kept in
- * this browser's storage only.
+ * this browser's storage only, for each scene (kind of document) apart.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
+import { sceneOfDocument } from '../../src/app/scene';
 import {
-  DEFAULT_TOOLBAR_ITEMS,
-  getToolbarItems,
+  defaultToolbarItems,
+  getToolbarItems as storedItems,
   getToolbarShown,
-  setToolbarItems,
+  setToolbarItems as storeItems,
   setToolbarShown,
 } from '../../src/app/toolbar-prefs';
+import { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { AppToolbar, toolbarCommands } from '../../src/ui/app-toolbar';
 import { customizeToolbar } from '../../src/ui/dialogs/toolbar-customize';
 import { SHOW_DELAY_MS } from '../../src/ui/tooltip';
 import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
+
+/** The spreadsheet scene's toolbar: the one these tests open, unless they say otherwise. */
+const DEFAULT_TOOLBAR_ITEMS = defaultToolbarItems('table');
+const getToolbarItems = () => storedItems('table');
+const setToolbarItems = (ids: readonly string[] | null) => storeItems('table', ids);
 
 const checks = (bold = false): MenuChecks => ({
   wrap: () => false,
@@ -53,7 +60,9 @@ function setup(withDoc = true, bold = false) {
   const state = new AppState();
   const ui = new Proxy({} as UiPort, { get: () => vi.fn(async () => null) });
   const commands = new Commands(state, ui, document);
-  const toolbar = new AppToolbar(commands, defaultMenus(checks(bold)));
+  const toolbar = new AppToolbar(commands, defaultMenus(checks(bold)), () =>
+    sceneOfDocument(state.activeTab?.doc),
+  );
   document.body.append(toolbar.element);
   let tab = null;
   if (withDoc) {
@@ -97,15 +106,25 @@ describe('toolbar: the bar', () => {
   });
 
   it('marks unavailable commands and runs available ones', async () => {
-    const { toolbar, commands, tab } = setup(true);
+    const { state, toolbar, commands, tab } = setup(true);
     const bold = toolbar.element.querySelector<HTMLButtonElement>('[data-command="format.bold"]')!;
     expect(bold.getAttribute('aria-disabled')).toBe('false');
     bold.click();
     await Promise.resolve();
     expect(commands.isFormatActive(tab!, 'bold')).toBe(true);
-    const { toolbar: empty } = setup(false);
-    const save = empty.element.querySelector<HTMLButtonElement>('[data-command="format.bold"]')!;
-    expect(save.getAttribute('aria-disabled')).toBe('true');
+    // Removing the selection turns it off.
+    state.setSelection(tab!, null, null);
+    toolbar.render();
+    expect(toolbar.element.querySelector('[data-command="format.bold"]')!.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('is not shown on the home screen, and cannot be customized there', () => {
+    const { toolbar, commands } = setup(false);
+    expect(toolbar.element.hidden).toBe(true);
+    expect(toolbar.element.querySelector('[data-command]')).toBeNull();
+    expect(commands.isEnabled('view.customizeToolbar')).toBe(false);
   });
 
   it('shows a checked command as pressed', () => {
@@ -130,7 +149,7 @@ describe('toolbar: the bar', () => {
     setToolbarItems(['sheet.sort', 'no.such.command', 'edit.undo']);
     const { toolbar } = setup();
     expect(ids(toolbar)).toEqual(['sheet.sort', 'edit.undo']);
-    localStorage.setItem('refrain-csv-html.toolbarItems', '{not json');
+    localStorage.setItem('refrain-csv-html.toolbarItems.table', '{not json');
     expect(getToolbarItems()).toEqual(DEFAULT_TOOLBAR_ITEMS);
   });
 });
@@ -139,7 +158,7 @@ describe('toolbar: Customize Toolbar…', () => {
   const open = () => {
     const { toolbar } = setup();
     const onChange = vi.fn(() => toolbar.render());
-    void customizeToolbar(toolbar.available, onChange);
+    void customizeToolbar(toolbar.available, 'table', onChange);
     const rows = () =>
       [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')].map((r) => r.dataset.command);
     const tool = (id: string, control: string) =>
@@ -175,7 +194,7 @@ describe('toolbar: Customize Toolbar…', () => {
     [...document.querySelectorAll<HTMLButtonElement>('.side-panel button')]
       .find((b) => b.textContent === t('dialog.toolbar.reset'))!
       .click();
-    expect(localStorage.getItem('refrain-csv-html.toolbarItems')).toBeNull();
+    expect(localStorage.getItem('refrain-csv-html.toolbarItems.table')).toBeNull();
     expect(rows()).toEqual(DEFAULT_TOOLBAR_ITEMS);
   });
 });
@@ -258,7 +277,7 @@ describe('toolbar: settings', () => {
 describe('toolbar: Customize Toolbar… drag', () => {
   it('drags a row by its grip to a new place', () => {
     const { toolbar } = setup();
-    void customizeToolbar(toolbar.available, () => toolbar.render());
+    void customizeToolbar(toolbar.available, 'table', () => toolbar.render());
     const rows = [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')];
     rows.forEach((row, i) => {
       row.getBoundingClientRect = () => ({ top: i * 20, height: 20, bottom: i * 20 + 20 }) as DOMRect;
@@ -276,7 +295,7 @@ describe('toolbar: Customize Toolbar… drag', () => {
 
   it('Escape cancels a drag', () => {
     const { toolbar } = setup();
-    void customizeToolbar(toolbar.available, () => toolbar.render());
+    void customizeToolbar(toolbar.available, 'table', () => toolbar.render());
     const rows = [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')];
     rows.forEach((row, i) => {
       row.getBoundingClientRect = () => ({ top: i * 20, height: 20, bottom: i * 20 + 20 }) as DOMRect;
@@ -289,5 +308,69 @@ describe('toolbar: Customize Toolbar… drag', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     grip.dispatchEvent(pointer('pointerup', 55));
     expect(getToolbarItems()).toEqual(DEFAULT_TOOLBAR_ITEMS);
+  });
+});
+
+describe('toolbar: one arrangement per scene', () => {
+  const csv = () => LosslessDocument.fromBytes(new TextEncoder().encode('a,b\n1,2\n'));
+
+  it('keeps each kind of document its own arrangement', () => {
+    const { state, toolbar } = setup();
+    storeItems('csv', ['sheet.sort', 'edit.undo']);
+    expect(ids(toolbar)).toEqual(DEFAULT_TOOLBAR_ITEMS);
+    const csvTab = state.addTab('t.csv', csv(), null);
+    toolbar.render();
+    expect(ids(toolbar)).toEqual(['sheet.sort', 'edit.undo']);
+    expect(toolbar.element.dataset.scene).toBe('csv');
+    state.activateTab(state.tabs[0].id);
+    toolbar.render();
+    expect(ids(toolbar)).toEqual(DEFAULT_TOOLBAR_ITEMS);
+    expect(csvTab.doc.kind).toBe('csv');
+  });
+
+  it('says which kind of document the arrangement is for, and opens it to change', async () => {
+    const { state, toolbar, tab } = setup();
+    const note = () => toolbar.element.querySelector('.app-toolbar-scene')!.textContent;
+    expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.table') }));
+    state.addMarkdownSheet(tab!, 'Notes');
+    toolbar.render();
+    expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.markdown') }));
+    const rearrange = toolbar.element.querySelector<HTMLButtonElement>('.app-toolbar-customize')!;
+    expect(rearrange.textContent).toBe(t('toolbar.rearrange'));
+  });
+
+  it('changes only the scene the panel was opened for, and says which', () => {
+    const { toolbar } = setup();
+    void customizeToolbar(toolbar.available, 'markdown', () => toolbar.render());
+    expect(document.querySelector('.side-panel')!.textContent).toContain(
+      t('dialog.toolbar.note', { scene: t('toolbar.scene.markdown') }),
+    );
+    document
+      .querySelector<HTMLButtonElement>(
+        '.toolbar-customize-row[data-command="file.save"] [data-control="remove"]',
+      )!
+      .click();
+    expect(storedItems('markdown')).not.toContain('file.save');
+    expect(storedItems('table')).toEqual(DEFAULT_TOOLBAR_ITEMS);
+    expect(ids(toolbar)).toEqual(DEFAULT_TOOLBAR_ITEMS);
+  });
+
+  it('carries an arrangement saved before the scenes over to spreadsheets and CSV', () => {
+    localStorage.setItem('refrain-csv-html.toolbarItems', JSON.stringify(['sheet.filter', 'file.save']));
+    expect(storedItems('table')).toEqual(['sheet.filter', 'file.save']);
+    expect(storedItems('csv')).toEqual(['sheet.filter', 'file.save']);
+    expect(storedItems('markdown')).toEqual(defaultToolbarItems('markdown'));
+    expect(localStorage.getItem('refrain-csv-html.toolbarItems')).toBeNull();
+    // From then on, each changes on its own.
+    storeItems('table', null);
+    expect(storedItems('table')).toEqual(DEFAULT_TOOLBAR_ITEMS);
+    expect(storedItems('csv')).toEqual(['sheet.filter', 'file.save']);
+  });
+
+  it('keeps a scene its own arrangement when an old one is still stored', () => {
+    storeItems('csv', ['edit.undo']);
+    localStorage.setItem('refrain-csv-html.toolbarItems', JSON.stringify(['sheet.filter']));
+    expect(storedItems('csv')).toEqual(['edit.undo']);
+    expect(storedItems('table')).toEqual(['sheet.filter']);
   });
 });

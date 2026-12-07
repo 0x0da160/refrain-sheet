@@ -24,7 +24,7 @@ import {
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
 import { setTheme, type ThemeChoice } from '../../theme';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
-import { withTab, type CommandContext, type CommandSpec } from './types';
+import { hasTab, withTab, type CommandContext, type CommandSpec } from './types';
 
 /** A pure preference toggle: re-emit `view` so menus, checkmarks and editors refresh. */
 function preference(toggle: () => void): CommandSpec {
@@ -182,6 +182,9 @@ export const VIEW_COMMANDS = {
   'view.zoom.reset': zoomTo(DEFAULT_SHEET_ZOOM),
   'view.toolbar': preference(() => setToolbarShown(!getToolbarShown())),
   'view.customizeToolbar': {
+    // Each kind of document has its own toolbar, and the home screen has none.
+    enabled: hasTab,
+    disabledReason: () => t('menu.view.customizeToolbarHomeTooltip'),
     run: (ctx) => {
       // Showing the toolbar too, so the changes can be seen as they are made.
       if (!getToolbarShown()) {

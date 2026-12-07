@@ -10,6 +10,8 @@ sources:
   - resource: ../../src/ui/dialogs/form-layout.ts
   - resource: ../../src/ui/dialogs/help-panels.ts
   - resource: ../../design-system/v2/docs/decisions.md
+  - resource: ../../src/app/scene.ts
+  - resource: ../../src/app/toolbar-prefs.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -162,11 +164,26 @@ a check mark instead); its tooltip, shortcut and pressed state come from the
 command's menu item, a divider separates commands from different menus, and
 an unavailable command is `aria-disabled` with its reason in the tooltip.
 View > Toolbar & Status Bar > Show Toolbar hides it; **View > Toolbar & Status Bar > Customize Toolbar…** (also its
-trailing button) opens a dockable panel to reorder, remove and add
+trailing Rearrange button) opens a dockable panel to reorder, remove and add
 commands, and Reset Toolbar restores the default set. Every change applies
 at once. The list and visibility are stored in this browser's `localStorage`
 only (`src/app/toolbar-prefs.ts`) — never in a file — so a file opens the
 same on every device; ids a build no longer offers are skipped.
+
+Each **scene** keeps its own list (`src/app/scene.ts`, design system D-52):
+the active worksheet decides it — a spreadsheet sheet (grid paper too), a
+CSV file, Markdown, JSON or YAML (one scene, "data"), plain text, or the
+home screen with no document. The panel edits the scene that was open when
+it opened and says so, and the toolbar's end names the scene ("This layout
+is only for CSV files") beside its Rearrange button; when the bar runs out
+of room that note wraps out of sight before any button moves. A list stored
+before scenes existed (one key for every document) moves, once, to the
+spreadsheet and CSV scenes, where it was made and used. The scene also
+decides the other bands: the formula bar shows only in the spreadsheet and
+CSV scenes, and the worksheet tabs always for a spreadsheet, never for a
+CSV file, and for a Markdown, JSON, YAML or text document only once it has
+two or more sheets. `#app[data-scene]` carries the scene for the styles and
+the UI checks (`scripts/ui-check/scenes.mjs`).
 
 ## The status bar
 

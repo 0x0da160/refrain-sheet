@@ -82,6 +82,46 @@
   flex: 1;
 }
 
+/* Which kind of document this arrangement is for (D-52). It is the first
+   thing to go when the bar runs out of room: the box shrinks, and its text
+   wraps onto a second line the box does not show (after the zero-width
+   first item), so it never pushes a button out of reach. */
+.app-toolbar-scene {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  margin-inline: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.app-toolbar-scene::before {
+  content: '';
+  width: 0;
+  height: 100%;
+}
+
+/* "Rearrange": the one toolbar button with its name beside the icon. */
+.app-toolbar-button.app-toolbar-customize {
+  gap: var(--space-1);
+  width: auto;
+  padding-inline: var(--space-1-5);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.app-toolbar-button.app-toolbar-customize:hover {
+  color: var(--fg-default);
+}
+
 /* View > Customize Toolbar… (src/ui/dialogs/toolbar-customize.ts). */
 .toolbar-customize-list {
   display: flex;

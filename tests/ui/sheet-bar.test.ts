@@ -326,6 +326,27 @@ describe('plain CSV documents', () => {
   });
 });
 
+describe('Markdown, JSON, YAML and text files', () => {
+  it('shows no strip for a file of one worksheet, and shows it once another is added', () => {
+    const state = new AppState();
+    const commands = new Commands(state, stubUi(), document);
+    const tab = state.addTab('notes.md', RsfDocument.fromSourceText('notes.md', 'markdown', '# Notes'), null);
+    const bar = new SheetBar(state, commands);
+    document.body.append(bar.element);
+    bar.render(true);
+    expect(bar.element.hidden).toBe(true);
+    state.addMarkdownSheet(tab, 'More');
+    bar.render();
+    expect(bar.element.hidden).toBe(false);
+    expect(tabs(bar)).toHaveLength(2);
+  });
+
+  it('keeps the strip of a spreadsheet of one worksheet', () => {
+    const { bar } = setup(['A']);
+    expect(bar.element.hidden).toBe(false);
+  });
+});
+
 describe('separation from the application document tabs', () => {
   it('labels the two strips differently and reorders them independently', () => {
     const { state, commands, bar, tab, doc } = setup(['A', 'B']);

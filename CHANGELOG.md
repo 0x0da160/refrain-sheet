@@ -38,6 +38,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- Each kind of document has its own toolbar: spreadsheets, CSV files, Markdown, JSON and YAML, and plain text. Rearranging the toolbar changes it only for the kind of document that is open, and the end of the toolbar says which, beside a Rearrange button. A toolbar you arranged before carries over to spreadsheets and CSV files. Customize Toolbar is unavailable on the home screen, which has no toolbar.
+- A Markdown, JSON, YAML or text file no longer shows a sheet tab under the text while it has only one sheet. The tabs appear once you add another sheet.
+
 ### Added
 
 - A Markdown sheet recognizes a YAML frontmatter block at the top of the document (a `---` line, the YAML, and a closing `---` line). The preview and the formatted editor show it as a collapsed Frontmatter block above the text, and the file keeps its YAML exactly as written. Printing shows it expanded. Before, its `---` lines showed as horizontal rules and its YAML as paragraph text.

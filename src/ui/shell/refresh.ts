@@ -4,6 +4,7 @@ import { getLocale, onLocaleChange, t } from '../../app/i18n';
 import { applyGridLook } from '../../app/grid-look';
 import { getPetsShown } from '../../app/pets-prefs';
 import { getSheetTabsVertical } from '../../app/settings';
+import { sceneOfDocument } from '../../app/scene';
 import { applySheetFont } from '../../app/sheet-font';
 import type { AppState } from '../../app/state';
 import { resolveGridLook, resolveSheetFont } from '../../app/state/view-layers';
@@ -27,6 +28,7 @@ export function subscribeSurfaces(
     // document-specific surface (tab strip, formula bar, find bar, grid).
     const noTabs = state.tabs.length === 0;
     app.classList.toggle('welcome-mode', noTabs);
+    applyScene(state, app);
     s.welcome.refresh(noTabs);
     s.menuBar.render();
     s.toolbar.render();
@@ -75,6 +77,7 @@ export function subscribeSurfaces(
         s.clipboard.clearCopySource();
         s.grid.cancelEditing();
         s.menuBar.refreshOpenMenu();
+        applyScene(state, app);
         s.sheetBar.render();
         refreshDocumentSurfaces(s, true);
         return;
@@ -84,6 +87,7 @@ export function subscribeSurfaces(
         // outline was pointing at, so it is cleared here too rather than
         // trying to track how a given mutation might have shifted it.
         s.clipboard.clearCopySource();
+        applyScene(state, app);
         s.tabBar.render();
         s.sheetBar.render();
         refreshDocumentSurfaces(s, false);
@@ -129,6 +133,14 @@ export function subscribeSurfaces(
     dropMessage.textContent = t('drop.hint');
   });
   return refreshAll;
+}
+
+/**
+ * Mark the window with the scene the active document is in (`app/scene.ts`),
+ * for the styles and the UI checks; each surface asks the scene itself.
+ */
+function applyScene(state: AppState, app: HTMLElement): void {
+  app.dataset.scene = sceneOfDocument(state.activeTab?.doc);
 }
 
 /** The surfaces that show the active document's content. */

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { ArrowDown, ArrowUp, GripVertical, Settings2, X } from 'lucide';
 import { t } from '../../app/i18n';
+import type { DocumentScene } from '../../app/scene';
 import { setToolbarItems } from '../../app/toolbar-prefs';
-import { chosenToolbarCommands, toolbarLabel, type ToolbarCommand } from '../app-toolbar';
+import { chosenToolbarCommands, sceneName, toolbarLabel, type ToolbarCommand } from '../app-toolbar';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { installTooltips } from '../tooltip';
@@ -13,10 +14,15 @@ import { formField, formSection } from './form-layout';
 /**
  * View > Customize Toolbar…: the toolbar's commands in order, each movable up
  * or down (with its buttons, or by dragging its grip) or removable, a list of every other command to add, and Reset for
- * the default set. Every change is saved (in this browser only) and shown on
- * the toolbar at once; the panel's × closes it.
+ * the default set. It changes the toolbar of one scene, the one open when the
+ * panel opened, and says which. Every change is saved (in this browser only)
+ * and shown on the toolbar at once; the panel's × closes it.
  */
-export function customizeToolbar(available: readonly ToolbarCommand[], onChange: () => void): Promise<null> {
+export function customizeToolbar(
+  available: readonly ToolbarCommand[],
+  scene: DocumentScene,
+  onChange: () => void,
+): Promise<null> {
   return openSidePanel<null>(
     { title: t('dialog.toolbar.title'), icon: Settings2, fallback: null },
     (body, buttons) => {
@@ -32,10 +38,10 @@ export function customizeToolbar(available: readonly ToolbarCommand[], onChange:
           save([...current().map((command) => command.id), id], id);
         }
       });
-      const current = (): ToolbarCommand[] => chosenToolbarCommands(available);
+      const current = (): ToolbarCommand[] => chosenToolbarCommands(available, scene);
       /** Save a new order and redraw, keeping focus on `focusId`'s row when given. */
       const save = (ids: readonly string[] | null, focusId?: string, control = 'label'): void => {
-        setToolbarItems(ids);
+        setToolbarItems(scene, ids);
         onChange();
         draw();
         const row = focusId && list.querySelector<HTMLElement>(`[data-command="${focusId}"]`);
@@ -103,26 +109,13 @@ export function customizeToolbar(available: readonly ToolbarCommand[], onChange:
         if (chosen.length === 0) {
           list.append(el('li', { className: 'dialog-note', text: t('dialog.toolbar.empty') }));
         }
-        // Every command not on the toolbar, grouped by the menu it is in.
-        const groups = new Map<string, HTMLOptGroupElement>();
-        for (const command of available) {
-          if (ids.includes(command.id)) {
-            continue;
-          }
-          let group = groups.get(command.menuKey);
-          if (!group) {
-            group = el('optgroup') as HTMLOptGroupElement;
-            group.label = t(command.menuKey);
-            groups.set(command.menuKey, group);
-          }
-          group.append(el('option', { text: toolbarLabel(command.item), attrs: { value: command.id } }));
-        }
-        addSelect.replaceChildren(...groups.values());
-        addButton.disabled = groups.size === 0;
+        const groups = commandsToAdd(available, ids);
+        addSelect.replaceChildren(...groups);
+        addButton.disabled = groups.length === 0;
       };
       draw();
       body.append(
-        el('p', { className: 'dialog-note', text: t('dialog.toolbar.note') }),
+        el('p', { className: 'dialog-note', text: t('dialog.toolbar.note', { scene: sceneName(scene) }) }),
         formSection(t('dialog.toolbar.items'), [list]),
         formSection(null, [
           formField(t('dialog.toolbar.addLabel'), addSelect),
@@ -132,6 +125,24 @@ export function customizeToolbar(available: readonly ToolbarCommand[], onChange:
       buttons.append(dialogButton(t('dialog.toolbar.reset'), false, false, () => save(null)));
     },
   );
+}
+
+/** Every command not on the toolbar (`ids`), grouped by the menu it is in. */
+function commandsToAdd(available: readonly ToolbarCommand[], ids: readonly string[]): HTMLOptGroupElement[] {
+  const groups = new Map<string, HTMLOptGroupElement>();
+  for (const command of available) {
+    if (ids.includes(command.id)) {
+      continue;
+    }
+    let group = groups.get(command.menuKey);
+    if (!group) {
+      group = el('optgroup') as HTMLOptGroupElement;
+      group.label = t(command.menuKey);
+      groups.set(command.menuKey, group);
+    }
+    group.append(el('option', { text: toolbarLabel(command.item), attrs: { value: command.id } }));
+  }
+  return [...groups.values()];
 }
 
 /** The grip at the start of row `index` that drags it (see {@link dragRow}). */

@@ -28,8 +28,27 @@ import type { GridCore } from './core';
 export class EditSession {
   /** The pending {@link positionSink} frame, if one is requested. */
   private sinkFrame: number | null = null;
+  /** Receives the editor's text on each change, and null when it closes (the formula bar). */
+  private textListener: ((text: string | null) => void) | null = null;
 
   constructor(private readonly core: GridCore) {}
+
+  /** See `Grid.onEditorTextChange`. */
+  setTextListener(listener: ((text: string | null) => void) | null): void {
+    this.textListener = listener;
+  }
+
+  /**
+   * Tell the listener what the open editor holds now. Reading the value never
+   * disturbs an IME composition, so this also runs while one is in progress:
+   * the formula bar then shows the composing text too.
+   */
+  private publishText(): void {
+    const editor = this.core.editor;
+    if (editor) {
+      this.textListener?.(editor.input.value);
+    }
+  }
 
   /** Attach the sink's IME and editing listeners (see `createSink`, `replaceSink`). */
   wireSink(sink: HTMLTextAreaElement): void {
@@ -49,6 +68,7 @@ export class EditSession {
         this.core.editor.autocomplete.update();
         this.core.editor.updateRefs();
         this.updateEditGrowth();
+        this.publishText();
       } else {
         // A composition that never had a target cell leaves no stray text.
         this.core.sink.value = '';
@@ -210,7 +230,14 @@ export class EditSession {
     // the highlight refresh hooks the reference writer directly.
     const updateRefs = () =>
       this.core.cells.setFormulaRefs(input.value.startsWith('=') ? extractFormulaRefs(input.value) : []);
-    const ref = new FormulaFieldRef(input, () => autocomplete.hide(), updateRefs);
+    const ref = new FormulaFieldRef(
+      input,
+      () => autocomplete.hide(),
+      () => {
+        updateRefs();
+        this.publishText();
+      },
+    );
     // While editing a formula inline, the grid routes cell clicks into this
     // field as references; restore whatever target was active (the formula
     // bar) when the editor closes.
@@ -233,7 +260,10 @@ export class EditSession {
               cellStyle: () => (isWorkbook(tab.doc) ? tab.doc.getStyle(row, col) : null),
               navigationKey: (event) => this.editorNavigationKey(event),
               focusLeft: () => this.commitEditor(),
-              textChanged: () => this.updateEditGrowth(),
+              textChanged: () => {
+                this.updateEditGrowth();
+                this.publishText();
+              },
             },
             initial === null ? runsForText(doc.getStyle(row, col)?.runs, input.value) : null,
             initial !== null,
@@ -273,6 +303,7 @@ export class EditSession {
     rich?.begin(input.selectionStart ?? input.value.length);
     // A value that already spans several lines opens at its own height.
     this.updateEditGrowth();
+    this.publishText();
   }
 
   /**
@@ -328,6 +359,7 @@ export class EditSession {
       editor.autocomplete.update();
       editor.updateRefs();
       editor.rich?.plainChanged();
+      this.publishText();
       return;
     }
     if (editor.autocomplete.onKeyDown(event)) {
@@ -387,6 +419,7 @@ export class EditSession {
     }
     editor.updateRefs();
     editor.rich?.plainChanged();
+    this.publishText();
   }
 
   /**
@@ -564,6 +597,10 @@ export class EditSession {
     if (tab && tab.doc === this.core.lastDoc) {
       void this.core.commands.commitCellEdit(tab, editor.row, editor.col, value, runs);
     }
+    // After the commit, which writes the cell before its first await, so the
+    // formula bar reads the new value rather than flashing the old one. (A
+    // formula typed into a CSV waits for the conversion question first.)
+    this.textListener?.(null);
   }
 
   closeEditor(commit: boolean): void {
@@ -578,6 +615,7 @@ export class EditSession {
     this.core.editor = null;
     this.disposeEditor(editor);
     this.demoteSink();
+    this.textListener?.(null);
   }
 
   /**

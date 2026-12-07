@@ -320,7 +320,8 @@ function menuChecks(state: AppState, commands: Commands): MenuChecks {
 
 /**
  * The formula bar pushes live formula-reference highlights, and the
- * in-progress raw text of the cell being typed, into the grid; editing
+ * in-progress raw text of the cell being typed, into the grid, and shows
+ * what is being typed in the cell's own editor in return; editing
  * through it also centers the selected cell above the on-screen keyboard
  * (#584).
  */
@@ -340,6 +341,7 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
     (preview) => grid.setFormulaLivePreview(preview),
   );
   grid.addKeyboardEditField(formulaBar.element);
+  grid.onEditorTextChange((text) => formulaBar.showEditorText(text));
   return formulaBar;
 }
 

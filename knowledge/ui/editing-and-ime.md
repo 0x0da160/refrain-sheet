@@ -28,6 +28,15 @@ for the same selected cell: **Enter** applies the edit and moves down,
 when it was selected. In both surfaces **Ctrl+Enter / Cmd+Enter** applies
 the edit and stays on the cell.
 
+The two surfaces show the same text while either is being typed in. Text
+typed in the formula bar appears in the cell at once, and text typed in the
+cell (including an IME composition, Alt+Enter, and a reference added by
+clicking a cell) appears in the formula bar. Once the cell editor closes, the
+formula bar shows the cell's value again: the new one after a commit, or the
+old one after Esc. The grid hands the editor's text to the formula bar
+through `Grid.onEditorTextChange`; the bar leaves its text alone while it has
+focus itself.
+
 **Ctrl+; / Cmd+;** enters today's date and **Ctrl+Shift+; / Cmd+Shift+;**
 the current time, from the device clock, as text like `2026-09-25` and
 `13:45`. While editing (cell editor or formula bar) they go in at the

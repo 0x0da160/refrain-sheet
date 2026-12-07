@@ -383,6 +383,9 @@ function helpMenu(checks: MenuChecks): MenuDef {
   return {
     labelKey: 'menu.help',
     items: [
+      // Finding a command by its name, wherever the menus put it (D-54).
+      { labelKey: 'menu.help.findAction', command: 'app.findAction', shortcut: 'Alt+/' },
+      'separator',
       { labelKey: 'menu.help.formula', command: 'help.formula' },
       { labelKey: 'menu.help.shortcuts', command: 'help.shortcuts', shortcut: 'Ctrl+/' },
       ...(checks.aiAvailable?.()

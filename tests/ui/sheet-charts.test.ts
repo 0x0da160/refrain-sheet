@@ -54,6 +54,7 @@ function setup() {
     customizeToolbar: vi.fn(),
     customizeStatusBar: vi.fn(),
     openObjects,
+    openActionSearch: vi.fn(),
   };
   const grid = new Grid(state, commands);
   // The grid's own answer, as the shell's UI port gives it.

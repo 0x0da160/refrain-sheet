@@ -2,12 +2,14 @@
 import { Check, Menu } from 'lucide';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
+import { rememberAction } from '../../app/recent-actions';
 import { createAppIcon, createAppLogotype } from '../app-icon';
-import { el, clearChildren } from '../dom';
+import { el } from '../dom';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { createIcon } from '../icon';
 import { onViewportResize, positionPopup, type AnchorRect } from '../popup';
 
+import { ActionSearch } from './action-search';
 import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuItemDef } from './menus';
 
 /**
@@ -38,6 +40,11 @@ export class MenuBar {
    * owns all of its state and behavior.
    */
   readonly toggleElement: HTMLButtonElement;
+  /**
+   * The action search after the menu names (design system D-54). Kept
+   * across renders, so the field keeps its text and the keyboard.
+   */
+  readonly search: ActionSearch;
   private menus: MenuDef[];
   private openIndex: number | null = null;
   /**
@@ -59,7 +66,9 @@ export class MenuBar {
     checks: MenuChecks,
   ) {
     this.menus = defaultMenus(checks);
-    this.element = el('div', { className: 'menu-bar', attrs: { role: 'menubar' } });
+    this.element = el('div', { className: 'menu-bar' });
+    this.search = new ActionSearch(commands, this.menus, shortcutLabel);
+    this.element.append(this.search.element);
     // Mobile only (hidden by desktop-width CSS): expands `.menu-row` below
     // the logo row instead of it scrolling horizontally beside the logo. The
     // old horizontal-scroll strip combined with iOS Safari dispatching a
@@ -85,7 +94,9 @@ export class MenuBar {
     });
     document.addEventListener('mousedown', (event) => {
       const target = event.target as Node | null;
-      const insideBar = this.element.contains(target) || this.toggleElement.contains(target);
+      // The action search closes an open menu like any other click outside it.
+      const inSearch = this.search.element.contains(target);
+      const insideBar = (this.element.contains(target) && !inSearch) || this.toggleElement.contains(target);
       const insideSubmenu = Boolean(target && this.submenuEls.some((list) => list.contains(target)));
       if (insideBar || insideSubmenu) {
         return;
@@ -115,6 +126,19 @@ export class MenuBar {
   }
 
   /**
+   * Alt+/: the action search, with the keyboard in it. On a phone the field
+   * is in the menu row, so the row opens first.
+   */
+  openSearch(): void {
+    if (this.openIndex !== null) this.closeMenu();
+    if (this.search.element.offsetParent === null && !this.mobileMenuOpen) {
+      this.mobileMenuOpen = true;
+      this.render();
+    }
+    this.search.open();
+  }
+
+  /**
    * Re-render only when a menu is open: a closed bar shows no state a
    * worksheet switch changes, and rebuilding it (logotype, every top-level
    * button) is a measurable part of switching worksheets.
@@ -130,7 +154,10 @@ export class MenuBar {
     // before the list that owns them is rebuilt.
     this.submenuEls.forEach((list) => list.remove());
     this.submenuEls = [];
-    clearChildren(this.element);
+    // Everything but the action search, which stays put (and keeps focus).
+    for (const child of Array.from(this.element.children)) {
+      if (child !== this.search.element) child.remove();
+    }
     // Mobile only: lets the mobile layout (`@media (max-width: 43.75em)` in
     // styles.css) grow `.menu-bar` to the full width of its shared row with
     // `.status-bar` and hide that row's sibling while the row expands, via a
@@ -144,7 +171,7 @@ export class MenuBar {
     // the mobile media query). Explicit width/height on both reserve space so
     // neither ever shifts layout or stretches; both stay crisp at any DPI and
     // swap to the dark-theme variant with the theme.
-    this.element.append(
+    this.element.prepend(
       createAppIcon('app-icon', 20),
       el('span', { className: 'app-name', text: t('app.title') }),
       createAppLogotype('app-logotype', 22),
@@ -157,7 +184,7 @@ export class MenuBar {
     this.toggleElement.title = t('menu.toggle');
     const row = el('div', {
       className: this.mobileMenuOpen ? 'menu-row open' : 'menu-row',
-      attrs: { id: 'menu-bar-row' },
+      attrs: { id: 'menu-bar-row', role: 'menubar' },
     });
     this.menus.forEach((menu, index) => {
       const wrapper = el('div', { className: 'menu' });
@@ -199,7 +226,7 @@ export class MenuBar {
       }
       row.append(wrapper);
     });
-    this.element.append(row);
+    this.search.element.before(row);
     document.body.append(...this.submenuEls);
     if (this.openIndex !== null) {
       this.placePopups();
@@ -302,6 +329,8 @@ export class MenuBar {
         // CSS this is a no-op, since the row stays inline there regardless.
         this.mobileMenuOpen = false;
         this.closeMenu();
+        // Listed by the action search while its field is empty.
+        rememberAction(command);
         void this.commands.run(command);
       });
       button.addEventListener('mouseenter', () => {

@@ -291,3 +291,23 @@ describe('resolveShortcut — Alt+Z', () => {
     expect(resolveShortcut(key({ key: 'Z', code: 'KeyZ', altKey: true, shiftKey: true }), GRID)).toBeNull();
   });
 });
+
+describe('resolveShortcut — Alt+/ (design system D-54)', () => {
+  it('opens the action search from anywhere, also on a Mac (Option+/ types "÷")', () => {
+    expect(resolveShortcut(key({ key: '/', code: 'Slash', altKey: true }), GRID)).toBe('app.findAction');
+    expect(
+      resolveShortcut(key({ key: '÷', code: 'Slash', altKey: true }), {
+        inTextField: true,
+        isComposing: false,
+      }),
+    ).toBe('app.findAction');
+    expect(displayShortcut('Alt+/', false)).toBe('Alt+/');
+    expect(displayShortcut('Alt+/', true)).toBe('Option+/');
+  });
+
+  it('leaves Ctrl+/ to the shortcut list, and AltGr and Alt+Shift+/ alone', () => {
+    expect(resolveShortcut(key({ key: '/', code: 'Slash', ctrlKey: true }), GRID)).toBe('help.shortcuts');
+    expect(resolveShortcut(key({ key: '/', code: 'Slash', altKey: true, ctrlKey: true }), GRID)).toBeNull();
+    expect(resolveShortcut(key({ key: '?', code: 'Slash', altKey: true, shiftKey: true }), GRID)).toBeNull();
+  });
+});

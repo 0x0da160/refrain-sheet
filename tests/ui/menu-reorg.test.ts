@@ -335,9 +335,15 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Help offers the AI assistant only where it exists', () => {
-    expect(outline(menu('menu.help'))).toEqual(['help.formula', 'help.shortcuts', 'help.about']);
+  it('Help offers the action search, and the AI assistant only where it exists', () => {
+    expect(outline(menu('menu.help'))).toEqual([
+      'app.findAction',
+      'help.formula',
+      'help.shortcuts',
+      'help.about',
+    ]);
     expect(outline(menu('menu.help', everything()))).toEqual([
+      'app.findAction',
       'help.formula',
       'help.shortcuts',
       'view.aiAssistant',

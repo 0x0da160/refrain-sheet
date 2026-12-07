@@ -10,10 +10,10 @@ export const MIN_SHARED_TAB_STRIP_PX = 240;
 export const TABS_IN_MENU_ROW_CLASS = 'tabs-in-menu-row';
 
 /**
- * Decides whether the document tab strip fits beside the menu names in the
- * menu bar's row (#596) and sets `TABS_IN_MENU_ROW_CLASS` on `#app` to match;
- * the CSS in tabs.css does the rest (desktop widths only — phones keep their
- * own layout). It fits when the app's content width, which a left/right
+ * Decides whether the document tab strip fits in the menu bar's row (#596),
+ * after the menu names and the action search, and sets
+ * `TABS_IN_MENU_ROW_CLASS` on `#app` to match; the CSS in tabs.css does the
+ * rest (desktop widths only — phones keep their own layout). It fits when the app's content width, which a left/right
  * docked side panel narrows through `#app`'s padding, leaves at least
  * `MIN_SHARED_TAB_STRIP_PX` after the menu bar's own natural width — so a
  * narrowed window puts the tabs back on their own row instead of wrapping
@@ -33,9 +33,11 @@ export function updateShellLayout(): void {
   const style = getComputedStyle(app);
   const px = (value: string): number => Number.parseFloat(value) || 0;
   const available = app.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
-  // The menu row never wraps on a desktop, so its right edge (plus the
-  // bar's own end padding) is the bar's natural width in either layout.
-  const menuRight = menuRow.getBoundingClientRect().right - menuBar.getBoundingClientRect().left;
+  // The menu row never wraps on a desktop, so its right edge, or the action
+  // search's after it (plus the bar's own end padding), is the bar's natural
+  // width in either layout.
+  const end = menuBar.querySelector<HTMLElement>('.action-search') ?? menuRow;
+  const menuRight = end.getBoundingClientRect().right - menuBar.getBoundingClientRect().left;
   const natural = menuRight + px(getComputedStyle(menuBar).paddingRight);
   // The pixel pets keep the row's right end for themselves in either layout.
   const pets = app.querySelector<HTMLElement>(':scope > .pixel-pets');

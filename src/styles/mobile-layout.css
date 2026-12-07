@@ -179,6 +179,24 @@
     min-height: var(--bar-h);
   }
 
+  /* The action search (D-54) sits at the top of the opened menu row, full
+     width; with the row closed there is no room for it beside the icon. */
+  .action-search {
+    display: none;
+  }
+
+  .menu-bar.mobile-menu-open .action-search {
+    display: flex;
+    flex: 1 1 100%;
+    width: auto;
+    min-height: var(--field-h);
+    margin: var(--space-1) var(--space-1) 0;
+  }
+
+  .menu-bar.mobile-menu-open .menu-row {
+    order: 1;
+  }
+
   .menu-row {
     display: none;
     flex: 1 1 100%;
@@ -387,7 +405,8 @@
   .dialog-body input[type='number'],
   .dialog-body input[type='search'],
   .dialog-body select,
-  .dialog-body textarea {
+  .dialog-body textarea,
+  .action-search-input {
     font-size: 16px;
   }
 

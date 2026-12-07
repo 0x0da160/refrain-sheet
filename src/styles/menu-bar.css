@@ -211,3 +211,168 @@
   color: var(--fg-muted);
   cursor: default;
 }
+
+/* ---------- Action search (design system D-54) ----------
+   A field after the menu names, always shown on a desktop: Alt+/ (Option+/)
+   puts the keyboard in it. The results list (`.action-search-list`, in
+   document.body) is placed below it by src/ui/popup.ts, on the menus'
+   layer; its options use the menu items' columns: icon or check, name with
+   its place (and, greyed, why it cannot be used now), shortcut. */
+.action-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-inline-start: var(--space-3);
+  padding: 0 var(--space-2);
+  width: 13rem;
+  min-height: var(--control-h);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  cursor: text;
+}
+
+/* The field draws the keyboard focus ring around itself (the app's 2px
+   accent ring), so the text box inside it draws none. */
+.action-search:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.action-search-input:focus-visible {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .action-search:focus-within {
+    outline-color: Highlight;
+  }
+}
+
+.action-search-icon {
+  flex: none;
+}
+
+.action-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--fg-default);
+  font: inherit;
+  font-size: var(--text-caption);
+  padding: 0;
+}
+
+.action-search-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.action-search-key {
+  flex: none;
+  font: inherit;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+/* The key hint makes way for the text being typed. */
+.action-search:focus-within .action-search-key {
+  display: none;
+}
+
+.action-search-list {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(30rem, calc(100vw - 16px));
+  /* --action-search-room: the room beside the field, set as it opens. */
+  max-height: min(24rem, var(--action-search-room, 24rem));
+  overflow-y: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-1) 0;
+  z-index: var(--z-menu);
+}
+
+.action-search-heading {
+  padding: var(--space-1) var(--space-3) var(--space-0-5);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  color: var(--fg-muted);
+}
+
+.action-search-note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
+}
+
+.action-search-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--control-h) + 4px);
+  padding: var(--space-1) var(--space-3);
+  cursor: default;
+}
+
+.action-search-option[aria-selected='true'] {
+  background: var(--accent-subtle);
+}
+
+.action-search-option .check {
+  width: 1em;
+  display: flex;
+  flex: none;
+}
+
+.action-search-option .check-icon {
+  color: var(--accent);
+}
+
+.action-search-option .item-icon {
+  color: var(--fg-muted);
+}
+
+.action-search-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.action-search-place {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+/* Why it cannot be used now, on its own line and in full: a phone shows no
+   tooltip, and the reason usually says where to go instead. */
+.action-search-reason {
+  flex-basis: 100%;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.action-search-option[aria-disabled='true'] .label {
+  color: var(--fg-subtle);
+}
+
+.action-search-option .shortcut {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+@media (pointer: coarse) {
+  .action-search-key,
+  .action-search-option .shortcut {
+    display: none;
+  }
+}

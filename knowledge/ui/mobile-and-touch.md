@@ -181,9 +181,11 @@ that changes layout without touching desktop-width behavior:
   iOS Safari's inertial-scroll-then-synthetic-click-at-the-original-touch-
   point behavior could open a different menu item than the one actually
   tapped. The expanded names sit in an even four-column grid rather than
-  wrapping wherever each name ends (#594). A menu taller than the viewport
-  scrolls vertically in place instead of pushing the rest of the app
-  off-screen.
+  wrapping wherever each name ends (#594), so the eight menus fill two
+  rows. The action search field sits above them in the expanded row (see
+  [menus-and-action-search.md](menus-and-action-search.md)). A menu taller
+  than the viewport scrolls vertically in place instead of pushing the rest
+  of the app off-screen.
 - **Bottom-row reorganization.** The app shell becomes a small CSS grid at
   this width: the app icon, the status bar, and the menu-bar toggle occupy
   three grid columns in the app's bottom row, so the hamburger stays at the

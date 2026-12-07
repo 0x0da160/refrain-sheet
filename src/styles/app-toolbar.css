@@ -82,6 +82,29 @@
   flex: 1;
 }
 
+/* The scene's main commands show their name beside the icon (D-52). */
+.app-toolbar-button.app-toolbar-named {
+  gap: var(--space-1);
+  width: auto;
+  padding-inline: var(--space-1-5) var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+/* A phone keeps every button an icon, so more of them fit before the bar
+   scrolls; the name stays in the tooltip and the accessible name. */
+@media (max-width: 43.75em) {
+  .app-toolbar-button.app-toolbar-named {
+    width: 28px;
+    padding: 0;
+  }
+
+  .app-toolbar-name {
+    display: none;
+  }
+}
+
 /* Which kind of document this arrangement is for (D-52). It is the first
    thing to go when the bar runs out of room: the box shrinks, and its text
    wraps onto a second line the box does not show (after the zero-width

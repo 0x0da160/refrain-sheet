@@ -7,8 +7,8 @@
 // app and confirms the window agrees: `#app[data-scene]`, the toolbar with the
 // note naming its kind of document, the formula bar only where there are
 // cells, and the worksheet tabs only for a spreadsheet (or a file that holds
-// more than one worksheet). It then narrows the window: the note gives way
-// before any button does.
+// more than one worksheet). It then narrows the window on the spreadsheet:
+// the note gives way before any button does.
 
 /* global document */
 
@@ -60,7 +60,13 @@ export async function checkScenes(page) {
     }
   }
 
-  // Narrow: the note goes first, and the buttons stay where they were.
+  // Narrow, on the spreadsheet (its toolbar is the longest): the note goes
+  // first, and the buttons stay where they were.
+  await page.locator('.tab-bar .tab').first().click();
+  await settle(page);
+  if ((await page.locator('#app').getAttribute('data-scene')) !== 'table') {
+    errors.push('the first document tab did not bring the spreadsheet back');
+  }
   await page.setViewportSize({ width: 760, height: 900 });
   await settle(page);
   const before = await page.locator('.app-toolbar [data-command]').last().boundingBox();

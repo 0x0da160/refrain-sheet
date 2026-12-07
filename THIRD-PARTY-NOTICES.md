@@ -177,11 +177,11 @@ SOFTWARE.
 
 ## @wllama/wllama-compat
 
-- Version: 3.13.0
+- Version: 4.0.0
 - Author: Xuan Son NGUYEN
 - Source: https://github.com/ngxson/wllama
 - Purpose: the same runtime built for browsers without WebAssembly JSPI or
-  Memory64 (such as Safari). Hosted build only, served from `ai-runtime/`.
+  relaxed SIMD (such as Safari). Hosted build only, served from `ai-runtime/`.
 - License: MIT (same terms as `@wllama/wllama` above).
 
 ## @mlc-ai/web-llm

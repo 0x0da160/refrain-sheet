@@ -101,7 +101,7 @@
       "support": "Runtime dependency of the hosted build's AI assistant; actively maintained, frequent releases that track llama.cpp. 4.0.0 (2026-11-22) embeds the worker JS in the wasm file.",
       "plan": null
     },
-    "npm:@wllama/wllama-compat@3": {
+    "npm:@wllama/wllama-compat@4": {
       "eol": null,
       "support": "Released together with @wllama/wllama; keep both on the same version.",
       "plan": null

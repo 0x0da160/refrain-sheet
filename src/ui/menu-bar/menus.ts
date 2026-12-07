@@ -47,6 +47,7 @@ import { getLocale } from '../../app/i18n';
 import { getShiftPasteMode, type ShiftPasteMode } from '../../app/settings';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import type { MenuChecks, MenuDef, MenuItemDef } from './menu-model';
+import { markdownFormatItems, markdownInsertItems } from './markdown-items';
 import {
   barItems,
   densityItems,
@@ -296,6 +297,7 @@ function insertMenu(): MenuDef {
       { labelKey: 'menu.insert.textBox', command: 'insert.textBox' },
       { labelKey: 'menu.insert.image', command: 'insert.image' },
       { labelKey: 'menu.insert.chart', command: 'insert.chart' },
+      ...markdownInsertItems(),
       'separator',
       { labelKey: 'menu.insert.objectList', command: 'insert.objectList' },
       { labelKey: 'menu.insert.arrange', icon: Layers, submenu: arrangeItems() },
@@ -405,6 +407,7 @@ function formatMenu(checks: MenuChecks): MenuDef {
       'separator',
       { labelKey: 'menu.format.colorAndBorders', icon: SwatchBook, submenu: colorAndBordersItems() },
       { labelKey: 'menu.format.numbers', icon: Hash, submenu: numberFormatItems() },
+      { labelKey: 'menu.markdown', icon: FilePenLine, submenu: markdownFormatItems(checks) },
       'separator',
       { labelKey: 'menu.format.conditionalFormatting', command: 'format.conditionalFormatting' },
       'separator',

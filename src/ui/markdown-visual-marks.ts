@@ -176,3 +176,79 @@ export function toggleMarkOver(root: HTMLElement, start: number, end: number, ma
   }
   selectText(root, start, end);
 }
+
+// ----- Links (Insert > Link…) -----
+
+/** The link (`<a>`) that holds `node` (or is `node`) inside `root`, or null. */
+export function linkAround(node: Node, root: HTMLElement): HTMLAnchorElement | null {
+  for (let current: Node | null = node; current && current !== root; current = current.parentNode) {
+    if (current instanceof HTMLAnchorElement) {
+      return current;
+    }
+  }
+  return null;
+}
+
+/** The list item or table cell holding `node` inside `root`, or `root` itself: where one line of text runs. */
+function lineOf(node: Node, root: HTMLElement): Element {
+  const element = node instanceof Element ? node : node.parentElement;
+  const line = element?.closest('li, td, th');
+  return line && root.contains(line) ? line : root;
+}
+
+/**
+ * Make the text `range` covers inside `root` a link to `href`, or change or
+ * take off (`href` empty) the link it is in. A caret outside any link adds
+ * the address itself as the link's text. A selection running across list
+ * items or table cells links nothing across them: the address goes in at its
+ * start. A link made inside bold, italic or code goes outside it (Markdown
+ * keeps a link's text plain). Returns the link, or null when there was
+ * nothing to change.
+ */
+export function setLinkOver(root: HTMLElement, range: Range, href: string): HTMLAnchorElement | null {
+  const existing = linkAround(range.startContainer, root);
+  if (existing && (range.collapsed || existing.contains(range.endContainer))) {
+    if (href === '') {
+      existing.replaceWith(...Array.from(existing.childNodes));
+      return null;
+    }
+    existing.setAttribute('href', href);
+    return existing;
+  }
+  if (href === '') {
+    return null;
+  }
+  if (lineOf(range.startContainer, root) !== lineOf(range.endContainer, root)) {
+    range.collapse(true);
+  }
+  const link = document.createElement('a');
+  link.setAttribute('href', href);
+  link.setAttribute('target', '_blank');
+  link.setAttribute('rel', 'noopener noreferrer');
+  if (range.collapsed) {
+    link.textContent = href;
+  } else {
+    link.append(range.extractContents());
+    // A link inside a link has no Markdown form: the new one replaces the old.
+    link.querySelectorAll('a').forEach((inner) => inner.replaceWith(...Array.from(inner.childNodes)));
+  }
+  range.insertNode(link);
+  // Markdown keeps bold, italic and code as plain text, and a link's text too:
+  // the link goes outside any of them, and its text is plain, as it is saved.
+  for (let mark = markHolding(link, root); mark; mark = markHolding(link, root)) {
+    liftOut(link, mark);
+  }
+  link.replaceChildren(document.createTextNode(link.textContent ?? ''));
+  return link;
+}
+
+/** The bold, italic or code element `node` is in, inside `root`, or null. */
+function markHolding(node: Node, root: HTMLElement): HTMLElement | null {
+  const parent = node.parentNode;
+  if (!parent) {
+    return null;
+  }
+  return (
+    (['strong', 'em', 'code'] as const).map((mark) => markAround(parent, mark, root)).find(Boolean) ?? null
+  );
+}

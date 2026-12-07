@@ -9,6 +9,8 @@
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { DensityChoice } from '../../app/density';
+import type { MarkdownTheme } from '../../app/markdown-theme';
+import type { MarkdownBlockKind } from '../../core/markdown-block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
 import type { ThemeChoice } from '../../app/theme';
 
@@ -89,6 +91,18 @@ export interface MenuChecks {
   alignActive: (align: 'left' | 'center' | 'right') => boolean;
   /** Whether the whole current selection sits at `align` up and down. */
   verticalAlignActive?: (align: 'top' | 'middle' | 'bottom') => boolean;
+  /**
+   * The active Markdown sheet's view and caret (Format > Markdown's check
+   * marks), or null when no Markdown sheet is active.
+   */
+  markdown?: () => {
+    formatted: boolean;
+    blockKind: MarkdownBlockKind | null;
+    code: boolean;
+    preview: boolean;
+  } | null;
+  /** The Markdown display theme (Format > Markdown > Display Theme). */
+  markdownTheme?: () => MarkdownTheme;
   /** Whether the active tab is read-only protected (see `Tab.readOnly`). */
   protectedDoc: () => boolean;
   /** Whether the active worksheet is locked (see `Worksheet.locked`). */

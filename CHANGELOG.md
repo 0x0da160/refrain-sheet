@@ -42,11 +42,13 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Each kind of document has its own toolbar: spreadsheets, CSV files, Markdown, JSON and YAML, and plain text. Rearranging the toolbar changes it only for the kind of document that is open, and the end of the toolbar says which, beside a Rearrange button. A toolbar you arranged before carries over to spreadsheets and CSV files. Customize Toolbar is unavailable on the home screen, which has no toolbar.
 - A Markdown, JSON, YAML or text file no longer shows a sheet tab under the text while it has only one sheet. The tabs appear once you add another sheet.
-- Each kind of document's toolbar starts with the commands that can be used there. A CSV file shows Sort, Filter and Find in place of formatting it cannot keep. A spreadsheet adds Number Format. Plain text shows Save, Undo, Redo, Cut, Copy, Paste and Find. Markdown, JSON and YAML start with Save, Undo and Redo, above their own tools. A toolbar you arranged yourself stays as you arranged it.
-- The commands each kind of document is used for most show their name beside the icon: Number Format, Sort and Filter on a spreadsheet, Sort, Filter and Find on a CSV file, and Find on plain text. On a phone they stay icons.
+- Each kind of document's toolbar starts with the commands that can be used there. A CSV file shows Sort, Filter and Find in place of formatting it cannot keep. A spreadsheet adds Number Format. Plain text shows Save, Undo, Redo, Cut, Copy, Paste and Find. JSON and YAML start with Save, Undo and Redo, above their own tools. A toolbar you arranged yourself stays as you arranged it.
+- The commands each kind of document is used for most show their name beside the icon: Number Format, Sort and Filter on a spreadsheet, Sort, Filter and Find on a CSV file, Link, Table, Formatted and Markdown Text on Markdown, and Find on plain text. On a phone they stay icons.
+- A Markdown sheet's tools are on the toolbar in one row: Save, Undo and Redo, then Paragraph Type, Bold, Italic, Bulleted List, Link, Table, and Formatted, Markdown Text and Preview. The row of tools above the text is gone, and so is its theme list: the same commands, with Code and the display themes, are in Format > Markdown, and Link and Table in the Insert menu. Each one that cannot be used says why, for example in the Markdown text. On a phone, the toolbar sits above the on-screen keyboard while you type.
 
 ### Added
 
+- In a Markdown sheet's formatted view, Insert > Link… links the selected text to an address you type, or changes or removes the link the cursor is in, and Insert > Table adds a table of three columns after the paragraph with the cursor. Paragraph Type opens a short list under its button.
 - A Markdown sheet recognizes a YAML frontmatter block at the top of the document (a `---` line, the YAML, and a closing `---` line). The preview and the formatted editor show it as a collapsed Frontmatter block above the text, and the file keeps its YAML exactly as written. Printing shows it expanded. Before, its `---` lines showed as horizontal rules and its YAML as paragraph text.
 
 ### Fixed

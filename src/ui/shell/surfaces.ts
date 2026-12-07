@@ -10,6 +10,7 @@ import { getAutoFitOnOpen, getEditHints, getSheetTabsVertical, getSheetZoom } fr
 import type { AppState } from '../../app/state';
 import { displayedSheetFont, resolveGridLook, showsProportionalFont } from '../../app/state/view-layers';
 import { getDensity } from '../../app/density';
+import { getMarkdownTheme } from '../../app/markdown-theme';
 import { getTheme } from '../../app/theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
@@ -108,10 +109,11 @@ export function createSurfaces(
   // Data > Check Data…: the same kind of panel, listing values that break a rule.
   const validationCheckPanel = new ValidationCheckPanel(state, grid);
   const objectsPanel = new ObjectsPanel(state, commands, grid);
-  const checks = menuChecks(state, commands);
+  const checks = menuChecks(state, commands, markdownSheetView);
   const menuBar = new MenuBar(commands, checks);
   const scene = (): Scene => sceneOfDocument(state.activeTab?.doc);
   const toolbar = new AppToolbar(commands, defaultMenus(checks), scene);
+  wireMarkdownTools(commands, markdownSheetView, toolbar);
   commands.panelActions = {
     customizeToolbar: () => openToolbarCustomizer(toolbar),
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
@@ -216,6 +218,39 @@ export function createSurfaces(
   };
 }
 
+/**
+ * Format > Markdown and the Markdown toolbar act on the Markdown sheet's
+ * editor; the toolbar is drawn again when what its buttons show changes (the
+ * caret's paragraph, the marks under the selection, the view), once a frame
+ * at most and only on a change, so typing does not rebuild it per key.
+ */
+function wireMarkdownTools(commands: Commands, view: MarkdownSheetView, toolbar: AppToolbar): void {
+  commands.markdownEditor = view;
+  let shown = '';
+  let pending = false;
+  view.onToolsChange = () => {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const marks = (['strong', 'em', 'code'] as const).map((mark) => view.markActive(mark));
+      const now = [
+        view.formatted(),
+        view.blockKind(),
+        view.caretInText(),
+        view.previewShown(),
+        ...marks,
+      ].join();
+      if (now !== shown && view.active) {
+        shown = now;
+        toolbar.render();
+      }
+    });
+  };
+}
+
 /** View > Customize Toolbar…, for the scene open now (the home screen has no toolbar). */
 function openToolbarCustomizer(toolbar: AppToolbar): void {
   const scene = toolbar.scene();
@@ -283,8 +318,18 @@ function wireCommandActions(
 }
 
 /** The live state the menus and the toolbar show (check marks, the current font). */
-function menuChecks(state: AppState, commands: Commands): MenuChecks {
+function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheetView): MenuChecks {
   return {
+    markdown: () =>
+      markdown.active
+        ? {
+            formatted: markdown.formatted(),
+            blockKind: markdown.blockKind(),
+            code: markdown.markActive('code'),
+            preview: markdown.previewShown(),
+          }
+        : null,
+    markdownTheme: () => getMarkdownTheme(),
     wrap: () => state.wrapCells,
     stickyFirstRow: () => state.stickyFirstRowShown,
     stickyFirstColumn: () => state.stickyFirstColumnShown,

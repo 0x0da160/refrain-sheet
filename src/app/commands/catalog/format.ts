@@ -2,6 +2,8 @@
 /** Cell formatting commands (`format.*`). */
 import { t } from '../../i18n';
 import { promptRowHeight } from '../row-height';
+import { sceneOfDocument } from '../../scene';
+import { markdownMark } from './markdown';
 import { hasCellSelection, hasSelection, sceneOf, type CommandContext, type CommandSpec } from './types';
 
 /**
@@ -38,9 +40,31 @@ export function workbookFormatting(run: CommandSpec['run']): CommandSpec {
   };
 }
 
+/**
+ * Bold or Italic: on the selected cells, or on the selected text of a
+ * Markdown sheet's formatted view (the same Format menu item and toolbar
+ * button in both).
+ */
+function cellsOrMarkdown(mark: 'strong' | 'em', cells: CommandSpec): CommandSpec {
+  const markdown = markdownMark(mark);
+  const pick = (ctx: CommandContext): CommandSpec =>
+    sceneOfDocument(ctx.tab?.doc) === 'markdown' ? markdown : cells;
+  return {
+    enabled: (ctx) => pick(ctx).enabled?.(ctx) ?? true,
+    disabledReason: (ctx) => pick(ctx).disabledReason?.(ctx) ?? null,
+    run: (ctx) => pick(ctx).run(ctx),
+  };
+}
+
 export const FORMAT_COMMANDS = {
-  'format.bold': workbookFormatting(({ tab, commands }) => tab && commands.toggleBold(tab)),
-  'format.italic': workbookFormatting(({ tab, commands }) => tab && commands.toggleItalic(tab)),
+  'format.bold': cellsOrMarkdown(
+    'strong',
+    workbookFormatting(({ tab, commands }) => tab && commands.toggleBold(tab)),
+  ),
+  'format.italic': cellsOrMarkdown(
+    'em',
+    workbookFormatting(({ tab, commands }) => tab && commands.toggleItalic(tab)),
+  ),
   'format.underline': workbookFormatting(({ tab, commands }) => tab && commands.toggleUnderline(tab)),
   'format.alignLeft': workbookFormatting(
     ({ tab, commands }) => tab && commands.setHorizontalAlign(tab, 'left'),

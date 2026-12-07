@@ -57,7 +57,18 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
     'sheet.filter',
   ],
   csv: [...SAVE_AND_UNDO, ...CLIPBOARD, 'sheet.sort', 'sheet.filter', 'search.find'],
-  markdown: SAVE_AND_UNDO,
+  markdown: [
+    ...SAVE_AND_UNDO,
+    'markdown.blockKind',
+    'format.bold',
+    'format.italic',
+    'markdown.bulletList',
+    'markdown.link',
+    'markdown.table',
+    'markdown.formatted',
+    'markdown.source',
+    'markdown.preview',
+  ],
   data: SAVE_AND_UNDO,
   text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
@@ -70,7 +81,7 @@ const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
 const NAMED_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
   table: ['format.numberFormat', 'sheet.sort', 'sheet.filter'],
   csv: ['sheet.sort', 'sheet.filter', 'search.find'],
-  markdown: [],
+  markdown: ['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source'],
   data: [],
   text: ['search.find'],
 };

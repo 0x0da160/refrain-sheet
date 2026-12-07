@@ -74,6 +74,8 @@ const noopUi: UiPort = {
   chooseBorders: async () => null,
   chooseNumberFormat: async () => null,
   chooseFont: async () => null,
+  chooseMarkdownBlockKind: async () => null,
+  chooseMarkdownLink: async () => null,
   chooseRecentFile: async () => null,
   setBusy: () => undefined,
 };

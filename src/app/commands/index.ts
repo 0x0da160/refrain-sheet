@@ -37,6 +37,8 @@ import { PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ui-port';
+import type { MarkdownEditorPort } from './markdown-port';
+import { sceneOfDocument } from '../scene';
 
 export { isGridSurface, LARGE_OP_CELLS };
 
@@ -96,6 +98,9 @@ export class Commands {
     /** Select a cell and scroll it into view ("Go to Cell…"). */
     goToCell: (row: number, col: number) => void;
   } | null = null;
+
+  /** Set by the shell so Format > Markdown can drive the active Markdown sheet's editor. */
+  markdownEditor: MarkdownEditorPort | null = null;
 
   /** Set by main.ts so commands can line objects up by where the grid draws them. */
   objectGeometry: ObjectGeometry | null = null;
@@ -771,6 +776,11 @@ export class Commands {
 
   /** Whether Bold/Italic/Underline is "on" for the whole selection. See `FormatCommands.isActive`. */
   isFormatActive(tab: Tab, key: 'bold' | 'italic' | 'underline'): boolean {
+    if (sceneOfDocument(tab.doc) === 'markdown') {
+      return (
+        key !== 'underline' && (this.markdownEditor?.markActive(key === 'bold' ? 'strong' : 'em') ?? false)
+      );
+    }
     return this.parts.format.isActive(tab, key);
   }
 }

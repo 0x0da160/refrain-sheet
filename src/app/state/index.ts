@@ -43,15 +43,14 @@ export class AppState {
   /**
    * Told about every refused mutation attempt against a protected book or a
    * locked worksheet (see `refuseReadOnlyWrite`/`refuseLockedSheetWrite`
-   * below), so a blocking warning dialog can interrupt the attempt and offer
-   * to unlock — rather than the silent/toast-only refusal a plain
-   * `announce` would give, since unblocking editing needs an explicit
-   * decision, not just a notice. Null outside the browser (unit tests),
-   * exactly like `announce`; `Commands`-layer callers with their own
-   * `UiPort` access (e.g. `FileIoCommands.ensureRsf`) call
-   * `warnProtectedAndOfferUnlock` directly instead of going through this.
-   * `retry` repeats the refused call; it is run once the user unlocks, so
-   * the edit that asked for unlocking still happens.
+   * below), so the user is offered a way in rather than a silent refusal:
+   * the protection banner asks to start editing a protected book (no modal,
+   * design system D-57), a dialog offers to unlock a locked worksheet. Null
+   * outside the browser (unit tests), like `announce`. Commands with their
+   * own `UiPort` (e.g. `FileIoCommands.ensureRsf`) call
+   * `warnProtectedAndOfferUnlock` directly; the grid's cell editor calls
+   * this on Enter/Tab in a protected book, keeping the typed text. `retry`
+   * repeats the refused call once the user unlocks.
    */
   warnBlocked: ((tab: Tab, scope: 'book' | 'sheet', retry: () => void, sheetId?: string) => void) | null =
     null;

@@ -6,17 +6,17 @@
  * {@link startApp}.
  */
 import { Commands } from '../../app/commands';
-import { warnProtectedAndOfferUnlock } from '../../app/commands/shared';
 import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
 import { installOpenFilesChannel } from '../../app/open-elsewhere';
-import type { UiPort } from '../../app/commands';
 import { Dialogs, Toasts } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
 import { LoadingOverlay } from '../loading-overlay';
+import type { ProtectionBanner } from '../protection-banner';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
+import { installProtectedWarning } from './protected-warning';
 import { applyInitialPreferences, startEngines } from './preferences';
 import { subscribeSurfaces } from './refresh';
 import { createSurfaces } from './surfaces';
@@ -40,12 +40,14 @@ export function startApp(): void {
   const loadingOverlay = new LoadingOverlay();
   let findBar: FindBar | null = null;
   let grid: Grid | null = null;
+  let protectionBanner: ProtectionBanner | null = null;
   const ui = createUiPort({
     dialogs,
     toasts,
     loadingOverlay,
     findBar: () => findBar!,
     grid: () => grid!,
+    protectionBanner: () => protectionBanner!,
   });
   installProtectedWarning(state, ui);
 
@@ -55,6 +57,8 @@ export function startApp(): void {
   const surfaces = createSurfaces(state, commands, dialogs, toasts);
   findBar = surfaces.findBar;
   grid = surfaces.grid;
+  protectionBanner = surfaces.protectionBanner;
+  protectionBanner.install(window);
 
   const app = document.getElementById('app');
   if (!app) {
@@ -74,34 +78,4 @@ export function startApp(): void {
 
   refreshAll(true);
   drop.message.textContent = t('drop.hint');
-}
-
-/**
- * A refused edit against a protected book or a locked worksheet
- * (`WriteGuards.refuseReadOnlyWrite`/`refuseLockedSheetWrite`) interrupts the
- * attempt with a blocking warning dialog offering to unlock, rather than a
- * passive toast — this covers every entry point uniformly, including the
- * Markdown/JSON worksheet textareas, since it is wired at the AppState layer
- * those already go through. `warningOpen` collapses a burst of blocked
- * attempts (e.g. held-key typing into a locked cell) into a single dialog
- * instead of stacking one per keystroke. Unlocking replays the edit that
- * raised the dialog, so the user does not have to repeat it.
- */
-function installProtectedWarning(state: AppState, ui: UiPort): void {
-  let warningOpen = false;
-  state.warnBlocked = (tab, scope, retry, sheetId) => {
-    if (warningOpen) {
-      return;
-    }
-    warningOpen = true;
-    void warnProtectedAndOfferUnlock(ui, state, tab, scope, sheetId)
-      .finally(() => {
-        warningOpen = false;
-      })
-      .then((unlocked) => {
-        if (unlocked && state.tabs.includes(tab)) {
-          retry();
-        }
-      });
-  };
 }

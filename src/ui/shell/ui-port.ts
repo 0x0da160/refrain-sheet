@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The browser implementation of the command layer's `UiPort`: dialogs,
- * toasts, the busy overlay, and the find bar. The command layer never
+ * toasts, the busy overlay, the find bar, and the protection banner. The command layer never
  * imports the UI; it only ever sees this object.
  */
 import type { UiPort } from '../../app/commands';
@@ -11,6 +11,7 @@ import type { Dialogs, Toasts } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
 import type { LoadingOverlay } from '../loading-overlay';
+import type { ProtectionBanner } from '../protection-banner';
 import { showAiAssistantPanel } from '../ai-panel';
 import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
 
@@ -32,10 +33,20 @@ export interface UiPortParts {
   findBar: () => FindBar;
   /** Late-bound for the same reason: the grid is built with the surfaces, after this port. */
   grid: () => Grid;
+  /** Late-bound like the grid: the banner above the table that asks to start editing. */
+  protectionBanner: () => ProtectionBanner;
 }
 
-export function createUiPort({ dialogs, toasts, loadingOverlay, findBar, grid }: UiPortParts): UiPort {
+export function createUiPort({
+  dialogs,
+  toasts,
+  loadingOverlay,
+  findBar,
+  grid,
+  protectionBanner,
+}: UiPortParts): UiPort {
   return {
+    requestEditing: (tab) => protectionBanner().request(tab),
     scrollObjectIntoView: (tab, row, col, height) => grid().scrollObjectIntoView(tab, row, col, height),
     pinnedRowCount: (tab) => grid().pinnedRowCount(tab),
     confirmValidation: (name, summary) => dialogs.confirmValidation(name, summary),

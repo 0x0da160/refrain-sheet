@@ -36,7 +36,7 @@ from the screen or from the saved file. A fast wrong path never counts.
 
 | Task                     | What it does                                                    | Check                                       |
 | ------------------------ | --------------------------------------------------------------- | ------------------------------------------- |
-| `open-edit-save`         | File > Open, pick a CSV, change one cell, unlock, save          | the saved bytes equal the original but one  |
+| `open-edit-save`         | File > Open, pick a CSV, change one cell, start editing, save   | the saved bytes equal the original but one  |
 | `sort-descending`        | turn on the header filter buttons, sort a column descending     | the column reads largest first              |
 | `filter-by-value`        | header filter buttons, keep only one value, apply               | only that value is left                     |
 | `sum-row`                | type `=SUM(E2:E7)` under a column                               | the total                                   |
@@ -117,3 +117,43 @@ What the numbers show, for the phases that follow:
   confirmed in the app; the check stops at "the browser was asked to print".
 - Every step answers within the plan's 200 ms. Opening a panel (chart, print)
   is the slowest, at 140 to 150 ms.
+
+## Values after Phase 2
+
+Measured on 2026-12-07 under the same conditions, with all of Phase 2 in the
+build: toolbars by scene (2-2), the regrouped menus (2-3), Search Actions
+(2-4), the one-line status bar (2-5) and the protection banner (2-6). In
+brackets, the change from the values before the overhaul.
+
+| Task                     | Steps    | Clicks / keys / typed | Surfaces | Estimate (s) | Slowest step (ms) |
+| ------------------------ | -------- | --------------------- | -------- | ------------ | ----------------: |
+| `open-edit-save`         | 9 (0)    | 5 / 2 / 2             | 1 (−1)   | 17.9 (−1.0)  |               128 |
+| `sort-descending`        | 4 (−1)   | 4 / 0 / 0             | 2 (−1)   | 10.6 (−2.7)  |                73 |
+| `filter-by-value`        | 6 (−1)   | 6 / 0 / 0             | 2 (−1)   | 15.9 (−2.7)  |                62 |
+| `sum-row`                | 13 (0)   | 1 / 1 / 11            | 0 (0)    | 7.8 (0)      |                58 |
+| `long-formula`           | 39 (0)   | 2 / 1 / 36            | 0 (0)    | 17.8 (0)     |                61 |
+| `color-and-borders`      | 6 (0)    | 6 / 0 / 0             | 2 (0)    | 16.2 (0)     |                81 |
+| `thousands-separator`    | 5 (0)    | 5 / 0 / 0             | 2 (0)    | 13.5 (0)     |               126 |
+| `conditional-format`     | 9 (0)    | 6 / 0 / 3             | 2 (0)    | 19.2 (0)     |                91 |
+| `chart-with-title`       | 11 (0)   | 5 / 1 / 5             | 2 (0)    | 17.0 (0)     |                94 |
+| `markdown-heading-table` | 31 (−28) | 7 / 4 / 20            | 4 (+1)   | 34.6 (+1.7)  |               110 |
+| `print-one-page`         | 3 (0)    | 3 / 0 / 0             | 2 (0)    | 8.0 (0)      |               122 |
+| `phone-edit-save`        | 10 (0)   | 6 / 2 / 2             | 1 (−1)   | 19.7 (−1.0)  |               110 |
+
+What changed, and what did not:
+
+- Opening a file and typing into it no longer opens a dialog: a second Enter
+  takes the place of the Unlock click, so the steps stay at 9 (10 on the
+  phone) but there is one surface and one pointing move fewer.
+- Sorting and filtering by value reach the header filter buttons in the Data
+  menu, one click and one surface fewer. Two surfaces remain (the menu and
+  the filter list), still above the plan's target of one.
+- A Markdown heading and table take 31 steps instead of 59, with Paragraph
+  Type and Table on the toolbar. The estimate rises by 1.7 s, because pointing
+  at buttons costs more than typing the Markdown, and the Paragraph Type list
+  is one more surface.
+- The menu paths that were already two clicks (File > Open, File > Print,
+  Format > Conditional Formatting, Insert > Chart) and Format > Numbers (three
+  clicks) are unchanged, so those tasks are too. Search Actions (Alt+/) reaches
+  any of them by name, but typing a name is more steps in this model.
+- Every step still answers within the plan's 200 ms; the slowest is 128 ms.

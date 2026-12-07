@@ -58,6 +58,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),
@@ -528,7 +529,7 @@ describe('Markdown tools as commands (Format > Markdown, Insert, the toolbar)', 
     await commands.run('markdown.formatted');
     state.setSheetLocked(tab, notes.id, true);
     expect(commands.isEnabled('markdown.table')).toBe(false);
-    expect(commands.disabledReason('markdown.table')).toMatch(/protected or locked/);
+    expect(commands.disabledReason('markdown.table')).toMatch(/protected or this sheet is locked/);
   });
 
   it('offers none of them on a spreadsheet, saying they are for Markdown', () => {

@@ -27,6 +27,7 @@ import { JsonSheetView } from '../json-sheet';
 import { MarkdownSheetView } from '../markdown-sheet';
 import { MenuBar } from '../menu-bar';
 import { PixelPets } from '../pixel-pets';
+import { ProtectionBanner } from '../protection-banner';
 import { defaultMenus, type MenuChecks } from '../menu-bar/menus';
 import { AppToolbar } from '../app-toolbar';
 import { customizeToolbar } from '../dialogs/toolbar-customize';
@@ -63,6 +64,8 @@ export interface Surfaces {
   findBar: FindBar;
   welcome: WelcomeScreen;
   formulaBar: FormulaBar;
+  /** Above the table: says a file is protected and offers Start Editing (D-57). */
+  protectionBanner: ProtectionBanner;
   statusBar: StatusBar;
   /** The puppy and kitten at the top right (File > Settings… hides them). */
   pets: PixelPets;
@@ -209,6 +212,7 @@ export function createSurfaces(
     findBar,
     welcome,
     formulaBar,
+    protectionBanner: new ProtectionBanner(state, () => void commands.run('file.toggleProtect')),
     statusBar,
     pets: new PixelPets(),
     refreshSourceSheetViews,

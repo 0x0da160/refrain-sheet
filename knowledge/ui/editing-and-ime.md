@@ -1,11 +1,13 @@
 ---
 type: ui-concept
 title: Editing and IME safety
-description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, and the user-facing flow behind the IME-safe hidden "sink" textarea.
+description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
 sources:
   - resource: ../../README.md
   - resource: ../../src/ui/grid/index.ts
   - resource: ../../tests/ui/ime-composition.test.ts
+  - resource: ../../src/ui/protection-banner.ts
+  - resource: ../../tests/ui/protection-banner.test.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -49,6 +51,38 @@ behave identically for formula autocomplete and pointer-entered references
 (see [selection-and-navigation.md](selection-and-navigation.md) and the
 formula-editing behavior documented in `README.md`'s "Formula autocomplete
 and pointer references" section).
+
+## Editing a protected file
+
+Every opened file starts **protected** (`Tab.readOnly`, design system D-57),
+so it cannot be changed by mistake; a new blank document starts editable.
+While a file is protected, a banner above the table says so ("Opened with
+protection on", or "Protection is on" once the person has turned it on
+again themselves) with a **Start Editing** button that turns protection off
+(`src/ui/protection-banner.ts`). The protection chip in the status bar, the
+lock on the document tab and File > Protect File say the same thing.
+
+Nothing about protection is a modal dialog any more:
+
+- **Text typed into a protected cell stays in the cell editor.** Enter (or
+  Tab) keeps the editor open with the text and makes the banner stand out:
+  it takes the warning colours, Start Editing becomes the primary button,
+  and a hint (a polite live region) says "Press Enter to start editing and
+  make this change, or Esc to keep the file protected."
+- **A second Enter, or Start Editing,** turns protection off and commits
+  the text, moving as the first key would have (`EditSession.askToStartEditing`).
+- **Esc** discards the text and the file stays protected. **Any other key,
+  a press outside the banner, or another document** drops the request too
+  (the key still does its own work), so a later Enter can never make a
+  stale edit. A held Enter repeats and an input method's keys never answer.
+- **Any other refused edit** (a paste, Delete, the formula bar, a command
+  that needs the file converted to RSF, Reopen as) asks the same way through
+  `NotifyPort.requestEditing`; the next Enter makes it. A newer refusal
+  replaces an older one.
+
+"Protect" is the file's term (protected, Unprotect File, Start Editing);
+"lock" is used only for a worksheet's lock (Sheet > Lock Sheet), which still
+asks in a dialog because it was set on purpose.
 
 ## Multi-line editing
 

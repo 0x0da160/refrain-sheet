@@ -52,6 +52,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),
@@ -308,7 +309,7 @@ describe('JsonSheetView', () => {
     view.refresh();
     expect((view.element.querySelector('textarea') as HTMLTextAreaElement).readOnly).toBe(true);
     expect(commands.isEnabled('source.format')).toBe(false);
-    expect(commands.disabledReason('source.format')).toMatch(/protected or locked/);
+    expect(commands.disabledReason('source.format')).toMatch(/protected or this sheet is locked/);
     expect(commands.isEnabled('source.autoFormat')).toBe(true);
     expect(commands.isEnabled('source.checkSyntax')).toBe(true);
     expect(commands.isEnabled('view.preview')).toBe(true);

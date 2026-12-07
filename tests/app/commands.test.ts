@@ -72,6 +72,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),
@@ -655,7 +656,7 @@ describe('convert to RSF command', () => {
 
 describe('read-only protection (issue #443)', () => {
   it('ensureRsf refuses the implicit CSV -> RSF conversion on a protected tab while it stays protected', async () => {
-    const ui = stubUi({ confirm: vi.fn(async () => false) });
+    const ui = stubUi({ requestEditing: vi.fn(async () => false) });
     const { state, commands } = setup(ui);
     await commands.openFiles([opened('a.csv', utf8('a,b\n'))]);
     const tab = state.activeTab!;
@@ -666,28 +667,24 @@ describe('read-only protection (issue #443)', () => {
     expect(tab.doc.kind).toBe('csv');
   });
 
-  it('ensureRsf warns that the book is protected and offers to unlock it (#541)', async () => {
-    const ui = stubUi({ confirm: vi.fn(async () => false) });
+  it('ensureRsf asks to start editing the protected book, without a dialog (#541, D-57)', async () => {
+    const ui = stubUi({ requestEditing: vi.fn(async () => false) });
     const { state, commands } = setup(ui);
     await commands.openFiles([opened('a.csv', utf8('a,b\n'))]);
     const tab = state.activeTab!;
 
     const result = await commands.ensureRsf(tab, 'formula');
     expect(result).toBeNull();
-    expect(ui.confirm).toHaveBeenCalledTimes(1);
-    expect(ui.confirm).toHaveBeenCalledWith(
-      t('dialog.warnProtected.bookTitle'),
-      t('dialog.warnProtected.bookMessage', { name: tab.name }),
-      t('dialog.warnProtected.unlock'),
-      t('dialog.warnProtected.cancel'),
-    );
-    // Declining the offer leaves the tab exactly as protected as before.
+    expect(ui.requestEditing).toHaveBeenCalledTimes(1);
+    expect(ui.requestEditing).toHaveBeenCalledWith(tab);
+    expect(ui.confirm).not.toHaveBeenCalled();
+    // Keeping it protected leaves the tab exactly as protected as before.
     expect(tab.readOnly).toBe(true);
     expect(tab.doc.kind).toBe('csv');
   });
 
-  it('ensureRsf goes on to the conversion prompt once the warning unlocks the book', async () => {
-    const ui = stubUi({ confirm: vi.fn(async () => true) });
+  it('ensureRsf goes on to the conversion prompt once the person starts editing', async () => {
+    const ui = stubUi({ requestEditing: vi.fn(async () => true) });
     const { state, commands } = setup(ui);
     await commands.openFiles([opened('a.csv', utf8('a,b\n'))]);
     const tab = state.activeTab!;

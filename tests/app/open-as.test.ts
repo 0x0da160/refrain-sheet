@@ -55,6 +55,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),
@@ -189,13 +190,13 @@ describe('reopening a tab as another kind', () => {
     expect(isCsv(tab.doc)).toBe(true);
   });
 
-  it('asks to unlock a protected tab first, and changes nothing when the user declines', async () => {
-    const ui = stubUi({ confirm: vi.fn(async () => false) });
+  it('asks to start editing a protected tab first, and changes nothing when the user keeps it protected', async () => {
+    const ui = stubUi({ requestEditing: vi.fn(async () => false) });
     const { state, commands } = setup(ui);
     const tab = state.addTab('notes.csv', doc('a,b\n'), null);
     state.setReadOnly(tab, true);
     await commands.run('file.reopenAs');
-    expect(ui.confirm).toHaveBeenCalled();
+    expect(ui.requestEditing).toHaveBeenCalledWith(tab);
     expect(ui.chooseFileType).not.toHaveBeenCalled();
     expect(isCsv(tab.doc)).toBe(true);
     expect(tab.readOnly).toBe(true);
@@ -210,7 +211,7 @@ describe('reopening a tab as another kind', () => {
     expect(commands.isEnabled('file.reopenAs')).toBe(true);
   });
 
-  it('unlocks a protected tab when the user agrees, and then reopens it', async () => {
+  it('unprotects a tab when the user starts editing, and then reopens it', async () => {
     const ui = stubUi({ chooseFileType: vi.fn(async () => 'text' as const) });
     const { state, commands } = setup(ui);
     const tab = state.addTab('notes.csv', doc('a,b\n'), null);
@@ -283,8 +284,8 @@ describe('adding a document tab to a workbook as a sheet', () => {
     expect(sheetsOf(book)).toHaveLength(1);
   });
 
-  it('asks to unlock a protected workbook, and adds nothing when the user declines', async () => {
-    const ui = stubUi({ confirm: vi.fn(async () => false) });
+  it('asks to start editing a protected workbook, and adds nothing when the user keeps it protected', async () => {
+    const ui = stubUi({ requestEditing: vi.fn(async () => false) });
     const { state, commands, book } = setup(ui);
     promptToUnlock(state, ui);
     const csv = state.addTab('sales.csv', doc('Item\n'), null);
@@ -292,7 +293,7 @@ describe('adding a document tab to a workbook as a sheet', () => {
     state.setReadOnly(book, true);
     expect(commands.addTabAsSheet(csv.id)).toBe(false);
     await flush();
-    expect(ui.confirm).toHaveBeenCalled();
+    expect(ui.requestEditing).toHaveBeenCalledWith(book);
     expect(sheetsOf(book)).toHaveLength(1);
     expect(book.readOnly).toBe(true);
   });

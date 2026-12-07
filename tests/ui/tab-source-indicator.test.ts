@@ -45,6 +45,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     promptGoToCell: vi.fn(async () => null),
     promptRowHeight: vi.fn(async () => null),
     confirm: vi.fn(async () => true),
+    requestEditing: vi.fn(async () => true),
     showMessage: vi.fn(async () => undefined),
     notify: vi.fn(),
     openFindBar: vi.fn(),
@@ -124,10 +125,10 @@ describe('TabBar protection indicator', () => {
     const tab = state.addTab('opened.csv', doc('a\n'), null);
     state.setReadOnly(tab, true);
     const lock = bar.element.querySelector('.tab .tab-lock');
-    expect(lock?.getAttribute('aria-label')).toBe('Protected (read-only)');
+    expect(lock?.getAttribute('aria-label')).toBe('Protected');
     expect(lock?.querySelector('svg')).not.toBeNull();
     expect(bar.element.querySelector('.tab')?.getAttribute('title')).toBe(
-      'opened.csv — Local file — Protected (read-only)',
+      'opened.csv — Local file — Protected',
     );
   });
 

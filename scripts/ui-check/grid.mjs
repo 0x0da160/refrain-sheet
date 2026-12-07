@@ -211,20 +211,18 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
   }
 
   // Make a real edit so the "edited" state is on screen: row 2 col 1 (佐藤).
-  // An opened book starts protected, so the first attempt asks to unlock it.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await page.click('.vgrid-rows .vcell[data-row="2"][data-col="1"]');
-    await page.keyboard.press('F2');
-    await page.keyboard.press('End');
-    await page.keyboard.type('さん');
+  // An opened book starts protected: the first Enter makes the protection
+  // banner ask, and a second Enter starts editing and commits the text.
+  await page.click('.vgrid-rows .vcell[data-row="2"][data-col="1"]');
+  await page.keyboard.press('F2');
+  await page.keyboard.press('End');
+  await page.keyboard.type('さん');
+  await page.keyboard.press('Enter');
+  try {
+    await page.locator('.protection-banner-attention').waitFor({ timeout: 1_000 });
     await page.keyboard.press('Enter');
-    const unlock = page.getByRole('button', { name: /^(Unlock|ロックを解除)$/ });
-    try {
-      await unlock.waitFor({ timeout: 1_000 });
-    } catch {
-      break; // no prompt: the edit went through
-    }
-    await unlock.click();
+  } catch {
+    // Not protected: the edit went through.
   }
   await page.keyboard.press('Escape');
 

@@ -99,8 +99,10 @@ delimiter interpretation at any time; reinterpreting never alters the
 original bytes. Undecodable bytes display as replacement characters (�) but
 are preserved on save unless their field is edited.
 
-The status bar always shows the current encoding interpretation, BOM state,
-delimiter, line-ending style, file size, and undecodable-byte warnings.
+The status bar shows the current encoding interpretation, delimiter and
+line-ending style as one chip (with the BOM state and a missing final
+newline in its tooltip), and the undecodable-byte warning; its Details
+popover lists them in full with the file size.
 
 ## Opening structurally invalid CSV
 

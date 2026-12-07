@@ -4,15 +4,65 @@
 
 .status-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-4);
   background: var(--bg-surface);
   border-top: 1px solid var(--border-default);
   padding: var(--space-0-5) var(--space-2);
   font-size: var(--text-caption);
   color: var(--fg-muted);
   min-height: var(--statusbar-h);
+  /* One line, never wrapped (design system D-55): what does not fit makes
+     way (StatusBar.fit) and Details lists it. The clip margin keeps the
+     keyboard focus ring of a chip visible. */
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--space-1);
+  white-space: nowrap;
+}
+
+/* The three groups — the file, the selection, editing — each on one line;
+   the editing group sits at the right end. */
+.status-bar .status-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.status-bar .status-group-edit {
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* An item that made way because the bar is too narrow (Details lists it).
+   Specific enough to win over a chip's own display. A group with nothing
+   left to show takes no room either. */
+.status-bar .status-group .status-made-way,
+.status-bar .status-group:not(:has(> :not(.status-made-way))) {
+  display: none;
+}
+
+/* A chip: a small rounded button, so what can be pressed looks pressable
+   (the format, the selection's figure, protection, Details). What only
+   informs is plain text. */
+.status-bar button.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.25rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  font: inherit;
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.status-bar button.status-chip:hover {
+  background: var(--bg-hover);
 }
 
 .status-bar .warn {
@@ -30,17 +80,10 @@
   opacity: 0.75;
 }
 
-.status-bar .sel-stats {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-0-5) var(--space-3);
-}
-
 .status-bar .status-selection {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-3);
 }
 
 .status-bar button.status-problems {
@@ -61,68 +104,37 @@
   text-decoration: none;
 }
 
-/* Protected / Edit: one button showing the file's state, flipped by a
-   click (see StatusBar.appendProtection). Protected stands out; Edit is
-   quiet. */
-.status-bar button.status-protect {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  padding: 0 var(--space-1-5);
-  cursor: pointer;
-}
-
+/* Protection: "Protected" on the warning colours with a lock, "Editing" on
+   the success colours with a pencil — the icon and the word carry it, not
+   the colour alone (design system D-55). A click flips it. */
 .status-bar button.status-protect-on {
-  background: var(--accent-subtle);
-  color: var(--accent-subtle-text);
+  border-color: transparent;
+  background: var(--warning-subtle);
+  color: var(--warning-text);
   font-weight: var(--weight-bold);
 }
 
+.status-bar button.status-protect-edit {
+  border-color: transparent;
+  background: var(--success-subtle);
+  color: var(--success-text);
+}
+
 .status-bar button.status-protect:hover {
-  background: var(--bg-hover);
-  color: var(--fg-default);
+  border-color: var(--border-strong);
 }
 
 .status-protected-icon {
   flex: none;
 }
 
-/* Phone only (mobile-layout.css): shows or hides the file details. */
-.status-bar button.status-details-toggle {
-  display: none;
-  border: none;
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  text-decoration: underline;
-  padding: 0;
-  cursor: pointer;
-}
-
-.status-bar .status-version {
-  margin-left: auto;
-}
-
-/* The right end: version, zoom (− level +) and full screen. */
-.status-bar .status-end {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-
-.status-bar .status-zoom {
+:is(.status-bar, .status-details-controls) .status-zoom {
   display: inline-flex;
   align-items: center;
   gap: var(--space-0-5);
 }
 
-.status-bar .status-zoom-select {
+:is(.status-bar, .status-details-controls) .status-zoom-select {
   font: inherit;
   color: inherit;
   background: var(--bg-surface);
@@ -131,7 +143,7 @@
   padding: 0 var(--space-0-5);
 }
 
-.status-bar button.status-icon-button {
+:is(.status-bar, .status-details-controls) button.status-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -143,7 +155,7 @@
   cursor: pointer;
 }
 
-.status-bar button.status-icon-button:hover {
+:is(.status-bar, .status-details-controls) button.status-icon-button:hover {
   background: var(--bg-hover);
 }
 
@@ -151,25 +163,19 @@
   flex: none;
 }
 
-/* Desktop: items set to show in Details open from this button (a phone uses the Details toggle instead). */
-.status-bar button.status-more {
-  border: none;
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  text-decoration: underline;
-  padding: 0;
-  cursor: pointer;
-}
-
-@media (width > 43.75em) {
-  .status-bar .status-in-details {
-    display: none;
-  }
-}
-
+/* Sized by its lines, so at the right end of the bar it flips to the left
+   instead of squeezing into the room beside the button. */
 .status-details-popover {
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 8px));
   font-size: var(--text-caption);
+}
+
+.status-details-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
 }
 
 .status-details-list {
@@ -193,7 +199,7 @@
 
 /* Below `@media (max-width: 43.75em)` this flips: only `.status-version-short`
    ("v1.2.3", no "Version " prefix) shows, to save space in the status bar
-   (#478). See `StatusBar.appendVersion`. */
+   (#478). See `StatusBar.versionNode`. */
 .status-version-short {
   display: none;
 }

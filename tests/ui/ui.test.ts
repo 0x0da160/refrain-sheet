@@ -161,7 +161,9 @@ describe('status bar', () => {
     expect(text).toContain('UTF-8');
     expect(text).toContain('CRLF');
     expect(text).toContain('Comma');
-    expect(text).toContain('10');
+    // The size is among the file's details (design system D-55).
+    statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+    expect(document.querySelector('.status-details-popover')?.textContent).toContain('10 bytes');
   });
 });
 

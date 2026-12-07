@@ -4,6 +4,7 @@ import { t } from '../../app/i18n';
 import {
   getStatusItemOrder,
   getStatusItemPlace,
+  resetStatusItems,
   setStatusItemOrder,
   setStatusItemPlace,
   STATUS_ITEM_PLACES,
@@ -73,10 +74,7 @@ export function customizeStatusBar(onChange: () => void): Promise<null> {
         if (groups) {
           saveGroups(groups);
         } else {
-          for (const id of getStatusItemOrder()) {
-            setStatusItemPlace(id, 'bar');
-          }
-          setStatusItemOrder(null);
+          resetStatusItems();
         }
         onChange();
         draw();

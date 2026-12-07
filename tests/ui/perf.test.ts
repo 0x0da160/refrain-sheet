@@ -190,7 +190,7 @@ describe('deferred selection statistics', () => {
     await vi.waitFor(
       () => {
         expect(statusBar.element.querySelector('.calculating')).toBeNull();
-        expect(statusBar.element.querySelectorAll('.sel-stat').length).toBeGreaterThan(3);
+        expect(statusBar.element.querySelector('.status-figure')).not.toBeNull();
       },
       { timeout: 5_000 },
     );

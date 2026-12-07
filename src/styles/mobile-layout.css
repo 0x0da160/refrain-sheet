@@ -303,55 +303,27 @@
      menu's formatting toolbar/its own padding. */
   .status-bar {
     padding: var(--space-0-5) var(--space-2);
-    gap: var(--space-0-5) var(--space-2);
+    gap: var(--space-2);
     font-size: var(--text-caption);
     min-height: var(--statusbar-h);
   }
 
-  /* The file details (encoding, delimiter, size, …) collapse behind a
-     Details button so the bar stays on one line (#594). */
-  .status-bar:not(.details-open) .status-detail {
-    display: none;
-  }
-
-  /* One line: no desktop Details button, and zoom and full screen stay in
-     the View menu (a phone also zooms with two fingers). The full-screen
-     button is matched with its element name: the bare class loses to the
-     `button` rule in status-bar.css on specificity and stays visible. */
-  .status-bar button.status-more,
+  /* Zoom and full screen stay in the View menu (a phone also zooms with two
+     fingers). The full-screen button is matched with its element name: the
+     bare class loses to the `button` rule in status-bar.css on specificity
+     and stays visible. What else does not fit makes way to Details. */
   .status-bar .status-zoom,
   .status-bar button.status-fullscreen {
     display: none;
   }
 
-  .status-bar button.status-details-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-height: max(28px, calc(var(--control-h) - 4px));
-  }
-
-  .status-bar .sel-stats,
+  .status-bar .status-group,
   .status-bar .status-selection {
-    gap: var(--space-0-5) var(--space-2);
+    gap: var(--space-2);
   }
 
-  /* A selected range shows one figure in the bar on a phone (its sum, or its
-     count when nothing is numeric), so the bar stays one line (#594). The
-     other statistics come back when Details is open. */
-  .status-bar:not(.details-open) .status-selection .sel-stat:not(.sel-stat-lead, .calculating) {
-    display: none;
-  }
-
-  /* Once a range has its figure in the bar, the name box above already shows
-     the range's address, so the cell label is hidden visually here (it stays
-     in the accessibility tree for the status announcement). */
-  .status-bar:not(.details-open) .status-selection:has(.sel-stat) > span:first-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .status-bar button.status-chip {
+    min-height: max(28px, calc(var(--control-h) - 4px));
   }
 
   /* Shorten the version text to just "v1.2.3" here, opposite the base rule

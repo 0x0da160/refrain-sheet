@@ -251,7 +251,7 @@ describe('welcome screen (initial screen)', () => {
     statusBar.render();
     formulaBar.refresh(true);
     // Document-specific info is present while the tab is open.
-    expect(statusBar.element.textContent).toContain(t('status.encoding'));
+    expect(statusBar.element.textContent).toContain(t('status.delimiter.comma'));
     await commands.closeTab(tab);
     // No encoding/selection/dirty info remains; only the app version — both
     // the full ("Version v1.2.3") and short ("v1.2.3") variants are always

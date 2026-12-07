@@ -519,18 +519,23 @@ img {
   background-color: var(--bg-surface);
   border-block-start: var(--stroke-thin) solid var(--border-default);
 }
+/* The protection chip, as the app draws it (design system D-55). */
 .st-protected,
-.st-toggle {
+.st-editing {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-weight: var(--weight-bold);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-full);
 }
 .st-protected {
-  color: var(--accent-text);
+  font-weight: var(--weight-bold);
+  color: var(--warning-text);
+  background-color: var(--warning-subtle);
 }
-.st-toggle span {
-  text-decoration: underline;
+.st-editing {
+  color: var(--success-text);
+  background-color: var(--success-subtle);
 }
 
 .app-scrim {

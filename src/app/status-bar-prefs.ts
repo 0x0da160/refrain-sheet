@@ -1,31 +1,36 @@
 // SPDX-License-Identifier: MIT
 /**
  * Where each status bar item shows (View > Customize Status Bar…): in the
- * bar, behind the bar's Details button, or not at all, and in what order. Kept in this
+ * bar, behind the bar's Details button, or not at all, and in what order;
+ * and which figure the bar shows for a selected range. Kept in this
  * browser's `localStorage` only, never in a file. Items that are warnings or
  * controls (structure problems, unreadable characters, unsaved changes,
- * protection, zoom, full screen) are always in the bar and are not listed.
+ * protection, zoom, Details, full screen) are always in the bar and are not
+ * listed.
  */
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
 
 const KEY = 'refrain-csv-html.statusItems';
 const ORDER_KEY = 'refrain-csv-html.statusOrder';
+const AGGREGATE_KEY = 'refrain-csv-html.statusAggregate';
 
-/** The status bar items whose place can be chosen, in the order the bar shows them. */
+/**
+ * The status bar items whose place can be chosen, in their default order.
+ * The bar draws them in its three groups (design system D-55): the file
+ * (from `kind` to `engine`), then the selection (`selection`, `cell`).
+ */
 export const STATUS_ITEMS = [
   'kind',
-  'encoding',
-  'delimiter',
-  'lineEndings',
-  'size',
+  'format',
+  'filter',
+  'sort',
   'gridSize',
   'formulas',
   'edits',
-  'filter',
-  'sort',
+  'size',
   'engine',
   'selection',
-  'version',
+  'cell',
 ] as const;
 
 export type StatusItemId = (typeof STATUS_ITEMS)[number];
@@ -34,6 +39,26 @@ export type StatusItemId = (typeof STATUS_ITEMS)[number];
 export type StatusItemPlace = 'bar' | 'details' | 'hidden';
 
 export const STATUS_ITEM_PLACES: readonly StatusItemPlace[] = ['bar', 'details', 'hidden'];
+
+/**
+ * Where each item shows until it is moved (design system D-55): the file's
+ * kind and format, the filter and sort, and the selection's figure in the
+ * bar; the counts, size and engine behind Details. The selected cell is in
+ * the name box already.
+ */
+const DEFAULT_PLACE: Readonly<Record<StatusItemId, StatusItemPlace>> = {
+  kind: 'bar',
+  format: 'bar',
+  filter: 'bar',
+  sort: 'bar',
+  gridSize: 'details',
+  formulas: 'details',
+  edits: 'details',
+  size: 'details',
+  engine: 'details',
+  selection: 'bar',
+  cell: 'hidden',
+};
 
 function stored(): Partial<Record<StatusItemId, StatusItemPlace>> {
   const raw = safeStorageGet(KEY);
@@ -48,7 +73,7 @@ function stored(): Partial<Record<StatusItemId, StatusItemPlace>> {
     const out: Partial<Record<StatusItemId, StatusItemPlace>> = {};
     for (const id of STATUS_ITEMS) {
       const place = (value as Record<string, unknown>)[id];
-      if (place === 'details' || place === 'hidden') {
+      if (place === 'bar' || place === 'details' || place === 'hidden') {
         out[id] = place;
       }
     }
@@ -58,14 +83,14 @@ function stored(): Partial<Record<StatusItemId, StatusItemPlace>> {
   }
 }
 
-/** Where `id` shows; every item is in the bar until moved. */
+/** Where `id` shows: where it was put, or its default place. */
 export function getStatusItemPlace(id: StatusItemId): StatusItemPlace {
-  return stored()[id] ?? 'bar';
+  return stored()[id] ?? DEFAULT_PLACE[id];
 }
 
 export function setStatusItemPlace(id: StatusItemId, place: StatusItemPlace): void {
   const next = stored();
-  if (place === 'bar') {
+  if (place === DEFAULT_PLACE[id]) {
     delete next[id];
   } else {
     next[id] = place;
@@ -116,5 +141,34 @@ export function setStatusItemOrder(order: readonly StatusItemId[] | null): void 
     safeStorageRemove(ORDER_KEY);
   } else {
     safeStorageSet(ORDER_KEY, JSON.stringify(order));
+  }
+}
+
+/** Every item back in its default place and order (Reset Status Bar). */
+export function resetStatusItems(): void {
+  safeStorageRemove(KEY);
+  safeStorageRemove(ORDER_KEY);
+}
+
+/**
+ * The figures the bar can show for a selected range, in the order a click
+ * on it steps through them (design system D-55). `count` is the cells that
+ * are not blank.
+ */
+const STATUS_AGGREGATES = ['sum', 'average', 'count', 'min', 'max'] as const;
+
+export type StatusAggregate = (typeof STATUS_AGGREGATES)[number];
+
+/** The figure chosen for a selected range; the sum until another is chosen. */
+export function getStatusAggregate(): StatusAggregate {
+  const value = safeStorageGet(AGGREGATE_KEY);
+  return (STATUS_AGGREGATES as readonly string[]).includes(value ?? '') ? (value as StatusAggregate) : 'sum';
+}
+
+export function setStatusAggregate(kind: StatusAggregate): void {
+  if (kind === 'sum') {
+    safeStorageRemove(AGGREGATE_KEY);
+  } else {
+    safeStorageSet(AGGREGATE_KEY, kind);
   }
 }

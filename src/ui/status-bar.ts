@@ -7,7 +7,13 @@ import type { AppState, Tab } from '../app/state';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../app/settings';
-import { getStatusItemOrder, getStatusItemPlace, type StatusItemId } from '../app/status-bar-prefs';
+import {
+  getStatusAggregate,
+  getStatusItemOrder,
+  getStatusItemPlace,
+  setStatusAggregate,
+  type StatusItemId,
+} from '../app/status-bar-prefs';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { forEachIndexSliced } from '../core/scheduler';
 import type { CaretPosition } from '../core/text-editing';
@@ -21,6 +27,9 @@ import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
 import { openAnchoredPopover } from './anchored-popover';
 import { ContextMenu } from './context-menu';
+import { LongPress } from './grid/touch-gestures';
+import { aggregatesFor, aggregateText, allFigures } from './status-figures';
+import { csvFormatLines, delimiterKey, editorSizeText, lineEndingLabel } from './status-format';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -44,84 +53,72 @@ export function formatFileSize(bytes: number): string {
   return t('status.sizeRounded', { exact, rounded: `${value.toFixed(1)} ${unit}` });
 }
 
-function formatStat(n: number): string {
-  if (Number.isInteger(n)) {
-    return n.toLocaleString('en-US');
-  }
-  return Number(n.toFixed(10)).toLocaleString('en-US', { maximumFractionDigits: 10 });
-}
-
-/** Decimal places a value shows once floating-point noise is stripped, as {@link formatStat} shows it. */
-function fractionDigits(n: number): number {
-  const fixed = Math.abs(n).toFixed(10);
-  const dot = fixed.indexOf('.');
-  return dot < 0 ? 0 : fixed.slice(dot + 1).replace(/0+$/, '').length;
-}
-
-/**
- * The average, rounded to two decimal places more than the selected values
- * show (at most 10): whole numbers average to `1,241.61`, not
- * `1,241.6111111111`. The values' places are read from the minimum, the
- * maximum and the sum, which together carry the most precise value in all but
- * contrived cases. The sum, minimum and maximum are shown as they are.
- */
-function formatAverage(average: number, min: number, max: number, sum: number): string {
-  const places = Math.min(10, Math.max(fractionDigits(min), fractionDigits(max), fractionDigits(sum)) + 2);
-  return Number(average.toFixed(places)).toLocaleString('en-US', { maximumFractionDigits: places });
-}
-
-/** Items that a phone keeps behind Details even when they are set to show in the bar. */
-const PHONE_DETAILS: ReadonlySet<StatusItemId> = new Set([
-  'kind',
-  'encoding',
-  'delimiter',
-  'lineEndings',
-  'size',
-  'gridSize',
-  'formulas',
-  'engine',
-  'version',
-]);
-
-/** What the status bar's own controls (zoom, full screen, Details) run. */
+/** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
   run(id: CommandId): Promise<void>;
   isEnabled(id: CommandId): boolean;
 }
 
+/** The bar's three groups, left to right (design system D-55). */
+interface Groups {
+  /** The file: its kind and format, its warnings, the filter and sort. */
+  document: HTMLElement;
+  /** The selection: one figure for a range, or a text sheet's caret. */
+  selection: HTMLElement;
+  /** Editing: protection, unsaved changes, zoom, Details, full screen. */
+  edit: HTMLElement;
+}
+
+/** An item the user can place, drawn this render (in the bar or not). */
+interface Placed {
+  id: StatusItemId;
+  node: HTMLElement;
+}
+
+/** One status item as the Details popover lists it. */
+interface Detail {
+  id: StatusItemId;
+  lines: readonly string[];
+}
+
 /**
- * Status bar: current encoding interpretation, BOM state, delimiter,
- * line-ending style, file size, undecodable-byte warning, structural
- * problems, edit count, and the selected cell.
+ * The status bar: one line in three groups (design system D-55) — the file
+ * (kind, format, warnings, filter and sort), the selection (one figure for a
+ * range, which a click changes, or a text sheet's caret), and editing
+ * (protection, unsaved changes, zoom, Details, full screen). What can be
+ * pressed is a chip. The bar never wraps: when it is too narrow, items make
+ * way, from the right group first, and Details lists them.
  */
 export class StatusBar {
   readonly element: HTMLElement;
   /** Generation token; bumping it cancels any in-flight background stats scan. */
   private statsToken = 0;
   /**
-   * Whether the file details (encoding, size, …) are shown on a phone, where
-   * they collapse behind a Details button to keep the bar to one line.
-   * Desktop always shows them. Kept across re-renders.
-   */
-  private detailsOpen = false;
-  /**
    * The caret of the Markdown/JSON/YAML/text worksheet editor on screen, or
    * null when none is. Set by the app shell (see `main.ts`); those
-   * worksheets show a line/column instead of a grid size and cell.
+   * worksheets show a line/column instead of a figure for the selection.
    */
   editorCaret: (() => CaretPosition | null) | null = null;
-  /** The line/column segment while an editor worksheet is active, updated in place as the caret moves. */
-  private editorPosition: HTMLElement | null = null;
-  /** The items set to show behind Details, as last drawn. */
-  private detailItems: HTMLElement[] = [];
   /**
-   * Every file detail as last drawn (wherever it is set to show, even
-   * hidden): the desktop Details button lists them all, so it always has
-   * the whole picture of the file.
+   * The line/column and the line and character counts while an editor
+   * worksheet is active, updated in place as the caret moves.
    */
-  private allDetails: Array<{ id: StatusItemId; node: HTMLElement }> = [];
-  /** The items put in the bar (or behind Details) this render, to arrange in the user's order. */
-  private placed: Array<{ id: StatusItemId; node: HTMLElement }> = [];
+  private editorPosition: HTMLElement | null = null;
+  private editorSize: HTMLElement | null = null;
+  /** Every file detail as last drawn, wherever it is set to show: Details lists them all. */
+  private details: Detail[] = [];
+  /** The items that make way when the bar is too narrow, in the order they do. */
+  private yielding: HTMLElement[] = [];
+  /** The zoom and full-screen controls as last drawn, which Details offers once they make way. */
+  private zoomNode: HTMLElement | null = null;
+  private fullscreenNode: HTMLElement | null = null;
+  /** The selected cell, when it is set to show in the bar. */
+  private cellNodes: HTMLElement[] = [];
+  /** Unsaved changes, while there are some. */
+  private unsavedNode: HTMLElement | null = null;
+  /** A long press on the figure opened all of them: the click that follows it is not a step. */
+  private readonly figurePress = new LongPress();
+  private figureHeld = false;
 
   constructor(
     private readonly state: AppState,
@@ -137,96 +134,106 @@ export class StatusBar {
       }
     });
     document.addEventListener('fullscreenchange', () => this.render());
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.fit()).observe(this.element);
+    }
     this.render();
-  }
-
-  /**
-   * Add item `id` where View > Customize Status Bar… puts it: in the bar
-   * (on a phone, file details go behind Details), behind the Details
-   * button, or nowhere.
-   */
-  private place(id: StatusItemId, node: HTMLElement, parent: HTMLElement = this.element): void {
-    const place = getStatusItemPlace(id);
-    if (id !== 'selection' && id !== 'version') {
-      this.allDetails.push({ id, node });
-    }
-    if (place === 'hidden') {
-      return;
-    }
-    if (place === 'details') {
-      node.classList.add('status-detail', 'status-in-details');
-      this.detailItems.push(node);
-    } else if (PHONE_DETAILS.has(id)) {
-      node.classList.add('status-detail');
-    }
-    parent.append(node);
-    if (parent === this.element) {
-      this.placed.push({ id, node });
-    }
-  }
-
-  /**
-   * Arrange the items put in the bar in the order View > Customize Status
-   * Bar… gives them, all together where the first of them was drawn; the
-   * fixed indicators and controls drawn between them follow after.
-   */
-  private arrangePlaced(): void {
-    if (this.placed.length < 2) {
-      return;
-    }
-    const rank = rankOf(getStatusItemOrder());
-    const marker = document.createComment('');
-    this.element.insertBefore(marker, this.placed[0]!.node);
-    for (const { node } of [...this.placed].sort((a, b) => rank(a.id) - rank(b.id))) {
-      this.element.insertBefore(node, marker);
-    }
-    marker.remove();
-  }
-
-  /** The phone-only button that shows or hides the file details. */
-  private appendDetailsToggle(): void {
-    const button = el('button', {
-      className: 'status-details-toggle',
-      text: t('status.details'),
-      attrs: { type: 'button', 'aria-expanded': String(this.detailsOpen) },
-    });
-    button.addEventListener('click', () => {
-      this.detailsOpen = !this.detailsOpen;
-      this.element.classList.toggle('details-open', this.detailsOpen);
-      button.setAttribute('aria-expanded', String(this.detailsOpen));
-    });
-    this.element.append(button);
   }
 
   render(): void {
     // Any rerender invalidates a scan targeting the previous selection/document.
     this.statsToken += 1;
     this.editorPosition = null;
-    this.detailItems = [];
-    this.allDetails = [];
-    this.placed = [];
+    this.editorSize = null;
+    this.unsavedNode = null;
+    this.details = [];
+    this.yielding = [];
+    this.zoomNode = null;
+    this.fullscreenNode = null;
+    this.cellNodes = [];
     clearChildren(this.element);
-    this.element.classList.toggle('details-open', this.detailsOpen);
     const tab = this.state.activeTab;
     if (!tab) {
-      this.appendEnd(null);
+      // With no document open, the version is all the bar shows.
+      const end = el('span', { className: 'status-group status-group-edit' }, [this.versionNode()]);
+      if (this.commands?.isEnabled('view.fullscreen')) {
+        end.append(this.fullscreenButton());
+      }
+      this.element.append(end);
       return;
     }
-    const doc = tab.doc;
-
-    if (isWorkbook(doc)) {
-      this.renderWorkbook(tab, doc);
-    } else {
-      this.renderCsv(tab, doc);
-      this.appendDetailsToggle();
-      this.appendSelection(tab);
-    }
-    this.arrangePlaced();
-    this.appendEnd(tab);
+    const group = (name: keyof Groups): HTMLElement =>
+      el('span', {
+        className: `status-group status-group-${name}`,
+        attrs: { role: 'group', 'aria-label': t(`status.group.${name}`) },
+      });
+    const groups: Groups = {
+      document: group('document'),
+      selection: group('selection'),
+      edit: group('edit'),
+    };
+    const placed = isWorkbook(tab.doc)
+      ? this.renderWorkbook(tab, tab.doc, groups)
+      : this.renderCsv(tab, tab.doc, groups);
+    this.renderEdit(tab, groups.edit);
+    // From the right group first (design system D-55): full screen and zoom,
+    // then the selected cell, then the file's items from the right end;
+    // last, a text sheet's line and character counts and the unsaved note,
+    // which a phone needs the room of.
+    this.yielding = [
+      ...[this.fullscreenNode, this.zoomNode].filter((node) => node !== null),
+      ...this.cellNodes,
+      ...placed.reverse(),
+      ...[this.editorSize, this.unsavedNode].filter((node) => node !== null),
+    ];
+    this.element.append(groups.document, groups.selection, groups.edit);
+    this.fit();
   }
 
-  /** Workbook status: grid size, formulas, filter and sort indicators — or an editor worksheet's caret. */
-  private renderWorkbook(tab: Tab, doc: RsfDocument): void {
+  /**
+   * Keep the bar to one line: put back what made way last time, then let
+   * items make way, in order, until the rest fits. The bar has no layout
+   * while it is not on screen, and then nothing makes way.
+   */
+  private fit(): void {
+    for (const node of this.yielding) {
+      node.classList.remove('status-made-way');
+    }
+    if (this.element.clientWidth === 0) {
+      return;
+    }
+    for (const node of this.yielding) {
+      if (this.element.scrollWidth <= this.element.clientWidth) {
+        break;
+      }
+      // One the layout hides already (a phone's zoom) makes no room.
+      if (node.getClientRects().length > 0) {
+        node.classList.add('status-made-way');
+      }
+    }
+  }
+
+  /** Record item `id` for Details and, when it is set to show in the bar, add it to `into`. */
+  private place(id: StatusItemId, node: HTMLElement, into: Placed[], lines?: readonly string[]): void {
+    if (id !== 'selection' && id !== 'cell') {
+      this.details.push({ id, lines: lines ?? [node.textContent ?? ''] });
+    }
+    if (getStatusItemPlace(id) === 'bar') {
+      into.push({ id, node });
+    }
+  }
+
+  /** Append the placed items to `group` in the order View > Customize Status Bar… gives them; returns their nodes. */
+  private arrange(placed: Placed[], group: HTMLElement): HTMLElement[] {
+    const rank = rankOf(getStatusItemOrder());
+    const nodes = [...placed].sort((a, b) => rank(a.id) - rank(b.id)).map((item) => item.node);
+    group.append(...nodes);
+    return nodes;
+  }
+
+  /** Workbook status: kind, format, counts, filter and sort, and the selection — or an editor worksheet's caret. */
+  private renderWorkbook(tab: Tab, doc: RsfDocument, groups: Groups): HTMLElement[] {
+    const placed: Placed[] = [];
     const textFile = tab.textFile;
     this.place(
       'kind',
@@ -234,55 +241,66 @@ export class StatusBar {
         className: 'doc-kind',
         text: t(textFile ? `status.doc.${textFile.kind}` : 'status.doc.rsf'),
       }),
+      placed,
     );
     if (textFile) {
       // Opened from a text file: Save writes back in this encoding and these line endings.
+      const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
+      const lineEnding = textFile.lineEnding.toUpperCase();
       const bom =
         textFile.encoding === 'utf-8' ? `, ${textFile.bom ? t('status.bom.yes') : t('status.bom.no')}` : '';
-      const lineEnding = textFile.lineEnding.toUpperCase();
       this.place(
-        'encoding',
+        'format',
         el('span', {
-          text: `${t('status.encoding')}: ${t(`encoding.${textFile.encoding}`)}${bom} · ${t('status.lineEndings')}: ${lineEnding}`,
+          className: 'status-format',
+          text: t('status.formatText', { encoding, lineEndings: lineEnding }),
         }),
+        placed,
+        [
+          `${t('status.encoding')}: ${t(`encoding.${textFile.encoding}`)}${bom}`,
+          `${t('status.lineEndings')}: ${lineEnding}`,
+        ],
       );
     }
     if (tab.fileSize !== null) {
-      this.place('size', el('span', { text: formatFileSize(tab.fileSize) }));
+      this.place('size', el('span', { text: formatFileSize(tab.fileSize) }), placed);
     }
-    this.appendProtection(tab);
     const caret = doc.activeSheet.kind === 'grid' ? null : (this.editorCaret?.() ?? null);
     if (caret) {
       // An editor worksheet is a text document, not a grid: no rows ×
-      // columns, formulas, filter or cell reference.
-      if (doc.isDirty) {
-        this.element.append(el('span', { text: t('status.unsaved') }));
-      }
-      this.appendDetailsToggle();
-      const position = el('span', { className: 'status-editor-position', attrs: { role: 'status' } });
-      this.place('selection', position);
+      // columns, formulas, filter or figure for a selection.
+      const nodes = this.arrange(placed, groups.document);
+      const position = el('span', { className: 'status-editor-position' });
+      const size = el('span', { className: 'status-editor-size' });
+      const region = el('span', { className: 'status-selection', attrs: { role: 'status' } }, [
+        position,
+        size,
+      ]);
+      const inSelection: Placed[] = [];
+      this.place('selection', region, inSelection);
+      this.arrange(inSelection, groups.selection);
       this.editorPosition = position;
+      this.editorSize = size;
       this.updateEditorCaret(caret);
-      return;
+      return nodes;
     }
     this.place(
       'gridSize',
       el('span', { text: t('status.gridSize', { rows: doc.rowCount, cols: doc.columnCount }) }),
+      placed,
     );
     const formulas = doc.countFormulaCells();
     if (formulas > 0) {
-      this.place('formulas', el('span', { text: t('status.formulas', { n: formulas }) }));
+      this.place('formulas', el('span', { text: t('status.formulas', { n: formulas }) }), placed);
     }
-    this.appendSortFilter(tab);
-    if (doc.isDirty) {
-      this.element.append(el('span', { text: t('status.unsaved') }));
-    }
-    this.appendDetailsToggle();
-    this.appendSelection(tab);
+    this.placeSortFilter(tab, placed);
+    const nodes = this.arrange(placed, groups.document);
+    this.appendSelection(tab, groups.selection);
+    return nodes;
   }
 
   /** The filter (rows shown of all) and sort indicators, when either is on. */
-  private appendSortFilter(tab: Tab): void {
+  private placeSortFilter(tab: Tab, placed: Placed[]): void {
     const doc = tab.doc;
     // Active filter: visible-row / total-row count over the filtered range.
     if (doc.filter !== null) {
@@ -297,6 +315,7 @@ export class StatusBar {
           text: t('status.filtered', { shown, total }),
           attrs: { title: t('status.filteredTitle') },
         }),
+        placed,
       );
     }
     // Active sort: session-only view state, like the filter indicator above.
@@ -308,58 +327,21 @@ export class StatusBar {
           text: t('status.sorted', { keys: doc.sort.keys.length }),
           attrs: { title: t('status.sortedTitle') },
         }),
+        placed,
       );
     }
   }
 
-  /** CSV status: encoding, delimiter, line endings, size, problems, edits, engine. */
-  private renderCsv(tab: Tab, doc: LosslessDocument): void {
-    this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }));
-    this.appendProtection(tab);
-    const encodingLabel = t(`encoding.${doc.encoding}`);
-    const bomLabel =
-      doc.encoding === 'utf-8' ? `, ${doc.bomLength > 0 ? t('status.bom.yes') : t('status.bom.no')}` : '';
-    this.place('encoding', el('span', { text: `${t('status.encoding')}: ${encodingLabel}${bomLabel}` }));
-
-    const delimiterKey =
-      doc.delimiter === ','
-        ? 'status.delimiter.comma'
-        : doc.delimiter === ';'
-          ? 'status.delimiter.semicolon'
-          : 'status.delimiter.tab';
-    this.place('delimiter', el('span', { text: `${t('status.delimiter')}: ${t(delimiterKey)}` }));
-
-    const { crlf, lf, cr } = doc.lineEndings;
-    const kinds = [crlf > 0, lf > 0, cr > 0].filter(Boolean).length;
-    let leLabel: string;
-    if (kinds === 0) leLabel = t('status.lineEndings.none');
-    else if (kinds > 1) leLabel = t('status.lineEndings.mixed');
-    else leLabel = crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'CR';
-    if (doc.rowCount > 0 && !doc.hasFinalNewline && kinds > 0) {
-      leLabel += ` (${t('status.noFinalNewline')})`;
-    }
-    this.place('lineEndings', el('span', { text: `${t('status.lineEndings')}: ${leLabel}` }));
-    this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }));
-
-    if (doc.diagnostics.length > 0) {
-      const problems = el('button', { className: 'status-problems', attrs: { type: 'button' } }, [
-        createIcon(TriangleAlert, 'status-problems-icon', 12),
-        el('span', { text: t('status.problems', { n: doc.diagnostics.length }) }),
-      ]);
-      problems.addEventListener('click', this.onShowProblems);
-      this.element.append(problems);
-    }
-
-    const hasUndecodable = doc.hasUndecodableAnywhere();
-    if (hasUndecodable) {
-      this.element.append(el('span', { className: 'warn', text: t('status.undecodable') }));
-    }
-
+  /** CSV status: kind, the format chip, warnings, edits, filter and sort, engine, and the selection. */
+  private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
+    const placed: Placed[] = [];
+    this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
+    this.place('format', this.csvFormat(doc), placed, csvFormatLines(doc));
+    this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0) {
-      this.place('edits', el('span', { text: t('status.edits', { n: doc.editCount }) }));
+      this.place('edits', el('span', { text: t('status.edits', { n: doc.editCount }) }), placed);
     }
-    this.appendSortFilter(tab);
-
+    this.placeSortFilter(tab, placed);
     this.place(
       'engine',
       el('span', {
@@ -367,32 +349,92 @@ export class StatusBar {
         text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
         attrs: { title: t('status.engineTitle') },
       }),
+      placed,
     );
-  }
-
-  /** Show where the editor's caret is (cheap: only the one segment changes). */
-  updateEditorCaret(caret: CaretPosition): void {
-    if (!this.editorPosition) {
-      return;
+    const nodes = this.arrange(placed, groups.document);
+    // Warnings about the file stay in the bar whatever its width.
+    if (doc.diagnostics.length > 0) {
+      const problems = el('button', { className: 'status-problems', attrs: { type: 'button' } }, [
+        createIcon(TriangleAlert, 'status-problems-icon', 12),
+        el('span', { text: t('status.problems', { n: doc.diagnostics.length }) }),
+      ]);
+      problems.addEventListener('click', this.onShowProblems);
+      groups.document.append(problems);
     }
-    this.editorPosition.textContent = `${t('status.editorCaret', { line: caret.line, col: caret.col })} · ${t(
-      'status.editorSize',
-      { lines: caret.lines.toLocaleString('en-US'), chars: caret.chars.toLocaleString('en-US') },
-    )}`;
+    if (doc.hasUndecodableAnywhere()) {
+      groups.document.append(el('span', { className: 'warn', text: t('status.undecodable') }));
+    }
+    this.appendSelection(tab, groups.selection);
+    return nodes;
   }
 
   /**
-   * Append the protection switch: one button that shows the file's state —
-   * "Protected" with a lock, or "Edit" with a pencil — and flips it on a
-   * click (File > Protect File, `file.toggleProtect`, see
-   * `AppState.setReadOnly`).
+   * The CSV format as one chip, such as "UTF-8 · Comma · CRLF": a click opens
+   * File > Save with Options…, where the encoding, delimiter and line endings
+   * for saving are chosen.
    */
-  private appendProtection(tab: Tab): void {
+  private csvFormat(doc: LosslessDocument): HTMLElement {
+    const encoding = `${t(`encoding.${doc.encoding}`)}${doc.encoding === 'utf-8' && doc.bomLength > 0 ? ` ${t('status.bom.yes')}` : ''}`;
+    const text = t('status.format', {
+      encoding,
+      delimiter: t(delimiterKey(doc.delimiter)),
+      lineEndings: lineEndingLabel(doc, false),
+    });
+    const commands = this.commands;
+    if (!commands?.isEnabled('file.saveOptions')) {
+      return el('span', { className: 'status-format', text });
+    }
+    const chip = el('button', {
+      className: 'status-chip status-format',
+      text,
+      attrs: { type: 'button', title: `${csvFormatLines(doc).join('\n')}\n${t('status.format.change')}` },
+    });
+    chip.addEventListener('click', () => void commands.run('file.saveOptions'));
+    return chip;
+  }
+
+  /** Show where the editor's caret is (cheap: only the two segments change). */
+  updateEditorCaret(caret: CaretPosition): void {
+    if (!this.editorPosition || !this.editorSize) {
+      return;
+    }
+    this.editorPosition.textContent = t('status.editorCaret', { line: caret.line, col: caret.col });
+    this.editorSize.textContent = editorSizeText(caret);
+  }
+
+  /**
+   * The editing group: protection, unsaved changes, zoom, Details and full
+   * screen. The zoom and full screen make way first when the bar is too
+   * narrow; Details then offers them.
+   */
+  private renderEdit(tab: Tab, group: HTMLElement): void {
+    group.append(this.protection(tab));
+    if (tab.doc.isDirty) {
+      this.unsavedNode = el('span', { className: 'status-unsaved', text: t('status.unsaved') });
+      group.append(this.unsavedNode);
+    }
+    if (this.commands?.isEnabled('view.zoom.in')) {
+      this.zoomNode = this.zoomControl(tab);
+      group.append(this.zoomNode);
+    }
+    group.append(this.detailsButton(tab));
+    if (this.commands?.isEnabled('view.fullscreen')) {
+      this.fullscreenNode = this.fullscreenButton();
+      group.append(this.fullscreenNode);
+    }
+  }
+
+  /**
+   * The protection chip: "Protected" with a lock, or "Editing" with a
+   * pencil, and a click flips it (File > This File > Protect File,
+   * `file.toggleProtect`, see `AppState.setReadOnly`).
+   */
+  private protection(tab: Tab): HTMLElement {
     const locked = tab.readOnly;
     const button = el(
       'button',
       {
-        className: `status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
+        className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
         attrs: {
           type: 'button',
           title: `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
@@ -402,45 +444,22 @@ export class StatusBar {
       },
       [
         createIcon(locked ? Lock : PencilLine, 'status-protected-icon', 12),
-        el('span', { text: t(locked ? 'status.protected' : 'status.protect.edit') }),
+        el('span', { text: t(locked ? 'status.protected' : 'status.editing') }),
       ],
     );
     button.addEventListener('click', this.onToggleProtect);
-    this.element.append(button);
+    return button;
   }
 
-  /**
-   * The bar's right end: the Details button (items set to show there), the
-   * app version, the spreadsheet zoom (− , the zoom levels, +) and full
-   * screen. Two versions are drawn — "Version v1.2.3" and a bare
-   * "v1.2.3" — and CSS picks one per breakpoint (a phone shows the short one,
-   * #478), so this never reads the viewport width.
-   */
-  private appendEnd(tab: Tab | null): void {
-    if (tab) {
-      this.element.append(this.detailsButton(tab));
-    }
-    const end = el('span', { className: 'status-end' });
-    const version = el('span', { className: 'status-version' }, [
+  /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
+  private versionNode(): HTMLElement {
+    return el('span', { className: 'status-version' }, [
       el('span', {
         className: 'status-version-full',
         text: t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
       }),
       el('span', { className: 'status-version-short', text: APP_VERSION_DISPLAY }),
     ]);
-    // With no document open, the version is all the bar shows.
-    if (tab) {
-      this.place('version', version, end);
-    } else {
-      end.append(version);
-    }
-    if (tab && this.commands?.isEnabled('view.zoom.in')) {
-      end.append(this.zoomControl(tab));
-    }
-    if (this.commands?.isEnabled('view.fullscreen')) {
-      end.append(this.fullscreenButton());
-    }
-    this.element.append(end);
   }
 
   /** − , a list of the zoom levels (and the current one when it is not a level), + . */
@@ -499,13 +518,14 @@ export class StatusBar {
   }
 
   /**
-   * The desktop Details button: the file's name and where it is saved, then
-   * every status item about the file (wherever each is set to show), and a
-   * way to change what the bar shows.
+   * The Details chip: the file's name and where it is saved, every status
+   * item about the file (wherever each is set to show), the app version, the
+   * zoom and full screen when they made way, and a way to change what the
+   * bar shows.
    */
   private detailsButton(tab: Tab): HTMLElement {
     const button = el('button', {
-      className: 'status-more',
+      className: 'status-chip status-more',
       text: t('status.details'),
       attrs: { type: 'button', 'aria-haspopup': 'dialog' },
     });
@@ -518,30 +538,42 @@ export class StatusBar {
           ? t('status.location.opened')
           : t('status.location.none');
     const rank = rankOf(getStatusItemOrder());
-    const items = [
-      el('span', { text: t('status.fileName', { name: tab.name }) }),
-      el('span', { text: t('status.location', { place: location }) }),
-      ...(isWorkbook(doc) && !tab.textFile
-        ? [el('span', { text: t('status.sheetCount', { n: doc.sheetCount }) })]
-        : []),
-      ...[...this.allDetails].sort((a, b) => rank(a.id) - rank(b.id)).map((item) => item.node),
+    const lines = [
+      t('status.fileName', { name: tab.name }),
+      t('status.location', { place: location }),
+      ...(isWorkbook(doc) && !tab.textFile ? [t('status.sheetCount', { n: doc.sheetCount })] : []),
+      ...[...this.details].sort((a, b) => rank(a.id) - rank(b.id)).flatMap((item) => item.lines),
+      t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
     ];
     button.addEventListener('click', () => {
+      const madeWay = (node: HTMLElement | null): boolean =>
+        node?.classList.contains('status-made-way') ?? false;
+      const caret = this.editorPosition ? (this.editorCaret?.() ?? null) : null;
+      const shown = [
+        ...lines,
+        ...(caret ? [editorSizeText(caret)] : []),
+        ...(madeWay(this.unsavedNode) ? [t('status.unsaved')] : []),
+      ];
       void openAnchoredPopover({
         placement: { kind: 'below', rect: button.getBoundingClientRect(), anchor: button },
         label: t('status.details'),
         className: 'status-details-popover',
         build: (root, close) => {
-          const list = el(
-            'ul',
-            { className: 'status-details-list' },
-            items.map((item) => {
-              const copy = item.cloneNode(true) as HTMLElement;
-              copy.classList.remove('status-detail', 'status-in-details');
-              copy.removeAttribute('role');
-              return el('li', {}, [copy]);
-            }),
+          root.append(
+            el(
+              'ul',
+              { className: 'status-details-list' },
+              shown.map((line) => el('li', { text: line })),
+            ),
           );
+          // The controls that made way for the rest of the bar.
+          const controls = [
+            ...(madeWay(this.zoomNode) ? [this.zoomControl(tab)] : []),
+            ...(madeWay(this.fullscreenNode) ? [this.fullscreenButton()] : []),
+          ];
+          if (controls.length > 0) {
+            root.append(el('div', { className: 'status-details-controls' }, controls));
+          }
           const customize = el('button', {
             className: 'status-customize',
             text: t('menu.view.customizeStatusBar'),
@@ -551,7 +583,7 @@ export class StatusBar {
             close();
             void this.commands?.run('view.customizeStatusBar');
           });
-          root.append(list, customize);
+          root.append(customize);
         },
       });
     });
@@ -572,9 +604,9 @@ export class StatusBar {
   }
 
   /**
-   * Append the active-cell reference and, when more than one cell is selected,
-   * the selection statistics (count, non-empty, numeric, and — when any
-   * numeric cell is present — sum/average/min/max).
+   * The selection group: for a range of more than one cell, one figure (the
+   * sum unless another was chosen), and the selected cell when it is set to
+   * show.
    *
    * These live inside their own `role="status"` region, separate from the
    * rest of the status bar: the surrounding document metadata (encoding,
@@ -582,16 +614,21 @@ export class StatusBar {
    * navigation, so it must not sit inside the live region a screen reader
    * re-announces on each `render()`.
    */
-  private appendSelection(tab: Tab): void {
-    if (!tab.selection || getStatusItemPlace('selection') === 'hidden') {
+  private appendSelection(tab: Tab, group: HTMLElement): void {
+    if (!tab.selection) {
       return;
     }
     const region = el('span', { className: 'status-selection', attrs: { role: 'status' } });
-    region.append(this.selectionLabel(tab.selection.row, tab.selection.col));
-    this.place('selection', region);
-
+    const placed: Placed[] = [];
+    this.place(
+      'cell',
+      el('span', { text: t('status.cell', { row: tab.selection.row + 1, col: tab.selection.col + 1 }) }),
+      placed,
+    );
+    this.cellNodes = this.arrange(placed, region);
+    group.append(region);
     const range = this.state.selectedRange(tab);
-    if (!range) {
+    if (!range || getStatusItemPlace('selection') !== 'bar') {
       return;
     }
     const area = (range.bottom - range.top + 1) * (range.right - range.left + 1);
@@ -606,20 +643,86 @@ export class StatusBar {
     const hidden = this.state.hiddenRows(tab);
     const isHidden = hidden ? (r: number): boolean => hidden.has(r) : undefined;
     if (area <= SYNC_STATS_CELL_LIMIT) {
-      const stats = computeSelectionStats(range, readDisplay, (r) => doc.fieldCount(r), isHidden);
-      for (const span of this.statsSpans(stats)) {
-        region.append(span);
-      }
+      region.append(
+        this.figure(computeSelectionStats(range, readDisplay, (r) => doc.fieldCount(r), isHidden)),
+      );
       return;
     }
-    // Large selection: the selection label above already rendered; the
-    // aggregate scan runs in time slices in the background. The host span is
-    // replaced in place when (and only when) this scan is still current.
+    // Large selection: the placeholder shows at once; the scan runs in time
+    // slices in the background and replaces it when (and only when) the scan
+    // is still current.
     const host = el('span', { className: 'sel-stats' }, [
       el('span', { className: 'sel-stat calculating', text: t('status.sel.calculating') }),
     ]);
     region.append(host);
     void this.computeStatsDeferred(this.statsToken, tab, range, readDisplay, host);
+  }
+
+  /**
+   * The selection's figure as a chip: a click shows the next one (sum,
+   * average, count, minimum, maximum) and keeps it for later selections; a
+   * right-click or a long press lists them all.
+   */
+  private figure(stats: SelectionStats): HTMLElement {
+    const kinds = aggregatesFor(stats);
+    const chosen = getStatusAggregate();
+    let kind = kinds.includes(chosen) ? chosen : kinds[0]!;
+    const chip = el('button', {
+      className: 'status-chip sel-stat status-figure',
+      text: aggregateText(stats, kind),
+      attrs: { type: 'button', title: t('status.figure.title') },
+    });
+    chip.addEventListener('click', () => {
+      if (this.figureHeld) {
+        this.figureHeld = false;
+        return;
+      }
+      if (kinds.length < 2) {
+        this.openFigures(chip, stats);
+        return;
+      }
+      kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length]!;
+      setStatusAggregate(kind);
+      chip.textContent = aggregateText(stats, kind);
+    });
+    chip.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openFigures(chip, stats);
+    });
+    chip.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse') return;
+      this.figureHeld = false;
+      this.figurePress.arm(event, () => {
+        this.figureHeld = true;
+        this.openFigures(chip, stats);
+      });
+    });
+    chip.addEventListener('pointermove', (event) => {
+      if (this.figurePress.movedFromOrigin(event)) this.figurePress.clear();
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      chip.addEventListener(type, () => this.figurePress.clear());
+    }
+    return chip;
+  }
+
+  /** Every figure for the selected range, in a popover under the chip. */
+  private openFigures(chip: HTMLElement, stats: SelectionStats): void {
+    void openAnchoredPopover({
+      placement: { kind: 'below', rect: chip.getBoundingClientRect(), anchor: chip },
+      label: t('status.figures'),
+      className: 'status-details-popover status-figures-popover',
+      build: (root) => {
+        root.append(
+          el(
+            'ul',
+            { className: 'status-details-list' },
+            allFigures(stats).map((line) => el('li', { text: line })),
+          ),
+        );
+      },
+    });
   }
 
   /**
@@ -655,40 +758,8 @@ export class StatusBar {
     if (!completed || token !== this.statsToken || !host.isConnected) {
       return;
     }
-    clearChildren(host);
-    for (const span of this.statsSpans(acc.finalize())) {
-      host.append(span);
-    }
-  }
-
-  private statsSpans(stats: SelectionStats): HTMLElement[] {
-    // The lead figure is the one a phone keeps in the bar (see mobile-layout.css):
-    // the sum when there is one, otherwise the count.
-    const stat = (text: string, lead = false): HTMLElement =>
-      el('span', { className: lead ? 'sel-stat sel-stat-lead' : 'sel-stat', text });
-    const spans: HTMLElement[] = [
-      stat(t('status.sel.count', { n: stats.count }), stats.numeric === 0),
-      stat(t('status.sel.nonEmpty', { n: stats.nonEmpty })),
-      stat(t('status.sel.numeric', { n: stats.numeric })),
-    ];
-    if (stats.numeric > 0) {
-      spans.push(stat(t('status.sel.sum', { v: formatStat(stats.sum) }), true));
-    }
-    if (stats.numeric > 0 && stats.average !== null && stats.min !== null && stats.max !== null) {
-      spans.push(
-        el('span', {
-          className: 'sel-stat',
-          text: t('status.sel.avg', { v: formatAverage(stats.average, stats.min, stats.max, stats.sum) }),
-        }),
-        el('span', { className: 'sel-stat', text: t('status.sel.min', { v: formatStat(stats.min) }) }),
-        el('span', { className: 'sel-stat', text: t('status.sel.max', { v: formatStat(stats.max) }) }),
-      );
-    }
-    return spans;
-  }
-
-  private selectionLabel(row: number, col: number): HTMLElement {
-    return el('span', { text: t('status.cell', { row: row + 1, col: col + 1 }) });
+    host.replaceWith(this.figure(acc.finalize()));
+    this.fit();
   }
 }
 

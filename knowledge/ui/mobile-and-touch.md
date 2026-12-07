@@ -192,15 +192,14 @@ that changes layout without touching desktop-width behavior:
   far edge within thumb reach while the status bar keeps the middle. The
   app's logotype gives way to just the icon (with the app name kept
   visually hidden but still in the accessibility tree).
-- **A one-line status bar** (#594). The file details — document kind,
-  encoding, delimiter, line endings, size, engine, grid size, compression,
-  formula count, and the version — are marked `.status-detail` and hidden
-  behind a **Details** button (`aria-expanded`), which stays open across
-  re-renders. Protection, problems, unsaved/edit state, filter/sort, and the
-  selection stay visible. An item set to show in Details
-  (View > Toolbar & Status Bar > Customize Status Bar…) is behind the toggle as well. Desktop
-  never shows this toggle; its own Details button opens a popover of the
-  items set to show there.
+- **A one-line status bar** (#594, design system D-55). The bar never
+  wraps on any screen: what does not fit makes way to the **Details**
+  chip's popover (see
+  [view-formatting-and-panels.md](view-formatting-and-panels.md)). On a
+  phone that is usually the file's kind and format, a text sheet's counts
+  and the unsaved note; the selection's figure, protection and Details
+  stay, and their chips are tall enough to tap. Zoom and Full Screen stay
+  in the View menu (a phone zooms with two fingers).
 - **A compact document tab row.** The close button's tap target
   (`--control-h` − 4px: 32px at the touch Standard density) sets a tab's
   height; the tab adds only a thin frame around it.

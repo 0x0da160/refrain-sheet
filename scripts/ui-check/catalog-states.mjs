@@ -435,11 +435,29 @@ export const STATES = [
     group: 'toolbar',
     title: 'Status bar: the file details',
     doc: 'rsf',
-    act: (app) => app.click('.status-more:visible, .status-details-toggle:visible'),
+    act: (app) => app.click('.status-more:visible'),
+  },
+  {
+    id: 'status-csv-details',
+    group: 'toolbar',
+    title: "Status bar: a CSV file's details",
+    doc: 'csv',
+    act: (app) => app.click('.status-more:visible'),
+  },
+  {
+    id: 'status-figures',
+    group: 'toolbar',
+    title: 'Status bar: every figure for the selection (right-click on the figure)',
+    doc: 'csv',
+    act: async (app) => {
+      await app.select(1, 3, 12, 5);
+      await app.rightClick('.status-figure');
+    },
   },
 
   // Dialogs and panels, each opened from its menu command.
   dialog('settings', 'Settings', 'app.settings'),
+  dialog('customize-status-bar', 'Customize status bar', 'view.customizeStatusBar'),
   dialog('save-options', 'Save options', 'file.saveOptions', 'csv'),
   dialog('print', 'Print', 'file.print'),
   dialog('find', 'Find', 'search.find'),

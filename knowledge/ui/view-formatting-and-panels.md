@@ -231,28 +231,54 @@ the UI checks (`scripts/ui-check/scenes.mjs`).
 
 ## The status bar
 
-The bar under the grid (`src/ui/status-bar.ts`). Its information items —
-file type, encoding, delimiter, line endings, size, rows × columns,
-formula count, edited cells, filter, sort, CSV engine, the selected cell
-with its totals, and the version — each show in the bar, behind the bar's
-**Details** button (a popover), or not at all, as **View > Toolbar &
-Status Bar > Customize Status Bar…** sets (also a right-click on the bar, and the popover's own
-link). The panel lists the items in three lists (in the bar, in Details,
-not shown); an item is dragged by its grip to another list or another
-place in its list (Up/Down and a place list per item do the same from the
-keyboard), and the bar and the Details popover show items in the order
-listed, the bar's all together where the first of them would be. The
-places and the order are stored in this browser only
-(`src/app/status-bar-prefs.ts`); every item starts in the bar, in the
-default order. Warnings and controls are always in the bar, after the
-arranged items: structure problems, unreadable
-characters, unsaved changes, the protection switch (**Edit | Protected**,
-the current one pressed; choosing the other runs `file.toggleProtect`),
-and at the right end the spreadsheet zoom (− , the View > Spreadsheet
-Zoom levels, +; a zoom that is not a level is listed too) and Full Screen.
-On a phone the file details stay behind the Details toggle whatever their
-place, and zoom and Full Screen stay in the View menu, so the bar keeps to
-one line (see [mobile-and-touch.md](mobile-and-touch.md)).
+The bar under the grid (`src/ui/status-bar.ts`) is one line in three
+groups (design system D-55), left to right:
+
+- **The file:** its kind and format, warnings, the filter and sort. A CSV
+  file's encoding, delimiter and line endings are one chip ("UTF-8 · Comma
+  · CRLF") that opens File > Save with Options…; a text file's encoding
+  and line endings are plain text. Structure problems and unreadable
+  characters are always here.
+- **The selection:** for a range of more than one cell, one figure as a
+  chip — the sum until another is chosen. A click steps through sum,
+  average, not blank, minimum and maximum and keeps the choice
+  (`getStatusAggregate`, this browser only); a right-click or a long press
+  lists all seven figures (with the selected and numeric counts) in a
+  popover. A range with no numbers shows the not-blank count. The average
+  is rounded to two places more than the values show
+  (`src/ui/status-figures.ts`). A Markdown, JSON, YAML or text sheet shows
+  its caret's line and column and its line and character counts instead.
+- **Editing:** the protection chip ("Protected" with a lock on the warning
+  colours, "Editing" with a pencil on the success colours; a click runs
+  `file.toggleProtect`), unsaved changes, the spreadsheet zoom (− , the
+  View > Spreadsheet Zoom levels, +), the **Details** chip, and Full
+  Screen.
+
+What can be pressed is a chip; what only informs is plain text. The bar
+never wraps: after each render, and whenever its width changes
+(`ResizeObserver`), `StatusBar.fit` lets items make way until the rest
+fits — Full Screen and the zoom first, then the selected cell, then the
+file's items from the right end, then a text sheet's counts and the
+unsaved note. The figure, protection, Details and the warnings always stay.
+Details is a popover with the file's name and where it is saved, every
+file detail (wherever each is set to show), the version, the zoom and Full
+Screen when they made way, and a link to Customize Status Bar…. The
+version is otherwise only in Help > About, and alone in the bar when no
+file is open.
+
+**View > Toolbar & Status Bar > Customize Status Bar…** (also a
+right-click on the bar) places each information item — kind, format,
+filter, sort, rows × columns, formula count, edited cells, size, CSV
+engine, the selection's figure, and the selected cell — in the bar, in
+Details, or nowhere, in three lists; an item is dragged by its grip to
+another list or another place in its list (Up/Down and a place list per
+item do the same from the keyboard), and each group shows its items in the
+order listed. Until moved, the kind, format, filter, sort and figure are in
+the bar, the counts, size and engine in Details, and the selected cell
+(which the name box shows) nowhere. The places and the order are stored in
+this browser only (`src/app/status-bar-prefs.ts`); Reset Status Bar
+returns to the defaults. On a phone the zoom and Full Screen stay in the
+View menu (see [mobile-and-touch.md](mobile-and-touch.md)).
 
 ## The shared dockable-panel chrome
 

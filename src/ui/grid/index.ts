@@ -254,6 +254,11 @@ export class Grid {
     return this.core.navigation.scrollObjectIntoView(tab, row, col, height);
   }
 
+  /** Rows pinned at the top, drawn over the sheet's objects (see `GridMetrics.frozenRowCount`). */
+  pinnedRowCount(tab: Tab): number {
+    return this.core.metrics.frozenRowCount(tab);
+  }
+
   /** The on-screen keyboard opened or closed — see `KeyboardViewport.openChanged`. */
   keyboardOpenChanged(open: boolean): void {
     return this.core.navigation.keyboardOpenChanged(open);

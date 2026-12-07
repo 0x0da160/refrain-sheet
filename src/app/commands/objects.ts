@@ -153,13 +153,23 @@ export class ObjectCommands {
       return false;
     }
     const source = { sheetId: doc.activeSheetId, ...range };
-    // Beside the data, not over it. A phone has no room beside it on screen,
-    // so there it goes under the data, and the view scrolls to its corner. The
-    // size stays 480 × 300 either way, so the file does not depend on the device.
+    // Beside the data, not over it: past the whole filled block the selection
+    // is part of, not just past the selected columns, so a chart of the first
+    // columns of a table does not cover the rest of it. A phone has no room
+    // beside it on screen, so there it goes under the block, and the view
+    // scrolls to its corner. The size stays 480 × 300 either way, so the file
+    // does not depend on the device.
+    const block = dataRegionAround(
+      (r, c) => doc.getValue(r, c) !== '',
+      range.top,
+      range.left,
+      doc.rowCount,
+      doc.columnCount,
+    );
     const phone = isPhonePortrait();
     const at = phone
-      ? { row: Math.min(range.bottom + 1, doc.rowCount - 1), col: range.left }
-      : { row: range.top, col: Math.min(range.right + 1, doc.columnCount - 1) };
+      ? { row: Math.min(Math.max(range.bottom, block.bottom) + 1, doc.rowCount - 1), col: range.left }
+      : { row: range.top, col: Math.min(Math.max(range.right, block.right) + 1, doc.columnCount - 1) };
     const size = { width: 480, height: 300 };
     const placed = await this.place(tab, 'chart', () => ({ ...size, chart: { type: 'bar', source } }), at);
     if (placed && phone) {
@@ -185,12 +195,15 @@ export class ObjectCommands {
       return false;
     }
     const cell = at ?? tab.selection ?? { row: 0, col: 0 };
+    // Never on the pinned rows at the top: they are drawn over objects, so
+    // the new object's top edge would be hidden behind them.
+    const firstFreeRow = Math.min(this.ui.pinnedRowCount?.(tab) ?? 0, doc.rowCount - 1);
     const n = before.filter((o) => o.kind === kind).length + 1;
     let object: SheetObject = {
       id: nextObjectId(before),
       name: t(`object.kind.${kind}`) + ` ${n}`,
       kind,
-      row: Math.min(cell.row, doc.rowCount - 1),
+      row: Math.max(Math.min(cell.row, doc.rowCount - 1), firstFreeRow),
       col: Math.min(cell.col, doc.columnCount - 1),
       dx: 8,
       dy: isLineKind(kind) ? 10 : 4,

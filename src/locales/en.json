@@ -1556,7 +1556,7 @@
   "versionChanges.removed": "Sheet deleted: {name}",
   "versionChanges.renamed": "Sheet renamed: {from} → {to}",
   "dialog.sqlQuery.builder.title": "Build a Query",
-  "dialog.sqlQuery.builder.intro": "Choose what to show here and the query below is written for you. You can still edit it by hand before pressing Run.",
+  "dialog.sqlQuery.builder.intro": "Choose what to show here and the query below is written for you. You can still edit it by hand before pressing Run Query.",
   "dialog.sqlQuery.builder.columns": "Columns to Show",
   "dialog.sqlQuery.builder.columnsHint": "Leave all unticked to show every column.",
   "dialog.sqlQuery.builder.columnsGrouped": "While grouping or totalling, the grouped column and the totals are shown.",

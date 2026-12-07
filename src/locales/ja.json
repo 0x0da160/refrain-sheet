@@ -1556,7 +1556,7 @@
   "versionChanges.removed": "削除されたシート: {name}",
   "versionChanges.renamed": "名前を変更したシート: {from} → {to}",
   "dialog.sqlQuery.builder.title": "クエリを組み立てる",
-  "dialog.sqlQuery.builder.intro": "ここで条件を選ぶと、下のクエリが自動で書き換わります。「実行」を押す前に手で直すこともできます。",
+  "dialog.sqlQuery.builder.intro": "ここで条件を選ぶと、下のクエリが自動で書き換わります。「クエリを実行」を押す前に手で直すこともできます。",
   "dialog.sqlQuery.builder.columns": "表示する列",
   "dialog.sqlQuery.builder.columnsHint": "すべて外すと、全部の列を表示します。",
   "dialog.sqlQuery.builder.columnsGrouped": "グループ化や集計をしているときは、グループの列と集計結果を表示します。",

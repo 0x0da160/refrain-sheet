@@ -7,6 +7,7 @@ import type {
   ConditionalFormatDialogResult,
   NumberFormatDialogResult,
 } from '../../app/commands';
+import { localCurrency } from '../../app/currency';
 import { t } from '../../app/i18n';
 import {
   BORDER_LINE_STYLES,
@@ -444,7 +445,7 @@ export class FormatDialogs {
             type: 'text',
             id: symbolId,
             maxlength: String(MAX_CURRENCY_SYMBOL_LENGTH),
-            value: current?.currencySymbol ?? '$',
+            value: current?.currencySymbol ?? localCurrency().symbol,
           },
         }) as HTMLInputElement;
         const updateSymbolEnabled = (): void => {
@@ -597,21 +598,29 @@ export class FormatDialogs {
         submitOnEnter(value1Input, submit);
         submitOnEnter(value2Input, submit);
 
+        // What is missing is said only once something was changed: a panel
+        // that just opened is not wrong yet, and Apply already waits for a
+        // complete rule.
+        let touched = false;
         function refresh(): void {
           cellValueSection.hidden = !kindCellValue.checked;
           duplicateSection.hidden = !kindDuplicate.checked;
           colorScaleSection.hidden = !kindColorScale.checked;
           value2Row.hidden = operatorSelect.value !== 'between';
           const rule = buildRule();
-          error.textContent = rule ? '' : t('dialog.conditionalFormat.incomplete');
+          error.textContent = rule || !touched ? '' : t('dialog.conditionalFormat.incomplete');
           applyBtn.disabled = rule === null;
         }
-        kindCellValue.addEventListener('change', refresh);
-        kindDuplicate.addEventListener('change', refresh);
-        kindColorScale.addEventListener('change', refresh);
-        operatorSelect.addEventListener('change', refresh);
-        value1Input.addEventListener('input', refresh);
-        value2Input.addEventListener('input', refresh);
+        const changed = (): void => {
+          touched = true;
+          refresh();
+        };
+        kindCellValue.addEventListener('change', changed);
+        kindDuplicate.addEventListener('change', changed);
+        kindColorScale.addEventListener('change', changed);
+        operatorSelect.addEventListener('change', changed);
+        value1Input.addEventListener('input', changed);
+        value2Input.addEventListener('input', changed);
         refresh();
 
         buttons.append(

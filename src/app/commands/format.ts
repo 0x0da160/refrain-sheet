@@ -19,7 +19,7 @@ import type { CellRange } from '../../core/clipboard';
 import type { Operation, StyleChange } from '../../core/workbook/history';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
 import type { AppState, Tab } from '../state';
-import { getLocale } from '../i18n';
+import { localCurrency } from '../currency';
 import type {
   BordersDialogResult,
   ColorDialogResult,
@@ -237,13 +237,18 @@ export class FormatCommands {
     if (!isWorkbook(tab.doc)) {
       return false;
     }
-    const yen = getLocale() === 'ja';
+    const currency = localCurrency();
     const format: NumberFormat =
       preset === 'number'
         ? { kind: 'number', decimals: 2, thousands: true }
         : preset === 'percent'
           ? { kind: 'percent', decimals: 0, thousands: false }
-          : { kind: 'currency', decimals: yen ? 0 : 2, thousands: true, currencySymbol: yen ? '¥' : '$' };
+          : {
+              kind: 'currency',
+              decimals: currency.decimals,
+              thousands: true,
+              currencySymbol: currency.symbol,
+            };
     return this.applyToSelection(tab, { numberFormat: format }, 'history.setNumberFormat');
   }
 

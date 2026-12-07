@@ -128,4 +128,24 @@ describe('the data-validation dialog list rule', () => {
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;
   });
+
+  it('says what is missing only once something was changed', async () => {
+    const dialogs = new Dialogs();
+    const promise = dialogs.chooseDataValidation(dataValidationInput());
+    const panel = document.querySelector<HTMLElement>('.side-panel')!;
+    const error = panel.querySelector('.dialog-error')!;
+    // Just opened: the list is empty, Apply waits, but nothing is wrong yet.
+    expect(error.textContent).toBe('');
+    expect(dialogButton(panel, t('dialog.dataValidation.apply')).disabled).toBe(true);
+
+    const listValues = panel.querySelector<HTMLTextAreaElement>('textarea')!;
+    listValues.value = 'a';
+    listValues.dispatchEvent(new Event('input', { bubbles: true }));
+    listValues.value = '';
+    listValues.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(error.textContent).toBe(t('dialog.dataValidation.incomplete.list'));
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
 });

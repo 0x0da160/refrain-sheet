@@ -583,6 +583,15 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
   const { positionSwitcher, resizeHandle, maximizeToggle } = buildSidePanelDock(panel);
   const titleId = `side-panel-title-${++sidePanelTitleSeq}`;
   const label = el('span', { className: 'side-panel-title-label', text: options.title });
+  // A title cut short by the header's buttons shows in full on hover (the
+  // panel's accessible name is the whole title either way).
+  label.addEventListener('pointerenter', () => {
+    if (label.scrollWidth > label.clientWidth) {
+      label.title = label.textContent ?? '';
+    } else {
+      label.removeAttribute('title');
+    }
+  });
   const title = el('span', { className: 'side-panel-title-text', attrs: { id: titleId } }, [
     createIcon(options.icon, 'side-panel-title-icon', 16),
     label,

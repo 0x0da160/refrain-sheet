@@ -75,9 +75,14 @@ Escape restores the row, since nothing is committed until the edit is.
 - The text sits at the **top** of the cell, so the first line stays visible
   when the row is taller than its text; the editor and the committed cell use
   the same line spacing, so the text does not jump when the edit is committed.
-- With Wrap Long Cell Text **off**, only the text's own line breaks count. A
-  long line is shown clipped, as a non-wrapping cell shows it. Committing a
-  value that contains a line break still turns wrapping on, as before.
+- With Wrap Long Cell Text **off**, only the text's own line breaks count.
+  A line too long for the cell never wraps inside the editor: the editor
+  widens to the right instead, a whole column at a time, up to the right edge
+  of the visible grid, and past that edge the line scrolls sideways with the
+  caret (`EditSession.editorWidth`). Only the editor widens; the cells under
+  it keep their widths and contents, and committing shows the value as a
+  non-wrapping cell does. Committing a value that contains a line break still
+  turns wrapping on, as before.
 - A cell whose row the person sized (Format > Row Height…) keeps that height.
 - The formula bar is not part of this: it is a separate, fixed field.
 - The setting **Settings… > Grow the row while typing a line break or pasted

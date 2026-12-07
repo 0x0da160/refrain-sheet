@@ -499,7 +499,8 @@ describe('touch edit entry around the on-screen keyboard', () => {
     touchGrid(grid);
     grid.openEditor(tab, 3, 0, null);
     const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
-    expect(input.className.split(/\s+/).sort()).toEqual(['cell-editor', 'grid-sink']);
+    // `nowrap` only sets how a long line is laid out (Wrap Long Cell Text is off here).
+    expect(input.className.split(/\s+/).sort()).toEqual(['cell-editor', 'grid-sink', 'nowrap']);
     expect(document.activeElement).toBe(input);
   });
 });

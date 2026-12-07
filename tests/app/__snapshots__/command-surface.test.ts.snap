@@ -556,7 +556,7 @@ exports[`command surface (characterization) > enablement and disabled reasons: n
   "view.bandedRows": "enabled",
   "view.commentsPanel": "enabled",
   "view.customizeStatusBar": "enabled",
-  "view.customizeToolbar": "enabled",
+  "view.customizeToolbar": "disabled: Open a document first. Each kind of document has its own toolbar.",
   "view.density.comfortable": "enabled",
   "view.density.compact": "enabled",
   "view.density.standard": "enabled",

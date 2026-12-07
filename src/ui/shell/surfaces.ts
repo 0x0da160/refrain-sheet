@@ -32,6 +32,7 @@ import { AppToolbar } from '../app-toolbar';
 import { customizeToolbar } from '../dialogs/toolbar-customize';
 import { customizeStatusBar } from '../dialogs/status-bar-customize';
 import { getToolbarShown } from '../../app/toolbar-prefs';
+import { sceneBands, sceneOfDocument, type Scene } from '../../app/scene';
 import { SheetBar } from '../sheet-bar';
 import { StatusBar } from '../status-bar';
 import { TabBar } from '../tab-bar';
@@ -109,9 +110,10 @@ export function createSurfaces(
   const objectsPanel = new ObjectsPanel(state, commands, grid);
   const checks = menuChecks(state, commands);
   const menuBar = new MenuBar(commands, checks);
-  const toolbar = new AppToolbar(commands, defaultMenus(checks));
+  const scene = (): Scene => sceneOfDocument(state.activeTab?.doc);
+  const toolbar = new AppToolbar(commands, defaultMenus(checks), scene);
   commands.panelActions = {
-    customizeToolbar: () => void customizeToolbar(toolbar.available, () => toolbar.render()),
+    customizeToolbar: () => openToolbarCustomizer(toolbar),
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
     openComments: () => commentsPanel.open(),
     openValidationCheck: () => validationCheckPanel.open(),
@@ -173,6 +175,7 @@ export function createSurfaces(
     // whichever way the switch goes, and is shown only afterwards: it costs
     // nothing to measure while hidden, and its own refresh repaints it.
     const sourceActive = sourceSheetViews.some((view) => view.active);
+    const bands = sceneBands(scene());
     if (sourceActive) {
       grid.element.hidden = true;
     }
@@ -185,8 +188,9 @@ export function createSurfaces(
     // grid (row/column cell addressing); a Markdown/JSON/YAML/text worksheet
     // is a single whole-document cell, so showing it there put the entire
     // document's raw text into the formula bar under the label "A1" and let
-    // editing there silently overwrite the whole document.
-    formulaBar.element.hidden = sourceActive;
+    // editing there silently overwrite the whole document. The scene says
+    // so (`app/scene.ts`): only the spreadsheet and CSV scenes show it.
+    formulaBar.element.hidden = !bands.formulaBar;
   };
   return {
     grid,
@@ -210,6 +214,14 @@ export function createSurfaces(
     refreshSourceSheetViews,
     applySourceSheetDisplay,
   };
+}
+
+/** View > Customize Toolbar…, for the scene open now (the home screen has no toolbar). */
+function openToolbarCustomizer(toolbar: AppToolbar): void {
+  const scene = toolbar.scene();
+  if (scene !== 'home') {
+    void customizeToolbar(toolbar.available, scene, () => toolbar.render());
+  }
 }
 
 /** Let menu Copy/Paste go through the clipboard controller, and commands drive the grid. */

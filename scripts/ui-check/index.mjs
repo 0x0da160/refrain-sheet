@@ -18,7 +18,10 @@
 // typing into a cell without F2 still works after unlocking an opened file.
 // A fourth, with clipboard access, runs the text-sheet clipboard check
 // (scripts/ui-check/text-sheet-clipboard.mjs): the toolbar's Cut and Paste
-// on a Markdown sheet act on its selected text, not the whole sheet.
+// on a Markdown sheet act on its selected text, not the whole sheet. A fifth
+// runs the scene check (scripts/ui-check/scenes.mjs): each kind of document
+// shows its own toolbar, and the formula bar and worksheet tabs only where
+// they mean something.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -31,6 +34,7 @@ import { checkGridGeometry } from './grid.mjs';
 import { checkSheetAddDialog } from './sheet-add.mjs';
 import { checkTypeAfterUnlock } from './type-after-unlock.mjs';
 import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
+import { checkScenes } from './scenes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -82,6 +86,11 @@ try {
     await clipboardPage.goto(pathToFileURL(indexHtml).href);
     await clipboardPage.waitForSelector('.menu-bar', { timeout: 10_000 });
     errors.push(...(await checkTextSheetClipboard(clipboardPage)));
+    const scenePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    scenePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+    await scenePage.goto(pathToFileURL(indexHtml).href);
+    await scenePage.waitForSelector('.menu-bar', { timeout: 10_000 });
+    errors.push(...(await checkScenes(scenePage)));
   }
 } finally {
   await browser.close();

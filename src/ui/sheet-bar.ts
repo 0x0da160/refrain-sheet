@@ -28,6 +28,7 @@ import {
   type SheetTreeNode,
 } from '../core/workbook/sheet-folders';
 import { t } from '../app/i18n';
+import { showsSheetTabs } from '../app/scene';
 import { sheetKindOf, type NewSheetKind } from '../core/workbook/grid-paper';
 import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
@@ -192,9 +193,8 @@ export class SheetBar {
       this.renderedKey = '';
       return;
     }
-    // A plain CSV document is a single sheet: there is nothing to list, so the
-    // whole row goes away instead of leaving an empty band under the grid.
-    this.element.hidden = !isWorkbook(doc);
+    // No empty band for a CSV file or a one-sheet text file (`app/scene.ts`).
+    this.element.hidden = !showsSheetTabs(doc);
     const key = isWorkbook(doc)
       ? `rsf|${doc.sheets.map((s) => `${s.id}:${s.name}:${s.locked ? 1 : 0}:${s.tabColor ?? ''}:${s.folderId ?? ''}`).join('')}|${JSON.stringify(doc.folders)}|${[...this.closedFolders(doc)].join()}`
       : 'csv';

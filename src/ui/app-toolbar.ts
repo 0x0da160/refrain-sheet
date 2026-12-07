@@ -3,9 +3,11 @@
  * The main toolbar under the menu bar: one icon button per chosen command,
  * running the same shared commands as the menus. Which commands it holds and
  * in which order is this browser's choice (View > Customize Toolbar…,
- * `app/toolbar-prefs.ts`), never the file's. Any menu command with an icon
- * can go on it; its label, shortcut and checked state come from its menu
- * item, so the toolbar never words a command differently from the menus.
+ * `app/toolbar-prefs.ts`), never the file's, and each scene (the kind of
+ * document in front of the user, `app/scene.ts`) has its own; the end of the
+ * bar says which. Any menu command with an icon can go on it; its label,
+ * shortcut and checked state come from its menu item, so the toolbar never
+ * words a command differently from the menus.
  */
 import { noteInvoker } from './anchored-popover';
 import {
@@ -26,6 +28,7 @@ import {
 } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
+import type { DocumentScene, Scene } from '../app/scene';
 import { getToolbarItems, getToolbarShown } from '../app/toolbar-prefs';
 import { ICON_BY_COMMAND } from './command-icons';
 import { el } from './dom';
@@ -90,10 +93,18 @@ export function toolbarCommands(menus: readonly MenuDef[]): ToolbarCommand[] {
   return [...found.values()];
 }
 
-/** The toolbar's commands as stored, skipping any this build does not offer. */
-export function chosenToolbarCommands(available: readonly ToolbarCommand[]): ToolbarCommand[] {
+/** `scene`'s toolbar commands as stored, skipping any this build does not offer. */
+export function chosenToolbarCommands(
+  available: readonly ToolbarCommand[],
+  scene: DocumentScene,
+): ToolbarCommand[] {
   const byId = new Map(available.map((command) => [command.id as string, command]));
-  return getToolbarItems().flatMap((id) => byId.get(id) ?? []);
+  return getToolbarItems(scene).flatMap((id) => byId.get(id) ?? []);
+}
+
+/** The kind of document a scene's toolbar is for, as the toolbar and its settings name it. */
+export function sceneName(scene: DocumentScene): string {
+  return t(`toolbar.scene.${scene}`);
 }
 
 export class AppToolbar {
@@ -104,6 +115,8 @@ export class AppToolbar {
   constructor(
     private readonly commands: Commands,
     menus: readonly MenuDef[],
+    /** The scene the active document is in (the toolbar shows that scene's commands). */
+    readonly scene: () => Scene,
   ) {
     this.available = toolbarCommands(menus);
     this.element = el('div', { className: 'app-toolbar', attrs: { role: 'toolbar' } });
@@ -114,16 +127,18 @@ export class AppToolbar {
 
   /** Rebuild the buttons: after a setting, locale, document or selection change. */
   render(): void {
-    this.element.hidden = !getToolbarShown();
+    const scene = this.scene();
+    this.element.hidden = !getToolbarShown() || scene === 'home';
     this.element.setAttribute('aria-label', t('toolbar.label'));
-    if (this.element.hidden) {
+    if (scene === 'home' || this.element.hidden) {
       this.element.replaceChildren();
       hideTooltip();
       return;
     }
+    this.element.dataset.scene = scene;
     const nodes: HTMLElement[] = [];
     let lastMenu: string | null = null;
-    for (const command of chosenToolbarCommands(this.available)) {
+    for (const command of chosenToolbarCommands(this.available, scene)) {
       // A thin divider wherever the next command comes from another menu.
       if (lastMenu !== null && command.menuKey !== lastMenu) {
         nodes.push(el('span', { className: 'app-toolbar-divider', attrs: { 'aria-hidden': 'true' } }));
@@ -131,7 +146,11 @@ export class AppToolbar {
       lastMenu = command.menuKey;
       nodes.push(this.button(command));
     }
-    nodes.push(el('span', { className: 'app-toolbar-spacer' }), this.customizeButton());
+    nodes.push(
+      el('span', { className: 'app-toolbar-spacer' }),
+      this.sceneNote(scene),
+      this.customizeButton(),
+    );
     this.element.replaceChildren(...nodes);
     const buttons = this.buttons();
     buttons.forEach((button, i) => (button.tabIndex = i === 0 ? 0 : -1));
@@ -170,13 +189,30 @@ export class AppToolbar {
     return button;
   }
 
+  /**
+   * Which kind of document this arrangement is for. It is the first thing to
+   * go when the bar runs out of room: its text then wraps onto a second line
+   * the bar does not show (app-toolbar.css), and the buttons keep their place.
+   */
+  private sceneNote(scene: DocumentScene): HTMLElement {
+    return el('span', { className: 'app-toolbar-scene' }, [
+      el('span', {
+        className: 'app-toolbar-scene-text',
+        text: t('toolbar.sceneNote', { scene: sceneName(scene) }),
+      }),
+    ]);
+  }
+
   private customizeButton(): HTMLButtonElement {
-    const label = t('menu.view.customizeToolbar');
+    const label = t('toolbar.rearrange');
     const button = el('button', {
       className: 'app-toolbar-button app-toolbar-customize',
-      attrs: { type: 'button', 'data-tooltip': label, 'aria-label': label },
+      attrs: { type: 'button' },
     }) as HTMLButtonElement;
-    button.append(createIcon(Settings2, 'app-toolbar-icon', 16));
+    button.append(
+      createIcon(Settings2, 'app-toolbar-icon', 16),
+      el('span', { className: 'app-toolbar-customize-label', text: label }),
+    );
     button.addEventListener('click', () => void this.commands.run('view.customizeToolbar'));
     return button;
   }

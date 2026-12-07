@@ -759,6 +759,13 @@ export interface GridViewPort {
    * has nothing to scroll.
    */
   scrollObjectIntoView?(tab: Tab, row: number, col: number, height: number): void;
+  /**
+   * How many rows at the top stay in place while the grid scrolls (the frozen
+   * rows, or the first row the grid keeps on screen by itself). They are drawn
+   * over the sheet's objects, so a new object is placed below them. Optional:
+   * a UI without a grid pins nothing.
+   */
+  pinnedRowCount?(tab: Tab): number;
 }
 
 /**

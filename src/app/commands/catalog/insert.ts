@@ -2,6 +2,7 @@
 /** Insert menu: shapes, pictures and charts over the sheet, and the object list and order commands. */
 import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet-images';
 import { pickImageFile } from '../../file-access';
+import { isPhonePortrait } from '../../phone-layout';
 import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-arrange';
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
@@ -60,7 +61,16 @@ export const INSERT_COMMANDS = {
     (ctx, tab) => ctx.parts.objects.canInsert(tab),
   ),
   'insert.chart': withTab(
-    (ctx, tab) => ctx.parts.objects.insertChart(tab),
+    async (ctx, tab) => {
+      const placed = await ctx.parts.objects.insertChart(tab);
+      // Choosing the type, range and look is what comes next, so the new
+      // chart's settings open beside the sheet. Not on a phone, where the
+      // panel would fill the screen over the chart just scrolled into view.
+      if (placed && !isPhonePortrait()) {
+        ctx.commands.panelActions?.openObjects();
+      }
+      return placed;
+    },
     (ctx, tab) => ctx.parts.objects.canInsert(tab),
   ),
   'insert.objectList': {

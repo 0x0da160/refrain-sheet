@@ -36,6 +36,7 @@ export interface UiPortParts {
 export function createUiPort({ dialogs, toasts, loadingOverlay, findBar, grid }: UiPortParts): UiPort {
   return {
     scrollObjectIntoView: (tab, row, col, height) => grid().scrollObjectIntoView(tab, row, col, height),
+    pinnedRowCount: (tab) => grid().pinnedRowCount(tab),
     confirmValidation: (name, summary) => dialogs.confirmValidation(name, summary),
     confirmUnsaved: (names) => dialogs.confirmUnsaved(names),
     confirmChangedOnDisk: (name) => dialogs.confirmChangedOnDisk(name),

@@ -41,6 +41,8 @@ function setup(rows = 6, cols = 4) {
   const fakes = new Map<string | symbol, unknown>([
     ['notify', notify],
     ['confirmConvert', vi.fn(async () => true)],
+    // No grid here, so no row is pinned (a synchronous answer, unlike the dialogs).
+    ['pinnedRowCount', () => 0],
   ]);
   const ui = new Proxy({} as UiPort, {
     get: (_target, key) => {
@@ -219,7 +221,12 @@ describe('sheet objects: commands', () => {
   it('converts a CSV file first', async () => {
     const state = new AppState();
     const ui = new Proxy({} as UiPort, {
-      get: (_t, key) => (key === 'confirmConvert' ? async () => true : vi.fn(async () => null)),
+      get: (_t, key) =>
+        key === 'confirmConvert'
+          ? async () => true
+          : key === 'pinnedRowCount'
+            ? () => 0
+            : vi.fn(async () => null),
     });
     const commands = new Commands(state, ui, document);
     const csv = csvDoc('a,b\n1,2\n');

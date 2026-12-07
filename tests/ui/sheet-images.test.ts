@@ -40,6 +40,8 @@ function setup() {
   const fakes = new Map<string | symbol, unknown>([
     ['notify', notify],
     ['confirmConvert', vi.fn(async () => true)],
+    // No grid here, so no row is pinned (a synchronous answer, unlike the dialogs).
+    ['pinnedRowCount', () => 0],
   ]);
   const ui = new Proxy({} as UiPort, {
     get: (_target, key) => {

@@ -8,7 +8,7 @@
  * settings in the grid and the object list.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { AppState } from '../../src/app/state';
+import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
@@ -46,7 +46,18 @@ function setup() {
     },
   });
   const commands = new Commands(state, ui, document);
+  const openObjects = vi.fn();
+  commands.panelActions = {
+    openComments: vi.fn(),
+    openValidationCheck: vi.fn(),
+    openPrint: vi.fn(),
+    customizeToolbar: vi.fn(),
+    customizeStatusBar: vi.fn(),
+    openObjects,
+  };
   const grid = new Grid(state, commands);
+  // The grid's own answer, as the shell's UI port gives it.
+  fakes.set('pinnedRowCount', (t: Tab) => grid.pinnedRowCount(t));
   Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
   document.body.append(grid.element);
@@ -63,7 +74,7 @@ function setup() {
   ];
   rows.forEach((row, r) => row.forEach((v, c) => doc.setCell(r, c, v)));
   grid.refresh();
-  return { state, grid, commands, tab, doc, notify, confirmDeleteSheet, scrollObjectIntoView };
+  return { state, grid, commands, tab, doc, notify, confirmDeleteSheet, scrollObjectIntoView, openObjects };
 }
 
 const chartObject = (chart: ChartSpec, overrides: Partial<SheetObject> = {}): SheetObject => ({
@@ -201,25 +212,52 @@ describe('sheet charts: the file', () => {
 
 describe('sheet charts: commands', () => {
   it('charts the filled block around the selected cell, beside it, and undoes it', async () => {
-    const { doc, tab, commands, state, scrollObjectIntoView } = setup();
+    const { doc, tab, commands, state, scrollObjectIntoView, openObjects } = setup();
     state.setSelection(tab, { row: 2, col: 1 });
     await commands.run('insert.chart');
     expect(doc.objects).toHaveLength(1);
     expect(doc.objects[0]).toMatchObject({
       kind: 'chart',
-      row: 0,
+      // Row 0 is pinned (it has values), and it would cover the chart's top edge.
+      row: 1,
       col: 3,
       chart: { type: 'bar', source: { sheetId: doc.activeSheetId, top: 0, left: 0, bottom: 3, right: 2 } },
     });
     expect(state.objectSelection.selected(tab)).toEqual([doc.objects[0].id]);
     // Beside the data on a desktop, so the view stays where it is.
     expect(scrollObjectIntoView).not.toHaveBeenCalled();
+    // Its settings open next.
+    expect(openObjects).toHaveBeenCalledTimes(1);
     state.undo(tab);
     expect(doc.objects).toHaveLength(0);
   });
 
+  it('charts selected columns beside the whole table, not over its other columns', async () => {
+    const { doc, tab, commands, state } = setup();
+    doc.setCell(0, 3, 'Note');
+    doc.setCell(2, 3, 'late');
+    // Columns A and B only; the table runs on to column D.
+    state.setSelection(tab, { row: 3, col: 1 }, { row: 0, col: 0 });
+    await commands.run('insert.chart');
+    expect(doc.objects[0]).toMatchObject({
+      kind: 'chart',
+      col: 4,
+      chart: { source: { top: 0, left: 0, bottom: 3, right: 1 } },
+    });
+  });
+
+  it('keeps the chart level with the data when no row is pinned', async () => {
+    const { doc, tab, commands, state } = setup();
+    doc.setCell(0, 1, '');
+    doc.setCell(0, 2, '');
+    // Rows 1 to 3 hold the data; row 0 is empty, so the grid pins nothing.
+    state.setSelection(tab, { row: 3, col: 2 }, { row: 1, col: 0 });
+    await commands.run('insert.chart');
+    expect(doc.objects[0]).toMatchObject({ kind: 'chart', row: 1, col: 3 });
+  });
+
   it('on a phone, puts the chart under the data and brings it into view', async () => {
-    const { doc, tab, commands, state, scrollObjectIntoView } = setup();
+    const { doc, tab, commands, state, scrollObjectIntoView, openObjects } = setup();
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({ matches: query === '(max-width: 43.75em) and (orientation: portrait)' })),
@@ -230,6 +268,8 @@ describe('sheet charts: commands', () => {
       // The data is rows 0 to 3, so the chart starts on row 4, under its left edge.
       expect(doc.objects[0]).toMatchObject({ kind: 'chart', row: 4, col: 0 });
       expect(scrollObjectIntoView).toHaveBeenCalledWith(tab, 4, 0, 300);
+      // The settings would fill the screen over the chart: they stay closed.
+      expect(openObjects).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }

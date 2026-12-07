@@ -47,6 +47,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.
 - With Wrap Long Cell Text off, a cell being edited widens to the right as you type a line longer than the cell, one column at a time, up to the edge of the window. Before, the text wrapped inside the one-line box, so only its last few characters were visible.
 - The status bar rounds the average of a selection to two decimal places more than the selected values have, so whole numbers average to 1,241.61 instead of 1,241.6111111111.
+- A new chart is placed to the right of the whole table its data belongs to, so it no longer covers the table's other columns, and its settings open beside the sheet so you can choose its type and look straight away. On a phone it still goes under the table, and the settings stay closed.
+- A new chart or shape is no longer placed on the first row when that row stays at the top while scrolling, where the row hid the object's top edge. It goes on the next row instead.
 
 ## [0.9.46] - 2026-11-16
 

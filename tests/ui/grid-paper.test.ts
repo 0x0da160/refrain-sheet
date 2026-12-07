@@ -5,7 +5,7 @@
  * grid, objects placed and dragged on squares, and printing.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { AppState } from '../../src/app/state';
+import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { DEFAULT_PRINT_SETTINGS } from '../../src/core/print-layout';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -18,14 +18,18 @@ function setup() {
   const state = new AppState();
   const announced: string[] = [];
   state.announce = (message) => announced.push(message);
+  // The grid's own answer, as the shell's UI port gives it (the grid is built below).
+  let grid: Grid | null = null;
   const ui = new Proxy({} as UiPort, {
     get: (_target, key) =>
       key === 'promptSheetName'
         ? vi.fn(async () => ({ name: 'Paper1', kind: 'paper' }))
-        : vi.fn(async () => null),
+        : key === 'pinnedRowCount'
+          ? (tab: Tab) => grid?.pinnedRowCount(tab) ?? 0
+          : vi.fn(async () => null),
   });
   const commands = new Commands(state, ui, document);
-  const grid = new Grid(state, commands);
+  grid = new Grid(state, commands);
   Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
   Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
   document.body.append(grid.element);

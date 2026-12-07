@@ -10,7 +10,8 @@
 // toolbar, pastes it back at the start, and confirms the rest of the text
 // is still there. Its page needs clipboard access (see index.mjs). A Markdown
 // sheet's toolbar starts without Cut, Copy and Paste (design system D-52),
-// so the check first arranges it with them, as a person can.
+// so the check first arranges it with them, as a person can, keeping Bold
+// and the Markdown Text button.
 
 /* global localStorage */
 
@@ -22,7 +23,7 @@ export async function checkTextSheetClipboard(page) {
   await page.evaluate(() =>
     localStorage.setItem(
       'refrain-csv-html.toolbarItems.markdown',
-      JSON.stringify(['format.bold', 'edit.cut', 'edit.copy', 'edit.paste']),
+      JSON.stringify(['format.bold', 'edit.cut', 'edit.copy', 'edit.paste', 'markdown.source']),
     ),
   );
   // The welcome screen's second action is "New RSF Spreadsheet".
@@ -42,7 +43,7 @@ export async function checkTextSheetClipboard(page) {
   } catch {
     return ['text-sheet-clipboard: a new Markdown sheet does not open in its formatted view'];
   }
-  await page.locator('.markdown-mode-switch .markdown-mode-button').first().click();
+  await page.click('.app-toolbar-button[data-command="markdown.source"]');
   const editor = page.locator('textarea.markdown-sheet-source');
   try {
     await editor.waitFor({ timeout: 5_000 });
@@ -58,7 +59,7 @@ export async function checkTextSheetClipboard(page) {
   const errors = [];
   const bold = await page.getAttribute('.app-toolbar-button[data-command="format.bold"]', 'aria-disabled');
   if (bold !== 'true') {
-    errors.push('text-sheet-clipboard: Bold is not turned off on a Markdown sheet');
+    errors.push("text-sheet-clipboard: Bold is not turned off in a Markdown sheet's text");
   }
   await page.click('.app-toolbar-button[data-command="edit.cut"]');
   await page.waitForTimeout(300);

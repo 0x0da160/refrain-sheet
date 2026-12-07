@@ -182,12 +182,34 @@ spreadsheet and CSV scenes, where it was made and used. Each scene starts
 from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
 then only what works there — a CSV file gets Cut/Copy/Paste, Sort, Filter
 and Find but no formatting it cannot keep, a spreadsheet the formatting
-commands and Number Format, plain text Cut/Copy/Paste and Find, and
-Markdown and JSON/YAML only Save/Undo/Redo for now, their own tools staying
-in the view's row below. A few commands per scene (`isNamedToolbarItem`:
-Number Format, Sort and Filter on a spreadsheet; Sort, Filter and Find on a
-CSV file; Find on text) show their name beside the icon wherever they sit,
-without the menu's "…"; at phone width they stay icons. The scene also
+commands and Number Format, plain text Cut/Copy/Paste and Find, Markdown
+its own tools (below), and JSON/YAML only Save/Undo/Redo for now, their own
+tools staying in the view's row below. A few commands per scene
+(`isNamedToolbarItem`: Number Format, Sort and Filter on a spreadsheet;
+Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
+Text on Markdown; Find on text) show their name beside the icon wherever
+they sit, without the menu's "…"; at phone width they stay icons. A
+button keeps its element from one render to the next (only its state is
+updated), so a popover anchored under it stays put while the bar updates.
+
+A **Markdown sheet has no tool row of its own**: its tools are commands
+(`src/app/commands/catalog/markdown.ts`), on the toolbar in one row (Save,
+Undo, Redo, Paragraph Type…, Bold, Italic, Bulleted List, Link…, Table,
+Formatted, Markdown Text, Preview) and in Format > Markdown (with Code and
+the display themes) and Insert > Link… and Table. Bold and Italic are the
+shared `format.bold`/`format.italic`, which act on the formatted view's
+selected text when a Markdown sheet is active. The commands reach the view
+through `MarkdownEditorPort` (`src/app/commands/markdown-port.ts`), which
+`MarkdownSheetView` implements and the shell hands to
+`Commands.markdownEditor`; the view's `onToolsChange` redraws the toolbar,
+once a frame at most and only when the caret's paragraph, the marks under
+the selection or the view changed. Editing tools work in the formatted
+view only and say why elsewhere (the Markdown text, a protected file or
+locked sheet, no caret yet). Paragraph Type… and Link… open small popovers
+under their button (`src/ui/markdown-popovers.ts`, D-53); a link made
+inside bold or italic text goes outside it, because Markdown keeps a link's
+text plain. On a phone with the keyboard up, the toolbar sits above the
+keyboard while a block is typed in (`markdown-sheet.css`). The scene also
 decides the other bands: the formula bar shows only in the spreadsheet and
 CSV scenes, and the worksheet tabs always for a spreadsheet, never for a
 CSV file, and for a Markdown, JSON, YAML or text document only once it has
@@ -290,8 +312,10 @@ instead of separate popup layouts:
 - **Dismissal.** Only the header's × (or Escape) closes a panel. No other
   button does: transient panels have no footer Close button, and the
   commands that show a persistent panel (View > Comments Panel, the Show
-  preview button of Markdown/JSON/YAML sheets) only open it — the preview
-  button is disabled while its panel is open rather than becoming Hide.
+  preview button of JSON/YAML sheets) only open it — the preview button is
+  disabled while its panel is open rather than becoming Hide. A Markdown
+  sheet's Preview is a toggle command instead (Format > Markdown > Preview,
+  on its toolbar, shown pressed while the panel is open).
   Apply and Clear never do: the command passes an `onApply` handler
   (`ApplyHandler` in `src/app/ui-port.ts`, run through `applyWhileOpen` in
   `src/app/commands/shared.ts`), so each press applies immediately — one

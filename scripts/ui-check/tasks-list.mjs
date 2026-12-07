@@ -217,20 +217,33 @@ export const TASKS = [
     id: 'markdown-heading-table',
     title: 'Write a heading and a table in Markdown',
     doc: 'home',
+    // In the formatted view, with the toolbar's Paragraph Type and Table: no
+    // Markdown to know. The caret starts in the new table's first header
+    // cell, and Tab moves from cell to cell (the third column stays empty).
     async run(app) {
       await app.command('file.newMarkdown');
-      await app.click(app.page.locator('.markdown-mode-button').first(), 'Markdown mode');
-      await app.click('#markdown-sheet-source', 'the text');
-      await app.type('# Report\n\n| Item | Qty |\n| --- | --- |\n| Apple | 12 |');
-      await app.click(app.page.locator('.markdown-mode-button').last(), 'visual mode');
+      await app.click('.markdown-visual p', 'the text');
+      await app.type('Report');
+      await app.click('.app-toolbar [data-command="markdown.blockKind"]', 'Paragraph Type');
+      await app.click('.markdown-kind-h1', 'Heading 1');
+      await app.click('.app-toolbar [data-command="markdown.table"]', 'Table');
+      await app.type('Item');
+      await app.press('Tab');
+      await app.type('Qty');
+      await app.press('Tab');
+      await app.press('Tab');
+      await app.type('Apple');
+      await app.press('Tab');
+      await app.type('12');
     },
     async check(app) {
       const pane = app.page.locator('.markdown-visual-pane');
-      const heading = await pane.locator('h1').count();
-      const table = await pane.locator('table').count();
-      return heading === 1 && table === 1
+      const headings = await pane.locator('h1').allTextContents();
+      const cells = await pane.locator('table th, table td').allTextContents();
+      const filled = ['Item', 'Qty', 'Apple', '12'].every((text) => cells.includes(text));
+      return headings.join() === 'Report' && filled
         ? null
-        : `the page shows ${heading} heading(s) and ${table} table(s)`;
+        : `the page shows heading(s) ${JSON.stringify(headings)} and cells ${JSON.stringify(cells)}`;
     },
   },
   {

@@ -40,16 +40,19 @@ import { moveMarkdownBlock } from '../core/markdown-blocks';
 import { buildBlockTools, type BlockAction } from './markdown-block-tools';
 import { typedBlock, typedCodeFence } from '../core/markdown-typed-blocks';
 import {
+  blockKind,
   convertBlock,
   HEADING_LEVEL,
   markdownOf,
   readBlock,
   splitAtCaret,
-  type MarkdownBlockKind,
 } from './markdown-visual-blocks';
+import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import {
+  linkAround,
   markAround,
   markedThroughout,
+  setLinkOver,
   textOffset,
   toggleMarkOver,
   type InlineMark,
@@ -81,9 +84,9 @@ export class MarkdownVisualEditor {
   readonly element: HTMLElement;
   /** Called with the whole new source after every edit. */
   onChange: ((source: string) => void) | null = null;
-  /** Called when the block holding the caret changes (for the block-type menu). */
+  /** Called when the block holding the caret changes (for Paragraph Type… and Bulleted List on the toolbar). */
   onFocusBlock: ((block: MarkdownBlock | null) => void) | null = null;
-  /** Called with the marks the selection is entirely in, as it changes inside the editor (for the format buttons' pressed state). */
+  /** Called with the marks the selection is entirely in, as it changes inside the editor (for the toolbar buttons' pressed state). */
   onInlineState: ((state: Record<InlineMark, boolean>) => void) | null = null;
   private readonly onSelectionChange = (): void => this.updateInlineState();
 
@@ -91,6 +94,8 @@ export class MarkdownVisualEditor {
   private blocks: VisualBlock[] = [];
   private focused = -1;
   private readOnly = false;
+  /** The selection Insert > Link… is for, kept while the address is typed elsewhere. */
+  private linkTarget: { index: number; range: Range } | null = null;
   /** The block being dragged by its grip, or null. */
   private dragFrom: number | null = null;
   /** The hold-to-move gesture on touch: a finger resting on a block moves it (`markdown-visual-move.ts`). */
@@ -227,9 +232,11 @@ export class MarkdownVisualEditor {
 
   /** Report which marks the selection is entirely in (see `onInlineState`). */
   updateInlineState(): void {
-    if (!this.onInlineState) {
-      return;
-    }
+    this.onInlineState?.(this.inlineState());
+  }
+
+  /** Which marks the selection is entirely in; all off when it is not in this editor. */
+  inlineState(): Record<InlineMark, boolean> {
     const state: Record<InlineMark, boolean> = { strong: false, em: false, code: false };
     const range = selectionRange();
     const index = range ? this.indexOf(range.commonAncestorContainer) : -1;
@@ -243,7 +250,118 @@ export class MarkdownVisualEditor {
           : markedThroughout(root, start, end, mark);
       }
     }
-    this.onInlineState(state);
+    return state;
+  }
+
+  /** The block the caret was last in, or undefined (none since the document was shown). */
+  private caretBlock(): MarkdownBlock | undefined {
+    return this.focused >= 0 ? this.blocks[this.focused]?.block : undefined;
+  }
+
+  /** The kind of the block the caret is in, or null: no caret yet, or a block with no kind (a table). */
+  caretKind(): MarkdownBlockKind | null {
+    const block = this.caretBlock();
+    return block ? blockKind(block) : null;
+  }
+
+  /** Whether the caret is in text that takes marks and links: any block but a code block or a rule. */
+  caretInText(): boolean {
+    const type = this.caretBlock()?.type;
+    return type !== undefined && type !== 'codeBlock' && type !== 'hr';
+  }
+
+  /**
+   * Remember the selection a link is being chosen for, and say what it links
+   * to now: the address, an empty string when it is no link, or null when
+   * there is no text to link.
+   */
+  beginLink(): string | null {
+    const range = selectionRange();
+    const index = range ? this.indexOf(range.commonAncestorContainer) : -1;
+    this.linkTarget = null;
+    if (this.readOnly || !range || index < 0 || this.blocks[index].block.type === 'codeBlock') {
+      return null;
+    }
+    this.linkTarget = { index, range: range.cloneRange() };
+    return linkAround(range.startContainer, this.blocks[index].element)?.getAttribute('href') ?? '';
+  }
+
+  /**
+   * Link the remembered selection to `href` (an empty `href` takes its link
+   * off), or with null, only put the selection back. The caret ends up after
+   * the link.
+   */
+  endLink(href: string | null): void {
+    const target = this.linkTarget;
+    this.linkTarget = null;
+    const root = target ? this.blocks[target.index]?.element : undefined;
+    if (!target || !root || !root.contains(target.range.commonAncestorContainer)) {
+      return;
+    }
+    const selection = document.getSelection();
+    const select = (range: Range): void => {
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+    (root.isContentEditable
+      ? root
+      : (root.querySelector<HTMLElement>('[contenteditable="true"]') ?? root)
+    ).focus({
+      preventScroll: true,
+    });
+    if (href === null || this.readOnly) {
+      select(target.range);
+      return;
+    }
+    const link = setLinkOver(root, target.range, href);
+    this.blockEdited(target.index);
+    if (link) {
+      const after = document.createRange();
+      after.setStartAfter(link);
+      after.collapse(true);
+      select(after);
+    }
+    this.updateInlineState();
+  }
+
+  /**
+   * Put a new table after the block the caret is in (or at the end): a
+   * header row of empty cells that show `placeholders` (Column 1, …) until
+   * typed in, and `rows` empty rows. The caret goes into its first header
+   * cell, and Tab moves from cell to cell.
+   */
+  insertTable(placeholders: readonly string[], rows: number): void {
+    if (this.readOnly) {
+      return;
+    }
+    const table: MarkdownBlock = {
+      type: 'table',
+      align: placeholders.map(() => null),
+      header: placeholders.map(() => []),
+      rows: Array.from({ length: rows }, () => placeholders.map(() => [])),
+    };
+    // After the caret's block; with no caret, before the empty paragraph at the end.
+    const tail = this.blocks.length - 1;
+    const after = this.focused >= 0 && this.focused <= tail ? this.focused : -1;
+    const at = after >= 0 ? this.blocks[after].end : this.blocks[tail].start;
+    const index = after >= 0 ? after + 1 : tail;
+    const added = this.makeBlock(table, at, at);
+    if (index <= tail) {
+      this.blocks[index].row.before(added.row);
+    } else {
+      this.element.append(added.row);
+    }
+    this.blocks.splice(index, 0, added);
+    this.replace(index, blockToMarkdown(table));
+    if (index === this.blocks.length - 1) {
+      // Last now: shown afresh, so an empty paragraph after it takes the next text.
+      this.reload(index);
+    } else {
+      this.show(index, table, 0);
+    }
+    this.blocks[index].element.querySelectorAll<HTMLElement>('th').forEach((cell, i) => {
+      cell.dataset.placeholder = placeholders[i] ?? '';
+    });
   }
 
   /** A block with its row, tools and drop handling. */

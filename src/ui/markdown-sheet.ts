@@ -3,26 +3,21 @@ import { isWorkbook } from '../core/editor-document';
 import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
-import {
-  getMarkdownTheme,
-  MARKDOWN_THEMES,
-  setMarkdownTheme,
-  type MarkdownTheme,
-} from '../app/markdown-theme';
+import { getMarkdownTheme, type MarkdownTheme } from '../app/markdown-theme';
+import type { MarkdownEditorPort, MarkdownMark } from '../app/commands/markdown-port';
+import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import {
   applySidePanelPosition,
   buildSidePanelChrome,
   releaseSidePanel,
   currentSidePanelPlacement,
 } from './dialogs/side-panel';
-import { Bold, Code, Eye, Italic } from 'lucide';
+import { Eye } from 'lucide';
 import { el } from './dom';
 import { SourceEditor } from './source-editor';
 import { syncScroll } from './editor-preview-perf';
 import { renderMarkdownDocument } from './markdown-render';
-import { createIcon } from './icon';
 import { MarkdownVisualEditor } from './markdown-visual';
-import { blockKind, MARKDOWN_BLOCK_KINDS, type MarkdownBlockKind } from './markdown-visual-blocks';
 
 /** Source shows the Markdown text; visual shows it formatted and edits it in place. */
 type MarkdownMode = 'source' | 'visual';
@@ -40,10 +35,16 @@ const COMMIT_DEBOUNCE_MS = 600;
  * `.side-panel` — the same `buildSidePanelChrome`/`applySidePanelPosition`/
  * `currentSidePanelPlacement` machinery the Filter/Sort/Format/SQL Query
  * panels and the comments panel use (`src/ui/dialogs/side-panel.ts`,
- * `ui/comments-panel.ts`) — opened by `previewToggle`, rather than a fixed
- * inline split, per the Issue's request to dock the preview like the Filter
- * panel. The caller must append `panelElement` into the app shell alongside
- * `element` (see `main.ts`), not inside it.
+ * `ui/comments-panel.ts`) — opened by Format > Markdown > Preview, rather
+ * than a fixed inline split, per the Issue's request to dock the preview
+ * like the Filter panel. The caller must append `panelElement` into the app
+ * shell alongside `element` (see `main.ts`), not inside it.
+ *
+ * The sheet has no tool row of its own: its tools are commands (Format >
+ * Markdown, Insert > Link… and Table, Bold and Italic), on the app toolbar
+ * like any other (design system D-52), and they reach this view through
+ * `MarkdownEditorPort`, which it implements. `onToolsChange` tells the
+ * toolbar when what they show (pressed, or available) may have changed.
  *
  * The document's Markdown source lives in cell (0, 0) of the worksheet (see
  * `Worksheet.markdown`), so editing it is an ordinary `commitCellEdit` — the
@@ -66,22 +67,17 @@ const COMMIT_DEBOUNCE_MS = 600;
  * render itself is not coalesced/size-gated here, since re-parsing Markdown
  * on every keystroke has not shown the same cost.
  */
-export class MarkdownSheetView {
+export class MarkdownSheetView implements MarkdownEditorPort {
   readonly element: HTMLElement;
   readonly panelElement: HTMLElement;
   /** The editing surface (see `SourceEditor`); `textarea` is its element. */
   readonly editor: SourceEditor;
   private readonly textarea: HTMLTextAreaElement;
   private readonly preview: HTMLElement;
-  private readonly previewToggle: HTMLButtonElement;
   private readonly sourcePane: HTMLElement;
   private readonly visual = new MarkdownVisualEditor();
-  private readonly modeButtons: Record<MarkdownMode, HTMLButtonElement>;
-  private readonly formatTools: HTMLElement;
-  /** The Bold, Italic and Code buttons, by the mark each applies. */
-  private readonly formatButtons = new Map<'strong' | 'em' | 'code', HTMLButtonElement>();
-  private readonly blockKindSelect: HTMLSelectElement;
-  private readonly themeSelect: HTMLSelectElement;
+  /** Called when what the Markdown tools show may have changed: the caret's block, the marks, the view. */
+  onToolsChange: (() => void) | null = null;
   /** Formatted (見たまま) at first; the user's own choice of mode then holds until the page reloads. */
   private mode: MarkdownMode = 'visual';
   /** Set while Find has the text up in place of a formatted sheet; `releaseTextForFind` gives the formatted view back. */
@@ -90,7 +86,7 @@ export class MarkdownSheetView {
   /** The (tab, sheetId) the textarea currently reflects, so a pending debounced edit commits to the right place. */
   private bound: { tab: Tab; sheetId: string } | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Whether the preview panel should be open while this view is active; opened by `previewToggle` and closed by its header ×, not persisted across reloads. */
+  /** Whether the preview panel should be open while this view is active (Format > Markdown > Preview, or its header ×), not persisted across reloads. */
   private previewVisible = true;
 
   constructor(
@@ -112,49 +108,12 @@ export class MarkdownSheetView {
       this.visual.element,
     ]);
 
-    this.previewToggle = el('button', {
-      className: 'markdown-preview-toggle',
-      attrs: { type: 'button' },
-    }) as HTMLButtonElement;
-    // Opens only: the preview panel closes from its header × alone.
-    this.previewToggle.addEventListener('click', () => this.setPreviewVisible(true));
-
-    this.modeButtons = { source: this.modeButton('source'), visual: this.modeButton('visual') };
-    const modeGroup = el(
-      'div',
-      {
-        className: 'markdown-mode-switch',
-        attrs: { role: 'group', 'aria-label': t('dialog.markdownEditor.mode') },
-      },
-      [this.modeButtons.source, this.modeButtons.visual],
-    );
-    this.blockKindSelect = this.buildBlockKindSelect();
-    this.formatTools = el('div', { className: 'markdown-visual-tools' }, [
-      this.blockKindSelect,
-      this.formatButton(Bold, t('dialog.markdownEditor.bold'), 'strong'),
-      this.formatButton(Italic, t('dialog.markdownEditor.italic'), 'em'),
-      this.formatButton(Code, t('dialog.markdownEditor.code'), 'code'),
-    ]);
-    // A format button shows as pressed while the selection is entirely in its mark.
-    this.visual.onInlineState = (state) => {
-      for (const [mark, button] of this.formatButtons) {
-        button.setAttribute('aria-pressed', String(state[mark]));
-      }
-    };
-    this.themeSelect = this.buildThemeSelect();
-    const toolbar = el('div', { className: 'markdown-editor-toolbar' }, [
-      modeGroup,
-      this.formatTools,
-      this.previewToggle,
-      el('label', { className: 'markdown-theme-field' }, [
-        el('span', { text: t('dialog.markdownEditor.theme') }),
-        this.themeSelect,
-      ]),
-    ]);
+    // Bold, Italic and Code show as pressed while the selection is entirely in their mark.
+    this.visual.onInlineState = () => this.onToolsChange?.();
 
     const panes = el('div', { className: 'markdown-editor-panes' }, [this.sourcePane, visualPane]);
 
-    this.element = el('div', { className: 'markdown-sheet-view' }, [toolbar, panes]);
+    this.element = el('div', { className: 'markdown-sheet-view' }, [panes]);
     this.element.hidden = true;
 
     // The preview's own dockable panel — built exactly like `CommentsPanel`
@@ -173,7 +132,10 @@ export class MarkdownSheetView {
       icon: Eye,
       title: t('dialog.markdownEditor.preview'),
       closeLabel: t('dialog.markdownEditor.hidePreview'),
-      onClose: () => this.setPreviewVisible(false),
+      onClose: () => {
+        this.setPreviewShown(false);
+        this.onToolsChange?.();
+      },
     });
     const body = el('div', { className: 'dialog-body' }, [this.preview]);
     this.panelElement.append(previewChrome.heading, body, previewChrome.resizeHandle);
@@ -185,11 +147,8 @@ export class MarkdownSheetView {
       this.renderPreview();
       this.scheduleCommit();
     };
-    this.visual.onFocusBlock = (block) => {
-      const kind = block ? blockKind(block) : null;
-      this.blockKindSelect.value = kind ?? '';
-      this.blockKindSelect.disabled = kind === null || this.textarea.readOnly;
-    };
+    // Paragraph Type… and Bulleted List follow the block the caret is in.
+    this.visual.onFocusBlock = () => this.onToolsChange?.();
     this.visual.element.addEventListener('focusout', (event) => {
       if (!(event.relatedTarget instanceof Node) || !this.visual.element.contains(event.relatedTarget)) {
         this.flushCommit();
@@ -202,8 +161,6 @@ export class MarkdownSheetView {
       }
     });
     this.applyMode();
-
-    this.updatePreviewToggle();
     syncScroll(this.textarea, this.preview);
 
     this.textarea.addEventListener('input', () => {
@@ -227,57 +184,60 @@ export class MarkdownSheetView {
     });
   }
 
-  private modeButton(mode: MarkdownMode): HTMLButtonElement {
-    const button = el('button', {
-      className: 'markdown-mode-button',
-      text: t(`dialog.markdownEditor.mode.${mode}`),
-      attrs: { type: 'button' },
-    }) as HTMLButtonElement;
-    button.addEventListener('click', () => this.setMode(mode));
-    return button;
+  // ----- MarkdownEditorPort: what Format > Markdown and the toolbar ask of the sheet -----
+
+  formatted(): boolean {
+    return this.mode === 'visual';
   }
 
-  private buildBlockKindSelect(): HTMLSelectElement {
-    const select = el('select', {
-      className: 'markdown-block-kind',
-      attrs: { 'aria-label': t('dialog.markdownEditor.blockKind') },
-    }) as HTMLSelectElement;
-    // The empty option is what the closed select shows while the caret is in
-    // no block; its label says what the control is, rather than a blank box.
-    select.append(
-      el('option', { text: t('dialog.markdownEditor.blockKind'), attrs: { value: '', hidden: '' } }),
-    );
-    for (const kind of MARKDOWN_BLOCK_KINDS) {
-      select.append(el('option', { text: t(`dialog.markdownEditor.kind.${kind}`), attrs: { value: kind } }));
-    }
-    select.disabled = true;
-    // Keep the caret's block: choosing from the menu must not lose it.
-    select.addEventListener('change', () => {
-      if (select.value !== '') {
-        this.visual.setBlockKind(select.value as MarkdownBlockKind);
-      }
-    });
-    return select;
+  setFormatted(formatted: boolean): void {
+    this.setMode(formatted ? 'visual' : 'source');
   }
 
-  /** The display theme picker: how the preview and the Formatted editor look (see `markdown-themes.css`). */
-  private buildThemeSelect(): HTMLSelectElement {
-    const select = el('select', { className: 'markdown-theme-select' }) as HTMLSelectElement;
-    for (const theme of MARKDOWN_THEMES) {
-      select.append(
-        el('option', { text: t(`dialog.markdownEditor.theme.${theme}`), attrs: { value: theme } }),
-      );
-    }
-    select.value = getMarkdownTheme();
-    select.addEventListener('change', () => {
-      const theme = select.value as MarkdownTheme;
-      setMarkdownTheme(theme);
-      this.applyTheme(theme);
-    });
-    return select;
+  blockKind(): MarkdownBlockKind | null {
+    return this.mode === 'visual' ? this.visual.caretKind() : null;
   }
 
-  private applyTheme(theme: MarkdownTheme): void {
+  setBlockKind(kind: MarkdownBlockKind): void {
+    this.visual.setBlockKind(kind);
+  }
+
+  markActive(mark: MarkdownMark): boolean {
+    return this.mode === 'visual' && this.visual.inlineState()[mark];
+  }
+
+  toggleMark(mark: MarkdownMark): void {
+    this.visual.toggleInline(mark);
+  }
+
+  caretInText(): boolean {
+    return this.mode === 'visual' && this.visual.caretInText();
+  }
+
+  beginLink(): string | null {
+    return this.mode === 'visual' ? this.visual.beginLink() : null;
+  }
+
+  endLink(href: string | null): void {
+    this.visual.endLink(href);
+  }
+
+  insertTable(placeholders: readonly string[], rows: number): void {
+    this.visual.insertTable(placeholders, rows);
+  }
+
+  /** Whether the preview panel is open: beside the Markdown text, chosen by the user (not while Find has it). */
+  previewShown(): boolean {
+    return this.previewVisible && this.mode === 'source' && !this.textForFind;
+  }
+
+  setPreviewShown(shown: boolean): void {
+    this.previewVisible = shown;
+    this.updatePanelVisibility();
+  }
+
+  /** Show the preview and the formatted view in `theme` (see `markdown-themes.css`). */
+  applyTheme(theme: MarkdownTheme): void {
     for (const surface of [this.preview, this.visual.element]) {
       if (theme === 'standard') {
         surface.removeAttribute('data-md-theme');
@@ -285,19 +245,6 @@ export class MarkdownSheetView {
         surface.dataset.mdTheme = theme;
       }
     }
-  }
-
-  private formatButton(icon: typeof Bold, label: string, kind: 'strong' | 'em' | 'code'): HTMLButtonElement {
-    const button = el('button', {
-      className: 'markdown-format-button',
-      attrs: { type: 'button', 'aria-label': label, title: label, 'aria-pressed': 'false' },
-    }) as HTMLButtonElement;
-    button.append(createIcon(icon, 'markdown-format-icon', 16));
-    this.formatButtons.set(kind, button);
-    // Pressing the button must not take the selection out of the text.
-    button.addEventListener('mousedown', (event) => event.preventDefault());
-    button.addEventListener('click', () => this.visual.toggleInline(kind));
-    return button;
   }
 
   /** Switch between the Markdown text and the formatted, editable document. */
@@ -350,19 +297,7 @@ export class MarkdownSheetView {
     const visual = this.mode === 'visual';
     this.sourcePane.hidden = visual;
     (this.visual.element.parentElement as HTMLElement).hidden = !visual;
-    this.formatTools.hidden = !visual;
-    // While Find has the text up, the preview stays as the formatted view left it: closed.
-    this.previewToggle.hidden = visual || this.textForFind;
-    for (const [mode, button] of Object.entries(this.modeButtons)) {
-      button.setAttribute('aria-pressed', String(mode === this.mode));
-    }
-  }
-
-  /** Open/close the preview panel: `previewToggle` opens it, its header × closes it. */
-  private setPreviewVisible(visible: boolean): void {
-    this.previewVisible = visible;
-    this.updatePanelVisibility();
-    this.updatePreviewToggle();
+    this.onToolsChange?.();
   }
 
   /** Reconciles the panel's actual open/closed state with `previewVisible && active`, in the user's own Markdown view. */
@@ -382,13 +317,6 @@ export class MarkdownSheetView {
       this.panelElement.hidden = true;
       releaseSidePanel(this.panelElement);
     }
-  }
-
-  private updatePreviewToggle(): void {
-    this.previewToggle.textContent = t('dialog.markdownEditor.showPreview');
-    // Disabled while the preview is open instead of turning into a Hide
-    // button, so it never closes the panel.
-    this.previewToggle.disabled = this.previewVisible;
   }
 
   /** True when the active worksheet is a Markdown sheet — the caller hides the grid exactly when this is true. */

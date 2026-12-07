@@ -98,6 +98,8 @@ import {
   Table2,
   FileDown,
   FileInput,
+  Link,
+  Pilcrow,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -222,6 +224,9 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'format.numberFormat': Hash,
   'format.conditionalFormatting': Sparkles,
   'format.clear': Eraser,
+  'markdown.blockKind': Pilcrow,
+  'markdown.link': Link,
+  'markdown.table': Table2,
   'format.presetNumber': Hash,
   'format.presetCurrency': DollarSign,
   'format.presetPercent': Percent,

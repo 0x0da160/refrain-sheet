@@ -203,13 +203,14 @@ describe('toolbar: which commands apply here', () => {
   it('turns cell formatting off on a Markdown sheet, saying why', () => {
     const { state, toolbar, tab } = setup(true);
     // Not on the Markdown toolbar by default: only when someone puts them there.
-    storeItems('markdown', ['format.bold', 'edit.cut', 'sheet.sort']);
+    // (Bold and Italic are: on a Markdown sheet they act on its formatted text.)
+    storeItems('markdown', ['format.underline', 'edit.cut', 'sheet.sort']);
     state.addMarkdownSheet(tab!, 'Notes');
     toolbar.render();
-    const bold = toolbar.element.querySelector<HTMLButtonElement>('[data-command="format.bold"]')!;
-    expect(bold.getAttribute('aria-disabled')).toBe('true');
-    expect(bold.dataset.tooltip).toContain(t('menu.format.textSheetTooltip'));
-    expect(bold.getAttribute('aria-description')).toBe(t('menu.format.textSheetTooltip'));
+    const underline = toolbar.element.querySelector<HTMLButtonElement>('[data-command="format.underline"]')!;
+    expect(underline.getAttribute('aria-disabled')).toBe('true');
+    expect(underline.dataset.tooltip).toContain(t('menu.format.textSheetTooltip'));
+    expect(underline.getAttribute('aria-description')).toBe(t('menu.format.textSheetTooltip'));
     // Cut/Copy/Paste stay on: there they act on the sheet's text editor.
     const cut = toolbar.element.querySelector<HTMLButtonElement>('[data-command="edit.cut"]')!;
     expect(cut.getAttribute('aria-disabled')).toBe('false');
@@ -392,12 +393,17 @@ describe('toolbar: what each scene starts with', () => {
   });
 
   it('leaves cell formatting off where it cannot be used', () => {
-    for (const scene of ['csv', 'markdown', 'data', 'text'] as const) {
+    for (const scene of ['csv', 'data', 'text'] as const) {
       expect(
         defaultToolbarItems(scene).filter((id) => id.startsWith('format.')),
         scene,
       ).toEqual([]);
     }
+    // Bold and Italic act on a Markdown sheet's formatted text.
+    expect(defaultToolbarItems('markdown').filter((id) => id.startsWith('format.'))).toEqual([
+      'format.bold',
+      'format.italic',
+    ]);
     expect(defaultToolbarItems('table')).toContain('format.numberFormat');
     expect(defaultToolbarItems('csv')).toEqual(
       expect.arrayContaining(['sheet.sort', 'sheet.filter', 'search.find']),
@@ -417,5 +423,8 @@ describe('toolbar: what each scene starts with', () => {
     state.addTab('t.csv', LosslessDocument.fromBytes(new TextEncoder().encode('a\n')), null);
     toolbar.render();
     expect(named()).toEqual(['sheet.sort', 'sheet.filter', 'search.find']);
+    state.addMarkdownSheet(state.addTab('n.rsf', RsfDocument.empty('n.rsf', 1, 1), null), 'Notes');
+    toolbar.render();
+    expect(named()).toEqual(['markdown.link', 'markdown.table', 'markdown.formatted', 'markdown.source']);
   });
 });

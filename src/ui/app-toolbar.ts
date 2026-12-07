@@ -19,7 +19,12 @@ import {
   AlignVerticalJustifyStart,
   Bold,
   CaseSensitive,
+  Code,
+  Eye,
+  FileCode,
+  FileText,
   Italic,
+  List,
   Maximize,
   Settings2,
   Underline,
@@ -53,6 +58,11 @@ const CHECKABLE_ICONS: Partial<Record<CommandId, IconNode>> = {
   'view.wrap': WrapText,
   'view.fullscreen': Maximize,
   'view.proportionalFont': CaseSensitive,
+  'markdown.formatted': FileText,
+  'markdown.source': FileCode,
+  'markdown.bulletList': List,
+  'markdown.code': Code,
+  'markdown.preview': Eye,
 };
 
 /** A command the toolbar can hold. */
@@ -111,6 +121,14 @@ export class AppToolbar {
   readonly element: HTMLElement;
   /** Every command the toolbar can hold. */
   readonly available: ToolbarCommand[];
+  /** The buttons made so far, by command (and whether named), reused by every render. */
+  private readonly buttonCache = new Map<string, HTMLButtonElement>();
+  private readonly dividers: HTMLElement[] = [];
+  private readonly spacer = el('span', { className: 'app-toolbar-spacer' });
+  private readonly sceneText = el('span', { className: 'app-toolbar-scene-text' });
+  private readonly sceneBox = el('span', { className: 'app-toolbar-scene' }, [this.sceneText]);
+  private readonly customizeLabel = el('span', { className: 'app-toolbar-customize-label' });
+  private readonly customize = this.createCustomizeButton();
 
   constructor(
     private readonly commands: Commands,
@@ -125,7 +143,13 @@ export class AppToolbar {
     this.render();
   }
 
-  /** Rebuild the buttons: after a setting, locale, document or selection change. */
+  /**
+   * Bring the buttons up to date: after a setting, locale, document or
+   * selection change. A button that stays keeps its element (only its state
+   * changes), so a popover anchored under it stays put and typing does not
+   * rebuild the bar; the buttons are put in place again only when the set
+   * or order changes.
+   */
   render(): void {
     const scene = this.scene();
     this.element.hidden = !getToolbarShown() || scene === 'home';
@@ -138,27 +162,42 @@ export class AppToolbar {
     this.element.dataset.scene = scene;
     const nodes: HTMLElement[] = [];
     let lastMenu: string | null = null;
+    let dividers = 0;
     for (const command of chosenToolbarCommands(this.available, scene)) {
       // A thin divider wherever the next command comes from another menu.
       if (lastMenu !== null && command.menuKey !== lastMenu) {
-        nodes.push(el('span', { className: 'app-toolbar-divider', attrs: { 'aria-hidden': 'true' } }));
+        nodes.push(this.divider(dividers++));
       }
       lastMenu = command.menuKey;
       nodes.push(this.button(command, isNamedToolbarItem(scene, command.id)));
     }
-    nodes.push(
-      el('span', { className: 'app-toolbar-spacer' }),
-      this.sceneNote(scene),
-      this.customizeButton(),
-    );
-    this.element.replaceChildren(...nodes);
-    const buttons = this.buttons();
-    buttons.forEach((button, i) => (button.tabIndex = i === 0 ? 0 : -1));
+    nodes.push(this.spacer, this.sceneNote(scene), this.customizeButton());
+    const current = this.element.children;
+    if (nodes.length !== current.length || nodes.some((node, i) => node !== current[i])) {
+      this.element.replaceChildren(...nodes);
+      const buttons = this.buttons();
+      buttons.forEach((button, i) => (button.tabIndex = i === 0 ? 0 : -1));
+    }
     dropDetachedTooltip();
   }
 
-  /** One command's button; a `named` one shows its name beside the icon (D-52). */
+  /** The `index`th divider, kept from one render to the next. */
+  private divider(index: number): HTMLElement {
+    this.dividers[index] ??= el('span', {
+      className: 'app-toolbar-divider',
+      attrs: { 'aria-hidden': 'true' },
+    });
+    return this.dividers[index];
+  }
+
+  /** One command's button, kept from one render to the next; a `named` one shows its name beside the icon (D-52). */
   private button(command: ToolbarCommand, named: boolean): HTMLButtonElement {
+    const key = `${command.id}${named ? ' named' : ''}`;
+    let button = this.buttonCache.get(key);
+    if (!button) {
+      button = this.createButton(command, named);
+      this.buttonCache.set(key, button);
+    }
     const label = toolbarLabel(command.item);
     const shortcut = shortcutLabel(command.item.shortcut);
     const enabled = this.commands.isEnabled(command.id);
@@ -166,23 +205,35 @@ export class AppToolbar {
     // The app's quick tooltip (tooltip.ts) rather than a slow `title`; a
     // disabled command says why on its second line, and to screen readers.
     const tooltip = [shortcut ? `${label} (${shortcut})` : label, reason].filter(Boolean).join('\n');
-    const button = el('button', {
-      className: 'app-toolbar-button',
-      attrs: { type: 'button', 'data-tooltip': tooltip, 'aria-label': label, 'data-command': command.id },
-    }) as HTMLButtonElement;
+    button.setAttribute('data-tooltip', tooltip);
+    button.setAttribute('aria-label', label);
     if (reason) {
       button.setAttribute('aria-description', reason);
+    } else {
+      button.removeAttribute('aria-description');
     }
-    button.append(createIcon(command.icon, 'app-toolbar-icon', 16));
-    if (named) {
+    const name = button.querySelector('.app-toolbar-name');
+    if (name) {
       // The menu's "…" (more to choose) is left off the button's own name.
-      button.classList.add('app-toolbar-named');
-      button.append(el('span', { className: 'app-toolbar-name', text: label.replace(/(…|\.\.\.)$/, '') }));
+      name.textContent = label.replace(/(…|\.\.\.)$/, '');
     }
     // aria-disabled rather than disabled, so the reason stays reachable.
     button.setAttribute('aria-disabled', String(!enabled));
     if (command.item.checked) {
       button.setAttribute('aria-pressed', String(command.item.checked()));
+    }
+    return button;
+  }
+
+  private createButton(command: ToolbarCommand, named: boolean): HTMLButtonElement {
+    const button = el('button', {
+      className: 'app-toolbar-button',
+      attrs: { type: 'button', 'data-command': command.id },
+    }) as HTMLButtonElement;
+    button.append(createIcon(command.icon, 'app-toolbar-icon', 16));
+    if (named) {
+      button.classList.add('app-toolbar-named');
+      button.append(el('span', { className: 'app-toolbar-name' }));
     }
     this.keepFocus(button);
     button.addEventListener('click', () => {
@@ -201,24 +252,21 @@ export class AppToolbar {
    * the bar does not show (app-toolbar.css), and the buttons keep their place.
    */
   private sceneNote(scene: DocumentScene): HTMLElement {
-    return el('span', { className: 'app-toolbar-scene' }, [
-      el('span', {
-        className: 'app-toolbar-scene-text',
-        text: t('toolbar.sceneNote', { scene: sceneName(scene) }),
-      }),
-    ]);
+    this.sceneText.textContent = t('toolbar.sceneNote', { scene: sceneName(scene) });
+    return this.sceneBox;
   }
 
   private customizeButton(): HTMLButtonElement {
-    const label = t('toolbar.rearrange');
+    this.customizeLabel.textContent = t('toolbar.rearrange');
+    return this.customize;
+  }
+
+  private createCustomizeButton(): HTMLButtonElement {
     const button = el('button', {
       className: 'app-toolbar-button app-toolbar-customize',
       attrs: { type: 'button' },
     }) as HTMLButtonElement;
-    button.append(
-      createIcon(Settings2, 'app-toolbar-icon', 16),
-      el('span', { className: 'app-toolbar-customize-label', text: label }),
-    );
+    button.append(createIcon(Settings2, 'app-toolbar-icon', 16), this.customizeLabel);
     button.addEventListener('click', () => void this.commands.run('view.customizeToolbar'));
     return button;
   }

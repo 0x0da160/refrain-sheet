@@ -76,6 +76,8 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseBorders: vi.fn(async () => null),
     chooseNumberFormat: vi.fn(async () => null),
     chooseFont: vi.fn(async () => null),
+    chooseMarkdownBlockKind: vi.fn(async () => null),
+    chooseMarkdownLink: vi.fn(async () => null),
     chooseRecentFile: vi.fn(async () => null),
     setBusy: vi.fn(),
     ...overrides,

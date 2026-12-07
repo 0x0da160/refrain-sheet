@@ -20,13 +20,9 @@
   display: none;
 }
 
-.markdown-sheet-view .markdown-editor-toolbar {
-  flex: none;
-}
-
-/* The toolbar row's pane fills the remaining height below it (#486); the
-   dialog's own `.markdown-editor-panes` has no such ancestor, so this stays
-   scoped to the docked worksheet. */
+/* The panes fill the worksheet's height (#486); the dialog's own
+   `.markdown-editor-panes` has no such ancestor, so this stays scoped to the
+   docked worksheet. */
 .markdown-sheet-view .markdown-editor-panes {
   flex: 1;
   min-height: 0;
@@ -38,68 +34,8 @@
 
 /* ---------- Visual (formatted) editing mode ---------- */
 
-.markdown-sheet-view .markdown-editor-pane[hidden],
-.markdown-visual-tools[hidden],
-.markdown-sheet-view .markdown-editor-toolbar > button[hidden] {
+.markdown-sheet-view .markdown-editor-pane[hidden] {
   display: none;
-}
-
-.markdown-mode-switch {
-  display: inline-flex;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.markdown-mode-button {
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  font: inherit;
-}
-
-.markdown-mode-button + .markdown-mode-button {
-  border-left: 1px solid var(--border-default);
-}
-
-.markdown-mode-button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.markdown-visual-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.markdown-block-kind {
-  height: var(--field-h);
-  font: inherit;
-}
-
-.markdown-format-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--field-h);
-  height: var(--field-h);
-  padding: 0;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-}
-
-.markdown-format-button:hover {
-  background: var(--bg-hover);
-}
-
-/* The mark the selection is entirely in (see `onInlineState`), shown like a pressed mode button. */
-.markdown-format-button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-contrast);
 }
 
 .markdown-sheet-view .markdown-visual {
@@ -122,9 +58,15 @@
   min-height: 1.5em;
 }
 
-.markdown-visual-block[data-placeholder]:empty::before {
+.markdown-visual-block[data-placeholder]:empty::before,
+.markdown-visual th[data-placeholder]:empty::before {
   content: attr(data-placeholder);
   color: var(--fg-muted);
+}
+
+/* An empty table cell keeps a line's height, so the caret has somewhere to sit. */
+.markdown-visual :is(th, td):empty::after {
+  content: '\200b';
 }
 
 /* Each block's row (see `markdown-block-tools.ts`): a gutter on the left
@@ -224,62 +166,7 @@
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* The display theme picker, at the toolbar's trailing edge. */
-.markdown-theme-field {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-left: auto;
-  color: var(--fg-muted);
-}
-
-.markdown-theme-select {
-  height: var(--field-h);
-  font: inherit;
-  color: var(--fg-default);
-}
-
-/* Phone width: the mode switch and the theme picker share the first row, and
-   the formatting tools take a full row of their own below, so nothing is
-   squeezed or scrolled sideways. The theme label is hidden visually to make
-   room; the picker keeps it as its accessible name. */
 @media (max-width: 43.75em) {
-  .markdown-sheet-view .markdown-editor-toolbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    row-gap: var(--space-1-5);
-  }
-
-  .markdown-sheet-view .markdown-mode-switch {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .markdown-sheet-view .markdown-theme-field {
-    position: relative;
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  .markdown-sheet-view .markdown-theme-field > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .markdown-sheet-view .markdown-visual-tools {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
   /* Formatted editing never scrolls sideways on a phone. A long line of code
      wraps inside its block, and a long word (a URL, inline code, a table cell)
      breaks where it must. A worksheet with wrap turned off (Alt+Z) keeps its
@@ -314,24 +201,26 @@
   /* Formatted editing with the on-screen keyboard up. While a block is being
      typed into and the keyboard is open (`data-keyboard-open`, set by
      `installKeyboardViewportFix` in ui/popup.ts), the phone shows that block
-     alone, with its formatting bar (block kind, Bold, Italic, Code) just above
-     the keyboard. The menus, tab strips, toolbars, find bar, side panels, the
-     other blocks and their tools are hidden until the keyboard closes or focus
-     leaves the block. The formatting buttons cancel `mousedown`
-     (`formatButton`), so tapping one keeps the block's focus and the bar stays
-     up. */
+     alone, with the Markdown toolbar (paragraph type, Bold, Italic, list,
+     link, table…) just above the keyboard. The menus, tab strips, the
+     formula bar, find bar, side panels, the other blocks and their tools are
+     hidden until the keyboard closes or focus leaves the block. The toolbar's
+     buttons cancel `mousedown` (`AppToolbar.keepFocus`), so tapping one
+     keeps the block's focus and the bar stays up. */
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) > :not(#app-body),
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) #app-body > :not(#app-content),
-  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) #app-content > :not(.main-row),
+  :root[data-keyboard-open]
+    #app:has(.markdown-visual-row:focus-within)
+    #app-content
+    > :not(.main-row, .app-toolbar),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     .main-row
     > :not(.markdown-sheet-view),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
-    .markdown-sheet-view
-    > .markdown-editor-toolbar
-    > :not(.markdown-visual-tools),
+    .app-toolbar
+    > :is(.app-toolbar-spacer, .app-toolbar-scene, .app-toolbar-customize),
   :root[data-keyboard-open]
     #app:has(.markdown-visual-row:focus-within)
     .markdown-visual-row:not(:focus-within),
@@ -341,18 +230,10 @@
     display: none;
   }
 
-  :root[data-keyboard-open]
-    #app:has(.markdown-visual-row:focus-within)
-    .markdown-sheet-view
-    > .markdown-editor-toolbar {
+  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .app-toolbar {
     order: 1;
     border-top: 1px solid var(--border-default);
     border-bottom: 0;
-  }
-
-  :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual-tools {
-    grid-column: 1 / -1;
-    grid-row: 1;
   }
 
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual:not(.read-only) {
@@ -364,4 +245,76 @@
    a line's height, so the caret has somewhere to sit. */
 .markdown-visual-block :is(p, li):empty {
   min-height: 1.5em;
+}
+
+/* ---------- Paragraph Type… and Link… (src/ui/markdown-popovers.ts) ----------
+   Small popovers under the toolbar button (design system D-53). */
+
+.markdown-kind-popover [role='menu'] {
+  display: flex;
+  flex-direction: column;
+  min-width: 12em;
+}
+
+.markdown-kind-option {
+  display: flex;
+  align-items: center;
+  min-height: var(--field-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--fg-default);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.markdown-kind-option:hover,
+.markdown-kind-option:focus-visible {
+  background: var(--bg-hover);
+}
+
+.markdown-kind-option[aria-checked='true'] {
+  background: var(--accent-subtle);
+  font-weight: var(--weight-heading);
+}
+
+/* Each kind looks a little like what it makes. */
+.markdown-kind-h1 {
+  font-size: 1.3em;
+  font-weight: var(--weight-heading);
+}
+
+.markdown-kind-h2 {
+  font-size: 1.15em;
+  font-weight: var(--weight-heading);
+}
+
+.markdown-kind-h3 {
+  font-weight: var(--weight-heading);
+}
+
+.markdown-kind-code {
+  font-family: var(--font-code);
+}
+
+.markdown-link-popover {
+  width: min(24em, calc(100vw - 16px));
+}
+
+.markdown-link-address {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.markdown-link-status {
+  margin: 0;
+  color: var(--danger-text);
+}
+
+.markdown-link-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }

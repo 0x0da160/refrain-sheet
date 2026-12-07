@@ -1,27 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
  * The formatted editor's blocks as Markdown (`markdown-visual.ts`): reading a
- * block back from its element on the page, the block kinds the block-type menu
- * turns a block into, and converting a block from one kind to another. These
+ * block back from its element on the page, which kind a block is (for
+ * Paragraph Type…), and converting a block from one kind to another. These
  * only read and build Markdown blocks; the editor writes them into the source.
  */
 import { isSafeMarkdownUrl, type MarkdownBlock, type MarkdownInline } from '../core/markdown';
 import { blockToMarkdown } from '../core/markdown-serialize';
+import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import { INLINE_TAGS } from './markdown-visual-marks';
-
-/** The block kinds the block-type menu can turn a block into. */
-export type MarkdownBlockKind = 'paragraph' | 'h1' | 'h2' | 'h3' | 'bullets' | 'numbers' | 'quote' | 'code';
-
-export const MARKDOWN_BLOCK_KINDS: readonly MarkdownBlockKind[] = [
-  'paragraph',
-  'h1',
-  'h2',
-  'h3',
-  'bullets',
-  'numbers',
-  'quote',
-  'code',
-];
 
 /** The heading level of each heading tag the page shows. */
 export const HEADING_LEVEL: Record<string, 1 | 2 | 3 | 4 | 5 | 6> = {
@@ -208,7 +195,7 @@ export function convertBlock(block: MarkdownBlock, kind: MarkdownBlockKind): Mar
   }
 }
 
-/** Which block-type menu entry a block is, or null for one the menu cannot show (table, rule, deep heading). */
+/** Which Paragraph Type… entry a block is, or null for one it cannot show (table, rule, deep heading). */
 export function blockKind(block: MarkdownBlock): MarkdownBlockKind | null {
   switch (block.type) {
     case 'paragraph':

@@ -3,9 +3,10 @@
 /**
  * The docked Markdown worksheet view (`MarkdownSheetView`, #486, #502): the
  * source textarea filling its pane (not a cramped default-sized box), and
- * the preview toggle, which opens/closes the preview's dockable
- * `panelElement` side panel. A sheet opens formatted (見たまま); Find shows its
- * Markdown text while it is open and gives the formatted view back on close.
+ * the preview's dockable `panelElement` side panel. A sheet opens formatted
+ * (見たまま); Find shows its Markdown text while it is open and gives the
+ * formatted view back on close. Its tools are commands (Format > Markdown,
+ * the toolbar), run here the way the menus and the toolbar run them.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
@@ -15,6 +16,8 @@ import type { Worksheet } from '../../src/core/workbook/worksheet';
 import type { Grid } from '../../src/ui/grid';
 import { FindBar } from '../../src/ui/find-bar';
 import { MarkdownSheetView } from '../../src/ui/markdown-sheet';
+import { getMarkdownTheme } from '../../src/app/markdown-theme';
+import { parseMarkdownRanges } from '../../src/core/markdown';
 
 function stubUi(overrides: Partial<UiPort> = {}): UiPort {
   return {
@@ -75,6 +78,8 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseBorders: vi.fn(async () => null),
     chooseNumberFormat: vi.fn(async () => null),
     chooseFont: vi.fn(async () => null),
+    chooseMarkdownBlockKind: vi.fn(async () => null),
+    chooseMarkdownLink: vi.fn(async () => null),
     chooseRecentFile: vi.fn(async () => null),
     setBusy: vi.fn(),
     ...overrides,
@@ -82,7 +87,7 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
 }
 
 /** An app state with one open workbook tab whose active worksheet is a Markdown worksheet. */
-function setup(): {
+function setup(ui: Partial<UiPort> = {}): {
   view: MarkdownSheetView;
   state: AppState;
   commands: Commands;
@@ -91,23 +96,21 @@ function setup(): {
   notes: Worksheet;
 } {
   const state = new AppState();
-  const commands = new Commands(state, stubUi(), document);
+  const commands = new Commands(state, stubUi(ui), document);
   const workbook = RsfDocument.empty('book.rsf', 8, 4, 'Sheet1');
   const notes = workbook.createMarkdownWorksheet('Notes');
   workbook.insertSheetAt(1, notes);
   workbook.setActiveSheetId(notes.id);
   const tab = state.addTab('book.rsf', workbook, null);
   const view = new MarkdownSheetView(state, commands);
+  commands.markdownEditor = view;
   view.refresh();
   return { view, state, commands, tab, workbook, notes };
 }
 
-/** The Markdown and formatted (見たまま) mode buttons, in that order. */
-function modeButtons(view: MarkdownSheetView): [HTMLButtonElement, HTMLButtonElement] {
-  const [markdown, formatted] = Array.from(
-    view.element.querySelectorAll<HTMLButtonElement>('.markdown-mode-button'),
-  );
-  return [markdown, formatted];
+/** Which view the sheet shows: its formatted document or its Markdown text. */
+function shown(view: MarkdownSheetView): 'formatted' | 'source' {
+  return view.formatted() ? 'formatted' : 'source';
 }
 
 /** The find panel over `view`, built the way the shell builds it. */
@@ -124,26 +127,23 @@ afterEach(() => {
 });
 
 describe('MarkdownSheetView', () => {
-  it('applies the chosen display theme to the preview and the Formatted editor, and remembers it', () => {
+  it('applies the chosen display theme to the preview and the Formatted editor, and remembers it', async () => {
     localStorage.clear();
-    const { view, state } = setup();
-    const select = view.element.querySelector('.markdown-theme-select') as HTMLSelectElement;
+    const { view, state, commands } = setup();
     const preview = view.panelElement.querySelector('.markdown-editor-preview') as HTMLElement;
     const visual = view.element.querySelector('.markdown-visual') as HTMLElement;
-    expect(select.value).toBe('standard');
+    expect(getMarkdownTheme()).toBe('standard');
     expect(preview.dataset.mdTheme).toBeUndefined();
 
-    select.value = 'paper';
-    select.dispatchEvent(new Event('change'));
+    await commands.run('markdown.theme.paper');
     expect(preview.dataset.mdTheme).toBe('paper');
     expect(visual.dataset.mdTheme).toBe('paper');
 
     // A new view (another window, a reload) starts with the remembered theme.
     const again = new MarkdownSheetView(state, new Commands(state, stubUi(), document));
-    expect((again.element.querySelector('.markdown-theme-select') as HTMLSelectElement).value).toBe('paper');
+    expect((again.element.querySelector('.markdown-visual') as HTMLElement).dataset.mdTheme).toBe('paper');
 
-    select.value = 'standard';
-    select.dispatchEvent(new Event('change'));
+    await commands.run('markdown.theme.standard');
     expect(preview.dataset.mdTheme).toBeUndefined();
     expect(localStorage.length).toBe(0);
   });
@@ -168,12 +168,16 @@ describe('MarkdownSheetView', () => {
 
   it('opens formatted (見たまま) by default, with the Markdown text and the preview panel hidden', () => {
     const { view } = setup();
-    const [markdownButton, formattedButton] = modeButtons(view);
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('false');
+    expect(shown(view)).toBe('formatted');
     const sourcePane = view.element.querySelector('.markdown-editor-source')!.parentElement as HTMLElement;
     expect(sourcePane.hidden).toBe(true);
     expect(view.panelElement.hidden).toBe(true);
+  });
+
+  it('has no tool row of its own: its tools are on the app toolbar', () => {
+    const { view } = setup();
+    expect(view.element.querySelector('.markdown-editor-toolbar, select')).toBeNull();
+    expect(view.element.firstElementChild!.classList.contains('markdown-editor-panes')).toBe(true);
   });
 
   it('opens the preview panel once the sheet shows its Markdown text', () => {
@@ -182,33 +186,35 @@ describe('MarkdownSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
-  it('never closes the preview from the toolbar button: it is disabled while open and reopens after ×', () => {
-    const { view } = setup();
-    view.setMode('source');
-    const toggle = view.element.querySelector('.markdown-preview-toggle') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
+  it('opens and closes the preview from Format > Markdown > Preview, beside the Markdown text only', async () => {
+    const { view, commands } = setup();
+    expect(commands.isEnabled('markdown.preview')).toBe(false);
+    expect(commands.disabledReason('markdown.preview')).toMatch(/Markdown Text/);
 
-    toggle.click();
+    await commands.run('markdown.source');
     expect(view.panelElement.hidden).toBe(false);
+    expect(view.previewShown()).toBe(true);
 
-    (view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement).click();
+    await commands.run('markdown.preview');
     expect(view.panelElement.hidden).toBe(true);
-    expect(toggle.disabled).toBe(false);
+    expect(view.previewShown()).toBe(false);
 
-    toggle.click();
+    await commands.run('markdown.preview');
     expect(view.panelElement.hidden).toBe(false);
-    expect(toggle.disabled).toBe(true);
   });
 
   it('closes the preview panel when its own close button is clicked', () => {
     const { view } = setup();
+    const changed = vi.fn();
+    view.onToolsChange = changed;
     view.setMode('source');
     const closeBtn = view.panelElement.querySelector('.side-panel-close-btn') as HTMLButtonElement;
 
     closeBtn.click();
     expect(view.panelElement.hidden).toBe(true);
-    const toggle = view.element.querySelector('.markdown-preview-toggle') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(false);
+    expect(view.previewShown()).toBe(false);
+    // The toolbar's Preview button is told, so it no longer shows pressed.
+    expect(changed).toHaveBeenCalled();
   });
 
   it('renders the preview as rich Markdown (e.g. a table), reflecting the source', () => {
@@ -293,8 +299,7 @@ describe('MarkdownSheetView', () => {
     const { view, state, commands, tab, workbook, notes } = setup();
     await commands.commitCellEdit(tab, 0, 0, '# Plan\n\nDraft');
     view.refresh();
-    const [markdownButton, formattedButton] = modeButtons(view);
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('formatted');
     const visual = view.element.querySelector('.markdown-visual')!;
     expect(visual.querySelector('h1')!.textContent).toBe('Plan');
 
@@ -309,8 +314,8 @@ describe('MarkdownSheetView', () => {
     view.refresh();
     expect(visual.querySelector('p')!.textContent).toBe('Draft');
 
-    markdownButton.click();
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('true');
+    await commands.run('markdown.source');
+    expect(shown(view)).toBe('source');
     expect((view.element.querySelector('.markdown-editor-source') as HTMLTextAreaElement).value).toBe(
       '# Plan\n\nDraft',
     );
@@ -323,19 +328,17 @@ describe('MarkdownSheetView', () => {
     view.refresh();
     vi.useFakeTimers();
     const findBar = findPanel(view, state, commands);
-    const [markdownButton, formattedButton] = modeButtons(view);
 
     findBar.open(false);
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('source');
     const sourcePane = view.element.querySelector('.markdown-editor-source')!.parentElement as HTMLElement;
     expect(sourcePane.hidden).toBe(false);
     // No preview opens beside Find: in the shared dock it would collapse the find panel.
     expect(view.panelElement.hidden).toBe(true);
-    expect((view.element.querySelector('.markdown-preview-toggle') as HTMLButtonElement).hidden).toBe(true);
     expect(findBar.element.classList.contains('collapsed')).toBe(false);
 
     findBar.close();
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('formatted');
     expect(sourcePane.hidden).toBe(true);
   });
 
@@ -345,11 +348,10 @@ describe('MarkdownSheetView', () => {
     view.refresh();
     vi.useFakeTimers();
     const findBar = findPanel(view, state, commands);
-    const [markdownButton, formattedButton] = modeButtons(view);
     findBar.open(false);
     // The user takes the formatted view back while Find is open...
-    formattedButton.click();
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
+    await commands.run('markdown.formatted');
+    expect(shown(view)).toBe('formatted');
 
     // ...and Next shows the text again, because the occurrence is in it.
     const findInput = findBar.element.querySelector<HTMLInputElement>('input[type="text"]')!;
@@ -357,10 +359,10 @@ describe('MarkdownSheetView', () => {
     findInput.dispatchEvent(new Event('input'));
     vi.advanceTimersByTime(200);
     findBar.next(1);
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('source');
 
     findBar.close();
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('formatted');
   });
 
   it('keeps the Markdown text after Find closes when the user picks it while Find shows it', async () => {
@@ -369,12 +371,11 @@ describe('MarkdownSheetView', () => {
     view.refresh();
     vi.useFakeTimers();
     const findBar = findPanel(view, state, commands);
-    const [markdownButton] = modeButtons(view);
     findBar.open(false);
 
-    markdownButton.click();
+    await commands.run('markdown.source');
     findBar.close();
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('source');
     expect(view.panelElement.hidden).toBe(false);
   });
 
@@ -384,12 +385,158 @@ describe('MarkdownSheetView', () => {
     view.refresh();
     vi.useFakeTimers();
     const findBar = findPanel(view, state, commands);
-    const [markdownButton, formattedButton] = modeButtons(view);
     findBar.open(false);
-    expect(markdownButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('source');
 
-    formattedButton.click();
+    await commands.run('markdown.formatted');
     findBar.close();
-    expect(formattedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(shown(view)).toBe('formatted');
+  });
+});
+
+/** A formatted Markdown sheet showing `text`, on the page, with the caret's block known. */
+async function formattedSheet(text: string, ui: Partial<UiPort> = {}): Promise<ReturnType<typeof setup>> {
+  const sheet = setup(ui);
+  await sheet.commands.commitCellEdit(sheet.tab, 0, 0, text);
+  sheet.view.refresh();
+  document.body.append(sheet.view.element);
+  return sheet;
+}
+
+/** Put the caret in `block`, or select `from`…`to` of its first text. */
+function selectIn(block: HTMLElement, from = 0, to = from): void {
+  block.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const text = walker.nextNode() ?? block;
+  const range = document.createRange();
+  range.setStart(text, from);
+  range.setEnd(text, to);
+  document.getSelection()!.removeAllRanges();
+  document.getSelection()!.addRange(range);
+}
+
+describe('Markdown tools as commands (Format > Markdown, Insert, the toolbar)', () => {
+  it('makes the selected text bold with Format > Bold, the same command as on a spreadsheet', async () => {
+    const { view, commands, tab, workbook, notes } = await formattedSheet('# Plan\n\nDraft words');
+    selectIn(view.element.querySelector('.markdown-visual p')!, 0, 5);
+    expect(commands.isFormatActive(tab, 'bold')).toBe(false);
+
+    await commands.run('format.bold');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('# Plan\n\n**Draft** words');
+    expect(commands.isFormatActive(tab, 'bold')).toBe(true);
+  });
+
+  it('changes the kind of the paragraph with the caret from Paragraph Type…', async () => {
+    const chooseMarkdownBlockKind = vi.fn(async () => 'h2' as const);
+    const { view, commands, workbook, notes } = await formattedSheet('# Plan\n\nDraft', {
+      chooseMarkdownBlockKind,
+    });
+    selectIn(view.element.querySelector('.markdown-visual p')!);
+    expect(view.blockKind()).toBe('paragraph');
+
+    await commands.run('markdown.blockKind');
+    view.flushCommit();
+    expect(chooseMarkdownBlockKind).toHaveBeenCalledWith('paragraph');
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('# Plan\n\n## Draft');
+  });
+
+  it('turns a paragraph into a bulleted list and back', async () => {
+    const { view, commands, workbook, notes } = await formattedSheet('Draft');
+    selectIn(view.element.querySelector('.markdown-visual p')!);
+
+    await commands.run('markdown.bulletList');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('- Draft');
+
+    await commands.run('markdown.bulletList');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('Draft');
+  });
+
+  it('links the selected text to the address chosen, and takes the link off again', async () => {
+    const chooseMarkdownLink = vi.fn(async (current: string) =>
+      current === '' ? 'https://example.com' : '',
+    );
+    const { view, commands, workbook, notes } = await formattedSheet('Draft words', { chooseMarkdownLink });
+    selectIn(view.element.querySelector('.markdown-visual p')!, 0, 5);
+
+    await commands.run('markdown.link');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('[Draft](https://example.com) words');
+
+    selectIn(view.element.querySelector('.markdown-visual a')!, 1, 1);
+    await commands.run('markdown.link');
+    view.flushCommit();
+    expect(chooseMarkdownLink).toHaveBeenLastCalledWith('https://example.com');
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('Draft words');
+  });
+
+  it('puts a new table after the paragraph with the caret', async () => {
+    const { view, commands, workbook, notes } = await formattedSheet('# Plan\n\nDraft');
+    selectIn(view.element.querySelector('.markdown-visual h1')!);
+
+    await commands.run('markdown.table');
+    view.flushCommit();
+    const text = workbook.sheetById(notes.id)!.markdownText;
+    expect(text).toBe('# Plan\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\nDraft');
+    expect(parseMarkdownRanges(text).map(({ block }) => block.type)).toEqual([
+      'heading',
+      'table',
+      'paragraph',
+    ]);
+    // Its header cells show what they are for until typed in.
+    const headers = [...view.element.querySelectorAll<HTMLElement>('.markdown-visual th')];
+    expect(headers.map((th) => th.dataset.placeholder)).toEqual(['Column 1', 'Column 2', 'Column 3']);
+  });
+
+  it('puts a link made inside bold text outside the bold, as Markdown keeps it', async () => {
+    const chooseMarkdownLink = vi.fn(async () => 'https://example.com');
+    const { view, commands, workbook, notes } = await formattedSheet('Hello **world**', {
+      chooseMarkdownLink,
+    });
+    selectIn(view.element.querySelector('.markdown-visual strong')!, 0, 5);
+
+    await commands.run('markdown.link');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toBe('Hello [world](https://example.com)');
+  });
+
+  it('puts a table after text just typed at the end, with room for more text after it', async () => {
+    const { view, commands, workbook, notes } = await formattedSheet('');
+    const last = view.element.querySelector<HTMLElement>('.markdown-visual p')!;
+    selectIn(last);
+    last.textContent = 'Draft';
+    last.dispatchEvent(new Event('input', { bubbles: true }));
+
+    await commands.run('markdown.table');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toMatch(/^Draft\n\n\| {2}\| {2}\| {2}\|\n/);
+    const blocks = [...view.element.querySelectorAll('.markdown-visual-block')].map((b) => b.tagName);
+    expect(blocks).toEqual(['P', 'TABLE', 'P']);
+  });
+
+  it('says why the editing tools are off: in the Markdown text, and on a locked sheet', async () => {
+    const { view, state, commands, tab, notes } = await formattedSheet('Draft');
+    selectIn(view.element.querySelector('.markdown-visual p')!);
+    expect(commands.isEnabled('markdown.link')).toBe(true);
+
+    await commands.run('markdown.source');
+    expect(commands.isEnabled('format.bold')).toBe(false);
+    expect(commands.disabledReason('format.bold')).toMatch(/formatted view/);
+
+    await commands.run('markdown.formatted');
+    state.setSheetLocked(tab, notes.id, true);
+    expect(commands.isEnabled('markdown.table')).toBe(false);
+    expect(commands.disabledReason('markdown.table')).toMatch(/protected or locked/);
+  });
+
+  it('offers none of them on a spreadsheet, saying they are for Markdown', () => {
+    const { commands, workbook, state } = setup();
+    workbook.setActiveSheetId(workbook.sheets[0]!.id);
+    state.emit('sheets');
+    expect(commands.isEnabled('markdown.link')).toBe(false);
+    expect(commands.disabledReason('markdown.link')).toMatch(/Markdown documents/);
+    expect(commands.isEnabled('format.bold')).toBe(true);
   });
 });

@@ -221,6 +221,33 @@ export const STATES = [
     act: command('view.density.compact'),
   },
   { id: 'markdown', group: 'documents', title: 'New Markdown document', doc: 'markdown' },
+  {
+    id: 'markdown-source',
+    group: 'documents',
+    title: 'Markdown text with its preview',
+    doc: 'markdown',
+    act: (app) => app.click('.app-toolbar [data-command="markdown.source"]', 'Markdown Text'),
+  },
+  {
+    id: 'markdown-block-kind',
+    group: 'dialogs',
+    title: 'Markdown: Paragraph Type… under its button',
+    doc: 'markdown',
+    act: async (app) => {
+      await app.click('.markdown-visual h2', 'a heading');
+      await app.click('.app-toolbar [data-command="markdown.blockKind"]', 'Paragraph Type');
+    },
+  },
+  {
+    id: 'markdown-link',
+    group: 'dialogs',
+    title: 'Markdown: Link… under its button',
+    doc: 'markdown',
+    act: async (app) => {
+      await app.click('.markdown-visual h2', 'a heading');
+      await app.click('.app-toolbar [data-command="markdown.link"]', 'Link');
+    },
+  },
   { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json' },
   { id: 'yaml', group: 'documents', title: 'New YAML document', doc: 'yaml' },
   { id: 'text', group: 'documents', title: 'New text document', doc: 'text' },

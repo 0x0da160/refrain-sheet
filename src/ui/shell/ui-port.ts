@@ -12,6 +12,7 @@ import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
 import type { LoadingOverlay } from '../loading-overlay';
 import { showAiAssistantPanel } from '../ai-panel';
+import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
 
 /**
  * `true` only in the offline production build (vite.config.ts). The AI
@@ -104,6 +105,8 @@ export function createUiPort({ dialogs, toasts, loadingOverlay, findBar, grid }:
       dialogs.chooseBorders(current, currentLineStyle, currentWidth, onApply),
     chooseNumberFormat: (current, onApply) => dialogs.chooseNumberFormat(current, onApply),
     chooseFont: (current, onApply) => dialogs.chooseFont(current, onApply),
+    chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
+    chooseMarkdownLink: (current) => chooseMarkdownLink(current),
     setBusy: (label, progress) => {
       // An operation is starting: a context menu built against the pre-operation
       // state must not survive into it.

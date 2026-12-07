@@ -58,9 +58,10 @@ text) is covered by
 this file only describes what a worksheet kind means to the person editing
 it.
 
-A `markdown` worksheet opens **formatted** (見たまま; the Markdown /
-Formatted switch on its toolbar; `src/ui/markdown-visual.ts`), and the
-switch's Markdown side shows its text with the preview panel. The mode the
+A `markdown` worksheet opens **formatted** (見たまま; the Formatted /
+Markdown Text buttons on the app toolbar and in Format > Markdown;
+`src/ui/markdown-visual.ts`), and Markdown Text shows its text with the
+preview panel (Format > Markdown > Preview opens and closes it). The mode the
 user picks holds for every Markdown worksheet until the page is reloaded; it
 is not stored in the file. Find works in the text, so while the find panel is
 open a formatted worksheet shows its Markdown (without the preview, which
@@ -68,7 +69,9 @@ would collapse the find panel in the shared dock) and goes back to formatted
 when the panel closes, unless the user picked a mode meanwhile. In the
 formatted view the document is shown rendered and each top-level block
 (heading, paragraph, list, quote, code block, table cells) is edited in
-place, with a block-type menu and Bold / Italic / Code buttons. What is
+place, with Paragraph Type…, Bold, Italic, Bulleted List, Code, Link… and
+Table as commands on the app toolbar and in the menus (see
+[`../ui/view-formatting-and-panels.md`](../ui/view-formatting-and-panels.md)). What is
 stored is still the Markdown text in A1: an edit rewrites only the source
 lines of the block it touched (`parseMarkdownRanges` gives each block's
 lines, `blockToMarkdown` in

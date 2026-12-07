@@ -7,6 +7,7 @@
  * from `commands.ts` for existing importers.
  */
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
+import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../core/workbook/cell-style';
 import type { BorderPreset } from '../core/workbook/border-presets';
 import type { CsvExportOptions } from '../core/interchange/csv-export';
@@ -614,6 +615,13 @@ export interface FormatDialogsPort {
     current: FontDialogResult,
     onApply?: ApplyHandler<FontDialogResult>,
   ): Promise<FontDialogResult | null>;
+  /** Format > Markdown > Paragraph Type…: a small list under the button, `current` marked. Null: closed. */
+  chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
+  /**
+   * Insert > Link…: the address for the selected text, `current` filled in
+   * when it is a link already. An empty string takes the link off; null: closed.
+   */
+  chooseMarkdownLink(current: string): Promise<string | null>;
 }
 
 /** One place a worksheet or folder can go, in the Move to Folder dialog. */

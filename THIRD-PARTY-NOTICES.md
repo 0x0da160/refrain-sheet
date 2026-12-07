@@ -85,7 +85,7 @@ SOFTWARE.
 
 ## lucide
 
-- Version: 1.81.0
+- Version: 1.87.0
 - Author: Lucide Contributors
 - Source: https://github.com/lucide-icons/lucide
 - Purpose: UI icons (menu toggle, close/add buttons, checkmarks, file actions,
@@ -141,7 +141,7 @@ THIS SOFTWARE.
 
 ## @wllama/wllama
 
-- Version: 3.13.0
+- Version: 4.0.0
 - Author: Xuan Son NGUYEN
 - Source: https://github.com/ngxson/wllama
 - Purpose: the AI assistant's in-browser inference runtime (a WebAssembly

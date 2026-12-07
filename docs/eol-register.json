@@ -96,9 +96,9 @@
       "support": "Runtime dependency of the hosted build's AI assistant (the WebGPU engine); actively maintained, monthly 0.2.x releases. Pinned to 0.2.84: the default model's compiled library needs that runtime (src/app/ai/webllm-runtime.ts).",
       "plan": null
     },
-    "npm:@wllama/wllama@3": {
+    "npm:@wllama/wllama@4": {
       "eol": null,
-      "support": "Runtime dependency of the hosted build's AI assistant; actively maintained, frequent releases that track llama.cpp.",
+      "support": "Runtime dependency of the hosted build's AI assistant; actively maintained, frequent releases that track llama.cpp. 4.0.0 (2026-11-22) embeds the worker JS in the wasm file.",
       "plan": null
     },
     "npm:@wllama/wllama-compat@3": {

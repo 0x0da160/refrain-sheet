@@ -136,7 +136,9 @@ than one submenu and hold at most 12 items each (design system D-54;
 `tests/ui/menu-reorg.test.ts` checks both, and the D-58 rule that a group
 between separators has icons on all its items or on none). The app's own
 settings (language, theme, density, editing tips, fitting columns on open)
-are in File > Settings…, not in the menus.
+are in File > Settings…, not in the menus. The action search after the
+menu names (Alt+/) indexes the same menu model; see
+[menus-and-action-search.md](../ui/menus-and-action-search.md).
 
 ## The WASM boundary
 

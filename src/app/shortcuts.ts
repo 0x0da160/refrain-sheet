@@ -116,7 +116,18 @@ export function resolveShortcut(event: ShortcutKey, ctx: ShortcutContext): Comma
   ) {
     return 'view.wrap';
   }
-  // Apart from Alt+Z above, Alt is never part of an application accelerator,
+  // Alt+/ (Option+/ on a Mac) opens the action search beside the menu bar
+  // (design system D-54), wherever focus is. Matched on the physical key for
+  // the same reason as Alt+Z; Ctrl+K and Ctrl+Shift+P stay the browser's.
+  if (
+    event.altKey &&
+    !mod &&
+    !event.shiftKey &&
+    (event.code === 'Slash' || (event.code === undefined && event.key === '/'))
+  ) {
+    return 'app.findAction';
+  }
+  // Apart from Alt+Z and Alt+/ above, Alt is never part of an application accelerator,
   // so AltGr and OS combinations are left alone.
   if (mod && !event.altKey) {
     return resolveModified(event, ctx);
@@ -389,6 +400,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl+Wheel'], descKey: 'shortcut.zoomWheel' },
       { keys: ['Alt+Z'], descKey: 'shortcut.wrap' },
       { keys: ['Ctrl+/'], descKey: 'shortcut.list' },
+      { keys: ['Alt+/'], descKey: 'shortcut.findAction' },
     ],
   },
 ];
@@ -408,6 +420,7 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   'Alt+Enter': 'Option+Enter',
   'Alt+Down': 'Option+Down',
   'Alt+Z': 'Option+Z',
+  'Alt+/': 'Option+/',
 };
 
 /** True on macOS (and iPadOS with a hardware keyboard), where Cmd replaces Ctrl. */

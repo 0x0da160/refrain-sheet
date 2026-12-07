@@ -198,6 +198,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'view.sheetFont.yuGothicUi',
   'view.proportionalFont',
   'app.settings',
+  'app.findAction',
   'help.formula',
   'help.shortcuts',
   'markdown.formatted',

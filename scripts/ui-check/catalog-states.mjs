@@ -295,6 +295,38 @@ export const STATES = [
   menuState('menu.data', 'menu-data', 'Data menu'),
   menuState('menu.sheet', 'menu-sheet', 'Sheet menu'),
   menuState('menu.help', 'menu-help', 'Help menu'),
+  // The action search after the menu names (Alt+/; Help > Search Actions… on the phone).
+  {
+    id: 'action-search',
+    group: 'menus',
+    title: 'Action search: matches for "sort"',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('app.findAction');
+      await app.type('sort');
+    },
+  },
+  {
+    id: 'action-search-disabled',
+    group: 'menus',
+    title: 'Action search: a greyed match says why',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('app.findAction');
+      await app.type('bold');
+    },
+  },
+  {
+    id: 'action-search-recent',
+    group: 'menus',
+    title: 'Action search: recently used, with the field empty',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('view.wrap');
+      await app.command('edit.selectAll');
+      await app.command('app.findAction');
+    },
+  },
 
   // Submenus.
   ...[

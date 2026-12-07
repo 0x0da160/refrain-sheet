@@ -96,12 +96,11 @@ export function createSurfaces(
   );
   wireCommandActions(state, commands, grid, clipboard, toasts);
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
-  rememberTextEditors(document, [
-    markdownSheetView.element,
-    jsonSheetView.element,
-    yamlSheetView.element,
-    textSheetView.element,
-  ]);
+  const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
+  rememberTextEditors(
+    document,
+    sourceSheetViews.map((view) => view.element),
+  );
   // The cell comments list: a dockable side panel like Filter/Sort/Format —
   // see src/ui/comments-panel.ts.
   const commentsPanel = new CommentsPanel(state, grid);
@@ -120,12 +119,12 @@ export function createSurfaces(
     openValidationCheck: () => validationCheckPanel.open(),
     openObjects: () => objectsPanel.open(),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
+    openActionSearch: () => menuBar.openSearch(),
   };
   const tabBar = new TabBar(state, commands);
   // The worksheet strip of the active RSF workbook, rendered below the grid —
   // a separate surface from the document tab strip above it.
   const sheetBar = new SheetBar(state, commands);
-  const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const findBar = new FindBar(state, commands, grid, sourceSheetViews);
   const welcome = new WelcomeScreen(commands);
   const formulaBar = createFormulaBar(state, commands, grid);

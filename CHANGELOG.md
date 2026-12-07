@@ -54,6 +54,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- A Search Actions field after the menu names finds any command by its name, in English or Japanese, or by another word for it, such as "dark mode" for Settings or "ソート" for Sort. Each result shows where the command is in the menus and its shortcut; one that cannot be used now is greyed with the reason. Alt+/ (Option+/ on a Mac) or Help > Search Actions… puts the cursor in it, Enter runs the highlighted command, and while the field is empty it lists the five commands you used most recently. On a phone it is in the menu row the menu button opens.
 - In a Markdown sheet's formatted view, Insert > Link… links the selected text to an address you type, or changes or removes the link the cursor is in, and Insert > Table adds a table of three columns after the paragraph with the cursor. Paragraph Type opens a short list under its button.
 - A Markdown sheet recognizes a YAML frontmatter block at the top of the document (a `---` line, the YAML, and a closing `---` line). The preview and the formatted editor show it as a collapsed Frontmatter block above the text, and the file keeps its YAML exactly as written. Printing shows it expanded. Before, its `---` lines showed as horizontal rules and its YAML as paragraph text.
 

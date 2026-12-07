@@ -1,0 +1,83 @@
+---
+type: ui-concept
+title: Menus and the action search
+description: How the eight menus are grouped and held to their limits, and how the action search (Alt+/) finds a command by name in either language or by another word for it, shows its place and shortcut, explains a greyed one, and lists recent actions.
+sources:
+  - resource: ../../src/ui/menu-bar/menus.ts
+  - resource: ../../src/ui/menu-bar/action-index.ts
+  - resource: ../../src/ui/menu-bar/action-search.ts
+  - resource: ../../src/app/recent-actions.ts
+  - resource: ../../design-system/v2/docs/decisions.md
+status: stable
+generated:
+  by: claude-code/claude-opus-5-5
+  at: 2026-12-07T15:00:00Z
+---
+
+# Menus and the action search
+
+## The eight menus
+
+The menu bar has eight menus, grouped by what a command acts on: File (the
+whole file), Edit (the contents of the selection), View (only how things
+look now), Insert (something new), Format, Data (sort, filter, rules,
+pivot, SQL, compare), Sheet, and Help. Design system D-54 sets the limits
+and `tests/ui/menu-reorg.test.ts` holds the menus to them: at most 12 items
+in a menu (separators and headings not counted), and no submenu inside a
+submenu. The same test holds them to the D-58 icon rule: a group between
+separators has an icon on every item or on none, and none where an item has
+a check mark. The menu model is in `src/ui/menu-bar/menus.ts`; placement on
+screen is the shared popup helper (see
+[system-overview.md](../architecture/system-overview.md)).
+
+## The action search
+
+A field after the menu names, always shown on a desktop, finds a command by
+name, for a person who knows what they want but not where it lives. It is
+`src/ui/menu-bar/action-search.ts` (`ActionSearch`), owned by `MenuBar` and
+kept outside the `menubar` role: the field is a `combobox` whose results are
+a `listbox` in `document.body`, so the arrow keys move a highlight
+(`aria-activedescendant`) while the keyboard stays in the field.
+
+- **Opening it.** Alt+/ (Option+/ on a Mac, `app.findAction` in
+  `src/app/shortcuts.ts`) puts the keyboard in it from anywhere, and so does
+  Help > Search Actions…. Ctrl+K and Ctrl+Shift+P stay the browser's. Escape
+  closes the list and gives the keyboard back to where it was; Enter runs the
+  highlighted command and does the same.
+- **What it holds.** `actionEntries` in `src/ui/menu-bar/action-index.ts`
+  walks the same menu model the menu bar draws, once per command, and adds
+  the commands that are only on a right-click menu (arranging and deleting
+  a shape, moving a file tab) when the edition has them. Each entry carries
+  its place as menu labels ("Format > Numbers"), its shortcut, its icon,
+  and its check state.
+- **How it matches.** Text is folded before comparing (`foldForSearch`):
+  NFKC width folding, lower case, katakana to hiragana, and punctuation and
+  the ellipsis to spaces. Every word typed must match one of the entry's
+  fields: the label in the current language, the label in the other
+  language, the aliases in either language (`actionSearch.alias.<command>`
+  in the locale files, comma-separated: other words a person would type,
+  such as "dark mode" for Settings or "ソート" for Sort), and the place. Each word scores its best
+  field: the label in the current language before the other language's,
+  then an alias, then the place; and within a field, a match at its start
+  before one at the start of a word, before one inside a word. A label that
+  starts with the whole query comes first; ties keep menu order. At most 20
+  results are shown.
+- **What a result shows.** The name, its place, and its shortcut. A command
+  that cannot run now is greyed (`aria-disabled`) with the reason from
+  `Commands.disabledReason` written out in full under the name, since a phone
+  shows no tooltip and the reason usually says where to go instead. Enter
+  and a click do nothing on it.
+- **Recent actions.** While the field is empty the list shows the five
+  actions run most recently from the search or the menus, newest first
+  (`src/app/recent-actions.ts`, kept in local storage on this device only,
+  like the other preferences). Opening the search itself is not counted.
+- **Placement.** The list opens below the field, or above it when there is
+  more room there, and is capped to that room so it never covers the field.
+- **On a phone.** The field is hidden until the menu button opens the menu
+  row, where it sits above the menu names; Help > Search Actions… opens the
+  row and puts the keyboard in it. The bottom action bar of design system
+  D-56 will take this over.
+
+Adding a menu command needs nothing more for the search to find it; an alias
+is worth adding only when people would look for it under a word its label
+does not contain. Both locale files must keep the same keys.

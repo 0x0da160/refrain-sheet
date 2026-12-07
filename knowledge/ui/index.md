@@ -22,6 +22,10 @@ it.
   clipboard formats, pattern-repeat paste tiling, Insert Copied
   Cells/Rows/Columns, the fill handle and numeric-series AutoFill, moving a
   selected range, and Flash Fill's safe-transformation/preview/refusal model.
+- [Menus and the action search](menus-and-action-search.md) — the eight
+  menus and their limits, and the Alt+/ search that finds a command by name
+  in either language, shows its place, explains a greyed one, and lists
+  recent actions.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual

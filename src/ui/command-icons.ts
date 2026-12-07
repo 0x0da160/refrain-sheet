@@ -103,6 +103,7 @@ import {
   FileCheck,
   ListIndentIncrease,
   Import,
+  TextSearch,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -252,6 +253,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'insert.objectList': Shapes,
   'object.bringToFront': BringToFront,
   'object.sendToBack': SendToBack,
+  'app.findAction': TextSearch,
   'help.formula': FunctionSquare,
   'view.aiAssistant': BotMessageSquare,
   'help.shortcuts': Keyboard,

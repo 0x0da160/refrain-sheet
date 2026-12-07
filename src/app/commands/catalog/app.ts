@@ -135,6 +135,8 @@ function moveTab(move: TabMove): CommandSpec {
 
 export const APP_COMMANDS = {
   'app.settings': { run: settings },
+  // Help > Search Actions… and Alt+/: the field beside the menu bar (D-54).
+  'app.findAction': { run: (ctx) => ctx.commands.panelActions?.openActionSearch() },
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },
   'help.about': { run: (ctx) => ctx.ui.showAbout('about') },

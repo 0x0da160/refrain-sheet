@@ -23,6 +23,7 @@
     "check:dist:minimal": "node scripts/check/dist.mjs --dir dist-minimal",
     "ui:check": "node scripts/ui-check/index.mjs",
     "ui:check:minimal": "node scripts/ui-check/minimal.mjs",
+    "ui:catalog": "node scripts/ui-check/catalog.mjs",
     "capture:landing-screenshots": "node scripts/build/capture-landing-screenshots.mjs",
     "build:ad-banners": "node scripts/build/ad-banners.mjs",
     "preview": "vite preview",

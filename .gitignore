@@ -35,3 +35,6 @@ npm-debug.log*
 
 # Generated benchmark workbooks (npm run bench:million-rows:generate); large, reproducible, never tracked.
 bench/data/
+
+# Screen catalog runs (npm run ui:catalog): screenshots and reports, reproducible, never tracked.
+ui-catalog/

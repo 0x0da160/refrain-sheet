@@ -38,3 +38,6 @@ bench/data/
 
 # Screen catalog runs (npm run ui:catalog): screenshots and reports, reproducible, never tracked.
 ui-catalog/
+
+# Task measurement runs (npm run ui:tasks): reproducible, never tracked.
+ui-tasks/

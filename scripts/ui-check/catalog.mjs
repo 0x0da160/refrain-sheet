@@ -31,13 +31,14 @@
 // mistaken for a clean screen.
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global document, getComputedStyle, innerHeight, innerWidth, MutationObserver, navigator, setTimeout, clearTimeout, NodeFilter, requestAnimationFrame, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
+/* global document, getComputedStyle, innerHeight, innerWidth, MutationObserver, setTimeout, clearTimeout, NodeFilter, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { createDriver, press, settle } from './app-driver.mjs';
 import {
   expandMatrix,
   LOCALES,
@@ -225,140 +226,7 @@ function inspectPage({ keys, foreign }) {
 }
 
 // ---------------------------------------------------------------------------
-// The app driver the states use (see catalog-states.mjs).
-
-/** Where each command was found in the menus, shared by every page of the run. */
-const commandPaths = new Map();
-
-async function settle(page, ms = 150) {
-  await page.evaluate(() =>
-    document.fonts.ready.then(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    ),
-  );
-  await page.waitForTimeout(ms);
-}
-
-/**
- * Clicks like a person; when something covers the target (on the phone a
- * submenu can sit over its neighbours), sends the click to it directly so the
- * catalog still reaches the state. What the screen looks like is then captured as is.
- */
-async function press(locator) {
-  try {
-    await locator.click({ timeout: 2_000 });
-  } catch {
-    await locator.dispatchEvent('click');
-  }
-}
-
-/**
- * Scrolls the target into view and lets the scrolling stop before it is
- * clicked: a menu or popover closes when the page under it scrolls, so a
- * click that scrolls first can open it and close it again.
- */
-async function steady(locator) {
-  await locator.scrollIntoViewIfNeeded();
-  await settle(locator.page());
-}
-
-function createDriver(page, size) {
-  const target = (t) => (typeof t === 'string' ? page.locator(t).first() : t);
-  const menuItem = (id) => page.locator(`.menu-item[data-command="${id}"]`);
-  const submenuItem = (key) => page.locator(`.menu-item[data-submenu="${key}"]`).last();
-  const submenuKeys = () =>
-    page.locator('.menu-item[data-submenu]').evaluateAll((els) => els.map((el) => el.dataset.submenu));
-
-  const app = {
-    page,
-    size,
-    async showMenuRow() {
-      const toggle = page.locator('.menu-bar-toggle');
-      if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await press(toggle);
-      }
-    },
-    async closeMenus() {
-      const open = page.locator('.menu-row [data-menu][aria-expanded="true"]');
-      if ((await open.count()) > 0) await press(open.first());
-    },
-    async openMenu(key) {
-      await app.showMenuRow();
-      const button = page.locator(`.menu-row [data-menu="${key}"]`);
-      if ((await button.getAttribute('aria-expanded')) !== 'true') await press(button);
-    },
-    async openSubmenu(menuKey, ...keys) {
-      await app.openMenu(menuKey);
-      for (const key of keys) await press(submenuItem(key));
-    },
-    /** Finds a command in the menus (at most two submenus deep) and remembers the way. */
-    async locate(id) {
-      const known = commandPaths.get(id);
-      if (known) {
-        await app.closeMenus();
-        await app.openSubmenu(...known);
-        if ((await menuItem(id).count()) > 0) return;
-      }
-      await app.closeMenus();
-      await app.showMenuRow();
-      const menus = await page
-        .locator('.menu-row [data-menu]')
-        .evaluateAll((els) => els.map((el) => el.dataset.menu));
-      for (const key of menus) {
-        await app.openMenu(key);
-        if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key]);
-        const first = await submenuKeys();
-        for (const k1 of first) {
-          await submenuItem(k1).dispatchEvent('click');
-          if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key, k1]);
-          for (const k2 of (await submenuKeys()).filter((k) => !first.includes(k))) {
-            await submenuItem(k2).dispatchEvent('click');
-            if ((await menuItem(id).count()) > 0) return void commandPaths.set(id, [key, k1, k2]);
-          }
-        }
-        await app.closeMenus();
-      }
-      throw new Error(`no menu item runs ${id}`);
-    },
-    async command(id) {
-      await app.locate(id);
-      const item = menuItem(id).last();
-      if (await item.isDisabled()) throw new Error(`the menu item ${id} is disabled here`);
-      await press(item);
-      await settle(page);
-    },
-    cell: (row, col) => page.locator(`.vgrid-rows .vcell[data-row="${row}"][data-col="${col}"]`).first(),
-    async select(r0, c0, r1 = r0, c1 = c0) {
-      await app.cell(r0, c0).click();
-      if (r1 !== r0 || c1 !== c0) await app.cell(r1, c1).click({ modifiers: ['Shift'] });
-    },
-    async click(t) {
-      await steady(target(t));
-      await target(t).click();
-      await settle(page);
-    },
-    async rightClick(t) {
-      await steady(target(t));
-      await target(t).click({ button: 'right' });
-      await settle(page);
-    },
-    async toolbar(id) {
-      const button = page.locator(`.app-toolbar-button[data-command="${id}"]`);
-      if (!(await button.isVisible())) throw new Error(`the toolbar shows no ${id} button here`);
-      await steady(button);
-      await button.click();
-      await settle(page);
-    },
-    press: (keys) => page.keyboard.press(keys),
-    type: (text) => page.keyboard.type(text),
-    async paste(text) {
-      await page.evaluate((t) => navigator.clipboard.writeText(t), text);
-      await page.keyboard.press('Control+V');
-      await settle(page);
-    },
-  };
-  return app;
-}
+// Reaching a state (the driver is ./app-driver.mjs).
 
 /**
  * Runs in the page: resolves once the document has gone 200 ms without a

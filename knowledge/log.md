@@ -424,3 +424,11 @@ filter over a whole million-row sheet with a header row and warn the user; they
 do not refuse the file. Raising `version` would make them refuse the whole
 workbook instead, so `formats/rsf/compatibility.md` records the rule and the
 version stays 1.
+
+## 2026-12-07
+
+**`ui/task-measurements.md` added.** The UI overhaul measures its phases by
+twelve representative tasks; the new concept describes the tasks, the
+counting rules, the keystroke-level model behind the time estimate, and the
+values measured before the overhaul, with a `stale_after` date since they are
+dated numbers. Linked from `ui/index.md`.

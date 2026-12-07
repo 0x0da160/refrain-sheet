@@ -48,6 +48,9 @@ export function chooseDataValidation(
         }
       });
 
+      // What is missing is said only once something was changed: a panel that
+      // just opened is not wrong yet, and Apply already waits for a complete rule.
+      let touched = false;
       const refresh = (): void => {
         const current = kinds.current();
         for (const kind of KINDS) {
@@ -60,15 +63,19 @@ export function chooseDataValidation(
             ? t('dialog.dataValidation.range', { range: input.rangeLabel })
             : t('dialog.dataValidation.columnsRange', { columns });
         const { rule, truncated } = fields.build(current);
-        error.textContent = rule ? '' : t(`dialog.dataValidation.incomplete.${current}`);
+        error.textContent = rule || !touched ? '' : t(`dialog.dataValidation.incomplete.${current}`);
         applyBtn.disabled = rule === null;
         fields.listTruncatedNote.textContent = truncated
           ? t('dialog.dataValidation.listTruncated', { n: MAX_VALIDATION_LIST_VALUES })
           : '';
       };
+      const changed = (): void => {
+        touched = true;
+        refresh();
+      };
       for (const control of [...kinds.radios, ...fields.controls, options.columnsCheck]) {
-        control.addEventListener('input', refresh);
-        control.addEventListener('change', refresh);
+        control.addEventListener('input', changed);
+        control.addEventListener('change', changed);
       }
       refresh();
 

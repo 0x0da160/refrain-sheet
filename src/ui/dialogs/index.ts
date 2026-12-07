@@ -139,7 +139,8 @@ export class Dialogs {
           dialogButton(t('dialog.unsaved.save'), true, true, () => close('save')),
         );
       },
-      'sm',
+      // Three buttons do not fit one row of a small dialog (D-50).
+      'md',
     );
   }
 
@@ -155,7 +156,8 @@ export class Dialogs {
           dialogButton(t('dialog.changedOnDisk.saveAs'), true, false, () => close('saveAs')),
         );
       },
-      'sm',
+      // Three buttons do not fit one row of a small dialog (D-50).
+      'md',
     );
   }
 

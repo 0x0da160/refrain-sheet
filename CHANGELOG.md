@@ -49,6 +49,11 @@ really is internal, rather than inventing an entry to satisfy it.
 - The status bar rounds the average of a selection to two decimal places more than the selected values have, so whole numbers average to 1,241.61 instead of 1,241.6111111111.
 - A new chart is placed to the right of the whole table its data belongs to, so it no longer covers the table's other columns, and its settings open beside the sheet so you can choose its type and look straight away. On a phone it still goes under the table, and the settings stay closed.
 - A new chart or shape is no longer placed on the first row when that row stays at the top while scrolling, where the row hid the object's top edge. It goes on the next row instead.
+- The question before closing a file with unsaved changes, and the one before saving over a file changed elsewhere, open wide enough for their three buttons to sit on one row.
+- The Conditional Formatting and Data Validation panels no longer open with a message about what is missing. It appears once you change something and the rule is still incomplete.
+- A side panel title that is cut short, such as Keyboard Shortcuts, shows in full when you point at it.
+- The SQL query builder's note names the Run Query button by its label.
+- The Number Format panel starts with the currency of the display language: ¥ in Japanese and $ in English, as the currency shortcut already did.
 
 ## [0.9.46] - 2026-11-16
 

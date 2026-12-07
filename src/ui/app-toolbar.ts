@@ -29,7 +29,7 @@ import {
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { DocumentScene, Scene } from '../app/scene';
-import { getToolbarItems, getToolbarShown } from '../app/toolbar-prefs';
+import { getToolbarItems, getToolbarShown, isNamedToolbarItem } from '../app/toolbar-prefs';
 import { ICON_BY_COMMAND } from './command-icons';
 import { el } from './dom';
 import { createIcon } from './icon';
@@ -144,7 +144,7 @@ export class AppToolbar {
         nodes.push(el('span', { className: 'app-toolbar-divider', attrs: { 'aria-hidden': 'true' } }));
       }
       lastMenu = command.menuKey;
-      nodes.push(this.button(command));
+      nodes.push(this.button(command, isNamedToolbarItem(scene, command.id)));
     }
     nodes.push(
       el('span', { className: 'app-toolbar-spacer' }),
@@ -157,7 +157,8 @@ export class AppToolbar {
     dropDetachedTooltip();
   }
 
-  private button(command: ToolbarCommand): HTMLButtonElement {
+  /** One command's button; a `named` one shows its name beside the icon (D-52). */
+  private button(command: ToolbarCommand, named: boolean): HTMLButtonElement {
     const label = toolbarLabel(command.item);
     const shortcut = shortcutLabel(command.item.shortcut);
     const enabled = this.commands.isEnabled(command.id);
@@ -173,6 +174,11 @@ export class AppToolbar {
       button.setAttribute('aria-description', reason);
     }
     button.append(createIcon(command.icon, 'app-toolbar-icon', 16));
+    if (named) {
+      // The menu's "…" (more to choose) is left off the button's own name.
+      button.classList.add('app-toolbar-named');
+      button.append(el('span', { className: 'app-toolbar-name', text: label.replace(/(…|\.\.\.)$/, '') }));
+    }
     // aria-disabled rather than disabled, so the reason stays reachable.
     button.setAttribute('aria-disabled', String(!enabled));
     if (command.item.checked) {

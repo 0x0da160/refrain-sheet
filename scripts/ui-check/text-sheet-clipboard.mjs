@@ -8,13 +8,23 @@
 // jsdom has neither a caret nor the browser's editing commands, so only a
 // real browser can show this. The check selects one word, cuts it with the
 // toolbar, pastes it back at the start, and confirms the rest of the text
-// is still there. Its page needs clipboard access (see index.mjs).
+// is still there. Its page needs clipboard access (see index.mjs). A Markdown
+// sheet's toolbar starts without Cut, Copy and Paste (design system D-52),
+// so the check first arranges it with them, as a person can.
+
+/* global localStorage */
 
 /**
  * @param {import('playwright').Page} page
  * @returns {Promise<string[]>} problems found (empty when the check passes)
  */
 export async function checkTextSheetClipboard(page) {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'refrain-csv-html.toolbarItems.markdown',
+      JSON.stringify(['format.bold', 'edit.cut', 'edit.copy', 'edit.paste']),
+    ),
+  );
   // The welcome screen's second action is "New RSF Spreadsheet".
   await page.locator('.welcome-action').nth(1).click();
   await page.waitForSelector('.sheet-add', { timeout: 10_000 });

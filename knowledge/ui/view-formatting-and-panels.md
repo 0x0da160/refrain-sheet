@@ -178,7 +178,16 @@ it opened and says so, and the toolbar's end names the scene ("This layout
 is only for CSV files") beside its Rearrange button; when the bar runs out
 of room that note wraps out of sight before any button moves. A list stored
 before scenes existed (one key for every document) moves, once, to the
-spreadsheet and CSV scenes, where it was made and used. The scene also
+spreadsheet and CSV scenes, where it was made and used. Each scene starts
+from its own default (`defaultToolbarItems`): Save, Undo and Redo first,
+then only what works there — a CSV file gets Cut/Copy/Paste, Sort, Filter
+and Find but no formatting it cannot keep, a spreadsheet the formatting
+commands and Number Format, plain text Cut/Copy/Paste and Find, and
+Markdown and JSON/YAML only Save/Undo/Redo for now, their own tools staying
+in the view's row below. A few commands per scene (`isNamedToolbarItem`:
+Number Format, Sort and Filter on a spreadsheet; Sort, Filter and Find on a
+CSV file; Find on text) show their name beside the icon wherever they sit,
+without the menu's "…"; at phone width they stay icons. The scene also
 decides the other bands: the formula bar shows only in the spreadsheet and
 CSV scenes, and the worksheet tabs always for a spreadsheet, never for a
 CSV file, and for a Markdown, JSON, YAML or text document only once it has

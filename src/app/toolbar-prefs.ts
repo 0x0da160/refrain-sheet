@@ -27,36 +27,58 @@ const CARRIED_OVER: readonly DocumentScene[] = ['table', 'csv'];
 /** Most commands a toolbar may hold (more are ignored). */
 const MAX_TOOLBAR_ITEMS = 100;
 
-/** The commands the toolbar has always started with. */
-const CLASSIC_ITEMS: readonly CommandId[] = [
-  'file.save',
-  'edit.undo',
-  'edit.redo',
-  'edit.cut',
-  'edit.copy',
-  'edit.paste',
-  'format.bold',
-  'format.italic',
-  'format.underline',
-  'format.alignLeft',
-  'format.alignCenter',
-  'format.alignRight',
-  'format.font',
-  'format.textColor',
-  'format.backgroundColor',
-  'format.borders',
-  'sheet.sort',
-  'sheet.filter',
-];
+/** Save, Undo and Redo: the start of every scene's toolbar. */
+const SAVE_AND_UNDO: readonly CommandId[] = ['file.save', 'edit.undo', 'edit.redo'];
 
-/** What each scene's toolbar holds before it is customized, and after Reset. */
+/** Cut, Copy and Paste: on the cells, or on a text sheet's selected text. */
+const CLIPBOARD: readonly CommandId[] = ['edit.cut', 'edit.copy', 'edit.paste'];
+
+/**
+ * What each scene's toolbar holds before it is customized, and after Reset
+ * (design system D-52). Only what can be used in that scene: a CSV file
+ * keeps no formatting, and a Markdown, JSON, YAML or text sheet has no cells.
+ */
 const DEFAULT_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
-  table: CLASSIC_ITEMS,
-  csv: CLASSIC_ITEMS,
-  markdown: CLASSIC_ITEMS,
-  data: CLASSIC_ITEMS,
-  text: CLASSIC_ITEMS,
+  table: [
+    ...SAVE_AND_UNDO,
+    ...CLIPBOARD,
+    'format.bold',
+    'format.italic',
+    'format.underline',
+    'format.alignLeft',
+    'format.alignCenter',
+    'format.alignRight',
+    'format.font',
+    'format.textColor',
+    'format.backgroundColor',
+    'format.borders',
+    'format.numberFormat',
+    'sheet.sort',
+    'sheet.filter',
+  ],
+  csv: [...SAVE_AND_UNDO, ...CLIPBOARD, 'sheet.sort', 'sheet.filter', 'search.find'],
+  markdown: SAVE_AND_UNDO,
+  data: SAVE_AND_UNDO,
+  text: [...SAVE_AND_UNDO, ...CLIPBOARD, 'search.find'],
 };
+
+/**
+ * The commands each scene's toolbar shows with their name beside the icon,
+ * wherever they are placed: the ones that scene is used for most. Every other
+ * button is an icon, named by its tooltip and to screen readers.
+ */
+const NAMED_ITEMS: Record<DocumentScene, readonly CommandId[]> = {
+  table: ['format.numberFormat', 'sheet.sort', 'sheet.filter'],
+  csv: ['sheet.sort', 'sheet.filter', 'search.find'],
+  markdown: [],
+  data: [],
+  text: ['search.find'],
+};
+
+/** Whether `scene`'s toolbar shows `id` with its name beside the icon. */
+export function isNamedToolbarItem(scene: DocumentScene, id: string): boolean {
+  return (NAMED_ITEMS[scene] as readonly string[]).includes(id);
+}
 
 /** The commands `scene`'s toolbar holds before it is customized, and after Reset. */
 export function defaultToolbarItems(scene: DocumentScene): readonly CommandId[] {

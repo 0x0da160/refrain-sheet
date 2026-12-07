@@ -202,6 +202,8 @@ describe('toolbar: Customize Toolbar…', () => {
 describe('toolbar: which commands apply here', () => {
   it('turns cell formatting off on a Markdown sheet, saying why', () => {
     const { state, toolbar, tab } = setup(true);
+    // Not on the Markdown toolbar by default: only when someone puts them there.
+    storeItems('markdown', ['format.bold', 'edit.cut', 'sheet.sort']);
     state.addMarkdownSheet(tab!, 'Notes');
     toolbar.render();
     const bold = toolbar.element.querySelector<HTMLButtonElement>('[data-command="format.bold"]')!;
@@ -372,5 +374,48 @@ describe('toolbar: one arrangement per scene', () => {
     localStorage.setItem('refrain-csv-html.toolbarItems', JSON.stringify(['sheet.filter']));
     expect(storedItems('csv')).toEqual(['edit.undo']);
     expect(storedItems('table')).toEqual(['sheet.filter']);
+  });
+});
+
+describe('toolbar: what each scene starts with', () => {
+  const available = () => new Set(toolbarCommands(defaultMenus(checks())).map((c) => c.id as string));
+
+  it('starts every scene with commands the toolbar can hold, beginning with Save, Undo and Redo', () => {
+    const can = available();
+    for (const scene of ['table', 'csv', 'markdown', 'data', 'text'] as const) {
+      const items = defaultToolbarItems(scene);
+      expect(items.slice(0, 3), scene).toEqual(['file.save', 'edit.undo', 'edit.redo']);
+      for (const id of items) {
+        expect(can.has(id), `${scene}: ${id}`).toBe(true);
+      }
+    }
+  });
+
+  it('leaves cell formatting off where it cannot be used', () => {
+    for (const scene of ['csv', 'markdown', 'data', 'text'] as const) {
+      expect(
+        defaultToolbarItems(scene).filter((id) => id.startsWith('format.')),
+        scene,
+      ).toEqual([]);
+    }
+    expect(defaultToolbarItems('table')).toContain('format.numberFormat');
+    expect(defaultToolbarItems('csv')).toEqual(
+      expect.arrayContaining(['sheet.sort', 'sheet.filter', 'search.find']),
+    );
+    expect(defaultToolbarItems('text')).toContain('search.find');
+  });
+
+  it("names a scene's main commands beside their icons, without the menu's ellipsis", () => {
+    const { state, toolbar } = setup();
+    const named = () =>
+      [...toolbar.element.querySelectorAll<HTMLElement>('.app-toolbar-named')].map((b) => b.dataset.command);
+    expect(named()).toEqual(['format.numberFormat', 'sheet.sort', 'sheet.filter']);
+    const sort = toolbar.element.querySelector<HTMLElement>('[data-command="sheet.sort"]')!;
+    expect(sort.querySelector('.app-toolbar-name')!.textContent).toBe(t('menu.sheet.sort').replace(/…$/, ''));
+    expect(sort.getAttribute('aria-label')).toBe(t('menu.sheet.sort'));
+    expect(toolbar.element.querySelector('[data-command="format.bold"] .app-toolbar-name')).toBeNull();
+    state.addTab('t.csv', LosslessDocument.fromBytes(new TextEncoder().encode('a\n')), null);
+    toolbar.render();
+    expect(named()).toEqual(['sheet.sort', 'sheet.filter', 'search.find']);
   });
 });

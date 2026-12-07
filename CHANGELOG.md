@@ -42,6 +42,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Each kind of document has its own toolbar: spreadsheets, CSV files, Markdown, JSON and YAML, and plain text. Rearranging the toolbar changes it only for the kind of document that is open, and the end of the toolbar says which, beside a Rearrange button. A toolbar you arranged before carries over to spreadsheets and CSV files. Customize Toolbar is unavailable on the home screen, which has no toolbar.
 - A Markdown, JSON, YAML or text file no longer shows a sheet tab under the text while it has only one sheet. The tabs appear once you add another sheet.
+- Each kind of document's toolbar starts with the commands that can be used there. A CSV file shows Sort, Filter and Find in place of formatting it cannot keep. A spreadsheet adds Number Format. Plain text shows Save, Undo, Redo, Cut, Copy, Paste and Find. Markdown, JSON and YAML start with Save, Undo and Redo, above their own tools. A toolbar you arranged yourself stays as you arranged it.
+- The commands each kind of document is used for most show their name beside the icon: Number Format, Sort and Filter on a spreadsheet, Sort, Filter and Find on a CSV file, and Find on plain text. On a phone they stay icons.
 
 ### Added
 

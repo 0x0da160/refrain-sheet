@@ -1,9 +1,17 @@
 /*
  * File > Print… (`src/ui/print-view.ts`): the print-only layer. Never shown
- * on screen; while printing, it is the only thing shown.
+ * on screen; while printing, it is the only thing shown. The print panel's
+ * preview (`src/ui/print-preview.ts`) lays the same layer out on screen,
+ * measured off screen and drawn on small pages, so the rules after the
+ * `@media print` block apply wherever a print layer is.
  */
 .print-root {
   display: none;
+  color: #000;
+  font-family: var(--font-sheet, sans-serif);
+  font-size: 10pt;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 @media print {
@@ -20,125 +28,174 @@
 
   body > .print-root {
     display: block;
-    color: #000;
-    font-family: var(--font-sheet, sans-serif);
-    font-size: 10pt;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
   }
+}
 
-  .print-sheet + .print-sheet {
-    break-before: page;
-  }
+.print-sheet + .print-sheet {
+  break-before: page;
+}
 
-  .print-sheet-title {
-    margin: 0 0 6pt;
-    font-size: 12pt;
-  }
+.print-sheet-title {
+  margin: 0 0 6pt;
+  font-size: 12pt;
+}
 
-  .print-table {
-    table-layout: fixed;
-    border-collapse: collapse;
-  }
+.print-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+}
 
-  .print-table.print-page-break {
-    break-before: page;
-  }
+.print-table.print-page-break {
+  break-before: page;
+}
 
-  .print-table td,
-  .print-table th {
-    padding: 1pt 3pt;
-    overflow: hidden;
-    vertical-align: top;
-    text-align: left;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
+.print-table td,
+.print-table th {
+  padding: 1pt 3pt;
+  overflow: hidden;
+  vertical-align: top;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
-  .print-table tr {
-    break-inside: avoid;
-  }
+.print-table tr {
+  break-inside: avoid;
+}
 
-  /* A sheet that does not wrap text: one line per row, cut at the cell's
-     edge (src/ui/print-view.ts). */
-  .print-table.print-nowrap .print-line {
-    max-height: 1lh;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: pre;
-  }
+/* A sheet that does not wrap text: one line per row, cut at the cell's
+   edge (src/ui/print-view.ts). */
+.print-table.print-nowrap .print-line {
+  max-height: 1lh;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
 
-  /* Banded rows, in the sheet's band strength. Paper is always light, so
-     these are the light theme's band colors. A cell's own fill wins. */
-  .print-table.print-banded tbody tr.alt td:not([style*='background-color']) {
-    background-color: rgb(244 244 235 / 0.5);
-  }
+/* Banded rows, in the sheet's band strength. Paper is always light, so
+   these are the light theme's band colors. A cell's own fill wins. */
+.print-table.print-banded tbody tr.alt td:not([style*='background-color']) {
+  background-color: rgb(244 244 235 / 0.5);
+}
 
-  .print-table.print-banded[data-band-level='2'] tbody tr.alt td:not([style*='background-color']) {
-    background-color: #f4f4eb;
-  }
+.print-table.print-banded[data-band-level='2'] tbody tr.alt td:not([style*='background-color']) {
+  background-color: #f4f4eb;
+}
 
-  .print-table.print-banded[data-band-level='3'] tbody tr.alt td:not([style*='background-color']) {
-    background-color: #edede4;
-  }
+.print-table.print-banded[data-band-level='3'] tbody tr.alt td:not([style*='background-color']) {
+  background-color: #edede4;
+}
 
-  .print-gridlines .print-table td,
-  .print-gridlines .print-table th {
-    border: 0.5pt solid #bdbdbd;
-  }
+.print-gridlines .print-table td,
+.print-gridlines .print-table th {
+  border: 0.5pt solid #bdbdbd;
+}
 
-  .print-table th {
-    background: #f0f0f0;
-    font-weight: normal;
-    color: #444;
-    text-align: center;
-  }
+.print-table th {
+  background: #f0f0f0;
+  font-weight: normal;
+  color: #444;
+  text-align: center;
+}
 
-  .print-table td.cell-bold {
-    font-weight: bold;
-  }
+.print-table td.cell-bold {
+  font-weight: bold;
+}
 
-  .print-table td.cell-italic {
-    font-style: italic;
-  }
+.print-table td.cell-italic {
+  font-style: italic;
+}
 
-  .print-table td.cell-underline {
-    text-decoration: underline;
-  }
+.print-table td.cell-underline {
+  text-decoration: underline;
+}
 
-  /* Grid paper: squares of a fixed size, so objects sit on them as on screen. */
-  .print-table.print-paper td {
-    padding: 0;
-  }
+/* Grid paper: squares of a fixed size, so objects sit on them as on screen. */
+.print-table.print-paper td {
+  padding: 0;
+}
 
-  /* A cell with objects anchored to it: they are drawn from its corner, over
-     the cells after it (src/ui/print-view.ts). The objects take nothing from
-     the cell's own formatting. */
-  .print-table td.print-object-anchor {
-    position: relative;
-    overflow: visible;
-  }
+/* A cell with objects anchored to it: they are drawn from its corner, over
+   the cells after it (src/ui/print-view.ts). The objects take nothing from
+   the cell's own formatting. */
+.print-table td.print-object-anchor {
+  position: relative;
+  overflow: visible;
+}
 
-  .print-object-anchor .sheet-object {
-    font-family: var(--font-sheet, sans-serif);
-    font-size: 12px;
-    font-weight: normal;
-    font-style: normal;
-    text-decoration: none;
-    text-align: left;
-    white-space: normal;
-  }
+.print-object-anchor .sheet-object {
+  font-family: var(--font-sheet, sans-serif);
+  font-size: 12px;
+  font-weight: normal;
+  font-style: normal;
+  text-decoration: none;
+  text-align: left;
+  white-space: normal;
+}
 
-  .print-object-anchor .sheet-object-text {
-    color: #000;
-    white-space: pre-wrap;
-  }
+.print-object-anchor .sheet-object-text {
+  color: #000;
+  white-space: pre-wrap;
+}
 
-  .print-text {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-family: monospace;
-    font-size: 9pt;
-  }
+.print-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 9pt;
+}
+
+/* ---------- The print panel's preview (src/ui/print-preview.ts) ---------- */
+
+/* Laid out off screen at the page's printable width, to be measured. */
+.print-measure {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.print-measure > .print-root,
+.print-preview-page > .print-root {
+  display: block;
+}
+
+.print-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.print-preview-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+.print-preview-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* A sheet of paper, scaled down: always white, as paper is. */
+.print-preview-page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.15));
+}
+
+.print-preview-page > .print-root {
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+.print-preview-more {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
 }

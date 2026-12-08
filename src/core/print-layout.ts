@@ -171,3 +171,87 @@ export function pageBreakRows(rowCount: number, rowsPerPage: number, repeatFirst
   }
   return breaks;
 }
+
+/** The page in CSS pixels (96 per inch): its whole size, and the height inside the margins. */
+export function pageBoxPx(settings: Pick<PrintSettings, 'paper' | 'orientation'>): {
+  width: number;
+  height: number;
+  margin: number;
+  innerHeight: number;
+} {
+  const mm = PAPER_MM[settings.paper];
+  const [width, height] = settings.orientation === 'portrait' ? [mm.width, mm.height] : [mm.height, mm.width];
+  const px = (value: number): number => (value / 25.4) * 96;
+  return {
+    width: px(width),
+    height: px(height),
+    margin: px(PRINT_MARGIN_MM),
+    innerHeight: Math.floor(px(height - 2 * PRINT_MARGIN_MM)),
+  };
+}
+
+/**
+ * One printed sheet, measured as laid out: its title's height (0 without
+ * one), then either its tables (one per run of rows between page breaks:
+ * each with its header rows' height and each body row's height) or one
+ * block of text's height.
+ */
+export type MeasuredPrintSection =
+  | { title: number; tables: ReadonlyArray<{ head: number; rows: readonly number[] }> }
+  | { title: number; text: number };
+
+/**
+ * One page: which section, which table of it (-1 for text), and which body
+ * rows (`from` up to but not including `to`; for text, the page's place in
+ * it). `title` marks the page that starts with the section's title.
+ */
+export interface PrintPage {
+  section: number;
+  table: number;
+  from: number;
+  to: number;
+  title: boolean;
+}
+
+/**
+ * Split measured sections into pages `pageHeight` tall, as the browser's
+ * print does: every section and every table after its first starts a page,
+ * a row is never split (one taller than a page gets a page of its own), and
+ * a table's header rows repeat at the top of each page it spans.
+ */
+export function paginate(sections: readonly MeasuredPrintSection[], pageHeight: number): PrintPage[] {
+  const pages: PrintPage[] = [];
+  const height = Math.max(1, pageHeight);
+  sections.forEach((section, s) => {
+    if ('text' in section) {
+      const count = Math.max(1, Math.ceil((section.title + section.text) / height));
+      for (let k = 0; k < count; k++) {
+        pages.push({ section: s, table: -1, from: k, to: k + 1, title: k === 0 });
+      }
+      return;
+    }
+    let used = section.title;
+    section.tables.forEach((table, ti) => {
+      let title = ti === 0;
+      if (ti > 0) {
+        used = 0;
+      }
+      used += table.head;
+      let from = 0;
+      table.rows.forEach((row, r) => {
+        if (r > from && used + row > height) {
+          pages.push({ section: s, table: ti, from, to: r, title });
+          title = false;
+          from = r;
+          used = table.head;
+        }
+        used += row;
+      });
+      pages.push({ section: s, table: ti, from, to: table.rows.length, title });
+    });
+    if (section.tables.length === 0) {
+      pages.push({ section: s, table: -1, from: 0, to: 1, title: true });
+    }
+  });
+  return pages;
+}

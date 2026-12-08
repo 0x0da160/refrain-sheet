@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** File > Print…: page settings from storage, page size, scale, print area and page breaks. */
+/** File > Print…: page settings from storage, page size, scale, print area, page breaks and the preview's pages. */
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PRINT_SETTINGS,
   MAX_PRINT_SCALE,
   normalizePrintSettings,
+  pageBoxPx,
   pageBreakRows,
   pageSizeCss,
+  paginate,
   printArea,
   printableWidthPx,
   printScale,
@@ -78,5 +80,64 @@ describe('pageBreakRows', () => {
     expect(pageBreakRows(10, 4, false)).toEqual([4, 8]);
     expect(pageBreakRows(10, 4, true)).toEqual([4, 7]);
     expect(pageBreakRows(4, 4, false)).toEqual([]);
+  });
+});
+
+describe('pageBoxPx', () => {
+  it('gives the page and the height inside the margins in CSS pixels', () => {
+    const a4 = pageBoxPx({ paper: 'A4', orientation: 'portrait' });
+    expect(Math.round(a4.width)).toBe(794);
+    expect(Math.round(a4.height)).toBe(1123);
+    expect(Math.round(a4.margin)).toBe(45);
+    expect(a4.innerHeight).toBe(1031);
+    const landscape = pageBoxPx({ paper: 'A4', orientation: 'landscape' });
+    expect(Math.round(landscape.width)).toBe(1123);
+  });
+});
+
+describe('paginate', () => {
+  it('fills a page with rows, then repeats the header rows on the next', () => {
+    const pages = paginate([{ title: 0, tables: [{ head: 20, rows: [30, 30, 30, 30] }] }], 100);
+    expect(pages).toEqual([
+      { section: 0, table: 0, from: 0, to: 2, title: true },
+      { section: 0, table: 0, from: 2, to: 4, title: false },
+    ]);
+  });
+
+  it('starts a page for each sheet and each run of rows, with the title on the first', () => {
+    const pages = paginate(
+      [
+        {
+          title: 10,
+          tables: [
+            { head: 0, rows: [10, 10] },
+            { head: 0, rows: [10] },
+          ],
+        },
+        { title: 10, text: 250 },
+      ],
+      100,
+    );
+    expect(pages).toEqual([
+      { section: 0, table: 0, from: 0, to: 2, title: true },
+      { section: 0, table: 1, from: 0, to: 1, title: false },
+      { section: 1, table: -1, from: 0, to: 1, title: true },
+      { section: 1, table: -1, from: 1, to: 2, title: false },
+      { section: 1, table: -1, from: 2, to: 3, title: false },
+    ]);
+  });
+
+  it('gives a row taller than a page a page of its own, never splitting it', () => {
+    const pages = paginate([{ title: 0, tables: [{ head: 0, rows: [40, 150, 40] }] }], 100);
+    expect(pages.map((p) => [p.from, p.to])).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ]);
+  });
+
+  it('counts a table with only header rows, and a page of nothing, as one page', () => {
+    expect(paginate([{ title: 0, tables: [{ head: 20, rows: [] }] }], 100)).toHaveLength(1);
+    expect(paginate([{ title: 0, text: 0 }], 100)).toHaveLength(1);
   });
 });

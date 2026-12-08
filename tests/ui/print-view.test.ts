@@ -188,6 +188,29 @@ describe('printTab', () => {
     expect(cell!.style.backgroundColor).toBe('rgb(255, 238, 0)');
   });
 
+  it('puts numbers and dates on the right when the cell sets no alignment, in a workbook and a CSV', () => {
+    const aligned = (state: AppState, tab: ReturnType<AppState['addTab']>): string[] => {
+      let sides: string[] = [];
+      const { win } = fakeWindow();
+      const print = win.print;
+      win.print = () => {
+        sides = Array.from(document.querySelectorAll<HTMLElement>('.print-table td')).map(
+          (td) => td.style.textAlign,
+        );
+        print();
+      };
+      printTab(state, tab, settings(), win);
+      return sides;
+    };
+    const { state, doc, tab } = book([['Item', '12', '=2*3', '2026-12-08']]);
+    expect(aligned(state, tab)).toEqual(['', 'right', 'right', 'right']);
+    doc.setCellStyleOn(undefined, 0, 1, { horizontalAlign: 'center' });
+    expect(aligned(state, tab)).toEqual(['', 'center', 'right', 'right']);
+    const csvState = new AppState();
+    const csvTab = csvState.addTab('a.csv', csvDoc('x,1\n'), null);
+    expect(aligned(csvState, csvTab)).toEqual(['', 'right']);
+  });
+
   describe('as the sheet shows it', () => {
     /** The print tables as they stand when print() is called. */
     function tablesOf(run: (win: Window) => void): HTMLTableElement[] {

@@ -8,6 +8,7 @@
  * beyond what is declared here, and reaches shared grid state through
  * `this.core`.
  */
+import { autoAlignText } from '../../core/auto-align';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import {
   ArrowDownWideNarrow,
@@ -32,7 +33,7 @@ import {
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
-import { malformedFieldTooltip, paintCellStyle } from './cell-paint';
+import { malformedFieldTooltip, paintAlign, paintCellStyle } from './cell-paint';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
@@ -397,6 +398,8 @@ export class CellBuilder {
     cell.classList.toggle('diff-value', mark === 'value');
     cell.classList.toggle('diff-format', mark === 'format');
     if (isCsv(doc)) {
+      // A CSV cell has no style: only the automatic alignment (numbers and dates on the right).
+      paintAlign(cell, autoAlignText(value));
       const field = doc.getField(row, col);
       // A brand-new CSV has no original file to differ from, so its edits
       // are not highlighted until the first save sets a baseline.

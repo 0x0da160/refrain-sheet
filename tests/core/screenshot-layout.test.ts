@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
+import { literalToValue } from '../../src/core/formula/value';
 import { layoutStyledRangeForImage, type VisualDisplaySource } from '../../src/core/screenshot-layout';
 import type { CellStyle } from '../../src/core/workbook/cell-style';
 import type { ConditionalFormatStyle } from '../../src/core/workbook/conditional-format';
@@ -15,6 +16,7 @@ function fakeSource(opts: {
     getDisplayValue: (row, col) => opts.rows[row]?.[col] ?? '',
     getStyle: (row, col) => opts.styles?.[key(row, col)] ?? null,
     getConditionalFormatStyle: (row, col) => opts.conditional?.[key(row, col)] ?? null,
+    evaluateCell: (row, col) => literalToValue(opts.rows[row]?.[col] ?? ''),
     rowCount: opts.rows.length,
     columnCount: opts.rows[0]?.length ?? 0,
   };
@@ -179,5 +181,20 @@ describe('layoutStyledRangeForImage', () => {
     );
     expect(layout.matrix).toEqual([]);
     expect(layout.styles).toEqual([]);
+  });
+
+  it('puts a number or a date on the right when the cell sets no alignment, as on screen', () => {
+    const source = fakeSource({
+      rows: [['Item', '12', '2026-12-08', 'x']],
+      styles: { '0,3': { horizontalAlign: 'center' } },
+    });
+    const layout = layoutStyledRangeForImage(
+      source,
+      { top: 0, left: 0, bottom: 0, right: 3 },
+      null,
+      [50, 50, 50, 50],
+      24,
+    );
+    expect(layout.styles[0]!.map((style) => style.align)).toEqual(['left', 'right', 'right', 'center']);
   });
 });

@@ -208,7 +208,7 @@ outside the grid, or a malformed one, is `bad-shape`.
 | `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol" }`   |
 | `fontFamily`                                             | string  | The cell's own font, by family name                       |
 | `fontSize`                                               | number  | The cell's own font size in points                        |
-| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent is the start (left)   |
+| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value     |
 | `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                   |
 | `runs`                                                   | array   | Rich text: parts of the cell's text with their own format |
 
@@ -225,9 +225,13 @@ unchanged. Any other value is `bad-shape`. Readers older than these keys
 ignore them and show the cell in the sheet font and size.
 
 `horizontalAlign` places the text across the cell: `left`, `center` or
-`right`. Absent keeps the text at the start of the cell, as before this key.
-Any other value is `bad-shape`. Readers older than this key ignore it and
-show the text at the start of the cell.
+`right`. Absent is the automatic alignment, which the reader works out from
+the cell's value and never writes: a number or a date on the right,
+TRUE/FALSE and errors in the middle, other text on the left
+(`src/core/auto-align.ts`). Readers before the automatic alignment showed an
+absent key at the start of the cell; the file is the same either way. Any
+other value is `bad-shape`. Readers older than this key ignore it and show
+the text at the start of the cell.
 
 `verticalAlign` places the text up and down a row taller than one line:
 `top`, `middle` or `bottom` (`middle` is never written, since absent is

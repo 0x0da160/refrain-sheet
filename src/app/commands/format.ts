@@ -406,9 +406,10 @@ export class FormatCommands {
   }
 
   /**
-   * Whether every visible selected cell sits at `align` (a cell with no
-   * alignment of its own sits at the left). Drives the menu and toolbar
-   * pressed state.
+   * Whether every visible selected cell has `align` as an alignment of its
+   * own. A cell with none follows its value (`autoAlign`: a number or a date
+   * on the right, anything else on the left), and no alignment shows as
+   * pressed for it. Drives the menu and toolbar pressed state.
    */
   isAlignActive(tab: Tab, align: HorizontalAlign): boolean {
     const doc = tab.doc;
@@ -418,14 +419,14 @@ export class FormatCommands {
     }
     const hidden = this.state.hiddenRows(tab);
     return rangeCells(range, hidden).every(
-      ({ row, col }) => (doc.getStyle(row, col)?.horizontalAlign ?? 'left') === align,
+      ({ row, col }) => doc.getStyle(row, col)?.horizontalAlign === align,
     );
   }
 
   /**
    * Align the selection's text left, center or right, as one undo step.
    * Pressing the alignment the whole selection already has takes it back to
-   * the default (the left).
+   * the automatic alignment, which follows each cell's value.
    */
   setHorizontalAlign(tab: Tab, align: HorizontalAlign): boolean {
     const next = this.isAlignActive(tab, align) ? null : align;

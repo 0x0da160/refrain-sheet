@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Theming and the visual system
-description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, spreadsheet font choice, vertical text centering, and conditional row-height wrapping.
+description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
   - resource: ../../README.md
   - resource: ../../src/app/theme.ts
@@ -10,6 +10,7 @@ sources:
   - resource: ../../design-system/v2/docs/migration.md
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
+  - resource: ../../src/core/auto-align.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -249,6 +250,33 @@ explicit vertical alignment still wins. This adjustment is pure CSS — no CSV/R
 formulas, stored values, or row structure change because of it. See
 [../architecture/invariants.md](../architecture/invariants.md)'s "One zoom
 sizing model" bullet for how this interacts with per-tab spreadsheet zoom.
+
+## Automatic alignment: numbers and dates on the right
+
+A cell with no alignment of its own places its text by its value
+(`autoAlign` in `src/core/auto-align.ts`), as the design system's grid
+conventions say: a **number or a date on the right**, so the digits of a
+column line up; **TRUE/FALSE and error values in the middle**; any other text
+on the left. It applies to spreadsheets and CSV files alike and is display
+only: no CSV byte or RSF key changes, and an alignment the person chooses
+(Format > Text Alignment, or the toolbar) always wins.
+
+- **A number** is what the rest of the app counts as one (`literalToValue`:
+  the status bar's sum, sorting, filters and formulas), so a value on the
+  right is one the app will add up. `1,234`, `12%` and `$5` are text to the
+  app and stay on the left. A formula cell goes by its result's type, so
+  `=TEXT(3,"0")` is text and `=2*3` is a number.
+- **A date** is text written as `2026-12-08`, `2026/12/08` or `2026年12月8日`
+  (a real calendar day), optionally followed by a time such as `10:30`,
+  `T10:30:15Z` or `T10:30+09:00`. A date a formula returns is already a
+  number (`src/core/formula/date.ts`).
+- **The same rule everywhere the cell is drawn:** the grid
+  (`paintCellStyle` for a spreadsheet, the CSV branch of `paintCell`),
+  printing (`print-view.ts`) and Copy Image (`screenshot-layout.ts`).
+- **Pressed state.** Align Left, Center and Right show as pressed (in the
+  menu and on the toolbar) only for an alignment the cells have of their
+  own. Pressing it again takes the cells back to the automatic alignment,
+  so Align Left is a real choice that keeps a number on the left.
 
 ## Conditional row-height wrapping
 

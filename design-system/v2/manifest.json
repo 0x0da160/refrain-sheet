@@ -1,7 +1,7 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "2.6.7",
-  "released": "2026-12-07",
+  "version": "2.6.8",
+  "released": "2026-12-08",
   "supersedes": "1.0.0",
   "layers": {
     "foundations": {

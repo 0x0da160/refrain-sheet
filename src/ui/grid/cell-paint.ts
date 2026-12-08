@@ -5,6 +5,7 @@
  * inside a rendered cell's text.
  */
 import { t } from '../../app/i18n';
+import { autoAlign } from '../../core/auto-align';
 import {
   BORDER_WIDTH_PX,
   borderSideValue,
@@ -52,6 +53,9 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * boundary (row/col 0) — the cell above/to the left already painted that
  * shared edge as its own (merged) bottom/right.
  *
+ * A cell with no alignment of its own sits where {@link autoAlign} puts its
+ * value: a number or a date on the right, anything else on the left.
+ *
  * A matching conditional-formatting rule (Format > Conditional
  * Formatting…, `conditional-format.ts`) overrides the cell's own
  * background/text color — the same "computed appearance wins" precedence
@@ -65,7 +69,7 @@ export function paintCellStyle(cell: HTMLElement, doc: RsfDocument, row: number,
   cell.classList.toggle('cell-italic', !!style?.italic);
   cell.classList.toggle('cell-underline', !!style?.underline);
   paintFont(cell, style);
-  paintAlign(cell, style?.horizontalAlign);
+  paintAlign(cell, style?.horizontalAlign ?? autoAlign(doc.evaluateCell(row, col)));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
   cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
   cell.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
@@ -97,9 +101,10 @@ const ALIGN_ITEMS: Record<VerticalAlign, string> = {
 /** Where the text sits: `text-align`, plus `justify-content` for a wrapped row's flex cell. */
 const JUSTIFY: Record<HorizontalAlign, string> = { left: 'flex-start', center: 'center', right: 'flex-end' };
 
-function paintAlign(cell: HTMLElement, align: HorizontalAlign | undefined): void {
-  cell.style.textAlign = align ?? '';
-  cell.style.justifyContent = align ? JUSTIFY[align] : '';
+/** Place a cell's text. The left is the cell's own default, so it clears the inline style. */
+export function paintAlign(cell: HTMLElement, align: HorizontalAlign): void {
+  cell.style.textAlign = align === 'left' ? '' : align;
+  cell.style.justifyContent = align === 'left' ? '' : JUSTIFY[align];
 }
 
 /**

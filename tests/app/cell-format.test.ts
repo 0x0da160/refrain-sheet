@@ -558,17 +558,22 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
     expect(setup.doc.getStyle(0, 0)?.borderTop).toBe('#000000');
   });
 
-  it('aligns the selection, and pressing the same alignment again goes back to the left', () => {
-    const { commands, tab, doc, state } = sheet([['a', 'b']]);
+  it('aligns the selection, and pressing the same alignment again goes back to the automatic one', () => {
+    const { commands, tab, doc, state } = sheet([['a', '12']]);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
-    expect(commands.isAlignActive(tab, 'left')).toBe(true);
+    // No alignment of their own: none shows as pressed, whatever side the value sits on.
+    expect(commands.isAlignActive(tab, 'left')).toBe(false);
+    expect(commands.isAlignActive(tab, 'right')).toBe(false);
     expect(commands.setHorizontalAlign(tab, 'center')).toBe(true);
     expect(doc.getStyle(0, 1)).toEqual({ horizontalAlign: 'center' });
     expect(commands.isAlignActive(tab, 'center')).toBe(true);
     expect(commands.isAlignActive(tab, 'left')).toBe(false);
     expect(commands.setHorizontalAlign(tab, 'center')).toBe(true);
     expect(doc.getStyle(0, 0)).toBeNull();
-    expect(commands.setHorizontalAlign(tab, 'left')).toBe(false);
+    // Left is a choice of its own: it keeps a number on the left.
+    expect(commands.setHorizontalAlign(tab, 'left')).toBe(true);
+    expect(doc.getStyle(0, 1)).toEqual({ horizontalAlign: 'left' });
+    expect(commands.isAlignActive(tab, 'left')).toBe(true);
   });
 
   it('puts the text at the top, middle or bottom as one undo step; the middle is no value', async () => {

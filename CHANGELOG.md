@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Keyboard Shortcuts has a search field at the top: type part of a description or a key, such as "paste" or "Ctrl+Shift", to see only the shortcuts that match. Keys show as key caps, and a new Markdown documents group lists the keys of a Markdown sheet's formatted view (a line break, moving a block, ticking a checklist item).
 - The Conditional Formatting panel now lists every rule on the sheet under the one you are editing: its range, what it looks for (such as Greater than 1000), a sample of its colors, which one belongs to the selected range, and a button that clears it. Before, a rule on another range could only be found by selecting exactly that range.
 - Number Format now shows a preview of the selected cell's number in the format you are choosing, such as $1,234.57, and updates it as you change the kind, decimal places, thousands separator or symbol. When the cell holds no number, it shows an example.
 - Pointing to a cell now says what its marks mean: a formula cell's tooltip reads "Formula: =C2*D2" instead of the bare formula, a comment's reads "Comment: …", and a changed CSV cell's reads "Before the change: …" instead of the bare old value. Formula and Function Help has a new second section, Formula cells in the sheet, on the green text, the corner marks and how an error looks.

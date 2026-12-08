@@ -55,6 +55,55 @@ describe('Help panels', () => {
   });
 });
 
+describe('Keyboard Shortcuts: search', () => {
+  const shortcutsPanel = (): HTMLElement => {
+    void new Dialogs().showAbout('shortcuts');
+    return panels()[0];
+  };
+  const visibleRows = (panel: HTMLElement): string[] =>
+    Array.from(panel.querySelectorAll<HTMLTableRowElement>('.shortcut-table tr'))
+      .filter((row) => !row.hidden && !row.closest<HTMLElement>('[hidden]'))
+      .map((row) => row.cells[1].textContent ?? '');
+  const search = (panel: HTMLElement, text: string): void => {
+    const field = panel.querySelector<HTMLInputElement>('input.shortcut-search')!;
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+  };
+
+  it('keeps the rows whose description or keys hold what is typed, and their groups', () => {
+    const panel = shortcutsPanel();
+    const all = visibleRows(panel).length;
+    search(panel, 'checklist');
+    expect(visibleRows(panel)).toEqual([t('shortcut.markdownTask')]);
+    search(panel, 'ctrl+shift+s');
+    expect(visibleRows(panel)).toEqual([t('shortcut.saveOptions')]);
+    search(panel, 'no such shortcut');
+    expect(visibleRows(panel)).toEqual([]);
+    const note = Array.from(panel.querySelectorAll<HTMLElement>('.dialog-note')).find(
+      (n) => n.textContent === t('dialog.shortcuts.noResults'),
+    )!;
+    expect(note.hidden).toBe(false);
+    search(panel, '');
+    expect(visibleRows(panel)).toHaveLength(all);
+  });
+
+  it('shows each row’s keys as a key cap, and lists the Markdown keys', () => {
+    const panel = shortcutsPanel();
+    expect(panel.querySelector('.shortcut-table kbd')?.textContent).toBe('Ctrl+O');
+    const redo = Array.from(panel.querySelectorAll<HTMLTableRowElement>('.shortcut-table tr')).find(
+      (row) => row.cells[1].textContent === t('shortcut.redo'),
+    )!;
+    expect(Array.from(redo.cells[0].querySelectorAll('kbd')).map((k) => k.textContent)).toEqual([
+      'Ctrl+Y',
+      'Ctrl+Shift+Z',
+    ]);
+    expect(redo.cells[0].textContent).toBe('Ctrl+Y / Ctrl+Shift+Z');
+    expect(Array.from(panel.querySelectorAll('.form-section-title')).map((h) => h.textContent)).toContain(
+      t('shortcut.group.markdown'),
+    );
+  });
+});
+
 describe('Formula Help: formula cells in the sheet', () => {
   it('explains the green text and the corner marks second, before the functions', () => {
     void new Dialogs().showFormulaHelp();

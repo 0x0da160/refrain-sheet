@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Help menu's side panels: Formula and Function Help, Keyboard
- * Shortcuts, and About. Each is something read while working on the sheet,
+ * Shortcuts (both searchable), and About. Each is something read while working on the sheet,
  * so each opens as a side panel beside the grid rather than a dialog over it
  * (design system D-46), only once at a time, and closes with its × or
  * Escape.
@@ -70,25 +70,61 @@ export function showAboutPanel(): Promise<void> {
   );
 }
 
-/** Help ▸ Keyboard Shortcuts: every shortcut, grouped by task, named for this platform. */
+/**
+ * Help ▸ Keyboard Shortcuts: every shortcut, grouped by task, named for this
+ * platform. The search field at the top keeps the rows whose keys or
+ * description hold what is typed (and the groups that still have one).
+ */
 export function showShortcutsPanel(): Promise<void> {
   return openSidePanel<void>(
     { title: t('dialog.shortcuts.title'), icon: Keyboard, fallback: undefined, key: 'help.shortcuts' },
     (body) => {
-      body.append(helpDetails(t('dialog.shortcuts.note'), t('dialog.shortcuts.appearanceNote')));
+      const search = el('input', {
+        className: 'shortcut-search',
+        attrs: {
+          type: 'search',
+          'data-autofocus': 'true',
+          placeholder: t('dialog.shortcuts.search'),
+          'aria-label': t('dialog.shortcuts.search'),
+        },
+      });
+      body.append(search, helpDetails(t('dialog.shortcuts.note'), t('dialog.shortcuts.appearanceNote')));
       const mac = isMacPlatform();
+      const groups: FunctionGroup[] = [];
       for (const group of SHORTCUT_GROUPS) {
         const table = el('table', { className: 'shortcut-table' });
+        const rows: HelpEntry[] = [];
         for (const { keys, descKey } of group.items) {
-          table.append(
-            el('tr', {}, [
-              el('td', { text: displayShortcutKeys(keys, mac) }),
-              el('td', { text: t(descKey) }),
-            ]),
-          );
+          const shown = displayShortcutKeys(keys, mac);
+          // One key cap per alternative ("Ctrl+Y / Ctrl+Shift+Z"); no key combination holds a space.
+          const caps = shown
+            .split(' / ')
+            .flatMap((combo, i) => [...(i > 0 ? [' / '] : []), el('kbd', { text: combo })]);
+          const row = el('tr', {}, [el('td', {}, caps), el('td', { text: t(descKey) })]);
+          table.append(row);
+          rows.push({ el: row, text: `${shown} ${t(descKey)}`.toLowerCase() });
         }
-        body.append(formSection(t(group.titleKey), [table]));
+        const section = formSection(t(group.titleKey), [table]);
+        groups.push({ el: section, rows });
+        body.append(section);
       }
+      const noResults = el('p', { className: 'dialog-note', text: t('dialog.shortcuts.noResults') });
+      noResults.hidden = true;
+      body.append(noResults);
+      search.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        let any = false;
+        for (const group of groups) {
+          let anyInGroup = false;
+          for (const { el: row, text } of group.rows) {
+            row.hidden = q !== '' && !text.includes(q);
+            anyInGroup = anyInGroup || !row.hidden;
+          }
+          group.el.hidden = !anyInGroup;
+          any = any || anyInGroup;
+        }
+        noResults.hidden = any;
+      });
     },
   );
 }

@@ -61,7 +61,9 @@ editing, find/replace, and dialogs. Concretely:
 - Grid-editing accelerators (Undo/Redo/Fill Down) are suppressed while a
   text field or the cell editor has focus, so ordinary text editing keeps
   its own behavior; Save and Open still work from anywhere.
-- Formula and Function Help is a searchable, keyboard-accessible panel.
+- Formula and Function Help and Keyboard Shortcuts are searchable,
+  keyboard-accessible panels; each search field takes the keyboard when the
+  panel opens.
   Insert Copied … commands are fully keyboard-accessible through the menu
   and context menu even though they have no dedicated shortcut.
 

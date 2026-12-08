@@ -403,6 +403,16 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Alt+/'], descKey: 'shortcut.findAction' },
     ],
   },
+  {
+    // Keys of the Markdown sheet's formatted view (`ui/markdown-visual.ts`);
+    // Bold and Italic are under Formatting.
+    titleKey: 'shortcut.group.markdown',
+    items: [
+      { keys: ['Shift+Enter'], descKey: 'shortcut.markdownLineBreak' },
+      { keys: ['Alt+Shift+Up', 'Alt+Shift+Down'], descKey: 'shortcut.markdownMoveBlock' },
+      { keys: ['Ctrl+Enter'], descKey: 'shortcut.markdownTask' },
+    ],
+  },
 ];
 
 /** Menu shortcut labels whose macOS key is not a plain Ctrl→Cmd swap. */
@@ -421,6 +431,8 @@ const MAC_SHORTCUT_OVERRIDES: Readonly<Record<string, string>> = {
   'Alt+Down': 'Option+Down',
   'Alt+Z': 'Option+Z',
   'Alt+/': 'Option+/',
+  'Alt+Shift+Up': 'Option+Shift+Up',
+  'Alt+Shift+Down': 'Option+Shift+Down',
 };
 
 /** True on macOS (and iPadOS with a hardware keyboard), where Cmd replaces Ctrl. */

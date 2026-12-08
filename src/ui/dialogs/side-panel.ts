@@ -7,7 +7,8 @@
  * panel never covers the grid.
  */
 import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
-import { isPhonePortrait } from '../../app/phone-layout';
+import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
+import { bottomChromeInset, topChromeInset } from './dock-chrome';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { clearChildren, el, focusWithoutKeyboard } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
@@ -51,18 +52,19 @@ let sidePanelMaximized = false;
 let measuredReservation: string | null = null;
 
 /**
- * Smartphone-in-portrait viewports default to a bottom dock — there's little
- * usable width for a left/right split — while every other viewport keeps the
- * pre-existing right-docked default (#459). An explicit choice still wins; on
- * a phone the dock controls are hidden, so only a choice made earlier can
- * differ, and the phone panels are full-height sheets either way (see
+ * A phone or tablet held upright defaults to a bottom dock — there's little
+ * usable width for a left/right split (#459; tablets: design system D-56) —
+ * while every other viewport, a tablet turned sideways included, keeps the
+ * right-docked default. An explicit choice still wins; on a phone the dock
+ * controls are hidden, so only a choice made earlier can differ, and the
+ * phone panels are full-height sheets either way (see
  * {@link currentSidePanelPlacement}).
  */
 function effectiveSidePanelPosition(): SidePanelPosition {
   if (sidePanelPositionExplicit) {
     return sidePanelPosition;
   }
-  return isPhonePortrait() ? 'bottom' : 'right';
+  return isPhonePortrait() || isTouchPortrait() ? 'bottom' : 'right';
 }
 
 /**
@@ -104,52 +106,6 @@ function sidePanelMaximizedExtent(position: SidePanelPosition): number {
     return vp.width;
   }
   return Math.max(MIN_SIDE_PANEL_SIZE, vp.height - topChromeInset() - bottomChromeInset());
-}
-
-/** The live height of the status bar (always visible, even in welcome mode). */
-function statusBarHeight(): number {
-  return document.querySelector('.status-bar')?.getBoundingClientRect().height ?? 0;
-}
-
-/** The live height of the phone's action bar below the status bar (0 where it is hidden: wider than a phone). */
-function actionBarHeight(): number {
-  return document.querySelector('.action-bar')?.getBoundingClientRect().height ?? 0;
-}
-
-/**
- * Where a bottom-docked panel ends: just above the bottom chrome, the
- * worksheet tab strip, the status bar and, on a phone, the action bar
- * (design system D-56), which it never covers, and the safe-area padding
- * below them (`#app`, base.css: the home indicator of a notched phone).
- */
-function bottomChromeInset(): number {
-  const app = document.getElementById('app');
-  const padding = app ? Number.parseFloat(getComputedStyle(app).paddingBottom) || 0 : 0;
-  return sheetBarHeight() + statusBarHeight() + actionBarHeight() + padding;
-}
-
-/**
- * Where a top-docked panel starts: just below the top chrome — the menu bar
- * and the book tab strip, whether stacked or sharing one row on a wide
- * window (#596) — which is exactly where `#app-content` begins. On a phone,
- * where the menu bar sits at the bottom, that is just below the tab strip.
- * 0 when no app shell is mounted (e.g. a unit test).
- */
-function topChromeInset(): number {
-  const content = document.getElementById('app-content');
-  return content ? Math.max(0, content.getBoundingClientRect().top) : 0;
-}
-
-/** The live height of the worksheet tab strip (0 when hidden, e.g. a plain
- * CSV document, which has no worksheet strip, or the welcome screen). Also 0
- * when the strip stands as a column beside the grid (View > Sheet Tabs on
- * the Left): it then takes no height from the bottom edge. */
-function sheetBarHeight(): number {
-  const bar = document.querySelector<HTMLElement>('.sheet-bar');
-  if (!bar || bar.hidden || getComputedStyle(bar).flexDirection === 'column') {
-    return 0;
-  }
-  return bar.getBoundingClientRect().height;
 }
 
 /**
@@ -326,13 +282,39 @@ function layoutSidePanels(position: SidePanelPosition, size: number): void {
   }
   if (!relayoutOnResize && typeof window !== 'undefined') {
     relayoutOnResize = true;
-    // A stack is placed in pixels, so it follows the window's height.
     window.addEventListener('resize', () => {
+      if (redockForOrientation()) {
+        return;
+      }
+      // A stack is placed in pixels, so it follows the window's height.
       if (openSidePanels.length > 1) {
         stackSidePanels(dockedPosition, dockedSize);
       }
     });
   }
+}
+
+/**
+ * Turning a phone or tablet moves the open panels to the side the default
+ * now gives (beside the sheet sideways, below it upright), unless a side was
+ * chosen in Panel position. Not while the on-screen keyboard is open: a
+ * keyboard can make the visible area wider than tall without a turn.
+ * Returns whether the panels moved.
+ */
+function redockForOrientation(): boolean {
+  if (
+    openSidePanels.length === 0 ||
+    sidePanelPositionExplicit ||
+    document.documentElement.dataset.keyboardOpen !== undefined
+  ) {
+    return false;
+  }
+  const { position, size } = currentSidePanelPlacement();
+  if (position === dockedPosition) {
+    return false;
+  }
+  layoutSidePanels(position, size);
+  return true;
 }
 
 /** Expands `panel` within the stack, collapsing the others to their title bars. */

@@ -12,6 +12,7 @@ sources:
   - resource: ../../tests/ui/mobile-zoom.test.ts
   - resource: ../../tests/ui/side-panel-mobile-dock.test.ts
   - resource: ../../tests/ui/side-panel-dock-insets.test.ts
+  - resource: ../../tests/ui/side-panel-tablet-dock.test.ts
   - resource: ../../src/styles/mobile-layout.css
   - resource: ../../src/styles/action-bar.css
   - resource: ../../src/ui/menu-bar/action-bar.ts
@@ -243,13 +244,21 @@ that changes layout without touching desktop-width behavior:
 - **Dockable side panels** (Filter/Sort/Format/SQL Query/Comments/Find and Replace/preview —
   see [view-formatting-and-panels.md](view-formatting-and-panels.md))
   default to docking at the **bottom** instead of the desktop default of
-  the right edge, specifically on a narrow, portrait viewport
-  (`(max-width: 43.75em) and (orientation: portrait)`) — there is little
-  usable width for a left/right split there. This is only the _default_:
-  once a user explicitly picks a dock side from the panel's Panel position
-  menu (hidden in portrait phone layout, where the sheet fills the screen),
-  that explicit choice is remembered for the rest of the session
-  regardless of viewport, exactly as on desktop.
+  the right edge on a phone held upright
+  (`(max-width: 43.75em) and (orientation: portrait)`) and on a tablet
+  held upright (`isTouchPortrait`: `(max-width: 64em) and (orientation:
+portrait) and (any-pointer: coarse)`, design system D-56) — there is
+  little usable width for a left/right split there. A tablet turned
+  sideways docks them at the right, as a desktop does, and a desktop window
+  keeps the right dock however tall it is. Turning a phone or tablet with
+  panels open moves them to the side the default now gives
+  (`redockForOrientation` on the window's `resize`), but not while the
+  on-screen keyboard is open, since a keyboard can make the visible area
+  wider than tall without a turn. This is only the _default_: once a user
+  explicitly picks a dock side from the panel's Panel position menu (hidden
+  in portrait phone layout, where the sheet fills the screen), that
+  explicit choice is remembered for the rest of the session regardless of
+  viewport or turn, exactly as on desktop.
 - Tap targets at this width: tabs, worksheet-strip tabs, menu items,
   dialog buttons, and the action bar all carry explicit minimum
   height/width floors, so padding never decides a target's size. The

@@ -110,12 +110,12 @@ export function createUiPort({
     chooseVersionHistory: (current, maxOverride, history) =>
       dialogs.chooseVersionHistory(current, maxOverride, history),
     confirmHistoryCapExceeded: (name, max) => dialogs.confirmHistoryCapExceeded(name, max),
-    chooseTextColor: (current, onApply) => dialogs.chooseTextColor(current, onApply),
-    chooseBackgroundColor: (current, onApply) => dialogs.chooseBackgroundColor(current, onApply),
+    chooseTextColor: (current) => dialogs.chooseTextColor(current),
+    chooseBackgroundColor: (current) => dialogs.chooseBackgroundColor(current),
     chooseBorders: (current, currentLineStyle, currentWidth, onApply) =>
       dialogs.chooseBorders(current, currentLineStyle, currentWidth, onApply),
-    chooseNumberFormat: (current, onApply) => dialogs.chooseNumberFormat(current, onApply),
-    chooseFont: (current, onApply) => dialogs.chooseFont(current, onApply),
+    chooseNumberFormat: (current) => dialogs.chooseNumberFormat(current),
+    chooseFont: (current) => dialogs.chooseFont(current),
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),
     setBusy: (label, progress) => {

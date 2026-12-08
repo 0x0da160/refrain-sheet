@@ -131,7 +131,18 @@ one cell, the conditional rule's color wins.
 The **Format** menu's Bold/Italic/Underline/Text Color/Background
 Color/Borders/Number Format/Clear Formatting apply visual formatting to the
 selection — purely presentational, but (unlike the four above) **undoable
-and saved**: every change is one atomic history entry. Bold/Italic/
+and saved**: every change is one atomic history entry.
+
+Text Color, Background Color, Borders, Number Format, Font and Row Height
+open in a **popover** (design system D-53; `openFormPopover` and
+`popoverPlacement` in `src/ui/anchored-popover.ts`), never the side panel,
+so the table keeps its width. From a toolbar button or the right-click
+menu it opens beside that control; from the menu bar, a shortcut or Search
+Actions, under the active cell (or the top left of the sheet when that cell
+is scrolled away). Escape or a press outside closes it with no change.
+Picking a color, Apply/Clear in Number Format, Apply/Use Sheet Font in
+Font, and Set Height/Automatic in Row Height apply and close; Borders
+stays open so presets combine (outline, then inside lines). Bold/Italic/
 Underline follow the usual spreadsheet "uniform selection" toggle rule.
 Borders offers all four sides as thin solid lines only (no width/style
 choice). Number Format offers Number/Percent/Currency with decimal places,
@@ -282,7 +293,7 @@ View menu (see [mobile-and-touch.md](mobile-and-touch.md)).
 
 ## The shared dockable-panel chrome
 
-Filter, Sort, Data Validation, Conditional Formatting/Cell Formatting, SQL
+Filter, Sort, Data Validation, Conditional Formatting, SQL
 Query, the Comments panel, the Find and Replace panel, and the docked
 Markdown/JSON/YAML worksheet
 preview all share one **dockable, resizable side panel** shell

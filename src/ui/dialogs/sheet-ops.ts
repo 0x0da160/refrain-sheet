@@ -5,6 +5,7 @@ import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
 import { MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../core/workbook/row-heights';
+import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { buildColorPicker } from '../color-picker';
 import { el } from '../dom';
 import { createIcon } from '../icon';
@@ -19,7 +20,7 @@ import {
   type IconNode,
 } from 'lucide';
 import { formField, formFieldWithStatus } from './form-layout';
-import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { atStart, dialogButton, helpDetails, openDialog, popoverButton, submitOnEnter } from './shared';
 
 /**
  * Worksheet-kind picker options for `promptSheetName`'s `mode === 'add'`
@@ -432,20 +433,21 @@ export class SheetOpsDialogs {
   }
 
   /**
-   * Format > Row Height…: a height in px for the selected rows. Resolves
-   * with the height, `'auto'` to give the rows back their automatic height,
-   * or null when cancelled.
+   * Format > Row Height…: a height in px for the selected rows, in a popover
+   * (design system D-53). Resolves with the height, `'auto'` to give the rows
+   * back their automatic height, or null when closed with Escape or a press
+   * outside.
    */
   promptRowHeight(current: number): Promise<number | 'auto' | null> {
-    return openDialog<number | 'auto' | null>(
-      t('dialog.rowHeight.title'),
-      null,
-      (body, buttons, close) => {
-        const inputId = 'row-height-input';
+    return openFormPopover<number | 'auto'>({
+      placement: popoverPlacement(),
+      title: t('dialog.rowHeight.title'),
+      className: 'row-height-popover',
+      build: (body, buttons, close) => {
         const input = el('input', {
           attrs: {
             type: 'number',
-            id: inputId,
+            id: 'row-height-input',
             min: String(MIN_ROW_HEIGHT),
             max: String(MAX_ROW_HEIGHT),
             step: '1',
@@ -466,7 +468,7 @@ export class SheetOpsDialogs {
             close(n);
           }
         };
-        const ok = dialogButton(t('dialog.rowHeight.ok'), true, false, submit);
+        const ok = popoverButton(t('dialog.rowHeight.ok'), true, submit);
         input.addEventListener('input', () => {
           ok.disabled = value() === null;
           input.setAttribute('aria-invalid', ok.disabled ? 'true' : 'false');
@@ -479,14 +481,9 @@ export class SheetOpsDialogs {
             t('dialog.rowHeight.hint', { min: MIN_ROW_HEIGHT, max: MAX_ROW_HEIGHT }),
           ),
         );
-        buttons.append(
-          atStart(dialogButton(t('dialog.rowHeight.auto'), false, false, () => close('auto'))),
-          dialogButton(t('dialog.rowHeight.cancel'), false, true, () => close(null)),
-          ok,
-        );
+        buttons.append(atStart(popoverButton(t('dialog.rowHeight.auto'), false, () => close('auto'))), ok);
       },
-      'sm',
-    );
+    });
   }
 
   /**

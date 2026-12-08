@@ -472,12 +472,16 @@ export const STATES = [
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),
-  dialog('font', 'Font', 'format.font'),
-  dialog('row-height', 'Row height', 'format.rowHeight'),
-  dialog('text-color', 'Text colour (from the menu)', 'format.textColor'),
-  dialog('fill-color', 'Fill colour (from the menu)', 'format.backgroundColor'),
-  dialog('borders', 'Borders (from the menu)', 'format.borders'),
-  dialog('number-format', 'Number format', 'format.numberFormat'),
+  dialog('font', 'Font (a popover under the active cell)', 'format.font'),
+  dialog('row-height', 'Row height (a popover under the active cell)', 'format.rowHeight'),
+  dialog('text-color', 'Text colour from the menu (a popover under the active cell)', 'format.textColor'),
+  dialog(
+    'fill-color',
+    'Fill colour from the menu (a popover under the active cell)',
+    'format.backgroundColor',
+  ),
+  dialog('borders', 'Borders from the menu (a popover under the active cell)', 'format.borders'),
+  dialog('number-format', 'Number format (a popover under the active cell)', 'format.numberFormat'),
   dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
   dialog('sql', 'SQL query', 'data.runSqlQuery', 'csv'),
   dialog('pivot', 'Pivot table', 'data.pivotTable'),
@@ -492,7 +496,7 @@ export const STATES = [
     sizes: ['desktop', 'laptop', 'tablet'],
     doc: 'rsf',
     act: async (app) => {
-      await app.command('format.numberFormat');
+      await app.command('format.conditionalFormatting');
       await app.click('.side-panel-placement-btn:visible');
     },
   },

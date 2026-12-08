@@ -105,7 +105,7 @@ export class FormatCommands {
     }
     const current = doc.getStyle(range.top, range.left)?.textColor ?? null;
     return applyWhileOpen<ColorDialogResult>(
-      (onApply) => this.ui.chooseTextColor(current, onApply),
+      () => this.ui.chooseTextColor(current),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(
@@ -125,7 +125,7 @@ export class FormatCommands {
     }
     const current = doc.getStyle(range.top, range.left)?.backgroundColor ?? null;
     return applyWhileOpen<ColorDialogResult>(
-      (onApply) => this.ui.chooseBackgroundColor(current, onApply),
+      () => this.ui.chooseBackgroundColor(current),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(
@@ -193,7 +193,7 @@ export class FormatCommands {
     }
     const current = doc.getStyle(range.top, range.left)?.numberFormat ?? null;
     return applyWhileOpen<NumberFormatDialogResult>(
-      (onApply) => this.ui.chooseNumberFormat(current, onApply),
+      () => this.ui.chooseNumberFormat(current),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(
@@ -217,7 +217,7 @@ export class FormatCommands {
       fontSize: style?.fontSize ?? null,
     };
     return applyWhileOpen<FontDialogResult>(
-      (onApply) => this.ui.chooseFont(current, onApply),
+      () => this.ui.chooseFont(current),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(

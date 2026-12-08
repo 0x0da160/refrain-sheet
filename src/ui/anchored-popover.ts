@@ -6,9 +6,10 @@
  * side panel. One is open at a time.
  *
  * The toolbar and the right-click menu record where they were used with
- * {@link noteInvoker} just before they run a command; a dialog that can open
- * as a popover takes that place with {@link takeInvokerPlacement}. A command
- * run from the menu bar or a shortcut finds none and uses its side panel.
+ * {@link noteInvoker} just before they run a command; a popover takes that
+ * place with {@link takeInvokerPlacement}. A command run from the menu bar, a
+ * shortcut or Search Actions finds none, and {@link popoverPlacement} opens the
+ * same popover under the active cell instead (design system D-53).
  *
  * Closes on Escape, a pointer press outside it, a scroll outside it, or a
  * window resize. Window blur does not close it, so the browser's own color
@@ -34,6 +35,29 @@ export function takeInvokerPlacement(): PopupPlacement | null {
   const found = invoker && Date.now() - invoker.at <= INVOKER_TTL_MS ? invoker.placement : null;
   invoker = null;
   return found;
+}
+
+/**
+ * Where a cell-formatting popover opens for the command being run now: beside
+ * the toolbar button or right-click menu that ran it, else under the active
+ * cell when it is on screen, else under the top left of the sheet.
+ */
+export function popoverPlacement(): PopupPlacement {
+  return takeInvokerPlacement() ?? selectionPlacement();
+}
+
+function selectionPlacement(): PopupPlacement {
+  const grid = document.querySelector<HTMLElement>('.grid-container');
+  const area = grid?.getBoundingClientRect() ?? new DOMRect(16, 96, 0, 0);
+  const cell = grid?.querySelector<HTMLElement>('.vgrid-canvas [data-row][data-col].selected');
+  const rect = cell?.getBoundingClientRect();
+  const shown =
+    rect !== undefined &&
+    rect.bottom > area.top &&
+    rect.top < area.bottom &&
+    rect.right > area.left &&
+    rect.left < area.right;
+  return { kind: 'below', rect: shown ? rect : new DOMRect(area.left + 16, area.top, 0, 0) };
 }
 
 /** Close the open popover, if any. */
@@ -141,9 +165,47 @@ export function openAnchoredPopover(options: {
     } else {
       positionPopup(root, options.placement);
     }
-    const first = root.querySelector<HTMLElement>('[data-autofocus], button, input, select');
+    const first =
+      root.querySelector<HTMLElement>('[data-autofocus]') ??
+      root.querySelector<HTMLElement>('button, input, select');
     if (first) {
       focusWithoutKeyboard(first);
     }
+  });
+}
+
+/**
+ * A popover holding a short form (design system D-53): a title, the form, and
+ * a row of buttons with the committing one last (D-49). `build` gets the form
+ * body, the button row and `done`, which closes the popover with a value.
+ * Resolves with that value, or null when it closes otherwise (Escape, a press
+ * outside). Focus goes back to where it was.
+ */
+export function openFormPopover<T>(options: {
+  placement: PopupPlacement;
+  title: string;
+  className: string;
+  build: (body: HTMLElement, buttons: HTMLElement, done: (value: T) => void) => void;
+}): Promise<T | null> {
+  const before = document.activeElement;
+  let result: T | null = null;
+  return openAnchoredPopover({
+    placement: options.placement,
+    label: options.title,
+    className: `form-popover ${options.className}`,
+    build: (root, close) => {
+      const body = el('div', { className: 'form-layout form-popover-body' });
+      const buttons = el('div', { className: 'form-popover-buttons' });
+      root.append(el('div', { className: 'anchored-popover-title', text: options.title }), body, buttons);
+      options.build(body, buttons, (value) => {
+        result = value;
+        close();
+      });
+    },
+  }).then(() => {
+    if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
+      before.focus({ preventScroll: true });
+    }
+    return result;
   });
 }

@@ -83,14 +83,14 @@ describe('dialog and panel details', () => {
     ['en', '$'],
     ['ja', '¥'],
   ] as const)(
-    'starts the Number Format panel with the currency of the %s display language',
+    'starts the Number Format popover with the currency of the %s display language',
     async (lang, symbol) => {
       setLocale(lang);
       const dialogs = new Dialogs();
       const promise = dialogs.chooseNumberFormat(null);
-      const panel = document.querySelector<HTMLElement>('.side-panel')!;
-      expect(panel.querySelector<HTMLInputElement>('#format-number-symbol')!.value).toBe(symbol);
-      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+      expect(popover.querySelector<HTMLInputElement>('#format-number-symbol')!.value).toBe(symbol);
+      popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await promise;
     },
   );

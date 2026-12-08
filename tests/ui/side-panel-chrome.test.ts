@@ -47,9 +47,6 @@ describe('side panel chrome', () => {
   it('gives every transient panel a title icon, a header close button, and a bottom-right Close', async () => {
     const dialogs = new Dialogs();
     const opened: Array<[string, () => Promise<unknown>]> = [
-      [t('dialog.borders.title'), () => dialogs.chooseBorders({}, null, null)],
-      [t('dialog.color.title.text'), () => dialogs.chooseTextColor(null)],
-      [t('dialog.numberFormat.title'), () => dialogs.chooseNumberFormat(null)],
       [
         t('dialog.conditionalFormat.title'),
         () => dialogs.chooseConditionalFormat({ rangeLabel: 'A1:A1', existing: null }),
@@ -86,10 +83,11 @@ describe('side panel chrome', () => {
     }
   });
 
-  it('keeps the Borders panel open while each preset is applied in place', async () => {
+  it('keeps the Borders popover open while each preset is applied in place', async () => {
     const onApply = vi.fn();
     const promise = new Dialogs().chooseBorders({}, null, null, onApply);
-    const p = panel();
+    expect(document.querySelector('.side-panel')).toBeNull();
+    const p = document.querySelector<HTMLElement>('.borders-popover')!;
 
     p.querySelector<HTMLButtonElement>('#format-borders-preset-outside')!.click();
     p.querySelector<HTMLButtonElement>('#format-borders-preset-inside')!.click();
@@ -103,20 +101,23 @@ describe('side panel chrome', () => {
       width: 'thin',
     });
     expect(onApply.mock.calls[1][0]).toMatchObject({ action: 'preset', preset: 'inside' });
-    expect(document.querySelector('.side-panel')).toBe(p);
+    expect(document.querySelector('.borders-popover')).toBe(p);
 
-    p.querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
+    p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(await promise).toBeNull();
-    expect(document.querySelector('.side-panel')).toBeNull();
+    expect(document.querySelector('.borders-popover')).toBeNull();
   });
 
-  it('keeps a panel open on Clear too, and on the window losing focus', async () => {
+  it('keeps a panel open on Apply, and on the window losing focus', async () => {
     const onApply = vi.fn();
-    const promise = new Dialogs().chooseNumberFormat(null, onApply);
+    const promise = new Dialogs().chooseConditionalFormat({ rangeLabel: 'A1:A1', existing: null }, onApply);
     const p = panel();
 
-    button(p, t('dialog.numberFormat.clear')).click();
-    expect(onApply).toHaveBeenCalledWith({ action: 'clear' });
+    const value1 = p.querySelector<HTMLInputElement>('#cf-value1')!;
+    value1.value = '10';
+    value1.dispatchEvent(new Event('input', { bubbles: true }));
+    button(p, t('dialog.conditionalFormat.apply')).click();
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ action: 'apply' }));
     window.dispatchEvent(new Event('blur'));
     expect(document.querySelector('.side-panel')).toBe(p);
 
@@ -125,14 +126,18 @@ describe('side panel chrome', () => {
   });
 
   it('still resolves with the result and closes when no in-place handler is given', async () => {
-    const promise = new Dialogs().chooseTextColor('#123456');
-    panel().querySelector<HTMLButtonElement>('.color-swatch[data-color="#287ccf"]')!.click();
-    expect(await promise).toEqual({ action: 'apply', color: '#287ccf' });
+    const promise = new Dialogs().chooseConditionalFormat({ rangeLabel: 'A1:A1', existing: null });
+    const p = panel();
+    const value1 = p.querySelector<HTMLInputElement>('#cf-value1')!;
+    value1.value = '10';
+    value1.dispatchEvent(new Event('input', { bubbles: true }));
+    button(p, t('dialog.conditionalFormat.apply')).click();
+    expect(await promise).toMatchObject({ action: 'apply', rule: { kind: 'cellValue', value1: '10' } });
     expect(document.querySelector('.side-panel')).toBeNull();
   });
 
   it('keeps two buttons beside the title: a Panel position menu and the close button', async () => {
-    const promise = new Dialogs().chooseNumberFormat(null);
+    const promise = new Dialogs().chooseConditionalFormat({ rangeLabel: 'A1:A1', existing: null });
     const p = panel();
     const actions = p.querySelector<HTMLElement>('.side-panel-title-actions')!;
     const buttons = Array.from(actions.querySelectorAll('button'));

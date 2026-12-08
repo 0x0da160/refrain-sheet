@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: MIT
-import { Type } from 'lucide';
-import type { ApplyHandler, FontDialogResult } from '../../app/commands';
+import type { FontDialogResult } from '../../app/commands';
 import { t } from '../../app/i18n';
+import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { fontFamilySelect, fontSizeSelect } from '../font-choices';
-import { dialogButton } from './shared';
-import { openSidePanel } from './side-panel';
-import { formField, formSection } from './form-layout';
+import { atStart, popoverButton } from './shared';
+import { formField } from './form-layout';
 
 /**
- * Format > Font…: the selected cells' own font and size. Each list starts
- * with the sheet's own (no font or size of the cell's own); Apply sets both,
- * and Use Sheet Font clears both. Resolves null when cancelled.
+ * Format > Font…: the selected cells' own font and size, in a popover
+ * (design system D-53). Each list starts with the sheet's own (no font or
+ * size of the cell's own); Apply sets both, and Use Sheet Font clears both.
+ * Resolves null when closed with Escape or a press outside.
  */
-export function chooseFont(
-  current: FontDialogResult,
-  onApply?: ApplyHandler<FontDialogResult>,
-): Promise<FontDialogResult | null> {
-  return openSidePanel<FontDialogResult | null>(
-    { title: t('dialog.font.title'), icon: Type, fallback: null, onApply },
-    (body, buttons, apply) => {
+export function chooseFont(current: FontDialogResult): Promise<FontDialogResult | null> {
+  return openFormPopover<FontDialogResult>({
+    placement: popoverPlacement(),
+    title: t('dialog.font.title'),
+    className: 'font-popover',
+    build: (body, buttons, apply) => {
       const choice: FontDialogResult = { ...current };
       const family = fontFamilySelect(current.fontFamily, (value) => (choice.fontFamily = value), {
         id: 'format-font-family',
@@ -28,15 +27,15 @@ export function chooseFont(
         id: 'format-font-size',
       });
       body.append(
-        formSection(null, [
-          formField(t('dialog.font.family'), family, t('dialog.font.hint')),
-          formField(t('dialog.font.size'), size),
-        ]),
+        formField(t('dialog.font.family'), family, t('dialog.font.hint')),
+        formField(t('dialog.font.size'), size),
       );
       buttons.append(
-        dialogButton(t('dialog.font.clear'), false, false, () => apply({ fontFamily: null, fontSize: null })),
-        dialogButton(t('dialog.font.apply'), true, false, () => apply({ ...choice })),
+        atStart(
+          popoverButton(t('dialog.font.clear'), false, () => apply({ fontFamily: null, fontSize: null })),
+        ),
+        popoverButton(t('dialog.font.apply'), true, () => apply({ ...choice })),
       );
     },
-  );
+  });
 }

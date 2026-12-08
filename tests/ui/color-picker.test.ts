@@ -93,25 +93,30 @@ describe('color picker', () => {
     expect(document.querySelector('.color-popover')).toBeNull();
   });
 
-  it('opens Text Color as a popover by the toolbar button, applying and closing on a pick', async () => {
-    const onApply = vi.fn();
+  it('opens Text Color as a popover by the toolbar button, closing on a pick with the color', async () => {
     noteInvoker({ kind: 'below', rect: { left: 10, top: 10, right: 38, bottom: 36 } });
-    const result = new Dialogs().chooseTextColor(null, onApply);
+    const result = new Dialogs().chooseTextColor(null);
     expect(document.querySelector('.side-panel')).toBeNull();
     document.querySelector<HTMLButtonElement>('.color-popover .color-swatch[data-color="#c35047"]')!.click();
-    expect(onApply).toHaveBeenCalledWith({ action: 'apply', color: '#c35047' });
-    expect(await result).toBeNull();
+    expect(await result).toEqual({ action: 'apply', color: '#c35047' });
     expect(document.querySelector('.color-popover')).toBeNull();
   });
 
-  it('closes the popover on Escape without applying', async () => {
-    const onApply = vi.fn();
+  it('opens the same popover from the menu bar, where no button asked for it', async () => {
+    const result = new Dialogs().chooseTextColor(null);
+    expect(document.querySelector('.side-panel')).toBeNull();
+    const popover = document.querySelector<HTMLElement>('.color-popover')!;
+    expect(popover.querySelector('.anchored-popover-title')?.textContent).toBe(t('dialog.color.title.text'));
+    popover.querySelector<HTMLButtonElement>('.color-swatch[data-color="#c35047"]')!.click();
+    expect(await result).toEqual({ action: 'apply', color: '#c35047' });
+  });
+
+  it('closes the popover on Escape without a color', async () => {
     noteInvoker({ kind: 'point', x: 5, y: 5 });
-    const result = new Dialogs().chooseBackgroundColor('#ffffff', onApply);
+    const result = new Dialogs().chooseBackgroundColor('#ffffff');
     document
       .querySelector('.color-popover')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(await result).toBeNull();
-    expect(onApply).not.toHaveBeenCalled();
   });
 });

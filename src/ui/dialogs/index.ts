@@ -399,19 +399,13 @@ export class Dialogs {
   }
 
   /** See `FormatDialogs.chooseTextColor` for the full behavior contract. */
-  chooseTextColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null> {
-    return this.format.chooseTextColor(current, onApply);
+  chooseTextColor(current: string | null): Promise<ColorDialogResult | null> {
+    return this.format.chooseTextColor(current);
   }
 
   /** See `FormatDialogs.chooseBackgroundColor` for the full behavior contract. */
-  chooseBackgroundColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null> {
-    return this.format.chooseBackgroundColor(current, onApply);
+  chooseBackgroundColor(current: string | null): Promise<ColorDialogResult | null> {
+    return this.format.chooseBackgroundColor(current);
   }
 
   /** See `FormatDialogs.chooseBorders` for the full behavior contract. */
@@ -425,19 +419,13 @@ export class Dialogs {
   }
 
   /** See `FormatDialogs.chooseNumberFormat` for the full behavior contract. */
-  chooseNumberFormat(
-    current: NumberFormat | null,
-    onApply?: ApplyHandler<NumberFormatDialogResult>,
-  ): Promise<NumberFormatDialogResult | null> {
-    return this.format.chooseNumberFormat(current, onApply);
+  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null> {
+    return this.format.chooseNumberFormat(current);
   }
 
   /** See `chooseFont` (`./font.ts`) for the full behavior contract. */
-  chooseFont(
-    current: FontDialogResult,
-    onApply?: ApplyHandler<FontDialogResult>,
-  ): Promise<FontDialogResult | null> {
-    return chooseFont(current, onApply);
+  chooseFont(current: FontDialogResult): Promise<FontDialogResult | null> {
+    return chooseFont(current);
   }
 
   /** See `FormatDialogs.chooseConditionalFormat` for the full behavior contract. */

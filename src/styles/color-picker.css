@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Anchored popover (src/ui/anchored-popover.ts) ----------
-   The color and border pickers opened from the toolbar or the right-click
-   menu float beside the control that opened them, like the column menu. */
+   The colors, borders, number format, font and row height float beside the
+   control that opened them (under the active cell from the menu bar), like
+   the column menu. */
 
 .anchored-popover {
   position: fixed;
@@ -48,6 +49,40 @@
     flip-block,
     flip-inline,
     flip-block flip-inline;
+}
+
+/* A popover holding a short form (openFormPopover): the colors, borders,
+   number format, font and row height (design system D-53). The title, the
+   form, then the buttons with the committing one last (D-49); an action that
+   neither commits nor closes stands at the far left. */
+.form-popover {
+  width: min(20em, calc(100vw - 8px));
+}
+
+.form-popover.color-popover {
+  width: auto;
+}
+
+/* The popover's own padding is the form's inset: the fields line up with
+   the title. */
+.form-popover > .form-popover-body {
+  gap: var(--stack-gap);
+  padding: 0;
+}
+
+.form-popover-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--button-gap);
+}
+
+.form-popover-buttons:empty {
+  display: none;
+}
+
+.form-popover-buttons > .dialog-button-start {
+  margin-inline-end: auto;
 }
 
 /* ---------- Color picker (src/ui/color-picker.ts) ---------- */

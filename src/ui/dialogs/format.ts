@@ -31,9 +31,9 @@ import type {
   ConditionalFormatRule,
   ConditionalFormatStyle,
 } from '../../core/workbook/conditional-format';
-import { Hash, PaintBucket, Palette, Sparkles, Table, type IconNode } from 'lucide';
+import { Sparkles } from 'lucide';
 import { el } from '../dom';
-import { openAnchoredPopover, takeInvokerPlacement } from '../anchored-popover';
+import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { buildColorPicker, colorField } from '../color-picker';
 import { installTooltips } from '../tooltip';
 import { BORDER_PRESETS, type BorderPreset } from '../../core/workbook/border-presets';
@@ -43,7 +43,7 @@ import {
   CF_DEFAULT_SCALE_MIN_COLOR,
   CF_DEFAULT_TEXT,
 } from '../document-colors';
-import { dialogButton, submitOnEnter } from './shared';
+import { atStart, dialogButton, popoverButton, submitOnEnter } from './shared';
 import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
 
@@ -209,77 +209,35 @@ const NUMBER_FORMAT_KIND_LABEL_KEY: Record<NumberFormatKind, string> = {
 export class FormatDialogs {
   /**
    * Text Color and Background Color: the shared color picker (see
-   * color-picker.ts). Chosen from the toolbar or the right-click menu it opens
-   * as a popover beside the control, and closes once a color is picked;
-   * otherwise it opens in the side panel, which stays open. Either way a pick
-   * is applied at once, and "No color" removes the color. `current`
-   * preselects the selection's color.
+   * color-picker.ts) in a popover (design system D-53) beside the toolbar
+   * button or right-click menu that chose it, or under the active cell when
+   * chosen from the menu bar, a shortcut or Search Actions. Picking a color
+   * closes it and resolves with the choice; "No color" removes the color.
+   * `current` preselects the selection's color.
    */
-  private chooseColor(
-    title: string,
-    icon: IconNode,
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null> {
-    const resultOf = (color: string | null): ColorDialogResult =>
-      color === null ? { action: 'clear' } : { action: 'apply', color };
-    const placement = takeInvokerPlacement();
-    if (placement && onApply) {
-      return openAnchoredPopover({
-        placement,
-        label: title,
-        className: 'color-popover',
-        build: (root, close) => {
-          root.append(
-            el('div', { className: 'anchored-popover-title', text: title }),
-            buildColorPicker({
-              current,
-              noneLabel: t('colorPicker.none'),
-              onPick: (color) => {
-                close();
-                void onApply(resultOf(color));
-              },
-            }),
-          );
-        },
-      }).then(() => null);
-    }
-    return openSidePanel<ColorDialogResult | null>(
-      { title, icon, fallback: null, onApply },
-      (body, _buttons, apply) => {
-        let chosen = current;
-        const draw = (): void => {
-          const picker = buildColorPicker({
-            current: chosen,
-            noneLabel: t('colorPicker.none'),
-            onPick: (color) => {
-              chosen = color;
-              apply(resultOf(color));
-              draw();
-            },
-          });
-          picker.id = 'format-color-picker';
-          section.replaceChildren(picker);
-        };
-        const section = formSection(null, []);
-        body.append(section);
-        draw();
+  private chooseColor(title: string, current: string | null): Promise<ColorDialogResult | null> {
+    return openFormPopover<ColorDialogResult>({
+      placement: popoverPlacement(),
+      title,
+      className: 'color-popover',
+      build: (body, _buttons, done) => {
+        const picker = buildColorPicker({
+          current,
+          noneLabel: t('colorPicker.none'),
+          onPick: (color) => done(color === null ? { action: 'clear' } : { action: 'apply', color }),
+        });
+        picker.id = 'format-color-picker';
+        body.append(picker);
       },
-    );
+    });
   }
 
-  chooseTextColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null> {
-    return this.chooseColor(t('dialog.color.title.text'), Palette, current, onApply);
+  chooseTextColor(current: string | null): Promise<ColorDialogResult | null> {
+    return this.chooseColor(t('dialog.color.title.text'), current);
   }
 
-  chooseBackgroundColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null> {
-    return this.chooseColor(t('dialog.color.title.background'), PaintBucket, current, onApply);
+  chooseBackgroundColor(current: string | null): Promise<ColorDialogResult | null> {
+    return this.chooseColor(t('dialog.color.title.background'), current);
   }
 
   /**
@@ -287,9 +245,8 @@ export class FormatDialogs {
    * none) drawn across the selection as soon as one is pressed, with the
    * line's color, style and width chosen first. `current`/`currentLineStyle`/
    * `currentWidth` preselect the line from the selection's existing borders.
-   * Opens as a popover beside the toolbar button or right-click menu that
-   * chose it, else in the side panel; both stay open so presets combine
-   * (outline, then inside lines).
+   * Opens as a popover (design system D-53), like the colors, and stays open
+   * so presets combine (outline, then inside lines).
    */
   chooseBorders(
     current: Partial<Record<BorderSide, string>>,
@@ -364,28 +321,17 @@ export class FormatDialogs {
         el('p', { className: 'dialog-note', text: t('dialog.borders.note') }),
       );
     };
-    const placement = takeInvokerPlacement();
-    if (placement && onApply) {
-      return openAnchoredPopover({
-        placement,
-        label: t('dialog.borders.title'),
-        className: 'borders-popover',
-        build: (root) => {
-          root.append(el('div', { className: 'anchored-popover-title', text: t('dialog.borders.title') }));
-          installTooltips(root);
-          build(root, (result) => void onApply(result));
-        },
-      }).then(() => null);
-    }
-    return openSidePanel<BordersDialogResult | null>(
-      { title: t('dialog.borders.title'), icon: Table, fallback: null, onApply },
-      (body, _buttons, apply) => {
-        const section = formSection(null, []);
-        installTooltips(section);
-        build(section, apply);
-        body.append(section);
+    return openFormPopover<BordersDialogResult>({
+      placement: popoverPlacement(),
+      title: t('dialog.borders.title'),
+      className: 'borders-popover',
+      build: (body, _buttons, done) => {
+        installTooltips(body);
+        // With an in-place handler each preset is drawn at once and the
+        // popover stays open, so presets combine (outline, then inside lines).
+        build(body, (result) => (onApply ? void onApply(result) : done(result)));
       },
-    );
+    });
   }
 
   /**
@@ -393,21 +339,16 @@ export class FormatDialogs {
    * decimal places, thousands separator, and — for currency — a symbol.
    * `current` preselects every field from the top-left selected cell's
    * existing format (falls back to a 2-decimal Number when there is none).
-   * "Clear" removes the format ("General"); resolves null when cancelled,
-   * leaving the format untouched.
+   * A popover like the colors (design system D-53). "Clear" removes the
+   * format ("General"); resolves null when closed with Escape or a press
+   * outside, leaving the format untouched.
    */
-  chooseNumberFormat(
-    current: NumberFormat | null,
-    onApply?: ApplyHandler<NumberFormatDialogResult>,
-  ): Promise<NumberFormatDialogResult | null> {
-    return openSidePanel<NumberFormatDialogResult | null>(
-      {
-        title: t('dialog.numberFormat.title'),
-        icon: Hash,
-        fallback: null,
-        onApply,
-      },
-      (body, buttons, apply) => {
+  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null> {
+    return openFormPopover<NumberFormatDialogResult>({
+      placement: popoverPlacement(),
+      title: t('dialog.numberFormat.title'),
+      className: 'number-format-popover',
+      build: (body, buttons, apply) => {
         const kindId = 'format-number-kind';
         const decimalsId = 'format-number-decimals';
         const thousandsId = 'format-number-thousands';
@@ -480,11 +421,11 @@ export class FormatDialogs {
         submitOnEnter(symbolInput, submit);
 
         buttons.append(
-          dialogButton(t('dialog.numberFormat.clear'), false, false, () => apply({ action: 'clear' })),
-          dialogButton(t('dialog.numberFormat.apply'), true, false, submit),
+          atStart(popoverButton(t('dialog.numberFormat.clear'), false, () => apply({ action: 'clear' }))),
+          popoverButton(t('dialog.numberFormat.apply'), true, submit),
         );
       },
-    );
+    });
   }
 
   /**

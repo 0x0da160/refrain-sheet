@@ -193,6 +193,13 @@ export function dialogButton(
   return button;
 }
 
+/** A button in a form popover's row (`openFormPopover`), the side panels' size; the committing one filled. */
+export function popoverButton(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
+  const button = dialogButton(label, primary, false, onClick);
+  button.classList.add('panel-button');
+  return button;
+}
+
 /**
  * Puts a footer button that neither commits nor cancels (Clear List,
  * Discard, Overwrite…) at the footer's far left, apart from the two that

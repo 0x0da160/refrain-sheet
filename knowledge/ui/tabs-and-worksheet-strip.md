@@ -69,7 +69,8 @@ synchronously. Phones always give the tabs their own row at the top.
   browser's own standard leave-page confirmation appears instead.
 - Closing the **last** tab returns the app to its home screen: an **Open**
   group (Open File…, Open from Google Drive… in the hosted build, Import
-  JSON as Table…), a **New** group (Spreadsheet, CSV, Markdown, JSON, YAML,
+  JSON as Table…, then under **New here?** the Getting Started guide, left
+  out of the minimal edition), a **New** group (Spreadsheet, CSV, Markdown, JSON, YAML,
   Plain Text — the same kinds as File > New), the recent files, and the
   drop hint (`src/ui/welcome-screen.ts`); see
   `README.md`'s "The initial screen" section for what state is cleared

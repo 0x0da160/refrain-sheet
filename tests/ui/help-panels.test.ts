@@ -104,6 +104,42 @@ describe('Keyboard Shortcuts: search', () => {
   });
 });
 
+describe('Getting Started panel', () => {
+  const guide = (): HTMLElement => {
+    void new Dialogs().showAbout('gettingStarted');
+    return panels()[0];
+  };
+
+  it('opens beside the sheet with its steps in order, a heading over one paragraph each', () => {
+    const panel = guide();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(titleOf(panel)).toBe(t('dialog.gettingStarted.title'));
+    const steps = Array.from(panel.querySelectorAll('ol.getting-started-steps > li'));
+    expect(steps.map((li) => li.querySelector('h3')?.textContent)).toEqual(
+      ['open', 'protect', 'type', 'save', 'find', 'undo'].map((step) =>
+        t(`dialog.gettingStarted.${step}.title`),
+      ),
+    );
+    expect(steps.every((li) => li.querySelectorAll('p').length === 1)).toBe(true);
+  });
+
+  it('names the keys for this platform and leaves no placeholder unfilled', () => {
+    const text = guide().textContent ?? '';
+    expect(text).toContain('Ctrl+O');
+    expect(text).toContain('Ctrl+S');
+    expect(text).toContain('Ctrl+Z');
+    expect(text).toContain('Alt+/');
+    expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  it('opens only once at a time', async () => {
+    const dialogs = new Dialogs();
+    void dialogs.showAbout('gettingStarted');
+    await dialogs.showAbout('gettingStarted');
+    expect(panels()).toHaveLength(1);
+  });
+});
+
 describe('Formula Help: formula cells in the sheet', () => {
   it('explains the green text and the corner marks second, before the functions', () => {
     void new Dialogs().showFormulaHelp();

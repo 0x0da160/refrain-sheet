@@ -621,6 +621,7 @@ export const STATES = [
       await app.click('.side-panel-placement-btn:visible');
     },
   },
+  dialog('getting-started', 'Getting started', 'help.gettingStarted'),
   dialog('formula-help', 'Formula help', 'help.formula'),
   dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
   dialog('about', 'About', 'help.about'),

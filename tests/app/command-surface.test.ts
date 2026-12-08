@@ -199,6 +199,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'view.proportionalFont',
   'app.settings',
   'app.findAction',
+  'help.gettingStarted',
   'help.formula',
   'help.shortcuts',
   'markdown.formatted',

@@ -71,6 +71,24 @@
   margin-bottom: var(--space-2);
 }
 
+/* Getting Started: numbered steps, each a short heading over one paragraph. */
+.getting-started-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.getting-started-step {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+}
+
+.getting-started-steps p {
+  margin: 0;
+}
+
 /* ---------- What changed since the previous version ---------- */
 
 .version-changes {

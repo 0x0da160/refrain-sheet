@@ -81,6 +81,8 @@ const LEFT_OUT = new Set<CommandId>([
   'view.aiAssistant',
   'view.sheetTabsVertical',
   'help.formula',
+  // The guide walks through formulas and text documents, which this edition has not.
+  'help.gettingStarted',
 ]);
 
 /** Whether this edition has `id` at all. Menus, the toolbar and shortcuts leave out a command it lacks. */

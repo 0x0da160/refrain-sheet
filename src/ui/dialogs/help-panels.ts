@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Help menu's side panels: Formula and Function Help, Keyboard
- * Shortcuts (both searchable), and About. Each is something read while working on the sheet,
+ * The Help menu's side panels: Getting Started, Formula and Function Help,
+ * Keyboard Shortcuts (both searchable), and About. Each is something read while working on the sheet,
  * so each opens as a side panel beside the grid rather than a dialog over it
  * (design system D-46), only once at a time, and closes with its × or
  * Escape.
  */
-import { FunctionSquare, Info, Keyboard } from 'lucide';
+import { BookOpen, FunctionSquare, Info, Keyboard } from 'lucide';
 import { driveConfigured } from '../../app/drive/config';
 import { t } from '../../app/i18n';
-import { displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
+import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import { FUNCTION_INFOS, type FunctionCategory } from '../../core/formula';
 import { el } from '../dom';
@@ -65,6 +65,51 @@ export function showAboutPanel(): Promise<void> {
           ]),
         ]),
         el('p', { className: 'dialog-note', text: 'MIT License — Copyright (c) 2026 0x0da160' }),
+      );
+    },
+  );
+}
+
+/** The steps of Getting Started, in order: each a heading and one paragraph (`dialog.gettingStarted.<step>`). */
+const GETTING_STARTED_STEPS = ['open', 'protect', 'type', 'save', 'find', 'undo'] as const;
+
+/**
+ * Help ▸ Getting Started: the first things to know, in six short steps — open
+ * or make a file, start editing a protected one, type and write formulas,
+ * save, find a command, undo. The keys are named for this platform.
+ */
+export function showGettingStartedPanel(): Promise<void> {
+  return openSidePanel<void>(
+    {
+      title: t('dialog.gettingStarted.title'),
+      icon: BookOpen,
+      fallback: undefined,
+      key: 'help.gettingStarted',
+    },
+    (body) => {
+      body.classList.add('getting-started');
+      const mac = isMacPlatform();
+      const keys = {
+        open: displayShortcut('Ctrl+O', mac),
+        save: displayShortcut('Ctrl+S', mac),
+        undo: displayShortcut('Ctrl+Z', mac),
+        search: displayShortcut('Alt+/', mac),
+        shortcuts: displayShortcut('Ctrl+/', mac),
+      };
+      body.append(
+        el('p', {
+          text: t(driveConfigured() ? 'dialog.gettingStarted.introHosted' : 'dialog.gettingStarted.intro'),
+        }),
+        el(
+          'ol',
+          { className: 'getting-started-steps' },
+          GETTING_STARTED_STEPS.map((step) =>
+            el('li', {}, [
+              el('h3', { className: 'getting-started-step', text: t(`dialog.gettingStarted.${step}.title`) }),
+              el('p', { text: t(`dialog.gettingStarted.${step}.body`, keys) }),
+            ]),
+          ),
+        ),
       );
     },
   );

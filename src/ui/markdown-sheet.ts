@@ -3,6 +3,7 @@ import { isWorkbook } from '../core/editor-document';
 import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
+import { isPhonePortrait } from '../app/phone-layout';
 import { getMarkdownTheme, type MarkdownTheme } from '../app/markdown-theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../app/commands/markdown-port';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
@@ -86,8 +87,8 @@ export class MarkdownSheetView implements MarkdownEditorPort {
   /** The (tab, sheetId) the textarea currently reflects, so a pending debounced edit commits to the right place. */
   private bound: { tab: Tab; sheetId: string } | null = null;
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. */
-  private previewVisible = true;
+  /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. A phone starts with it closed, as JSON and YAML do: its panel is a whole-screen sheet that would cover the text. */
+  private previewVisible = !isPhonePortrait();
 
   constructor(
     private readonly state: AppState,

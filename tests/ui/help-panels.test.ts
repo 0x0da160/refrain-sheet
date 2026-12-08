@@ -55,6 +55,19 @@ describe('Help panels', () => {
   });
 });
 
+describe('Formula Help: formula cells in the sheet', () => {
+  it('explains the green text and the corner marks second, before the functions', () => {
+    void new Dialogs().showFormulaHelp();
+    const headings = Array.from(document.querySelectorAll('.formula-help .help-section')).map(
+      (section) => section.querySelector('h3, legend, .form-section-title')?.textContent ?? '',
+    );
+    const marks = headings.indexOf(t('dialog.formulaHelp.section.marks'));
+    expect(marks).toBe(1);
+    expect(marks).toBeLessThan(headings.indexOf(t('dialog.formulaHelp.section.functions')));
+    expect(document.querySelector('.formula-help')!.textContent).toContain(t('dialog.formulaHelp.marksBody'));
+  });
+});
+
 describe('File Version History panel', () => {
   const snapshot = { timestamp: Date.UTC(2026, 0, 1), bytes: new Uint8Array() };
 

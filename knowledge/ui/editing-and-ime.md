@@ -166,9 +166,15 @@ text editing F4 does nothing (File > New has no shortcut).
 ## Visual feedback while editing
 
 - Edited cells are tinted yellow; hovering one shows the original value as a
-  plain-text tooltip. A brand-new CSV (File > New CSV) has no original
+  plain-text tooltip, labelled "Before the change: …". A brand-new CSV (File > New CSV) has no original
   file to differ from, so nothing is tinted until its first save; from
   then on, edits since the last save are tinted as usual.
+- A formula cell shows its result in green with a small mark in its
+  bottom-left corner, and a comment puts a mark in the top-right corner. The
+  meaning is in each cell's tooltip, which names the mark before its
+  content ("Formula: =C2*D2", "Comment: …", one line each when a cell has
+  both), and in Formula Help's second section, "Formula cells in the sheet",
+  which also covers an error's bold red code. No legend stays on screen.
 - Right-click a cell for **Revert Cell to Original**; **Edit > Discard Edits >
   Discard All Edits** discards every edit in the document as one undoable step.
 - The active cell's row is highlighted while a single cell is selected;

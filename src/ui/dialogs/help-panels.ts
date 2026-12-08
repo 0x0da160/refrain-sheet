@@ -125,7 +125,7 @@ export function showFormulaHelpPanel(): Promise<void> {
       };
       const { funcSection, categoryGroups } = functionList();
       const topics = topicSections(section);
-      body.append(...topics.slice(0, 4), funcSection, ...topics.slice(4));
+      body.append(...topics.slice(0, 5), funcSection, ...topics.slice(5));
 
       const noResults = el('p', { className: 'dialog-note', text: t('dialog.formulaHelp.noResults') });
       noResults.hidden = true;
@@ -161,14 +161,16 @@ function helpCodeList(samples: string[]): HTMLElement {
 }
 
 /**
- * Every topic section, in order: the four on formula syntax (shown before
- * the functions), then errors and the feature-area topics (after them).
+ * Every topic section, in order: the five on formula syntax and how formula
+ * cells look (shown before the functions), then errors and the feature-area
+ * topics (after them).
  */
 function topicSections(section: SectionBuilder): HTMLElement[] {
   const p = (key: string): HTMLElement => el('p', { text: t(key) });
   const s = 'dialog.formulaHelp.section.';
   return [
     section(`${s}syntax`, p('dialog.formulaHelp.syntaxBody')),
+    section(`${s}marks`, p('dialog.formulaHelp.marksBody')),
     section(
       `${s}references`,
       p('dialog.formulaHelp.referencesBody'),

@@ -236,6 +236,23 @@ inside bold or italic text goes outside it, because Markdown keeps a link's
 text plain. On a phone with the keyboard up, the toolbar sits above the
 keyboard while a block is typed in (`markdown-sheet.css`).
 
+**Checklists** (GFM task items, `- [ ] a` and `- [x] b`) are list items
+with a box (`MarkdownBlock`'s `tasks`, `src/core/markdown.ts`), shown
+where the bullet would be. The preview, print and a protected file's
+formatted view show the box but do not let it be ticked: it is marked
+`aria-disabled`, left out of Tab and ignores clicks, rather than `disabled`,
+which greys a box too far to tell ticked from not. Otherwise the formatted
+view lets it be ticked, which rewrites that list block like any other edit
+there (`[X]` is written back as `[x]`). In the formatted view,
+`[ ] ` or `[x] ` typed at the start of an item, or `- [ ] ` at the start
+of a paragraph, makes a checklist item, Enter after a checklist item starts
+the next with an empty box, Ctrl+Enter (Cmd+Enter) ticks or unticks the
+caret's item, and Backspace at the start of an item's text takes its box off
+(`src/ui/markdown-visual-tasks.ts`). Paragraph Type… has Checklist, which
+keeps a list's ticks and gives every other line an empty box. The box is a
+real checkbox named Done, in a `contenteditable="false"` span, so Tab
+reaches it and Space ticks it too.
+
 **JSON and YAML sheets have no tool row either**: their tools are the
 `source.*` commands (`src/app/commands/catalog/source.ts`), on the toolbar
 (Save, Undo, Redo, Format Document, Check Syntax, Preview) and in Format >

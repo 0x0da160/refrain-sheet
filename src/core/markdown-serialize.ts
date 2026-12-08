@@ -102,7 +102,11 @@ export function blockToMarkdown(block: MarkdownBlock): string {
         .join('\n');
     case 'list':
       return block.items
-        .map((item, i) => `${block.ordered ? `${i + 1}.` : '-'} ${inlineToMarkdown(item, ' ').trim()}`)
+        .map((item, i) => {
+          const box = block.tasks?.[i];
+          const task = box === true ? '[x] ' : box === false ? '[ ] ' : '';
+          return `${block.ordered ? `${i + 1}.` : '-'} ${task}${inlineToMarkdown(item, ' ').trim()}`;
+        })
         .join('\n');
     case 'codeBlock': {
       const mark = fence(block.text);

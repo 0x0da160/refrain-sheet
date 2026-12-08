@@ -30,6 +30,20 @@ const SAMPLE = [
   '| 1 | x \\| y |',
 ].join('\n');
 
+describe('blockToMarkdown: checklists', () => {
+  it('writes each item’s box, and none for an item without one', () => {
+    const source = '- [ ] buy milk\n- [x] call Ana\n- plain';
+    const [list] = parseMarkdown(source);
+    expect(blockToMarkdown(list)).toBe(source);
+    expect(parseMarkdown(blockToMarkdown(list))).toEqual([list]);
+  });
+
+  it('writes a ticked X as x, and numbers a numbered checklist', () => {
+    const [list] = parseMarkdown('3) [X] first\n4) [ ] second');
+    expect(blockToMarkdown(list)).toBe('1. [x] first\n2. [ ] second');
+  });
+});
+
 describe('blockToMarkdown', () => {
   it('writes back Markdown that parses to the same blocks', () => {
     const blocks = parseMarkdown(SAMPLE);

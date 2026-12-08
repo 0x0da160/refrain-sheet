@@ -146,6 +146,21 @@
   font-size: 9pt;
 }
 
+/* A Markdown checklist item prints its box where the bullet would be, as on screen. */
+.print-markdown ul > li:has(> .md-task) {
+  list-style: none;
+}
+
+.print-markdown .md-task {
+  display: inline-block;
+  width: 1.4em;
+  margin-inline-start: -1.4em;
+}
+
+.print-markdown .md-task > input {
+  margin: 0;
+}
+
 /* ---------- The print panel's preview (src/ui/print-preview.ts) ---------- */
 
 /* Laid out off screen at the page's printable width, to be measured. */

@@ -18,7 +18,8 @@ function plain(line: MarkdownInline[]): string {
  * Markdown typed at the start of a paragraph that turns it into another
  * kind of block as you type, like the Markdown text would show it: `# ` to
  * `###### ` a heading, `- ` / `* ` / `+ ` a bulleted list, `1. ` / `1) ` a
- * numbered list and `> ` a quote. The full-width forms a Japanese input
+ * numbered list (either followed by `[ ] ` or `[x] `, a checklist) and `> `
+ * a quote. The full-width forms a Japanese input
  * method types (`＃`, `－`, `１．`, `＞`, and a full-width space after them) count too.
  */
 const TYPED_BLOCK_MARKERS: ReadonlyArray<{
@@ -36,6 +37,36 @@ const TYPED_BLOCK_MARKERS: ReadonlyArray<{
   },
   { pattern: /^[>＞][ \u3000]/, kind: () => ({ type: 'blockquote', children: [] }) },
 ];
+
+/** A checkbox typed at the start of a list item: `[ ] ` or `[x] `, in half- or full-width (`［ ］`, `ｘ`). */
+const TYPED_TASK = /^[[［]([ xXｘＸ\u3000])[\]］][ \u3000]/;
+
+/**
+ * Whether `text` starts with a typed checkbox (see {@link TYPED_TASK}):
+ * ticked or not, and how many characters it took; null when it does not.
+ */
+export function typedTask(text: string): { checked: boolean; marker: number } | null {
+  const match = TYPED_TASK.exec(text);
+  return match ? { checked: !/[ \u3000]/.test(match[1]), marker: match[0].length } : null;
+}
+
+/** `rest` as one list item: a checklist item when it starts with a typed checkbox. */
+function itemOf(
+  shell: MarkdownBlock & { type: 'list' },
+  rest: MarkdownInline[],
+): { block: MarkdownBlock; marker: number } {
+  const first = rest[0];
+  const task = first?.type === 'text' ? typedTask(first.text) : null;
+  if (!task || first?.type !== 'text') {
+    return { block: { ...shell, items: [rest] }, marker: 0 };
+  }
+  const text = first.text.slice(task.marker);
+  const item: MarkdownInline[] = [
+    ...(text === '' ? [] : [{ type: 'text' as const, text }]),
+    ...rest.slice(1),
+  ];
+  return { block: { ...shell, items: [item], tasks: [task.checked] }, marker: task.marker };
+}
 
 /**
  * The block a one-line paragraph becomes when it starts with a typed block
@@ -62,12 +93,14 @@ export function typedBlock(block: MarkdownBlock): { block: MarkdownBlock; marker
       ...block.children.slice(1),
     ];
     const shell = kind(match);
+    if (shell.type === 'list') {
+      const item = itemOf(shell, rest);
+      return { block: item.block, marker: match[0].length + item.marker };
+    }
     const next: MarkdownBlock =
       shell.type === 'heading'
         ? { ...shell, children: rest }
-        : shell.type === 'list'
-          ? { ...shell, items: [rest] }
-          : { type: 'blockquote', children: [{ type: 'paragraph', children: rest }] };
+        : { type: 'blockquote', children: [{ type: 'paragraph', children: rest }] };
     return { block: next, marker: match[0].length };
   }
   return null;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * The formatted editor's blocks as Markdown (`markdown-visual.ts`): reading a
- * block back from its element on the page, which kind a block is (for
- * Paragraph Type…), and converting a block from one kind to another. These
- * only read and build Markdown blocks; the editor writes them into the source.
+ * block back from its element on the page (a checklist item's box too), which
+ * kind a block is (for Paragraph Type…), and converting a block from one kind
+ * to another. These only read and build Markdown blocks; the editor writes
+ * them into the source.
  */
 import { isSafeMarkdownUrl, type MarkdownBlock, type MarkdownInline } from '../core/markdown';
 import { blockToMarkdown } from '../core/markdown-serialize';
@@ -98,6 +99,12 @@ function alignOf(cell: Element): 'left' | 'center' | 'right' | null {
   return null;
 }
 
+/** A list item's checkbox (`renderTaskBox`): ticked or not, or null for an item with none. */
+export function taskOf(item: Element): boolean | null {
+  const box = item.querySelector<HTMLInputElement>(':scope > .md-task > input');
+  return box ? box.checked : null;
+}
+
 /** The Markdown block an element on the page now shows. */
 export function readBlock(element: HTMLElement): MarkdownBlock {
   const tag = element.tagName;
@@ -107,8 +114,15 @@ export function readBlock(element: HTMLElement): MarkdownBlock {
   switch (tag) {
     case 'UL':
     case 'OL': {
-      const items = Array.from(element.children).map((item) => readInline(item));
-      return { type: 'list', ordered: tag === 'OL', items: items.length > 0 ? items : [[]] };
+      const rows = Array.from(element.children);
+      const items = rows.map((item) => readInline(item));
+      const tasks = rows.map(taskOf);
+      return {
+        type: 'list',
+        ordered: tag === 'OL',
+        items: items.length > 0 ? items : [[]],
+        ...(tasks.some((box) => box !== null) ? { tasks } : {}),
+      };
     }
     case 'BLOCKQUOTE': {
       const children = Array.from(element.children)
@@ -188,6 +202,14 @@ export function convertBlock(block: MarkdownBlock, kind: MarkdownBlockKind): Mar
     case 'bullets':
     case 'numbers':
       return { type: 'list', ordered: kind === 'numbers', items: lines };
+    case 'tasks':
+      // A list's ticks stay; every other line gets an empty box.
+      return {
+        type: 'list',
+        ordered: false,
+        items: lines,
+        tasks: lines.map((_, i) => (block.type === 'list' ? block.tasks?.[i] : null) ?? false),
+      };
     case 'quote':
       return { type: 'blockquote', children: [{ type: 'paragraph', children: joinLines(lines) }] };
     case 'code':
@@ -203,7 +225,7 @@ export function blockKind(block: MarkdownBlock): MarkdownBlockKind | null {
     case 'heading':
       return block.level <= 3 ? (`h${block.level}` as MarkdownBlockKind) : null;
     case 'list':
-      return block.ordered ? 'numbers' : 'bullets';
+      return block.tasks?.some((box) => box !== null) ? 'tasks' : block.ordered ? 'numbers' : 'bullets';
     case 'blockquote':
       return 'quote';
     case 'codeBlock':

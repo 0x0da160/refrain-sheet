@@ -3,7 +3,8 @@
  * A hand-written, dependency-free Markdown parser for the in-workbook
  * Markdown worksheet (#433, `src/ui/markdown-sheet.ts`). It parses a scoped
  * subset — headings, paragraphs, bold/italic, inline code, fenced and
- * indented code blocks, links, unordered/ordered lists, blockquotes, horizontal rules —
+ * indented code blocks, links, unordered/ordered lists (with GFM task items, `- [ ]` and
+ * `- [x]`), blockquotes, horizontal rules —
  * into a typed AST, never an HTML string. The one HTML it keeps is a `<br>`
  * tag, read as a line break (`htmlBreak`). `src/ui/markdown-render.ts`
  * renders that AST into DOM nodes via `el()`/`textContent` (see
@@ -47,7 +48,16 @@ export type MarkdownBlock =
   | { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; children: MarkdownInline[] }
   | { type: 'paragraph'; children: MarkdownInline[] }
   | { type: 'blockquote'; children: MarkdownBlock[] }
-  | { type: 'list'; ordered: boolean; items: MarkdownInline[][] }
+  | {
+      type: 'list';
+      ordered: boolean;
+      items: MarkdownInline[][];
+      /**
+       * Each item's checkbox, for a checklist (`- [ ] a`, `- [x] b`): true
+       * ticked, false not, null an item with none. Absent when no item has one.
+       */
+      tasks?: Array<boolean | null>;
+    }
   | { type: 'codeBlock'; text: string; lang: string | null }
   | { type: 'hr' }
   | {
@@ -66,6 +76,8 @@ const HR_RE = /^ {0,3}([-*_])(?: *\1){2,}\s*$/;
 const BLOCKQUOTE_RE = /^ {0,3}>/;
 const BLOCKQUOTE_STRIP_RE = /^ {0,3}> ?/;
 const LIST_ITEM_RE = /^ {0,3}([-*+]|\d+[.)])\s+(.*)$/;
+/** A GFM task item's box at the start of a list item's text: `[ ]`, `[x]` or `[X]`, then a space or the end. */
+const TASK_RE = /^\[([ xX])\](?:[ \t]+|$)/;
 /** A GFM table delimiter row, e.g. `| --- | :-: | --: |` (alignment colons optional on either side). */
 const TABLE_DELIMITER_ROW_RE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const TABLE_DELIMITER_CELL_RE = /^:?-+:?$/;
@@ -286,15 +298,18 @@ function parseBlocks(lines: string[], ranges?: Array<{ start: number; end: numbe
     if (firstItemMatch) {
       const ordered = /^\d/.test(firstItemMatch[1]);
       const items: MarkdownInline[][] = [];
+      const tasks: Array<boolean | null> = [];
       while (i < lines.length) {
         const itemMatch = LIST_ITEM_RE.exec(lines[i]);
         if (!itemMatch || /^\d/.test(itemMatch[1]) !== ordered) {
           break;
         }
-        items.push(parseInline(itemMatch[2]));
+        const task = TASK_RE.exec(itemMatch[2]);
+        tasks.push(task ? task[1] !== ' ' : null);
+        items.push(parseInline(task ? itemMatch[2].slice(task[0].length) : itemMatch[2]));
         i++;
       }
-      blocks.push({ type: 'list', ordered, items });
+      blocks.push({ type: 'list', ordered, items, ...(tasks.some((box) => box !== null) ? { tasks } : {}) });
       continue;
     }
 

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * The docked YAML worksheet view (`YamlSheetView`, #557): the source
- * textarea filling its pane, the syntax-highlighted read-only preview, and
+ * textarea filling its pane, the read-only preview of its structure, and
  * the commands that act on it (mirroring `JsonSheetView`: Format Document,
  * Check Syntax, Format When Leaving the Editor, Preview) — backed by the
  * `yaml` package instead of `JSON.parse`/`JSON.stringify`.
@@ -124,6 +124,17 @@ describe('YamlSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
+  it('starts with the preview closed on an upright phone, so the text has the screen', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('43.75em'), media: query }));
+    try {
+      const { view } = setup();
+      expect(view.previewShown()).toBe(false);
+      expect(view.panelElement.hidden).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('opens and closes the preview with the Preview command; × closes it too', async () => {
     const { view, commands } = setup();
     expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
@@ -138,10 +149,10 @@ describe('YamlSheetView', () => {
     expect(view.previewShown()).toBe(false);
   });
 
-  it('renders the preview as syntax-highlighted tokens, reflecting the source', async () => {
+  it('shows the structure as a tree, one node per document when the text has several', async () => {
     const { view } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = '# a comment\na: 1';
+    textarea.value = '# a comment\nname: East\nqty: 1.0\n---\n- a\n';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
     // The preview render is debounced and rAF-coalesced (see `editor-preview-perf.ts`)
@@ -149,11 +160,18 @@ describe('YamlSheetView', () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
-    expect(preview.querySelector('pre code')).not.toBeNull();
-    expect(preview.querySelector('.tok-comment')?.textContent).toBe('# a comment');
+    expect(preview.querySelector('pre code')).toBeNull();
+    expect(
+      Array.from(preview.querySelectorAll('.data-tree-body > details > summary')).map((s) => s.textContent),
+    ).toEqual(['Document 12 fields', 'Document 21 item']);
+    expect(Array.from(preview.querySelectorAll('.data-tree-leaf')).map((leaf) => leaf.textContent)).toEqual([
+      'nameEast',
+      'qty1.0',
+      '0a',
+    ]);
   });
 
-  it('skips syntax highlighting and shows a notice for a very large document', async () => {
+  it('shows a notice instead of a tree for a very large document', async () => {
     const { view } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     // Well past LARGE_PREVIEW_SOURCE_LENGTH (256 KB).
@@ -165,32 +183,6 @@ describe('YamlSheetView', () => {
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
     expect(preview.querySelector('pre code')).toBeNull();
     expect(preview.textContent).toContain('Too large');
-  });
-
-  it('keeps the source textarea and preview pane scroll positions in sync', () => {
-    const { view } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    const preview = view.panelElement.querySelector('.markdown-editor-preview') as HTMLElement;
-
-    Object.defineProperty(textarea, 'scrollHeight', { value: 1000, configurable: true });
-    Object.defineProperty(textarea, 'clientHeight', { value: 100, configurable: true });
-    Object.defineProperty(textarea, 'scrollTop', { value: 450, configurable: true });
-    Object.defineProperty(preview, 'scrollHeight', { value: 500, configurable: true });
-    Object.defineProperty(preview, 'clientHeight', { value: 50, configurable: true });
-    let previewScrollTop = 0;
-    Object.defineProperty(preview, 'scrollTop', {
-      get: () => previewScrollTop,
-      set: (v: number) => {
-        previewScrollTop = v;
-      },
-      configurable: true,
-    });
-
-    textarea.dispatchEvent(new Event('scroll'));
-
-    // textarea is at (450 - 0) / (1000 - 100) = 50% scrolled; preview should
-    // land at 50% of its own (500 - 50) scrollable range.
-    expect(previewScrollTop).toBe(225);
   });
 
   it('hides the preview panel when the active worksheet is no longer a YAML sheet', () => {

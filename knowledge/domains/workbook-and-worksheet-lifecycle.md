@@ -42,7 +42,8 @@ existed, and the default), `markdown`, `json`, `yaml`, or `text`
 document as its sole content — its raw source lives in cell A1 — and is
 rendered by a docked source/preview surface in the spreadsheet area instead
 of the grid while that worksheet is active (`markdown`/`json`/`yaml` also
-get a syntax-highlighted preview; `json`/`yaml` additionally get an
+get a preview: the rendered document, or the structure as a tree;
+`json`/`yaml` additionally get an
 explicit, button-triggered Format/pretty-print action that never runs
 automatically or on save; `text` has no preview panel, since there is
 nothing to render beyond the source itself). None of these four kinds ever

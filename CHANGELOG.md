@@ -74,6 +74,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- The Preview of a JSON or YAML document now shows its structure as a tree instead of a second copy of the text: each object and list folds open and closed, with its key and how many items it holds, and each value shows as written, coloured by kind. A YAML file with several documents shows one branch per document. What you open stays open while you type, a long list shows a hundred items at a time, and while the text has an error the last tree stays, dimmed, under a note.
 - Markdown checklists: a list item written `- [ ] …` or `- [x] …` shows a checkbox in the formatted view, the preview and print, instead of the bare brackets. In the formatted view you can tick it with a click, Space or Ctrl+Enter (Cmd+Enter on a Mac), and the file gets `[x]` or `[ ]`. Typing `[ ] ` at the start of an item, or `- [ ] ` at the start of a line, makes a checklist item, Enter after one starts the next with an empty box, and Backspace at the start of its text takes the box off. Paragraph Type has Checklist too.
 - A Search Actions field after the menu names finds any command by its name, in English or Japanese, or by another word for it, such as "dark mode" for Settings or "ソート" for Sort. Each result shows where the command is in the menus and its shortcut; one that cannot be used now is greyed with the reason. Alt+/ (Option+/ on a Mac) or Help > Search Actions… puts the cursor in it, Enter runs the highlighted command, and while the field is empty it lists the five commands you used most recently. On a phone it is at the top of All Actions, on the bar at the bottom of the screen.
 - In a Markdown sheet's formatted view, Insert > Link… links the selected text to an address you type, or changes or removes the link the cursor is in, and Insert > Table adds a table of three columns after the paragraph with the cursor. Paragraph Type opens a short list under its button.
@@ -83,6 +84,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- On an upright phone, a new or opened YAML document started with its preview covering the text; it now starts with the text, as a JSON document does, and Preview opens the tree.
 - An opened Markdown, JSON, YAML or text file's status bar said RSF Spreadsheet until you started editing or something else changed; it now names the file's kind, such as Markdown File, as soon as the file opens. Reopening a tab as another kind updates it at once too.
 - On a phone or tablet, pressing and holding a shape, picture or chart opens its menu, as a right-click does. An iPhone or iPad could not open it before, so arranging or deleting a chart there meant searching for the command. A finger resting on an object no longer nudges it, and the menu that a press and hold opens on a cell no longer closes again when the browser treats the lift as a tap.
 - On a phone or tablet, dragging a finger after a press and hold now selects the cells it passes over, and dragging the fill or move handle follows the finger. Before, the page scrolled instead, or the drag stayed on the cell it started on.

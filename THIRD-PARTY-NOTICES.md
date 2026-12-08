@@ -91,7 +91,9 @@ SOFTWARE.
 - Purpose: UI icons (menu toggle, close/add buttons, checkmarks, file actions,
   warnings). Only the individual icon modules actually imported are bundled
   into the build output (tree-shaken, `sideEffects: false`); nothing is
-  fetched from an icon font or CDN at runtime.
+  fetched from an icon font or CDN at runtime. The landing page's drawn app
+  demos (`site/partials/hero.html`) repeat a few of the same icons inline,
+  with this notice beside them.
 - License: ISC (package), with a subset of icons derived from the Feather
   project under the MIT License (both permissive).
 

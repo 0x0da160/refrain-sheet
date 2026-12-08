@@ -134,10 +134,9 @@ async function openCleanFile(page, name, bytes) {
 }
 
 async function editRemarkCell(page) {
-  // Opening an existing file now defaults to read-only protection (see
-  // status-bar.ts); unlock it via the status bar's Protected switch first, or
-  // the demo edit below is silently rejected.
-  await page.locator('.status-protect-on').click();
+  // An existing file opens protected (design system D-55): start editing
+  // from the banner above the table, as the landing page's demo says.
+  await page.locator('.protection-banner-start').click();
 
   // Column 4 ("備考"/remarks) of the B-2002 row (row index 2 — row 0 is the
   // header) — empty in the fixture, so editing it demonstrates the landing
@@ -148,6 +147,14 @@ async function editRemarkCell(page) {
   await page.keyboard.type('残り12点・要発注');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.vcell.edited');
+
+  // Widen the remarks column to its text (Search Actions, Alt+/), so the
+  // edited cell shows what was typed. Column widths are view state: the file
+  // and its edit count do not change.
+  await page.keyboard.press('Alt+/');
+  await page.keyboard.type('列幅の自動調整');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
 }
 
 async function main() {

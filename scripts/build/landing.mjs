@@ -202,7 +202,10 @@ function build(pageId, lang) {
 
   // ---------- app UI strings (hero demo) ----------
   // `data-app-i18n-args` maps each {placeholder} to a key of this page's
-  // own dictionary (the demo's sample file name, which differs per language).
+  // own dictionary (the demo's sample file name, which differs per language),
+  // or, written `app:<key>`, to another app string (the status bar's
+  // encoding and delimiter names). `data-app-i18n-button` names a toolbar
+  // button as the app does: the menu label without its trailing "…".
   for (const el of doc.querySelectorAll('[data-app-i18n]')) {
     const key = el.getAttribute('data-app-i18n');
     const text = APP_I18N[lang][key];
@@ -210,12 +213,19 @@ function build(pageId, lang) {
     const args = JSON.parse(el.getAttribute('data-app-i18n-args') ?? '{}');
     const value = text.replace(/\{(\w+)\}/g, (m, name) => {
       if (!(name in args)) throw new Error(`missing argument {${name}} for app string: ${key}`);
-      if (!(args[name] in d)) throw new Error(`missing key: ${args[name]}`);
-      return d[args[name]];
+      const arg = args[name];
+      if (arg.startsWith('app:')) {
+        const appText = APP_I18N[lang][arg.slice(4)];
+        if (appText === undefined) throw new Error(`missing app string: ${arg.slice(4)}`);
+        return appText;
+      }
+      if (!(arg in d)) throw new Error(`missing key: ${arg}`);
+      return d[arg];
     });
-    el.textContent = value;
+    el.textContent = el.hasAttribute('data-app-i18n-button') ? value.replace(/(…|\.\.\.)$/, '') : value;
     el.removeAttribute('data-app-i18n');
     el.removeAttribute('data-app-i18n-args');
+    el.removeAttribute('data-app-i18n-button');
   }
 
   // ---------- language switcher ----------

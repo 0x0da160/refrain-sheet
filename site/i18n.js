@@ -40,9 +40,10 @@ export const I18N = {
     'demo.r3': 'ほうじ茶 パウダー',
     'demo.n1': '1',
     'demo.n4': '4',
-    'demo.step1': 'Shift_JIS・CRLF のCSVを開く',
-    'demo.step2': 'セルに数式を入力する',
-    'demo.step3': 'RSFスプレッドシートに変換する',
+    'demo.crlf': 'CRLF',
+    'demo.step1': 'Shift_JIS・CRLFのCSVを開く',
+    'demo.step2': 'セルに数式を入力して、Enter キーを押す',
+    'demo.step3': 'もう一度 Enter キーで編集を始め、RSFスプレッドシートに変換する',
     'demo.step4': '計算できた。元のCSVファイルは別に残る',
     'demo.step5': 'D2〜D4 を選び、「下方向にフィル」で数式をコピー',
     'demo.pause': 'デモを一時停止',
@@ -51,8 +52,8 @@ export const I18N = {
     'demo.csv.h.note': '備考',
     'demo.csv.old': '在庫僅少',
     'demo.csv.new': '要発注',
-    'demo.csv.step1': 'Shift_JIS・CRLF のCSVを開く（最初は保護された状態）',
-    'demo.csv.step2': '保護を外して、1つのセルを書き換える',
+    'demo.csv.step1': 'Shift_JIS・CRLFのCSVを開く（最初は保護された状態）',
+    'demo.csv.step2': '「編集を始める」を押して、1つのセルを書き換える',
     'demo.csv.step3': '直したセルだけに色がつく',
     'demo.csv.step4': '上書き保存。変わったのは、直したセルだけ',
     'pillars.p1h': 'CSVを壊さない',
@@ -68,7 +69,7 @@ export const I18N = {
     'feat.lead':
       '大きな表計算ソフトの代わりではありません。手元のデータを、安全に、手早く扱うための表計算ソフトです。',
     'feat.f1h': '数式と55の関数',
-    'feat.f1p': 'SUMIFS、XLOOKUP、FILTER、UNIQUE など。シートをまたぐ参照にも対応しています。',
+    'feat.f1p': 'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。',
     'feat.f2h': '並べ替えとフィルタ',
     'feat.f2p':
       '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。CSVのままでも使え、保存すると元と同じバイト列になります。',
@@ -104,19 +105,19 @@ export const I18N = {
       '文字化けしない、先頭ゼロが消えない。会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。',
     'csv.p2':
       '内部では、編集したフィールドのバイト範囲だけを書き直し、それ以外は元のファイルのバイトをそのまま書き戻しています。',
-    'csv.k1': '先頭ゼロ：そのまま',
-    'csv.k2': '文字コード：そのまま',
-    'csv.k3': '改行コード：そのまま',
-    'csv.k5': '区切り文字・引用符：そのまま',
-    'csv.k6': 'BOM・空白：そのまま',
-    'csv.k7': '壊れた箇所：勝手に直さない',
+    'csv.k1': '先頭ゼロ: そのまま',
+    'csv.k2': '文字コード: そのまま',
+    'csv.k3': '改行コード: そのまま',
+    'csv.k5': '区切り文字・引用符: そのまま',
+    'csv.k6': 'BOM・空白: そのまま',
+    'csv.k7': '壊れた箇所: 勝手に直さない',
     'csv.k4': '変わるのは、直したセルだけ',
-    'csv.alt': 'Refrain Sheet の画面。Shift_JIS のCSVを開き、編集したセルだけが色づいている',
+    'csv.alt': 'Refrain Sheetの画面。Shift_JISのCSVを開き、編集したセルだけが色づいている',
     'csv.cap':
-      'Shift_JIS の売上台帳を開いたところ。編集したセルだけが色づき、ステータスバーには文字コード・区切り文字・改行コードが表示されます。',
+      'Shift_JISの売上台帳を開いたところ。編集したセルだけが色づき、ステータスバーには文字コード・区切り文字・改行コードが表示されます。',
     'csv.f1h': '文字コードを判定して、開き直せる',
     'csv.f1p':
-      'UTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JP を判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
+      'UTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
     'csv.f2h': '保存するときに、形式を選べる',
     'csv.f2p':
       '「オプションを指定して保存」で、文字コード・BOM・改行コードを選べます。選んだ文字コードで保存できない文字があるときは、保存する前に止めて、対象のセルを知らせます。',
@@ -127,15 +128,15 @@ export const I18N = {
       '閉じていない引用符やフィールド数の違いを、行と列の位置つきで一覧にします。自動では直さず、開くかどうかを選べます。',
     'csv.f5h': '開くときは、読み取り専用',
     'csv.f5p':
-      '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、ステータスバーの「編集」で保護を外します。',
+      '既存のファイルは保護された状態で開くので、うっかり書き換えません。直すときは、表の上の帯にある「編集を始める」を押します。そのまま入力して Enter キーを押しても、編集を始められます。',
     'csv.f6h': '日本語入力とキーボード操作',
     'csv.f6p':
-      '変換中の Enter や矢印キーは日本語入力のほうで使われ、確定してからセルに入ります。メニューの操作は、キーボードからも使えます。',
+      '変換中の Enter や矢印キーは日本語入力のほうで使われ、確定してからセルに入ります。メニューのどの操作も、Alt+/（Macでは Option+/）で名前から探して、キーボードだけで実行できます。',
     'use.h2': '業務のCSVで、よくある困りごとに。',
     'use.c1t': '経理・税務',
     'use.c1h': '科目コードの「0」が消えて、取り込みでエラーになる',
     'use.c1p':
-      'コードは文字列のまま保つので、指定された列構成や Shift_JIS の文字コードを崩さずに、仕訳や提出用のCSVを直せます。',
+      'コードは文字列のまま保つので、指定された列構成やShift_JISの文字コードを崩さずに、仕訳や提出用のCSVを直せます。',
     'use.c2t': '人事・給与',
     'use.c2h': '社員番号や時刻が、勝手に数値や日付に変わる',
     'use.c2p':
@@ -162,22 +163,22 @@ export const I18N = {
       'セルの内容は、常に文字として表示します。ファイルにHTMLやスクリプトが紛れ込んでいても、動き出すことはありません。',
     'sec.c3h': 'ソースコードを公開',
     'sec.c3p':
-      'オープンソース（MIT ライセンス）なので、誰でも中身を確認できます。1つのHTMLファイルとして配布しています。',
+      'オープンソース（MITライセンス）なので、誰でも中身を確認できます。1つのHTMLファイルとして配布しています。',
     'sec.c4h': '配布版はネットワークに接続しない',
     'sec.c4p':
-      'ダウンロードして使うオフライン版は、Content Security Policy でネットワーク接続そのものを禁止しています。',
+      'ダウンロードして使うオフライン版は、Content Security Policyでネットワーク接続そのものを禁止しています。',
     'sec.c5h': '依存を減らし、出どころを示す',
     'sec.c5p':
-      '外部ライブラリは最小限に絞り、インストール時のスクリプトは実行しません。リリースには SHA-256、SBOM、ビルドの来歴の署名が付きます。',
+      '外部ライブラリは最小限に絞り、インストール時のスクリプトは実行しません。リリースにはSHA-256、SBOM、ビルドの来歴の署名が付きます。',
     'sec.c6h': 'Google ドライブ連携は、使うときだけ',
     'sec.c6p':
-      'Webアプリで「ドライブから開く」「ドライブに保存」を選んだときだけ、Google と通信します。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。',
+      'Webアプリで「ドライブから開く」「ドライブに保存」を選んだときだけ、Googleと通信します。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。',
     'sec.c7h': 'RSFファイルをパスワードで暗号化',
     'sec.c7p':
       'RSFファイルは、AES-256-GCMで暗号化して保存できます（鍵の導出はArgon2id）。パスワードは12文字以上です。パスワードを忘れると、ファイルは復元できません。',
     'sec.c8h': 'AIアシスタントも、シートを送らない',
     'sec.c8p':
-      'AIアシスタントのモデルは、ブラウザの中で動きます。シートの内容は送信しません。モデルを取得するのは、ダウンロードを押したときだけで、そのときに限り Hugging Face と通信します。',
+      'AIアシスタントのモデルは、ブラウザの中で動きます。シートの内容は送信しません。モデルを取得するのは、ダウンロードを押したときだけで、そのときに限りHugging Faceと通信します。',
     'cmp.h2': '一般的な表計算ソフトとの違い',
     'cmp.lead':
       '大きな表計算ソフトの代わりではありません。違いは、CSVを開いて保存するときの扱いと、使いはじめるまでの手間です。',
@@ -193,7 +194,7 @@ export const I18N = {
     'cmp.r3': '先頭ゼロ・日付・長い番号',
     'cmp.r3a': '表示や計算のために、数値や日付に変換されることがある',
     'cmp.r3b': '書かれたとおりの文字のまま',
-    'cmp.r4': 'Shift_JIS のCSV',
+    'cmp.r4': 'Shift_JISのCSV',
     'cmp.r4a': '開き方によっては文字化けすることがある',
     'cmp.r4b': '文字コードを判定し、同じ文字コードで保存',
     'cmp.r5': '壊れたCSV',
@@ -206,26 +207,26 @@ export const I18N = {
     'cmp.r7a': 'インストールやアカウント登録が必要なことがある',
     'cmp.r7b': 'ブラウザで開くだけ。ログインもアカウント登録も不要',
     'cmp.note':
-      '※ 一般的な表計算ソフトの動きは、製品・バージョン・設定によって異なります。Refrain Sheet の動きは、リポジトリの README とテストで確かめられます。',
+      '※ 一般的な表計算ソフトの動きは、製品・バージョン・設定によって異なります。Refrain Sheetの動きは、リポジトリのREADMEとテストで確かめられます。',
     'faq.h2': 'よくある質問',
     'faq.q10': '無料で使えますか？',
     'faq.a10':
-      'はい、無料です。MIT ライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
+      'はい、無料です。MITライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
     'faq.q2': 'Excelの代わりになりますか？',
     'faq.a2':
-      '目的が違います。Refrain Sheet は手元のデータを壊さずに扱うための軽い表計算ソフトで、Excel 互換を保証するものではありません。CSVはそのまま編集し、数式や書式を使うときは RSF スプレッドシートに変換します。',
+      '目的が違います。Refrain Sheetは手元のデータを壊さずに扱うための軽い表計算ソフトで、Excel互換を保証するものではありません。CSVはそのまま編集し、数式や書式を使うときはRSFスプレッドシートに変換します。',
     'faq.q8': 'CSVの先頭の0が消えないようにできますか？',
     'faq.a8':
       'はい。値を型推論で変換しないため、「0123」や16桁以上の番号は書かれたとおりの文字列として扱われ、保存時もそのまま書き戻されます。ただし、取り込み先のシステムがその値を受け付けるかどうかは、取り込み先の仕様を事前にご確認ください。',
     'faq.q4': 'Shift_JISのCSVが文字化けしませんか？',
     'faq.a4':
-      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのは UTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JP です。UTF-16 と ISO-2022-JP には対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
+      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPです。UTF-16とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブルは、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
     'faq.q1': 'データは外部へ送信されますか？',
     'faq.a1':
-      '通常の編集では送信されません。ファイルはブラウザ内で読み込まれ、保存もお使いの端末に対して行われます。Webアプリで Google ドライブ連携を使ったときだけ、操作に応じてブラウザと Google ドライブの間で直接ファイルをやり取りします。AIアシスタントのモデルを取得するとき（ダウンロードを押したとき）は Hugging Face と通信しますが、シートの内容は送信されません。',
+      '通常の編集では送信されません。ファイルはブラウザ内で読み込まれ、保存もお使いの端末に対して行われます。Webアプリで Google ドライブ連携を使ったときだけ、操作に応じてブラウザと Google ドライブの間で直接ファイルをやり取りします。AIアシスタントのモデルを取得するとき（ダウンロードを押したとき）はHugging Faceと通信しますが、シートの内容は送信されません。',
     'faq.q11': 'インターネットにつながっていないパソコンで使えますか？',
     'faq.a11':
       '使えます。リリースページからオフライン版（ZIP）をダウンロードして展開し、index.html をブラウザで開くだけです。file:// でも動き、ネットワークには接続しません。Webアプリも、一度開いたあとはオフラインで使えます。',
@@ -237,10 +238,10 @@ export const I18N = {
       '開けます。閉じていない引用符やフィールド数の不一致などを行・列つきで示したうえで、自動修復せずに開くかどうかを選べます。不正な箇所は編集しない限りバイト単位で保持されますが、壊れたままのデータを取り込み先のシステムが受け付けるとは限りません。',
     'faq.q5': '元のファイルに上書き保存できますか？',
     'faq.a5':
-      'Chromium系のブラウザ（Chrome・Edge など）では、元のファイルに直接上書きできます。Firefox・Safari ではダウンロードでの保存になり、その旨が通知されます。',
+      'Chromium系のブラウザ（Chrome・Edgeなど）では、元のファイルに直接上書きできます。Firefox・Safariではダウンロードでの保存になり、その旨が通知されます。',
     'faq.q7': 'この紹介ページにアクセス解析は入っていますか？',
     'faq.a7':
-      'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するために Google Analytics を使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
+      'この紹介ページ（refrain-sheet.com）のみ、訪問数を把握するためにGoogle Analyticsを使う場合があります。読み込まれるのは、ページ下部の同意バナーで「同意する」を選んだ場合のみで、フッターの「Cookie設定」からいつでも選び直せます。CSVを編集するアプリ本体（app.refrain-sheet.com）はこの紹介ページとは別に配信されており、アクセス解析は含まれません。',
     'faq.q12': 'ログインやアカウント登録は必要ですか？',
     'faq.a12':
       'いりません。ブラウザでWebアプリを開けば、すぐに使えます。Google ドライブ連携を使うときだけ、Google アカウントへのサインインを求めます。',
@@ -252,10 +253,10 @@ export const I18N = {
       'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。画面の幅が狭いときや、タッチで操作する端末では、文字やボタンを大きめにしたレイアウトで表示します。',
     'faq.q15': 'AIアシスタントを使うと、シートが送信されますか？',
     'faq.a15':
-      'いいえ。Webアプリの AI アシスタントは、ブラウザの中でモデルを動かすため、シートの内容は送信されません。モデルは、ダウンロードを押したときだけ Hugging Face から取得します（既定のモデルは約190MB）。取得したモデルはブラウザに残り、削除するまで再びダウンロードする必要はありません。オフライン版には含まれません。',
+      'いいえ。WebアプリのAIアシスタントは、ブラウザの中でモデルを動かすため、シートの内容は送信されません。モデルは、ダウンロードを押したときだけHugging Faceから取得します（既定のモデルは約190MB）。取得したモデルはブラウザに残り、削除するまで再びダウンロードする必要はありません。オフライン版には含まれません。',
     'faq.q16': 'ファイルをパスワードで保護できますか？',
     'faq.a16':
-      'はい。RSFスプレッドシートは、AES-256-GCM でパスワード暗号化して保存できます。パスワードは12文字以上で、大文字と小文字を区別します。暗号化できるのは RSF ファイルだけで、CSV は対象外です。パスワードを忘れると、ファイルは開けず、復元もできません。',
+      'はい。RSFスプレッドシートは、AES-256-GCMでパスワード暗号化して保存できます。パスワードは12文字以上で、大文字と小文字を区別します。暗号化できるのはRSFファイルだけで、CSVは対象外です。パスワードを忘れると、ファイルは開けず、復元もできません。',
     'start.h2': '使いはじめは、3ステップ。',
     'start.s1h': 'ブラウザで開く',
     'start.s1p': 'インストールも、ログインやアカウント登録もいりません。',
@@ -274,9 +275,9 @@ export const I18N = {
     'footer.privacy': 'Cookie設定',
     'footer.privacyPolicy': 'プライバシーポリシー',
     'footer.terms': '利用規約',
-    'footer.note': 'MIT License · Refrain Sheet 公式の紹介ページです',
+    'footer.note': 'MIT License · Refrain Sheet公式の紹介ページです',
     'consent.text':
-      'このページ（refrain-sheet.com）は、訪問状況の把握のために Google Analytics を利用します。同意した場合のみ読み込まれ、いつでも取り消せます。CSVを編集するアプリ本体（app.refrain-sheet.com）にアクセス解析は含まれません。',
+      'このページ（refrain-sheet.com）は、訪問状況の把握のためにGoogle Analyticsを利用します。同意した場合のみ読み込まれ、いつでも取り消せます。CSVを編集するアプリ本体（app.refrain-sheet.com）にアクセス解析は含まれません。',
     'consent.decline': '同意しない',
     'consent.accept': '同意する',
     'privacy.meta.title': 'プライバシーポリシー | Refrain Sheet',
@@ -394,9 +395,10 @@ export const I18N = {
     'demo.r3': 'Hojicha powder',
     'demo.n1': '1',
     'demo.n4': '4',
+    'demo.crlf': 'CRLF',
     'demo.step1': 'Open a Shift_JIS CSV with CRLF line endings',
-    'demo.step2': 'Type a formula into a cell',
-    'demo.step3': 'Convert it to an RSF spreadsheet',
+    'demo.step2': 'Type a formula into a cell and press Enter',
+    'demo.step3': 'Press Enter again to start editing, and convert it to an RSF spreadsheet',
     'demo.step4': 'Calculated — the original CSV file stays as it was',
     'demo.step5': 'Select D2:D4 and use Fill Down to copy the formula',
     'demo.pause': 'Pause the demo',
@@ -406,7 +408,7 @@ export const I18N = {
     'demo.csv.old': 'Low stock',
     'demo.csv.new': 'Reorder',
     'demo.csv.step1': 'Open a Shift_JIS CSV with CRLF line endings (it opens protected)',
-    'demo.csv.step2': 'Turn protection off and change one cell',
+    'demo.csv.step2': 'Press Start Editing and change one cell',
     'demo.csv.step3': 'Only the edited cell is highlighted',
     'demo.csv.step4': 'Save over the file — only that cell changed',
     'pillars.p1h': 'Never breaks your CSV',
@@ -481,10 +483,10 @@ export const I18N = {
       'Unclosed quotes and field-count mismatches are listed with their rows and columns. Nothing is fixed automatically, and you decide whether to open the file.',
     'csv.f5h': 'Files open read-only',
     'csv.f5p':
-      'Existing files open protected, so nothing changes by accident. To make an edit, turn protection off with Edit in the status bar.',
+      'Existing files open protected, so nothing changes by accident. To make an edit, press Start Editing in the bar above the table, or just type and press Enter to start editing.',
     'csv.f6h': 'Japanese input and the keyboard',
     'csv.f6p':
-      'While you compose Japanese text, Enter and the arrow keys belong to the input method; the cell only receives the confirmed text. Every menu command also works from the keyboard.',
+      'While you compose Japanese text, Enter and the arrow keys belong to the input method; the cell only receives the confirmed text. Press Alt+/ (Option+/ on a Mac) to find any menu command by name and run it from the keyboard alone.',
     'use.h2': 'For the everyday trouble with business CSV files.',
     'use.c1t': 'Accounting and tax',
     'use.c1h': 'Account codes lose their leading zero and the import fails',

@@ -680,7 +680,7 @@ export class ObjectLayer {
     if (tab) {
       this.core.state.objectSelection.select(tab, [id]);
     }
-    void this.core.commands.run('insert.objectList');
+    this.core.commands.panelActions?.openObjects(true);
     this.editText(id);
     return true;
   }
@@ -751,7 +751,7 @@ export class ObjectLayer {
       }
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      void this.core.commands.run('insert.objectList');
+      this.core.commands.panelActions?.openObjects(true);
     } else if (event.key === 'Tab') {
       event.preventDefault();
       this.cycle(tab, event.shiftKey ? -1 : 1);

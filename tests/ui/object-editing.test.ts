@@ -26,7 +26,17 @@ function setup() {
   const tab = state.addTab('t.rsf', doc, null);
   grid.refresh();
   const run = vi.spyOn(commands, 'run');
-  return { state, grid, commands, tab, doc, run };
+  const openObjects = vi.fn();
+  commands.panelActions = {
+    openComments: vi.fn(),
+    openValidationCheck: vi.fn(),
+    openPrint: vi.fn(),
+    customizeToolbar: vi.fn(),
+    customizeStatusBar: vi.fn(),
+    openObjects,
+    openActionSearch: vi.fn(),
+  };
+  return { state, grid, commands, tab, doc, run, openObjects };
 }
 
 const shape = (id: string, kind: SheetObject['kind'], extra: Partial<SheetObject> = {}) =>
@@ -56,13 +66,14 @@ function key(target: HTMLElement, init: KeyboardEventInit): void {
 
 describe('typing a shape’s text on the shape', () => {
   it('opens an editor and the object settings on double-click, and keeps the text on Ctrl+Enter as one undo step', () => {
-    const { grid, doc, state, tab, run } = setup();
+    const { grid, doc, state, tab, openObjects } = setup();
     doc.setObjectsOn(undefined, [shape('a', 'rect', { text: 'old' })]);
     grid.refresh();
     doublePress(grid, 'a');
     const editor = field(grid)!;
     expect(editor.textContent).toBe('old');
-    expect(run).toHaveBeenCalledWith('insert.objectList');
+    // The object's settings, not the list of every object.
+    expect(openObjects).toHaveBeenCalledWith(true);
     editor.textContent = 'line 1\nline 2';
     key(editor, { key: 'Enter', ctrlKey: true });
     expect(doc.objects[0].text).toBe('line 1\nline 2');
@@ -88,14 +99,15 @@ describe('typing a shape’s text on the shape', () => {
     expect(doc.objects[1].text).toBe('typed');
   });
 
-  it('opens the object list for a line, a chart or a shape whose editing is locked', () => {
-    const { grid, doc, run } = setup();
+  it('opens the object settings for a line, a chart or a shape whose editing is locked', () => {
+    const { grid, doc, run, openObjects } = setup();
     doc.setObjectsOn(undefined, [shape('l', 'line'), shape('r', 'rect', { lockEdit: true })]);
     grid.refresh();
     doublePress(grid, 'l');
     doublePress(grid, 'r');
     expect(field(grid)).toBeNull();
-    expect(run.mock.calls.filter(([id]) => id === 'insert.objectList')).toHaveLength(2);
+    expect(openObjects.mock.calls.filter(([settings]) => settings === true)).toHaveLength(2);
+    expect(run).not.toHaveBeenCalledWith('insert.objectList');
   });
 
   it('does not open an editor on a read-only tab', () => {

@@ -227,8 +227,10 @@ describe('sheet charts: commands', () => {
     expect(state.objectSelection.selected(tab)).toEqual([doc.objects[0].id]);
     // Beside the data on a desktop, so the view stays where it is.
     expect(scrollObjectIntoView).not.toHaveBeenCalled();
-    // Its settings open next.
-    expect(openObjects).toHaveBeenCalledTimes(1);
+    // The new chart is selected, so its settings open by themselves (the
+    // objects panel follows the selection) rather than the Object List.
+    expect(state.objectSelection.selected(tab)).toEqual([doc.objects[0].id]);
+    expect(openObjects).not.toHaveBeenCalled();
     state.undo(tab);
     expect(doc.objects).toHaveLength(0);
   });

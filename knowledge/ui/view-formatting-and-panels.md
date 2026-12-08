@@ -331,6 +331,16 @@ instead of separate popup layouts:
   Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one.
+- **Settings panel (objects).** The objects panel (`src/ui/objects-panel.ts`)
+  is also the settings panel of design system D-53: selecting one shape,
+  picture or chart opens it by itself with that object's settings only,
+  titled after its kind ("Chart Settings"); selecting another object
+  changes them, and selecting none closes it, so the panel under it in the
+  dock comes back. Closed with ×, it stays closed for that object until
+  another is selected; a double press or Enter on the object opens them
+  all the same. It never opens by itself on a phone held upright.
+  Insert > Object List… (or Show All Objects in the settings) shows the
+  list of every object instead, which stays open.
 
 - **Dock position.** The Panel position menu picks left, top, bottom, or
   right (the current side checked; the button shows its icon); a top/bottom dock sits below the menu bar and document

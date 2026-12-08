@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { t } from '../../src/app/i18n';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
   moveObjects,
@@ -409,5 +410,65 @@ describe('sheet objects: the object list', () => {
     // Up in the list is forward in the drawing order.
     panel.element.querySelector<HTMLButtonElement>('[data-focus-key="o1:up"]')!.click();
     expect(doc.objects.map((o) => o.id)).toEqual(['o2', 'o1']);
+  });
+
+  it('opens by itself with the settings of the one selected object, and closes when none is', () => {
+    const { state, commands, grid, tab, doc } = setup();
+    doc.setObjectsOn(undefined, [rect(), rect({ id: 'o2', name: 'Top', kind: 'ellipse' })]);
+    const panel = new ObjectsPanel(state, commands, grid);
+    document.body.append(panel.element);
+    state.subscribe(() => panel.render());
+    const title = () => panel.element.querySelector('.side-panel-title-label')?.textContent;
+
+    state.objectSelection.select(tab, ['o1']);
+    expect(panel.isOpen).toBe(true);
+    expect(title()).toBe(t('panel.objects.settings', { kind: t('object.kind.rect') }));
+    // The selected object's settings only: no list of every object.
+    expect(panel.element.querySelector('.objects-list')).toBeNull();
+    expect(panel.element.querySelector<HTMLInputElement>('[data-focus-key="width"]')?.value).toBe('100');
+
+    // Another object: the same panel shows its settings.
+    state.objectSelection.select(tab, ['o2']);
+    expect(title()).toBe(t('panel.objects.settings', { kind: t('object.kind.ellipse') }));
+
+    // None selected: the settings close.
+    state.objectSelection.select(tab, []);
+    expect(panel.isOpen).toBe(false);
+    panel.element.remove();
+  });
+
+  it('stays closed for the object whose settings were closed, and switches to the list', () => {
+    const { state, commands, grid, tab, doc } = setup();
+    doc.setObjectsOn(undefined, [rect(), rect({ id: 'o2', name: 'Top' })]);
+    const panel = new ObjectsPanel(state, commands, grid);
+    document.body.append(panel.element);
+    state.subscribe(() => panel.render());
+
+    state.objectSelection.select(tab, ['o1']);
+    panel.element.querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
+    expect(panel.isOpen).toBe(false);
+    state.emit('selection');
+    expect(panel.isOpen).toBe(false);
+    // A double press or Enter on the object opens them all the same.
+    panel.openSettings();
+    expect(panel.isOpen).toBe(true);
+    expect(panel.element.querySelector('.objects-list')).toBeNull();
+    panel.close();
+    // Another object opens them again.
+    state.objectSelection.select(tab, ['o2']);
+    expect(panel.isOpen).toBe(true);
+
+    // Show All Objects turns the panel into the Object List, which stays open.
+    [...panel.element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent === t('panel.objects.showList'))!
+      .click();
+    expect(panel.element.querySelector('.objects-list')).not.toBeNull();
+    expect(panel.element.querySelector('.side-panel-title-label')?.textContent).toBe(
+      t('panel.objects.title'),
+    );
+    state.objectSelection.select(tab, []);
+    expect(panel.isOpen).toBe(true);
+    panel.close();
+    panel.element.remove();
   });
 });

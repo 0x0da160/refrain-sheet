@@ -209,8 +209,9 @@ that changes layout without touching desktop-width behavior:
   the right edge, specifically on a narrow, portrait viewport
   (`(max-width: 43.75em) and (orientation: portrait)`) — there is little
   usable width for a left/right split there. This is only the _default_:
-  once a user explicitly picks a dock side from the panel's header
-  switcher, that explicit choice is remembered for the rest of the session
+  once a user explicitly picks a dock side from the panel's Panel position
+  menu (hidden in portrait phone layout, where the sheet fills the screen),
+  that explicit choice is remembered for the rest of the session
   regardless of viewport, exactly as on desktop.
 - Tap targets at this width: tabs, worksheet-strip tabs, menu items,
   dialog buttons, and the menu-bar toggle all carry explicit minimum

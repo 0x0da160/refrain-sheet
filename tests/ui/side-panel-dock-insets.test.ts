@@ -11,8 +11,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../src/app/commands';
-import { getLocale, setLocale, t } from '../../src/app/i18n';
+import { getLocale, setLocale } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { dockSidePanel } from '../helpers';
 
 function filterInput(overrides: Partial<FilterDialogInput> = {}): FilterDialogInput {
   return {
@@ -85,7 +86,7 @@ function mountAppShell(): {
 }
 
 function dockAt(panel: HTMLElement, position: 'top' | 'right' | 'bottom' | 'left'): void {
-  panel.querySelector<HTMLButtonElement>(`[title="${t(`dialog.sidePanel.position.${position}`)}"]`)!.click();
+  dockSidePanel(panel, position);
 }
 
 describe('side panel dock insets and app-edge reservation', () => {

@@ -14,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
+import { closeAllContextMenus } from '../../src/ui/context-menu';
 
 function filterInput(): FilterDialogInput {
   return {
@@ -65,9 +67,11 @@ describe('side panel default dock on a smartphone in portrait (#459)', () => {
     const promise = dialogs.chooseFilter(filterInput());
     const panel = document.querySelector<HTMLElement>('.side-panel')!;
     expect(panel.dataset.sidePanelPosition).toBe('bottom');
-    expect(
-      panel.querySelector(`[title="${t('dialog.sidePanel.position.bottom')}"]`)!.getAttribute('aria-pressed'),
-    ).toBe('true');
+    const bottom = openSidePanelPlacementMenu(panel).find(
+      (item) => item.textContent === t('dialog.sidePanel.position.bottom'),
+    )!;
+    expect(bottom.getAttribute('aria-checked')).toBe('true');
+    closeAllContextMenus();
 
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;
@@ -89,7 +93,7 @@ describe('side panel default dock on a smartphone in portrait (#459)', () => {
     const dialogs = new Dialogs();
     const firstPromise = dialogs.chooseFilter(filterInput());
     const firstPanel = document.querySelector<HTMLElement>('.side-panel')!;
-    firstPanel.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.left')}"]`)!.click();
+    dockSidePanel(firstPanel, 'left');
     expect(firstPanel.dataset.sidePanelPosition).toBe('left');
     firstPanel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await firstPromise;

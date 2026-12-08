@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { dockSidePanel } from '../helpers';
 
 function filterInput(overrides: Partial<FilterDialogInput> = {}): FilterDialogInput {
   return {
@@ -155,11 +156,9 @@ describe('the column-filter side panel', () => {
     // Whichever side a previous test left it docked to is a deliberate,
     // session-remembered choice (see openSidePanel in
     // src/ui/dialogs/shared.ts) — assert against the current position
-    // rather than assuming 'right', then exercise every switch button.
+    // rather than assuming 'right', then exercise every side in the menu.
     for (const position of ['top', 'right', 'bottom', 'left'] as const) {
-      panel
-        .querySelector<HTMLButtonElement>(`[title="${t(`dialog.sidePanel.position.${position}`)}"]`)!
-        .click();
+      dockSidePanel(panel, position);
       expect(panel.dataset.sidePanelPosition).toBe(position);
     }
 

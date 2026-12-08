@@ -485,6 +485,17 @@ export const STATES = [
   dialog('check-validation', 'Check the data', 'data.checkValidation'),
   dialog('comment', 'Cell comment', 'data.comment'),
   dialog('comments-panel', 'Comments panel', 'view.commentsPanel'),
+  {
+    id: 'panel-position',
+    group: 'dialogs',
+    title: "A panel's position menu (dock side and maximize)",
+    sizes: ['desktop', 'laptop', 'tablet'],
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('format.numberFormat');
+      await app.click('.side-panel-placement-btn:visible');
+    },
+  },
   dialog('formula-help', 'Formula help', 'help.formula'),
   dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
   dialog('about', 'About', 'help.about'),

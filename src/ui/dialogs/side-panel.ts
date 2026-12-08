@@ -6,8 +6,9 @@
  * on the same side; the application content reserves the docked edge so a
  * panel never covers the grid.
  */
-import { Maximize2, Minimize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
+import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNode } from 'lucide';
 import { isPhonePortrait } from '../../app/phone-layout';
+import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { clearChildren, el, focusWithoutKeyboard } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
 import { createIcon } from '../icon';
@@ -148,7 +149,7 @@ let expandedSidePanel: HTMLElement | null = null;
 /** The dock's current side and size (the size along its docked axis). */
 let dockedPosition: SidePanelPosition = 'right';
 let dockedSize = DEFAULT_SIDE_PANEL_SIZE;
-/** Re-syncs a panel's header controls (position/maximize buttons) with the shared dock state. */
+/** Re-syncs a panel's "Panel position" button with the shared dock state. */
 const headerRefreshers = new WeakMap<HTMLElement, () => void>();
 let relayoutOnResize = false;
 
@@ -256,7 +257,7 @@ function syncAccordionState(): void {
         }
       };
       title.addEventListener('click', (event) => {
-        // The title's own buttons (dock side, maximize, close) keep their jobs.
+        // The title's own buttons (panel position, close) keep their jobs.
         if (!(event.target as Element).closest('.side-panel-title-actions')) {
           expand();
         }
@@ -437,15 +438,14 @@ function clearAppEdgeReservation(): void {
 }
 
 /**
- * Builds the header position switcher, maximize toggle, and inner-edge resize
+ * Builds the header's "Panel position" menu button and the inner-edge resize
  * handle shared by every dockable side panel, so they all dock and resize
  * identically and remember the same position/size across one another (#399).
  * Internal to {@link buildSidePanelChrome}, which is what panels use.
  */
 function buildSidePanelDock(panel: HTMLElement): {
-  positionSwitcher: HTMLElement;
+  placementButton: HTMLElement;
   resizeHandle: HTMLElement;
-  maximizeToggle: HTMLElement;
 } {
   // Position/cursor for the resize handle come purely from the `.side-panel`
   // element's `data-side-panel-position` attribute (see the CSS), so no
@@ -459,66 +459,57 @@ function buildSidePanelDock(panel: HTMLElement): {
   const currentSize = (position: SidePanelPosition): number =>
     sidePanelMaximized ? sidePanelMaximizedExtent(position) : sidePanelSize;
 
-  const positionButtons = SIDE_PANEL_POSITIONS.map((position) => {
-    const label = t(`dialog.sidePanel.position.${position}`);
-    const button = el('button', {
-      className: 'side-panel-header-btn side-panel-position-btn',
-      attrs: {
-        type: 'button',
-        'aria-pressed': String(position === effectiveSidePanelPosition()),
-        title: label,
-      },
-    });
-    button.append(createIcon(SIDE_PANEL_POSITION_ICON[position], 'side-panel-header-icon', 14));
-    button.addEventListener('click', () => {
-      sidePanelPosition = position;
-      sidePanelPositionExplicit = true;
-      // Moves the whole dock, every open panel with it; the header refresher
-      // below updates each panel's pressed button.
-      applySidePanelPosition(panel, sidePanelPosition, currentSize(sidePanelPosition));
-    });
-    return { position, button };
-  });
-  const positionSwitcher = el(
-    'div',
-    {
-      className: 'side-panel-positions',
-      attrs: { role: 'group', 'aria-label': t('dialog.sidePanel.position') },
+  // One "Panel position" button opens a short menu: the four dock sides
+  // (the current one checked) and Maximize (checked while maximized) —
+  // design system D-53, so the title keeps the header's room.
+  const placementButton = el('button', {
+    className: 'side-panel-header-btn side-panel-placement-btn',
+    attrs: {
+      type: 'button',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      'aria-label': t('dialog.sidePanel.position'),
+      title: t('dialog.sidePanel.position'),
     },
-    positionButtons.map((p) => p.button),
-  );
-
-  const maximizeToggle = el('button', {
-    className: 'side-panel-header-btn side-panel-maximize-btn',
-    attrs: { type: 'button' },
   });
-  const refreshMaximizeToggle = (): void => {
-    clearChildren(maximizeToggle);
-    maximizeToggle.append(
-      createIcon(sidePanelMaximized ? Minimize2 : Maximize2, 'side-panel-header-icon', 14),
-    );
-    maximizeToggle.setAttribute('aria-pressed', String(sidePanelMaximized));
-    maximizeToggle.setAttribute(
-      'title',
-      t(sidePanelMaximized ? 'dialog.sidePanel.restore' : 'dialog.sidePanel.maximize'),
-    );
+  const refreshPlacementButton = (): void => {
+    clearChildren(placementButton);
+    const icon = sidePanelMaximized ? Maximize2 : SIDE_PANEL_POSITION_ICON[effectiveSidePanelPosition()];
+    placementButton.append(createIcon(icon, 'side-panel-header-icon', 14));
   };
-  refreshMaximizeToggle();
-  // Every open panel shows the shared dock side and maximize state, so a
-  // change made from one panel's header is reflected in the others'.
-  headerRefreshers.set(panel, () => {
-    const current = effectiveSidePanelPosition();
-    for (const other of positionButtons) {
-      other.button.setAttribute('aria-pressed', String(other.position === current));
-    }
-    refreshMaximizeToggle();
-  });
-  maximizeToggle.addEventListener('click', () => {
+  refreshPlacementButton();
+  const moveDock = (position: SidePanelPosition): void => {
+    sidePanelPosition = position;
+    sidePanelPositionExplicit = true;
+    // Moves the whole dock, every open panel with it; the header refresher
+    // below updates each panel's button.
+    applySidePanelPosition(panel, sidePanelPosition, currentSize(sidePanelPosition));
+  };
+  const toggleMaximize = (): void => {
     sidePanelMaximized = !sidePanelMaximized;
     const position = effectiveSidePanelPosition();
     applySidePanelPosition(panel, position, currentSize(position));
-    refreshMaximizeToggle();
+  };
+  placementButton.addEventListener('click', () => {
+    const current = effectiveSidePanelPosition();
+    const entries: ContextMenuEntry[] = [
+      ...SIDE_PANEL_POSITIONS.map((position) => ({
+        label: t(`dialog.sidePanel.position.${position}`),
+        checked: position === current,
+        onSelect: () => moveDock(position),
+      })),
+      'separator',
+      { label: t('dialog.sidePanel.maximize'), checked: sidePanelMaximized, onSelect: toggleMaximize },
+    ];
+    const rect = placementButton.getBoundingClientRect();
+    placementButton.setAttribute('aria-expanded', 'true');
+    ContextMenu.open(entries, rect.left, rect.bottom, {
+      onClose: () => placementButton.setAttribute('aria-expanded', 'false'),
+    });
   });
+  // Every open panel shows the shared dock side and maximize state, so a
+  // change made from one panel's header is reflected in the others'.
+  headerRefreshers.set(panel, refreshPlacementButton);
 
   makeEdgeResizable(
     grip,
@@ -540,11 +531,10 @@ function buildSidePanelDock(panel: HTMLElement): {
       sidePanelMaximized = false;
       sidePanelSize = size;
       applySidePanelPosition(panel, effectiveSidePanelPosition(), size);
-      refreshMaximizeToggle();
     },
   );
 
-  return { positionSwitcher, resizeHandle: grip, maximizeToggle };
+  return { placementButton, resizeHandle: grip };
 }
 
 export interface SidePanelChromeOptions {
@@ -557,7 +547,7 @@ export interface SidePanelChromeOptions {
 }
 
 export interface SidePanelChrome {
-  /** The `.side-panel-title` bar: icon + title, dock/maximize/close buttons. */
+  /** The `.side-panel-title` bar: icon + title, then the panel position and close buttons. */
   heading: HTMLElement;
   /** The inner-edge resize handle; append it last. */
   resizeHandle: HTMLElement;
@@ -573,20 +563,20 @@ let sidePanelTitleSeq = 0;
  * The one title bar every dockable side panel shares — the transient
  * Filter/Sort/Format/SQL panels ({@link openSidePanel}) and the persistent
  * comments and worksheet-preview panels alike — so each has the same icon +
- * title on the left and the same dock side / maximize / close (×) buttons on
+ * title on the left and the same panel position menu and close (×) buttons on
  * the right, in the same order and size. `panel` must already be a
  * `.side-panel` element; a caller that starts out hidden must call
  * {@link applySidePanelPosition} itself once it becomes visible, so a closed
  * panel never reserves app-edge space it isn't showing.
  */
 export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChromeOptions): SidePanelChrome {
-  const { positionSwitcher, resizeHandle, maximizeToggle } = buildSidePanelDock(panel);
+  const { placementButton, resizeHandle } = buildSidePanelDock(panel);
   const titleId = `side-panel-title-${++sidePanelTitleSeq}`;
   const label = el('span', { className: 'side-panel-title-label', text: options.title });
-  // A title cut short by the header's buttons shows in full on hover (the
-  // panel's accessible name is the whole title either way).
+  // A title wraps to two lines (D-53); one longer still shows in full on
+  // hover (the panel's accessible name is the whole title either way).
   label.addEventListener('pointerenter', () => {
-    if (label.scrollWidth > label.clientWidth) {
+    if (label.scrollHeight > label.clientHeight) {
       label.title = label.textContent ?? '';
     } else {
       label.removeAttribute('title');
@@ -604,12 +594,7 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
   closeButton.addEventListener('click', options.onClose);
   const heading = el('div', { className: 'dialog-title side-panel-title' }, [
     title,
-    el('div', { className: 'side-panel-title-actions' }, [
-      positionSwitcher,
-      maximizeToggle,
-      el('span', { className: 'side-panel-title-divider', attrs: { 'aria-hidden': 'true' } }),
-      closeButton,
-    ]),
+    el('div', { className: 'side-panel-title-actions' }, [placementButton, closeButton]),
   ]);
   return {
     heading,

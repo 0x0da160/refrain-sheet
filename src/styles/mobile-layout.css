@@ -433,12 +433,11 @@
 }
 
 /* Portrait phones: every side panel is a full-height sheet docked to the
-   bottom (`ui/dialogs/side-panel.ts`), so the dock and size controls have
+   bottom (`ui/dialogs/side-panel.ts`), so the panel position menu has
    nothing to choose. A short grip bar marks the top edge of the sheet; its ×
    closes it (there is no drag-to-close). */
 @media (max-width: 43.75em) and (orientation: portrait) {
-  .side-panel-positions,
-  .side-panel-maximize-btn,
+  .side-panel-placement-btn,
   .side-panel > .side-panel-resize-handle {
     display: none;
   }

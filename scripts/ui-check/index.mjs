@@ -60,7 +60,7 @@ try {
 
   let rendered = true;
   try {
-    await page.waitForSelector('.menu-bar', { timeout: 10_000 });
+    await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
   } catch {
     rendered = false;
     errors.push('the menu bar (.menu-bar) never appeared — the app did not render');
@@ -70,12 +70,12 @@ try {
     const sheetPage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     sheetPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     await sheetPage.goto(pathToFileURL(indexHtml).href);
-    await sheetPage.waitForSelector('.menu-bar', { timeout: 10_000 });
+    await sheetPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkSheetAddDialog(sheetPage)));
     const unlockPage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     unlockPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     await unlockPage.goto(pathToFileURL(indexHtml).href);
-    await unlockPage.waitForSelector('.menu-bar', { timeout: 10_000 });
+    await unlockPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkTypeAfterUnlock(unlockPage)));
     const clipboardContext = await browser.newContext({
       viewport: { width: 1400, height: 900 },
@@ -84,12 +84,12 @@ try {
     const clipboardPage = await clipboardContext.newPage();
     clipboardPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     await clipboardPage.goto(pathToFileURL(indexHtml).href);
-    await clipboardPage.waitForSelector('.menu-bar', { timeout: 10_000 });
+    await clipboardPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkTextSheetClipboard(clipboardPage)));
     const scenePage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     scenePage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     await scenePage.goto(pathToFileURL(indexHtml).href);
-    await scenePage.waitForSelector('.menu-bar', { timeout: 10_000 });
+    await scenePage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkScenes(scenePage)));
   }
 } finally {

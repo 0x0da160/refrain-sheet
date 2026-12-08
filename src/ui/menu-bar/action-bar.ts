@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The phone's bottom action bar (design system D-56), where the thumb
+ * reaches when the phone is held in one hand: Undo, Type (start typing in
+ * the selected cell, or in the text of a text sheet), Format and Insert (All
+ * Actions opened on that menu), and All Actions. Desktop-width CSS hides it;
+ * the menu bar is there instead.
+ */
+import { LayoutGrid, Paintbrush, PencilLine, SquarePlus, Undo2, type IconNode } from 'lucide';
+import type { Commands } from '../../app/commands';
+import { t } from '../../app/i18n';
+import { el } from '../dom';
+import { createIcon } from '../icon';
+import type { AllActionsOpenOptions } from './all-actions';
+
+/** What the bar asks of the rest of the app. */
+export interface ActionBarHost {
+  /** Start typing in the active sheet: the selected cell, or the text. */
+  startTyping: () => void;
+  /** Whether there is a sheet to type in. */
+  canStartTyping: () => boolean;
+  /** Open All Actions. */
+  openAllActions: (options?: AllActionsOpenOptions) => void;
+}
+
+interface BarAction {
+  id: string;
+  labelKey: string;
+  icon: IconNode;
+  run: () => void;
+  enabled?: () => boolean;
+}
+
+export class ActionBar {
+  readonly element: HTMLElement;
+  private readonly actions: BarAction[];
+  private readonly buttons: HTMLButtonElement[];
+
+  constructor(commands: Commands, host: ActionBarHost) {
+    this.actions = [
+      {
+        id: 'undo',
+        labelKey: 'actionBar.undo',
+        icon: Undo2,
+        run: () => void commands.run('edit.undo'),
+        enabled: () => commands.isEnabled('edit.undo'),
+      },
+      {
+        id: 'type',
+        labelKey: 'actionBar.type',
+        icon: PencilLine,
+        run: host.startTyping,
+        enabled: host.canStartTyping,
+      },
+      {
+        id: 'format',
+        labelKey: 'actionBar.format',
+        icon: Paintbrush,
+        run: () => host.openAllActions({ menu: 'menu.format' }),
+      },
+      {
+        id: 'insert',
+        labelKey: 'actionBar.insert',
+        icon: SquarePlus,
+        run: () => host.openAllActions({ menu: 'menu.insert' }),
+      },
+      { id: 'all', labelKey: 'actionBar.all', icon: LayoutGrid, run: () => host.openAllActions() },
+    ];
+    this.buttons = this.actions.map((action) => {
+      const button = el(
+        'button',
+        { className: 'action-bar-button', attrs: { type: 'button', 'data-action': action.id } },
+        [createIcon(action.icon, 'action-bar-icon', 22), el('span', { className: 'action-bar-label' })],
+      );
+      // Typing keeps the keyboard where the bar sends it; a press must not take it first.
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => action.run());
+      return button;
+    });
+    this.element = el('nav', { className: 'action-bar' }, this.buttons);
+    this.render();
+  }
+
+  /** Labels in the current language, and which actions can be used now. */
+  render(): void {
+    this.element.setAttribute('aria-label', t('actionBar.label'));
+    this.actions.forEach((action, i) => {
+      const button = this.buttons[i];
+      const label = button.querySelector('.action-bar-label');
+      if (label) label.textContent = t(action.labelKey);
+      button.disabled = action.enabled ? !action.enabled() : false;
+    });
+  }
+}

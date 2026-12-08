@@ -46,25 +46,6 @@
   display: block;
 }
 
-/* Hidden on desktop width (see the mobile layout section below), where
-   `.menu-row` always stays inline beside the logo instead. */
-.menu-bar-toggle {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
-  border: none;
-  background: none;
-  padding: var(--space-1-5);
-  border-radius: var(--radius-sm);
-  color: inherit;
-}
-
-.menu-bar-toggle:hover,
-.menu-bar-toggle[aria-expanded='true'] {
-  background: var(--accent-subtle);
-}
-
 .menu-row {
   display: flex;
   align-items: center;

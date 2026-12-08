@@ -50,12 +50,9 @@ export function mountLayout(
     s.jsonSheetView.panelElement,
     s.yamlSheetView.panelElement,
   ]);
-  // `menuBar.toggleElement` is a separate top-level element from
-  // `menuBar.element` (mobile only) so the narrow-viewport grid can place it
-  // in its own trailing column, past the status bar — see the mobile layout
-  // comment in styles.css and `MenuBar.toggleElement` (#478). Desktop-width
-  // CSS keeps it `display: none` regardless of DOM position.
-  app.append(s.menuBar.element, appBody, s.statusBar.element, s.menuBar.toggleElement, s.pets.element);
+  // The phone hides the menu bar and shows the action bar at the bottom,
+  // below the status bar (D-56); desktop-width CSS hides the action bar.
+  app.append(s.menuBar.element, appBody, s.statusBar.element, s.actionBar.element, s.pets.element);
   // Document tabs share the menu bar's row whenever they fit (#596).
   installShellLayout();
 

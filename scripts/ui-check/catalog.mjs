@@ -345,7 +345,7 @@ async function capture(browser, item, texts) {
     });
     const started = Date.now();
     await page.goto(pathToFileURL(indexHtml).href);
-    await page.waitForSelector('.menu-bar', { timeout: 15_000 });
+    await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 15_000 });
     const app = createDriver(page, size);
     try {
       await openDoc(app, state.doc);

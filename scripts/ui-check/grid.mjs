@@ -194,7 +194,7 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
   // this check is about the default width, so turn it off for this page.
   await page.evaluate(() => localStorage.setItem('refrain-csv-html.autoFitOnOpen', '0'));
   await page.reload();
-  await page.waitForSelector('.menu-bar', { timeout: 10_000 });
+  await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
 
   // Open the sample by dropping it on the window, the way a user does.
   const csv = buildCsv();

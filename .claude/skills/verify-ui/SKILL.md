@@ -48,7 +48,8 @@ Playwright through the repository's `package.json`, so it needs no file in the t
 `node capture.mjs <repo> <out-dir> [dist]`, where `[dist]` is `dist` (the default) or `dist-minimal`.
 Edit only `reach()`, which puts the app in the state the change affects. The one below opens a
 small CSV by dropping it on the window, as the existing checks do. To go further, click menu items
-(on the phone layout the menus sit behind `.menu-bar-toggle`), press shortcuts, or follow
+(a phone has no menu bar: press `.action-bar [data-action="all"]` and pick from
+`dialog.all-actions`), press shortcuts, or follow
 `scripts/ui-check/grid.mjs` (an opened file starts protected, so its first edit asks to unlock).
 
 ```js

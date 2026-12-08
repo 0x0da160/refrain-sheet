@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-import { Check, Menu } from 'lucide';
+import { Check } from 'lucide';
 import type { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
+import { isPhoneWidth } from '../../app/phone-layout';
 import { rememberAction } from '../../app/recent-actions';
 import { createAppIcon, createAppLogotype } from '../app-icon';
 import { el } from '../dom';
@@ -10,6 +11,7 @@ import { createIcon } from '../icon';
 import { onViewportResize, positionPopup, type AnchorRect } from '../popup';
 
 import { ActionSearch } from './action-search';
+import { AllActions } from './all-actions';
 import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuItemDef } from './menus';
 
 /**
@@ -30,21 +32,15 @@ import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuIt
 export class MenuBar {
   readonly element: HTMLElement;
   /**
-   * Mobile only (hidden by desktop-width CSS): the hamburger button that
-   * expands `.menu-row` below the logo row. A separate top-level element
-   * from `.element` — rather than a child of it, as it used to be — purely
-   * so the mobile grid (`@media (max-width: 43.75em)` in styles.css) can place
-   * it in its own trailing column, past the status bar, in a three-column
-   * `[app icon | status bar | hamburger]` layout (#478). The caller mounts
-   * it as a sibling of `.element` and `StatusBar.element`; `MenuBar` still
-   * owns all of its state and behavior.
-   */
-  readonly toggleElement: HTMLButtonElement;
-  /**
    * The action search after the menu names (design system D-54). Kept
    * across renders, so the field keeps its text and the keyboard.
    */
   readonly search: ActionSearch;
+  /**
+   * The phone's whole-screen list of the same menus (design system D-56),
+   * opened from the bottom action bar. The phone hides the menu bar.
+   */
+  readonly allActions: AllActions;
   private menus: MenuDef[];
   private openIndex: number | null = null;
   /**
@@ -54,12 +50,6 @@ export class MenuBar {
   private openPath: string[] = [];
   /** The mounted submenu lists, outermost first (in `document.body`, so they are never clipped). */
   private submenuEls: HTMLElement[] = [];
-  /**
-   * Mobile only: whether `.menu-row` (File / Edit / …) is expanded below the
-   * logo row. Toggled by `.menu-bar-toggle`, ignored by desktop-width CSS
-   * where the row stays inline as before.
-   */
-  private mobileMenuOpen = false;
 
   constructor(
     private readonly commands: Commands,
@@ -69,42 +59,19 @@ export class MenuBar {
     this.element = el('div', { className: 'menu-bar' });
     this.search = new ActionSearch(commands, this.menus, shortcutLabel);
     this.element.append(this.search.element);
-    // Mobile only (hidden by desktop-width CSS): expands `.menu-row` below
-    // the logo row instead of it scrolling horizontally beside the logo. The
-    // old horizontal-scroll strip combined with iOS Safari dispatching a
-    // synthetic click at the finger's original touch coordinates after
-    // inertial scroll, so a tap could open a different item than the one
-    // touched (#267); replacing the scroll interaction removes that failure
-    // mode entirely rather than trying to compensate for it. Built once
-    // (rather than rebuilt every `render()`, like the rest of the bar) so
-    // moving it to its own grid column (#478) doesn't cost a detach/reattach
-    // on every open/close; only its `aria-expanded`/label attributes below
-    // need to track state or locale changes.
-    this.toggleElement = el(
-      'button',
-      {
-        className: 'menu-bar-toggle',
-        attrs: { type: 'button', 'aria-controls': 'menu-bar-row' },
-      },
-      [createIcon(Menu, 'menu-bar-toggle-icon', 18)],
-    );
-    this.toggleElement.addEventListener('click', () => {
-      this.mobileMenuOpen = !this.mobileMenuOpen;
-      this.render();
-    });
+    this.allActions = new AllActions(commands, this.menus);
     document.addEventListener('mousedown', (event) => {
       const target = event.target as Node | null;
       // The action search closes an open menu like any other click outside it.
       const inSearch = this.search.element.contains(target);
-      const insideBar = (this.element.contains(target) && !inSearch) || this.toggleElement.contains(target);
+      const insideBar = this.element.contains(target) && !inSearch;
       const insideSubmenu = Boolean(target && this.submenuEls.some((list) => list.contains(target)));
       if (insideBar || insideSubmenu) {
         return;
       }
-      if (this.openIndex !== null || this.mobileMenuOpen) {
+      if (this.openIndex !== null) {
         this.openIndex = null;
         this.openPath = [];
-        this.mobileMenuOpen = false;
         this.render();
       }
     });
@@ -126,14 +93,14 @@ export class MenuBar {
   }
 
   /**
-   * Alt+/: the action search, with the keyboard in it. On a phone the field
-   * is in the menu row, so the row opens first.
+   * Alt+/: the action search, with the keyboard in it. A phone has no menu
+   * bar, so its search at the top of All Actions takes the keyboard instead.
    */
   openSearch(): void {
     if (this.openIndex !== null) this.closeMenu();
-    if (this.search.element.offsetParent === null && !this.mobileMenuOpen) {
-      this.mobileMenuOpen = true;
-      this.render();
+    if (isPhoneWidth()) {
+      this.allActions.open({ search: true });
+      return;
     }
     this.search.open();
   }
@@ -158,34 +125,19 @@ export class MenuBar {
     for (const child of Array.from(this.element.children)) {
       if (child !== this.search.element) child.remove();
     }
-    // Mobile only: lets the mobile layout (`@media (max-width: 43.75em)` in
-    // styles.css) grow `.menu-bar` to the full width of its shared row with
-    // `.status-bar` and hide that row's sibling while the row expands, via a
-    // plain CSS sibling selector — desktop-width CSS never reads this class.
-    this.element.classList.toggle('mobile-menu-open', this.mobileMenuOpen);
-    // Two theme-aware brand assets, CSS-toggled by viewport (see styles.css):
-    // the full icon+wordmark logotype at desktop width, and the compact
-    // decorative icon + visually-hidden name at the narrow/mobile width where
-    // there isn't room for the logotype (the name stays in the accessibility
-    // tree even though only the icon is shown to sighted mobile users — see
-    // the mobile media query). Explicit width/height on both reserve space so
-    // neither ever shifts layout or stretches; both stay crisp at any DPI and
-    // swap to the dark-theme variant with the theme.
+    // Two theme-aware brand assets: the full icon+wordmark logotype the
+    // menu bar shows, and the compact decorative icon + visually-hidden name
+    // that styles.css keeps hidden (a phone hides the whole menu bar and has
+    // the bottom action bar instead, design system D-56). Explicit
+    // width/height on both reserve space so neither ever shifts layout or
+    // stretches; both stay crisp at any DPI and swap to the dark-theme
+    // variant with the theme.
     this.element.prepend(
       createAppIcon('app-icon', 20),
       el('span', { className: 'app-name', text: t('app.title') }),
       createAppLogotype('app-logotype', 22),
     );
-    // `toggleElement` is a persistent sibling element (built once in the
-    // constructor, see there for why), so only its state/locale-dependent
-    // attributes are refreshed here.
-    this.toggleElement.setAttribute('aria-expanded', this.mobileMenuOpen ? 'true' : 'false');
-    this.toggleElement.setAttribute('aria-label', t('menu.toggle'));
-    this.toggleElement.title = t('menu.toggle');
-    const row = el('div', {
-      className: this.mobileMenuOpen ? 'menu-row open' : 'menu-row',
-      attrs: { id: 'menu-bar-row', role: 'menubar' },
-    });
+    const row = el('div', { className: 'menu-row', attrs: { id: 'menu-bar-row', role: 'menubar' } });
     this.menus.forEach((menu, index) => {
       const wrapper = el('div', { className: 'menu' });
       const label = menu.labelKey.includes('.') ? t(menu.labelKey) : menu.labelKey;
@@ -325,9 +277,6 @@ export class MenuBar {
         button.title = disabledReason;
       }
       button.addEventListener('click', () => {
-        // Also collapses the mobile expand-below-logo panel: on desktop-width
-        // CSS this is a no-op, since the row stays inline there regardless.
-        this.mobileMenuOpen = false;
         this.closeMenu();
         // Listed by the action search while its field is empty.
         rememberAction(command);

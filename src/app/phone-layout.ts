@@ -11,3 +11,12 @@ export function isPhonePortrait(): boolean {
     globalThis.matchMedia('(max-width: 43.75em) and (orientation: portrait)').matches
   );
 }
+
+/**
+ * True at a phone's width in either orientation: the width the phone layout
+ * CSS (`@media (max-width: 43.75em)`) uses, where the bottom action bar
+ * replaces the menu bar (design system D-56).
+ */
+export function isPhoneWidth(): boolean {
+  return typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(max-width: 43.75em)').matches;
+}

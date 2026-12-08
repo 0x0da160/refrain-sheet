@@ -93,7 +93,8 @@ function sidePanelMaxExtent(position: SidePanelPosition): number {
  * The size a maximized side panel takes along its docked axis: all of it.
  * A left/right-docked panel spans the whole viewport width; a top/bottom
  * one fills everything between the top chrome (menu bar and book tabs) and
- * the bottom chrome (worksheet strip and status bar), which it never covers.
+ * the bottom chrome (worksheet strip, status bar and the phone's action
+ * bar), which it never covers.
  * Unlike {@link sidePanelMaxExtent}, no margin of sheet is left showing —
  * the restore button brings the sheet back.
  */
@@ -102,12 +103,29 @@ function sidePanelMaximizedExtent(position: SidePanelPosition): number {
   if (sidePanelAxis(position) === 'horizontal') {
     return vp.width;
   }
-  return Math.max(MIN_SIDE_PANEL_SIZE, vp.height - topChromeInset() - statusBarHeight() - sheetBarHeight());
+  return Math.max(MIN_SIDE_PANEL_SIZE, vp.height - topChromeInset() - bottomChromeInset());
 }
 
 /** The live height of the status bar (always visible, even in welcome mode). */
 function statusBarHeight(): number {
   return document.querySelector('.status-bar')?.getBoundingClientRect().height ?? 0;
+}
+
+/** The live height of the phone's action bar below the status bar (0 where it is hidden: wider than a phone). */
+function actionBarHeight(): number {
+  return document.querySelector('.action-bar')?.getBoundingClientRect().height ?? 0;
+}
+
+/**
+ * Where a bottom-docked panel ends: just above the bottom chrome, the
+ * worksheet tab strip, the status bar and, on a phone, the action bar
+ * (design system D-56), which it never covers, and the safe-area padding
+ * below them (`#app`, base.css: the home indicator of a notched phone).
+ */
+function bottomChromeInset(): number {
+  const app = document.getElementById('app');
+  const padding = app ? Number.parseFloat(getComputedStyle(app).paddingBottom) || 0 : 0;
+  return sheetBarHeight() + statusBarHeight() + actionBarHeight() + padding;
 }
 
 /**
@@ -187,7 +205,7 @@ function placeDocked(panel: HTMLElement, position: SidePanelPosition, size: numb
     position === 'left' || position === 'right'
       ? '0px'
       : position === 'bottom'
-        ? `${statusBarHeight() + sheetBarHeight()}px`
+        ? `${bottomChromeInset()}px`
         : '';
   panel.style.left = position === 'top' || position === 'bottom' || position === 'left' ? '0px' : '';
   panel.style.right = position === 'top' || position === 'bottom' || position === 'right' ? '0px' : '';
@@ -217,7 +235,7 @@ function stackSidePanels(position: SidePanelPosition, size: number): void {
         ? [expanded, ...collapsed]
         : openSidePanels;
   const vp = visualViewportRect();
-  const bottomInset = statusBarHeight() + sheetBarHeight();
+  const bottomInset = bottomChromeInset();
   const start =
     position === 'top' ? topChromeInset() : position === 'bottom' ? vp.height - bottomInset - size : 0;
   const total = position === 'top' || position === 'bottom' ? size : vp.height;

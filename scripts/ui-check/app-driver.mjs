@@ -19,6 +19,8 @@ import { performance } from 'node:perf_hooks';
 
 /** Where each command was found in the menus, shared by every page of a run. */
 const commandPaths = new Map();
+/** Where each command was found in the phone's All Actions: the submenus on the way. */
+const phonePaths = new Map();
 
 /** Waits for fonts and two frames, then `ms` more for transitions. */
 export async function settle(page, ms = 150) {
@@ -107,6 +109,14 @@ export function createDriver(page, size, { record } = {}) {
   const submenuItem = (key) => page.locator(`.menu-item[data-submenu="${key}"]`).last();
   const submenuKeys = () =>
     page.locator('.menu-item[data-submenu]').evaluateAll((els) => els.map((el) => el.dataset.submenu));
+  // The phone has no menu bar: the bottom action bar opens All Actions (design system D-56).
+  const phone = size === 'phone';
+  const allActions = page.locator('dialog.all-actions');
+  const allItem = (attr, key) => allActions.locator(`.all-actions-item[data-${attr}="${key}"]`).first();
+  const pageKeys = () =>
+    allActions
+      .locator('.all-actions-item[data-submenu]')
+      .evaluateAll((els) => els.map((el) => el.dataset.submenu));
   let quiet = 0;
 
   /** Performs one action; when recording, times it and notes what it opened. */
@@ -138,33 +148,75 @@ export function createDriver(page, size, { record } = {}) {
     size,
     /** Runs setup a person would not count as part of the task. */
     quietly: silently,
-    async showMenuRow() {
-      const toggle = page.locator('.menu-bar-toggle');
-      if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await act({ kind: 'click', target: 'menu button' }, () => press(toggle), 0);
-      }
-    },
-    async hideMenuRow() {
-      const toggle = page.locator('.menu-bar-toggle');
-      if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'true') {
-        await press(toggle);
-      }
+    /** The phone: opens All Actions from the bottom bar (a press), unless it is open. */
+    async openAllActions() {
+      if ((await allActions.count()) > 0) return;
+      const button = page.locator('.action-bar [data-action="all"]');
+      await act({ kind: 'click', target: 'all actions' }, () => press(button), 0);
+      await allActions.waitFor();
     },
     async closeMenus() {
+      if (phone) {
+        if ((await allActions.count()) > 0) await press(allActions.locator('.all-actions-close'));
+        return;
+      }
       const open = page.locator('.menu-row [data-menu][aria-expanded="true"]');
       if ((await open.count()) > 0) await press(open.first());
     },
+    /** A menu by its label key; on the phone, All Actions scrolled to that menu. */
     async openMenu(key) {
-      await app.showMenuRow();
+      if (phone) {
+        await app.openAllActions();
+        await allActions.locator(`.all-actions-section[data-menu="${key}"]`).scrollIntoViewIfNeeded();
+        return;
+      }
       const button = page.locator(`.menu-row [data-menu="${key}"]`);
       if ((await button.getAttribute('aria-expanded')) !== 'true') {
         await act({ kind: 'click', target: key }, () => press(button), 0);
       }
     },
+    /** A submenu path; on the phone each submenu is a page of All Actions. */
     async openSubmenu(menuKey, ...keys) {
       await app.openMenu(menuKey);
-      for (const key of keys) await act({ kind: 'click', target: key }, () => press(submenuItem(key)), 0);
+      for (const key of keys) {
+        const item = phone ? allItem('submenu', key) : submenuItem(key);
+        await act({ kind: 'click', target: key }, () => press(item), 0);
+      }
     },
+    /** The phone: the All Actions pages on the way to a command (none when it is on the first page). */
+    locateOnPhone: (id) =>
+      silently(async () => {
+        await app.closeMenus();
+        await app.openAllActions();
+        const remember = (path) => {
+          phonePaths.set(id, path);
+          return path;
+        };
+        const found = () => allItem('command', id).count();
+        const back = () => press(allActions.locator('.all-actions-back'));
+        // A known way is taken again, so the list is left on the command's page.
+        const known = phonePaths.get(id);
+        if (known) {
+          for (const key of known) await press(allItem('submenu', key));
+          if ((await found()) > 0) return known;
+          await app.closeMenus();
+          await app.openAllActions();
+        }
+        // In a menu, not only among the recent actions, which another page does not share.
+        const inMenus = allActions.locator(`.all-actions-section[data-menu] [data-command="${id}"]`);
+        if ((await inMenus.count()) > 0) return remember([]);
+        for (const k1 of await pageKeys()) {
+          await press(allItem('submenu', k1));
+          if ((await found()) > 0) return remember([k1]);
+          for (const k2 of await pageKeys()) {
+            await press(allItem('submenu', k2));
+            if ((await found()) > 0) return remember([k1, k2]);
+            await back();
+          }
+          await back();
+        }
+        throw new Error(`All Actions holds no ${id}`);
+      }),
     /** Finds a command in the menus (at most two submenus deep) and remembers the way. */
     locate: (id) =>
       silently(async () => {
@@ -175,7 +227,6 @@ export function createDriver(page, size, { record } = {}) {
           if ((await menuItem(id).count()) > 0) return known;
         }
         await app.closeMenus();
-        await app.showMenuRow();
         const menus = await page
           .locator('.menu-row [data-menu]')
           .evaluateAll((els) => els.map((el) => el.dataset.menu));
@@ -203,13 +254,25 @@ export function createDriver(page, size, { record } = {}) {
       }),
     /** Runs a command from the menus; when recording, counts each menu opened on the way. */
     async command(id) {
+      if (phone) {
+        const path = await app.locateOnPhone(id);
+        if (record && quiet === 0) {
+          // Found while searching: close it, then take the way as a person would.
+          await silently(() => app.closeMenus());
+          await app.openAllActions();
+          for (const key of path) {
+            await act({ kind: 'click', target: key }, () => press(allItem('submenu', key)), 0);
+          }
+        }
+        const item = allItem('command', id);
+        if (await item.isDisabled()) throw new Error(`the All Actions item ${id} is disabled here`);
+        await act({ kind: 'click', target: id }, () => press(item));
+        return;
+      }
       const path = await app.locate(id);
       if (record && quiet === 0) {
         // Found while searching: close it all, then take the way as a person would.
-        await silently(async () => {
-          await app.closeMenus();
-          await app.hideMenuRow();
-        });
+        await silently(() => app.closeMenus());
         await app.openSubmenu(...path);
       }
       const item = menuItem(id).last();

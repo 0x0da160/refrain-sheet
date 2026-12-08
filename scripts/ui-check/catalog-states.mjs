@@ -6,8 +6,9 @@
 // and an `act` that takes it the rest of the way through the app driver:
 //
 //   app.command(id)            run a command from the menus, wherever they put it
-//   app.openMenu(key)          open a menu by its label key (menu.file, …)
+//   app.openMenu(key)          open a menu by its label key (menu.file, …); on a phone, All Actions at that menu
 //   app.openSubmenu(key, …)    open a menu, then the submenus with those label keys
+//   app.openAllActions()       the phone: open All Actions from the bottom action bar
 //   app.select(r0, c0, r1, c1) select cells (rows and columns count from 0)
 //   app.cell(r, c)             the locator of a cell
 //   app.rightClick(target)     open a context menu on a selector or locator
@@ -279,13 +280,42 @@ export const STATES = [
   },
 
   // The menu bar.
+  // The phone's bottom action bar and All Actions (design system D-56).
   {
-    id: 'menu-phone-row',
+    id: 'all-actions',
     group: 'menus',
-    title: 'The phone menu button opened',
+    title: 'All Actions from the phone action bar',
     doc: 'rsf',
     sizes: ['phone'],
-    act: (app) => app.showMenuRow(),
+    act: (app) => app.openAllActions(),
+  },
+  {
+    id: 'all-actions-format',
+    group: 'menus',
+    title: 'Format from the phone action bar',
+    doc: 'rsf',
+    sizes: ['phone'],
+    act: (app) => app.click('.action-bar [data-action="format"]', 'format'),
+  },
+  {
+    id: 'all-actions-submenu',
+    group: 'menus',
+    title: 'A submenu as a page of All Actions (Format > Numbers)',
+    doc: 'rsf',
+    sizes: ['phone'],
+    act: (app) => app.openSubmenu('menu.format', 'menu.format.numbers'),
+  },
+  {
+    id: 'all-actions-search',
+    group: 'menus',
+    title: 'Searching All Actions',
+    doc: 'csv',
+    sizes: ['phone'],
+    act: async (app) => {
+      await app.openAllActions();
+      await app.click('.all-actions-search-input', 'search');
+      await app.type('bold');
+    },
   },
   menuState('menu.file', 'menu-file', 'File menu'),
   menuState('menu.edit', 'menu-edit', 'Edit menu'),
@@ -295,7 +325,7 @@ export const STATES = [
   menuState('menu.data', 'menu-data', 'Data menu'),
   menuState('menu.sheet', 'menu-sheet', 'Sheet menu'),
   menuState('menu.help', 'menu-help', 'Help menu'),
-  // The action search after the menu names (Alt+/; Help > Search Actions… on the phone).
+  // The action search after the menu names (Alt+/; on the phone, the search at the top of All Actions).
   {
     id: 'action-search',
     group: 'menus',

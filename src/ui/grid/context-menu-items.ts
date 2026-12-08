@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-// What the grid's right-click menu offers: the command entries and the
-// quick-format toolbar above them. The grid opens the menu (see Grid).
+// What the grid's right-click menus offer: the command entries for a cell,
+// a column header and a row header, and the quick-format toolbar above
+// them. The grid opens the menu (see Grid).
 import {
   ArrowDownToLine,
   ClipboardCopy,
@@ -51,8 +52,18 @@ function fromMenuItems(items: ReadonlyArray<MenuItemDef | 'separator'>): Context
   });
 }
 
+/** Paste Special, the same submenu as Edit's, in the cell and header menus. */
+const PASTE_SPECIAL: ContextMenuDef = {
+  labelKey: 'menu.edit.pasteSpecial',
+  icon: ClipboardPaste,
+  submenu: [
+    { command: 'edit.pasteValues', labelKey: 'menu.edit.pasteValues' },
+    { command: 'edit.pasteFormats', labelKey: 'menu.edit.pasteFormats' },
+  ],
+};
+
 /**
- * The cell/header right-click menu, grouped the way the menu bar is (#396):
+ * A cell's right-click menu, grouped the way the menu bar is (#396):
  * the clipboard actions first, with Copy As and Paste Special as the same
  * submenus as Edit's; then inserting and moving cells; then Rows & Columns
  * and Filter & Sort under the Sheet menu's group labels; then comments and
@@ -64,14 +75,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
   { command: 'edit.copy', labelKey: 'menu.edit.copy', shortcut: 'Ctrl+C' },
   { labelKey: 'menu.edit.copyAs', icon: ClipboardCopy, submenu: fromMenuItems(copyAsItems()) },
   { command: 'edit.paste', labelKey: 'menu.edit.paste', shortcut: 'Ctrl+V' },
-  {
-    labelKey: 'menu.edit.pasteSpecial',
-    icon: ClipboardPaste,
-    submenu: [
-      { command: 'edit.pasteValues', labelKey: 'menu.edit.pasteValues' },
-      { command: 'edit.pasteFormats', labelKey: 'menu.edit.pasteFormats' },
-    ],
-  },
+  PASTE_SPECIAL,
   { command: 'edit.selectAll', labelKey: 'menu.edit.selectAll', shortcut: 'Ctrl+A' },
   'separator',
   {
@@ -129,6 +133,59 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
   { command: 'edit.revertCell', labelKey: 'menu.edit.revertCell' },
 ];
 
+/** Cut, Copy and Paste for whole columns or rows, and inserting copied ones (`copied`) between them. */
+function headerClipboard(copied: CommandId, copiedKey: string): ContextMenuDef[] {
+  return [
+    { command: 'edit.cut', labelKey: 'menu.edit.cut', shortcut: 'Ctrl+X' },
+    { command: 'edit.copy', labelKey: 'menu.edit.copy', shortcut: 'Ctrl+C' },
+    { command: 'edit.paste', labelKey: 'menu.edit.paste', shortcut: 'Ctrl+V' },
+    PASTE_SPECIAL,
+    { command: copied, labelKey: copiedKey },
+  ];
+}
+
+/**
+ * A column header's right-click menu: what is done to whole columns comes
+ * first (insert, delete, fit the width, sort and filter by them), then the
+ * clipboard. The cell menu keeps these in its Rows & Columns and Filter &
+ * Sort submenus.
+ */
+const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
+  { command: 'sheet.insertColLeft', labelKey: 'menu.sheet.insertColLeft' },
+  { command: 'sheet.insertColRight', labelKey: 'menu.sheet.insertColRight' },
+  { command: 'sheet.deleteCols', labelKey: 'menu.sheet.deleteCols' },
+  { command: 'sheet.autoFitCols', labelKey: 'menu.sheet.autoFitCols' },
+  'separator',
+  { command: 'sheet.sort', labelKey: 'menu.sheet.sort' },
+  { command: 'sheet.filter', labelKey: 'menu.sheet.filter' },
+  {
+    command: 'sheet.headerFilter',
+    labelKey: 'menu.sheet.headerFilter',
+    checked: (commands, tab) => commands.hasFilter(tab),
+  },
+  'separator',
+  ...headerClipboard('edit.insertCopiedCols', 'menu.edit.insertCopiedCols'),
+];
+
+/** A row header's right-click menu: whole-row work first (insert, delete, height), then the clipboard. */
+const ROW_HEADER_ITEMS: ContextMenuDef[] = [
+  { command: 'sheet.insertRowAbove', labelKey: 'menu.sheet.insertRowAbove' },
+  { command: 'sheet.insertRowBelow', labelKey: 'menu.sheet.insertRowBelow' },
+  { command: 'sheet.deleteRows', labelKey: 'menu.sheet.deleteRows' },
+  { command: 'format.rowHeight', labelKey: 'menu.format.rowHeight' },
+  'separator',
+  ...headerClipboard('edit.insertCopiedRows', 'menu.edit.insertCopiedRows'),
+];
+
+/** Where the right-click landed: a cell, a column header or a row header. */
+export type ContextMenuTarget = 'cell' | 'column' | 'row';
+
+const ITEMS_BY_TARGET: Record<ContextMenuTarget, ContextMenuDef[]> = {
+  cell: CONTEXT_MENU_ITEMS,
+  column: COLUMN_HEADER_ITEMS,
+  row: ROW_HEADER_ITEMS,
+};
+
 /**
  * Quick-access formatting toolbar shown above the right-click context menu
  * (#240): Bold/Italic/Underline plus the color and Borders dialogs, reusing
@@ -158,9 +215,13 @@ function buildContextEntry(commands: Commands, tab: Tab, item: ContextMenuDef): 
   };
 }
 
-/** The right-click menu's entries ({@link CONTEXT_MENU_ITEMS}) for the current command state. */
-export function contextMenuEntries(commands: Commands, tab: Tab): ContextMenuEntry[] {
-  return pruneItems(CONTEXT_MENU_ITEMS, isCommandAvailable).map((item) =>
+/** The right-click menu's entries for `target`, for the current command state. */
+export function contextMenuEntries(
+  commands: Commands,
+  tab: Tab,
+  target: ContextMenuTarget = 'cell',
+): ContextMenuEntry[] {
+  return pruneItems(ITEMS_BY_TARGET[target], isCommandAvailable).map((item) =>
     buildContextEntry(commands, tab, item),
   );
 }

@@ -1,17 +1,19 @@
 ---
 type: ui-concept
 title: Menus and the action search
-description: How the eight menus are grouped and held to their limits, and how the action search (Alt+/) finds a command by name in either language or by another word for it, shows its place and shortcut, explains a greyed one, and lists recent actions.
+description: How the eight menus are grouped and held to their limits, what each right-click menu puts first, and how the action search (Alt+/) finds a command by name in either language or by another word for it, shows its place and shortcut, explains a greyed one, and lists recent actions.
 sources:
   - resource: ../../src/ui/menu-bar/menus.ts
   - resource: ../../src/ui/menu-bar/action-index.ts
   - resource: ../../src/ui/menu-bar/action-search.ts
   - resource: ../../src/app/recent-actions.ts
+  - resource: ../../src/ui/grid/context-menu-items.ts
+  - resource: ../../src/ui/tab-bar.ts
   - resource: ../../design-system/v2/docs/decisions.md
 status: stable
 generated:
   by: claude-code/claude-opus-5-5
-  at: 2026-12-07T15:00:00Z
+  at: 2026-12-08T01:40:00Z
 ---
 
 # Menus and the action search
@@ -29,6 +31,29 @@ separators has an icon on every item or on none, and none where an item has
 a check mark. The menu model is in `src/ui/menu-bar/menus.ts`; placement on
 screen is the shared popup helper (see
 [system-overview.md](../architecture/system-overview.md)).
+
+## Right-click menus
+
+Each right-click menu starts with what is done to the thing under the
+pointer (`src/ui/grid/context-menu-items.ts`, `src/ui/tab-bar.ts`):
+
+- **A cell** gets the clipboard first (Cut, Copy, Copy As, Paste, Paste
+  Special, Select All), then inserting and moving cells, then Rows &
+  Columns and Filter & Sort as submenus with the Sheet menu's labels.
+- **A column header** gets whole-column work first, at the top level:
+  Insert Columns Left and Right, Delete Columns, Auto-Fit Column Width,
+  then Sort, Filter and Filter & Sort from Headers, then Cut, Copy, Paste,
+  Paste Special and Insert Copied Columns.
+- **A row header** gets Insert Rows Above and Below, Delete Rows and Row
+  Height, then Cut, Copy, Paste, Paste Special and Insert Copied Rows.
+- **A file tab** gets Save and Save with Options (with their shortcuts)
+  first, then moving the tab, then Close File. Right-clicking a tab makes
+  it the active one, so Save saves the file the menu was opened on.
+
+Right-clicking a header outside the selection selects that column or row
+first, as a cell does; inside the selection the selection stays. The
+quick-format bar above the entries is the same on cells and headers.
+`tests/ui/grid-context-menu.test.ts` holds the order.
 
 ## The action search
 

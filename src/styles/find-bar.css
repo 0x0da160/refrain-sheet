@@ -139,3 +139,104 @@ mark.find-hit-current {
   color: var(--accent-subtle-text);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+/* ---------- The small find bar (src/ui/find-strip.ts) ----------
+   What Ctrl+F opens (design system D-53): one row above the table, like
+   the protection banner, so it narrows nothing and covers no cell. A
+   field, where the find is, Previous and Next, then Replace and Find All,
+   which widens it into the panel above, and Close at the end. */
+.find-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--bar-h);
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+/* `display: flex` above would otherwise beat the UA `[hidden]` rule. */
+.find-strip[hidden] {
+  display: none;
+}
+
+.find-strip-search-icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.find-strip-input {
+  flex: 0 1 18em;
+  min-width: 6em;
+  height: var(--control-h);
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--fg-default);
+  font: inherit;
+}
+
+.find-strip-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.find-strip-status {
+  flex: none;
+  min-width: 5em;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-strip-none .find-strip-status {
+  color: var(--danger-text);
+}
+
+.find-strip .panel-button {
+  flex: none;
+  height: var(--control-h);
+}
+
+.find-strip .panel-icon-button {
+  width: var(--control-h);
+}
+
+/* Close sits at the far end of the row. */
+.find-strip-close {
+  margin-inline-start: auto;
+}
+
+.find-strip-more {
+  gap: var(--space-1);
+}
+
+/* On a phone the row keeps every control: Replace and Find All shows only
+   its icon (its name stays its accessible name and tooltip). */
+@media (max-width: 43.75em) {
+  .find-strip {
+    gap: var(--space-0-5);
+    padding-inline: var(--space-1);
+  }
+
+  .find-strip-input {
+    flex: 1 1 auto;
+    min-width: 4em;
+  }
+
+  .find-strip-status {
+    min-width: 0;
+  }
+
+  .find-strip-more {
+    width: var(--control-h);
+    padding: 0;
+  }
+
+  .find-strip-more-label {
+    display: none;
+  }
+}

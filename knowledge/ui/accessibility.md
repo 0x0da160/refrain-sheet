@@ -111,6 +111,28 @@ spacing exception; a
 target covered by an open panel or popover is a false positive of the
 sweep, not a finding.
 
+### Touch target size (design system D-37)
+
+On a coarse pointer (a phone or a tablet) the density tokens rise to touch
+sizes: `--control-h` is 36 px at standard, 28 px at compact and 44 px at
+comfortable, and `--field-h` 40, 32 and 48. Every tap target is at least
+the 28 px floor. `src/styles/touch-targets.css`, imported after the
+component styles, gives the small controls those sizes under
+`@media (pointer: coarse)`: icon buttons (a panel's ×, a message's ×, the
+Customize Toolbar and Customize Status Bar arrows, the context menu's
+formatting buttons, the SQL panel's help, Go to Error, Customize Status
+Bar…) take `--control-h` each way, a checkbox or radio row (`.form-check`,
+`.column-menu-value`, `.filter-value`) takes it as its height, plain text
+fields take `--field-h`, and the color palette's swatches, a dense grid,
+take `--control-h` less 4 px, never under 28 px. The dense rows of the
+phone layout (file and sheet tabs, status chips) take the same "less 4 px,
+at least 28 px" in `mobile-layout.css`. The toolbar's 28 × 26 px icons keep
+their size and reach 38 × 34 px through a `::before` in the bar's padding.
+A fine pointer keeps every desktop size.
+
+The check is the same sweep at phone size with touch emulated, flagging any
+box under 28 px (and reading the toolbar's `::before` as its hit area).
+
 ## ARIA labeling
 
 - Dialogs use the native `<dialog>` element with **focus trapping**, and

@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Touch targets ----------
+   A finger needs a bigger target than a mouse pointer. On a coarse pointer
+   (a phone or a tablet) the density tokens already rise to touch sizes:
+   `--control-h` is 36px at standard, 28px at compact and 44px at
+   comfortable, and `--field-h` 40, 32 and 48 (design system D-37). The small
+   controls below take those sizes there; a fine pointer keeps the desktop
+   sizes. The dense rows of the phone layout (tabs, status chips) already
+   take theirs in mobile-layout.css, never under the 28px floor.
+
+   This file comes after the component styles, so its sizes win there. */
+@media (pointer: coarse) {
+  /* Icon buttons: a panel's ×, a message's ×, the arrows that reorder the
+     toolbar and the status bar, the context menu's formatting buttons, the
+     SQL panel's help, Go to Error and Customize Status Bar…. */
+  .side-panel-header-btn,
+  .toast-close,
+  .toolbar-customize-tool,
+  .toolbar-item,
+  .sql-query-help-toggle,
+  .source-problem-goto,
+  .status-details-popover .status-customize {
+    min-width: var(--control-h);
+    min-height: var(--control-h);
+  }
+
+  /* A checkbox or radio button with its label: the whole row is the target. */
+  .form-check,
+  .column-menu-value,
+  .filter-value {
+    min-height: var(--control-h);
+  }
+
+  /* Text fields that keep a desktop height elsewhere. */
+  .column-menu-search,
+  .markdown-link-address {
+    min-height: var(--field-h);
+  }
+
+  /* The colour palette is a dense grid: 4px under the control height, like
+     the tabs, and never under the floor. */
+  .color-picker-swatches {
+    --swatch-size: max(28px, calc(var(--control-h) - 4px));
+
+    grid-template-columns: repeat(9, var(--swatch-size));
+  }
+
+  .color-swatch {
+    width: var(--swatch-size);
+    height: var(--swatch-size);
+  }
+}

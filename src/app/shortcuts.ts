@@ -392,6 +392,20 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    // Keys of a selected shape, image or chart (`ui/grid/object-layer.ts`)
+    // and of its settings panel (`ui/objects-panel.ts`).
+    titleKey: 'shortcut.group.objects',
+    items: [
+      { keys: ['Tab', 'Shift+Tab'], descKey: 'shortcut.objectNext' },
+      { keys: ['Arrows'], descKey: 'shortcut.objectMove' },
+      { keys: ['Shift+Arrows'], descKey: 'shortcut.objectMoveFar' },
+      { keys: ['F2'], descKey: 'shortcut.objectText' },
+      { keys: ['Enter'], descKey: 'shortcut.objectSettings' },
+      { keys: ['Delete', 'Backspace'], descKey: 'shortcut.objectDelete' },
+      { keys: ['Esc'], descKey: 'shortcut.objectBack' },
+    ],
+  },
+  {
     titleKey: 'shortcut.group.view',
     items: [
       { keys: ['Ctrl+Shift+.'], descKey: 'shortcut.zoomIn' },

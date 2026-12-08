@@ -763,7 +763,7 @@ export class ObjectLayer {
       }
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      this.core.commands.panelActions?.openObjects(true);
+      this.core.commands.panelActions?.openObjects(true, true);
     } else if (event.key === 'Tab') {
       event.preventDefault();
       this.cycle(tab, event.shiftKey ? -1 : 1);

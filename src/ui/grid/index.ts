@@ -115,6 +115,18 @@ export class Grid {
     return this.core.objects.element.contains(document.activeElement);
   }
 
+  /** Put the keyboard on an object over the grid, or on the grid when that object is not shown. */
+  focusObject(id: string): void {
+    const node = [...this.core.objects.element.querySelectorAll<HTMLElement>('.sheet-object')].find(
+      (n) => n.dataset.objectId === id,
+    );
+    if (node) {
+      node.focus({ preventScroll: true });
+    } else {
+      this.focusGrid();
+    }
+  }
+
   /** An object's top-left corner from the sheet's, in pixels at 100% zoom (the object list's X and Y). */
   objectPosition(tab: Tab, object: SheetObject): { x: number; y: number } {
     return this.core.objects.positionOf(tab, object);

@@ -124,7 +124,8 @@ export class RangeRuleDialogs {
           makeRow(key);
         }
         if (rows.length === 0) {
-          makeRow();
+          // A new sort: its first key on the active cell's column.
+          makeRow(input.startColumn === undefined ? undefined : { col: input.startColumn, ascending: true });
         }
         refreshRemoveButtons();
 

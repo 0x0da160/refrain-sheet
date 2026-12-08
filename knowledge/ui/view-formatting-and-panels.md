@@ -411,6 +411,12 @@ instead of separate popup layouts:
   first in the object's menu when one object is picked
   (`src/ui/grid/object-menu.ts`). It never opens by itself on a phone held
   upright; there the bar under the picked object has Settings (below).
+  Enter on the object, the bar's Settings and the menu's "… Settings…" also
+  move the keyboard to the settings' first field (`openSettings(true)`); a
+  double press leaves it on the text typed on the shape. Escape in the
+  panel, or × pressed while the keyboard is in it, closes the settings and
+  hands the keyboard back to the selected object (`Grid.focusObject`), or
+  to the cells when none is selected.
   Insert > Object List… (or Show All Objects in the settings) shows the
   list of every object instead, which stays open.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one

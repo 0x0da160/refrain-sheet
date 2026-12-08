@@ -104,7 +104,7 @@ export function objectBar(
   }
   if (settings) {
     bar.append(
-      button(Settings2, t('objectBar.settings'), () => core.commands.panelActions?.openObjects(true)),
+      button(Settings2, t('objectBar.settings'), () => core.commands.panelActions?.openObjects(true, true)),
     );
   }
   return bar;

@@ -61,6 +61,27 @@ editing, find/replace, and dialogs. Concretely:
 - Grid-editing accelerators (Undo/Redo/Fill Down) are suppressed while a
   text field or the cell editor has focus, so ordinary text editing keeps
   its own behavior; Save and Open still work from anywhere.
+- **A selected shape, picture or chart** has keys of its own while the
+  keyboard is on it (`src/ui/grid/object-layer.ts`): Tab / Shift+Tab pick
+  the next or previous object, the arrow keys move it (Shift for farther),
+  F2 types its text, Enter opens its settings with the keyboard in their
+  first field, Delete removes it, and Esc goes back to the cells. Escape in
+  the settings hands the keyboard back to the object. Keyboard Shortcuts
+  lists these under "Shapes, images and charts".
+- **A text worksheet that has just appeared** (a new Markdown, JSON, YAML
+  or text document, or one switched to) takes the keyboard when nothing
+  else holds it, as a new grid's selected cell does, so a command run from
+  Search Actions is followed by typing straight into the text
+  (`claimKeyboardForNewSource` in `src/ui/shell/surfaces.ts`). On a touch
+  screen the Markdown editor is left alone, so the on-screen keyboard does
+  not appear by itself.
+- **Sort** starts its first key on the active cell's column, so sorting a
+  column is: a cell in it, Sort…, Descending, Apply. **Filter**'s value
+  list is disabled while "Show all values" is ticked; unticking it puts the
+  value checkboxes and Select All / Deselect All in the Tab order.
+- The twelve tasks of [task-measurements.md](task-measurements.md) were
+  all done with the keyboard alone on 2026-12-08 (Search Actions for
+  commands, Tab within panels), with the tasks' own checks.
 - Formula and Function Help and Keyboard Shortcuts are searchable,
   keyboard-accessible panels; each search field takes the keyboard when the
   panel opens.
@@ -135,6 +156,9 @@ sweep, not a finding.
   also an accessibility concern: keyboard-driven focus should not have an
   unwanted side effect on a different input modality. See
   [mobile-and-touch.md](mobile-and-touch.md) for the mechanism.
+- A side panel that closes while the keyboard is in it hands the keyboard
+  back to where the work is (the shared side panel to what had it before;
+  the object settings to the selected object), never to the page.
 - The grid's hidden "sink" textarea keeps keyboard focus during
   navigation so that starting to type — including starting an IME
   composition — never requires a focus transition mid-keystroke; see

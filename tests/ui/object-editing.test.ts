@@ -110,6 +110,18 @@ describe('typing a shape’s text on the shape', () => {
     expect(run).not.toHaveBeenCalledWith('insert.objectList');
   });
 
+  it('opens the settings with the keyboard in them on Enter, and leaves it on the text after a double press', () => {
+    const { grid, doc, state, tab, openObjects } = setup();
+    doc.setObjectsOn(undefined, [shape('a', 'rect')]);
+    grid.refresh();
+    state.objectSelection.select(tab, ['a']);
+    nodeOf(grid, 'a').focus();
+    key(nodeOf(grid, 'a'), { key: 'Enter' });
+    expect(openObjects).toHaveBeenLastCalledWith(true, true);
+    doublePress(grid, 'a');
+    expect(openObjects).toHaveBeenLastCalledWith(true);
+  });
+
   it('does not open an editor on a read-only tab', () => {
     const { grid, doc, state, tab } = setup();
     doc.setObjectsOn(undefined, [shape('a', 'rect')]);

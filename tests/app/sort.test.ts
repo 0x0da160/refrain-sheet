@@ -365,6 +365,24 @@ describe('sort command flow', () => {
     expect(ui.notify).toHaveBeenCalled();
   });
 
+  it('starts a new sort on the active cell’s column', async () => {
+    const ui = stubUi({ chooseSort: vi.fn(async () => null) });
+    const { state, commands, tab } = sheet(
+      [
+        ['name', 'qty', 'price'],
+        ['banana', '3', '120'],
+        ['apple', '10', '80'],
+      ],
+      ui,
+    );
+    state.setSelection(tab, { row: 1, col: 2 }, null);
+    await commands.sortDialog(tab);
+    expect(ui.chooseSort).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startColumn: 2, existingKeys: [] }),
+      expect.any(Function),
+    );
+  });
+
   it('sorts a CSV table on screen only: it stays a CSV and saves the same bytes', async () => {
     const applied: SortDialogResult = {
       action: 'apply',

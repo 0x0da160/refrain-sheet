@@ -437,6 +437,42 @@ describe('sheet objects: the object list', () => {
     panel.element.remove();
   });
 
+  it('moves the keyboard into the settings when asked, and Escape or × hands it back to the object', () => {
+    const { state, commands, grid, tab, doc } = setup();
+    doc.setObjectsOn(undefined, [rect()]);
+    grid.refresh();
+    const panel = new ObjectsPanel(state, commands, grid);
+    document.body.append(panel.element);
+    state.subscribe(() => panel.render());
+    const object = () => grid.element.querySelector<HTMLElement>('[data-object-id="o1"]')!;
+    state.objectSelection.select(tab, ['o1']);
+    object().focus();
+
+    // A double press opens them and leaves the keyboard where it was.
+    panel.openSettings();
+    expect(document.activeElement).toBe(object());
+
+    // Enter (or the Settings button) takes it to the first field.
+    panel.openSettings(true);
+    const field = document.activeElement as HTMLElement;
+    expect(panel.element.contains(field)).toBe(true);
+    expect(field.matches('input, select, textarea')).toBe(true);
+
+    // Escape closes them and puts the keyboard back on the object.
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(panel.isOpen).toBe(false);
+    expect(document.activeElement).toBe(object());
+
+    // So does × pressed from the keyboard.
+    panel.openSettings(true);
+    const close = panel.element.querySelector<HTMLButtonElement>('.side-panel-close-btn')!;
+    close.focus();
+    close.click();
+    expect(panel.isOpen).toBe(false);
+    expect(document.activeElement).toBe(object());
+    panel.element.remove();
+  });
+
   it('stays closed for the object whose settings were closed, and switches to the list', () => {
     const { state, commands, grid, tab, doc } = setup();
     doc.setObjectsOn(undefined, [rect(), rect({ id: 'o2', name: 'Top' })]);

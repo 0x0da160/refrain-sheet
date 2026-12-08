@@ -171,6 +171,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "SUPPORTED_FUNCTIONS",
     "VOLATILE_FUNCTIONS",
     "adjustFormulaForAxis",
+    "callAtCaret",
     "cellLabel",
     "columnIndex",
     "columnLabel",
@@ -199,6 +200,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "sheetNameKey",
     "sheetNameNeedsQuoting",
     "shiftFormulaRefs",
+    "signatureParameter",
   ],
   "formula-criteria": [
     "compileWildcard",

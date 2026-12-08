@@ -148,5 +148,55 @@
   color: var(--accent-contrast);
 }
 
+/* While the caret is in a function's arguments: its signature with the
+   argument being typed in bold, and its description. Placed like the
+   completion list (in flow under the formula bar, fixed under the cell
+   editor). It never takes a click, so a cell under it can still be pressed
+   to insert a reference. */
+.formula-arg-hint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 480px;
+  margin: var(--space-0-5) 0 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.formula-arg-hint.floating {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.formula-arg-hint[hidden] {
+  display: none;
+}
+
+.formula-arg-hint .ac-sig {
+  font-family: var(--font-code);
+  font-size: var(--text-caption);
+}
+
+.formula-arg-hint .ac-arg {
+  color: var(--fg-default);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.formula-arg-hint .ac-desc {
+  font-size: var(--text-caption);
+}
+
 /* Editing guidance is tooltip/ARIA-only (File > Settings, Show tips while editing);
    the formula bar shows no persistent instruction text. */

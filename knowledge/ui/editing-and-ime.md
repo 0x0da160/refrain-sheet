@@ -1,13 +1,14 @@
 ---
 type: ui-concept
 title: Editing and IME safety
-description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
+description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, function suggestions and the argument hint, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
 sources:
   - resource: ../../README.md
   - resource: ../../src/ui/grid/index.ts
   - resource: ../../tests/ui/ime-composition.test.ts
   - resource: ../../src/ui/protection-banner.ts
   - resource: ../../tests/ui/protection-banner.test.ts
+  - resource: ../../src/ui/formula-autocomplete.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -126,6 +127,31 @@ Escape restores the row, since nothing is committed until the edit is.
   and is read when an edit opens.
 - While an IME composition is active, the row waits for the composition to
   end, so a composing character never changes the layout under the IME.
+
+## Function suggestions and the argument hint
+
+Both edit surfaces share one `FormulaAutocomplete` (`src/ui/formula-autocomplete.ts`).
+
+- **Suggestions.** Typing a name after `=` (or after an operator, `(` or
+  `,`) lists the functions that start with it, each with its signature and
+  description. The name typed in full comes first, then the most used
+  functions in a fixed order (`COMMON_FUNCTIONS` in
+  `src/core/formula/parser.ts`: SUM, AVERAGE, IF, COUNT, COUNTA, MAX, MIN,
+  ROUND, VLOOKUP, XLOOKUP, …), then the rest by name, so `=SU` offers SUM
+  and SUMIF before SUBSTITUTE. Up/Down move, Enter or Tab insert `NAME(`,
+  Esc closes the list and keeps editing.
+- **The argument hint.** While the caret is in a call's arguments and no
+  name is being completed, the same place shows the call's signature with
+  the argument being typed in bold and underlined, and the description:
+  `=VLOOKUP(A2, A2:E7, ` marks `col_index`. The innermost call wins, a
+  bracket that is not a call belongs to the call around it, and commas in a
+  string or a quoted sheet name do not count (`callAtCaret`). Past the named
+  parameters of a function that takes more, the last group repeats
+  (`signatureParameter`: `value` for SUM, `range1, criterion1` for
+  COUNTIFS). It follows the caret when typing, clicking, or moving with
+  Left, Right, Home and End, and never takes a press, so a cell under it can
+  still be pressed to insert a reference. It is a polite `role="status"`
+  region whose text changes only when the argument changes.
 
 ## Reference toggle (F4)
 

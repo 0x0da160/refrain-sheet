@@ -96,7 +96,14 @@ export {
   sheetNameNeedsQuoting,
   type SpanEnd,
 } from './refs';
-export { type AstNode, functionCompletions, parseFormula, type ParseResult } from './parser';
+export {
+  type AstNode,
+  callAtCaret,
+  functionCompletions,
+  parseFormula,
+  type ParseResult,
+  signatureParameter,
+} from './parser';
 export { type EvalContext, evaluateAst, evaluateAstArray } from './evaluator';
 export {
   formulaReferencesSheet,

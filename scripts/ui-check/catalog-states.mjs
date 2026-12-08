@@ -216,6 +216,16 @@ export const STATES = [
     },
   },
   {
+    id: 'rsf-formula-argument',
+    group: 'documents',
+    title: 'Typing a function argument: the signature with the current one',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(9, 4);
+      await app.type('=VLOOKUP(A2, A2:E7, ');
+    },
+  },
+  {
     id: 'rsf-paper-sheet',
     group: 'documents',
     title: 'A grid-paper sheet added',

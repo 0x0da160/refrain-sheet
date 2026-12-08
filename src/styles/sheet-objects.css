@@ -301,3 +301,40 @@
   overflow-x: auto;
   tab-size: 12;
 }
+
+/* The small bar under one picked shape (src/ui/grid/object-bar.ts, design
+   system D-53): Fill, Line and Text. It scrolls with the shape. */
+.sheet-object-bar {
+  position: absolute;
+  display: flex;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+
+.sheet-object-bar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-default);
+  cursor: pointer;
+}
+
+.sheet-object-bar-button:hover {
+  background: var(--bg-hover);
+}
+
+.sheet-object-bar-button:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -2px;
+}

@@ -23,6 +23,7 @@ import { buildObjectElement, drawObject, lineEnds, type ObjectBox } from '../she
 import { snapMove, unionBox, type GuideBox, type GuideLine } from './object-guides';
 import { withGroups } from '../../core/workbook/object-arrange';
 import { openObjectMenu, swallowNextAltUp } from './object-menu';
+import { objectBar } from './object-bar';
 import type { GridCore } from './core';
 
 /** Pointer travel (px) before a press on an object becomes a drag. */
@@ -159,7 +160,9 @@ export class ObjectLayer {
         nodes.push(this.objectElement(tab, o, picked.has(o.id)));
       }
     }
-    this.element.replaceChildren(...nodes);
+    const one = selected.length === 1 && !this.drag ? objects.find((o) => o.id === selected[0]) : null;
+    const bar = one && objectBar(this.core, tab, one, this.boxOf(tab, one), () => this.editText(one.id));
+    this.element.replaceChildren(...nodes, ...(bar ? [bar] : []));
     if (focused) {
       this.elementFor(focused)?.focus({ preventScroll: true });
     }
@@ -694,6 +697,7 @@ export class ObjectLayer {
       return false;
     }
     this.editing = o.id;
+    this.element.querySelector('.sheet-object-bar')?.remove();
     editObjectText(node, o, (text) => {
       this.editing = null;
       const current = this.objects(tab).find((item) => item.id === o.id);

@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Right-clicking a column header now lists what is done to whole columns at the top: Insert Columns Left and Right, Delete Columns, Auto-Fit Column Width, Sort, Filter and Filter & Sort from Headers, then Cut, Copy, Paste and Insert Copied Columns. A row header lists Insert Rows Above and Below, Delete Rows and Row Height first in the same way. Right-clicking a file tab now offers Save and Save with Options first.
 - Each kind of document has its own toolbar: spreadsheets, CSV files, Markdown, JSON and YAML, and plain text. Rearranging the toolbar changes it only for the kind of document that is open, and the end of the toolbar says which, beside a Rearrange button. A toolbar you arranged before carries over to spreadsheets and CSV files. Customize Toolbar is unavailable on the home screen, which has no toolbar.
 - A Markdown, JSON, YAML or text file no longer shows a sheet tab under the text while it has only one sheet. The tabs appear once you add another sheet.
 - Each kind of document's toolbar starts with the commands that can be used there. A CSV file shows Sort, Filter and Find in place of formatting it cannot keep. A spreadsheet adds Number Format. Plain text shows Save, Undo, Redo, Cut, Copy, Paste and Find. A toolbar you arranged yourself stays as you arranged it.

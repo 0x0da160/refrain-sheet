@@ -236,3 +236,66 @@ describe('the grid right-click menu (#396)', () => {
     expect(document.querySelector('.context-menu')).toBeNull();
   });
 });
+
+function openHeaderContextMenu(grid: Grid, attr: 'colhead' | 'rowhead', index = 0): void {
+  const header = grid.element.querySelector<HTMLElement>(`[data-${attr}="${index}"]`)!;
+  header.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }),
+  );
+}
+
+describe('the header right-click menus', () => {
+  it('puts whole-column work first on a column header, then the clipboard', () => {
+    const { state, grid, tab } = grid3x3();
+    openHeaderContextMenu(grid, 'colhead', 1);
+
+    expect(state.selectedRange(tab)).toMatchObject({ left: 1, right: 1, top: 0, bottom: 2 });
+    expect(topLevelLabels()).toEqual([
+      t('menu.sheet.insertColLeft'),
+      t('menu.sheet.insertColRight'),
+      t('menu.sheet.deleteCols'),
+      t('menu.sheet.autoFitCols'),
+      t('menu.sheet.sort'),
+      t('menu.sheet.filter'),
+      t('menu.sheet.headerFilter'),
+      t('menu.edit.cut'),
+      t('menu.edit.copy'),
+      t('menu.edit.paste'),
+      t('menu.edit.pasteSpecial'),
+      t('menu.edit.insertCopiedCols'),
+    ]);
+  });
+
+  it('puts whole-row work first on a row header, then the clipboard', () => {
+    const { state, grid, tab } = grid3x3();
+    openHeaderContextMenu(grid, 'rowhead', 2);
+
+    expect(state.selectedRange(tab)).toMatchObject({ top: 2, bottom: 2, left: 0, right: 2 });
+    expect(topLevelLabels()).toEqual([
+      t('menu.sheet.insertRowAbove'),
+      t('menu.sheet.insertRowBelow'),
+      t('menu.sheet.deleteRows'),
+      t('menu.format.rowHeight'),
+      t('menu.edit.cut'),
+      t('menu.edit.copy'),
+      t('menu.edit.paste'),
+      t('menu.edit.pasteSpecial'),
+      t('menu.edit.insertCopiedRows'),
+    ]);
+  });
+
+  it('runs a column command on the right-clicked column', () => {
+    const { grid, commands } = grid3x3();
+    const run = vi.spyOn(commands, 'run');
+    openHeaderContextMenu(grid, 'colhead', 0);
+
+    const insert = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.context-menu:not(.submenu) > .menu-item'),
+    ).find((b) => b.querySelector('.label')?.textContent === t('menu.sheet.insertColRight'))!;
+    expect(insert.disabled).toBe(false);
+    insert.click();
+
+    expect(run).toHaveBeenCalledWith('sheet.insertColRight');
+    expect(document.querySelector('.context-menu')).toBeNull();
+  });
+});

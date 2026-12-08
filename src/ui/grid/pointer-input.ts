@@ -14,7 +14,7 @@ import { isGridSurface } from '../../app/commands';
 import { rangeContains } from '../../core/clipboard';
 import { cellLabel } from '../../core/formula';
 import { ContextMenu } from '../context-menu';
-import { contextMenuEntries, formatToolbarItems } from './context-menu-items';
+import { contextMenuEntries, formatToolbarItems, type ContextMenuTarget } from './context-menu-items';
 import { caretOffsetFromPoint } from './cell-paint';
 import { frameCoalesced } from './dom-support';
 import type { GridCore } from './core';
@@ -723,12 +723,13 @@ export class PointerInput {
         this.core.state.setSelection(tab, cell, null);
       }
     }
-    this.openContextMenu(tab, event.clientX, event.clientY);
+    this.openContextMenu(tab, event.clientX, event.clientY, rowHead ? 'row' : colHead ? 'column' : 'cell');
   }
 
-  private openContextMenu(tab: Tab, x: number, y: number): void {
+  private openContextMenu(tab: Tab, x: number, y: number, target: ContextMenuTarget): void {
     this.closeContextMenu();
-    this.core.contextMenu = ContextMenu.open(contextMenuEntries(this.core.commands, tab), x, y, {
+    const entries = contextMenuEntries(this.core.commands, tab, target);
+    this.core.contextMenu = ContextMenu.open(entries, x, y, {
       onClose: () => (this.core.contextMenu = null),
       toolbar: formatToolbarItems(this.core.commands, tab),
     });

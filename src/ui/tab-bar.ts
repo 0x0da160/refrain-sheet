@@ -9,8 +9,20 @@ import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
 import { setDraggedTabId } from './tab-drag';
 
+interface TabMenuItem {
+  command: CommandId;
+  labelKey: string;
+  shortcut?: string;
+}
+
+/** Saving the file a tab holds, first in its context menu (shared with the File menu). */
+const TAB_SAVE_ITEMS: TabMenuItem[] = [
+  { command: 'file.save', labelKey: 'menu.file.save', shortcut: 'Ctrl+S' },
+  { command: 'file.saveOptions', labelKey: 'menu.file.saveOptions', shortcut: 'Ctrl+Shift+S' },
+];
+
 /** Context-menu actions for a tab (all shared with the View menu commands). */
-const TAB_MENU_ITEMS: Array<{ command: CommandId; labelKey: string }> = [
+const TAB_MENU_ITEMS: TabMenuItem[] = [
   { command: 'tab.moveFirst', labelKey: 'menu.view.moveTabFirst' },
   { command: 'tab.moveLeft', labelKey: 'menu.view.moveTabLeft' },
   { command: 'tab.moveRight', labelKey: 'menu.view.moveTabRight' },
@@ -171,10 +183,10 @@ export class TabBar {
     });
     tabEl.addEventListener('dragend', () => this.clearDragState());
 
-    // ----- Context menu: move commands + close -----
+    // ----- Context menu: save, move commands + close -----
     tabEl.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      // The move commands act on the active tab, so activate this one first.
+      // Save and the move commands act on the active tab, so activate this one first.
       this.state.activateTab(tab.id);
       this.openContextMenu(event.clientX, event.clientY);
     });
@@ -281,12 +293,18 @@ export class TabBar {
 
   private openContextMenu(x: number, y: number): void {
     this.closeContextMenu();
-    const entries: ContextMenuEntry[] = TAB_MENU_ITEMS.map((item) => ({
+    const entry = (item: TabMenuItem): ContextMenuEntry => ({
       label: t(item.labelKey),
       icon: ICON_BY_COMMAND[item.command],
+      shortcut: item.shortcut,
       disabled: !this.commands.isEnabled(item.command),
       onSelect: () => void this.commands.run(item.command),
-    }));
+    });
+    const entries: ContextMenuEntry[] = [
+      ...TAB_SAVE_ITEMS.map(entry),
+      'separator',
+      ...TAB_MENU_ITEMS.map(entry),
+    ];
     entries.push('separator', {
       label: t('tab.close'),
       icon: ICON_BY_COMMAND['file.closeTab'],

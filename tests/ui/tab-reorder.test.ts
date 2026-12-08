@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { t } from '../../src/app/i18n';
 import { TabBar } from '../../src/ui/tab-bar';
 import { doc } from '../helpers';
 
@@ -279,5 +280,16 @@ describe('TabBar drag-and-drop reordering', () => {
     const menu = document.querySelector('.context-menu');
     expect(menu).not.toBeNull();
     expect(menu!.querySelectorAll('.menu-item').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('offers Save and Save with Options first in the tab menu', () => {
+    const { bar } = setup();
+    tabEl(bar, 'b.csv').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const labels = Array.from(document.querySelectorAll('.context-menu > .menu-item .label')).map(
+      (el) => el.textContent,
+    );
+    expect(labels.slice(0, 2)).toEqual([t('menu.file.save'), t('menu.file.saveOptions')]);
+    expect(labels).toContain(t('menu.view.moveTabFirst'));
+    expect(labels[labels.length - 1]).toBe(t('tab.close'));
   });
 });

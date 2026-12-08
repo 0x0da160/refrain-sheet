@@ -215,6 +215,7 @@ describe('Enter submits single-line dialog inputs', () => {
       autoGrowCells: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
+      sheetDisplay: null,
     });
   });
 
@@ -277,6 +278,7 @@ describe('Enter submits single-line dialog inputs', () => {
       autoGrowCells: true,
       browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
       fileDisplay: null,
+      sheetDisplay: null,
     });
   });
 

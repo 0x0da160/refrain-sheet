@@ -12,8 +12,9 @@ import {
 } from '../../app/settings';
 import { listTimeZones } from '../../core/workbook/timezone';
 import { el } from '../dom';
-import { browserFallback, displayLevelFields, labelUnset } from './display-level-fields';
-import { formCheck, formField, formGrid, formSection } from './form-layout';
+import { formCheck, formField } from './form-layout';
+import { displaySettings } from './settings-display';
+import { settingsPages } from './settings-pages';
 import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 
 /**
@@ -27,14 +28,15 @@ import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
  */
 export class AppSettingsDialogs {
   /**
-   * Edit local settings: the app's language, theme and density and whether
-   * the toolbar and the pixel pets show (first, design system D-54); the
-   * maximum file-size limit (in MiB), fitting columns on open, what
-   * Ctrl+Shift+V pastes, editing tips and growing rows while typing; and the
-   * browser- and file-level zoom/wrap (the file level only when the active
-   * tab is an RSF file). Returns the chosen settings, or null when
-   * cancelled. The size is clamped into the supported
-   * range before being returned.
+   * Edit local settings, in four categories with a search on top
+   * (`settings-pages.ts`): General (the app's language, theme and density,
+   * whether the toolbar and the pixel pets show), Display (zoom, wrap, font
+   * and the grid look for this browser, the RSF file and its sheet:
+   * `settings-display.ts`), Editing (tips, what Ctrl+Shift+V pastes,
+   * growing rows while typing) and Files (fitting columns on open, the
+   * maximum file size in MiB). Returns the chosen settings, or null when
+   * cancelled. The size is clamped into the supported range before being
+   * returned.
    */
   chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
     return openDialog<LocalSettings | null>(
@@ -66,70 +68,55 @@ export class AppSettingsDialogs {
           pasteSelect.append(option);
         }
 
-        const hints = el('input', {
-          attrs: { type: 'checkbox', id: 'settings-edit-hints' },
-        }) as HTMLInputElement;
-        hints.checked = current.editHints;
-        const autoFit = el('input', {
-          attrs: { type: 'checkbox', id: 'settings-auto-fit' },
-        }) as HTMLInputElement;
-        autoFit.checked = current.autoFitOnOpen;
-
-        const growId = 'settings-auto-grow';
-        const growCheck = el('input', { attrs: { type: 'checkbox', id: growId } }) as HTMLInputElement;
-        growCheck.checked = current.autoGrowCells;
-
-        // "Not specified" names what then applies: for this browser, the
-        // default (zoom and wrap: the value last used); for the file, this
-        // browser's choice as currently picked, so it follows edits above.
-        const browserFields = displayLevelFields('settings-browser', current.browserDisplay);
-        labelUnset(browserFields, browserFallback, (key) =>
-          key === 'zoom' || key === 'wrap' ? 'dialog.settings.unsetLastUsed' : 'dialog.settings.unsetDefault',
-        );
-        const fileFields = current.fileDisplay
-          ? displayLevelFields('settings-file', current.fileDisplay)
-          : null;
-        if (fileFields) {
-          const relabel = (): void =>
-            labelUnset(
-              fileFields,
-              (key) => browserFields.selects.get(key)!.value || browserFallback(key),
-              () => 'dialog.settings.unsetBrowser',
-            );
-          relabel();
-          for (const select of browserFields.selects.values()) select.addEventListener('change', relabel);
-        }
+        const check = (id: string, checked: boolean): HTMLInputElement => {
+          const box = el('input', { attrs: { type: 'checkbox', id } }) as HTMLInputElement;
+          box.checked = checked;
+          return box;
+        };
+        const hints = check('settings-edit-hints', current.editHints);
+        const autoFit = check('settings-auto-fit', current.autoFitOnOpen);
+        const growCheck = check('settings-auto-grow', current.autoGrowCells);
 
         const app = appSection(current);
-        const subtitle = (key: string): HTMLElement => el('h4', { className: 'form-subtitle', text: t(key) });
-        const general = formSection(t('dialog.settings.general'), [
-          maxSizeField(input, minMiB, maxMiB),
-          formCheck(autoFit, t('dialog.settings.autoFitOnOpen')),
-          labelledField(t('dialog.settings.shiftPaste'), pasteId, [
-            pasteSelect,
-            helpDetails(t('dialog.settings.shiftPasteNote')),
-          ]),
-          formCheck(hints, t('dialog.settings.editHints')),
-          formCheck(growCheck, t('dialog.settings.autoGrowCells')),
-          helpDetails(t('dialog.settings.autoGrowNote')),
+        const display = displaySettings({
+          browser: current.browserDisplay,
+          file: current.fileDisplay,
+          sheet: current.sheetDisplay ?? null,
+        });
+        const frame = settingsPages([
+          { id: 'general', label: t('dialog.settings.cat.general'), content: app.items },
+          { id: 'display', label: t('dialog.settings.cat.display'), content: display.content },
+          {
+            id: 'editing',
+            label: t('dialog.settings.cat.editing'),
+            content: [
+              item(formCheck(hints, t('dialog.settings.editHints'))),
+              item(
+                labelledField(t('dialog.settings.shiftPaste'), pasteId, [
+                  pasteSelect,
+                  helpDetails(t('dialog.settings.shiftPasteNote')),
+                ]),
+              ),
+              item(
+                el('div', { className: 'settings-check-with-note' }, [
+                  formCheck(growCheck, t('dialog.settings.autoGrowCells')),
+                  helpDetails(t('dialog.settings.autoGrowNote')),
+                ]),
+              ),
+            ],
+          },
+          {
+            id: 'files',
+            label: t('dialog.settings.cat.files'),
+            content: [
+              item(formCheck(autoFit, t('dialog.settings.autoFitOnOpen'))),
+              item(maxSizeField(input, minMiB, maxMiB)),
+            ],
+          },
         ]);
-        const display = formSection(t('dialog.settings.display'), [
-          el('p', { className: 'dialog-note', text: t('dialog.settings.displayOrder') }),
-          subtitle('dialog.settings.browserLevel'),
-          formGrid(browserFields.rows),
-        ]);
-        if (fileFields) {
-          display.append(
-            subtitle('dialog.settings.fileLevel'),
-            formGrid(fileFields.rows),
-            el('p', { className: 'dialog-note', text: t('dialog.settings.fileLevelNote') }),
-          );
-        }
         body.append(
-          app.element,
-          general,
-          display,
-          helpDetails(t('dialog.settings.sheetLevelNote'), t('dialog.settings.local')),
+          frame.element,
+          el('p', { className: 'dialog-note settings-local', text: t('dialog.settings.local') }),
         );
 
         const submit = (): void => {
@@ -138,6 +125,7 @@ export class AppSettingsDialogs {
             close(null);
             return;
           }
+          const levels = display.read();
           close({
             ...app.read(),
             maxFileSize: clampMaxFileSize(miBToBytes(mib)),
@@ -145,8 +133,9 @@ export class AppSettingsDialogs {
             editHints: hints.checked,
             autoFitOnOpen: autoFit.checked,
             autoGrowCells: growCheck.checked,
-            browserDisplay: browserFields.read(),
-            fileDisplay: fileFields ? fileFields.read() : null,
+            browserDisplay: levels.browser,
+            fileDisplay: levels.file,
+            sheetDisplay: levels.sheet,
           });
         };
         submitOnEnter(input, submit);
@@ -230,7 +219,6 @@ export class AppSettingsDialogs {
   }
 }
 
-/** A field whose control comes with more beside or below it than {@link formField} places. */
 /** A `<select>` of `values`, each shown as `label(value)`, with `current` chosen. */
 function choiceSelect<T extends string>(
   id: string,
@@ -251,16 +239,17 @@ function choiceSelect<T extends string>(
 const LANGUAGE_NAMES: Record<LocaleId, string> = { en: 'English', ja: '日本語' };
 
 /**
- * Settings' first section, how the app looks and speaks: its language,
+ * Settings' General category, how the app looks and speaks: its language,
  * theme and density, which were in the View menu until the menus were
  * reorganized (design system D-54), and whether the toolbar and the pets
  * show.
  */
 function appSection(current: LocalSettings): {
-  element: HTMLElement;
+  items: HTMLElement[];
   read: () => Pick<LocalSettings, 'locale' | 'theme' | 'density' | 'showToolbar' | 'showPets'>;
 } {
   const language = choiceSelect('settings-language', LOCALES, current.locale, (id) => LANGUAGE_NAMES[id]);
+  // First to have the keyboard, so a language chosen by mistake is quick to undo.
   language.dataset.autofocus = 'true';
   const theme = choiceSelect('settings-theme', THEMES, current.theme, (id) => t(themeLabelKey(id)));
   const density = choiceSelect('settings-density', DENSITIES, current.density, (id) =>
@@ -272,15 +261,15 @@ function appSection(current: LocalSettings): {
   toolbar.checked = current.showToolbar;
   const pets = el('input', { attrs: { type: 'checkbox', id: 'settings-show-pets' } }) as HTMLInputElement;
   pets.checked = current.showPets;
-  const element = formSection(t('dialog.settings.app'), [
+  const items = [
     labelledField(t('dialog.settings.language'), language.id, [language]),
     labelledField(t('dialog.settings.theme'), theme.id, [theme]),
     labelledField(t('dialog.settings.density'), density.id, [density]),
     formCheck(toolbar, t('dialog.settings.showToolbar')),
     formCheck(pets, t('dialog.settings.showPets')),
-  ]);
+  ].map(item);
   return {
-    element,
+    items,
     read: () => ({
       locale: language.value as LocaleId,
       theme: theme.value as ThemeChoice,
@@ -291,6 +280,13 @@ function appSection(current: LocalSettings): {
   };
 }
 
+/** Mark `node` as one setting, which the search shows or leaves out (`settings-pages.ts`). */
+function item<T extends HTMLElement>(node: T): T {
+  node.classList.add('settings-item');
+  return node;
+}
+
+/** A field whose control comes with more beside or below it than {@link formField} places. */
 function labelledField(label: string, controlId: string, children: Node[]): HTMLElement {
   return el('div', { className: 'form-field' }, [
     el('label', { className: 'form-field-label', text: label, attrs: { for: controlId } }),

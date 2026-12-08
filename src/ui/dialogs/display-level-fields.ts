@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * The pickers for one level of File > Settings…'s layered display settings
- * (this browser, or the RSF file): zoom, wrap, font, and the grid look. Each
- * picker's first option is "not specified", labelled with the value that then
- * applies, so the choice is never a mystery: for this browser, the default
- * (or, for zoom and wrap, the value last used); for the file, this browser's.
+ * (this browser, the RSF file, or its sheet; `settings-display.ts` puts them
+ * together): zoom, wrap, font, and the grid look. Each picker's first option
+ * is "not specified", labelled with the value that then applies, so the
+ * choice is never a mystery: for this browser, the default (or, for zoom and
+ * wrap, the value last used); for the file, this browser's; for the sheet,
+ * the file's or this browser's.
  */
 import { t } from '../../app/i18n';
 import { getSheetZoom, getWrapCells, SHEET_ZOOM_LEVELS, type DisplayLevelSettings } from '../../app/settings';
@@ -170,7 +172,7 @@ export function browserFallback(key: string): string {
 }
 
 /** The text an option value shows in `select` (a zoom that is not a preset reads `N%`). */
-function optionText(select: HTMLSelectElement, value: string): string {
+export function optionText(select: HTMLSelectElement, value: string): string {
   const option = [...select.options].find((o) => o.value === value && value !== '');
   return option?.textContent ?? `${value}%`;
 }

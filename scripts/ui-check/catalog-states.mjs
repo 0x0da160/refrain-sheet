@@ -457,6 +457,27 @@ export const STATES = [
 
   // Dialogs and panels, each opened from its menu command.
   dialog('settings', 'Settings', 'app.settings'),
+  {
+    id: 'settings-display',
+    group: 'dialogs',
+    title: 'Settings, Display (this browser, this file, this sheet)',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('app.settings');
+      await app.click('#settings-tab-display');
+    },
+  },
+  {
+    id: 'settings-search',
+    group: 'dialogs',
+    title: 'Settings, searching every category ("Ctrl")',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('app.settings');
+      await app.click('#settings-search');
+      await app.type('Ctrl');
+    },
+  },
   dialog('customize-status-bar', 'Customize status bar', 'view.customizeStatusBar'),
   dialog('save-options', 'Save options', 'file.saveOptions', 'csv'),
   dialog('print', 'Print', 'file.print'),

@@ -331,6 +331,20 @@ instead of separate popup layouts:
   Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one.
+- **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
+  is one large dialog in four categories, tabs down the left (a row on a
+  phone) with a search field above them (`settings-pages.ts`): General
+  (language, theme, density, toolbar, pets), Display, Editing (tips,
+  Ctrl+Shift+V, growing rows while typing) and Files (fitting columns on
+  open, the maximum size). The search leaves only the settings whose label,
+  choices or category contain every typed word, from all categories at once;
+  Esc clears it before it closes the dialog. Display (`settings-display.ts`)
+  shows one level at a time behind a This browser / This file / This sheet
+  switch (the file and the sheet for an RSF file, the sheet for a grid
+  sheet; it opens on the most specific one), and every picker says which
+  value is used now and which level decides it. A sheet value is written
+  only when changed, after the file level, so one chosen with a file value
+  wins and one the file value cleared stays cleared.
 - **Settings panel (objects).** The objects panel (`src/ui/objects-panel.ts`)
   is also the settings panel of design system D-53: selecting one shape,
   picture or chart opens it by itself with that object's settings only,

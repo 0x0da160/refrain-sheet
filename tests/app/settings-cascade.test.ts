@@ -240,6 +240,65 @@ describe('commands: where font and file-level settings are written', () => {
   });
 });
 
+describe("Settings: the sheet's own level", () => {
+  it("shows the grid sheet's own values, and writes back only the ones changed", async () => {
+    const state = new AppState();
+    const doc = rsfDoc();
+    doc.activeSheet.displayZoom = 75;
+    doc.activeSheet.displayLook = { gridlines: false };
+    const chooseSettings = vi.fn(async (current: Parameters<UiPort['chooseSettings']>[0]) => ({
+      ...current,
+      sheetDisplay: { zoom: 150, wrap: undefined, font: undefined, look: { bands: true } },
+    }));
+    const commands = new Commands(state, stubUi({ chooseSettings }), document);
+    const tab = state.addTab('a.rsf', doc, null);
+    await commands.run('app.settings');
+    expect(chooseSettings.mock.calls[0][0].sheetDisplay).toEqual({
+      zoom: 75,
+      wrap: undefined,
+      font: undefined,
+      look: { gridlines: false },
+    });
+    expect(doc.activeSheet.displayZoom).toBe(150);
+    expect(doc.activeSheet.displayLook).toEqual({ bands: true });
+    expect(tab.zoom).toBe(150);
+    expect(resolveZoom(doc)).toEqual({ value: 150, source: 'sheet' });
+  });
+
+  it('lets a sheet value chosen with a file value win, and keeps a cleared one cleared', async () => {
+    const state = new AppState();
+    const doc = rsfDoc();
+    doc.activeSheet.displayZoom = 75;
+    doc.activeSheet.displayFont = 'ms';
+    const chooseSettings = vi.fn(async (current: Parameters<UiPort['chooseSettings']>[0]) => ({
+      ...current,
+      fileDisplay: { zoom: 125, wrap: undefined, font: 'noto-sans-jp' as const, look: {} },
+      // The sheet's font is left as shown; its zoom is changed.
+      sheetDisplay: { ...current.sheetDisplay!, zoom: 50 },
+    }));
+    const commands = new Commands(state, stubUi({ chooseSettings }), document);
+    state.addTab('a.rsf', doc, null);
+    await commands.run('app.settings');
+    expect(doc.activeSheet.displayZoom).toBe(50);
+    expect(doc.activeSheet.displayFont).toBeUndefined();
+    expect(resolveSheetFont(doc)).toEqual({ value: 'noto-sans-jp', source: 'file' });
+  });
+
+  it('offers no sheet level for a text sheet', async () => {
+    const chooseSettings = vi.fn(async (_current: Parameters<UiPort['chooseSettings']>[0]) => null);
+    const state = new AppState();
+    const commands = new Commands(state, stubUi({ chooseSettings }), document);
+    const doc = rsfDoc();
+    const notes = doc.createMarkdownWorksheet('Notes');
+    doc.insertSheetAt(1, notes);
+    doc.setActiveSheetId(notes.id);
+    state.addTab('a.rsf', doc, null);
+    await commands.run('app.settings');
+    expect(chooseSettings.mock.calls[0][0].sheetDisplay).toBeNull();
+    expect(chooseSettings.mock.calls[0][0].fileDisplay).not.toBeNull();
+  });
+});
+
 describe('text worksheets: their own wrap, zoom and font', () => {
   function textDoc(): RsfDocument {
     const doc = rsfDoc();

@@ -6,6 +6,8 @@ export interface RecordedAction {
   keys?: string;
   text?: string;
   value?: string;
+  /** Whether a side panel was open once the action was done. */
+  panel?: boolean;
 }
 export declare function countSteps(actions: RecordedAction[]): {
   clicks: number;
@@ -14,3 +16,8 @@ export declare function countSteps(actions: RecordedAction[]): {
   total: number;
 };
 export declare function estimateSeconds(actions: RecordedAction[], options?: { touch?: boolean }): number;
+export declare function actionSeconds(actions: RecordedAction[], options?: { touch?: boolean }): number[];
+export declare function panelTime(
+  actions: RecordedAction[],
+  options?: { touch?: boolean },
+): { seconds: number; steps: number; openAtEnd: boolean };

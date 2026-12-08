@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // How ./tasks.mjs turns the recorded actions of a task into its numbers: the
-// step count and the keystroke-level model estimate. Pure, so
+// step count, the keystroke-level model estimate and the time spent with a
+// side panel open. Pure, so
 // tests/tooling/ui-tasks.test.ts can check it.
 
 /**
@@ -26,17 +27,18 @@ export function countSteps(actions) {
 }
 
 /**
- * The keystroke-level model estimate, in seconds. Each click is M + P + BB
- * (plus K for a held modifier, and P + BB more to choose a <select> option);
- * each key or typed string is M + K per key, except that the Enter or Tab
- * ending what was just typed needs no M. Changing hands adds H, except on a
- * touch screen.
+ * The keystroke-level model time of each action, in seconds. Each click is
+ * M + P + BB (plus K for a held modifier, and P + BB more to choose a
+ * <select> option); each key or typed string is M + K per key, except that
+ * the Enter or Tab ending what was just typed needs no M. Changing hands adds
+ * H, except on a touch screen.
  */
-export function estimateSeconds(actions, { touch = false } = {}) {
-  let seconds = 0;
+export function actionSeconds(actions, { touch = false } = {}) {
+  const times = [];
   let hand = null;
   let previous = null;
   for (const action of actions) {
+    let seconds = 0;
     const pointing = action.kind === 'click' || action.kind === 'select' || action.kind === 'choose';
     if (pointing) {
       if (hand === 'keyboard' && !touch) seconds += KLM.H;
@@ -52,7 +54,34 @@ export function estimateSeconds(actions, { touch = false } = {}) {
       seconds += KLM.K * presses;
       hand = 'keyboard';
     }
+    times.push(seconds);
     previous = action;
   }
-  return Math.round(seconds * 10) / 10;
+  return times;
+}
+
+const tenths = (seconds) => Math.round(seconds * 10) / 10;
+
+/** The keystroke-level model estimate of the whole task, in seconds (see {@link actionSeconds}). */
+export function estimateSeconds(actions, options = {}) {
+  return tenths(actionSeconds(actions, options).reduce((a, b) => a + b, 0));
+}
+
+/**
+ * How long, by the same model, the person works while a side panel is open
+ * beside or over the table: the time of each action that starts with a panel
+ * open (`panel` on the action before it), the steps those actions take, and
+ * whether a panel is still open when the task ends. Popovers, menus and the
+ * small find bar leave the table as it is and do not count.
+ */
+export function panelTime(actions, options = {}) {
+  const times = actionSeconds(actions, options);
+  let seconds = 0;
+  let steps = 0;
+  actions.forEach((action, i) => {
+    if (i === 0 || !actions[i - 1].panel) return;
+    seconds += times[i];
+    steps += countSteps([action]).total;
+  });
+  return { seconds: tenths(seconds), steps, openAtEnd: Boolean(actions.at(-1)?.panel) };
 }

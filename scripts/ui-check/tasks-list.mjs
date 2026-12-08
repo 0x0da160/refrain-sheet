@@ -260,8 +260,10 @@ export const TASKS = [
     },
     async check(app) {
       const printed = await app.page.evaluate(() => window.__uiTasksPrinted ?? 0);
-      // The page count is not shown before printing, so "one page" cannot be confirmed in the app.
-      return printed > 0 ? null : 'the browser was never asked to print';
+      if (printed === 0) return 'the browser was never asked to print';
+      // The panel's preview counts the pages, so "one page" is read back from the app.
+      const count = await app.page.locator('.print-preview-count').textContent();
+      return /^(1 page|1 ページ)$/.test(count?.trim() ?? '') ? null : `the preview counts "${count}"`;
     },
   },
   {

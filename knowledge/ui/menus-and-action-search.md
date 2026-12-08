@@ -6,6 +6,7 @@ sources:
   - resource: ../../src/ui/menu-bar/menus.ts
   - resource: ../../src/ui/menu-bar/action-index.ts
   - resource: ../../src/ui/menu-bar/action-search.ts
+  - resource: ../../src/ui/menu-bar/all-actions.ts
   - resource: ../../src/app/recent-actions.ts
   - resource: ../../src/ui/grid/context-menu-items.ts
   - resource: ../../src/ui/tab-bar.ts
@@ -13,7 +14,7 @@ sources:
 status: stable
 generated:
   by: claude-code/claude-opus-5-5
-  at: 2026-12-08T01:40:00Z
+  at: 2026-12-08T04:00:00Z
 ---
 
 # Menus and the action search
@@ -98,10 +99,15 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
   like the other preferences). Opening the search itself is not counted.
 - **Placement.** The list opens below the field, or above it when there is
   more room there, and is capped to that room so it never covers the field.
-- **On a phone.** The field is hidden until the menu button opens the menu
-  row, where it sits above the menu names; Help > Search Actions… opens the
-  row and puts the keyboard in it. The bottom action bar of design system
-  D-56 will take this over.
+- **On a phone.** There is no menu bar (design system D-56). The bottom
+  action bar's All Actions button opens a whole-screen list
+  (`src/ui/menu-bar/all-actions.ts`) with the same search at its top, then
+  the recent actions, then every menu under its own name; a submenu is a
+  page of its own with Back. The search there uses the same index, order
+  and 20-result limit, and a greyed result shows its reason the same way.
+  Help > Search Actions… and Alt+/ open that list with the keyboard in the
+  search. Format and Insert on the action bar open the list at that menu.
+  See [mobile-and-touch.md](mobile-and-touch.md).
 
 Adding a menu command needs nothing more for the search to find it; an alias
 is worth adding only when people would look for it under a word its label

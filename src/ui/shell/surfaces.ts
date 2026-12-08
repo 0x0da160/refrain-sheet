@@ -26,6 +26,7 @@ import { Grid } from '../grid';
 import { JsonSheetView } from '../json-sheet';
 import { MarkdownSheetView } from '../markdown-sheet';
 import { MenuBar } from '../menu-bar';
+import { ActionBar } from '../menu-bar/action-bar';
 import { PixelPets } from '../pixel-pets';
 import { ProtectionBanner } from '../protection-banner';
 import { defaultMenus, type MenuChecks } from '../menu-bar/menus';
@@ -57,6 +58,8 @@ export interface Surfaces {
   /** Insert > Object List… (the shapes on the sheet, their properties and locks). */
   objectsPanel: ObjectsPanel;
   menuBar: MenuBar;
+  /** The phone's bottom bar: Undo, Type, Format, Insert and All Actions (D-56). */
+  actionBar: ActionBar;
   /** The main toolbar under the menu bar (View > Customize Toolbar…). */
   toolbar: AppToolbar;
   tabBar: TabBar;
@@ -100,10 +103,8 @@ export function createSurfaces(
   wireCommandActions(state, commands, grid, clipboard, toasts);
   setDocumentColorSource(() => (state.activeTab ? documentColorsOf(state.activeTab.doc) : []));
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
-  rememberTextEditors(
-    document,
-    sourceSheetViews.map((view) => view.element),
-  );
+  const sourceElements = sourceSheetViews.map((view) => view.element);
+  rememberTextEditors(document, sourceElements);
   // The cell comments list: a dockable side panel like Filter/Sort/Format —
   // see src/ui/comments-panel.ts.
   const commentsPanel = new CommentsPanel(state, grid);
@@ -206,6 +207,7 @@ export function createSurfaces(
     validationCheckPanel,
     objectsPanel,
     menuBar,
+    actionBar: createActionBar(state, commands, grid, sourceSheetViews, menuBar),
     toolbar,
     tabBar,
     sheetBar,
@@ -218,6 +220,33 @@ export function createSurfaces(
     refreshSourceSheetViews,
     applySourceSheetDisplay,
   };
+}
+
+/**
+ * The phone's bottom bar (D-56). Type starts typing where the sheet takes
+ * text: the selected cell, as F2 does, or the text of a text sheet.
+ */
+function createActionBar(
+  state: AppState,
+  commands: Commands,
+  grid: Grid,
+  sourceSheetViews: ReadonlyArray<MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView>,
+  menuBar: MenuBar,
+): ActionBar {
+  return new ActionBar(commands, {
+    canStartTyping: () => state.activeTab !== null,
+    startTyping: () => {
+      const tab = state.activeTab;
+      const view = sourceSheetViews.find((v) => v.active);
+      if (view instanceof MarkdownSheetView) view.focusEditor();
+      else if (view) view.editor.textarea.focus({ preventScroll: true });
+      else if (tab) {
+        const at = tab.selection ?? { row: 0, col: 0 };
+        grid.openEditor(tab, at.row, at.col, null);
+      }
+    },
+    openAllActions: (options) => menuBar.allActions.open(options),
+  });
 }
 
 /**

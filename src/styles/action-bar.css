@@ -1,0 +1,280 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The phone's bottom action bar and All Actions (design system D-56) ----------
+   A phone hides the menu bar (mobile-layout.css) and shows the action bar at
+   the bottom of the window, below the status bar: Undo, Type, Format, Insert
+   and All Actions, each an icon over a short name, every one a full touch
+   target. All Actions is a whole-screen list (`src/ui/menu-bar/all-actions.ts`):
+   a header with Back, the page title and ×; the action search on the first
+   page; then the menus, each under its name. A submenu's page slides in from
+   the right, and Back slides the page before in from the left. */
+
+.action-bar {
+  display: none;
+}
+
+.action-bar-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: calc(var(--target-touch) + 8px);
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-default);
+  font: inherit;
+  /* The smallest text size, so a five-way split of a phone fits すべての操作 (six characters). */
+  font-size: var(--text-min);
+  line-height: 1.2;
+}
+
+.action-bar-button:disabled {
+  color: var(--fg-subtle);
+}
+
+.action-bar-icon {
+  flex: none;
+}
+
+.action-bar-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----- All Actions ----- */
+
+.all-actions[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  border: none;
+  background: var(--bg-surface);
+  color: var(--fg-default);
+}
+
+.all-actions::backdrop {
+  background: var(--bg-surface);
+}
+
+.all-actions-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-height: calc(var(--target-touch) + 4px);
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.all-actions-title {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  text-align: center;
+  outline: none;
+}
+
+.all-actions-back,
+.all-actions-close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: var(--target-touch);
+  min-height: var(--target-touch);
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+}
+
+.all-actions-back {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.all-actions-back[hidden] {
+  display: none;
+}
+
+.all-actions-close {
+  grid-column: 3;
+  justify-self: end;
+  justify-content: center;
+  color: var(--fg-default);
+}
+
+.all-actions-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) var(--space-3);
+  padding: 0 var(--space-2);
+  min-height: var(--target-touch);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+}
+
+.all-actions-search[hidden] {
+  display: none;
+}
+
+.all-actions-search:focus-within {
+  border-color: var(--accent);
+}
+
+.all-actions-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--fg-default);
+  font: inherit;
+  /* 16px: a phone zooms the page into a smaller field it focuses. */
+  font-size: 16px;
+  padding: 0;
+}
+
+.all-actions-search-input:focus-visible {
+  outline: none;
+}
+
+.all-actions-search-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.all-actions-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.all-actions-section + .all-actions-section {
+  border-top: 1px solid var(--border-default);
+}
+
+.all-actions-heading {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  color: var(--fg-muted);
+}
+
+.all-actions-subheading {
+  padding: var(--space-2) var(--space-3) var(--space-0-5) calc(var(--space-3) + 28px + var(--space-2));
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.all-actions-separator {
+  margin: var(--space-1) var(--space-3);
+  border: none;
+  border-top: 1px solid var(--border-default);
+}
+
+.all-actions-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-touch);
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--fg-default);
+  font: inherit;
+  text-align: start;
+}
+
+.all-actions-item:disabled .label {
+  color: var(--fg-subtle);
+}
+
+.all-actions-lead {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  color: var(--fg-muted);
+}
+
+.all-actions-lead .check-icon {
+  color: var(--accent);
+}
+
+.all-actions-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.all-actions-place,
+.all-actions-reason {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.all-actions-chevron {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.all-actions-note {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--fg-muted);
+}
+
+.all-actions-body[data-motion='forward'] {
+  animation: all-actions-forward 180ms ease-out;
+}
+
+.all-actions-body[data-motion='back'] {
+  animation: all-actions-back 180ms ease-out;
+}
+
+@keyframes all-actions-forward {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes all-actions-back {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .all-actions-body[data-motion] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .all-actions-search:focus-within {
+    outline: 2px solid Highlight;
+  }
+}

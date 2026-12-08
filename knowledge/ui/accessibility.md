@@ -26,8 +26,7 @@ editing, find/replace, and dialogs. Concretely:
   shortcut, context menu, or direct grid interaction — shortcuts are
   optional accelerators, never the only path to a command (see
   `README.md`'s "Keyboard shortcuts" section).
-- The worksheet strip and the (collapsed, mobile) menu row use **roving
-  tabindex**, so a whole strip is a single tab stop and arrow keys move
+- The worksheet strip uses **roving tabindex**, so a whole strip is a single tab stop and arrow keys move
   within it (see [tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)).
 - The top-left corner "Select all cells" control is focusable and
   activates on **Enter/Space**, not just pointer click/tap (see

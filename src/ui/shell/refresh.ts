@@ -31,6 +31,7 @@ export function subscribeSurfaces(
     applyScene(state, app);
     s.welcome.refresh(noTabs);
     s.menuBar.render();
+    s.actionBar.render();
     s.toolbar.render();
     s.tabBar.render();
     s.sheetBar.render(true);
@@ -148,6 +149,7 @@ function applyScene(state: AppState, app: HTMLElement): void {
 function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.refreshSourceSheetViews();
   s.toolbar.render();
+  s.actionBar.render();
   s.grid.refresh();
   s.formulaBar.refresh(selectionChanged);
   s.statusBar.render();

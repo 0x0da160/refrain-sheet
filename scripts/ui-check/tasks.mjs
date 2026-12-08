@@ -134,7 +134,7 @@ async function runTask(browser, task, options, indexHtml) {
     const downloads = [];
     page.on('download', (download) => downloads.push(download));
     await page.goto(pathToFileURL(indexHtml).href);
-    await page.waitForSelector('.menu-bar', { timeout: 15_000 });
+    await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 15_000 });
     const actions = [];
     const app = createDriver(page, size, { record: (action) => actions.push(action) });
     await app.quietly(() => openDoc(app, task.doc));

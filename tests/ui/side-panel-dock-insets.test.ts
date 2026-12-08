@@ -151,6 +151,23 @@ describe('side panel dock insets and app-edge reservation', () => {
     await promise;
   });
 
+  it("insets a bottom-docked panel above a phone's action bar and the safe-area padding too (D-56)", async () => {
+    const { app } = mountAppShell();
+    const actionBar = document.createElement('nav');
+    actionBar.className = 'action-bar';
+    stubHeight(actionBar, 52);
+    app.append(actionBar);
+    app.style.paddingBottom = '34px'; // the home indicator of a notched phone
+    const promise = new Dialogs().chooseFilter(filterInput());
+    const panel = document.querySelector<HTMLElement>('.side-panel')!;
+    dockAt(panel, 'bottom');
+
+    expect(panel.style.bottom).toBe('138px'); // 28px sheet bar + 24px status bar + 52px action bar + 34px
+
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
+
   it('a hidden worksheet tab strip (e.g. a plain CSV document) contributes no bottom inset', async () => {
     const { sheetBar } = mountAppShell();
     sheetBar.hidden = true;

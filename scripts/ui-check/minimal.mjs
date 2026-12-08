@@ -78,7 +78,7 @@ async function editAndSave(browser, edition) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
   page.on('pageerror', (error) => fail(`page error: ${error.message}`));
   await page.goto(pathToFileURL(edition.html).href);
-  await page.waitForSelector('.menu-bar', { timeout: 10_000 });
+  await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
 
   if (edition.name === 'minimal') {
     const menus = await page.$$eval('.menu-bar [role="menuitem"]', (items) =>

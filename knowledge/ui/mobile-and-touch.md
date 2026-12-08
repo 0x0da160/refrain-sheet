@@ -5,11 +5,15 @@ description: Touch drag gestures, on-screen-keyboard suppression rules, and phon
 sources:
   - resource: ../../tests/ui/grid-touch.test.ts
   - resource: ../../tests/ui/mobile-input-focus.test.ts
-  - resource: ../../tests/ui/mobile-menu.test.ts
+  - resource: ../../tests/ui/phone-actions.test.ts
   - resource: ../../tests/ui/status-bar.test.ts
   - resource: ../../tests/ui/mobile-zoom.test.ts
   - resource: ../../tests/ui/side-panel-mobile-dock.test.ts
+  - resource: ../../tests/ui/side-panel-dock-insets.test.ts
   - resource: ../../src/styles/mobile-layout.css
+  - resource: ../../src/styles/action-bar.css
+  - resource: ../../src/ui/menu-bar/action-bar.ts
+  - resource: ../../src/ui/menu-bar/all-actions.ts
   - resource: ../../src/ui/dom.ts
   - resource: ../../src/ui/grid/index.ts
   - resource: ../../src/ui/grid/touch-gestures.ts
@@ -30,7 +34,7 @@ generated:
 `README.md` barely mentions touch, so this file is grounded directly in
 `src/ui/`, `src/styles/mobile-layout.css`, and the mobile/touch test suite
 (`tests/ui/grid-touch.test.ts`, `tests/ui/mobile-input-focus.test.ts`,
-`tests/ui/mobile-menu.test.ts`, `tests/ui/mobile-zoom.test.ts`,
+`tests/ui/phone-actions.test.ts`, `tests/ui/mobile-zoom.test.ts`,
 `tests/ui/side-panel-mobile-dock.test.ts`). Where a behavior is not confirmed
 by one of these, it is either omitted here or explicitly caveated — nothing
 below is inferred from the README's touch-thin prose alone.
@@ -172,26 +176,38 @@ that changes layout without touching desktop-width behavior:
   strip, instead of above the grid — thumb reach while typing matters more
   on a narrow viewport than the desktop convention of a formula bar above
   the grid.
-- **The top-level menu row collapses behind a hamburger toggle**
-  (`.menu-bar-toggle`), a separate top-level element (not nested inside the
-  menu bar) so it can sit in its own column past the status bar, within
-  thumb reach. Expanding it wraps the File/Edit/… items onto their own
-  full-width row below the logo row, rather than scrolling horizontally —
-  a deliberate change from an earlier horizontal-scroll design, because
-  iOS Safari's inertial-scroll-then-synthetic-click-at-the-original-touch-
-  point behavior could open a different menu item than the one actually
-  tapped. The expanded names sit in an even four-column grid rather than
-  wrapping wherever each name ends (#594), so the eight menus fill two
-  rows. The action search field sits above them in the expanded row (see
-  [menus-and-action-search.md](menus-and-action-search.md)). A menu taller
-  than the viewport scrolls vertically in place instead of pushing the rest
-  of the app off-screen.
-- **Bottom-row reorganization.** The app shell becomes a small CSS grid at
-  this width: the app icon, the status bar, and the menu-bar toggle occupy
-  three grid columns in the app's bottom row, so the hamburger stays at the
-  far edge within thumb reach while the status bar keeps the middle. The
-  app's logotype gives way to just the icon (with the app name kept
-  visually hidden but still in the accessibility tree).
+- **No menu bar; an action bar at the bottom** (design system D-56). The
+  desktop menu bar (logo, File/Edit/… and the action search) is hidden.
+  Below the status bar sits the **action bar**
+  (`src/ui/menu-bar/action-bar.ts`, `.action-bar`), five equal buttons with
+  an icon over a short name, in thumb reach: **Undo**, **Type** (opens the
+  editor on the selected cell, or focuses a text sheet's editor), **Format**
+  and **Insert** (open All Actions at that menu), and **All Actions**. Undo
+  and Type are disabled when they cannot run. A press does not take focus
+  from the grid (`mousedown` is prevented), so the selection stays put.
+- **All Actions** (`src/ui/menu-bar/all-actions.ts`) is a whole-screen
+  native `<dialog>`: a header with Back (hidden on the first page), the page
+  title and ×; the action search on the first page; then Recent and every
+  menu as a section under its own name, in menu-bar order. A command row
+  carries its icon or check mark, its name, and — when disabled — the
+  whole reason why on a line of its own, rather than a tooltip a phone
+  cannot show. A submenu row opens the submenu as a page that slides in
+  from the right; Back (or the Escape / back gesture, through the dialog's
+  `cancel` event) slides the page before in from the left. Typing in the
+  search replaces the list with up to 20 matching actions, each with its
+  place in the menus; Enter runs the first enabled match. Running a command
+  closes the list first. The menu bar's action search shortcut opens this
+  list with the search focused on a phone. This replaced the earlier
+  hamburger toggle that wrapped the menu names onto a second row (#594):
+  a list one tap away, in which every command and submenu is a full
+  row, works the same in every menu and needs no horizontal scroll, which
+  iOS Safari had turned into taps on the wrong menu.
+- **Bottom rows.** The app shell becomes a one-column grid at this width:
+  the sheet area, then the status bar, then the action bar. The status bar
+  no longer shares its row with an app icon or a menu toggle. A
+  bottom-docked side panel stops above the worksheet strip, the status bar,
+  the action bar and the safe-area padding (`bottomChromeInset`,
+  `src/ui/dialogs/side-panel.ts`).
 - **A one-line status bar** (#594, design system D-55). The bar never
   wraps on any screen: what does not fit makes way to the **Details**
   chip's popover (see
@@ -214,10 +230,13 @@ that changes layout without touching desktop-width behavior:
   that explicit choice is remembered for the rest of the session
   regardless of viewport, exactly as on desktop.
 - Tap targets at this width: tabs, worksheet-strip tabs, menu items,
-  dialog buttons, and the menu-bar toggle all carry explicit minimum
-  height/width floors taken from the density tokens, so padding never
-  decides a target's size and **Density** (File > Settings…) works on a phone: the
-  menu toggle uses `--bar-h`, menu items `--control-h` + 4px, dialog
+  dialog buttons, and the action bar all carry explicit minimum
+  height/width floors, so padding never decides a target's size. The
+  action bar's buttons and All Actions' rows use the fixed touch size
+  (`--target-touch`, 44px; the action bar adds 8px for its two-line
+  buttons). The rest take theirs from the density tokens, so
+  **Density** (File > Settings…) works on a phone: menu items
+  `--control-h` + 4px, dialog
   buttons and welcome actions `--field-h`, and items in a strip of many —
   document-tab close buttons, worksheet-strip tabs and the status bar's
   Details button — `--control-h` − 4px (never under 28px). On a coarse

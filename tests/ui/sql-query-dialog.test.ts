@@ -150,7 +150,7 @@ describe('SqlQueryDialogs.showSqlQuery', () => {
 
     write.click();
     expect(input.writeResult).toHaveBeenCalledTimes(1);
-    expect(panel.querySelector('.sql-query-status')!.textContent).toContain('“Query Result”');
+    expect(panel.querySelector('.sql-query-status')!.textContent).toContain('"Query Result"');
 
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;

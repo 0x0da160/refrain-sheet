@@ -20,6 +20,9 @@ import { frameCoalesced } from './dom-support';
 import type { GridCore } from './core';
 
 export class PointerInput {
+  /** A held touch opened the menu as it lifted: its `touchend` is still to come (see {@link takeMenuTouchEnd}). */
+  private menuTouchEnd = false;
+
   constructor(private readonly core: GridCore) {}
 
   // ----- Hit testing -----
@@ -466,6 +469,7 @@ export class PointerInput {
     // this always lands before the `focusGrid()` call the resulting
     // mousedown/click triggers — see `lastPointerType`.
     this.core.lastPointerType = event.pointerType;
+    this.menuTouchEnd = false;
     if (event.pointerType === 'mouse') {
       return;
     }
@@ -548,6 +552,7 @@ export class PointerInput {
     // taking the gesture away, e.g. for a scroll or an interruption) does not
     // count as a completed press, so the menu only opens on a real lift.
     if (menuTarget && event.type === 'pointerup') {
+      this.menuTouchEnd = event.pointerType === 'touch';
       this.onContextMenu(menuTarget.event);
       return;
     }
@@ -611,6 +616,17 @@ export class PointerInput {
   }
 
   // ----- Auto-scroll (drag past the grid edge) -----
+
+  /**
+   * Whether this `touchend` ends a held touch that opened the menu as it
+   * lifted (asked once). The grid cancels it: the mouse events a browser may
+   * send after it, as after a tap, would close the menu at once.
+   */
+  takeMenuTouchEnd(): boolean {
+    const take = this.menuTouchEnd;
+    this.menuTouchEnd = false;
+    return take;
+  }
 
   /**
    * Whether a drag holds the finger: then its moves are the drag's, not a

@@ -338,6 +338,24 @@ describe('long-press opens the context menu on touch, a right-click equivalent (
     expect(document.querySelector('.context-menu')).toBeNull();
   });
 
+  it("cancels the touchend after the hold, so no mouse events follow to close the menu, but not a tap's", () => {
+    const { grid } = setupCsv(10, 3);
+    const touchEnd = () => {
+      const event = new Event('touchend', { bubbles: true, cancelable: true });
+      cellEl(grid, 1, 1).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    touchDown(cellEl(grid, 1, 1));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    touchUp(grid.element);
+    expect(touchEnd()).toBe(true);
+    expect(document.querySelector('.context-menu')).not.toBeNull();
+    touchDown(cellEl(grid, 2, 1));
+    vi.advanceTimersByTime(LONG_PRESS_MS - 50);
+    touchUp(grid.element);
+    expect(touchEnd()).toBe(false);
+  });
+
   it('opens the context menu for a completed hold on a row header, same as right-click', () => {
     const { grid } = setupCsv(10, 3);
     const rowHead = grid.element.querySelector<HTMLElement>('[data-rowhead="0"]');

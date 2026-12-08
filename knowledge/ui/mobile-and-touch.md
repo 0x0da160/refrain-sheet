@@ -84,6 +84,24 @@ completed hold tolerates small coordinate jitter from a genuinely held
 finger without treating it as the start of a drag and cancelling the
 pending menu. On a touch screen the menu's submenus open in place, with a
 Back row (see [menus-and-action-search.md](menus-and-action-search.md)).
+After a tap the browser may send mouse events (`mousedown`, `click`), and
+a menu closes on an outside `mousedown`, so the grid cancels the `touchend`
+of a held touch that opened the menu (`takeMenuTouchEnd`,
+`src/ui/grid/pointer-input.ts`); Chromium's touch emulation sent them and
+closed the menu at once without it.
+
+**Objects (shapes, pictures, charts) take the same press held still.** A
+touch or pen press on an object starts no drag until it travels
+`LONG_PRESS_MOVE_TOLERANCE_PX`, so a trembling finger does not nudge it;
+held `LONG_PRESS_MS` and lifted without moving, it opens the object's
+menu, which a mouse opens with a right-click (Safari on iOS sends no
+`contextmenu` event, so the menu would otherwise be out of reach there).
+The rules are in `src/ui/grid/object-press.ts`. The press itself is
+canceled (`preventDefault` on `pointerdown`), so no mouse events follow
+the lift to close that menu. The menu lists the object's settings first
+("Chart Settings…"), and on a phone held upright, where they do not open
+by themselves, the bar under the picked object has Settings too (see
+[view-formatting-and-panels.md](view-formatting-and-panels.md)).
 
 **Double-tap opens the inline cell editor**, mirroring `dblclick` on
 desktop: a second quick tap landing on the _same_ cell within a 300ms

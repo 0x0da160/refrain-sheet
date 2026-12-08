@@ -208,6 +208,10 @@ export const TASKS = [
     async run(app) {
       await app.select(0, 0, 6, 4);
       await app.command('insert.chart');
+      // A phone held upright does not open the settings by themselves: the bar under the chart does.
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
       await app.click(app.page.getByLabel(/^(Title|タイトル)$/), 'title');
       await app.type('Sales');
       await app.press('Enter');

@@ -54,6 +54,8 @@ const say = (line) => process.stdout.write(`${line}\n`);
 const USAGE = `Usage: npm run ui:tasks -- [options]
 
   --task <ids>       tasks to run, comma-separated (default: all)
+  --size <name>      run every task at this size: ${Object.keys(SIZES).join(', ')}
+                     (default: each task's own, desktop unless it says)
   --locale <en|ja>   the app's language (default: ja)
   --label <name>     the run's name (default: current)
   --out <dir>        where runs are written (default: ui-tasks/)
@@ -62,7 +64,15 @@ const USAGE = `Usage: npm run ui:tasks -- [options]
   --help             print this help`;
 
 function parseArgs(argv) {
-  const options = { tasks: [], locale: 'ja', label: 'current', out: 'ui-tasks', dist: 'dist', compare: null };
+  const options = {
+    tasks: [],
+    size: null,
+    locale: 'ja',
+    label: 'current',
+    out: 'ui-tasks',
+    dist: 'dist',
+    compare: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--help') return { ...options, help: true };
@@ -70,6 +80,7 @@ function parseArgs(argv) {
     if (value === undefined) throw new Error(`${arg}: missing value`);
     if (arg === '--task') options.tasks.push(...value.split(',').filter(Boolean));
     else if (arg === '--locale' && value in LOCALES) options.locale = value;
+    else if (arg === '--size' && value in SIZES) options.size = value;
     else if ((arg === '--label' || arg === '--compare') && /^[A-Za-z0-9._-]+$/.test(value))
       options[arg.slice(2)] = value;
     else if (arg === '--out' || arg === '--dist') options[arg.slice(2)] = value;
@@ -108,7 +119,7 @@ async function openDoc(app, doc) {
 }
 
 async function runTask(browser, task, options, indexHtml) {
-  const size = task.size ?? 'desktop';
+  const size = options.size ?? task.size ?? 'desktop';
   const context = await browser.newContext({
     ...SIZES[size],
     locale: LOCALES[options.locale],

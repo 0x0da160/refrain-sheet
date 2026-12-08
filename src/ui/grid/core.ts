@@ -434,6 +434,12 @@ export class GridCore {
       },
       { passive: false },
     );
+    // A held touch that opened the menu: no mouse events after it to close the menu.
+    this.element.addEventListener('touchend', (event) => {
+      if (this.pointer.takeMenuTouchEnd()) {
+        event.preventDefault();
+      }
+    });
     // Escape cancels an in-progress range-move, fill-handle, or column-resize
     // drag (rolling back safely, since nothing has been committed) before it
     // can reach the commit on mouseup.

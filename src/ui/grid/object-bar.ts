@@ -7,12 +7,15 @@
  * is in the shape's settings panel (`../objects-panel.ts`).
  *
  * Not for a picture or a chart (their settings panel is the place), a shape
- * whose editing is locked, a hidden one, or a protected file. The object
- * layer leaves it out while a shape is moved or its text typed. Each change
- * is one undoable step through `Commands.updateObjects`.
+ * whose editing is locked, a hidden one, or a protected file. On a phone
+ * held upright, where the settings do not open by themselves, the bar is
+ * there for every picked object, with Settings last (design system D-56).
+ * The object layer leaves it out while a shape is moved or its text typed.
+ * Each change is one undoable step through `Commands.updateObjects`.
  */
-import { PaintBucket, PenLine, Type, type IconNode } from 'lucide';
+import { PaintBucket, PenLine, Settings2, Type, type IconNode } from 'lucide';
 import { t } from '../../app/i18n';
+import { isPhonePortrait } from '../../app/phone-layout';
 import type { Tab } from '../../app/state';
 import { isWorkbook } from '../../core/editor-document';
 import { isLineKind, objectDefaults, type SheetObject } from '../../core/workbook/sheet-objects';
@@ -34,7 +37,9 @@ export function objectBar(
   box: ObjectBox,
   editText: () => void,
 ): HTMLElement | null {
-  if (o.kind === 'image' || o.kind === 'chart' || o.lockEdit || o.hidden || tab.readOnly) {
+  const settings = isPhonePortrait();
+  const paints = o.kind !== 'image' && o.kind !== 'chart' && !o.lockEdit && !tab.readOnly;
+  if (o.hidden || (!paints && !settings)) {
     return null;
   }
   // Applied to the object as it is when the color is picked, not as drawn.
@@ -88,12 +93,19 @@ export function objectBar(
       });
     });
   };
-  if (!isLineKind(o.kind)) {
+  if (paints && !isLineKind(o.kind)) {
     bar.append(paint('fill', PaintBucket));
   }
-  bar.append(paint('stroke', PenLine));
-  if (INLINE_TEXT_KINDS.has(o.kind)) {
+  if (paints) {
+    bar.append(paint('stroke', PenLine));
+  }
+  if (paints && INLINE_TEXT_KINDS.has(o.kind)) {
     bar.append(button(Type, t('objectBar.text'), editText));
+  }
+  if (settings) {
+    bar.append(
+      button(Settings2, t('objectBar.settings'), () => core.commands.panelActions?.openObjects(true)),
+    );
   }
   return bar;
 }

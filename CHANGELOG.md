@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- The right-click menu of a selected shape, picture or chart now starts with its settings, such as Chart Settings…, which opens them even after you closed them with ×. On a phone held upright, where the settings do not open by themselves, the small bar under the selected object has a Settings button, under a picture or chart too.
 - On a phone or tablet, a submenu of the menu that a long press opens (such as Paste Special) now opens in place of the menu, with a Back row at the top, instead of beside it where a finger could not reach it.
 - On a tablet held upright, panels such as Filter, Sort and Find and Replace open below the table, so the table keeps its full width, and beside it when the tablet is turned sideways. Turning the tablet, or a phone, with a panel open moves the panel too, unless you picked a side in Panel position. A desktop window keeps its panels at the side.
 - On a phone, typing into a cell with the on-screen keyboard up now puts the cell's reference and what you type, two lines high, right above the keyboard, with Cancel and Apply beside it. The file tabs, toolbar, sheet tabs, status bar and the bar at the bottom of the screen make way for the table until the keyboard closes. Apply keeps what you typed and stays on the cell, Cancel puts the cell's value back, and both close the keyboard. On a protected file, Apply asks to start editing, as Enter does.
@@ -75,6 +76,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- On a phone or tablet, pressing and holding a shape, picture or chart opens its menu, as a right-click does. An iPhone or iPad could not open it before, so arranging or deleting a chart there meant searching for the command. A finger resting on an object no longer nudges it, and the menu that a press and hold opens on a cell no longer closes again when the browser treats the lift as a tap.
 - On a phone or tablet, dragging a finger after a press and hold now selects the cells it passes over, and dragging the fill or move handle follows the finger. Before, the page scrolled instead, or the drag stayed on the cell it started on.
 - While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.
 - With Wrap Long Cell Text off, a cell being edited widens to the right as you type a line longer than the cell, one column at a time, up to the edge of the window. Before, the text wrapped inside the one-line box, so only its last few characters were visible.

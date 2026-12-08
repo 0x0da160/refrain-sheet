@@ -44,7 +44,12 @@ the other.
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite
   it. A browser without the File System Access API downloads it instead.
-  **File > New CSV** works the same way for a blank CSV.
+  **File > New CSV** works the same way for a blank CSV. **Help ▸ Open a
+  Sample** (and the home screen's Try a sample) does too, with something in
+  it: a budget workbook with formulas, or Markdown notes with a checklist and
+  a table, written in the display language from the locale text
+  (`sample.budget.rows`, `sample.notes.text`; `src/app/commands/samples.ts`).
+  An untouched sample closes without asking. The minimal edition has neither.
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
   **Data > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — one

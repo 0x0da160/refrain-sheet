@@ -24,6 +24,7 @@ import {
   FileDown,
   FilePenLine,
   FilePlus2,
+  FileStack,
   FileText,
   Folder,
   Grid3x3,
@@ -387,6 +388,14 @@ function helpMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.help.findAction', command: 'app.findAction', shortcut: 'Alt+/' },
       'separator',
       { labelKey: 'menu.help.gettingStarted', command: 'help.gettingStarted' },
+      {
+        labelKey: 'menu.help.samples',
+        icon: FileStack,
+        submenu: [
+          { labelKey: 'menu.help.sampleBudget', command: 'help.sampleBudget' },
+          { labelKey: 'menu.help.sampleNotes', command: 'help.sampleNotes' },
+        ],
+      },
       { labelKey: 'menu.help.formula', command: 'help.formula' },
       { labelKey: 'menu.help.shortcuts', command: 'help.shortcuts', shortcut: 'Ctrl+/' },
       ...(checks.aiAvailable?.()

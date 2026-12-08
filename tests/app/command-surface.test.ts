@@ -200,6 +200,8 @@ const COMMAND_IDS: readonly CommandId[] = [
   'app.settings',
   'app.findAction',
   'help.gettingStarted',
+  'help.sampleBudget',
+  'help.sampleNotes',
   'help.formula',
   'help.shortcuts',
   'markdown.formatted',

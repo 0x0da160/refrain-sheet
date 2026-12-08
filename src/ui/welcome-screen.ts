@@ -13,7 +13,9 @@ import {
   FileType,
   FolderClock,
   FolderOpen,
+  NotebookText,
   TableProperties,
+  Wallet,
   type IconNode,
 } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
@@ -30,10 +32,10 @@ const RECENT_SHOWN = 5;
  * The home screen: shown on first launch and restored whenever the last
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. Two groups of entry points side by side — Open (a file,
- * Google Drive, a JSON table, and under New here? the Getting Started guide)
- * and New (every kind File > New makes) — then the recent files and the drag
- * & drop hint. The fuller app description
- * lives in Help ▸ About, not here. Application-level preferences live
+ * Google Drive, a JSON table, and under New here? the Getting Started guide
+ * and the samples) and New (every kind File > New makes) — then the recent
+ * files and the drag & drop hint. The fuller app description lives in
+ * Help ▸ About, not here. Application-level preferences live
  * outside the tab lifecycle and are unaffected; the screen simply re-renders
  * in the active locale.
  */
@@ -132,7 +134,11 @@ export class WelcomeScreen {
     ]);
   }
 
-  /** New here?: a way in for someone who has not used the app before. */
+  /**
+   * New here?: a way in for someone who has not used the app before — the
+   * Getting Started guide, then a sample spreadsheet and Markdown notes to
+   * try things on.
+   */
   private newHere(): HTMLElement {
     return el(
       'div',
@@ -152,6 +158,22 @@ export class WelcomeScreen {
           'menu.help.gettingStarted',
           BookOpen,
           18,
+        ),
+        el(
+          'div',
+          {
+            className: 'welcome-samples',
+            attrs: { role: 'group', 'aria-labelledby': 'welcome-samples-label' },
+          },
+          [
+            el('span', {
+              className: 'welcome-samples-label',
+              text: t('welcome.trySample'),
+              attrs: { id: 'welcome-samples-label' },
+            }),
+            this.button('welcome-sample', 'help.sampleBudget', 'welcome.sampleBudget', Wallet, 16),
+            this.button('welcome-sample', 'help.sampleNotes', 'welcome.sampleNotes', NotebookText, 16),
+          ],
         ),
       ],
     );

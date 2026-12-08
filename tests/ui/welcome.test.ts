@@ -175,6 +175,27 @@ describe('welcome screen (initial screen)', () => {
     expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
   });
 
+  it.each([
+    ['budget', 0, '.rsf'],
+    ['notes', 1, '.md'],
+  ] as const)('opens the sample %s from Try a sample, and leaves the home screen', (kind, index, ext) => {
+    const { state, welcome } = setup();
+    const row = welcome.element.querySelector<HTMLElement>('.welcome-new-here .welcome-samples')!;
+    expect(row.getAttribute('role')).toBe('group');
+    expect(document.getElementById(row.getAttribute('aria-labelledby')!)?.textContent).toBe(
+      t('welcome.trySample'),
+    );
+    const buttons = row.querySelectorAll<HTMLButtonElement>('button.welcome-sample');
+    expect([...buttons].map((b) => b.textContent)).toEqual([
+      t('welcome.sampleBudget'),
+      t('welcome.sampleNotes'),
+    ]);
+    buttons[index].click();
+    expect(state.tabs).toHaveLength(1);
+    expect(state.tabs[0].name).toBe(`${t(`sample.${kind}.name`)}${ext}`);
+    expect(welcome.element.hidden).toBe(true);
+  });
+
   it('lists the newest recent files and opens one when clicked', async () => {
     const { commands, welcome } = setup();
     vi.spyOn(commands, 'isEnabled').mockImplementation((id) => id === 'file.openRecent');

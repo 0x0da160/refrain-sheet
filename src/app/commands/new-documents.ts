@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * File > New, New CSV and New Markdown / JSON / YAML: blank documents in a
- * new active tab. A part of `FileIoCommands` (`fileIo.creating`).
+ * new active tab; and Help ▸ Open a Sample, the same with something in it.
+ * A part of `FileIoCommands` (`fileIo.creating`).
  */
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isValidSheetName } from '../../core/formula';
@@ -9,6 +10,7 @@ import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../co
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { getLocale, t } from '../i18n';
+import { sampleBudgetRows, sampleNotesText, type SampleKind } from './samples';
 import { CSV_EXTENSION } from './shared';
 
 /** The kinds of document File > New can create besides RSF and CSV. */
@@ -28,6 +30,8 @@ export class NewDocuments {
   private newCsvDocCount = 0;
   /** Blank-document counters for File > New Markdown / JSON / YAML, one per kind. */
   private readonly newTextDocCounts: Partial<Record<NewTextFileKind, number>> = {};
+  /** Counters for Help ▸ Open a Sample, one per sample, so each copy gets a distinct name. */
+  private readonly sampleCounts: Partial<Record<SampleKind, number>> = {};
 
   constructor(private readonly state: AppState) {}
 
@@ -90,17 +94,49 @@ export class NewDocuments {
     const count = (this.newTextDocCounts[kind] ?? 0) + 1;
     this.newTextDocCounts[kind] = count;
     const base = `${t('untitled.new')}${count > 1 ? `-${count}` : ''}`;
+    return this.textTab(base, kind, '');
+  }
+
+  /**
+   * Help ▸ Open a Sample (and the home screen's Try a sample): the budget
+   * spreadsheet or the Markdown notes (`samples.ts`) in a new active tab,
+   * ready to change. Like File > New CSV, it has no file yet and nothing to
+   * lose, so an untouched sample closes without asking, and the first save
+   * opens the Save dialog.
+   */
+  openSample(kind: SampleKind): Tab {
+    const count = (this.sampleCounts[kind] ?? 0) + 1;
+    this.sampleCounts[kind] = count;
+    const base = `${t(`sample.${kind}.name`)}${count > 1 ? `-${count}` : ''}`;
+    if (kind === 'notes') {
+      return this.textTab(base, 'markdown', sampleNotesText());
+    }
+    const name = `${base}${RSF_EXTENSION}`;
+    const rows = sampleBudgetRows();
+    // As big as File > New's sheet, so there is room to add to it.
+    const columns = Math.max(NEW_DOC_COLS, ...rows.map((row) => row.length));
+    while (rows.length < NEW_DOC_ROWS) {
+      rows.push([]);
+    }
+    const sheet = t('sample.budget.sheet');
+    const sheetName = isValidSheetName(sheet) ? sheet : defaultSheetName();
+    const doc = RsfDocument.fromValues(name, ',', rows, columns, sheetName, getLocale());
+    return this.state.addTab(name, doc, null);
+  }
+
+  /** A new tab editing `text` as a `kind` document named `base` plus its extension, as yet unsaved anywhere. */
+  private textTab(base: string, kind: NewTextFileKind, text: string): Tab {
     const name = `${base}${NEW_TEXT_EXTENSIONS[kind]}`;
     const sheetName = isValidSheetName(base) ? base : defaultSheetName();
-    const doc = RsfDocument.fromSourceText(name, kind, '', sheetName, getLocale());
+    const doc = RsfDocument.fromSourceText(name, kind, text, sheetName, getLocale());
     const tab = this.state.addTab(name, doc, null);
     tab.textFile = {
       kind,
       encoding: 'utf-8',
       bom: false,
       lineEnding: 'lf',
-      savedText: '',
-      savedBytes: new Uint8Array(0),
+      savedText: text,
+      savedBytes: new TextEncoder().encode(text),
     };
     this.state.emit('tabs');
     return tab;

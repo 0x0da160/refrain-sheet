@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
+import { closeAllContextMenus } from '../../src/ui/context-menu';
 
 function filterInput(): FilterDialogInput {
   return {
@@ -104,15 +106,17 @@ describe('side panel accordion', () => {
     const second = dialogs.chooseFilter(filterInput());
     const [a, b] = panels();
 
-    b.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.left')}"]`)!.click();
+    dockSidePanel(b, 'left');
     expect(a.dataset.sidePanelPosition).toBe('left');
     expect(b.dataset.sidePanelPosition).toBe('left');
-    // The collapsed panel's header shows the new side as well.
-    const aLeft = a.querySelector(`[title="${t('dialog.sidePanel.position.left')}"]`)!;
-    expect(aLeft.getAttribute('aria-pressed')).toBe('true');
+    // The collapsed panel's menu shows the new side as well.
+    const aItems = openSidePanelPlacementMenu(a);
+    const aLeft = aItems.find((item) => item.textContent === t('dialog.sidePanel.position.left'))!;
+    expect(aLeft.getAttribute('aria-checked')).toBe('true');
+    closeAllContextMenus();
 
     // Put the dock back on the right for the other tests (it is remembered).
-    b.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.right')}"]`)!.click();
+    dockSidePanel(b, 'right');
     escape(b);
     escape(a);
     await Promise.all([first, second]);

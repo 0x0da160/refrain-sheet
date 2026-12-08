@@ -2,7 +2,8 @@
 // @vitest-environment jsdom
 /**
  * Every dockable side panel shares one title bar (`buildSidePanelChrome`):
- * an icon before the title and the same dock/maximize/close (×) buttons.
+ * an icon before the title, then a "Panel position" menu button and the
+ * close (×) button (design system D-53).
  * A transient panel (`openSidePanel`) has no footer Close button, and
  * applying never closes it when the caller keeps it open (`onApply`) — only
  * the × or Escape do.
@@ -10,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
 
 function panel(): HTMLElement {
   const found = document.querySelector<HTMLElement>('.side-panel');
@@ -127,5 +129,35 @@ describe('side panel chrome', () => {
     panel().querySelector<HTMLButtonElement>('.color-swatch[data-color="#287ccf"]')!.click();
     expect(await promise).toEqual({ action: 'apply', color: '#287ccf' });
     expect(document.querySelector('.side-panel')).toBeNull();
+  });
+
+  it('keeps two buttons beside the title: a Panel position menu and the close button', async () => {
+    const promise = new Dialogs().chooseNumberFormat(null);
+    const p = panel();
+    const actions = p.querySelector<HTMLElement>('.side-panel-title-actions')!;
+    const buttons = Array.from(actions.querySelectorAll('button'));
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      t('dialog.sidePanel.position'),
+      t('dialog.sidePanel.close'),
+    ]);
+
+    const placement = buttons[0];
+    expect(placement.getAttribute('aria-haspopup')).toBe('menu');
+    const items = openSidePanelPlacementMenu(p);
+    expect(placement.getAttribute('aria-expanded')).toBe('true');
+    expect(items.map((item) => item.getAttribute('role'))).toEqual(Array(5).fill('menuitemcheckbox'));
+    // One dock side is checked, and Maximize is not.
+    expect(items.slice(0, 4).filter((item) => item.getAttribute('aria-checked') === 'true')).toHaveLength(1);
+    expect(items[4].getAttribute('aria-checked')).toBe('false');
+
+    // Choosing closes the menu and moves the panel.
+    items.find((item) => item.textContent === t('dialog.sidePanel.position.left'))!.click();
+    expect(document.querySelector('.context-menu')).toBeNull();
+    expect(placement.getAttribute('aria-expanded')).toBe('false');
+    expect(p.dataset.sidePanelPosition).toBe('left');
+
+    dockSidePanel(p, 'right');
+    p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
   });
 });

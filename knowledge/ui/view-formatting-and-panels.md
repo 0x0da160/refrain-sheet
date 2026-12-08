@@ -291,8 +291,10 @@ instead of separate popup layouts:
 
 - **One title bar.** `buildSidePanelChrome` builds every panel's header:
   an icon (the same one its menu item uses; an eye for previews) before
-  the title, then the dock-side buttons, maximize, and a close (×) button,
-  always in that order and size. No panel builds its own header.
+  the title, then two buttons: **Panel position** (a menu) and close (×),
+  always in that order and size (design system D-53). The title is never
+  cut short: it wraps to two lines at most, and a longer one shows in
+  full on hover. No panel builds its own header.
 - **One form layout.** Both `openSidePanel`'s and `openDialog`'s body
   (`.form-layout`, styled in `src/styles/form-layout.css`) stack
   `formSection`s; each `formField` puts its label above a full-width
@@ -319,15 +321,15 @@ instead of separate popup layouts:
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one.
 
-- **Dock position.** Buttons in the panel's header pick top, right,
-  bottom, or left; a top/bottom dock sits below the menu bar and document
+- **Dock position.** The Panel position menu picks left, top, bottom, or
+  right (the current side checked; the button shows its icon); a top/bottom dock sits below the menu bar and document
   tabs / above the status bar rather than covering them (a top dock starts
   exactly where `#app-content` does, so it follows the tabs whether they
   share the menu bar's row or not — #596), and reserves its own space as a
   genuine split view rather than floating over the sheet.
 - **Resize.** Drag the panel's inner edge to resize it.
-- **Maximize.** A maximize button next to the position switcher expands
-  the panel to take the whole area, and back: a left/right-docked panel
+- **Maximize.** Maximize Panel at the end of the same menu (checked while
+  maximized) expands the panel to take the whole area, and back: a left/right-docked panel
   spans the full viewport width, and a top/bottom-docked one fills
   everything between the top chrome (menu bar, document tabs) and the
   bottom chrome (worksheet strip, status bar). A manual resize still stops

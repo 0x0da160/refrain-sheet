@@ -2,6 +2,7 @@
 // `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
 import { readFileSync } from 'fs';
 import { expect } from 'vitest';
+import { t } from '../src/app/i18n';
 import type { DelimiterId } from '../src/core/csv/byte-csv-parser';
 import { encodeText, type EncodingId } from '../src/core/csv/encoding';
 import { LosslessDocument } from '../src/core/csv/lossless-document';
@@ -74,4 +75,29 @@ export function expectIdentity(input: Uint8Array | string, interpretation?: Para
   expect(Array.from(result.bytes)).toEqual(Array.from(bytes));
   // Normal saves must reuse the originally loaded buffer, not a re-serialization.
   expect(result.bytes).toBe(document.bytes);
+}
+
+/**
+ * The items of a side panel's "Panel position" menu, opened the way a click
+ * on the header button opens it: the four dock sides, then Maximize Panel.
+ */
+export function openSidePanelPlacementMenu(panel: Element): HTMLButtonElement[] {
+  panel.querySelector<HTMLButtonElement>('.side-panel-placement-btn')!.click();
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.context-menu .menu-item'));
+}
+
+/** Chooses the item labelled `label` from a side panel's "Panel position" menu. */
+export function chooseSidePanelPlacement(panel: Element, label: string): void {
+  const item = openSidePanelPlacementMenu(panel).find(
+    (b) => b.querySelector('.label')?.textContent === label,
+  );
+  if (!item) {
+    throw new Error(`"${label}" is not in the panel position menu`);
+  }
+  item.click();
+}
+
+/** Docks the side panels to `position` from `panel`'s "Panel position" menu. */
+export function dockSidePanel(panel: Element, position: 'top' | 'right' | 'bottom' | 'left'): void {
+  chooseSidePanelPlacement(panel, t(`dialog.sidePanel.position.${position}`));
 }

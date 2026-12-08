@@ -12,7 +12,8 @@ import { t } from '../../src/app/i18n';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { CommentsPanel } from '../../src/ui/comments-panel';
 import { Grid } from '../../src/ui/grid';
-import { doc as csvDoc } from '../helpers';
+import { doc as csvDoc, dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
+import { closeAllContextMenus } from '../../src/ui/context-menu';
 
 const noopUi: UiPort = {
   confirmValidation: async () => true,
@@ -210,13 +211,15 @@ describe('CommentsPanel', () => {
     it('is a dockable, resizable side panel like Filter/Sort/Format/SQL Query', () => {
       const { panel } = setupWorkbook();
       expect(panel.element.classList.contains('side-panel')).toBe(true);
-      // Four dock-position buttons (top/right/bottom/left) plus a resize handle.
-      const positions = ['top', 'right', 'bottom', 'left'] as const;
-      for (const position of positions) {
-        expect(
-          panel.element.querySelector(`[title="${t(`dialog.sidePanel.position.${position}`)}"]`),
-        ).not.toBeNull();
-      }
+      // A "Panel position" menu with the four dock sides and Maximize, plus a resize handle.
+      const labels = openSidePanelPlacementMenu(panel.element).map(
+        (b) => b.querySelector('.label')?.textContent,
+      );
+      closeAllContextMenus();
+      expect(labels).toEqual([
+        ...(['left', 'top', 'bottom', 'right'] as const).map((p) => t(`dialog.sidePanel.position.${p}`)),
+        t('dialog.sidePanel.maximize'),
+      ]);
       expect(panel.element.querySelector('.side-panel-resize-handle')).not.toBeNull();
     });
 
@@ -244,9 +247,7 @@ describe('CommentsPanel', () => {
       panel.open();
       // Force a known dock side, independent of whatever a previous test in
       // this run left the shared (session-remembered) position at.
-      panel.element
-        .querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.right')}"]`)!
-        .click();
+      dockSidePanel(panel.element, 'right');
       expect(app.style.paddingRight).not.toBe('');
 
       panel.close();

@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FilterDialogInput } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { chooseSidePanelPlacement, dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
+import { closeAllContextMenus } from '../../src/ui/context-menu';
 
 function filterInput(overrides: Partial<FilterDialogInput> = {}): FilterDialogInput {
   return {
@@ -182,7 +184,7 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
 
       // Force a known dock side, independent of whatever a previous test in
       // this run left the shared (session-remembered) position at.
-      panel.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.right')}"]`)!.click();
+      dockSidePanel(panel, 'right');
       expect(panel.dataset.sidePanelPosition).toBe('right');
       stubRect(panel, { left: 700, top: 0, width: 300, height: 800 });
 
@@ -204,12 +206,12 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       await promise;
     });
 
-    it('switches dock position from the header buttons, updating the panel and its resize axis', async () => {
+    it('switches dock position from the header menu, updating the panel and its resize axis', async () => {
       const dialogs = new Dialogs();
       const promise = dialogs.chooseFilter(filterInput());
       const panel = document.querySelector<HTMLElement>('.side-panel')!;
 
-      panel.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.top')}"]`)!.click();
+      dockSidePanel(panel, 'top');
       expect(panel.dataset.sidePanelPosition).toBe('top');
       expect(panel.style.top).toBe('0px');
       expect(panel.style.left).toBe('0px');
@@ -228,24 +230,29 @@ describe('dialog/popover drag-to-move and drag-to-resize', () => {
       await promise;
     });
 
-    it('maximizes and restores from the header toggle', async () => {
+    it('maximizes and restores from the header menu', async () => {
       const dialogs = new Dialogs();
       const promise = dialogs.chooseFilter(filterInput());
       const panel = document.querySelector<HTMLElement>('.side-panel')!;
-      panel.querySelector<HTMLButtonElement>(`[title="${t('dialog.sidePanel.position.right')}"]`)!.click();
+      dockSidePanel(panel, 'right');
       stubRect(panel, { left: 700, top: 0, width: 300, height: 800 });
 
-      const maximize = panel.querySelector<HTMLButtonElement>('.side-panel-maximize-btn')!;
-      expect(maximize.getAttribute('aria-pressed')).toBe('false');
+      const maximized = (): string | null => {
+        const items = openSidePanelPlacementMenu(panel);
+        const state = items[items.length - 1].getAttribute('aria-checked');
+        closeAllContextMenus();
+        return state;
+      };
+      expect(maximized()).toBe('false');
       const widthBeforeMaximize = panel.style.width;
-      maximize.click();
-      expect(maximize.getAttribute('aria-pressed')).toBe('true');
+      chooseSidePanelPlacement(panel, t('dialog.sidePanel.maximize'));
+      expect(maximized()).toBe('true');
       // Maximized means the whole viewport width (innerWidth 1000), with no
       // margin of sheet left showing.
       expect(panel.style.width).toBe('1000px');
 
-      maximize.click();
-      expect(maximize.getAttribute('aria-pressed')).toBe('false');
+      chooseSidePanelPlacement(panel, t('dialog.sidePanel.maximize'));
+      expect(maximized()).toBe('false');
       expect(panel.style.width).toBe(widthBeforeMaximize); // back to its remembered size
 
       panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

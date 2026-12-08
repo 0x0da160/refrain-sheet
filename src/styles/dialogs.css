@@ -270,10 +270,15 @@ dialog::backdrop {
   color: var(--accent);
 }
 
+/* The title is never cut short beside the buttons: it wraps, to two lines
+   at most (design system D-53). */
 .side-panel-title-label {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 /* Several open side panels share the dock as an accordion (#598): all but
@@ -299,26 +304,13 @@ dialog::backdrop {
   display: none;
 }
 
-/* The header's button cluster, identical in every panel: dock side ×4,
-   maximize, a divider, then close (×) at the far right. */
+/* The header's two buttons, identical in every panel: the panel position
+   menu (dock side and maximize), then close (×) at the far right. */
 .side-panel-title-actions {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-0-5);
-}
-
-.side-panel-positions {
-  display: flex;
-  flex: none;
-  gap: var(--space-0-5);
-}
-
-.side-panel-title-divider {
-  width: 1px;
-  height: 16px;
-  margin-inline: var(--space-1);
-  background: var(--border-default);
 }
 
 .side-panel-header-btn {

@@ -1073,6 +1073,8 @@
   "dialog.numberFormat.decimals": "小数点以下の桁数",
   "dialog.numberFormat.thousands": "桁区切り（,）を使う",
   "dialog.numberFormat.currencySymbol": "通貨記号",
+  "dialog.numberFormat.preview": "見本",
+  "dialog.numberFormat.previewExample": "見本（例の数値）",
   "dialog.numberFormat.clear": "書式を削除",
   "dialog.numberFormat.apply": "適用",
   "dialog.conditionalFormat.title": "条件付き書式",

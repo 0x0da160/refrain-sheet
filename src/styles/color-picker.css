@@ -261,3 +261,16 @@
 .borders-popover {
   width: min(300px, calc(100vw - 8px));
 }
+
+/* Number Format: the chosen format applied to the selected cell's number (or
+   an example), as it will show in the sheet. Right-aligned like a number. */
+.number-format-preview {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  color: var(--fg-default);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}

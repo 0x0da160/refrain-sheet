@@ -1073,6 +1073,8 @@
   "dialog.numberFormat.decimals": "Decimal places",
   "dialog.numberFormat.thousands": "Use thousands separator",
   "dialog.numberFormat.currencySymbol": "Currency symbol",
+  "dialog.numberFormat.preview": "Preview",
+  "dialog.numberFormat.previewExample": "Preview of an example",
   "dialog.numberFormat.clear": "Clear Format",
   "dialog.numberFormat.apply": "Apply",
   "dialog.conditionalFormat.title": "Conditional Formatting",

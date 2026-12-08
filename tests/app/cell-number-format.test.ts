@@ -304,6 +304,17 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
     expect(doc.getValue(0, 0)).toBe('5');
   });
 
+  it('hands the dialog the top-left cell’s number for the preview, or null when it holds none', async () => {
+    const choose = vi.fn(async () => null);
+    const { commands, tab, state } = sheet([['=2*3.5', 'text']], stubUi({ chooseNumberFormat: choose }));
+    state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
+    await commands.promptNumberFormat(tab);
+    expect(choose).toHaveBeenLastCalledWith(null, 7);
+    state.setSelection(tab, { row: 0, col: 1 }, null);
+    await commands.promptNumberFormat(tab);
+    expect(choose).toHaveBeenLastCalledWith(null, null);
+  });
+
   it('does nothing when the dialog is cancelled', async () => {
     const ui = stubUi({ chooseNumberFormat: vi.fn(async () => null) });
     const { commands, tab, doc, state } = sheet([['5']], ui);

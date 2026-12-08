@@ -597,11 +597,15 @@ export interface FormatDialogsPort {
   /**
    * The Number Format dialog: kind (number/percent/currency), decimal places,
    * thousands separator, and (for currency) a symbol, preselected from
-   * `current` (null when the selection has none, or is mixed). Resolves with
-   * the chosen format, `'clear'` to remove it, or null when closed
-   * (nothing changes).
+   * `current` (null when the selection has none, or is mixed). A preview
+   * shows `sample` (the top-left selected cell's number, null when it holds
+   * none) in the chosen format. Resolves with the chosen format, `'clear'` to
+   * remove it, or null when closed (nothing changes).
    */
-  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null>;
+  chooseNumberFormat(
+    current: NumberFormat | null,
+    sample?: number | null,
+  ): Promise<NumberFormatDialogResult | null>;
   /**
    * The Font dialog: a font family and a size, preselected from `current`
    * (the top-left selected cell's). Resolves with the choice, or null when

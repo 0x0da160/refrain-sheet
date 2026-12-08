@@ -59,6 +59,34 @@
   color: var(--fg-default);
 }
 
+/* Apply and Cancel: only a phone typing into a cell with the on-screen
+   keyboard up shows them (mobile-layout.css, design system D-56). */
+.formula-bar-actions {
+  display: none;
+  flex: none;
+  align-items: stretch;
+  gap: var(--space-0-5);
+}
+
+.formula-bar-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-touch);
+  min-height: var(--target-touch);
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+}
+
+.formula-bar-apply {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
 .formula-autocomplete {
   position: absolute;
   top: 100%;

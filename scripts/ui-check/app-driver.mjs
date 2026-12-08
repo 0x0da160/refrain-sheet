@@ -308,6 +308,21 @@ export function createDriver(page, size, { record } = {}) {
     async choose(t, value, name = typeof t === 'string' ? t : 'select') {
       await act({ kind: 'select', target: name, value }, () => target(t).selectOption(value));
     },
+    /**
+     * Lays the app out as an on-screen keyboard leaves it: fitted to the top
+     * `share` of the window, as `installKeyboardViewportFix` (src/ui/popup.ts)
+     * does on a phone. Headless Chromium has no on-screen keyboard, so the
+     * rest of the window stays empty where the keyboard would be. Not an
+     * action of the person's, so nothing is recorded.
+     */
+    async keyboardUp(share = 0.55) {
+      await page.evaluate((s) => {
+        const root = document.documentElement;
+        root.style.setProperty('--visual-viewport-top', '0px');
+        root.style.setProperty('--visual-viewport-height', `${Math.round(window.innerHeight * s)}px`);
+        root.dataset.keyboardOpen = '';
+      }, share);
+    },
     press: (keys) => act({ kind: 'key', keys }, () => page.keyboard.press(keys), 0),
     type: (text) => act({ kind: 'type', text }, () => page.keyboard.type(text), 0),
     /** Answers a file picker that `open` (an action of this driver) shows, as one pick. */

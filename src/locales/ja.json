@@ -267,6 +267,8 @@
   "formulaBar.hint": "Enter: 確定して下へ · Alt+Enter: 改行を挿入 · Esc: キャンセル · = で始めると数式（RSF）",
   "formulaBar.autocompleteLabel": "関数の候補",
   "formulaBar.refsLabel": "参照中の範囲: {list}",
+  "formulaBar.apply": "確定",
+  "formulaBar.cancel": "キャンセル",
   "grid.refsBeyond": "参照範囲が表示領域の外まで続いています",
   "formula.fn.SUM": "範囲内の数値を合計します。",
   "formula.fn.AVERAGE": "範囲内の数値の平均を求めます。",

@@ -173,6 +173,21 @@ export const STATES = [
       await app.type(' — delivered to the back door, call before arriving');
     },
   },
+  // The phone's input bar above the on-screen keyboard (design system D-56).
+  {
+    id: 'phone-input-bar',
+    group: 'documents',
+    title: 'Typing into a cell with the keyboard up: the input bar',
+    doc: 'csv',
+    sizes: ['phone'],
+    act: async (app) => {
+      await app.command('file.toggleProtect');
+      await app.select(3, 6);
+      await app.press('F2');
+      await app.type(' — delivered to the back door');
+      await app.keyboardUp();
+    },
+  },
   {
     id: 'rsf-sheet',
     group: 'documents',

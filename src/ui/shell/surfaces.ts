@@ -438,7 +438,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
  * in-progress raw text of the cell being typed, into the grid, and shows
  * what is being typed in the cell's own editor in return; editing
  * through it also centers the selected cell above the on-screen keyboard
- * (#584).
+ * (#584). Its Apply and Cancel end the cell editor's edit too (D-56).
  */
 function createFormulaBar(state: AppState, commands: Commands, grid: Grid): FormulaBar {
   const moveSelectionDown = (): void => {
@@ -457,6 +457,7 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
   );
   grid.addKeyboardEditField(formulaBar.element);
   grid.onEditorTextChange((text) => formulaBar.showEditorText(text));
+  formulaBar.cellEditor = grid;
   return formulaBar;
 }
 

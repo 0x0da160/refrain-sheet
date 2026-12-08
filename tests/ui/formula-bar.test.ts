@@ -139,6 +139,7 @@ function setupGridAndBar(a1: string) {
   const bar = new FormulaBar(state, commands, () => undefined);
   document.body.append(bar.element);
   grid.onEditorTextChange((text) => bar.showEditorText(text));
+  bar.cellEditor = grid;
   state.subscribe((e) => {
     if (e === 'selection') {
       grid.refreshSelection();
@@ -152,7 +153,7 @@ function setupGridAndBar(a1: string) {
   grid.refresh();
   bar.refresh(true);
   const barText = bar.element.querySelector('textarea')!;
-  return { grid, tab, barText };
+  return { state, grid, bar, tab, barText };
 }
 
 function typeInCell(input: HTMLTextAreaElement, value: string): void {
@@ -204,5 +205,91 @@ describe('the formula bar while the cell editor is open', () => {
     input.dispatchEvent(key('Escape'));
     expect(tab.doc.getValue(0, 0)).toBe('42');
     expect(barText.value).toBe('42');
+  });
+});
+
+describe('Apply and Cancel at the end of the formula bar (the phone input bar)', () => {
+  const button = (bar: FormulaBar, kind: 'apply' | 'cancel') =>
+    bar.element.querySelector<HTMLButtonElement>(`.formula-bar-${kind}`)!;
+
+  it('labels Cancel and Apply, in that order, after the field', () => {
+    const { bar } = setupGridAndBar('');
+    const actions = bar.element.querySelector('.formula-bar-actions')!;
+    expect(actions.previousElementSibling?.classList.contains('formula-field')).toBe(true);
+    expect([...actions.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Cancel',
+      'Apply',
+    ]);
+  });
+
+  it('keeps focus where it is when pressed, so the text is still there to act on', () => {
+    const { bar } = setupGridAndBar('');
+    for (const kind of ['apply', 'cancel'] as const) {
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      button(bar, kind).dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+    }
+  });
+
+  it('applies what is typed in the cell, stays on it, and leaves the grid focused', () => {
+    const { grid, bar, tab, barText } = setupGridAndBar('42');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '7');
+    button(bar, 'apply').click();
+    expect(tab.doc.getValue(0, 0)).toBe('7');
+    expect(tab.selection).toMatchObject({ row: 0, col: 0 });
+    expect(grid.element.querySelector('.cell-editor')).toBeNull();
+    expect(document.activeElement?.classList.contains('grid-sink')).toBe(true);
+    expect(barText.value).toBe('7');
+  });
+
+  it("cancels what is typed in the cell and puts the cell's value back", () => {
+    const { grid, bar, tab, barText } = setupGridAndBar('42');
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '7');
+    button(bar, 'cancel').click();
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(grid.element.querySelector('.cell-editor')).toBeNull();
+    expect(barText.value).toBe('42');
+  });
+
+  it("applies or cancels what is typed in the formula bar's own field", () => {
+    const { bar, tab, barText } = setupGridAndBar('42');
+    barText.focus();
+    typeInCell(barText, '7');
+    button(bar, 'cancel').click();
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(document.activeElement).not.toBe(barText);
+
+    barText.focus();
+    typeInCell(barText, '8');
+    button(bar, 'apply').click();
+    expect(tab.doc.getValue(0, 0)).toBe('8');
+    expect(document.activeElement?.classList.contains('grid-sink')).toBe(true);
+  });
+
+  it('asks in the protection banner on a protected file, keeping the text and the editor', () => {
+    const { state, grid, bar, tab } = setupGridAndBar('42');
+    const asked = vi.fn();
+    state.warnBlocked = asked;
+    state.setReadOnly(tab, true);
+    grid.openEditor(tab, 0, 0, null);
+    const input = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    typeInCell(input, '7');
+    button(bar, 'apply').click();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(tab.doc.getValue(0, 0)).toBe('42');
+    expect(grid.element.querySelector('.cell-editor')).toBe(input);
+    expect(input.value).toBe('7');
+    expect(document.activeElement).toBe(input);
+
+    // Starting to edit commits the held text without moving.
+    state.setReadOnly(tab, false);
+    const start = asked.mock.calls[0][2] as () => void;
+    start();
+    expect(tab.doc.getValue(0, 0)).toBe('7');
+    expect(tab.selection).toMatchObject({ row: 0, col: 0 });
   });
 });

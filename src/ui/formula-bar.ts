@@ -6,7 +6,9 @@ import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
 import { selectionRefLabel } from '../core/selection-label';
 import { dateStampKeyOf, localDateStamp } from '../app/shortcuts';
+import { Check, X, type IconNode } from 'lucide';
 import { el, focusOnTapWithoutRevealScroll } from './dom';
+import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
 
@@ -15,6 +17,18 @@ export interface FormulaLivePreview {
   row: number;
   col: number;
   value: string;
+}
+
+/** The grid's cell editor, as the input bar's Apply and Cancel need it. */
+export interface CellEditorControl {
+  /**
+   * End the cell editor's edit, keeping the text or putting back the cell's
+   * value. `false` while a protected file holds the text for the protection
+   * banner's answer (design system D-57), so the keyboard stays up for it.
+   */
+  finishEditing(keep: boolean): boolean;
+  /** Close the on-screen keyboard and leave the grid focused. */
+  dismissKeyboard(): void;
 }
 
 /**
@@ -38,9 +52,13 @@ export class FormulaBar implements FormulaRefTarget {
   private readonly refsDescEl: HTMLElement;
   private readonly autocomplete: FormulaAutocomplete;
   private readonly ref: FormulaFieldRef;
+  private readonly applyButton: HTMLButtonElement;
+  private readonly cancelButton: HTMLButtonElement;
   private baseValue = '';
   /** True between compositionstart and compositionend (IME is composing). */
   private composing = false;
+  /** The grid's cell editor, for Apply and Cancel (set by the shell). */
+  cellEditor: CellEditorControl | null = null;
 
   constructor(
     private readonly state: AppState,
@@ -66,7 +84,10 @@ export class FormulaBar implements FormulaRefTarget {
     // the editing-help preference (File > Settings, Show tips while editing).
     this.hintEl = el('span', { className: 'visually-hidden', attrs: { id: 'formula-hint' } });
     const field = el('div', { className: 'formula-field' }, [this.textarea, this.refsDescEl]);
-    this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, this.hintEl]);
+    this.applyButton = this.actionButton('apply', Check, true);
+    this.cancelButton = this.actionButton('cancel', X, false);
+    const actions = el('div', { className: 'formula-bar-actions' }, [this.cancelButton, this.applyButton]);
+    this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, actions, this.hintEl]);
 
     this.autocomplete = new FormulaAutocomplete(this.textarea, field, false);
     this.ref = new FormulaFieldRef(
@@ -107,6 +128,50 @@ export class FormulaBar implements FormulaRefTarget {
     focusOnTapWithoutRevealScroll(this.textarea);
 
     this.state.formulaRefTarget = this;
+  }
+
+  /**
+   * Apply or Cancel. CSS shows them only on a phone typing into a cell with
+   * the on-screen keyboard up, where this bar sits right above the keyboard
+   * (design system D-56) and the keyboard has no Esc. Pressing one keeps the
+   * focus where it is, so the text being typed is still there to act on.
+   */
+  private actionButton(kind: 'apply' | 'cancel', icon: IconNode, keep: boolean): HTMLButtonElement {
+    const button = el(
+      'button',
+      {
+        className: `formula-bar-action formula-bar-${kind}`,
+        attrs: { type: 'button' },
+      },
+      [createIcon(icon, 'formula-bar-action-icon', 20)],
+    );
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => this.finish(keep));
+    return button;
+  }
+
+  /**
+   * End the edit, in this bar or in the cell, and close the keyboard: Apply
+   * keeps the text and stays on the cell, Cancel puts back the cell's value.
+   * Leaving this bar's field commits it (its `blur`), so Cancel first puts
+   * the value back, as Esc does.
+   */
+  private finish(keep: boolean): void {
+    const cell = this.cellEditor;
+    if (document.activeElement === this.textarea) {
+      if (!keep) {
+        this.textarea.value = this.baseValue;
+      }
+      if (cell) {
+        cell.dismissKeyboard();
+      } else {
+        this.textarea.blur();
+      }
+      return;
+    }
+    if (cell?.finishEditing(keep)) {
+      cell.dismissKeyboard();
+    }
   }
 
   /**
@@ -231,6 +296,13 @@ export class FormulaBar implements FormulaRefTarget {
       return;
     }
     this.textarea.setAttribute('aria-label', t('formulaBar.label'));
+    for (const [button, key] of [
+      [this.applyButton, 'formulaBar.apply'],
+      [this.cancelButton, 'formulaBar.cancel'],
+    ] as const) {
+      button.setAttribute('aria-label', t(key));
+      button.title = t(key);
+    }
     // Tooltip + accessible description follow the editing-help preference.
     if (getEditHints()) {
       this.hintEl.textContent = t('formulaBar.hint');

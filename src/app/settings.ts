@@ -435,6 +435,11 @@ export interface LocalSettings {
   browserDisplay: DisplayLevelSettings;
   /** The active RSF file's display settings, or null when the active tab is not an RSF file. */
   fileDisplay: DisplayLevelSettings | null;
+  /**
+   * The active grid sheet's own display settings (they outrank the file's), or
+   * null (or absent) when the active tab is not an RSF file or its sheet is not a grid.
+   */
+  sheetDisplay?: DisplayLevelSettings | null;
 }
 
 /** Bytes -> whole MiB (rounded), for display and number inputs. */

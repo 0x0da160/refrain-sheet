@@ -24,6 +24,8 @@ import { GRID_LOOK_KEYS } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { getBrowserSheetFont, isSheetFontId, setBrowserSheetFont } from '../../sheet-font';
 import type { Tab } from '../../state';
+import type { DisplayLevelSettings } from '../../settings';
+import type { Worksheet } from '../../../core/workbook/worksheet';
 import { getPetsShown, setPetsShown } from '../../pets-prefs';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
 import { withTab, type CommandContext, type CommandSpec } from './types';
@@ -35,6 +37,9 @@ import { withTab, type CommandContext, type CommandSpec } from './types';
  */
 async function settings(ctx: CommandContext): Promise<void> {
   const rsf = workbookOf(ctx.tab?.doc);
+  // The sheet level is a grid sheet's: a text sheet's zoom and wrap are its own (view-layers.ts).
+  const sheet = rsf?.activeSheet.kind === 'grid' ? rsf.activeSheet : null;
+  const sheetBefore = sheet ? sheetDisplayOf(sheet) : null;
   const chosen = await ctx.ui.chooseSettings({
     locale: getLocale(),
     theme: getTheme(),
@@ -60,6 +65,7 @@ async function settings(ctx: CommandContext): Promise<void> {
           look: { ...rsf.fileLook },
         }
       : null,
+    sheetDisplay: sheetBefore,
   });
   if (chosen === null) {
     return;
@@ -102,6 +108,10 @@ async function settings(ctx: CommandContext): Promise<void> {
     rsf.fileWrap = wrap;
     rsf.fileFont = font;
   }
+  // After the file level, so a sheet value chosen in the same visit wins.
+  if (sheet && sheetBefore && chosen.sheetDisplay) {
+    applySheetDisplay(sheet, sheetBefore, chosen.sheetDisplay);
+  }
   // Re-resolve zoom/wrap everywhere; menus also label Ctrl+Shift+V on
   // whichever command it now runs.
   ctx.state.reapplyViewSettings();
@@ -110,6 +120,39 @@ async function settings(ctx: CommandContext): Promise<void> {
     setLocale(chosen.locale);
   }
   ctx.ui.notify(t('notify.settingsSaved', { size: Math.round(applied / (1024 * 1024)) }), 'info');
+}
+
+/** A grid sheet's own display settings, as Settings edits them. */
+function sheetDisplayOf(sheet: Worksheet): DisplayLevelSettings {
+  return {
+    zoom: sheet.displayZoom,
+    wrap: sheet.displayWrap,
+    font: isSheetFontId(sheet.displayFont) ? sheet.displayFont : undefined,
+    look: { ...sheet.displayLook },
+  };
+}
+
+/**
+ * Write the sheet-level values Settings changed (`before` is what it showed).
+ * Only a changed one is written, so one the file level just cleared is not
+ * put back. Presentational like the file level: kept with the next save.
+ */
+function applySheetDisplay(
+  sheet: Worksheet,
+  before: DisplayLevelSettings,
+  after: DisplayLevelSettings,
+): void {
+  if (after.zoom !== before.zoom) sheet.displayZoom = after.zoom;
+  if (after.wrap !== before.wrap) sheet.displayWrap = after.wrap;
+  if (after.font !== before.font) sheet.displayFont = after.font;
+  for (const key of GRID_LOOK_KEYS) {
+    if (after.look[key] === before.look[key]) continue;
+    if (after.look[key] === undefined) {
+      delete sheet.displayLook[key];
+    } else {
+      sheet.displayLook = { ...sheet.displayLook, [key]: after.look[key] };
+    }
+  }
 }
 
 type TabMove = 'first' | 'last' | 'left' | 'right';

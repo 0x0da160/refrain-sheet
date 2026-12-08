@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/**
+ * File > Settings… in categories with a search (General, Display, Editing,
+ * Files), and the display settings at three levels, this browser, this file
+ * and this sheet, each picker saying which value is used now and where it
+ * comes from.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setLocale, t } from '../../src/app/i18n';
+import type { LocalSettings } from '../../src/app/settings';
+import { Dialogs } from '../../src/ui/dialogs';
+
+function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
+  return {
+    locale: 'en',
+    theme: 'system',
+    density: 'standard',
+    editHints: true,
+    autoFitOnOpen: true,
+    maxFileSize: 64 * 1024 * 1024,
+    shiftPaste: 'values',
+    showToolbar: true,
+    showPets: true,
+    autoGrowCells: true,
+    browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
+    fileDisplay: null,
+    ...overrides,
+  };
+}
+
+const unspecified = { zoom: undefined, wrap: undefined, font: undefined, look: {} };
+
+function dialog(): HTMLDialogElement {
+  return document.querySelector('dialog')!;
+}
+
+function tabs(): HTMLElement[] {
+  return [...dialog().querySelectorAll<HTMLElement>('[role="tab"]')];
+}
+
+/** The settings left in view: shown pages, items not filtered out. */
+function shownItems(): HTMLElement[] {
+  return [...dialog().querySelectorAll<HTMLElement>('.settings-page:not([hidden]) .settings-item')].filter(
+    (item) => !item.classList.contains('settings-filtered-out') && !item.closest('[hidden]'),
+  );
+}
+
+function typeSearch(text: string): void {
+  const search = dialog().querySelector<HTMLInputElement>('#settings-search')!;
+  search.value = text;
+  search.dispatchEvent(new Event('input'));
+}
+
+function save(): void {
+  dialog()
+    .querySelector<HTMLInputElement>('#settings-maxsize')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+}
+
+beforeEach(() => {
+  setLocale('en');
+  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
+  if (typeof proto.showModal !== 'function') {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
+  }
+});
+
+afterEach(() => {
+  document.querySelectorAll('dialog').forEach((d) => d.remove());
+});
+
+describe('Settings in categories', () => {
+  it('lists General, Display, Editing and Files as tabs, General first and shown alone', () => {
+    void new Dialogs().chooseSettings(settings());
+    expect(tabs().map((tab) => tab.textContent)).toEqual([
+      t('dialog.settings.cat.general'),
+      t('dialog.settings.cat.display'),
+      t('dialog.settings.cat.editing'),
+      t('dialog.settings.cat.files'),
+    ]);
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
+    const pages = [...dialog().querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(pages.map((page) => page.hidden)).toEqual([false, true, true, true]);
+    expect(dialog().querySelector('#settings-language')!.closest('[role="tabpanel"]')).toBe(pages[0]);
+    expect(dialog().querySelector('#settings-maxsize')!.closest('[role="tabpanel"]')).toBe(pages[3]);
+  });
+
+  it('moves between categories by click and by arrow keys', () => {
+    void new Dialogs().chooseSettings(settings());
+    tabs()[2].click();
+    expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
+    expect(shownItems().some((item) => item.querySelector('#settings-shift-paste'))).toBe(true);
+    tabs()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(tabs()[3].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs()[3]);
+    tabs()[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('finds a setting in any category by its words, and says when none matches', () => {
+    void new Dialogs().chooseSettings(settings());
+    typeSearch('ctrl');
+    const shown = shownItems();
+    expect(shown).toHaveLength(1);
+    expect(shown[0].querySelector('#settings-shift-paste')).not.toBeNull();
+    // A choice's text and the category's name are searched too.
+    typeSearch('dark');
+    expect(shownItems().map((item) => item.querySelector('select')?.id)).toEqual([
+      'settings-theme',
+      'settings-browser-bandLevel',
+    ]);
+    typeSearch('files size');
+    expect(shownItems()).toHaveLength(1);
+    typeSearch('nothing like this');
+    expect(shownItems()).toHaveLength(0);
+    expect(dialog().querySelector('.settings-no-results')!.textContent).toBe(
+      t('dialog.settings.noResults', { query: 'nothing like this' }),
+    );
+    // Esc clears the search first, and the category shows again.
+    dialog()
+      .querySelector('#settings-search')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(dialog().querySelector<HTMLInputElement>('#settings-search')!.value).toBe('');
+    expect(dialog().open).toBe(true);
+    expect(shownItems().some((item) => item.querySelector('#settings-language'))).toBe(true);
+  });
+});
+
+describe('Settings, Display: this browser, this file, this sheet', () => {
+  it('opens on the sheet level and says which value is used now and from where', async () => {
+    const result = new Dialogs().chooseSettings(
+      settings({
+        browserDisplay: { ...unspecified, zoom: 125 },
+        fileDisplay: { ...unspecified, look: { gridlines: false } },
+        sheetDisplay: { ...unspecified, zoom: 150 },
+      }),
+    );
+    tabs()[1].click();
+    const radios = [...dialog().querySelectorAll<HTMLInputElement>('input[name="settings-level"]')];
+    expect(radios.map((radio) => [radio.value, radio.checked])).toEqual([
+      ['browser', false],
+      ['file', false],
+      ['sheet', true],
+    ]);
+    expect(dialog().querySelector<HTMLElement>('#settings-sheet-zoom')!.closest('[hidden]')).toBeNull();
+    expect(dialog().querySelector<HTMLElement>('#settings-browser-zoom')!.closest('[hidden]')).not.toBeNull();
+    const usedNow = (id: string): string =>
+      dialog().querySelector<HTMLSelectElement>(`#${id}`)!.nextElementSibling!.textContent ?? '';
+    expect(usedNow('settings-browser-zoom')).toBe(
+      t('dialog.settings.usedNow', { value: '150%', level: t('dialog.settings.from.sheet') }),
+    );
+    expect(usedNow('settings-sheet-gridlines')).toBe(
+      t('dialog.settings.usedNow', {
+        value: t('dialog.settings.hide'),
+        level: t('dialog.settings.from.file'),
+      }),
+    );
+    // "Not specified" at the sheet names the file's value; it follows a change there.
+    const sheetGrid = dialog().querySelector<HTMLSelectElement>('#settings-sheet-gridlines')!;
+    expect(sheetGrid.options[0].textContent).toBe(
+      t('dialog.settings.unsetFile', { value: t('dialog.settings.hide') }),
+    );
+    const sheetZoom = dialog().querySelector<HTMLSelectElement>('#settings-sheet-zoom')!;
+    sheetZoom.value = '';
+    sheetZoom.dispatchEvent(new Event('change'));
+    expect(usedNow('settings-browser-zoom')).toBe(
+      t('dialog.settings.usedNow', { value: '125%', level: t('dialog.settings.from.browser') }),
+    );
+    radios[0].checked = true;
+    radios[0].dispatchEvent(new Event('change'));
+    expect(dialog().querySelector<HTMLElement>('#settings-browser-zoom')!.closest('[hidden]')).toBeNull();
+    save();
+    expect(await result).toMatchObject({
+      browserDisplay: { zoom: 125 },
+      fileDisplay: { look: { gridlines: false } },
+      sheetDisplay: { zoom: undefined },
+    });
+  });
+
+  it('offers only this browser without an RSF file, and says where the others are', async () => {
+    const result = new Dialogs().chooseSettings(settings());
+    const radios = [...dialog().querySelectorAll<HTMLInputElement>('input[name="settings-level"]')];
+    expect(radios.map((radio) => radio.value)).toEqual(['browser']);
+    expect(dialog().textContent).toContain(t('dialog.settings.levelsNeedRsf'));
+    save();
+    expect(await result).toMatchObject({ fileDisplay: null, sheetDisplay: null });
+  });
+});

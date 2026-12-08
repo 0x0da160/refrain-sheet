@@ -248,6 +248,38 @@ describe('touch/pointer drag support (#290)', () => {
     expect(state.selectedRange(tab)).toEqual({ top: 0, left: 0, bottom: 0, right: 0 });
   });
 
+  it('follows the finger when the drag has captured the pointer to the grid', () => {
+    // A captured pointer's moves are targeted at the grid itself, wherever
+    // the finger is: the cell under it is found by hit-testing the point.
+    const { state, grid, tab } = setupCsv(10, 3);
+    touchDown(cellEl(grid, 0, 0), { clientX: 0, clientY: 0 });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    const under = cellEl(grid, 3, 1);
+    const hit = vi.fn(() => under);
+    Object.defineProperty(document, 'elementFromPoint', { value: hit, configurable: true });
+    touchMove(grid.element, { clientX: 150, clientY: 80 });
+    touchUp(grid.element);
+    expect(hit).toHaveBeenCalledWith(150, 80);
+    expect(state.selectedRange(tab)).toEqual({ top: 0, left: 0, bottom: 3, right: 1 });
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+  });
+
+  it('keeps the finger from scrolling only while a drag holds it', () => {
+    const { grid } = setupCsv(10, 3);
+    const move = (): boolean => {
+      const event = new Event('touchmove', { bubbles: true, cancelable: true });
+      cellEl(grid, 1, 0).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    // A touch still waiting on the press-and-hold may be a scroll.
+    touchDown(cellEl(grid, 0, 0), { clientX: 0, clientY: 0 });
+    expect(move()).toBe(false);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(move()).toBe(true);
+    touchUp(grid.element);
+    expect(move()).toBe(false);
+  });
+
   it('ignores pointer events whose pointerType is "mouse" (the mouse listeners own those)', () => {
     const { state, grid, tab } = setupCsv(10, 3);
     touchDown(cellEl(grid, 0, 0), { pointerType: 'mouse' });

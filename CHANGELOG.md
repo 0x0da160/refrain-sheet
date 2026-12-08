@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- On a phone or tablet, a submenu of the menu that a long press opens (such as Paste Special) now opens in place of the menu, with a Back row at the top, instead of beside it where a finger could not reach it.
 - On a tablet held upright, panels such as Filter, Sort and Find and Replace open below the table, so the table keeps its full width, and beside it when the tablet is turned sideways. Turning the tablet, or a phone, with a panel open moves the panel too, unless you picked a side in Panel position. A desktop window keeps its panels at the side.
 - On a phone, typing into a cell with the on-screen keyboard up now puts the cell's reference and what you type, two lines high, right above the keyboard, with Cancel and Apply beside it. The file tabs, toolbar, sheet tabs, status bar and the bar at the bottom of the screen make way for the table until the keyboard closes. Apply keeps what you typed and stays on the cell, Cancel puts the cell's value back, and both close the keyboard. On a protected file, Apply asks to start editing, as Enter does.
 - On a phone the menu bar is gone, and a bar at the bottom of the screen has Undo, Type, Format, Insert and All Actions within reach of your thumb. Type starts typing in the selected cell, or in the text of a Markdown, JSON, YAML or text file. All Actions fills the screen with every command: Search Actions at the top, then the commands you used recently, then each menu under its name. A command that cannot be used now says why under its name, and a submenu opens as a page of its own with Back to return. Format and Insert open the list at that menu. The menu button and the menu row it opened are gone.
@@ -74,6 +75,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- On a phone or tablet, dragging a finger after a press and hold now selects the cells it passes over, and dragging the fill or move handle follows the finger. Before, the page scrolled instead, or the drag stayed on the cell it started on.
 - While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.
 - With Wrap Long Cell Text off, a cell being edited widens to the right as you type a line longer than the cell, one column at a time, up to the edge of the window. Before, the text wrapped inside the one-line box, so only its last few characters were visible.
 - The status bar rounds the average of a selection to two decimal places more than the selected values have, so whole numbers average to 1,241.61 instead of 1,241.6111111111.

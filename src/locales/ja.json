@@ -129,6 +129,7 @@
   "allActions.title": "すべての操作",
   "allActions.back": "戻る",
   "allActions.close": "閉じる",
+  "contextMenu.back": "「{menu}」に戻る",
   "actionSearch.place.object": "図形の右クリック",
   "actionSearch.place.fileTab": "ファイルのタブの右クリック",
   "actionSearch.alias.app.settings": "環境設定, オプション, テーマ, ダークモード, ライトモード, 外観, 表示密度, 言語, 日本語, 英語, ヒント",

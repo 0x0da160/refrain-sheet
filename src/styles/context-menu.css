@@ -27,6 +27,19 @@
   z-index: var(--z-submenu);
 }
 
+/* On a touch screen a submenu opens in place of its menu (context-menu.ts,
+   design system D-56): the menu it covers stays open underneath, unseen,
+   until Back. */
+.context-menu.covered {
+  visibility: hidden;
+}
+
+/* Back, at the top of a submenu opened in place: the menu's name after a ‹. */
+.context-menu .context-menu-back {
+  border-bottom: 1px solid var(--border-default);
+  font-weight: var(--weight-bold);
+}
+
 .context-menu .menu-item .label {
   overflow: hidden;
   text-overflow: ellipsis;

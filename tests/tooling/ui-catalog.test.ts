@@ -75,7 +75,7 @@ describe('screen catalog matrix', () => {
   it('selects states by id, group or prefix, and refuses a pattern that matches nothing', () => {
     expect(selectStates(STATES, ['home']).map((s) => s.id)).toEqual(['home']);
     expect(selectStates(STATES, ['menus']).every((s) => s.group === 'menus')).toBe(true);
-    expect(selectStates(STATES, ['ctx-*']).length).toBe(5);
+    expect(selectStates(STATES, ['ctx-*']).length).toBe(6);
     expect(selectStates(STATES, [])).toBe(STATES);
     expect(() => selectStates(STATES, ['no-such-state'])).toThrow(/matches no state/);
   });

@@ -25,12 +25,28 @@ export class PointerInput {
   // ----- Hit testing -----
 
   private cellFromEvent(event: Event): { row: number; col: number } | null {
-    const target = event.target as HTMLElement | null;
+    const target = this.hitTarget(event);
     const cell = target?.closest<HTMLElement>('[data-row][data-col]');
     if (!cell) {
       return null;
     }
     return { row: Number(cell.dataset.row), col: Number(cell.dataset.col) };
+  }
+
+  /**
+   * The element under the pointer. A touch or pen drag captures the pointer
+   * to the grid (`capturePointer`), and a captured event's target is then the
+   * grid itself wherever the finger is, so for those the point is hit-tested
+   * instead; without it a touch drag never left the cell it started on.
+   */
+  private hitTarget(event: Event): HTMLElement | null {
+    const target = event.target as HTMLElement | null;
+    const touch = 'pointerType' in event && (event as PointerEvent).pointerType !== 'mouse';
+    if (touch && target === this.core.element && typeof document.elementFromPoint === 'function') {
+      const { clientX, clientY } = event as PointerEvent;
+      return (document.elementFromPoint(clientX, clientY) as HTMLElement | null) ?? target;
+    }
+    return target;
   }
 
   cellAt(row: number, col: number): HTMLElement | null {
@@ -194,7 +210,7 @@ export class PointerInput {
    * the row/column under it, or after it past its middle.
    */
   private axisBoundaryFromEvent(event: MouseEvent, axis: 'row' | 'col'): number | null {
-    const target = event.target as HTMLElement | null;
+    const target = this.hitTarget(event);
     const hit =
       axis === 'row'
         ? target?.closest<HTMLElement>('[data-rowhead], [data-row]')
@@ -332,7 +348,7 @@ export class PointerInput {
 
   /** Row index under the pointer (a data cell or a row header), or null. */
   private rowFromEvent(event: Event): number | null {
-    const target = event.target as HTMLElement | null;
+    const target = this.hitTarget(event);
     const head = target?.closest<HTMLElement>('[data-rowhead]');
     if (head) {
       return Number(head.dataset.rowhead);
@@ -343,7 +359,7 @@ export class PointerInput {
 
   /** Column index under the pointer (a data cell or a column header), or null. */
   private colFromEvent(event: Event): number | null {
-    const target = event.target as HTMLElement | null;
+    const target = this.hitTarget(event);
     const head = target?.closest<HTMLElement>('[data-colhead]');
     if (head) {
       return Number(head.dataset.colhead);
@@ -595,6 +611,23 @@ export class PointerInput {
   }
 
   // ----- Auto-scroll (drag past the grid edge) -----
+
+  /**
+   * Whether a drag holds the finger: then its moves are the drag's, not a
+   * scroll (see the grid's `touchmove` listener in core.ts).
+   */
+  hasActiveDrag(): boolean {
+    return (
+      this.core.resizing !== null ||
+      this.core.rowResizing !== null ||
+      this.core.movingRange !== null ||
+      this.core.filling !== null ||
+      this.core.dragging ||
+      this.core.headerDrag !== null ||
+      this.core.refDrag !== null ||
+      this.core.axisMove !== null
+    );
+  }
 
   /** Whether a drag that should auto-scroll the viewport on approaching an edge is active. */
   hasEdgeScrollableDrag(): boolean {

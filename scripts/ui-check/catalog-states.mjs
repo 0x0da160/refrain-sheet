@@ -422,6 +422,16 @@ export const STATES = [
     act: (app) => app.rightClick('[data-rowhead="3"]'),
   },
   {
+    id: 'ctx-submenu',
+    group: 'context-menus',
+    title: 'A submenu of a right-click menu (Paste Special): in place on a touch screen',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.rightClick('[data-rowhead="3"]');
+      await app.click(app.page.locator('.context-menu .menu-item.has-submenu').first(), 'Paste Special');
+    },
+  },
+  {
     id: 'ctx-sheet-tab',
     group: 'context-menus',
     title: 'Right-click on a sheet tab',

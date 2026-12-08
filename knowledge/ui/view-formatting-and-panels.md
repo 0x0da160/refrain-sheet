@@ -341,6 +341,14 @@ instead of separate popup layouts:
   all the same. It never opens by itself on a phone held upright.
   Insert > Object List… (or Show All Objects in the settings) shows the
   list of every object instead, which stays open.
+- **Shape bar.** One picked shape (not a picture or a chart, and not one
+  locked, hidden or in a protected file) gets a small toolbar 8 px under
+  its box (`src/ui/grid/object-bar.ts`, drawn by the object layer): Fill
+  (not for a line or an arrow), Line, and Text for the kinds typed on the
+  shape. Fill and Line open the shared color picker in a form popover under
+  the button, with the "No fill" / "No line" choice; each pick is one undo
+  step. The bar is left out while the shape is dragged or its text typed,
+  and a press on it never reaches the shape or the cells.
 
 - **Dock position.** The Panel position menu picks left, top, bottom, or
   right (the current side checked; the button shows its icon); a top/bottom dock sits below the menu bar and document

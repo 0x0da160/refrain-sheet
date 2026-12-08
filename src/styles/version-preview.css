@@ -66,6 +66,11 @@
   font-size: 0.9em;
 }
 
+/* The search fields of Keyboard Shortcuts and Formula Help: a control's height, so each is a full-size target. */
+:is(.shortcut-search, .formula-help-search) {
+  min-height: var(--control-h);
+}
+
 .shortcut-search {
   width: 100%;
   margin-bottom: var(--space-2);

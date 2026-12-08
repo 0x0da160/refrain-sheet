@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Small buttons are easier to hit: the × on a file tab and on a message, the status bar's zoom − and + and full screen buttons, and Customize Status Bar… in its details are now at least 24 pixels each way, and the search fields of Search Actions, Keyboard Shortcuts and Formula Help can be clicked anywhere in their full height. The status bar keeps its height.
 - Japanese text is written the same way throughout: no space between an English name and the Japanese next to it ("CSVファイル", "Markdownの文書"), and an ASCII colon between a label and its value. English messages use straight quotes. The JSON and YAML structure view says "テキスト" for the text it reads.
 - Keyboard Shortcuts has a search field at the top: type part of a description or a key, such as "paste" or "Ctrl+Shift", to see only the shortcuts that match. Keys show as key caps, and a new Markdown documents group lists the keys of a Markdown sheet's formatted view (a line break, moving a block, ticking a checklist item).
 - The Conditional Formatting panel now lists every rule on the sheet under the one you are editing: its range, what it looks for (such as Greater than 1000), a sample of its colors, which one belongs to the selected range, and a button that clears it. Before, a rule on another range could only be found by selecting exactly that range.

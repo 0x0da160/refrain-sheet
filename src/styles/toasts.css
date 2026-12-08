@@ -52,8 +52,12 @@
   border: none;
   background: none;
   color: inherit;
+  justify-content: center;
   border-radius: var(--radius-sm);
   padding: var(--space-1);
+  /* WCAG 2.5.8: 24px at least; a toast can sit by the toolbar's buttons. */
+  min-width: 24px;
+  min-height: 24px;
   opacity: 0.75;
 }
 

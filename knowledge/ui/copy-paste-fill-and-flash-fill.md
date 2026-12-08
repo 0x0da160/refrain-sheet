@@ -123,7 +123,10 @@ the clipboard.
 The selection's bottom-right corner has a **fill handle**: drag it down or
 right to copy the selected block, tiling its pattern and adjusting relative
 references. **Ctrl+D / Cmd+D** (Fill Down) fills the selection from its top
-row. Each fill is one atomic undo step.
+row. Each fill is one atomic undo step. On a touch screen the corner is a
+round selection grip instead, and the fill handle is armed for one fill
+from the long-press menu's Fill > Fill by Dragging (see
+[mobile-and-touch.md](mobile-and-touch.md)).
 
 **Numeric series (AutoFill).** A purely vertical or purely horizontal fill
 whose seed lane holds **two or more** numbers forming an arithmetic

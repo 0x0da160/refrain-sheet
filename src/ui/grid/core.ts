@@ -193,6 +193,12 @@ export class GridCore {
   rowResizing: { row: number; startY: number; startHeight: number; before: number | undefined } | null = null;
   /** Active fill-handle drag, if any. */
   filling: { source: CellRange; target: { row: number; col: number } } | null = null;
+  /**
+   * The range a touch screen's Fill by Dragging armed: its corner shows the
+   * fill handle instead of the selection grip, for one fill, until the
+   * selection changes (see `SelectionView.placeFillHandle`).
+   */
+  fillArmed: CellRange | null = null;
   /** The range currently outlined as a copy source (see `setCopySource`), or
    * null when nothing is being highlighted. */
   copySource: CellRange | null = null;

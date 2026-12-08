@@ -1226,6 +1226,8 @@
   "grid.autoFitSampled": "大きなシートのため、列 {letter} の幅は表示中の {n} 行に合わせました。ほかの行に合わせるには、スクロールしてからもう一度調整してください。",
   "grid.autoFitSampledMulti": "大きなシートのため、{n} 列の幅は一部の行に合わせました。ほかの行に合わせるには、スクロールしてからもう一度調整してください。",
   "grid.fillTitle": "ドラッグで隣のセルに値や数式をコピー",
+  "grid.fillByDragging": "ドラッグでフィル",
+  "grid.selectionGripTitle": "ドラッグで選択範囲を広げる・狭める",
   "grid.stickyRowTitle": "固定表示中の{n}行目です。見出しではなく、ファイルのデータです。",
   "grid.stickyColTitle": "固定表示中の{letter}列です。見出しではなく、ファイルのデータです。",
   "status.doc.csv": "CSV",

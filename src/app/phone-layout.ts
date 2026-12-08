@@ -22,6 +22,15 @@ export function isPhoneWidth(): boolean {
 }
 
 /**
+ * True where touch is the primary input (`(pointer: coarse)`, as the CSS for
+ * finger-sized handles asks): a phone or tablet, not a laptop that also has
+ * a touch screen.
+ */
+export function isCoarsePointer(): boolean {
+  return typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches;
+}
+
+/**
  * True on a touch screen up to a tablet's width (64em, 1024px at the default
  * font size: an iPad Pro held upright) held upright, the phone included.
  * Side panels dock at the bottom there by default and beside the sheet when

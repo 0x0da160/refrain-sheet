@@ -15,6 +15,7 @@ import { rangeContains, type CellRange } from '../../core/clipboard';
 import { el } from '../dom';
 import type { GridCore } from './core';
 import { placePrintAreaOutline } from './print-area-outline';
+import { showsGrip } from './selection-grip';
 
 export class SelectionView {
   constructor(private readonly core: GridCore) {}
@@ -142,9 +143,12 @@ export class SelectionView {
     cell.append(handle);
   }
 
-  /** Put the fill handle on the bottom-right cell of the current selection. */
+  /**
+   * Put the fill handle on the bottom-right cell of the current selection;
+   * on a touch screen the selection grip instead (`./selection-grip.ts`).
+   */
   private placeFillHandle(tab: Tab, range: CellRange | null): void {
-    for (const old of this.core.canvas.querySelectorAll('.fill-handle')) {
+    for (const old of this.core.canvas.querySelectorAll('.fill-handle, .selection-grip')) {
       old.remove();
     }
     if (!range || tab.doc.rowCount === 0) {
@@ -154,10 +158,15 @@ export class SelectionView {
     if (!cell) {
       return; // the corner is scrolled out of view
     }
-    const handle = el('div', {
-      className: 'fill-handle',
-      attrs: { 'data-fillhandle': 'true', 'aria-hidden': 'true', title: t('grid.fillTitle') },
-    });
+    const handle = showsGrip(this.core, range)
+      ? el('div', {
+          className: 'selection-grip',
+          attrs: { 'data-selgrip': 'true', 'aria-hidden': 'true', title: t('grid.selectionGripTitle') },
+        })
+      : el('div', {
+          className: 'fill-handle',
+          attrs: { 'data-fillhandle': 'true', 'aria-hidden': 'true', title: t('grid.fillTitle') },
+        });
     cell.append(handle);
   }
 

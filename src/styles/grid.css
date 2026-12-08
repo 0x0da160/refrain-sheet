@@ -330,6 +330,23 @@
   touch-action: none;
 }
 
+/* A touch screen's selection grip (`selection-grip.ts`), where a mouse gets
+   the fill handle: round, so it does not read as the square fill handle;
+   dragging it grows or shrinks the selection. */
+.selection-grip {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: max(10px, calc(12px * var(--sheet-zoom, 1)));
+  height: max(10px, calc(12px * var(--sheet-zoom, 1)));
+  box-sizing: border-box;
+  background: var(--canvas-bg);
+  border: 2px solid var(--canvas-selection-border);
+  border-radius: 50%;
+  z-index: 3;
+  touch-action: none;
+}
+
 .vcell.fill-target {
   outline: 1px dashed var(--canvas-selection-border);
   outline-offset: -1px;
@@ -462,7 +479,8 @@
 @media (pointer: coarse) {
   .col-resize-handle::before,
   .fill-handle::before,
-  .move-handle::before {
+  .move-handle::before,
+  .selection-grip::before {
     content: '';
     position: absolute;
     inset: -14px;

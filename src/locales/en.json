@@ -1226,6 +1226,8 @@
   "grid.autoFitSampled": "Column {letter} was fitted to the {n} visible rows because the sheet is large. To include other rows, scroll to them and fit again.",
   "grid.autoFitSampledMulti": "{n} column(s) were fitted to a sample of rows because the sheet is large. To include other rows, scroll to them and fit again.",
   "grid.fillTitle": "Drag to fill values and formulas into adjacent cells",
+  "grid.fillByDragging": "Fill by Dragging",
+  "grid.selectionGripTitle": "Drag to grow or shrink the selection",
   "grid.stickyRowTitle": "Pinned row {n}. This is file data, not a column header.",
   "grid.stickyColTitle": "Pinned column {letter}. This is file data, not a row header.",
   "status.doc.csv": "CSV",

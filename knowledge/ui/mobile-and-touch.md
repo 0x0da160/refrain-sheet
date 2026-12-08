@@ -51,10 +51,22 @@ pointerType is 'mouse'"). Two different start rules apply, by design:
 
 - **Handle-anchored drags start immediately on touch**, exactly like a
   mouse press — no hold required. This covers: the column-resize handle,
-  the fill handle, and the range-move handle. A touch-drag on any of these
-  three behaves like the mouse-drag documented elsewhere (see
+  the fill handle, the range-move handle and the selection grip. A
+  touch-drag on any of the first three behaves like the mouse-drag
+  documented elsewhere (see
   [column-resize-and-autofit.md](column-resize-and-autofit.md) and
   [copy-paste-fill-and-flash-fill.md](copy-paste-fill-and-flash-fill.md)).
+- **The selection's corner is a grip on a touch screen** (a coarse
+  primary pointer, `src/ui/grid/selection-grip.ts`; design system D-56). Where a
+  mouse gets the square fill handle, a finger gets a round grip: dragging
+  it moves that corner and keeps the opposite one, so a range grows or
+  shrinks without the press-and-hold, and no cell changes. Picking a range
+  is needed far more often than filling, so filling moved one long press
+  away: the cell menu's Fill submenu ends with Fill by Dragging, which puts
+  the fill handle on the corner for one fill (`GridCore.fillArmed`). The
+  grip comes back once that fill ends or the selection changes. A handle's
+  finger-sized edge reaches over the cells beside it, so a touch drag's
+  hit test looks past the handles to the cell under the finger.
 - **Plain cell/header drags need a brief press-and-hold first** (400ms in
   the test suite) before they arm a range-selection drag. A quick tap
   before the hold completes never arms a drag — it is left entirely to the

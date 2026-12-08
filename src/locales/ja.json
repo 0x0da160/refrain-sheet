@@ -1429,7 +1429,6 @@
   "dialog.rowHeight.label": "選択した行の高さ（px）",
   "dialog.rowHeight.hint": "{min}〜{max} px で指定します。「自動」で文字に合わせた高さに戻します。",
   "dialog.rowHeight.auto": "自動",
-  "dialog.rowHeight.cancel": "キャンセル",
   "dialog.rowHeight.ok": "高さを設定",
   "notify.sheetLimit": "1つのファイルに保持できるシートは最大 {max} 個です。",
   "notify.cannotDeleteLastSheet": "ファイルには少なくとも1つのシートが必要です。",

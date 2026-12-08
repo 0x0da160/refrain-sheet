@@ -575,19 +575,13 @@ export interface RangeDialogsPort {
 /** Cell formatting pickers. */
 export interface FormatDialogsPort {
   /**
-   * The Text Color dialog: a color picker preselected from `current` (null
-   * when the selection has none, or is mixed). Resolves with the chosen
-   * color, `'clear'` to remove it, or null when cancelled (nothing changes).
+   * Text Color: a color picker preselected from `current` (null when the
+   * selection has none, or is mixed). Resolves with the chosen color,
+   * `'clear'` to remove it, or null when closed (nothing changes).
    */
-  chooseTextColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null>;
-  /** The Background Color dialog — see {@link chooseTextColor}. */
-  chooseBackgroundColor(
-    current: string | null,
-    onApply?: ApplyHandler<ColorDialogResult>,
-  ): Promise<ColorDialogResult | null>;
+  chooseTextColor(current: string | null): Promise<ColorDialogResult | null>;
+  /** Background Color — see {@link chooseTextColor}. */
+  chooseBackgroundColor(current: string | null): Promise<ColorDialogResult | null>;
   /**
    * The Borders dialog: a preset to draw across the selection (outline,
    * inside lines, one edge, all, none) with a color, line style and width
@@ -604,22 +598,16 @@ export interface FormatDialogsPort {
    * The Number Format dialog: kind (number/percent/currency), decimal places,
    * thousands separator, and (for currency) a symbol, preselected from
    * `current` (null when the selection has none, or is mixed). Resolves with
-   * the chosen format, `'clear'` to remove it, or null when cancelled
+   * the chosen format, `'clear'` to remove it, or null when closed
    * (nothing changes).
    */
-  chooseNumberFormat(
-    current: NumberFormat | null,
-    onApply?: ApplyHandler<NumberFormatDialogResult>,
-  ): Promise<NumberFormatDialogResult | null>;
+  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null>;
   /**
    * The Font dialog: a font family and a size, preselected from `current`
    * (the top-left selected cell's). Resolves with the choice, or null when
-   * cancelled (nothing changes).
+   * closed (nothing changes).
    */
-  chooseFont(
-    current: FontDialogResult,
-    onApply?: ApplyHandler<FontDialogResult>,
-  ): Promise<FontDialogResult | null>;
+  chooseFont(current: FontDialogResult): Promise<FontDialogResult | null>;
   /** Format > Markdown > Paragraph Type…: a small list under the button, `current` marked. Null: closed. */
   chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
   /**

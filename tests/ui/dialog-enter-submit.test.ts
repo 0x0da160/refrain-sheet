@@ -44,9 +44,9 @@ describe('Enter submits single-line dialog inputs', () => {
     document.querySelectorAll('.side-panel').forEach((d) => d.remove());
   });
 
-  it('submits the Number Format dialog from the decimals input', async () => {
+  it('submits the Number Format popover from the decimals input', async () => {
     const promise = new Dialogs().chooseNumberFormat(null);
-    const panel = document.querySelector('.side-panel')!;
+    const panel = document.querySelector('.number-format-popover')!;
     const decimals = panel.querySelector<HTMLInputElement>('#format-number-decimals')!;
     decimals.value = '3';
     decimals.dispatchEvent(new Event('input', { bubbles: true }));
@@ -55,12 +55,12 @@ describe('Enter submits single-line dialog inputs', () => {
 
     const result = await promise;
     expect(result).toMatchObject({ action: 'apply', format: { kind: 'number', decimals: 3 } });
-    expect(document.querySelector('.side-panel')).toBeNull();
+    expect(document.querySelector('.number-format-popover')).toBeNull();
   });
 
-  it('submits the Number Format dialog from the currency symbol input', async () => {
+  it('submits the Number Format popover from the currency symbol input', async () => {
     const promise = new Dialogs().chooseNumberFormat(null);
-    const panel = document.querySelector('.side-panel')!;
+    const panel = document.querySelector('.number-format-popover')!;
     const kind = panel.querySelector<HTMLSelectElement>('#format-number-kind')!;
     kind.value = 'currency';
     kind.dispatchEvent(new Event('change', { bubbles: true }));
@@ -106,7 +106,7 @@ describe('Enter submits single-line dialog inputs', () => {
 
   it('does not submit on the Enter that confirms a Japanese candidate in Safari', async () => {
     const promise = new Dialogs().chooseNumberFormat(null);
-    const panel = document.querySelector('.side-panel')!;
+    const panel = document.querySelector('.number-format-popover')!;
     const decimals = panel.querySelector<HTMLInputElement>('#format-number-decimals')!;
     decimals.dispatchEvent(new Event('compositionstart', { bubbles: true }));
     decimals.value = '3';
@@ -117,7 +117,7 @@ describe('Enter submits single-line dialog inputs', () => {
     const confirming = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     Object.defineProperty(confirming, 'keyCode', { value: 229 });
     decimals.dispatchEvent(confirming);
-    expect(document.querySelector('.side-panel')).not.toBeNull();
+    expect(document.querySelector('.number-format-popover')).not.toBeNull();
 
     enter(decimals);
     const result = await promise;

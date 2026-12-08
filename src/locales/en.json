@@ -1429,7 +1429,6 @@
   "dialog.rowHeight.label": "Height of the selected rows (px)",
   "dialog.rowHeight.hint": "From {min} to {max} px. Automatic fits the row to its text again.",
   "dialog.rowHeight.auto": "Automatic",
-  "dialog.rowHeight.cancel": "Cancel",
   "dialog.rowHeight.ok": "Set Height",
   "notify.sheetLimit": "A file can hold at most {max} sheets.",
   "notify.cannotDeleteLastSheet": "A file must keep at least one sheet.",

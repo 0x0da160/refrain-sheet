@@ -53,15 +53,22 @@ describe('dialog layout', () => {
     expect(buttons[2].classList.contains('primary')).toBe(true);
   });
 
-  it('labels fields above their control, as the side panels do', () => {
-    void new Dialogs().promptRowHeight(24);
-    const field = dialog().querySelector('.form-field')!;
+  it('labels fields above their control in a popover too (Row Height)', async () => {
+    const result = new Dialogs().promptRowHeight(24);
+    const popover = document.querySelector<HTMLElement>('.row-height-popover')!;
+    expect(document.querySelector('dialog')).toBeNull();
+    const field = popover.querySelector('.form-field')!;
     const label = field.querySelector('label')!;
     const input = field.querySelector('input')!;
     expect(label.getAttribute('for')).toBe(input.id);
     expect(label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(footer()[0].textContent).toBe(t('dialog.rowHeight.auto'));
-    expect(footer()[0].classList.contains('dialog-button-start')).toBe(true);
+    const buttons = Array.from(popover.querySelectorAll<HTMLButtonElement>('.form-popover-buttons button'));
+    expect(buttons.map((b) => b.textContent)).toEqual([t('dialog.rowHeight.auto'), t('dialog.rowHeight.ok')]);
+    expect(buttons[0].classList.contains('dialog-button-start')).toBe(true);
+    expect(buttons[1].classList.contains('primary')).toBe(true);
+    input.value = '40';
+    buttons[1].click();
+    expect(await result).toBe(40);
   });
 
   it('opens Settings large', () => {

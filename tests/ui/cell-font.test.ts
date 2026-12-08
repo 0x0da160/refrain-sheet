@@ -144,9 +144,8 @@ describe('cell fonts: Format > Font…', () => {
     expect(doc.getStyle(0, 0)).toBeNull();
   });
 
-  it('the panel starts from the current font and applies both lists', async () => {
-    const onApply = vi.fn(() => true);
-    void chooseFont({ fontFamily: 'Arial', fontSize: 12 }, onApply);
+  it('the popover starts from the current font and gives back both lists', async () => {
+    const result = chooseFont({ fontFamily: 'Arial', fontSize: 12 });
     const family = document.querySelector<HTMLSelectElement>('#format-font-family')!;
     const size = document.querySelector<HTMLSelectElement>('#format-font-size')!;
     expect(family.value).toBe('Arial');
@@ -155,10 +154,11 @@ describe('cell fonts: Format > Font…', () => {
     family.dispatchEvent(new Event('change'));
     size.value = '';
     size.dispatchEvent(new Event('change'));
-    [...document.querySelectorAll<HTMLButtonElement>('.side-panel button')]
+    [...document.querySelectorAll<HTMLButtonElement>('.font-popover button')]
       .find((b) => b.textContent === t('dialog.font.apply'))!
       .click();
-    expect(onApply).toHaveBeenCalledWith({ fontFamily: 'Courier New', fontSize: null });
+    expect(await result).toEqual({ fontFamily: 'Courier New', fontSize: null });
+    expect(document.querySelector('.font-popover')).toBeNull();
   });
 
   it('lists a stored font this device does not offer under its own name', () => {

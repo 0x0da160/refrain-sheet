@@ -120,7 +120,7 @@ export function createSurfaces(
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
     openComments: () => commentsPanel.open(),
     openValidationCheck: () => validationCheckPanel.open(),
-    openObjects: () => objectsPanel.open(),
+    openObjects: (settings) => (settings ? objectsPanel.openSettings() : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
     openActionSearch: () => menuBar.openSearch(),
   };

@@ -31,6 +31,7 @@ import { fontSizeSelect } from './font-choices';
 import type { Grid } from './grid';
 import { createIcon } from './icon';
 import { chartSection } from './objects-panel-chart';
+import { isPhonePortrait } from '../app/phone-layout';
 
 /** The optional flags an object carries as `true` or not at all. */
 type Flag = 'hidden' | 'lockPosition' | 'lockEdit' | 'bold' | 'italic';
@@ -61,7 +62,9 @@ function withValue<K extends keyof SheetObject>(
 }
 
 /**
- * Insert > Object List…: the shapes, pictures and charts on the active sheet, top first, each
+ * The objects panel has two roles (design system D-53):
+ *
+ * - **Object List** (Insert > Object List…, a work panel): the shapes, pictures and charts on the active sheet, top first, each
  * with show/hide, the two locks (配置を固定 keeps it where it is; 編集をロック
  * also keeps its content and format as they are) and a step up or down the
  * stacking order; and, for the one selected object, its name, position,
@@ -69,6 +72,11 @@ function withValue<K extends keyof SheetObject>(
  * whether it keeps its shape; a chart: its settings, `objects-panel-chart.ts`). A dockable side panel like the
  * comments list, closed only by its ×. Every change is one undoable step
  * through `Commands.updateObjects`, which refuses what a lock forbids.
+ * - **Settings** (a settings panel): selecting one object opens the panel by
+ *   itself with that object's settings only, titled after its kind ("Chart
+ *   Settings"); selecting another changes them, and selecting none closes it,
+ *   so the panel under it comes back. Closed with ×, it stays closed for that
+ *   object. Not on a phone held upright, where it would cover the sheet.
  */
 export class ObjectsPanel {
   readonly element: HTMLElement;
@@ -76,6 +84,10 @@ export class ObjectsPanel {
   private readonly body: HTMLElement;
   /** Set while a field's change is applied: the redraw waits (see {@link update}). */
   private deferRender = false;
+  /** Whether the panel is the Object List or the selected object's settings. */
+  private mode: 'list' | 'settings' = 'list';
+  /** The object whose settings were closed with ×: they open by themselves again only for another. */
+  private dismissed: string | null = null;
 
   constructor(
     private readonly state: AppState,
@@ -101,28 +113,83 @@ export class ObjectsPanel {
     return !this.element.hidden;
   }
 
+  /** Insert > Object List…: the list of every object, which stays open. */
   open(): void {
+    this.mode = 'list';
+    this.show();
+    this.render();
+  }
+
+  /** The selected object's settings (a double press or Enter on it), even after × closed them. */
+  openSettings(): void {
+    this.dismissed = null;
+    this.mode = 'settings';
+    this.show();
+    this.render();
+  }
+
+  close(): void {
+    if (this.mode === 'settings') {
+      const tab = this.state.activeTab;
+      this.dismissed = tab ? (this.state.objectSelection.selected(tab)[0] ?? null) : null;
+    }
+    this.hide();
+  }
+
+  private show(): void {
     if (!this.isOpen) {
       this.element.hidden = false;
       const { position, size } = currentSidePanelPlacement();
       applySidePanelPosition(this.element, position, size);
     }
-    this.render();
   }
 
-  close(): void {
+  private hide(): void {
     this.element.hidden = true;
     releaseSidePanel(this.element);
   }
 
   /** Re-translate the title (locale change) and redraw. */
   refresh(): void {
-    this.chrome.relabel(t('panel.objects.title'), t('panel.objects.close'));
-    this.element.setAttribute('aria-label', t('panel.objects.title'));
     this.render();
   }
 
+  /** Open, change or close the settings with the object selection; then redraw. */
+  private followSelection(): void {
+    const tab = this.state.activeTab;
+    const selected = tab ? this.state.objectSelection.selected(tab) : [];
+    if (selected.length === 0) {
+      this.dismissed = null;
+      if (this.isOpen && this.mode === 'settings') {
+        this.hide();
+      }
+    } else if (
+      !this.isOpen &&
+      selected.length === 1 &&
+      selected[0] !== this.dismissed &&
+      !isPhonePortrait()
+    ) {
+      this.dismissed = null;
+      this.mode = 'settings';
+      this.show();
+    }
+  }
+
+  private relabel(tab: Tab | null): void {
+    const doc = tab?.doc;
+    const id = tab ? this.state.objectSelection.selected(tab)[0] : undefined;
+    const kind = isWorkbook(doc) ? doc.objects.find((o) => o.id === id)?.kind : undefined;
+    const settings = this.mode === 'settings';
+    const title =
+      settings && kind
+        ? t('panel.objects.settings', { kind: t(`object.kind.${kind}`) })
+        : t('panel.objects.title');
+    this.chrome.relabel(title, t(settings ? 'panel.objects.closeSettings' : 'panel.objects.close'));
+    this.element.setAttribute('aria-label', title);
+  }
+
   render(): void {
+    this.followSelection();
     if (!this.isOpen) {
       return;
     }
@@ -136,6 +203,7 @@ export class ObjectsPanel {
       focused instanceof HTMLElement && this.body.contains(focused) ? focused.dataset.focusKey : undefined;
     clearChildren(this.body);
     const tab = this.state.activeTab;
+    this.relabel(tab);
     if (!tab || !isWorkbook(tab.doc) || tab.doc.activeSheet.kind !== 'grid') {
       this.body.append(el('p', { className: 'dialog-note', text: t('panel.objects.unavailable') }));
       return;
@@ -146,7 +214,9 @@ export class ObjectsPanel {
       return;
     }
     const selected = this.state.objectSelection.selected(tab);
-    this.body.append(formSection(null, [this.list(tab, objects, selected)]));
+    if (this.mode === 'list') {
+      this.body.append(formSection(null, [this.list(tab, objects, selected)]));
+    }
     if (selected.length === 1) {
       const object = objects.find((o) => o.id === selected[0]);
       if (object) {
@@ -158,6 +228,15 @@ export class ObjectsPanel {
       );
     }
     this.body.append(el('p', { className: 'dialog-note', text: t('panel.objects.hint') }));
+    if (this.mode === 'settings') {
+      const list = el('button', {
+        className: 'panel-button objects-show-list',
+        text: t('panel.objects.showList'),
+        attrs: { type: 'button' },
+      });
+      list.addEventListener('click', () => this.open());
+      this.body.append(list);
+    }
     if (focusKey) {
       this.body.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus();
     }

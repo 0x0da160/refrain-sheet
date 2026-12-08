@@ -124,8 +124,8 @@ export class Commands {
     customizeToolbar: () => void;
     /** Open View > Customize Status Bar… (where each status bar item shows). */
     customizeStatusBar: () => void;
-    /** Open the object list (shapes on the sheet, with their properties and locks). */
-    openObjects: () => void;
+    /** Open the object list (shapes on the sheet, with their properties and locks), or with `settings` the selected object's settings. */
+    openObjects: (settings?: boolean) => void;
     /** Put the keyboard in the action search beside the menu bar, its list open (Alt+/). */
     openActionSearch: () => void;
   } | null = null;

@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Find, Replace, and Go to Cell
-description: The Find and Replace side panel, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, and RSF's workbook-wide search scope.
+description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, and RSF's workbook-wide search scope.
 sources:
   - resource: ../../README.md
 status: stable
@@ -14,12 +14,26 @@ generated:
 
 ## Opening Find and Replace
 
-Find and Replace is **one dockable side panel** (the same `.side-panel`
-chrome, docking, and resizing as the comments and Filter/Sort panels — see
+**Ctrl+F / Cmd+F** opens the **small find bar** above the table
+(`src/ui/find-strip.ts`, design system D-53): one row under the formula bar,
+so it narrows nothing and covers no cell. It holds the find field, where
+the find is ("3 of 12"; "No matches"; a short "Check the search text" for
+a query that cannot run, with the reason as its tooltip), Find Previous and
+Find Next, **Replace and Find All**, and Close. Typing goes to the first
+match at or after the selection as soon as there is one; Enter / Shift+Enter
+step on. Escape or × closes it and puts the keyboard back where it was. On a
+phone Replace and Find All shows only its icon.
+
+Replace and Find All widens the bar into the **Find and Replace panel**: one
+dockable side panel (the same `.side-panel` chrome, docking, and resizing as
+the comments and Filter/Sort panels — see
 [view-formatting-and-panels.md](view-formatting-and-panels.md)) holding both
-the find and the replace fields. **Ctrl+F / Cmd+F** opens it with the caret
-in the find field; **Ctrl+H** (**Cmd+Shift+H** on macOS, where Cmd+H hides
-the app) opens it with the caret in the replace field once there is a query.
+the find and the replace fields, the options, the scope and Find All's list.
+The bar and the panel are one find (`FindBar` owns the query, options and
+matches); only one of them is shown, and the panel keeps the bar's text.
+**Ctrl+H** (**Cmd+Shift+H** on macOS, where Cmd+H hides the app) opens the
+panel with the caret in the replace field once there is a query; Ctrl+F
+while the panel is open goes to its find field.
 The older Ctrl+Shift+F / Ctrl+Shift+H still work. These keys are always the
 app's, wherever focus is, and take precedence over the browser's own find
 and history keys: the grid is virtualized, so the browser's find cannot see
@@ -32,8 +46,8 @@ the panel.
 - **Find Next / Find Previous** (buttons, **F3 / Shift+F3** from anywhere,
   or Enter / Shift+Enter in the find field) move the selection to the
   next/previous matching cell (or, in a text worksheet, occurrence) with
-  wrap-around, starting from the current selection. F3 opens the panel if it
-  is closed.
+  wrap-around, starting from the current selection. F3 opens the small
+  find bar if neither it nor the panel is open.
 - **Find All** lists every matching cell under the buttons: its reference,
   its worksheet in workbook scope, and its text. Clicking a row (or Enter /
   Space on it) selects and reveals that cell; the current match is marked

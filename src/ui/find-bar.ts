@@ -4,7 +4,6 @@ import { Search } from 'lucide';
 import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
-import { cellLabel } from '../core/formula';
 import {
   compileQuery,
   MAX_PATTERN_LENGTH,
@@ -27,29 +26,28 @@ import {
 } from './dialogs/side-panel';
 import { clearChildren, el, focusWithoutKeyboard } from './dom';
 import { isComposingKey } from './ime';
-
-import { markedText } from './find-marks';
 import type { Grid } from './grid';
 import {
-  lineIndexOf,
-  lineStarts,
   paintFindHighlights,
   sameMatch,
-  snippetAround,
   sourceAnchor,
   type FoundMatch,
   type SourceFindView,
 } from './find-occurrences';
+import { findResultRows } from './find-results';
+import { FindStrip, findStripStatus } from './find-strip';
 
 export type { SourceFindView } from './find-occurrences';
 
 /** The most rows the "Find All" list renders; the count line still reports every match. */
 const FIND_ALL_LIST_LIMIT = 1000;
 
-/** Most characters shown per row of the "Find All" list; a longer line shows a window around the match. */
-const RESULT_TEXT_LIMIT = 120;
-
 /**
+ * Find: the small bar above the table that Ctrl+F opens (`FindStrip`,
+ * design system D-53), and the Find & Replace panel it widens into. The bar
+ * and the panel share one query, its options and its matches; one of them
+ * is shown at a time.
+ *
  * Find & Replace panel: one dockable side panel (the same `.side-panel`
  * chrome and docking as the comments and Filter/Sort panels) that holds both
  * the find and the replace fields. Normal and regex search with match counts
@@ -93,6 +91,8 @@ const RESULT_TEXT_LIMIT = 120;
  */
 export class FindBar {
   readonly element: HTMLElement;
+  /** The small find bar above the table; the shell puts it there. */
+  readonly strip: FindStrip;
   private readonly chrome: SidePanelChrome;
   private readonly findInput: HTMLInputElement;
   private readonly replaceInput: HTMLInputElement;
@@ -202,6 +202,15 @@ export class FindBar {
     this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
     this.element.setAttribute('aria-labelledby', this.chrome.titleId);
     this.element.hidden = true;
+    this.strip = new FindStrip({
+      input: (text) => {
+        this.findInput.value = text;
+        this.scheduleRecompute(true);
+      },
+      next: (direction) => this.next(direction),
+      expand: () => this.open(true),
+      close: () => this.close(true),
+    });
     this.relabel();
 
     const requestRecompute = () => this.scheduleRecompute();
@@ -234,7 +243,8 @@ export class FindBar {
    * field once there is something to find; both fields are always shown.
    */
   open(replaceMode: boolean): void {
-    const wasOpen = this.isOpen;
+    const wasOpen = !this.element.hidden;
+    this.strip.hide();
     this.element.hidden = false;
     if (!wasOpen) {
       // Applied on open rather than at construction (the panel starts hidden),
@@ -249,19 +259,34 @@ export class FindBar {
     this.scheduleRecompute();
   }
 
-  close(): void {
+  /** Ctrl+F: the small bar, or the panel's find field while the panel is open. */
+  find(): void {
+    if (!this.element.hidden) {
+      this.open(false);
+      return;
+    }
+    this.strip.open(this.findInput.value);
+    this.activeSourceForFind();
+    this.scheduleRecompute();
+  }
+
+  /** Close the bar or the panel; `restoreFocus` (Esc or the bar's ×) puts the keyboard back. */
+  close(restoreFocus = false): void {
     if (!this.isOpen) {
       return;
     }
-    this.element.hidden = true;
-    releaseSidePanel(this.element);
+    this.strip.hide(restoreFocus);
+    if (!this.element.hidden) {
+      this.element.hidden = true;
+      releaseSidePanel(this.element);
+    }
     for (const view of this.sourceViews) view.releaseTextForFind?.();
     this.paintHighlights();
     this.state.emit('view');
   }
 
   get isOpen(): boolean {
-    return !this.element.hidden;
+    return !this.element.hidden || this.strip.isOpen;
   }
 
   /** Re-translate labels (locale change) and recompute counts (document change). */
@@ -274,6 +299,7 @@ export class FindBar {
   }
 
   private relabel(): void {
+    this.strip.relabel();
     this.chrome.relabel(t('find.panelTitle'), t('find.close'));
     for (const { node, key } of this.labels) {
       node.textContent = t(key);
@@ -314,9 +340,15 @@ export class FindBar {
     });
   }
 
-  private scheduleRecompute(): void {
+  /** `jump` (typing in the bar): go to the first match from the selection once there is one. */
+  private scheduleRecompute(jump = false): void {
     window.clearTimeout(this.debounceTimer);
-    this.debounceTimer = window.setTimeout(() => this.recompute(), 120);
+    this.debounceTimer = window.setTimeout(() => {
+      this.recompute();
+      if (jump && this.current < 0 && this.matches.length > 0) {
+        this.next(1);
+      }
+    }, 120);
   }
 
   private clearResult(): void {
@@ -479,57 +511,15 @@ export class FindBar {
     if (!show) {
       return;
     }
-    const workbook = this.scope === 'workbook';
-    const query = this.compile();
-    // Line starts are computed once per source text, not once per row.
-    const starts = new Map<string, number[]>();
-    const shown = this.matches.slice(0, FIND_ALL_LIST_LIMIT);
-    shown.forEach((match, index) => {
-      const value = this.valueOf(match);
-      // An occurrence shows only itself; a grid cell shows its first match's line, with all its matches marked.
-      const ranges = match.range ? [match.range] : matchesInValue(value, query);
-      const [anchor = { start: 0, end: 0 }] = ranges;
-      let ref = cellLabel(match.row, match.col);
-      if (match.range) {
-        const key = `${match.sheetId}|${match.row}|${match.col}`;
-        const sheetStarts = starts.get(key) ?? lineStarts(value);
-        starts.set(key, sheetStarts);
-        const line = lineIndexOf(sheetStarts, match.range.start);
-        ref = `${line + 1}:${match.range.start - sheetStarts[line] + 1}`;
-      }
-      const snippet = snippetAround(value, anchor, ranges, RESULT_TEXT_LIMIT);
-      const header: Node[] = [el('span', { className: 'find-result-ref', text: ref })];
-      if (workbook && match.sheetName !== '') {
-        header.push(el('span', { className: 'find-result-sheet', text: match.sheetName }));
-      }
-      const item = el(
-        'li',
-        {
-          className: 'find-result',
-          attrs: {
-            role: 'button',
-            tabindex: '0',
-            'aria-label':
-              workbook && match.sheetName !== ''
-                ? t('find.resultJumpSheet', { cell: ref, sheet: match.sheetName })
-                : t('find.resultJump', { cell: ref }),
-          },
-        },
-        [
-          el('div', { className: 'find-result-header' }, header),
-          el('div', { className: 'find-result-text' }, markedText(snippet.text, snippet.marks)),
-        ],
-      );
-      const activate = () => this.goTo(index);
-      item.addEventListener('click', activate);
-      item.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          activate();
-        }
-      });
-      this.resultsEl.append(item);
-    });
+    this.resultsEl.append(
+      ...findResultRows({
+        matches: this.matches.slice(0, FIND_ALL_LIST_LIMIT),
+        workbook: this.scope === 'workbook',
+        query: this.compile(),
+        valueOf: (match) => this.valueOf(match),
+        goTo: (index) => this.goTo(index),
+      }),
+    );
     if (this.matches.length > FIND_ALL_LIST_LIMIT) {
       this.resultsNoteEl.textContent = t('find.resultsTruncated', {
         shown: FIND_ALL_LIST_LIMIT,
@@ -565,6 +555,9 @@ export class FindBar {
       current: this.current,
       activeSheetId: tab && isWorkbook(tab.doc) ? tab.doc.activeSheetId : '',
     });
+    this.strip.show(
+      findStripStatus(query, this.matches.length, this.current, this.errorEl.textContent ?? ''),
+    );
   }
 
   /**
@@ -626,7 +619,7 @@ export class FindBar {
    */
   next(direction: 1 | -1, notice = ''): void {
     if (!this.isOpen) {
-      this.open(false);
+      this.find();
       return;
     }
     const tab = this.state.activeTab;

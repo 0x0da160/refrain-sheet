@@ -25,7 +25,7 @@ export function mountLayout(
     s.textSheetView.element,
   ]);
   // Everything between the two tab strips (formula bar, welcome
-  // screen, the protection banner, the sheet itself) lives in `#app-content`: a top/bottom-docked
+  // screen, the protection banner, the small find bar, the sheet itself) lives in `#app-content`: a top/bottom-docked
   // side panel reserves space by padding this element rather than
   // `#app-body`, so it insets below the book tab strip and above the
   // worksheet tab strip instead of covering either of them (see
@@ -35,6 +35,7 @@ export function mountLayout(
     s.formulaBar.element,
     s.welcome.element,
     s.protectionBanner.element,
+    s.findBar.strip.element,
     mainRow,
   ]);
   const appBody = el('div', { className: 'app-body', attrs: { id: 'app-body' } }, [

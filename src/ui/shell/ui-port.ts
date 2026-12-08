@@ -85,7 +85,7 @@ export function createUiPort({
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
     showMessage: (title, message) => dialogs.showMessage(title, message),
     notify: (text, kind) => toasts.notify(text, kind),
-    openFindBar: (replaceMode) => findBar().open(replaceMode),
+    openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),
     findNext: (direction) => findBar().next(direction),
     confirmReplaceAllWorkbook: (input) => dialogs.confirmReplaceAllWorkbook(input),
     confirmRangeMoveOverwrite: (input) => dialogs.confirmRangeMoveOverwrite(input),

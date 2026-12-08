@@ -460,7 +460,17 @@ export const STATES = [
   dialog('customize-status-bar', 'Customize status bar', 'view.customizeStatusBar'),
   dialog('save-options', 'Save options', 'file.saveOptions', 'csv'),
   dialog('print', 'Print', 'file.print'),
-  dialog('find', 'Find', 'search.find'),
+  {
+    id: 'find',
+    group: 'dialogs',
+    title: 'Find (the small bar above the table, one of several matches)',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('search.find');
+      await app.type('Fruit');
+      await app.page.waitForTimeout(300);
+    },
+  },
   dialog('replace', 'Find and replace', 'search.replace'),
   dialog('go-to-cell', 'Go to cell', 'search.goToCell'),
   dialog('filter', 'Filter', 'sheet.filter', 'csv'),

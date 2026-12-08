@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- The Conditional Formatting panel now lists every rule on the sheet under the one you are editing: its range, what it looks for (such as Greater than 1000), a sample of its colors, which one belongs to the selected range, and a button that clears it. Before, a rule on another range could only be found by selecting exactly that range.
 - Number Format now shows a preview of the selected cell's number in the format you are choosing, such as $1,234.57, and updates it as you change the kind, decimal places, thousands separator or symbol. When the cell holds no number, it shows an example.
 - Pointing to a cell now says what its marks mean: a formula cell's tooltip reads "Formula: =C2*D2" instead of the bare formula, a comment's reads "Comment: …", and a changed CSV cell's reads "Before the change: …" instead of the bare old value. Formula and Function Help has a new second section, Formula cells in the sheet, on the green text, the corner marks and how an error looks.
 - Function suggestions now list the functions people use most first, so typing =SU offers SUM and SUMIF before SUBSTITUTE, and the name typed in full always comes first. While you type a function's arguments, a small box under the cell or the formula bar shows the function's form with the argument you are typing in bold, such as col_index in VLOOKUP(lookup, table, col_index, [range_lookup]), and what the function does.

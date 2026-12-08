@@ -612,3 +612,55 @@ table.diag-table th {
   color: var(--fg-muted);
   font-size: var(--text-caption);
 }
+
+/* Conditional Formatting: every rule on the sheet, under the one being
+   edited (src/ui/dialogs/conditional-format-rules.ts). */
+.cf-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+.cf-rule.current {
+  border-color: var(--accent);
+}
+
+.cf-rule-swatch {
+  flex: none;
+  width: 32px;
+  height: 20px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  line-height: 18px;
+  text-align: center;
+}
+
+.cf-rule-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cf-rule-range {
+  font-weight: var(--weight-bold);
+}
+
+.cf-rule-current {
+  color: var(--accent-text);
+  font-size: var(--text-caption);
+}

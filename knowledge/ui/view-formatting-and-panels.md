@@ -126,6 +126,16 @@ presentational — never changes a value, formula result, or sort/filter
 behavior. When a conditional rule and manual Cell Formatting both apply to
 one cell, the conditional rule's color wins.
 
+Under the rule being edited, the panel lists **every rule on the sheet**
+(`src/ui/dialogs/conditional-format-rules.ts`), oldest first: its range in
+bold, what it looks for in words ("Greater than 1000", "Duplicate values",
+"Color scale"), a swatch of what it paints, "This range" on the selected
+range's rule, and a button that clears it. The list follows the sheet while
+the panel is open (it redraws on each document change, through
+`ConditionalFormatRuleList.onChange`) and stops listening when the panel
+closes; a rule is cleared only while the panel's sheet is still the one
+shown, since clearing acts on the active sheet.
+
 ## Cell Formatting
 
 The **Format** menu's Bold/Italic/Underline/Text Color/Background

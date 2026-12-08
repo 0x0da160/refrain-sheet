@@ -28,6 +28,7 @@ import {
 } from '../../core/workbook/cell-style';
 import type {
   CellValueOperator,
+  CellValueRule,
   ConditionalFormatRule,
   ConditionalFormatStyle,
 } from '../../core/workbook/conditional-format';
@@ -47,6 +48,7 @@ import { atStart, dialogButton, popoverButton, submitOnEnter } from './shared';
 import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
 import { formatCellNumber } from '../../core/workbook/cell-number-format';
+import { ruleListSection } from './conditional-format-rules';
 
 const DEFAULT_COLOR = '#000000';
 
@@ -466,13 +468,15 @@ export class FormatDialogs {
    * scale) and its parameters. Mirrors `SheetOpsDialogs.chooseDataValidation`'s
    * live-validation pattern: the Apply button stays disabled, with an inline
    * explanation, until the current fields describe a usable rule. Resolves
-   * with the chosen action, or null when cancelled (nothing changes).
+   * with the chosen action, or null when cancelled (nothing changes). Below
+   * the form, `input.rules` (when given) lists every rule on the sheet.
    */
   chooseConditionalFormat(
     input: ConditionalFormatDialogInput,
     onApply?: ApplyHandler<ConditionalFormatDialogResult>,
   ): Promise<ConditionalFormatDialogResult | null> {
-    return openSidePanel<ConditionalFormatDialogResult | null>(
+    let disposeRules = (): void => {};
+    const closed = openSidePanel<ConditionalFormatDialogResult | null>(
       {
         title: t('dialog.conditionalFormat.title'),
         icon: Sparkles,
@@ -493,27 +497,8 @@ export class FormatDialogs {
         );
 
         // ----- Cell value section -----
-        const existingCellValue = input.existing?.kind === 'cellValue' ? input.existing : null;
-        const operatorSelect = cellValueOperatorSelect(existingCellValue?.operator ?? 'greaterThan');
-        const value1Input = el('input', {
-          attrs: { type: 'text', id: 'cf-value1' },
-        }) as HTMLInputElement;
-        value1Input.value = existingCellValue?.value1 ?? '';
-        const value2Input = el('input', {
-          attrs: { type: 'text', id: 'cf-value2' },
-        }) as HTMLInputElement;
-        value2Input.value = existingCellValue?.value2 ?? '';
-        const value2Row = formField(t('dialog.conditionalFormat.value2'), value2Input);
-        const cellValueStyle = styleFields(
-          'cf-cellvalue',
-          existingCellValue?.style ?? { backgroundColor: CF_DEFAULT_BACKGROUND, textColor: CF_DEFAULT_TEXT },
-          refresh,
-        );
-        const cellValueSection = formSection(null, [
-          formField(t('dialog.conditionalFormat.operator'), operatorSelect),
-          formGrid([formField(t('dialog.conditionalFormat.value1'), value1Input), value2Row]),
-          cellValueStyle.row,
-        ]);
+        const { operatorSelect, value1Input, value2Input, value2Row, cellValueStyle, cellValueSection } =
+          cellValueFields(input.existing?.kind === 'cellValue' ? input.existing : null, refresh);
         body.append(cellValueSection);
 
         // ----- Duplicate values section -----
@@ -600,12 +585,41 @@ export class FormatDialogs {
           dialogButton(t('dialog.conditionalFormat.clear'), false, false, () => apply({ action: 'clear' })),
           applyBtn,
         );
+
+        // Every rule on the sheet, below the one being edited.
+        if (input.rules) {
+          const list = ruleListSection(input.rules);
+          disposeRules = list.dispose;
+          body.append(list.section);
+        }
       },
     );
+    return closed.finally(() => disposeRules());
   }
 }
 
 /** The cell-value rule's operator picker, preselecting `selected`. */
+/** The Cell value rule's fields: the condition, its one or two values, and the colors. */
+function cellValueFields(existing: CellValueRule | null, onChange: () => void) {
+  const operatorSelect = cellValueOperatorSelect(existing?.operator ?? 'greaterThan');
+  const value1Input = el('input', { attrs: { type: 'text', id: 'cf-value1' } }) as HTMLInputElement;
+  value1Input.value = existing?.value1 ?? '';
+  const value2Input = el('input', { attrs: { type: 'text', id: 'cf-value2' } }) as HTMLInputElement;
+  value2Input.value = existing?.value2 ?? '';
+  const value2Row = formField(t('dialog.conditionalFormat.value2'), value2Input);
+  const cellValueStyle = styleFields(
+    'cf-cellvalue',
+    existing?.style ?? { backgroundColor: CF_DEFAULT_BACKGROUND, textColor: CF_DEFAULT_TEXT },
+    onChange,
+  );
+  const cellValueSection = formSection(null, [
+    formField(t('dialog.conditionalFormat.operator'), operatorSelect),
+    formGrid([formField(t('dialog.conditionalFormat.value1'), value1Input), value2Row]),
+    cellValueStyle.row,
+  ]);
+  return { operatorSelect, value1Input, value2Input, value2Row, cellValueStyle, cellValueSection };
+}
+
 function cellValueOperatorSelect(selected: CellValueOperator): HTMLSelectElement {
   const select = el('select', { attrs: { id: 'cf-operator' } }) as HTMLSelectElement;
   for (const op of CF_OPERATORS) {

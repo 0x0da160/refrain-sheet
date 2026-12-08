@@ -49,6 +49,7 @@ import { runsForText } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH } from './grid/geometry';
 import { openPrintPanel } from './dialogs/print-dialog';
+import { PREVIEW_MAX_CELLS, renderPrintPreview } from './print-preview';
 import { renderMarkdownDocument } from './markdown-render';
 import { paintFont } from './font-choices';
 import { richTextNodes } from './rich-text-render';
@@ -94,26 +95,25 @@ type PrintPart = GridPart | TextPart;
 export type PrintRefusal = 'empty' | 'tooLarge';
 
 /**
- * Print `tab` with `settings`. Returns why nothing printed, or null once
- * the browser's print has been opened.
+ * Lay `tab` out for printing with `settings`: the print layer, one section
+ * per sheet, or why nothing would print. `maxCells` bounds the work (the
+ * print panel's preview asks for less than a print may hold).
  */
-export function printTab(
+export function buildPrintRoot(
   state: AppState,
   tab: Tab,
   settings: PrintSettings,
-  win: Window = window,
-  area: PrintArea | null = printAreaOf(tab),
-): PrintRefusal | null {
+  area: PrintArea | null,
+  maxCells = MAX_PRINT_CELLS,
+): HTMLElement | PrintRefusal {
   const parts = collectParts(state, tab, settings, area);
   const cells = parts.reduce((n, p) => n + (p.kind === 'grid' ? p.rows.length * p.cols.length : 0), 0);
   if (parts.length === 0) {
     return 'empty';
   }
-  if (cells > MAX_PRINT_CELLS) {
+  if (cells > maxCells) {
     return 'tooLarge';
   }
-  const doc = win.document;
-  doc.querySelector('.print-root')?.remove();
   const root = el('div', { className: 'print-root', attrs: { 'aria-hidden': 'true' } });
   root.classList.toggle('print-gridlines', settings.gridlines);
   const showTitles = parts.length > 1;
@@ -131,6 +131,27 @@ export function printTab(
     }
     root.append(section);
   }
+  return root;
+}
+
+/**
+ * Print `tab` with `settings`. Returns why nothing printed, or null once
+ * the browser's print has been opened.
+ */
+export function printTab(
+  state: AppState,
+  tab: Tab,
+  settings: PrintSettings,
+  win: Window = window,
+  area: PrintArea | null = printAreaOf(tab),
+): PrintRefusal | null {
+  const root = buildPrintRoot(state, tab, settings, area);
+  if (typeof root === 'string') {
+    return root;
+  }
+  const doc = win.document;
+  // Only the print layer itself: the print panel's preview pages are print layers too.
+  doc.querySelector('body > .print-root')?.remove();
   doc.body.append(root);
   const restorePage = setPageStyle(doc, settings);
   let done = false;
@@ -483,19 +504,24 @@ export function openPrint(state: AppState, notify: (text: string) => void): void
       canPrintArea: opened ? canHoldPrintArea(opened) : false,
       area: start ? printAreaToText(start) : '',
       keepsArea: opened ? keepsPrintArea(opened) : false,
+      preview: (chosen, areaText, host) => {
+        const tab = state.activeTab;
+        const root = tab
+          ? buildPrintRoot(state, tab, chosen, areaFor(tab, chosen, areaText), PREVIEW_MAX_CELLS)
+          : 'empty';
+        renderPrintPreview(root, chosen, host);
+      },
     },
     (chosen, areaText) => {
       setPrintSettings(chosen);
       const tab = state.activeTab;
-      let area = tab ? printAreaOf(tab) : null;
       if (tab && chosen.scope === 'area') {
-        area = parsePrintArea(areaText);
-        if (area && keepsPrintArea(tab)) {
-          setPrintArea(state, tab, area);
+        const typed = parsePrintArea(areaText);
+        if (typed && keepsPrintArea(tab)) {
+          setPrintArea(state, tab, typed);
         }
-        area = area && clipPrintArea(area, tab.doc.rowCount, tab.doc.columnCount);
       }
-      const refusal = tab ? printTab(state, tab, chosen, window, area) : 'empty';
+      const refusal = tab ? printTab(state, tab, chosen, window, areaFor(tab, chosen, areaText)) : 'empty';
       if (refusal) {
         notify(
           refusal === 'empty'
@@ -505,6 +531,15 @@ export function openPrint(state: AppState, notify: (text: string) => void): void
       }
     },
   );
+}
+
+/** The print area a print uses: the one typed in the panel for "Print area", else the sheet's own. */
+function areaFor(tab: Tab, chosen: PrintSettings, areaText: string): PrintArea | null {
+  if (chosen.scope !== 'area') {
+    return printAreaOf(tab);
+  }
+  const area = parsePrintArea(areaText);
+  return area && clipPrintArea(area, tab.doc.rowCount, tab.doc.columnCount);
 }
 
 /** Whether printing a typed print area may also set it: not on a protected file or a locked sheet. */

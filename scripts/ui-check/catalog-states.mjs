@@ -480,7 +480,21 @@ export const STATES = [
   },
   dialog('customize-status-bar', 'Customize status bar', 'view.customizeStatusBar'),
   dialog('save-options', 'Save options', 'file.saveOptions', 'csv'),
-  dialog('print', 'Print', 'file.print'),
+  dialog('print', 'Print, with the preview of its pages', 'file.print'),
+  {
+    id: 'print-csv',
+    group: 'dialogs',
+    title: 'Print a CSV file of several pages (preview at 200%)',
+    doc: 'csv',
+    act: async (app) => {
+      await app.command('file.print');
+      // Shrink to Fit off, then 200%: the sheet runs over several pages.
+      const panel = app.page.locator('.side-panel:visible');
+      await panel.locator('.form-check input').first().uncheck();
+      await panel.locator('input[type="number"]').first().fill('200');
+      await app.page.waitForTimeout(400);
+    },
+  },
   {
     id: 'find',
     group: 'dialogs',

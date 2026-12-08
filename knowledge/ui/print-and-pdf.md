@@ -16,7 +16,7 @@ status: stable
 
 **File > Print…** opens a dockable panel (the same chrome as the other
 side panels, see [view-formatting-and-panels.md](view-formatting-and-panels.md))
-with the page settings. **Print** hands the page to the browser's own print
+with a preview of the pages and the page settings. **Print** hands the page to the browser's own print
 dialog; a PDF comes from choosing "Save as PDF" as the printer there. No
 print or PDF library is bundled, and nothing leaves the device. The panel
 stays open after printing, so another range or paper needs no reopening.
@@ -87,6 +87,23 @@ remembered in this browser (`localStorage`), never in the file. Paper and
 orientation reach the page through an `@page` rule in a constructed
 stylesheet, because the offline build's CSP refuses `<style>` elements;
 where a browser cannot adopt one, its print dialog still offers them.
+
+## Preview
+
+The top of the panel shows how many pages the print takes and a small
+picture of each of the first six (`src/ui/print-preview.ts`), redrawn
+200 ms after any setting changes. It lays out the same print layer the
+browser prints (`buildPrintRoot`) off screen at the page's printable width,
+measures each row, and splits the rows into pages with `paginate`
+(`src/core/print-layout.ts`) the way the browser's print does: every sheet
+and every run of rows after a "rows per page" break starts a page, no row
+is split, and a table's header rows repeat on each page it spans. A page's
+picture is that page's rows on a sheet of paper scaled to 96 px wide. The
+print layer's look (`src/styles/print.css`) applies to these pictures too,
+outside `@media print`; the layer itself still shows only while printing.
+The count is an estimate, and the panel says so: the browser decides the
+final pages (its fonts, any header and footer). Above 20,000 cells the
+preview is not drawn and a note points to the browser's print dialog.
 
 ## Limits
 

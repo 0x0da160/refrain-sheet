@@ -5,9 +5,10 @@
 // measurements (./tasks.mjs) to perform each task while counting the steps.
 //
 // With a `record` callback every action a person would take is reported as
-// { kind, target, … , ms, opened }: kind is click, key, type, select or choose;
-// ms is the time from the action to the second frame after it; opened lists
-// the menus, panels, dialogs and popovers that appeared. Moves the driver
+// { kind, target, … , ms, opened, panel }: kind is click, key, type, select or
+// choose; ms is the time from the action to the second frame after it; opened
+// lists the menus, panels, dialogs and popovers that appeared; panel is whether
+// a side panel is open afterwards. Moves the driver
 // makes only to find its way (searching the menus for a command) and work
 // done inside app.quietly() are not reported.
 
@@ -88,6 +89,14 @@ function newSurfaces() {
   return opened;
 }
 
+/** Runs in the page: whether a side panel is open beside or over the table. */
+function panelOpen() {
+  return [...document.querySelectorAll('.side-panel')].some((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width >= 2 && rect.height >= 2 && getComputedStyle(el).visibility !== 'hidden';
+  });
+}
+
 /**
  * The driver for one page. `size` names the screen size (the phone keeps
  * its menus behind a button); `record`, when given, receives each action.
@@ -112,7 +121,7 @@ export function createDriver(page, size, { record } = {}) {
     await settle(page, 0);
     const ms = Math.round(performance.now() - started);
     if (wait) await page.waitForTimeout(wait);
-    record({ ...meta, ms, opened: await page.evaluate(newSurfaces) });
+    record({ ...meta, ms, opened: await page.evaluate(newSurfaces), panel: await page.evaluate(panelOpen) });
   }
 
   async function silently(run) {

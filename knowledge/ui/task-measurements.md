@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Task measurements
-description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps and the menus and panels opened on the way, the keystroke-level model behind the time estimate, and the values before the overhaul (2026-12). Time-sensitive — measure again before relying on the numbers.
+description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3 (2026-12). Time-sensitive — measure again before relying on the numbers.
 sources:
   - resource: ../../scripts/ui-check/tasks.mjs
   - resource: ../../scripts/ui-check/tasks-list.mjs
@@ -12,7 +12,7 @@ status: stable
 stale_after: 2027-06-07T00:00:00Z
 generated:
   by: claude-code
-  at: 2026-12-07T04:00:00Z
+  at: 2026-12-08T03:30:00Z
 ---
 
 # Task measurements
@@ -46,7 +46,7 @@ from the screen or from the saved file. A fast wrong path never counts.
 | `conditional-format`     | Format > Conditional formatting, "greater than 999", apply      | exactly the cells of 1,000 or more coloured |
 | `chart-with-title`       | Insert > Chart, then type a title in the panel                  | the chart shows the title                   |
 | `markdown-heading-table` | File > New > Markdown, Markdown mode, type a heading and table  | the visual page shows both                  |
-| `print-one-page`         | File > Print, then Print                                        | the browser was asked to print              |
+| `print-one-page`         | File > Print, then Print                                        | the preview says 1 page; print was asked    |
 | `phone-edit-save`        | `open-edit-save` at 390×844 with touch, menus behind the button | as `open-edit-save`                         |
 
 When the UI changes, the task's `run` in `scripts/ui-check/tasks-list.mjs` is
@@ -68,6 +68,12 @@ not show. That is how a phase's effect shows up in the numbers.
   typed. On the phone, taps count as pointing and no hand moves. The model
   describes a practised person who makes no mistakes, so it is a floor: use it
   to compare two runs, not as a promise to users.
+- **Panel open**: the part of the estimate spent with a side panel open
+  beside or over the table, which narrows it or covers it: the time of each
+  action that starts with a panel open, the steps taken then, and whether a
+  panel is still open when the task ends ("left open"; the table stays
+  narrowed until the person closes it). Popovers, menus, dialogs and the
+  small find bar do not count. Phase 3's measure.
 - **Response**: for each click or key, the time from the input to the second
   frame after it. It includes Playwright's own overhead, so about 40 ms is
   the floor. Typed strings are left out, since the automation types them as a
@@ -157,3 +163,60 @@ What changed, and what did not:
   clicks) are unchanged, so those tasks are too. Search Actions (Alt+/) reaches
   any of them by name, but typing a name is more steps in this model.
 - Every step still answers within the plan's 200 ms; the slowest is 128 ms.
+
+## Values after Phase 3
+
+Measured on 2026-12-08 under the same conditions, with all of Phase 3 in the
+build: one panel frame (3-1), popovers for colours, borders, number format,
+font and row height (3-2), object settings that open by themselves and the
+shape bar (3-3), the small find bar (3-4), Settings by category (3-5), the
+print preview (3-6) and the header menus (3-7). The Phase 2 build (`main`
+2b42b98) was measured again in the same run for the new panel column. Phase
+3's goal was less time with a panel open across the twelve tasks.
+
+| Task                     | Steps | Surfaces | Estimate (s) | Panel open (s), Phase 2 → 3 | Left open | Slowest step (ms) |
+| ------------------------ | ----: | -------: | -----------: | --------------------------- | --------- | ----------------: |
+| `open-edit-save`         |     9 |        1 |         17.9 | 0 → 0                       | no        |               106 |
+| `sort-descending`        |     4 |        2 |         10.6 | 0 → 0                       | no        |                74 |
+| `filter-by-value`        |     6 |        2 |         15.9 | 0 → 0                       | no        |               106 |
+| `sum-row`                |    13 |        0 |          7.8 | 0 → 0                       | no        |                57 |
+| `long-formula`           |    39 |        0 |         17.8 | 0 → 0                       | no        |                62 |
+| `color-and-borders`      |     6 |        2 |         16.2 | 0 → 0                       | no        |                76 |
+| `thousands-separator`    |     5 |        2 |         13.5 | 0 → 0                       | no        |               108 |
+| `conditional-format`     |     9 |        2 |         19.2 | 8.3 → 8.3                   | yes       |                75 |
+| `chart-with-title`       |    11 |        2 |         17.0 | 6.1 → 6.1                   | yes       |               107 |
+| `markdown-heading-table` |    31 |        4 |         34.6 | 0 → 0                       | no        |               110 |
+| `print-one-page`         |     3 |        2 |          8.0 | 2.7 → 2.7                   | yes       |               105 |
+| `phone-edit-save`        |    10 |        1 |         19.7 | 0 → 0                       | no        |               104 |
+
+What changed, and what did not:
+
+- No task changed in steps, surfaces or estimate, and the time with a panel
+  open did not fall: 17.1 s in all, in the same three tasks, before and after.
+  The twelve tasks do not take the ways Phase 3 changed. Their fill colour and
+  borders come from the toolbar, which already opened popovers. The three
+  panels they open stay panels under D-53: Conditional Formatting and the
+  chart's settings are adjusted while looking at the result, and Print is a
+  work panel that stays open to print again.
+- Inserting a chart now opens the chart's own settings panel instead of the
+  Objects panel, in the same number of steps.
+- Whether a print fits on one page can now be read in the app: the Print
+  panel's preview says 1 page before Print is pressed, and the task's check
+  reads it back. Before Phase 3 the check could only confirm that printing
+  was asked for.
+- The ways Phase 3 did change were measured once more on both builds, with
+  the same driver and model but outside `npm run ui:tasks`, on the same
+  spreadsheet:
+
+| Way                                                       | Panel open (s), Phase 2 → 3 | Left open, Phase 2 → 3 | Surfaces |
+| --------------------------------------------------------- | --------------------------- | ---------------------- | -------- |
+| Format > Text Color… on E2:E7, pick a colour              | 2.7 → 0                     | yes → no               | 3 → 3    |
+| Format > Borders… on A1:E7, All Borders                   | 2.7 → 0                     | yes → no               | 3 → 3    |
+| Find… from the Edit menu, type Fruit, Enter twice, Escape | 6.7 → 0                     | no → no                | 3 → 2    |
+
+The menu's colours and borders open the same popover as the toolbar and
+leave the table as wide as it was; before, each opened a panel that stayed
+open. Finding opens the bar above the table instead of the Find and Replace
+panel, where 8 of the 11 steps were taken with the table narrowed.
+
+- Every step still answers within the plan's 200 ms; the slowest is 110 ms.

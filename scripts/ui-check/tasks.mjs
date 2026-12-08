@@ -21,6 +21,9 @@
 //               hand between keyboard and mouse, M 1.35 s to decide before each
 //               action that is not the Enter or Tab ending what was just typed.
 //               On the phone, taps count as pointing and no hand moves (no H).
+//   - panel     the part of the estimate spent with a side panel open beside
+//               or over the table (the actions that start with one open), the
+//               steps taken then, and whether one is still open at the end
 //   - response  for each click or key, the time from the input to the second
 //               frame after it, including the automation's own overhead (so
 //               about 40 ms is the floor); the run reports the slowest one and
@@ -42,7 +45,7 @@ import { createDriver, settle } from './app-driver.mjs';
 import { LOCALES, SIZES } from './catalog-matrix.mjs';
 import { SAMPLE_CSV } from './catalog-states.mjs';
 import { TASK_ROWS, TASKS } from './tasks-list.mjs';
-import { countSteps, estimateSeconds } from './tasks-model.mjs';
+import { countSteps, estimateSeconds, panelTime } from './tasks-model.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXED_TIME = new Date('2026-11-16T10:00:00+09:00');
@@ -165,14 +168,16 @@ async function runTask(browser, task, options, indexHtml) {
       steps,
       surfaces: actions.flatMap((a) => a.opened ?? []),
       estimateSeconds: estimateSeconds(actions, { touch: Boolean(SIZES[size].hasTouch) }),
+      panel: panelTime(actions, { touch: Boolean(SIZES[size].hasTouch) }),
       responseMs: { sum: responses.reduce((a, b) => a + b, 0), max: Math.max(0, ...responses) },
-      actions: actions.map(({ kind, target, keys, text, value, ms }) => ({
+      actions: actions.map(({ kind, target, keys, text, value, ms, panel }) => ({
         kind,
         target,
         keys,
         text,
         value,
         ms,
+        panel,
       })),
     };
   } finally {
@@ -192,6 +197,7 @@ function table(results, before) {
       `${r.steps.clicks}/${r.steps.keys}/${r.steps.typed}`,
       `${r.surfaces.length}${delta(r.surfaces.length, b?.surfaces.length)}`,
       `${r.estimateSeconds}${delta(r.estimateSeconds, b?.estimateSeconds)}`,
+      `${r.panel.seconds}${delta(r.panel.seconds, b?.panel?.seconds)}${r.panel.openAtEnd ? ', left open' : ''}`,
       `${r.responseMs.max}`,
     ];
   });
@@ -202,6 +208,7 @@ function table(results, before) {
     'clicks/keys/typed',
     'surfaces',
     'estimate (s)',
+    'panel open (s)',
     'slowest step (ms)',
   ];
   return [head, head.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n');

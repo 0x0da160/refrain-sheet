@@ -7,7 +7,7 @@ export const I18N = {
   ja: {
     'meta.title': 'CSVを壊さず編集できる無料の表計算ソフト｜Refrain Sheet',
     'meta.desc':
-      '先頭ゼロ・文字コード・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。数式やフィルタ、ピボットテーブルでの集計にも対応。ブラウザで開くだけで、インストールもログインも不要です。',
+      '先頭ゼロ・文字コード（Shift_JISなど）・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。数式やフィルタ、ピボットテーブルでの集計にも対応。ブラウザで開くだけで、インストールもログインも不要です。',
     'og.title': 'CSVを壊さず\n編集できる、\n軽い表計算ソフト',
     'og.fact1': '無料',
     'og.fact2': 'インストール不要',
@@ -273,6 +273,9 @@ export const I18N = {
     'cmp.note':
       '※ 一般的な表計算ソフトの動きは、製品・バージョン・設定によって異なります。Refrain Sheetの動きは、リポジトリのREADMEとテストで確かめられます。',
     'faq.h2': 'よくある質問',
+    'faq.q0': 'Refrain Sheetとは何ですか？',
+    'faq.a0':
+      'Refrain Sheetは、CSVを開いたときのまま編集・保存できる、無料の表計算ソフト（CSVエディタ）です。保存して変わるのは直したセルだけで、先頭ゼロ、文字コード（UTF-8、Shift_JIS、EUC-JP）、改行コード、引用符はそのまま残ります。数式や複数のシートを使うときは、RSFスプレッドシートに変換します。ブラウザで動くWebアプリと、ネットワークにつながずに使えるオフライン版があり、どちらもインストールやアカウント登録はいりません。MITライセンスのオープンソースです。',
     'faq.q10': '無料で使えますか？',
     'faq.a10':
       'はい、無料です。MITライセンスのオープンソースで、アカウントの登録もいりません。ブラウザで開くWebアプリと、ダウンロードして使うオフライン版があります。',
@@ -285,15 +288,27 @@ export const I18N = {
     'faq.q4': 'Shift_JISのCSVが文字化けしませんか？',
     'faq.a4':
       '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPです。UTF-16とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
+    'faq.q19': 'タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？',
+    'faq.a19':
+      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。',
+    'faq.q18': 'XLSXファイルを開けますか？',
+    'faq.a18':
+      '開けます。XLSXファイルのシートの値を読み込み、新しいRSFスプレッドシートのタブとして開きます。読み込むのは計算済みの値だけで、数式・書式・結合セル・列の幅・グラフは読み込みません。日付の書式が付いたセルは、日付のシリアル値の数字になります。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます（書き出しも値のみ）。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブルは、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
+    'faq.q17': 'RSFファイルとは何ですか？',
+    'faq.a17':
+      'Refrain Sheetの表計算ファイルの形式（Refrain Sheet Format、拡張子は.rsf）です。数式、複数のシート、セルの書式、グラフや画像、版の履歴を1つのファイルに保存します。CSVで数式や書式を使いたいときはRSFに変換し、元のCSVファイルはそのまま残ります。パスワードで暗号化して保存することもできます。中身はZstandardで圧縮したJSONで、仕様はGitHubで公開しています。',
     'faq.q1': 'データは外部へ送信されますか？',
     'faq.a1':
       '通常の編集では送信されません。ファイルはブラウザ内で読み込まれ、保存もお使いの端末に対して行われます。Webアプリで Google ドライブ連携を使ったときだけ、操作に応じてブラウザと Google ドライブの間で直接ファイルをやり取りします。AIアシスタントのモデルを取得するとき（ダウンロードを押したとき）はHugging Faceと通信しますが、シートの内容は送信されません。',
     'faq.q11': 'インターネットにつながっていないパソコンで使えますか？',
     'faq.a11':
       '使えます。リリースページからオフライン版（ZIP）をダウンロードして展開し、index.html をブラウザで開くだけです。file:// でも動き、ネットワークには接続しません。Webアプリも、一度開いたあとはオフラインで使えます。',
+    'faq.q20': 'どのパソコンやブラウザで使えますか？',
+    'faq.a20':
+      'Chrome・Edge・Firefox・Safariで動きます。ブラウザで開くので、Windows・Mac・Linuxのパソコンで使え、スマートフォンやタブレットのブラウザでも使えます。元のファイルへの上書き保存はChromium系のブラウザ（Chrome・Edgeなど）ででき、ほかのブラウザではダウンロードとして保存します。',
     'faq.q3': '大きなCSVを開けますか？',
     'faq.a3':
       '既定の上限は512MiBで、設定で16MiB〜2GiBに変更できます。上限を超えるファイルは読み込む前に拒否されます。表示は仮想化されていますが、数百MB級のファイルは環境によって描画・編集が重くなることがあります。RSFスプレッドシートは、変更したセルに関係する数式を中心に再計算します。当方のベンチマーク（100万行・数式200万個）では、変更後の再計算が約0.1秒でした。',
@@ -421,6 +436,12 @@ export const I18N = {
     'terms.governing.p':
       '本規約は特定の国の法律や裁判管轄を指定せず、MIT Licenseと同様に簡易な内容としています。本サービスに関するご質問やご意見は、以下のGitHub Issuesからお寄せください。開発者: 0x0da160。',
     'terms.governing.link': 'GitHub Issues',
+    'notFound.meta.title': 'ページが見つかりません | Refrain Sheet',
+    'notFound.meta.desc': 'このアドレスのページはありません。',
+    'notFound.h1': 'ページが見つかりません',
+    'notFound.p':
+      'このアドレスのページはありません。アドレスが正しいかお確かめのうえ、トップページからお探しください。',
+    'notFound.home': 'トップページへ',
   },
 
   en: {
@@ -692,7 +713,10 @@ export const I18N = {
     'cmp.r7b': 'Just open it in a browser — no sign-in, no account',
     'cmp.note':
       "Typical spreadsheet apps behave differently by product, version and settings. Refrain Sheet's behavior can be checked against its README and test suite.",
-    'faq.h2': 'Questions',
+    'faq.h2': 'Frequently asked questions',
+    'faq.q0': 'What is Refrain Sheet?',
+    'faq.a0':
+      'Refrain Sheet is a free, lightweight spreadsheet and CSV editor that edits and saves CSV files just as they were opened. Saving changes only the cells you edited: leading zeros, the character encoding (UTF-8, Shift_JIS, EUC-JP), line endings and quotes stay as they were. For formulas and multiple sheets, you convert the file to an RSF spreadsheet. It comes as a web app that runs in your browser and as an offline version that works without a network, and neither needs an install or an account. It is open source under the MIT license.',
     'faq.q10': 'Is it free?',
     'faq.a10':
       'Yes. It is open source under the MIT license, with no account needed. Use the web app in your browser, or download the offline version.',
@@ -705,15 +729,27 @@ export const I18N = {
     'faq.q4': 'Will a Shift_JIS CSV turn into garbled text?',
     'faq.a4':
       'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), Shift_JIS / CP932 and EUC-JP. UTF-16 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
+    'faq.q19': 'Can it open tab-separated (TSV) or semicolon-separated files?',
+    'faq.a19':
+      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files.',
+    'faq.q18': 'Can it open XLSX files?',
+    'faq.a18':
+      'Yes. The values on its sheets are read into a new RSF spreadsheet tab. Only the calculated values are read: formulas, formatting, merged cells, column widths and charts are not, and a cell formatted as a date comes in as its date serial number. The original XLSX file is not changed. You can also export a table as an XLSX file (values only, too).',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering and pivot tables work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',
+    'faq.q17': 'What is an RSF file?',
+    'faq.a17':
+      'RSF (Refrain Sheet Format, with the .rsf extension) is Refrain Sheet’s spreadsheet file format. One file holds formulas, multiple sheets, cell formatting, charts and pictures, and version history. To use formulas or formatting with a CSV file, you convert it to RSF, and the original CSV file stays as it was. An RSF file can also be saved encrypted with a password. Inside, it is JSON compressed with Zstandard, and the specification is published on GitHub.',
     'faq.q1': 'Is my data sent anywhere?',
     'faq.a1':
       'Not during normal editing. Files are read inside the browser and saved back to your own device. Only when you use the Google Drive integration in the web app are files exchanged, at your request, directly between your browser and Google Drive. Downloading the AI assistant’s model (only when you choose to) contacts Hugging Face, but your sheet is not sent.',
     'faq.q11': 'Can I use it on a computer that isn’t connected to the internet?',
     'faq.a11':
       'Yes. Download the offline version (ZIP) from the releases page, unzip it and open index.html in your browser. It works from file:// and never connects to the network. The web app also works offline after your first visit.',
+    'faq.q20': 'Which computers and browsers does it work on?',
+    'faq.a20':
+      'It works in Chrome, Edge, Firefox and Safari. Because it runs in the browser, it works on Windows, Mac and Linux computers, and in the browser on a phone or tablet. Saving over the original file works in Chromium-based browsers (Chrome, Edge and others); other browsers save by downloading.',
     'faq.q3': 'How large a file can it open?',
     'faq.a3':
       'The default limit is 512 MiB (adjustable from 16 MiB to 2 GiB) and oversized files are refused before their bytes are read. Rendering is virtualized, but files of hundreds of megabytes can still feel slow. An RSF spreadsheet recalculates mainly the formulas that depend on the cell you change; in our benchmark, a workbook with one million rows and two million formulas recalculated in about 0.1 seconds after an edit.',
@@ -842,5 +878,11 @@ export const I18N = {
     'terms.governing.p':
       'These Terms do not name a specific governing law or jurisdiction, kept informal in the same spirit as the MIT License. For questions or feedback about the Service, please reach out via the GitHub Issues linked below. Developer: 0x0da160.',
     'terms.governing.link': 'GitHub Issues',
+    'notFound.meta.title': 'Page not found | Refrain Sheet',
+    'notFound.meta.desc': 'There is no page at this address.',
+    'notFound.h1': 'Page not found',
+    'notFound.p':
+      'There is no page at this address. Check that the address is right, or start from the home page.',
+    'notFound.home': 'Go to the home page',
   },
 };

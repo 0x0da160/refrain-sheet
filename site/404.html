@@ -1,0 +1,49 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title data-i18n="notFound.meta.title">ページが見つかりません | Refrain Sheet</title>
+    <meta
+      content="このアドレスのページはありません。"
+      data-i18n="notFound.meta.desc"
+      data-i18n-attr="content"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <section class="not-found">
+        <div class="rb-wrap">
+          <h1 data-i18n="notFound.h1">ページが見つかりません</h1>
+          <p class="lede" data-i18n="notFound.p">
+            このアドレスのページはありません。アドレスが正しいかお確かめのうえ、トップページからお探しください。
+          </p>
+          <div class="rb-actions">
+            <a class="rb-btn rb-btn--primary" data-i18n="notFound.home" href="./">トップページへ</a>
+            <a
+              class="rb-btn"
+              data-i18n="hero.cta1"
+              href="https://app.refrain-sheet.com/"
+              rel="noopener"
+              target="_blank"
+              >ブラウザで開いてみる</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- FAQ: questions in the words people search with. The build turns these
-     into FAQPage structured data (details.qa → summary + first p). -->
+<!-- FAQ: questions in the words people search with, each answer whole on
+     its own so it can be quoted alone. The first says what Refrain Sheet
+     is. The build turns these into FAQPage structured data (details.qa →
+     summary + first p) and llms-full.txt. -->
 <section aria-labelledby="faq-title" class="rb-section faq-section" id="faq">
   <div class="rb-wrap">
     <div class="section-head faq-head">
@@ -8,6 +10,10 @@
       <h2 class="rb-h2" data-i18n="faq.h2" id="faq-title">よくある質問</h2>
     </div>
     <div class="faq">
+      <details class="qa">
+        <summary data-i18n="faq.q0">Refrain Sheetとは何ですか？</summary>
+        <p data-i18n="faq.a0">無料の表計算ソフト（CSVエディタ）です。</p>
+      </details>
       <details class="qa">
         <summary data-i18n="faq.q10">無料で使えますか？</summary>
         <p data-i18n="faq.a10">無料です。</p>
@@ -29,8 +35,20 @@
         <p data-i18n="faq.a4">しません。</p>
       </details>
       <details class="qa">
+        <summary data-i18n="faq.q19">タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？</summary>
+        <p data-i18n="faq.a19">開けます。</p>
+      </details>
+      <details class="qa">
+        <summary data-i18n="faq.q18">XLSXファイルを開けますか？</summary>
+        <p data-i18n="faq.a18">開けます。</p>
+      </details>
+      <details class="qa">
         <summary data-i18n="faq.q6">CSVのまま数式や色を付けられますか？</summary>
         <p data-i18n="faq.a6">CSVのままではできません。</p>
+      </details>
+      <details class="qa">
+        <summary data-i18n="faq.q17">RSFファイルとは何ですか？</summary>
+        <p data-i18n="faq.a17">Refrain Sheetの表計算ファイルの形式です。</p>
       </details>
       <details class="qa">
         <summary data-i18n="faq.q1">データは外部へ送信されますか？</summary>
@@ -43,6 +61,10 @@
       <details class="qa">
         <summary data-i18n="faq.q11">インターネットにつながっていないパソコンで使えますか？</summary>
         <p data-i18n="faq.a11">使えます。</p>
+      </details>
+      <details class="qa">
+        <summary data-i18n="faq.q20">どのパソコンやブラウザで使えますか？</summary>
+        <p data-i18n="faq.a20">Chrome・Edge・Firefox・Safariで動きます。</p>
       </details>
       <details class="qa">
         <summary data-i18n="faq.q14">スマートフォンやタブレットでも使えますか？</summary>

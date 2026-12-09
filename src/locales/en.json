@@ -267,6 +267,8 @@
   "formulaBar.hint": "Enter: apply and move down · Alt+Enter: insert newline · Esc: cancel · Start with = for a formula (RSF)",
   "formulaBar.autocompleteLabel": "Function suggestions",
   "formulaBar.refsLabel": "Referenced ranges: {list}",
+  "formulaBar.apply": "Apply",
+  "formulaBar.cancel": "Cancel",
   "grid.refsBeyond": "A referenced range extends beyond the visible area",
   "formula.fn.SUM": "Adds numbers and numeric cells in the ranges.",
   "formula.fn.AVERAGE": "Averages the numeric values in the ranges.",

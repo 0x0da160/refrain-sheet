@@ -301,6 +301,16 @@ export class Grid {
     return this.core.editing.commitEditor();
   }
 
+  /** The phone input bar's Apply or Cancel: see `EditSession.finishEditing`. */
+  finishEditing(keep: boolean): boolean {
+    return this.core.editing.finishEditing(keep);
+  }
+
+  /** Close the on-screen keyboard, leaving the grid focused (see `EditSession.dismissKeyboard`). */
+  dismissKeyboard(): void {
+    this.core.editing.dismissKeyboard();
+  }
+
   /**
    * Discard any in-progress inline edit without committing it, tearing down
    * the autocomplete popup, the IME sink promotion, the formula-reference

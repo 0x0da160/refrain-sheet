@@ -712,6 +712,42 @@ export class EditSession {
   }
 
   /**
+   * The phone input bar's Apply (`keep`) or Cancel (design system D-56): end
+   * the edit and stay on the cell. Apply on a protected file asks in the
+   * protection banner, exactly as Enter does, and keeps the text in the
+   * editor: `false` then, so the keyboard stays up for the answer.
+   */
+  finishEditing(keep: boolean): boolean {
+    const tab = this.core.state.activeTab;
+    if (!this.core.editor) {
+      return true;
+    }
+    if (!keep) {
+      this.closeEditor(false);
+      return true;
+    }
+    if (tab?.readOnly && this.core.state.warnBlocked) {
+      this.askToStartEditing(tab, () => undefined);
+      return false;
+    }
+    this.commitEditor();
+    return true;
+  }
+
+  /**
+   * Close the on-screen keyboard: take focus from the field that has it,
+   * which commits that field as leaving it always does, and give it back to
+   * the grid without a keyboard (`focusSinkSilently`).
+   */
+  dismissKeyboard(): void {
+    const active = this.core.element.ownerDocument.activeElement;
+    if (active instanceof HTMLElement) {
+      active.blur();
+    }
+    this.focusSinkSilently();
+  }
+
+  /**
    * Discard any in-progress inline edit without committing it, tearing down
    * the autocomplete popup, the IME sink promotion, the formula-reference
    * capture, and the reference highlights. Called when the active worksheet or

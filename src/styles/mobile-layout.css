@@ -79,6 +79,54 @@
     border-top: 1px solid var(--border-default);
   }
 
+  /* Typing into a cell with the on-screen keyboard up (design system D-56).
+     While the grid's editor or the formula bar has the keyboard
+     (`data-keyboard-open`, set by `installKeyboardViewportFix` in
+     ui/popup.ts), the formula bar is the input bar right above the keyboard:
+     the cell's reference and the text being typed, mirrored from the cell's
+     own editor (`FormulaBar.showEditorText`), with Cancel and Apply at its
+     end. The file tabs, toolbar, sheet tabs, status bar and action bar give
+     the grid their room until the keyboard closes; the protection banner
+     and the find bar stay. The keyboard covers the home indicator, so the
+     safe-area padding below the bar goes too. The grid's focused sink keeps
+     this state between cells (Enter moves down with the keyboard still up),
+     so the bars do not come and go as you type down a column. */
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus) {
+    padding-bottom: 0;
+  }
+
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    > :is(.status-bar, .action-bar),
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    #app-body
+    > :is(.tab-bar, .sheet-bar),
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    .app-toolbar {
+    display: none;
+  }
+
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    .formula-bar-actions {
+    display: flex;
+  }
+
+  /* Two lines of the text, so a long value wraps where it can be read. */
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    .formula-bar
+    textarea {
+    height: auto;
+    min-height: calc(2.5em + 2 * var(--space-1) + 2px);
+    padding: var(--space-1) var(--space-1-5);
+    line-height: 1.25;
+    resize: none;
+  }
+
   /* Context-menu items: touch height. */
   .menu-item {
     padding: 0 var(--space-3);

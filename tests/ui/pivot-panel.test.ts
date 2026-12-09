@@ -90,7 +90,7 @@ describe('PivotDialogs.showPivot', () => {
       aggregation: 'average',
     });
     expect(panel.querySelector('.dialog-note')!.textContent).toBe(
-      'Updated the pivot table on “Pivot Table”.',
+      'Updated the pivot table on "Pivot Table".',
     );
     await close(panel, promise);
   });

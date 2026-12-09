@@ -21,6 +21,60 @@ describe('locale catalogs', () => {
     }
   });
 
+  // The typography rules in knowledge/ui/ui-writing-and-wording.md §3.
+  describe('typography', () => {
+    /** Technical reference text, where names next to code keep a space, and official names with one. */
+    const REFERENCE = /^(formula\.fn\.|dialog\.formulaHelp\.|dialog\.sqlQuery\.help\.|font\.)/;
+    const OFFICIAL = ['Google ドライブ', 'PDF に保存', 'や tomato', 'の ddd'];
+    const KEYS = new Set([
+      'Ctrl',
+      'Cmd',
+      'Alt',
+      'Option',
+      'Shift',
+      'Enter',
+      'Tab',
+      'Esc',
+      'Delete',
+      'Backspace',
+    ]);
+    const JA = '[\\u3040-\\u309f\\u30a0-\\u30ff\\u4e00-\\u9fff\\u3005]';
+    const CODE = '[A-Za-z0-9+$:=_./\\\\#(\\[{-]';
+    const WORD = '[A-Za-z][A-Za-z0-9_-]*';
+    const spaced = [
+      new RegExp(`(?<!${CODE})(${WORD}) (?=${JA})`, 'g'),
+      new RegExp(`(?<=${JA}) (${WORD})(?!${CODE})`, 'g'),
+    ];
+    const isName = (word: string): boolean =>
+      (word.match(/[A-Za-z]/g)?.length ?? 0) >= 2 && !KEYS.has(word) && !/^[A-Z]{1,3}\d+$/.test(word);
+
+    it('Japanese puts no space between a Latin name and Japanese text', () => {
+      const offending: string[] = [];
+      for (const [key, value] of Object.entries(CATALOGS.ja)) {
+        if (REFERENCE.test(key)) continue;
+        const text = OFFICIAL.reduce((v, name) => v.split(name).join('·'), value);
+        for (const pattern of spaced) {
+          for (const match of text.matchAll(pattern)) {
+            if (isName(match[1])) offending.push(`${key}: …${match[0]}…`);
+          }
+        }
+      }
+      expect(offending).toEqual([]);
+    });
+
+    it('Japanese writes a colon as an ASCII colon', () => {
+      const offending = Object.entries(CATALOGS.ja).filter(
+        ([key, v]) => !REFERENCE.test(key) && v.includes('：'),
+      );
+      expect(offending.map(([key]) => key)).toEqual([]);
+    });
+
+    it('English uses straight quotes and apostrophes', () => {
+      const offending = Object.entries(CATALOGS.en).filter(([, v]) => /[“”’]/.test(v));
+      expect(offending.map(([key]) => key)).toEqual([]);
+    });
+  });
+
   it('en and ja use the same substitution placeholders per key', () => {
     for (const key of Object.keys(CATALOGS.en)) {
       expect(placeholders(CATALOGS.ja[key] ?? ''), `placeholder mismatch for ${key}`).toEqual(

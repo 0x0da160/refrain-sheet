@@ -134,7 +134,7 @@ describe('the rule list', () => {
       'Between 1 and 9',
     );
     expect(describeRule({ kind: 'cellValue', operator: 'textContains', value1: 'ok', style })).toBe(
-      'Text contains “ok”',
+      'Text contains "ok"',
     );
     setLocale('ja');
     expect(describeRule({ kind: 'cellValue', operator: 'lessThan', value1: '5', style })).toBe(

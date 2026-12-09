@@ -17,7 +17,7 @@ import { visualViewportRect } from '../popup';
 import { updateShellLayout } from '../shell/tab-row-fit';
 import { t } from '../../app/i18n';
 
-export type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
+type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
 const SIDE_PANEL_POSITIONS: readonly SidePanelPosition[] = ['left', 'top', 'bottom', 'right'];
 const SIDE_PANEL_POSITION_ICON: Record<SidePanelPosition, typeof PanelTop> = {
@@ -72,7 +72,7 @@ function effectiveSidePanelPosition(): SidePanelPosition {
  * a new panel fills the space between the chrome, so the one just opened reads
  * as a sheet; the panels already open collapse to their title bars (the stack).
  */
-export function currentSidePanelPlacement(): { position: SidePanelPosition; size: number } {
+function currentSidePanelPlacement(): { position: SidePanelPosition; size: number } {
   const position = effectiveSidePanelPosition();
   const fill = isPhonePortrait() || sidePanelMaximized;
   return { position, size: fill ? sidePanelMaximizedExtent(position) : sidePanelSize };
@@ -341,7 +341,7 @@ function expandSidePanel(panel: HTMLElement): void {
  * panels still span the full viewport height. With several panels open they
  * share the dock as an accordion (see `openSidePanels`, #598).
  */
-export function applySidePanelPosition(panel: HTMLElement, position: SidePanelPosition, size: number): void {
+function applySidePanelPosition(panel: HTMLElement, position: SidePanelPosition, size: number): void {
   pruneDetachedSidePanels(panel);
   if (!openSidePanels.includes(panel)) {
     openSidePanels.push(panel);
@@ -355,7 +355,7 @@ export function applySidePanelPosition(panel: HTMLElement, position: SidePanelPo
  * releases the app-edge space; otherwise the remaining panels re-stack, the
  * most recently opened one expanding if `panel` was the expanded one.
  */
-export function releaseSidePanel(panel: HTMLElement): void {
+function releaseSidePanel(panel: HTMLElement): void {
   pruneDetachedSidePanels(panel);
   const index = openSidePanels.indexOf(panel);
   if (index >= 0) {
@@ -371,6 +371,25 @@ export function releaseSidePanel(panel: HTMLElement): void {
     expandedSidePanel = openSidePanels[openSidePanels.length - 1];
   }
   layoutSidePanels(dockedPosition, dockedSize);
+}
+
+/**
+ * Shows a persistent panel — one created once and opened and closed, like
+ * Comments, Find or a source sheet's preview, rather than built per use by
+ * `openSidePanel` — docked where a new side panel opens now. The dock space
+ * is taken here, on open, and never at construction: a closed panel must not
+ * shrink the sheet (#399).
+ */
+export function showDockedPanel(panel: HTMLElement): void {
+  panel.hidden = false;
+  const { position, size } = currentSidePanelPlacement();
+  applySidePanelPosition(panel, position, size);
+}
+
+/** Hides a persistent panel and gives its dock space back (see `showDockedPanel`). */
+export function hideDockedPanel(panel: HTMLElement): void {
+  panel.hidden = true;
+  releaseSidePanel(panel);
 }
 
 /**

@@ -19,11 +19,10 @@ import {
   type SheetObject,
 } from '../core/workbook/sheet-objects';
 import {
-  applySidePanelPosition,
   buildSidePanelChrome,
-  currentSidePanelPlacement,
-  releaseSidePanel,
   type SidePanelChrome,
+  hideDockedPanel,
+  showDockedPanel,
 } from './dialogs/side-panel';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { clearChildren, el, focusWithoutKeyboard } from './dom';
@@ -175,15 +174,12 @@ export class ObjectsPanel {
 
   private show(): void {
     if (!this.isOpen) {
-      this.element.hidden = false;
-      const { position, size } = currentSidePanelPlacement();
-      applySidePanelPosition(this.element, position, size);
+      showDockedPanel(this.element);
     }
   }
 
   private hide(): void {
-    this.element.hidden = true;
-    releaseSidePanel(this.element);
+    hideDockedPanel(this.element);
   }
 
   /** Re-translate the title (locale change) and redraw. */

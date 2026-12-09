@@ -7,12 +7,7 @@ import { isPhonePortrait } from '../app/phone-layout';
 import { getMarkdownTheme, type MarkdownTheme } from '../app/markdown-theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../app/commands/markdown-port';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
-import {
-  applySidePanelPosition,
-  buildSidePanelChrome,
-  releaseSidePanel,
-  currentSidePanelPlacement,
-} from './dialogs/side-panel';
+import { buildSidePanelChrome, hideDockedPanel, showDockedPanel } from './dialogs/side-panel';
 import { Eye } from 'lucide';
 import { el } from './dom';
 import { SourceEditor } from './source-editor';
@@ -33,10 +28,10 @@ const COMMIT_DEBOUNCE_MS = 600;
  * `markdown-render.ts` (#433/#502).
  *
  * The rendered preview (`panelElement`) is a separate, persistent dockable
- * `.side-panel` — the same `buildSidePanelChrome`/`applySidePanelPosition`/
- * `currentSidePanelPlacement` machinery the Filter/Sort/Format/SQL Query
- * panels and the comments panel use (`src/ui/dialogs/side-panel.ts`,
- * `ui/comments-panel.ts`) — opened by View > Preview, rather
+ * `.side-panel` — the same `buildSidePanelChrome`/`showDockedPanel`
+ * machinery the Filter/Sort/Format/SQL Query panels and the comments panel
+ * use (`src/ui/dialogs/side-panel.ts`, `ui/cell-list-panel.ts`) — opened by
+ * View > Preview, rather
  * than a fixed inline split, per the Issue's request to dock the preview
  * like the Filter panel. The caller must append `panelElement` into the app
  * shell alongside `element` (see `main.ts`), not inside it.
@@ -308,15 +303,9 @@ export class MarkdownSheetView implements MarkdownEditorPort {
       return;
     }
     if (shouldShow) {
-      this.panelElement.hidden = false;
-      // Applied on open rather than at construction time (mirrors
-      // `CommentsPanel.open()`): reserving app-edge space for a closed panel
-      // would shrink the sheet even while nothing is shown (#399).
-      const { position, size } = currentSidePanelPlacement();
-      applySidePanelPosition(this.panelElement, position, size);
+      showDockedPanel(this.panelElement);
     } else {
-      this.panelElement.hidden = true;
-      releaseSidePanel(this.panelElement);
+      hideDockedPanel(this.panelElement);
     }
   }
 

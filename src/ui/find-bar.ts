@@ -18,11 +18,10 @@ import {
 import type { Worksheet } from '../core/workbook/worksheet';
 import { formCheck, formField } from './dialogs/form-layout';
 import {
-  applySidePanelPosition,
   buildSidePanelChrome,
-  currentSidePanelPlacement,
-  releaseSidePanel,
   type SidePanelChrome,
+  hideDockedPanel,
+  showDockedPanel,
 } from './dialogs/side-panel';
 import { clearChildren, el, focusWithoutKeyboard } from './dom';
 import { isComposingKey } from './ime';
@@ -245,12 +244,8 @@ export class FindBar {
   open(replaceMode: boolean): void {
     const wasOpen = !this.element.hidden;
     this.strip.hide();
-    this.element.hidden = false;
     if (!wasOpen) {
-      // Applied on open rather than at construction (the panel starts hidden),
-      // so a closed panel never reserves app-edge space.
-      const { position, size } = currentSidePanelPlacement();
-      applySidePanelPosition(this.element, position, size);
+      showDockedPanel(this.element);
     }
     const target = replaceMode && this.findInput.value !== '' ? this.replaceInput : this.findInput;
     focusWithoutKeyboard(target);
@@ -277,8 +272,7 @@ export class FindBar {
     }
     this.strip.hide(restoreFocus);
     if (!this.element.hidden) {
-      this.element.hidden = true;
-      releaseSidePanel(this.element);
+      hideDockedPanel(this.element);
     }
     for (const view of this.sourceViews) view.releaseTextForFind?.();
     this.paintHighlights();

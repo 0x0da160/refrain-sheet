@@ -5,12 +5,7 @@ import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/commands/source-port';
 import { t } from '../app/i18n';
-import {
-  applySidePanelPosition,
-  buildSidePanelChrome,
-  releaseSidePanel,
-  currentSidePanelPlacement,
-} from './dialogs/side-panel';
+import { buildSidePanelChrome, hideDockedPanel, showDockedPanel } from './dialogs/side-panel';
 import { Eye } from 'lucide';
 import { isPhonePortrait } from '../app/phone-layout';
 import { el } from './dom';
@@ -150,12 +145,9 @@ export class YamlSheetView implements SourceSheetPort {
       return;
     }
     if (shouldShow) {
-      this.panelElement.hidden = false;
-      const { position, size } = currentSidePanelPlacement();
-      applySidePanelPosition(this.panelElement, position, size);
+      showDockedPanel(this.panelElement);
     } else {
-      this.panelElement.hidden = true;
-      releaseSidePanel(this.panelElement);
+      hideDockedPanel(this.panelElement);
     }
   }
 

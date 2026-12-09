@@ -67,22 +67,6 @@
   color: var(--fg-default);
 }
 
-/* Formatted Markdown (preview and visual editing) reads in a document
-   font whose bold is clearly heavier than its regular. The interface
-   font's UD Gothic is heavy even at regular weight, so bold text barely
-   stood out in it; it stays as the fallback. */
-:is(.markdown-preview-panel .markdown-editor-preview, .markdown-visual) {
-  font-family: var(
-    --text-sheet-font,
-    'Yu Gothic UI',
-    'Hiragino Sans',
-    'Hiragino Kaku Gothic ProN',
-    'Noto Sans JP',
-    Meiryo,
-    var(--font-ui)
-  );
-}
-
 /* The worksheet's zoom scales the formatted text too (set on the
    containers, so a theme's own relative size still applies inside). */
 :is(.markdown-preview-panel > .dialog-body, .markdown-visual-pane) {

@@ -1,169 +1,409 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Markdown display themes (`app/markdown-theme.ts`) ----------
-   The Markdown sheet's preview and its Formatted (visual) editor share one
-   display theme, picked from the sheet's toolbar. "Standard" is the plain
-   look above (the app's own colours); the others set their own colours from
-   the design system's palette, so they read the same in every app theme.
-   Every text colour here is at least 4.5:1 on its background (WCAG AA body
-   text); body text and headings are above 7:1. */
+/* ---------- Markdown display themes ----------
+   The Markdown sheet's formatted view and its preview are documents to read,
+   drawn here from the theme `ui/markdown-theme-style.ts` puts on them
+   (`.md-doc`): numbers and colours as `--md-*` custom properties, choices as
+   `data-md-*` attributes. A theme's settings and its built-in values are
+   `core/markdown-theme.ts`. Only the two Markdown views carry `.md-doc`; the
+   JSON and YAML previews share `.markdown-editor-preview` but none of this.
 
-/* Headings and bold text are coloured in every theme but High contrast, so
-   a document's structure and its emphasis stand out from the body text:
-   green headings (the accent) and violet bold, darker on a light page and
-   lighter on a dark one. All above 6.8:1 on their page. */
-.markdown-editor-preview {
-  --md-heading: var(--accent-text);
-  --md-strong: light-dark(var(--violet-700), var(--violet-300));
+   Japanese and English text both read well: strict line breaking (no small
+   kana or closing bracket at a line start), a little space between Japanese
+   and Latin text where the browser can add it (`text-autospace`), headings
+   broken between phrases and balanced, and paragraphs without a lone last
+   word. Colours come from the theme; the editor's own controls (block tools,
+   focus ring) keep the app's colours. */
+
+.md-doc {
+  /* The typefaces a theme can choose (system fonts only: the app is offline).
+     Gothic leads with Yu Gothic UI and Hiragino Sans, whose bold stands out
+     from their regular; UD Gothic is the app's own Universal Design face;
+     Mincho leads with BIZ UD Mincho, which stays legible on screen where Yu
+     Mincho's thin strokes fade. */
+  --md-font-gothic:
+    'Yu Gothic UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Noto Sans CJK JP', Meiryo,
+    var(--font-ui);
+  --md-font-ud-gothic: 'BIZ UDPGothic', var(--md-font-gothic);
+  --md-font-mincho:
+    'BIZ UDPMincho Medium', 'BIZ UDPMincho', 'Yu Mincho', YuMincho, 'Hiragino Mincho ProN',
+    'Hiragino Mincho Pro', 'Noto Serif JP', 'Noto Serif CJK JP', serif;
+  --md-font-mono: var(--font-code);
+  --md-body-font: var(--md-font-gothic);
+  --md-heading-font: var(--md-font-gothic);
+  /* The page's side margin, and the heading sizes (as multiples of the text). */
+  --md-pad: var(--space-4);
+  --md-h1: 1.75;
+  --md-h2: 1.4;
+  --md-h3: 1.2;
+  --md-h4: 1.05;
+  --md-h5: 1;
+  --md-h6: 0.92;
+
+  background: var(--md-background);
+  color: var(--md-text);
+  font-family: var(--text-sheet-font, var(--md-body-font));
+  font-size: calc(var(--md-size, 1) * 1em);
+  font-kerning: normal;
+  letter-spacing: var(--md-tracking);
+  line-break: strict;
+  overflow-wrap: break-word;
+  text-autospace: normal;
+  /* The text column: never longer than the theme's line, centred in a wider
+     view. `--md-measure` is 100% when the theme fills the view. */
+  padding-inline: max(var(--md-pad), calc((100% - var(--md-measure, 100%)) / 2));
 }
 
-.markdown-editor-preview :is(h1, h2, h3, h4, h5, h6) {
+.md-doc[data-md-font='ud-gothic'] {
+  --md-body-font: var(--md-font-ud-gothic);
+}
+
+.md-doc[data-md-font='mincho'] {
+  --md-body-font: var(--md-font-mincho);
+}
+
+.md-doc[data-md-font='mono'] {
+  --md-body-font: var(--md-font-mono);
+}
+
+.md-doc[data-md-heading-font='ud-gothic'] {
+  --md-heading-font: var(--md-font-ud-gothic);
+}
+
+.md-doc[data-md-heading-font='mincho'] {
+  --md-heading-font: var(--md-font-mincho);
+}
+
+.md-doc[data-md-heading-font='mono'] {
+  --md-heading-font: var(--md-font-mono);
+}
+
+.md-doc[data-md-heading-scale='small'] {
+  --md-h1: 1.45;
+  --md-h2: 1.25;
+  --md-h3: 1.1;
+  --md-h4: 1;
+  --md-h5: 0.95;
+  --md-h6: 0.9;
+}
+
+.md-doc[data-md-heading-scale='large'] {
+  --md-h1: 2.1;
+  --md-h2: 1.6;
+  --md-h3: 1.3;
+  --md-h4: 1.12;
+  --md-h5: 1;
+  --md-h6: 0.92;
+}
+
+/* The line heights, in rules of their own: no rule that sets a typeface sets
+   a line height too (`tests/ui/grid-typography.test.ts`). Headings sit
+   tighter than the text. */
+.md-doc {
+  line-height: var(--md-leading);
+}
+
+.md-doc :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.35;
+}
+
+/* ----- Blocks: one gap between them, set by the theme ----- */
+
+.md-doc :is(p, ul, ol, blockquote, pre, table, .md-frontmatter) {
+  margin-block: calc(var(--md-gap) * 1em);
+}
+
+.md-doc :is(p, li) {
+  text-wrap-style: pretty;
+}
+
+/* A heading sits closer to the text it heads than to the text before it.
+   Its margins are in the body text's ems (divided by its own size). */
+.md-doc :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--text-sheet-font, var(--md-heading-font));
+  font-size: calc(var(--md-h) * 1em);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.01em;
   color: var(--md-heading);
+  margin-block: calc((var(--md-gap) * 1.6em + 0.4em) / var(--md-h)) calc(var(--md-gap) * 0.6em / var(--md-h));
+  text-wrap-style: balance;
+  word-break: auto-phrase;
 }
 
-.markdown-editor-preview :is(strong, b) {
-  color: var(--md-strong);
+.md-doc h1 {
+  --md-h: var(--md-h1);
 }
 
-.markdown-editor-preview[data-md-theme] {
-  background: var(--md-bg);
-  color: var(--md-fg);
+.md-doc h2 {
+  --md-h: var(--md-h2);
 }
 
-.markdown-editor-preview[data-md-theme] :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--md-heading);
+.md-doc h3 {
+  --md-h: var(--md-h3);
 }
 
-.markdown-editor-preview[data-md-theme] :is(h1, h2) {
-  padding-bottom: 0.2em;
+.md-doc h4 {
+  --md-h: var(--md-h4);
+}
+
+.md-doc h5 {
+  --md-h: var(--md-h5);
+}
+
+.md-doc h6 {
+  --md-h: var(--md-h6);
+  color: var(--md-muted);
+}
+
+/* Nothing above the first block (the formatted view's first block sits in a row). */
+.md-doc > :first-child,
+.md-doc > :first-child > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, table) {
+  margin-top: 0;
+}
+
+.md-doc[data-md-heading-style='rule'] :is(h1, h2) {
+  padding-bottom: 0.25em;
   border-bottom: 1px solid var(--md-rule);
 }
 
-.markdown-editor-preview[data-md-theme] a {
+.md-doc[data-md-heading-style='bar'] :is(h1, h2) {
+  padding-left: 0.55em;
+  border-left: 0.2em solid var(--md-accent);
+}
+
+/* ----- Inline text ----- */
+
+.md-doc :is(strong, b) {
+  color: var(--md-strong);
+  font-weight: var(--weight-bold);
+}
+
+.md-doc a {
   color: var(--md-link);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in srgb, currentcolor 55%, transparent);
 }
 
-.markdown-editor-preview[data-md-theme] :is(code, pre) {
-  background: var(--md-code-bg);
-  color: var(--md-fg);
+.md-doc a:hover {
+  text-decoration-color: currentcolor;
 }
 
-.markdown-editor-preview[data-md-theme] code {
-  padding: 0.1em 0.3em;
+.md-doc[data-md-links='hover'] a:not(:hover, :focus-visible) {
+  text-decoration-line: none;
+}
+
+/* Japanese has no italic: a theme can mark emphasis with dots beside each
+   character instead (傍点), as Japanese print does. */
+.md-doc[data-md-emphasis='dots'] em {
+  font-style: normal;
+  text-emphasis: filled sesame var(--md-accent);
+  text-emphasis-position: over right;
+}
+
+.md-doc code {
+  padding: 0.1em 0.35em;
   border-radius: var(--radius-xs);
+  background: var(--md-code);
+  color: inherit;
+  letter-spacing: 0;
 }
 
-.markdown-editor-preview[data-md-theme] pre code {
+.md-doc pre {
+  padding: 0.75em 1em;
+  border-radius: var(--radius-md);
+  background: var(--md-code);
+  color: var(--md-text);
+  letter-spacing: 0;
+}
+
+.md-doc pre code {
   padding: 0;
+  background: none;
 }
 
-.markdown-editor-preview[data-md-theme] blockquote {
-  border-left-color: var(--md-quote-bar);
+/* Code colours from the theme's own text colours, so code is legible
+   wherever the text is (`MARKDOWN_CONTRAST_PAIRS`). */
+.md-doc .tok-keyword {
+  color: var(--md-heading);
+}
+
+.md-doc .tok-string {
+  color: var(--md-link);
+}
+
+.md-doc .tok-number {
+  color: var(--md-strong);
+}
+
+.md-doc .tok-comment {
   color: var(--md-muted);
 }
 
-.markdown-editor-preview[data-md-theme] .md-frontmatter {
+/* ----- Lists, quotes, rules ----- */
+
+.md-doc :is(ul, ol) {
+  padding-inline-start: 1.6em;
+}
+
+.md-doc li::marker {
+  color: var(--md-accent);
+}
+
+.md-doc li + li {
+  margin-top: calc(var(--md-gap) * 0.3em);
+}
+
+.md-doc .md-task > input {
+  accent-color: var(--md-accent);
+}
+
+.md-doc blockquote {
+  margin-inline: 0;
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 0.25em solid var(--md-accent);
   color: var(--md-muted);
 }
 
-.markdown-editor-preview[data-md-theme] :is(th, td) {
-  border-color: var(--md-rule);
-}
-
-.markdown-editor-preview[data-md-theme] th {
-  background: var(--md-code-bg);
-}
-
-.markdown-editor-preview[data-md-theme] hr {
+.md-doc hr {
+  height: 0;
+  margin-block: calc(var(--md-gap) * 1.6em);
   border: 0;
   border-top: 1px solid var(--md-rule);
 }
 
-.markdown-editor-preview[data-md-theme] :is(.markdown-visual-block, [contenteditable='true']):focus {
-  box-shadow: 0 0 0 var(--focus-width) var(--md-link);
+/* ----- Tables: boxed cells, lines between rows, or banded rows ----- */
+
+.md-doc table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
-.markdown-editor-preview[data-md-theme] .markdown-visual-block[data-placeholder]:empty::before {
+.md-doc :is(th, td) {
+  padding: 0.3em 0.75em;
+  line-height: 1.5;
+  border: 0;
+  border-bottom: 1px solid var(--md-rule);
+}
+
+.md-doc th {
+  border-bottom: 2px solid var(--md-rule);
+  background: transparent;
+  color: var(--md-heading);
+}
+
+.md-doc[data-md-table='grid'] :is(th, td) {
+  border: 1px solid var(--md-rule);
+}
+
+.md-doc[data-md-table='grid'] th {
+  background: var(--md-code);
+  color: var(--md-text);
+}
+
+.md-doc[data-md-table='stripes'] :is(th, td) {
+  border-bottom: 0;
+}
+
+.md-doc[data-md-table='stripes'] th {
+  border-bottom: 2px solid var(--md-rule);
+}
+
+.md-doc[data-md-table='stripes'] tbody tr:nth-child(even) {
+  background: var(--md-code);
+}
+
+/* ----- Frontmatter, the empty paragraph's hint ----- */
+
+.md-doc .md-frontmatter {
+  color: var(--md-muted);
+  font-size: 0.9em;
+}
+
+.md-doc .markdown-visual-block[data-placeholder]:empty::before,
+.md-doc th[data-placeholder]:empty::before {
   color: var(--md-muted);
 }
 
-/* Paper: dark ink on a warm off-white page, in a book-like line length. */
-.markdown-editor-preview[data-md-theme='paper'] {
-  --md-bg: var(--paper-50);
-  --md-fg: var(--ink-900);
-  --md-heading: var(--green-800);
-  --md-strong: var(--violet-700);
-  --md-muted: var(--ink-500);
-  --md-link: var(--blue-700);
-  --md-code-bg: var(--paper-100);
-  --md-rule: var(--paper-400);
-  --md-quote-bar: var(--green-600);
-  color-scheme: light;
+/* A phone keeps the text at 16px or more, so tapping into a block never
+   zooms the page, whatever the theme's size; and a narrow margin. */
+@media (max-width: 43.75em) {
+  .md-doc {
+    --md-pad: var(--space-3);
+  }
+
+  /* Half the theme's step from the app's size, and a gentler heading scale:
+     a narrow screen fits more of the document, in the same proportions. */
+  .md-doc {
+    font-size: calc((1 + (var(--md-size, 1) - 1) / 2) * 1em);
+  }
+
+  .markdown-sheet-view .md-doc {
+    font-size: max(16px, calc((1 + (var(--md-size, 1) - 1) / 2) * 1em));
+  }
+
+  .md-doc :is(h1, h2, h3, h4, h5, h6) {
+    font-size: calc((1 + (var(--md-h) - 1) * 0.75) * 1em);
+    margin-block: calc((var(--md-gap) * 1.4em + 0.3em) / var(--md-h))
+      calc(var(--md-gap) * 0.5em / var(--md-h));
+  }
 }
 
-/* Easy reading: the app's own colours, larger text, roomier lines and a
-   comfortable line length. */
-.markdown-editor-preview[data-md-theme='reading'] {
-  --md-bg: var(--bg-surface);
-  --md-fg: var(--fg-default);
-  --md-heading: var(--accent-text);
-  --md-muted: var(--fg-muted);
-  --md-link: var(--link);
-  --md-code-bg: var(--bg-raised);
-  --md-rule: var(--border-default);
-  --md-quote-bar: var(--accent);
-  font-size: 1.125em;
-  line-height: 1.9;
+/* ---------- The theme editor panel (`ui/dialogs/markdown-theme-editor.ts`) ----------
+   The form layout of every panel (D-47, D-48), with sliders that show their
+   value beside them, radio rows under a legend, and the colours in two
+   columns. */
+
+.md-theme-editor fieldset.md-theme-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.markdown-editor-preview[data-md-theme='reading'] > * {
-  max-width: 40em;
-  margin-left: auto;
-  margin-right: auto;
+.md-theme-editor fieldset.md-theme-choice > legend {
+  padding: 0;
 }
 
-.markdown-editor-preview[data-md-theme='reading'] :is(p, li) {
-  margin-block: 0.6em;
+.md-theme-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-/* Dark: light text on a near-black page, whatever the app theme. */
-.markdown-editor-preview[data-md-theme='dark'] {
-  --md-bg: var(--ink-950);
-  --md-fg: var(--paper-100);
-  --md-heading: var(--green-300);
-  --md-strong: var(--violet-300);
-  --md-muted: var(--ink-150);
-  --md-link: var(--blue-300);
-  --md-code-bg: var(--ink-700);
-  --md-rule: var(--ink-500);
-  --md-quote-bar: var(--green-400);
-  color-scheme: dark;
+.md-theme-range-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
-/* High contrast: black on white, bold rules, and underlined links. */
-.markdown-editor-preview[data-md-theme='contrast'] {
-  --md-bg: var(--paper-0);
-  --md-fg: var(--ink-1000);
-  --md-heading: var(--ink-1000);
-  --md-strong: var(--ink-1000);
-  --md-muted: var(--ink-700);
-  --md-link: var(--blue-900);
-  --md-code-bg: var(--paper-100);
-  --md-rule: var(--ink-1000);
-  --md-quote-bar: var(--ink-1000);
-  color-scheme: light;
+.md-theme-range-value {
+  flex: none;
+  min-width: 6.5em;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
-.markdown-editor-preview[data-md-theme='contrast'] :is(h1, h2) {
-  border-bottom-width: 2px;
+.md-theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
+  gap: var(--stack-gap) var(--field-col-gap);
 }
 
-.markdown-editor-preview[data-md-theme='contrast'] :is(strong, b, h1, h2, h3, h4, h5, h6, th) {
-  font-weight: 800;
+.md-theme-status:empty,
+.md-theme-contrast[hidden] {
+  display: none;
 }
 
-.markdown-editor-preview[data-md-theme='contrast'] blockquote {
-  border-left-width: 4px;
+.md-theme-contrast {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  padding-inline-start: calc(var(--space-3) + 1em);
+  border-radius: var(--radius-sm);
+  background: var(--warning-subtle);
+  color: var(--fg-default);
+  font-size: var(--text-caption);
 }

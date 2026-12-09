@@ -47,8 +47,8 @@ it.
   labeling, focus management, and never signaling state by color alone.
 - [Theming and the visual system](theming-and-visual-system.md) — System/
   Light/Dark/Hybrid themes, live `prefers-color-scheme` tracking, the
-  spreadsheet font choice, vertical text centering, and conditional
-  row-height wrapping.
+  Markdown display themes and their editor, the spreadsheet font choice,
+  vertical text centering, and conditional row-height wrapping.
 - [Task measurements](task-measurements.md) — the twelve representative
   tasks `npm run ui:tasks` performs, how it counts steps and the menus and
   panels opened, the keystroke-level time estimate, and the values before

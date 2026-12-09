@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Markdown sheet's menu items (see ./menus.ts): View > Markdown (the
- * formatted view or the Markdown text, and the display theme), Format >
+ * formatted view or the Markdown text, the display theme and its editor), Format >
  * Markdown (the paragraph and code) and Insert > Link… and Table. They run
  * the `markdown.*` commands, which the Markdown toolbar runs too (design
  * system D-52, D-54).
  */
 import type { CommandId } from '../../app/commands';
-import { MARKDOWN_THEMES } from '../../app/markdown-theme';
+import { BUILT_IN_MARKDOWN_THEMES } from '../../core/markdown-theme';
 import type { MenuChecks, MenuItemDef } from './menu-model';
 
 type MarkdownState = ReturnType<NonNullable<MenuChecks['markdown']>>;
@@ -28,11 +28,14 @@ export function markdownViewItems(checks: MenuChecks): Array<MenuItemDef | 'sepa
     },
     'separator',
     { labelKey: 'menu.markdown.theme', heading: true },
-    ...MARKDOWN_THEMES.map((theme) => ({
+    ...BUILT_IN_MARKDOWN_THEMES.map((theme) => ({
       labelKey: `dialog.markdownEditor.theme.${theme}`,
       command: `markdown.theme.${theme}` as CommandId,
       checked: () => checks.markdownTheme?.() === theme,
     })),
+    // The editor has an icon, so it is a group of its own, apart from the themes with a check (D-58).
+    'separator',
+    { labelKey: 'menu.markdown.themeEditor', command: 'markdown.themeEditor' },
   ];
 }
 

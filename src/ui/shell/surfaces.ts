@@ -10,7 +10,7 @@ import type { SourceSheetPort } from '../../app/commands/source-port';
 import { getSheetTabsVertical, getSheetZoom } from '../../app/settings';
 import type { AppState } from '../../app/state';
 import { displayedSheetFont, resolveGridLook, showsProportionalFont } from '../../app/state/view-layers';
-import { getMarkdownTheme } from '../../app/markdown-theme';
+import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { validateDocument } from '../../core/csv/validation';
@@ -421,7 +421,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
             code: markdown.markActive('code'),
           }
         : null,
-    markdownTheme: () => getMarkdownTheme(),
+    markdownTheme: () => getMarkdownThemeId(),
     source: () => {
       const doc = state.activeTab?.doc;
       return isWorkbook(doc) && sourceEditor(state, commands) ? { autoFormat: doc.autoFormatSource } : null;

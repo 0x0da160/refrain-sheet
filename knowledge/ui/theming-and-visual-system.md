@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Theming and the visual system
-description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
+description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
   - resource: ../../README.md
   - resource: ../../src/app/theme.ts
@@ -11,6 +11,10 @@ sources:
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
   - resource: ../../src/core/auto-align.ts
+  - resource: ../../src/core/markdown-theme.ts
+  - resource: ../../src/app/markdown-theme.ts
+  - resource: ../../src/styles/markdown-themes.css
+  - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -170,6 +174,72 @@ item uses for its checkmark. `ICON_BY_COMMAND` (`src/ui/command-icons.ts`)
 maps each command to its icon and is shared by the menu bar and every
 context menu (grid, document tabs, worksheet strip), so a command shows the
 same icon everywhere; submenu parents carry their own icon.
+
+## Markdown display themes
+
+A Markdown sheet's formatted view and its preview are documents to read, so
+they take a **display theme** of their own (View > Markdown), apart from the
+app's Light/Dark/Hybrid theme. A theme is data, not a stylesheet:
+`MarkdownThemeSettings` (`src/core/markdown-theme.ts`) holds the body and
+heading typefaces (Gothic, UD Gothic, Mincho, Monospace: system fonts only,
+since the app is offline), the text size, line height, letter spacing, the
+gap between blocks, the line length in `ic` (0 fills the view), the heading
+scale and mark (plain, a rule under, a bar beside), how tables (boxed
+cells, lines between rows, banded rows), emphasis (italic, or Japanese
+emphasis dots) and links (underlined, or underlined on hover) look, whether
+it follows the app's look or is always light or dark, and nine colours for
+each look. `src/ui/markdown-theme-style.ts` writes it onto the two views
+(`.md-doc`) as `--md-*` custom properties and `data-md-*` attributes, and
+`src/styles/markdown-themes.css` draws everything from those. Colours are
+`light-dark()` pairs, and a theme that is always light or dark sets
+`data-theme` on the view, so it holds inside the Hybrid look too.
+
+**The five built-in themes** are separate looks, not one look in five
+colours: **Standard** (the app's colours, 44ic lines, 1.75 line height),
+**Compact** (full width, small headings with a bar, boxed tables, tighter
+gaps: the most on screen), **Documentation** (ink only with blue links,
+large headings with a rule, 56ic lines), **Book** (Mincho body with Gothic
+headings, warm paper, emphasis dots, 38ic lines, 1.9 line height) and
+**High Contrast** (BIZ UD Gothic, 120% text, ruled headings, black on
+white or white on black). Their colours all come from the design system's
+palette, and `tests/core/markdown-theme.test.ts` holds them to 7:1 for
+body text, 4.5:1 for other text on the page and on code, and 3:1 for
+marks. Every built-in theme underlines links, because the link blues stand
+out from the body text by less than 3:1 (WCAG 1.4.1). Themes chosen before
+this lineup (`reading`, `paper`, `dark`) are read as Standard, Book and
+Standard.
+
+**Japanese text** is set with strict line breaking, `text-autospace`
+between Japanese and Latin text, headings broken between phrases
+(`word-break: auto-phrase`) and balanced, and paragraphs without a lone
+last word (`text-wrap-style: pretty`). Only the `text-wrap-style` longhand
+is set, so the view's no-wrap setting (Alt+Z) still works. At phone width
+the text is one size step smaller, never under 16px, and headings take
+three quarters of their scale. The line heights sit in rules of their own,
+since no rule that sets a typeface may set a line height
+(`tests/ui/grid-typography.test.ts`).
+
+**The editor** (View > Markdown > Edit Display Themes…,
+`src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each
+change shows in the sheet at once. A built-in theme never changes: the
+first change to one makes a copy ("Standard copy") among the user's own
+themes, which can be renamed, duplicated and deleted. The colours are
+edited for the light and the dark look in turn, and the panel names each
+pair that falls short of its contrast (`lowContrastPairs`). The user's
+themes (up to 50) and the chosen one are kept in this browser's storage
+(`src/app/markdown-theme.ts`); stored data is read back through the same
+validation as a file, so a damaged entry falls back rather than breaking
+the view.
+
+**Theme files.** The editor's Export Theme… saves the chosen theme as JSON
+(`*.mdtheme.json`, `"type": "refrain-sheet.markdown-theme"`, `"version": 1`),
+and its Import Themes… reads one or more such files, adding each as the
+user's own theme and showing the last. A file is untrusted data: it is read
+with `readThemeSettings`, which keeps only known choices, clamps every
+number into its range, accepts only `#rgb`/`#rrggbb` colours and strips
+control characters from the name, and a file over 64 KB or one that is not
+a theme file is refused with a message. Only these checked values reach the
+view's custom properties; the name is shown as text.
 
 ## Spreadsheet font
 

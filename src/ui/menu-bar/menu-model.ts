@@ -8,7 +8,6 @@
  */
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
-import type { MarkdownTheme } from '../../app/markdown-theme';
 import type { MarkdownBlockKind } from '../../core/markdown-block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
 
@@ -91,8 +90,8 @@ export interface MenuChecks {
     blockKind: MarkdownBlockKind | null;
     code: boolean;
   } | null;
-  /** The Markdown display theme (View > Markdown > Display Theme). */
-  markdownTheme?: () => MarkdownTheme;
+  /** The id of the Markdown display theme (View > Markdown > Display Theme): a built-in one or the user's own. */
+  markdownTheme?: () => string;
   /**
    * The active JSON or YAML sheet's settings (Format > JSON and YAML's check
    * marks), or null when neither is active.

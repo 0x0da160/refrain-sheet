@@ -367,11 +367,114 @@ img {
   color: var(--fg-muted);
 }
 .app-icon {
+  flex: none;
   inline-size: var(--space-4);
   block-size: var(--space-4);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app-icon-muted {
+  color: var(--fg-muted);
+}
+/* The icon symbols both demos draw (hero.html): defined once, never shown. */
+.app-sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+/* Search Actions, at the end of the menu bar: it gives up width first, as the app's field does. */
+.app-search {
+  display: inline-flex;
+  flex: 0 1 10rem;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  block-size: calc(var(--bar-h) - var(--space-2));
+  padding-inline: var(--space-2);
+  color: var(--fg-muted);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+/* The toolbar of the kind of document open (D-52): icons, and the main commands named. */
+.app-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  flex: none;
+  block-size: var(--bar-h);
+  padding-inline: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  background-color: var(--bg-surface);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+}
+.app-toolbar > .app-icon {
+  box-sizing: content-box;
+  padding: var(--space-1) var(--space-1-5);
+}
+.app-tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-1-5) var(--space-2);
+  font-size: var(--text-caption);
+}
+.app-tool-sep {
+  flex: none;
+  inline-size: var(--stroke-thin);
+  block-size: var(--space-4);
+  margin-inline: var(--space-1);
+  background-color: var(--border-default);
+}
+.app-tool-end {
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+}
+/* The banner a file opened protected shows above the table (D-55). */
+.app-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-block-size: var(--bar-h);
+  padding: var(--space-0-5) var(--space-2);
+  background-color: var(--info-subtle);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+  border-inline-start: var(--stroke-thick) solid var(--info);
+}
+.app-banner-attention {
+  background-color: var(--warning-subtle);
+  border-inline-start-color: var(--warning);
+}
+.app-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.app-banner-title {
+  flex: 1;
+  font-weight: var(--weight-bold);
+}
+.app-banner-hint {
+  font-size: var(--text-caption);
+  white-space: normal;
+}
+.app-banner-start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+.app-banner-start.app-btn-primary {
+  box-shadow: none;
 }
 .app-fx {
   display: flex;
@@ -421,6 +524,12 @@ img {
   white-space: nowrap;
   border-inline-end: var(--stroke-thin) solid var(--canvas-grid);
   border-block-end: var(--stroke-thin) solid var(--canvas-grid);
+}
+/* Numbers and dates sit on the right of their cells, as the app puts them;
+   a formula typed into a cell sits on the left until it is a result. */
+.gc.num,
+.demo:is([data-scene='4'], [data-scene='5']) .gc.num-s45 {
+  justify-content: flex-end;
 }
 .gh {
   justify-content: center;
@@ -518,6 +627,17 @@ img {
   color: var(--fg-muted);
   background-color: var(--bg-surface);
   border-block-start: var(--stroke-thin) solid var(--border-default);
+}
+/* The format chip and Details, as the app draws them. */
+.st-chip {
+  padding-inline: var(--space-2);
+  color: var(--fg-default);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-full);
+}
+/* The protection chip starts the right-hand group of the bar. */
+.st-end {
+  margin-inline-start: auto;
 }
 /* The protection chip, as the app draws it (design system D-55). */
 .st-protected,
@@ -624,7 +744,7 @@ img {
                              the conversion · 4 converted · 5 fill down.
    Without JavaScript (or with reduced motion) each demo rests on its last
    scene. Class names say which scenes show an element: only-s1 … only-s5,
-   the pairs only-s34 / only-s45, only-s234, not-s1, and — in the
+   the pairs only-s12 / only-s34 / only-s45, only-s234, not-s1, not-s12, and — in the
    spreadsheet demo — only-csv (before the conversion) / only-rsf (after). */
 .demo:not([data-scene='1']) .only-s1,
 .demo:not([data-scene='2']) .only-s2,
@@ -632,6 +752,8 @@ img {
 .demo:not([data-scene='4']) .only-s4,
 .demo:not([data-scene='5']) .only-s5,
 .demo[data-scene='1'] .not-s1,
+.demo:is([data-scene='3'], [data-scene='4'], [data-scene='5']) .only-s12,
+.demo:is([data-scene='1'], [data-scene='2']) .not-s12,
 .demo:is([data-scene='1'], [data-scene='2'], [data-scene='5']) .only-s34,
 .demo:is([data-scene='1'], [data-scene='5']) .only-s234,
 .demo:is([data-scene='1'], [data-scene='2'], [data-scene='3']) :is(.only-s45, .only-rsf),

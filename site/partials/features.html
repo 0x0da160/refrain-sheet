@@ -39,18 +39,76 @@
             <span data-app-i18n="menu.data"></span>
             <span data-app-i18n="menu.sheet"></span>
             <span data-app-i18n="menu.help"></span>
+            <span class="app-search"
+              ><svg class="app-icon"><use href="#ai-find"></use></svg
+              ><span data-app-i18n="actionSearch.placeholder"></span
+            ></span>
           </div>
           <div class="app-tabs">
             <span class="app-tab">
-              <svg class="app-icon only-s1" viewBox="0 0 16 16">
-                <rect height="7" rx="1.5" width="10" x="3" y="7"></rect>
-                <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path>
-              </svg>
+              <svg class="app-icon app-icon-muted"><use href="#ai-drive"></use></svg>
+              <svg class="app-icon only-s12"><use href="#ai-lock"></use></svg>
               <span class="app-dirty only-rsf">●</span>
               <span class="only-csv" data-i18n="demo.file.csv">uriage.csv</span>
               <span class="only-rsf" data-i18n="demo.file.rsf">uriage.rsf</span>
               <span class="app-tab-close">×</span>
             </span>
+          </div>
+          <div class="app-toolbar only-csv">
+            <svg class="app-icon"><use href="#ai-save"></use></svg><span class="app-tool-sep"></span
+            ><svg class="app-icon"><use href="#ai-undo"></use></svg
+            ><svg class="app-icon"><use href="#ai-redo"></use></svg
+            ><svg class="app-icon"><use href="#ai-cut"></use></svg
+            ><svg class="app-icon"><use href="#ai-copy"></use></svg
+            ><svg class="app-icon"><use href="#ai-paste"></use></svg><span class="app-tool-sep"></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-sort"></use></svg
+              ><span data-app-i18n="menu.sheet.sort" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-filter"></use></svg
+              ><span data-app-i18n="menu.sheet.filter" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool-sep"></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-find"></use></svg
+              ><span data-app-i18n="menu.search.find" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool app-tool-end"
+              ><svg class="app-icon"><use href="#ai-rearrange"></use></svg
+              ><span data-app-i18n="toolbar.rearrange"></span
+            ></span>
+          </div>
+          <div class="app-toolbar only-rsf">
+            <svg class="app-icon"><use href="#ai-save"></use></svg><span class="app-tool-sep"></span
+            ><svg class="app-icon"><use href="#ai-undo"></use></svg
+            ><svg class="app-icon"><use href="#ai-redo"></use></svg
+            ><svg class="app-icon"><use href="#ai-cut"></use></svg
+            ><svg class="app-icon"><use href="#ai-copy"></use></svg
+            ><svg class="app-icon"><use href="#ai-paste"></use></svg><span class="app-tool-sep"></span
+            ><svg class="app-icon"><use href="#ai-bold"></use></svg
+            ><svg class="app-icon"><use href="#ai-italic"></use></svg
+            ><svg class="app-icon"><use href="#ai-underline"></use></svg
+            ><svg class="app-icon"><use href="#ai-left"></use></svg
+            ><svg class="app-icon"><use href="#ai-center"></use></svg
+            ><svg class="app-icon"><use href="#ai-right"></use></svg
+            ><svg class="app-icon"><use href="#ai-font"></use></svg
+            ><svg class="app-icon"><use href="#ai-color"></use></svg
+            ><svg class="app-icon"><use href="#ai-fill"></use></svg
+            ><svg class="app-icon"><use href="#ai-borders"></use></svg>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-number"></use></svg
+              ><span data-app-i18n="menu.format.numberFormat" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool-sep"></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-sort"></use></svg
+              ><span data-app-i18n="menu.sheet.sort" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-filter"></use></svg
+              ><span data-app-i18n="menu.sheet.filter" data-app-i18n-button></span
+            ></span>
           </div>
           <div class="app-fx">
             <span class="app-namebox"
@@ -61,6 +119,25 @@
               ><span class="only-s1" data-i18n="demo.h.name">商品名</span
               ><span class="only-s2 app-typed">=C2/B2</span><span class="only-s45">=C2/B2</span></span
             >
+          </div>
+          <div class="app-banner only-s1">
+            <svg class="app-icon"><use href="#ai-lock"></use></svg>
+            <span class="app-banner-title" data-app-i18n="protection.opened"></span>
+            <span class="app-btn app-banner-start"
+              ><svg class="app-icon"><use href="#ai-edit"></use></svg
+              ><span data-app-i18n="protection.startEditing"></span
+            ></span>
+          </div>
+          <div class="app-banner app-banner-attention only-s2">
+            <svg class="app-icon"><use href="#ai-lock"></use></svg>
+            <span class="app-banner-text"
+              ><span class="app-banner-title" data-app-i18n="protection.opened"></span
+              ><span class="app-banner-hint" data-app-i18n="protection.hint"></span
+            ></span>
+            <span class="app-btn app-btn-primary app-banner-start"
+              ><svg class="app-icon"><use href="#ai-edit"></use></svg
+              ><span data-app-i18n="protection.startEditing"></span
+            ></span>
           </div>
           <div class="app-grid app-grid--rsf">
             <span class="gh gh-corner"></span>
@@ -77,24 +154,24 @@
 
             <span class="gh gh-row row-2">2</span>
             <span class="gc row2" data-i18n="demo.r1">抹茶 ラテベース</span>
-            <span class="gc row2 ref-b2">20</span>
-            <span class="gc row2 ref-c2">64000</span>
-            <span class="gc row2 cell-d2 fill-d"
+            <span class="gc num row2 ref-b2">20</span>
+            <span class="gc num row2 ref-c2">64000</span>
+            <span class="gc row2 cell-d2 fill-d num-s45"
               ><span class="only-s2 app-typed">=C2/B2</span><span class="only-s3">=C2/B2</span
               ><span class="only-s45 app-formula">3200</span></span
             >
 
             <span class="gh gh-row row-3">3</span>
             <span class="gc row3" data-i18n="demo.r2">抹茶 セレモニアル</span>
-            <span class="gc row3">12</span>
-            <span class="gc row3">57600</span>
-            <span class="gc row3 fill-d"><span class="only-s5 app-formula">4800</span></span>
+            <span class="gc num row3">12</span>
+            <span class="gc num row3">57600</span>
+            <span class="gc num row3 fill-d"><span class="only-s5 app-formula">4800</span></span>
 
             <span class="gh gh-row row-4">4</span>
             <span class="gc row4" data-i18n="demo.r3">ほうじ茶 パウダー</span>
-            <span class="gc row4">30</span>
-            <span class="gc row4">63000</span>
-            <span class="gc row4 fill-d"><span class="only-s5 app-formula">2100</span></span>
+            <span class="gc num row4">30</span>
+            <span class="gc num row4">63000</span>
+            <span class="gc num row4 fill-d"><span class="only-s5 app-formula">2100</span></span>
           </div>
           <div class="app-sheets only-rsf">
             <span
@@ -106,31 +183,21 @@
           <div class="app-status">
             <span class="only-csv" data-app-i18n="status.doc.csv"></span>
             <span class="only-rsf" data-app-i18n="status.doc.rsf"></span>
-            <span class="only-s1 st-protected"
-              ><svg class="app-icon" viewBox="0 0 16 16">
-                <rect height="7" rx="1.5" width="10" x="3" y="7"></rect>
-                <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg
+            <span
+              class="only-csv st-chip"
+              data-app-i18n="status.format"
+              data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+            ></span>
+            <span class="only-s12 st-protected st-end"
+              ><svg class="app-icon"><use href="#ai-lock"></use></svg
               ><span data-app-i18n="status.protected"></span
             ></span>
-            <span class="not-s1 st-editing"
-              ><svg class="app-icon" viewBox="0 0 16 16">
-                <path d="M3 13l.8-3.2 7.4-7.4 2.4 2.4-7.4 7.4z"></path></svg
+            <span class="not-s12 st-editing st-end"
+              ><svg class="app-icon"><use href="#ai-edit"></use></svg
               ><span data-app-i18n="status.editing"></span
             ></span>
-            <span class="only-csv"
-              ><span data-app-i18n="status.encoding"></span>: <span data-app-i18n="encoding.shift_jis"></span
-            ></span>
-            <span class="only-csv"
-              ><span data-app-i18n="status.delimiter"></span>:
-              <span data-app-i18n="status.delimiter.comma"></span
-            ></span>
-            <span class="only-csv"><span data-app-i18n="status.lineEndings"></span>: CRLF</span>
-            <span
-              class="only-rsf"
-              data-app-i18n="status.gridSize"
-              data-app-i18n-args='{"rows":"demo.n4","cols":"demo.n4"}'
-            ></span>
             <span class="only-rsf" data-app-i18n="status.unsaved"></span>
+            <span class="st-chip" data-app-i18n="status.details"></span>
           </div>
 
           <div class="app-scrim only-s3"></div>
@@ -150,9 +217,11 @@
 
         <figcaption class="demo-caption">
           <ol class="demo-steps">
-            <li data-step="1" data-i18n="demo.step1">Shift_JIS・CRLF のCSVを開く</li>
-            <li data-step="2" data-i18n="demo.step2">セルに数式を入力する</li>
-            <li data-step="3" data-i18n="demo.step3">RSFスプレッドシートに変換する</li>
+            <li data-step="1" data-i18n="demo.step1">Shift_JIS・CRLFのCSVを開く</li>
+            <li data-step="2" data-i18n="demo.step2">セルに数式を入力して、Enter キーを押す</li>
+            <li data-step="3" data-i18n="demo.step3">
+              もう一度 Enter キーで編集を始め、RSFスプレッドシートに変換する
+            </li>
             <li data-step="4" data-i18n="demo.step4">計算できた。元のCSVファイルは別に残る</li>
             <li data-step="5" data-i18n="demo.step5">D2〜D4 を選び、「下方向にフィル」で数式をコピー</li>
           </ol>

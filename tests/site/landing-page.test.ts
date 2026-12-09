@@ -98,7 +98,12 @@ describe.each(['hero.html', 'features.html'])('%s demo stays faithful to the rea
         const args = JSON.parse(el.getAttribute('data-app-i18n-args') ?? '{}') as Record<string, string>;
         for (const name of placeholders) {
           expect(args, `${key} needs {${name}}`).toHaveProperty([name]);
-          expect(dictKeys[lang], `${lang}: ${args[name]}`).toContain(args[name]);
+          // `app:<key>` is another app string; anything else a key of the page's own copy.
+          if (args[name].startsWith('app:')) {
+            expect(appLocales[lang], `${lang}: ${args[name]}`).toHaveProperty([args[name].slice(4)]);
+          } else {
+            expect(dictKeys[lang], `${lang}: ${args[name]}`).toContain(args[name]);
+          }
         }
       }
     }

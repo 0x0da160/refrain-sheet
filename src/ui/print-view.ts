@@ -42,7 +42,9 @@ import {
   borderSideValue,
   type BorderSideValue,
   type CellStyle,
+  type HorizontalAlign,
 } from '../core/workbook/cell-style';
+import { autoAlign, autoAlignText } from '../core/auto-align';
 import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
 import type { SheetObject } from '../core/workbook/sheet-objects';
 import { runsForText } from '../core/workbook/rich-text';
@@ -66,6 +68,8 @@ interface GridPart {
   input: (row: number, col: number) => string;
   style: (row: number, col: number) => CellStyle | null;
   conditional: (row: number, col: number) => ConditionalFormatStyle | null;
+  /** Where the text sits when the cell sets no alignment (numbers and dates on the right). */
+  autoAlign: (row: number, col: number) => HorizontalAlign;
   /** The shown objects anchored to each cell (`row:col`), bottom to top, with their stacking place. */
   objects: Map<string, Array<{ o: SheetObject; z: number }>>;
   /** Draw an object at its offset from the cell's corner. */
@@ -213,6 +217,7 @@ function collectParts(
         input: (r, c) => doc.getDisplayValue(r, c),
         style: () => null,
         conditional: () => null,
+        autoAlign: (r, c) => autoAlignText(doc.getValue(r, c)),
         objects: new Map(),
         draw: () => el('div'),
         drawn: new Set(),
@@ -262,6 +267,7 @@ function collectParts(
       input: (r, c) => sheet.getValue(r, c),
       style: (r, c) => sheet.getStyle(r, c),
       conditional: (r, c) => doc.getConditionalFormatStyleOn(sheet.id, r, c),
+      autoAlign: (r, c) => autoAlign(doc.evaluateInSheet(sheet, r, c)),
       objects: objectsByCell(shown),
       draw: (o) => drawObject(doc, o, { x: o.dx, y: o.dy, w: o.width, h: o.height }, 1),
       drawn: new Set(),
@@ -423,6 +429,8 @@ function cellElement(part: GridPart, row: number, col: number): HTMLElement {
   // Unwrapped text shows one line, cut at the cell's edge as on screen; the
   // box keeps anchored objects out of that cut.
   td.append(...(part.wrap || value === '' ? text : [el('div', { className: 'print-line' }, text)]));
+  const align = style?.horizontalAlign ?? (value === '' ? 'left' : part.autoAlign(row, col));
+  td.style.textAlign = align === 'left' ? '' : align;
   if (!style && !conditional) {
     return td;
   }
@@ -430,7 +438,6 @@ function cellElement(part: GridPart, row: number, col: number): HTMLElement {
   td.classList.toggle('cell-italic', !!style?.italic);
   td.classList.toggle('cell-underline', !!style?.underline && !runs);
   paintFont(td, style);
-  td.style.textAlign = style?.horizontalAlign ?? '';
   td.style.verticalAlign = style?.verticalAlign ?? '';
   td.style.color = conditional?.textColor ?? style?.textColor ?? '';
   td.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';

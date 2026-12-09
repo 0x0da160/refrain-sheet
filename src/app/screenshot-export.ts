@@ -24,6 +24,7 @@
  */
 import { isWorkbook, type EditorDocument } from '../core/editor-document';
 import type { CellRange } from '../core/clipboard';
+import { literalToValue } from '../core/formula/value';
 import { BORDER_WIDTH_PX, type BorderSideValue } from '../core/workbook/cell-style';
 import {
   layoutStyledRangeForImage,
@@ -76,6 +77,7 @@ export function asVisualDisplaySource(doc: EditorDocument): VisualDisplaySource 
     getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
     getStyle: () => null,
     getConditionalFormatStyle: () => null,
+    evaluateCell: (row, col) => literalToValue(doc.getValue(row, col)),
     rowCount: doc.rowCount,
     columnCount: doc.columnCount,
   };

@@ -37,7 +37,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v2.6.7 · 2026-12-07<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v2.6.8 · 2026-12-08<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -414,7 +414,7 @@
   </table></div>
   <h3>約束事</h3>
   <ul>
-    <li>数値・日付は右揃え、文字列は左揃え、真偽値とエラーは中央。</li>
+    <li>数値・日付は右揃え、文字列は左揃え、真偽値とエラーは中央。セルに揃えがないときの既定で、選んだ揃えが勝ちます。表示だけで、ファイル（CSV の中身も）は変えません。数値は状態バーの合計・並べ替えと同じ判定（<code>1,234</code> や <code>12%</code> は文字）、日付は <code>2026-12-08</code>・<code>2026/12/08</code>・<code>2026年12月8日</code>（時刻つきも）です。印刷と画像のコピーも同じ置き方です。揃えのボタンは、自分で選んだ揃えのときだけ押された状態になり、もう一度押すと既定に戻ります。</li>
     <li>交互の縞はオフが既定。利用者の塗り色と競合するためです。アプリでは「表示 &gt; 行を交互に色分け」でオンにでき、設定は端末ごとに保存します（ルートの <code>data-banded-rows</code>）。</li>
     <li>固定した行・列の境界は 2px の <code>canvas-frozen-divider</code>。</li>
     <li>セル内のエディタはセルと同じ位置・同じ行送りに文字を置き、2px の枠と影で「浮いている」ことを示します。</li>
@@ -690,7 +690,7 @@ node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査�
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v2.6.7 · 2026-12-07<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v2.6.8 · 2026-12-08<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

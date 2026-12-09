@@ -238,12 +238,14 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
     const at = `${level}%`;
 
     // Error and right-aligned states: an error is an RSF formula state, so
-    // the class is applied directly; right alignment likewise (the grid has
-    // no automatic numeric alignment). Both are pure CSS, which is what this
-    // check measures.
+    // the class is applied directly. The quantities (column 3) and dates
+    // (column 5) sit on the right by the grid's automatic alignment
+    // (src/core/auto-align.ts); the prices (column 4, "4,800") are text to
+    // the app, so a chosen right alignment is applied directly. Both are pure
+    // CSS, which is what this check measures.
     await page.evaluate(() => {
       document.querySelector('.vgrid-rows .vcell[data-row="1"][data-col="7"]')?.classList.add('cell-error');
-      for (const col of [3, 4]) {
+      for (const col of [4]) {
         for (const row of [1, 2, 3]) {
           const cell = document.querySelector(`.vgrid-rows .vcell[data-row="${row}"][data-col="${col}"]`);
           if (cell) cell.style.textAlign = 'right';
@@ -293,7 +295,7 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
         }
         const t = m.textBox;
         if (!t) continue;
-        const rightAligned = (col === 3 || col === 4) && row > 0;
+        const rightAligned = col >= 3 && col <= 5 && row > 0;
         if (t.left < contentLeft - 0.5) {
           fail(`${where} text starts at ${t.left}, left of the content box (${contentLeft})`);
         }

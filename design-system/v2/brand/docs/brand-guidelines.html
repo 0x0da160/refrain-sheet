@@ -29,7 +29,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">BRAND GUIDELINES · <!-- gen:version -->v2.6.9 · 2026-12-08<!-- /gen:version --></p>
+    <p class="eyebrow">BRAND GUIDELINES · <!-- gen:version -->v2.7.0 · 2026-12-09<!-- /gen:version --></p>
     <h1>保持する構造。静かな差異。</h1>
     <p>CSV を壊さずに扱う、ローカルファーストの書式保持 CSV・スプレッドシートエディタ「Refrain Sheet」を、
       アプリの外で伝えるための規定です。LP・ドキュメント・ストア掲載・SNS 画像・README が対象です。
@@ -62,6 +62,13 @@
     </tbody>
   </table></div>
   <p>ブランドガイドラインは、デザインシステムの 1 つの層として同じ版番号を使います（2.1.0 から。以前はガイドライン独自に v3.0 と数えていました）。</p>
+  <h3>2.7.0 の変更</h3>
+  <ul>
+    <li><b>動くデモは機能の節に。</b>D-42 の条件のまま、LP の機能の節に置き、切り替えと場面のボタンで見せます（<a href="#imagery">画像</a>）。</li>
+    <li><b>ファーストビューの図を描き起こしてよい。</b>1 つの CSV を表とバイトの 2 面で並べ、直したセルだけが書き換わることを示す図です。バイト数は実物の数にし、テストで確かめます。</li>
+    <li><b>共有の画像はその図から作ります。</b>言語ごとに <code>npm run build:og-image</code> で撮ります。</li>
+    <li><b>Mist のパネルは使わなくてもよい。</b>使うときは今までどおり 1 ページに 1 つ、ファーストビューだけです。</li>
+  </ul>
   <h3>2.3.0 の変更</h3>
   <ul>
     <li><b>ボタンは両端を丸く。</b>角丸 8px から <code>--radius-full</code> に変えました。</li>
@@ -144,7 +151,7 @@
   <ul>
     <li><b>紙が主役。</b>面の大半は <code>--bg-page</code>（Paper）と <code>--bg-surface</code>（白）。</li>
     <li><b>濃い緑（<code>--accent</code>）は 1 画面に 1〜2 か所。</b>主要な行動ボタン、見出し上の英字ラベル、強調したい 1 語まで。本文を緑にしません。</li>
-    <li><b>淡い緑（Mist、<code>--bg-feature</code>）のパネルは 1 ページに 1 つ。</b>ファーストビューの背景に <code>.rb-feature</code> として使います。面の大半を占める地の色にはせず、ほかのセクションには使いません。暗いテーマでは green.900 に切り替わります。</li>
+    <li><b>淡い緑（Mist、<code>--bg-feature</code>）のパネルは 1 ページに 1 つまで。</b>使うときは、ファーストビューの背景に <code>.rb-feature</code> として使います（使わなくてもかまいません）。面の大半を占める地の色にはせず、ほかのセクションには使いません。暗いテーマでは green.900 に切り替わります。</li>
     <li><b>暗い帯は 1 ページに 1〜2 本。</b>製品の実演（画面・比較）に使い、本文の長い説明には使いません。帯の区間に <code>data-theme="dark"</code> を付けると、同じトークンが暗い値に切り替わります。</li>
     <li><b>状態の色（amber・red・blue）は意味があるときだけ。</b>「編集済み」「エラー」「情報」を説明する図の中で使い、飾りに使いません。</li>
     <li><b>グラデーション・写真の背景は使いません。</b></li>
@@ -222,7 +229,7 @@
       </div>
     </div>
   </div>
-  <p><code>.rb-feature</code> は Mist の地に大きな角丸（<code>--brand-radius-panel</code>、28〜40px）をつけたパネルです。1 ページに 1 つ、ファーストビューだけに使います。
+  <p><code>.rb-feature</code> は Mist の地に大きな角丸（<code>--brand-radius-panel</code>、28〜40px）をつけたパネルです。1 ページに 1 つまで、ファーストビューだけに使います。
     パネルの中の濃い緑は主要な行動ボタンだけにします。</p>
   <h3>カード・バッジ・表</h3>
   <div class="brand-demo">
@@ -249,7 +256,7 @@
   <h2>画像</h2>
   <ul>
     <li><b>画面は実物だけ。</b>LP やストアの画面は、実際のアプリから <code>scripts/capture-landing-screenshots.mjs</code> で撮影します。架空の UI を描き起こしたり、実際にない機能を合成したりしません。</li>
-    <li><b>例外：LP のファーストビューの動くデモ。</b>操作の流れを見せるアニメーションに限り、実物の画面を HTML・SVG・CSS で描き起こせます。実物から離れないように、次を守ります。
+    <li><b>例外 1：LP の機能の節の動くデモ。</b>操作の流れを見せるアニメーションに限り、実物の画面を HTML・SVG・CSS で描き起こせます。デモは 2 つまでで、切り替えのボタンで 1 つずつ見せ、場面の見出しのボタンでその場面に止められるようにします。実物から離れないように、次を守ります。
       <ul>
         <li><b>実物の値で描く。</b>色・書体・寸法はアプリのトークン（<code>app/css/app-tokens.css</code> と共通基盤）を使い、手で値を決めません。</li>
         <li><b>実物の言葉で描く。</b>メニュー・ボタン・状態の文言は <code>src/locales/ja.json</code>・<code>en.json</code> と同じにします。言い換えたり、短くしたりしません。</li>
@@ -258,6 +265,13 @@
         <li><b>実物と見比べて確かめる。</b>デモを変えるとき、アプリの画面を変えたときは、<code>capture-landing-screenshots.mjs</code> で撮った同じ場面と並べて確認します。</li>
       </ul>
       動きは <code>prefers-reduced-motion</code> で止め、一時停止のボタンをつけます。デモ以外の画面の見本は、これまでどおり実物の撮影です。</li>
+    <li><b>例外 2：LP のファーストビューの図。</b>1 つの CSV を、編集する表と保存されるバイトの 2 面で並べ、直したセルだけが書き換わることを示す図を 1 つ描き起こせます。
+      <ul>
+        <li><b>アプリの画面に見せかけない。</b>メニュー・ツールバー・状態バーは描かず、表は行番号・列番号と格子だけにします。色・書体・寸法はアプリのトークン、文字コードなどの表記はアプリの言葉（<code>status.format</code>）を使います。</li>
+        <li><b>バイト数は実物の数。</b>見本のデータを、図に書いた文字コードで保存したときの数にし、<code>tests/site/landing-page.test.ts</code> で確かめます。</li>
+        <li><b>動きは 1 度だけ。</b>最初に見えたときに 5 秒以内で終え、<code>prefers-reduced-motion</code> では保存したあとの状態を見せます。前と後は切り替えのボタンで何度でも見られます。</li>
+      </ul>
+      共有の画像（Open Graph / X）は、この図をページからそのまま撮って言語ごとに作ります（<code>npm run build:og-image</code>）。ページと別に描かないので、ページにない主張が画像に入りません。</li>
     <li><b>サンプルのデータ</b>は、日本の業務で自然な、架空の内容（商品名・数量・単価）にします。実在の人名・会社名・個人情報は使いません。</li>
     <li><b>額縁</b>は <code>.rb-shot</code>（角丸 <code>--brand-radius-card</code>、18〜24px、薄い影）。端末の外枠やブラウザの装飾を足しません。</li>
     <li><b>他社製品の画面・アイコン・ロゴを載せません。</b>比較は文章と表で行います。</li>
@@ -323,6 +337,6 @@
     暗い部分には <code>data-theme="dark"</code>、ページ全体には <code>data-theme="light"</code> を付けます。詳細は <code>docs/migration.md</code> の「LP への適用」にあります。</p>
 </div></section>
 </main>
-<footer><div class="wrap">Refrain Sheet Brand Guidelines · <!-- gen:version -->v2.6.9 · 2026-12-08<!-- /gen:version --></div></footer>
+<footer><div class="wrap">Refrain Sheet Brand Guidelines · <!-- gen:version -->v2.7.0 · 2026-12-09<!-- /gen:version --></div></footer>
 </body>
 </html>

@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- The landing page at refrain-sheet.com is rebuilt. It opens with a figure of one small CSV shown as the table you edit and as the bytes of the file: fix one cell and save, and only that cell's bytes change (the rest are counted and shown as kept). The page now reads as seven short chapters (why a CSV breaks, keeping the CSV as it is, the spreadsheet, phones, security, how it compares, FAQ) instead of rows of cards. The spreadsheet chapter shows the app large, with a switch between fixing a CSV and working with formulas, and each step can be clicked to jump to it. On a phone, the comparison table reads as one card per row. Links shared on social media now show a picture in the page's own language, taken from that figure.
+
 ## [0.10.0] - 2026-12-09
 
 ### Changed

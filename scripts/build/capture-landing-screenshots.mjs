@@ -13,8 +13,8 @@
 // It writes each shot into site/assets/ as a master-resolution .webp plus
 // the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
-// names, so no other file needs editing. The hero demo is drawn, not
-// captured (brand guidelines D-42) — compare it against a fresh capture of
+// names, so no other file needs editing. The demos on the features
+// stage are drawn, not captured (brand guidelines D-42, D-59) — compare it against a fresh capture of
 // the same flow when either changes.
 //
 //   npm run build                        # dist/ must already exist

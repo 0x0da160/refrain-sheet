@@ -3,7 +3,7 @@
  *
  * Built on the design system (design-system/v2), which the build prepends:
  * foundations + app tokens + brand tokens + the brand `rb-` components.
- * This file adds only the page layout and the hero demo. Values come from
+ * This file adds only the page layout, the hero figure and the demos. Values come from
  * the tokens; the only literals are breakpoints (custom properties cannot be
  * used in media queries — the numbers match --bp-sm / --bp-md / --bp-lg).
  *
@@ -155,47 +155,93 @@ img {
 
 /* =========================================================================
    Shared section parts
+   Sections are told apart by space and ground colour, never by stacked
+   rules; inside a section, hairlines set lists like a printed index
+   rather than boxing each item in a card.
    ========================================================================= */
 .section-head {
   display: grid;
   gap: var(--space-4);
-  margin-block-end: var(--space-10);
+  max-inline-size: 48rem;
+  margin-block-end: clamp(var(--space-10), 5vw, var(--space-16));
 }
 .section-head .rb-eyebrow,
 .section-head .rb-lead {
   margin: 0;
 }
-.rb-cards {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.rb-card .rb-h3 {
-  margin-block-end: var(--space-1);
-}
-/* Five or six cards read as 3 + 2 or 3 + 3, never 4 + 1. */
-.rb-cards--wide {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+/* Chapter label: the number, the eyebrow's rule, then the name. */
+.chapter-no {
+  order: -1;
+  font-weight: var(--weight-bold);
+  color: var(--fg-default);
 }
 /* Japanese headings break between phrases where the browser supports it. */
-:lang(ja) :is(.rb-display, .rb-h2, .rb-h3) {
+:lang(ja) :is(.rb-display, .rb-h2, .rb-h3, .case-problem, .specimen-text) {
   word-break: auto-phrase;
+}
+/* Sections on the white ground, between the Paper ones. */
+.use,
+.mobile,
+.faq-section {
+  background-color: var(--bg-surface);
+}
+/* A switch of two or more choices: the figure, the demos. On the narrowest
+   phones a label wraps inside its button rather than push the switch wider
+   than the screen. */
+.proof-switch,
+.stage-switch {
+  display: flex;
+  max-inline-size: 100%;
+  padding: var(--space-1);
+  background-color: var(--bg-sunken);
+  border-radius: var(--radius-full);
+}
+:is(.proof-switch, .stage-switch)[hidden] {
+  display: none;
+}
+:is(.proof-switch, .stage-switch) button {
+  min-inline-size: 0;
+  min-block-size: var(--space-8);
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--brand-text-caption);
+  line-height: 1.3;
+  color: var(--fg-muted);
+  text-wrap: balance;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+:is(.proof-switch, .stage-switch) button[aria-pressed='true'] {
+  font-weight: var(--weight-bold);
+  color: var(--fg-default);
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+:is(.proof-switch, .stage-switch) button:focus-visible {
+  outline-offset: var(--stroke-thin);
+}
+@media (pointer: coarse) {
+  :is(.proof-switch, .stage-switch) button {
+    min-block-size: var(--target-touch-dense);
+  }
 }
 
 /* =========================================================================
-   Hero — the Mist panel (.rb-feature) with the product demo
+   Hero — the promise and the figure that proves it
    ========================================================================= */
 .hero {
-  padding-block: var(--space-4) var(--space-6);
+  padding-block: clamp(var(--space-10), 6vw, var(--space-20)) var(--brand-section-pad);
 }
-.hero-panel {
+.hero-grid {
   display: grid;
-  gap: var(--space-10);
+  gap: clamp(var(--space-10), 5vw, var(--space-16));
   align-items: center;
 }
 @media (min-width: 56.25em) {
-  .hero-panel {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  .hero-grid {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
   }
 }
 .hero-copy {
@@ -209,24 +255,494 @@ img {
   margin: 0;
   font-size: var(--brand-text-small);
   font-weight: var(--weight-bold);
-  color: var(--accent-subtle-text);
+  color: var(--accent-text);
 }
 .hero-lead {
+  max-inline-size: 30em;
   margin: 0;
+  font-size: var(--brand-text-lead);
+  line-height: var(--brand-leading-lead);
   color: var(--fg-muted);
+  text-wrap: pretty;
 }
-.hero-badges {
+.hero-actions {
+  margin-block-start: var(--space-2);
+}
+.hero-facts {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+}
+.hero-facts li {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
+}
+.hero-facts li::before {
+  content: '';
+  inline-size: var(--space-1-5);
+  block-size: var(--space-1-5);
+  background-color: var(--fg-subtle);
+  border-radius: var(--radius-full);
+}
+
+/* ---------- The figure: one CSV as a table and as its bytes ----------
+   A diagram, drawn with the app's grid tokens for the table and the data
+   face for the bytes. data-state is "before" (as opened) or "after" (one
+   cell fixed and saved); without JavaScript it rests on "after". */
+.proof {
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--brand-radius-card);
+  box-shadow: var(--brand-shadow-showcase);
+  container-type: inline-size;
+}
+.proof:not([data-state='before']) .only-before,
+.proof[data-state='before'] .only-after {
+  display: none;
+}
+.proof-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+}
+.proof-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--brand-text-small);
+}
+.proof-name {
+  font-weight: var(--weight-bold);
+}
+.proof-format {
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+}
+.proof-panes {
+  display: grid;
+}
+.proof-pane {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-inline-size: 0;
+  padding: var(--space-5);
+}
+.proof-pane + .proof-pane {
+  border-block-start: var(--stroke-thin) solid var(--border-default);
+}
+@container (min-width: 44rem) {
+  .proof-panes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .proof-pane + .proof-pane {
+    border-block-start: 0;
+    border-inline-start: var(--stroke-thin) solid var(--border-default);
+  }
+}
+.proof-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--brand-text-caption);
+  line-height: 1.4;
+  color: var(--fg-muted);
+}
+.proof-label [lang='en'] {
+  font-family: var(--font-code);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+/* The table, at the app's own scale and in its own colours. */
+.proof-grid {
+  display: grid;
+  grid-template-columns: var(--grid-rowhead-min-w) 4.5rem 8.5rem 3rem 5rem minmax(0, 1fr);
+  grid-auto-rows: var(--grid-row-h);
+  overflow: hidden;
+  font-family: var(--font-data);
+  font-size: var(--grid-font-size);
+  color: var(--canvas-text);
+  background-color: var(--canvas-bg);
+  border: var(--stroke-thin) solid var(--canvas-grid);
+  border-radius: var(--radius-md);
+}
+@container (max-width: 25rem) {
+  .proof-pane {
+    padding: var(--space-4);
+  }
+  .proof-grid {
+    grid-template-columns: var(--grid-rowhead-min-w) 4rem 7.5rem 2.75rem minmax(5rem, 1fr);
+    zoom: 0.88;
+  }
+  /* Column E is only there to fill a wide figure; a phone leaves it out. */
+  .proof-grid > :nth-child(6n) {
+    display: none;
+  }
+}
+/* The narrowest phones (320px wide). */
+@container (max-width: 18.5rem) {
+  .proof-grid {
+    zoom: 0.76;
+  }
+}
+.proof-grid > span {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline: var(--grid-cell-px);
+  overflow: hidden;
+  white-space: nowrap;
+  border-inline-end: var(--stroke-thin) solid var(--canvas-grid);
+  border-block-end: var(--stroke-thin) solid var(--canvas-grid);
+}
+.proof-grid > span:nth-child(6n) {
+  border-inline-end: 0;
+}
+.proof-grid > span:nth-last-child(-n + 6) {
+  border-block-end: 0;
+}
+.proof-grid > .pg-h {
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-weight: var(--weight-bold);
+  color: var(--canvas-header-text);
+  background-color: var(--canvas-header-bg);
+}
+.proof-grid > .pg-num {
+  justify-content: flex-end;
+}
+/* The fixed cell, marked as the app marks an edited CSV cell. */
+.proof[data-state='after'] :is(.pg-col-d, .pg-row-3) {
+  color: var(--canvas-header-selected-text);
+  background-color: var(--canvas-header-selected-bg);
+}
+.proof[data-state='after'] .pg-cell {
+  background-color: var(--state-modified);
+  box-shadow:
+    inset var(--stroke-medium) 0 0 var(--canvas-edited-mark),
+    inset 0 0 0 var(--stroke-medium) var(--canvas-selection-border);
+}
+/* The bytes: one line per record, its line ending shown as a tag. */
+.proof-bytes {
+  display: grid;
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+  line-height: 2;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.pb-eol {
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--text-min);
+  line-height: 1.4;
+  color: var(--fg-subtle);
+  border: var(--stroke-thin) solid var(--border-strong);
+  border-radius: var(--radius-xs);
+}
+.pb-field {
+  border-radius: var(--radius-xs);
+  transition-property: background-color, color, box-shadow;
+  transition-duration: var(--duration-slow);
+  transition-timing-function: var(--ease-out);
+}
+.proof[data-state='after'] .pb-field {
+  color: var(--accent-subtle-text);
+  background-color: var(--accent-subtle);
+  box-shadow: 0 0 0 var(--stroke-medium) var(--accent);
+}
+/* The count: bytes still as they were, and a bar of the file. */
+.proof-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background-color: var(--bg-sunken);
+  border-block-start: var(--stroke-thin) solid var(--border-default);
+}
+.proof-count {
+  grid-row: span 2;
+  font-family: var(--font-code);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.proof-count b {
+  font-size: clamp(1.75rem, 1.4rem + 1vw, 2.25rem);
+  color: var(--accent-text);
+}
+.proof-of {
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
+}
+/* Kept bytes in the Preserve green, rewritten bytes in the app's edited mark. */
+.proof-meter {
+  display: flex;
+  block-size: var(--space-1-5);
+  overflow: hidden;
+  background-color: var(--canvas-edited-mark);
+  border-radius: var(--radius-full);
+}
+.proof-meter-kept {
+  inline-size: 100%;
+  background-color: var(--accent);
+  transition: inline-size var(--duration-slow) var(--ease-out);
+}
+.proof[data-state='after'] .proof-meter-kept {
+  inline-size: calc(var(--kept) / var(--total) * 100%);
+  border-inline-end: var(--stroke-medium) solid var(--bg-sunken);
+}
+.proof-sum {
+  font-size: var(--brand-text-caption);
+  line-height: 1.6;
+  color: var(--fg-muted);
+}
+/* main.js plays the change once: the new value is typed into the cell. */
+.proof.is-changing .proof-typed {
+  display: inline-block;
+  max-inline-size: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: demo-type 0.9s steps(6, end) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-field,
+  .proof-meter-kept {
+    transition: none;
+  }
+  .proof.is-changing .proof-typed {
+    max-inline-size: none;
+    animation: none;
+  }
+}
+
+/* =========================================================================
+   01 Why — what a CSV can turn into, and the everyday cases
+   ========================================================================= */
+.specimens {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
+}
+.specimen {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-block: var(--space-8);
+}
+.specimen + .specimen {
+  border-block-start: var(--stroke-thin) solid var(--border-default);
+}
+@media (min-width: 56.25em) {
+  .specimens {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .specimen {
+    padding-inline: var(--space-8);
+  }
+  .specimen:first-child {
+    padding-inline-start: 0;
+  }
+  .specimen + .specimen {
+    border-block-start: 0;
+    border-inline-start: var(--stroke-thin) solid var(--border-default);
+  }
+}
+.specimen-name {
+  margin: 0;
+  font-size: var(--brand-text-small);
+  font-weight: var(--weight-regular);
+  color: var(--fg-muted);
+}
+.specimen-value {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: clamp(2.25rem, 1.75rem + 1.6vw, 3rem);
+  font-weight: var(--weight-bold);
+  font-feature-settings: var(--font-feature-data);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.specimen-risk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font-family: var(--font-data);
+  color: var(--fg-subtle);
+}
+.specimen-risk s {
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: var(--stroke-medium);
+}
+.specimen-tag {
+  padding: 0 var(--space-2);
+  font-family: var(--font-ui);
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+  border: var(--stroke-thin) solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+.specimen-text {
+  margin: var(--space-2) 0 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
+}
+
+.cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
+}
+.case {
+  display: grid;
+  gap: var(--space-2) var(--space-8);
+  padding-block: var(--space-6);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+}
+@media (min-width: 56.25em) {
+  .case {
+    grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: baseline;
+  }
+}
+.case-tag {
+  margin: 0;
+  font-size: var(--brand-text-caption);
+  font-weight: var(--weight-bold);
+  color: var(--fg-muted);
+}
+.case-problem {
+  margin: 0;
+  font-size: var(--brand-text-body);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.case-answer {
+  margin: 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
+}
+
+/* =========================================================================
+   Lists set as a printed index: CSV points, phone points, security checks
+   ========================================================================= */
+.points {
+  display: grid;
+  gap: var(--space-8) var(--space-10);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.hero-badges .rb-badge {
-  background-color: var(--bg-surface);
+.point,
+.mobile-points li {
+  padding-block-start: var(--space-5);
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
+}
+.point-name {
+  margin: 0 0 var(--space-2);
+  font-size: var(--brand-text-body);
+  line-height: 1.5;
+}
+:is(.point, .mobile-points li) p {
+  margin: 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
 }
 
+/* ---------- 02 CSV band (dark) ---------- */
+.csv-band {
+  margin-inline: auto;
+  inline-size: min(100% - var(--brand-gutter) * 2, calc(var(--brand-content-max) + var(--space-16)));
+  border-radius: var(--brand-radius-panel);
+}
+.csv-grid {
+  display: grid;
+  gap: var(--space-10);
+  align-items: center;
+}
+@media (min-width: 56.25em) {
+  .csv-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+.csv-copy {
+  display: grid;
+  gap: var(--space-5);
+}
+.csv-copy .rb-eyebrow,
+.csv-copy .rb-prose {
+  margin: 0;
+  color: var(--fg-muted);
+}
+.csv-copy .rb-eyebrow {
+  color: var(--accent-text);
+}
+/* What is kept, as a ticked list. */
+.csv-kept {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--space-6);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.csv-kept li,
+.check {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.csv-kept li {
+  padding-block: var(--space-2);
+  font-size: var(--brand-text-small);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+}
+.csv-kept li::before,
+.check::before {
+  content: '';
+  inline-size: var(--space-1-5);
+  block-size: var(--space-3);
+  margin-inline-start: var(--space-1);
+  border: solid var(--accent-text);
+  border-width: 0 var(--stroke-medium) var(--stroke-medium) 0;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+.csv-features {
+  margin-block-start: clamp(var(--space-12), 6vw, var(--space-16));
+}
+
+/* =========================================================================
+   The drawn app screen (the demos in features.html)
+   ========================================================================= */
 /* ---------- Demo frame ---------- */
 .demo {
   display: grid;
@@ -235,20 +751,57 @@ img {
   min-inline-size: 0;
   container-type: inline-size;
 }
+/* Under the screen: the steps, each a button that shows its scene, and the
+   pause button. While the demo plays, the current step's rule fills over the
+   time the scene stays on screen (--scene-ms, set by main.js). */
 .demo-caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4) var(--space-6);
+  inline-size: min(100%, 60rem);
   font-size: var(--brand-text-caption);
   color: var(--fg-muted);
 }
 .demo-steps {
   display: grid;
-  gap: var(--space-1);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
   margin: 0;
-  padding-inline-start: var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.demo-steps li {
+  counter-increment: step;
+}
+.demo-steps button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  padding: var(--space-3) 0 0;
+  font: inherit;
+  line-height: 1.6;
+  text-align: start;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-block-start: var(--stroke-medium) solid var(--border-strong);
+  cursor: pointer;
+}
+.demo-steps button::before {
+  content: counter(step, decimal-leading-zero);
+  font-family: var(--font-code);
+  color: var(--fg-subtle);
+}
+@media (hover: hover) {
+  .demo-steps button:hover {
+    color: var(--fg-default);
+  }
 }
 .demo[data-scene='1'] [data-step='1'],
 .demo[data-scene='2'] [data-step='2'],
@@ -258,8 +811,72 @@ img {
   color: var(--fg-default);
   font-weight: var(--weight-bold);
 }
+.demo[data-scene='1'] [data-step='1'] button,
+.demo[data-scene='2'] [data-step='2'] button,
+.demo[data-scene='3'] [data-step='3'] button,
+.demo[data-scene='4'] [data-step='4'] button,
+.demo[data-scene='5'] [data-step='5'] button {
+  border-block-start-color: var(--accent);
+}
+.demo.is-running[data-scene='1'] [data-step='1'] button,
+.demo.is-running[data-scene='2'] [data-step='2'] button,
+.demo.is-running[data-scene='3'] [data-step='3'] button,
+.demo.is-running[data-scene='4'] [data-step='4'] button,
+.demo.is-running[data-scene='5'] [data-step='5'] button {
+  border-block-start-color: var(--border-strong);
+}
+.demo.is-running[data-scene='1'] [data-step='1'] button::after,
+.demo.is-running[data-scene='2'] [data-step='2'] button::after,
+.demo.is-running[data-scene='3'] [data-step='3'] button::after,
+.demo.is-running[data-scene='4'] [data-step='4'] button::after,
+.demo.is-running[data-scene='5'] [data-step='5'] button::after {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(var(--stroke-medium) * -1);
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: var(--stroke-medium);
+  background-color: var(--accent);
+  transform-origin: left center;
+  animation: demo-step var(--scene-ms, 3s) linear;
+}
+@keyframes demo-step {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Narrow: the steps stand in a column, the rule on their left. */
+@container (max-width: 40rem) {
+  .demo-caption {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .demo-steps {
+    grid-auto-flow: row;
+    gap: 0;
+  }
+  .demo-steps button {
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    padding: var(--space-1-5) 0 var(--space-1-5) var(--space-3);
+    border-block-start: 0;
+    border-inline-start: var(--stroke-medium) solid var(--border-strong);
+  }
+  .demo[data-scene='1'] [data-step='1'] button,
+  .demo[data-scene='2'] [data-step='2'] button,
+  .demo[data-scene='3'] [data-step='3'] button,
+  .demo[data-scene='4'] [data-step='4'] button,
+  .demo[data-scene='5'] [data-step='5'] button {
+    border-inline-start-color: var(--accent);
+  }
+  .demo.is-running :is([data-step]) button::after {
+    display: none;
+  }
+  .demo-toggle {
+    justify-self: start;
+  }
+}
 .demo-toggle {
   min-block-size: var(--brand-btn-h);
+  white-space: nowrap;
   padding-inline: var(--space-4);
   font: inherit;
   font-weight: var(--weight-bold);
@@ -318,6 +935,11 @@ img {
 @container (max-width: 22rem) {
   .demo-app {
     zoom: 0.52;
+  }
+}
+@container (max-width: 18.5rem) {
+  .demo-app {
+    zoom: 0.45;
   }
 }
 
@@ -379,7 +1001,7 @@ img {
 .app-icon-muted {
   color: var(--fg-muted);
 }
-/* The icon symbols both demos draw (hero.html): defined once, never shown. */
+/* The icon symbols both demos draw (features.html): defined once, never shown. */
 .app-sprite {
   position: absolute;
   inline-size: 0;
@@ -738,9 +1360,9 @@ img {
 }
 
 /* ---------- Scenes ----------
-   CSV demo (hero):          1 open (protected) · 2 unprotect, type in one
+   CSV demo:                 1 open (protected) · 2 unprotect, type in one
                              cell · 3 the edited cell is marked · 4 saved.
-   Spreadsheet demo (features): 1 open a CSV · 2 type a formula · 3 confirm
+   Spreadsheet demo:         1 open a CSV · 2 type a formula · 3 confirm
                              the conversion · 4 converted · 5 fill down.
    Without JavaScript (or with reduced motion) each demo rests on its last
    scene. Class names say which scenes show an element: only-s1 … only-s5,
@@ -789,6 +1411,9 @@ img {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .demo-steps button::after {
+    animation: none;
+  }
   .demo.is-running .app-typed,
   .demo.is-running :is(.app-dialog, .app-toast) {
     animation: none;
@@ -797,63 +1422,97 @@ img {
 }
 
 /* =========================================================================
-   Pillars, features, use cases, security
+   03 Spreadsheet — the demos on a stage, then the feature index
    ========================================================================= */
-.pillars {
-  padding-block: var(--space-10) 0;
-}
-.pillars .rb-cards {
-  margin-inline: auto;
-}
-.feature-grid {
+.stage {
   display: grid;
-  gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  justify-items: center;
+  gap: var(--space-6);
+  padding: clamp(var(--space-5), 4vw, var(--space-12)) clamp(var(--space-3), 3vw, var(--space-10));
+  background-color: var(--bg-sunken);
+  border-radius: var(--brand-radius-panel);
+}
+.stage-switch {
+  background-color: var(--bg-page);
+  border: var(--stroke-thin) solid var(--border-default);
+}
+.stage-switch button {
+  min-block-size: var(--brand-btn-h);
+  padding-inline: clamp(var(--space-3), 3vw, var(--space-5));
+  font-size: var(--brand-text-small);
+}
+.stage-switch button[aria-pressed='true'] {
+  color: var(--inverse-text);
+  background-color: var(--inverse-bg);
+}
+.stage .demo {
+  justify-items: center;
+  inline-size: 100%;
+}
+.stage .demo[hidden] {
+  display: none;
+}
+/* On a wide stage the screen is drawn larger and wider, as on a laptop:
+   more of the empty grid shows, nothing is added. */
+@container (min-width: 50rem) {
+  .stage .demo-app {
+    inline-size: 50rem;
+    block-size: 26rem;
+  }
+}
+@container (min-width: 61rem) {
+  .stage .demo-app {
+    zoom: 1.2;
+  }
+}
+.stage .demo + .demo {
+  margin-block-start: var(--space-10);
+}
+.stage .demo[hidden] + .demo,
+.stage .demo + .demo[hidden] {
+  margin-block-start: 0;
+}
+
+/* The feature index: four groups, each a short list. */
+.index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-10) var(--space-8);
+  margin-block-start: clamp(var(--space-12), 6vw, var(--space-20));
+}
+.index-label {
+  margin: 0;
+  padding-block-end: var(--space-3);
+  font-weight: var(--weight-bold);
+  border-block-end: var(--stroke-medium) solid var(--fg-default);
+}
+.index-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.feature {
-  padding: var(--space-6);
-  background-color: var(--bg-surface);
-  border-radius: var(--brand-radius-card);
+.index-item {
+  padding-block: var(--space-4);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
 }
-.feature p {
-  margin: var(--space-2) 0 0;
+.index-name {
+  margin: 0 0 var(--space-1);
+  font-size: var(--brand-text-body);
+  line-height: 1.5;
+}
+.index-item p {
+  margin: 0;
+  font-size: var(--brand-text-small);
+  line-height: 1.7;
   color: var(--fg-muted);
 }
-.usecase-tag {
-  margin: 0 0 var(--space-2);
-  font-size: var(--brand-text-caption);
-  font-weight: var(--weight-bold);
-  color: var(--accent-text);
-}
-.usecase-grid .rb-card p.usecase-tag {
-  margin: 0 0 var(--space-2);
-  color: var(--accent-text);
-}
-/* Features: the heading and the spreadsheet demo side by side on desktop. */
-.feat-top {
-  display: grid;
-  gap: var(--space-10);
-  align-items: center;
-  margin-block-end: var(--space-10);
-}
-@media (min-width: 56.25em) {
-  .feat-top {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  }
-  .feat-top .section-head {
-    margin-block-end: 0;
-  }
-}
 
-/* ---------- Phone and tablet ---------- */
-/* The copy and two real phone captures side by side on desktop; on a phone
-   the captures follow the copy, still side by side. */
+/* =========================================================================
+   04 Phone and tablet
+   ========================================================================= */
 .mobile-grid {
   display: grid;
-  gap: var(--space-10);
+  gap: var(--space-12);
   align-items: center;
 }
 @media (min-width: 56.25em) {
@@ -861,10 +1520,12 @@ img {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
-/* Four points: one column on a phone, two by two from there up. */
+.mobile-copy .section-head {
+  margin-block-end: var(--space-10);
+}
 .mobile-points {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-6) var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -874,21 +1535,21 @@ img {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.mobile-points p {
-  margin: var(--space-2) 0 0;
-  color: var(--fg-muted);
-}
 .mobile-shots {
   display: grid;
   gap: var(--space-4);
   justify-items: center;
   margin: 0;
 }
+/* The second phone sits a step lower, so the pair reads as two screens. */
 .mobile-shot-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 16.25rem));
   gap: clamp(var(--space-3), 2vw, var(--space-6));
   align-items: start;
+}
+.mobile-shot + .mobile-shot {
+  margin-block-start: var(--space-12);
 }
 .mobile-shot {
   display: block;
@@ -910,53 +1571,43 @@ img {
   word-break: auto-phrase;
 }
 
-/* ---------- CSV band (dark) ---------- */
-.csv-band {
-  margin-inline: auto;
-  inline-size: min(100% - var(--brand-gutter) * 2, calc(var(--brand-content-max) + var(--space-16)));
-  border-radius: var(--brand-radius-panel);
-}
-.csv-grid {
+/* =========================================================================
+   05 Privacy and security — a checklist
+   ========================================================================= */
+.checks {
   display: grid;
-  gap: var(--space-10);
-  align-items: center;
-}
-@media (min-width: 56.25em) {
-  .csv-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  }
-}
-.csv-copy {
-  display: grid;
-  gap: var(--space-5);
-}
-.csv-copy .rb-eyebrow,
-.csv-copy .rb-prose {
-  margin: 0;
-  color: var(--fg-muted);
-}
-.csv-copy .rb-eyebrow {
-  color: var(--accent-text);
-}
-.csv-kept {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0 var(--space-12);
   margin: 0;
   padding: 0;
   list-style: none;
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
 }
-.csv-kept li {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--brand-text-caption);
-  background-color: var(--bg-raised);
-  border-radius: var(--radius-full);
+@media (min-width: 56.25em) {
+  .checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.csv-features {
-  margin-block-start: var(--space-12);
+.check {
+  padding-block: var(--space-5);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
+}
+.check::before {
+  grid-row: span 2;
+}
+.check-name {
+  margin: 0 0 var(--space-1);
+  font-size: var(--brand-text-body);
+  line-height: 1.5;
+}
+.check p {
+  margin: 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
 }
 
-/* ---------- Comparison ---------- */
+/* =========================================================================
+   06 Compare
+   ========================================================================= */
 .cmp-scroll {
   overflow-x: auto;
   background-color: var(--bg-surface);
@@ -966,6 +1617,11 @@ img {
 .cmp-table {
   min-inline-size: 40rem;
   table-layout: fixed;
+}
+.cmp-table th,
+.cmp-table td {
+  padding: var(--space-4) var(--space-5);
+  vertical-align: top;
 }
 .cmp-table th[scope='col']:first-child {
   inline-size: 24%;
@@ -979,8 +1635,67 @@ img {
 .cmp-table td:nth-child(2) {
   color: var(--fg-muted);
 }
-.cmp-table .cmp-ours {
-  color: var(--accent-text);
+/* Refrain Sheet's column: a quiet tint and the Preserve green heading. */
+.cmp-table :is(th, td):nth-child(3) {
+  background-color: var(--accent-subtle);
+}
+.cmp-table thead th:nth-child(3) {
+  color: var(--accent-subtle-text);
+}
+/* Phone: each row a block — the point compared, then both answers, each
+   labelled with its column — so Refrain Sheet's answer is never scrolled
+   out of view. The header row stays for screen readers only. */
+@media (max-width: 43.75em) {
+  .cmp-scroll {
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
+  .cmp-table {
+    min-inline-size: 0;
+  }
+  .cmp-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cmp-table :is(tbody, tr, th, td) {
+    display: block;
+  }
+  .cmp-table tbody {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .cmp-table tr {
+    overflow: hidden;
+    background-color: var(--bg-surface);
+    border: var(--stroke-thin) solid var(--border-default);
+    border-radius: var(--brand-radius-card);
+  }
+  .cmp-table :is(th, td) {
+    padding: var(--space-3) var(--space-4);
+  }
+  .cmp-table tbody th {
+    padding-block-end: var(--space-1);
+    border-block-end: 0;
+  }
+  .cmp-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--brand-text-caption);
+    font-weight: var(--weight-bold);
+    color: var(--fg-subtle);
+  }
+  .cmp-table td:nth-child(3)::before {
+    color: var(--accent-subtle-text);
+  }
+  .cmp-table tbody tr:last-child > *,
+  .cmp-table td:last-child {
+    border-block-end: 0;
+  }
 }
 .cmp-note {
   margin: var(--space-4) 0 0;
@@ -989,11 +1704,12 @@ img {
 }
 
 /* =========================================================================
-   FAQ
+   07 FAQ
    ========================================================================= */
 .faq {
   display: grid;
-  gap: var(--space-3);
+  gap: 0 var(--space-12);
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
 }
 /* Two columns on desktop; each question keeps its own height when opened. */
 @media (min-width: 56.25em) {
@@ -1003,78 +1719,101 @@ img {
   }
 }
 .qa {
-  background-color: var(--bg-surface);
-  border: var(--stroke-thin) solid var(--border-default);
-  border-radius: var(--brand-radius-card);
+  border-block-end: var(--stroke-thin) solid var(--border-default);
 }
 .qa summary {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  padding-block: var(--space-5);
   font-weight: var(--weight-bold);
+  line-height: 1.6;
   cursor: pointer;
   list-style: none;
 }
 .qa summary::-webkit-details-marker {
   display: none;
 }
+/* A plus that turns into a minus: two strokes, one of them folding away. */
 .qa summary::after {
-  content: '+';
+  content: '';
   flex: none;
-  color: var(--accent-text);
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border-radius: var(--radius-full);
+  background:
+    linear-gradient(var(--fg-default), var(--fg-default)) center / var(--space-3) var(--stroke-medium)
+      no-repeat,
+    linear-gradient(var(--fg-default), var(--fg-default)) center / var(--stroke-medium) var(--space-3)
+      no-repeat,
+    var(--bg-sunken);
 }
 .qa[open] summary::after {
-  content: '−';
+  background:
+    linear-gradient(var(--fg-default), var(--fg-default)) center / var(--space-3) var(--stroke-medium)
+      no-repeat,
+    var(--bg-sunken);
 }
 .qa summary:focus-visible {
-  border-radius: var(--brand-radius-card);
+  border-radius: var(--radius-md);
 }
 .qa p {
   margin: 0;
-  padding: 0 var(--space-5) var(--space-5);
+  padding-block-end: var(--space-6);
+  font-size: var(--brand-text-small);
   color: var(--fg-muted);
 }
 
 /* =========================================================================
-   Start + final call to action
+   Start — three steps and the last call to action
    ========================================================================= */
 .start-box {
   display: grid;
-  gap: var(--space-8);
-  padding: clamp(var(--space-8), 5vw, var(--space-16)) clamp(var(--space-5), 4vw, var(--space-12));
+  justify-items: center;
+  gap: var(--space-10);
+  padding: clamp(var(--space-10), 6vw, var(--space-20)) clamp(var(--space-5), 5vw, var(--space-16));
+  text-align: center;
   background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
   border-radius: var(--brand-radius-panel);
 }
 .steps {
   display: grid;
-  gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-6) var(--space-8);
+  inline-size: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
+  text-align: start;
   counter-reset: step;
 }
 .step {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--stroke-thin) solid var(--border-strong);
   counter-increment: step;
 }
 .step::before {
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  inline-size: var(--space-10);
-  block-size: var(--space-10);
-  margin-block-end: var(--space-3);
-  font-weight: var(--weight-bold);
-  color: var(--accent-subtle-text);
-  background-color: var(--bg-feature);
-  border-radius: var(--radius-full);
+  content: counter(step, decimal-leading-zero);
+  display: block;
+  margin-block-end: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--brand-text-small);
+  color: var(--fg-subtle);
+}
+.step-name {
+  margin: 0;
+  font-size: var(--brand-text-lead);
+  line-height: 1.4;
 }
 .step p {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
+  font-size: var(--brand-text-small);
   color: var(--fg-muted);
 }
 .start-actions {
+  justify-content: center;
   align-items: center;
 }
 .start-link {
@@ -1087,16 +1826,42 @@ img {
    ========================================================================= */
 .footer-inner {
   display: grid;
-  gap: var(--space-5);
+  grid-template-areas: 'brand' 'links' 'theme' 'note';
+  gap: var(--space-6);
+}
+@media (min-width: 56.25em) {
+  .footer-inner {
+    grid-template-areas: 'brand links' 'note theme';
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: var(--space-10);
+  }
+}
+.footer-brand {
+  display: grid;
+  gap: var(--space-2);
+  grid-area: brand;
+  justify-items: start;
+}
+.footer-logo {
+  block-size: var(--space-6);
+  inline-size: auto;
 }
 .site-footer .theme-switch {
+  grid-area: theme;
   justify-self: start;
 }
-.footer-name {
-  font-weight: var(--weight-bold);
-  color: var(--fg-default);
+@media (min-width: 56.25em) {
+  .site-footer .theme-switch {
+    justify-self: end;
+  }
+}
+.footer-note {
+  grid-area: note;
+  font-size: var(--brand-text-caption);
 }
 .footer-links {
+  grid-area: links;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);

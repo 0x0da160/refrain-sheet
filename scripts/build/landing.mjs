@@ -50,8 +50,9 @@ const BRAND_ASSETS = {
 };
 
 // The design-system stylesheets site/styles.css is written against: the
-// foundations shared with the app, the app tokens (the hero demo draws the
-// real app screen with the app's own values — brand guidelines D-42), the
+// foundations shared with the app, the app tokens (the features stage's demos
+// draw the real app screen with the app's own values — brand guidelines
+// D-42, D-59), the
 // landing-only brand tokens, and the brand `rb-` components. They are
 // prepended to styles.css so the site still ships one stylesheet with no
 // @import. Regenerate them with design-system/v2/tools/build.mjs.
@@ -62,8 +63,8 @@ const DESIGN_SYSTEM_CSS = [
   'design-system/v2/brand/css/brand.css',
 ];
 
-// The app's own UI strings. The hero demo takes every menu, dialog and
-// status-bar label from here (`data-app-i18n`), so it always reads exactly
+// The app's own UI strings. The page's drawn demos and the hero figure
+// take every menu, dialog and status-bar label from here (`data-app-i18n`), so it always reads exactly
 // like the real app (brand guidelines D-42).
 const APP_I18N = {
   ja: JSON.parse(readFileSync(join(root, 'src/locales/ja.json'), 'utf8')),
@@ -75,7 +76,9 @@ const SITE = rawSite ? rawSite.replace(/\/+$/, '') + '/' : undefined;
 
 const APP = 'https://app.refrain-sheet.com/';
 const REPO = 'https://github.com/0x0da160/refrain-sheet';
-const OG_IMG = 'assets/refrain-sheet-og-image.png';
+// One share image per language, rendered from the built page's own hero
+// figure by scripts/build/og-image.mjs (npm run build:og-image).
+const ogImage = (lang) => `assets/refrain-sheet-og-image-${lang}.png`;
 
 // Each entry is a standalone template file rendered once per language. Only
 // `index` gets the full SEO treatment (structured data, pretty root URLs);
@@ -131,10 +134,6 @@ const FEATURES = {
     'Optional Google Drive open/save in the hosted app (drive.file scope)',
     'No sign-in or account needed (a Google sign-in is asked only for Google Drive)',
   ],
-};
-const OG_ALT = {
-  ja: 'Refrain SheetでShift_JISのCSVを開いた画面',
-  en: 'Refrain Sheet showing a Shift_JIS CSV file',
 };
 const LOCALE = { ja: 'ja_JP', en: 'en_US' };
 
@@ -218,7 +217,7 @@ function build(pageId, lang) {
     }
   }
 
-  // ---------- app UI strings (hero demo) ----------
+  // ---------- app UI strings (drawn demos, hero figure) ----------
   // `data-app-i18n-args` maps each {placeholder} to a key of this page's
   // own dictionary (the demo's sample file name, which differs per language),
   // or, written `app:<key>`, to another app string (the status bar's
@@ -363,10 +362,14 @@ function build(pageId, lang) {
   appendTag(doc, head, 'meta', { property: 'og:site_name', content: 'Refrain Sheet', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:title', content: metaTitle, 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:description', content: metaDesc, 'data-seo': '1' });
-  appendTag(doc, head, 'meta', { property: 'og:image', content: absOrRel(OG_IMG, depth), 'data-seo': '1' });
+  appendTag(doc, head, 'meta', {
+    property: 'og:image',
+    content: absOrRel(ogImage(lang), depth),
+    'data-seo': '1',
+  });
   appendTag(doc, head, 'meta', { property: 'og:image:width', content: '1200', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:image:height', content: '630', 'data-seo': '1' });
-  appendTag(doc, head, 'meta', { property: 'og:image:alt', content: OG_ALT[lang], 'data-seo': '1' });
+  appendTag(doc, head, 'meta', { property: 'og:image:alt', content: d['og.alt'], 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:locale', content: LOCALE[lang], 'data-seo': '1' });
   appendTag(doc, head, 'meta', {
     property: 'og:locale:alternate',
@@ -378,10 +381,10 @@ function build(pageId, lang) {
   appendTag(doc, head, 'meta', { name: 'twitter:description', content: metaDesc, 'data-seo': '1' });
   appendTag(doc, head, 'meta', {
     name: 'twitter:image',
-    content: absOrRel(OG_IMG, depth),
+    content: absOrRel(ogImage(lang), depth),
     'data-seo': '1',
   });
-  appendTag(doc, head, 'meta', { name: 'twitter:image:alt', content: OG_ALT[lang], 'data-seo': '1' });
+  appendTag(doc, head, 'meta', { name: 'twitter:image:alt', content: d['og.alt'], 'data-seo': '1' });
 
   // ---------- structured data ----------
   // Only the app homepage carries SoftwareApplication/WebSite structured
@@ -412,7 +415,7 @@ function build(pageId, lang) {
         contentUrl: absOrRel('assets/refrain-sheet-shift-jis-csv-editor.webp', depth),
         caption: d['csv.alt'],
       },
-      image: absOrRel(OG_IMG, depth),
+      image: absOrRel(ogImage(lang), depth),
     };
     const graph = [app];
     const faq = [...doc.querySelectorAll('details.qa')].map((qa) => ({

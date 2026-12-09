@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Build-time copy dictionary, read by scripts/build/landing.mjs. Not loaded
 // by the browser — the pre-rendered pages carry the text already. A "\n" in
-// a value becomes a <br> in the page. The hero demo's app labels are not
-// here: they come from src/locales, exactly as the app shows them.
+// a value becomes a <br> in the page. The drawn demos' and the hero
+// figure's app labels are not here: they come from src/locales, exactly as the app shows them.
 export const I18N = {
   ja: {
     'meta.title': 'CSVを壊さず編集できる無料の表計算ソフト｜Refrain Sheet',
     'meta.desc':
       '先頭ゼロ・文字コード・改行コードを変えずにCSVを編集できる、無料の表計算ソフト。数式やフィルタ、ピボットテーブルでの集計にも対応。ブラウザで開くだけで、インストールもログインも不要です。',
+    'og.title': 'CSVを壊さず\n編集できる、\n軽い表計算ソフト',
+    'og.fact1': '無料',
+    'og.fact2': 'インストール不要',
+    'og.fact3': 'ログイン不要',
+    'og.alt':
+      'Refrain Sheetの紹介画像。「CSVを壊さず編集できる、軽い表計算ソフト」の見出しと、CSVの1つのセルを直して保存しても、書き換わるのはそのセルのバイトだけだと示す図',
     'a11y.skip': '本文へスキップ',
     'nav.features': '機能',
     'nav.csv': 'CSVの保持',
@@ -20,15 +26,26 @@ export const I18N = {
     'theme.light': 'ライト',
     'theme.dark': 'ダーク',
     'hero.eyebrow': 'ブラウザで開くだけ。無料・インストール不要',
-    'hero.h1': 'CSVが壊れない\n軽い表計算ソフト',
+    'hero.h1': 'CSVを壊さず編集できる、\n軽い表計算ソフト',
     'hero.lead':
-      '先頭の「0」も、文字コードも、改行コードも、開いたときのまま。数式やフィルタを使った集計もできます。データはパソコンの外に出ません。',
+      '先頭の「0」も、文字コードも、改行コードも、開いたときのまま。保存して変わるのは、直したセルだけです。数式やフィルタを使った集計もできます。',
     'hero.cta1': 'ブラウザで開いてみる',
     'hero.cta2': 'オフライン版をダウンロード',
     'hero.badge1': 'Shift_JIS対応',
     'hero.badge2': 'オフラインでも動く',
     'hero.badge3': 'オープンソース（MIT）',
     'hero.badge4': 'ログイン・アカウント登録不要',
+    'proof.switch': '図の場面',
+    'proof.before': '開いたとき',
+    'proof.after': '1つ直して保存',
+    'proof.sheet': '編集する表',
+    'proof.bytes': '保存されるファイル',
+    'proof.total': '119',
+    'proof.kept': '111',
+    'proof.ratio': '--kept: 111; --total: 119',
+    'proof.sumBefore': '何も直さずに保存すれば、119バイトすべてが元のファイルのままです。',
+    'proof.sumAfter':
+      'D3を「在庫僅少」から「要発注」に直して保存。書き換わったのはこのセルの8バイトだけで、ほかの111バイトは元のファイルのままです。',
     'demo.file.csv': 'uriage.csv',
     'demo.file.rsf': 'uriage.rsf',
     'demo.h.name': '商品名',
@@ -56,18 +73,32 @@ export const I18N = {
     'demo.csv.step2': '「編集を始める」を押して、1つのセルを書き換える',
     'demo.csv.step3': '直したセルだけに色がつく',
     'demo.csv.step4': '上書き保存。変わったのは、直したセルだけ',
-    'pillars.p1h': 'CSVを壊さない',
-    'pillars.p1p':
-      '先頭の「0」も、文字コードも、改行コードも、開いたときのまま。変わるのは、直したセルだけです。',
-    'pillars.p2h': '表計算ソフトとして使える',
-    'pillars.p2p':
-      '数式、フィルタ、ピボットテーブル、グラフ、複数のシート。よく使う機能に絞った、軽い表計算ソフトです。',
-    'pillars.p3h': 'データを外に出さない',
-    'pillars.p3p':
-      'ブラウザの中だけで動くので、ファイルをサーバーに送る必要がありません。1つのHTMLファイルで、オフラインでも使えます。',
+    'why.h2': 'CSVは、開いて保存するだけで壊れることがある。',
+    'why.lead':
+      '一般的な表計算ソフトでCSVを開くと、開き方や設定によっては、値が数値や日付に読み替えられたり、文字化けしたりします。Refrain Sheetは、書かれたとおりに扱います。',
+    'why.risk': '開き方によっては',
+    'why.s1h': '先頭のゼロ',
+    'why.s1v': '0012',
+    'why.s1x': '12',
+    'why.s1p': 'コードや社員番号は、書かれたとおりの文字のまま扱います。',
+    'why.s2h': '長い番号',
+    'why.s2v': '4901234567894',
+    'why.s2x': '4.90123E+12',
+    'why.s2p': 'JANコードのような長い番号も、書かれた桁のまま表示します。指数表記にはなりません。',
+    'why.s3h': '文字コード',
+    'why.s3v': '抹茶',
+    'why.s3x': '謚ｹ闌ｶ',
+    'why.s3p': '文字コードを判定して開き、同じ文字コードで保存します。',
     'feat.h2': '集計も、整理も、見比べも。\n表計算ソフトとして、ここまでできます。',
     'feat.lead':
       '大きな表計算ソフトの代わりではありません。手元のデータを、安全に、手早く扱うための表計算ソフトです。',
+    'stage.label': 'デモ',
+    'stage.csv': 'CSVの1つのセルを直す',
+    'stage.rsf': '数式で計算する',
+    'feat.g1': '計算する',
+    'feat.g2': '整える・確かめる',
+    'feat.g3': 'CSVのほかのファイル',
+    'feat.g4': '手早く使う',
     'feat.f1h': '数式と55の関数',
     'feat.f1p':
       'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
@@ -157,7 +188,7 @@ export const I18N = {
     'use.c3t': '受発注・EC',
     'use.c3h': 'JANコードが 4.9E+12 のような表記になる',
     'use.c3p':
-      '長い番号も数値として扱わないので、指数表記になりません。取引先が指定した列の順・区切り文字・引用符もそのままです。',
+      '長い番号も書かれた桁のまま表示するので、指数表記になりません。取引先が指定した列の順・区切り文字・引用符もそのままです。',
     'use.c4t': '集計・確認',
     'use.c4h': '書き出したCSVを、ちょっと集計して確かめたい',
     'use.c4p':
@@ -396,6 +427,12 @@ export const I18N = {
     'meta.title': 'Free CSV Editor & Lightweight Spreadsheet | Refrain Sheet',
     'meta.desc':
       'Edit CSV files without losing leading zeros, encoding or line endings. A free, lightweight spreadsheet with formulas, filters and pivot tables that runs in your browser — no install, no sign-in.',
+    'og.title': 'Edit CSV\nwithout\nbreaking it',
+    'og.fact1': 'Free',
+    'og.fact2': 'Nothing to install',
+    'og.fact3': 'No sign-in',
+    'og.alt':
+      'Refrain Sheet: edit CSV without breaking it. A figure shows that fixing and saving one cell of a CSV rewrites only that cell’s bytes',
     'a11y.skip': 'Skip to main content',
     'nav.features': 'Features',
     'nav.csv': 'CSV',
@@ -410,13 +447,24 @@ export const I18N = {
     'hero.eyebrow': 'Runs in your browser. Free, nothing to install.',
     'hero.h1': 'A lightweight spreadsheet that edits CSV without breaking it',
     'hero.lead':
-      'Leading zeros, encoding and line endings stay exactly as they were. Sort, filter and total your data with formulas. Your files never leave your computer.',
+      'Leading zeros, encoding and line endings stay exactly as they were. Saving changes only the cells you edited. Sort, filter and total your data with formulas, too.',
     'hero.cta1': 'Open in your browser',
     'hero.cta2': 'Download the offline version',
     'hero.badge1': 'UTF-8, Shift_JIS & more',
     'hero.badge2': 'Works offline',
     'hero.badge3': 'Open source (MIT)',
     'hero.badge4': 'No sign-in, no account',
+    'proof.switch': 'Show the figure',
+    'proof.before': 'As opened',
+    'proof.after': 'One cell fixed and saved',
+    'proof.sheet': 'what you edit',
+    'proof.bytes': 'what is saved',
+    'proof.total': '113',
+    'proof.kept': '104',
+    'proof.ratio': '--kept: 104; --total: 113',
+    'proof.sumBefore': 'Save without an edit, and all 113 bytes stay exactly as they were.',
+    'proof.sumAfter':
+      'D3 changed from “Low stock” to “Reorder” and saved. Only that cell’s 9 bytes were rewritten; the other 104 bytes are exactly as they were.',
     'demo.file.csv': 'sales.csv',
     'demo.file.rsf': 'sales.rsf',
     'demo.h.name': 'Product',
@@ -444,18 +492,32 @@ export const I18N = {
     'demo.csv.step2': 'Press Start Editing and change one cell',
     'demo.csv.step3': 'Only the edited cell is highlighted',
     'demo.csv.step4': 'Save over the file — only that cell changed',
-    'pillars.p1h': 'Never breaks your CSV',
-    'pillars.p1p':
-      'Leading zeros, encoding and line endings stay as they were. Only the cells you edit change.',
-    'pillars.p2h': 'A real spreadsheet, kept light',
-    'pillars.p2p':
-      'Formulas, filters, pivot tables, charts and multiple sheets. Just the features you use most.',
-    'pillars.p3h': 'Your data stays with you',
-    'pillars.p3p':
-      'It runs entirely in your browser, so your files never need to be uploaded. One HTML file that works offline.',
+    'why.h2': 'Opening and saving a CSV can be enough to break it.',
+    'why.lead':
+      'Open a CSV in a typical spreadsheet app and, depending on how it is opened, values can turn into numbers or dates, or into garbled text. Refrain Sheet keeps them as written.',
+    'why.risk': 'May turn into',
+    'why.s1h': 'Leading zeros',
+    'why.s1v': '0012',
+    'why.s1x': '12',
+    'why.s1p': 'Codes and employee IDs stay as the text they were written as.',
+    'why.s2h': 'Long numbers',
+    'why.s2v': '4901234567894',
+    'why.s2x': '4.90123E+12',
+    'why.s2p': 'Long numbers like barcodes show every digit as written, never in scientific notation.',
+    'why.s3h': 'Encoding',
+    'why.s3v': 'café',
+    'why.s3x': 'cafÃ©',
+    'why.s3p': 'The encoding is detected when the file opens and kept when you save.',
     'feat.h2': 'Total it, tidy it, compare it —\nall in a lightweight spreadsheet.',
     'feat.lead':
       "It isn't meant to replace a full office suite. It's for working with the data in front of you, safely and quickly.",
+    'stage.label': 'Demo',
+    'stage.csv': 'Fix a CSV cell',
+    'stage.rsf': 'Use a formula',
+    'feat.g1': 'Calculate',
+    'feat.g2': 'Tidy and check',
+    'feat.g3': 'Beyond CSV',
+    'feat.g4': 'Work faster',
     'feat.f1h': 'Formulas and 55 functions',
     'feat.f1p':
       '55 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
@@ -545,7 +607,7 @@ export const I18N = {
     'use.c3t': 'Orders and e-commerce',
     'use.c3h': 'A barcode number shows up as 4.9E+12',
     'use.c3p':
-      'Long numbers are never treated as numbers, so they never switch to scientific notation. Your partner’s column order, delimiter and quoting stay as they were.',
+      'Long numbers show every digit as written, never in scientific notation. Your partner’s column order, delimiter and quoting stay as they were.',
     'use.c4t': 'Totals and checks',
     'use.c4h': 'You want to total an exported CSV to check it',
     'use.c4p':

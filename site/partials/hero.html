@@ -1,340 +1,144 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- HERO: the Mist panel (.rb-feature, one per page) with the CSV demo:
-     open a CSV, change one cell, save — only that cell changes. Drawn screens
-     are allowed under the brand guidelines (D-42) only because they take every
-     label from src/locales (data-app-i18n), every colour and size from the app
-     tokens, and show only steps you can repeat in the app. The spreadsheet
-     demo lives in features.html. -->
-<section class="hero">
-  <div class="rb-wrap">
-    <div class="rb-feature hero-panel">
-      <div class="hero-copy">
-        <p class="hero-kicker" data-i18n="hero.eyebrow">ブラウザで開くだけ。無料・インストール不要</p>
-        <h1 class="rb-display" data-i18n="hero.h1">CSVが壊れない軽い表計算ソフト</h1>
-        <p class="rb-lead hero-lead" data-i18n="hero.lead">
-          先頭の「0」も、文字コードも、改行コードも、開いたときのまま。数式やフィルタを使った集計もできます。データはパソコンの外に出ません。
-        </p>
-        <div class="rb-actions">
-          <a
-            class="rb-btn rb-btn--primary rb-btn--lg"
-            data-i18n="hero.cta1"
-            href="https://app.refrain-sheet.com/"
-            rel="noopener"
-            target="_blank"
-            >ブラウザで開いてみる</a
-          >
-          <a
-            class="rb-btn rb-btn--lg"
-            data-i18n="hero.cta2"
-            href="https://github.com/0x0da160/refrain-sheet/releases/"
-            rel="noopener"
-            target="_blank"
-            >オフライン版をダウンロード</a
-          >
-        </div>
-        <ul class="hero-badges">
-          <li class="rb-badge" data-i18n="hero.badge1">Shift_JIS対応</li>
-          <li class="rb-badge" data-i18n="hero.badge2">オフラインでも動く</li>
-          <li class="rb-badge" data-i18n="hero.badge4">ログイン・アカウント登録不要</li>
-          <li class="rb-badge" data-i18n="hero.badge3">オープンソース（MIT）</li>
-        </ul>
+<!-- HERO: the promise, then its proof. The figure is a diagram, not an app
+     screen: one small CSV shown twice, as the table you edit and as the
+     bytes of the file, before and after one cell is changed and saved. Only
+     the bytes of that cell change. The sample comes from the same keys as
+     the demos (demo.*), and tests/site/landing-page.test.ts checks every
+     byte count against it. Without JavaScript the figure rests on "after";
+     site/main.js adds the switch and plays the change once (brand
+     guidelines D-59). -->
+<section aria-labelledby="hero-title" class="hero">
+  <div class="rb-wrap hero-grid">
+    <div class="hero-copy">
+      <p class="hero-kicker" data-i18n="hero.eyebrow">ブラウザで開くだけ。無料・インストール不要</p>
+      <h1 class="rb-display hero-title" data-i18n="hero.h1" id="hero-title">
+        CSVを壊さず編集できる、<br />軽い表計算ソフト
+      </h1>
+      <p class="hero-lead" data-i18n="hero.lead">
+        先頭の「0」も、文字コードも、改行コードも、開いたときのまま。保存して変わるのは、直したセルだけです。数式やフィルタを使った集計もできます。
+      </p>
+      <div class="rb-actions hero-actions">
+        <a
+          class="rb-btn rb-btn--primary rb-btn--lg"
+          data-i18n="hero.cta1"
+          href="https://app.refrain-sheet.com/"
+          rel="noopener"
+          target="_blank"
+          >ブラウザで開いてみる</a
+        >
+        <a
+          class="rb-btn rb-btn--lg"
+          data-i18n="hero.cta2"
+          href="https://github.com/0x0da160/refrain-sheet/releases/"
+          rel="noopener"
+          target="_blank"
+          >オフライン版をダウンロード</a
+        >
       </div>
-
-      <figure class="demo demo--csv" data-demo data-scene="4" data-scenes="4">
-        <!-- The app's own toolbar icons, drawn by both demos: Lucide (https://lucide.dev), ISC License,
-             Copyright (c) 2026 Lucide Icons and Contributors (THIRD-PARTY-NOTICES.md). -->
-        <svg class="app-sprite" aria-hidden="true">
-          <symbol id="ai-save" viewBox="0 0 24 24">
-            <path
-              d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
-            ></path>
-            <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path>
-            <path d="M7 3v4a1 1 0 0 0 1 1h7"></path>
-          </symbol>
-          <symbol id="ai-undo" viewBox="0 0 24 24">
-            <path d="M9 14 4 9l5-5"></path>
-            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"></path>
-          </symbol>
-          <symbol id="ai-redo" viewBox="0 0 24 24">
-            <path d="m15 14 5-5-5-5"></path>
-            <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"></path>
-          </symbol>
-          <symbol id="ai-cut" viewBox="0 0 24 24">
-            <circle cx="6" cy="6" r="3"></circle>
-            <path d="M8.12 8.12 12 12"></path>
-            <path d="M20 4 8.12 15.88"></path>
-            <circle cx="6" cy="18" r="3"></circle>
-            <path d="M14.8 14.8 20 20"></path>
-          </symbol>
-          <symbol id="ai-copy" viewBox="0 0 24 24">
-            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
-            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-          </symbol>
-          <symbol id="ai-paste" viewBox="0 0 24 24">
-            <path d="M12 14h8"></path>
-            <path d="M16 4h2a2 2 0 0 1 2 2v2.37"></path>
-            <path d="m17 17 3-3-3-3"></path>
-            <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"></path>
-            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
-          </symbol>
-          <symbol id="ai-sort" viewBox="0 0 24 24">
-            <path d="m3 16 4 4 4-4"></path>
-            <path d="M7 20V4"></path>
-            <path d="M20 8h-5"></path>
-            <path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"></path>
-            <path d="M15 14h5l-5 6h5"></path>
-          </symbol>
-          <symbol id="ai-filter" viewBox="0 0 24 24">
-            <path
-              d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"
-            ></path>
-          </symbol>
-          <symbol id="ai-find" viewBox="0 0 24 24">
-            <path d="m21 21-4.34-4.34"></path>
-            <circle cx="11" cy="11" r="8"></circle>
-          </symbol>
-          <symbol id="ai-bold" viewBox="0 0 24 24">
-            <path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"></path>
-          </symbol>
-          <symbol id="ai-italic" viewBox="0 0 24 24">
-            <line x1="19" x2="10" y1="4" y2="4"></line>
-            <line x1="14" x2="5" y1="20" y2="20"></line>
-            <line x1="15" x2="9" y1="4" y2="20"></line>
-          </symbol>
-          <symbol id="ai-underline" viewBox="0 0 24 24">
-            <path d="M6 4v6a6 6 0 0 0 12 0V4"></path>
-            <line x1="4" x2="20" y1="20" y2="20"></line>
-          </symbol>
-          <symbol id="ai-left" viewBox="0 0 24 24">
-            <path d="M21 5H3"></path>
-            <path d="M15 12H3"></path>
-            <path d="M17 19H3"></path>
-          </symbol>
-          <symbol id="ai-center" viewBox="0 0 24 24">
-            <path d="M21 5H3"></path>
-            <path d="M17 12H7"></path>
-            <path d="M19 19H5"></path>
-          </symbol>
-          <symbol id="ai-right" viewBox="0 0 24 24">
-            <path d="M21 5H3"></path>
-            <path d="M21 12H9"></path>
-            <path d="M21 19H7"></path>
-          </symbol>
-          <symbol id="ai-font" viewBox="0 0 24 24">
-            <path d="M12 4v16"></path>
-            <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path>
-            <path d="M9 20h6"></path>
-          </symbol>
-          <symbol id="ai-color" viewBox="0 0 24 24">
-            <path
-              d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
-            ></path>
-            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
-            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
-            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
-            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
-          </symbol>
-          <symbol id="ai-fill" viewBox="0 0 24 24">
-            <path d="M11 7 6 2"></path>
-            <path d="M18.992 12H2.041"></path>
-            <path
-              d="M21.145 18.38A3.34 3.34 0 0 1 20 16.5a3.3 3.3 0 0 1-1.145 1.88c-.575.46-.855 1.02-.855 1.595A2 2 0 0 0 20 22a2 2 0 0 0 2-2.025c0-.58-.285-1.13-.855-1.595"
-            ></path>
-            <path
-              d="m8.5 4.5 2.148-2.148a1.205 1.205 0 0 1 1.704 0l7.296 7.296a1.205 1.205 0 0 1 0 1.704l-7.592 7.592a3.615 3.615 0 0 1-5.112 0l-3.888-3.888a3.615 3.615 0 0 1 0-5.112L5.67 7.33"
-            ></path>
-          </symbol>
-          <symbol id="ai-borders" viewBox="0 0 24 24">
-            <path d="M12 3v18"></path>
-            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
-            <path d="M3 9h18"></path>
-            <path d="M3 15h18"></path>
-          </symbol>
-          <symbol id="ai-number" viewBox="0 0 24 24">
-            <line x1="4" x2="20" y1="9" y2="9"></line>
-            <line x1="4" x2="20" y1="15" y2="15"></line>
-            <line x1="10" x2="8" y1="3" y2="21"></line>
-            <line x1="16" x2="14" y1="3" y2="21"></line>
-          </symbol>
-          <symbol id="ai-rearrange" viewBox="0 0 24 24">
-            <path d="M14 17H5"></path>
-            <path d="M19 7h-9"></path>
-            <circle cx="17" cy="17" r="3"></circle>
-            <circle cx="7" cy="7" r="3"></circle>
-          </symbol>
-          <symbol id="ai-lock" viewBox="0 0 24 24">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </symbol>
-          <symbol id="ai-edit" viewBox="0 0 24 24">
-            <path d="M13 21h8"></path>
-            <path d="m15 5 4 4"></path>
-            <path
-              d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
-            ></path>
-          </symbol>
-          <symbol id="ai-drive" viewBox="0 0 24 24">
-            <path d="M10 16h.01"></path>
-            <path
-              d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
-            ></path>
-            <path d="M21.946 12.013H2.054"></path>
-            <path d="M6 16h.01"></path>
-          </symbol>
-        </svg>
-        <div aria-hidden="true" class="demo-app">
-          <div class="app-menubar">
-            <img
-              alt=""
-              class="app-logo logo-light"
-              height="16"
-              src="assets/refrain-sheet-logotype-horizontal.svg"
-              width="77"
-            />
-            <img
-              alt=""
-              class="app-logo logo-dark"
-              height="16"
-              src="assets/refrain-sheet-logotype-horizontal-reverse.svg"
-              width="77"
-            />
-            <span data-app-i18n="menu.file"></span>
-            <span data-app-i18n="menu.edit"></span>
-            <span data-app-i18n="menu.view"></span>
-            <span data-app-i18n="menu.insert"></span>
-            <span data-app-i18n="menu.format"></span>
-            <span data-app-i18n="menu.data"></span>
-            <span data-app-i18n="menu.sheet"></span>
-            <span data-app-i18n="menu.help"></span>
-            <span class="app-search"
-              ><svg class="app-icon"><use href="#ai-find"></use></svg
-              ><span data-app-i18n="actionSearch.placeholder"></span
-            ></span>
-          </div>
-          <div class="app-tabs">
-            <span class="app-tab">
-              <svg class="app-icon app-icon-muted"><use href="#ai-drive"></use></svg>
-              <svg class="app-icon only-s1"><use href="#ai-lock"></use></svg>
-              <span class="app-dirty only-s3">●</span>
-              <span data-i18n="demo.file.csv">uriage.csv</span>
-              <span class="app-tab-close">×</span>
-            </span>
-          </div>
-          <div class="app-toolbar">
-            <svg class="app-icon"><use href="#ai-save"></use></svg><span class="app-tool-sep"></span
-            ><svg class="app-icon"><use href="#ai-undo"></use></svg
-            ><svg class="app-icon"><use href="#ai-redo"></use></svg
-            ><svg class="app-icon"><use href="#ai-cut"></use></svg
-            ><svg class="app-icon"><use href="#ai-copy"></use></svg
-            ><svg class="app-icon"><use href="#ai-paste"></use></svg><span class="app-tool-sep"></span>
-            <span class="app-tool"
-              ><svg class="app-icon"><use href="#ai-sort"></use></svg
-              ><span data-app-i18n="menu.sheet.sort" data-app-i18n-button></span
-            ></span>
-            <span class="app-tool"
-              ><svg class="app-icon"><use href="#ai-filter"></use></svg
-              ><span data-app-i18n="menu.sheet.filter" data-app-i18n-button></span
-            ></span>
-            <span class="app-tool-sep"></span>
-            <span class="app-tool"
-              ><svg class="app-icon"><use href="#ai-find"></use></svg
-              ><span data-app-i18n="menu.search.find" data-app-i18n-button></span
-            ></span>
-            <span class="app-tool app-tool-end"
-              ><svg class="app-icon"><use href="#ai-rearrange"></use></svg
-              ><span data-app-i18n="toolbar.rearrange"></span
-            ></span>
-          </div>
-          <div class="app-fx">
-            <span class="app-namebox"
-              ><span class="only-s1">A1</span><span class="only-s2">D3</span
-              ><span class="only-s34">D4</span></span
-            >
-            <span class="app-fx-input"
-              ><span class="only-s1" data-i18n="demo.csv.h.code">商品コード</span
-              ><span class="only-s2" data-i18n="demo.csv.old">在庫僅少</span></span
-            >
-          </div>
-          <div class="app-banner only-s1">
-            <svg class="app-icon"><use href="#ai-lock"></use></svg>
-            <span class="app-banner-title" data-app-i18n="protection.opened"></span>
-            <span class="app-btn app-banner-start"
-              ><svg class="app-icon"><use href="#ai-edit"></use></svg
-              ><span data-app-i18n="protection.startEditing"></span
-            ></span>
-          </div>
-          <div class="app-grid app-grid--csv">
-            <span class="gh gh-corner"></span>
-            <span class="gh gh-col col-a">A</span>
-            <span class="gh gh-col">B</span>
-            <span class="gh gh-col">C</span>
-            <span class="gh gh-col col-d">D</span>
-
-            <span class="gh gh-row row-1">1</span>
-            <span class="gc cell-a1" data-i18n="demo.csv.h.code">商品コード</span>
-            <span class="gc row1" data-i18n="demo.h.name">商品名</span>
-            <span class="gc row1" data-i18n="demo.h.qty">数量</span>
-            <span class="gc row1" data-i18n="demo.csv.h.note">備考</span>
-
-            <span class="gh gh-row">2</span>
-            <span class="gc num">0012</span>
-            <span class="gc" data-i18n="demo.r1">抹茶 ラテベース</span>
-            <span class="gc num">20</span>
-            <span class="gc"></span>
-
-            <span class="gh gh-row row-3">3</span>
-            <span class="gc num row3">0034</span>
-            <span class="gc row3" data-i18n="demo.r2">抹茶 セレモニアル</span>
-            <span class="gc num row3">12</span>
-            <span class="gc row3 cell-d3"
-              ><span class="only-s1" data-i18n="demo.csv.old">在庫僅少</span
-              ><span class="only-s2 app-typed" data-i18n="demo.csv.new">要発注</span
-              ><span class="only-s34" data-i18n="demo.csv.new">要発注</span></span
-            >
-
-            <span class="gh gh-row row-4">4</span>
-            <span class="gc num row4">0056</span>
-            <span class="gc row4" data-i18n="demo.r3">ほうじ茶 パウダー</span>
-            <span class="gc num row4">30</span>
-            <span class="gc row4 cell-d4"></span>
-          </div>
-          <div class="app-status">
-            <span data-app-i18n="status.doc.csv"></span>
-            <span
-              class="st-chip"
-              data-app-i18n="status.format"
-              data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
-            ></span>
-            <span class="only-s3" data-app-i18n="status.edits" data-app-i18n-args='{"n":"demo.n1"}'></span>
-            <span class="only-s1 st-protected st-end"
-              ><svg class="app-icon"><use href="#ai-lock"></use></svg
-              ><span data-app-i18n="status.protected"></span
-            ></span>
-            <span class="not-s1 st-editing st-end"
-              ><svg class="app-icon"><use href="#ai-edit"></use></svg
-              ><span data-app-i18n="status.editing"></span
-            ></span>
-            <span class="st-chip" data-app-i18n="status.details"></span>
-          </div>
-
-          <div class="app-toast only-s4" data-app-i18n="notify.savedOverwrite"></div>
-        </div>
-
-        <figcaption class="demo-caption">
-          <ol class="demo-steps">
-            <li data-step="1" data-i18n="demo.csv.step1">
-              Shift_JIS・CRLF のCSVを開く（最初は保護された状態）
-            </li>
-            <li data-step="2" data-i18n="demo.csv.step2">「編集を始める」を押して、1つのセルを書き換える</li>
-            <li data-step="3" data-i18n="demo.csv.step3">直したセルだけに色がつく</li>
-            <li data-step="4" data-i18n="demo.csv.step4">上書き保存。変わったのは、直したセルだけ</li>
-          </ol>
-          <button class="demo-toggle" data-demo-toggle hidden type="button">
-            <span class="demo-toggle-pause" data-i18n="demo.pause">デモを一時停止</span>
-            <span class="demo-toggle-play" data-i18n="demo.play">デモを再生</span>
-          </button>
-        </figcaption>
-      </figure>
+      <ul class="hero-facts">
+        <li data-i18n="hero.badge1">Shift_JIS対応</li>
+        <li data-i18n="hero.badge2">オフラインでも動く</li>
+        <li data-i18n="hero.badge4">ログイン・アカウント登録不要</li>
+        <li data-i18n="hero.badge3">オープンソース（MIT）</li>
+      </ul>
     </div>
+
+    <figure class="proof" data-proof data-state="after">
+      <div class="proof-bar">
+        <p class="proof-file">
+          <span class="proof-name" data-i18n="demo.file.csv">uriage.csv</span>
+          <span
+            class="proof-format"
+            data-app-i18n="status.format"
+            data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+          ></span>
+        </p>
+        <div
+          aria-label="図の場面"
+          class="proof-switch"
+          data-i18n="proof.switch"
+          data-i18n-attr="aria-label"
+          data-proof-switch
+          hidden
+          role="group"
+        >
+          <button aria-pressed="false" data-i18n="proof.before" data-proof-show="before" type="button">
+            開いたとき
+          </button>
+          <button aria-pressed="true" data-i18n="proof.after" data-proof-show="after" type="button">
+            1つ直して保存
+          </button>
+        </div>
+      </div>
+      <div aria-hidden="true" class="proof-panes">
+        <div class="proof-pane">
+          <p class="proof-label"><span lang="en">Sheet</span><span data-i18n="proof.sheet">表として</span></p>
+          <div class="proof-grid">
+            <span class="pg-h"></span><span class="pg-h">A</span><span class="pg-h">B</span
+            ><span class="pg-h">C</span><span class="pg-h pg-col-d">D</span><span class="pg-h">E</span>
+            <span class="pg-h">1</span><span data-i18n="demo.csv.h.code">商品コード</span
+            ><span data-i18n="demo.h.name">商品名</span><span data-i18n="demo.h.qty">数量</span
+            ><span data-i18n="demo.csv.h.note">備考</span><span></span> <span class="pg-h">2</span
+            ><span class="pg-num">0012</span><span data-i18n="demo.r1">抹茶 ラテベース</span
+            ><span class="pg-num">20</span><span></span><span></span> <span class="pg-h pg-row-3">3</span
+            ><span class="pg-num">0034</span><span data-i18n="demo.r2">抹茶 セレモニアル</span
+            ><span class="pg-num">12</span
+            ><span class="pg-cell"
+              ><span class="only-before" data-i18n="demo.csv.old">在庫僅少</span
+              ><span class="only-after proof-typed" data-i18n="demo.csv.new">要発注</span></span
+            ><span></span> <span class="pg-h">4</span><span class="pg-num">0056</span
+            ><span data-i18n="demo.r3">ほうじ茶 パウダー</span><span class="pg-num">30</span><span></span
+            ><span></span>
+          </div>
+        </div>
+        <div class="proof-pane">
+          <p class="proof-label">
+            <span lang="en">Bytes</span><span data-i18n="proof.bytes">ファイルの中身</span>
+          </p>
+          <p class="proof-bytes">
+            <span class="pb-line"
+              ><span data-i18n="demo.csv.h.code">商品コード</span>,<span data-i18n="demo.h.name">商品名</span
+              >,<span data-i18n="demo.h.qty">数量</span>,<span data-i18n="demo.csv.h.note">備考</span
+              ><span class="pb-eol">CRLF</span></span
+            >
+            <span class="pb-line"
+              >0012,<span data-i18n="demo.r1">抹茶 ラテベース</span>,20,<span class="pb-eol">CRLF</span></span
+            >
+            <span class="pb-line"
+              >0034,<span data-i18n="demo.r2">抹茶 セレモニアル</span>,12,<span class="pb-field"
+                ><span class="only-before" data-i18n="demo.csv.old">在庫僅少</span
+                ><span class="only-after" data-i18n="demo.csv.new">要発注</span></span
+              ><span class="pb-eol">CRLF</span></span
+            >
+            <span class="pb-line"
+              >0056,<span data-i18n="demo.r3">ほうじ茶 パウダー</span>,30,<span class="pb-eol"
+                >CRLF</span
+              ></span
+            >
+          </p>
+        </div>
+      </div>
+      <figcaption class="proof-foot">
+        <span aria-hidden="true" class="proof-count"
+          ><b class="only-before" data-i18n="proof.total">119</b
+          ><b class="only-after" data-i18n="proof.kept">111</b
+          ><span class="proof-of">/&#8239;<span data-i18n="proof.total">119</span>&#8239;B</span></span
+        >
+        <span
+          aria-hidden="true"
+          class="proof-meter"
+          data-i18n="proof.ratio"
+          data-i18n-attr="style"
+          style="--kept: 111; --total: 119"
+          ><span class="proof-meter-kept"></span
+        ></span>
+        <span class="proof-sum only-before" data-i18n="proof.sumBefore">
+          何も直さずに保存すれば、119バイトすべてが元のファイルのままです。
+        </span>
+        <span class="proof-sum only-after" data-i18n="proof.sumAfter">
+          D3を「在庫僅少」から「要発注」に直して保存。書き換わったのはこのセルの8バイトだけで、ほかの111バイトは元のファイルのままです。
+        </span>
+      </figcaption>
+    </figure>
   </div>
 </section>

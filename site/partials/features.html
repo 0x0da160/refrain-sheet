@@ -1,20 +1,376 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- FEATURES: what the spreadsheet can do, and what it is not for, with
-     the spreadsheet demo (formula, explicit RSF conversion, fill down). The
-     demo follows the same D-42 rules as the hero demo in hero.html. -->
-<section class="rb-section" id="features">
+<!-- FEATURES: the product itself on a stage, then everything it can do.
+     The stage holds the two drawn demos (brand guidelines D-42 and D-59):
+     fixing one cell of a CSV, and a formula with the explicit RSF
+     conversion. Every label comes from src/locales (data-app-i18n), every
+     colour and size from the app tokens, and each step can be repeated in
+     the app. A visitor picks a demo with the switch and a scene with its
+     step buttons; without JavaScript both demos show, resting on their last
+     scene. Below, the sixteen features in four groups. -->
+<section aria-labelledby="features-title" class="rb-section features" id="features">
   <div class="rb-wrap">
-    <div class="feat-top">
-      <div class="section-head">
-        <p class="rb-eyebrow" lang="en">Spreadsheet</p>
-        <h2 class="rb-h2" data-i18n="feat.h2">
-          集計も、整理も、見比べも。表計算ソフトとして、ここまでできます。
-        </h2>
-        <p class="rb-lead" data-i18n="feat.lead">
-          大きな表計算ソフトの代わりではありません。手元のデータを、安全に、手早く扱うための表計算ソフトです。
-        </p>
+    <div class="section-head">
+      <p class="rb-eyebrow chapter" lang="en"><span class="chapter-no">03</span>Spreadsheet</p>
+      <h2 class="rb-h2" data-i18n="feat.h2" id="features-title">
+        集計も、整理も、見比べも。<br />表計算ソフトとして、ここまでできます。
+      </h2>
+      <p class="rb-lead" data-i18n="feat.lead">
+        大きな表計算ソフトの代わりではありません。手元のデータを、安全に、手早く扱うための表計算ソフトです。
+      </p>
+    </div>
+    <div class="stage" data-stage>
+      <div
+        aria-label="デモ"
+        class="stage-switch"
+        data-i18n="stage.label"
+        data-i18n-attr="aria-label"
+        data-stage-switch
+        hidden
+        role="group"
+      >
+        <button
+          aria-controls="demo-csv"
+          aria-pressed="true"
+          data-i18n="stage.csv"
+          data-stage-show="csv"
+          type="button"
+        >
+          CSVの1つのセルを直す
+        </button>
+        <button
+          aria-controls="demo-rsf"
+          aria-pressed="false"
+          data-i18n="stage.rsf"
+          data-stage-show="rsf"
+          type="button"
+        >
+          数式で計算する
+        </button>
       </div>
-      <figure class="demo demo--rsf" data-demo data-scene="5" data-scenes="5">
+      <figure
+        class="demo demo--csv"
+        data-demo
+        data-scene="4"
+        data-scenes="4"
+        data-stage-panel="csv"
+        id="demo-csv"
+      >
+        <!-- The app's own toolbar icons, drawn by both demos: Lucide (https://lucide.dev), ISC License,
+             Copyright (c) 2026 Lucide Icons and Contributors (THIRD-PARTY-NOTICES.md). -->
+        <svg class="app-sprite" aria-hidden="true">
+          <symbol id="ai-save" viewBox="0 0 24 24">
+            <path
+              d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
+            ></path>
+            <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path>
+            <path d="M7 3v4a1 1 0 0 0 1 1h7"></path>
+          </symbol>
+          <symbol id="ai-undo" viewBox="0 0 24 24">
+            <path d="M9 14 4 9l5-5"></path>
+            <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"></path>
+          </symbol>
+          <symbol id="ai-redo" viewBox="0 0 24 24">
+            <path d="m15 14 5-5-5-5"></path>
+            <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"></path>
+          </symbol>
+          <symbol id="ai-cut" viewBox="0 0 24 24">
+            <circle cx="6" cy="6" r="3"></circle>
+            <path d="M8.12 8.12 12 12"></path>
+            <path d="M20 4 8.12 15.88"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <path d="M14.8 14.8 20 20"></path>
+          </symbol>
+          <symbol id="ai-copy" viewBox="0 0 24 24">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+          </symbol>
+          <symbol id="ai-paste" viewBox="0 0 24 24">
+            <path d="M12 14h8"></path>
+            <path d="M16 4h2a2 2 0 0 1 2 2v2.37"></path>
+            <path d="m17 17 3-3-3-3"></path>
+            <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+          </symbol>
+          <symbol id="ai-sort" viewBox="0 0 24 24">
+            <path d="m3 16 4 4 4-4"></path>
+            <path d="M7 20V4"></path>
+            <path d="M20 8h-5"></path>
+            <path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"></path>
+            <path d="M15 14h5l-5 6h5"></path>
+          </symbol>
+          <symbol id="ai-filter" viewBox="0 0 24 24">
+            <path
+              d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"
+            ></path>
+          </symbol>
+          <symbol id="ai-find" viewBox="0 0 24 24">
+            <path d="m21 21-4.34-4.34"></path>
+            <circle cx="11" cy="11" r="8"></circle>
+          </symbol>
+          <symbol id="ai-bold" viewBox="0 0 24 24">
+            <path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"></path>
+          </symbol>
+          <symbol id="ai-italic" viewBox="0 0 24 24">
+            <line x1="19" x2="10" y1="4" y2="4"></line>
+            <line x1="14" x2="5" y1="20" y2="20"></line>
+            <line x1="15" x2="9" y1="4" y2="20"></line>
+          </symbol>
+          <symbol id="ai-underline" viewBox="0 0 24 24">
+            <path d="M6 4v6a6 6 0 0 0 12 0V4"></path>
+            <line x1="4" x2="20" y1="20" y2="20"></line>
+          </symbol>
+          <symbol id="ai-left" viewBox="0 0 24 24">
+            <path d="M21 5H3"></path>
+            <path d="M15 12H3"></path>
+            <path d="M17 19H3"></path>
+          </symbol>
+          <symbol id="ai-center" viewBox="0 0 24 24">
+            <path d="M21 5H3"></path>
+            <path d="M17 12H7"></path>
+            <path d="M19 19H5"></path>
+          </symbol>
+          <symbol id="ai-right" viewBox="0 0 24 24">
+            <path d="M21 5H3"></path>
+            <path d="M21 12H9"></path>
+            <path d="M21 19H7"></path>
+          </symbol>
+          <symbol id="ai-font" viewBox="0 0 24 24">
+            <path d="M12 4v16"></path>
+            <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"></path>
+            <path d="M9 20h6"></path>
+          </symbol>
+          <symbol id="ai-color" viewBox="0 0 24 24">
+            <path
+              d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+            ></path>
+            <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+            <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+            <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+            <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+          </symbol>
+          <symbol id="ai-fill" viewBox="0 0 24 24">
+            <path d="M11 7 6 2"></path>
+            <path d="M18.992 12H2.041"></path>
+            <path
+              d="M21.145 18.38A3.34 3.34 0 0 1 20 16.5a3.3 3.3 0 0 1-1.145 1.88c-.575.46-.855 1.02-.855 1.595A2 2 0 0 0 20 22a2 2 0 0 0 2-2.025c0-.58-.285-1.13-.855-1.595"
+            ></path>
+            <path
+              d="m8.5 4.5 2.148-2.148a1.205 1.205 0 0 1 1.704 0l7.296 7.296a1.205 1.205 0 0 1 0 1.704l-7.592 7.592a3.615 3.615 0 0 1-5.112 0l-3.888-3.888a3.615 3.615 0 0 1 0-5.112L5.67 7.33"
+            ></path>
+          </symbol>
+          <symbol id="ai-borders" viewBox="0 0 24 24">
+            <path d="M12 3v18"></path>
+            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+            <path d="M3 9h18"></path>
+            <path d="M3 15h18"></path>
+          </symbol>
+          <symbol id="ai-number" viewBox="0 0 24 24">
+            <line x1="4" x2="20" y1="9" y2="9"></line>
+            <line x1="4" x2="20" y1="15" y2="15"></line>
+            <line x1="10" x2="8" y1="3" y2="21"></line>
+            <line x1="16" x2="14" y1="3" y2="21"></line>
+          </symbol>
+          <symbol id="ai-rearrange" viewBox="0 0 24 24">
+            <path d="M14 17H5"></path>
+            <path d="M19 7h-9"></path>
+            <circle cx="17" cy="17" r="3"></circle>
+            <circle cx="7" cy="7" r="3"></circle>
+          </symbol>
+          <symbol id="ai-lock" viewBox="0 0 24 24">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </symbol>
+          <symbol id="ai-edit" viewBox="0 0 24 24">
+            <path d="M13 21h8"></path>
+            <path d="m15 5 4 4"></path>
+            <path
+              d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"
+            ></path>
+          </symbol>
+          <symbol id="ai-drive" viewBox="0 0 24 24">
+            <path d="M10 16h.01"></path>
+            <path
+              d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+            ></path>
+            <path d="M21.946 12.013H2.054"></path>
+            <path d="M6 16h.01"></path>
+          </symbol>
+        </svg>
+        <div aria-hidden="true" class="demo-app">
+          <div class="app-menubar">
+            <img
+              alt=""
+              class="app-logo logo-light"
+              height="16"
+              src="assets/refrain-sheet-logotype-horizontal.svg"
+              width="77"
+            />
+            <img
+              alt=""
+              class="app-logo logo-dark"
+              height="16"
+              src="assets/refrain-sheet-logotype-horizontal-reverse.svg"
+              width="77"
+            />
+            <span data-app-i18n="menu.file"></span>
+            <span data-app-i18n="menu.edit"></span>
+            <span data-app-i18n="menu.view"></span>
+            <span data-app-i18n="menu.insert"></span>
+            <span data-app-i18n="menu.format"></span>
+            <span data-app-i18n="menu.data"></span>
+            <span data-app-i18n="menu.sheet"></span>
+            <span data-app-i18n="menu.help"></span>
+            <span class="app-search"
+              ><svg class="app-icon"><use href="#ai-find"></use></svg
+              ><span data-app-i18n="actionSearch.placeholder"></span
+            ></span>
+          </div>
+          <div class="app-tabs">
+            <span class="app-tab">
+              <svg class="app-icon app-icon-muted"><use href="#ai-drive"></use></svg>
+              <svg class="app-icon only-s1"><use href="#ai-lock"></use></svg>
+              <span class="app-dirty only-s3">●</span>
+              <span data-i18n="demo.file.csv">uriage.csv</span>
+              <span class="app-tab-close">×</span>
+            </span>
+          </div>
+          <div class="app-toolbar">
+            <svg class="app-icon"><use href="#ai-save"></use></svg><span class="app-tool-sep"></span
+            ><svg class="app-icon"><use href="#ai-undo"></use></svg
+            ><svg class="app-icon"><use href="#ai-redo"></use></svg
+            ><svg class="app-icon"><use href="#ai-cut"></use></svg
+            ><svg class="app-icon"><use href="#ai-copy"></use></svg
+            ><svg class="app-icon"><use href="#ai-paste"></use></svg><span class="app-tool-sep"></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-sort"></use></svg
+              ><span data-app-i18n="menu.sheet.sort" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-filter"></use></svg
+              ><span data-app-i18n="menu.sheet.filter" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool-sep"></span>
+            <span class="app-tool"
+              ><svg class="app-icon"><use href="#ai-find"></use></svg
+              ><span data-app-i18n="menu.search.find" data-app-i18n-button></span
+            ></span>
+            <span class="app-tool app-tool-end"
+              ><svg class="app-icon"><use href="#ai-rearrange"></use></svg
+              ><span data-app-i18n="toolbar.rearrange"></span
+            ></span>
+          </div>
+          <div class="app-fx">
+            <span class="app-namebox"
+              ><span class="only-s1">A1</span><span class="only-s2">D3</span
+              ><span class="only-s34">D4</span></span
+            >
+            <span class="app-fx-input"
+              ><span class="only-s1" data-i18n="demo.csv.h.code">商品コード</span
+              ><span class="only-s2" data-i18n="demo.csv.old">在庫僅少</span></span
+            >
+          </div>
+          <div class="app-banner only-s1">
+            <svg class="app-icon"><use href="#ai-lock"></use></svg>
+            <span class="app-banner-title" data-app-i18n="protection.opened"></span>
+            <span class="app-btn app-banner-start"
+              ><svg class="app-icon"><use href="#ai-edit"></use></svg
+              ><span data-app-i18n="protection.startEditing"></span
+            ></span>
+          </div>
+          <div class="app-grid app-grid--csv">
+            <span class="gh gh-corner"></span>
+            <span class="gh gh-col col-a">A</span>
+            <span class="gh gh-col">B</span>
+            <span class="gh gh-col">C</span>
+            <span class="gh gh-col col-d">D</span>
+
+            <span class="gh gh-row row-1">1</span>
+            <span class="gc cell-a1" data-i18n="demo.csv.h.code">商品コード</span>
+            <span class="gc row1" data-i18n="demo.h.name">商品名</span>
+            <span class="gc row1" data-i18n="demo.h.qty">数量</span>
+            <span class="gc row1" data-i18n="demo.csv.h.note">備考</span>
+
+            <span class="gh gh-row">2</span>
+            <span class="gc num">0012</span>
+            <span class="gc" data-i18n="demo.r1">抹茶 ラテベース</span>
+            <span class="gc num">20</span>
+            <span class="gc"></span>
+
+            <span class="gh gh-row row-3">3</span>
+            <span class="gc num row3">0034</span>
+            <span class="gc row3" data-i18n="demo.r2">抹茶 セレモニアル</span>
+            <span class="gc num row3">12</span>
+            <span class="gc row3 cell-d3"
+              ><span class="only-s1" data-i18n="demo.csv.old">在庫僅少</span
+              ><span class="only-s2 app-typed" data-i18n="demo.csv.new">要発注</span
+              ><span class="only-s34" data-i18n="demo.csv.new">要発注</span></span
+            >
+
+            <span class="gh gh-row row-4">4</span>
+            <span class="gc num row4">0056</span>
+            <span class="gc row4" data-i18n="demo.r3">ほうじ茶 パウダー</span>
+            <span class="gc num row4">30</span>
+            <span class="gc row4 cell-d4"></span>
+          </div>
+          <div class="app-status">
+            <span data-app-i18n="status.doc.csv"></span>
+            <span
+              class="st-chip"
+              data-app-i18n="status.format"
+              data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+            ></span>
+            <span class="only-s3" data-app-i18n="status.edits" data-app-i18n-args='{"n":"demo.n1"}'></span>
+            <span class="only-s1 st-protected st-end"
+              ><svg class="app-icon"><use href="#ai-lock"></use></svg
+              ><span data-app-i18n="status.protected"></span
+            ></span>
+            <span class="not-s1 st-editing st-end"
+              ><svg class="app-icon"><use href="#ai-edit"></use></svg
+              ><span data-app-i18n="status.editing"></span
+            ></span>
+            <span class="st-chip" data-app-i18n="status.details"></span>
+          </div>
+
+          <div class="app-toast only-s4" data-app-i18n="notify.savedOverwrite"></div>
+        </div>
+
+        <figcaption class="demo-caption">
+          <ol class="demo-steps">
+            <li data-step="1">
+              <button data-demo-go="1" data-i18n="demo.csv.step1" type="button">
+                Shift_JIS・CRLF のCSVを開く（最初は保護された状態）
+              </button>
+            </li>
+            <li data-step="2">
+              <button data-demo-go="2" data-i18n="demo.csv.step2" type="button">
+                「編集を始める」を押して、1つのセルを書き換える
+              </button>
+            </li>
+            <li data-step="3">
+              <button data-demo-go="3" data-i18n="demo.csv.step3" type="button">
+                直したセルだけに色がつく
+              </button>
+            </li>
+            <li data-step="4">
+              <button data-demo-go="4" data-i18n="demo.csv.step4" type="button">
+                上書き保存。変わったのは、直したセルだけ
+              </button>
+            </li>
+          </ol>
+          <button class="demo-toggle" data-demo-toggle hidden type="button">
+            <span class="demo-toggle-pause" data-i18n="demo.pause">デモを一時停止</span>
+            <span class="demo-toggle-play" data-i18n="demo.play">デモを再生</span>
+          </button>
+        </figcaption>
+      </figure>
+      <figure
+        class="demo demo--rsf"
+        data-demo
+        data-scene="5"
+        data-scenes="5"
+        data-stage-panel="rsf"
+        id="demo-rsf"
+      >
         <div aria-hidden="true" class="demo-app">
           <div class="app-menubar">
             <img
@@ -217,13 +573,31 @@
 
         <figcaption class="demo-caption">
           <ol class="demo-steps">
-            <li data-step="1" data-i18n="demo.step1">Shift_JIS・CRLFのCSVを開く</li>
-            <li data-step="2" data-i18n="demo.step2">セルに数式を入力して、Enter キーを押す</li>
-            <li data-step="3" data-i18n="demo.step3">
-              もう一度 Enter キーで編集を始め、RSFスプレッドシートに変換する
+            <li data-step="1">
+              <button data-demo-go="1" data-i18n="demo.step1" type="button">
+                Shift_JIS・CRLFのCSVを開く
+              </button>
             </li>
-            <li data-step="4" data-i18n="demo.step4">計算できた。元のCSVファイルは別に残る</li>
-            <li data-step="5" data-i18n="demo.step5">D2〜D4 を選び、「下方向にフィル」で数式をコピー</li>
+            <li data-step="2">
+              <button data-demo-go="2" data-i18n="demo.step2" type="button">
+                セルに数式を入力して、Enter キーを押す
+              </button>
+            </li>
+            <li data-step="3">
+              <button data-demo-go="3" data-i18n="demo.step3" type="button">
+                もう一度 Enter キーで編集を始め、RSFスプレッドシートに変換する
+              </button>
+            </li>
+            <li data-step="4">
+              <button data-demo-go="4" data-i18n="demo.step4" type="button">
+                計算できた。元のCSVファイルは別に残る
+              </button>
+            </li>
+            <li data-step="5">
+              <button data-demo-go="5" data-i18n="demo.step5" type="button">
+                D2〜D4 を選び、「下方向にフィル」で数式をコピー
+              </button>
+            </li>
           </ol>
           <button class="demo-toggle" data-demo-toggle hidden type="button">
             <span class="demo-toggle-pause" data-i18n="demo.pause">デモを一時停止</span>
@@ -232,98 +606,118 @@
         </figcaption>
       </figure>
     </div>
-    <ul class="feature-grid">
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f1h">数式と55の関数</h3>
-        <p data-i18n="feat.f1p">
-          SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f2h">並べ替えとフィルタ</h3>
-        <p data-i18n="feat.f2p">
-          必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。CSVのままでも使え、保存すると元と同じバイト列になります。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f3h">入力規則と条件付き書式</h3>
-        <p data-i18n="feat.f3p">
-          入力できる値を決めたり、条件に合うセルに色をつけたりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f4h">SQLで集計</h3>
-        <p data-i18n="feat.f4p">
-          表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f5h">2つの表の比較</h3>
-        <p data-i18n="feat.f5p">タブを並べて、どこが違うかを確かめられます。</p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f6h">コメントと版の履歴</h3>
-        <p data-i18n="feat.f6p">セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。</p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f7h">XLSX・JSONの読み書き</h3>
-        <p data-i18n="feat.f7p">CSV・JSON・XLSXを読み込み、書き出せます（書き出しは値のみ）。</p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f8h">Markdownのメモ</h3>
-        <p data-i18n="feat.f8p">
-          Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。RSFファイルの中に、シートとしてまとめることもできます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f13h">JSON・YAMLの設定ファイル</h3>
-        <p data-i18n="feat.f13p">
-          JSONやYAMLも、ファイルのまま開いて保存できます。書式を整えたり文法を確かめたりでき、プレビューでは構造を木の形で見られます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f9h">ピボットテーブル</h3>
-        <p data-i18n="feat.f9p">
-          行と列の項目、集計の方法（件数・合計・平均・最小・最大）を選んで、表を集計できます。CSVのままでも使え、元の表は変わりません。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f10h">グラフ・図形・画像</h3>
-        <p data-i18n="feat.f10p">
-          RSFスプレッドシートに、棒・折れ線・円のグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f11h">印刷・PDF</h3>
-        <p data-i18n="feat.f11p">
-          印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f12h">ブラウザで動くAIアシスタント</h3>
-        <p data-i18n="feat.f12p">
-          Webアプリでは、開いているシートについて質問したり、セルの変更を提案してもらったりできます。変更は一覧で確かめてから適用し、元に戻せます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f14h">操作を名前で探せる</h3>
-        <p data-i18n="feat.f14p">
-          「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業は、キーボードだけでもできます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f16h">ファイルに合ったツールバー</h3>
-        <p data-i18n="feat.f16p">
-          表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、そこで使える操作から並びます。並びは種類ごとに変えられます。
-        </p>
-      </li>
-      <li class="feature">
-        <h3 class="rb-h3" data-i18n="feat.f15h">「はじめに」と見本</h3>
-        <p data-i18n="feat.f15p">
-          「ヘルプ >
-          はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。家計簿とMarkdownのメモの見本で、気軽に試せます。
-        </p>
-      </li>
-    </ul>
+    <div class="index">
+      <div class="index-group">
+        <p class="index-label" data-i18n="feat.g1">計算する</p>
+        <ul class="index-list">
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f1h">数式と55の関数</h3>
+            <p data-i18n="feat.f1p">
+              SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f9h">ピボットテーブル</h3>
+            <p data-i18n="feat.f9p">
+              行と列の項目、集計の方法（件数・合計・平均・最小・最大）を選んで、表を集計できます。CSVのままでも使え、元の表は変わりません。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f4h">SQLで集計</h3>
+            <p data-i18n="feat.f4p">
+              表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f10h">グラフ・図形・画像</h3>
+            <p data-i18n="feat.f10p">
+              RSFスプレッドシートに、棒・折れ線・円のグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。
+            </p>
+          </li>
+        </ul>
+      </div>
+      <div class="index-group">
+        <p class="index-label" data-i18n="feat.g2">整える・確かめる</p>
+        <ul class="index-list">
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f2h">並べ替えとフィルタ</h3>
+            <p data-i18n="feat.f2p">
+              必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。CSVのままでも使え、保存すると元と同じバイト列になります。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f3h">入力規則と条件付き書式</h3>
+            <p data-i18n="feat.f3p">
+              入力できる値を決めたり、条件に合うセルに色をつけたりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f5h">2つの表の比較</h3>
+            <p data-i18n="feat.f5p">タブを並べて、どこが違うかを確かめられます。</p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f6h">コメントと版の履歴</h3>
+            <p data-i18n="feat.f6p">セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。</p>
+          </li>
+        </ul>
+      </div>
+      <div class="index-group">
+        <p class="index-label" data-i18n="feat.g3">CSVのほかのファイル</p>
+        <ul class="index-list">
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f7h">XLSX・JSONの読み書き</h3>
+            <p data-i18n="feat.f7p">CSV・JSON・XLSXを読み込み、書き出せます（書き出しは値のみ）。</p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f8h">Markdownのメモ</h3>
+            <p data-i18n="feat.f8p">
+              Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。RSFファイルの中に、シートとしてまとめることもできます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f13h">JSON・YAMLの設定ファイル</h3>
+            <p data-i18n="feat.f13p">
+              JSONやYAMLも、ファイルのまま開いて保存できます。書式を整えたり文法を確かめたりでき、プレビューでは構造を木の形で見られます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f11h">印刷・PDF</h3>
+            <p data-i18n="feat.f11p">
+              印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。
+            </p>
+          </li>
+        </ul>
+      </div>
+      <div class="index-group">
+        <p class="index-label" data-i18n="feat.g4">手早く使う</p>
+        <ul class="index-list">
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f14h">操作を名前で探せる</h3>
+            <p data-i18n="feat.f14p">
+              「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業は、キーボードだけでもできます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f16h">ファイルに合ったツールバー</h3>
+            <p data-i18n="feat.f16p">
+              表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、そこで使える操作から並びます。並びは種類ごとに変えられます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f12h">ブラウザで動くAIアシスタント</h3>
+            <p data-i18n="feat.f12p">
+              Webアプリでは、開いているシートについて質問したり、セルの変更を提案してもらったりできます。変更は一覧で確かめてから適用し、元に戻せます。
+            </p>
+          </li>
+          <li class="index-item">
+            <h3 class="index-name" data-i18n="feat.f15h">「はじめに」と見本</h3>
+            <p data-i18n="feat.f15p">
+              「ヘルプ >
+              はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。家計簿とMarkdownのメモの見本で、気軽に試せます。
+            </p>
+          </li>
+        </ul>
+      </div>
+    </div>
   </div>
 </section>

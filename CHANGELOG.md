@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- On a phone or tablet, the corner of the selection is a round grip: drag it to make the selection bigger or smaller, without the press and hold first. The fill handle that was there is one long press away: press and hold the selection, then choose Fill > Fill by Dragging, and the corner takes the fill handle for one fill. With a mouse the corner is still the fill handle.
 - The right-click menu of a selected shape, picture or chart now starts with its settings, such as Chart Settings…, which opens them even after you closed them with ×. On a phone held upright, where the settings do not open by themselves, the small bar under the selected object has a Settings button, under a picture or chart too.
 - On a phone or tablet, a submenu of the menu that a long press opens (such as Paste Special) now opens in place of the menu, with a Back row at the top, instead of beside it where a finger could not reach it.
 - On a tablet held upright, panels such as Filter, Sort and Find and Replace open below the table, so the table keeps its full width, and beside it when the tablet is turned sideways. Turning the tablet, or a phone, with a panel open moves the panel too, unless you picked a side in Panel position. A desktop window keeps its panels at the side.

@@ -250,18 +250,21 @@ describe('touch/pointer drag support (#290)', () => {
 
   it('follows the finger when the drag has captured the pointer to the grid', () => {
     // A captured pointer's moves are targeted at the grid itself, wherever
-    // the finger is: the cell under it is found by hit-testing the point.
+    // the finger is: the cell under it is found by hit-testing the point,
+    // past a handle whose finger-sized edge reaches over it.
     const { state, grid, tab } = setupCsv(10, 3);
     touchDown(cellEl(grid, 0, 0), { clientX: 0, clientY: 0 });
     vi.advanceTimersByTime(LONG_PRESS_MS);
     const under = cellEl(grid, 3, 1);
-    const hit = vi.fn(() => under);
-    Object.defineProperty(document, 'elementFromPoint', { value: hit, configurable: true });
+    const handle = cellEl(grid, 2, 1).appendChild(document.createElement('div'));
+    handle.dataset.fillhandle = 'true';
+    const hit = vi.fn(() => [handle, under]);
+    Object.defineProperty(document, 'elementsFromPoint', { value: hit, configurable: true });
     touchMove(grid.element, { clientX: 150, clientY: 80 });
     touchUp(grid.element);
     expect(hit).toHaveBeenCalledWith(150, 80);
     expect(state.selectedRange(tab)).toEqual({ top: 0, left: 0, bottom: 3, right: 1 });
-    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
   });
 
   it('keeps the finger from scrolling only while a drag holds it', () => {

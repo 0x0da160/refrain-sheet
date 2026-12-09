@@ -18,6 +18,7 @@ import { contextMenuEntries, formatToolbarItems, type ContextMenuTarget } from '
 import { caretOffsetFromPoint } from './cell-paint';
 import { frameCoalesced } from './dom-support';
 import type { GridCore } from './core';
+import { fillByDragging, HANDLES } from './selection-grip';
 
 export class PointerInput {
   /** A held touch opened the menu as it lifted: its `touchend` is still to come (see {@link takeMenuTouchEnd}). */
@@ -45,9 +46,11 @@ export class PointerInput {
   private hitTarget(event: Event): HTMLElement | null {
     const target = event.target as HTMLElement | null;
     const touch = 'pointerType' in event && (event as PointerEvent).pointerType !== 'mouse';
-    if (touch && target === this.core.element && typeof document.elementFromPoint === 'function') {
+    if (touch && target === this.core.element && typeof document.elementsFromPoint === 'function') {
       const { clientX, clientY } = event as PointerEvent;
-      return (document.elementFromPoint(clientX, clientY) as HTMLElement | null) ?? target;
+      // Past a handle's finger-sized edge (it is in its corner cell): the cell under the finger.
+      const hits = document.elementsFromPoint(clientX, clientY) as HTMLElement[];
+      return hits.find((hit) => !hit.closest(HANDLES)) ?? target;
     }
     return target;
   }
@@ -91,7 +94,7 @@ export class PointerInput {
     }
     const target = event.target as HTMLElement | null;
     if (
-      this.startHandleDrag(tab, target, event) ||
+      this.core.drags.startHandleDrag(tab, target, event) ||
       this.startAxisMove(tab, target, event) ||
       this.startReferenceEntry(target, event) ||
       this.startEdgeMove(tab, event) ||
@@ -117,57 +120,6 @@ export class PointerInput {
       this.core.editing.focusGrid();
       event.preventDefault();
     }
-  }
-
-  /**
-   * A press on a column-resize, move, or fill handle begins that drag
-   * (tracked via document mousemove/up). True when `target` is a handle.
-   */
-  private startHandleDrag(tab: Tab, target: HTMLElement | null, event: MouseEvent): boolean {
-    const resizeHandle = target?.closest<HTMLElement>('[data-colresize]');
-    if (resizeHandle) {
-      const col = Number(resizeHandle.dataset.colresize);
-      this.core.editing.commitEditor();
-      this.core.resizing = { col, startX: event.clientX, startWidth: this.core.metrics.colWidth(tab, col) };
-      event.preventDefault();
-      event.stopPropagation();
-      return true;
-    }
-    const rowHandle = target?.closest<HTMLElement>('[data-rowresize]');
-    if (rowHandle && isWorkbook(tab.doc)) {
-      const row = Number(rowHandle.dataset.rowresize);
-      const head = rowHandle.parentElement;
-      this.core.editing.commitEditor();
-      this.core.rowResizing = {
-        row,
-        startY: event.clientY,
-        startHeight: head?.parentElement?.getBoundingClientRect().height || this.core.metrics.rowH(tab),
-        before: tab.doc.activeSheet.rowHeights.get(row),
-      };
-      event.preventDefault();
-      event.stopPropagation();
-      return true;
-    }
-    if (target?.closest<HTMLElement>('[data-movehandle]')) {
-      // Begin a range-move drag from the current selection (RSF only).
-      const range = this.core.state.selectedRange(tab);
-      if (range && isWorkbook(tab.doc)) {
-        this.core.drags.beginMove(tab, range, { row: range.top, col: range.left }, event);
-      }
-      return true;
-    }
-    if (target?.closest<HTMLElement>('[data-fillhandle]')) {
-      // Begin a fill-handle drag from the current selection.
-      const range = this.core.state.selectedRange(tab);
-      if (range) {
-        this.core.editing.commitEditor();
-        this.core.filling = { source: range, target: { row: range.bottom, col: range.right } };
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      return true;
-    }
-    return false;
   }
 
   /**
@@ -474,12 +426,9 @@ export class PointerInput {
       return;
     }
     const target = event.target as HTMLElement | null;
-    const onHandle = !!target?.closest(
-      '[data-colresize], [data-rowresize], [data-movehandle], [data-fillhandle]',
-    );
-    if (onHandle) {
+    if (target?.closest(HANDLES)) {
       this.onMouseDown(event);
-      if (this.core.resizing || this.core.rowResizing || this.core.movingRange || this.core.filling) {
+      if (this.hasActiveDrag()) {
         this.capturePointer(event.pointerId);
       }
       return;
@@ -777,7 +726,7 @@ export class PointerInput {
 
   private openContextMenu(tab: Tab, x: number, y: number, target: ContextMenuTarget): void {
     this.closeContextMenu();
-    const entries = contextMenuEntries(this.core.commands, tab, target);
+    const entries = contextMenuEntries(this.core.commands, tab, target, fillByDragging(this.core, tab));
     this.core.contextMenu = ContextMenu.open(entries, x, y, {
       onClose: () => (this.core.contextMenu = null),
       toolbar: formatToolbarItems(this.core.commands, tab),

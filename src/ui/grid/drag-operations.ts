@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * The drag operations that commit on release: column and row resize, the fill
- * handle, range move, and pointer reference entry into a formula. Escape
- * aborts any of them without committing.
+ * handle, range move, and pointer reference entry into a formula, and the
+ * press on a handle that starts one (or a touch screen's selection grip).
+ * Escape aborts any of them without committing.
  *
  * A collaborator of the grid (see `./core.ts`): it owns no state of its own
  * beyond what is declared here, and reaches shared grid state through
@@ -19,6 +20,74 @@ import type { GridCore } from './core';
 
 export class DragOperations {
   constructor(private readonly core: GridCore) {}
+
+  // ----- Starting a drag on a handle -----
+
+  /**
+   * A press on a column-resize, row-resize, move or fill handle, or a touch
+   * screen's selection grip, begins that drag (tracked via document
+   * mousemove/up, or the pointer events of a touch). True when `target` is
+   * a handle.
+   */
+  startHandleDrag(tab: Tab, target: HTMLElement | null, event: MouseEvent): boolean {
+    const resizeHandle = target?.closest<HTMLElement>('[data-colresize]');
+    if (resizeHandle) {
+      const col = Number(resizeHandle.dataset.colresize);
+      this.core.editing.commitEditor();
+      this.core.resizing = { col, startX: event.clientX, startWidth: this.core.metrics.colWidth(tab, col) };
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
+    const rowHandle = target?.closest<HTMLElement>('[data-rowresize]');
+    if (rowHandle && isWorkbook(tab.doc)) {
+      const row = Number(rowHandle.dataset.rowresize);
+      const head = rowHandle.parentElement;
+      this.core.editing.commitEditor();
+      this.core.rowResizing = {
+        row,
+        startY: event.clientY,
+        startHeight: head?.parentElement?.getBoundingClientRect().height || this.core.metrics.rowH(tab),
+        before: tab.doc.activeSheet.rowHeights.get(row),
+      };
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
+    if (target?.closest<HTMLElement>('[data-movehandle]')) {
+      // Begin a range-move drag from the current selection (RSF only).
+      const range = this.core.state.selectedRange(tab);
+      if (range && isWorkbook(tab.doc)) {
+        this.beginMove(tab, range, { row: range.top, col: range.left }, event);
+      }
+      return true;
+    }
+    if (target?.closest<HTMLElement>('[data-selgrip]')) {
+      // A touch screen's selection grip: its corner follows the finger, the opposite one stays.
+      const range = this.core.state.selectedRange(tab);
+      if (range) {
+        this.core.editing.commitEditor();
+        const corner = { row: range.bottom, col: range.right };
+        this.core.state.setSelection(tab, corner, { row: range.top, col: range.left });
+        this.core.dragging = true;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return true;
+    }
+    if (target?.closest<HTMLElement>('[data-fillhandle]')) {
+      // Begin a fill-handle drag from the current selection.
+      const range = this.core.state.selectedRange(tab);
+      if (range) {
+        this.core.editing.commitEditor();
+        this.core.filling = { source: range, target: { row: range.bottom, col: range.right } };
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return true;
+    }
+    return false;
+  }
 
   // ----- Column resizing -----
 
@@ -370,6 +439,7 @@ export class DragOperations {
     const source = filling.source;
     const tab = this.core.state.activeTab;
     this.core.filling = null;
+    this.core.fillArmed = null;
     for (const cell of this.core.canvas.querySelectorAll('.fill-target')) {
       cell.classList.remove('fill-target');
     }

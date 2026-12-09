@@ -193,8 +193,16 @@ const ITEMS_BY_TARGET: Record<ContextMenuTarget, ContextMenuDef[]> = {
  * Buttons are disabled (never hidden) exactly when their command is, matching
  * the app's existing convention for RSF-only commands on a plain CSV tab.
  */
+/** Entries the grid adds at the end of a submenu, by the submenu's label key (not commands, such as Fill by Dragging). */
+export type ContextMenuExtras = Partial<Record<string, ContextMenuEntry[]>>;
+
 /** One menu definition as a live context-menu entry, enabled per the command's current state. */
-function buildContextEntry(commands: Commands, tab: Tab, item: ContextMenuDef): ContextMenuEntry {
+function buildContextEntry(
+  commands: Commands,
+  tab: Tab,
+  item: ContextMenuDef,
+  extras: ContextMenuExtras,
+): ContextMenuEntry {
   if (item === 'separator') {
     return 'separator';
   }
@@ -202,7 +210,10 @@ function buildContextEntry(commands: Commands, tab: Tab, item: ContextMenuDef): 
     return {
       label: t(item.labelKey),
       icon: item.icon,
-      submenu: item.submenu.map((sub) => buildContextEntry(commands, tab, sub)),
+      submenu: [
+        ...item.submenu.map((sub) => buildContextEntry(commands, tab, sub, extras)),
+        ...(extras[item.labelKey] ?? []),
+      ],
     };
   }
   return {
@@ -220,9 +231,10 @@ export function contextMenuEntries(
   commands: Commands,
   tab: Tab,
   target: ContextMenuTarget = 'cell',
+  extras: ContextMenuExtras = {},
 ): ContextMenuEntry[] {
   return pruneItems(ITEMS_BY_TARGET[target], isCommandAvailable).map((item) =>
-    buildContextEntry(commands, tab, item),
+    buildContextEntry(commands, tab, item, extras),
   );
 }
 

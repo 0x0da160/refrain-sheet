@@ -50,7 +50,7 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Unit tests with coverage     | `npm run test:coverage` (fails below the floor in `vite.config.ts`)                  |
 | Rust tests                   | `npm run test:rust`                                                                  |
 | Rebuild embedded WASM        | `npm run build:wasm` (only when `wasm/` changes)                                     |
-| Build the landing site       | `npm run build:landing` (add `-- https://refrain-sheet.com/` for the production URL) |
+| Build the landing site       | `npm run build:landing` (on https://refrain-sheet.com/; `-- <url>` for another site) |
 | Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `docs/ad-banners/`)     |
 | Render landing share images  | `npm run build:og-image -- --fonts <dir>` (after `build:landing`; → `site/assets/`)  |
 | Self-contained dist check    | `npm run check:dist`                                                                 |

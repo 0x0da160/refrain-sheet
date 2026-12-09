@@ -1947,15 +1947,18 @@ img {
 }
 
 /* =========================================================================
-   Legal pages (privacy.html, terms.html)
+   Legal pages (privacy.html, terms.html) and the not-found page (404.html)
    ========================================================================= */
-.legal {
+.legal,
+.not-found {
   padding-block: var(--space-12) var(--brand-section-pad);
 }
-.legal .rb-wrap {
+.legal .rb-wrap,
+.not-found .rb-wrap {
   max-inline-size: 48rem;
 }
-.legal h1 {
+.legal h1,
+.not-found h1 {
   margin: 0 0 var(--space-6);
   font-size: var(--brand-text-h2);
   line-height: var(--brand-leading-h2);
@@ -1966,12 +1969,18 @@ img {
   line-height: 1.4;
 }
 .legal p,
-.legal li {
+.legal li,
+.not-found p {
   line-height: var(--leading-prose);
 }
-.legal .lede {
+.legal .lede,
+.not-found .lede {
   color: var(--fg-muted);
 }
 .legal a {
   color: var(--link);
+}
+/* Not found (404.html): the same column, with the two ways onward. */
+.not-found .rb-actions {
+  margin-block-start: var(--space-8);
 }

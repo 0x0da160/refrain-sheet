@@ -8,16 +8,19 @@
 // this script, e.g. as the Cloudflare Pages build output directory):
 //   landing/index.html      Japanese
 //   landing/en/index.html   English
+//   landing/404.html, landing/en/404.html   Not found (see PAGE_FILES)
 //
-// Also writes landing/robots.txt and landing/_headers (noindex on
-// *.pages.dev hosts), copies the static assets alongside the
-// generated pages, and — when a public site URL is passed — canonical
-// tags, hreflang alternates, absolute OG URLs and sitemap.xml. Every local
-// stylesheet, script and image a page references gets a `?v=<content hash>`
-// cache buster, so a release never mixes new HTML with cached old CSS/JS.
+// Also writes landing/robots.txt, sitemap.xml, llms.txt and llms-full.txt,
+// and landing/_headers (noindex on *.pages.dev hosts and on the llms files),
+// and copies the static assets alongside the generated pages. Each page gets
+// its canonical URL, hreflang alternates and absolute OG URLs on the public
+// site, https://refrain-sheet.com/ unless another site URL is passed. Every
+// local stylesheet, script and image a page references gets a
+// `?v=<content hash>` cache buster, so a release never mixes new HTML with
+// cached old CSS/JS.
 //
-//   node scripts/build/landing.mjs                      # relative URLs (preview)
-//   node scripts/build/landing.mjs https://example.com/  # production
+//   node scripts/build/landing.mjs                       # https://refrain-sheet.com/
+//   node scripts/build/landing.mjs https://example.com/  # another site URL
 //
 // This replaces the previous Python + BeautifulSoup implementation
 // (landing/build.py) so the landing site no longer needs a Python
@@ -25,11 +28,12 @@
 // app's own jsdom-environment tests.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { I18N } from '../../site/i18n.js';
+import { pageToMarkdown } from './landing-markdown.mjs';
 import { minifyCss } from './minify-css.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -71,22 +75,48 @@ const APP_I18N = {
   en: JSON.parse(readFileSync(join(root, 'src/locales/en.json'), 'utf8')),
 };
 
-const rawSite = process.argv[2];
-const SITE = rawSite ? rawSite.replace(/\/+$/, '') + '/' : undefined;
+// The public site. Search engines and link previews need absolute URLs (a
+// canonical tag, hreflang, og:image), and *.pages.dev previews are noindex,
+// so every build names the real site; a preview's canonical points there too.
+const SITE = (process.argv[2] ?? 'https://refrain-sheet.com/').replace(/\/+$/, '') + '/';
 
 const APP = 'https://app.refrain-sheet.com/';
 const REPO = 'https://github.com/0x0da160/refrain-sheet';
+const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 // One share image per language, rendered from the built page's own hero
 // figure by scripts/build/og-image.mjs (npm run build:og-image).
 const ogImage = (lang) => `assets/refrain-sheet-og-image-${lang}.png`;
 
-// Each entry is a standalone template file rendered once per language. Only
-// `index` gets the full SEO treatment (structured data, pretty root URLs);
-// `privacy` and `terms` are simple flat-file pages served alongside it.
+// Each entry is a standalone template file rendered once per language, with
+// the path it is served at (`url`). Cloudflare Pages serves `privacy.html` at
+// `privacy` and redirects the .html address there (308), so canonical tags,
+// hreflang and the sitemap name the address that answers 200. Only `index`
+// gets structured data; `privacy` and `terms` are simple pages served
+// alongside it. `notFound` is what Pages answers, with status 404, for an
+// address that has no file (the nearest 404.html up the path): without it,
+// Pages would answer every unknown address with the home page and status
+// 200. It is served at any depth, so its links are made root-relative, and
+// it is kept out of search results and the sitemap.
 const PAGE_FILES = {
-  index: { template: 'template.html', ja: 'index.html', en: 'en/index.html' },
-  privacy: { template: 'privacy.html', ja: 'privacy.html', en: 'en/privacy.html' },
-  terms: { template: 'terms.html', ja: 'terms.html', en: 'en/terms.html' },
+  index: {
+    template: 'template.html',
+    ja: 'index.html',
+    en: 'en/index.html',
+    url: { ja: '', en: 'en/' },
+  },
+  privacy: {
+    template: 'privacy.html',
+    ja: 'privacy.html',
+    en: 'en/privacy.html',
+    url: { ja: 'privacy', en: 'en/privacy' },
+  },
+  terms: {
+    template: 'terms.html',
+    ja: 'terms.html',
+    en: 'en/terms.html',
+    url: { ja: 'terms', en: 'en/terms' },
+  },
+  notFound: { template: '404.html', ja: '404.html', en: 'en/404.html', notFound: true },
 };
 
 const FEATURES = {
@@ -94,10 +124,12 @@ const FEATURES = {
     '無編集で保存すると元ファイルとバイト単位で完全一致',
     '編集時に再シリアライズされるのは該当フィールドのバイト範囲だけ',
     'UTF-8 / Shift_JIS / CP932 / EUC-JP の自動判定と、文字コードを指定した開き直し',
+    'カンマ・セミコロン・タブ区切りの自動判定と、区切り文字を指定した開き直し',
     '保存時に文字コード・BOM・改行コードを個別に指定',
     '壊れたCSVを修復せず、行・列つきの診断を提示して開く',
     'CSVのままの並べ替えとフィルタ（保存すると元と同じバイト列）',
     'RSFスプレッドシート（55関数・複数シート・フィルタ／並べ替え・セル書式設定・XLSXエクスポート）',
+    'CSV・JSON・XLSXの読み込みと書き出し（書き出しは値のみ）',
     '値を型推論で変換せず、先頭ゼロ・日付・長い番号を文字列のまま保持',
     '既存ファイルを既定で読み取り専用で開く保護モード',
     'データ入力規則・条件付き書式・数値の書式設定・SQLクエリの実行（クエリの作成機能つき）・比較／差分・セルコメント・コメントパネル',
@@ -116,10 +148,12 @@ const FEATURES = {
     'Byte-identical output when a file is saved without edits',
     "Only the edited field's byte range is re-serialized",
     'Automatic detection of UTF-8, Shift_JIS, CP932 and EUC-JP, plus reopen with a chosen encoding',
+    'Automatic detection of comma, semicolon and tab delimiters, plus reopen with a chosen delimiter',
     'Choose character encoding, BOM and line endings independently when saving',
     'Opens malformed CSV without repairing it, with row/column diagnostics',
     'Sorting and filtering work on a CSV as it is; saving writes the same bytes as before',
     'RSF spreadsheet mode with 55 functions, multiple sheets, filtering/sorting, cell formatting and XLSX export',
+    'CSV, JSON and XLSX import and export (export writes values only)',
     'No type inference: leading zeros, dates and long IDs stay as written',
     'Protect mode that opens existing files read-only by default',
     'Data validation, conditional formatting, number formatting, SQL queries, tab comparison/diff, cell comments and a comments panel',
@@ -138,7 +172,6 @@ const FEATURES = {
 const LOCALE = { ja: 'ja_JP', en: 'en_US' };
 
 const rel = (path, depth) => '../'.repeat(depth) + path;
-const absOrRel = (path, depth) => (SITE ? SITE + path : rel(path, depth));
 
 /** Append a tag to `head`, with attributes set in sorted-key order (matches the
  * previous BeautifulSoup-generated markup, which serialized attributes sorted). */
@@ -150,11 +183,9 @@ function appendTag(doc, head, tagName, attrs) {
   head.appendChild(el);
 }
 
-/** Canonical URL for a page in a given language, or undefined without a SITE. */
+/** Canonical URL for a page in a given language. */
 function pageUrl(pageId, lang) {
-  if (!SITE) return undefined;
-  if (pageId === 'index') return SITE + (lang === 'ja' ? '' : 'en/');
-  return SITE + PAGE_FILES[pageId][lang];
+  return SITE + PAGE_FILES[pageId].url[lang];
 }
 
 /**
@@ -248,10 +279,11 @@ function build(pageId, lang) {
   // ---------- language switcher ----------
   // `index` uses pretty directory URLs (its output already sits at the site
   // root / en/); other pages are flat files, so the switcher links directly
-  // to the sibling file rather than to that page's own homepage.
+  // to the sibling file rather than to that page's own homepage. A missing
+  // page has no sibling to go to: its switcher goes to each homepage.
   const otherLang = lang === 'ja' ? 'en' : 'ja';
   const hrefs =
-    pageId === 'index'
+    pageId === 'index' || page.notFound
       ? { ja: { ja: './', en: 'en/' }, en: { ja: '../', en: './' } }[lang]
       : { [lang]: './', [otherLang]: lang === 'ja' ? page.en : '../' + page.ja };
   for (const a of doc.querySelectorAll('.lang a')) {
@@ -316,6 +348,34 @@ function build(pageId, lang) {
     el.setAttribute('srcset', rewritten);
   }
 
+  // ---------- root-relative links (not-found page) ----------
+  // Pages serves 404.html at whatever address was asked for, such as
+  // /a/b/c, where a relative `styles.css` would point at /a/b/styles.css.
+  // Resolve every relative link against the page's own place in the site.
+  if (page.notFound) {
+    const base = new URL(outRelPath, 'https://site.invalid/');
+    const rootRelative = (url) => {
+      if (/^(https?:|#|\/|data:|mailto:)/.test(url)) return url;
+      const resolved = new URL(url, base);
+      return resolved.pathname + resolved.search + resolved.hash;
+    };
+    for (const el of doc.querySelectorAll('[href], [src]')) {
+      const attr = el.hasAttribute('href') ? 'href' : 'src';
+      el.setAttribute(attr, rootRelative(el.getAttribute(attr)));
+    }
+    for (const el of doc.querySelectorAll('[srcset]')) {
+      const rewritten = el
+        .getAttribute('srcset')
+        .split(',')
+        .map((candidate) => {
+          const [url, descriptor] = candidate.trim().split(/\s+/, 2);
+          return descriptor ? `${rootRelative(url)} ${descriptor}` : rootRelative(url);
+        })
+        .join(', ');
+      el.setAttribute('srcset', rewritten);
+    }
+  }
+
   // ---------- head ----------
   const head = doc.head;
   for (const el of head.querySelectorAll('[data-seo="1"]')) el.remove();
@@ -329,13 +389,14 @@ function build(pageId, lang) {
 
   appendTag(doc, head, 'meta', {
     name: 'robots',
-    content: 'index,follow,max-image-preview:large,max-snippet:-1',
+    content: page.notFound ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1',
     'data-seo': '1',
   });
   appendTag(doc, head, 'meta', { name: 'author', content: '0x0da160', 'data-seo': '1' });
 
-  const url = pageUrl(pageId, lang);
-  if (url) {
+  // x-default (a visitor whose language is neither) gets the English page.
+  if (!page.notFound) {
+    const url = pageUrl(pageId, lang);
     appendTag(doc, head, 'link', { rel: 'canonical', href: url, 'data-seo': '1' });
     appendTag(doc, head, 'link', {
       rel: 'alternate',
@@ -352,7 +413,7 @@ function build(pageId, lang) {
     appendTag(doc, head, 'link', {
       rel: 'alternate',
       hreflang: 'x-default',
-      href: pageUrl(pageId, 'ja'),
+      href: pageUrl(pageId, 'en'),
       'data-seo': '1',
     });
     appendTag(doc, head, 'meta', { property: 'og:url', content: url, 'data-seo': '1' });
@@ -364,9 +425,10 @@ function build(pageId, lang) {
   appendTag(doc, head, 'meta', { property: 'og:description', content: metaDesc, 'data-seo': '1' });
   appendTag(doc, head, 'meta', {
     property: 'og:image',
-    content: absOrRel(ogImage(lang), depth),
+    content: SITE + ogImage(lang),
     'data-seo': '1',
   });
+  appendTag(doc, head, 'meta', { property: 'og:image:type', content: 'image/png', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:image:width', content: '1200', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:image:height', content: '630', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:image:alt', content: d['og.alt'], 'data-seo': '1' });
@@ -381,67 +443,94 @@ function build(pageId, lang) {
   appendTag(doc, head, 'meta', { name: 'twitter:description', content: metaDesc, 'data-seo': '1' });
   appendTag(doc, head, 'meta', {
     name: 'twitter:image',
-    content: absOrRel(ogImage(lang), depth),
+    content: SITE + ogImage(lang),
     'data-seo': '1',
   });
   appendTag(doc, head, 'meta', { name: 'twitter:image:alt', content: d['og.alt'], 'data-seo': '1' });
 
   // ---------- structured data ----------
-  // Only the app homepage carries SoftwareApplication/WebSite structured
-  // data; privacy/terms are plain content pages with nothing to describe.
+  // Only the homepage carries structured data; privacy/terms are plain
+  // content pages with nothing to describe. One @graph names each thing
+  // once and links them by @id: the site, this page (which is also the FAQ
+  // page: its questions are the ones on the page), the software it is about,
+  // and its author. Every value is something the page itself says.
   if (pageId === 'index') {
-    const app = {
-      '@context': 'https://schema.org',
-      '@type': ['SoftwareApplication', 'WebApplication'],
-      name: 'Refrain Sheet',
-      applicationCategory: 'BusinessApplication',
-      applicationSubCategory: 'CSV editor',
-      operatingSystem: 'Web browser (Chromium, Firefox, Safari)',
-      browserRequirements:
-        'Requires JavaScript. File System Access API needed for in-place overwrite (Chromium).',
-      description: metaDesc,
-      url: APP,
-      installUrl: APP,
-      downloadUrl: REPO + '/releases/',
-      sameAs: [REPO],
-      license: 'https://opensource.org/licenses/MIT',
-      isAccessibleForFree: true,
-      inLanguage: ['ja', 'en'],
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' },
-      author: { '@type': 'Person', name: '0x0da160', url: 'https://github.com/0x0da160' },
-      featureList: FEATURES[lang],
-      screenshot: {
-        '@type': 'ImageObject',
-        contentUrl: absOrRel('assets/refrain-sheet-shift-jis-csv-editor.webp', depth),
-        caption: d['csv.alt'],
-      },
-      image: absOrRel(ogImage(lang), depth),
+    const url = pageUrl(pageId, lang);
+    const id = {
+      website: SITE + '#website',
+      software: SITE + '#software',
+      author: SITE + '#author',
+      page: url + '#webpage',
     };
-    const graph = [app];
     const faq = [...doc.querySelectorAll('details.qa')].map((qa) => ({
       '@type': 'Question',
       name: qa.querySelector('summary').textContent.trim(),
       acceptedAnswer: { '@type': 'Answer', text: qa.querySelector('p').textContent.trim() },
     }));
-    if (faq.length) {
-      graph.push({ '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: lang, mainEntity: faq });
-    }
-    if (SITE) {
-      graph.push({
-        '@context': 'https://schema.org',
+    const graph = [
+      {
         '@type': 'WebSite',
-        name: 'Refrain Sheet',
+        '@id': id.website,
         url: SITE,
+        name: 'Refrain Sheet',
+        inLanguage: ['ja', 'en'],
+        publisher: { '@id': id.author },
+      },
+      {
+        '@type': faq.length ? ['WebPage', 'FAQPage'] : 'WebPage',
+        '@id': id.page,
+        url,
+        name: metaTitle,
+        description: metaDesc,
         inLanguage: lang,
-      });
-    }
-    for (const obj of graph) {
-      const s = doc.createElement('script');
-      s.setAttribute('data-seo', '1');
-      s.setAttribute('type', 'application/ld+json');
-      s.textContent = JSON.stringify(obj, null, 2);
-      head.appendChild(s);
-    }
+        isPartOf: { '@id': id.website },
+        about: { '@id': id.software },
+        primaryImageOfPage: { '@type': 'ImageObject', url: SITE + ogImage(lang), width: 1200, height: 630 },
+        ...(faq.length ? { mainEntity: faq } : {}),
+      },
+      {
+        '@type': ['SoftwareApplication', 'WebApplication'],
+        '@id': id.software,
+        name: 'Refrain Sheet',
+        applicationCategory: 'BusinessApplication',
+        applicationSubCategory: 'CSV editor',
+        operatingSystem: 'Web browser (Chromium, Firefox, Safari)',
+        browserRequirements:
+          'Requires JavaScript. File System Access API needed for in-place overwrite (Chromium).',
+        description: metaDesc,
+        url: APP,
+        installUrl: APP,
+        downloadUrl: REPO + '/releases/',
+        softwareVersion: VERSION,
+        releaseNotes: REPO + '/blob/main/CHANGELOG.md',
+        softwareHelp: { '@type': 'CreativeWork', url: REPO + '#readme' },
+        sameAs: [REPO],
+        license: 'https://opensource.org/licenses/MIT',
+        isAccessibleForFree: true,
+        inLanguage: ['ja', 'en'],
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' },
+        author: { '@id': id.author },
+        publisher: { '@id': id.author },
+        featureList: FEATURES[lang],
+        screenshot: {
+          '@type': 'ImageObject',
+          contentUrl: SITE + 'assets/refrain-sheet-shift-jis-csv-editor.webp',
+          caption: d['csv.alt'],
+        },
+        image: SITE + ogImage(lang),
+      },
+      {
+        '@type': 'Person',
+        '@id': id.author,
+        name: '0x0da160',
+        url: 'https://github.com/0x0da160',
+      },
+    ];
+    const s = doc.createElement('script');
+    s.setAttribute('data-seo', '1');
+    s.setAttribute('type', 'application/ld+json');
+    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 2);
+    head.appendChild(s);
   }
 
   // jsdom's document-level serialization drops the whitespace between the
@@ -485,6 +574,68 @@ function copyStaticAssets() {
   writeFileSync(join(landingDir, 'styles.css'), minifyCss(css), 'utf8');
 }
 
+/** llms.txt (https://llmstxt.org/): what Refrain Sheet is and where to read more, for language models. */
+function llmsTxt() {
+  const lines = [
+    '# Refrain Sheet',
+    '',
+    `> ${I18N.en['faq.a0']}`,
+    '',
+    I18N.ja['faq.a0'],
+    '',
+    `Current version: ${VERSION}.`,
+    '',
+    '## Key facts',
+    '',
+    ...FEATURES.en.map((feature) => `- ${feature}`),
+    '',
+    '## Introduction page',
+    '',
+    `- [Refrain Sheet (English)](${pageUrl('index', 'en')}): ${I18N.en['meta.desc']}`,
+    `- [Refrain Sheet（日本語）](${pageUrl('index', 'ja')}): ${I18N.ja['meta.desc']}`,
+    `- [The introduction page in full](${SITE}llms-full.txt): Both languages as Markdown, the FAQ included`,
+    '',
+    '## Use it',
+    '',
+    `- [Web app](${APP}): Opens in the browser, with no install, sign-in or account`,
+    `- [Offline version](${REPO}/releases/): A ZIP holding one HTML file that runs from file:// without a network, with SHA-256 checksums, an SBOM and signed build provenance`,
+    `- [Source code](${REPO}): The repository on GitHub, under the MIT license`,
+    '',
+    '## Documentation',
+    '',
+    `- [README](${REPO}#readme): What the app does, browser support, and how to build it`,
+    `- [Changelog](${REPO}/blob/main/CHANGELOG.md): What changed in each release`,
+    `- [CSV preservation guarantee](${REPO}/blob/main/knowledge/domains/csv-preservation-guarantee.md): Exactly which bytes a save keeps, and the documented exceptions`,
+    `- [RSF file format](${REPO}/blob/main/knowledge/formats/rsf/index.md): The specification of the spreadsheet file format`,
+    '',
+    '## Optional',
+    '',
+    `- [Privacy policy](${pageUrl('privacy', 'en')}): ${I18N.en['privacy.meta.desc']}`,
+    `- [Terms of service](${pageUrl('terms', 'en')}): ${I18N.en['terms.meta.desc']}`,
+  ];
+  return lines.join('\n') + '\n';
+}
+
+/** llms-full.txt: the built introduction page itself, in both languages, as Markdown. */
+function llmsFullTxt() {
+  const parts = ['en', 'ja'].map((lang) => {
+    const html = readFileSync(join(landingDir, PAGE_FILES.index[lang]), 'utf8');
+    const url = pageUrl('index', lang);
+    return `Source: ${url}\n\n${pageToMarkdown(new JSDOM(html).window.document, url)}`;
+  });
+  return [
+    '# Refrain Sheet: the introduction page in full',
+    '',
+    `> ${I18N.en['faq.a0']}`,
+    '',
+    `The introduction page as Markdown, in English (${pageUrl('index', 'en')}) and then in Japanese (${pageUrl('index', 'ja')}). A shorter index is at ${SITE}llms.txt.`,
+    '',
+    '---',
+    '',
+    parts.join('\n---\n\n'),
+  ].join('\n');
+}
+
 function main() {
   copyStaticAssets();
 
@@ -494,44 +645,55 @@ function main() {
     }
   }
 
-  let robots = 'User-agent: *\nAllow: /\n';
-  if (SITE) robots += `\nSitemap: ${SITE}sitemap.xml\n`;
-  writeFileSync(join(landingDir, 'robots.txt'), robots, 'utf8');
+  // Every crawler may read every page, search engines and AI assistants
+  // alike: the page is meant to be found and quoted.
+  writeFileSync(
+    join(landingDir, 'robots.txt'),
+    `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`,
+    'utf8',
+  );
+
+  writeFileSync(join(landingDir, 'llms.txt'), llmsTxt(), 'utf8');
+  writeFileSync(join(landingDir, 'llms-full.txt'), llmsFullTxt(), 'utf8');
+  console.warn('built llms.txt, llms-full.txt');
 
   // Cloudflare Pages `_headers`: keep every *.pages.dev host (the project's
   // pages.dev alias and each branch/PR preview) out of search indexes, so only
   // the custom domain is indexed. The custom domain matches neither pattern.
+  // The llms files repeat the page for language models; they stay readable
+  // but out of search results, where they would compete with the page.
   const headers =
     'https://:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
-    'https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n';
+    'https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
+    '/llms.txt\n  X-Robots-Tag: noindex\n\n' +
+    '/llms-full.txt\n  X-Robots-Tag: noindex\n';
   writeFileSync(join(landingDir, '_headers'), headers, 'utf8');
 
-  const sitemapPath = join(landingDir, 'sitemap.xml');
-  if (SITE) {
-    const urls = Object.keys(PAGE_FILES).flatMap((pageId) =>
+  const urls = Object.keys(PAGE_FILES)
+    .filter((pageId) => !PAGE_FILES[pageId].notFound)
+    .flatMap((pageId) =>
       ['ja', 'en'].map((lang) => {
-        const loc = pageUrl(pageId, lang);
-        const altLangs = ['ja', 'en'];
-        let alts = altLangs
-          .map((l) => `\n    <xhtml:link rel="alternate" hreflang="${l}" href="${pageUrl(pageId, l)}"/>`)
+        const alts = [
+          ...['ja', 'en'].map((l) => [l, pageUrl(pageId, l)]),
+          ['x-default', pageUrl(pageId, 'en')],
+        ]
+          .map(
+            ([hreflang, href]) => `\n    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`,
+          )
           .join('');
-        alts += `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl(pageId, 'ja')}"/>`;
-        return `  <url>\n    <loc>${loc}</loc>${alts}\n  </url>`;
+        return `  <url>\n    <loc>${pageUrl(pageId, lang)}</loc>${alts}\n  </url>`;
       }),
     );
-    writeFileSync(
-      sitemapPath,
-      '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
-        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
-        urls.join('\n') +
-        '\n</urlset>\n',
-      'utf8',
-    );
-    console.warn('built sitemap.xml');
-  } else if (existsSync(sitemapPath)) {
-    rmSync(sitemapPath);
-  }
+  writeFileSync(
+    join(landingDir, 'sitemap.xml'),
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
+      'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+      urls.join('\n') +
+      '\n</urlset>\n',
+    'utf8',
+  );
+  console.warn('built robots.txt, sitemap.xml, _headers');
 }
 
 main();

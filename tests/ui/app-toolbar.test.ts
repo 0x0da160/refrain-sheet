@@ -24,33 +24,15 @@ import { AppToolbar, toolbarCommands } from '../../src/ui/app-toolbar';
 import { customizeToolbar } from '../../src/ui/dialogs/toolbar-customize';
 import { SHOW_DELAY_MS } from '../../src/ui/tooltip';
 import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
+import { stubMenuChecks } from '../stub-menu-checks';
 
 /** The spreadsheet scene's toolbar: the one these tests open, unless they say otherwise. */
 const DEFAULT_TOOLBAR_ITEMS = defaultToolbarItems('table');
 const getToolbarItems = () => storedItems('table');
 const setToolbarItems = (ids: readonly string[] | null) => storeItems('table', ids);
 
-const checks = (bold = false): MenuChecks => ({
-  wrap: () => false,
-  stickyFirstRow: () => false,
-  sheetTabsVertical: () => false,
-  stickyFirstColumn: () => false,
-  freezeAtSelection: () => false,
-  sheetFont: () => 'biz-ud',
-  bandedRows: () => false,
-  gridlines: () => true,
-  highlightRow: () => true,
-  highlightCol: () => false,
-  zoom: () => 100,
-  toolbar: () => true,
-  fullscreen: () => false,
-  formatActive: (key) => bold && key === 'bold',
-  alignActive: () => false,
-  driveAvailable: () => false,
-  protectedDoc: () => false,
-  sheetLocked: () => false,
-  headerFilter: () => false,
-});
+const checks = (bold = false): MenuChecks =>
+  stubMenuChecks({ formatActive: (key) => bold && key === 'bold' });
 
 function setup(withDoc = true, bold = false) {
   const state = new AppState();

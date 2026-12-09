@@ -20,33 +20,14 @@
 import { describe, expect, it } from 'vitest';
 import { ICON_BY_COMMAND } from '../../src/ui/command-icons';
 import { defaultMenus, type MenuChecks, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
-
-function checks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
+import { stubMenuChecks } from '../stub-menu-checks';
 
 /** Every optional entry present: the longest each menu can be. */
-const everything = (): MenuChecks => ({ ...checks(), driveAvailable: () => true, aiAvailable: () => true });
+const everything = (): MenuChecks => ({
+  ...stubMenuChecks(),
+  driveAvailable: () => true,
+  aiAvailable: () => true,
+});
 
 const items = (list: ReadonlyArray<MenuItemDef | 'separator'>): MenuItemDef[] =>
   list.filter((i): i is MenuItemDef => i !== 'separator');
@@ -54,7 +35,7 @@ const items = (list: ReadonlyArray<MenuItemDef | 'separator'>): MenuItemDef[] =>
 const labelOf = (item: MenuItemDef): string =>
   typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
 
-function menu(labelKey: string, from: MenuChecks = checks()): MenuDef {
+function menu(labelKey: string, from: MenuChecks = stubMenuChecks()): MenuDef {
   const found = defaultMenus(from).find((m) => m.labelKey === labelKey);
   if (!found) throw new Error(`menu not found: ${labelKey}`);
   return found;
@@ -373,8 +354,8 @@ describe('menu item labels that carry state', () => {
   it('flips the Lock Sheet item label between its two states, distinct from file protection', () => {
     const lockOf = (from: MenuChecks): MenuItemDef =>
       items(menu('menu.sheet', from).items).find((i) => i.command === 'worksheet.toggleLock')!;
-    expect(labelOf(lockOf(checks()))).toBe('menu.sheet.lockSheet');
-    expect(labelOf(lockOf({ ...checks(), sheetLocked: () => true }))).toBe('menu.sheet.unlockSheet');
+    expect(labelOf(lockOf(stubMenuChecks()))).toBe('menu.sheet.lockSheet');
+    expect(labelOf(lockOf({ ...stubMenuChecks(), sheetLocked: () => true }))).toBe('menu.sheet.unlockSheet');
   });
 
   it('flips the Protect File item label between its two states, distinct from the sheet lock', () => {
@@ -382,16 +363,18 @@ describe('menu item labels that carry state', () => {
       submenuOf(menu('menu.file', from).items, 'menu.file.document').find(
         (i) => i.command === 'file.toggleProtect',
       )!;
-    expect(labelOf(protectOf(checks()))).toBe('menu.file.protectBook');
-    expect(labelOf(protectOf({ ...checks(), protectedDoc: () => true }))).toBe('menu.file.unprotectBook');
+    expect(labelOf(protectOf(stubMenuChecks()))).toBe('menu.file.protectBook');
+    expect(labelOf(protectOf({ ...stubMenuChecks(), protectedDoc: () => true }))).toBe(
+      'menu.file.unprotectBook',
+    );
   });
 
   it('shows Alt+Z on Wrap, worded for long lines on a text worksheet', () => {
     const wrapOf = (from: MenuChecks): MenuItemDef =>
       items(menu('menu.view', from).items).find((i) => i.command === 'view.wrap')!;
-    expect(wrapOf(checks()).shortcut).toBe('Alt+Z');
-    expect(labelOf(wrapOf(checks()))).toBe('menu.view.wrap');
-    expect(labelOf(wrapOf({ ...checks(), textSheet: () => true }))).toBe('menu.view.wrapLines');
+    expect(wrapOf(stubMenuChecks()).shortcut).toBe('Alt+Z');
+    expect(labelOf(wrapOf(stubMenuChecks()))).toBe('menu.view.wrap');
+    expect(labelOf(wrapOf({ ...stubMenuChecks(), textSheet: () => true }))).toBe('menu.view.wrapLines');
   });
 
   it('checks the chosen sheet font, grouped into monospace and proportional', () => {

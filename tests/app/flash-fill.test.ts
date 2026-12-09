@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type FlashFillPreview, type UiPort } from '../../src/app/commands';
+import { Commands, type FlashFillPreview } from '../../src/app/commands';
 import {
   applyFlashFillOp,
   flashFillRow,
@@ -17,33 +17,11 @@ import {
 } from '../../src/core/flash-fill';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
-import { stubUi as sharedStubUi } from '../stub-ui';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 /** Grid-backed source reader over a value matrix. */
 function reader(values: string[][]): (row: number, col: number) => string {
   return (row, col) => values[row]?.[col] ?? '';
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
 }
 
 describe('core inference', () => {
@@ -152,13 +130,13 @@ describe('Flash Fill command flow', () => {
 
   it('previews, applies on confirmation, and is singly undoable', async () => {
     let seen: FlashFillPreview | null = null;
-    const ui = stubUi({
+    const ui = editingUi({
       confirmFlashFill: vi.fn(async (p: FlashFillPreview) => {
         seen = p;
         return true;
       }),
     });
-    const { state, commands, tab, doc } = sheet(NAMES, ui);
+    const { state, commands, tab, doc } = openRsfSheet(NAMES, ui);
     state.setSelection(tab, { row: 0, col: 2 }, null);
     const applied = await commands.flashFill(tab);
     expect(applied).toBe(true);
@@ -180,8 +158,8 @@ describe('Flash Fill command flow', () => {
   });
 
   it('a rejected preview leaves the document untouched', async () => {
-    const ui = stubUi({ confirmFlashFill: vi.fn(async () => false) });
-    const { state, commands, tab, doc } = sheet(NAMES, ui);
+    const ui = editingUi({ confirmFlashFill: vi.fn(async () => false) });
+    const { state, commands, tab, doc } = openRsfSheet(NAMES, ui);
     state.setSelection(tab, { row: 0, col: 2 }, null);
     const applied = await commands.flashFill(tab);
     expect(applied).toBe(false);
@@ -192,7 +170,7 @@ describe('Flash Fill command flow', () => {
 
   it('counts and warns about overwrites; applying overwrites only after confirmation', async () => {
     let seen: FlashFillPreview | null = null;
-    const ui = stubUi({
+    const ui = editingUi({
       confirmFlashFill: vi.fn(async (p: FlashFillPreview) => {
         seen = p;
         return true;
@@ -203,7 +181,7 @@ describe('Flash Fill command flow', () => {
       ['Hanako', 'Sato', ''],
       ['Jiro', 'Suzuki', 'WRONG VALUE'],
     ];
-    const { state, commands, tab, doc } = sheet(values, ui);
+    const { state, commands, tab, doc } = openRsfSheet(values, ui);
     state.setSelection(tab, { row: 0, col: 2 }, null);
     const applied = await commands.flashFill(tab);
     expect(applied).toBe(true);
@@ -216,7 +194,7 @@ describe('Flash Fill command flow', () => {
 
   it('explains ambiguity and changes nothing when candidates disagree', async () => {
     const messages: string[] = [];
-    const ui = stubUi({
+    const ui = editingUi({
       showMessage: vi.fn(async (_t: string, m: string) => {
         messages.push(m);
       }),
@@ -225,7 +203,7 @@ describe('Flash Fill command flow', () => {
       ['x-a', 'x'],
       ['yz-w', ''],
     ];
-    const { state, commands, tab, doc } = sheet(values, ui);
+    const { state, commands, tab, doc } = openRsfSheet(values, ui);
     state.setSelection(tab, { row: 0, col: 1 }, null);
     const applied = await commands.flashFill(tab);
     expect(applied).toBe(false);
@@ -235,12 +213,12 @@ describe('Flash Fill command flow', () => {
   });
 
   it('explains missing examples without changing anything', async () => {
-    const ui = stubUi();
+    const ui = editingUi();
     const values = [
       ['a', ''],
       ['b', ''],
     ];
-    const { state, commands, tab } = sheet(values, ui);
+    const { state, commands, tab } = openRsfSheet(values, ui);
     state.setSelection(tab, { row: 0, col: 1 }, null);
     expect(await commands.flashFill(tab)).toBe(false);
     expect(ui.showMessage).toHaveBeenCalledOnce();
@@ -248,7 +226,7 @@ describe('Flash Fill command flow', () => {
   });
 
   it('CSV documents offer the explicit RSF conversion, then continue into flash fill', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => true) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => true) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('a.csv', csvDoc('x,y\n1,2\n'), null);
@@ -259,7 +237,7 @@ describe('Flash Fill command flow', () => {
   });
 
   it('declining the CSV -> RSF conversion offer leaves the document unchanged', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('a.csv', csvDoc('x,y\n1,2\n'), null);
@@ -278,7 +256,7 @@ describe('Flash Fill command flow', () => {
       ['Jiro', 'Suzuki', ''],
       ['Shiro', 'Tanaka', ''],
     ];
-    const { state, commands, tab, doc } = sheet(values);
+    const { state, commands, tab, doc } = openRsfSheet(values);
     // Select only C1:C3 — row 4 stays outside the fill.
     state.setSelection(tab, { row: 2, col: 2 }, { row: 0, col: 2 });
     expect(await commands.flashFill(tab)).toBe(true);
@@ -290,7 +268,7 @@ describe('Flash Fill command flow', () => {
   it('large blocks run the sliced scan with progress and honor cancellation', async () => {
     const busyLabels: string[] = [];
     const busyProgress: number[] = [];
-    const ui = stubUi({
+    const ui = editingUi({
       setBusy: vi.fn((label: string | null, progress?: number | null) => {
         if (label) busyLabels.push(label);
         if (typeof progress === 'number') busyProgress.push(progress);
@@ -331,7 +309,7 @@ describe('Flash Fill command flow', () => {
   });
 
   it('a document swap during the sliced scan aborts without changes', async () => {
-    const ui = stubUi();
+    const ui = editingUi();
     const rows = 25_000;
     const doc = RsfDocument.empty('big.rsf', rows, 3);
     for (let r = 0; r < rows; r++) {
@@ -369,8 +347,8 @@ describe('Flash Fill on a table with a heading row', () => {
     ['a row to fill', 2],
   ] as const) {
     it(`skips the heading when ${where} is selected`, async () => {
-      const ui = stubUi({ confirmFlashFill: vi.fn(async () => true) });
-      const { state, commands, tab, doc } = sheet(HEADED, ui);
+      const ui = editingUi({ confirmFlashFill: vi.fn(async () => true) });
+      const { state, commands, tab, doc } = openRsfSheet(HEADED, ui);
       state.setSelection(tab, { row, col: 2 }, null);
       expect(await commands.flashFill(tab)).toBe(true);
       expect(doc.getValue(0, 2)).toBe('Name');
@@ -380,26 +358,26 @@ describe('Flash Fill on a table with a heading row', () => {
   }
 
   it('keeps a first row the pattern makes: it is an example, not a heading', async () => {
-    const ui = stubUi({ confirmFlashFill: vi.fn(async () => true) });
+    const ui = editingUi({ confirmFlashFill: vi.fn(async () => true) });
     const values = [
       ['Taro', 'Yamada', 'Taro Yamada'],
       ['Hanako', 'Sato', 'Hanako Sato'],
       ['Jiro', 'Suzuki', ''],
     ];
-    const { state, commands, tab, doc } = sheet(values, ui);
+    const { state, commands, tab, doc } = openRsfSheet(values, ui);
     state.setSelection(tab, { row: 0, col: 2 }, null);
     expect(await commands.flashFill(tab)).toBe(true);
     expect(doc.getValue(2, 2)).toBe('Jiro Suzuki');
   });
 
   it('asks for an example when only the heading is there', async () => {
-    const ui = stubUi();
+    const ui = editingUi();
     const values = [
       ['Last', 'First', 'Name'],
       ['Yamada', 'Taro', ''],
       ['Sato', 'Hanako', ''],
     ];
-    const { state, commands, tab, doc } = sheet(values, ui);
+    const { state, commands, tab, doc } = openRsfSheet(values, ui);
     state.setSelection(tab, { row: 1, col: 2 }, null);
     expect(await commands.flashFill(tab)).toBe(false);
     expect(doc.getValue(1, 2)).toBe('');

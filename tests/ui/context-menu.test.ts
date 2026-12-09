@@ -10,7 +10,8 @@ import { Grid3x3, PaintBucket } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { positionPopup } from '../../src/ui/popup';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
-import { defaultMenus, type MenuChecks, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
+import { defaultMenus, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
+import { stubMenuChecks } from '../stub-menu-checks';
 
 function sizedMenu(width: number, height: number): HTMLElement {
   const node = document.createElement('div');
@@ -497,30 +498,8 @@ describe('submenus on a touch screen (D-56)', () => {
 });
 
 describe('View menu Spreadsheet Zoom submenu', () => {
-  const checks = (): MenuChecks => ({
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  });
-
   it('nests every zoom control under a Spreadsheet Zoom submenu', () => {
-    const view = defaultMenus(checks()).find((m) => m.labelKey === 'menu.view') as MenuDef;
+    const view = defaultMenus(stubMenuChecks()).find((m) => m.labelKey === 'menu.view') as MenuDef;
     const items = view.items.filter((i): i is MenuItemDef => i !== 'separator');
     const zoom = items.find((i) => i.labelKey === 'menu.view.zoom');
     expect(zoom).toBeDefined();

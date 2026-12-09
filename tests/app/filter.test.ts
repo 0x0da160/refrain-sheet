@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type FilterDialogResult, type UiPort } from '../../src/app/commands';
+import { Commands, type FilterDialogResult } from '../../src/app/commands';
 import { copyRows } from '../../src/core/clipboard';
 import {
   computeHiddenRows,
@@ -24,29 +24,7 @@ import { decodeRsf, encodeRsf, rsfFromTree, rsfTree, type RsfData } from '../rsf
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from '../../src/core/csv/serializer';
-import { stubUi as sharedStubUi } from '../stub-ui';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 const textCol = (
   col: number,
@@ -281,7 +259,7 @@ describe('RSF filter persistence', () => {
 
 describe('filter command flow', () => {
   it('applies, hides non-matching rows, and reports counts; undo/redo restore visibility', () => {
-    const { state, tab, doc } = sheet([
+    const { state, tab, doc } = openRsfSheet([
       ['name', 'qty'],
       ['apple', '10'],
       ['banana', '3'],
@@ -312,7 +290,7 @@ describe('filter command flow', () => {
     // One header row, MAX_FILTER_ROWS data rows, and one row past the limit.
     const rows = MAX_FILTER_ROWS + 2;
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const commands = new Commands(state, editingUi(), document);
     const doc = RsfDocument.empty('t.rsf', rows, 1);
     for (let r = 0; r < rows; r++) {
       doc.setCell(r, 0, r === 0 ? 'id' : `row ${r}`);
@@ -331,8 +309,8 @@ describe('filter command flow', () => {
       headerRow: true,
       column: textCol(1, [{ kind: 'number', op: 'numGreaterEq', value: 10 }]),
     };
-    const ui = stubUi({ chooseFilter: vi.fn(async () => applied) });
-    const { state, commands, tab, doc } = sheet(
+    const ui = editingUi({ chooseFilter: vi.fn(async () => applied) });
+    const { state, commands, tab, doc } = openRsfSheet(
       [
         ['name', 'qty'],
         ['apple', '10'],
@@ -353,7 +331,7 @@ describe('filter command flow', () => {
       headerRow: true,
       column: textCol(1, [{ kind: 'number', op: 'numGreaterEq', value: 10 }]),
     };
-    const ui = stubUi({ chooseFilter: vi.fn(async () => applied) });
+    const ui = editingUi({ chooseFilter: vi.fn(async () => applied) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const source = 'name,qty\napple,10\nbanana,3\n';
@@ -380,7 +358,7 @@ describe('filter command flow', () => {
 
   it('keeps a CSV filter when the table is converted to a workbook', async () => {
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const commands = new Commands(state, editingUi(), document);
     const tab = state.addTab('t.csv', csvDoc('a\n1\n2\n'), null);
     const filter = validateFilter(
       { top: 0, left: 0, bottom: 2, right: 0, headerRow: true, columns: [textCol(0, [], ['1'])] },
@@ -394,7 +372,7 @@ describe('filter command flow', () => {
   });
 
   it('clear-all makes every row visible again (undoable)', () => {
-    const { state, tab, doc } = sheet([['a'], ['1'], ['2']]);
+    const { state, tab, doc } = openRsfSheet([['a'], ['1'], ['2']]);
     state.setFilter(tab, {
       top: 0,
       left: 0,
@@ -410,7 +388,7 @@ describe('filter command flow', () => {
   });
 
   it('structural edits clear the active filter atomically (undo restores both)', () => {
-    const { state, tab, doc } = sheet([['1'], ['2'], ['3']]);
+    const { state, tab, doc } = openRsfSheet([['1'], ['2'], ['3']]);
     state.setFilter(tab, {
       top: 0,
       left: 0,
@@ -428,7 +406,7 @@ describe('filter command flow', () => {
   });
 
   it('copy excludes hidden rows (visible rows form a contiguous block)', () => {
-    const { state, tab } = sheet([['a'], ['b'], ['c'], ['d']]);
+    const { state, tab } = openRsfSheet([['a'], ['b'], ['c'], ['d']]);
     state.setFilter(tab, {
       top: 0,
       left: 0,
@@ -443,7 +421,7 @@ describe('filter command flow', () => {
   });
 
   it('clear-range and fill never modify rows hidden by the filter', () => {
-    const { state, commands, tab, doc } = sheet([['1'], ['2'], ['3'], ['4']]);
+    const { state, commands, tab, doc } = openRsfSheet([['1'], ['2'], ['3'], ['4']]);
     state.setFilter(tab, {
       top: 0,
       left: 0,

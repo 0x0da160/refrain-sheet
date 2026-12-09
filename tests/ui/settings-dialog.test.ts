@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, t } from '../../src/app/i18n';
 import type { LocalSettings } from '../../src/app/settings';
 import { Dialogs } from '../../src/ui/dialogs';
+import { shimDialogElement } from '../dialog-shim';
 
 function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
   return {
@@ -60,16 +61,7 @@ function save(): void {
 
 beforeEach(() => {
   setLocale('en');
-  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
-  if (typeof proto.showModal !== 'function') {
-    proto.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    proto.close = function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    };
-  }
+  shimDialogElement();
 });
 
 afterEach(() => {

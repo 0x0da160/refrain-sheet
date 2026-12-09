@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type UiPort } from '../../src/app/commands';
+import { Commands } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
 import {
   applyCellStylePatch,
@@ -22,32 +22,9 @@ import {
   type CellStyle,
 } from '../../src/core/workbook/cell-style';
 import { decodeRsf, encodeRsf, rsfFromTree, rsfTree, type RsfData } from '../rsf-single-sheet';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { Worksheet } from '../../src/core/workbook/worksheet';
 import { doc as csvDoc } from '../helpers';
-import { stubUi as sharedStubUi } from '../stub-ui';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 describe('CellStyle core', () => {
   it('isHexColor accepts only well-formed #rrggbb, case-insensitively', () => {
@@ -345,7 +322,7 @@ describe('RSF codec: border line style and width', () => {
 
 describe('FormatCommands via Commands (RSF worksheets)', () => {
   it('toggleBold applies to every visible cell and follows the uniform-selection rule', () => {
-    const { state, commands, tab, doc } = sheet([
+    const { state, commands, tab, doc } = openRsfSheet([
       ['a', 'b'],
       ['c', 'd'],
     ]);
@@ -362,7 +339,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('a partially-bold selection toggles to fully bold, not fully off', () => {
-    const { commands, tab, doc, state } = sheet([['a', 'b']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a', 'b']]);
     doc.setCellStyleOn(undefined, 0, 0, { bold: true });
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     expect(commands.isFormatActive(tab, 'bold')).toBe(false); // not uniform
@@ -372,7 +349,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('toggleItalic and toggleUnderline behave the same way, independently of bold', () => {
-    const { commands, tab, doc, state } = sheet([['a']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a']]);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     commands.toggleBold(tab);
     commands.toggleItalic(tab);
@@ -385,7 +362,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
 
   it('is a no-op on a plain CSV tab', () => {
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const commands = new Commands(state, editingUi(), document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n'), null);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     expect(commands.isEnabled('format.bold')).toBe(false);
@@ -394,7 +371,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
 
   it('disabledReason explains the RSF-only restriction on a CSV tab, and is null once enabled', () => {
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const commands = new Commands(state, editingUi(), document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n'), null);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     for (const id of [
@@ -414,17 +391,17 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('disabledReason is null once the same command is enabled', () => {
-    const { commands, tab, state } = sheet([['a', 'b']]);
+    const { commands, tab, state } = openRsfSheet([['a', 'b']]);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     expect(commands.isEnabled('format.bold')).toBe(true);
     expect(commands.disabledReason('format.bold')).toBeNull();
   });
 
   it('promptTextColor applies the chosen color and Clear Color removes it', async () => {
-    const ui = stubUi({
+    const ui = editingUi({
       chooseTextColor: vi.fn(async () => ({ action: 'apply' as const, color: '#ff00ff' })),
     });
-    const { commands, tab, doc, state } = sheet([['a']], ui);
+    const { commands, tab, doc, state } = openRsfSheet([['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(await commands.promptTextColor(tab)).toBe(true);
     expect(doc.getStyle(0, 0)?.textColor).toBe('#ff00ff');
@@ -435,25 +412,25 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('promptTextColor does nothing when the dialog is cancelled', async () => {
-    const ui = stubUi({ chooseTextColor: vi.fn(async () => null) });
-    const { commands, tab, doc, state } = sheet([['a']], ui);
+    const ui = editingUi({ chooseTextColor: vi.fn(async () => null) });
+    const { commands, tab, doc, state } = openRsfSheet([['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(await commands.promptTextColor(tab)).toBe(false);
     expect(doc.getStyle(0, 0)).toBeNull();
   });
 
   it('promptBackgroundColor applies the chosen color', async () => {
-    const ui = stubUi({
+    const ui = editingUi({
       chooseBackgroundColor: vi.fn(async () => ({ action: 'apply' as const, color: '#abcdef' })),
     });
-    const { commands, tab, doc, state } = sheet([['a']], ui);
+    const { commands, tab, doc, state } = openRsfSheet([['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(await commands.promptBackgroundColor(tab)).toBe(true);
     expect(doc.getStyle(0, 0)?.backgroundColor).toBe('#abcdef');
   });
 
   it('promptBorders sets checked sides (with the chosen style/width) and clears unchecked ones', async () => {
-    const ui = stubUi({
+    const ui = editingUi({
       chooseBorders: vi.fn(async () => ({
         action: 'apply' as const,
         sides: { borderTop: '#000000', borderBottom: null },
@@ -461,7 +438,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
         width: 'thick' as const,
       })),
     });
-    const { commands, tab, doc, state } = sheet([['a']], ui);
+    const { commands, tab, doc, state } = openRsfSheet([['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     doc.setCellStyleOn(undefined, 0, 0, { borderBottom: '#ffffff' });
     expect(await commands.promptBorders(tab)).toBe(true);
@@ -479,7 +456,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
       lineStyle: 'solid' as const,
       width: 'thin' as const,
     };
-    const ui = stubUi({
+    const ui = editingUi({
       chooseBorders: vi.fn(async (_current, _style, _width, onApply) => {
         // The user applies, selects another cell, applies again, then closes.
         await onApply!(apply);
@@ -488,7 +465,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
         return null;
       }),
     });
-    const setup = sheet([['a'], ['b']], ui);
+    const setup = openRsfSheet([['a'], ['b']], ui);
     setup.state.setSelection(setup.tab, { row: 0, col: 0 }, null);
     expect(await setup.commands.promptBorders(setup.tab)).toBe(true);
     expect(setup.doc.getStyle(0, 0)?.borderTop).toBe('#000000');
@@ -500,7 +477,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('aligns the selection, and pressing the same alignment again goes back to the automatic one', () => {
-    const { commands, tab, doc, state } = sheet([['a', '12']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a', '12']]);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     // No alignment of their own: none shows as pressed, whatever side the value sits on.
     expect(commands.isAlignActive(tab, 'left')).toBe(false);
@@ -518,7 +495,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('puts the text at the top, middle or bottom as one undo step; the middle is no value', async () => {
-    const { commands, tab, doc, state } = sheet([['a', 'b']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a', 'b']]);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     expect(commands.isVerticalAlignActive(tab, 'middle')).toBe(true);
     await commands.run('format.alignTop');
@@ -549,7 +526,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('Clear Formatting removes the alignment too', () => {
-    const { commands, tab, doc, state } = sheet([['a']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a']]);
     doc.setCellStyleOn(undefined, 0, 0, { horizontalAlign: 'right' });
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(commands.clearFormatting(tab)).toBe(true);
@@ -557,7 +534,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('draws a Borders preset across the selected range as one undo step', async () => {
-    const ui = stubUi({
+    const ui = editingUi({
       chooseBorders: vi.fn(async (_current, _style, _width, onApply) => {
         await onApply!({
           action: 'preset',
@@ -569,7 +546,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
         return null;
       }),
     });
-    const { commands, tab, doc, state } = sheet(
+    const { commands, tab, doc, state } = openRsfSheet(
       [
         ['a', 'b'],
         ['c', 'd'],
@@ -588,15 +565,15 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('a Borders panel closed without applying changes nothing', async () => {
-    const ui = stubUi({ chooseBorders: vi.fn(async () => null) });
-    const { commands, tab, doc, state } = sheet([['a']], ui);
+    const ui = editingUi({ chooseBorders: vi.fn(async () => null) });
+    const { commands, tab, doc, state } = openRsfSheet([['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(await commands.promptBorders(tab)).toBe(false);
     expect(doc.getStyle(0, 0)).toBeNull();
   });
 
   it('clearFormatting removes every style property without touching cell values', () => {
-    const { commands, tab, doc, state } = sheet([['keep-me']]);
+    const { commands, tab, doc, state } = openRsfSheet([['keep-me']]);
     doc.setCellStyleOn(undefined, 0, 0, { bold: true, textColor: '#ff0000', borderTop: '#000000' });
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(commands.clearFormatting(tab)).toBe(true);
@@ -605,7 +582,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('formatting is undoable and redoable as one atomic entry', () => {
-    const { commands, tab, doc, state } = sheet([
+    const { commands, tab, doc, state } = openRsfSheet([
       ['a', 'b'],
       ['c', 'd'],
     ]);
@@ -622,7 +599,7 @@ describe('FormatCommands via Commands (RSF worksheets)', () => {
   });
 
   it('rows hidden by an active filter are skipped', () => {
-    const { commands, tab, doc, state } = sheet([['a'], ['b'], ['c']]);
+    const { commands, tab, doc, state } = openRsfSheet([['a'], ['b'], ['c']]);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 2, col: 0 });
     vi.spyOn(state, 'hiddenRows').mockReturnValue(new Set([1]));
     commands.toggleBold(tab);

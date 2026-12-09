@@ -21,32 +21,9 @@ import {
   searchActions,
   type ActionEntry,
 } from '../../src/ui/menu-bar/action-index';
-import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
+import { defaultMenus } from '../../src/ui/menu-bar/menus';
 import { doc as csvDoc } from '../helpers';
-
-function checks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
+import { stubMenuChecks } from '../stub-menu-checks';
 
 /** A UI port whose every call does nothing, except those given. */
 function quietUi(known: Partial<UiPort> = {}): UiPort {
@@ -55,7 +32,7 @@ function quietUi(known: Partial<UiPort> = {}): UiPort {
   }) as UiPort;
 }
 
-const entries = (): ActionEntry[] => actionEntries(defaultMenus(checks()));
+const entries = (): ActionEntry[] => actionEntries(defaultMenus(stubMenuChecks()));
 const ids = (query: string): string[] => searchActions(entries(), query).map((e) => e.command);
 
 describe('what the action search finds', () => {
@@ -137,7 +114,7 @@ describe('the action search field', () => {
       const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
       state.setSelection(tab, { row: 0, col: 0 }, null);
     }
-    const bar = new MenuBar(commands, checks());
+    const bar = new MenuBar(commands, stubMenuChecks());
     commands.panelActions = {
       openComments: vi.fn(),
       openValidationCheck: vi.fn(),

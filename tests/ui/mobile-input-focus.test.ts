@@ -21,6 +21,7 @@ import { FindBar } from '../../src/ui/find-bar';
 import { Grid } from '../../src/ui/grid';
 import { doc } from '../helpers';
 import { stubUi, PLAIN_CSV_EXPORT } from '../stub-ui';
+import { shimDialogElement } from '../dialog-shim';
 
 function stubMatchMedia(coarsePointer: boolean): void {
   vi.stubGlobal(
@@ -163,25 +164,10 @@ describe('the Find/Replace bar does not pop the on-screen keyboard when opened o
 describe('dialog autofocus does not pop the on-screen keyboard on a touch device (#497)', () => {
   const locale = getLocale();
 
-  // jsdom does not implement <dialog>.showModal(); the shim only needs to
-  // make the element "open" so its content is queryable (see
-  // dialog-confirm-focus.test.ts).
   beforeEach(() => {
     setLocale('en');
     document.body.textContent = '';
-    const proto = HTMLDialogElement.prototype as unknown as {
-      showModal?: () => void;
-      close?: () => void;
-    };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
 
   afterEach(() => {

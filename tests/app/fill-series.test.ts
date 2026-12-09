@@ -12,17 +12,9 @@ import { Commands, type UiPort } from '../../src/app/commands';
 import { inferLinearSeries, seriesValueAt } from '../../src/core/fill-series';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
-import { stubUi as sharedStubUi } from '../stub-ui';
+import { editingUi } from '../command-sheet';
 
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
-
-function rsfSheet(values: string[][], ui: UiPort = stubUi()) {
+function rsfSheet(values: string[][], ui: UiPort = editingUi()) {
   const state = new AppState();
   const commands = new Commands(state, ui, document);
   const doc = RsfDocument.empty('t.rsf', Math.max(values.length, 8), Math.max(values[0].length, 8));
@@ -145,7 +137,7 @@ describe('AutoFill command (RSF)', () => {
   });
 
   it('CSV documents require conversion before a structural fill', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('1\n2\n3\n4\n'), null);

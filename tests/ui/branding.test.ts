@@ -18,36 +18,13 @@ import { getLocale, setLocale } from '../../src/app/i18n';
 import { t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { MenuBar } from '../../src/ui/menu-bar';
-import type { MenuChecks } from '../../src/ui/menu-bar/menus';
 import { WelcomeScreen } from '../../src/ui/welcome-screen';
 import { stubUi } from '../stub-ui';
+import { stubMenuChecks } from '../stub-menu-checks';
+import { shimDialogElement } from '../dialog-shim';
 
 const SITE_URL = 'https://app.refrain-sheet.com/';
 const RELEASES_URL = 'https://github.com/0x0da160/refrain-sheet/releases/';
-
-function menuChecks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
 
 beforeEach(() => {
   document.body.textContent = '';
@@ -57,7 +34,7 @@ describe('application icon', () => {
   it('renders a decorative mobile-fallback icon immediately left of the product name in the header', () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
-    const menu = new MenuBar(commands, menuChecks());
+    const menu = new MenuBar(commands, stubMenuChecks());
     document.body.append(menu.element);
     const icon = menu.element.querySelector<HTMLImageElement>('img.app-icon');
     expect(icon).not.toBeNull();
@@ -80,7 +57,7 @@ describe('application icon', () => {
   it('renders the icon+wordmark logotype (the desktop-width header branding) with a real accessible name', () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
-    const menu = new MenuBar(commands, menuChecks());
+    const menu = new MenuBar(commands, stubMenuChecks());
     document.body.append(menu.element);
     const logotype = menu.element.querySelector<HTMLImageElement>('img.app-logotype');
     expect(logotype).not.toBeNull();
@@ -130,22 +107,8 @@ describe('README links', () => {
 
 describe('About panel links', () => {
   const locale = getLocale();
-  // jsdom does not implement <dialog>.showModal(); the shim only needs to make
-  // the element "open" so the dialog content is queryable in tests.
   beforeEach(() => {
-    const proto = HTMLDialogElement.prototype as unknown as {
-      showModal?: () => void;
-      close?: () => void;
-    };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
   afterEach(() => {
     setLocale(locale);
@@ -200,19 +163,7 @@ describe('About panel links', () => {
 describe('Keyboard Shortcuts panel (independent of About)', () => {
   const locale = getLocale();
   beforeEach(() => {
-    const proto = HTMLDialogElement.prototype as unknown as {
-      showModal?: () => void;
-      close?: () => void;
-    };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
   afterEach(() => {
     setLocale(locale);

@@ -10,38 +10,14 @@ import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
 import { MenuBar } from '../../src/ui/menu-bar';
-import type { MenuChecks } from '../../src/ui/menu-bar/menus';
 import { doc as csvDoc } from '../helpers';
 import { stubUi } from '../stub-ui';
-
-function menuChecks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
+import { stubMenuChecks } from '../stub-menu-checks';
 
 function buildBar(): MenuBar {
   const state = new AppState();
   const commands = new Commands(state, stubUi(), document);
-  const bar = new MenuBar(commands, menuChecks());
+  const bar = new MenuBar(commands, stubMenuChecks());
   document.body.append(bar.element);
   return bar;
 }
@@ -114,7 +90,7 @@ describe('menu-bar submenus', () => {
     const commands = new Commands(state, stubUi(), document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n'), null);
     state.setSelection(tab, { row: 0, col: 0 }, null);
-    const bar = new MenuBar(commands, menuChecks());
+    const bar = new MenuBar(commands, stubMenuChecks());
     document.body.append(bar.element);
     Array.from(bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button'))
       .find((b) => b.textContent === t('menu.edit'))!
@@ -166,7 +142,7 @@ describe('menu-bar disabled-item tooltips (#293)', () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
     state.addTab('t.csv', csvDoc('a,b\n'), null);
-    const bar = new MenuBar(commands, menuChecks());
+    const bar = new MenuBar(commands, stubMenuChecks());
     document.body.append(bar.element);
     const formatButton = Array.from(
       bar.element.querySelectorAll<HTMLButtonElement>('.menu-row .menu > button'),

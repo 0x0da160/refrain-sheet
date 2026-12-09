@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type CellCommentDialogResult, type UiPort } from '../../src/app/commands';
+import { Commands, type CellCommentDialogResult } from '../../src/app/commands';
 import {
   collectSheetComments,
   collectWorkbookComments,
@@ -17,32 +17,9 @@ import {
   normalizeCommentText,
 } from '../../src/core/workbook/cell-comment';
 import { decodeRsf, encodeRsf, type RsfData } from '../rsf-single-sheet';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { Worksheet } from '../../src/core/workbook/worksheet';
 import { doc as csvDoc } from '../helpers';
-import { stubUi as sharedStubUi } from '../stub-ui';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 describe('normalizeCommentText', () => {
   it('trims surrounding whitespace', () => {
@@ -177,8 +154,8 @@ describe('Worksheet cell comments', () => {
 describe('cell comment command flow', () => {
   it('applies via the dialog route to the active cell and reports it', async () => {
     const applied: CellCommentDialogResult = { action: 'apply', text: 'Great result!' };
-    const ui = stubUi({ chooseCellComment: vi.fn(async () => applied) });
-    const { state, commands, tab, doc } = sheet([['', '']], ui);
+    const ui = editingUi({ chooseCellComment: vi.fn(async () => applied) });
+    const { state, commands, tab, doc } = openRsfSheet([['', '']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await commands.commentDialog(tab);
     expect(ok).toBe(true);
@@ -190,10 +167,10 @@ describe('cell comment command flow', () => {
   });
 
   it('applying blank/whitespace-only text clears the comment instead of storing it', async () => {
-    const { state, commands, tab, doc } = sheet([['']]);
+    const { state, commands, tab, doc } = openRsfSheet([['']]);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
     const blank: CellCommentDialogResult = { action: 'apply', text: '   ' };
-    const ui = stubUi({ chooseCellComment: vi.fn(async () => blank) });
+    const ui = editingUi({ chooseCellComment: vi.fn(async () => blank) });
     const dialogCommands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await dialogCommands.commentDialog(tab);
@@ -202,7 +179,7 @@ describe('cell comment command flow', () => {
   });
 
   it('CSV documents offer the explicit RSF conversion, then continue into the dialog', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => true) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => true) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -214,7 +191,7 @@ describe('cell comment command flow', () => {
   });
 
   it('declining the CSV -> RSF conversion offer leaves the document unchanged', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -227,10 +204,10 @@ describe('cell comment command flow', () => {
   });
 
   it('clearing removes the comment on the active cell and notifies', async () => {
-    const { state, commands, tab, doc } = sheet([['']]);
+    const { state, commands, tab, doc } = openRsfSheet([['']]);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
     const cleared: CellCommentDialogResult = { action: 'clear' };
-    const ui = stubUi({ chooseCellComment: vi.fn(async () => cleared) });
+    const ui = editingUi({ chooseCellComment: vi.fn(async () => cleared) });
     const dialogCommands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await dialogCommands.commentDialog(tab);
@@ -240,9 +217,9 @@ describe('cell comment command flow', () => {
   });
 
   it('cancelling the dialog (null result) leaves the comment untouched', async () => {
-    const { state, commands, tab, doc } = sheet([['']]);
+    const { state, commands, tab, doc } = openRsfSheet([['']]);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
-    const ui = stubUi({ chooseCellComment: vi.fn(async () => null) });
+    const ui = editingUi({ chooseCellComment: vi.fn(async () => null) });
     const dialogCommands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await dialogCommands.commentDialog(tab);
@@ -251,7 +228,7 @@ describe('cell comment command flow', () => {
   });
 
   it('is persisted, undoable state: setting marks the document dirty and pushes a history entry', () => {
-    const { tab, commands, doc } = sheet([['']]);
+    const { tab, commands, doc } = openRsfSheet([['']]);
     expect(doc.isDirty).toBe(false);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
     expect(doc.isDirty).toBe(true);
@@ -259,7 +236,7 @@ describe('cell comment command flow', () => {
   });
 
   it('undo/redo restore the comment on either side of the change', () => {
-    const { state, commands, tab, doc } = sheet([['']]);
+    const { state, commands, tab, doc } = openRsfSheet([['']]);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
     state.undo(tab);
     expect(doc.getComment(0, 0)).toBeNull();
@@ -268,7 +245,7 @@ describe('cell comment command flow', () => {
   });
 
   it('setting an unchanged comment (or clearing an absent one) is a no-op, not a history entry', () => {
-    const { commands, tab, doc } = sheet([['']]);
+    const { commands, tab, doc } = openRsfSheet([['']]);
     expect(commands.setComment(tab, 0, 0, null)).toBe(false);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(true);
     expect(commands.setComment(tab, 0, 0, 'note')).toBe(false);
@@ -276,7 +253,7 @@ describe('cell comment command flow', () => {
   });
 
   it('never affects the cell value, formula evaluation, or CSV export path', () => {
-    const { commands, tab, doc } = sheet([['42']]);
+    const { commands, tab, doc } = openRsfSheet([['42']]);
     expect(commands.setComment(tab, 0, 0, 'a note')).toBe(true);
     expect(doc.getValue(0, 0)).toBe('42');
     expect(doc.getDisplayValue(0, 0)).toBe('42');

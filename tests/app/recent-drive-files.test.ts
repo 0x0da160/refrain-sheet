@@ -46,6 +46,7 @@ import {
 import { MAX_RECENT_FILES } from '../../src/app/recent-files';
 import { setLocale } from '../../src/app/i18n';
 import { FileIoDialogs } from '../../src/ui/dialogs/file-io';
+import { shimDialogElement } from '../dialog-shim';
 
 function stubUi(overrides: Partial<UiPort> = {}): UiPort {
   return new Proxy(
@@ -154,18 +155,8 @@ describe('File > Open Recent with Google Drive', () => {
 });
 
 describe('the Open Recent dialog', () => {
-  // jsdom does not implement <dialog>.showModal(); make the element "open" so its content is queryable.
   beforeEach(() => {
-    const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
 
   const row = (name: string, where: 'device' | 'drive'): RecentFileChoice => ({

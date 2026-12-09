@@ -13,7 +13,6 @@ import {
   Commands,
   type ConditionalFormatDialogInput,
   type ConditionalFormatDialogResult,
-  type UiPort,
 } from '../../src/app/commands';
 import {
   colorScaleColor,
@@ -30,31 +29,8 @@ import {
   type ColorScaleRule,
 } from '../../src/core/workbook/conditional-format';
 import type { FormulaValue } from '../../src/core/formula/value';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
-import { stubUi as sharedStubUi } from '../stub-ui';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return sharedStubUi({
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    ...overrides,
-  });
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 const num = (value: number): FormulaValue => ({ type: 'number', value });
 const str = (value: string): FormulaValue => ({ type: 'string', value });
@@ -250,8 +226,8 @@ describe('conditional format command flow', () => {
         style: { backgroundColor: '#ff0000' },
       },
     };
-    const ui = stubUi({ chooseConditionalFormat: vi.fn(async () => applied) });
-    const { state, commands, tab, doc } = sheet(
+    const ui = editingUi({ chooseConditionalFormat: vi.fn(async () => applied) });
+    const { state, commands, tab, doc } = openRsfSheet(
       [
         ['5', '20'],
         ['', ''],
@@ -270,7 +246,7 @@ describe('conditional format command flow', () => {
   });
 
   it('CSV documents offer the explicit RSF conversion, then continue into the dialog', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => true) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => true) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -282,7 +258,7 @@ describe('conditional format command flow', () => {
   });
 
   it('declining the CSV -> RSF conversion offer leaves the document unchanged', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -295,7 +271,7 @@ describe('conditional format command flow', () => {
   });
 
   it('clearing removes exactly the rule covering the exact range and notifies', async () => {
-    const { state, tab, doc } = sheet([['1', '2']]);
+    const { state, tab, doc } = openRsfSheet([['1', '2']]);
     const format: CellConditionalFormat = {
       top: 0,
       left: 0,
@@ -306,7 +282,7 @@ describe('conditional format command flow', () => {
     expect(state.setConditionalFormat(tab, format)).toBe(true);
     expect(doc.conditionalFormats).toHaveLength(1);
     const cleared: ConditionalFormatDialogResult = { action: 'clear' };
-    const ui = stubUi({ chooseConditionalFormat: vi.fn(async () => cleared) });
+    const ui = editingUi({ chooseConditionalFormat: vi.fn(async () => cleared) });
     const commands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await commands.conditionalFormatDialog(tab);
@@ -320,8 +296,8 @@ describe('conditional format command flow', () => {
       action: 'apply',
       rule: { kind: 'duplicate', style: {} }, // neither color set: invalid
     };
-    const ui = stubUi({ chooseConditionalFormat: vi.fn(async () => badRule) });
-    const { state, tab, doc } = sheet([['']], ui);
+    const ui = editingUi({ chooseConditionalFormat: vi.fn(async () => badRule) });
+    const { state, tab, doc } = openRsfSheet([['']], ui);
     const commands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await commands.conditionalFormatDialog(tab);
@@ -331,7 +307,9 @@ describe('conditional format command flow', () => {
   });
 
   it('refuses to add a rule beyond MAX_CONDITIONAL_FORMAT_RULES for a new range, but still allows replacing an existing one', async () => {
-    const { state, tab, doc } = sheet(Array.from({ length: MAX_CONDITIONAL_FORMAT_RULES + 1 }, () => ['']));
+    const { state, tab, doc } = openRsfSheet(
+      Array.from({ length: MAX_CONDITIONAL_FORMAT_RULES + 1 }, () => ['']),
+    );
     for (let i = 0; i < MAX_CONDITIONAL_FORMAT_RULES; i++) {
       expect(
         state.setConditionalFormat(tab, {
@@ -349,7 +327,7 @@ describe('conditional format command flow', () => {
       action: 'apply',
       rule: { kind: 'duplicate', style: { backgroundColor: '#00ff00' } },
     };
-    const ui = stubUi({ chooseConditionalFormat: vi.fn(async () => newRule) });
+    const ui = editingUi({ chooseConditionalFormat: vi.fn(async () => newRule) });
     const commands = new Commands(state, ui, document);
     // A brand-new range beyond the cap is refused.
     state.setSelection(tab, { row: MAX_CONDITIONAL_FORMAT_RULES, col: 0 }, null);
@@ -364,7 +342,7 @@ describe('conditional format command flow', () => {
   });
 
   it('structural row/column edits drop every active conditional-formatting rule', () => {
-    const { state, tab, doc } = sheet([['1'], ['2']]);
+    const { state, tab, doc } = openRsfSheet([['1'], ['2']]);
     const format: CellConditionalFormat = {
       top: 0,
       left: 0,
@@ -378,7 +356,7 @@ describe('conditional format command flow', () => {
   });
 
   it('is session-only view state: not undoable, does not mark the document dirty, and never changes cell values', () => {
-    const { state, tab, doc } = sheet([['5']]);
+    const { state, tab, doc } = openRsfSheet([['5']]);
     expect(doc.isDirty).toBe(false);
     const format: CellConditionalFormat = {
       top: 0,
@@ -401,7 +379,7 @@ describe('conditional format command flow', () => {
   });
 
   it('several rules can be active at once, each covering its own range, and only the last-applied overlap wins', () => {
-    const { state, tab, doc } = sheet([['5'], ['5']]);
+    const { state, tab, doc } = openRsfSheet([['5'], ['5']]);
     expect(
       state.setConditionalFormat(tab, {
         top: 0,
@@ -451,14 +429,14 @@ describe('the rule list the dialog gets', () => {
     let input: ConditionalFormatDialogInput | null = null;
     let changes = 0;
     let stop = (): void => {};
-    const ui = stubUi({
+    const ui = editingUi({
       chooseConditionalFormat: vi.fn(async (given: ConditionalFormatDialogInput) => {
         input = given;
         stop = given.rules!.onChange(() => (changes += 1));
         return null;
       }),
     });
-    const { state, commands, tab, doc } = sheet(
+    const { state, commands, tab, doc } = openRsfSheet(
       [
         ['1', '2', '3'],
         ['4', '5', '6'],
@@ -486,13 +464,13 @@ describe('the rule list the dialog gets', () => {
 
   it('removes nothing once another sheet is shown', async () => {
     let input: ConditionalFormatDialogInput | null = null;
-    const ui = stubUi({
+    const ui = editingUi({
       chooseConditionalFormat: vi.fn(async (given: ConditionalFormatDialogInput) => {
         input = given;
         return null;
       }),
     });
-    const { state, commands, tab, doc } = sheet([['1', '2']], ui);
+    const { state, commands, tab, doc } = openRsfSheet([['1', '2']], ui);
     state.setConditionalFormat(tab, duplicate(0, 0, 0, 1));
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.conditionalFormatDialog(tab);

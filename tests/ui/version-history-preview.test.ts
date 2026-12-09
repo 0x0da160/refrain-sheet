@@ -13,24 +13,11 @@ import {
   type RsfHistorySnapshot,
   type RsfWorkbookData,
 } from '../../src/core/workbook/rsf-codec';
+import { shimDialogElement } from '../dialog-shim';
 
-// jsdom does not implement <dialog>.showModal(); the shim only needs to make
-// the element "open" so its content is queryable (see about-dialog.test.ts).
 beforeEach(() => {
   setLocale('en');
-  const proto = HTMLDialogElement.prototype as unknown as {
-    showModal?: () => void;
-    close?: () => void;
-  };
-  if (typeof proto.showModal !== 'function') {
-    proto.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    proto.close = function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    };
-  }
+  shimDialogElement();
 });
 
 afterEach(() => {

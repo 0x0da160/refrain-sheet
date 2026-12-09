@@ -14,38 +14,15 @@ import { Commands } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
 import { MenuBar } from '../../src/ui/menu-bar';
 import { ActionBar } from '../../src/ui/menu-bar/action-bar';
-import type { MenuChecks } from '../../src/ui/menu-bar/menus';
 import { doc } from '../helpers';
 import { stubUi } from '../stub-ui';
-
-function menuChecks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
+import { stubMenuChecks } from '../stub-menu-checks';
+import { shimDialogElement } from '../dialog-shim';
 
 function setup() {
   const state = new AppState();
   const commands = new Commands(state, stubUi(), document);
-  const bar = new MenuBar(commands, menuChecks());
+  const bar = new MenuBar(commands, stubMenuChecks());
   document.body.append(bar.element);
   return { state, commands, bar };
 }
@@ -64,18 +41,7 @@ const escape = (): void => {
 beforeEach(() => {
   document.body.textContent = '';
   localStorage.clear();
-  // jsdom does not implement <dialog>.showModal(); the shim only needs to make
-  // the element "open" (see version-history-preview.test.ts).
-  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
-  if (typeof proto.showModal !== 'function') {
-    proto.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    proto.close = function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    };
-  }
+  shimDialogElement();
 });
 
 afterEach(() => {

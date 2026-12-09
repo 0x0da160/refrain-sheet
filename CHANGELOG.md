@@ -21,10 +21,10 @@ has nothing to file and gets no section. If a release was ever cut without
 that step, run the **Release docs** workflow by hand: it files the pending
 entries under the current, already-tagged version and opens a pull request.
 
-This file keeps only the current minor series. When a new minor series
-starts, `node scripts/release/changelog.mjs archive` moves the previous
-series' sections, unchanged, into `docs/changelog/<MAJOR.MINOR>.md` (see
-"Older versions" at the end). The archived sections from 0.7.30 to 0.8.7
+This file keeps only the current minor series. The release commit that
+starts a new minor series moves the previous series' sections, unchanged,
+into `docs/changelog/<MAJOR.MINOR>.md` (see "Older versions" at the end);
+`node scripts/release/changelog.mjs archive` does the same by hand. The archived sections from 0.7.30 to 0.8.7
 were cut after the fact, from the `Unreleased` section as it stood at each
 release tag, and earlier ones were reconstructed from the merged pull
 request and tag history — a best-effort backfill rather than something

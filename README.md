@@ -279,8 +279,9 @@ independent version and is intentionally not tied to the app version.
 request that changes user-visible behavior adds an entry under its
 `Unreleased` section; cutting a release retitles that section to the new
 version and date. The file holds only the current minor series; older series
-are archived, unchanged, in [`docs/changelog/`](docs/changelog/)
-(`npm run changelog:archive` when a new minor series starts).
+are archived, unchanged, in [`docs/changelog/`](docs/changelog/) by the
+release commit that starts a new minor series (`npm run changelog:archive`
+does the same by hand).
 
 ### Cutting a release (`npm run release`)
 

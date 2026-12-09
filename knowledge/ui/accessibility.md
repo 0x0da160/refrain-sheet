@@ -76,7 +76,11 @@ editing, find/replace, and dialogs. Concretely:
   `role="status"` "Calculating…" pattern while a background scan runs (see
   [../architecture/system-overview.md](../architecture/system-overview.md)'s
   "Long-running operations" section for the mechanism behind this).
-- The **formula autocomplete listbox** carries ARIA labels; the ranges a
+- The **formula autocomplete listbox** carries ARIA labels, and the
+  argument hint shown while typing a function's arguments is a polite
+  `role="status"` region that speaks the signature and description when
+  the argument changes
+  ([editing-and-ime.md](editing-and-ime.md)); the ranges a
   formula references are exposed to assistive technologies as an
   accessible description of the formula field, not only as a visual
   highlight (see

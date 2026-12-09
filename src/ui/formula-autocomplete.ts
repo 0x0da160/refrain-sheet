@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { t } from '../app/i18n';
-import { functionCompletions, type FunctionInfo } from '../core/formula';
+import { callAtCaret, functionCompletions, signatureParameter, type FunctionInfo } from '../core/formula';
 import { toggleReferenceAt } from '../core/formula/ref-toggle';
 import { el } from './dom';
 import { onViewportResize, positionPopup } from './popup';
@@ -22,11 +22,19 @@ let popupSeq = 0;
  * the ARIA wiring on the field; the host keeps ownership of commit/cancel and
  * calls {@link onKeyDown} first so the popup can consume navigation keys.
  *
+ * While the caret is in a call's arguments and no name is being completed,
+ * the same place shows the call's signature with the argument being typed in
+ * bold, and its description (`callAtCaret`, `signatureParameter`).
+ *
  * Parsing is entirely string-based (`functionCompletions`) — no `eval`,
  * `new Function`, or dynamic code execution is ever used.
  */
 export class FormulaAutocomplete {
   readonly popup: HTMLElement;
+  /** The signature of the call being typed, with the current argument in bold. */
+  readonly hint: HTMLElement;
+  /** `NAME:argIndex` of the hint on show, so a keystroke in the same argument does not rebuild (or re-announce) it. */
+  private hintKey = '';
   private matches: FunctionInfo[] = [];
   private active = 0;
   /** The [start, end) range of the identifier word being completed. */
@@ -52,8 +60,14 @@ export class FormulaAutocomplete {
       className: 'formula-autocomplete',
       attrs: { role: 'listbox', id: this.idBase, hidden: 'hidden' },
     });
+    // A polite live region: a screen reader hears the argument when it changes.
+    this.hint = el('div', {
+      className: 'formula-arg-hint',
+      attrs: { role: 'status', hidden: 'hidden' },
+    });
     if (floating) {
       this.popup.classList.add('floating');
+      this.hint.classList.add('floating');
       // The popup is `position: fixed`, so it must be re-clamped into the
       // viewport whenever the field it floats over could have moved.
       const reposition = (): void => this.reposition();
@@ -84,7 +98,16 @@ export class FormulaAutocomplete {
         }
       });
     }
-    parent.append(this.popup);
+    parent.append(this.popup, this.hint);
+    // The caret moving along the text changes the argument it is in.
+    const caretKeys = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
+    const onKeyUp = (event: Event): void => {
+      if (caretKeys.has((event as KeyboardEvent).key) && !this.isOpen) {
+        this.updateHint();
+      }
+    };
+    field.addEventListener('keyup', onKeyUp);
+    this.offListeners.push(() => field.removeEventListener('keyup', onKeyUp));
     field.setAttribute('role', 'combobox');
     field.setAttribute('aria-autocomplete', 'list');
     field.setAttribute('aria-expanded', 'false');
@@ -101,13 +124,50 @@ export class FormulaAutocomplete {
     const caret = this.field.selectionStart ?? value.length;
     const { word, matches } = functionCompletions(value, caret);
     if (matches.length === 0) {
-      this.hide();
+      this.hideList();
+      this.updateHint();
       return;
     }
+    this.hideHint();
     this.wordSpan = [caret - word.length, caret];
     this.matches = matches;
     this.active = 0;
     this.render();
+  }
+
+  /** Show the signature of the call the caret is in, or hide it outside any call. */
+  private updateHint(): void {
+    const value = this.field.value;
+    const call = callAtCaret(value, this.field.selectionStart ?? value.length);
+    if (!call) {
+      this.hideHint();
+      return;
+    }
+    const key = `${call.info.name}:${call.argIndex}`;
+    if (key !== this.hintKey || this.hint.hidden) {
+      this.hintKey = key;
+      const { signature, name } = call.info;
+      const at = signatureParameter(signature, call.argIndex);
+      const parts = at
+        ? [
+            signature.slice(0, at.start),
+            el('b', { className: 'ac-arg', text: signature.slice(at.start, at.end) }),
+            signature.slice(at.end),
+          ]
+        : [signature];
+      this.hint.replaceChildren(
+        el('span', { className: 'ac-sig' }, parts),
+        el('span', { className: 'ac-desc', text: t(`formula.fn.${name}`) }),
+      );
+      this.hint.hidden = false;
+    }
+    this.reposition();
+  }
+
+  private hideHint(): void {
+    this.hint.hidden = true;
+    this.hint.replaceChildren();
+    this.hintKey = '';
   }
 
   /**
@@ -144,7 +204,13 @@ export class FormulaAutocomplete {
     return false;
   }
 
+  /** Hide the completions and the signature. */
   hide(): void {
+    this.hideList();
+    this.hideHint();
+  }
+
+  private hideList(): void {
     this.popup.hidden = true;
     this.popup.replaceChildren();
     this.matches = [];
@@ -159,6 +225,7 @@ export class FormulaAutocomplete {
   dispose(): void {
     this.hide();
     this.popup.remove();
+    this.hint.remove();
     this.field.removeAttribute('role');
     this.field.removeAttribute('aria-autocomplete');
     this.field.removeAttribute('aria-expanded');
@@ -206,10 +273,14 @@ export class FormulaAutocomplete {
    * (non-floating) popup, whose stylesheet placement needs no JS clamping.
    */
   private reposition(): void {
-    if (!this.floating || this.popup.hidden) {
+    if (!this.floating) {
       return;
     }
-    positionPopup(this.popup, { kind: 'below', rect: this.field.getBoundingClientRect() });
+    for (const node of [this.popup, this.hint]) {
+      if (!node.hidden) {
+        positionPopup(node, { kind: 'below', rect: this.field.getBoundingClientRect() });
+      }
+    }
   }
 
   private move(delta: number): void {
@@ -227,6 +298,8 @@ export class FormulaAutocomplete {
     this.field.setRangeText(`${info.name}(`, start, end, 'end');
     this.hide();
     this.field.focus();
+    // The caret is now in the first argument.
+    this.updateHint();
   }
 }
 

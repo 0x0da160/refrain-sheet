@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * The docked JSON worksheet view (`JsonSheetView`, #529): the source
- * textarea filling its pane, the syntax-highlighted read-only preview, and
+ * textarea filling its pane, the read-only preview of its structure, and
  * the commands that act on it (Format > JSON and YAML and the data toolbar:
  * Format Document, Check Syntax, Format When Leaving the Editor, Preview).
  */
@@ -147,10 +147,10 @@ describe('JsonSheetView', () => {
     expect(toolsChanged).toHaveBeenCalledTimes(1);
   });
 
-  it('renders the preview as syntax-highlighted tokens, reflecting the source', async () => {
+  it('shows the structure as a tree, each value as written, following the source', async () => {
     const { view } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    textarea.value = '{"a": true}';
+    textarea.value = '{"a": true, "n": 1.50, "list": [1, 2]}';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 
     // The preview render is debounced and rAF-coalesced (see `editor-preview-perf.ts`)
@@ -158,11 +158,29 @@ describe('JsonSheetView', () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
-    expect(preview.querySelector('pre code')).not.toBeNull();
+    expect(preview.querySelector('pre code')).toBeNull();
+    const leaves = Array.from(preview.querySelectorAll('.data-tree-leaf')).map((leaf) => leaf.textContent);
+    expect(leaves).toEqual(['atrue', 'n1.50', '01', '12']);
     expect(preview.querySelector('.tok-keyword')?.textContent).toBe('true');
+    expect(preview.querySelector('details > summary')?.textContent).toBe('list2 items');
   });
 
-  it('skips syntax highlighting and shows a notice for a very large document', async () => {
+  it('keeps the last tree, dimmed, under a note while the text has an error', async () => {
+    const { view } = setup();
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = '{"a": 1}';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    textarea.value = '{"a": 1,';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
+    expect(preview.querySelector('.data-tree-body.data-tree-stale .data-tree-leaf')?.textContent).toBe('a1');
+    expect(preview.querySelector<HTMLElement>('.data-tree-note')!.hidden).toBe(false);
+  });
+
+  it('shows a notice instead of a tree for a very large document', async () => {
     const { view } = setup();
     const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
     // Well past LARGE_PREVIEW_SOURCE_LENGTH (256 KB).
@@ -174,32 +192,6 @@ describe('JsonSheetView', () => {
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
     expect(preview.querySelector('pre code')).toBeNull();
     expect(preview.textContent).toContain('Too large');
-  });
-
-  it('keeps the source textarea and preview pane scroll positions in sync', () => {
-    const { view } = setup();
-    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
-    const preview = view.panelElement.querySelector('.markdown-editor-preview') as HTMLElement;
-
-    Object.defineProperty(textarea, 'scrollHeight', { value: 1000, configurable: true });
-    Object.defineProperty(textarea, 'clientHeight', { value: 100, configurable: true });
-    Object.defineProperty(textarea, 'scrollTop', { value: 450, configurable: true });
-    Object.defineProperty(preview, 'scrollHeight', { value: 500, configurable: true });
-    Object.defineProperty(preview, 'clientHeight', { value: 50, configurable: true });
-    let previewScrollTop = 0;
-    Object.defineProperty(preview, 'scrollTop', {
-      get: () => previewScrollTop,
-      set: (v: number) => {
-        previewScrollTop = v;
-      },
-      configurable: true,
-    });
-
-    textarea.dispatchEvent(new Event('scroll'));
-
-    // textarea is at (450 - 0) / (1000 - 100) = 50% scrolled; preview should
-    // land at 50% of its own (500 - 50) scrollable range.
-    expect(previewScrollTop).toBe(225);
   });
 
   it('hides the preview panel when the active worksheet is no longer a JSON sheet', () => {

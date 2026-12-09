@@ -32,11 +32,12 @@
 }
 
 /* The preview itself is the scroller, not `.dialog-body` around it: the
-   source and preview scroll together (`syncScroll`), which needs the
-   element it was given to be the one that scrolls. The body only bounds
+   Markdown source and preview scroll together (`syncScroll`), which needs
+   the element it was given to be the one that scrolls. The body only bounds
    it; `min-height: 0` drops the preview's own 320px floor so a small
    viewport does not force the panel past its docked size. The JSON and
-   YAML preview panels work the same way. */
+   YAML preview panels (a tree, which scrolls on its own) are laid out the
+   same way. */
 .markdown-preview-panel .dialog-body,
 .json-preview-panel .dialog-body {
   display: flex;

@@ -2,8 +2,8 @@
 
 /* ---------- JSON worksheet (docked in the spreadsheet area) ----------
    Reuses every shared source/preview-pane class above (#529) — same layout
-   and syntax-highlighting token colors as the Markdown worksheet, just a
-   plain syntax-highlighted `<pre>` instead of a rendered document. See
+   and syntax-highlighting token colors as the Markdown worksheet, with the
+   text's structure as a tree (below) instead of a rendered document. See
    `Worksheet.kind`, `ui/json-sheet.ts`. */
 
 .json-sheet-view {
@@ -31,4 +31,102 @@
 
 .json-preview-panel[hidden] {
   display: none;
+}
+
+/* ---------- The JSON and YAML preview's tree (`ui/data-tree-view.ts`) ----------
+   One row per key: an object or list is a disclosure with its key and how
+   many items it holds, a plain value shows its key and the value as written,
+   coloured like the text. Children sit under a thin guide line. */
+/* Rows a little apart, so a finger can pick one. */
+.data-tree {
+  line-height: 1.7;
+}
+
+/* The tree in the text's fixed-pitch face; the note above it in the UI's. */
+.data-tree-body {
+  font-family: var(--font-code);
+  font-size: 0.9em;
+}
+
+.data-tree-body.data-tree-stale {
+  opacity: 0.55;
+}
+
+.data-tree summary {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.data-tree summary:hover {
+  background: var(--bg-raised);
+}
+
+.data-tree summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.data-tree-children {
+  margin-inline-start: 0.35em;
+  padding-inline-start: 0.8em;
+  border-inline-start: 1px solid var(--border-default);
+}
+
+/* A plain value lines up with an object's key, past the disclosure triangle. */
+.data-tree-leaf {
+  padding-inline-start: 1.15em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.data-tree-key {
+  color: var(--fg-default);
+  font-weight: var(--weight-bold);
+}
+
+.data-tree-leaf > .data-tree-key::after {
+  content: ':';
+  font-weight: normal;
+  margin-inline-end: 0.5em;
+}
+
+.data-tree-index {
+  color: var(--fg-muted);
+  font-weight: normal;
+}
+
+.data-tree-anchor,
+.data-tree-alias {
+  color: var(--fg-muted);
+}
+
+.data-tree-anchor {
+  margin-inline-end: 0.5em;
+}
+
+.data-tree-key + .data-tree-anchor {
+  margin-inline-start: 0.5em;
+}
+
+.data-tree-count {
+  margin-inline-start: 0.6em;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 0.9em;
+}
+
+.data-tree-more {
+  margin: var(--space-1) 0 var(--space-1) 1.15em;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--accent-text);
+  font: inherit;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.data-tree-more:hover {
+  background: var(--bg-raised);
 }

@@ -264,7 +264,22 @@ which `JsonSheetView` and `YamlSheetView` implement and the shell hands to
 error it says so, with one it puts the caret on it (the line under the
 editor names it, as before). A protected file or locked sheet turns off
 Format Document; a locked sheet still allows the file setting, which is not
-an edit of its text. The scene also
+an edit of its text.
+
+Their **Preview shows the text's structure as a tree**, not a second copy of
+the text (`src/ui/data-tree-view.ts`, read by `src/core/data-tree.ts`): an
+object or list is a disclosure with its key and how many items it holds, a
+plain value shows its key and the value as written (a number keeps its
+digits), coloured by kind as in the text, and a YAML text with several
+documents has one top-level node per document. The first two levels start
+open; what the reader opens or closes stays so while they type. Children are
+built only once open, a hundred at a time (Show the next 100), so a long list
+stays quick. While the text has a syntax error, the last tree stays, dimmed,
+under a note; above `isLargePreviewSource` the panel says the text is too
+large instead. The source and the tree do not scroll together, since the
+tree is not line for line.
+
+The scene also
 decides the other bands: the formula bar shows only in the spreadsheet and
 CSV scenes, and the worksheet tabs always for a spreadsheet, never for a
 CSV file, and for a Markdown, JSON, YAML or text document only once it has

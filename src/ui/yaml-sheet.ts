@@ -5,7 +5,6 @@ import type { AppState, Tab } from '../app/state';
 import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/commands/source-port';
 import { t } from '../app/i18n';
-import { tokenizeCode } from '../core/syntax-highlight';
 import {
   applySidePanelPosition,
   buildSidePanelChrome,
@@ -13,23 +12,17 @@ import {
   currentSidePanelPlacement,
 } from './dialogs/side-panel';
 import { Eye } from 'lucide';
+import { isPhonePortrait } from '../app/phone-layout';
 import { el } from './dom';
+import { yamlTree } from '../core/data-tree';
 import { SourceEditor } from './source-editor';
 import { SourceProblemBar } from './source-problem-bar';
 import { validateYaml } from '../core/source-validation';
-import { CoalescedRenderer, isLargePreviewSource, syncScroll } from './editor-preview-perf';
+import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
+import { DataTreeView } from './data-tree-view';
 
 /** How long to wait after the last keystroke before committing an undoable edit. */
 const COMMIT_DEBOUNCE_MS = 600;
-
-/** Render YAML source text as DOM nodes, one `<span class="tok-*">` per highlighted token. */
-function renderYamlPreview(text: string): Array<Node | string> {
-  return tokenizeCode(text, 'yaml').map((token) =>
-    token.type === 'text'
-      ? document.createTextNode(token.text)
-      : el('span', { className: `tok-${token.type}`, text: token.text }),
-  );
-}
 
 /**
  * The docked source surface for a YAML worksheet (see `Worksheet.kind`),
@@ -43,16 +36,15 @@ function renderYamlPreview(text: string): Array<Node | string> {
  * pretty-print automatically each time an edit commits — see
  * `tryFormatYaml`) — but parses/pretty-prints via the `yaml` package instead
  * of `JSON.parse`/`JSON.stringify` (see `knowledge/operations/security-threat-model.md` § Dependency
- * policy for why this one dependency was added), and highlights with the
- * `yaml` language spec (`src/core/syntax-highlight.ts`) instead of `json`.
+ * policy for why this one dependency was added), and its preview tree has
+ * one top-level node per document when the text has several (`---`).
  *
- * The preview re-render itself is debounced and rAF-coalesced (a
- * `CoalescedRenderer`, see `editor-preview-perf.ts`) rather than run
- * synchronously on every `input` event, and skips tokenization above a size
- * threshold (`isLargePreviewSource`) in favor of a plain notice — highlighting
- * a very large document is not worth the main-thread stall. The source
- * textarea and the preview pane also keep their scroll positions in sync
- * proportionally in both directions (`syncScroll`).
+ * The preview shows the text's structure as a tree (`DataTreeView`, read
+ * by `core/data-tree.ts`), not a second copy of the text. Its re-render is
+ * debounced and rAF-coalesced (a `CoalescedRenderer`, see
+ * `editor-preview-perf.ts`) rather than run synchronously on every `input`
+ * event, and above a size threshold (`isLargePreviewSource`) it says the
+ * text is too large instead of reading it into a tree.
  *
  * The caller must append `panelElement` into the app shell alongside
  * `element` (see `main.ts`), not inside it.
@@ -66,6 +58,10 @@ export class YamlSheetView implements SourceSheetPort {
   readonly problemBar: SourceProblemBar;
   private readonly textarea: HTMLTextAreaElement;
   private readonly preview: HTMLElement;
+  /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
+  private readonly tree = new DataTreeView();
+  /** Said instead of the tree when the text is too large to read into one. */
+  private readonly tooLarge: HTMLElement;
   /** Called when the preview opens or closes from the view itself (its header ×), so the toolbar can follow. */
   onToolsChange: (() => void) | null = null;
   /** Coalesces the preview re-render triggered by every `input` event (see `editor-preview-perf.ts`). */
@@ -76,8 +72,8 @@ export class YamlSheetView implements SourceSheetPort {
   private commitTimer: ReturnType<typeof setTimeout> | null = null;
   /** Typed since the last load or auto-format: the next non-typing commit formats (when on). */
   private formatPending = false;
-  /** Whether the preview panel should be open while this view is active; opened and closed by Preview (Format > JSON and YAML, or the toolbar), and closed by its header × too, not persisted across reloads. */
-  private previewVisible = true;
+  /** Whether the preview panel should be open while this view is active; opened and closed by Preview (Format > JSON and YAML, or the toolbar), and closed by its header × too, not persisted across reloads. A phone starts with it closed, so the source has the screen, as on a JSON sheet. */
+  private previewVisible = !isPhonePortrait();
 
   constructor(
     private readonly state: AppState,
@@ -101,10 +97,8 @@ export class YamlSheetView implements SourceSheetPort {
     this.element = el('div', { className: 'yaml-sheet-view' }, [panes, this.problemBar.element]);
     this.element.hidden = true;
 
-    this.preview = el('div', {
-      className: 'markdown-editor-preview',
-      attrs: { 'aria-live': 'polite' },
-    });
+    this.tooLarge = el('p', { className: 'dialog-note', text: t('dialog.yamlEditor.previewTooLarge') });
+    this.preview = el('div', { className: 'markdown-editor-preview' }, [this.tooLarge, this.tree.element]);
     this.panelElement = el('div', {
       className: 'side-panel json-preview-panel',
       attrs: { role: 'complementary', 'aria-label': t('dialog.yamlEditor.preview') },
@@ -121,8 +115,6 @@ export class YamlSheetView implements SourceSheetPort {
     const body = el('div', { className: 'dialog-body' }, [this.preview]);
     this.panelElement.append(previewChrome.heading, body, previewChrome.resizeHandle);
     this.panelElement.hidden = true;
-
-    syncScroll(this.textarea, this.preview);
 
     this.textarea.addEventListener('input', () => {
       this.previewRenderer.schedule();
@@ -191,6 +183,7 @@ export class YamlSheetView implements SourceSheetPort {
       // previous binding owed it before loading this one's text.
       this.flushCommit();
       this.bound = { tab, sheetId: sheet.id };
+      this.tree.reset();
       this.editor.setValue(sheet.yamlText);
       this.formatPending = false;
       this.renderPreview();
@@ -257,13 +250,21 @@ export class YamlSheetView implements SourceSheetPort {
     // the text without an `input` event (typing is checked by the bar itself).
     this.problemBar.check();
     const text = this.textarea.value;
-    if (isLargePreviewSource(text)) {
-      this.preview.replaceChildren(
-        el('p', { className: 'dialog-note', text: t('dialog.yamlEditor.previewTooLarge') }),
-      );
+    const large = isLargePreviewSource(text);
+    this.tooLarge.hidden = !large;
+    this.tree.element.hidden = large;
+    if (large) {
       return;
     }
-    this.preview.replaceChildren(el('pre', {}, [el('code', {}, renderYamlPreview(text))]));
+    const docs = yamlTree(text);
+    this.tree.update(
+      docs === null
+        ? null
+        : docs.map((node, i) => ({
+            label: docs.length > 1 ? t('dataTree.document', { n: i + 1 }) : null,
+            node,
+          })),
+    );
   }
 
   /**

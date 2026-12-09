@@ -67,6 +67,29 @@ editing, find/replace, and dialogs. Concretely:
   Insert Copied … commands are fully keyboard-accessible through the menu
   and context menu even though they have no dedicated shortcut.
 
+## Target size (WCAG 2.5.8)
+
+Every pointer target is at least **24 × 24 CSS pixels**, or has the spacing
+the criterion allows instead (a 24 px circle centred on it overlaps no other
+target), on desktop and on a phone. Small icon buttons get their size from
+a `min-width` / `min-height` of `24px` with the icon centred, not from a
+larger icon: the file tab's ×, a message's ×, the status bar's zoom − / +
+and full screen buttons, and Customize Status Bar… in its details. Where the
+extra height would make a bar taller, a negative block margin lets it reach
+into the bar's padding (the status bar stays 25 px). A text field inside a
+styled frame (Search Actions, All Actions on a phone) stretches to the
+frame's height, so the whole frame is its target; the search fields of
+Keyboard Shortcuts and Formula Help are a control's height
+(`--control-h`). Inline links in running text are exempt, as the criterion
+says.
+
+The check is a scripted sweep of every scene in the screen catalog at both
+sizes, measuring each visible interactive element's box, merging a
+checkbox's or radio button's box with its `<label>`'s, and applying the
+spacing exception; a
+target covered by an open panel or popover is a false positive of the
+sweep, not a finding.
+
 ## ARIA labeling
 
 - Dialogs use the native `<dialog>` element with **focus trapping**, and

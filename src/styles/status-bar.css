@@ -99,6 +99,11 @@
   cursor: pointer;
 }
 
+/* WCAG 2.5.8: 24px at least, wherever Details shows it (a popover, or a sheet on a phone). */
+button.status-customize {
+  min-height: 24px;
+}
+
 .status-problems-icon {
   flex: none;
   text-decoration: none;
@@ -152,7 +157,15 @@
   background: none;
   color: var(--fg-muted);
   padding: var(--space-0-5);
+  /* WCAG 2.5.8: 24px at least, next to the zoom list. */
+  min-width: 24px;
+  min-height: 24px;
   cursor: pointer;
+}
+
+/* In the bar the extra height reaches into its padding, so the bar keeps its height. */
+.status-bar button.status-icon-button {
+  margin-block: calc(-1 * var(--space-0-5));
 }
 
 :is(.status-bar, .status-details-controls) button.status-icon-button:hover {

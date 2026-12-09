@@ -491,8 +491,9 @@
   background: none;
   border-radius: var(--radius-sm);
   padding: var(--space-0-5);
-  min-width: 20px;
-  min-height: 20px;
+  /* WCAG 2.5.8: 24px at least, inside the tab that is a target of its own. */
+  min-width: 24px;
+  min-height: 24px;
   color: inherit;
 }
 

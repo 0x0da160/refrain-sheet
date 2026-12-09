@@ -139,8 +139,10 @@
   border-color: var(--accent);
 }
 
+/* The text box fills the field's height, so the whole field is its target. */
 .all-actions-search-input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   border: none;
   background: none;

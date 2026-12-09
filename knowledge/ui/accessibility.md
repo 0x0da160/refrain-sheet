@@ -120,10 +120,13 @@ the 28 px floor. `src/styles/touch-targets.css`, imported after the
 component styles, gives the small controls those sizes under
 `@media (pointer: coarse)`: icon buttons (a panel's ×, a message's ×, the
 Customize Toolbar and Customize Status Bar arrows, the context menu's
-formatting buttons, the SQL panel's help, Go to Error, Customize Status
-Bar…) take `--control-h` each way, a checkbox or radio row (`.form-check`,
-`.column-menu-value`, `.filter-value`) takes it as its height, plain text
-fields take `--field-h`, and the color palette's swatches, a dense grid,
+formatting buttons, the SQL panel's help, Go to Error, Copy path, Customize
+Status Bar…) take `--control-h` each way, a checkbox or radio row
+(`.form-check`, `.column-menu-value`, `.filter-value`) takes it as its
+height, and so do the JSON and YAML tree's rows, its Open all / Close all
+and Show more buttons, and its chevrons (28 px wide, so nested rows stay on
+a phone's screen), plain text fields take `--field-h`, and the color
+palette's swatches, a dense grid,
 take `--control-h` less 4 px, never under 28 px. The dense rows of the
 phone layout (file and sheet tabs, status chips) take the same "less 4 px,
 at least 28 px" in `mobile-layout.css`. The toolbar's 28 × 26 px icons keep

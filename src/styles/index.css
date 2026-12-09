@@ -38,6 +38,7 @@
 @import './markdown-themes.css';
 @import './json-sheet.css';
 @import './yaml-sheet.css';
+@import './source-code.css';
 @import './text-sheet.css';
 @import './drop-overlay.css';
 @import './loading-overlay.css';

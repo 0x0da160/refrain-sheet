@@ -306,26 +306,50 @@
   text-wrap-mode: nowrap;
 }
 
-/* The JSON/YAML syntax-check line under the editor (`ui/source-problem-bar.ts`):
-   a quiet "no errors" note, or the first error in the danger colours with a
-   button that moves the caret to it. Shell tokens, like the editor. */
+/* The JSON/YAML line under the editor (`ui/source-problem-bar.ts`), drawn
+   like the status bar: where the caret is in the structure at the start
+   (`.data-path`, source-code.css), and the syntax check at the end — a quiet
+   "no errors" note, or the first error in the danger colours with a Go to
+   Error chip. While there is an error the line is only about it. Shell
+   tokens, like the editor. */
 .source-problem-bar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-1) var(--space-3);
+  min-height: var(--statusbar-h);
+  padding: var(--space-0-5) var(--space-2);
   border-top: 1px solid var(--border-default);
   background: var(--bg-surface);
   color: var(--fg-muted);
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
+  white-space: nowrap;
 }
 
 .source-problem-bar.has-problem {
   background: var(--danger-subtle);
   color: var(--danger-text);
+}
+
+.source-problem-bar.has-problem .data-path {
+  display: none;
+}
+
+.source-problem-status {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+/* Beside the caret's place, the "no errors" note sits at the end and is the
+   first to shorten (down to its icon on a phone). */
+.data-path:not([hidden]) ~ .source-problem-status {
+  flex: 1 1 0;
+  justify-content: flex-end;
 }
 
 .source-problem-icon {
@@ -334,15 +358,34 @@
 }
 
 .source-problem-text {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* An error is read whole: on a narrow screen it wraps instead of being cut. */
+.source-problem-bar.has-problem .source-problem-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A chip, like the status bar's (status-bar.css). */
 .source-problem-goto {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  min-height: 1.25rem;
+  border: 1px solid var(--danger-text);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--danger-text);
+  font: inherit;
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.source-problem-goto:hover {
+  background: var(--bg-hover);
 }
 
 .source-problem-goto[hidden] {

@@ -2,27 +2,39 @@
 /**
  * The JSON and YAML sheets' preview: the text's structure as a tree
  * (`core/data-tree.ts`) instead of a second copy of the text. Each object and
- * list is a disclosure (`<details>`) with its key and how many items it
- * holds; each plain value shows its key and the value as written, coloured by
- * kind as in the text (`tok-*`). A list's items are keyed by their position.
+ * list is a row that opens and closes, with its key and how many items it
+ * holds; each plain value is a row with its key and the value as written,
+ * coloured by kind as in the text. A list's items are keyed by their position.
+ *
+ * It is a tree in the ARIA sense (`role="tree"`): one row takes the Tab stop,
+ * the arrow keys move between rows and open and close them, and Enter — or a
+ * click on a row — takes the reader to where that key or value is written
+ * (`onReveal`). The chevron, or the arrow keys, open and close a row. The
+ * row the editor's caret is on is marked (`showPath`), and its parents open
+ * so it can be seen.
  *
  * Children are built only once their parent is open, at most `PAGE` at a time
- * (Show the next 100, then Show the last 30), so a long list stays quick. Which nodes are open is
- * kept across redraws by their path of keys, so typing never folds what the
- * reader opened; until the reader opens or closes one, the first levels start
- * open. While the text has a syntax error, the last tree stays, dimmed, under
- * a note that says so. Keys and values are only ever set as text (`el`).
+ * (Show the next 100, then Show the last 30), so a long list stays quick. Which
+ * rows are open is kept across redraws by their path of keys, so typing never
+ * folds what the reader opened; until the reader opens or closes one, the
+ * first levels start open. While the text has a syntax error, the last tree
+ * stays, dimmed, under a note that says so. Keys and values are only ever set
+ * as text (`el`).
  */
+import { ChevronRight } from 'lucide';
 import { t } from '../app/i18n';
-import type { DataNode } from '../core/data-tree';
+import type { DataNode, DataPathStep } from '../core/data-tree';
 import { el } from './dom';
+import { createIcon } from './icon';
 
 /** How many items of an object or list are built at a time. */
 const PAGE = 100;
 /** A level-two object or list starts open only when it has at most this many siblings. */
 const OPEN_SIBLINGS = 20;
-/** Joins the keys of a node's path (a character no key is likely to hold). */
+/** Joins the keys of a row's path (a character no key is likely to hold). */
 const PATH_SEPARATOR = '\u0001';
+/** Open All stops after opening this many rows, so a huge text cannot freeze the page. */
+const MAX_OPEN_ALL = 2000;
 
 /** A top-level value to show: a YAML document has a label (Document 2) when the text has several. */
 export interface DataTreeRoot {
@@ -30,22 +42,43 @@ export interface DataTreeRoot {
   readonly node: DataNode;
 }
 
+/** A row the reader chose: which root it is under, its path from there, and its node. */
+export interface DataTreeTarget {
+  readonly root: number;
+  readonly path: readonly DataPathStep[];
+  readonly node: DataNode;
+  /** Where the row's key is written, when it has one. */
+  readonly keyFrom: number | null;
+  readonly keyTo: number | null;
+}
+
+/** A plain value's colour: the editor's syntax colours (`source-code.css`), so both read alike. */
 const VALUE_CLASS: Record<string, string> = {
-  string: 'tok-string',
-  number: 'tok-number',
-  boolean: 'tok-keyword',
-  null: 'tok-keyword',
-  alias: 'data-tree-alias',
+  string: 'syn-string',
+  number: 'syn-number',
+  boolean: 'syn-literal',
+  null: 'syn-literal',
+  alias: 'syn-anchor data-tree-alias',
 };
 
-type Child = { key: string; index: boolean; node: DataNode };
+type Child = { step: DataPathStep; node: DataNode; keyFrom: number | null; keyTo: number | null };
 
 function childrenOf(node: DataNode): Child[] {
   if (node.kind === 'object') {
-    return node.entries.map((entry) => ({ key: entry.key, index: false, node: entry.value }));
+    return node.entries.map((entry) => ({
+      step: { key: entry.key, index: false },
+      node: entry.value,
+      keyFrom: entry.keyFrom,
+      keyTo: entry.keyTo,
+    }));
   }
   if (node.kind === 'array') {
-    return node.items.map((item, i) => ({ key: String(i), index: true, node: item }));
+    return node.items.map((item, i) => ({
+      step: { key: String(i), index: true },
+      node: item,
+      keyFrom: null,
+      keyTo: null,
+    }));
   }
   return [];
 }
@@ -56,26 +89,71 @@ function countText(node: DataNode): string {
   return t(n === 1 ? `dataTree.${kind}.one` : `dataTree.${kind}`, { n });
 }
 
+/** The map key of a row: its root and its path. */
+function pathKey(root: number, path: readonly DataPathStep[]): string {
+  return [String(root), ...path.map((step) => step.key)].join(PATH_SEPARATOR);
+}
+
+/** What a row element stands for. */
+interface RowInfo {
+  readonly target: DataTreeTarget;
+  readonly key: string;
+  readonly depth: number;
+  /** The rows under it, when it can open; null for a plain value. */
+  readonly children: Child[] | null;
+}
+
 export class DataTreeView {
   readonly element: HTMLElement;
+  /** A row was chosen (a click, or Enter): show where it is written. */
+  onReveal: ((target: DataTreeTarget) => void) | null = null;
   private readonly note: HTMLElement;
+  private readonly tools: HTMLElement;
   private readonly body: HTMLElement;
-  /** Nodes the reader opened (true) or closed (false), by path. */
+  /** Rows the reader opened (true) or closed (false), by path. */
   private readonly chosen = new Map<string, boolean>();
+  private readonly rows = new WeakMap<HTMLElement, RowInfo>();
+  /** The roots on show, to open everything or follow the caret. */
+  private roots: readonly DataTreeRoot[] = [];
   /** Whether a tree is showing, to keep while the text has an error. */
   private shown = false;
+  /** The path of the row that has (or last had) the Tab stop. */
+  private focusKey: string | null = null;
+  /** The row the caret is on (root and path), marked after every redraw. */
+  private current: { root: number; path: readonly DataPathStep[] } | null = null;
 
   constructor() {
     this.note = el('p', { className: 'dialog-note data-tree-note' });
     this.note.hidden = true;
-    this.body = el('div', { className: 'data-tree-body' });
-    this.element = el('div', { className: 'data-tree' }, [this.note, this.body]);
+    const openAll = el('button', {
+      className: 'data-tree-tool',
+      text: t('dataTree.openAll'),
+      attrs: { type: 'button' },
+    });
+    openAll.addEventListener('click', () => this.setAllOpen(true));
+    const closeAll = el('button', {
+      className: 'data-tree-tool',
+      text: t('dataTree.closeAll'),
+      attrs: { type: 'button' },
+    });
+    closeAll.addEventListener('click', () => this.setAllOpen(false));
+    this.tools = el('div', { className: 'data-tree-tools' }, [openAll, closeAll]);
+    this.tools.hidden = true;
+    this.body = el('div', {
+      className: 'data-tree-body',
+      attrs: { role: 'tree', 'aria-label': t('dataTree.label') },
+    });
+    this.body.addEventListener('keydown', (event) => this.onKeyDown(event));
+    this.element = el('div', { className: 'data-tree' }, [this.note, this.tools, this.body]);
   }
 
-  /** Forget the open nodes and the tree: another sheet's text is about to show. */
+  /** Forget the open rows and the tree: another sheet's text is about to show. */
   reset(): void {
     this.chosen.clear();
     this.shown = false;
+    this.roots = [];
+    this.focusKey = null;
+    this.current = null;
     this.body.replaceChildren();
   }
 
@@ -88,36 +166,59 @@ export class DataTreeView {
       return;
     }
     this.body.classList.remove('data-tree-stale');
+    this.roots = roots;
     this.shown = roots.length > 0;
     this.note.hidden = this.shown;
     this.note.textContent = this.shown ? '' : t('dataTree.emptyNote');
+    this.draw();
+  }
+
+  /** Draw the roots again, keeping the open rows, the Tab stop and the caret's row. */
+  private draw(): void {
+    const roots = this.roots;
+    let rows: HTMLElement[];
     if (roots.length === 1 && roots[0].label === null) {
       const [{ node }] = roots;
       const top = childrenOf(node);
       // The one value's own keys are the top level; a lone plain value shows as it is.
-      this.body.replaceChildren(
-        ...(top.length > 0 ? this.rows(top, '', 0) : [this.row(null, false, node, '', 0, 1)]),
+      rows =
+        top.length > 0
+          ? this.rowsFor(top, 0, [], 0)
+          : [this.row(null, { root: 0, path: [], node, keyFrom: null, keyTo: null }, 0, 1)];
+    } else {
+      rows = roots.map((root, i) =>
+        this.row(
+          root.label,
+          { root: i, path: [], node: root.node, keyFrom: null, keyTo: null },
+          0,
+          roots.length,
+        ),
       );
-      return;
     }
-    this.body.replaceChildren(
-      ...roots.map((root, i) => this.row(root.label, false, root.node, String(i), 0, roots.length)),
-    );
+    this.body.replaceChildren(...rows);
+    this.tools.hidden = !rows.some((row) => this.rows.get(row)?.children !== null);
+    this.placeTabStop();
+    this.markCurrent(false);
   }
 
-  /** Rows for `children`, `PAGE` at a time, then a button for the next ones. */
-  private rows(children: Child[], path: string, depth: number, from = 0): HTMLElement[] {
+  /** Rows for `children` of the row at `path`, `PAGE` at a time, then a button for the next ones. */
+  private rowsFor(
+    children: Child[],
+    root: number,
+    path: readonly DataPathStep[],
+    depth: number,
+    from = 0,
+  ): HTMLElement[] {
     const end = Math.min(children.length, from + PAGE);
     const rows = children
       .slice(from, end)
       .map((child) =>
         this.row(
-          child.key,
-          child.index,
-          child.node,
-          `${path}${PATH_SEPARATOR}${child.key}`,
+          child.step.index ? null : child.step.key,
+          { root, path: [...path, child.step], node: child.node, keyFrom: child.keyFrom, keyTo: child.keyTo },
           depth,
           children.length,
+          child.step.index ? child.step.key : null,
         ),
       );
     if (end < children.length) {
@@ -128,55 +229,280 @@ export class DataTreeView {
         attrs: { type: 'button' },
       });
       more.addEventListener('click', () => {
-        const next = this.rows(children, path, depth, end);
+        const next = this.rowsFor(children, root, path, depth, end);
         more.replaceWith(...next);
-        next[0]?.querySelector<HTMLElement>('summary')?.focus();
+        next[0]?.focus();
       });
       rows.push(more);
     }
     return rows;
   }
 
+  /**
+   * One row. `label` is its key (or a document's name); `index` is a list
+   * item's position, shown in the quieter index style.
+   */
   private row(
-    key: string | null,
-    index: boolean,
-    node: DataNode,
-    path: string,
+    label: string | null,
+    target: DataTreeTarget,
     depth: number,
     siblings: number,
+    index: string | null = null,
   ): HTMLElement {
-    const label = [
-      ...(key === null
-        ? []
-        : [el('span', { className: index ? 'data-tree-key data-tree-index' : 'data-tree-key', text: key })]),
+    const { node } = target;
+    const key = pathKey(target.root, target.path);
+    const name = [
+      ...(label === null ? [] : [el('span', { className: 'data-tree-key', text: label })]),
+      ...(index === null ? [] : [el('span', { className: 'data-tree-key data-tree-index', text: index })]),
       ...(node.anchor ? [el('span', { className: 'data-tree-anchor', text: `&${node.anchor}` })] : []),
     ];
     const children = childrenOf(node);
+    const twistie = el('span', { className: 'data-tree-twistie', attrs: { 'aria-hidden': 'true' } });
+    const line = el('div', { className: 'data-tree-row' }, [twistie]);
+    const item = el('div', {
+      className: 'data-tree-item',
+      attrs: { role: 'treeitem', 'aria-level': String(depth + 1), tabindex: '-1' },
+    });
+    item.dataset.path = key;
     if (children.length === 0) {
       const text = node.kind === 'object' ? '{}' : node.kind === 'array' ? '[]' : node.text;
-      const kind =
-        node.kind === 'object' || node.kind === 'array' ? 'data-tree-alias' : VALUE_CLASS[node.kind];
-      return el('div', { className: 'data-tree-leaf' }, [
-        ...label,
-        el('span', { className: `data-tree-value ${kind}`, text }),
-      ]);
+      const kind = node.kind === 'object' || node.kind === 'array' ? 'syn-punct' : VALUE_CLASS[node.kind];
+      line.append(...name, el('span', { className: `data-tree-value ${kind}`, text }));
+      item.classList.add('data-tree-leaf');
+      item.append(line);
+      this.rows.set(item, { target, key, depth, children: null });
+    } else {
+      twistie.append(createIcon(ChevronRight, 'data-tree-chevron', 14));
+      line.append(...name, el('span', { className: 'data-tree-count', text: countText(node) }));
+      item.classList.add('data-tree-node');
+      item.append(line);
+      this.rows.set(item, { target, key, depth, children });
+      const open = this.chosen.get(key) ?? (depth === 0 || (depth === 1 && siblings <= OPEN_SIBLINGS));
+      this.setOpen(item, open);
+      twistie.addEventListener('click', (event) => {
+        // The chevron opens and closes; the rest of the row goes to the text.
+        event.stopPropagation();
+        this.toggle(item);
+        this.focusRow(item);
+      });
     }
-    const details = el('details', { className: 'data-tree-node' }, [
-      el('summary', {}, [...label, el('span', { className: 'data-tree-count', text: countText(node) })]),
-    ]);
-    details.open = this.chosen.get(path) ?? (depth === 0 || (depth === 1 && siblings <= OPEN_SIBLINGS));
-    const fill = (): void => {
-      if (details.open && !details.querySelector(':scope > .data-tree-children')) {
-        details.append(el('div', { className: 'data-tree-children' }, this.rows(children, path, depth + 1)));
+    line.addEventListener('click', () => {
+      this.focusRow(item);
+      this.onReveal?.(target);
+    });
+    item.addEventListener('focus', () => this.takeTabStop(item));
+    return item;
+  }
+
+  /** Open or close a row, building its children the first time it opens. */
+  private setOpen(item: HTMLElement, open: boolean): void {
+    const info = this.rows.get(item);
+    if (!info?.children) {
+      return;
+    }
+    item.setAttribute('aria-expanded', String(open));
+    let group = item.querySelector<HTMLElement>(':scope > .data-tree-children');
+    if (open && !group) {
+      group = el(
+        'div',
+        { className: 'data-tree-children', attrs: { role: 'group' } },
+        this.rowsFor(info.children, info.target.root, info.target.path, info.depth + 1),
+      );
+      item.append(group);
+    }
+    if (group) {
+      group.hidden = !open;
+    }
+  }
+
+  private toggle(item: HTMLElement): void {
+    const info = this.rows.get(item);
+    if (!info?.children) {
+      return;
+    }
+    const open = item.getAttribute('aria-expanded') !== 'true';
+    this.chosen.set(info.key, open);
+    this.setOpen(item, open);
+  }
+
+  /** Open (or close) every row, as far as `MAX_OPEN_ALL` rows. */
+  private setAllOpen(open: boolean): void {
+    let count = 0;
+    const visit = (node: DataNode, root: number, path: readonly DataPathStep[]): void => {
+      for (const child of childrenOf(node)) {
+        if (count >= MAX_OPEN_ALL || childrenOf(child.node).length === 0) {
+          continue;
+        }
+        const childPath = [...path, child.step];
+        this.chosen.set(pathKey(root, childPath), open);
+        count += 1;
+        visit(child.node, root, childPath);
       }
     };
-    fill();
-    details.addEventListener('toggle', () => {
-      if (details.isConnected) {
-        this.chosen.set(path, details.open);
-        fill();
+    this.roots.forEach((root, i) => {
+      if (this.roots.length > 1 || root.label !== null) {
+        this.chosen.set(pathKey(i, []), open);
       }
+      visit(root.node, i, []);
     });
-    return details;
+    this.draw();
+  }
+
+  /**
+   * Mark the row the caret is on (`root` and `path`, from `pathAt`), opening
+   * its parents and scrolling it into view; null marks none.
+   */
+  showPath(root: number, path: readonly DataPathStep[] | null): void {
+    const same =
+      path !== null &&
+      this.current !== null &&
+      this.current.root === root &&
+      pathKey(root, path) === pathKey(this.current.root, this.current.path);
+    if (same) {
+      return;
+    }
+    this.current = path === null ? null : { root, path };
+    this.markCurrent(true);
+  }
+
+  /** Put the caret's mark on its row, building the rows that lead to it. */
+  private markCurrent(scroll: boolean): void {
+    for (const marked of this.body.querySelectorAll('.data-tree-item[aria-selected="true"]')) {
+      marked.removeAttribute('aria-selected');
+    }
+    if (!this.current || !this.shown) {
+      return;
+    }
+    const item = this.ensureRow(this.current.root, this.current.path);
+    if (!item) {
+      return;
+    }
+    item.setAttribute('aria-selected', 'true');
+    if (scroll && item.isConnected && item.offsetParent !== null) {
+      item.querySelector('.data-tree-row')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /** The row at `path` under `root`, opening its parents (and more pages) as needed; null when it is not there. */
+  private ensureRow(root: number, path: readonly DataPathStep[]): HTMLElement | null {
+    const single = this.roots.length === 1 && this.roots[0].label === null;
+    // With one unlabelled root its keys are the top level, so the empty path has no row of its own.
+    let level: HTMLElement = this.body;
+    let item: HTMLElement | null = null;
+    const steps = single ? path : [null, ...path];
+    for (let i = 0; i < steps.length; i += 1) {
+      if (item) {
+        this.chosen.set(this.rows.get(item)?.key ?? '', true);
+        this.setOpen(item, true);
+        level = item.querySelector<HTMLElement>(':scope > .data-tree-children') ?? level;
+      }
+      const key = pathKey(root, path.slice(0, single ? i + 1 : i));
+      item = this.findRow(level, key);
+      if (!item) {
+        return null;
+      }
+    }
+    return item;
+  }
+
+  /** The row `key` directly in `level`, pressing Show More until it is built. */
+  private findRow(level: HTMLElement, key: string): HTMLElement | null {
+    for (;;) {
+      const found = Array.from(level.children).find(
+        (child): child is HTMLElement => child instanceof HTMLElement && child.dataset.path === key,
+      );
+      if (found) {
+        return found;
+      }
+      const more = level.querySelector<HTMLButtonElement>(':scope > .data-tree-more');
+      if (!more) {
+        return null;
+      }
+      more.click();
+    }
+  }
+
+  /** The rows a reader can see now, top to bottom. */
+  private visibleRows(): HTMLElement[] {
+    return Array.from(this.body.querySelectorAll<HTMLElement>('.data-tree-item')).filter(
+      (item) => !item.parentElement?.closest('.data-tree-children[hidden]'),
+    );
+  }
+
+  /** Give the Tab stop to the row that last had it, else the first row. */
+  private placeTabStop(): void {
+    const rows = this.visibleRows();
+    const keep = rows.find((row) => row.dataset.path === this.focusKey) ?? rows[0];
+    if (keep) {
+      keep.tabIndex = 0;
+    }
+  }
+
+  private takeTabStop(item: HTMLElement): void {
+    for (const other of this.body.querySelectorAll<HTMLElement>('.data-tree-item[tabindex="0"]')) {
+      if (other !== item) {
+        other.tabIndex = -1;
+      }
+    }
+    item.tabIndex = 0;
+    this.focusKey = item.dataset.path ?? null;
+  }
+
+  private focusRow(item: HTMLElement): void {
+    this.takeTabStop(item);
+    item.focus({ preventScroll: false });
+  }
+
+  /** The tree keys of the ARIA tree pattern; Enter goes to the text. */
+  private onKeyDown(event: KeyboardEvent): void {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('.data-tree-item');
+    if (!item || event.target !== item || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const info = this.rows.get(item);
+    const rows = this.visibleRows();
+    const at = rows.indexOf(item);
+    const open = item.getAttribute('aria-expanded') === 'true';
+    let next: HTMLElement | undefined;
+    switch (event.key) {
+      case 'ArrowDown':
+        next = rows[at + 1];
+        break;
+      case 'ArrowUp':
+        next = rows[at - 1];
+        break;
+      case 'Home':
+        next = rows[0];
+        break;
+      case 'End':
+        next = rows[rows.length - 1];
+        break;
+      case 'ArrowRight':
+        if (info?.children && !open) {
+          this.toggle(item);
+        } else if (info?.children) {
+          next =
+            item.querySelector<HTMLElement>(':scope > .data-tree-children > .data-tree-item') ?? undefined;
+        }
+        break;
+      case 'ArrowLeft':
+        if (info?.children && open) {
+          this.toggle(item);
+        } else {
+          next = item.parentElement?.closest<HTMLElement>('.data-tree-item') ?? undefined;
+        }
+        break;
+      case 'Enter':
+        if (info) {
+          this.onReveal?.(info.target);
+        }
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (next) {
+      this.focusRow(next);
+    }
   }
 }

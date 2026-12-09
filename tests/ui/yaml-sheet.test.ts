@@ -70,7 +70,9 @@ describe('YamlSheetView', () => {
 
   it('opens and closes the preview with the Preview command; × closes it too', async () => {
     const { view, commands } = setup();
-    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
+    expect(
+      view.element.querySelector('button:not(.source-problem-goto, .data-path-copy), input, select'),
+    ).toBeNull();
 
     await commands.run('view.preview');
     expect(view.panelElement.hidden).toBe(true);
@@ -95,7 +97,9 @@ describe('YamlSheetView', () => {
     const preview = view.panelElement.querySelector('.markdown-editor-preview')!;
     expect(preview.querySelector('pre code')).toBeNull();
     expect(
-      Array.from(preview.querySelectorAll('.data-tree-body > details > summary')).map((s) => s.textContent),
+      Array.from(preview.querySelectorAll('.data-tree-body > .data-tree-node > .data-tree-row')).map(
+        (s) => s.textContent,
+      ),
     ).toEqual(['Document 12 fields', 'Document 21 item']);
     expect(Array.from(preview.querySelectorAll('.data-tree-leaf')).map((leaf) => leaf.textContent)).toEqual([
       'nameEast',

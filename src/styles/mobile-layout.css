@@ -272,10 +272,15 @@
     font-size: 16px;
   }
 
-  /* A worksheet's source editor still follows its zoom above 16px. */
+  /* A worksheet's source editor still follows its zoom above 16px. The JSON
+     and YAML editors' drawn text must match their textarea glyph for glyph,
+     so their box (`.source-code-scroller`, whose size the drawn text and the
+     line numbers inherit) takes the same size. */
   .markdown-sheet-view .markdown-editor-source,
   .json-sheet-view .markdown-editor-source,
   .yaml-sheet-view .markdown-editor-source,
+  .json-sheet-view .source-code-scroller,
+  .yaml-sheet-view .source-code-scroller,
   .text-sheet-view .markdown-editor-source {
     font-size: max(16px, calc(var(--text-body) * var(--sheet-zoom, 1)));
   }

@@ -6,7 +6,7 @@
 // screen takes its labels from the app's own locale files and its colours
 // from the design tokens, so it cannot drift from the real app unnoticed.
 // `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
-import { readFileSync, readdirSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 
 const PAGES = ['site/template.html', 'site/privacy.html', 'site/terms.html'];
@@ -121,6 +121,25 @@ describe.each(['hero.html', 'features.html'])('%s demo stays faithful to the rea
       if (owner.closest('[data-i18n], [data-app-i18n]')) continue; // replaced at build time
       for (const token of text.split(/\s+/))
         expect(token, `literal text "${text}" in the demo`).toMatch(allowed);
+    }
+  });
+});
+
+describe('landing images', () => {
+  // Real captures (scripts/build/capture-landing-screenshots.mjs). A file name
+  // with `{lang}` is taken once per language; the build fills in the page's.
+  const imageUrls = [...allSources.matchAll(/\s(?:src|srcset)="([^"]+)"/g)]
+    .flatMap((m) => m[1].split(','))
+    .map((candidate) => candidate.trim().split(/\s+/)[0])
+    .filter((url) => url.startsWith('assets/refrain-sheet-') && url.endsWith('.webp'));
+
+  it('every screenshot a page shows exists, in both languages where it is taken per language', () => {
+    expect(imageUrls.some((url) => url.includes('{lang}'))).toBe(true);
+    for (const url of imageUrls) {
+      for (const lang of url.includes('{lang}') ? ['ja', 'en'] : ['']) {
+        const file = `site/${url.replace('{lang}', lang)}`;
+        expect(existsSync(file), file).toBe(true);
+      }
     }
   });
 });

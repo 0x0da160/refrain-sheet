@@ -69,13 +69,14 @@ export const I18N = {
     'feat.lead':
       '大きな表計算ソフトの代わりではありません。手元のデータを、安全に、手早く扱うための表計算ソフトです。',
     'feat.f1h': '数式と55の関数',
-    'feat.f1p': 'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。',
+    'feat.f1p':
+      'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
     'feat.f2h': '並べ替えとフィルタ',
     'feat.f2p':
       '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。CSVのままでも使え、保存すると元と同じバイト列になります。',
     'feat.f3h': '入力規則と条件付き書式',
     'feat.f3p':
-      '入力できる値を決めたり、条件に合うセルに色をつけたりできます。数値の表示形式や、太字・色・罫線も設定できます。',
+      '入力できる値を決めたり、条件に合うセルに色をつけたりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。',
     'feat.f4h': 'SQLで集計',
     'feat.f4p':
       '表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。',
@@ -85,9 +86,9 @@ export const I18N = {
     'feat.f6p': 'セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。',
     'feat.f7h': 'XLSX・JSONの読み書き',
     'feat.f7p': 'CSV・JSON・XLSXを読み込み、書き出せます（書き出しは値のみ）。',
-    'feat.f8h': 'メモや設定のシート',
+    'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
-      'Markdown・JSON・YAML・テキストを、ファイルのまま開いて保存できます。RSFファイルの中に、シートとしてまとめることもできます。',
+      'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。RSFファイルの中に、シートとしてまとめることもできます。',
     'feat.f9h': 'ピボットテーブル',
     'feat.f9p':
       '行と列の項目、集計の方法（件数・合計・平均・最小・最大）を選んで、表を集計できます。CSVのままでも使え、元の表は変わりません。',
@@ -96,10 +97,22 @@ export const I18N = {
       'RSFスプレッドシートに、棒・折れ線・円のグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
     'feat.f11h': '印刷・PDF',
     'feat.f11p':
-      '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
+      '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
     'feat.f12h': 'ブラウザで動くAIアシスタント',
     'feat.f12p':
       'Webアプリでは、開いているシートについて質問したり、セルの変更を提案してもらったりできます。変更は一覧で確かめてから適用し、元に戻せます。',
+    'feat.f13h': 'JSON・YAMLの設定ファイル',
+    'feat.f13p':
+      'JSONやYAMLも、ファイルのまま開いて保存できます。書式を整えたり文法を確かめたりでき、プレビューでは構造を木の形で見られます。',
+    'feat.f14h': '操作を名前で探せる',
+    'feat.f14p':
+      '「操作を検索」に名前や別の言い方（「ソート」など）を入れると、メニューのどの操作も見つかります。よく使う作業は、キーボードだけでもできます。',
+    'feat.f15h': '「はじめに」と見本',
+    'feat.f15p':
+      '「ヘルプ > はじめに」で、最初に知っておきたいことを6つの手順で確かめられます。家計簿とMarkdownのメモの見本で、気軽に試せます。',
+    'feat.f16h': 'ファイルに合ったツールバー',
+    'feat.f16p':
+      '表計算・CSV・Markdown・JSONとYAML・テキストのそれぞれで、そこで使える操作から並びます。並びは種類ごとに変えられます。',
     'csv.h2': '変わるのは、直したセルだけ。\nほかは1バイトも変えません。',
     'csv.p':
       '文字化けしない、先頭ゼロが消えない。会計や給与、受発注のシステムに取り込み直すCSVも、開いたときのまま保存します。何も変えずに保存すれば、元のファイルとバイト単位で同じです。',
@@ -152,6 +165,26 @@ export const I18N = {
     'use.c5t': '原因の調査',
     'use.c5h': 'どこが壊れているのか分からないCSVがある',
     'use.c5p': '閉じていない引用符やフィールド数の違いを、自動で直さずに、行と列の位置つきで確かめられます。',
+    'mobile.h2': 'スマートフォンやタブレットでも。\n操作は、指の届くところに。',
+    'mobile.lead':
+      'ブラウザで開けば、スマートフォンやタブレットでも同じように使えます。画面の大きさと向きに合わせて、操作の置き場所が変わります。',
+    'mobile.p1h': '画面の下に、よく使う操作',
+    'mobile.p1p':
+      'スマートフォンでは、元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。「すべての操作」では、メニューのどの操作も選べ、名前で探すこともできます。',
+    'mobile.p2h': '入力中の文字は、キーボードのすぐ上に',
+    'mobile.p2p':
+      'スマートフォンでセルに入力するときは、セルの位置と入力中の文字が、キーボードのすぐ上に出ます。その横に「キャンセル」と「確定」があります。',
+    'mobile.p3h': '指で選んで、長押しでメニュー',
+    'mobile.p3p':
+      '選んだ範囲の角にある丸いつまみをドラッグすると、範囲を広げたり狭めたりできます。長押しすると、右クリックと同じメニューが開きます。',
+    'mobile.p4h': 'タブレットでは、表の幅はそのまま',
+    'mobile.p4p':
+      '縦向きのタブレットでは、並べ替えやフィルターなどのパネルが表の下に開きます。横向きにすると、表の横に移ります。',
+    'mobile.alt1':
+      'スマートフォンでCSVを開き、1つのセルを直したところ。直したセルだけが色づき、画面の下に「元に戻す」「入力」「書式」「挿入」「すべての操作」が並んでいる',
+    'mobile.alt2':
+      'スマートフォンの「すべての操作」。上に「操作を検索」の欄があり、その下にメニューの操作が並んでいる',
+    'mobile.cap': 'スマートフォンの画面。左はCSVの1つのセルを直したところ、右は「すべての操作」です。',
     'sec.h2': '社外秘のデータも、パソコンの外に出さずに。',
     'sec.lead':
       '送信しない、実行しない、隠さない。社内のルールに照らして判断するための材料を、ひとつずつ確かめられます。',
@@ -250,7 +283,7 @@ export const I18N = {
       'あります。画面の言語は日本語と英語を切り替えられ、テーマはシステムの設定に合わせるほか、ライトやダークを選べます。表示の設定を変えても、ファイルの中身は変わりません。',
     'faq.q14': 'スマートフォンやタブレットでも使えますか？',
     'faq.a14':
-      'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。画面の幅が狭いときや、タッチで操作する端末では、文字やボタンを大きめにしたレイアウトで表示します。',
+      'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。スマートフォンでは、よく使う操作が画面の下に並び、セルに入力するときは、入力中の文字がキーボードのすぐ上に出ます。タッチで操作する端末では、ボタンを指で押しやすい大きさで表示し、長押しで右クリックと同じメニューが開きます。',
     'faq.q15': 'AIアシスタントを使うと、シートが送信されますか？',
     'faq.a15':
       'いいえ。WebアプリのAIアシスタントは、ブラウザの中でモデルを動かすため、シートの内容は送信されません。モデルは、ダウンロードを押したときだけHugging Faceから取得します（既定のモデルは約190MB）。取得したモデルはブラウザに残り、削除するまで再びダウンロードする必要はありません。オフライン版には含まれません。',
@@ -263,7 +296,7 @@ export const I18N = {
     'start.s2h': 'CSVをドラッグ＆ドロップ',
     'start.s2p': '文字コードを確かめて開きます。ファイルはパソコンの外に送られません。',
     'start.s3h': '直して、保存',
-    'start.s3p': '変わるのは、直したところだけです。',
+    'start.s3p': '表の上の帯の「編集を始める」を押してから直します。変わるのは、直したところだけです。',
     'start.cta1': 'ブラウザで開いてみる',
     'start.cta2': 'オフライン版をダウンロード',
     'start.cta3': 'GitHubでソースコードを見る',
@@ -424,13 +457,14 @@ export const I18N = {
     'feat.lead':
       "It isn't meant to replace a full office suite. It's for working with the data in front of you, safely and quickly.",
     'feat.f1h': 'Formulas and 55 functions',
-    'feat.f1p': '55 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets.',
+    'feat.f1p':
+      '55 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
     'feat.f2h': 'Sort and filter',
     'feat.f2p':
       'Narrow down to the rows you need and sort by up to eight columns at once. Works on a CSV as it is, and saving writes the same bytes as before.',
     'feat.f3h': 'Data validation and conditional formatting',
     'feat.f3p':
-      'Limit what can be entered and color the cells that match a rule. Number formats, bold, colors and borders are there too.',
+      'Limit what can be entered and color the cells that match a rule. See every rule on the sheet in one list, and choose a number format with a preview.',
     'feat.f4h': 'Totals with SQL',
     'feat.f4p':
       'Query your tables with SQL and see the results in a read-only view. You can also build a query by choosing columns, conditions and groups, without typing SQL.',
@@ -440,9 +474,9 @@ export const I18N = {
     'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
     'feat.f7h': 'XLSX and JSON in and out',
     'feat.f7p': 'Import and export CSV, JSON and XLSX (exports contain values only).',
-    'feat.f8h': 'Notes and settings sheets',
+    'feat.f8h': 'Markdown notes',
     'feat.f8p':
-      'Open and save Markdown, JSON, YAML and plain-text files as they are, or keep them as sheets in one RSF file.',
+      'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks and tick checklist items with a click, or keep them as sheets in one RSF file.',
     'feat.f9h': 'Pivot tables',
     'feat.f9p':
       'Pick row and column fields and a summary: count, sum, average, minimum or maximum. Works on a CSV too, and the original table is not changed.',
@@ -451,10 +485,22 @@ export const I18N = {
       'In an RSF spreadsheet, make bar, line or pie charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
-      'Set a print area, then choose the paper size, orientation and scale. To make a PDF, choose Save as PDF in the print dialog.',
+      'Set a print area, choose the paper size, orientation and scale, and see how many pages it takes in the preview. To make a PDF, choose Save as PDF in the print dialog.',
     'feat.f12h': 'An AI assistant in your browser',
     'feat.f12p':
       'In the web app, ask about the open sheet or have changes to cells proposed. Review the list, apply it, and undo it if you need to.',
+    'feat.f13h': 'JSON and YAML files',
+    'feat.f13p':
+      'Open and save JSON and YAML files as they are. Format them, check their syntax, and see their structure as a tree in the preview.',
+    'feat.f14h': 'Find any command by name',
+    'feat.f14p':
+      'Type a name, or another word for it such as "dark mode", into Search Actions to find any menu command. Common tasks can be done with the keyboard alone.',
+    'feat.f15h': 'Getting Started and samples',
+    'feat.f15p':
+      'Help > Getting Started walks through the first things to know in six short steps, and a sample budget and sample notes are there to try things on.',
+    'feat.f16h': 'A toolbar for each kind of file',
+    'feat.f16p':
+      'Spreadsheets, CSV files, Markdown, JSON and YAML, and plain text each get a toolbar that starts with what works there. Rearrange each one to suit you.',
     'csv.h2': 'Only the cells you edit change.\nEvery other byte stays the same.',
     'csv.p':
       'No garbled text, no lost leading zeros. CSV files headed back into accounting, payroll or ordering systems are saved just as they were opened. Save without editing and you get a byte-for-byte identical file.',
@@ -508,6 +554,26 @@ export const I18N = {
     'use.c5h': 'A CSV is broken and you can’t tell where',
     'use.c5p':
       'See unclosed quotes and mismatched field counts with their row and column, without any automatic repair.',
+    'mobile.h2': 'On a phone or tablet, too.\nEvery command, within reach.',
+    'mobile.lead':
+      'Open it in the browser on a phone or tablet and it works the same way. Where the controls sit follows the size and orientation of the screen.',
+    'mobile.p1h': 'Everyday commands at the bottom',
+    'mobile.p1p':
+      'On a phone, Undo, Type, Format, Insert and All Actions sit at the bottom of the screen. All Actions lists every menu command, and finds one by name too.',
+    'mobile.p2h': 'What you type, above the keyboard',
+    'mobile.p2p':
+      'While you type into a cell on a phone, its reference and your text show right above the on-screen keyboard, with Cancel and Apply beside them.',
+    'mobile.p3h': 'Drag to select, hold for the menu',
+    'mobile.p3p':
+      'Drag the round grip at the corner of the selection to make it bigger or smaller. Press and hold to open the menu that a right-click opens.',
+    'mobile.p4h': 'On a tablet, the table keeps its width',
+    'mobile.p4p':
+      'On a tablet held upright, panels such as Sort and Filter open below the table, and move beside it when you turn the tablet sideways.',
+    'mobile.alt1':
+      'Refrain Sheet on a phone with a CSV file open and one cell edited: only that cell is highlighted, and Undo, Type, Format, Insert and All Actions sit at the bottom of the screen',
+    'mobile.alt2':
+      'All Actions on a phone: a Search Actions field at the top, with the menu commands below it',
+    'mobile.cap': 'On a phone: a CSV file with one cell edited (left), and All Actions (right).',
     'sec.h2': 'Keep confidential data on your own computer.',
     'sec.lead':
       "Nothing uploaded, nothing executed, nothing hidden. Everything you need to check it against your company's policies.",
@@ -606,7 +672,7 @@ export const I18N = {
       'Yes. The interface switches between Japanese and English, and the theme can follow your system setting or be set to light or dark. Display settings never change the contents of your files.',
     'faq.q14': 'Can I use it on a phone or tablet?',
     'faq.a14':
-      'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On narrow screens and touch devices, text and controls are shown at larger, touch-friendly sizes.',
+      'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On a phone, the everyday commands sit at the bottom of the screen, and what you type into a cell shows right above the keyboard. On a touch screen, buttons are sized for a finger, and pressing and holding opens the menu a right-click opens.',
     'faq.q15': 'Does the AI assistant send my sheet anywhere?',
     'faq.a15':
       'No. The AI assistant in the web app runs its model inside your browser, so the sheet is never sent. The model is downloaded from Hugging Face only when you press the download button (the default model is about 190 MB). Once downloaded, it stays in your browser until you delete it. The offline version does not include the assistant.',
@@ -619,7 +685,8 @@ export const I18N = {
     'start.s2h': 'Drag and drop a CSV file',
     'start.s2p': 'The encoding is checked as it opens. Your file never leaves your computer.',
     'start.s3h': 'Edit and save',
-    'start.s3p': 'Only what you changed is changed.',
+    'start.s3p':
+      'Press Start Editing on the bar above the table, then make your changes. Only what you changed is changed.',
     'start.cta1': 'Open in your browser',
     'start.cta2': 'Download the offline version',
     'start.cta3': 'View the source on GitHub',

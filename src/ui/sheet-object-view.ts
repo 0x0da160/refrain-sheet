@@ -14,6 +14,7 @@ import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/s
 import { buildChartSvg, type ChartWords } from './chart-view';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
+import { svgNode } from './svg';
 
 /** The words a chart shows that come from the application. */
 const CHART_WORDS: ChartWords = {
@@ -23,22 +24,12 @@ const CHART_WORDS: ChartWords = {
   },
 };
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 /** A box in grid-canvas pixels (already zoomed). */
 export interface ObjectBox {
   x: number;
   y: number;
   w: number;
   h: number;
-}
-
-function svgNode(tag: string, attrs: Record<string, string | number>): SVGElement {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    node.setAttribute(name, String(value));
-  }
-  return node;
 }
 
 /** A line or arrow's start and end points inside its box (see `SheetObject.flipH`). */

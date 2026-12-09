@@ -5,7 +5,7 @@
  */
 import { isCsv, isWorkbook, workbookOf } from '../../../core/editor-document';
 import type { RsfDocument } from '../../../core/workbook/rsf-document';
-import { getLocale, t } from '../../i18n';
+import { formatDateTime, t } from '../../i18n';
 import type { Tab } from '../../state';
 import { clearPivotLinks } from '../../state/pivot-links';
 import { isGridSurface } from '../shared';
@@ -109,7 +109,7 @@ async function restoreVersion(ctx: CommandContext, tab: Tab, doc: RsfDocument, i
   if (!snapshot) {
     return;
   }
-  const when = new Date(snapshot.timestamp).toLocaleString(getLocale() === 'ja' ? 'ja-JP' : 'en-US');
+  const when = formatDateTime(snapshot.timestamp);
   const ok = await ctx.ui.confirm(
     t('dialog.restoreVersion.title'),
     t('dialog.restoreVersion.message', { when }),

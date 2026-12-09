@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { t } from '../app/i18n';
-import type { FormulaField } from './formula-autocomplete';
+import { handleListboxKey, type FormulaField } from './formula-autocomplete';
 import { el } from './dom';
 import { positionPopup } from './popup';
 
@@ -69,32 +69,14 @@ export class ValidationPicker {
    * Enter or Tab accept, Escape dismisses without cancelling the edit.
    */
   onKeyDown(event: KeyboardEvent): boolean {
-    if (!this.isOpen) {
-      return false;
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.move(1);
-      return true;
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.move(-1);
-      return true;
-    }
-    if (event.key === 'Tab' || (event.key === 'Enter' && !event.altKey && !event.shiftKey)) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.accept(this.active);
-      return true;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      this.hide();
-      return true;
-    }
-    return false;
+    return (
+      this.isOpen &&
+      handleListboxKey(event, {
+        move: (delta) => this.move(delta),
+        accept: () => this.accept(this.active),
+        dismiss: () => this.hide(),
+      })
+    );
   }
 
   hide(): void {

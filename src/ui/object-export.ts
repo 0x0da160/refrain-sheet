@@ -16,8 +16,8 @@ import type { RsfDocument } from '../core/workbook/rsf-document';
 import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet-objects';
 import { wrapVisualLines, type WrapMeasure } from '../core/text-wrap';
 import { chartSvg, imageDataUrl, shapeSvg } from './sheet-object-view';
+import { svgNode } from './svg';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
 /** Shape text: the grid's default size (px) and the padding inside the shape. */
@@ -41,14 +41,6 @@ export interface PlacedObject {
 export interface TextSetting {
   family: string;
   measure: (text: string, font: string) => number;
-}
-
-function svgNode(tag: string, attrs: Record<string, string | number> = {}): SVGElement {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    node.setAttribute(name, String(value));
-  }
-  return node;
 }
 
 /** The box a placed object covers, rotation and line ends included. */

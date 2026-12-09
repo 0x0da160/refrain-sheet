@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
+import { shimDialogElement } from '../dialog-shim';
 
 function dialogEl(): HTMLDialogElement {
   return document.querySelector<HTMLDialogElement>('dialog')!;
@@ -40,20 +41,9 @@ function enter(input: HTMLInputElement): void {
 describe('New password prompt for an encrypted .rsf file', () => {
   const locale = getLocale();
 
-  // jsdom does not implement <dialog>.showModal(); make the element "open" so
-  // its content is queryable (as in rsf-password-dialog.test.ts).
   beforeEach(() => {
     setLocale('en');
-    const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
 
   afterEach(() => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { CircleHelp, Database } from 'lucide';
 import type { SqlQueryDialogInput, SqlRunOutcome } from '../../app/commands';
-import { getLocale, t } from '../../app/i18n';
+import { formatDateTime, t } from '../../app/i18n';
 import {
   addSqlHistoryEntry,
   clearSqlHistory,
@@ -26,11 +26,6 @@ import { dialogButton } from './shared';
 import { sqlQueryBuilder } from './sql-builder';
 import { formField, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
-
-/** Formats a stored timestamp for display, in the app's current UI language. */
-function formatWhen(ms: number): string {
-  return new Date(ms).toLocaleString(getLocale() === 'ja' ? 'ja-JP' : 'en-US');
-}
 
 /** Replace the run of identifier characters immediately before the caret with `text`, then refocus. */
 function insertSuggestion(textarea: HTMLTextAreaElement, text: string): void {
@@ -386,7 +381,7 @@ function renderHistoryList(
   entries.forEach((entry, index) => {
     list.append(
       queryListItem(
-        `${entry.sourceName} — ${formatWhen(entry.ranAt)}`,
+        `${entry.sourceName} — ${formatDateTime(entry.ranAt)}`,
         entry.query,
         labels,
         () => loadEntry(entry.query, entry.sourceId),

@@ -49,6 +49,7 @@ import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
 import { formatCellNumber } from '../../core/workbook/cell-number-format';
 import { ruleListSection } from './conditional-format-rules';
+import { svgNode } from '../svg';
 
 const DEFAULT_COLOR = '#000000';
 
@@ -164,20 +165,16 @@ const PRESET_ICON_DRAWN: Record<BorderPreset, Array<keyof typeof PRESET_ICON_LIN
  * dotted, with the lines the preset draws solid on top.
  */
 function borderPresetIcon(preset: BorderPreset): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '16');
-  svg.setAttribute('height', '16');
-  svg.setAttribute('aria-hidden', 'true');
+  const svg = svgNode('svg', {
+    viewBox: '0 0 16 16',
+    width: 16,
+    height: 16,
+    'aria-hidden': 'true',
+  }) as SVGSVGElement;
   svg.classList.add('format-borders-preset-icon');
   const drawn = new Set(PRESET_ICON_DRAWN[preset]);
   for (const [name, [x1, y1, x2, y2]] of Object.entries(PRESET_ICON_LINES)) {
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', String(x1));
-    line.setAttribute('y1', String(y1));
-    line.setAttribute('x2', String(x2));
-    line.setAttribute('y2', String(y2));
+    const line = svgNode('line', { x1, y1, x2, y2 });
     line.classList.add(drawn.has(name as keyof typeof PRESET_ICON_LINES) ? 'drawn' : 'faint');
     svg.append(line);
   }

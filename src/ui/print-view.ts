@@ -37,19 +37,14 @@ import {
   type PrintArea,
   type PrintSettings,
 } from '../core/print-layout';
-import {
-  BORDER_WIDTH_PX,
-  borderSideValue,
-  type BorderSideValue,
-  type CellStyle,
-  type HorizontalAlign,
-} from '../core/workbook/cell-style';
+import { borderSideValue, type CellStyle, type HorizontalAlign } from '../core/workbook/cell-style';
 import { autoAlign, autoAlignText } from '../core/auto-align';
 import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
 import type { SheetObject } from '../core/workbook/sheet-objects';
 import { runsForText } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH } from './grid/geometry';
+import { cssBorder } from './grid/cell-paint';
 import { openPrintPanel } from './dialogs/print-dialog';
 import { PREVIEW_MAX_CELLS, renderPrintPreview } from './print-preview';
 import { renderMarkdownDocument } from './markdown-render';
@@ -466,10 +461,6 @@ function placeObjects(part: GridPart, row: number, col: number, td: HTMLElement)
     node.style.zIndex = String(z);
     td.append(node);
   }
-}
-
-function cssBorder(border: BorderSideValue | null): string {
-  return border ? `${BORDER_WIDTH_PX[border.width]}px ${border.lineStyle} ${border.color}` : '';
 }
 
 /** Adopt an `@page` rule for this print; returns how to take it back. */

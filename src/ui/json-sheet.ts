@@ -1,334 +1,46 @@
 // SPDX-License-Identifier: MIT
-import { isWorkbook } from '../core/editor-document';
-import type { AppState, Tab } from '../app/state';
+import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
-import type { SourceSheetPort } from '../app/commands/source-port';
-import { t } from '../app/i18n';
-import {
-  applySidePanelPosition,
-  buildSidePanelChrome,
-  releaseSidePanel,
-  currentSidePanelPlacement,
-} from './dialogs/side-panel';
-import { Eye } from 'lucide';
-import { isPhonePortrait } from '../app/phone-layout';
-import { el } from './dom';
 import { jsonTree } from '../core/data-tree';
-import { SourceEditor } from './source-editor';
-import { SourceProblemBar } from './source-problem-bar';
-import { validateJson } from '../core/source-validation';
 import { reindentJson } from '../core/json-format';
-import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
-import { DataTreeView } from './data-tree-view';
+import { validateJson } from '../core/source-validation';
+import { DataSheetView, type DataSheetFormat } from './data-sheet-view';
 
-/** How long to wait after the last keystroke before committing an undoable edit. */
-const COMMIT_DEBOUNCE_MS = 600;
-
-/**
- * The docked source surface for a JSON worksheet (see `Worksheet.kind`),
- * hosted in the spreadsheet area in place of the grid while such a worksheet
- * is active. Mirrors `MarkdownSheetView` (#481/#502) — a docked, dockable
- * preview panel plus a debounced, undoable source textarea whose text lives
- * in cell (0, 0) — but the preview is the JSON's structure as a tree
- * rather than a rendered document. Its tools are commands (`SourceSheetPort`, Format >
- * JSON and YAML and the data toolbar, design system D-52): Format Document
- * pretty-prints valid JSON in place (never on save by itself — see issue
- * #529) and leaves invalid JSON untouched, reporting the parse error via
- * `Commands.notify` instead. A per-file "format on leaving the editor"
- * setting (`RsfDocument.autoFormatSource`, default off) applies the same
- * pretty-print automatically each time an edit commits — still never
- * mid-keystroke, and still never guessing at invalid input, matching
- * `tryFormatJson`'s rule for both.
- *
- * The preview shows the text's structure as a tree (`DataTreeView`, read
- * by `core/data-tree.ts`), not a second copy of the text. Its re-render is
- * debounced and rAF-coalesced (a `CoalescedRenderer`, see
- * `editor-preview-perf.ts`) rather than run synchronously on every `input`
- * event, and above a size threshold (`isLargePreviewSource`) it says the
- * text is too large instead of reading it into a tree.
- *
- * The caller must append `panelElement` into the app shell alongside
- * `element` (see `main.ts`), not inside it.
- */
-export class JsonSheetView implements SourceSheetPort {
-  readonly element: HTMLElement;
-  readonly panelElement: HTMLElement;
-  /** The editing surface (see `SourceEditor`); `textarea` is its element. */
-  readonly editor: SourceEditor;
-  /** The syntax-check line under the editor (see `SourceProblemBar`). */
-  readonly problemBar: SourceProblemBar;
-  private readonly textarea: HTMLTextAreaElement;
-  private readonly preview: HTMLElement;
-  /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
-  private readonly tree = new DataTreeView();
-  /** Said instead of the tree when the text is too large to read into one. */
-  private readonly tooLarge: HTMLElement;
-  /** Called when the preview opens or closes from the view itself (its header ×), so the toolbar can follow. */
-  onToolsChange: (() => void) | null = null;
-  /** Coalesces the preview re-render triggered by every `input` event (see `editor-preview-perf.ts`). */
-  private readonly previewRenderer = new CoalescedRenderer(() => this.renderPreview());
-
-  /** The (tab, sheetId) the textarea currently reflects, so a pending debounced edit commits to the right place. */
-  private bound: { tab: Tab; sheetId: string } | null = null;
-  private commitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Typed since the last load or auto-format: the next non-typing commit formats (when on). */
-  private formatPending = false;
-  /** Whether the preview panel should be open while this view is active; opened and closed by Preview (Format > JSON and YAML, or the toolbar), and closed by its header × too, not persisted across reloads. A phone starts with it closed, so the source has the screen. */
-  private previewVisible = !isPhonePortrait();
-
-  constructor(
-    private readonly state: AppState,
-    private readonly commands: Commands,
-  ) {
-    this.editor = new SourceEditor({
-      id: 'json-sheet-source',
-      className: 'json-sheet-source',
-      label: t('dialog.jsonEditor.source'),
-      indentUnit: '  ',
-    });
-    this.textarea = this.editor.textarea;
-    this.problemBar = new SourceProblemBar(this.textarea, validateJson, 'sourceCheck.validJson');
-    const sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.marks,
-      this.textarea,
-    ]);
-
-    const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
-
-    this.element = el('div', { className: 'json-sheet-view' }, [panes, this.problemBar.element]);
-    this.element.hidden = true;
-
-    // The preview's own dockable panel — same `buildSidePanelChrome` machinery
-    // the Markdown worksheet's preview and the Filter/Sort/Comments panels
-    // use — rather than a transient `openSidePanel` call, since it stays
-    // open and live-updates while the user keeps typing above.
-    this.tooLarge = el('p', { className: 'dialog-note', text: t('dialog.jsonEditor.previewTooLarge') });
-    this.preview = el('div', { className: 'markdown-editor-preview' }, [this.tooLarge, this.tree.element]);
-    this.panelElement = el('div', {
-      className: 'side-panel json-preview-panel',
-      attrs: { role: 'complementary', 'aria-label': t('dialog.jsonEditor.preview') },
-    });
-    const previewChrome = buildSidePanelChrome(this.panelElement, {
-      icon: Eye,
-      title: t('dialog.jsonEditor.preview'),
-      closeLabel: t('dialog.jsonEditor.hidePreview'),
-      onClose: () => {
-        this.setPreviewShown(false);
-        this.onToolsChange?.();
-      },
-    });
-    const body = el('div', { className: 'dialog-body' }, [this.preview]);
-    this.panelElement.append(previewChrome.heading, body, previewChrome.resizeHandle);
-    this.panelElement.hidden = true;
-
-    this.textarea.addEventListener('input', () => {
-      this.previewRenderer.schedule();
-      this.formatPending = true;
-      this.scheduleCommit();
-    });
-    this.textarea.addEventListener('blur', () => this.flushCommit());
-    // See `MarkdownSheetView`'s identical listener: flushes before the
-    // global shortcut handler (main.ts) runs a command off the same keydown,
-    // so a shortcut mid-debounce never misses the last burst of keystrokes.
-    this.textarea.addEventListener('keydown', (event) => {
-      if (event.ctrlKey || event.metaKey) {
-        this.flushCommit();
-      }
-    });
-  }
-
-  /** Whether the preview panel is open beside the text (Format > JSON and YAML > Preview). */
-  previewShown(): boolean {
-    return this.previewVisible;
-  }
-
-  /** Open or close the preview panel: the toolbar's Preview, or the panel's header ×. */
-  setPreviewShown(shown: boolean): void {
-    this.previewVisible = shown;
-    this.updatePanelVisibility();
-  }
-
-  /** Reconciles the panel's actual open/closed state with `previewVisible && active`. */
-  private updatePanelVisibility(): void {
-    const shouldShow = this.previewVisible && this.active;
-    if (shouldShow === !this.panelElement.hidden) {
-      return;
+const JSON_FORMAT: DataSheetFormat = {
+  kind: 'json',
+  name: 'json',
+  keys: {
+    source: 'dialog.jsonEditor.source',
+    preview: 'dialog.jsonEditor.preview',
+    hidePreview: 'dialog.jsonEditor.hidePreview',
+    previewTooLarge: 'dialog.jsonEditor.previewTooLarge',
+    invalid: 'dialog.jsonEditor.invalidJson',
+  },
+  validate: validateJson,
+  validKey: 'sourceCheck.validJson',
+  // A blank sheet shows an empty tree, not a syntax error.
+  tree: (text) => {
+    if (text.trim() === '') {
+      return [];
     }
-    if (shouldShow) {
-      this.panelElement.hidden = false;
-      const { position, size } = currentSidePanelPlacement();
-      applySidePanelPosition(this.panelElement, position, size);
-    } else {
-      this.panelElement.hidden = true;
-      releaseSidePanel(this.panelElement);
-    }
-  }
-
-  /** True when the active worksheet is a JSON sheet — the caller hides the grid exactly when this is true. */
-  get active(): boolean {
-    const tab = this.state.activeTab;
-    return tab !== null && isWorkbook(tab.doc) && tab.doc.activeSheet.kind === 'json';
-  }
-
-  /** Show/hide and (re)populate from the active tab/worksheet. Call on every `tabs`/`active`/`sheets`/`doc` event. */
-  refresh(): void {
-    const tab = this.state.activeTab;
-    if (tab === null || !isWorkbook(tab.doc) || tab.doc.activeSheet.kind !== 'json') {
-      this.flushCommit();
-      this.bound = null;
-      this.element.hidden = true;
-      this.updatePanelVisibility();
-      return;
-    }
-    const doc = tab.doc;
-    const sheet = doc.activeSheet;
-    const isSameBinding = this.bound !== null && this.bound.tab === tab && this.bound.sheetId === sheet.id;
-    if (!isSameBinding) {
-      // Switching in from a different worksheet/tab: flush whatever the
-      // previous binding owed it before loading this one's text.
-      this.flushCommit();
-      this.bound = { tab, sheetId: sheet.id };
-      this.tree.reset();
-      this.editor.setValue(sheet.jsonText);
-      this.formatPending = false;
-      this.renderPreview();
-    } else if (this.commitTimer === null && sheet.jsonText !== this.textarea.value) {
-      // Changed from elsewhere (Undo, Redo, Replace All) with no edit of ours
-      // pending: show it, or a later commit would write the old text back.
-      this.editor.setValue(sheet.jsonText);
-      this.renderPreview();
-    }
-    // A locked worksheet is read-only here too, not only a protected file:
-    // typing would otherwise be refused only when the edit is committed.
-    const readOnly = tab.readOnly || sheet.locked;
-    this.textarea.readOnly = readOnly;
-    this.element.hidden = false;
-    this.updatePanelVisibility();
-  }
-
-  /**
-   * Commit any pending debounced edit right now (blur, worksheet switch, tab
-   * close, before save). When auto-format-on-commit is on for this file, the
-   * source is reformatted in place first — best-effort: invalid JSON is left
-   * exactly as typed and its parse error reported (see `tryFormatJson`), but
-   * the edit itself is never blocked on that, so the raw text still commits.
-   */
-  flushCommit(typing = false): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-      this.commitTimer = null;
-    }
-    // Any preview render still coalescing from the last few keystrokes is
-    // moot the instant we commit — cancel it rather than let it redundantly
-    // repaint moments later.
-    this.previewRenderer.cancel();
-    if (!this.bound) {
-      return;
-    }
-    const { tab, sheetId } = this.bound;
-    if (!isWorkbook(tab.doc) || tab.doc.activeSheet.id !== sheetId) {
-      return;
-    }
-    // Auto-format waits until the user leaves the editor (blur, worksheet
-    // switch, save): a pause in typing only commits the text as typed, so
-    // the text never changes under the caret mid-edit.
-    if (tab.doc.autoFormatSource && !typing && this.formatPending && !this.textarea.readOnly) {
-      this.formatPending = false;
-      this.tryFormatJson();
-    }
-    const sheet = tab.doc.activeSheet;
-    if (sheet.jsonText === this.textarea.value) {
-      return;
-    }
-    void this.commands.commitCellEdit(tab, 0, 0, this.textarea.value);
-  }
-
-  private scheduleCommit(): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-    }
-    this.commitTimer = setTimeout(() => {
-      this.commitTimer = null;
-      this.flushCommit(true);
-    }, COMMIT_DEBOUNCE_MS);
-  }
-
-  /**
-   * Paint the preview immediately. Above `LARGE_PREVIEW_SOURCE_LENGTH`, it
-   * says the text is too large instead of reading it into a tree, so the
-   * reason is stated rather than left mysterious (#557). This always runs
-   * synchronously; per-keystroke calls go through
-   * `previewRenderer.schedule()` instead (see the constructor's `input`
-   * listener), which coalesces bursts down to this one.
-   */
-  private renderPreview(): void {
-    // Keeps the syntax check in step with loads and Format, which replace
-    // the text without an `input` event (typing is checked by the bar itself).
-    this.problemBar.check();
-    const text = this.textarea.value;
-    const large = isLargePreviewSource(text);
-    this.tooLarge.hidden = !large;
-    this.tree.element.hidden = large;
-    if (large) {
-      return;
-    }
-    const blank = text.trim() === '';
-    const root = blank ? null : jsonTree(text);
-    this.tree.update(blank ? [] : root === null ? null : [{ label: null, node: root }]);
-  }
-
-  /**
-   * Try to pretty-print the textarea's current JSON in place, updating the
-   * preview when the text actually changes. Returns whether the text parsed
-   * as valid JSON (regardless of whether reformatting changed anything) —
-   * invalid JSON is left completely untouched and its parse error reported
-   * via `Commands.notify` rather than guessed at. Shared by the explicit
-   * Format button and auto-format-on-commit (see `flushCommit`), so both
-   * apply the identical "never guess at invalid input" rule (issue #529).
-   */
-  private tryFormatJson(): boolean {
+    const root = jsonTree(text);
+    return root === null ? null : [{ label: null, node: root }];
+  },
+  format: (text) => {
     try {
-      JSON.parse(this.textarea.value);
+      JSON.parse(text);
     } catch (error) {
-      this.commands.notify(
-        t('dialog.jsonEditor.invalidJson', { error: error instanceof Error ? error.message : String(error) }),
-        'error',
-      );
-      return false;
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
     // Re-indent the text itself rather than re-serialize the parsed value,
     // which would rewrite numbers (`1.0` → `1`) and lose big integers' digits.
-    const formatted = reindentJson(this.textarea.value);
-    if (formatted !== this.textarea.value) {
-      this.textarea.value = formatted;
-      this.renderPreview();
-    }
-    return true;
-  }
+    return { ok: true, text: reindentJson(text) };
+  },
+};
 
-  /**
-   * Format > JSON and YAML > Format Document (issue #529): never run on
-   * save by itself; only actually commits when the reformat changed
-   * something (formatting already-formatted JSON is a no-op, not a
-   * spurious dirty mark).
-   */
-  format(): void {
-    if (!this.bound || this.textarea.readOnly) {
-      return;
-    }
-    const before = this.textarea.value;
-    if (this.tryFormatJson() && this.textarea.value !== before) {
-      this.flushCommit();
-    }
-  }
-
-  /** Format > JSON and YAML > Check Syntax: check now, and put the caret on the first error. */
-  checkSyntax(): boolean {
-    this.problemBar.check();
-    if (this.problemBar.current === null) {
-      return true;
-    }
-    this.problemBar.revealProblem();
-    return false;
+/** The docked source surface for a JSON worksheet: a `DataSheetView` that reads its text as JSON. */
+export class JsonSheetView extends DataSheetView {
+  constructor(state: AppState, commands: Commands) {
+    super(state, commands, JSON_FORMAT);
   }
 }

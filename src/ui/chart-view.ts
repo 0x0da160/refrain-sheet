@@ -9,8 +9,8 @@
  * tooltip. Text is set with `textContent` only.
  */
 import { chartColor, type ChartData, type ChartSpec } from '../core/workbook/sheet-charts';
+import { svgNode } from './svg';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const SURFACE = '#ffffff';
 const INK = '#1f1f1f';
 const INK_SOFT = '#595959';
@@ -23,21 +23,8 @@ export interface ChartWords {
   noData: string;
 }
 
-type Attrs = Record<string, string | number>;
-
-function node(tag: string, attrs: Attrs = {}, text?: string): SVGElement {
-  const element = document.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    element.setAttribute(name, String(value));
-  }
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
-}
-
 function titled(element: SVGElement, tip: string): SVGElement {
-  element.append(node('title', {}, tip));
+  element.append(svgNode('title', {}, tip));
   return element;
 }
 
@@ -98,9 +85,9 @@ function frame(
   z: number,
   entries: Array<{ label: string; color: string }>,
 ): Frame {
-  const svg = node('svg', { class: 'sheet-chart', width: Math.max(w, 1), height: Math.max(h, 1) });
+  const svg = svgNode('svg', { class: 'sheet-chart', width: Math.max(w, 1), height: Math.max(h, 1) });
   svg.append(
-    node('rect', {
+    svgNode('rect', {
       x: 0.5,
       y: 0.5,
       width: Math.max(0, w - 1),
@@ -117,7 +104,7 @@ function frame(
   if (spec.title) {
     const size = 14 * z;
     svg.append(
-      node(
+      svgNode(
         'text',
         {
           x: w / 2,
@@ -154,10 +141,10 @@ function frame(
       for (const [ix, row, entry, label] of items) {
         const iy = bottom + (row - 1) * rowH + 4 * z;
         svg.append(
-          node('rect', { x: ix, y: iy, width: swatch, height: swatch, rx: 2 * z, fill: entry.color }),
+          svgNode('rect', { x: ix, y: iy, width: swatch, height: swatch, rx: 2 * z, fill: entry.color }),
         );
         svg.append(
-          node(
+          svgNode(
             'text',
             { x: ix + swatch + 4 * z, y: iy + swatch - 1 * z, 'font-size': size, fill: INK_SOFT },
             label,
@@ -171,7 +158,7 @@ function frame(
         const iy = top + i * (size + 6 * z);
         if (iy + size > h - pad) return;
         svg.append(
-          node('rect', {
+          svgNode('rect', {
             x: right + 8 * z,
             y: iy,
             width: swatch,
@@ -181,7 +168,7 @@ function frame(
           }),
         );
         svg.append(
-          node(
+          svgNode(
             'text',
             { x: right + 8 * z + swatch + 4 * z, y: iy + swatch - 1 * z, 'font-size': size, fill: INK_SOFT },
             fit(entry.label, legendW - swatch - 16 * z, size),
@@ -224,7 +211,7 @@ function axisTitles(
     const cy = f.y + (bottom - f.y) / 2;
     const attrs = { x: f.x + size, y: cy, transform: `rotate(-90 ${f.x + size} ${cy})` };
     svg.append(
-      node(
+      svgNode(
         'text',
         { ...attrs, 'text-anchor': 'middle', 'font-size': size, fill: INK_SOFT },
         fit(spec.yTitle, bottom - f.y, size),
@@ -234,7 +221,7 @@ function axisTitles(
   if (spec.xTitle) {
     bottom -= size + 6 * z;
     svg.append(
-      node(
+      svgNode(
         'text',
         {
           x: left + (f.x + f.w - left) / 2,
@@ -267,9 +254,9 @@ function axes(spec: ChartSpec, data: ChartData, f: Frame): Plot {
   for (const v of scale) {
     const y = yOf(v);
     const stroke = v === 0 ? BASELINE : GRID;
-    svg.append(node('line', { x1: left, x2: left + width, y1: y, y2: y, stroke, 'stroke-width': 1 }));
+    svg.append(svgNode('line', { x1: left, x2: left + width, y1: y, y2: y, stroke, 'stroke-width': 1 }));
     svg.append(
-      node(
+      svgNode(
         'text',
         { x: left - 6 * z, y: y + size * 0.35, 'text-anchor': 'end', 'font-size': size, fill: INK_SOFT },
         formatNumber(v),
@@ -283,7 +270,7 @@ function axes(spec: ChartSpec, data: ChartData, f: Frame): Plot {
     if (i % every === 0) {
       const at = { x: left + band * (i + 0.5), y: bottom + size + 4 * z };
       svg.append(
-        node(
+        svgNode(
           'text',
           { ...at, 'text-anchor': 'middle', 'font-size': size, fill: INK_SOFT },
           fit(name, band * every - 4 * z, size),
@@ -297,7 +284,7 @@ function axes(spec: ChartSpec, data: ChartData, f: Frame): Plot {
 function valueLabel(spec: ChartSpec, f: Frame, p: Plot, x: number, y: number, v: number): void {
   if (spec.dataLabels) {
     f.svg.append(
-      node('text', { x, y, 'text-anchor': 'middle', 'font-size': p.size, fill: INK }, formatNumber(v)),
+      svgNode('text', { x, y, 'text-anchor': 'middle', 'font-size': p.size, fill: INK }, formatNumber(v)),
     );
   }
 }
@@ -318,7 +305,7 @@ function bars(spec: ChartSpec, data: ChartData, f: Frame, p: Plot, words: ChartW
       if (v === null) return;
       const x = p.left + p.band * i + (p.band - groupW) / 2 + si * (barW + gap);
       const end = p.yOf(v);
-      const bar = node('path', { d: barPath(x, barW, p.zero, end, 4 * z), fill: chartColor(spec, si) });
+      const bar = svgNode('path', { d: barPath(x, barW, p.zero, end, 4 * z), fill: chartColor(spec, si) });
       f.svg.append(titled(bar, tip(data, si, i, v, words)));
       valueLabel(spec, f, p, x + barW / 2, v >= 0 ? end - 4 * z : end + p.size + 2 * z, v);
     });
@@ -337,7 +324,7 @@ function lines(spec: ChartSpec, data: ChartData, f: Frame, p: Plot, words: Chart
       d += `${d === '' || s.values[i - 1] === null ? 'M' : 'L'}${xOf(i)},${p.yOf(v)} `;
     });
     svg.append(
-      node('path', {
+      svgNode('path', {
         d: d.trim(),
         fill: 'none',
         stroke: color,
@@ -349,7 +336,7 @@ function lines(spec: ChartSpec, data: ChartData, f: Frame, p: Plot, words: Chart
     s.values.forEach((v, i) => {
       if (v === null) return;
       const [cx, cy] = [xOf(i), p.yOf(v)];
-      const marker = node('circle', {
+      const marker = svgNode('circle', {
         cx,
         cy,
         r: 4 * z,
@@ -398,7 +385,7 @@ function pie(spec: ChartSpec, data: ChartData, f: Frame): void {
     const share = Math.round((v / total) * 1000) / 10;
     svg.append(
       titled(
-        node('path', {
+        svgNode('path', {
           d,
           fill: chartColor(spec, i),
           stroke: SURFACE,
@@ -414,7 +401,7 @@ function pie(spec: ChartSpec, data: ChartData, f: Frame): void {
         .split(',')
         .map(Number);
       svg.append(
-        node(
+        svgNode(
           'text',
           {
             x: lx,
@@ -454,7 +441,7 @@ export function buildChartSvg(
   const f = frame(spec, w, h, zoom, entries);
   if (!hasData || data === null) {
     f.svg.append(
-      node(
+      svgNode(
         'text',
         {
           x: f.x + f.w / 2,

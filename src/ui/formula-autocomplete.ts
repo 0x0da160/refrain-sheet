@@ -13,6 +13,48 @@ export function isRefToggleKey(event: KeyboardEvent): boolean {
   return event.key === 'F4' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
 }
 
+/** What a field's open suggestion list does with the keys it takes (see {@link handleListboxKey}). */
+interface ListboxKeyActions {
+  /** Move the highlight by `delta` (1 down, -1 up). */
+  move: (delta: number) => void;
+  /** Take the highlighted entry. */
+  accept: () => void;
+  /** Close the list without cancelling the edit. */
+  dismiss: () => void;
+}
+
+/**
+ * The keys an open suggestion list (`FormulaAutocomplete`, `ValidationPicker`)
+ * takes from its field: Up/Down move the highlight, Enter or Tab accept,
+ * Escape dismisses without cancelling the edit. Returns true when the key was
+ * consumed and the host must not act on it.
+ */
+export function handleListboxKey(event: KeyboardEvent, actions: ListboxKeyActions): boolean {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    actions.move(1);
+    return true;
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    actions.move(-1);
+    return true;
+  }
+  if (event.key === 'Tab' || (event.key === 'Enter' && !event.altKey && !event.shiftKey)) {
+    event.preventDefault();
+    event.stopPropagation();
+    actions.accept();
+    return true;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    actions.dismiss();
+    return true;
+  }
+  return false;
+}
+
 let popupSeq = 0;
 
 /**
@@ -176,32 +218,14 @@ export class FormulaAutocomplete {
    * Enter or Tab accept, Escape dismisses without cancelling the edit.
    */
   onKeyDown(event: KeyboardEvent): boolean {
-    if (!this.isOpen) {
-      return false;
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.move(1);
-      return true;
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.move(-1);
-      return true;
-    }
-    if (event.key === 'Tab' || (event.key === 'Enter' && !event.altKey && !event.shiftKey)) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.accept(this.active);
-      return true;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      this.hide();
-      return true;
-    }
-    return false;
+    return (
+      this.isOpen &&
+      handleListboxKey(event, {
+        move: (delta) => this.move(delta),
+        accept: () => this.accept(this.active),
+        dismiss: () => this.hide(),
+      })
+    );
   }
 
   /** Hide the completions and the signature. */

@@ -25,6 +25,7 @@
  * own metrics. Nothing is fetched from a CDN or bundled, and an unavailable
  * preferred font degrades gracefully to its declared fallbacks.
  */
+import { safeStorageGet, safeStorageSet } from './storage';
 
 export type SheetFontId = 'biz-ud' | 'ms' | 'ms-ui' | 'noto-sans-jp' | 'meiryo-ui' | 'yu-gothic-ui';
 
@@ -77,23 +78,6 @@ export function sheetFontLabelKey(id: SheetFontId): string {
 }
 
 const STORAGE_KEY = 'refrain-csv-html.sheetFont';
-
-function safeStorageGet(key: string): string | null {
-  try {
-    return globalThis.localStorage?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function safeStorageSet(key: string, value: string): void {
-  try {
-    globalThis.localStorage?.setItem(key, value);
-  } catch {
-    // Storage may be unavailable (private mode, file:// restrictions); the
-    // preference simply is not persisted. Nothing is ever sent anywhere.
-  }
-}
 
 /** True for a recognized font id. */
 export function isSheetFontId(value: unknown): value is SheetFontId {

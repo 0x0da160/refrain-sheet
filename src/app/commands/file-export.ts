@@ -6,6 +6,8 @@
  * source document is never modified.
  */
 import { isWorkbook } from '../../core/editor-document';
+import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import {
   buildCsvExportBytes,
   newCsvExportScan,
@@ -48,32 +50,11 @@ export class FileExporting {
       return false;
     }
     const doc = tab.doc;
-    // CSV holds exactly one worksheet. A multi-worksheet workbook therefore
-    // requires an explicit choice — the export never silently takes the active
-    // worksheet — and the dialog states that only that worksheet is written and
-    // that formulas become their calculated values. A Markdown or JSON
-    // worksheet has no CSV analog (there is no grid to write), so both are
-    // excluded from the choice entirely, exactly like the sheet limit above.
-    const exportable = doc.sheets.filter((s) => s.kind === 'grid');
-    if (exportable.length === 0) {
-      this.core.ui.notify(t('notify.noExportableSheet'), 'warn');
-      return false;
-    }
-    let sheetId = exportable.some((s) => s.id === doc.activeSheetId) ? doc.activeSheetId : exportable[0].id;
-    if (exportable.length > 1) {
-      const chosen = await this.core.ui.chooseExportSheet(
-        exportable.map((s) => ({ id: s.id, name: s.name })),
-        sheetId,
-      );
-      if (chosen === null || tab.doc !== doc) {
-        return false;
-      }
-      sheetId = chosen;
-    }
-    const sheet = doc.sheetById(sheetId);
+    const sheet = await this.chooseGridSheet(tab, doc);
     if (!sheet) {
       return false;
     }
+    const sheetId = sheet.id;
     const options = await this.core.ui.chooseExportCsv(tab.name, doc.delimiter);
     if (!options || tab.doc !== doc) {
       return false;
@@ -130,17 +111,9 @@ export class FileExporting {
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () =>
       buildCsvExportBytes(rows, doc.delimiter, options),
     );
-    const written = await this.core.runSaveStep(name, () => saveBytesAs(this.core.dom, name, bytes, 'csv'));
-    if (!written.ok) {
+    if (!(await this.saveExport(name, bytes, 'csv', ['notify.exportedCsv', 'notify.exportedCsvDownload']))) {
       return false;
     }
-    const outcome = written.value;
-    this.core.ui.notify(
-      outcome.mode === 'overwrite'
-        ? t('notify.exportedCsv', { name })
-        : t('notify.exportedCsvDownload', { name: outcome.downloadName ?? name }),
-      'info',
-    );
     if (ncrReports.length > 0) {
       await this.core.ui.notifyNcr(ncrReports);
     }
@@ -224,18 +197,7 @@ export class FileExporting {
       return false;
     }
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildXlsxExport(sheets));
-    const written = await this.core.runSaveStep(name, () => saveBytesAs(this.core.dom, name, bytes, 'xlsx'));
-    if (!written.ok) {
-      return false;
-    }
-    const outcome = written.value;
-    this.core.ui.notify(
-      outcome.mode === 'overwrite'
-        ? t('notify.exportedXlsx', { name })
-        : t('notify.exportedXlsxDownload', { name: outcome.downloadName ?? name }),
-      'info',
-    );
-    return true;
+    return this.saveExport(name, bytes, 'xlsx', ['notify.exportedXlsx', 'notify.exportedXlsxDownload']);
   }
 
   /**
@@ -256,26 +218,11 @@ export class FileExporting {
     let base: string;
 
     if (isWorkbook(doc)) {
-      const exportable = doc.sheets.filter((s) => s.kind === 'grid');
-      if (exportable.length === 0) {
-        this.core.ui.notify(t('notify.noExportableSheet'), 'warn');
-        return false;
-      }
-      let sheetId = exportable.some((s) => s.id === doc.activeSheetId) ? doc.activeSheetId : exportable[0].id;
-      if (exportable.length > 1) {
-        const chosen = await this.core.ui.chooseExportSheet(
-          exportable.map((s) => ({ id: s.id, name: s.name })),
-          sheetId,
-        );
-        if (chosen === null || tab.doc !== doc) {
-          return false;
-        }
-        sheetId = chosen;
-      }
-      const sheet = doc.sheetById(sheetId);
+      const sheet = await this.chooseGridSheet(tab, doc);
       if (!sheet) {
         return false;
       }
+      const sheetId = sheet.id;
       rowCount = sheet.rowCount;
       columnCount = sheet.columnCount;
       getValue = (r, c) => doc.getSheetDisplayValue(sheetId, r, c);
@@ -323,18 +270,7 @@ export class FileExporting {
       return false;
     }
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildJsonExport(rows));
-    const written = await this.core.runSaveStep(name, () => saveBytesAs(this.core.dom, name, bytes, 'json'));
-    if (!written.ok) {
-      return false;
-    }
-    const outcome = written.value;
-    this.core.ui.notify(
-      outcome.mode === 'overwrite'
-        ? t('notify.exportedJson', { name })
-        : t('notify.exportedJsonDownload', { name: outcome.downloadName ?? name }),
-      'info',
-    );
-    return true;
+    return this.saveExport(name, bytes, 'json', ['notify.exportedJson', 'notify.exportedJsonDownload']);
   }
 
   /**
@@ -355,17 +291,63 @@ export class FileExporting {
     const base = sheet.name.replace(/\.(md|markdown|json|ya?ml|txt)$/i, '');
     const name = `${base}.${file.ext}`;
     const bytes = new TextEncoder().encode(sheet.getValue(0, 0));
-    const written = await this.core.runSaveStep(name, () =>
-      saveBytesAs(this.core.dom, name, bytes, file.kind),
-    );
+    return this.saveExport(name, bytes, file.kind, [
+      'notify.exportedSheetText',
+      'notify.exportedSheetTextDownload',
+    ]);
+  }
+
+  /**
+   * The grid worksheet a one-worksheet export (CSV, JSON) writes. A
+   * multi-worksheet workbook requires an explicit choice
+   * (`chooseExportSheet`) — the export never silently takes the active
+   * worksheet — and the dialog states that only that worksheet is written
+   * and that formulas become their calculated values. A Markdown, JSON, YAML
+   * or text worksheet has no grid to write, so it is left out of the choice
+   * entirely. Null when the export stops: no grid worksheet (after a
+   * warning), the choice cancelled, or the tab's document replaced meanwhile.
+   */
+  private async chooseGridSheet(tab: Tab, doc: RsfDocument): Promise<Worksheet | null> {
+    const exportable = doc.sheets.filter((s) => s.kind === 'grid');
+    if (exportable.length === 0) {
+      this.core.ui.notify(t('notify.noExportableSheet'), 'warn');
+      return null;
+    }
+    let sheetId = exportable.some((s) => s.id === doc.activeSheetId) ? doc.activeSheetId : exportable[0].id;
+    if (exportable.length > 1) {
+      const chosen = await this.core.ui.chooseExportSheet(
+        exportable.map((s) => ({ id: s.id, name: s.name })),
+        sheetId,
+      );
+      if (chosen === null || tab.doc !== doc) {
+        return null;
+      }
+      sheetId = chosen;
+    }
+    return doc.sheetById(sheetId);
+  }
+
+  /**
+   * Write an export's bytes as `name` and say where they went: `saved` when
+   * the file was written in place, `downloaded` (with the download's name)
+   * when it went to the browser's downloads. False when the write failed or
+   * was cancelled.
+   */
+  private async saveExport(
+    name: string,
+    bytes: Uint8Array,
+    kind: SavePickerKind,
+    [saved, downloaded]: readonly [string, string],
+  ): Promise<boolean> {
+    const written = await this.core.runSaveStep(name, () => saveBytesAs(this.core.dom, name, bytes, kind));
     if (!written.ok) {
       return false;
     }
     const outcome = written.value;
     this.core.ui.notify(
       outcome.mode === 'overwrite'
-        ? t('notify.exportedSheetText', { name })
-        : t('notify.exportedSheetTextDownload', { name: outcome.downloadName ?? name }),
+        ? t(saved, { name })
+        : t(downloaded, { name: outcome.downloadName ?? name }),
       'info',
     );
     return true;

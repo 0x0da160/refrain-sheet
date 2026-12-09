@@ -9,9 +9,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type SortDialogResult, type UiPort } from '../../src/app/commands';
+import { Commands, type SortDialogResult } from '../../src/app/commands';
 import type { ColumnFilter, SheetFilter } from '../../src/core/workbook/filter';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
   compareSortValues,
   computeSortOrder,
@@ -24,88 +23,7 @@ import {
 } from '../../src/core/workbook/sort';
 import { doc as csvDoc } from '../helpers';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from '../../src/core/csv/serializer';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return {
-    confirmValidation: vi.fn(async () => true),
-    confirmUnsaved: vi.fn(async () => 'discard' as const),
-    confirmChangedOnDisk: vi.fn(async () => 'overwrite' as const),
-    chooseSaveOptions: vi.fn(async () => null),
-    promptDriveName: async () => null,
-    promptRsfPassword: async () => null,
-    promptNewRsfPassword: async () => null,
-    confirmUnrepresentable: vi.fn(async () => false),
-    notifyNcr: vi.fn(async () => undefined),
-    confirmUndecodableEdit: vi.fn(async () => true),
-    chooseReopen: vi.fn(async () => null),
-    chooseFileType: async () => null,
-    confirmConvert: vi.fn(async () => true),
-    explainRsfSave: vi.fn(async () => true),
-    chooseExportCsv: vi.fn(async () => null),
-    confirmExportXlsx: vi.fn(async () => true),
-    confirmExportJson: vi.fn(async () => true),
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    chooseFilter: vi.fn(async () => null),
-    chooseColumnMenu: vi.fn(async () => null),
-    chooseSort: vi.fn(async () => null),
-    chooseDataValidation: vi.fn(async () => null),
-    chooseConditionalFormat: vi.fn(async () => null),
-    chooseCellComment: vi.fn(async () => null),
-    promptSheetName: vi.fn(async () => null),
-    chooseSheetTabColor: vi.fn(async () => null),
-    promptFolderName: vi.fn(async () => null),
-    chooseFolder: vi.fn(async () => null),
-    confirmDeleteSheet: vi.fn(async () => true),
-    chooseExportSheet: vi.fn(async () => null),
-    confirmReplaceAllWorkbook: vi.fn(async () => true),
-    confirmRangeMoveOverwrite: vi.fn(async () => true),
-    promptMoveTarget: vi.fn(async () => null),
-    promptGoToCell: vi.fn(async () => null),
-    promptRowHeight: vi.fn(async () => null),
-    confirm: vi.fn(async () => true),
-    requestEditing: vi.fn(async () => true),
-    showMessage: vi.fn(async () => undefined),
-    notify: vi.fn(),
-    openFindBar: vi.fn(),
-    findNext: vi.fn(),
-    showAbout: vi.fn(),
-    showFormulaHelp: vi.fn(),
-    showSqlQuery: vi.fn(async () => undefined),
-    showAiAssistant: vi.fn(),
-    showDiff: vi.fn(async () => undefined),
-    showPivot: vi.fn(async () => undefined),
-    chooseSettings: vi.fn(async () => null),
-    chooseTimezone: vi.fn(async () => null),
-    chooseDisplayLanguage: vi.fn(async () => null),
-    chooseVersionHistory: vi.fn(async () => null),
-    confirmHistoryCapExceeded: vi.fn(async () => true),
-    chooseTextColor: vi.fn(async () => null),
-    chooseBackgroundColor: vi.fn(async () => null),
-    chooseBorders: vi.fn(async () => null),
-    chooseNumberFormat: vi.fn(async () => null),
-    chooseFont: vi.fn(async () => null),
-    chooseMarkdownBlockKind: vi.fn(async () => null),
-    chooseMarkdownLink: vi.fn(async () => null),
-    chooseRecentFile: vi.fn(async () => null),
-    setBusy: vi.fn(),
-    ...overrides,
-  };
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 const textCol = (col: number, conditions: ColumnFilter['conditions']): ColumnFilter => ({
   col,
@@ -339,8 +257,8 @@ describe('sort command flow', () => {
       headerRow: true,
       keys: [{ col: 0, ascending: true }],
     };
-    const ui = stubUi({ chooseSort: vi.fn(async () => applied) });
-    const { state, commands, tab, doc } = sheet(
+    const ui = editingUi({ chooseSort: vi.fn(async () => applied) });
+    const { state, commands, tab, doc } = openRsfSheet(
       [
         ['name', 'qty'],
         ['banana', '3'],
@@ -366,8 +284,8 @@ describe('sort command flow', () => {
   });
 
   it('starts a new sort on the active cell’s column', async () => {
-    const ui = stubUi({ chooseSort: vi.fn(async () => null) });
-    const { state, commands, tab } = sheet(
+    const ui = editingUi({ chooseSort: vi.fn(async () => null) });
+    const { state, commands, tab } = openRsfSheet(
       [
         ['name', 'qty', 'price'],
         ['banana', '3', '120'],
@@ -389,7 +307,7 @@ describe('sort command flow', () => {
       headerRow: true,
       keys: [{ col: 0, ascending: true }],
     };
-    const ui = stubUi({ chooseSort: vi.fn(async () => applied) });
+    const ui = editingUi({ chooseSort: vi.fn(async () => applied) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const source = 'name,qty\r\nbanana,3\r\napple,10\r\n';
@@ -411,7 +329,7 @@ describe('sort command flow', () => {
   });
 
   it('clearSort restores document order (notified) and clears state.sortOrder', () => {
-    const { state, tab, doc } = sheet([['name'], ['b'], ['a']]);
+    const { state, tab, doc } = openRsfSheet([['name'], ['b'], ['a']]);
     const sort: SheetSort = {
       top: 0,
       left: 0,
@@ -429,7 +347,7 @@ describe('sort command flow', () => {
   });
 
   it('refuses editing a cell inside the sorted data range but allows editing the header row', () => {
-    const { state, tab, doc } = sheet([['name'], ['b'], ['a']]);
+    const { state, tab, doc } = openRsfSheet([['name'], ['b'], ['a']]);
     const announced: string[] = [];
     state.announce = (message) => announced.push(message);
     const sort: SheetSort = {
@@ -449,7 +367,7 @@ describe('sort command flow', () => {
   });
 
   it('refuses a bulk edit that touches any cell inside the sorted range, all-or-nothing', () => {
-    const { state, tab, doc } = sheet([['b'], ['a'], ['c']]);
+    const { state, tab, doc } = openRsfSheet([['b'], ['a'], ['c']]);
     const sort: SheetSort = {
       top: 0,
       left: 0,
@@ -473,7 +391,7 @@ describe('sort command flow', () => {
   });
 
   it('structural row/column edits drop the active sort', () => {
-    const { state, tab, doc } = sheet([['b'], ['a'], ['c']]);
+    const { state, tab, doc } = openRsfSheet([['b'], ['a'], ['c']]);
     const sort: SheetSort = {
       top: 0,
       left: 0,
@@ -488,8 +406,8 @@ describe('sort command flow', () => {
   });
 
   it('Sheet > Insert Row (the menu-driven structural command) notifies when it drops an active sort', async () => {
-    const ui = stubUi();
-    const { state, commands, tab, doc } = sheet([['b'], ['a'], ['c']], ui);
+    const ui = editingUi();
+    const { state, commands, tab, doc } = openRsfSheet([['b'], ['a'], ['c']], ui);
     const sort: SheetSort = {
       top: 0,
       left: 0,
@@ -506,7 +424,7 @@ describe('sort command flow', () => {
   });
 
   it('sorting is session-only view state: not undoable and does not mark the document dirty', () => {
-    const { state, tab, doc } = sheet([['b'], ['a'], ['c']]);
+    const { state, tab, doc } = openRsfSheet([['b'], ['a'], ['c']]);
     expect(doc.isDirty).toBe(false);
     const sort: SheetSort = {
       top: 0,
@@ -524,7 +442,7 @@ describe('sort command flow', () => {
   });
 
   it('sort combines with an active filter: hidden rows stay put, only visible rows reorder', () => {
-    const { state, tab, doc } = sheet([
+    const { state, tab, doc } = openRsfSheet([
       ['name'],
       ['banana'],
       ['durian'], // will be filtered out

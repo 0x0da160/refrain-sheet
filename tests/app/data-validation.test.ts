@@ -12,7 +12,6 @@ import {
   Commands,
   type DataValidationDialogInput,
   type DataValidationDialogResult,
-  type UiPort,
 } from '../../src/app/commands';
 import {
   checkValidationValue,
@@ -28,88 +27,7 @@ import {
 } from '../../src/core/workbook/data-validation';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return {
-    confirmValidation: vi.fn(async () => true),
-    confirmUnsaved: vi.fn(async () => 'discard' as const),
-    confirmChangedOnDisk: vi.fn(async () => 'overwrite' as const),
-    chooseSaveOptions: vi.fn(async () => null),
-    promptDriveName: async () => null,
-    promptRsfPassword: async () => null,
-    promptNewRsfPassword: async () => null,
-    confirmUnrepresentable: vi.fn(async () => false),
-    notifyNcr: vi.fn(async () => undefined),
-    confirmUndecodableEdit: vi.fn(async () => true),
-    chooseReopen: vi.fn(async () => null),
-    chooseFileType: async () => null,
-    confirmConvert: vi.fn(async () => true),
-    explainRsfSave: vi.fn(async () => true),
-    chooseExportCsv: vi.fn(async () => null),
-    confirmExportXlsx: vi.fn(async () => true),
-    confirmExportJson: vi.fn(async () => true),
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    chooseFilter: vi.fn(async () => null),
-    chooseColumnMenu: vi.fn(async () => null),
-    chooseSort: vi.fn(async () => null),
-    chooseDataValidation: vi.fn(async () => null),
-    chooseConditionalFormat: vi.fn(async () => null),
-    chooseCellComment: vi.fn(async () => null),
-    promptSheetName: vi.fn(async () => null),
-    chooseSheetTabColor: vi.fn(async () => null),
-    promptFolderName: vi.fn(async () => null),
-    chooseFolder: vi.fn(async () => null),
-    confirmDeleteSheet: vi.fn(async () => true),
-    chooseExportSheet: vi.fn(async () => null),
-    confirmReplaceAllWorkbook: vi.fn(async () => true),
-    confirmRangeMoveOverwrite: vi.fn(async () => true),
-    promptMoveTarget: vi.fn(async () => null),
-    promptGoToCell: vi.fn(async () => null),
-    promptRowHeight: vi.fn(async () => null),
-    confirm: vi.fn(async () => true),
-    requestEditing: vi.fn(async () => true),
-    showMessage: vi.fn(async () => undefined),
-    notify: vi.fn(),
-    openFindBar: vi.fn(),
-    findNext: vi.fn(),
-    showAbout: vi.fn(),
-    showFormulaHelp: vi.fn(),
-    showSqlQuery: vi.fn(async () => undefined),
-    showAiAssistant: vi.fn(),
-    showDiff: vi.fn(async () => undefined),
-    showPivot: vi.fn(async () => undefined),
-    chooseSettings: vi.fn(async () => null),
-    chooseTimezone: vi.fn(async () => null),
-    chooseDisplayLanguage: vi.fn(async () => null),
-    chooseVersionHistory: vi.fn(async () => null),
-    confirmHistoryCapExceeded: vi.fn(async () => true),
-    chooseTextColor: vi.fn(async () => null),
-    chooseBackgroundColor: vi.fn(async () => null),
-    chooseBorders: vi.fn(async () => null),
-    chooseNumberFormat: vi.fn(async () => null),
-    chooseFont: vi.fn(async () => null),
-    chooseMarkdownBlockKind: vi.fn(async () => null),
-    chooseMarkdownLink: vi.fn(async () => null),
-    chooseRecentFile: vi.fn(async () => null),
-    setBusy: vi.fn(),
-    ...overrides,
-  };
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 describe('rules follow row and column changes', () => {
   const rule = (top: number, bottom: number): CellValidation => ({
@@ -265,8 +183,8 @@ describe('data validation command flow', () => {
       action: 'apply',
       rule: { kind: 'list', values: ['Red', 'Green', 'Blue'] },
     };
-    const ui = stubUi({ chooseDataValidation: vi.fn(async () => applied) });
-    const { state, commands, tab, doc } = sheet(
+    const ui = editingUi({ chooseDataValidation: vi.fn(async () => applied) });
+    const { state, commands, tab, doc } = openRsfSheet(
       [
         ['', ''],
         ['', ''],
@@ -284,7 +202,7 @@ describe('data validation command flow', () => {
   });
 
   it('CSV documents offer the explicit RSF conversion, then continue into the dialog', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => true) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => true) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -296,7 +214,7 @@ describe('data validation command flow', () => {
   });
 
   it('declining the CSV -> RSF conversion offer leaves the document unchanged', async () => {
-    const ui = stubUi({ confirmConvert: vi.fn(async () => false) });
+    const ui = editingUi({ confirmConvert: vi.fn(async () => false) });
     const state = new AppState();
     const commands = new Commands(state, ui, document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n1,2\n'), null);
@@ -309,7 +227,7 @@ describe('data validation command flow', () => {
   });
 
   it('clearing removes exactly the rule covering the exact range and notifies', async () => {
-    const { state, tab, doc } = sheet([
+    const { state, tab, doc } = openRsfSheet([
       ['', ''],
       ['', ''],
     ]);
@@ -323,7 +241,7 @@ describe('data validation command flow', () => {
     expect(state.setValidation(tab, rule)).toBe(true);
     expect(doc.validations).toHaveLength(1);
     const cleared: DataValidationDialogResult = { action: 'clear' };
-    const ui = stubUi({ chooseDataValidation: vi.fn(async () => cleared) });
+    const ui = editingUi({ chooseDataValidation: vi.fn(async () => cleared) });
     const commands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await commands.validationDialog(tab);
@@ -334,8 +252,8 @@ describe('data validation command flow', () => {
 
   it('refuses an out-of-bounds or otherwise invalid rule with a localized message, applying nothing', async () => {
     const badRule: DataValidationDialogResult = { action: 'apply', rule: { kind: 'list', values: [] } };
-    const ui = stubUi({ chooseDataValidation: vi.fn(async () => badRule) });
-    const { state, tab, doc } = sheet([['']], ui);
+    const ui = editingUi({ chooseDataValidation: vi.fn(async () => badRule) });
+    const { state, tab, doc } = openRsfSheet([['']], ui);
     const commands = new Commands(state, ui, document);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     const ok = await commands.validationDialog(tab);
@@ -345,7 +263,7 @@ describe('data validation command flow', () => {
   });
 
   it('refuses to add a rule beyond MAX_VALIDATION_RULES for a new range, but still allows replacing an existing one', async () => {
-    const { state, tab, doc } = sheet(Array.from({ length: MAX_VALIDATION_RULES + 1 }, () => ['']));
+    const { state, tab, doc } = openRsfSheet(Array.from({ length: MAX_VALIDATION_RULES + 1 }, () => ['']));
     for (let i = 0; i < MAX_VALIDATION_RULES; i++) {
       expect(
         state.setValidation(tab, {
@@ -360,7 +278,7 @@ describe('data validation command flow', () => {
     expect(doc.validations).toHaveLength(MAX_VALIDATION_RULES);
 
     const newRule: DataValidationDialogResult = { action: 'apply', rule: { kind: 'list', values: ['y'] } };
-    const ui = stubUi({
+    const ui = editingUi({
       chooseDataValidation: vi.fn(async () => newRule),
     });
     const commands = new Commands(state, ui, document);
@@ -377,7 +295,7 @@ describe('data validation command flow', () => {
   });
 
   it('refuses a single-cell edit that violates the rule covering it, announcing why', () => {
-    const { state, tab, doc } = sheet([['']]);
+    const { state, tab, doc } = openRsfSheet([['']]);
     const announced: string[] = [];
     state.announce = (message) => announced.push(message);
     const rule: CellValidation = {
@@ -397,7 +315,7 @@ describe('data validation command flow', () => {
   });
 
   it('refuses a bulk edit that touches any cell violating its rule, all-or-nothing', () => {
-    const { state, tab, doc } = sheet([[''], ['']]);
+    const { state, tab, doc } = openRsfSheet([[''], ['']]);
     const rule: CellValidation = {
       top: 0,
       left: 0,
@@ -420,7 +338,7 @@ describe('data validation command flow', () => {
   });
 
   it('follows row and column inserts and deletes, and undo restores a removed rule', () => {
-    const { state, tab, doc } = sheet([[''], [''], [''], ['']]);
+    const { state, tab, doc } = openRsfSheet([[''], [''], [''], ['']]);
     const rule: CellValidation = {
       top: 1,
       left: 0,
@@ -444,7 +362,7 @@ describe('data validation command flow', () => {
   });
 
   it('saves the rules with the file', () => {
-    const { state, tab, doc } = sheet([[''], ['']]);
+    const { state, tab, doc } = openRsfSheet([[''], ['']]);
     const rule: CellValidation = {
       top: 0,
       left: 0,
@@ -458,7 +376,7 @@ describe('data validation command flow', () => {
   });
 
   it('moves a rule with the rows it is on', () => {
-    const { state, tab, doc } = sheet([['a'], ['b'], ['c'], ['d']]);
+    const { state, tab, doc } = openRsfSheet([['a'], ['b'], ['c'], ['d']]);
     const rule: CellValidation = {
       top: 0,
       left: 0,
@@ -474,7 +392,7 @@ describe('data validation command flow', () => {
   });
 
   it('is saved with the file: undoable, and marks the document changed', () => {
-    const { state, tab, doc } = sheet([['']]);
+    const { state, tab, doc } = openRsfSheet([['']]);
     expect(doc.isDirty).toBe(false);
     const rule: CellValidation = {
       top: 0,
@@ -497,7 +415,7 @@ describe('data validation command flow', () => {
   });
 
   it('several rules can be active at once, each covering its own range', () => {
-    const { state, tab, doc } = sheet([[''], ['']]);
+    const { state, tab, doc } = openRsfSheet([[''], ['']]);
     expect(
       state.setValidation(tab, {
         top: 0,
@@ -530,8 +448,8 @@ describe('column schema through the dialog', () => {
       required: true,
       columns: { headerRow: true },
     };
-    const ui = stubUi({ chooseDataValidation: vi.fn(async () => result) });
-    const { state, commands, tab, doc } = sheet([['Qty'], ['1'], ['2']], ui);
+    const ui = editingUi({ chooseDataValidation: vi.fn(async () => result) });
+    const { state, commands, tab, doc } = openRsfSheet([['Qty'], ['1'], ['2']], ui);
     state.setSelection(tab, { row: 1, col: 0 }, { row: 1, col: 0 });
     expect(await commands.validationDialog(tab)).toBe(true);
     const input = vi.mocked(ui.chooseDataValidation).mock.calls[0][0];
@@ -561,8 +479,8 @@ describe('column schema through the dialog', () => {
       .fn(async (_input: DataValidationDialogInput) => first)
       .mockResolvedValueOnce(first)
       .mockResolvedValueOnce(second);
-    const ui = stubUi({ chooseDataValidation: choose });
-    const { state, commands, tab, doc } = sheet([['a'], ['a'], ['a']], ui);
+    const ui = editingUi({ chooseDataValidation: choose });
+    const { state, commands, tab, doc } = openRsfSheet([['a'], ['a'], ['a']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 0 });
     await commands.validationDialog(tab);
     state.setSelection(tab, { row: 2, col: 0 }, { row: 2, col: 0 });
@@ -575,7 +493,7 @@ describe('column schema through the dialog', () => {
   });
 
   it('names the reason when a value is refused', () => {
-    const { state, tab } = sheet([['']]);
+    const { state, tab } = openRsfSheet([['']]);
     const announced: string[] = [];
     state.announce = (message) => announced.push(message);
     state.setValidation(tab, {

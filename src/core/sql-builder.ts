@@ -79,7 +79,8 @@ export const EMPTY_SQL_BUILDER_SPEC: SqlBuilderSpec = {
 /** The largest row limit the builder writes (the engine caps shown rows lower anyway). */
 export const SQL_BUILDER_MAX_LIMIT = 1_000_000;
 
-function quoteIdent(name: string): string {
+/** Double-quote a SQL identifier, escaping embedded `"` — safe for any column/table name regardless of leading digits, spaces, or symbols. */
+export function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 

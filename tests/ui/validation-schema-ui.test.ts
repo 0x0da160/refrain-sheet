@@ -7,78 +7,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type DataValidationDialogInput, type UiPort } from '../../src/app/commands';
+import { Commands, type DataValidationDialogInput } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { chooseDataValidation } from '../../src/ui/dialogs/data-validation-dialog';
 import { Grid } from '../../src/ui/grid';
 import { ValidationCheckPanel } from '../../src/ui/validation-check-panel';
 import { doc as csvDoc } from '../helpers';
+import { stubUi } from '../stub-ui';
 
-const noopUi: UiPort = {
-  confirmValidation: async () => true,
-  confirmUnsaved: async () => 'discard',
-  confirmChangedOnDisk: async () => 'overwrite',
-  chooseSaveOptions: async () => null,
-  promptDriveName: async () => null,
-  promptRsfPassword: async () => null,
-  promptNewRsfPassword: async () => null,
-  confirmUnrepresentable: async () => false,
-  notifyNcr: async () => undefined,
-  confirmUndecodableEdit: async () => true,
-  chooseReopen: async () => null,
-  chooseFileType: async () => null,
-  confirmConvert: async () => true,
-  explainRsfSave: async () => true,
-  chooseExportCsv: async () => null,
-  confirmExportXlsx: async () => true,
-  confirmExportJson: async () => true,
-  chooseInsertShift: async () => null,
-  confirmFlashFill: async () => false,
-  chooseFilter: async () => null,
-  chooseColumnMenu: async () => null,
-  chooseSort: async () => null,
-  chooseDataValidation: async () => null,
-  chooseConditionalFormat: async () => null,
-  chooseCellComment: async () => null,
-  promptSheetName: async () => null,
-  chooseSheetTabColor: async () => null,
-  promptFolderName: async () => null,
-  chooseFolder: async () => null,
-  confirmDeleteSheet: async () => true,
-  chooseExportSheet: async () => null,
-  confirmReplaceAllWorkbook: async () => true,
-  confirmRangeMoveOverwrite: async () => true,
-  promptMoveTarget: async () => null,
-  promptGoToCell: async () => null,
-  promptRowHeight: async () => null,
-  confirm: async () => true,
-  requestEditing: async () => true,
-  showMessage: async () => undefined,
-  notify: () => undefined,
-  openFindBar: () => undefined,
-  findNext: () => undefined,
-  showAbout: () => undefined,
-  showFormulaHelp: () => undefined,
-  showSqlQuery: async () => undefined,
-  showAiAssistant: () => {},
-  showDiff: async () => undefined,
-  showPivot: async () => undefined,
-  chooseSettings: async () => null,
-  chooseTimezone: async () => null,
-  chooseDisplayLanguage: async () => null,
-  chooseVersionHistory: async () => null,
-  confirmHistoryCapExceeded: async () => true,
-  chooseTextColor: async () => null,
-  chooseBackgroundColor: async () => null,
-  chooseBorders: async () => null,
-  chooseNumberFormat: async () => null,
-  chooseFont: async () => null,
-  chooseMarkdownBlockKind: async () => null,
-  chooseMarkdownLink: async () => null,
-  chooseRecentFile: async () => null,
-  setBusy: () => undefined,
-};
+const noopUi = stubUi();
 
 function button(panel: HTMLElement, label: string): HTMLButtonElement {
   const found = Array.from(panel.querySelectorAll('button')).find((b) => b.textContent === label);

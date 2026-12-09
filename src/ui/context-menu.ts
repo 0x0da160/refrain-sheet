@@ -30,7 +30,7 @@ import { t } from '../app/i18n';
 import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
 import { createIcon } from './icon';
-import { onViewportResize, positionPopup, type AnchorRect } from './popup';
+import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
 
 export interface ContextMenuItem {
   /** Already-localized label text (rendered via textContent, never as HTML). */
@@ -608,11 +608,6 @@ function enabledToolbarItems(row: HTMLElement): HTMLButtonElement[] {
   return Array.from(row.querySelectorAll<HTMLButtonElement>(':scope > .toolbar-item')).filter(
     (item) => !item.disabled,
   );
-}
-
-function rectOf(node: HTMLElement): AnchorRect {
-  const r = node.getBoundingClientRect();
-  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
 interface Point {

@@ -7,12 +7,13 @@
  * baseline metrics), and the DOM must apply the row-height geometry the model
  * depends on, for Japanese and Latin content alike.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type UiPort } from '../../src/app/commands';
+import { Commands } from '../../src/app/commands';
 import { SHEET_FONTS } from '../../src/app/sheet-font';
 import { Grid, ROW_HEIGHT, WRAP_LINE_HEIGHT } from '../../src/ui/grid';
 import { doc, readBundledCss } from '../helpers';
+import { stubUi } from '../stub-ui';
 
 const css = readBundledCss();
 
@@ -104,70 +105,7 @@ describe('grid typography model (stylesheet)', () => {
   });
 });
 
-const noopUi: UiPort = {
-  confirmValidation: async () => true,
-  confirmUnsaved: async () => 'discard',
-  confirmChangedOnDisk: async () => 'overwrite',
-  chooseSaveOptions: async () => null,
-  promptDriveName: async () => null,
-  promptRsfPassword: async () => null,
-  promptNewRsfPassword: async () => null,
-  confirmUnrepresentable: async () => false,
-  notifyNcr: async () => undefined,
-  confirmUndecodableEdit: async () => true,
-  chooseReopen: async () => null,
-  chooseFileType: async () => null,
-  confirmConvert: async () => true,
-  explainRsfSave: async () => true,
-  chooseExportCsv: async () => null,
-  confirmExportXlsx: async () => true,
-  confirmExportJson: async () => true,
-  chooseInsertShift: async () => null,
-  confirmFlashFill: async () => false,
-  chooseFilter: async () => null,
-  chooseColumnMenu: async () => null,
-  chooseSort: async () => null,
-  chooseDataValidation: async () => null,
-  chooseConditionalFormat: async () => null,
-  chooseCellComment: async () => null,
-  promptSheetName: async () => null,
-  chooseSheetTabColor: async () => null,
-  promptFolderName: async () => null,
-  chooseFolder: async () => null,
-  confirmDeleteSheet: async () => true,
-  chooseExportSheet: async () => null,
-  confirmReplaceAllWorkbook: async () => true,
-  confirmRangeMoveOverwrite: async () => true,
-  promptMoveTarget: async () => null,
-  promptGoToCell: async () => null,
-  promptRowHeight: async () => null,
-  confirm: async () => true,
-  requestEditing: async () => true,
-  showMessage: async () => undefined,
-  notify: () => undefined,
-  openFindBar: () => undefined,
-  findNext: () => undefined,
-  showAbout: () => undefined,
-  showFormulaHelp: () => undefined,
-  showSqlQuery: vi.fn(async () => undefined),
-  showAiAssistant: vi.fn(),
-  showDiff: vi.fn(async () => undefined),
-  showPivot: vi.fn(async () => undefined),
-  chooseSettings: async () => null,
-  chooseTimezone: async () => null,
-  chooseDisplayLanguage: async () => null,
-  chooseVersionHistory: async () => null,
-  confirmHistoryCapExceeded: async () => true,
-  chooseTextColor: async () => null,
-  chooseBackgroundColor: async () => null,
-  chooseBorders: async () => null,
-  chooseNumberFormat: async () => null,
-  chooseFont: async () => null,
-  chooseMarkdownBlockKind: async () => null,
-  chooseMarkdownLink: async () => null,
-  chooseRecentFile: async () => null,
-  setBusy: () => undefined,
-};
+const noopUi = stubUi();
 
 beforeEach(() => {
   document.body.textContent = '';

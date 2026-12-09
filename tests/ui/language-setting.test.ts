@@ -14,31 +14,9 @@ import { getLocale, setLocale, t } from '../../src/app/i18n';
 import type { LocalSettings } from '../../src/app/settings';
 import { AppState } from '../../src/app/state';
 import { Dialogs } from '../../src/ui/dialogs';
-import { defaultMenus, type MenuChecks, type MenuItemDef } from '../../src/ui/menu-bar/menus';
-
-function checks(): MenuChecks {
-  return {
-    wrap: () => false,
-    stickyFirstRow: () => false,
-    sheetTabsVertical: () => false,
-    stickyFirstColumn: () => false,
-    freezeAtSelection: () => false,
-    sheetFont: () => 'biz-ud',
-    bandedRows: () => false,
-    gridlines: () => true,
-    highlightRow: () => true,
-    highlightCol: () => false,
-    zoom: () => 100,
-    toolbar: () => true,
-    fullscreen: () => false,
-    formatActive: () => false,
-    alignActive: () => false,
-    driveAvailable: () => false,
-    protectedDoc: () => false,
-    sheetLocked: () => false,
-    headerFilter: () => false,
-  };
-}
+import { defaultMenus, type MenuItemDef } from '../../src/ui/menu-bar/menus';
+import { stubMenuChecks } from '../stub-menu-checks';
+import { shimDialogElement } from '../dialog-shim';
 
 function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
   return {
@@ -80,16 +58,7 @@ describe('choosing the language in File > Settings', () => {
 
   beforeEach(() => {
     setLocale('en');
-    const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void };
-    if (typeof proto.showModal !== 'function') {
-      proto.showModal = function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      proto.close = function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-        this.dispatchEvent(new Event('close'));
-      };
-    }
+    shimDialogElement();
   });
 
   afterEach(() => {
@@ -98,7 +67,7 @@ describe('choosing the language in File > Settings', () => {
   });
 
   it('offers no language in the menus', () => {
-    const menus = defaultMenus(checks());
+    const menus = defaultMenus(stubMenuChecks());
     expect(menus.some((m) => m.labelKey === 'menu.language')).toBe(false);
     expect(menus.flatMap((m) => labelKeys(m.items)).filter((k) => k.startsWith('menu.language'))).toEqual([]);
     const file = menus.find((m) => m.labelKey === 'menu.file')!;

@@ -244,26 +244,8 @@ export class FileIoCommands {
     if (!acquired.ok) {
       return false;
     }
-    const target = await this.confirmDiskUnchanged(tab, acquired.handle);
-    if (!target.ok) {
+    if (!(await this.writeTabBytes(tab, bytes, acquired.handle))) {
       return false;
-    }
-    const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, bytes, target.handle),
-    );
-    if (!written.ok) {
-      return false;
-    }
-    const outcome = written.value;
-    tab.fileSize = bytes.length;
-    if (outcome.fellBack) {
-      this.ui.notify(t('notify.permissionDenied'), 'warn');
-    }
-    await this.recordWrittenFile(tab, outcome);
-    if (outcome.mode === 'overwrite') {
-      this.ui.notify(t('notify.savedOverwrite'), 'info');
-    } else {
-      this.ui.notify(t('notify.savedDownload', { name: outcome.downloadName ?? tab.name }), 'info');
     }
     format.savedText = out;
     format.savedBytes = bytes;
@@ -378,8 +360,27 @@ export class FileIoCommands {
     bytes: Uint8Array,
     handle: FileSystemFileHandle | null,
   ): Promise<boolean> {
-    // The handle was already acquired inside the gesture; `saveBytes`
-    // overwrites through it or, with no handle, produces a download.
+    if (!(await this.writeTabBytes(tab, bytes, handle))) {
+      return false;
+    }
+    this.state.markTabSaved(tab);
+    this.state.emit('tabs');
+    return true;
+  }
+
+  /**
+   * Write a tab's encoded bytes as its file and say where they went. The
+   * handle was already acquired inside the gesture; `saveBytes` overwrites
+   * through it or, with no handle, produces a download. Records the written
+   * file (size, handle, disk stamp) but leaves marking the tab saved to the
+   * caller. False when the save stopped: the file changed on disk and the
+   * user cancelled, or the write failed or was cancelled.
+   */
+  private async writeTabBytes(
+    tab: Tab,
+    bytes: Uint8Array,
+    handle: FileSystemFileHandle | null,
+  ): Promise<boolean> {
     const target = await this.confirmDiskUnchanged(tab, handle);
     if (!target.ok) {
       return false;
@@ -401,8 +402,6 @@ export class FileIoCommands {
     } else {
       this.ui.notify(t('notify.savedDownload', { name: outcome.downloadName ?? tab.name }), 'info');
     }
-    this.state.markTabSaved(tab);
-    this.state.emit('tabs');
     return true;
   }
 

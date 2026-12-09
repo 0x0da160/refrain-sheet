@@ -9,24 +9,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
+import { shimDialogElement } from '../dialog-shim';
 
-// jsdom does not implement <dialog>.showModal(); the shim only needs to make
-// the element "open" so its content is queryable (see branding.test.ts).
 beforeEach(() => {
   setLocale('en');
-  const proto = HTMLDialogElement.prototype as unknown as {
-    showModal?: () => void;
-    close?: () => void;
-  };
-  if (typeof proto.showModal !== 'function') {
-    proto.showModal = function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    proto.close = function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    };
-  }
+  shimDialogElement();
 });
 
 afterEach(() => {

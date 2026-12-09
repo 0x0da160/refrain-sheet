@@ -9,78 +9,22 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
-import type { OpenedFile } from '../../src/app/file-access';
 import { setLocale } from '../../src/app/i18n';
 import { initCsvEngine } from '../../src/core/csv/csv-engine';
 import { isWorkbook } from '../../src/core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
-import { unpackRsfJsonText } from '../../src/core/workbook/rsf-codec';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { openEncryptedRsf } from '../../src/core/workbook/rsf-encrypted-file';
+import { defaultRsfEncryptionDeps, isRsfEncryptedContainer } from '../../src/core/workbook/rsf-encryption';
 import {
-  type Argon2Params,
-  createRsfEncryptedContainer,
-  defaultRsfEncryptionDeps,
-  isRsfEncryptedContainer,
-} from '../../src/core/workbook/rsf-encryption';
-
-const SMALL: Argon2Params = { memoryKiB: 8, passes: 1, lanes: 1 };
-const PASSWORD = 'correct horse battery';
-const MARKER = 'Q3 revenue 4200';
-
-/** A UI port whose dialogs are spies that answer nothing, except the overrides. */
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  const spies = new Map<PropertyKey, unknown>();
-  return new Proxy(overrides, {
-    get(target, key) {
-      if (key in target) {
-        return target[key as keyof UiPort];
-      }
-      if (!spies.has(key)) {
-        spies.set(key, vi.fn());
-      }
-      return spies.get(key);
-    },
-  }) as unknown as UiPort;
-}
-
-function plainBook(): Uint8Array {
-  return RsfDocument.fromSheetValues('book.rsf', [
-    { name: 'Budget', rows: [[MARKER, '4200']], columnCount: 2 },
-  ]).toBytes();
-}
-
-async function encryptedBook(): Promise<Uint8Array> {
-  const text = unpackRsfJsonText(plainBook());
-  if (text === null) {
-    throw new Error('the fixture is not a plain .rsf file');
-  }
-  const created = await createRsfEncryptedContainer(
-    new TextEncoder().encode(text),
-    PASSWORD,
-    defaultRsfEncryptionDeps(),
-    SMALL,
-  );
-  return created.bytes;
-}
-
-function openedFile(name: string, bytes: Uint8Array, handle: FileSystemFileHandle | null = null): OpenedFile {
-  return { name, bytes, handle, size: bytes.length };
-}
-
-/** A file handle over `current`: reads return its bytes, and each write replaces them and is recorded. */
-function fileHandle(current: { bytes: Uint8Array }, writes: Uint8Array[]): FileSystemFileHandle {
-  return {
-    getFile: async () => new File([current.bytes.slice()], 'book.rsf', { lastModified: 1 }),
-    createWritable: async () => ({
-      write: async (data: Uint8Array) => {
-        writes.push(data);
-        current.bytes = data;
-      },
-      close: async () => undefined,
-    }),
-  } as unknown as FileSystemFileHandle;
-}
+  PASSWORD,
+  MARKER,
+  spyUi,
+  plainBook,
+  encryptedBook,
+  openedFile,
+  fileHandle,
+  contains,
+} from '../encrypted-book';
 
 function setup(ui: UiPort) {
   const state = new AppState();
@@ -99,16 +43,6 @@ function firstCell(tab: Tab): string {
   return sheetsOf(tab)[0].getValue(0, 0);
 }
 
-function contains(haystack: Uint8Array, text: string): boolean {
-  const needle = new TextEncoder().encode(text);
-  for (let start = 0; start + needle.length <= haystack.length; start++) {
-    if (needle.every((byte, i) => haystack[start + i] === byte)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 beforeAll(async () => {
   await initCsvEngine();
 });
@@ -124,7 +58,7 @@ describe('opening an encrypted .rsf file', () => {
       .fn<(name: string, retry: boolean) => Promise<string | null>>()
       .mockResolvedValueOnce('not the password')
       .mockResolvedValueOnce(PASSWORD);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
     expect(promptRsfPassword.mock.calls).toEqual([
@@ -141,7 +75,7 @@ describe('opening an encrypted .rsf file', () => {
 
   it('opens nothing when the password prompt is cancelled', async () => {
     const promptRsfPassword = vi.fn(async () => null);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
     expect(promptRsfPassword).toHaveBeenCalledTimes(1);
@@ -155,7 +89,7 @@ describe('opening an encrypted .rsf file', () => {
       .mockResolvedValueOnce('wrong one')
       .mockResolvedValueOnce('wrong two')
       .mockResolvedValueOnce(null);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', await encryptedBook())]);
     expect(promptRsfPassword.mock.calls).toEqual([
@@ -174,7 +108,7 @@ describe('opening an encrypted .rsf file', () => {
       .fn<(name: string, retry: boolean) => Promise<string | null>>()
       .mockResolvedValueOnce(PASSWORD)
       .mockResolvedValueOnce(null);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', damaged)]);
     expect(promptRsfPassword.mock.calls).toEqual([
@@ -189,7 +123,7 @@ describe('opening an encrypted .rsf file', () => {
     const written: Uint8Array[] = [];
     const current = { bytes: await encryptedBook() };
     const promptRsfPassword = vi.fn(async () => PASSWORD);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', current.bytes, fileHandle(current, written))]);
     const tab = state.activeTab!;
@@ -205,7 +139,7 @@ describe('opening an encrypted .rsf file', () => {
 
   it('opens a plain .rsf file without asking for a password', async () => {
     const promptRsfPassword = vi.fn(async () => null);
-    const ui = stubUi({ promptRsfPassword });
+    const ui = spyUi({ promptRsfPassword });
     const { state, commands } = setup(ui);
     await commands.openFiles([openedFile('book.rsf', plainBook())]);
     expect(promptRsfPassword).not.toHaveBeenCalled();

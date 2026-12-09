@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type UiPort } from '../../src/app/commands';
+import { Commands } from '../../src/app/commands';
 import { setLocale } from '../../src/app/i18n';
 import { formatCellNumber } from '../../src/core/workbook/cell-number-format';
 import {
@@ -20,90 +20,8 @@ import {
   type NumberFormat,
 } from '../../src/core/workbook/cell-style';
 import { decodeRsf, encodeRsf, rsfFromTree, rsfTree, type RsfData } from '../rsf-single-sheet';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
-
-function stubUi(overrides: Partial<UiPort> = {}): UiPort {
-  return {
-    confirmValidation: vi.fn(async () => true),
-    confirmUnsaved: vi.fn(async () => 'discard' as const),
-    confirmChangedOnDisk: vi.fn(async () => 'overwrite' as const),
-    chooseSaveOptions: vi.fn(async () => null),
-    promptDriveName: async () => null,
-    promptRsfPassword: async () => null,
-    promptNewRsfPassword: async () => null,
-    confirmUnrepresentable: vi.fn(async () => false),
-    notifyNcr: vi.fn(async () => undefined),
-    confirmUndecodableEdit: vi.fn(async () => true),
-    chooseReopen: vi.fn(async () => null),
-    chooseFileType: async () => null,
-    confirmConvert: vi.fn(async () => true),
-    explainRsfSave: vi.fn(async () => true),
-    chooseExportCsv: vi.fn(async () => null),
-    confirmExportXlsx: vi.fn(async () => true),
-    confirmExportJson: vi.fn(async () => true),
-    chooseInsertShift: vi.fn(async () => 'down' as const),
-    confirmFlashFill: vi.fn(async () => true),
-    chooseFilter: vi.fn(async () => null),
-    chooseColumnMenu: vi.fn(async () => null),
-    chooseSort: vi.fn(async () => null),
-    chooseDataValidation: vi.fn(async () => null),
-    chooseConditionalFormat: vi.fn(async () => null),
-    chooseCellComment: vi.fn(async () => null),
-    promptSheetName: vi.fn(async () => null),
-    chooseSheetTabColor: vi.fn(async () => null),
-    promptFolderName: vi.fn(async () => null),
-    chooseFolder: vi.fn(async () => null),
-    confirmDeleteSheet: vi.fn(async () => true),
-    chooseExportSheet: vi.fn(async () => null),
-    confirmReplaceAllWorkbook: vi.fn(async () => true),
-    confirmRangeMoveOverwrite: vi.fn(async () => true),
-    promptMoveTarget: vi.fn(async () => null),
-    promptGoToCell: vi.fn(async () => null),
-    promptRowHeight: vi.fn(async () => null),
-    confirm: vi.fn(async () => true),
-    requestEditing: vi.fn(async () => true),
-    showMessage: vi.fn(async () => undefined),
-    notify: vi.fn(),
-    openFindBar: vi.fn(),
-    findNext: vi.fn(),
-    showAbout: vi.fn(),
-    showFormulaHelp: vi.fn(),
-    showSqlQuery: vi.fn(async () => undefined),
-    showAiAssistant: vi.fn(),
-    showDiff: vi.fn(async () => undefined),
-    showPivot: vi.fn(async () => undefined),
-    chooseSettings: vi.fn(async () => null),
-    chooseTimezone: vi.fn(async () => null),
-    chooseDisplayLanguage: vi.fn(async () => null),
-    chooseVersionHistory: vi.fn(async () => null),
-    confirmHistoryCapExceeded: vi.fn(async () => true),
-    chooseTextColor: vi.fn(async () => null),
-    chooseBackgroundColor: vi.fn(async () => null),
-    chooseBorders: vi.fn(async () => null),
-    chooseNumberFormat: vi.fn(async () => null),
-    chooseFont: vi.fn(async () => null),
-    chooseMarkdownBlockKind: vi.fn(async () => null),
-    chooseMarkdownLink: vi.fn(async () => null),
-    chooseRecentFile: vi.fn(async () => null),
-    setBusy: vi.fn(),
-    ...overrides,
-  };
-}
-
-function sheet(values: string[][], ui: UiPort = stubUi()) {
-  const state = new AppState();
-  const commands = new Commands(state, ui, document);
-  const doc = RsfDocument.empty('t.rsf', values.length, values[0].length);
-  for (let r = 0; r < values.length; r++) {
-    for (let c = 0; c < values[r].length; c++) {
-      doc.setCell(r, c, values[r][c]);
-    }
-  }
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  return { state, commands, tab, doc, ui };
-}
+import { editingUi, openRsfSheet } from '../command-sheet';
 
 describe('NumberFormat core', () => {
   it('normalizeNumberFormat clamps decimals into 0-MAX and defaults thousands to a boolean', () => {
@@ -187,7 +105,7 @@ describe('formatCellNumber', () => {
 
 describe('RsfDocument display value with a number format', () => {
   it('getDisplayValue renders a formatted numeric cell, formula or literal alike', () => {
-    const { doc } = sheet([['1234.5', '=A1*2']]);
+    const { doc } = openRsfSheet([['1234.5', '=A1*2']]);
     doc.setCellStyleOn(undefined, 0, 0, {
       numberFormat: { kind: 'currency', decimals: 2, thousands: true, currencySymbol: '$' },
     });
@@ -197,7 +115,7 @@ describe('RsfDocument display value with a number format', () => {
   });
 
   it('leaves text, boolean, blank, and error values untouched by a numberFormat', () => {
-    const { doc } = sheet([['hello', '=1/0']]);
+    const { doc } = openRsfSheet([['hello', '=1/0']]);
     doc.setCellStyleOn(undefined, 0, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false } });
     doc.setCellStyleOn(undefined, 0, 1, { numberFormat: { kind: 'number', decimals: 2, thousands: false } });
     expect(doc.getDisplayValue(0, 0)).toBe('hello');
@@ -205,7 +123,7 @@ describe('RsfDocument display value with a number format', () => {
   });
 
   it('a cell with no numberFormat renders exactly as before', () => {
-    const { doc } = sheet([['1234.5']]);
+    const { doc } = openRsfSheet([['1234.5']]);
     expect(doc.getDisplayValue(0, 0)).toBe('1234.5');
   });
 });
@@ -277,8 +195,8 @@ describe('RSF codec: number formats', () => {
 describe('FormatCommands.promptNumberFormat via Commands', () => {
   it('applies the chosen format to every visible cell in the selection', async () => {
     const format: NumberFormat = { kind: 'percent', decimals: 1, thousands: false };
-    const ui = stubUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'apply' as const, format })) });
-    const { commands, tab, doc, state } = sheet(
+    const ui = editingUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'apply' as const, format })) });
+    const { commands, tab, doc, state } = openRsfSheet(
       [
         ['1', '2'],
         ['3', '4'],
@@ -292,8 +210,8 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
   });
 
   it('"Clear" removes the format without touching the cell value', async () => {
-    const ui = stubUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'clear' as const })) });
-    const { commands, tab, doc, state } = sheet([['5']], ui);
+    const ui = editingUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'clear' as const })) });
+    const { commands, tab, doc, state } = openRsfSheet([['5']], ui);
     doc.setCellStyleOn(undefined, 0, 0, {
       bold: true,
       numberFormat: { kind: 'number', decimals: 2, thousands: false },
@@ -306,7 +224,10 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
 
   it('hands the dialog the top-left cell’s number for the preview, or null when it holds none', async () => {
     const choose = vi.fn(async () => null);
-    const { commands, tab, state } = sheet([['=2*3.5', 'text']], stubUi({ chooseNumberFormat: choose }));
+    const { commands, tab, state } = openRsfSheet(
+      [['=2*3.5', 'text']],
+      editingUi({ chooseNumberFormat: choose }),
+    );
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     await commands.promptNumberFormat(tab);
     expect(choose).toHaveBeenLastCalledWith(null, 7);
@@ -316,15 +237,15 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
   });
 
   it('does nothing when the dialog is cancelled', async () => {
-    const ui = stubUi({ chooseNumberFormat: vi.fn(async () => null) });
-    const { commands, tab, doc, state } = sheet([['5']], ui);
+    const ui = editingUi({ chooseNumberFormat: vi.fn(async () => null) });
+    const { commands, tab, doc, state } = openRsfSheet([['5']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(await commands.promptNumberFormat(tab)).toBe(false);
     expect(doc.getStyle(0, 0)).toBeNull();
   });
 
   it('is a no-op on a plain CSV tab', async () => {
-    const ui = stubUi({
+    const ui = editingUi({
       chooseNumberFormat: vi.fn(async () => ({
         action: 'apply' as const,
         format: { kind: 'number' as const, decimals: 2, thousands: false },
@@ -339,7 +260,7 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
   });
 
   it('clearFormatting also removes a numberFormat', () => {
-    const { commands, tab, doc, state } = sheet([['5']]);
+    const { commands, tab, doc, state } = openRsfSheet([['5']]);
     doc.setCellStyleOn(undefined, 0, 0, { numberFormat: { kind: 'currency', decimals: 2, thousands: true } });
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(commands.clearFormatting(tab)).toBe(true);
@@ -348,8 +269,8 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
 
   it('applying a number format is undoable and redoable as one atomic entry', async () => {
     const format: NumberFormat = { kind: 'number', decimals: 3, thousands: true };
-    const ui = stubUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'apply' as const, format })) });
-    const { commands, tab, doc, state } = sheet([['1']], ui);
+    const ui = editingUi({ chooseNumberFormat: vi.fn(async () => ({ action: 'apply' as const, format })) });
+    const { commands, tab, doc, state } = openRsfSheet([['1']], ui);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.promptNumberFormat(tab);
     expect(doc.getStyle(0, 0)?.numberFormat).toEqual(format);
@@ -362,7 +283,7 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
 
 describe('number format presets (Ctrl+Shift+1 / 4 / 5)', () => {
   it('applies number, percent, and locale-dependent currency presets to the selection', async () => {
-    const { commands, tab, doc, state } = sheet([['1234.5', '0.25']], stubUi());
+    const { commands, tab, doc, state } = openRsfSheet([['1234.5', '0.25']], editingUi());
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.run('format.presetNumber');
     expect(doc.getStyle(0, 0)?.numberFormat).toEqual({ kind: 'number', decimals: 2, thousands: true });
@@ -394,7 +315,7 @@ describe('number format presets (Ctrl+Shift+1 / 4 / 5)', () => {
 
   it('is disabled on a plain CSV tab', () => {
     const state = new AppState();
-    const commands = new Commands(state, stubUi(), document);
+    const commands = new Commands(state, editingUi(), document);
     const tab = state.addTab('t.csv', csvDoc('a,b\n'), null);
     state.setSelection(tab, { row: 0, col: 0 }, null);
     expect(commands.isEnabled('format.presetNumber')).toBe(false);

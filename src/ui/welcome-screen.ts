@@ -20,7 +20,7 @@ import {
 } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ui-port';
-import { getLocale, t } from '../app/i18n';
+import { formatShortDateTime, t } from '../app/i18n';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
@@ -229,10 +229,7 @@ export class WelcomeScreen {
           : []),
         el('span', {
           className: 'welcome-recent-time',
-          text: new Date(entry.openedAt).toLocaleString(getLocale(), {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          }),
+          text: formatShortDateTime(entry.openedAt),
         }),
       ]);
       button.addEventListener('click', () => void this.commands.openRecentFile(entry.id));

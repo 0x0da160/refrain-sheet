@@ -14,7 +14,7 @@ import { findValidation, validationProblem, type ValidationProblem } from './dat
 import type { Worksheet } from './worksheet';
 
 /** One cell that breaks its rule. */
-export interface ValidationIssue {
+interface ValidationIssue {
   sheetId: string;
   sheetName: string;
   row: number;

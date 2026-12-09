@@ -8,7 +8,7 @@ import { createAppIcon, createAppLogotype } from '../app-icon';
 import { el } from '../dom';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { createIcon } from '../icon';
-import { onViewportResize, positionPopup, type AnchorRect } from '../popup';
+import { onViewportResize, positionPopup, rectOf } from '../popup';
 
 import { ActionSearch } from './action-search';
 import { AllActions } from './all-actions';
@@ -479,9 +479,4 @@ export class MenuBar {
     const wrapped = (index + buttons.length) % buttons.length;
     buttons[wrapped].focus();
   }
-}
-
-function rectOf(node: Element): AnchorRect {
-  const r = node.getBoundingClientRect();
-  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }

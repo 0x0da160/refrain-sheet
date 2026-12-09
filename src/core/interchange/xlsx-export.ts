@@ -15,6 +15,7 @@
  * DOS epoch (1980-01-01) so the same input always produces byte-identical
  * output.
  */
+import { cellLabel } from '../formula';
 
 export interface XlsxSheetInput {
   /** Display name for the worksheet tab; sanitized and de-duplicated on write. */
@@ -35,18 +36,6 @@ function escapeXmlText(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-/** Column index (0-based) to spreadsheet letters: 0 -> A, 25 -> Z, 26 -> AA. */
-function columnLetters(index: number): string {
-  let n = index + 1;
-  let out = '';
-  while (n > 0) {
-    const rem = (n - 1) % 26;
-    out = String.fromCharCode(65 + rem) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
 }
 
 const EXCEL_SHEET_NAME_FORBIDDEN = /[[\]:*?/\\]/g;
@@ -77,7 +66,7 @@ function sanitizeSheetName(name: string, index: number, taken: Set<string>): str
  */
 const CANONICAL_NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
 
-function isCanonicalNumber(text: string): boolean {
+export function isCanonicalNumber(text: string): boolean {
   return CANONICAL_NUMBER.test(text) && Number.isFinite(Number(text)) && String(Number(text)) === text;
 }
 
@@ -91,7 +80,7 @@ function buildSheetXml(rows: string[][]): string {
       const text = values[c];
       if (text === '') continue;
       maxCol = Math.max(maxCol, c + 1);
-      const ref = `${columnLetters(c)}${r + 1}`;
+      const ref = cellLabel(r, c);
       if (isCanonicalNumber(text)) {
         cellsXml.push(`<c r="${ref}"><v>${text}</v></c>`);
       } else {
@@ -104,7 +93,7 @@ function buildSheetXml(rows: string[][]): string {
   }
   const lastRow = Math.max(1, rows.length);
   const lastCol = Math.max(1, maxCol);
-  const dimension = `A1:${columnLetters(lastCol - 1)}${lastRow}`;
+  const dimension = `A1:${cellLabel(lastRow - 1, lastCol - 1)}`;
   return (
     XML_DECLARATION +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +

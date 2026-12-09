@@ -456,7 +456,9 @@ instead of separate popup layouts:
   maximize state from any panel moves the whole dock. The dock's space
   stays reserved until the last panel closes (#598). The bookkeeping is
   `openSidePanels` in `src/ui/dialogs/side-panel.ts`: a panel joins through
-  `applySidePanelPosition` and leaves through `releaseSidePanel`.
+  `applySidePanelPosition` and leaves through `releaseSidePanel`. A
+  persistent panel opens and closes through `showDockedPanel` and
+  `hideDockedPanel` (or `setDockedPanelShown`), which wrap the two.
 - **Persistence within a session.** The most recently chosen dock position
   and size are remembered for the next panel opened in the same session
   (an in-memory preference, not written to the document or `localStorage`

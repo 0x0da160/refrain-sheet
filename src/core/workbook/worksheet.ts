@@ -711,21 +711,7 @@ export class Worksheet {
       this.cols,
       this.kind,
     );
-    copy.filter = this.filter;
-    copy.displayZoom = this.displayZoom;
-    copy.displayColWidths = this.displayColWidths.slice();
-    copy.rowHeights = this.rowHeights;
-    copy.displayWrap = this.displayWrap;
-    copy.displayFont = this.displayFont;
-    copy.displayLook = { ...this.displayLook };
-    copy.locked = this.locked;
-    copy.tabColor = this.tabColor;
-    copy.folderId = this.folderId;
-    copy.paper = this.paper;
-    copy.pivot = this.pivot;
-    copy.validations = this.validations.slice();
-    copy.printArea = this.printArea;
-    copy.objects = this.objects.slice();
+    this.copySettingsInto(copy);
     copy.styles = this.styles.clone();
     copy.comments = this.comments.clone();
     return copy;
@@ -740,6 +726,17 @@ export class Worksheet {
    */
   cloneShell(id: string, name: string): Worksheet {
     const copy = Worksheet.empty(id, name, this.data.length, this.cols, this.kind);
+    this.copySettingsInto(copy);
+    return copy;
+  }
+
+  /**
+   * Everything a copy shares with this worksheet but its cells, their styles
+   * and comments: the filter, display settings, lock state, tab color,
+   * folder, paper, pivot, validations, print area and objects. One list for
+   * {@link clone} and {@link cloneShell}, so the two copies never drift.
+   */
+  private copySettingsInto(copy: Worksheet): void {
     copy.filter = this.filter;
     copy.displayZoom = this.displayZoom;
     copy.displayColWidths = this.displayColWidths.slice();
@@ -755,7 +752,6 @@ export class Worksheet {
     copy.validations = this.validations.slice();
     copy.printArea = this.printArea;
     copy.objects = this.objects.slice();
-    return copy;
   }
 
   /** Copy one row (including its cells' styles) into a shell produced by {@link cloneShell}. */

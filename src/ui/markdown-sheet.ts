@@ -1,25 +1,21 @@
 // SPDX-License-Identifier: MIT
-import { isWorkbook } from '../core/editor-document';
-import type { AppState, Tab } from '../app/state';
+import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { isPhonePortrait } from '../app/phone-layout';
 import { getMarkdownTheme, type MarkdownTheme } from '../app/markdown-theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../app/commands/markdown-port';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
-import { buildSidePanelChrome, hideDockedPanel, showDockedPanel } from './dialogs/side-panel';
-import { Eye } from 'lucide';
+import { setDockedPanelShown } from './dialogs/side-panel';
 import { el } from './dom';
 import { SourceEditor } from './source-editor';
 import { syncScroll } from './editor-preview-perf';
 import { renderMarkdownDocument } from './markdown-render';
 import { MarkdownVisualEditor } from './markdown-visual';
+import { buildPreviewPanel, SourceSheetSync } from './source-sheet';
 
 /** Source shows the Markdown text; visual shows it formatted and edits it in place. */
 type MarkdownMode = 'source' | 'visual';
-
-/** How long to wait after the last keystroke before committing an undoable edit. */
-const COMMIT_DEBOUNCE_MS = 600;
 
 /**
  * The docked source surface for a Markdown worksheet (see `Worksheet.kind`),
@@ -28,10 +24,10 @@ const COMMIT_DEBOUNCE_MS = 600;
  * `markdown-render.ts` (#433/#502).
  *
  * The rendered preview (`panelElement`) is a separate, persistent dockable
- * `.side-panel` — the same `buildSidePanelChrome`/`showDockedPanel`
- * machinery the Filter/Sort/Format/SQL Query panels and the comments panel
- * use (`src/ui/dialogs/side-panel.ts`, `ui/cell-list-panel.ts`) — opened by
- * View > Preview, rather
+ * `.side-panel` (`buildPreviewPanel` in `source-sheet.ts`) — the same
+ * `buildSidePanelChrome`/`showDockedPanel` machinery the Filter/Sort/Format/
+ * SQL Query panels and the comments panel use (`src/ui/dialogs/side-panel.ts`,
+ * `ui/cell-list-panel.ts`) — opened by View > Preview, rather
  * than a fixed inline split, per the Issue's request to dock the preview
  * like the Filter panel. The caller must append `panelElement` into the app
  * shell alongside `element` (see `main.ts`), not inside it.
@@ -47,7 +43,7 @@ const COMMIT_DEBOUNCE_MS = 600;
  * same atomic, undoable `HistoryEntry` a grid cell edit produces — debounced
  * so a burst of keystrokes becomes one history entry rather than one per
  * keystroke, and always flushed immediately on blur or before this view
- * hands off to a different worksheet/tab.
+ * hands off to a different worksheet/tab (`SourceSheetSync`).
  *
  * Visual mode (`MarkdownVisualEditor`) swaps the textarea for the formatted
  * document, edited in place; each edit writes the Markdown text back into
@@ -72,23 +68,17 @@ export class MarkdownSheetView implements MarkdownEditorPort {
   private readonly preview: HTMLElement;
   private readonly sourcePane: HTMLElement;
   private readonly visual = new MarkdownVisualEditor();
+  private readonly sync: SourceSheetSync;
   /** Called when what the Markdown tools show may have changed: the caret's block, the marks, the view. */
   onToolsChange: (() => void) | null = null;
   /** Formatted (見たまま) at first; the user's own choice of mode then holds until the page reloads. */
   private mode: MarkdownMode = 'visual';
   /** Set while Find has the text up in place of a formatted sheet; `releaseTextForFind` gives the formatted view back. */
   private textForFind = false;
-
-  /** The (tab, sheetId) the textarea currently reflects, so a pending debounced edit commits to the right place. */
-  private bound: { tab: Tab; sheetId: string } | null = null;
-  private commitTimer: ReturnType<typeof setTimeout> | null = null;
   /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. A phone starts with it closed, as JSON and YAML do: its panel is a whole-screen sheet that would cover the text. */
   private previewVisible = !isPhonePortrait();
 
-  constructor(
-    private readonly state: AppState,
-    private readonly commands: Commands,
-  ) {
+  constructor(state: AppState, commands: Commands) {
     this.editor = new SourceEditor({
       id: 'markdown-sheet-source',
       className: 'markdown-sheet-source',
@@ -112,48 +102,38 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.element = el('div', { className: 'markdown-sheet-view' }, [panes]);
     this.element.hidden = true;
 
-    // The preview's own dockable panel — built exactly like `CommentsPanel`
-    // (persistent, created once, toggled open/closed) rather than a
-    // transient `openSidePanel` call, since it must stay open and live-update
-    // while the user keeps typing in the source textarea above.
     this.preview = el('div', {
       className: 'markdown-editor-preview',
       attrs: { 'aria-live': 'polite' },
     });
-    this.panelElement = el('div', {
-      className: 'side-panel markdown-preview-panel',
-      attrs: { role: 'complementary', 'aria-label': t('dialog.markdownEditor.preview') },
-    });
-    const previewChrome = buildSidePanelChrome(this.panelElement, {
-      icon: Eye,
+    this.panelElement = buildPreviewPanel({
+      className: 'markdown-preview-panel',
       title: t('dialog.markdownEditor.preview'),
       closeLabel: t('dialog.markdownEditor.hidePreview'),
+      content: this.preview,
       onClose: () => {
         this.setPreviewShown(false);
         this.onToolsChange?.();
       },
     });
-    const body = el('div', { className: 'dialog-body' }, [this.preview]);
-    this.panelElement.append(previewChrome.heading, body, previewChrome.resizeHandle);
-    this.panelElement.hidden = true;
     this.applyTheme(getMarkdownTheme());
 
     this.visual.onChange = (source) => {
       this.editor.setValue(source);
       this.renderPreview();
-      this.scheduleCommit();
+      this.sync.scheduleCommit();
     };
     // Paragraph Type… and Bulleted List follow the block the caret is in.
     this.visual.onFocusBlock = () => this.onToolsChange?.();
     this.visual.element.addEventListener('focusout', (event) => {
       if (!(event.relatedTarget instanceof Node) || !this.visual.element.contains(event.relatedTarget)) {
-        this.flushCommit();
+        this.sync.flushCommit();
       }
     });
-    // Same early flush as the textarea's, for shortcuts pressed while editing visually.
+    // Same early flush as the textarea's (`SourceSheetSync`), for shortcuts pressed while editing visually.
     this.visual.element.addEventListener('keydown', (event) => {
       if (event.ctrlKey || event.metaKey) {
-        this.flushCommit();
+        this.sync.flushCommit();
       }
     });
     this.applyMode();
@@ -161,22 +141,11 @@ export class MarkdownSheetView implements MarkdownEditorPort {
 
     this.textarea.addEventListener('input', () => {
       this.renderPreview();
-      this.scheduleCommit();
+      this.sync.scheduleCommit();
     });
-    this.textarea.addEventListener('blur', () => this.flushCommit());
-    // Flush before the global shortcut handler (main.ts) runs a command (Save,
-    // Close Tab, Undo, …) off a keydown fired from this textarea, so a
-    // shortcut triggered mid-debounce never misses the last burst of
-    // keystrokes or silently discards it (e.g. closing the tab before the
-    // debounce would otherwise fire). This listener runs first because it is
-    // bound directly on the event target; the global one is on `window` and
-    // sees the same event only after it bubbles there. Every accelerator this
-    // app recognizes is Ctrl/Cmd-modified (see `resolveShortcut`), so that is
-    // the cheap, sufficient signal — plain typing never sets these modifiers.
-    this.textarea.addEventListener('keydown', (event) => {
-      if (event.ctrlKey || event.metaKey) {
-        this.flushCommit();
-      }
+    this.sync = new SourceSheetSync(state, commands, this.textarea, {
+      kind: 'markdown',
+      load: (text) => this.load(text),
     });
   }
 
@@ -298,21 +267,15 @@ export class MarkdownSheetView implements MarkdownEditorPort {
 
   /** Reconciles the panel's actual open/closed state with `previewVisible && active`, in the user's own Markdown view. */
   private updatePanelVisibility(): void {
-    const shouldShow = this.previewVisible && this.active && this.mode === 'source' && !this.textForFind;
-    if (shouldShow === !this.panelElement.hidden) {
-      return;
-    }
-    if (shouldShow) {
-      showDockedPanel(this.panelElement);
-    } else {
-      hideDockedPanel(this.panelElement);
-    }
+    setDockedPanelShown(
+      this.panelElement,
+      this.previewVisible && this.active && this.mode === 'source' && !this.textForFind,
+    );
   }
 
   /** True when the active worksheet is a Markdown sheet — the caller hides the grid exactly when this is true. */
   get active(): boolean {
-    const tab = this.state.activeTab;
-    return tab !== null && isWorkbook(tab.doc) && tab.doc.activeSheet.kind === 'markdown';
+    return this.sync.active;
   }
 
   /** Put the keyboard in the editor shown now (the text, or the formatted document). */
@@ -326,67 +289,25 @@ export class MarkdownSheetView implements MarkdownEditorPort {
 
   /** Show/hide and (re)populate from the active tab/worksheet. Call on every `tabs`/`active`/`sheets`/`doc` event. */
   refresh(): void {
-    const tab = this.state.activeTab;
-    if (tab === null || !isWorkbook(tab.doc) || tab.doc.activeSheet.kind !== 'markdown') {
-      this.flushCommit();
-      this.bound = null;
+    const shown = this.sync.refresh();
+    if (shown === null) {
       this.element.hidden = true;
       // Find's switch to the text was for this sheet only: the formatted view is back when it is shown again.
       this.releaseTextForFind();
       this.updatePanelVisibility();
       return;
     }
-    const doc = tab.doc;
-    const sheet = doc.activeSheet;
-    const isSameBinding = this.bound !== null && this.bound.tab === tab && this.bound.sheetId === sheet.id;
-    if (!isSameBinding) {
-      // Switching in from a different worksheet/tab: flush whatever the
-      // previous binding owed it before loading this one's text.
-      this.flushCommit();
-      this.bound = { tab, sheetId: sheet.id };
-      this.load(sheet.markdownText);
-    } else if (this.commitTimer === null && sheet.markdownText !== this.textarea.value) {
-      // Changed from elsewhere (Undo, Redo, Replace All) with no edit of ours pending.
-      this.load(sheet.markdownText);
+    if (this.textarea.readOnly !== shown.readOnly) {
+      this.visual.setReadOnly(shown.readOnly);
     }
-    // A locked worksheet is read-only here too, not only a protected file:
-    // typing would otherwise be refused only when the edit is committed.
-    const readOnly = tab.readOnly || sheet.locked;
-    if (this.textarea.readOnly !== readOnly) {
-      this.visual.setReadOnly(readOnly);
-    }
-    this.textarea.readOnly = readOnly;
+    this.textarea.readOnly = shown.readOnly;
     this.element.hidden = false;
     this.updatePanelVisibility();
   }
 
   /** Commit any pending debounced edit right now (blur, worksheet switch, tab close, before save). */
   flushCommit(): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-      this.commitTimer = null;
-    }
-    if (!this.bound) {
-      return;
-    }
-    const { tab, sheetId } = this.bound;
-    if (!isWorkbook(tab.doc) || tab.doc.activeSheet.id !== sheetId) {
-      return;
-    }
-    const sheet = tab.doc.activeSheet;
-    if (sheet.markdownText !== this.textarea.value) {
-      void this.commands.commitCellEdit(tab, 0, 0, this.textarea.value);
-    }
-  }
-
-  private scheduleCommit(): void {
-    if (this.commitTimer !== null) {
-      clearTimeout(this.commitTimer);
-    }
-    this.commitTimer = setTimeout(() => {
-      this.commitTimer = null;
-      this.flushCommit();
-    }, COMMIT_DEBOUNCE_MS);
+    this.sync.flushCommit();
   }
 
   private load(text: string): void {

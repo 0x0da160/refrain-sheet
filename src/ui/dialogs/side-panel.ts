@@ -392,6 +392,18 @@ export function hideDockedPanel(panel: HTMLElement): void {
   releaseSidePanel(panel);
 }
 
+/** Shows or hides a persistent panel to match `shown`, doing nothing when it already does. */
+export function setDockedPanelShown(panel: HTMLElement, shown: boolean): void {
+  if (shown === !panel.hidden) {
+    return;
+  }
+  if (shown) {
+    showDockedPanel(panel);
+  } else {
+    hideDockedPanel(panel);
+  }
+}
+
 /**
  * Reserves `size` pixels along `position`'s edge so the docked side panel
  * shares the screen with the sheet as a genuine split view instead of

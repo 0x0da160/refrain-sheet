@@ -18,8 +18,10 @@
 // `archive` keeps CHANGELOG.md short: every version section outside the
 // current MAJOR.MINOR series (package.json) moves, unchanged and newest first,
 // into `docs/changelog/<MAJOR.MINOR>.md`, which CHANGELOG.md's "Older
-// versions" section links to (the command rewrites that list). Run it once
-// when a new minor series starts; running it again is a no-op.
+// versions" section links to (the command rewrites that list). The release
+// commit that starts a new minor or major series already does this
+// (`scripts/release/index.mjs` calls `planArchive`), so the command is only a
+// manual catch-up; running it again is a no-op.
 //
 // A release with no pending entries (purely internal changes) gets no section,
 // as CHANGELOG.md § "Maintaining this file" describes. Nothing outside the
@@ -28,7 +30,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const UNRELEASED = '## [Unreleased]';
@@ -140,6 +142,34 @@ export function linkArchives(text, seriesList) {
   return text.slice(0, at + 1) + section + (next === -1 ? '' : text.slice(next));
 }
 
+/**
+ * Plans `archive` against the archive files already in `archiveDir`, writing
+ * nothing: returns the changelog with every series outside `version`'s
+ * MAJOR.MINOR moved out and the "Older versions" list relinked, and the
+ * archive files to write (absolute path → new text). When only the current
+ * series remains, `files` is empty and the changelog comes back unchanged.
+ * Shared by the `archive` command and by `scripts/release/index.mjs`, which
+ * folds it into the release commit of a new minor or major series.
+ */
+export function planArchive(text, version, archiveDir) {
+  const existing = {};
+  for (const line of text.split('\n')) {
+    const m = VERSION_HEADING.exec(line);
+    const file = m && join(archiveDir, `${m[1]}.${m[2]}.md`);
+    if (file && existsSync(file)) existing[`${m[1]}.${m[2]}`] = readFileSync(file, 'utf8');
+  }
+  const { changelog, archives } = archiveChangelog(text, version, existing);
+  const moved = Object.keys(archives);
+  if (moved.length === 0) return { changelog: text, files: {} };
+  const onDisk = existsSync(archiveDir)
+    ? readdirSync(archiveDir)
+        .filter((f) => /^\d+\.\d+\.md$/.test(f))
+        .map((f) => f.slice(0, -'.md'.length))
+    : [];
+  const files = Object.fromEntries(moved.map((s) => [join(archiveDir, `${s}.md`), archives[s]]));
+  return { changelog: linkArchives(changelog, [...new Set([...onDisk, ...moved])]), files };
+}
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const changelogPath = join(root, 'CHANGELOG.md');
 
@@ -197,28 +227,21 @@ function main(argv) {
   if (command === 'archive') {
     const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
     const archiveDir = join(root, 'docs', 'changelog');
-    const text = readFileSync(changelogPath, 'utf8');
-    const existing = {};
-    for (const line of text.split('\n')) {
-      const m = VERSION_HEADING.exec(line);
-      const file = m && join(archiveDir, `${m[1]}.${m[2]}.md`);
-      if (file && existsSync(file)) existing[`${m[1]}.${m[2]}`] = readFileSync(file, 'utf8');
-    }
-    const { changelog, archives } = archiveChangelog(text, version, existing);
-    if (Object.keys(archives).length === 0) {
+    const { changelog, files } = planArchive(readFileSync(changelogPath, 'utf8'), version, archiveDir);
+    if (Object.keys(files).length === 0) {
       console.warn(
         `changelog: only ${version.split('.').slice(0, 2).join('.')}.x sections remain; nothing to archive.`,
       );
       return;
     }
     mkdirSync(archiveDir, { recursive: true });
-    for (const [series, body] of Object.entries(archives))
-      writeFileSync(join(archiveDir, `${series}.md`), body);
-    const all = readdirSync(archiveDir)
-      .filter((f) => /^\d+\.\d+\.md$/.test(f))
-      .map((f) => f.slice(0, -'.md'.length));
-    writeFileSync(changelogPath, linkArchives(changelog, all));
-    console.warn(`changelog: archived ${Object.keys(archives).join(', ')} into docs/changelog/.`);
+    for (const [file, body] of Object.entries(files)) writeFileSync(file, body);
+    writeFileSync(changelogPath, changelog);
+    console.warn(
+      `changelog: archived ${Object.keys(files)
+        .map((f) => basename(f, '.md'))
+        .join(', ')} into docs/changelog/.`,
+    );
     return;
   }
   die('usage: node scripts/release/changelog.mjs release <version> [--date YYYY-MM-DD] | sync | archive');

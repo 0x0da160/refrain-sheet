@@ -18,7 +18,10 @@
 //   5. synchronizes package.json + package-lock.json (lockfile regenerated
 //      through the approved `npm install --package-lock-only` procedure),
 //   6. files the CHANGELOG.md `[Unreleased]` entries under the new version
-//      (scripts/release/changelog.mjs) and refreshes the README.md code statistics
+//      (scripts/release/changelog.mjs), moves the previous series' sections
+//      into docs/changelog/<MAJOR.MINOR>.md when the version starts a new
+//      minor or major series (the committed changelog holds one series only),
+//      and refreshes the README.md code statistics
 //      (scripts/release/code-stats.mjs, skipped with a warning when `cloc` is not
 //      installed), then stages exactly the intended release files,
 //   7. creates a clearly formatted release commit,
@@ -39,11 +42,11 @@
 // anything is published.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
-import { releaseChangelog } from './changelog.mjs';
+import { planArchive, releaseChangelog } from './changelog.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -108,15 +111,17 @@ function parseArgs(argv) {
  * `git diff --cached --name-only` lists staged paths alphabetically, so
  * package-lock.json (hyphen sorts before dot) comes before package.json.
  * Validate the staged set independent of order: only the version files, the
- * changelog, and the README (code statistics) may be staged, and package.json
- * must be among them.
+ * changelog and its per-series archives (`docs/changelog/<MAJOR.MINOR>.md`,
+ * written when a new series starts), and the README (code statistics) may be
+ * staged, and package.json must be among them.
  */
 export function isStagedFilesAllowed(staged) {
   const stagedFiles = staged.split('\n').filter(Boolean).sort();
   const allowed = ['CHANGELOG.md', 'README.md', 'package-lock.json', 'package.json'];
+  const changelogArchive = /^docs\/changelog\/\d+\.\d+\.md$/;
   return (
     stagedFiles.length > 0 &&
-    stagedFiles.every((file) => allowed.includes(file)) &&
+    stagedFiles.every((file) => allowed.includes(file) || changelogArchive.test(file)) &&
     stagedFiles.includes('package.json')
   );
 }
@@ -248,15 +253,27 @@ async function main() {
 
   const changelogDate = new Date().toISOString().slice(0, 10);
   const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
-  let changelogPlan;
+  const archiveDir = join(root, 'docs', 'changelog');
+  let filedChangelog;
+  let archive;
   try {
-    changelogPlan = releaseChangelog(changelog, version, changelogDate)
-      ? `[Unreleased] -> [${version}] - ${changelogDate}`
-      : 'no pending entries (no section)';
+    filedChangelog = releaseChangelog(changelog, version, changelogDate);
+    // A new minor or major series moves the previous one out, in this same
+    // commit: release.yml tests the tagged tree, and the committed changelog
+    // must hold the current series only (tests/tooling/changelog.test.ts).
+    archive = planArchive(filedChangelog ?? changelog, version, archiveDir);
   } catch (err) {
     die(`CHANGELOG.md cannot be updated: ${err.message}`);
   }
-  console.warn(`  changelog: ${changelogPlan}`);
+  console.warn(
+    `  changelog: ${
+      filedChangelog ? `[Unreleased] -> [${version}] - ${changelogDate}` : 'no pending entries (no section)'
+    }`,
+  );
+  const archiveFiles = Object.keys(archive.files).map((file) => relative(root, file).split('\\').join('/'));
+  if (archiveFiles.length > 0) {
+    console.warn(`  archive: older series -> ${archiveFiles.join(', ')}`);
+  }
 
   // ----- 3. Full required checks BEFORE any mutation -----
   if (checksPassedAt !== null) {
@@ -314,11 +331,18 @@ async function main() {
 
   // ----- 6. Release notes and code statistics, then stage -----
   const releaseFiles = ['package.json', 'package-lock.json'];
-  const updatedChangelog = releaseChangelog(changelog, version, changelogDate);
-  if (updatedChangelog) {
-    writeFileSync(join(root, 'CHANGELOG.md'), updatedChangelog);
+  if (filedChangelog || archiveFiles.length > 0) {
+    writeFileSync(join(root, 'CHANGELOG.md'), archive.changelog);
     releaseFiles.push('CHANGELOG.md');
+  }
+  if (filedChangelog) {
     console.warn(`release: filed the [Unreleased] changelog entries under [${version}].`);
+  }
+  if (archiveFiles.length > 0) {
+    mkdirSync(archiveDir, { recursive: true });
+    for (const [file, body] of Object.entries(archive.files)) writeFileSync(file, body);
+    releaseFiles.push(...archiveFiles);
+    console.warn(`release: archived the previous series' changelog into ${archiveFiles.join(', ')}.`);
   }
   if (hasCloc()) {
     try {

@@ -130,6 +130,84 @@ export function newlineKeepingIndent(text: string, start: number, end: number): 
   return insertAtSelection(start, end, `\n${indent}`);
 }
 
+/** The text of a YAML line before its comment (a `#` at the start or after a space), quotes aside. */
+function yamlCode(line: string): string {
+  let quote: string | null = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quote) {
+      if (char === quote) {
+        quote = null;
+      }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '#' && (i === 0 || line[i - 1] === ' ' || line[i - 1] === '\t')) {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+
+/**
+ * Enter in a JSON or YAML worksheet: a line break whose indentation is where
+ * the next line's text most likely goes, so the structure needs no spaces
+ * typed by hand.
+ *
+ * - JSON: after `{` or `[`, one `unit` deeper; between `{` and `}` (or `[`
+ *   and `]`), the closing bracket moves to its own line under the opening
+ *   one, and the caret goes on the deeper line between them.
+ * - YAML: after a key with no value yet (`key:`) or a block scalar header
+ *   (`key: |`), one `unit` deeper than the key; inside a list item that holds
+ *   a key (`- name: x`), at the key's column, so the next key stays in the
+ *   same item.
+ * - Otherwise the current line's indentation is kept, as in other worksheets.
+ *
+ * Null when the result would be a plain line break (no indentation at all):
+ * the browser's own Enter is then used unchanged.
+ */
+export function newlineForData(
+  language: 'json' | 'yaml',
+  text: string,
+  start: number,
+  end: number,
+  unit: string,
+): TextEdit | null {
+  const lineStart = lineStartOf(text, start);
+  const before = text.slice(lineStart, start);
+  const after = text.slice(end, lineEndOf(text, end));
+  const indent = /^[ \t]*/.exec(before)?.[0] ?? '';
+  if (language === 'json') {
+    const last = before.trimEnd().slice(-1);
+    if (last === '{' || last === '[') {
+      const inner = `\n${indent}${unit}`;
+      const closer = after.trimStart()[0];
+      if ((last === '{' && closer === '}') || (last === '[' && closer === ']')) {
+        // Drop the spaces between the caret and the closer: they would trail the inner line.
+        const closerAt = end + (after.length - after.trimStart().length);
+        const insert = `${inner}\n${indent}`;
+        const caret = start + inner.length;
+        return { from: start, to: closerAt, insert, selectionStart: caret, selectionEnd: caret };
+      }
+      return insertAtSelection(start, end, inner);
+    }
+    return indent === '' ? null : insertAtSelection(start, end, `\n${indent}`);
+  }
+  const code = yamlCode(before).trimEnd();
+  // Where the line's content starts, past any sequence indicators (`- `, `- - `).
+  const content = /^[ \t]*(?:-[ \t]+)*/.exec(before)?.[0].length ?? indent.length;
+  if (/:$/.test(code) || /:[ \t]+[|>][-+0-9]*$/.test(code)) {
+    return insertAtSelection(start, end, `\n${' '.repeat(content)}${unit}`);
+  }
+  // A list item that is a block scalar (`- |`): its text goes one step past the `-`.
+  if (/^[ \t]*-[ \t]+[|>][-+0-9]*$/.test(code)) {
+    return insertAtSelection(start, end, `\n${indent}${unit}`);
+  }
+  // Inside a list item that holds a key, the next line lines up with that key.
+  const holdsKey = content > indent.length && /^[^#]*?:(?:[ \t]|$)/.test(before.slice(content));
+  const column = holdsKey ? ' '.repeat(content) : indent;
+  return column === '' ? null : insertAtSelection(start, end, `\n${column}`);
+}
+
 /** The 1-based line and column of `offset`, plus the text's line and character counts. */
 export interface CaretPosition {
   readonly line: number;

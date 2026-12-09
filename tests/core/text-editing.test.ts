@@ -5,6 +5,7 @@ import {
   caretPosition,
   indentLines,
   insertAtSelection,
+  newlineForData,
   newlineKeepingIndent,
   outdentLines,
   selectionSpansLines,
@@ -68,5 +69,52 @@ describe('text editing', () => {
   it('reports the caret line and column and the text size', () => {
     expect(caretPosition('ab\ncd\n', 4)).toEqual({ line: 2, col: 2, lines: 3, chars: 6 });
     expect(caretPosition('', 0)).toEqual({ line: 1, col: 1, lines: 1, chars: 0 });
+  });
+});
+
+describe('Enter in a JSON or YAML worksheet (newlineForData)', () => {
+  /** Press Enter at the `‸` in `marked`, and show the result with the caret as `‸`. */
+  function enter(language: 'json' | 'yaml', marked: string): string | null {
+    const at = marked.indexOf('‸');
+    const text = marked.slice(0, at) + marked.slice(at + 1);
+    const edit = newlineForData(language, text, at, at, '  ');
+    if (!edit) {
+      return null;
+    }
+    const after = apply(text, edit);
+    return `${after.slice(0, edit.selectionStart)}‸${after.slice(edit.selectionStart)}`;
+  }
+
+  it('JSON: goes one step deeper after an opening bracket', () => {
+    expect(enter('json', '  "a": {‸')).toBe('  "a": {\n    ‸');
+    expect(enter('json', '[‸')).toBe('[\n  ‸');
+  });
+
+  it('JSON: between a pair of brackets, puts the closing one on its own line', () => {
+    expect(enter('json', '  "a": {‸}')).toBe('  "a": {\n    ‸\n  }');
+    expect(enter('json', '[‸  ]')).toBe('[\n  ‸\n]');
+  });
+
+  it('JSON: otherwise keeps the line’s indentation, and leaves an unindented line to the browser', () => {
+    expect(enter('json', '  "a": 1,‸')).toBe('  "a": 1,\n  ‸');
+    expect(enter('json', '}‸')).toBeNull();
+  });
+
+  it('YAML: goes one step past a key that has no value yet, or a block scalar header', () => {
+    expect(enter('yaml', 'service:‸')).toBe('service:\n  ‸');
+    expect(enter('yaml', '  env: # later‸')).toBe('  env: # later\n    ‸');
+    expect(enter('yaml', 'notes: |-‸')).toBe('notes: |-\n  ‸');
+    expect(enter('yaml', '  - >‸')).toBe('  - >\n    ‸');
+  });
+
+  it('YAML: inside a list item that holds a key, lines up with that key', () => {
+    expect(enter('yaml', '  - name: build‸')).toBe('  - name: build\n    ‸');
+    expect(enter('yaml', '  - name:‸')).toBe('  - name:\n      ‸');
+    expect(enter('yaml', '  - checkout‸')).toBe('  - checkout\n  ‸');
+  });
+
+  it('YAML: does not take a colon inside quotes or a comment for a key', () => {
+    expect(enter('yaml', 'a: "x:"‸')).toBeNull();
+    expect(enter('yaml', 'a: 1 # see:‸')).toBeNull();
   });
 });

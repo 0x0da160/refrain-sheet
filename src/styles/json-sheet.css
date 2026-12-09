@@ -34,12 +34,53 @@
 }
 
 /* ---------- The JSON and YAML preview's tree (`ui/data-tree-view.ts`) ----------
-   One row per key: an object or list is a disclosure with its key and how
-   many items it holds, a plain value shows its key and the value as written,
-   coloured like the text. Children sit under a thin guide line. */
-/* Rows a little apart, so a finger can pick one. */
+   One row per key: an object or list has a chevron that opens and closes it,
+   its key and how many items it holds; a plain value shows its key and the
+   value as written, coloured like the text. Children sit under a thin guide
+   line. A click on a row goes to where it is written; the row the editor's
+   caret is on is marked with a bar and a tint. The preview box itself has no
+   frame of its own inside the panel (design system D-60). */
+.json-preview-panel .markdown-editor-preview {
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 .data-tree {
-  line-height: 1.7;
+  line-height: 1.5;
+}
+
+.data-tree-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
+.data-tree-tools[hidden] {
+  display: none;
+}
+
+.data-tree-tool {
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.data-tree-tool:hover {
+  background: var(--bg-hover);
+  color: var(--fg-default);
+}
+
+.data-tree-tool:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 /* The tree in the text's fixed-pitch face; the note above it in the UI's. */
@@ -52,40 +93,92 @@
   opacity: 0.55;
 }
 
-.data-tree summary {
-  cursor: pointer;
+.data-tree-item {
+  outline: none;
+}
+
+.data-tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  min-height: 1.75em;
+  padding-block: 0.15em;
+  padding-inline-end: var(--space-1);
   border-radius: var(--radius-sm);
+  cursor: pointer;
 }
 
-.data-tree summary:hover {
-  background: var(--bg-raised);
+.data-tree-row:hover {
+  background: var(--bg-hover);
 }
 
-.data-tree summary:focus-visible {
-  outline: 2px solid var(--accent);
+.data-tree-item:focus-visible > .data-tree-row {
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 
+/* The row the editor's caret is on: a bar at its start as well as a tint,
+   so it never depends on colour alone. */
+.data-tree-item[aria-selected='true'] > .data-tree-row {
+  background: var(--accent-subtle);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.data-tree-twistie {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--fg-muted);
+  border-radius: var(--radius-sm);
+}
+
+.data-tree-node > .data-tree-row > .data-tree-twistie:hover {
+  background: var(--bg-pressed);
+  color: var(--fg-default);
+}
+
+.data-tree-chevron {
+  transition: transform var(--duration-fast, 120ms) ease;
+}
+
+.data-tree-item[aria-expanded='true'] > .data-tree-row .data-tree-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-tree-chevron {
+    transition: none;
+  }
+}
+
 .data-tree-children {
-  margin-inline-start: 0.35em;
-  padding-inline-start: 0.8em;
+  margin-inline-start: 0.75em;
+  padding-inline-start: 0.5em;
   border-inline-start: 1px solid var(--border-default);
 }
 
-/* A plain value lines up with an object's key, past the disclosure triangle. */
-.data-tree-leaf {
-  padding-inline-start: 1.15em;
+.data-tree-children[hidden] {
+  display: none;
+}
+
+.data-tree-leaf > .data-tree-row {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .data-tree-key {
-  color: var(--fg-default);
+  flex: none;
+  color: var(--syntax-key);
   font-weight: var(--weight-bold);
 }
 
-.data-tree-leaf > .data-tree-key::after {
+.data-tree-leaf .data-tree-key::after {
   content: ':';
+  color: var(--fg-muted);
   font-weight: normal;
   margin-inline-end: 0.5em;
 }
@@ -95,17 +188,17 @@
   font-weight: normal;
 }
 
-.data-tree-anchor,
-.data-tree-alias {
-  color: var(--fg-muted);
-}
-
 .data-tree-anchor {
   margin-inline-end: 0.5em;
+  color: var(--syntax-literal);
 }
 
 .data-tree-key + .data-tree-anchor {
   margin-inline-start: 0.5em;
+}
+
+.data-tree-value {
+  min-width: 0;
 }
 
 .data-tree-count {
@@ -116,7 +209,7 @@
 }
 
 .data-tree-more {
-  margin: var(--space-1) 0 var(--space-1) 1.15em;
+  margin: var(--space-1) 0 var(--space-1) 1.5em;
   padding: 0 var(--space-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);

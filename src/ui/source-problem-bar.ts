@@ -19,6 +19,29 @@ import { createIcon } from './icon';
 /** How long after the last keystroke the text is re-checked. */
 const CHECK_DEBOUNCE_MS = 150;
 
+/** What the editor does with each check's result. */
+export interface SourceProblemHooks {
+  /** Called after every check, with the error found or null. */
+  readonly onCheck?: (problem: SourceProblem | null) => void;
+  /** Scroll the editor so `offset` shows; without it the textarea is scrolled by an estimate. */
+  readonly reveal?: (offset: number) => void;
+}
+
+/** What an error says, in the user's language when it is one this app recognises (else the parser's own words). */
+function problemMessage(problem: SourceProblem): string {
+  const { detail } = problem;
+  switch (detail?.kind) {
+    case 'continuation':
+      return t('sourceCheck.continuation', { line: detail.valueLine });
+    case 'unknownAlias':
+      return t('sourceCheck.unknownAlias', { name: detail.name });
+    case 'reason':
+      return t(`sourceCheck.reason.${detail.reason}`, { char: detail.char ?? '', name: detail.name ?? '' });
+    default:
+      return problem.message;
+  }
+}
+
 export class SourceProblemBar {
   readonly element: HTMLElement;
   private readonly icon: HTMLElement;
@@ -32,6 +55,7 @@ export class SourceProblemBar {
     private readonly validate: (text: string) => SourceProblem | null,
     /** Locale key of the "no syntax errors" message, e.g. `sourceCheck.validJson`. */
     private readonly validKey: string,
+    private readonly hooks: SourceProblemHooks = {},
   ) {
     this.icon = el('span', { className: 'source-problem-icon' });
     this.text = el('span', { className: 'source-problem-text' });
@@ -41,9 +65,11 @@ export class SourceProblemBar {
       attrs: { type: 'button' },
     }) as HTMLButtonElement;
     this.goTo.addEventListener('click', () => this.revealProblem());
-    this.element = el('div', { className: 'source-problem-bar', attrs: { role: 'status' } }, [
-      this.icon,
-      this.text,
+    // Only the check's result is a live region: the owning view may put more
+    // on this line (where the caret is), which must not be read out each time
+    // the caret moves.
+    this.element = el('div', { className: 'source-problem-bar' }, [
+      el('span', { className: 'source-problem-status', attrs: { role: 'status' } }, [this.icon, this.text]),
       this.goTo,
     ]);
     this.textarea.addEventListener('input', () => this.scheduleCheck());
@@ -75,6 +101,7 @@ export class SourceProblemBar {
     }
     const problem = this.validate(this.textarea.value);
     this.problem = problem;
+    this.hooks.onCheck?.(problem);
     this.element.classList.toggle('has-problem', problem !== null);
     this.goTo.hidden = problem === null;
     this.icon.replaceChildren(createIcon(problem ? CircleAlert : CircleCheck, 'source-problem-glyph', 14));
@@ -83,12 +110,7 @@ export class SourceProblemBar {
       this.text.removeAttribute('title');
       return;
     }
-    const message =
-      problem.detail?.kind === 'continuation'
-        ? t('sourceCheck.continuation', { line: problem.detail.valueLine })
-        : problem.detail?.kind === 'unknownAlias'
-          ? t('sourceCheck.unknownAlias', { name: problem.detail.name })
-          : problem.message;
+    const message = problemMessage(problem);
     const where = t('sourceCheck.error', { line: problem.line, col: problem.col, message });
     this.text.textContent =
       problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
@@ -103,6 +125,10 @@ export class SourceProblemBar {
     const offset = Math.min(this.problem.offset, this.textarea.value.length);
     this.textarea.focus();
     this.textarea.setSelectionRange(offset, offset);
+    if (this.hooks.reveal) {
+      this.hooks.reveal(offset);
+      return;
+    }
     // Scroll the caret's line into view: textareas do not always do it on a
     // programmatic selection change.
     const lineHeight = Number.parseFloat(getComputedStyle(this.textarea).lineHeight) || 20;

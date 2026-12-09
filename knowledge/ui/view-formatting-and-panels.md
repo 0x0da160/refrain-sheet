@@ -12,6 +12,8 @@ sources:
   - resource: ../../design-system/v2/docs/decisions.md
   - resource: ../../src/app/scene.ts
   - resource: ../../src/app/toolbar-prefs.ts
+  - resource: ../../src/ui/source-code-layer.ts
+  - resource: ../../src/ui/data-tree-view.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -268,18 +270,48 @@ editor names it, as before). A protected file or locked sheet turns off
 Format Document; a locked sheet still allows the file setting, which is not
 an edit of its text.
 
+**Their editor is a code editor** (design system D-60): one scrolling box
+holds the textarea over a layer that draws the same text coloured by kind
+(`src/ui/source-code-layer.ts`, tokens from `src/core/data-syntax.ts`),
+with a line-number gutter sized to the digits (wrapped continuation rows
+carry no number), a band on the caret's line and a box on the bracket pair
+at the caret while the editor has focus, and the first syntax error's line
+number in the danger colours with a wavy line under the error. The
+textarea's own text is transparent and only its caret and selection show,
+except while an IME composes, when its text shows and the colours go. Only
+the lines an edit changed are redrawn (and those below whose state it
+changed, such as an opened quote); above 256 KB the text is drawn without
+colours and above 1 MB the textarea goes back to plain. Enter indents the
+new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
+Under the hybrid theme the editor follows the dark shell, so the syntax
+colours take the dark palette inside it (`src/styles/source-code.css`).
+
+The line under the editor (`src/ui/source-problem-bar.ts`) looks like the
+status bar: at the start, where the caret is in the structure
+(`src/ui/data-path-bar.ts`, `owners › 0 › name`, with a button that copies
+`owners[0].name`); at the end, the check's result. The common JSON and YAML
+errors are said in the user's language with how to fix them
+(`sourceCheck.reason.*`, from `detail.reason` in
+`src/core/source-validation.ts`; a missing comma points where the comma
+goes). While there is an error, the line is only about it, with a Go to
+Error chip. Only the result is a live region.
+
 Their **Preview shows the text's structure as a tree**, not a second copy of
 the text (`src/ui/data-tree-view.ts`, read by `src/core/data-tree.ts`): an
-object or list is a disclosure with its key and how many items it holds, a
-plain value shows its key and the value as written (a number keeps its
-digits), coloured by kind as in the text, and a YAML text with several
-documents has one top-level node per document. The first two levels start
+ARIA tree whose object or list rows open and close from their chevron or the
+arrow keys and show their key and how many items they hold, and whose plain
+values show their key and the value as written (a number keeps its digits),
+coloured as in the text; a YAML text with several documents has one
+top-level row per document. Choosing a row (a click, or Enter) selects its
+key in the text (a list item's value, or the start of an object or list
+without a key) and, on a phone held upright, closes the full-screen preview
+first. The row the caret is on is marked and scrolled into view, its parents
+opened. Open all and Close all sit above it. The first two levels start
 open; what the reader opens or closes stays so while they type. Children are
 built only once open, a hundred at a time (Show the next 100), so a long list
 stays quick. While the text has a syntax error, the last tree stays, dimmed,
-under a note; above `isLargePreviewSource` the panel says the text is too
-large instead. The source and the tree do not scroll together, since the
-tree is not line for line.
+under a note (and does not follow the caret); above `isLargePreviewSource`
+the panel says the text is too large instead.
 
 The scene also
 decides the other bands: the formula bar shows only in the spreadsheet and

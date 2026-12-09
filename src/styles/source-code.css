@@ -1,0 +1,366 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The JSON and YAML worksheets' code editor (`ui/source-editor.ts`
+   with a language, `ui/source-code-layer.ts`) ----------
+   One scrolling box holds a stack of three: the find highlights at the
+   bottom, the drawn text (colours, line numbers, the caret's line, the
+   bracket pair, the error) in the middle, and the textarea on top, whose own
+   text is transparent so only its caret and selection show. The drawn text
+   and the textarea lay the text out identically — same font, padding and
+   wrapping — and the textarea is exactly as tall (and, unwrapped, as wide)
+   as the text, so it never scrolls by itself: the box scrolls all three
+   together, and they can never drift apart. Design system D-60. */
+
+.source-code-scroller {
+  /* How wide the line numbers are: one `ch` per digit (at least two), with
+     room either side. `--code-digits` is set from the line count. The box
+     has the text's font size, so `ch` is the text's here too. */
+  --code-gutter: calc(var(--code-digits, 2) * 1ch + 2 * var(--space-2));
+  --code-pad-block: var(--space-2);
+  --code-pad-end: var(--space-3);
+  --code-text-start: calc(var(--code-gutter) + var(--space-3));
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* The gutter's edge runs to the bottom of the box below a short text; it
+     is painted on the box, which does not move as the text scrolls, like
+     the sticky line numbers. */
+  background:
+    linear-gradient(var(--border-default), var(--border-default)) no-repeat calc(var(--code-gutter) - 1px) 0 /
+      1px 100%,
+    var(--bg-surface);
+  font-size: calc(var(--text-body) * var(--sheet-zoom, 1));
+}
+
+.source-code-scroller:has(> .source-code-stack.is-plain) {
+  background: var(--bg-surface);
+}
+
+.source-code-stack {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+/* The face on its own: a line's height never depends on the font chosen
+   (as for the grid, see grid-typography.test.ts). */
+.source-code-scroller {
+  font-family: var(--text-sheet-font, var(--font-code));
+}
+
+/* The editor and its preview follow the shell colours (the owner's choice,
+   see `.source-editor`), and under the hybrid theme the shell is dark while
+   the canvas tokens stay light: both take the dark syntax colours. */
+[data-theme='hybrid'] :is(.source-code-stack, .json-preview-panel, .data-path) {
+  --syntax-key: var(--blue-300);
+  --syntax-string: var(--green-300);
+  --syntax-number: var(--amber-300);
+  --syntax-literal: var(--violet-300);
+  --syntax-punct: var(--ink-150);
+}
+
+/* The textarea and the drawn text share every property that moves a glyph. */
+.source-code-stack > .source-code-input,
+.source-code-layer {
+  margin: 0;
+  border: 0;
+  padding: var(--code-pad-block) var(--code-pad-end) var(--code-pad-block) var(--code-text-start);
+  font: inherit;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  box-sizing: border-box;
+}
+
+.source-code-stack > .source-code-input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  resize: none;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg-default);
+}
+
+.source-code-stack > .source-code-input::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* While the IME composes, the textarea shows its own text (so the
+   composition and its underline stay visible) and the drawn text steps
+   back; the line numbers and the band stay. */
+.source-code-stack.is-composing > .source-code-input {
+  color: var(--fg-default);
+}
+
+.source-code-stack.is-composing .source-code-text {
+  visibility: hidden;
+}
+
+/* The find highlights sit under the drawn text, so a hit never hides it. */
+.source-code-stack > .source-editor-marks {
+  z-index: 0;
+}
+
+.source-code-layer {
+  position: relative;
+  z-index: 1;
+  /* One more line than the text, so the textarea above always has room for
+     the line a keystroke adds before this layer is drawn again. */
+  padding-block-end: calc(var(--code-pad-block) + 1lh);
+  padding-inline-start: 0;
+  color: var(--fg-default);
+  counter-reset: code-line;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* A line: its number in the first column, its text in the second. */
+.source-code-line {
+  display: grid;
+  grid-template-columns: var(--code-gutter) minmax(0, 1fr);
+  counter-increment: code-line;
+}
+
+.source-code-line::before {
+  content: counter(code-line);
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  padding-inline: var(--space-2);
+  border-inline-end: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.source-code-text {
+  display: block;
+  min-width: 0;
+  padding-inline-start: var(--space-3);
+}
+
+/* An empty line still takes a line's height. */
+.source-code-text:empty::before {
+  content: '\200b';
+}
+
+/* The focus ring goes round the scrolling box, which stays in view, rather
+   than the textarea, which is as tall as the text. */
+.source-code-stack > .source-code-input:focus-visible {
+  outline: none;
+}
+
+.source-code-scroller:has(> .source-code-stack > .source-code-input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The caret's line, while the editor has the caret: a quiet band, and its
+   number in the text colour. */
+.source-code-stack:focus-within .source-code-line.is-current {
+  --code-band: color-mix(in srgb, var(--fg-default) 5%, transparent);
+
+  background: var(--code-band);
+  /* On through the text's end padding to the box's edge (an outer shadow is
+     never painted under the line itself, so the band is not doubled). */
+  box-shadow: var(--code-pad-end) 0 0 var(--code-band);
+}
+
+.source-code-stack:focus-within .source-code-line.is-current::before {
+  background: color-mix(in srgb, var(--fg-default) 5%, var(--bg-surface));
+  color: var(--fg-default);
+  font-weight: var(--weight-bold);
+}
+
+/* The line with the syntax error: its number in the danger colours (with the
+   wavy line under the text and the line under the editor saying what it is,
+   colour is never the only sign). */
+.source-code-line.has-problem::before,
+.source-code-stack:focus-within .source-code-line.has-problem::before {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+  font-weight: var(--weight-bold);
+}
+
+.code-problem {
+  text-decoration: underline wavy var(--danger-text);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+/* The bracket beside the caret and its partner, while the editor has the
+   caret: boxed, not only coloured. */
+.source-code-stack:focus-within .code-bracket {
+  border-radius: 2px;
+  outline: 1px solid var(--fg-subtle);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Syntax colours (design system: `--syntax-*`, checked against the editor's
+   surface by `npm run check:contrast`). The layout carries the structure,
+   so the text reads the same without them. */
+.syn-key {
+  color: var(--syntax-key);
+}
+
+.syn-string {
+  color: var(--syntax-string);
+}
+
+.syn-number {
+  color: var(--syntax-number);
+}
+
+.syn-literal,
+.syn-anchor {
+  color: var(--syntax-literal);
+}
+
+.syn-punct {
+  color: var(--syntax-punct);
+}
+
+.syn-comment {
+  color: var(--syntax-punct);
+  font-style: italic;
+}
+
+.syn-marker {
+  color: var(--syntax-punct);
+  font-weight: var(--weight-bold);
+}
+
+/* Wrap off (Alt+Z): the stack is as wide as its longest line, so the
+   textarea never scrolls sideways by itself either; the line numbers stay
+   put while the box scrolls. */
+.text-sheet-nowrap .source-code-stack {
+  width: max-content;
+  min-width: 100%;
+}
+
+.text-sheet-nowrap .source-code-stack > .source-code-input,
+.text-sheet-nowrap .source-code-layer {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.text-sheet-nowrap .source-code-stack > .source-code-input {
+  overflow: hidden;
+}
+
+.text-sheet-nowrap .source-code-line {
+  grid-template-columns: var(--code-gutter) max-content;
+}
+
+/* A text too long to draw: the textarea shows its own text and scrolls by
+   itself, as in the other worksheets. */
+.source-code-stack.is-plain {
+  height: 100%;
+}
+
+.source-code-stack.is-plain > .source-code-layer {
+  display: none;
+}
+
+.source-code-stack.is-plain > .source-code-input {
+  position: static;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-default);
+}
+
+.text-sheet-nowrap .source-code-stack.is-plain {
+  width: auto;
+}
+
+/* ---------- Where the caret is (`ui/data-path-bar.ts`) ----------
+   At the start of the line under the editor: the keys from the top down to
+   the caret's, in the editor's key and number colours. When the line is
+   short the earlier keys shorten first, so the caret's own key stays
+   readable; the full path is the crumbs' tooltip. */
+.data-path {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 4em;
+}
+
+.data-path[hidden] {
+  display: none;
+}
+
+.data-path-crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-code);
+}
+
+.data-path-step {
+  flex: 0 100 auto;
+  min-width: 1ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--syntax-key);
+}
+
+.data-path-step.is-index {
+  color: var(--syntax-number);
+}
+
+.data-path-step.is-doc {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+}
+
+.data-path-step.is-last {
+  flex-shrink: 1;
+  font-weight: var(--weight-bold);
+}
+
+.data-path-sep {
+  flex: none;
+  color: var(--fg-subtle);
+}
+
+.data-path-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.data-path-copy:hover {
+  background: var(--bg-hover);
+  color: var(--fg-default);
+}
+
+.data-path-copy[hidden] {
+  display: none;
+}

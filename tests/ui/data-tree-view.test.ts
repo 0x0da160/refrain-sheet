@@ -1,65 +1,94 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * The JSON and YAML preview's tree (`DataTreeView`): open nodes kept across
- * redraws, children built only when open and a page at a time, and the last
- * tree kept while the text has an error.
+ * The JSON and YAML preview's tree (`DataTreeView`): an ARIA tree whose open
+ * rows are kept across redraws, whose children are built only when open and
+ * a page at a time, which keeps the last tree while the text has an error,
+ * goes to the text from a row (click or Enter), follows the caret, and opens
+ * or closes everything at once.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../src/app/i18n';
 import { jsonTree, type DataNode } from '../../src/core/data-tree';
-import { DataTreeView } from '../../src/ui/data-tree-view';
+import { DataTreeView, type DataTreeTarget } from '../../src/ui/data-tree-view';
 
 function show(view: DataTreeView, json: string): void {
   view.update([{ label: null, node: jsonTree(json) as DataNode }]);
 }
 
-function summaries(view: DataTreeView): string[] {
-  return Array.from(view.element.querySelectorAll('summary')).map((s) => s.textContent ?? '');
+/** The rows that can open, in document order. */
+function nodes(view: DataTreeView): HTMLElement[] {
+  return Array.from(view.element.querySelectorAll<HTMLElement>('.data-tree-node'));
 }
 
-/** Toggle a node as the reader does, and let its `toggle` event run. */
-async function toggle(details: HTMLDetailsElement): Promise<void> {
-  details.open = !details.open;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+/** What each row that can open says: its key and how many items it holds. */
+function labels(view: DataTreeView): string[] {
+  return nodes(view).map((node) => node.querySelector(':scope > .data-tree-row')?.textContent ?? '');
+}
+
+/** Press a row's chevron, as the reader does. */
+function toggle(item: HTMLElement): void {
+  item.querySelector<HTMLElement>(':scope > .data-tree-row > .data-tree-twistie')!.click();
+}
+
+function key(item: Element, name: string): void {
+  item.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+}
+
+/** The key path of a row, as `a/b/0`. */
+function pathOf(target: DataTreeTarget): string {
+  return target.path.map((step) => step.key).join('/');
 }
 
 beforeEach(() => {
   setLocale('en');
+  document.body.replaceChildren();
 });
 
 describe('DataTreeView', () => {
   it('opens the first two levels, and builds nothing under a closed node', () => {
     const view = new DataTreeView();
     show(view, '{"a": {"b": {"c": {"d": 1}}}}');
-    const [a, b, c] = Array.from(view.element.querySelectorAll('details'));
-    expect([a.open, b.open, c.open]).toEqual([true, true, false]);
+    const [a, b, c] = nodes(view);
+    expect([a, b, c].map((n) => n.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
     expect(c.querySelector('.data-tree-children')).toBeNull();
-    expect(summaries(view)).toEqual(['a1 field', 'b1 field', 'c1 field']);
+    expect(labels(view)).toEqual(['a1 field', 'b1 field', 'c1 field']);
   });
 
-  it('keeps what the reader opened and closed when the tree is drawn again', async () => {
+  it('is an ARIA tree: one row takes the Tab stop, and each row says its level', () => {
+    const view = new DataTreeView();
+    show(view, '{"a": {"b": 1}, "c": 2}');
+    const tree = view.element.querySelector('[role="tree"]')!;
+    expect(tree.getAttribute('aria-label')).toBe('Structure');
+    const items = Array.from(tree.querySelectorAll('[role="treeitem"]'));
+    expect(items.map((item) => item.getAttribute('aria-level'))).toEqual(['1', '2', '1']);
+    expect(items.filter((item) => item.getAttribute('tabindex') === '0')).toHaveLength(1);
+    expect(tree.querySelector('[role="group"] [role="treeitem"]')?.textContent).toBe('b1');
+  });
+
+  it('keeps what the reader opened and closed when the tree is drawn again', () => {
     const view = new DataTreeView();
     document.body.replaceChildren(view.element);
     show(view, '{"a": {"b": {"c": {"d": 1}}}, "z": [1]}');
-    const [a, , c] = Array.from(view.element.querySelectorAll('details'));
-    await toggle(c);
+    const [a, , c] = nodes(view);
+    toggle(c);
     expect(c.querySelector('.data-tree-leaf')?.textContent).toBe('d1');
-    await toggle(a);
+    toggle(a);
     show(view, '{"a": {"b": {"c": {"d": 2}}}, "z": [1, 2]}');
-    const a2 = view.element.querySelector('details')!;
-    expect(a2.open).toBe(false);
-    expect(summaries(view)).toEqual(['a1 field', 'z2 items']);
-    await toggle(a2);
-    const [, b2, c2] = Array.from(view.element.querySelectorAll('details'));
-    expect([b2.open, c2.open]).toEqual([true, true]);
+    const [a2] = nodes(view);
+    expect(a2.getAttribute('aria-expanded')).toBe('false');
+    expect(a2.querySelector('.data-tree-children')).toBeNull();
+    toggle(a2);
+    const [, b2, c2] = nodes(view);
+    expect([b2, c2].map((n) => n.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
     expect(c2.querySelector('.data-tree-leaf')?.textContent).toBe('d2');
+    expect(labels(view)).toEqual(['a1 field', 'b1 field', 'c1 field', 'z2 items']);
   });
 
   it('builds a long list a page at a time', () => {
     const view = new DataTreeView();
     show(view, JSON.stringify({ list: Array.from({ length: 250 }, (_, i) => i) }));
-    const list = view.element.querySelector('details')!;
+    const [list] = nodes(view);
     expect(list.querySelectorAll('.data-tree-leaf')).toHaveLength(100);
     const more = list.querySelector<HTMLButtonElement>('.data-tree-more')!;
     expect(more.textContent).toBe('Show the next 100 (150 not shown yet)');
@@ -72,15 +101,119 @@ describe('DataTreeView', () => {
     expect(list.querySelector('.data-tree-more')).toBeNull();
   });
 
-  it('shows an empty object or list, and a lone value, as plain values', () => {
+  it('shows an empty object or list, and a lone value, as plain values coloured like the text', () => {
     const view = new DataTreeView();
-    show(view, '{"o": {}, "l": []}');
+    show(view, '{"o": {}, "l": [], "n": 1, "t": true}');
     expect(Array.from(view.element.querySelectorAll('.data-tree-leaf')).map((l) => l.textContent)).toEqual([
       'o{}',
       'l[]',
+      'n1',
+      'ttrue',
     ]);
+    expect(view.element.querySelector('.syn-number')?.textContent).toBe('1');
+    expect(view.element.querySelector('.syn-literal')?.textContent).toBe('true');
     show(view, '"just text"');
-    expect(view.element.querySelector('.data-tree-leaf .tok-string')?.textContent).toBe('just text');
+    expect(view.element.querySelector('.data-tree-leaf .syn-string')?.textContent).toBe('just text');
+  });
+
+  it('goes to the text from a row, but only opens and closes from its chevron', () => {
+    const view = new DataTreeView();
+    const reveal = vi.fn();
+    view.onReveal = reveal;
+    const json = '{"a": {"b": 1}}';
+    show(view, json);
+    const [a] = nodes(view);
+    toggle(a);
+    expect(reveal).not.toHaveBeenCalled();
+    expect(a.getAttribute('aria-expanded')).toBe('false');
+
+    a.querySelector<HTMLElement>(':scope > .data-tree-row')!.click();
+    expect(reveal).toHaveBeenCalledTimes(1);
+    const target = reveal.mock.calls[0][0] as DataTreeTarget;
+    expect(pathOf(target)).toBe('a');
+    expect(json.slice(target.keyFrom!, target.keyTo!)).toBe('"a"');
+  });
+
+  it('moves, opens and closes with the arrow keys, and goes to the text with Enter', () => {
+    const view = new DataTreeView();
+    document.body.replaceChildren(view.element);
+    const reveal = vi.fn();
+    view.onReveal = reveal;
+    show(view, '{"a": {"b": 1, "c": 2}, "d": [3]}');
+    const focused = (): string =>
+      (document.activeElement as HTMLElement).dataset.path?.split('\u0001').slice(1).join('/') ?? '';
+    const [a] = nodes(view);
+    a.focus();
+    key(a, 'ArrowDown');
+    expect(focused()).toBe('a/b');
+    key(document.activeElement!, 'End');
+    expect(focused()).toBe('d/0');
+    key(document.activeElement!, 'ArrowLeft');
+    expect(focused()).toBe('d');
+    key(document.activeElement!, 'ArrowLeft');
+    expect(nodes(view)[1].getAttribute('aria-expanded')).toBe('false');
+    key(document.activeElement!, 'ArrowRight');
+    expect(nodes(view)[1].getAttribute('aria-expanded')).toBe('true');
+    key(document.activeElement!, 'ArrowRight');
+    expect(focused()).toBe('d/0');
+    key(document.activeElement!, 'Home');
+    expect(focused()).toBe('a');
+    key(document.activeElement!, 'ArrowUp');
+    expect(focused()).toBe('a');
+    key(document.activeElement!, 'Enter');
+    expect(pathOf(reveal.mock.calls[0][0] as DataTreeTarget)).toBe('a');
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
+  });
+
+  it('marks the row the caret is on, opening its parents and later pages', () => {
+    const view = new DataTreeView();
+    show(view, JSON.stringify({ a: { b: { c: { d: 1 } } }, list: Array.from({ length: 150 }, (_, i) => i) }));
+    view.showPath(0, [
+      { key: 'a', index: false },
+      { key: 'b', index: false },
+      { key: 'c', index: false },
+      { key: 'd', index: false },
+    ]);
+    const selected = (): Element[] => Array.from(view.element.querySelectorAll('[aria-selected="true"]'));
+    expect(selected().map((row) => row.textContent)).toEqual(['d1']);
+    expect(nodes(view)[2].getAttribute('aria-expanded')).toBe('true');
+
+    view.showPath(0, [
+      { key: 'list', index: false },
+      { key: '120', index: true },
+    ]);
+    expect(selected().map((row) => row.textContent)).toEqual(['120120']);
+
+    view.showPath(0, null);
+    expect(selected()).toEqual([]);
+  });
+
+  it('opens and closes every row at once', () => {
+    const view = new DataTreeView();
+    show(view, '{"a": {"b": {"c": {"d": 1}}}, "e": [[1]]}');
+    const [openAll, closeAll] = Array.from(
+      view.element.querySelectorAll<HTMLButtonElement>('.data-tree-tool'),
+    );
+    expect(openAll.textContent).toBe('Open all');
+    openAll.click();
+    expect(nodes(view).map((n) => n.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'true',
+      'true',
+      'true',
+      'true',
+    ]);
+    closeAll.click();
+    expect(nodes(view).map((n) => n.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+  });
+
+  it('shows the Open all and Close all buttons only when some row can open', () => {
+    const view = new DataTreeView();
+    const tools = view.element.querySelector<HTMLElement>('.data-tree-tools')!;
+    show(view, '{"a": 1}');
+    expect(tools.hidden).toBe(true);
+    show(view, '{"a": [1]}');
+    expect(tools.hidden).toBe(false);
   });
 
   it('says when there is nothing yet, and when the text has an error before any tree', () => {

@@ -141,8 +141,8 @@
 
   .tab .tab-close {
     padding: var(--space-1);
-    min-width: calc(var(--control-h) - 4px);
-    min-height: calc(var(--control-h) - 4px);
+    min-width: max(28px, calc(var(--control-h) - 4px));
+    min-height: max(28px, calc(var(--control-h) - 4px));
   }
 
   .sheet-tab,

@@ -466,7 +466,9 @@ instead of separate popup layouts:
   commands that show a persistent panel (View > Comments Panel) only open
   it. The Markdown, JSON and YAML sheets' Preview is a toggle command
   instead (View > Preview, one command for all three, and on their toolbars,
-  shown pressed while the panel is open).
+  shown pressed while the panel is open). On a phone held upright, where
+  every panel is a whole-screen sheet, all three start with the preview
+  closed so the text keeps the screen (`isPhonePortrait()`).
   Apply and Clear never do: the command passes an `onApply` handler
   (`ApplyHandler` in `src/app/ui-port.ts`, run through `applyWhileOpen` in
   `src/app/commands/shared.ts`), so each press applies immediately — one

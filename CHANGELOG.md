@@ -91,6 +91,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- On a phone held upright, switching a Markdown document to Markdown Text no longer opens the preview over the whole screen, which hid the text you were typing. The preview starts closed there, as it already did for JSON and YAML, and View > Preview or the toolbar's Preview button opens it.
 - In a Markdown document, inserting a table right after pressing Enter at the end now puts the caret in the table's first cell, ready to type, instead of leaving it in the empty line below.
 - On an upright phone, a new or opened YAML document started with its preview covering the text; it now starts with the text, as a JSON document does, and Preview opens the tree.
 - An opened Markdown, JSON, YAML or text file's status bar said RSF Spreadsheet until you started editing or something else changed; it now names the file's kind, such as Markdown File, as soon as the file opens. Reopening a tab as another kind updates it at once too.

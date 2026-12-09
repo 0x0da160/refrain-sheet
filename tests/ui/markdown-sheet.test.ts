@@ -187,6 +187,24 @@ describe('MarkdownSheetView', () => {
     expect(view.panelElement.hidden).toBe(false);
   });
 
+  it('keeps the preview closed on a phone held upright, where it would cover the text', async () => {
+    const realMatchMedia = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({
+      matches: query.includes('portrait'),
+    })) as typeof matchMedia;
+    onTestFinished(() => {
+      globalThis.matchMedia = realMatchMedia;
+    });
+    const { view, commands } = setup();
+
+    await commands.run('markdown.source');
+    expect(view.panelElement.hidden).toBe(true);
+    expect(view.previewShown()).toBe(false);
+
+    await commands.run('view.preview');
+    expect(view.panelElement.hidden).toBe(false);
+  });
+
   it('opens and closes the preview from View > Preview, beside the Markdown text only', async () => {
     const { view, commands } = setup();
     expect(commands.isEnabled('view.preview')).toBe(false);

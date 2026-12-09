@@ -408,7 +408,7 @@ export class CellBuilder {
       cell.classList.toggle('malformed', field?.malformed ?? false);
       if (edited) {
         // Safe text-only tooltip showing the original value.
-        cell.title = doc.getOriginalValue(row, col);
+        cell.title = t('grid.originalTitle', { value: doc.getOriginalValue(row, col) });
       } else if (field?.malformed) {
         // Safe text-only tooltip explaining the structural parsing problem.
         cell.title = malformedFieldTooltip(doc, row, col);
@@ -425,11 +425,12 @@ export class CellBuilder {
       // Tooltip shows the underlying formula expression and/or the comment
       // text, whichever apply; cleared when neither does.
       const titleParts: string[] = [];
+      // Labelled, so the tooltip also says what the green text and the corner marks mean.
       if (formula) {
-        titleParts.push(doc.getValue(row, col));
+        titleParts.push(t('grid.formulaTitle', { formula: doc.getValue(row, col) }));
       }
       if (comment !== null) {
-        titleParts.push(comment);
+        titleParts.push(t('grid.commentTitle', { comment }));
       }
       if (titleParts.length > 0) {
         cell.title = titleParts.join('\n');

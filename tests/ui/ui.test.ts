@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
+import { t } from '../../src/app/i18n';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { fileSystemAccessAvailable, saveBytes } from '../../src/app/file-access';
 import { FormulaBar } from '../../src/ui/formula-bar';
@@ -127,7 +128,7 @@ describe('grid rendering', () => {
     grid.refresh();
     const td = grid.element.querySelector('[data-row="0"][data-col="1"]')!;
     expect(td.classList.contains('edited')).toBe(true);
-    expect(td.getAttribute('title')).toBe('b');
+    expect(td.getAttribute('title')).toBe(t('grid.originalTitle', { value: 'b' }));
     expect(td.textContent).toBe('changed');
   });
 

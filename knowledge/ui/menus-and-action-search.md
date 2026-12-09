@@ -10,6 +10,7 @@ sources:
   - resource: ../../src/app/recent-actions.ts
   - resource: ../../src/ui/grid/context-menu-items.ts
   - resource: ../../src/ui/tab-bar.ts
+  - resource: ../../src/ui/context-menu.ts
   - resource: ../../design-system/v2/docs/decisions.md
 status: stable
 generated:
@@ -55,6 +56,14 @@ Right-clicking a header outside the selection selects that column or row
 first, as a cell does; inside the selection the selection stays. The
 quick-format bar above the entries is the same on cells and headers.
 `tests/ui/grid-context-menu.test.ts` holds the order.
+
+On a touch screen (`(pointer: coarse)`: a phone or tablet, where a long
+press opens these menus) a submenu opens in place of its menu rather than
+beside it, led by a Back row with the menu's name (`ContextMenu.inPlace`,
+design system D-56), since a submenu beside a menu cannot be reached by a
+finger on a phone. Only a tap opens it there, not the mouse events a tap
+sends first, so the submenu is never under the finger for that tap's
+click. `tests/ui/context-menu.test.ts` holds this.
 
 ## The action search
 

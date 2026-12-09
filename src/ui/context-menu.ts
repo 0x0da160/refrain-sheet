@@ -12,7 +12,10 @@
  * zoom or device pixel ratio, and in a narrow viewport. A menu taller than the
  * viewport becomes scrollable rather than overflowing, and keyboard navigation
  * scrolls the focused item into view. Nested submenus open beside their parent
- * item and mirror to the other side when they would overflow.
+ * item and mirror to the other side when they would overflow. On a touch
+ * screen they open in place instead (`inPlace`): the submenu covers its
+ * parent, led by a Back row, since a submenu beside the menu cannot be
+ * reached by a finger on a phone (design system D-56).
  *
  * Dismissal is deliberately eager: Escape, an outside pointer interaction, a
  * focus leak, window resize/scroll, and any application-level change of
@@ -21,8 +24,9 @@
  * has moved on beneath it.
  */
 import { noteInvoker } from './anchored-popover';
-import { Check } from 'lucide';
+import { Check, ChevronLeft } from 'lucide';
 import type { IconNode } from 'lucide';
+import { t } from '../app/i18n';
 import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
 import { createIcon } from './icon';
@@ -121,6 +125,9 @@ export class ContextMenu {
    * can tell whether the pointer is still heading toward the open submenu
    * (see {@link onSiblingHover}). */
   private lastPointer: Point | null = null;
+  /** Whether submenus open in place of their parent (a touch screen, see the file comment). */
+  private readonly inPlace =
+    typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches;
 
   private constructor(
     entries: ContextMenuEntry[],
@@ -213,7 +220,7 @@ export class ContextMenu {
   reposition(): void {
     positionPopup(this.element, { kind: 'point', x: this.placementX, y: this.placementY });
     for (const sub of this.submenus) {
-      positionPopup(sub.element, { kind: 'beside', rect: rectOf(sub.parent) });
+      positionPopup(sub.element, this.submenuPlacement(sub.parent));
     }
   }
 
@@ -316,7 +323,11 @@ export class ContextMenu {
       if (hasSubmenu) {
         const open = (): void => this.openSubmenu(button, entry.submenu ?? []);
         button.addEventListener('click', open);
-        button.addEventListener('mouseenter', open);
+        // In place, only a tap opens it: a submenu opened by the mouse events
+        // a tap sends first would be under the finger for that tap's click.
+        if (!this.inPlace) {
+          button.addEventListener('mouseenter', open);
+        }
       } else {
         button.addEventListener('mouseenter', (event) => this.onSiblingHover(event as MouseEvent, list));
         button.addEventListener('click', () => {
@@ -531,16 +542,57 @@ export class ContextMenu {
     this.closeSubmenusFrom(depth);
     const element = this.buildList(entries);
     element.classList.add('submenu');
+    if (this.inPlace) {
+      element.prepend(this.buildBackRow(parent, element));
+      parent.parentElement?.classList.add('covered');
+    }
     document.body.append(element);
     this.submenus.push({ parent, element });
     parent.setAttribute('aria-expanded', 'true');
-    positionPopup(element, { kind: 'beside', rect: rectOf(parent) });
+    positionPopup(element, this.submenuPlacement(parent));
+    if (this.inPlace) {
+      enabledItems(element)[0]?.focus();
+    }
+  }
+
+  /** Beside the item that opened it, or, in place, at the top-left of the menu it covers. */
+  private submenuPlacement(
+    parent: HTMLElement,
+  ): { kind: 'point'; x: number; y: number } | { kind: 'beside'; rect: AnchorRect } {
+    const list = parent.parentElement;
+    if (this.inPlace && list) {
+      const rect = list.getBoundingClientRect();
+      return { kind: 'point', x: rect.left, y: rect.top };
+    }
+    return { kind: 'beside', rect: rectOf(parent) };
+  }
+
+  /** A submenu opened in place leads with Back: the parent item's name after a ‹. */
+  private buildBackRow(parent: HTMLElement, list: HTMLElement): HTMLButtonElement {
+    const name = parent.querySelector('.label')?.textContent ?? '';
+    const back = el(
+      'button',
+      {
+        className: 'menu-item context-menu-back',
+        attrs: { type: 'button', role: 'menuitem', 'aria-label': t('contextMenu.back', { menu: name }) },
+      },
+      [
+        el('span', { className: 'check', attrs: { 'aria-hidden': 'true' } }, [
+          createIcon(ChevronLeft, 'item-icon', 14),
+        ]),
+        el('span', { className: 'label', text: name }),
+      ],
+    );
+    back.addEventListener('click', () => this.leaveSubmenu(list));
+    back.addEventListener('keydown', (event) => this.onItemKeyDown(event, list, back, { label: name }));
+    return back;
   }
 
   /** Close the submenus at `depth` and deeper (0 closes them all). */
   private closeSubmenusFrom(depth: number): void {
     for (const sub of this.submenus.splice(depth)) {
       sub.parent.setAttribute('aria-expanded', 'false');
+      sub.parent.parentElement?.classList.remove('covered');
       sub.element.remove();
     }
   }

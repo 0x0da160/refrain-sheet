@@ -7,7 +7,7 @@
  * Spreadsheet Zoom submenu wiring.
  */
 import { Grid3x3, PaintBucket } from 'lucide';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { positionPopup } from '../../src/ui/popup';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
 import { defaultMenus, type MenuChecks, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
@@ -407,6 +407,92 @@ describe('ContextMenu toolbar (#240)', () => {
     const toolbarButton = document.querySelector('.toolbar-item') as HTMLButtonElement;
     toolbarButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(document.querySelector('.menu-item'));
+  });
+});
+
+describe('submenus on a touch screen (D-56)', () => {
+  function stubCoarse(): void {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: query === '(pointer: coarse)', media: query })),
+    );
+  }
+
+  function openWithSubmenu(onSelect = vi.fn()) {
+    stubCoarse();
+    const menu = ContextMenu.open(
+      [
+        { label: 'Cut', onSelect: vi.fn() },
+        { label: 'Paste Special', submenu: [{ label: 'Values Only', onSelect }] },
+      ],
+      40,
+      40,
+    );
+    const parent = Array.from(menu.element.querySelectorAll<HTMLButtonElement>('.menu-item')).find((b) =>
+      b.textContent?.includes('Paste Special'),
+    )!;
+    return { menu, parent, onSelect };
+  }
+
+  afterEach(() => {
+    closeAllContextMenus();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens a submenu in place of its menu, led by Back with the menu name', () => {
+    const { menu, parent } = openWithSubmenu();
+    parent.click();
+    const submenu = document.querySelector<HTMLElement>('.context-menu.submenu')!;
+    expect(menu.element.classList.contains('covered')).toBe(true);
+    const back = submenu.querySelector<HTMLButtonElement>(':scope > .context-menu-back')!;
+    expect(submenu.firstElementChild).toBe(back);
+    expect(back.textContent).toBe('Paste Special');
+    expect(back.getAttribute('aria-label')).toBe('Back to Paste Special');
+    expect(document.activeElement).toBe(back);
+  });
+
+  it('opens only on a tap, not on the mouse events a tap sends before it', () => {
+    const { parent } = openWithSubmenu();
+    parent.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(document.querySelector('.context-menu.submenu')).toBeNull();
+    parent.click();
+    expect(document.querySelector('.context-menu.submenu')).not.toBeNull();
+  });
+
+  it('Back closes the submenu and shows the menu again, focused on the item that opened it', () => {
+    const { menu, parent } = openWithSubmenu();
+    parent.click();
+    document.querySelector<HTMLButtonElement>('.context-menu-back')!.click();
+    expect(document.querySelector('.context-menu.submenu')).toBeNull();
+    expect(menu.element.classList.contains('covered')).toBe(false);
+    expect(parent.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(parent);
+  });
+
+  it('runs an item of the submenu and closes everything', () => {
+    const { parent, onSelect } = openWithSubmenu();
+    parent.click();
+    const item = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.context-menu.submenu .menu-item'),
+    ).find((b) => b.textContent?.includes('Values Only'))!;
+    item.click();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.context-menu')).toBeNull();
+  });
+
+  it('opens submenus beside the menu, with no Back, where the pointer is fine', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: false, media: query })),
+    );
+    const menu = ContextMenu.open(
+      [{ label: 'More', submenu: [{ label: 'Nested', onSelect: vi.fn() }] }],
+      40,
+      40,
+    );
+    menu.element.querySelector<HTMLButtonElement>('.menu-item')!.click();
+    expect(document.querySelector('.context-menu-back')).toBeNull();
+    expect(menu.element.classList.contains('covered')).toBe(false);
   });
 });
 

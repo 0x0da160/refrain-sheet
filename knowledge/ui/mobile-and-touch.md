@@ -64,13 +64,26 @@ pointerType is 'mouse'"). Two different start rules apply, by design:
   start of a scroll and cancels the pending drag rather than starting a
   selection.
 
+Once a drag holds the finger (a completed hold, or a handle), two things
+keep it going. The grid's `touchmove` listener (non-passive) cancels the
+browser's scroll for that touch (`hasActiveDrag`), since the browser would
+otherwise start panning at the first move and cancel the pointer
+(`pointercancel`), ending the drag; a touch still waiting on its hold is
+left alone, so it can scroll. And because the drag captures the pointer to
+the grid, a move's target is the grid itself wherever the finger is, so
+the cell, row or column under it is found by hit-testing the point
+(`hitTarget`, `src/ui/grid/pointer-input.ts`). Without either, a touch drag
+never left the cell it started on; Chromium's touch emulation showed it,
+and real iPhone and iPad Safari have not been checked yet.
+
 **Long-press also opens the context menu**, as the touch equivalent of a
 right-click: a completed press-and-hold that lifts with no further movement
 opens the context menu (on both cells and row/column headers); a quick tap,
 a hold that turns into a drag, or a `pointercancel` all suppress it. The
 completed hold tolerates small coordinate jitter from a genuinely held
 finger without treating it as the start of a drag and cancelling the
-pending menu.
+pending menu. On a touch screen the menu's submenus open in place, with a
+Back row (see [menus-and-action-search.md](menus-and-action-search.md)).
 
 **Double-tap opens the inline cell editor**, mirroring `dblclick` on
 desktop: a second quick tap landing on the _same_ cell within a 300ms

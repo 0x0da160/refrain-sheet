@@ -422,6 +422,18 @@ export class GridCore {
     this.element.addEventListener('pointermove', (event) => this.pointer.onPointerMove(event));
     this.element.addEventListener('pointerup', (event) => this.pointer.onPointerEnd(event));
     this.element.addEventListener('pointercancel', (event) => this.pointer.onPointerEnd(event));
+    // Once a touch drag holds the finger (a completed press-and-hold, or a
+    // handle), its moves are the drag's: without this the browser starts
+    // panning at the first move and cancels the pointer, ending the drag.
+    this.element.addEventListener(
+      'touchmove',
+      (event) => {
+        if (this.pointer.hasActiveDrag()) {
+          event.preventDefault();
+        }
+      },
+      { passive: false },
+    );
     // Escape cancels an in-progress range-move, fill-handle, or column-resize
     // drag (rolling back safely, since nothing has been committed) before it
     // can reach the commit on mouseup.

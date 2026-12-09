@@ -129,6 +129,7 @@
   "allActions.title": "All Actions",
   "allActions.back": "Back",
   "allActions.close": "Close",
+  "contextMenu.back": "Back to {menu}",
   "actionSearch.place.object": "Right-click a shape",
   "actionSearch.place.fileTab": "Right-click a file tab",
   "actionSearch.alias.app.settings": "preferences, options, theme, dark mode, light mode, density, language, Japanese, English, tips",

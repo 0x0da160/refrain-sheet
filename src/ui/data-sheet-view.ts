@@ -4,13 +4,15 @@ import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/commands/source-port';
 import { t } from '../app/i18n';
 import { isPhonePortrait } from '../app/phone-layout';
+import { pathAt } from '../core/data-tree';
 import type { SourceProblem } from '../core/source-validation';
 import { setDockedPanelShown } from './dialogs/side-panel';
-import { el } from './dom';
+import { el, focusWithoutKeyboard } from './dom';
+import { DataPathBar } from './data-path-bar';
 import { SourceEditor } from './source-editor';
 import { SourceProblemBar } from './source-problem-bar';
 import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
-import { DataTreeView, type DataTreeRoot } from './data-tree-view';
+import { DataTreeView, type DataTreeRoot, type DataTreeTarget } from './data-tree-view';
 import { buildPreviewPanel, SourceSheetSync } from './source-sheet';
 
 /** What a data format's sheet reads, checks and prints its text with (see `JsonSheetView`, `YamlSheetView`). */
@@ -68,6 +70,11 @@ export class DataSheetView implements SourceSheetPort {
   private readonly textarea: HTMLTextAreaElement;
   /** The preview's content: the text's structure as a tree (see `DataTreeView`). */
   private readonly tree = new DataTreeView();
+  /** Where the caret is in the structure, at the start of the line under the editor (see `DataPathBar`). */
+  private readonly path = new DataPathBar();
+  /** The trees of the text last read (null when it had an error or was too large), and that text. */
+  private roots: readonly DataTreeRoot[] | null = null;
+  private rootsText = '';
   /** Said instead of the tree when the text is too large to read into one. */
   private readonly tooLarge: HTMLElement;
   /** Called when the preview opens or closes from the view itself (its header ×), so the toolbar can follow. */
@@ -91,12 +98,24 @@ export class DataSheetView implements SourceSheetPort {
       className: `${name}-sheet-source`,
       label: t(keys.source),
       indentUnit: '  ',
+      language: dataFormat.kind,
     });
     this.textarea = this.editor.textarea;
-    this.problemBar = new SourceProblemBar(this.textarea, dataFormat.validate, dataFormat.validKey);
+    this.problemBar = new SourceProblemBar(this.textarea, dataFormat.validate, dataFormat.validKey, {
+      // The error is marked in the text too: its line number and a wavy line under it.
+      onCheck: (problem) => this.editor.setProblem(problem?.offset ?? null),
+      reveal: (offset) => this.editor.revealOffset(offset),
+    });
+    this.problemBar.element.prepend(this.path.element);
+    this.path.onCopied = (copied) =>
+      commands.notify(
+        copied === null ? t('dataPath.copyFailed') : t('dataPath.copied', { path: copied }),
+        copied === null ? 'error' : 'info',
+      );
+    this.editor.onCaretOffset = (offset) => this.followCaret(offset);
+    this.tree.onReveal = (target) => this.reveal(target);
     const sourcePane = el('div', { className: 'markdown-editor-pane source-editor-pane' }, [
-      this.editor.marks,
-      this.textarea,
+      this.editor.element ?? this.textarea,
     ]);
 
     const panes = el('div', { className: 'markdown-editor-panes' }, [sourcePane]);
@@ -205,10 +224,71 @@ export class DataSheetView implements SourceSheetPort {
     const large = isLargePreviewSource(text);
     this.tooLarge.hidden = !large;
     this.tree.element.hidden = large;
+    this.rootsText = text;
     if (large) {
+      this.roots = null;
+      this.path.show(null);
       return;
     }
-    this.tree.update(this.dataFormat.tree(text));
+    this.roots = this.dataFormat.tree(text);
+    this.tree.update(this.roots);
+    this.followCaret(this.textarea.selectionStart);
+  }
+
+  /**
+   * Show where the caret is: its path under the editor, and its row in the
+   * tree. While the text has changed since it was last read (typing, before
+   * the preview catches up) the last place stays; while it has an error,
+   * nothing is shown.
+   */
+  private followCaret(offset: number): void {
+    if (this.rootsText !== this.textarea.value) {
+      return;
+    }
+    const roots = this.roots;
+    if (roots === null || roots.length === 0) {
+      this.path.show(null);
+      this.tree.showPath(0, null);
+      return;
+    }
+    const single = roots.length === 1 && roots[0].label === null;
+    let index = 0;
+    roots.forEach((root, i) => {
+      if (root.node.from <= offset) {
+        index = i;
+      }
+    });
+    const steps = pathAt(roots[index].node, offset);
+    this.path.show(steps, single ? null : roots[index].label);
+    this.tree.showPath(index, single && steps.length === 0 ? null : steps);
+  }
+
+  /**
+   * A row of the tree was chosen: select its key (or, for a list item, its
+   * value; for an object or list without a key, put the caret at its start)
+   * and bring it into view. On a phone the preview covers the text, so it
+   * closes first; the on-screen keyboard is not opened for this.
+   */
+  private reveal(target: DataTreeTarget): void {
+    const ta = this.textarea;
+    if (this.rootsText !== ta.value || this.roots === null) {
+      return; // the tree is from text that has since changed (it shows dimmed)
+    }
+    const { node, keyFrom, keyTo } = target;
+    const leaf = node.kind !== 'object' && node.kind !== 'array';
+    const from = keyFrom ?? node.from;
+    const to = keyTo ?? (leaf ? node.to : node.from);
+    if (isPhonePortrait() && this.previewVisible) {
+      this.setPreviewShown(false);
+      this.onToolsChange?.();
+    }
+    if (ta.readOnly) {
+      ta.focus({ preventScroll: true });
+    } else {
+      focusWithoutKeyboard(ta);
+    }
+    ta.setSelectionRange(from, to);
+    this.editor.revealOffset(from);
   }
 
   /**
@@ -228,6 +308,7 @@ export class DataSheetView implements SourceSheetPort {
     }
     if (result.text !== this.textarea.value) {
       this.textarea.value = result.text;
+      this.editor.textReplaced();
       this.renderPreview();
     }
     return true;

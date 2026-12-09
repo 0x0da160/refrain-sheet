@@ -9,6 +9,7 @@ import {
   contrastRatio,
   extractBlockTokens,
   hexToLinearSrgb,
+  hybridEditorSyntax,
   relativeLuminance,
 } from '../../scripts/check/contrast.mjs';
 
@@ -109,5 +110,29 @@ describe('extractBlockTokens', () => {
 
   it('throws when the selector is not found, rather than silently checking nothing', () => {
     expect(() => extractBlockTokens(css, '.does-not-exist')).toThrow();
+  });
+});
+
+describe('hybridEditorSyntax', () => {
+  it('reads which primitive each syntax colour takes under the hybrid theme', () => {
+    const css = `
+.syn-key { color: var(--syntax-key); }
+/* [data-theme='hybrid'] { --syntax-key: var(--not-this); } */
+[data-theme='hybrid'] :is(.source-code-stack, .data-path) {
+  --syntax-key: var(--blue-300);
+  --syntax-punct: var(--ink-150);
+}`;
+    expect(hybridEditorSyntax(css)).toEqual(
+      new Map([
+        ['syntax-key', 'blue-300'],
+        ['syntax-punct', 'ink-150'],
+      ]),
+    );
+  });
+
+  it('throws when the stylesheet no longer re-points them', () => {
+    expect(() => hybridEditorSyntax('.syn-key { color: var(--syntax-key); }')).toThrow(
+      /hybrid syntax colours/,
+    );
   });
 });

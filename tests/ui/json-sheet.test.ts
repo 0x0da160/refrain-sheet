@@ -6,7 +6,8 @@
  * the commands that act on it (Format > JSON and YAML and the data toolbar:
  * Format Document, Check Syntax, Format When Leaving the Editor, Preview).
  */
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { setLocale } from '../../src/app/i18n';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -58,7 +59,10 @@ describe('JsonSheetView', () => {
 
   it('has no tool row of its own: its tools are commands on the toolbar', () => {
     const { view } = setup();
-    expect(view.element.querySelector('button:not(.source-problem-goto), input, select')).toBeNull();
+    // Only the line under the editor has buttons: Go to Error and Copy path.
+    expect(
+      view.element.querySelector('button:not(.source-problem-goto, .data-path-copy), input, select'),
+    ).toBeNull();
   });
 
   it('opens and closes the preview with the Preview command, and tells the toolbar when × closes it', async () => {
@@ -94,8 +98,8 @@ describe('JsonSheetView', () => {
     expect(preview.querySelector('pre code')).toBeNull();
     const leaves = Array.from(preview.querySelectorAll('.data-tree-leaf')).map((leaf) => leaf.textContent);
     expect(leaves).toEqual(['atrue', 'n1.50', '01', '12']);
-    expect(preview.querySelector('.tok-keyword')?.textContent).toBe('true');
-    expect(preview.querySelector('details > summary')?.textContent).toBe('list2 items');
+    expect(preview.querySelector('.syn-literal')?.textContent).toBe('true');
+    expect(preview.querySelector('.data-tree-node > .data-tree-row')?.textContent).toBe('list2 items');
   });
 
   it('keeps the last tree, dimmed, under a note while the text has an error', async () => {
@@ -274,7 +278,8 @@ describe('JsonSheetView', () => {
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
     await commands.run('source.checkSyntax');
     expect(notify).not.toHaveBeenCalled();
-    expect(textarea.selectionStart).toBe(11);
+    // The caret goes where the missing comma belongs: just after the value 1.
+    expect(textarea.selectionStart).toBe(9);
     expect(view.element.querySelector('.source-problem-bar')?.classList.contains('has-problem')).toBe(true);
   });
 
@@ -316,9 +321,11 @@ describe('JsonSheetView', () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
     expect(bar.classList.contains('has-problem')).toBe(true);
-    expect(bar.textContent).toContain('Line 3, column 2');
+    expect(bar.querySelector('.source-problem-text')?.textContent).toBe(
+      'Line 2, column 8: A comma (,) or a closing brace (}) is needed after this value.',
+    );
     (bar.querySelector('.source-problem-goto') as HTMLButtonElement).click();
-    expect(textarea.selectionStart).toBe(11);
+    expect(textarea.selectionStart).toBe(9);
 
     textarea.value = '{"a": 1, "b": 2}';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
@@ -326,5 +333,117 @@ describe('JsonSheetView', () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     expect(bar.classList.contains('has-problem')).toBe(false);
     expect((bar.querySelector('.source-problem-goto') as HTMLButtonElement).hidden).toBe(true);
+  });
+
+  /** Type `text` into the editor and wait for the preview's tree to be drawn. */
+  async function typeAndRender(view: JsonSheetView, text: string): Promise<HTMLTextAreaElement> {
+    const textarea = view.element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    return textarea;
+  }
+
+  function moveCaret(textarea: HTMLTextAreaElement, offset: number): void {
+    textarea.setSelectionRange(offset, offset);
+    textarea.dispatchEvent(new Event('select'));
+  }
+
+  it('shows where the caret is in the structure under the editor, and marks its row in the tree', async () => {
+    const { view } = setup();
+    const text = '{"owners": [{"name": "Ann"}, {"name": "Bo"}]}';
+    const textarea = await typeAndRender(view, text);
+    const path = view.element.querySelector<HTMLElement>('.data-path')!;
+
+    moveCaret(textarea, text.indexOf('Bo'));
+    expect(path.hidden).toBe(false);
+    expect(Array.from(path.querySelectorAll('.data-path-step')).map((step) => step.textContent)).toEqual([
+      'owners',
+      '1',
+      'name',
+    ]);
+    expect(path.querySelector('.data-path-crumbs')?.getAttribute('title')).toBe('owners[1].name');
+    expect(view.panelElement.querySelector('[aria-selected="true"]')?.textContent).toBe('nameBo');
+
+    // Outside every key there is no path to show.
+    moveCaret(textarea, 0);
+    expect(path.hidden).toBe(true);
+    expect(view.panelElement.querySelector('[aria-selected="true"]')).toBeNull();
+  });
+
+  it('copies the caret’s path as owners[1].name, and says so', async () => {
+    const notify = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    });
+    const { view } = setup(stubUi({ notify }));
+    const text = '{"owners": [{"name": "Ann"}, {"name": "Bo"}]}';
+    const textarea = await typeAndRender(view, text);
+    moveCaret(textarea, text.indexOf('Bo'));
+
+    view.element.querySelector<HTMLButtonElement>('.data-path-copy')!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith('owners[1].name');
+    expect(notify).toHaveBeenCalledWith('Copied the path owners[1].name to the clipboard.', 'info');
+  });
+
+  it('selects a row’s key in the text when the row is chosen in the tree', async () => {
+    const { view } = setup();
+    const text = '{"owners": [{"name": "Ann"}], "n": 1}';
+    const textarea = await typeAndRender(view, text);
+    const row = (label: string): HTMLElement =>
+      Array.from(view.panelElement.querySelectorAll<HTMLElement>('.data-tree-row')).find((r) =>
+        r.textContent?.startsWith(label),
+      )!;
+
+    row('owners').click();
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([1, 9]);
+    row('n1').click();
+    expect(text.slice(textarea.selectionStart, textarea.selectionEnd)).toBe('"n"');
+    // A list item has no key: the caret goes to the start of its value.
+    row('01 field').click();
+    expect(textarea.selectionStart).toBe(text.indexOf('{"name"'));
+    expect(textarea.selectionEnd).toBe(textarea.selectionStart);
+  });
+
+  it('on a phone held upright, closes the preview when a row is chosen, so the text shows', async () => {
+    const realMatchMedia = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({
+      matches: query.includes('portrait'),
+    })) as typeof matchMedia;
+    onTestFinished(() => {
+      globalThis.matchMedia = realMatchMedia;
+    });
+    const { view, commands } = setup();
+    const toolsChanged = vi.fn();
+    view.onToolsChange = toolsChanged;
+    if (!view.previewShown()) {
+      await commands.run('view.preview');
+    }
+    toolsChanged.mockClear();
+    const textarea = await typeAndRender(view, '{"a": 1}');
+
+    view.panelElement.querySelector<HTMLElement>('.data-tree-row')!.click();
+    expect(view.panelElement.hidden).toBe(true);
+    expect(toolsChanged).toHaveBeenCalledTimes(1);
+    expect(textarea.selectionStart).toBe(1);
+  });
+
+  it('says the common errors in the user’s language, and marks the error in the text', async () => {
+    setLocale('ja');
+    onTestFinished(() => setLocale('en'));
+    const { view } = setup();
+    await typeAndRender(view, '{\n "a": 1,\n}');
+    const bar = view.element.querySelector('.source-problem-bar')!;
+    expect(bar.querySelector('.source-problem-text')?.textContent).toBe(
+      '2 行目, 8 列目: 最後の項目のあとに余分なカンマ（,）があります。カンマを削除してください。',
+    );
+    expect(view.element.querySelector('.source-code-line.has-problem .code-problem')?.textContent).toBe(',');
+    // The caret's place is not shown while there is an error: the line is only about it.
+    expect(bar.querySelector('.source-problem-status')?.getAttribute('role')).toBe('status');
   });
 });

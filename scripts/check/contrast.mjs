@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FOUNDATIONS = 'design-system/v2/foundations/css/foundations.css';
 const APP_TOKENS = 'design-system/v2/app/css/app-tokens.css';
+const CODE_EDITOR = 'src/styles/source-code.css';
 
 // ---------- sRGB hex -> WCAG relative luminance ----------
 
@@ -97,6 +98,24 @@ export function extractBlockTokens(css, selector) {
   throw new Error(`check-contrast: no top-level rule for "${selector}"`);
 }
 
+/**
+ * The syntax colours the JSON and YAML editor re-points under the hybrid
+ * theme (src/styles/source-code.css): there the editor sits on the dark
+ * shell while the canvas tokens stay light, so `--syntax-*` take the dark
+ * palette's primitives. A map from each `syntax-*` token to the primitive it
+ * names (`syntax-key` → `blue-300`), read from that rule so it cannot drift.
+ * Throws if the rule is gone or names no syntax colour.
+ */
+export function hybridEditorSyntax(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /\[data-theme=['"]hybrid['"]\][^{]*\{([^}]*)\}/.exec(text);
+  const pairs = rule ? [...rule[1].matchAll(/--(syntax-[\w-]+)\s*:\s*var\(--([\w-]+)\)\s*;/g)] : [];
+  if (pairs.length === 0) {
+    throw new Error('check-contrast: no hybrid syntax colours in the code editor stylesheet');
+  }
+  return new Map(pairs.map((m) => [m[1], m[2]]));
+}
+
 function normalizeSelector(selector) {
   return selector
     .split(',')
@@ -145,6 +164,11 @@ const THEMES = [
  *    strings in the Markdown preview.
  *  - canvas-*: cell text on a plain, banded, selected and edited cell; header
  *    labels, plain and selected; muted, formula and error text in the grid.
+ *  - syntax-* on bg-surface / accent-subtle / bg-hover: the JSON and YAML
+ *    editor's coloured text (on the shell surface; the caret line's band is
+ *    a 5% tint of it), and the preview tree's keys and values on a plain,
+ *    marked (the caret's row) and hovered row. Under the hybrid theme these
+ *    take the editor's own dark-palette colours (`hybridEditorSyntax`).
  */
 const PAIRS = [
   ['fg-default', 'bg-page', 4.5],
@@ -179,6 +203,9 @@ const PAIRS = [
   ['canvas-text-muted', 'canvas-bg', 4.5],
   ['canvas-formula-text', 'canvas-bg', 4.5],
   ['canvas-error-text', 'canvas-bg', 4.5],
+  ...['syntax-key', 'syntax-string', 'syntax-number', 'syntax-literal', 'syntax-punct'].flatMap((syntax) =>
+    ['bg-surface', 'accent-subtle', 'bg-hover'].map((bg) => [syntax, bg, 4.5]),
+  ),
 ];
 
 // ---------- Run ----------
@@ -195,12 +222,19 @@ function main() {
     [FOUNDATIONS]: readFileSync(join(root, FOUNDATIONS), 'utf8'),
     [APP_TOKENS]: readFileSync(join(root, APP_TOKENS), 'utf8'),
   };
+  const primitives = extractBlockTokens(css[FOUNDATIONS], ':root');
+  const hybridSyntax = hybridEditorSyntax(readFileSync(join(root, CODE_EDITOR), 'utf8'));
   for (const theme of THEMES) {
     const [shellFile, shellSelector] = theme.shell;
     const tokens = new Map([
       ...extractBlockTokens(css[shellFile], shellSelector),
       ...extractBlockTokens(css[APP_TOKENS], theme.canvas),
     ]);
+    if (theme.name === 'hybrid') {
+      for (const [syntax, primitive] of hybridSyntax) {
+        tokens.set(syntax, primitives.get(primitive));
+      }
+    }
     for (const [nameA, nameB, minRatio] of PAIRS) {
       const hexA = tokens.get(nameA);
       const hexB = tokens.get(nameB);

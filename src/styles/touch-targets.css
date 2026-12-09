@@ -13,15 +13,47 @@
 @media (pointer: coarse) {
   /* Icon buttons: a panel's ×, a message's ×, the arrows that reorder the
      toolbar and the status bar, the context menu's formatting buttons, the
-     SQL panel's help, Go to Error and Customize Status Bar…. */
+     SQL panel's help, Go to Error, Copy path and Customize Status Bar…. */
   .side-panel-header-btn,
   .toast-close,
   .toolbar-customize-tool,
   .toolbar-item,
   .sql-query-help-toggle,
   .source-problem-goto,
+  .data-path-copy,
   .status-details-popover .status-customize {
     min-width: var(--control-h);
+    min-height: var(--control-h);
+  }
+
+  /* The JSON and YAML preview's tree: every row is a target (it goes to its
+     place in the text), and so is the chevron that opens it, and the Open
+     all / Close all buttons above. */
+  .data-tree-row {
+    min-height: var(--control-h);
+    align-items: center;
+  }
+
+  /* A plain value can wrap, so its key stays on the first line, which sits
+     in the middle of the touch height. */
+  .data-tree-leaf > .data-tree-row {
+    align-items: baseline;
+    padding-block: max(0.15em, calc((var(--control-h) - 1lh) / 2));
+  }
+
+  .data-tree-leaf > .data-tree-row > .data-tree-twistie {
+    height: auto;
+  }
+
+  /* The chevron takes the row's full height; its width stays narrower so
+     nested rows do not run off a phone's screen. */
+  .data-tree-twistie {
+    width: 28px;
+    height: var(--control-h);
+  }
+
+  .data-tree-tool,
+  .data-tree-more {
     min-height: var(--control-h);
   }
 

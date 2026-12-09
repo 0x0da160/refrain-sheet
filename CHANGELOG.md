@@ -83,6 +83,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- An opened Markdown, JSON, YAML or text file's status bar said RSF Spreadsheet until you started editing or something else changed; it now names the file's kind, such as Markdown File, as soon as the file opens. Reopening a tab as another kind updates it at once too.
 - On a phone or tablet, pressing and holding a shape, picture or chart opens its menu, as a right-click does. An iPhone or iPad could not open it before, so arranging or deleting a chart there meant searching for the command. A finger resting on an object no longer nudges it, and the menu that a press and hold opens on a cell no longer closes again when the browser treats the lift as a tap.
 - On a phone or tablet, dragging a finger after a press and hold now selects the cells it passes over, and dragging the fill or move handle follows the finger. Before, the page scrolled instead, or the drag stayed on the cell it started on.
 - While you type in a cell, the formula bar shows the same text, keystroke by keystroke. Before, it kept showing the cell's old value until the edit was committed. After Escape it shows the old value again.

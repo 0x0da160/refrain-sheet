@@ -180,6 +180,18 @@ describe('reopening a tab as another kind', () => {
     expect(sheetsOf(tab)[0].getValue(0, 0)).toBe('# Title\n\nBody\n');
   });
 
+  it('shows the tab again once it knows its new kind, so the status bar names it', async () => {
+    const ui = stubUi({ chooseFileType: vi.fn(async () => 'markdown' as const) });
+    const { state, commands } = setup(ui);
+    const tab = state.addTab('notes.csv', doc('# Title\n'), null);
+    let kindAtLastEvent: string | null = null;
+    state.subscribe(() => {
+      kindAtLastEvent = tab.textFile?.kind ?? null;
+    });
+    await commands.run('file.reopenAs');
+    expect(kindAtLastEvent).toBe('markdown');
+  });
+
   it('refuses a file that holds a spreadsheet file, and leaves the tab as it was', async () => {
     const ui = stubUi();
     const { state, commands } = setup(ui);

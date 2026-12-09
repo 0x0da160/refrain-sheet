@@ -1053,6 +1053,18 @@ describe('opening files by format', () => {
 });
 
 describe('opening and saving Markdown, JSON, YAML, and text files', () => {
+  it('shows the tab again once it knows its kind, so the status bar names it', async () => {
+    const { state, commands } = setup(stubUi());
+    const seen: Array<string | null> = [];
+    state.subscribe((event) => {
+      if (event === 'tabs') {
+        seen.push(state.activeTab?.textFile?.kind ?? null);
+      }
+    });
+    await commands.openFiles([diskHandle('notes.md', utf8('# Hi\n')).opened()]);
+    expect(seen[seen.length - 1]).toBe('markdown');
+  });
+
   it.each([
     ['notes.md', 'markdown'],
     ['data.json', 'json'],

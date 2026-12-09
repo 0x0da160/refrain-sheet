@@ -489,6 +489,8 @@ export class FileOpening {
     tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
     tab.textFile = textFile;
     tab.fileSize = file.bytes.length;
+    // The tab was shown before it knew its kind: show it again (the status bar names the kind).
+    this.core.state.emit('tabs');
   }
 
   /** A plain-text file's document (one worksheet of `kind`), and how its bytes are laid out. */
@@ -705,6 +707,7 @@ export class FileOpening {
     tab.textFile = loaded.textFile;
     tab.fileSize = kind === 'csv' ? null : source.bytes.length;
     tab.diskStamp = source.handle ? (source.stamp ?? null) : null;
+    this.core.state.emit('doc');
   }
 
   /** The document `file` holds as `kind`, or null when it could not be loaded (the reason is shown). */

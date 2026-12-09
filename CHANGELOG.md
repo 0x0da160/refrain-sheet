@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-09
+
 ### Changed
 
 - Everything the twelve common tasks need now works with the keyboard alone. Enter on a selected shape, picture or chart opens its settings with the keyboard in the first field, and Esc there goes back to the object. A new Markdown, JSON, YAML or text document is ready to type in straight away. Sort starts on the column of the selected cell. Keyboard Shortcuts has a new Shapes, images and charts group.

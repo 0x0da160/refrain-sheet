@@ -216,12 +216,12 @@ request. Nothing outside the markers is ever machine-written.
 
 | Language     |   Files |      Blank |    Comment |        Code |
 | ------------ | ------: | ---------: | ---------: | ----------: |
-| TypeScript   |     620 |      9,896 |     20,734 |     108,989 |
-| Markdown     |      94 |      2,519 |          3 |      13,743 |
-| JSON         |      21 |          0 |          0 |      13,028 |
-| CSS          |      55 |      1,309 |      1,684 |      11,573 |
-| JavaScript   |      36 |        504 |      1,459 |       6,099 |
-| HTML         |      20 |         74 |         84 |       2,491 |
+| TypeScript   |     690 |     10,727 |     22,341 |     118,367 |
+| Markdown     |      96 |      2,663 |          3 |      14,907 |
+| JSON         |      21 |          0 |          0 |      13,546 |
+| CSS          |      59 |      1,505 |      1,779 |      12,725 |
+| JavaScript   |      44 |        606 |      1,803 |       8,323 |
+| HTML         |      20 |         77 |         86 |       2,796 |
 | YAML         |      14 |        204 |        447 |       1,314 |
 | Rust         |       5 |        122 |        211 |         954 |
 | SVG          |      11 |          0 |         52 |          98 |
@@ -229,7 +229,7 @@ request. Nothing outside the markers is ever machine-written.
 | Dockerfile   |       1 |          8 |         26 |          40 |
 | TOML         |       2 |          4 |         34 |          25 |
 | INI          |       1 |          3 |          0 |          13 |
-| **Total**    | **881** | **14,654** | **24,753** | **158,414** |
+| **Total**    | **965** | **15,930** | **26,801** | **173,155** |
 
 <!-- code-stats:end -->
 

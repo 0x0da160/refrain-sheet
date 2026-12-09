@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Task measurements
-description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3 (2026-12). Time-sensitive — measure again before relying on the numbers.
+description: The twelve representative tasks the UI plan measures, how `npm run ui:tasks` counts their steps, the menus and panels opened on the way and the time spent with a side panel open, the keystroke-level model behind the time estimate, and the values before the overhaul, after Phase 2 and after Phase 3, and the twelve at phone and tablet sizes in Phase 4 (2026-12). Time-sensitive — measure again before relying on the numbers.
 sources:
   - resource: ../../scripts/ui-check/tasks.mjs
   - resource: ../../scripts/ui-check/tasks-list.mjs
@@ -12,7 +12,7 @@ status: stable
 stale_after: 2027-06-07T00:00:00Z
 generated:
   by: claude-code
-  at: 2026-12-08T03:30:00Z
+  at: 2026-12-08T04:40:00Z
 ---
 
 # Task measurements
@@ -83,6 +83,8 @@ The app opens from disk with the File System Access pickers removed, so Open
 uses its file input and Save a download; `window.print` is replaced by a
 counter. The run writes `ui-tasks/<label>.json` (untracked) and prints a
 table; `--compare <label>` adds the change from an earlier run.
+`--size <phone|tablet|laptop|desktop>` runs every task at that size (the
+catalog's sizes; phone and tablet with touch) instead of each task's own.
 
 ## Values before the overhaul
 
@@ -220,3 +222,52 @@ open. Finding opens the bar above the table instead of the Find and Replace
 panel, where 8 of the 11 steps were taken with the table narrowed.
 
 - Every step still answers within the plan's 200 ms; the slowest is 110 ms.
+
+## Values at phone and tablet sizes (Phase 4)
+
+Phase 4's goal is that all twelve tasks can be done on a phone and a tablet.
+Measured on 2026-12-08 with Phase 4's first steps in the build (the bottom
+action bar and All Actions, the input bar above the keyboard, panels below
+the table on an upright tablet, menus that open submenus in place), with
+`--size phone` (390×844) and `--size tablet` (820×1180), both with touch,
+in Chromium's emulation. On the phone every command is taken from All
+Actions; the tablet keeps the menu bar.
+
+- **Tablet: 12 of 12.** Steps, surfaces and estimates equal the desktop
+  run's; the panels open below the table instead of beside it.
+- **Phone: 11 of 12 at first.** `chart-with-title` could not finish: on a
+  phone held upright the chart's settings do not open by themselves (they
+  would cover the sheet), and the only way to them was a double tap on the
+  chart. The object's menu could not help, since it opened only on a
+  right-click, which Safari on iOS never sends. Now the bar under a picked
+  object has Settings on a phone held upright, the object's menu starts
+  with its settings, and a press held still on an object opens that menu
+  (see [mobile-and-touch.md](mobile-and-touch.md)). With the task taking
+  the Settings button, the phone does all twelve:
+
+| Task                     | Steps | Surfaces | Estimate (s) | Panel open (s) | Slowest step (ms) |
+| ------------------------ | ----: | -------: | -----------: | -------------- | ----------------: |
+| `open-edit-save`         |     9 |        1 |         17.1 | 0              |               106 |
+| `sort-descending`        |     4 |        2 |         10.6 | 0              |                90 |
+| `filter-by-value`        |     6 |        2 |         15.9 | 0              |                88 |
+| `sum-row`                |    13 |        0 |          7.4 | 0              |                58 |
+| `long-formula`           |    39 |        0 |         17.0 | 0              |                61 |
+| `color-and-borders`      |     6 |        2 |         16.2 | 0              |                77 |
+| `thousands-separator`    |     5 |        2 |         13.5 | 0              |               301 |
+| `conditional-format`     |     9 |        2 |         18.4 | 7.5, left open |               104 |
+| `chart-with-title`       |    12 |        2 |         19.2 | 5.7, left open |               101 |
+| `markdown-heading-table` |    31 |        4 |         33.4 | 0              |               267 |
+| `print-one-page`         |     3 |        2 |          8.0 | 2.7, left open |                71 |
+| `phone-edit-save`        |     9 |        1 |         17.1 | 0              |                73 |
+
+- `chart-with-title` takes one step more on the phone (12), the Settings
+  button; on the tablet it takes the desktop's 11.
+- The two steps over 200 ms are both a press on a command right after All
+  Actions slid to a submenu page (Format > Numbers > Number, File > New >
+  Markdown). The page slides in for 180 ms, and Playwright waits for the
+  row to stop moving before it presses, so the time includes the slide.
+  With reduced motion the same press takes 78 to 93 ms (three runs each,
+  outside `npm run ui:tasks`).
+- Emulation is not the real thing: Chromium's touch emulation sends no long
+  press of its own, and the real iPhone and iPad Safari, the plan's measure
+  for this phase, have not been tried.

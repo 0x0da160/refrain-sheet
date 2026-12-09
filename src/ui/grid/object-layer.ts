@@ -22,15 +22,11 @@ import { clearChildren, el } from '../dom';
 import { buildObjectElement, drawObject, lineEnds, type ObjectBox } from '../sheet-object-view';
 import { snapMove, unionBox, type GuideBox, type GuideLine } from './object-guides';
 import { withGroups } from '../../core/workbook/object-arrange';
-import { openObjectMenu, swallowNextAltUp } from './object-menu';
+import { openObjectMenu, rightClickMenu, swallowNextAltUp } from './object-menu';
+import { DOUBLE_PRESS_MS, DOUBLE_PRESS_SLOP_PX, dragThreshold, heldForMenu } from './object-press';
 import { objectBar } from './object-bar';
 import type { GridCore } from './core';
 
-/** Pointer travel (px) before a press on an object becomes a drag. */
-const DRAG_THRESHOLD = 3;
-/** Two presses on one object this close in time (ms) and place (px) are a double press. */
-const DOUBLE_PRESS_MS = 500;
-const DOUBLE_PRESS_SLOP_PX = 6;
 const BOX_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 
 interface ObjectDrag {
@@ -58,6 +54,8 @@ interface ObjectDrag {
   /** The pointer's latest position, to redraw when only a key changed. */
   lastX: number;
   lastY: number;
+  /** When a touch or pen press began (null: a mouse): held still, its lift opens the menu. */
+  touchAt: number | null;
 }
 
 export class ObjectLayer {
@@ -93,7 +91,9 @@ export class ObjectLayer {
         event.stopPropagation();
       }
     });
-    this.element.addEventListener('contextmenu', (event) => this.contextMenu(event));
+    this.element.addEventListener('contextmenu', (event) =>
+      rightClickMenu(this.core, event, this.objectFrom(event.target) !== null),
+    );
     this.element.addEventListener('keydown', (event) => this.keyDown(event));
   }
 
@@ -343,6 +343,9 @@ export class ObjectLayer {
       return;
     }
     event.stopPropagation();
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+      event.preventDefault(); // its mouse events would close the menu a press held still opens
+    }
     const id = node.dataset.objectId ?? '';
     const objects = this.objects(tab);
     const pressed = objects.find((o) => o.id === id);
@@ -392,6 +395,7 @@ export class ObjectLayer {
       shiftKey: event.shiftKey,
       lastX: event.clientX,
       lastY: event.clientY,
+      touchAt: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.timeStamp : null,
     };
     document.addEventListener('pointermove', this.onMove);
     document.addEventListener('pointerup', this.onUp);
@@ -426,7 +430,7 @@ export class ObjectLayer {
     }
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
+    if (!drag.moved && Math.hypot(dx, dy) < dragThreshold(drag.touchAt)) {
       return;
     }
     if (!drag.moved && drag.originals.some(isPositionLocked)) {
@@ -586,6 +590,10 @@ export class ObjectLayer {
     }
     if (!drag || !tab || !drag.moved || cancelled) {
       this.render(tab, true);
+      if (drag && !drag.moved && !cancelled && heldForMenu(drag.touchAt, event)) {
+        this.lastPress = null;
+        openObjectMenu(this.core, drag.startX, drag.startY);
+      }
       return;
     }
     let done: boolean;
@@ -778,15 +786,6 @@ export class ObjectLayer {
     const next = shown[(at + direction + shown.length) % shown.length];
     this.core.state.objectSelection.select(tab, [next.id]);
     this.elementFor(next.id)?.focus({ preventScroll: true });
-  }
-
-  private contextMenu(event: MouseEvent): void {
-    if (!this.objectFrom(event.target) || !this.core.state.activeTab) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    openObjectMenu(this.core, event.clientX, event.clientY);
   }
 }
 

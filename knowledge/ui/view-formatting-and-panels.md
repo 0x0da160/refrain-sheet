@@ -352,7 +352,10 @@ instead of separate popup layouts:
   changes them, and selecting none closes it, so the panel under it in the
   dock comes back. Closed with ×, it stays closed for that object until
   another is selected; a double press or Enter on the object opens them
-  all the same. It never opens by itself on a phone held upright.
+  all the same, and so does "Chart Settings…" (after the object's kind),
+  first in the object's menu when one object is picked
+  (`src/ui/grid/object-menu.ts`). It never opens by itself on a phone held
+  upright; there the bar under the picked object has Settings (below).
   Insert > Object List… (or Show All Objects in the settings) shows the
   list of every object instead, which stays open.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one
@@ -362,7 +365,11 @@ instead of separate popup layouts:
   shape. Fill and Line open the shared color picker in a form popover under
   the button, with the "No fill" / "No line" choice; each pick is one undo
   step. The bar is left out while the shape is dragged or its text typed,
-  and a press on it never reaches the shape or the cells.
+  and a press on it never reaches the shape or the cells. On a phone held
+  upright, where the settings do not open by themselves, every picked
+  object that is not hidden gets the bar, with Settings last (alone under
+  a picture, a chart, a locked shape or one in a protected file; design
+  system D-56).
 
 - **Dock position.** The Panel position menu picks left, top, bottom, or
   right (the current side checked; the button shows its icon); a top/bottom dock sits below the menu bar and document

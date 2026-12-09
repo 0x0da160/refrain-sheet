@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
  * Pieces of the object layer (`./object-layer.ts`) that stand on their own:
- * the right-click menu on a shape, and keeping the Alt key's release after
- * an Alt drag away from the browser.
+ * the right-click menu on a shape (on a touch screen, a press held still),
+ * and keeping the Alt key's release after an Alt drag away from the browser.
  *
  * A collaborator of the grid (see `./core.ts`).
  */
 import { t } from '../../app/i18n';
 import type { CommandId } from '../../app/commands';
+import { isWorkbook } from '../../core/editor-document';
 import type { Arrangement } from '../../core/workbook/object-arrange';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
 import { AlignStartVertical, ImageDown, Layers } from 'lucide';
@@ -27,6 +28,7 @@ export function openObjectMenu(core: GridCore, x: number, y: number): void {
   // stays short.
   core.contextMenu = ContextMenu.open(
     [
+      ...settingsEntry(core),
       item('edit.cut', 'menu.edit.cut'),
       item('edit.copy', 'menu.edit.copy'),
       item('edit.paste', 'menu.edit.paste'),
@@ -72,6 +74,34 @@ export function openObjectMenu(core: GridCore, x: number, y: number): void {
     y,
     { onClose: () => (core.contextMenu = null) },
   );
+}
+
+/** A right-click on the object layer: the menu, when it is on an object (`onObject`). */
+export function rightClickMenu(core: GridCore, event: MouseEvent, onObject: boolean): void {
+  if (!onObject || !core.state.activeTab) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  openObjectMenu(core, event.clientX, event.clientY);
+}
+
+/**
+ * "Chart Settings…" and the like, first when one object is picked: the
+ * settings that open by themselves beside the sheet, but not on a phone held
+ * upright, and not again for an object whose settings were closed with ×.
+ */
+function settingsEntry(core: GridCore): ContextMenuEntry[] {
+  const tab = core.state.activeTab;
+  const ids = tab ? core.state.objectSelection.selected(tab) : [];
+  const doc = tab?.doc;
+  const kind =
+    isWorkbook(doc) && ids.length === 1 ? doc.objects.find((o) => o.id === ids[0])?.kind : undefined;
+  if (!kind) {
+    return [];
+  }
+  const label = t('objectMenu.settings', { kind: t(`object.kind.${kind}`) });
+  return [{ label, onSelect: () => core.commands.panelActions?.openObjects(true) }, 'separator'];
 }
 
 let swallowTimer: ReturnType<typeof setTimeout> | null = null;

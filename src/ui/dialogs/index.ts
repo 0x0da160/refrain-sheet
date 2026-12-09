@@ -419,8 +419,11 @@ export class Dialogs {
   }
 
   /** See `FormatDialogs.chooseNumberFormat` for the full behavior contract. */
-  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null> {
-    return this.format.chooseNumberFormat(current);
+  chooseNumberFormat(
+    current: NumberFormat | null,
+    sample?: number | null,
+  ): Promise<NumberFormatDialogResult | null> {
+    return this.format.chooseNumberFormat(current, sample);
   }
 
   /** See `chooseFont` (`./font.ts`) for the full behavior contract. */

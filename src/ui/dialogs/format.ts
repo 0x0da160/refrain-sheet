@@ -46,6 +46,7 @@ import {
 import { atStart, dialogButton, popoverButton, submitOnEnter } from './shared';
 import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
+import { formatCellNumber } from '../../core/workbook/cell-number-format';
 
 const DEFAULT_COLOR = '#000000';
 
@@ -206,6 +207,11 @@ const NUMBER_FORMAT_KIND_LABEL_KEY: Record<NumberFormatKind, string> = {
  * `SheetOpsDialogs` — `Dialogs` still implements the same `UiPort` surface,
  * delegating to an instance of this class.
  */
+/** The number the Number Format preview shows when the selected cell holds none. */
+function exampleNumber(kind: NumberFormatKind): number {
+  return kind === 'percent' ? 0.125 : 1234.5;
+}
+
 export class FormatDialogs {
   /**
    * Text Color and Background Color: the shared color picker (see
@@ -342,8 +348,15 @@ export class FormatDialogs {
    * A popover like the colors (design system D-53). "Clear" removes the
    * format ("General"); resolves null when closed with Escape or a press
    * outside, leaving the format untouched.
+   *
+   * A preview shows `sample` (the top-left selected cell's number) in the
+   * chosen format as the fields change, or an example number when the cell
+   * holds none.
    */
-  chooseNumberFormat(current: NumberFormat | null): Promise<NumberFormatDialogResult | null> {
+  chooseNumberFormat(
+    current: NumberFormat | null,
+    sample: number | null = null,
+  ): Promise<NumberFormatDialogResult | null> {
     return openFormPopover<NumberFormatDialogResult>({
       placement: popoverPlacement(),
       title: t('dialog.numberFormat.title'),
@@ -395,6 +408,30 @@ export class FormatDialogs {
         kindSelect.addEventListener('change', updateSymbolEnabled);
         updateSymbolEnabled();
 
+        const chosen = (): NumberFormat => {
+          const decimals = Number.parseInt(decimalsInput.value, 10);
+          return normalizeNumberFormat({
+            kind: kindSelect.value as NumberFormatKind,
+            decimals: Number.isFinite(decimals) ? decimals : 0,
+            thousands: thousandsInput.checked,
+            currencySymbol: symbolInput.value,
+          });
+        };
+        // Read out politely as the fields change (an <output> is a status region).
+        const preview = el('output', {
+          className: 'number-format-preview',
+          attrs: { 'aria-live': 'polite' },
+        });
+        const updatePreview = (): void => {
+          const format = chosen();
+          preview.textContent = formatCellNumber(sample ?? exampleNumber(format.kind), format);
+        };
+        for (const field of [kindSelect, decimalsInput, thousandsInput, symbolInput]) {
+          field.addEventListener('input', updatePreview);
+          field.addEventListener('change', updatePreview);
+        }
+        updatePreview();
+
         body.append(
           formSection(null, [
             formGrid([
@@ -403,19 +440,14 @@ export class FormatDialogs {
             ]),
             formCheck(thousandsInput, t('dialog.numberFormat.thousands')),
             formField(t('dialog.numberFormat.currencySymbol'), symbolInput),
+            formField(
+              t(sample === null ? 'dialog.numberFormat.previewExample' : 'dialog.numberFormat.preview'),
+              preview,
+            ),
           ]),
         );
         const submit = (): void => {
-          const decimals = Number.parseInt(decimalsInput.value, 10);
-          apply({
-            action: 'apply',
-            format: normalizeNumberFormat({
-              kind: kindSelect.value as NumberFormatKind,
-              decimals: Number.isFinite(decimals) ? decimals : 0,
-              thousands: thousandsInput.checked,
-              currencySymbol: symbolInput.value,
-            }),
-          });
+          apply({ action: 'apply', format: chosen() });
         };
         submitOnEnter(decimalsInput, submit);
         submitOnEnter(symbolInput, submit);

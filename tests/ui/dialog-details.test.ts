@@ -94,4 +94,43 @@ describe('dialog and panel details', () => {
       await promise;
     },
   );
+
+  it('previews the selected cell in the chosen Number Format as the fields change', async () => {
+    setLocale('en');
+    const promise = new Dialogs().chooseNumberFormat(
+      { kind: 'number', decimals: 2, thousands: false },
+      1234.567,
+    );
+    const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+    const preview = popover.querySelector('output.number-format-preview')!;
+    const label = popover.querySelector(`label[for="${preview.id}"]`)!;
+    expect(label.textContent).toBe(t('dialog.numberFormat.preview'));
+    expect(preview.textContent).toBe('1234.57');
+    const thousands = popover.querySelector<HTMLInputElement>('#format-number-thousands')!;
+    thousands.checked = true;
+    thousands.dispatchEvent(new Event('change'));
+    expect(preview.textContent).toBe('1,234.57');
+    const kind = popover.querySelector<HTMLSelectElement>('#format-number-kind')!;
+    kind.value = 'currency';
+    kind.dispatchEvent(new Event('change'));
+    expect(preview.textContent).toBe('$1,234.57');
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
+
+  it('previews an example number when the selected cell holds none', async () => {
+    setLocale('en');
+    const promise = new Dialogs().chooseNumberFormat(
+      { kind: 'percent', decimals: 1, thousands: false },
+      null,
+    );
+    const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+    const preview = popover.querySelector('output.number-format-preview')!;
+    expect(popover.querySelector(`label[for="${preview.id}"]`)!.textContent).toBe(
+      t('dialog.numberFormat.previewExample'),
+    );
+    expect(preview.textContent).toBe('12.5%');
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
 });

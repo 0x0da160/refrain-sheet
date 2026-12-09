@@ -184,7 +184,7 @@ export class FormatCommands {
     );
   }
 
-  /** Open the Number Format dialog (preselected from the top-left selected cell) and apply the choice. */
+  /** Open the Number Format dialog (preselected from, and previewing, the top-left selected cell) and apply the choice. */
   async promptNumberFormat(tab: Tab): Promise<boolean> {
     const range = this.state.selectedRange(tab);
     const doc = tab.doc;
@@ -192,8 +192,10 @@ export class FormatCommands {
       return false;
     }
     const current = doc.getStyle(range.top, range.left)?.numberFormat ?? null;
+    const value = doc.evaluateCell(range.top, range.left);
+    const sample = value.type === 'number' ? value.value : null;
     return applyWhileOpen<NumberFormatDialogResult>(
-      () => this.ui.chooseNumberFormat(current),
+      () => this.ui.chooseNumberFormat(current, sample),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(

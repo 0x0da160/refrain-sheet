@@ -146,7 +146,11 @@ stays open so presets combine (outline, then inside lines). Bold/Italic/
 Underline follow the usual spreadsheet "uniform selection" toggle rule.
 Borders offers all four sides as thin solid lines only (no width/style
 choice). Number Format offers Number/Percent/Currency with decimal places,
-thousands separator, and a currency symbol; it never adds a date kind (see
+thousands separator, and a currency symbol, and a **preview** under them
+shows the top-left selected cell's number in the chosen format as the
+fields change (labelled Preview), or an example (1234.5, or 0.125 for
+Percent; labelled Preview of an example) when that cell holds no number.
+It never adds a date kind (see
 [theming-and-visual-system.md](theming-and-visual-system.md) and
 `README.md`'s "Dates and times" section for how this interacts with date
 serials). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**

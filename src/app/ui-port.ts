@@ -698,7 +698,7 @@ interface PanelsPort {
   openFindBar(replaceMode: boolean): void;
   findNext(direction: 1 | -1): void;
   /** Open the About dialog, or its independent Keyboard Shortcuts dialog. */
-  showAbout(section?: 'about' | 'shortcuts'): void;
+  showAbout(section?: 'about' | 'shortcuts' | 'gettingStarted'): void;
   /** Open the offline formula & function help panel. */
   showFormulaHelp(): void;
   /** Open the local, read-only SQL query panel (see `src/core/sql-engine.ts`). */

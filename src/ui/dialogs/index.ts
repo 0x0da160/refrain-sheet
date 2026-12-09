@@ -49,7 +49,12 @@ import { FileIoDialogs } from './file-io';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
-import { showAboutPanel, showFormulaHelpPanel, showShortcutsPanel } from './help-panels';
+import {
+  showAboutPanel,
+  showFormulaHelpPanel,
+  showGettingStartedPanel,
+  showShortcutsPanel,
+} from './help-panels';
 import { RangeRuleDialogs } from './range-rule-dialogs';
 import { SheetOpsDialogs } from './sheet-ops';
 import { SqlQueryDialogs } from './sql';
@@ -515,8 +520,12 @@ export class Dialogs {
   }
 
   /** Help ▸ About, or Help ▸ Keyboard Shortcuts: each its own side panel (`help-panels.ts`). */
-  showAbout(section: 'about' | 'shortcuts' = 'about'): Promise<void> {
-    return section === 'shortcuts' ? showShortcutsPanel() : showAboutPanel();
+  showAbout(section: 'about' | 'shortcuts' | 'gettingStarted' = 'about'): Promise<void> {
+    return section === 'shortcuts'
+      ? showShortcutsPanel()
+      : section === 'gettingStarted'
+        ? showGettingStartedPanel()
+        : showAboutPanel();
   }
 
   /** See `showFormulaHelpPanel` (`help-panels.ts`). */

@@ -126,6 +126,22 @@
   background: var(--accent-hover);
 }
 
+/* New here?: under Open's buttons, set off by a line, where Open had room to spare. */
+.welcome-new-here {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--stack-gap);
+  border-top: var(--stroke-thin) solid var(--border-default);
+}
+
+.welcome-new-here-title {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
 /* New: tiles, the icon above the name. */
 .welcome-new {
   display: flex;

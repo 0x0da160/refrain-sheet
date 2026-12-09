@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {
   ArrowDown,
+  BookOpen,
   BotMessageSquare,
   BringToFront,
   ChartColumn,
@@ -254,6 +255,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'object.bringToFront': BringToFront,
   'object.sendToBack': SendToBack,
   'app.findAction': TextSearch,
+  'help.gettingStarted': BookOpen,
   'help.formula': FunctionSquare,
   'view.aiAssistant': BotMessageSquare,
   'help.shortcuts': Keyboard,

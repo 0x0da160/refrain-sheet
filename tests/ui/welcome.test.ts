@@ -152,13 +152,27 @@ describe('welcome screen (initial screen)', () => {
     const titles = [...welcome.element.querySelectorAll('.welcome-group-title')].map((h) => h.textContent);
     expect(titles).toEqual([t('welcome.openTitle'), t('welcome.newTitle')]);
     const open = welcome.element.querySelector('.welcome-open-group')!;
-    // No Google Drive in this build; the JSON-table import is there.
-    expect([...open.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    // No Google Drive in this build; the JSON-table import is there, then
+    // New here? with the Getting Started guide.
+    expect([...open.querySelectorAll('.welcome-group-items button')].map((b) => b.textContent)).toEqual([
       t('welcome.open'),
       t('welcome.importJsonTable'),
     ]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
     expect(kinds).toHaveLength(6);
+  });
+
+  it('offers the Getting Started guide under New here?, and opens it in Help', () => {
+    const { ui, welcome } = setup();
+    const block = welcome.element.querySelector<HTMLElement>('.welcome-open-group .welcome-new-here')!;
+    expect(block.getAttribute('role')).toBe('group');
+    const heading = block.querySelector('h3')!;
+    expect(heading.textContent).toBe(t('welcome.newHere'));
+    expect(block.getAttribute('aria-labelledby')).toBe(heading.id);
+    const guide = block.querySelector<HTMLButtonElement>('button.welcome-guide')!;
+    expect(guide.textContent).toBe(t('menu.help.gettingStarted'));
+    guide.click();
+    expect(ui.showAbout).toHaveBeenCalledWith('gettingStarted');
   });
 
   it('lists the newest recent files and opens one when clicked', async () => {

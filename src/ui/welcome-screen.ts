@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
 import {
+  BookOpen,
   Cloud,
   FileCode,
   FileJson,
@@ -29,8 +30,9 @@ const RECENT_SHOWN = 5;
  * The home screen: shown on first launch and restored whenever the last
  * document tab is closed, so the application never sits on an empty tab strip
  * or a blank grid. Two groups of entry points side by side — Open (a file,
- * Google Drive, a JSON table) and New (every kind File > New makes) — then
- * the recent files and the drag & drop hint. The fuller app description
+ * Google Drive, a JSON table, and under New here? the Getting Started guide)
+ * and New (every kind File > New makes) — then the recent files and the drag
+ * & drop hint. The fuller app description
  * lives in Help ▸ About, not here. Application-level preferences live
  * outside the tab lifecycle and are unaffected; the screen simply re-renders
  * in the active locale.
@@ -82,11 +84,18 @@ export class WelcomeScreen {
     }
   }
 
-  /** A group of entry points under its own heading. */
-  private group(id: string, titleKey: string, className: string, buttons: HTMLElement[]): HTMLElement {
+  /** A group of entry points under its own heading, then any `extra` blocks under them. */
+  private group(
+    id: string,
+    titleKey: string,
+    className: string,
+    buttons: HTMLElement[],
+    extra: HTMLElement[] = [],
+  ): HTMLElement {
     return el('section', { className: `welcome-group ${className}`, attrs: { 'aria-labelledby': id } }, [
       el('h2', { className: 'welcome-group-title', text: t(titleKey), attrs: { id } }),
       el('div', { className: 'welcome-group-items' }, buttons),
+      ...extra,
     ]);
   }
 
@@ -118,7 +127,34 @@ export class WelcomeScreen {
         this.button('welcome-open', 'file.importJsonTable', 'welcome.importJsonTable', TableProperties, 18),
       );
     }
-    return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items);
+    return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items, [
+      ...(isCommandAvailable('help.gettingStarted') ? [this.newHere()] : []),
+    ]);
+  }
+
+  /** New here?: a way in for someone who has not used the app before. */
+  private newHere(): HTMLElement {
+    return el(
+      'div',
+      {
+        className: 'welcome-new-here',
+        attrs: { role: 'group', 'aria-labelledby': 'welcome-new-here-heading' },
+      },
+      [
+        el('h3', {
+          className: 'welcome-new-here-title',
+          text: t('welcome.newHere'),
+          attrs: { id: 'welcome-new-here-heading' },
+        }),
+        this.button(
+          'welcome-open welcome-guide',
+          'help.gettingStarted',
+          'menu.help.gettingStarted',
+          BookOpen,
+          18,
+        ),
+      ],
+    );
   }
 
   /**

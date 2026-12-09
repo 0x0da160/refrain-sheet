@@ -372,8 +372,9 @@ instead of separate popup layouts:
   starts an action, a pick-and-close choice, the OK/Cancel Settings);
   everything used while looking at the sheet (reference text such as the
   shortcut list and formula help, settings adjusted while watching the
-  result, lists moved through) is a side panel. Help ▸ About, Keyboard
-  Shortcuts and Formula and Function Help (`src/ui/dialogs/help-panels.ts`),
+  result, lists moved through) is a side panel. Help ▸ Getting Started,
+  About, Keyboard Shortcuts and Formula and Function Help
+  (`src/ui/dialogs/help-panels.ts`),
   Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one. Keyboard Shortcuts has a
@@ -381,7 +382,10 @@ instead of separate popup layouts:
   (as shown on this platform) or description hold what is typed, hides a
   group left with none, and says so when nothing matches. Each row's keys
   show as a key cap (`<kbd>`), and the Markdown documents group lists the
-  formatted view's own keys.
+  formatted view's own keys. Getting Started is six numbered steps, a
+  heading over one paragraph each (open or make a file, start editing, type
+  and write formulas, save, find a command, undo), naming the keys for this
+  platform; the home screen's New here? opens it too.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General

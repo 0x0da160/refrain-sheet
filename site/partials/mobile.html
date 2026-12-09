@@ -1,0 +1,85 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- MOBILE: how the app fits a phone and a tablet, shown with real phone
+     captures (scripts/build/capture-landing-screenshots.mjs), never a drawn
+     screen. Each language has its own captures: the build puts the page's
+     language in place of `{lang}` in an image's file names. -->
+<section class="rb-section" id="mobile">
+  <div class="rb-wrap mobile-grid">
+    <div class="mobile-copy">
+      <div class="section-head">
+        <p class="rb-eyebrow" lang="en">Phone and tablet</p>
+        <h2 class="rb-h2" data-i18n="mobile.h2">
+          スマートフォンやタブレットでも。操作は、指の届くところに。
+        </h2>
+        <p class="rb-lead" data-i18n="mobile.lead">
+          ブラウザで開けば、スマートフォンやタブレットでも同じように使えます。画面の大きさと向きに合わせて、操作の置き場所が変わります。
+        </p>
+      </div>
+      <ul class="mobile-points">
+        <li>
+          <h3 class="rb-h3" data-i18n="mobile.p1h">画面の下に、よく使う操作</h3>
+          <p data-i18n="mobile.p1p">
+            スマートフォンでは、元に戻す・入力・書式・挿入・すべての操作が、画面の下に並びます。「すべての操作」からは、メニューのどの操作も開けます。
+          </p>
+        </li>
+        <li>
+          <h3 class="rb-h3" data-i18n="mobile.p2h">入力中の文字は、キーボードのすぐ上に</h3>
+          <p data-i18n="mobile.p2p">
+            セルに入力するときは、セルの位置と入力中の文字が、キーボードのすぐ上に出ます。その横に「確定」と「キャンセル」があります。
+          </p>
+        </li>
+        <li>
+          <h3 class="rb-h3" data-i18n="mobile.p3h">指で選んで、長押しでメニュー</h3>
+          <p data-i18n="mobile.p3p">
+            選んだ範囲の角にある丸いつまみをドラッグすると、範囲を広げたり狭めたりできます。長押しすると、右クリックと同じメニューが開きます。
+          </p>
+        </li>
+        <li>
+          <h3 class="rb-h3" data-i18n="mobile.p4h">タブレットでは、表の幅はそのまま</h3>
+          <p data-i18n="mobile.p4p">
+            縦向きのタブレットでは、並べ替えやフィルターなどのパネルが表の下に開きます。横向きにすると、表の横に移ります。
+          </p>
+        </li>
+      </ul>
+    </div>
+    <figure class="mobile-shots">
+      <div class="mobile-shot-pair">
+        <img
+          alt="スマートフォンでCSVを開き、1つのセルを直したところ。直したセルだけが色づき、画面の下に操作が並んでいる"
+          class="mobile-shot"
+          data-i18n="mobile.alt1"
+          data-i18n-attr="alt"
+          decoding="async"
+          height="1688"
+          loading="lazy"
+          sizes="(min-width: 56.25em) 260px, calc(50vw - 2rem)"
+          src="assets/refrain-sheet-phone-csv-editor-{lang}.webp"
+          srcset="
+            assets/refrain-sheet-phone-csv-editor-{lang}-400w.webp 400w,
+            assets/refrain-sheet-phone-csv-editor-{lang}.webp      780w
+          "
+          width="780"
+        />
+        <img
+          alt="スマートフォンの「すべての操作」。上に「操作を検索」の欄があり、その下にメニューの操作が並んでいる"
+          class="mobile-shot"
+          data-i18n="mobile.alt2"
+          data-i18n-attr="alt"
+          decoding="async"
+          height="1688"
+          loading="lazy"
+          sizes="(min-width: 56.25em) 260px, calc(50vw - 2rem)"
+          src="assets/refrain-sheet-phone-all-actions-{lang}.webp"
+          srcset="
+            assets/refrain-sheet-phone-all-actions-{lang}-400w.webp 400w,
+            assets/refrain-sheet-phone-all-actions-{lang}.webp      780w
+          "
+          width="780"
+        />
+      </div>
+      <figcaption data-i18n="mobile.cap">
+        スマートフォンの画面。左はCSVの1つのセルを直したところ、右は「すべての操作」です。
+      </figcaption>
+    </figure>
+  </div>
+</section>

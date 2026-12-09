@@ -16,6 +16,7 @@ const PARTIALS = [
   'features',
   'csv',
   'usecases',
+  'mobile',
   'security',
   'faq',
   'start',

@@ -848,6 +848,68 @@ img {
   }
 }
 
+/* ---------- Phone and tablet ---------- */
+/* The copy and two real phone captures side by side on desktop; on a phone
+   the captures follow the copy, still side by side. */
+.mobile-grid {
+  display: grid;
+  gap: var(--space-10);
+  align-items: center;
+}
+@media (min-width: 56.25em) {
+  .mobile-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+/* Four points: one column on a phone, two by two from there up. */
+.mobile-points {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 32.5em) {
+  .mobile-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mobile-points p {
+  margin: var(--space-2) 0 0;
+  color: var(--fg-muted);
+}
+.mobile-shots {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  margin: 0;
+}
+.mobile-shot-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 16.25rem));
+  gap: clamp(var(--space-3), 2vw, var(--space-6));
+  align-items: start;
+}
+.mobile-shot {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--brand-shadow-showcase);
+}
+.mobile-shots figcaption {
+  max-inline-size: 34rem;
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+:lang(ja) .mobile-shots figcaption {
+  word-break: auto-phrase;
+}
+
 /* ---------- CSV band (dark) ---------- */
 .csv-band {
   margin-inline: auto;

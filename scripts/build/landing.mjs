@@ -101,6 +101,10 @@ const FEATURES = {
     'ピボットテーブル・グラフ・図形・画像・印刷／PDF',
     'RSFファイルのパスワード暗号化（AES-256-GCM、鍵の導出はArgon2id）',
     'Webアプリのブラウザ内AIアシスタント（シートは送信しない）',
+    'Markdown（チェックリスト・表）とJSON・YAML（構造の木表示）のファイルをそのまま編集',
+    '操作の検索（Alt+/）と、よく使う作業のキーボードだけでの操作',
+    'スマートフォンの画面下の操作バーとキーボードの上の入力欄、タブレットで表の下に開くパネル',
+    '「はじめに」の案内と見本ファイル（家計簿・Markdownのメモ）',
     'CSVの読み込み・編集・保存はブラウザ内で処理（Google Drive連携を使う場合のみGoogleと通信）',
     'ホスト版アプリでのGoogle Drive連携（drive.fileスコープ）',
     'ログイン・アカウント登録不要（Google Drive連携を使う場合のみGoogleアカウントでサインイン）',
@@ -119,13 +123,17 @@ const FEATURES = {
     'Pivot tables, charts, shapes, pictures, and printing or PDF export',
     'Optional password encryption for RSF files (AES-256-GCM, key derived with Argon2id)',
     'An in-browser AI assistant in the web app; the sheet is never sent',
+    'Markdown (checklists, tables), JSON and YAML (a structure tree) files edited as they are',
+    'Search Actions (Alt+/) and keyboard-only operation for common tasks',
+    'A phone layout with a bottom action bar and an input bar above the keyboard; tablet panels below the table',
+    'A Getting Started guide and sample files (a budget and Markdown notes)',
     'CSV files are read, edited and saved inside the browser; the app contacts Google only when you use Google Drive',
     'Optional Google Drive open/save in the hosted app (drive.file scope)',
     'No sign-in or account needed (a Google sign-in is asked only for Google Drive)',
   ],
 };
 const OG_ALT = {
-  ja: 'Refrain Sheet で Shift_JIS のCSVを開いた画面',
+  ja: 'Refrain SheetでShift_JISのCSVを開いた画面',
   en: 'Refrain Sheet showing a Shift_JIS CSV file',
 };
 const LOCALE = { ja: 'ja_JP', en: 'en_US' };
@@ -197,6 +205,16 @@ function build(pageId, lang) {
       for (const name of attr.split(/\s+/)) el.setAttribute(name, d[key]);
     } else if (!el.querySelector('*:not(br)')) {
       setText(doc, el, d[key]);
+    }
+  }
+
+  // ---------- per-language images ----------
+  // A real capture taken once per language names its files with `{lang}`
+  // (site/partials/mobile.html); each page shows its own language's files.
+  for (const el of doc.querySelectorAll('img[src*="{lang}"], img[srcset*="{lang}"]')) {
+    for (const attr of ['src', 'srcset']) {
+      const value = el.getAttribute(attr);
+      if (value) el.setAttribute(attr, value.replaceAll('{lang}', lang));
     }
   }
 

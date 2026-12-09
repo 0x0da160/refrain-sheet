@@ -2,12 +2,16 @@
 // Capture the landing page's marketing screenshots straight from the real app.
 //
 // Drives the built distribution (dist/index.html) in headless Chromium —
-// same loading path as scripts/ui-check/index.mjs — to the one real UI state the
-// landing page shows (site/partials/csv.html, and the SoftwareApplication
-// screenshot in scripts/build/landing.mjs): a Shift_JIS sales ledger with
-// one edited cell. It writes the shot into site/assets/ as a
-// master-resolution .webp plus the smaller responsive srcset variants the
-// partial already references. Re-run this whenever the UI changes enough
+// same loading path as scripts/ui-check/index.mjs — to the real UI states the
+// landing page shows:
+//   - site/partials/csv.html (and the SoftwareApplication screenshot in
+//     scripts/build/landing.mjs): a Shift_JIS sales ledger with one edited
+//     cell, on a desktop window, in Japanese;
+//   - site/partials/mobile.html: the same ledger on a phone with one edited
+//     cell and the bottom action bar, and All Actions, once per language
+//     (the page picks its own language's files: `{lang}` in their names).
+// It writes each shot into site/assets/ as a master-resolution .webp plus
+// the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
 // names, so no other file needs editing. The hero demo is drawn, not
 // captured (brand guidelines D-42) — compare it against a fresh capture of
@@ -62,24 +66,88 @@ const SALES_LEDGER_ROWS = [
   ['B-2014', '煎茶 深蒸し', 28, 2200, ''],
   ['B-2015', '抹茶 スイーツ用', 17, 3100, ''],
 ];
-const SALES_LEDGER_CSV =
-  '商品コード,商品名,数量,単価,備考\r\n' +
-  SALES_LEDGER_ROWS.map((row) => row.join(',')).join('\r\n') +
-  '\r\n';
+const ledgerCsv = (header, rows) => header + '\r\n' + rows.map((row) => row.join(',')).join('\r\n') + '\r\n';
+const SALES_LEDGER_CSV = ledgerCsv('商品コード,商品名,数量,単価,備考', SALES_LEDGER_ROWS);
 
-/** Each shot's file base name and the responsive widths its srcset (site/partials/csv.html) expects. */
-const SHOTS = {
-  'shift-jis-csv-editor': [400, 800],
+// A phone shows fewer columns but more rows: ten more rows fill its screen
+// down to the status bar.
+const PHONE_LEDGER_MORE_ROWS = [
+  ['B-2016', 'ほうじ茶 ティーバッグ', 40, 1500, ''],
+  ['B-2017', '煎茶 ギフト箱', 7, 4500, ''],
+  ['B-2018', '抹茶 ラテ缶', 24, 2600, ''],
+  ['B-2019', '玄米茶 抹茶入り', 19, 2000, ''],
+  ['B-2020', '和三盆 干菓子', 11, 3300, ''],
+  ['B-2021', 'ほうじ茶 大容量', 13, 3800, ''],
+  ['B-2022', '煎茶 新茶', 16, 5600, ''],
+  ['B-2023', '抹茶 薄茶用', 21, 3500, ''],
+  ['B-2024', '玄米茶 小袋', 8, 2700, ''],
+  ['B-2025', 'ほうじ茶 クッキー', 26, 1900, ''],
+];
+// The English page's phone shots: the same ledger in English, as the
+// landing page's English demo names its products.
+const PHONE_LEDGER_EN_NAMES = [
+  'Matcha latte base',
+  'Ceremonial matcha',
+  'Hojicha powder',
+  'Genmaicha tea bags',
+  'First-flush sencha',
+  'Wasanbon assortment',
+  'Matcha sweets set',
+  'Hojicha latte base',
+  'Large genmaicha',
+  'Sencha tea bags',
+  'Stone-ground matcha',
+  'Roasted hojicha',
+  'Genmaicha gift box',
+  'Deep-steamed sencha',
+  'Matcha for baking',
+  'Hojicha tea bags',
+  'Sencha gift box',
+  'Canned matcha latte',
+  'Genmaicha with matcha',
+  'Wasanbon higashi',
+  'Large hojicha',
+  'New-crop sencha',
+  'Usucha matcha',
+  'Genmaicha sachets',
+  'Hojicha cookies',
+];
+const PHONE_LEDGER_ROWS = [...SALES_LEDGER_ROWS, ...PHONE_LEDGER_MORE_ROWS];
+const PHONE_LEDGER = {
+  ja: {
+    name: 'uriage.csv',
+    bytes: toShiftJis(ledgerCsv('商品コード,商品名,数量,単価,備考', PHONE_LEDGER_ROWS)),
+  },
+  en: {
+    name: 'sales.csv',
+    bytes: Buffer.from(
+      ledgerCsv(
+        'Code,Product,Qty,Unit price,Note',
+        PHONE_LEDGER_ROWS.map(([code, , qty, price, note], i) => [
+          code,
+          PHONE_LEDGER_EN_NAMES[i],
+          qty,
+          price,
+          note,
+        ]),
+      ),
+      'utf8',
+    ),
+  },
 };
 
-async function writeWebp(basename, buffer) {
+/** The responsive widths each shot's srcset expects (site/partials/csv.html, mobile.html). */
+const DESKTOP_WIDTHS = [400, 800];
+const PHONE_WIDTHS = [400];
+
+async function writeWebp(basename, buffer, widths) {
   const master = sharp(buffer);
   const meta = await master.metadata();
   await master
     .clone()
     .webp({ quality: 82 })
     .toFile(join(assetsDir, `refrain-sheet-${basename}.webp`));
-  for (const width of SHOTS[basename]) {
+  for (const width of widths) {
     await sharp(buffer)
       .resize({ width })
       .webp({ quality: 82 })
@@ -91,14 +159,19 @@ async function writeWebp(basename, buffer) {
   return meta;
 }
 
-async function newPage(browser, { locale, theme }) {
-  // deviceScaleFactor 2 captures at retina pixel density, matching the
-  // resolution of the screenshots this replaces (their masters were already
-  // roughly 2x their CSS-pixel content) and giving the resized srcset
-  // variants real detail to downscale from instead of upscaling. The width
-  // is kept just wide enough for the 5-column sales ledger fixture so the
-  // grid fills the frame instead of leaving a wide empty margin to its right.
-  const context = await browser.newContext({ viewport: { width: 900, height: 760 }, deviceScaleFactor: 2 });
+// deviceScaleFactor 2 captures at retina pixel density, matching the
+// resolution of the screenshots this replaces (their masters were already
+// roughly 2x their CSS-pixel content) and giving the resized srcset
+// variants real detail to downscale from instead of upscaling. The desktop
+// width is kept just wide enough for the 5-column sales ledger fixture so the
+// grid fills the frame instead of leaving a wide empty margin to its right.
+// The phone is the "phone" size of the screen catalog
+// (scripts/ui-check/catalog-matrix.mjs): touch, and below the 700 px phone layout.
+const DESKTOP = { viewport: { width: 900, height: 760 }, deviceScaleFactor: 2 };
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+
+async function newPage(browser, { locale, theme, device }) {
+  const context = await browser.newContext(device);
   const page = await context.newPage();
   // Force the <input type="file"> fallback (see src/app/file-access.ts): the
   // File System Access API's showOpenFilePicker() has no headless UI to
@@ -157,15 +230,45 @@ async function editRemarkCell(page) {
   await page.waitForTimeout(300);
 }
 
+/**
+ * The phone shots: one edited cell with the bottom action bar under the
+ * table, then All Actions opened from that bar. Each step is a tap, as on a
+ * phone.
+ */
+async function capturePhone(browser, locale) {
+  const page = await newPage(browser, { locale, theme: 'light', device: PHONE });
+  const ledger = PHONE_LEDGER[locale];
+  await openCleanFile(page, ledger.name, ledger.bytes);
+  await page.locator('.protection-banner-start').tap();
+  // The quantity of the B-2002 row: a column a phone shows, so the one
+  // coloured cell is on screen.
+  await page.locator('[data-row="2"][data-col="2"]').tap();
+  // Type starts typing at the end of the cell's text: select it to replace it.
+  await page.locator('.action-bar [data-action="type"]').tap();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('15');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.vcell.edited');
+  await page.waitForTimeout(300);
+  await writeWebp(`phone-csv-editor-${locale}`, await page.screenshot(), PHONE_WIDTHS);
+
+  await page.locator('.action-bar [data-action="all"]').tap();
+  await page.waitForSelector('.all-actions-search-input');
+  await page.waitForTimeout(300);
+  await writeWebp(`phone-all-actions-${locale}`, await page.screenshot(), PHONE_WIDTHS);
+  await page.context().close();
+}
+
 async function main() {
   mkdirSync(assetsDir, { recursive: true });
   const browser = await chromium.launch();
   try {
-    const page = await newPage(browser, { locale: 'ja', theme: 'light' });
+    const page = await newPage(browser, { locale: 'ja', theme: 'light', device: DESKTOP });
     await openCleanFile(page, 'sales.csv', toShiftJis(SALES_LEDGER_CSV));
     await editRemarkCell(page);
-    await writeWebp('shift-jis-csv-editor', await page.screenshot());
+    await writeWebp('shift-jis-csv-editor', await page.screenshot(), DESKTOP_WIDTHS);
     await page.context().close();
+    for (const locale of ['ja', 'en']) await capturePhone(browser, locale);
   } finally {
     await browser.close();
   }

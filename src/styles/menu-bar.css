@@ -140,7 +140,11 @@
   outline-offset: -2px;
 }
 
-.menu-item:disabled {
+/* A submenu parent with nothing usable inside is greyed the same way, but
+   it is never disabled: it still opens, so what is inside can be read
+   (src/ui/menu-availability.ts). */
+.menu-item:disabled,
+.menu-item[aria-disabled='true'] {
   color: var(--fg-subtle);
 }
 

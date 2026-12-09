@@ -71,17 +71,25 @@
 }
 
 /* ----- Document tabs share the menu bar's row when they fit (#596) -----
-   The menu names end well before the right edge, so the book tab strip
-   moves up into that free space instead of taking a 32px row of its own.
-   `updateShellLayout` (src/ui/shell/tab-row-fit.ts) sets `.tabs-in-menu-row` on
-   `#app` only while at least 240px is left beside the menu names — a narrow
-   window, or one narrowed by a left/right-docked side panel, keeps the tabs
-   on their own row. `#app` becomes a grid and `.app-body` steps aside
-   (`display: contents`) so its children — the tab strip, `#app-content`,
-   the worksheet strip — are placed directly: tab strip beside the menu bar,
-   the rest full width below. A top-docked side panel starts where
-   `#app-content` does, so it follows either arrangement (`topChromeInset`,
-   dialogs/shared.ts). Phones (mobile-layout.css) never use this. */
+   The menu names take only part of the row, so the book tab strip moves up
+   into it instead of taking a 32px row of its own. The tabs come first,
+   right after the logotype, and the menu names and the action search sit at
+   the right end of the row: the tabs are what changes as files open, so
+   they start where reading starts, and the menus keep one place whether or
+   not the tabs share their row (on their own row, the menu names still sit
+   at the right end). `updateShellLayout` (src/ui/shell/tab-row-fit.ts) sets
+   `.tabs-in-menu-row` on `#app` only while at least 240px is left beside
+   the logotype, the menu names and the action search — a narrow window,
+   such as a tablet held upright, or one narrowed by a left/right-docked
+   side panel, keeps the tabs on their own row. `#app` becomes a grid and
+   `.app-body` steps aside (`display: contents`) so its children — the tab
+   strip, `#app-content`, the worksheet strip — are placed directly. The
+   menu bar spans the first row and lays out its own parts on `#app`'s
+   columns (a subgrid), keeping its background and bottom rule across the
+   row; the tab strip is placed over its empty middle column, and the rest
+   is full width below. A top-docked side panel starts where `#app-content`
+   does, so it follows either arrangement (`topChromeInset`,
+   dialogs/dock-chrome.ts). Phones (mobile-layout.css) never use this. */
 .menu > button {
   white-space: nowrap;
 }
@@ -91,9 +99,17 @@
 }
 
 @media (width > 43.75em) {
+  .menu-bar > .menu-row {
+    margin-inline-start: auto;
+  }
+
   #app.tabs-in-menu-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    /* 1–2 the logotype (1 is also the column of sheet tabs on the left,
+       sheet-bar.css), 3 the document tabs, 4 the menu names, 5 the action
+       search; a 6th holds the pixel pets while they are shown
+       (pixel-pets.css). */
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
   }
 
@@ -103,13 +119,33 @@
 
   #app.tabs-in-menu-row .menu-bar {
     grid-row: 1;
-    grid-column: 1;
+    grid-column: 1 / 6;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
   }
 
+  #app.tabs-in-menu-row .menu-bar > .app-logotype {
+    grid-column: 1 / 3;
+  }
+
+  #app.tabs-in-menu-row .menu-bar > .menu-row {
+    grid-column: 4;
+  }
+
+  #app.tabs-in-menu-row .menu-bar > .action-search {
+    grid-column: 5;
+  }
+
+  /* More tabs than fit scroll under a short fade before the menu names, so
+     a tab cut off there reads as one that continues, not as one that runs
+     into the menus. The end padding keeps the last tab clear of the fade. */
   #app.tabs-in-menu-row .tab-bar {
     grid-row: 1;
-    grid-column: 2;
+    grid-column: 3;
     min-width: 0;
+    padding-inline-end: var(--space-4);
+    mask-image: linear-gradient(to left, transparent, #000 var(--space-4));
   }
 
   #app.tabs-in-menu-row .app-content {
@@ -124,12 +160,6 @@
 
   #app.tabs-in-menu-row .status-bar {
     grid-row: 4;
-    grid-column: 1 / -1;
-  }
-
-  /* No document open: the tab strip is hidden, so the menu bar takes the
-     whole row. */
-  #app.tabs-in-menu-row.welcome-mode .menu-bar {
     grid-column: 1 / -1;
   }
 }

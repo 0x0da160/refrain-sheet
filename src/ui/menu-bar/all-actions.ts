@@ -19,6 +19,7 @@ import { RECENT_ACTIONS_MAX, getRecentActions, rememberAction } from '../../app/
 import { ICON_BY_COMMAND } from '../command-icons';
 import { clearChildren, el, focusWithoutKeyboard } from '../dom';
 import { createIcon } from '../icon';
+import { menuItemsUnavailable } from '../menu-availability';
 import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
 import type { MenuDef, MenuItemDef } from './menu-model';
 
@@ -274,9 +275,18 @@ export class AllActions {
   ): HTMLButtonElement {
     const key = typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
     const label = labelOf(item.labelKey);
+    // Greyed when nothing inside can be used now, but it still opens its page.
+    const unavailable = menuItemsUnavailable(submenu, this.commands);
     const row = el(
       'button',
-      { className: 'all-actions-item has-submenu', attrs: { type: 'button', 'data-submenu': key } },
+      {
+        className: 'all-actions-item has-submenu',
+        attrs: {
+          type: 'button',
+          'data-submenu': key,
+          ...(unavailable ? { 'aria-disabled': 'true' } : {}),
+        },
+      },
       [
         this.lead(item.icon ? createIcon(item.icon, 'item-icon', 18) : null),
         el('span', { className: 'all-actions-text' }, [el('span', { className: 'label', text: label })]),

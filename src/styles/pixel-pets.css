@@ -10,7 +10,7 @@
    pads that box, so the pets stay beside it rather than under it); a spacer
    at the end of the menu bar keeps the menu names clear of it. While the
    document tabs share the menu bar's row (`.tabs-in-menu-row`, tab-bar.css)
-   it gets that grid's last column instead, so the tabs end before it.
+   it gets that grid's last column instead, after the action search.
    `updateShellLayout` counts its width when deciding whether the tabs fit.
    Phones (below 43.75em) have no room for it, and it is never printed. */
 .pixel-pets {
@@ -51,29 +51,19 @@
     content: '';
     flex: none;
     width: var(--pets-w);
-    margin-left: auto;
   }
 
   #app.pets-shown.tabs-in-menu-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  #app.pets-shown.sheet-tabs-vertical.tabs-in-menu-row {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
   }
 
   #app.pets-shown.tabs-in-menu-row > .pixel-pets {
     position: static;
     grid-row: 1;
-    grid-column: -2;
+    grid-column: 6;
     box-sizing: border-box;
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border-default);
-  }
-
-  /* No document open: the menu bar takes the row up to the pets. */
-  #app.pets-shown.tabs-in-menu-row.welcome-mode > .menu-bar {
-    grid-column: 1 / -2;
   }
 }
 

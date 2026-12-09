@@ -9,7 +9,12 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
-import { Commands, type ConditionalFormatDialogResult, type UiPort } from '../../src/app/commands';
+import {
+  Commands,
+  type ConditionalFormatDialogInput,
+  type ConditionalFormatDialogResult,
+  type UiPort,
+} from '../../src/app/commands';
 import {
   colorScaleColor,
   colorScaleRange,
@@ -489,5 +494,71 @@ describe('conditional format command flow', () => {
     expect(doc.getConditionalFormatStyle(0, 0)).toEqual({ backgroundColor: '#00ff00' });
     // Row 1 is covered only by the first rule.
     expect(doc.getConditionalFormatStyle(1, 0)).toEqual({ backgroundColor: '#ff0000' });
+  });
+});
+
+describe('the rule list the dialog gets', () => {
+  const duplicate = (top: number, left: number, bottom: number, right: number): CellConditionalFormat => ({
+    top,
+    left,
+    bottom,
+    right,
+    rule: { kind: 'duplicate', style: { backgroundColor: '#ff0000' } },
+  });
+
+  it('lists every rule on the sheet, marks the selected range, and follows changes until the panel closes', async () => {
+    let input: ConditionalFormatDialogInput | null = null;
+    let changes = 0;
+    let stop = (): void => {};
+    const ui = stubUi({
+      chooseConditionalFormat: vi.fn(async (given: ConditionalFormatDialogInput) => {
+        input = given;
+        stop = given.rules!.onChange(() => (changes += 1));
+        return null;
+      }),
+    });
+    const { state, commands, tab, doc } = sheet(
+      [
+        ['1', '2', '3'],
+        ['4', '5', '6'],
+      ],
+      ui,
+    );
+    state.setConditionalFormat(tab, duplicate(0, 0, 1, 0));
+    state.setConditionalFormat(tab, duplicate(0, 1, 1, 2));
+    state.setSelection(tab, { row: 0, col: 1 }, { row: 1, col: 2 });
+    await commands.conditionalFormatDialog(tab);
+    const rules = input!.rules!;
+    expect(rules.entries().map((e) => [e.rangeLabel, e.current])).toEqual([
+      ['A1:A2', false],
+      ['B1:C2', true],
+    ]);
+    rules.remove(0);
+    expect(doc.conditionalFormats).toHaveLength(1);
+    expect(rules.entries().map((e) => e.rangeLabel)).toEqual(['B1:C2']);
+    expect(changes).toBeGreaterThan(0);
+    stop();
+    const seen = changes;
+    state.setConditionalFormat(tab, duplicate(0, 0, 0, 0));
+    expect(changes).toBe(seen);
+  });
+
+  it('removes nothing once another sheet is shown', async () => {
+    let input: ConditionalFormatDialogInput | null = null;
+    const ui = stubUi({
+      chooseConditionalFormat: vi.fn(async (given: ConditionalFormatDialogInput) => {
+        input = given;
+        return null;
+      }),
+    });
+    const { state, commands, tab, doc } = sheet([['1', '2']], ui);
+    state.setConditionalFormat(tab, duplicate(0, 0, 0, 1));
+    state.setSelection(tab, { row: 0, col: 0 }, null);
+    await commands.conditionalFormatDialog(tab);
+    const first = doc.activeSheet;
+    state.addSheet(tab, 'Two');
+    state.setActiveSheet(tab, doc.sheets[1]!.id);
+    input!.rules!.remove(0);
+    expect(first.conditionalFormats).toHaveLength(1);
   });
 });

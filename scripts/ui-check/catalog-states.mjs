@@ -593,6 +593,17 @@ export const STATES = [
   dialog('borders', 'Borders from the menu (a popover under the active cell)', 'format.borders'),
   dialog('number-format', 'Number format (a popover under the active cell)', 'format.numberFormat'),
   dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
+  {
+    id: 'conditional-format-rules',
+    group: 'dialogs',
+    title: 'Conditional formatting after applying a rule: the list of rules on the sheet',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('format.conditionalFormatting');
+      await app.page.locator('#cf-value1').fill('3000');
+      await app.click('.side-panel .dialog-buttons button.primary:visible');
+    },
+  },
   dialog('sql', 'SQL query', 'data.runSqlQuery', 'csv'),
   dialog('pivot', 'Pivot table', 'data.pivotTable'),
   dialog('validation', 'Data validation', 'data.validation'),

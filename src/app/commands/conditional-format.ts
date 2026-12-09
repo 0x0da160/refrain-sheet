@@ -6,6 +6,7 @@ import {
   MAX_CONDITIONAL_FORMAT_RULES,
 } from '../../core/workbook/conditional-format';
 import { cellLabel } from '../../core/formula';
+import type { CellRange } from '../../core/clipboard';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
@@ -42,7 +43,8 @@ export class ConditionalFormatCommands {
    * so right there (`ensureRsf`, same pattern as paste/fill); declining
    * leaves the document unchanged. The range is the current selection (1x1 when nothing is
    * dragged out); when a rule already covers that exact range, the dialog
-   * preloads it for editing and offers a Clear button.
+   * preloads it for editing and offers a Clear button. The panel also lists
+   * every rule on the sheet, live, each with a button that removes it.
    */
   async conditionalFormatDialog(tab: Tab): Promise<boolean> {
     if (!tab.selection) {
@@ -57,12 +59,34 @@ export class ConditionalFormatCommands {
       return false;
     }
     const existing = this.state.conditionalFormatForRange(tab, range);
+    const sheet = doc.activeSheet;
+    const label = (r: CellRange): string => `${cellLabel(r.top, r.left)}:${cellLabel(r.bottom, r.right)}`;
 
     const input: ConditionalFormatDialogInput = {
-      rangeLabel: `${cellLabel(range.top, range.left)}:${cellLabel(range.bottom, range.right)}`,
+      rangeLabel: label(range),
       existing: existing?.rule ?? null,
+      rules: {
+        entries: () =>
+          sheet.conditionalFormats.map((cf) => ({
+            rangeLabel: label(cf),
+            rule: cf.rule,
+            current: conditionalFormatRangesEqual(cf, range),
+          })),
+        // Only while the panel's sheet is still the one shown: clearing acts on the active sheet.
+        remove: (index) => {
+          const cf = sheet.conditionalFormats[index];
+          if (cf && tab.doc === doc && doc.activeSheet === sheet) {
+            this.state.clearConditionalFormat(tab, cf);
+          }
+        },
+        onChange: (listener) =>
+          this.state.subscribe((event) => {
+            if (event === 'doc') {
+              listener();
+            }
+          }),
+      },
     };
-    const sheet = doc.activeSheet;
     return applyWhileOpen<ConditionalFormatDialogResult>(
       (onApply) => this.ui.chooseConditionalFormat(input, onApply),
       async (result) => {

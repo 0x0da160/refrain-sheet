@@ -13,7 +13,6 @@ import type { BorderPreset } from '../core/workbook/border-presets';
 import type { CsvExportOptions } from '../core/interchange/csv-export';
 import type { OpenAsKind } from '../core/interchange/open-kind';
 import type { EncodingId } from '../core/csv/encoding';
-import type { ConditionalFormatRule } from '../core/workbook/conditional-format';
 import type { ValidationRule } from '../core/workbook/data-validation';
 import type { DiffOptions, DiffResult } from '../core/diff-engine';
 import type { PivotRequest } from '../core/pivot';
@@ -26,6 +25,9 @@ import type { RsfHistorySnapshot } from '../core/workbook/rsf-codec';
 import type { AddSheetKind } from '../core/workbook/grid-paper';
 import type { Tab } from './state';
 import type { LocaleId } from './i18n';
+import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
+
+export type * from './conditional-format-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -296,21 +298,6 @@ export interface DataValidationDialogInput {
 export type DataValidationDialogResult =
   | { action: 'apply'; rule: ValidationRule; required?: boolean; columns?: { headerRow: boolean } }
   | { action: 'clear' };
-
-/**
- * Everything the conditional-formatting dialog needs to edit the selected
- * range's rule — mirrors `DataValidationDialogInput`.
- */
-export interface ConditionalFormatDialogInput {
-  /** Human-readable A1 range the rule would apply to, e.g. "A1:A20". */
-  rangeLabel: string;
-  /** The rule already covering this exact range, or null when creating one. */
-  existing: ConditionalFormatRule | null;
-}
-
-/** What the conditional-formatting dialog resolved to (null = cancelled, nothing changes). */
-export type ConditionalFormatDialogResult =
-  { action: 'apply'; rule: ConditionalFormatRule } | { action: 'clear' };
 
 /** Everything the cell-comment dialog needs to edit the active cell's comment. */
 export interface CellCommentDialogInput {

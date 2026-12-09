@@ -452,6 +452,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "xlsx-export": [
     "buildXlsxExport",
+    "isCanonicalNumber",
   ],
   "xlsx-import": [
     "parseXlsxWorkbook",

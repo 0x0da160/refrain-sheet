@@ -7,7 +7,7 @@
  */
 import { History } from 'lucide';
 import type { VersionHistoryChoice } from '../../app/commands';
-import { getLocale, t } from '../../app/i18n';
+import { formatDateTime, t } from '../../app/i18n';
 import {
   DEFAULT_HISTORY_SNAPSHOT_LIMIT,
   MAX_RSF_HISTORY_SNAPSHOTS,
@@ -18,11 +18,6 @@ import { formCheck, formSection } from './form-layout';
 import { dialogButton, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
 import { openVersionHistoryPreview } from './version-preview';
-
-/** Formats a stored timestamp for display, in the app's current UI language. */
-function formatWhen(ms: number): string {
-  return new Date(ms).toLocaleString(getLocale() === 'ja' ? 'ja-JP' : 'en-US');
-}
 
 type CapMode = 'default' | 'custom' | 'unlimited';
 
@@ -140,13 +135,13 @@ function versionList(history: readonly RsfHistorySnapshot[], restore: (index: nu
     const previous = index > 0 ? history[index - 1] : null;
     list.append(
       el('li', { className: 'version-history-entry' }, [
-        el('span', { text: formatWhen(snapshot.timestamp) }),
+        el('span', { text: formatDateTime(snapshot.timestamp) }),
         el('div', { className: 'version-history-entry-actions' }, [
           dialogButton(t('dialog.versionHistory.preview'), false, false, () =>
             openVersionHistoryPreview(
               snapshot,
-              formatWhen(snapshot.timestamp),
-              previous ? { snapshot: previous, when: formatWhen(previous.timestamp) } : null,
+              formatDateTime(snapshot.timestamp),
+              previous ? { snapshot: previous, when: formatDateTime(previous.timestamp) } : null,
             ),
           ),
           dialogButton(t('dialog.versionHistory.restore'), false, false, () => restore(index)),

@@ -24,6 +24,7 @@ import { t } from '../i18n';
 import { pivotLinkOn } from '../state/pivot-links';
 import type { AppState, Tab } from '../state';
 import { readSourceTable } from './source-table';
+import { columnLabel } from '../../core/formula';
 
 /** The rows of a summary, ready to write into a sheet, and how many values its totals left out. */
 interface PivotSheet {
@@ -41,20 +42,9 @@ export interface PivotSource {
   sourceId: string;
 }
 
-/** Spreadsheet column letters: 0 is A, 25 is Z, 26 is AA. */
-function columnLetters(index: number): string {
-  let n = index + 1;
-  let letters = '';
-  while (n > 0) {
-    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-    n = Math.floor((n - 1) / 26);
-  }
-  return letters;
-}
-
 /** A field's name: its header, or its column letter when the header is blank. */
 function fieldName(header: string, index: number): string {
-  return header.trim() === '' ? columnLetters(index) : header;
+  return header.trim() === '' ? columnLabel(index) : header;
 }
 
 /**

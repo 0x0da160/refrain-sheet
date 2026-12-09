@@ -19,7 +19,7 @@ import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { paintFont } from '../font-choices';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
-function cssBorder(border: BorderSideValue | null): string {
+export function cssBorder(border: BorderSideValue | null): string {
   return border ? `${BORDER_WIDTH_PX[border.width]}px ${border.lineStyle} ${border.color}` : '';
 }
 

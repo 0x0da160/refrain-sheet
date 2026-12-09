@@ -2,7 +2,7 @@
 import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
-import { getLocale, t } from '../../app/i18n';
+import { formatShortDateTime, t } from '../../app/i18n';
 import type { RecentFileChoice } from '../../app/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
@@ -632,10 +632,7 @@ export class FileIoDialogs {
                 el('span', { className: 'recent-file-name', text: entry.name }),
                 el('span', {
                   className: 'recent-file-time',
-                  text: new Date(entry.openedAt).toLocaleString(getLocale(), {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  }),
+                  text: formatShortDateTime(entry.openedAt),
                 }),
               ],
             );

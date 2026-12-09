@@ -22,6 +22,7 @@
  * light independent of the rest of the UI (#363). The root also carries
  * `data-theme-choice` with the raw choice.
  */
+import { safeStorageGet, safeStorageSet } from './storage';
 
 export type ThemeChoice = 'system' | 'light' | 'dark' | 'hybrid';
 
@@ -36,23 +37,6 @@ const STORAGE_KEY = 'refrain-csv-html.theme';
 /** The i18n label key for a theme choice (localized in en/ja catalogs). */
 export function themeLabelKey(id: ThemeChoice): string {
   return `theme.${id}`;
-}
-
-function safeStorageGet(key: string): string | null {
-  try {
-    return globalThis.localStorage?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function safeStorageSet(key: string, value: string): void {
-  try {
-    globalThis.localStorage?.setItem(key, value);
-  } catch {
-    // Storage may be unavailable (private mode, file:// restrictions); the
-    // preference simply is not persisted. Nothing is ever sent anywhere.
-  }
 }
 
 /** True for a recognized theme choice. */

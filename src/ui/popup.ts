@@ -29,6 +29,12 @@ export interface AnchorRect {
   bottom: number;
 }
 
+/** `node`'s on-screen box as an anchor for `positionPopup`. */
+export function rectOf(node: Element): AnchorRect {
+  const r = node.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+}
+
 export type PopupPlacement =
   /** At a pointer position (viewport coordinates), e.g. a context menu. */
   | { kind: 'point'; x: number; y: number }

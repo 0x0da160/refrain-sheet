@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import en from '../locales/en.json';
 import ja from '../locales/ja.json';
+import { safeStorageGet, safeStorageSet } from './storage';
 
 export type LocaleId = 'en' | 'ja';
 
@@ -14,27 +15,9 @@ const STORAGE_KEY = 'refrain-csv-html.locale';
 let current: LocaleId = 'en';
 const listeners = new Set<() => void>();
 
-function safeLocalStorageGet(key: string): string | null {
-  try {
-    return globalThis.localStorage?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function safeLocalStorageSet(key: string, value: string): void {
-  try {
-    globalThis.localStorage?.setItem(key, value);
-  } catch {
-    // Storage may be unavailable (private mode, file:// restrictions); the
-    // language preference simply is not persisted. Nothing is ever sent
-    // anywhere.
-  }
-}
-
 /** Pick the initial locale: stored preference first, then browser language (Japanese preferred in Japanese environments). */
 export function initLocale(): LocaleId {
-  const stored = safeLocalStorageGet(STORAGE_KEY);
+  const stored = safeStorageGet(STORAGE_KEY);
   if (stored === 'en' || stored === 'ja') {
     current = stored;
     return current;
@@ -48,12 +31,22 @@ export function getLocale(): LocaleId {
   return current;
 }
 
+/** A stored timestamp (ms since the epoch) as a date and time, in the UI language's format. */
+export function formatDateTime(ms: number): string {
+  return new Date(ms).toLocaleString(current === 'ja' ? 'ja-JP' : 'en-US');
+}
+
+/** A stored timestamp as a medium date and a short time (a recent file's "opened at"), in the UI language. */
+export function formatShortDateTime(ms: number): string {
+  return new Date(ms).toLocaleString(current, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export function setLocale(locale: LocaleId): void {
   if (locale === current) {
     return;
   }
   current = locale;
-  safeLocalStorageSet(STORAGE_KEY, locale);
+  safeStorageSet(STORAGE_KEY, locale);
   for (const fn of listeners) {
     fn();
   }

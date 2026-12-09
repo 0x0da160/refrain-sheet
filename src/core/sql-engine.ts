@@ -33,6 +33,7 @@
 
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import { SQLJS_WASM_BASE64 } from '../generated/sqljs-wasm-payload';
+import { quoteIdent } from './sql-builder';
 
 // ----- Bounds (documented; mirrors the formula engine's bounds table in knowledge/operations/security-threat-model.md) -----
 
@@ -349,11 +350,6 @@ function dedupeHeaderNames(headers: string[]): string[] {
 /** The column names a query sees for a source with these header cells (`FROM data`'s columns). */
 export function sqlColumnNames(headers: string[]): string[] {
   return headers.length === 0 ? [] : dedupeHeaderNames(headers);
-}
-
-/** Double-quote a SQL identifier, escaping embedded `"` — safe for any column/table name regardless of leading digits, spaces, or symbols. */
-function quoteIdent(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
 }
 
 // ----- Editor support: auto-formatting and suggestions -----

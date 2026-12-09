@@ -15,12 +15,7 @@
  * number (see `xlsx-export.ts`'s `isCanonicalNumber`) or exactly "TRUE"/
  * "FALSE"; every other value round-trips as a JSON string.
  */
-
-const CANONICAL_NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
-
-function isCanonicalNumber(text: string): boolean {
-  return CANONICAL_NUMBER.test(text) && Number.isFinite(Number(text)) && String(Number(text)) === text;
-}
+import { isCanonicalNumber } from './xlsx-export';
 
 function cellToJsonValue(text: string): string | number | boolean | null {
   if (text === '') return null;

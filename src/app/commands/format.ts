@@ -98,41 +98,42 @@ export class FormatCommands {
 
   /** Open the Text Color dialog (preselected from the top-left selected cell) and apply the choice. */
   async promptTextColor(tab: Tab): Promise<boolean> {
-    const range = this.state.selectedRange(tab);
-    const doc = tab.doc;
-    if (!range || !isWorkbook(doc)) {
-      return false;
-    }
-    const current = doc.getStyle(range.top, range.left)?.textColor ?? null;
-    return applyWhileOpen<ColorDialogResult>(
-      () => this.ui.chooseTextColor(current),
-      (result) =>
-        this.isStillActive(tab, doc) &&
-        this.applyToSelection(
-          tab,
-          { textColor: result.action === 'apply' ? result.color : null },
-          'history.setTextColor',
-        ),
+    return this.promptColor(
+      tab,
+      'textColor',
+      (current) => this.ui.chooseTextColor(current),
+      'history.setTextColor',
     );
   }
 
   /** Open the Background Color dialog and apply the choice. */
   async promptBackgroundColor(tab: Tab): Promise<boolean> {
+    return this.promptColor(
+      tab,
+      'backgroundColor',
+      (current) => this.ui.chooseBackgroundColor(current),
+      'history.setBackgroundColor',
+    );
+  }
+
+  /** A color dialog for `key`, preselected from the top-left selected cell; Apply sets the color, Clear removes it. */
+  private async promptColor(
+    tab: Tab,
+    key: 'textColor' | 'backgroundColor',
+    choose: (current: string | null) => Promise<ColorDialogResult | null>,
+    label: string,
+  ): Promise<boolean> {
     const range = this.state.selectedRange(tab);
     const doc = tab.doc;
     if (!range || !isWorkbook(doc)) {
       return false;
     }
-    const current = doc.getStyle(range.top, range.left)?.backgroundColor ?? null;
+    const current = doc.getStyle(range.top, range.left)?.[key] ?? null;
     return applyWhileOpen<ColorDialogResult>(
-      () => this.ui.chooseBackgroundColor(current),
+      () => choose(current),
       (result) =>
         this.isStillActive(tab, doc) &&
-        this.applyToSelection(
-          tab,
-          { backgroundColor: result.action === 'apply' ? result.color : null },
-          'history.setBackgroundColor',
-        ),
+        this.applyToSelection(tab, { [key]: result.action === 'apply' ? result.color : null }, label),
     );
   }
 

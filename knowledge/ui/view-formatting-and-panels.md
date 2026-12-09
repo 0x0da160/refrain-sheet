@@ -407,7 +407,8 @@ instead of separate popup layouts:
   the sheet behind it nor the window losing focus (a native color picker
   opening, switching apps) closes it, so adjusting settings in the panel
   is never silently discarded.
-- On a narrow, portrait mobile viewport the default dock position is
-  **bottom** instead of right — see
+- On a phone or tablet held upright the default dock position is
+  **bottom** instead of right, and a tablet turned sideways goes back to
+  the right (design system D-56) — see
   [mobile-and-touch.md](mobile-and-touch.md) for the touch/viewport
   specifics of this shell.

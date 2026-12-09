@@ -50,8 +50,25 @@
 
 .shortcut-table td:first-child {
   width: 45%;
-  font-family: var(--font-code);
   overflow-wrap: anywhere;
+}
+
+/* The keys, as a key cap; one per alternative. */
+.shortcut-table kbd {
+  display: inline-block;
+  margin-block: 1px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border-default);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-family: var(--font-code);
+  font-size: 0.9em;
+}
+
+.shortcut-search {
+  width: 100%;
+  margin-bottom: var(--space-2);
 }
 
 /* ---------- What changed since the previous version ---------- */

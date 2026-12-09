@@ -376,7 +376,12 @@ instead of separate popup layouts:
   Shortcuts and Formula and Function Help (`src/ui/dialogs/help-panels.ts`),
   Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
-  once: asking for it again expands the open one.
+  once: asking for it again expands the open one. Keyboard Shortcuts has a
+  search field at the top, like Formula Help: it keeps the rows whose keys
+  (as shown on this platform) or description hold what is typed, hides a
+  group left with none, and says so when nothing matches. Each row's keys
+  show as a key cap (`<kbd>`), and the Markdown documents group lists the
+  formatted view's own keys.
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General

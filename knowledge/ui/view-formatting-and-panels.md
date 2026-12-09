@@ -220,8 +220,10 @@ updated), so a popover anchored under it stays put while the bar updates.
 A **Markdown sheet has no tool row of its own**: its tools are commands
 (`src/app/commands/catalog/markdown.ts`), on the toolbar in one row (Save,
 Undo, Redo, Paragraph Type…, Bold, Italic, Bulleted List, Link…, Table,
-Formatted, Markdown Text, Preview) and in Format > Markdown (with Code and
-the display themes) and Insert > Link… and Table. Bold and Italic are the
+Formatted, Markdown Text, Preview), in Format > Markdown (with Code) and
+View > Markdown (with the display themes and their editor, see
+[theming-and-visual-system.md](theming-and-visual-system.md)), and in
+Insert > Link… and Table. Bold and Italic are the
 shared `format.bold`/`format.italic`, which act on the formatted view's
 selected text when a Markdown sheet is active. The commands reach the view
 through `MarkdownEditorPort` (`src/app/commands/markdown-port.ts`), which

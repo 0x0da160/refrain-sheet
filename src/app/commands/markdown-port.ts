@@ -6,7 +6,7 @@
  * sheet view), so the app layer never imports the view.
  */
 import type { MarkdownBlockKind } from '../../core/markdown-block-kinds';
-import type { MarkdownTheme } from '../markdown-theme';
+import type { MarkdownThemeSettings } from '../../core/markdown-theme';
 
 /** The marks on a run of text: bold, italic, code. */
 export type MarkdownMark = 'strong' | 'em' | 'code';
@@ -35,6 +35,8 @@ export interface MarkdownEditorPort {
   /** Whether the preview panel is open (beside the Markdown text only). */
   previewShown(): boolean;
   setPreviewShown(shown: boolean): void;
-  /** Show the preview and the formatted view in `theme` (already stored). */
-  applyTheme(theme: MarkdownTheme): void;
+  /** Show the preview and the formatted view in theme `id`, whose settings are `theme` (already stored). */
+  applyTheme(id: string, theme: MarkdownThemeSettings): void;
+  /** Open the side panel that chooses and changes the display theme, showing each change at once. */
+  editThemes(): void;
 }

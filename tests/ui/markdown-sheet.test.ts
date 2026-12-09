@@ -16,7 +16,7 @@ import type { Worksheet } from '../../src/core/workbook/worksheet';
 import type { Grid } from '../../src/ui/grid';
 import { FindBar } from '../../src/ui/find-bar';
 import { MarkdownSheetView } from '../../src/ui/markdown-sheet';
-import { getMarkdownTheme } from '../../src/app/markdown-theme';
+import { getMarkdownThemeId } from '../../src/app/markdown-theme';
 import { parseMarkdownRanges } from '../../src/core/markdown';
 import { stubUi } from '../stub-ui';
 
@@ -66,19 +66,25 @@ describe('MarkdownSheetView', () => {
     const { view, state, commands } = setup();
     const preview = view.panelElement.querySelector('.markdown-editor-preview') as HTMLElement;
     const visual = view.element.querySelector('.markdown-visual') as HTMLElement;
-    expect(getMarkdownTheme()).toBe('standard');
-    expect(preview.dataset.mdTheme).toBeUndefined();
+    expect(getMarkdownThemeId()).toBe('standard');
+    expect(preview.dataset.mdTheme).toBe('standard');
+    expect(preview.classList.contains('md-doc')).toBe(true);
 
-    await commands.run('markdown.theme.paper');
-    expect(preview.dataset.mdTheme).toBe('paper');
-    expect(visual.dataset.mdTheme).toBe('paper');
+    await commands.run('markdown.theme.book');
+    expect(preview.dataset.mdTheme).toBe('book');
+    expect(visual.dataset.mdTheme).toBe('book');
+    expect(visual.dataset.mdFont).toBe('mincho');
+    expect(visual.dataset.mdEmphasis).toBe('dots');
+    expect(visual.style.getPropertyValue('--md-measure')).toBe('38ic');
+    expect(visual.style.getPropertyValue('--md-background')).toBe('light-dark(#F4F4EB, #141A22)');
 
     // A new view (another window, a reload) starts with the remembered theme.
     const again = new MarkdownSheetView(state, new Commands(state, stubUi(), document));
-    expect((again.element.querySelector('.markdown-visual') as HTMLElement).dataset.mdTheme).toBe('paper');
+    expect((again.element.querySelector('.markdown-visual') as HTMLElement).dataset.mdTheme).toBe('book');
 
     await commands.run('markdown.theme.standard');
-    expect(preview.dataset.mdTheme).toBeUndefined();
+    expect(preview.dataset.mdTheme).toBe('standard');
+    expect(visual.style.getPropertyValue('--md-measure')).toBe('44ic');
     expect(localStorage.length).toBe(0);
   });
 

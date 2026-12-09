@@ -235,6 +235,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'markdown.blockKind': Pilcrow,
   'markdown.link': Link,
   'markdown.table': Table2,
+  'markdown.themeEditor': Palette,
   'source.format': ListIndentIncrease,
   'source.checkSyntax': FileCheck,
   'format.presetNumber': Hash,

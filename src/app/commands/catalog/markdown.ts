@@ -3,7 +3,8 @@
  * The Markdown sheet's own commands (`markdown.*`): show the formatted view
  * or the Markdown text and choose the display theme (View > Markdown),
  * change the kind of a paragraph, make a bulleted list and mark code (Format
- * > Markdown), and add a link or a table (Insert > Link… and Table). They act
+ * > Markdown), and add a link or a table (Insert > Link… and Table); and
+ * edit, export and import display themes (`../markdown-themes.ts`). They act
  * on the active Markdown sheet's editor through `Commands.markdownEditor`
  * (`../markdown-port.ts`); Bold and Italic are the shared
  * `format.bold`/`format.italic` (see `./format.ts`), and the preview is the
@@ -11,7 +12,8 @@
  * from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
-import { MARKDOWN_THEMES, setMarkdownTheme, type MarkdownTheme } from '../../markdown-theme';
+import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown-theme';
+import { chooseMarkdownTheme, exportMarkdownTheme, importMarkdownThemes } from '../markdown-themes';
 import { t } from '../../i18n';
 import { sceneOfDocument } from '../../scene';
 import type { MarkdownEditorPort, MarkdownMark } from '../markdown-port';
@@ -93,16 +95,13 @@ function markdownView(run: (editor: MarkdownEditorPort, ctx: CommandContext) => 
   };
 }
 
-function theme(choice: MarkdownTheme): CommandSpec {
-  return markdownView((editor) => {
-    setMarkdownTheme(choice);
-    editor.applyTheme(choice);
-  });
+function theme(choice: BuiltInMarkdownTheme): CommandSpec {
+  return markdownView((_editor, ctx) => chooseMarkdownTheme(ctx, choice));
 }
 
 const THEME_COMMANDS = Object.fromEntries(
-  MARKDOWN_THEMES.map((choice) => [`markdown.theme.${choice}`, theme(choice)]),
-) as Record<`markdown.theme.${MarkdownTheme}`, CommandSpec>;
+  BUILT_IN_MARKDOWN_THEMES.map((choice) => [`markdown.theme.${choice}`, theme(choice)]),
+) as Record<`markdown.theme.${BuiltInMarkdownTheme}`, CommandSpec>;
 
 export const MARKDOWN_COMMANDS = {
   'markdown.formatted': markdownView((editor) => editor.setFormatted(true)),
@@ -131,4 +130,10 @@ export const MARKDOWN_COMMANDS = {
     ),
   ),
   ...THEME_COMMANDS,
+  // The editor shows each change in the Markdown sheet, so it needs one; the
+  // theme files hold only this browser's themes, so they move from any sheet
+  // (the editor's own buttons keep working when another tab comes up).
+  'markdown.themeEditor': markdownView((editor) => editor.editThemes()),
+  'markdown.exportTheme': { run: (ctx) => exportMarkdownTheme(ctx) },
+  'markdown.importTheme': { run: (ctx) => importMarkdownThemes(ctx) },
 } satisfies Record<string, CommandSpec>;

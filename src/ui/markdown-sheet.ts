@@ -3,14 +3,17 @@ import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { isPhonePortrait } from '../app/phone-layout';
-import { getMarkdownTheme, type MarkdownTheme } from '../app/markdown-theme';
+import { getMarkdownTheme } from '../app/markdown-theme';
+import type { MarkdownThemeSettings } from '../core/markdown-theme';
 import type { MarkdownEditorPort, MarkdownMark } from '../app/commands/markdown-port';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
+import { openMarkdownThemeEditor } from './dialogs/markdown-theme-editor';
 import { setDockedPanelShown } from './dialogs/side-panel';
 import { el } from './dom';
 import { SourceEditor } from './source-editor';
 import { syncScroll } from './editor-preview-perf';
 import { renderMarkdownDocument } from './markdown-render';
+import { applyMarkdownThemeStyle } from './markdown-theme-style';
 import { MarkdownVisualEditor } from './markdown-visual';
 import { buildPreviewPanel, SourceSheetSync } from './source-sheet';
 
@@ -78,7 +81,10 @@ export class MarkdownSheetView implements MarkdownEditorPort {
   /** Whether the preview panel should be open while this view is active (View > Preview, or its header ×), not persisted across reloads. A phone starts with it closed, as JSON and YAML do: its panel is a whole-screen sheet that would cover the text. */
   private previewVisible = !isPhonePortrait();
 
-  constructor(state: AppState, commands: Commands) {
+  constructor(
+    private readonly state: AppState,
+    private readonly commands: Commands,
+  ) {
     this.editor = new SourceEditor({
       id: 'markdown-sheet-source',
       className: 'markdown-sheet-source',
@@ -116,7 +122,8 @@ export class MarkdownSheetView implements MarkdownEditorPort {
         this.onToolsChange?.();
       },
     });
-    this.applyTheme(getMarkdownTheme());
+    const theme = getMarkdownTheme();
+    this.applyTheme(theme.id, theme);
 
     this.visual.onChange = (source) => {
       this.editor.setValue(source);
@@ -201,15 +208,23 @@ export class MarkdownSheetView implements MarkdownEditorPort {
     this.updatePanelVisibility();
   }
 
-  /** Show the preview and the formatted view in `theme` (see `markdown-themes.css`). */
-  applyTheme(theme: MarkdownTheme): void {
+  /** Show the preview and the formatted view in theme `id` (see `markdown-theme-style.ts`). */
+  applyTheme(id: string, theme: MarkdownThemeSettings): void {
     for (const surface of [this.preview, this.visual.element]) {
-      if (theme === 'standard') {
-        surface.removeAttribute('data-md-theme');
-      } else {
-        surface.dataset.mdTheme = theme;
-      }
+      applyMarkdownThemeStyle(surface, id, theme);
     }
+  }
+
+  /** View > Markdown > Edit Display Themes…: each change shows here at once, and a theme chosen from the menu shows in the panel. */
+  editThemes(): void {
+    openMarkdownThemeEditor({
+      run: (id) => this.commands.run(id),
+      show: (id, theme) => {
+        this.applyTheme(id, theme);
+        this.state.emit('view');
+      },
+      subscribe: (listener) => this.state.subscribe((event) => event === 'view' && listener()),
+    });
   }
 
   /** Switch between the Markdown text and the formatted, editable document. */

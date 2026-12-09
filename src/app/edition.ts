@@ -83,6 +83,9 @@ const LEFT_OUT = new Set<CommandId>([
   'help.formula',
   // The guide walks through formulas and text documents, which this edition has not.
   'help.gettingStarted',
+  // A workbook with formulas and a Markdown document: neither is a CSV file.
+  'help.sampleBudget',
+  'help.sampleNotes',
 ]);
 
 /** Whether this edition has `id` at all. Menus, the toolbar and shortcuts leave out a command it lacks. */

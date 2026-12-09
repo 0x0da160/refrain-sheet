@@ -142,6 +142,20 @@ const dialog = (id, title, commandId, doc = 'rsf') => ({
 export const STATES = [
   // Documents and the grid.
   { id: 'home', group: 'documents', title: 'Home screen, nothing open', doc: 'home' },
+  {
+    id: 'sample-budget',
+    group: 'documents',
+    title: 'The sample budget, opened from Home',
+    doc: 'home',
+    act: command('help.sampleBudget'),
+  },
+  {
+    id: 'sample-notes',
+    group: 'documents',
+    title: 'The sample notes, opened from Home',
+    doc: 'home',
+    act: command('help.sampleNotes'),
+  },
   { id: 'csv-open', group: 'documents', title: 'CSV just opened (protected)', doc: 'csv' },
   {
     id: 'csv-unlock-prompt',

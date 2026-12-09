@@ -339,6 +339,7 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(outline(menu('menu.help'))).toEqual([
       'app.findAction',
       'help.gettingStarted',
+      '▸ menu.help.samples',
       'help.formula',
       'help.shortcuts',
       'help.about',
@@ -346,10 +347,18 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(outline(menu('menu.help', everything()))).toEqual([
       'app.findAction',
       'help.gettingStarted',
+      '▸ menu.help.samples',
       'help.formula',
       'help.shortcuts',
       'view.aiAssistant',
       'help.about',
+    ]);
+  });
+
+  it('Help ▸ Open a Sample opens the budget spreadsheet or the Markdown notes', () => {
+    expect(commandsIn(submenuOf(menu('menu.help').items, 'menu.help.samples'))).toEqual([
+      'help.sampleBudget',
+      'help.sampleNotes',
     ]);
   });
 

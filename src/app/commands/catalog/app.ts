@@ -181,6 +181,9 @@ export const APP_COMMANDS = {
   // Help > Search Actions… and Alt+/: the field beside the menu bar (D-54).
   'app.findAction': { run: (ctx) => ctx.commands.panelActions?.openActionSearch() },
   'help.gettingStarted': { run: (ctx) => ctx.ui.showAbout('gettingStarted') },
+  // Help ▸ Open a Sample: a small document to try things on, in a new tab.
+  'help.sampleBudget': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('budget') },
+  'help.sampleNotes': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('notes') },
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },
   'help.about': { run: (ctx) => ctx.ui.showAbout('about') },

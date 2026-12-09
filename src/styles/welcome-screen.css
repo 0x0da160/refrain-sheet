@@ -142,6 +142,35 @@
   font-weight: var(--weight-bold);
 }
 
+/* Try a sample: a label and two small buttons on one line, wrapping when narrow. */
+.welcome-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.welcome-samples-label {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.welcome-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--field-h);
+  border: var(--stroke-thin) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  padding: 0 var(--space-2);
+}
+
+.welcome-sample:hover {
+  background: var(--bg-hover);
+}
+
 /* New: tiles, the icon above the name. */
 .welcome-new {
   display: flex;

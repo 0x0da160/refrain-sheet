@@ -25,14 +25,22 @@ surface backs it, see
 that data-ownership distinction is not repeated here.
 
 **Where the document tab strip sits.** On a desktop-width window it shares
-the menu bar's row, to the right of the menu names, whenever at least
-240px is left there (#596); otherwise — a narrow window, or one narrowed by
-a left/right-docked side panel — it takes its own row below the menu bar.
+the menu bar's row whenever at least 240px is left there (#596): the tabs
+come first, right after the logotype, and the menu names and the action
+search sit at the row's right end, where they also sit when the tabs have
+a row of their own, so the menus never move when the tabs come or go.
+Otherwise — a narrow window, a tablet held upright, or a window narrowed by
+a left/right-docked side panel — the tabs take their own row below the
+menu bar. A tablet held sideways is wide enough to share the row.
 `updateShellLayout` (`src/ui/shell/tab-row-fit.ts`) decides this from `#app`'s
-content width and the menu bar's natural width, and sets
+content width and the natural widths of the menu bar's parts (the
+logotype, or a wider column of sheet tabs on the left under it, before the
+tabs; the menu names and the action search after them), and sets
 `.tabs-in-menu-row` on `#app`; a `ResizeObserver` re-runs it on window
-resizes and language switches, and docking a side panel re-runs it
-synchronously. Phones always give the tabs their own row at the top.
+resizes, language switches and changes to that column of sheet tabs, and
+docking a side panel re-runs it synchronously. More tabs than fit scroll
+under a short fade before the menu names. Phones always give the tabs
+their own row at the top.
 
 ## Document tabs (above the grid)
 

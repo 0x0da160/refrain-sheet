@@ -207,7 +207,10 @@
   text-align: start;
 }
 
-.all-actions-item:disabled .label {
+/* A submenu row with nothing usable inside is greyed the same way, but it
+   still opens its page (src/ui/menu-availability.ts). */
+.all-actions-item:disabled .label,
+.all-actions-item[aria-disabled='true'] .label {
   color: var(--fg-subtle);
 }
 

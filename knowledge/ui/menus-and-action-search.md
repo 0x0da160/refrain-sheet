@@ -11,11 +11,12 @@ sources:
   - resource: ../../src/ui/grid/context-menu-items.ts
   - resource: ../../src/ui/tab-bar.ts
   - resource: ../../src/ui/context-menu.ts
+  - resource: ../../src/ui/menu-availability.ts
   - resource: ../../design-system/v2/docs/decisions.md
 status: stable
 generated:
   by: claude-code/claude-opus-5-5
-  at: 2026-12-08T04:00:00Z
+  at: 2026-12-09T12:00:00Z
 ---
 
 # Menus and the action search
@@ -33,6 +34,20 @@ separators has an icon on every item or on none, and none where an item has
 a check mark. The menu model is in `src/ui/menu-bar/menus.ts`; placement on
 screen is the shared popup helper (see
 [system-overview.md](../architecture/system-overview.md)).
+
+On a desktop the menu names and the action search sit at the right end of
+the top row, after the logotype and the document tabs (see
+[tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)).
+
+**A submenu with nothing usable in it.** When every command in a submenu
+cannot run now (File > Export with no file open, for example), its parent
+entry is greyed too, so the menu shows at a glance that nothing there can
+be used. The parent is marked `aria-disabled` but never `disabled`: it
+still takes the keyboard and opens, so the greyed entries inside, each
+with its reason, can still be read. The menu bar, the phone's All Actions
+list and the right-click menus all do this through `allUnavailable`
+(`src/ui/menu-availability.ts`); `tests/ui/menu-availability.test.ts`
+holds it.
 
 ## Right-click menus
 

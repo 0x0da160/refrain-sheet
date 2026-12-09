@@ -30,6 +30,7 @@ import { t } from '../app/i18n';
 import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
 import { createIcon } from './icon';
+import { allUnavailable } from './menu-availability';
 import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
 
 export interface ContextMenuItem {
@@ -287,6 +288,9 @@ export class ContextMenu {
       // MenuBar.buildList exactly, so an item that appears in both surfaces
       // (e.g. a worksheet's lock state) looks the same in each.
       const checked = hasSubmenu ? undefined : entry.checked;
+      // A submenu parent is greyed when nothing inside can be used now, as
+      // in the menu bar, but stays enabled so it still opens.
+      const unavailable = hasSubmenu && allUnavailable(entry.submenu ?? [], (item) => item.disabled === true);
       const button = el(
         'button',
         {
@@ -296,6 +300,7 @@ export class ContextMenu {
             role: checked === undefined ? 'menuitem' : 'menuitemcheckbox',
             ...(checked === undefined ? {} : { 'aria-checked': String(checked) }),
             ...(hasSubmenu ? { 'aria-haspopup': 'menu', 'aria-expanded': 'false' } : {}),
+            ...(unavailable ? { 'aria-disabled': 'true' } : {}),
           },
         },
         [

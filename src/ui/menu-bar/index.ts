@@ -8,6 +8,7 @@ import { createAppIcon, createAppLogotype } from '../app-icon';
 import { el } from '../dom';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { createIcon } from '../icon';
+import { menuItemsUnavailable } from '../menu-availability';
 import { onViewportResize, positionPopup, rectOf } from '../popup';
 
 import { ActionSearch } from './action-search';
@@ -310,6 +311,9 @@ export class MenuBar {
     // the identity key in openPath is always a plain string.
     const key = typeof item.labelKey === 'function' ? item.labelKey() : item.labelKey;
     const expanded = this.openPath[depth] === key;
+    // Greyed when nothing inside can be used now, yet never `disabled`: it
+    // still opens, so the greyed items and their reasons can be read.
+    const unavailable = menuItemsUnavailable(submenu, this.commands);
     const button = el(
       'button',
       {
@@ -320,6 +324,7 @@ export class MenuBar {
           'aria-haspopup': 'menu',
           'aria-expanded': String(expanded),
           'data-submenu': key,
+          ...(unavailable ? { 'aria-disabled': 'true' } : {}),
         },
       },
       [

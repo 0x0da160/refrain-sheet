@@ -101,7 +101,7 @@ function settingsEntry(core: GridCore): ContextMenuEntry[] {
     return [];
   }
   const label = t('objectMenu.settings', { kind: t(`object.kind.${kind}`) });
-  return [{ label, onSelect: () => core.commands.panelActions?.openObjects(true) }, 'separator'];
+  return [{ label, onSelect: () => core.commands.panelActions?.openObjects(true, true) }, 'separator'];
 }
 
 let swallowTimer: ReturnType<typeof setTimeout> | null = null;

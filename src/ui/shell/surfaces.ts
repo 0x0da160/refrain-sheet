@@ -43,6 +43,7 @@ import { WelcomeScreen } from '../welcome-screen';
 import { YamlSheetView } from '../yaml-sheet';
 import { rememberTextEditors, textFieldClipboard } from '../text-field-clipboard';
 import { setDocumentColorSource } from '../color-picker';
+import { focusWithoutKeyboard } from '../dom';
 import { documentColorsOf } from '../document-colors';
 import { t } from '../../app/i18n';
 
@@ -121,7 +122,7 @@ export function createSurfaces(
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
     openComments: () => commentsPanel.open(),
     openValidationCheck: () => validationCheckPanel.open(),
-    openObjects: (settings) => (settings ? objectsPanel.openSettings() : objectsPanel.open()),
+    openObjects: (settings, focus) => (settings ? objectsPanel.openSettings(focus) : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
     openActionSearch: () => menuBar.openSearch(),
   };
@@ -188,6 +189,7 @@ export function createSurfaces(
     }
     applySourceSheetDisplay();
     grid.element.hidden = sourceActive;
+    claimKeyboardForNewSource(state, sourceSheetViews);
     // The formula bar's name box and input field only mean anything for a
     // grid (row/column cell addressing); a Markdown/JSON/YAML/text worksheet
     // is a single whole-document cell, so showing it there put the entire
@@ -220,6 +222,40 @@ export function createSurfaces(
     refreshSourceSheetViews,
     applySourceSheetDisplay,
   };
+}
+
+/** The text worksheet each app state showed last (see `claimKeyboardForNewSource`). */
+const shownSources = new WeakMap<AppState, object | null>();
+
+/**
+ * A text worksheet that has just appeared takes the keyboard when nothing
+ * else holds it, as a new grid's selected cell does (`grid/renderer.ts`): a
+ * command run from Search Actions or a closed dialog leaves focus on the
+ * page, and typing then went nowhere. A repaint of the worksheet already
+ * shown leaves the keyboard alone. A touch screen keeps its on-screen
+ * keyboard down: the Markdown editor is left alone there, and a plain text
+ * field is focused without it (`focusWithoutKeyboard`). Called after every
+ * refresh of the text views.
+ */
+function claimKeyboardForNewSource(
+  state: AppState,
+  sourceSheetViews: ReadonlyArray<MarkdownSheetView | JsonSheetView | YamlSheetView | TextSheetView>,
+): void {
+  const view = sourceSheetViews.find((v) => v.active);
+  const tab = state.activeTab;
+  const sheet = view && tab && isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
+  if (view && sheet !== (shownSources.get(state) ?? null) && document.activeElement === document.body) {
+    if (!(view instanceof MarkdownSheetView)) {
+      focusWithoutKeyboard(view.editor.textarea);
+    } else if (!coarsePointer()) {
+      view.focusEditor();
+    }
+  }
+  shownSources.set(state, sheet);
+}
+
+function coarsePointer(): boolean {
+  return typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches;
 }
 
 /**

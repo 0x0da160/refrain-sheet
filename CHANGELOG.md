@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Everything the twelve common tasks need now works with the keyboard alone. Enter on a selected shape, picture or chart opens its settings with the keyboard in the first field, and Esc there goes back to the object. A new Markdown, JSON, YAML or text document is ready to type in straight away. Sort starts on the column of the selected cell. Keyboard Shortcuts has a new Shapes, images and charts group.
 - Small buttons are easier to hit: the × on a file tab and on a message, the status bar's zoom − and + and full screen buttons, and Customize Status Bar… in its details are now at least 24 pixels each way, and the search fields of Search Actions, Keyboard Shortcuts and Formula Help can be clicked anywhere in their full height. The status bar keeps its height.
 - Japanese text is written the same way throughout: no space between an English name and the Japanese next to it ("CSVファイル", "Markdownの文書"), and an ASCII colon between a label and its value. English messages use straight quotes. The JSON and YAML structure view says "テキスト" for the text it reads.
 - Keyboard Shortcuts has a search field at the top: type part of a description or a key, such as "paste" or "Ctrl+Shift", to see only the shortcuts that match. Keys show as key caps, and a new Markdown documents group lists the keys of a Markdown sheet's formatted view (a line break, moving a block, ticking a checklist item).
@@ -89,6 +90,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- In a Markdown document, inserting a table right after pressing Enter at the end now puts the caret in the table's first cell, ready to type, instead of leaving it in the empty line below.
 - On an upright phone, a new or opened YAML document started with its preview covering the text; it now starts with the text, as a JSON document does, and Preview opens the tree.
 - An opened Markdown, JSON, YAML or text file's status bar said RSF Spreadsheet until you started editing or something else changed; it now names the file's kind, such as Markdown File, as soon as the file opens. Reopening a tab as another kind updates it at once too.
 - On a phone or tablet, pressing and holding a shape, picture or chart opens its menu, as a right-click does. An iPhone or iPad could not open it before, so arranging or deleting a chart there meant searching for the command. A finger resting on an object no longer nudges it, and the menu that a press and hold opens on a cell no longer closes again when the browser treats the lift as a tap.

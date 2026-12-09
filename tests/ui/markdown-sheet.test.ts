@@ -8,7 +8,7 @@
  * formatted view back on close. Its tools are commands (Format > Markdown,
  * the toolbar), run here the way the menus and the toolbar run them.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -515,6 +515,41 @@ describe('Markdown tools as commands (Format > Markdown, Insert, the toolbar)', 
     expect(workbook.sheetById(notes.id)!.markdownText).toMatch(/^Draft\n\n\| {2}\| {2}\| {2}\|\n/);
     const blocks = [...view.element.querySelectorAll('.markdown-visual-block')].map((b) => b.tagName);
     expect(blocks).toEqual(['P', 'TABLE', 'P']);
+  });
+
+  it('puts the caret in a table made from the empty paragraph at the end (after Enter)', async () => {
+    // jsdom keeps `contentEditable` as a plain property; the editor finds
+    // its editable text by the attribute, as a browser reflects it.
+    Object.defineProperty(HTMLElement.prototype, 'contentEditable', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.getAttribute('contenteditable') ?? 'inherit';
+      },
+      set(this: HTMLElement, value: string) {
+        this.setAttribute('contenteditable', value);
+      },
+    });
+    onTestFinished(() => {
+      delete (HTMLElement.prototype as { contentEditable?: string }).contentEditable;
+    });
+    const { view, commands, workbook, notes } = await formattedSheet('# Plan');
+    const rows = view.element.querySelectorAll<HTMLElement>('.markdown-visual-block');
+    const tail = rows[rows.length - 1];
+    expect(tail.tagName).toBe('P');
+    selectIn(tail);
+    tail.focus();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+    await commands.run('markdown.table');
+    view.flushCommit();
+    expect(workbook.sheetById(notes.id)!.markdownText).toMatch(/^# Plan\n\n\| {2}\| {2}\| {2}\|\n/);
+    const blocks = [...view.element.querySelectorAll('.markdown-visual-block')].map((b) => b.tagName);
+    expect(blocks).toEqual(['H1', 'TABLE', 'P']);
+    // The keyboard is in the table's first header cell, ready for its name.
+    expect(focus.mock.contexts[focus.mock.contexts.length - 1]).toBe(
+      view.element.querySelector('.markdown-visual th'),
+    );
+    focus.mockRestore();
   });
 
   it('says why the editing tools are off: in the Markdown text, and on a locked sheet', async () => {

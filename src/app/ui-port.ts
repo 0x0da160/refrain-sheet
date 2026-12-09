@@ -265,6 +265,8 @@ export interface SortDialogInput {
   columns: Array<{ col: number; letter: string; header: string }>;
   /** The active sort's current keys (empty when nothing is sorted yet). */
   existingKeys: SortKey[];
+  /** The column a new sort's first key starts on: the active cell's, when it is in the range. */
+  startColumn?: number;
   /** True when a sort already exists (its range is then fixed). */
   hasActiveSort: boolean;
 }

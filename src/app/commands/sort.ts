@@ -112,6 +112,7 @@ export class SortCommands {
       columns,
       existingKeys: existing?.keys ?? [],
       hasActiveSort: existing !== null,
+      startColumn: Math.min(Math.max(tab.selection.col, left), right),
     };
     const sheet = sortFilterOwnerOf(doc);
     return applyWhileOpen<SortDialogResult>(

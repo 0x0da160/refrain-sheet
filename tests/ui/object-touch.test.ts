@@ -87,7 +87,7 @@ describe("an object's menu offers its settings", () => {
     expect(menuLabels()[0]).toBe(settings);
     expect(menuLabels()[1]).toBe(t('menu.edit.cut'));
     menuItem(settings).click();
-    expect(openObjects).toHaveBeenCalledWith(true);
+    expect(openObjects).toHaveBeenCalledWith(true, true);
   });
 
   it('leaves it out when more than one object is picked', () => {
@@ -156,7 +156,7 @@ describe('the bar under a picked object on a phone held upright', () => {
     state.objectSelection.select(tab, ['c']);
     expect(barLabels(grid)).toEqual([t('objectBar.settings')]);
     grid.element.querySelector<HTMLButtonElement>('.sheet-object-bar button')!.click();
-    expect(openObjects).toHaveBeenCalledWith(true);
+    expect(openObjects).toHaveBeenCalledWith(true, true);
     state.objectSelection.select(tab, ['r']);
     expect(barLabels(grid)).toEqual([
       t('panel.objects.fill'),

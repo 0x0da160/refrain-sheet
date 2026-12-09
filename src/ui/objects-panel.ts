@@ -26,12 +26,13 @@ import {
   type SidePanelChrome,
 } from './dialogs/side-panel';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
-import { clearChildren, el } from './dom';
+import { clearChildren, el, focusWithoutKeyboard } from './dom';
 import { fontSizeSelect } from './font-choices';
 import type { Grid } from './grid';
 import { createIcon } from './icon';
 import { chartSection } from './objects-panel-chart';
 import { isPhonePortrait } from '../app/phone-layout';
+import { isComposingKey } from './ime';
 
 /** The optional flags an object carries as `true` or not at all. */
 type Flag = 'hidden' | 'lockPosition' | 'lockEdit' | 'bold' | 'italic';
@@ -102,11 +103,17 @@ export class ObjectsPanel {
       icon: Shapes,
       title: t('panel.objects.title'),
       closeLabel: t('panel.objects.close'),
-      onClose: () => this.close(),
+      onClose: () => this.closeFromKeyboard(),
     });
     this.body = el('div', { className: 'dialog-body form-layout' });
     this.element.append(this.chrome.heading, this.body, this.chrome.resizeHandle);
     this.element.hidden = true;
+    this.element.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !isComposingKey(event)) {
+        event.preventDefault();
+        this.closeFromKeyboard();
+      }
+    });
   }
 
   get isOpen(): boolean {
@@ -120,12 +127,24 @@ export class ObjectsPanel {
     this.render();
   }
 
-  /** The selected object's settings (a double press or Enter on it), even after × closed them. */
-  openSettings(): void {
+  /**
+   * The selected object's settings (a double press or Enter on it), even
+   * after × closed them. With `takeFocus` (Enter, the object bar's Settings,
+   * the object's menu) the keyboard moves to the first field, so the
+   * settings can be changed without a pointer; a double press leaves it on
+   * the object's text.
+   */
+  openSettings(takeFocus = false): void {
     this.dismissed = null;
     this.mode = 'settings';
     this.show();
     this.render();
+    const first = takeFocus
+      ? this.body.querySelector<HTMLElement>(':is(input, select, textarea, button):not(:disabled)')
+      : null;
+    if (first) {
+      focusWithoutKeyboard(first);
+    }
   }
 
   close(): void {
@@ -134,6 +153,24 @@ export class ObjectsPanel {
       this.dismissed = tab ? (this.state.objectSelection.selected(tab)[0] ?? null) : null;
     }
     this.hide();
+  }
+
+  /**
+   * × or Escape: close, and when the keyboard was in the panel hand it back
+   * to the selected object (or the grid), so it is not left on the page.
+   */
+  private closeFromKeyboard(): void {
+    const hadFocus = this.element.contains(document.activeElement);
+    const tab = this.state.activeTab;
+    const id = tab ? this.state.objectSelection.selected(tab)[0] : undefined;
+    this.close();
+    if (hadFocus) {
+      if (id) {
+        this.grid.focusObject(id);
+      } else {
+        this.grid.focusGrid();
+      }
+    }
   }
 
   private show(): void {

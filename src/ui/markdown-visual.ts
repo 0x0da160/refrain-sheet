@@ -345,9 +345,12 @@ export class MarkdownVisualEditor {
       header: placeholders.map(() => []),
       rows: Array.from({ length: rows }, () => placeholders.map(() => [])),
     };
-    // After the caret's block; with no caret, before the empty paragraph at the end.
+    // After the caret's block; with no caret, or with the caret in the empty
+    // paragraph at the end (just after Enter), in front of that paragraph, so
+    // the caret goes into the table and the paragraph still takes later text.
     const tail = this.blocks.length - 1;
-    const after = this.focused >= 0 && this.focused <= tail ? this.focused : -1;
+    const inEmptyTail = this.focused === tail && this.blocks[tail].element.textContent === '';
+    const after = this.focused >= 0 && this.focused <= tail && !inEmptyTail ? this.focused : -1;
     const at = after >= 0 ? this.blocks[after].end : this.blocks[tail].start;
     const index = after >= 0 ? after + 1 : tail;
     const added = this.makeBlock(table, at, at);

@@ -59,8 +59,10 @@
   color: var(--fg-default);
 }
 
-/* Apply and Cancel: only a phone typing into a cell with the on-screen
-   keyboard up shows them (mobile-layout.css, design system D-56). */
+/* Discard and Apply: only a phone typing into a cell with the on-screen
+   keyboard up shows them (mobile-layout.css, design system D-56). Each is an
+   icon over its name, as on the action bar, since a touch screen shows no
+   tooltip to tell what a bare × or ✓ does. */
 .formula-bar-actions {
   display: none;
   flex: none;
@@ -70,15 +72,28 @@
 
 .formula-bar-action {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   min-width: var(--target-touch);
   min-height: var(--target-touch);
-  padding: 0;
+  padding: 0 var(--space-1);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--fg-default);
+  font: inherit;
+  font-size: var(--text-min);
+  line-height: 1.2;
+}
+
+.formula-bar-action-icon {
+  flex: none;
+}
+
+.formula-bar-action-label {
+  white-space: nowrap;
 }
 
 .formula-bar-apply {

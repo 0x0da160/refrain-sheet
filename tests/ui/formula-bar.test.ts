@@ -141,17 +141,36 @@ describe('the formula bar while the cell editor is open', () => {
   });
 });
 
-describe('Apply and Cancel at the end of the formula bar (the phone input bar)', () => {
+describe("Escape in the formula bar's own field", () => {
+  it('drops only what is typed since Ctrl+Enter applied the cell', () => {
+    const { tab, barText } = setupGridAndBar('42');
+    barText.focus();
+    typeInCell(barText, '8');
+    barText.dispatchEvent(key('Enter', { ctrlKey: true })); // apply and stay on A1
+    expect(tab.doc.getValue(0, 0)).toBe('8');
+    typeInCell(barText, '9');
+    barText.dispatchEvent(key('Escape'));
+    expect(tab.doc.getValue(0, 0)).toBe('8');
+    expect(barText.value).toBe('8');
+  });
+});
+
+describe('Discard and Apply at the end of the formula bar (the phone input bar)', () => {
   const button = (bar: FormulaBar, kind: 'apply' | 'cancel') =>
     bar.element.querySelector<HTMLButtonElement>(`.formula-bar-${kind}`)!;
 
-  it('labels Cancel and Apply, in that order, after the field', () => {
+  it('shows Discard and Apply by name, in that order, after the field', () => {
     const { bar } = setupGridAndBar('');
     const actions = bar.element.querySelector('.formula-bar-actions')!;
     expect(actions.previousElementSibling?.classList.contains('formula-field')).toBe(true);
-    expect([...actions.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Cancel',
-      'Apply',
+    const buttons = [...actions.querySelectorAll('button')];
+    // A touch screen shows no tooltip: the name is visible text, which is
+    // also the accessible name, and the title says what a press does.
+    expect(buttons.map((b) => b.textContent)).toEqual(['Discard', 'Apply']);
+    expect(buttons.every((b) => !b.hasAttribute('aria-label'))).toBe(true);
+    expect(buttons.map((b) => b.title)).toEqual([
+      "Throw away what you typed and put the cell's value back.",
+      'Keep what you typed and stay on this cell.',
     ]);
   });
 
@@ -201,6 +220,20 @@ describe('Apply and Cancel at the end of the formula bar (the phone input bar)',
     button(bar, 'apply').click();
     expect(tab.doc.getValue(0, 0)).toBe('8');
     expect(document.activeElement?.classList.contains('grid-sink')).toBe(true);
+  });
+
+  it('discards only what is typed since the last Apply on the same cell', () => {
+    const { bar, tab, barText } = setupGridAndBar('42');
+    barText.focus();
+    typeInCell(barText, '8');
+    button(bar, 'apply').click();
+    expect(tab.doc.getValue(0, 0)).toBe('8');
+
+    barText.focus();
+    typeInCell(barText, '9');
+    button(bar, 'cancel').click();
+    expect(tab.doc.getValue(0, 0)).toBe('8');
+    expect(barText.value).toBe('8');
   });
 
   it('asks in the protection banner on a protected file, keeping the text and the editor', () => {

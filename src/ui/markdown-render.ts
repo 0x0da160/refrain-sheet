@@ -77,6 +77,36 @@ function renderInline(nodes: MarkdownInline[]): Array<Node | string> {
   return out;
 }
 
+/**
+ * Let a checklist item's box be ticked, or not. One that cannot be keeps its
+ * look (a disabled box is too faint to tell ticked from not) but is marked
+ * `aria-disabled`, left out of Tab, and ignores clicks (`renderTaskBox`).
+ */
+export function setTaskBoxEnabled(box: HTMLInputElement, enabled: boolean): void {
+  box.setAttribute('aria-disabled', String(!enabled));
+  box.tabIndex = enabled ? 0 : -1;
+}
+
+/**
+ * A checklist item's box: a checkbox named Done, inside a span the editor
+ * leaves out of its editable text (`contenteditable="false"`). It cannot be
+ * ticked unless `enabled`: the preview and print show it, and only the
+ * formatted editor lets it be ticked (`markdown-visual.ts`).
+ */
+export function renderTaskBox(checked: boolean, enabled = false): HTMLElement {
+  const box = el('input', {
+    attrs: { type: 'checkbox', 'aria-label': t('dialog.markdownEditor.taskDone') },
+  });
+  box.checked = checked;
+  setTaskBoxEnabled(box, enabled);
+  box.addEventListener('click', (event) => {
+    if (box.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+    }
+  });
+  return el('span', { className: 'md-task', attrs: { contenteditable: 'false' } }, [box]);
+}
+
 /** Render one block as a DOM element. */
 export function renderMarkdownBlock(block: MarkdownBlock): HTMLElement {
   switch (block.type) {
@@ -94,7 +124,13 @@ export function renderMarkdownBlock(block: MarkdownBlock): HTMLElement {
       return el(
         block.ordered ? 'ol' : 'ul',
         {},
-        block.items.map((item) => el('li', {}, renderInline(item))),
+        block.items.map((item, i) => {
+          const box = block.tasks?.[i];
+          return el('li', {}, [
+            ...(box === true || box === false ? [renderTaskBox(box)] : []),
+            ...renderInline(item),
+          ]);
+        }),
       );
     case 'table':
       return el('table', {}, [

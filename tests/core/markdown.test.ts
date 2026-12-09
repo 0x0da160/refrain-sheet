@@ -137,6 +137,33 @@ describe('parseMarkdown', () => {
     ]);
   });
 
+  it('parses a checklist: each item’s box, ticked with x or X, and null for an item with none', () => {
+    expect(parseMarkdown('- [ ] buy milk\n- [x] call Ana\n- [X] pay\n- plain\n- [ ]')).toEqual([
+      {
+        type: 'list',
+        ordered: false,
+        items: [[text('buy milk')], [text('call Ana')], [text('pay')], [text('plain')], []],
+        tasks: [false, true, true, null, false],
+      },
+    ]);
+    expect(parseMarkdown('1. [x] first')).toEqual([
+      { type: 'list', ordered: true, items: [[text('first')]], tasks: [true] },
+    ]);
+  });
+
+  it('reads brackets that are not a box as text, and adds no tasks to a list without one', () => {
+    const blocks = parseMarkdown('- [y] maybe\n- [x]no space\n- [ ]');
+    expect(blocks).toEqual([
+      {
+        type: 'list',
+        ordered: false,
+        items: [[text('[y] maybe')], [text('[x]no space')], []],
+        tasks: [null, null, false],
+      },
+    ]);
+    expect(parseMarkdown('- [y] maybe')[0]).not.toHaveProperty('tasks');
+  });
+
   it('parses a blockquote', () => {
     expect(parseMarkdown('> quoted line')).toEqual([
       {

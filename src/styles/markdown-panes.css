@@ -141,6 +141,45 @@
   color: var(--fg-muted);
 }
 
+/* A checklist item (`- [ ] a`, `renderTaskBox`): its box stands where a
+   bullet would, so a bulleted checklist shows no bullet and its text lines up
+   with a bulleted list's. A numbered checklist keeps its numbers. */
+.markdown-editor-preview ul > li:has(> .md-task) {
+  list-style: none;
+}
+
+.markdown-editor-preview .md-task {
+  display: inline-flex;
+  align-items: center;
+  width: 1.4em;
+  margin-inline-start: -1.4em;
+  vertical-align: -0.1em;
+}
+
+.markdown-editor-preview ol .md-task {
+  width: auto;
+  margin-inline: 0 0.4em;
+}
+
+.markdown-editor-preview .md-task > input {
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.markdown-editor-preview .md-task > input:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+/* A finger gets a bigger box to tick. */
+@media (pointer: coarse) {
+  .markdown-editor-preview .md-task > input {
+    width: 1.25em;
+    height: 1.25em;
+  }
+}
+
 /* YAML frontmatter (`renderMarkdownFrontmatter`): a collapsed block of its
    YAML in the muted colour, so the metadata reads as set apart from the body.
    In the formatted editor it sits above the blocks, indented past their drag

@@ -21,8 +21,9 @@
  *
  * The parts around the editor are in their own modules: reading a block back
  * from the page and the block kinds (`markdown-visual-blocks.ts`), the bold,
- * italic and code marks on a selection (`markdown-visual-marks.ts`), and the
- * finger held on a block to move it (`markdown-visual-move.ts`).
+ * italic and code marks on a selection (`markdown-visual-marks.ts`), the
+ * finger held on a block to move it (`markdown-visual-move.ts`), and a
+ * checklist item's box (`markdown-visual-tasks.ts`).
  *
  * Content is only ever rendered through `el()`/`textContent`
  * (`markdown-render.ts`), and paste and drop insert plain text, so nothing
@@ -35,7 +36,7 @@ import { t } from '../app/i18n';
 import { el } from './dom';
 import { caretAtStart, placeCaret, selectionRange } from './caret';
 import { onKeyboardOpenChange } from './popup';
-import { renderMarkdownBlock, renderMarkdownFrontmatter } from './markdown-render';
+import { renderMarkdownBlock, renderMarkdownFrontmatter, setTaskBoxEnabled } from './markdown-render';
 import { moveMarkdownBlock } from '../core/markdown-blocks';
 import { buildBlockTools, type BlockAction } from './markdown-block-tools';
 import { typedBlock, typedCodeFence } from '../core/markdown-typed-blocks';
@@ -58,6 +59,7 @@ import {
   type InlineMark,
 } from './markdown-visual-marks';
 import { HoldToMove } from './markdown-visual-move';
+import { taskKey, tidyTaskItem } from './markdown-visual-tasks';
 
 /**
  * How long after a composition ends its confirming Enter can still arrive and
@@ -118,8 +120,8 @@ export class MarkdownVisualEditor {
     this.element.addEventListener('compositionend', (event) => {
       this.compositionEndedAt = performance.now();
       const index = this.indexOf(event.target);
-      if (index >= 0 && !this.readOnly) {
-        this.convertTyped(index);
+      if (index >= 0 && !this.readOnly && !this.convertTyped(index) && this.tidyList(index, '')) {
+        this.blockEdited(index);
       }
     });
     this.element.addEventListener('keydown', (event) => this.onKeyDown(event));
@@ -178,8 +180,11 @@ export class MarkdownVisualEditor {
   setReadOnly(readOnly: boolean): void {
     this.readOnly = readOnly;
     this.element.classList.toggle('read-only', readOnly);
-    this.element.querySelectorAll<HTMLElement>('[contenteditable]').forEach((node) => {
+    this.element.querySelectorAll<HTMLElement>('[contenteditable]:not(.md-task)').forEach((node) => {
       node.contentEditable = readOnly ? 'false' : 'true';
+    });
+    this.element.querySelectorAll<HTMLInputElement>('.md-task > input').forEach((box) => {
+      setTaskBoxEnabled(box, !readOnly);
     });
   }
 
@@ -541,7 +546,17 @@ export class MarkdownVisualEditor {
     } else if (block.type !== 'hr') {
       editable(element);
     }
+    // A checklist's boxes can be ticked here (an edit like any other).
+    element.querySelectorAll<HTMLInputElement>('.md-task > input').forEach((box) => {
+      setTaskBoxEnabled(box, !this.readOnly);
+    });
     return element;
+  }
+
+  /** In list block `index`, give the caret's item a checkbox when it needs one (`tidyTaskItem`). */
+  private tidyList(index: number, inputType: string): boolean {
+    const element = this.blocks[index].element;
+    return (element.tagName === 'UL' || element.tagName === 'OL') && tidyTaskItem(element, inputType);
   }
 
   /** The block holding `node`, or -1. */
@@ -604,7 +619,12 @@ export class MarkdownVisualEditor {
     if (index < 0 || this.readOnly) {
       return;
     }
-    if ((event as InputEvent).isComposing || !this.convertTyped(index)) {
+    // A ticked checkbox sends a plain `input` event, not an InputEvent.
+    const input = event instanceof InputEvent ? event : null;
+    if (input?.isComposing || !this.convertTyped(index)) {
+      if (!input?.isComposing) {
+        this.tidyList(index, input?.inputType ?? '');
+      }
       this.blockEdited(index);
     }
   }
@@ -649,6 +669,9 @@ export class MarkdownVisualEditor {
     if (event.altKey && event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       this.act(index, event.key === 'ArrowUp' ? 'up' : 'down');
+    } else if (taskKey(event, element)) {
+      event.preventDefault();
+      this.blockEdited(index);
     } else if (event.key === 'Enter' && !event.shiftKey) {
       if (this.takeConfirmingEnter()) {
         // The Enter that confirmed a conversion ends it; it must not also start a new paragraph.

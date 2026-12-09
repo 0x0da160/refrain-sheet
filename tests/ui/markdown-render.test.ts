@@ -98,3 +98,24 @@ describe('renderMarkdownBlocks', () => {
     expect(container.querySelector('pre code')?.textContent).toBe('const s = "<script>alert(1)</script>";');
   });
 });
+
+describe('renderMarkdownBlocks: checklists', () => {
+  beforeEach(() => setLocale('en'));
+
+  it('shows each checklist item’s box, named Done, ahead of its text, and does not let it be ticked', () => {
+    const container = render('- [x] call Ana\n- [ ] buy milk\n- plain');
+    const items = Array.from(container.querySelectorAll('li'));
+    const boxes = items.map((item) => item.querySelector<HTMLInputElement>(':scope > .md-task > input'));
+    expect(boxes.map((box) => box?.checked ?? null)).toEqual([true, false, null]);
+    expect(boxes[0]!.type).toBe('checkbox');
+    expect(boxes[0]!.getAttribute('aria-label')).toBe('Done');
+    // Not `disabled`, which greys a box too far to read: marked, out of Tab, and deaf to clicks.
+    expect(boxes[0]!.disabled).toBe(false);
+    expect(boxes[0]!.getAttribute('aria-disabled')).toBe('true');
+    expect(boxes[0]!.tabIndex).toBe(-1);
+    boxes[1]!.click();
+    expect(boxes[1]!.checked).toBe(false);
+    expect(items[0].firstElementChild!.getAttribute('contenteditable')).toBe('false');
+    expect(items.map((item) => item.textContent)).toEqual(['call Ana', 'buy milk', 'plain']);
+  });
+});

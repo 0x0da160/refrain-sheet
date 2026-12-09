@@ -3,12 +3,15 @@
 // `[Unreleased]` entries move under the new version heading, a fresh empty
 // `[Unreleased]` stays on top, and nothing else in the file changes.
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   archiveChangelog,
   archiveHeader,
   hasVersionSection,
   linkArchives,
+  planArchive,
   releaseChangelog,
 } from '../../scripts/release/changelog.mjs';
 
@@ -85,6 +88,42 @@ describe('archiveChangelog', () => {
         '## Older versions\n\nEarlier series are archived, unchanged, one file per minor version:\n' +
         '[1.10.x](docs/changelog/1.10.md) ·\n[1.2.x](docs/changelog/1.2.md) ·\n[0.9.x](docs/changelog/0.9.md).\n',
     );
+  });
+});
+
+// The release commit of a new minor series runs this (scripts/release/index.mjs):
+// release.yml tests the tagged tree, so v0.10.0 failed when 0.9.x stayed behind.
+describe('planArchive', () => {
+  const S = (v: string) => `## [${v}] - 2026-01-01\n\n- Entry for ${v}.\n`;
+  const NOTE =
+    '## Older versions\n\nEarlier series are archived, unchanged, one file per minor version:\n' +
+    '[0.8.x](docs/changelog/0.8.md).\n';
+  const text = HEAD + '## [Unreleased]\n\n' + [S('0.10.0'), S('0.9.1'), S('0.9.0'), NOTE].join('\n');
+
+  function archiveDir() {
+    const dir = mkdtempSync(join(tmpdir(), 'changelog-archive-'));
+    writeFileSync(join(dir, '0.8.md'), archiveHeader('0.8') + '\n' + S('0.8.0'));
+    return dir;
+  }
+
+  it('moves the previous series out and links it beside the archives already on disk', () => {
+    const dir = archiveDir();
+    const { changelog, files } = planArchive(text, '0.10.0', dir);
+    expect(files).toEqual({
+      [join(dir, '0.9.md')]: archiveHeader('0.9') + '\n' + S('0.9.1') + '\n' + S('0.9.0'),
+    });
+    expect(changelog).toBe(
+      linkArchives(HEAD + '## [Unreleased]\n\n' + [S('0.10.0'), NOTE].join('\n'), ['0.9', '0.8']),
+    );
+    // The result is what the committed-changelog test below demands.
+    expect(archiveChangelog(changelog, '0.10.0').archives).toEqual({});
+    expect(changelog).toContain('[0.9.x](docs/changelog/0.9.md) ·\n[0.8.x](docs/changelog/0.8.md).');
+  });
+
+  it('writes nothing and leaves the text alone within the current series', () => {
+    const dir = archiveDir();
+    const { changelog } = planArchive(text, '0.10.0', dir);
+    expect(planArchive(changelog, '0.10.1', dir)).toEqual({ changelog, files: {} });
   });
 });
 

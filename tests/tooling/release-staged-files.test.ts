@@ -3,7 +3,8 @@
 // --name-only` lists staged paths alphabetically, so package-lock.json
 // (hyphen sorts before dot) is reported before package.json — the check
 // must accept either order and still reject any unexpected file. The release
-// commit may also carry CHANGELOG.md and README.md (code statistics).
+// commit may also carry CHANGELOG.md, the previous series' archive under
+// docs/changelog/ (a new minor or major release), and README.md (code statistics).
 import { describe, expect, it } from 'vitest';
 import { isStagedFilesAllowed } from '../../scripts/release/index.mjs';
 
@@ -20,6 +21,22 @@ describe('isStagedFilesAllowed', () => {
   it('accepts the changelog and README code statistics alongside the version files', () => {
     expect(isStagedFilesAllowed('CHANGELOG.md\nREADME.md\npackage-lock.json\npackage.json')).toBe(true);
     expect(isStagedFilesAllowed('CHANGELOG.md\npackage.json')).toBe(true);
+  });
+
+  it("accepts the previous series' changelog archive in a new minor release", () => {
+    expect(isStagedFilesAllowed('CHANGELOG.md\ndocs/changelog/0.9.md\npackage-lock.json\npackage.json')).toBe(
+      true,
+    );
+    expect(
+      isStagedFilesAllowed('CHANGELOG.md\ndocs/changelog/0.9.md\ndocs/changelog/1.10.md\npackage.json'),
+    ).toBe(true);
+  });
+
+  it('rejects anything else under docs/, and an archive without package.json', () => {
+    expect(isStagedFilesAllowed('docs/changelog/0.9.md\npackage.json\ndocs/changelog/notes.md')).toBe(false);
+    expect(isStagedFilesAllowed('docs/eol-plan.md\npackage.json')).toBe(false);
+    expect(isStagedFilesAllowed('docs/changelog/sub/0.9.md\npackage.json')).toBe(false);
+    expect(isStagedFilesAllowed('CHANGELOG.md\ndocs/changelog/0.9.md')).toBe(false);
   });
 
   it('rejects the changelog or README without package.json', () => {

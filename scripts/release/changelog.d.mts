@@ -8,3 +8,8 @@ export declare function archiveChangelog(
   existing?: Record<string, string>,
 ): { changelog: string; archives: Record<string, string> };
 export declare function linkArchives(text: string, seriesList: string[]): string;
+export declare function planArchive(
+  text: string,
+  version: string,
+  archiveDir: string,
+): { changelog: string; files: Record<string, string> };

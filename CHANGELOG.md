@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-10
+
 ### Changed
 
 - On a phone, the two buttons beside what you type above the keyboard now show their names under their icons, Discard (×) and Apply (✓), so the × no longer looks like close, clear or undo. Discard throws away what you typed and keeps the cell's value as it was; it is not Undo.

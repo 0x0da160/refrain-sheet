@@ -432,3 +432,10 @@ twelve representative tasks; the new concept describes the tasks, the
 counting rules, the keystroke-level model behind the time estimate, and the
 values measured before the overhaul, with a `stale_after` date since they are
 dated numbers. Linked from `ui/index.md`.
+
+## 2026-12-10
+
+**How-to guides in `ui/ui-writing-and-wording.md`.** The list of where copy
+is edited now names the landing site's how-to guides: one template per guide
+and language under `site/guides/`, their sample files in
+`site/guides/catalog.js`, and the test that keeps both in line with the app.

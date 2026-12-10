@@ -1,0 +1,191 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Find the rows that make a CSV import fail | Refrain Sheet</title>
+    <meta
+      content="When a CSV import stops with an error, the cause is usually a row with too many columns, a broken quote, or a value the importer rejects. Refrain Sheet lists structural problems by row and column when it opens a CSV; search and filters find the rest."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Find the rows that make a CSV import fail</h1>
+          <p class="lede">
+            You import a CSV into your accounting software or online store, and it stops with an error that
+            does not say which row is wrong. Most import errors come from a row whose columns are out of step,
+            a broken quote, or a value the importer will not accept, such as a full-width digit or a blank.
+            Refrain Sheet lists the first two kinds when it opens the file, and search and filters find the
+            rest.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>What is in the sample file</h2>
+          <p>A list of orders. The five highlighted rows each hold a problem that often stops an import.</p>
+          <pre class="howto-file"><code>order_no,item,qty,unit_price
+1001,Ballpoint pen,10,120
+1002,A4 notebook,5,300
+<mark>1003,"Clear folder"pack of 10,3,450</mark>
+<mark>1004,Sticky notes,2,1,200</mark>
+<mark>1005,Marker 3 colours,４,180</mark>
+<mark>1006,Glue stick,,90</mark>
+<mark>1007,Stapler "mini",1,650</mark>
+1008,Eraser,8,80</code></pre>
+          <div class="howto-table-scroll">
+            <table class="rb-table">
+              <thead>
+                <tr>
+                  <th scope="col">Row</th>
+                  <th scope="col">Problem</th>
+                  <th scope="col">Found by</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>4</td>
+                  <td><span data-app-i18n="diag.text-after-quote">Text after closing quote</span></td>
+                  <td>The list shown on opening</td>
+                </tr>
+                <tr>
+                  <td>5</td>
+                  <td>
+                    <span data-app-i18n="diag.inconsistent-field-count">Column count differs</span> (the comma
+                    in “1,200” adds a column)
+                  </td>
+                  <td>The list shown on opening</td>
+                </tr>
+                <tr>
+                  <td>6</td>
+                  <td>A full-width digit “４” as the quantity</td>
+                  <td>Search</td>
+                </tr>
+                <tr>
+                  <td>7</td>
+                  <td>A blank quantity</td>
+                  <td>A filter</td>
+                </tr>
+                <tr>
+                  <td>8</td>
+                  <td><span data-app-i18n="diag.bare-quote">Quote inside an unquoted field</span></td>
+                  <td>The list shown on opening</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Rows are counted with the header as row 1, the same numbers the table shows on its left edge.</p>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Open the CSV and read the list of problems</h3>
+              <p>
+                In the web app, choose <b data-app-i18n="welcome.open">Open File…</b>. For a CSV with
+                structural problems, a window titled
+                <b data-app-i18n="dialog.validation.title">Open a CSV With Structural Problems?</b> lists the
+                row, column and kind of each one: rows 4, 5 and 8 in the sample. Press
+                <b data-app-i18n="dialog.validation.openAnyway">Open Anyway</b> to open it with nothing
+                repaired. Later,
+                <b data-app-i18n="status.problems" data-app-i18n-args='{"n":"=3"}'
+                  >3 CSV structure problems</b
+                >
+                in the status bar shows the same list again.
+              </p>
+            </li>
+            <li>
+              <h3>Fix quote problems by changing the cell</h3>
+              <p>
+                Press <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table,
+                and change the item in rows 4 and 8 to the value the importer should get, for example “Clear
+                folder, pack of 10” and “Stapler (mini)”. The new value is written with the quotes it needs.
+                Typing the same text again is not a change, and the original bytes stay.
+              </p>
+            </li>
+            <li>
+              <h3>Find values the importer will not accept</h3>
+              <p>
+                For full-width digits, open <b data-app-i18n="menu.edit">Edit</b> &gt;
+                <b data-app-i18n="menu.edit.findReplace">Find and Replace</b> &gt;
+                <b data-app-i18n="menu.search.replace">Replace…</b>, tick
+                <b data-app-i18n="find.regex">Regular expression</b>, search for <code>[０-９]</code> and
+                press <b data-app-i18n="find.findAll">Find All</b> to list the matching cells.
+              </p>
+              <p>
+                For blanks, select a cell in the quantity column, press
+                <b data-app-i18n="menu.sheet.filter" data-app-i18n-button>Filter</b> on the toolbar, choose
+                the condition <b data-app-i18n="filter.op.blank">is blank</b> and press
+                <b data-app-i18n="dialog.filter.apply">Apply Filter</b>: only those rows remain. A filter only
+                narrows what you see and is never saved in the file. Once the values are fixed, choose
+                <b data-app-i18n="menu.sheet">Sheet</b> &gt;
+                <b data-app-i18n="menu.sheet.filterSort">Filter &amp; Sort</b> &gt;
+                <b data-app-i18n="menu.sheet.filterClear">Clear All Filters</b> to see every row again.
+              </p>
+            </li>
+            <li>
+              <h3>Save</h3>
+              <p>
+                Choose <b data-app-i18n="menu.file">File</b> &gt; <b data-app-i18n="menu.file.save">Save</b>.
+                Only the bytes of the cells you changed are rewritten. Saving also counts the structural
+                problems in the status bar again.
+              </p>
+            </li>
+            <li>
+              <h3>Fix a row with too many columns as text</h3>
+              <p>
+                Changing cells cannot change how many columns a row has, as in row 5, where one comma too many
+                splits the price. Choose <b data-app-i18n="menu.file">File</b> &gt;
+                <b data-app-i18n="menu.file.document">This File</b> &gt;
+                <b data-app-i18n="menu.file.reopenAs">Reopen as…</b> and pick
+                <b data-app-i18n="dialog.fileType.kind.text">Plain text</b> to open the file again as lines of
+                text. Unsaved edits are discarded, so save first. Delete the comma in “1,200” on line 5 and
+                save; the encoding and line endings stay as they were.
+              </p>
+              <p>
+                The status bar shows the line you are on. If a cell holds a line break, the text's line
+                numbers run ahead of the table's row numbers, so check the place by something like the order
+                number.
+              </p>
+            </li>
+            <li>
+              <h3>Open it again to check</h3>
+              <p>
+                Open the saved file again. If
+                <b data-app-i18n="dialog.validation.title">Open a CSV With Structural Problems?</b> does not
+                appear, no structural problem is left.
+              </p>
+            </li>
+          </ol>
+
+          <h2>If it still does not work</h2>
+          <ul>
+            <li>
+              If the list shows <b data-app-i18n="diag.unclosed-quote">Unclosed quote</b>, everything after
+              that point is being read as one cell. Fix the problem at the top of the list first.
+            </li>
+            <li>
+              The row number in an importer's error may be counted differently, for example without the header
+              row. Check the rows just before and after it too.
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

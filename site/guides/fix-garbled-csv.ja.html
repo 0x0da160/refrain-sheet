@@ -1,0 +1,132 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>文字化けしたCSVを直して、Shift_JISのまま保存する｜Refrain Sheet</title>
+    <meta
+      content="CSVが文字化けするのは、ファイルの文字コード（Shift_JISやUTF-8）と、開いたソフトの読み方が合っていないためです。Refrain Sheetなら文字コードを判定して開き、直したセルだけを書き換えて、Shift_JISのまま保存できます。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>文字化けしたCSVを直して、Shift_JISのまま保存する</h1>
+          <p class="lede">
+            業務システムから書き出したCSVを開いたら、名前や住所が読めない記号に変わっていた。ファイルが壊れたのではなく、読み方が合っていないだけのことがほとんどです。Refrain
+            Sheetは文字コードを判定してCSVを開き、直したセルのところだけを書き換えて、元の文字コードのまま保存します。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>文字化けが起きるわけ</h2>
+          <p>
+            CSVはただのテキストで、どの文字コードで書いたかをファイル自身はほとんど記録していません。日本の業務システムの多くはShift_JIS（Windowsで使われる拡張版はCP932）で書き出し、新しいソフトやWebサービスの多くはUTF-8として読みます。書いた側と読む側の文字コードが違うと、同じバイトが別の文字として表示されます。これが文字化けです。
+          </p>
+          <p>
+            たとえばサンプルファイルの2行目は、Shift_JISとして読めば正しく、UTF-8として読むと次のようになります。
+          </p>
+          <pre class="howto-file"><code>0012,山田 太郎,ヤマダ タロウ,東京都,
+0012,�R�c ���Y,���}�_ �^���E,�����s,</code></pre>
+          <p>
+            逆に、UTF-8のファイルをShift_JISとして読むと「螻ｱ逕ｰ」のような漢字の並びになります。どちらの場合も、文字化けしたまま上書き保存すると、化けた文字がそのままファイルに書き込まれ、元の文字に戻せなくなることがあります。文字化けに気づいたら、まず保存せずに閉じてください。
+          </p>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>CSVを開く</h3>
+              <p>
+                Webアプリで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選ぶか、ファイルをウィンドウにドロップします。文字コードは開くときに自動で判定され、ステータスバーに「<span
+                  data-app-i18n="status.format"
+                  data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+                  >Shift_JIS / CP932・カンマ・CRLF</span
+                >」のように表示されます。
+              </p>
+            </li>
+            <li>
+              <h3>まだ文字化けしていたら、文字コードを指定して開き直す</h3>
+              <p>
+                判定が外れたときは、「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span
+                  data-app-i18n="menu.file.document"
+                  >このファイル</span
+                >」&gt;「<span data-app-i18n="menu.file.reopen">文字コードを指定して開き直す…</span
+                >」を選び、「<span data-app-i18n="dialog.reopen.encoding">文字コード</span>」で「<span
+                  data-app-i18n="encoding.shift_jis"
+                  >Shift_JIS / CP932</span
+                >」を選んで「<span data-app-i18n="dialog.reopen.apply">開き直す</span
+                >」を押します。ファイル自体は変わりません。同じバイトを、選んだ文字コードで読み直すだけです。
+              </p>
+            </li>
+            <li>
+              <h3>編集を始めて、セルを直す</h3>
+              <p>
+                開いたファイルは、うっかり変えないよう保護された状態で始まります。表の上の帯にある「<span
+                  data-app-i18n="protection.startEditing"
+                  >編集を始める</span
+                >」を押してから、直したいセルを選んで入力します。直したセルには色が付きます。
+              </p>
+            </li>
+            <li>
+              <h3>保存する</h3>
+              <p>
+                「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span data-app-i18n="menu.file.save"
+                  >保存</span
+                >」（<kbd>Ctrl</kbd>+<kbd>S</kbd>、Macでは
+                <kbd>⌘</kbd
+                >+<kbd>S</kbd>）で保存します。文字コード、改行コード、引用符の付け方は開いたときのままで、書き換わるのは直したセルのバイトだけです。パソコンのChromeとEdgeでは元のファイルに上書きし、ほかのブラウザでは直したファイルをダウンロードします。
+              </p>
+            </li>
+          </ol>
+
+          <h2>取り込み先がUTF-8を求めるときは</h2>
+          <p>
+            「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span data-app-i18n="menu.file.export"
+              >書き出し</span
+            >」&gt;「<span data-app-i18n="menu.file.saveOptions">オプションを指定して保存…</span
+            >」を選び、「<span data-app-i18n="dialog.saveOptions.encoding">文字コード</span
+            >」を選んで保存します。Shift_JISのファイルをUTF-8に、UTF-8のファイルをShift_JISに変えられます。このときはファイル全体を選んだ文字コードで書き直すので、編集していないセルも元のバイトのままにはなりません。引用符、区切り文字、行の並びは保ちます。
+          </p>
+          <p>
+            Shift_JISで表せない文字（絵文字など）があるときは、保存する前に「<span
+              data-app-i18n="dialog.unrepresentable.title"
+              >この文字コードで保存できない文字があります</span
+            >」と知らせ、どのセルかを示します。その文字を直すか、別の文字コードを選んでください。
+          </p>
+
+          <h2>うまくいかないとき</h2>
+          <ul>
+            <li>
+              ステータスバーに「<span data-app-i18n="status.undecodable">読み取れない文字を含みます</span
+              >」と出るときは、選んだ文字コードでは読めないバイトがあります。別の文字コードで開き直してみてください。読めないバイトは、そのセルを編集しない限り、元のバイトのまま保存されます。
+            </li>
+            <li>
+              ほかのソフトで文字化けしたまま保存したファイルには、化けた文字そのものが書き込まれています。開き直しても元の文字には戻らないため、元のファイルか、書き出し元のシステムから出し直したファイルを使ってください。
+            </li>
+            <li>
+              読める文字コードは、UTF-8（BOMあり・なし）、Shift_JIS /
+              CP932、EUC-JPです。UTF-16とISO-2022-JPには対応していません。
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

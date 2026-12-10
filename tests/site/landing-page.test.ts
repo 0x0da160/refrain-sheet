@@ -11,7 +11,16 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { doc, enc, saved } from '../helpers';
 
-const PAGES = ['site/template.html', 'site/privacy.html', 'site/terms.html', 'site/404.html'];
+const PAGES = [
+  'site/template.html',
+  'site/privacy.html',
+  'site/terms.html',
+  'site/404.html',
+  // The how-to guides: the list page and one template per guide and language.
+  ...readdirSync('site/guides')
+    .filter((f: string) => f.endsWith('.html'))
+    .map((f: string) => `site/guides/${f}`),
+];
 const partialFiles = readdirSync('site/partials').filter((f: string) => f.endsWith('.html'));
 const read = (f: string): string => readFileSync(f, 'utf8');
 const includesOf = (html: string): string[] =>

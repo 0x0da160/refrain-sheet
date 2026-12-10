@@ -1,0 +1,198 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>CSVの取り込みでエラーになる行を探して直す｜Refrain Sheet</title>
+    <meta
+      content="CSVの取り込みがエラーで止まるとき、原因の多くは列の数がずれた行、崩れた引用符、全角の数字や空欄です。Refrain SheetはCSVを開くときに構造の問題を行と列つきで一覧にし、残りは検索とフィルターで見つけられます。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>CSVの取り込みでエラーになる行を探して直す</h1>
+          <p class="lede">
+            会計ソフトやネットショップの管理画面にCSVを取り込んだら、エラーで止まった。けれど、どの行が悪いのか分からない。取り込みのエラーの多くは、列の数がずれた行、崩れた引用符、取り込み先が受け付けない値（全角の数字や空欄など）のどれかです。Refrain
+            Sheetは、前の2つをCSVを開くときに一覧にします。残りは検索とフィルターで探せます。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>サンプルファイルの中身</h2>
+          <p>注文の一覧です。色を付けた5行に、取り込みで止まりやすい問題があります。</p>
+          <pre class="howto-file"><code>注文番号,商品名,数量,単価
+1001,ボールペン,10,120
+1002,ノート A4,5,300
+<mark>1003,"クリアファイル"10枚組,3,450</mark>
+<mark>1004,付箋,2,1,200</mark>
+<mark>1005,マーカー 3色,４,180</mark>
+<mark>1006,のり,,90</mark>
+<mark>1007,ホチキス "中",1,650</mark>
+1008,消しゴム,8,80</code></pre>
+          <div class="howto-table-scroll">
+            <table class="rb-table">
+              <thead>
+                <tr>
+                  <th scope="col">行</th>
+                  <th scope="col">問題</th>
+                  <th scope="col">見つかる場所</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>4</td>
+                  <td><span data-app-i18n="diag.text-after-quote">閉じ引用符の後の余分な文字</span></td>
+                  <td>開くときの一覧</td>
+                </tr>
+                <tr>
+                  <td>5</td>
+                  <td>
+                    <span data-app-i18n="diag.inconsistent-field-count">列数の不一致</span
+                    >（単価の「1,200」のカンマで、列が1つ多い）
+                  </td>
+                  <td>開くときの一覧</td>
+                </tr>
+                <tr>
+                  <td>6</td>
+                  <td>数量が全角の「４」</td>
+                  <td>検索</td>
+                </tr>
+                <tr>
+                  <td>7</td>
+                  <td>数量が空欄</td>
+                  <td>フィルター</td>
+                </tr>
+                <tr>
+                  <td>8</td>
+                  <td>
+                    <span data-app-i18n="diag.bare-quote">引用符で囲まれていないフィールド内の引用符</span>
+                  </td>
+                  <td>開くときの一覧</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>行の番号は、見出しの行を1行目として数えます。表の左端に出る行番号と同じです。</p>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>CSVを開いて、構造の問題の一覧を見る</h3>
+              <p>
+                Webアプリで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選びます。構造に問題があるCSVでは、「<span data-app-i18n="dialog.validation.title"
+                  >問題のあるCSVを開きますか？</span
+                >」という画面に、問題のある行、列、内容が並びます。サンプルでは4行目、5行目、8行目です。「<span
+                  data-app-i18n="dialog.validation.openAnyway"
+                  >このまま開く</span
+                >」を押すと、何も直さずに開きます。あとからは、ステータスバーの「<span
+                  data-app-i18n="status.problems"
+                  data-app-i18n-args='{"n":"=3"}'
+                  >CSVの構造の問題: 3 件</span
+                >」を押すと、同じ一覧をもう一度見られます。
+              </p>
+            </li>
+            <li>
+              <h3>引用符の問題は、セルの値を直す</h3>
+              <p>
+                表の上の帯にある「<span data-app-i18n="protection.startEditing">編集を始める</span
+                >」を押し、4行目と8行目の商品名を、取り込み先に渡したい値に直します（たとえば「クリアファイル
+                10枚組」「ホチキス（中）」）。直した値は、必要な引用符を付けて正しく書き込まれます。同じ文字を入力し直しただけでは変更にならず、元のバイトのまま残ります。
+              </p>
+            </li>
+            <li>
+              <h3>取り込み先が受け付けない値を探す</h3>
+              <p>
+                全角の数字は、「<span data-app-i18n="menu.edit">編集</span>」&gt;「<span
+                  data-app-i18n="menu.edit.findReplace"
+                  >検索と置換</span
+                >」&gt;「<span data-app-i18n="menu.search.replace">置換…</span>」で開く画面で「<span
+                  data-app-i18n="find.regex"
+                  >正規表現</span
+                >」に印を付け、<code>[０-９]</code> を検索して「<span data-app-i18n="find.findAll"
+                  >すべて検索</span
+                >」を押すと、当てはまるセルの一覧が出ます。
+              </p>
+              <p>
+                空欄は、数量の列のセルを選んでツールバーの「<span
+                  data-app-i18n="menu.sheet.filter"
+                  data-app-i18n-button
+                  >フィルター</span
+                >」を押し、条件で「<span data-app-i18n="filter.op.blank">が空白</span>」を選んで「<span
+                  data-app-i18n="dialog.filter.apply"
+                  >フィルターを適用</span
+                >」を押すと、その行だけが残ります。フィルターは表示を絞るだけで、ファイルには保存されません。見つけた値を直したら、「<span
+                  data-app-i18n="menu.sheet"
+                  >シート</span
+                >」&gt;「<span data-app-i18n="menu.sheet.filterSort">フィルターと並べ替え</span>」&gt;「<span
+                  data-app-i18n="menu.sheet.filterClear"
+                  >すべてのフィルターを解除</span
+                >」で元の表示に戻します。
+              </p>
+            </li>
+            <li>
+              <h3>保存する</h3>
+              <p>
+                「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span data-app-i18n="menu.file.save"
+                  >保存</span
+                >」で保存します。書き換わるのは直したセルのバイトだけです。保存すると、ステータスバーの構造の問題の件数も数え直されます。
+              </p>
+            </li>
+            <li>
+              <h3>列の数がずれた行は、テキストとして開いて直す</h3>
+              <p>
+                5行目のように区切りのカンマが1つ多い行は、セルを直しても列の数は変わりません。「<span
+                  data-app-i18n="menu.file"
+                  >ファイル</span
+                >」&gt;「<span data-app-i18n="menu.file.document">このファイル</span>」&gt;「<span
+                  data-app-i18n="menu.file.reopenAs"
+                  >種類を指定して開き直す…</span
+                >」で「<span data-app-i18n="dialog.fileType.kind.text">プレーンテキスト</span
+                >」を選ぶと、ファイルを1行ずつの文字として開き直します。保存していない編集は消えるので、先に保存しておいてください。5行目の「1,200」からカンマを消して保存します。文字コードと改行コードは開いたときのままです。
+              </p>
+              <p>
+                テキストの行番号は、ステータスバーに出ます。セルの中に改行を含む行があると、テキストの行番号は表の行番号より先に進むので、注文番号などで場所を確かめてください。
+              </p>
+            </li>
+            <li>
+              <h3>開き直して確かめる</h3>
+              <p>
+                保存したファイルをもう一度開きます。「<span data-app-i18n="dialog.validation.title"
+                  >問題のあるCSVを開きますか？</span
+                >」が出なければ、構造の問題は残っていません。
+              </p>
+            </li>
+          </ol>
+
+          <h2>うまくいかないとき</h2>
+          <ul>
+            <li>
+              一覧に「<span data-app-i18n="diag.unclosed-quote">閉じられていない引用符</span
+              >」があるときは、その位置から後ろが1つのセルとして読まれています。一覧のいちばん上の問題から直してください。
+            </li>
+            <li>
+              取り込み先のエラーに出る行の番号は、見出しの行を数えないなど、数え方が違うことがあります。1行ずれていないか、前後の行も見てください。
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

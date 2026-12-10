@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The landing page now has how-to guides, in Japanese and English, at refrain-sheet.com/guides/: fixing a garbled CSV and keeping it in Shift_JIS, opening a CSV without its values being turned into numbers or dates, finding the rows that make an import fail, and editing without changing the line endings. Each guide walks through the steps in the app with the app's own menu and button names, and offers a small sample file to try them on. The footer and the use cases on the home page link to the list of guides.
+
 ## [0.10.4] - 2026-12-10
 
 ### Added

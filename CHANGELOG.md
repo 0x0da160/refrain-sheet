@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- On a phone, the two buttons beside what you type above the keyboard now show their names under their icons, Discard (×) and Apply (✓), so the × no longer looks like close, clear or undo. Discard throws away what you typed and keeps the cell's value as it was; it is not Undo.
 - Markdown documents have five new display themes, chosen in View > Markdown: Standard, Compact, Documentation, Book and High Contrast. Each is its own look, not the same page in other colors. Compact fills the width and shows the most on screen, Documentation has large ruled headings, Book sets the text in Mincho on warm paper with Japanese emphasis dots, and High Contrast uses BIZ UD Gothic in large text. Japanese text is easier to read in all of them: lines are kept to a comfortable length, no line starts with a small kana or a closing bracket, headings break between phrases, and a paragraph does not end with one word on its own line. Links are underlined. On a phone the text and headings are a little smaller, and never under 16 pixels. The Reading, Paper and Dark themes are gone: if you chose Reading or Dark, Markdown documents now show in Standard, and if you chose Paper, in Book.
 - View > Markdown > Edit Display Themes… opens a panel where you can change a theme while you look at the document: the typeface, text size, line height, letter spacing, line length (or the full width), spacing between paragraphs, headings, tables, emphasis, links, and the colors for the light and the dark look. The panel warns you about colors that are hard to read. Changing a built-in theme makes your own copy of it, which you can rename, duplicate and delete. Export Theme… saves a theme as a file, and Import Themes… adds themes from files, so you can take them to another browser or share them.
 - The JSON and YAML editor is easier to read and to find your way in. The text is now coloured by kind (keys, strings, numbers, true/false/null, and in YAML comments, anchors, aliases and tags), with line numbers down the left. The line the caret is on and the bracket that pairs with the one at the caret are marked, and Enter indents the new line to match the structure, one step deeper after `{`, `[` or a YAML key that ends with `:`.
@@ -66,6 +67,10 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - A number condition in Filter now compares the number a cell holds, whatever its number format, so a cell shown as 1,234.50, ¥1,200 or 12% is no longer treated as text. Numbers typed with thousands commas, a currency sign, a % sign or full-width digits count as numbers too.
+
+### Fixed
+
+- Discard on a phone, and Esc in the formula bar, no longer take back a change you had already applied to the same cell. Typing in the formula bar, pressing Apply (or Ctrl+Enter), then typing again and pressing Discard (or Esc) now keeps the applied value instead of going back to the value the cell had before.
 
 ## [0.10.0] - 2026-12-09
 

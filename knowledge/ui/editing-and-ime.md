@@ -39,7 +39,7 @@ formula bar shows the cell's value again: the new one after a commit, or the
 old one after Esc. The grid hands the editor's text to the formula bar
 through `Grid.onEditorTextChange`; the bar leaves its text alone while it has
 focus itself. On a phone with the on-screen keyboard up, the formula bar is
-the input bar above the keyboard, with Cancel and Apply for either surface
+the input bar above the keyboard, with Discard and Apply for either surface
 (see [mobile-and-touch.md](mobile-and-touch.md)).
 
 **Ctrl+; / Cmd+;** enters today's date and **Ctrl+Shift+; / Cmd+Shift+;**

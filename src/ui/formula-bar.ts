@@ -19,7 +19,7 @@ export interface FormulaLivePreview {
   value: string;
 }
 
-/** The grid's cell editor, as the input bar's Apply and Cancel need it. */
+/** The grid's cell editor, as the input bar's Apply and Discard need it. */
 export interface CellEditorControl {
   /**
    * End the cell editor's edit, keeping the text or putting back the cell's
@@ -36,8 +36,8 @@ export interface CellEditorControl {
  * for formula cells this is the underlying formula expression, while the
  * grid shows the calculated value. Values containing newlines are edited
  * here (the inline grid editor is single-line). Enter applies the value and
- * moves down; Alt+Enter inserts a newline; Escape restores the value the
- * cell had when it was selected.
+ * moves down; Alt+Enter inserts a newline; Escape drops what was typed and
+ * shows the cell's value again.
  *
  * The accessible function autocomplete and pointer-driven cell references are
  * provided by the shared {@link FormulaAutocomplete} / {@link FormulaFieldRef}
@@ -54,10 +54,9 @@ export class FormulaBar implements FormulaRefTarget {
   private readonly ref: FormulaFieldRef;
   private readonly applyButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
-  private baseValue = '';
   /** True between compositionstart and compositionend (IME is composing). */
   private composing = false;
-  /** The grid's cell editor, for Apply and Cancel (set by the shell). */
+  /** The grid's cell editor, for Apply and Discard (set by the shell). */
   cellEditor: CellEditorControl | null = null;
 
   constructor(
@@ -131,9 +130,11 @@ export class FormulaBar implements FormulaRefTarget {
   }
 
   /**
-   * Apply or Cancel. CSS shows them only on a phone typing into a cell with
+   * Apply or Discard. CSS shows them only on a phone typing into a cell with
    * the on-screen keyboard up, where this bar sits right above the keyboard
-   * (design system D-56) and the keyboard has no Esc. Pressing one keeps the
+   * (design system D-56) and the keyboard has no Esc. Each is an icon over
+   * its name, as on the action bar: a touch screen shows no tooltip, and a
+   * bare × reads as close, clear the field or undo. Pressing one keeps the
    * focus where it is, so the text being typed is still there to act on.
    */
   private actionButton(kind: 'apply' | 'cancel', icon: IconNode, keep: boolean): HTMLButtonElement {
@@ -143,7 +144,10 @@ export class FormulaBar implements FormulaRefTarget {
         className: `formula-bar-action formula-bar-${kind}`,
         attrs: { type: 'button' },
       },
-      [createIcon(icon, 'formula-bar-action-icon', 20)],
+      [
+        createIcon(icon, 'formula-bar-action-icon', 20),
+        el('span', { className: 'formula-bar-action-label' }),
+      ],
     );
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.finish(keep));
@@ -152,15 +156,15 @@ export class FormulaBar implements FormulaRefTarget {
 
   /**
    * End the edit, in this bar or in the cell, and close the keyboard: Apply
-   * keeps the text and stays on the cell, Cancel puts back the cell's value.
-   * Leaving this bar's field commits it (its `blur`), so Cancel first puts
+   * keeps the text and stays on the cell, Discard puts back the cell's value.
+   * Leaving this bar's field commits it (its `blur`), so Discard first puts
    * the value back, as Esc does.
    */
   private finish(keep: boolean): void {
     const cell = this.cellEditor;
     if (document.activeElement === this.textarea) {
       if (!keep) {
-        this.textarea.value = this.baseValue;
+        this.textarea.value = this.cellValue();
       }
       if (cell) {
         cell.dismissKeyboard();
@@ -252,9 +256,21 @@ export class FormulaBar implements FormulaRefTarget {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      this.textarea.value = this.baseValue;
+      this.textarea.value = this.cellValue();
       this.commit();
     }
+  }
+
+  /**
+   * The selected cell's value in the document: what Esc and Discard put
+   * back. The bar writes to the document only when an edit ends (Enter,
+   * Apply, leaving the field), so this is the value from before the text
+   * now being typed, never older: an edit applied earlier on the same cell
+   * stays applied.
+   */
+  private cellValue(): string {
+    const tab = this.state.activeTab;
+    return tab?.selection ? tab.doc.getValue(tab.selection.row, tab.selection.col) : '';
   }
 
   private commit(): void {
@@ -296,12 +312,13 @@ export class FormulaBar implements FormulaRefTarget {
       return;
     }
     this.textarea.setAttribute('aria-label', t('formulaBar.label'));
-    for (const [button, key] of [
-      [this.applyButton, 'formulaBar.apply'],
-      [this.cancelButton, 'formulaBar.cancel'],
+    // The visible name is the accessible name; the title says what happens.
+    for (const [button, label, title] of [
+      [this.applyButton, 'formulaBar.apply', 'formulaBar.applyTitle'],
+      [this.cancelButton, 'formulaBar.cancel', 'formulaBar.cancelTitle'],
     ] as const) {
-      button.setAttribute('aria-label', t(key));
-      button.title = t(key);
+      button.querySelector('.formula-bar-action-label')!.textContent = t(label);
+      button.title = t(title);
     }
     // Tooltip + accessible description follow the editing-help preference.
     if (getEditHints()) {
@@ -337,7 +354,6 @@ export class FormulaBar implements FormulaRefTarget {
     // formula cells); the grid shows the calculated value.
     const value = tab.doc.getValue(row, col);
     if (selectionChanged) {
-      this.baseValue = value;
       this.autocomplete.hide();
     }
     if (document.activeElement !== this.textarea || selectionChanged) {

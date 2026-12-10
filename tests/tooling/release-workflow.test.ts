@@ -200,6 +200,20 @@ describe('supply-chain hardening', () => {
   it('re-checks version consistency (package.json ⇄ lockfile ⇄ tag) on release', () => {
     expect(release).toMatch(/npm run check:versions -- --tag/);
   });
+
+  it('release-path installs skip only the informational audit; the audit gate still runs', () => {
+    // npm's install-time report never fails an install, and with a restored npm
+    // cache it took up to 1.5 minutes per job. The gate is `audit:ci`.
+    const releaseScript = readFileSync('scripts/release/index.mjs', 'utf8');
+    for (const wf of [release, manualRelease]) {
+      const installs = wf.match(/run: npm ci [^\n]*/g) ?? [];
+      expect(installs.length).toBeGreaterThan(0);
+      for (const install of installs) expect(install).toContain('--no-audit');
+    }
+    expect(releaseScript).toContain("'--package-lock-only', '--ignore-scripts', '--no-audit'");
+    expect(release).toContain('npm run audit:ci');
+    expect(releaseScript).toContain("npmRun('audit:ci')");
+  });
 });
 
 describe('dependency-review workflow', () => {

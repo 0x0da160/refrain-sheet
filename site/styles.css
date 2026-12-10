@@ -2030,9 +2030,14 @@ img {
 @media (min-width: 56.25em) {
   .footer-inner {
     grid-template-areas: 'brand links' 'note theme';
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* The brand keeps its width and the links wrap in the rest, so a
+       longer list of links never squeezes the brand to nothing. */
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     row-gap: var(--space-10);
+  }
+  .footer-links {
+    justify-content: flex-end;
   }
 }
 .footer-brand {

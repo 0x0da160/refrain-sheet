@@ -18,6 +18,7 @@ import Encoding from 'encoding-japanese';
 export const GUIDES = [
   'fix-garbled-csv',
   'open-csv-without-conversion',
+  'restore-leading-zeros',
   'find-import-errors',
   'keep-line-endings',
 ];
@@ -80,6 +81,39 @@ export const SAMPLES = {
         '00123,4901234567894,20240401000012345,02134,2024-04-01,4-5',
         '00456,4909876543214,20240402000067890,07030,2024-04-02,1-2',
         '01789,4912345678904,20240403000099999,00501,2024-04-03,10-11',
+      ],
+    },
+  },
+
+  // Codes whose leading zeros were lost when a spreadsheet saved the file:
+  // employee numbers of six digits and postal codes of seven (five in
+  // English). The longest value in each column still has every digit, so
+  // the zero-padding dialog starts at the right count.
+  'restore-leading-zeros': {
+    ja: {
+      file: 'employees-zeros-lost.csv',
+      encoding: 'utf-8',
+      eol: '\r\n',
+      records: [
+        '社員番号,氏名,部署,郵便番号',
+        '123,山田 太郎,営業部,600001',
+        '4567,佐藤 花子,総務部,1000005',
+        '12,髙橋 一郎,開発部,10010',
+        '100234,渡辺 美咲,営業部,5300001',
+        '5,伊藤 健,経理部,9800811',
+      ],
+    },
+    en: {
+      file: 'employees-zeros-lost.csv',
+      encoding: 'utf-8',
+      eol: '\r\n',
+      records: [
+        'employee_id,name,department,zip',
+        '123,Taro Yamada,Sales,2134',
+        '4567,Hanako Sato,Admin,7030',
+        '12,Ichiro Takahashi,Engineering,501',
+        '100234,Misaki Watanabe,Sales,10001',
+        '5,Ken Ito,Accounting,94105',
       ],
     },
   },

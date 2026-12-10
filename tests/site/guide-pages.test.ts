@@ -10,6 +10,7 @@
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { GUIDES, SAMPLES, sampleBytes, sampleText, type Sample } from '../../site/guides/catalog.js';
+import { digitsOnlyLength, zeroPad } from '../../src/core/clean-up';
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
 import { doc, saved } from '../helpers';
 
@@ -121,6 +122,53 @@ describe("the guides' sample files", () => {
       ];
       expect(named).toHaveLength(6);
       for (const code of named) expect(values, `${lang}: ${code.textContent}`).toContain(code.textContent);
+    }
+  });
+
+  it('restore-leading-zeros: each column pads to the digits and cells the page names, and a save changes only those', () => {
+    // Per column the page walks through: the digits the dialog starts at
+    // (the longest number below the heading row) and the cells it changes.
+    const COLUMNS: Record<Lang, { col: number; digits: number; changed: number }[]> = {
+      ja: [
+        { col: 0, digits: 6, changed: 4 },
+        { col: 3, digits: 7, changed: 2 },
+      ],
+      en: [
+        { col: 0, digits: 6, changed: 4 },
+        { col: 3, digits: 5, changed: 3 },
+      ],
+    };
+    for (const lang of LANGS) {
+      const s = sample('restore-leading-zeros', lang);
+      const d = page('restore-leading-zeros', lang);
+      const prose = d.body.textContent!.replace(/\s+/g, ' ');
+      expect(fileOnPage(d)).toBe(sampleText(s).replaceAll('\r\n', '\n').trimEnd());
+
+      const bytes = sampleBytes(s);
+      const document = doc(bytes);
+      const rows = Array.from({ length: document.rowCount - 1 }, (_, i) => i + 1);
+      const expected = s.records.map((record) => record.split(','));
+      for (const [i, { col, digits, changed }] of COLUMNS[lang].entries()) {
+        expect(Math.max(...rows.map((r) => digitsOnlyLength(document.getValue(r, col))))).toBe(digits);
+        const padded = rows.filter(
+          (r) => zeroPad(document.getValue(r, col), digits) !== document.getValue(r, col),
+        );
+        expect(padded, `${lang}: column ${col}`).toHaveLength(changed);
+        for (const r of padded) {
+          const after = zeroPad(document.getValue(r, col), digits);
+          // The zip column's cells are all named; the first column's first one is.
+          if (i > 0 || r === padded[0]) expect(prose, `${lang}: ${after}`).toContain(after);
+          document.setValue(r, col, after);
+          expected[r][col] = after;
+        }
+      }
+      // The apply button the page names carries the first column's count.
+      const apply = d.querySelector('[data-app-i18n="cleanUp.apply"]')!.getAttribute('data-app-i18n-args');
+      expect(JSON.parse(apply!)).toEqual({ n: `=${COLUMNS[lang][0].changed}` });
+      // Saving rewrites only the padded cells.
+      expect(new TextDecoder().decode(saved(document, KEEP_SAVE_OPTIONS))).toBe(
+        expected.map((fields) => fields.join(',') + '\r\n').join(''),
+      );
     }
   });
 

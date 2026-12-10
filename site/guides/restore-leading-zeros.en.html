@@ -1,0 +1,149 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Put back the leading zeros a CSV lost | Refrain Sheet</title>
+    <meta
+      content="Employee number 000123 became 123, ZIP code 02134 became 2134. Refrain Sheet pads a column of codes with zeros back to their fixed number of digits, shows which cells will change first, and saves only those cells."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Put back the leading zeros a CSV lost</h1>
+          <p class="lede">
+            Employee number 000123 is now 123, ZIP code 02134 is now 2134. After a CSV has been opened and
+            saved again, values made only of digits can come back without their leading zeros. When a column
+            has a fixed number of digits, Refrain Sheet's zero padding puts the zeros back for the whole
+            column at once.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>Why the zeros disappear</h2>
+          <p>
+            Many spreadsheets read a value made only of digits as a number when they open a CSV. A number's
+            leading zeros mean nothing, so they drop out of the display, and saving the file drops them from
+            the file too.
+          </p>
+          <p>
+            The sample file is a CSV whose six-digit employee numbers and five-digit ZIP codes have lost their
+            leading zeros:
+          </p>
+          <pre class="howto-file"><code>employee_id,name,department,zip
+123,Taro Yamada,Sales,2134
+4567,Hanako Sato,Admin,7030
+12,Ichiro Takahashi,Engineering,501
+100234,Misaki Watanabe,Sales,10001
+5,Ken Ito,Accounting,94105</code></pre>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Open the CSV and start editing</h3>
+              <p>
+                In the web app, choose <b data-app-i18n="welcome.open">Open File…</b> or drop the file on the
+                window. A file you open starts protected, so press
+                <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table.
+              </p>
+            </li>
+            <li>
+              <h3>Select one cell of the column</h3>
+              <p>
+                Select one cell in the employee number column (column A). With a single cell selected, the
+                whole column is used. If you select a range, only that range is.
+              </p>
+            </li>
+            <li>
+              <h3>Check the number of digits</h3>
+              <p>
+                Choose <b data-app-i18n="menu.data">Data</b> &gt;
+                <b data-app-i18n="menu.data.cleanUp">Clean Up Values</b> &gt;
+                <b data-app-i18n="menu.data.zeroPad">Pad Numbers with Zeros…</b>.
+                <b data-app-i18n="cleanUp.zeroPad.digits">Number of digits</b> starts at the number of digits
+                of the longest number in the cells: 6 for the sample's employee numbers. If your codes have a
+                different fixed length, type it in. With
+                <b data-app-i18n="cleanUp.keepFirstRow">Leave row 1 (the headings) as it is</b>
+                ticked, the heading row stays as it is.
+              </p>
+            </li>
+            <li>
+              <h3>Check the cells that will change, then change them</h3>
+              <p>
+                The dialog shows how many cells will change, with their values before and after. In the
+                sample, 4 of the 5 cells change, and 123 becomes 000123. If that is right, press
+                <b data-app-i18n="cleanUp.apply" data-app-i18n-args='{"n":"=4"}'>Change Cells (4)</b>. If you
+                change your mind afterwards, <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd>+<kbd>Z</kbd> on a Mac)
+                undoes every cell it changed at once.
+              </p>
+            </li>
+            <li>
+              <h3>Do the same for the other columns</h3>
+              <p>
+                Select one cell in the ZIP code column (column D) and repeat. The number of digits starts at
+                5, and the 3 cells 2134, 7030 and 501 become 02134, 07030 and 00501.
+              </p>
+            </li>
+            <li>
+              <h3>Save</h3>
+              <p>
+                Choose <b data-app-i18n="menu.file">File</b> &gt; <b data-app-i18n="menu.file.save">Save</b>.
+                Only the bytes of the cells that got zeros are rewritten; the encoding, the line endings and
+                every other cell stay as they were when you opened the file.
+              </p>
+            </li>
+          </ol>
+
+          <h2>Before you use it</h2>
+          <ul>
+            <li>
+              Do not use it on a column where the number of digits varies, such as phone numbers: the zeros it
+              adds would be wrong. Check phone numbers that lost a zero against the original data.
+            </li>
+            <li>
+              The starting number of digits comes from the longest number in the cells. If every value in the
+              column has lost a zero, it is too short: type the fixed number of digits.
+            </li>
+            <li>
+              Only values made of the digits 0 to 9 are padded. A value with full-width digits, a hyphen, or
+              spaces around it stays as it is. Tidy those first with
+              <b data-app-i18n="menu.data.convertWidth">Full-width and Half-width…</b> or
+              <b data-app-i18n="menu.data.trimSpaces">Trim Spaces…</b>, both under
+              <b data-app-i18n="menu.data.cleanUp">Clean Up Values</b>.
+            </li>
+            <li>
+              Zero padding works on CSV files. An RSF spreadsheet's sheet shows a value made only of digits as
+              a number, so the zeros would not show there.
+            </li>
+          </ul>
+
+          <h2>Keep the zeros next time</h2>
+          <p>
+            Open and save the CSV in a program that does not convert its values to numbers or dates, and the
+            leading zeros stay. Refrain Sheet keeps every value as written: see
+            <a href="guides/open-csv-without-conversion.html"
+              >Open a CSV without numbers and dates being converted</a
+            >.
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

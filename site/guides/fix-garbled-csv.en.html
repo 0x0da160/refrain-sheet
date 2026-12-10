@@ -1,0 +1,146 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Fix a garbled Japanese CSV and keep it in Shift_JIS | Refrain Sheet</title>
+    <meta
+      content="Japanese text in a CSV turns into mojibake when the file's encoding (Shift_JIS or UTF-8) and the app reading it disagree. Refrain Sheet detects the encoding, lets you fix cells, and saves in Shift_JIS, changing only the cells you edit."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Fix a garbled Japanese CSV and keep it in Shift_JIS</h1>
+          <p class="lede">
+            You open a CSV exported from a Japanese system, and the names and addresses are a jumble of
+            symbols. The file is usually fine: it is being read with the wrong encoding. Refrain Sheet detects
+            the encoding when it opens a CSV, rewrites only the cells you change, and saves the file in the
+            encoding it came in.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>Why the text comes out garbled</h2>
+          <p>
+            A CSV file is plain text, and it rarely records which encoding it was written in. Many Japanese
+            business systems write Shift_JIS (on Windows, its extended form CP932), while most newer apps and
+            web services read UTF-8. When the writer and the reader disagree, the same bytes show up as
+            different characters. That is mojibake.
+          </p>
+          <p>
+            The second line of the sample file, for example, reads correctly as Shift_JIS, and like this when
+            it is read as UTF-8:
+          </p>
+          <pre class="howto-file"><code>0012,山田 太郎,ヤマダ タロウ,Tokyo,
+0012,�R�c ���Y,���}�_ �^���E,Tokyo,</code></pre>
+          <p>
+            The other way round, a UTF-8 file read as Shift_JIS turns into runs of unrelated kanji such as
+            螻ｱ逕ｰ. Either way, saving the file while it looks garbled can write the wrong characters into it
+            for good. If you see mojibake, close the file without saving first.
+          </p>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Open the CSV</h3>
+              <p>
+                In the web app, choose <b data-app-i18n="welcome.open">Open File…</b> or drop the file on the
+                window. The encoding is detected as the file opens, and the status bar shows it, for example
+                <b
+                  data-app-i18n="status.format"
+                  data-app-i18n-args='{"encoding":"app:encoding.shift_jis","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+                  >Shift_JIS / CP932 · Comma · CRLF</b
+                >.
+              </p>
+            </li>
+            <li>
+              <h3>Still garbled? Reopen it with the right encoding</h3>
+              <p>
+                If the guess was wrong, choose <b data-app-i18n="menu.file">File</b> &gt;
+                <b data-app-i18n="menu.file.document">This File</b> &gt;
+                <b data-app-i18n="menu.file.reopen">Reopen with Encoding…</b>, pick
+                <b data-app-i18n="encoding.shift_jis">Shift_JIS / CP932</b> under
+                <b data-app-i18n="dialog.reopen.encoding">Encoding</b>, and press
+                <b data-app-i18n="dialog.reopen.apply">Reopen</b>. The file itself does not change: the same
+                bytes are read again with the encoding you chose.
+              </p>
+            </li>
+            <li>
+              <h3>Start editing and fix the cells</h3>
+              <p>
+                A file you open starts protected, so nothing changes by accident. Press
+                <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table, then
+                select a cell and type. Each cell you change is highlighted.
+              </p>
+            </li>
+            <li>
+              <h3>Save</h3>
+              <p>
+                Choose <b data-app-i18n="menu.file">File</b> &gt;
+                <b data-app-i18n="menu.file.save">Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>, or <kbd>⌘</kbd>+<kbd
+                  >S</kbd
+                >
+                on a Mac). The encoding, line endings and quoting stay as they were, and only the bytes of the
+                cells you changed are rewritten. Chrome and Edge on a computer save over the original file;
+                other browsers download the fixed file.
+              </p>
+            </li>
+          </ol>
+
+          <h2>When the import needs UTF-8</h2>
+          <p>
+            Choose <b data-app-i18n="menu.file">File</b> &gt;
+            <b data-app-i18n="menu.file.export">Export</b> &gt;
+            <b data-app-i18n="menu.file.saveOptions">Save with Options…</b>, pick an
+            <b data-app-i18n="dialog.saveOptions.encoding">Encoding</b> and save. This turns a Shift_JIS file
+            into UTF-8, or the other way round. Because the whole file is rewritten in the new encoding, cells
+            you did not edit no longer keep their original bytes; the quoting, delimiters and rows are kept.
+          </p>
+          <p>
+            If a character has no Shift_JIS form, such as an emoji, the app stops before saving with
+            <b data-app-i18n="dialog.unrepresentable.title"
+              >Some Characters Cannot Be Saved in This Encoding</b
+            >
+            and names the cells. Change those characters, or choose another encoding.
+          </p>
+
+          <h2>If it still does not work</h2>
+          <ul>
+            <li>
+              When the status bar says
+              <b data-app-i18n="status.undecodable">Contains unreadable characters</b>, some bytes cannot be
+              read in the chosen encoding. Try reopening with another one. Bytes that cannot be read are saved
+              exactly as they were, as long as you do not edit their cell.
+            </li>
+            <li>
+              A file that another app saved while it was garbled has the wrong characters written into it.
+              Reopening cannot bring the original text back; use the original file, or export it again from
+              the system it came from.
+            </li>
+            <li>
+              The encodings it reads are UTF-8 (with or without a BOM), Shift_JIS / CP932 and EUC-JP. UTF-16
+              and ISO-2022-JP are not supported.
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

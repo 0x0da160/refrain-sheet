@@ -1,0 +1,99 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>改行コード（CRLF・LF）を変えずにCSVを編集する｜Refrain Sheet</title>
+    <meta
+      content="取り込み先がCRLFの改行を求めるのに、保存し直したら改行コードが変わっていた。Refrain Sheetは行の終わりの改行もセルの中の改行も、直したセル以外は元のバイトのまま保存します。変えたいときは、保存するときに選べます。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>改行コード（CRLF・LF）を変えずにCSVを編集する</h1>
+          <p class="lede">
+            CSVの行の終わりには、Windowsで多いCRLFか、MacやLinuxで多いLFの改行コードが入っています。取り込み先によっては片方しか受け付けないのに、ソフトによっては保存し直すだけで改行コードがそろえ直されてしまいます。Refrain
+            Sheetは、直したセル以外の改行を、開いたときのバイトのまま保存します。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>サンプルファイルの中身</h2>
+          <p>
+            問い合わせの一覧です。行の終わりはCRLFで、2行目と4行目の「内容」のセルの中には、LFの改行があります。複数行の文章を入れたCSVでは、こうした組み合わせがよくあります。
+          </p>
+          <pre class="howto-file"><code>受付番号,受付日,件名,内容<span class="howto-eol">CRLF</span>
+2001,2024-04-01,配送について,"届いた箱が濡れていました。<span class="howto-eol">LF</span>
+交換をお願いします。"<span class="howto-eol">CRLF</span>
+2002,2024-04-02,請求書の再発行,4月分の請求書をもう一度送ってください。<span class="howto-eol">CRLF</span>
+2003,2024-04-03,住所の変更,"新しい住所:<span class="howto-eol">LF</span>
+東京都千代田区千代田1-1"<span class="howto-eol">CRLF</span></code></pre>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>CSVを開いて、改行コードを確かめる</h3>
+              <p>
+                Webアプリで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選ぶか、ファイルをウィンドウにドロップします。ステータスバーに「<span
+                  data-app-i18n="status.format"
+                  data-app-i18n-args='{"encoding":"app:encoding.utf-8","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+                  >UTF-8・カンマ・CRLF</span
+                >」のように、行の終わりの改行コードが出ます。行によって違うファイルでは「<span
+                  data-app-i18n="status.lineEndings.mixed"
+                  >混在</span
+                >」と出ます。
+              </p>
+            </li>
+            <li>
+              <h3>編集を始めて、セルを直す</h3>
+              <p>
+                表の上の帯にある「<span data-app-i18n="protection.startEditing">編集を始める</span
+                >」を押してから、セルを選んで入力します。セルの中で改行するには、入力中に
+                <kbd>Alt</kbd>+<kbd>Enter</kbd>（Macでは <kbd>Option</kbd>+<kbd>Enter</kbd>）を押します。
+              </p>
+            </li>
+            <li>
+              <h3>保存する</h3>
+              <p>
+                「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span data-app-i18n="menu.file.save"
+                  >保存</span
+                >」で保存します。行の終わりのCRLFも、セルの中のLFも、直したセル以外は開いたときのバイトのままです。直したセルに新しく入れた改行はLFで書き込まれ、そのセルは必要な引用符で囲まれます。
+              </p>
+            </li>
+          </ol>
+
+          <h2>改行コードをそろえたいときは</h2>
+          <p>
+            取り込み先が決まった改行コードを求めるときは、「<span data-app-i18n="menu.file">ファイル</span
+            >」&gt;「<span data-app-i18n="menu.file.export">書き出し</span>」&gt;「<span
+              data-app-i18n="menu.file.saveOptions"
+              >オプションを指定して保存…</span
+            >」を選び、「<span data-app-i18n="dialog.saveOptions.lineEnding">改行コード</span
+            >」でCRLFかLFを選んで保存します。書き換えるのは行の終わりの改行だけです。セルの中の改行は変わらず、最後の行に改行がないファイルに改行を足すこともありません。「<span
+              data-app-i18n="dialog.saveOptions.keep"
+              >元のまま</span
+            >」を選べば、今の改行コードのまま保存します。
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

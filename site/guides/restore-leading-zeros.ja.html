@@ -1,0 +1,142 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>CSVで消えた先頭の0を、ゼロ埋めで元の桁数に戻す｜Refrain Sheet</title>
+    <meta
+      content="社員番号の「000123」が「123」に、郵便番号の「0600001」が「600001」に。CSVで消えた先頭の0を、Refrain Sheetのゼロ埋めで列ごとに元の桁数へ戻します。変わるセルを確かめてから変更でき、保存で書き換わるのはそのセルだけです。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>CSVで消えた先頭の0を、ゼロ埋めで元の桁数に戻す</h1>
+          <p class="lede">
+            社員番号の「000123」が「123」に、郵便番号の「0600001」が「600001」に。CSVを開いて保存し直すと、数字だけの値の先頭の0が消えていることがあります。桁数が決まっている列なら、Refrain
+            Sheetのゼロ埋めで、列ごとにまとめて元の桁数に戻せます。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>先頭の0が消えるわけ</h2>
+          <p>
+            表計算ソフトの多くは、CSVを開くときに数字だけの値を数値として読み取ります。数値の先頭の0には意味がないので表示から消え、そのまま保存すると、ファイルからも消えます。
+          </p>
+          <p>サンプルファイルは、6桁の社員番号と7桁の郵便番号から、先頭の0が消えたあとのCSVです。</p>
+          <pre class="howto-file"><code>社員番号,氏名,部署,郵便番号
+123,山田 太郎,営業部,600001
+4567,佐藤 花子,総務部,1000005
+12,髙橋 一郎,開発部,10010
+100234,渡辺 美咲,営業部,5300001
+5,伊藤 健,経理部,9800811</code></pre>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>CSVを開いて、編集を始める</h3>
+              <p>
+                Webアプリで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選ぶか、ファイルをウィンドウにドロップします。開いたファイルは保護されているので、表の上の帯にある「<span
+                  data-app-i18n="protection.startEditing"
+                  >編集を始める</span
+                >」を押します。
+              </p>
+            </li>
+            <li>
+              <h3>戻したい列のセルを1つ選ぶ</h3>
+              <p>
+                社員番号の列（A列）のセルを1つ選びます。セルを1つだけ選ぶと、その列全体が対象になります。範囲を選んだときは、その範囲だけが対象です。
+              </p>
+            </li>
+            <li>
+              <h3>ゼロ埋めの画面で桁数を確かめる</h3>
+              <p>
+                「<span data-app-i18n="menu.data">データ</span>」&gt;「<span data-app-i18n="menu.data.cleanUp"
+                  >値を整える</span
+                >」&gt;「<span data-app-i18n="menu.data.zeroPad">ゼロ埋めで桁数をそろえる…</span
+                >」を選びます。「<span data-app-i18n="cleanUp.zeroPad.digits">桁数</span
+                >」は初め、対象の中でいちばん長い数字の桁数になっています。サンプルの社員番号では6です。決まった桁数と違うときは、入力し直してください。「<span
+                  data-app-i18n="cleanUp.keepFirstRow"
+                  >1 行目（見出し）は変えない</span
+                >」に印が付いていれば、見出しの行はそのままです。
+              </p>
+            </li>
+            <li>
+              <h3>変わるセルを確かめて、変更する</h3>
+              <p>
+                画面には、変わるセルの数と、変更前と変更後の値が出ます。サンプルでは5セルのうち4セルが変わり、「123」は「000123」になります。よければ「<span
+                  data-app-i18n="cleanUp.apply"
+                  data-app-i18n-args='{"n":"=4"}'
+                  >4 セルを変更</span
+                >」を押します。間違えたときは、<kbd>Ctrl</kbd>+<kbd>Z</kbd>（Macでは
+                <kbd>⌘</kbd>+<kbd>Z</kbd>）で、変えたセルをまとめて元に戻せます。
+              </p>
+            </li>
+            <li>
+              <h3>ほかの列も同じように戻す</h3>
+              <p>
+                郵便番号の列（D列）のセルを1つ選んで、同じ手順を繰り返します。桁数は初めから7になり、「600001」と「10010」の2セルが「0600001」と「0010010」に変わります。
+              </p>
+            </li>
+            <li>
+              <h3>保存する</h3>
+              <p>
+                「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span data-app-i18n="menu.file.save"
+                  >保存</span
+                >」で保存します。書き換わるのは0を足したセルのバイトだけで、文字コード、改行コード、ほかのセルは開いたときのままです。
+              </p>
+            </li>
+          </ol>
+
+          <h2>使う前に確かめること</h2>
+          <ul>
+            <li>
+              電話番号のように、値によって桁数が違う列には使わないでください。足した0が誤りになります。0が消えた電話番号は、元のデータと照らし合わせて直してください。
+            </li>
+            <li>
+              桁数の初めの値は、対象の中でいちばん長い数字から決まります。列のどの値からも0が消えているときは足りないので、決まった桁数を入力してください。
+            </li>
+            <li>
+              対象は、半角の数字0〜9だけでできた値です。全角の数字や、ハイフン、前後の空白を含む値はそのままです。先に「<span
+                data-app-i18n="menu.data.convertWidth"
+                >全角と半角をそろえる…</span
+              >」や「<span data-app-i18n="menu.data.trimSpaces">前後の空白を除く…</span
+              >」で整えてから使ってください。どちらも「<span data-app-i18n="menu.data.cleanUp"
+                >値を整える</span
+              >」の中にあります。
+            </li>
+            <li>
+              ゼロ埋めはCSVファイルで使えます。RSFスプレッドシートのシートでは、数字だけの値を数値として表示するため、足した0が見えません。
+            </li>
+          </ul>
+
+          <h2>次から0を消さないために</h2>
+          <p>
+            CSVを、値を数値や日付に変換しないソフトで開いて保存すれば、先頭の0は消えません。Refrain
+            Sheetは開いた値を書かれたとおりに扱います。くわしくは「<a
+              href="guides/open-csv-without-conversion.html"
+              >CSVを、数字や日付に変換させずにそのまま開く</a
+            >」をご覧ください。
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

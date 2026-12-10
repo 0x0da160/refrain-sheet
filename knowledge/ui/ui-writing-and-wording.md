@@ -230,6 +230,11 @@ CSV インジェクションなどの注意書きは、該当する条件、想�
   一致させる（`tests/app/i18n.test.ts` が検査する）。
 - 紹介ページ：`site/i18n.js`。`npm run build:landing` が生成する
   `landing/index.html` と `landing/en/index.html` は直接編集しない。
+- 使い方ガイド：本文は言語ごとのテンプレート（`site/guides/` の
+  `<slug>.ja.html` と `<slug>.en.html`）、サンプルファイルは
+  `site/guides/catalog.js`。本文に出るアプリのメニュー名やボタン名は直接
+  書かず、`data-app-i18n` でアプリの文言から取る。手順とサンプルが実際の
+  動作に合っていることは `tests/site/guide-pages.test.ts` が検査する。
 
 ## 7. 現行文言との差分（2026年9月26日の見直しで是正済み）
 

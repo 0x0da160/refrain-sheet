@@ -1,0 +1,127 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>CSVを、数字や日付に変換させずにそのまま開く｜Refrain Sheet</title>
+    <meta
+      content="CSVを開くと、先頭の0が消える、長い番号が「4.90123E+12」になる、番地の「4-5」が日付になる。Refrain SheetはCSVの値を数値や日付に変換せず、書かれた文字のまま表示し、そのまま保存します。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>CSVを、数字や日付に変換させずにそのまま開く</h1>
+          <p class="lede">
+            商品コードの「00123」が「123」に、JANコードが「4.90123E+12」に、番地の「4-5」が「4月5日」に。CSVを表計算ソフトで開くと、こうした読み替えが起きることがあります。Refrain
+            SheetはCSVの値を数値や日付に変換しないので、開いても保存しても、書かれたとおりの文字のままです。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>変わりやすい値</h2>
+          <p>
+            表計算ソフトの多くは、CSVを開くときに値の形を見て、数値や日付として読み取ります。サンプルファイルには、次のような値が入っています。
+          </p>
+          <div class="howto-table-scroll">
+            <table class="rb-table">
+              <thead>
+                <tr>
+                  <th scope="col">値の種類</th>
+                  <th scope="col">ファイルに書かれた値</th>
+                  <th scope="col">開き方によっては</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">先頭が0の商品コード</th>
+                  <td><code>00123</code></td>
+                  <td><code>123</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">13桁のJANコード</th>
+                  <td><code>4901234567894</code></td>
+                  <td><code>4.90123E+12</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">17桁の注文番号</th>
+                  <td><code>20240401000012345</code></td>
+                  <td><code>2.02404E+16</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">0で始まる郵便番号</th>
+                  <td><code>0600001</code></td>
+                  <td><code>600001</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">日付</th>
+                  <td><code>2024-04-01</code></td>
+                  <td><code>2024/4/1</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">番地</th>
+                  <td><code>4-5</code></td>
+                  <td><code>4月5日</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            読み替えは見た目だけの話ではありません。そのまま保存すると、変わった値がファイルに書き込まれます。15桁を超える番号は、末尾の桁が0に置き換わって保存されることもあります。取り込み先のシステムでは、別の商品や別の注文として扱われかねません。
+          </p>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>CSVを開く</h3>
+              <p>
+                Webアプリで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選ぶか、ファイルをウィンドウにドロップします。どの値も、ファイルに書かれた文字のまま表示されます。数字だけのセルは右に寄せて表示しますが、値そのものは変えません。
+              </p>
+            </li>
+            <li>
+              <h3>値を確かめる</h3>
+              <p>
+                セルを選ぶと、表の上の入力欄に、そのセルの値がファイルに書かれたとおりに出ます。範囲を選ぶと、ステータスバーに数値の合計が出ます。合計を出すときも、セルの値は変えません。
+              </p>
+            </li>
+            <li>
+              <h3>直して保存する</h3>
+              <p>
+                表の上の帯にある「<span data-app-i18n="protection.startEditing">編集を始める</span
+                >」を押してから、直したいセルに入力し、「<span data-app-i18n="menu.file">ファイル</span
+                >」&gt;「<span data-app-i18n="menu.file.save">保存</span
+                >」で保存します。書き換わるのは直したセルのバイトだけで、ほかのセルは開いたときのままです。何も直さずに保存すれば、元のファイルとバイト単位で同じになります。
+              </p>
+            </li>
+          </ol>
+
+          <h2>数式で計算したいときは</h2>
+          <p>
+            CSVのままでは数式を使えません。「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span
+              data-app-i18n="menu.file.document"
+              >このファイル</span
+            >」&gt;「<span data-app-i18n="menu.sheet.convert">RSFスプレッドシートに変換…</span
+            >」を選ぶと、同じ内容を新しいタブにスプレッドシートとして開きます。元のCSVのタブとファイルは、そのまま残ります。
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

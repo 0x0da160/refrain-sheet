@@ -9,6 +9,7 @@
 //   landing/index.html      Japanese
 //   landing/en/index.html   English
 //   landing/404.html, landing/en/404.html   Not found (see PAGE_FILES)
+//   landing/guides/…, landing/en/guides/…   How-to guides (see GUIDES)
 //
 // Also writes landing/robots.txt, sitemap.xml, llms.txt and llms-full.txt,
 // and landing/_headers (noindex on *.pages.dev hosts and on the llms files),
@@ -29,10 +30,11 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { I18N } from '../../site/i18n.js';
+import { GUIDES, SAMPLES, sampleBytes } from '../../site/guides/catalog.js';
 import { pageToMarkdown } from './landing-markdown.mjs';
 import { minifyCss } from './minify-css.mjs';
 
@@ -124,7 +126,46 @@ const PAGE_FILES = {
     url: { ja: 'it-review', en: 'en/it-review' },
   },
   notFound: { template: '404.html', ja: '404.html', en: 'en/404.html', notFound: true },
+  // The how-to guides: a list page, then one page per guide (GUIDES).
+  guides: {
+    template: 'guides/index.html',
+    ja: 'guides/index.html',
+    en: 'en/guides/index.html',
+    url: { ja: 'guides/', en: 'en/guides/' },
+    guideList: true,
+  },
 };
+
+// The how-to guides (GUIDES, in site/guides/catalog.js). Each answers one
+// problem a person searches for, and its prose has inline markup (the app's
+// menu names, file contents), so each language has its own template,
+// site/guides/<slug>.<lang>.html, which carries its own <title> and
+// description; only the shared header, footer and the generated parts (the
+// trail, the sample box, the other guides) take their copy from
+// site/i18n.js. Each guide offers its sample file from the same catalog,
+// written next to the guides of its language under guides/samples/.
+for (const slug of GUIDES) {
+  PAGE_FILES[`guide-${slug}`] = {
+    template: { ja: `guides/${slug}.ja.html`, en: `guides/${slug}.en.html` },
+    ja: `guides/${slug}.html`,
+    en: `en/guides/${slug}.html`,
+    url: { ja: `guides/${slug}`, en: `en/guides/${slug}` },
+    guide: slug,
+  };
+}
+
+/** The language's root folder in the built site: '' for Japanese, 'en/' for English. */
+const langRoot = (lang) => (lang === 'en' ? 'en/' : '');
+
+/** The h1 and description a guide's own template gives, for the list page and the other guides. */
+function guideSummary(slug, lang) {
+  const doc = new JSDOM(readFileSync(join(srcDir, PAGE_FILES[`guide-${slug}`].template[lang]), 'utf8')).window
+    .document;
+  return {
+    title: doc.querySelector('h1').textContent.trim(),
+    desc: doc.querySelector('meta[name="description"]').getAttribute('content').trim(),
+  };
+}
 
 const FEATURES = {
   ja: [
@@ -221,16 +262,123 @@ function setText(doc, el, text) {
   });
 }
 
+/** Create an element with attributes and children (strings become text). */
+function h(doc, tagName, attrs = {}, children = []) {
+  const el = doc.createElement(tagName);
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+  for (const child of children) el.append(typeof child === 'string' ? doc.createTextNode(child) : child);
+  return el;
+}
+
+/**
+ * The guides' generated parts, filled in before the copy passes so their
+ * `data-i18n` and `data-app-i18n` labels are filled like the template's own.
+ * Links here are written from the language's root, like the template's.
+ *   [data-guide-trail]  Home › How-to guides › this guide
+ *   [data-guide-try]    the sample file to download, its format as the app's
+ *                       status bar names it, and the web app
+ *   [data-guide-more]   the other guides
+ *   [data-guide-list]   every guide (the list page)
+ */
+function fillGuideParts(doc, page, lang) {
+  const item = (slug) => {
+    const { title, desc } = guideSummary(slug, lang);
+    return h(doc, 'li', {}, [h(doc, 'a', { href: `guides/${slug}.html` }, [title]), h(doc, 'p', {}, [desc])]);
+  };
+  for (const el of doc.querySelectorAll('[data-guide-trail]')) {
+    el.setAttribute('data-i18n', 'guides.trail.label');
+    el.setAttribute('data-i18n-attr', 'aria-label');
+    const crumbs = [h(doc, 'li', {}, [h(doc, 'a', { href: './', 'data-i18n': 'guides.trail.home' })])];
+    if (page.guide) {
+      crumbs.push(h(doc, 'li', {}, [h(doc, 'a', { href: 'guides/', 'data-i18n': 'guides.name' })]));
+      crumbs.push(h(doc, 'li', { 'aria-current': 'page' }, [guideSummary(page.guide, lang).title]));
+    } else {
+      crumbs.push(h(doc, 'li', { 'aria-current': 'page', 'data-i18n': 'guides.name' }));
+    }
+    el.replaceChildren(h(doc, 'ol', {}, crumbs));
+  }
+  for (const el of doc.querySelectorAll('[data-guide-try]')) {
+    const sample = SAMPLES[page.guide]?.[lang];
+    if (!sample) throw new Error(`no sample file for guide ${page.guide} (${lang})`);
+    const eolKey = { '\r\n': 'demo.crlf' }[sample.eol];
+    if (!eolKey) throw new Error(`no copy for the line endings of ${sample.file}`);
+    const format = h(doc, 'span', {
+      'data-app-i18n': 'status.format',
+      'data-app-i18n-args': JSON.stringify({
+        encoding: `app:encoding.${sample.encoding}`,
+        delimiter: 'app:status.delimiter.comma',
+        lineEndings: eolKey,
+      }),
+    });
+    el.replaceChildren(
+      h(doc, 'h2', { 'data-i18n': 'guides.try.h' }),
+      h(doc, 'p', { 'data-i18n': 'guides.try.p' }),
+      h(doc, 'p', { class: 'howto-try-file' }, [h(doc, 'code', {}, [sample.file]), ' ', format]),
+      h(doc, 'div', { class: 'rb-actions' }, [
+        h(doc, 'a', {
+          class: 'rb-btn rb-btn--primary',
+          href: `guides/samples/${sample.file}`,
+          download: sample.file,
+          'data-i18n': 'guides.try.download',
+        }),
+        h(doc, 'a', {
+          class: 'rb-btn',
+          href: APP,
+          rel: 'noopener',
+          target: '_blank',
+          'data-i18n': 'guides.try.app',
+        }),
+      ]),
+    );
+  }
+  for (const el of doc.querySelectorAll('[data-guide-more]')) {
+    el.replaceChildren(
+      h(doc, 'h2', { 'data-i18n': 'guides.more.h' }),
+      h(doc, 'ul', { class: 'howto-list' }, GUIDES.filter((slug) => slug !== page.guide).map(item)),
+    );
+  }
+  for (const el of doc.querySelectorAll('[data-guide-list]')) {
+    el.replaceChildren(...GUIDES.map(item));
+  }
+  for (const el of doc.querySelectorAll(
+    '[data-guide-trail], [data-guide-try], [data-guide-more], [data-guide-list]',
+  )) {
+    for (const name of ['data-guide-trail', 'data-guide-try', 'data-guide-more', 'data-guide-list']) {
+      el.removeAttribute(name);
+    }
+  }
+}
+
 function build(pageId, lang) {
   const page = PAGE_FILES[pageId];
   const outRelPath = page[lang];
   const d = I18N[lang];
   const metaKey = pageId === 'index' ? '' : `${pageId}.`;
   const depth = (outRelPath.match(/\//g) ?? []).length;
-  const template = resolveIncludes(readFileSync(join(srcDir, page.template), 'utf8'));
+  // How many folders below the language's root the page sits: the guides
+  // are one down (guides/, en/guides/).
+  const subDepth = depth - (lang === 'en' ? 1 : 0);
+  // A guide has a template per language; the other pages share one.
+  const templateFile = typeof page.template === 'string' ? page.template : page.template[lang];
+  const template = resolveIncludes(readFileSync(join(srcDir, templateFile), 'utf8'));
   const dom = new JSDOM(template);
   const doc = dom.window.document;
   doc.documentElement.setAttribute('lang', lang);
+
+  if (page.guide || page.guideList) fillGuideParts(doc, page, lang);
+
+  // ---------- links from a page below the language's root ----------
+  // The partials' and the templates' links are written from the language's
+  // root (`./#faq`, `privacy.html`, `guides/`), where index, privacy and
+  // terms sit. A page in a folder below it (the guides) reaches them one
+  // folder up per level. The language switcher's links are set below.
+  if (subDepth > 0) {
+    for (const a of doc.querySelectorAll('a[href]:not(.lang a)')) {
+      const href = a.getAttribute('href');
+      if (/^(https?:|#|\/|\.\.|mailto:|data:)/.test(href)) continue;
+      a.setAttribute('href', '../'.repeat(subDepth) + href.replace(/^\.\//, ''));
+    }
+  }
 
   // ---------- copy ----------
   for (const el of doc.querySelectorAll('[data-i18n]')) {
@@ -264,8 +412,10 @@ function build(pageId, lang) {
   // `data-app-i18n-args` maps each {placeholder} to a key of this page's
   // own dictionary (the demo's sample file name, which differs per language),
   // or, written `app:<key>`, to another app string (the status bar's
-  // encoding and delimiter names). `data-app-i18n-button` names a toolbar
-  // button as the app does: the menu label without its trailing "…".
+  // encoding and delimiter names), or, written `=<text>`, to that text (a
+  // guide's count of problems in its sample file). `data-app-i18n-button`
+  // names a toolbar button as the app does: the menu label without its
+  // trailing "…".
   for (const el of doc.querySelectorAll('[data-app-i18n]')) {
     const key = el.getAttribute('data-app-i18n');
     const text = APP_I18N[lang][key];
@@ -274,6 +424,8 @@ function build(pageId, lang) {
     const value = text.replace(/\{(\w+)\}/g, (m, name) => {
       if (!(name in args)) throw new Error(`missing argument {${name}} for app string: ${key}`);
       const arg = args[name];
+      // `=<text>` is the value itself: a count a guide's sample file has.
+      if (arg.startsWith('=')) return arg.slice(1);
       if (arg.startsWith('app:')) {
         const appText = APP_I18N[lang][arg.slice(4)];
         if (appText === undefined) throw new Error(`missing app string: ${arg.slice(4)}`);
@@ -293,11 +445,19 @@ function build(pageId, lang) {
   // root / en/); other pages are flat files, so the switcher links directly
   // to the sibling file rather than to that page's own homepage. A missing
   // page has no sibling to go to: its switcher goes to each homepage.
+  // The guides link to the same guide (or the list) in each language.
   const otherLang = lang === 'ja' ? 'en' : 'ja';
+  const counterpart = (code) => {
+    const to = page.guideList ? dirname(page[code]) : page[code];
+    const href = posix.relative(dirname(outRelPath), to);
+    return page.guideList ? (href ? href + '/' : './') : href;
+  };
   const hrefs =
     pageId === 'index' || page.notFound
       ? { ja: { ja: './', en: 'en/' }, en: { ja: '../', en: './' } }[lang]
-      : { [lang]: './', [otherLang]: lang === 'ja' ? page.en : '../' + page.ja };
+      : page.guide || page.guideList
+        ? { ja: counterpart('ja'), en: counterpart('en') }
+        : { [lang]: './', [otherLang]: lang === 'ja' ? page.en : '../' + page.ja };
   for (const a of doc.querySelectorAll('.lang a')) {
     const code = a.getAttribute('data-lang');
     a.setAttribute('href', hrefs[code]);
@@ -392,8 +552,12 @@ function build(pageId, lang) {
   const head = doc.head;
   for (const el of head.querySelectorAll('[data-seo="1"]')) el.remove();
 
-  const metaTitle = d[`${metaKey}meta.title`];
-  const metaDesc = d[`${metaKey}meta.desc`];
+  // A guide's template carries its own title and description.
+  const ownCopy = typeof page.template !== 'string';
+  const metaTitle = ownCopy ? doc.querySelector('title').textContent.trim() : d[`${metaKey}meta.title`];
+  const metaDesc = ownCopy
+    ? head.querySelector('meta[name="description"]').getAttribute('content').trim()
+    : d[`${metaKey}meta.desc`];
   if (metaTitle === undefined) throw new Error(`missing key: ${metaKey}meta.title`);
   if (metaDesc === undefined) throw new Error(`missing key: ${metaKey}meta.desc`);
   doc.querySelector('title').textContent = metaTitle;
@@ -431,7 +595,11 @@ function build(pageId, lang) {
     appendTag(doc, head, 'meta', { property: 'og:url', content: url, 'data-seo': '1' });
   }
 
-  appendTag(doc, head, 'meta', { property: 'og:type', content: 'website', 'data-seo': '1' });
+  appendTag(doc, head, 'meta', {
+    property: 'og:type',
+    content: page.guide ? 'article' : 'website',
+    'data-seo': '1',
+  });
   appendTag(doc, head, 'meta', { property: 'og:site_name', content: 'Refrain Sheet', 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:title', content: metaTitle, 'data-seo': '1' });
   appendTag(doc, head, 'meta', { property: 'og:description', content: metaDesc, 'data-seo': '1' });
@@ -538,11 +706,42 @@ function build(pageId, lang) {
         url: 'https://github.com/0x0da160',
       },
     ];
-    const s = doc.createElement('script');
-    s.setAttribute('data-seo', '1');
-    s.setAttribute('type', 'application/ld+json');
-    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 2);
-    head.appendChild(s);
+    appendJsonLd(doc, graph);
+  }
+
+  // A guide and the guide list: the page, part of the site and about the
+  // software (described in full on the homepage, named here by @id), and
+  // the trail above its h1.
+  if (page.guide || page.guideList) {
+    const url = pageUrl(pageId, lang);
+    const trail = [
+      { name: d['guides.trail.home'], url: pageUrl('index', lang) },
+      { name: d['guides.name'], url: pageUrl('guides', lang) },
+      ...(page.guide ? [{ name: doc.querySelector('h1').textContent.trim(), url }] : []),
+    ];
+    appendJsonLd(doc, [
+      {
+        '@type': page.guide ? 'WebPage' : 'CollectionPage',
+        '@id': url + '#webpage',
+        url,
+        name: metaTitle,
+        description: metaDesc,
+        inLanguage: lang,
+        isPartOf: { '@id': SITE + '#website' },
+        about: { '@id': SITE + '#software' },
+        breadcrumb: { '@id': url + '#breadcrumb' },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': url + '#breadcrumb',
+        itemListElement: trail.map((crumb, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: crumb.name,
+          item: crumb.url,
+        })),
+      },
+    ]);
   }
 
   // jsdom's document-level serialization drops the whitespace between the
@@ -560,6 +759,29 @@ function build(pageId, lang) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html, 'utf8');
   return out;
+}
+
+/** Append a page's structured data to its head, as one schema.org @graph. */
+function appendJsonLd(doc, graph) {
+  const s = doc.createElement('script');
+  s.setAttribute('data-seo', '1');
+  s.setAttribute('type', 'application/ld+json');
+  s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 2);
+  doc.head.appendChild(s);
+}
+
+/** Each guide's sample file, in its encoding, next to the guides of its language. */
+function writeSamples() {
+  for (const slug of GUIDES) {
+    for (const lang of ['ja', 'en']) {
+      const sample = SAMPLES[slug]?.[lang];
+      if (!sample) continue;
+      const bytes = sampleBytes(sample);
+      const out = join(landingDir, langRoot(lang), 'guides', 'samples', sample.file);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, bytes);
+    }
+  }
 }
 
 /** First 10 hex digits of a built file's SHA-256, memoized per path. */
@@ -607,6 +829,15 @@ function llmsTxt() {
     `- [Refrain Sheet（日本語）](${pageUrl('index', 'ja')}): ${I18N.ja['meta.desc']}`,
     `- [The introduction page in full](${SITE}llms-full.txt): Both languages as Markdown, the FAQ included`,
     '',
+    '## How-to guides',
+    '',
+    ...['en', 'ja'].flatMap((lang) =>
+      GUIDES.map((slug) => {
+        const { title, desc } = guideSummary(slug, lang);
+        return `- [${title}](${pageUrl(`guide-${slug}`, lang)}): ${desc}`;
+      }),
+    ),
+    '',
     '## Use it',
     '',
     `- [Web app](${APP}): Opens in the browser, with no install, sign-in or account`,
@@ -651,6 +882,7 @@ function llmsFullTxt() {
 
 function main() {
   copyStaticAssets();
+  writeSamples();
 
   for (const pageId of Object.keys(PAGE_FILES)) {
     for (const lang of ['ja', 'en']) {
@@ -679,7 +911,11 @@ function main() {
     'https://:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
     'https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
     '/llms.txt\n  X-Robots-Tag: noindex\n\n' +
-    '/llms-full.txt\n  X-Robots-Tag: noindex\n';
+    '/llms-full.txt\n  X-Robots-Tag: noindex\n' +
+    // The guides' sample files: saved, not shown, and not search results.
+    ['/guides/samples/*', '/en/guides/samples/*']
+      .map((path) => `\n${path}\n  Content-Disposition: attachment\n  X-Robots-Tag: noindex\n`)
+      .join('');
   writeFileSync(join(landingDir, '_headers'), headers, 'utf8');
 
   const urls = Object.keys(PAGE_FILES)

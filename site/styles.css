@@ -650,6 +650,12 @@ img {
   font-size: var(--brand-text-small);
   color: var(--fg-muted);
 }
+.use-more {
+  margin: var(--space-8) 0 0;
+}
+.use-more a {
+  color: var(--link);
+}
 
 /* =========================================================================
    Lists set as a printed index: CSV points, phone points, security checks
@@ -2024,9 +2030,14 @@ img {
 @media (min-width: 56.25em) {
   .footer-inner {
     grid-template-areas: 'brand links' 'note theme';
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* The brand keeps its width and the links wrap in the rest, so a
+       longer list of links never squeezes the brand to nothing. */
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     row-gap: var(--space-10);
+  }
+  .footer-links {
+    justify-content: flex-end;
   }
 }
 .footer-brand {
@@ -2294,4 +2305,178 @@ img {
 /* Not found (404.html): the same column, with the two ways onward. */
 .not-found .rb-actions {
   margin-block-start: var(--space-8);
+}
+
+/* =========================================================================
+   How-to guides (site/guides/): the guide list and each guide, in the
+   legal pages' reading column
+   ========================================================================= */
+.howto {
+  padding-block: var(--space-8) var(--brand-section-pad);
+}
+.howto .rb-wrap {
+  max-inline-size: 48rem;
+}
+.howto h1 {
+  margin: 0 0 var(--space-6);
+  font-size: var(--brand-text-h2);
+  line-height: var(--brand-leading-h2);
+}
+.howto h2 {
+  margin: var(--space-12) 0 var(--space-4);
+  font-size: var(--brand-text-lead);
+  line-height: 1.4;
+}
+.howto h3 {
+  margin: 0;
+  font-size: var(--brand-text-body);
+  line-height: 1.5;
+}
+.howto p,
+.howto li {
+  line-height: var(--leading-prose);
+}
+.howto .lede {
+  color: var(--fg-muted);
+}
+.howto :is(p, li, h2) a:not(.rb-btn),
+.howto-trail a {
+  color: var(--link);
+}
+.howto :is(code, kbd) {
+  font-family: var(--font-code);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.howto kbd {
+  padding: 0 var(--space-1);
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+/* The trail above the h1: Home › How-to guides › this guide. */
+.howto-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+}
+.howto-trail li + li::before {
+  content: '›';
+  margin-inline-end: var(--space-2);
+  color: var(--fg-subtle);
+}
+
+/* The sample file to try the guide on, and the way into the web app. */
+.howto-try {
+  margin-block: var(--space-8);
+  padding: var(--space-6);
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--brand-radius-card);
+}
+.howto .howto-try h2 {
+  margin-block-start: 0;
+}
+.howto-try-file {
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
+}
+.howto-try .rb-actions {
+  margin-block-start: var(--space-4);
+}
+
+/* Steps: numbered, each with its own heading. */
+.howto-steps {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: howto-step;
+}
+.howto-steps > li {
+  position: relative;
+  padding-inline-start: var(--space-12);
+  counter-increment: howto-step;
+}
+.howto-steps > li::before {
+  content: counter(howto-step);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  font-family: var(--font-code);
+  font-weight: var(--weight-bold);
+  color: var(--accent-subtle-text);
+  background-color: var(--accent-subtle);
+  border-radius: var(--radius-full);
+}
+.howto-steps p {
+  margin: var(--space-2) 0 0;
+}
+
+/* A file's text, one record per line; a marked line is one the guide is about. */
+.howto-file {
+  overflow-x: auto;
+  margin: var(--space-4) 0;
+  padding: var(--space-4) var(--space-5);
+  font-family: var(--font-code);
+  font-size: var(--brand-text-small);
+  line-height: 1.8;
+  background-color: var(--bg-sunken);
+  border-radius: var(--radius-lg);
+}
+.howto-file mark {
+  color: inherit;
+  background-color: var(--warning-subtle);
+}
+/* A line ending, named where it stands in the file. */
+.howto-eol {
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--brand-text-caption);
+  color: var(--fg-muted);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+/* A table of values: what the file holds, and what the guide says about it. */
+.howto .rb-table {
+  margin-block: var(--space-4);
+}
+.howto-table-scroll {
+  overflow-x: auto;
+}
+
+/* The guide list (the list page) and the other guides (under each guide). */
+.howto-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.howto-list li {
+  padding: var(--space-5) var(--space-6);
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--brand-radius-card);
+}
+.howto-list a {
+  font-weight: var(--weight-bold);
+  color: var(--link);
+}
+.howto-list p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
 }

@@ -1,0 +1,135 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Open a CSV without numbers and dates being converted | Refrain Sheet</title>
+    <meta
+      content="Opening a CSV can drop leading zeros, turn a long ID into 4.90123E+12 or a code like 4-5 into a date. Refrain Sheet never converts CSV values to numbers or dates: it shows and saves them exactly as written."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Open a CSV without numbers and dates being converted</h1>
+          <p class="lede">
+            The SKU 00123 becomes 123, a barcode becomes 4.90123E+12, a shelf code 4-5 becomes a date.
+            Spreadsheets can reinterpret values like these when they open a CSV. Refrain Sheet does not
+            convert CSV values to numbers or dates, so they stay exactly as written, whether you open the file
+            or save it.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>Values that tend to change</h2>
+          <p>
+            Many spreadsheets look at the shape of each value when they open a CSV, and read it as a number or
+            a date if it looks like one. The sample file holds values like these:
+          </p>
+          <div class="howto-table-scroll">
+            <table class="rb-table">
+              <thead>
+                <tr>
+                  <th scope="col">Kind of value</th>
+                  <th scope="col">In the file</th>
+                  <th scope="col">May turn into</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">SKU with leading zeros</th>
+                  <td><code>00123</code></td>
+                  <td><code>123</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">13-digit barcode</th>
+                  <td><code>4901234567894</code></td>
+                  <td><code>4.90123E+12</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">17-digit order number</th>
+                  <td><code>20240401000012345</code></td>
+                  <td><code>2.02404E+16</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">ZIP code starting with 0</th>
+                  <td><code>02134</code></td>
+                  <td><code>2134</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Date</th>
+                  <td><code>2024-04-01</code></td>
+                  <td><code>4/1/2024</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Shelf code</th>
+                  <td><code>4-5</code></td>
+                  <td><code>5-Apr</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            This is more than a display problem. Save the file afterwards and the changed values are written
+            into it; a number longer than 15 digits can even be saved with its last digits replaced by zeros.
+            The system you import into may then see a different product or a different order.
+          </p>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Open the CSV</h3>
+              <p>
+                In the web app, choose <b data-app-i18n="welcome.open">Open File…</b> or drop the file on the
+                window. Every value shows exactly as it is written in the file. Cells holding only digits are
+                aligned to the right, but their values are not changed.
+              </p>
+            </li>
+            <li>
+              <h3>Check the values</h3>
+              <p>
+                Select a cell, and the input bar above the table shows its value as the file has it. Select a
+                range, and the status bar shows the sum of its numbers; working out the sum does not change
+                the cells either.
+              </p>
+            </li>
+            <li>
+              <h3>Fix and save</h3>
+              <p>
+                Press <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table,
+                type into the cells you want to fix, and choose <b data-app-i18n="menu.file">File</b> &gt;
+                <b data-app-i18n="menu.file.save">Save</b>. Only the bytes of the cells you changed are
+                rewritten; the other cells stay as they were. Save without changing anything, and the file is
+                byte-for-byte the same as the original.
+              </p>
+            </li>
+          </ol>
+
+          <h2>When you want formulas</h2>
+          <p>
+            A CSV file has no formulas. Choose <b data-app-i18n="menu.file">File</b> &gt;
+            <b data-app-i18n="menu.file.document">This File</b> &gt;
+            <b data-app-i18n="menu.sheet.convert">Convert to RSF Spreadsheet…</b> to open the same contents as
+            a spreadsheet in a new tab. The CSV tab and the file on disk stay as they are.
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

@@ -196,6 +196,7 @@ export const I18N = {
     'use.c5t': '原因の調査',
     'use.c5h': 'どこが壊れているのか分からないCSVがある',
     'use.c5p': '閉じていない引用符やフィールド数の違いを、自動で直さずに、行と列の位置つきで確かめられます。',
+    'use.more': '困りごと別の使い方ガイドを見る',
     'mobile.h2': 'スマートフォンやタブレットでも。\n操作は、指の届くところに。',
     'mobile.lead':
       'ブラウザで開けば、スマートフォンやタブレットでも同じように使えます。画面の大きさと向きに合わせて、操作の置き場所が変わります。',
@@ -379,6 +380,7 @@ export const I18N = {
     'footer.privacy': 'Cookie設定',
     'footer.privacyPolicy': 'プライバシーポリシー',
     'footer.terms': '利用規約',
+    'footer.guides': '使い方ガイド',
     'footer.review': '導入審査の資料',
     'footer.note': 'MIT License · Refrain Sheet公式の紹介ページです',
     'consent.text':
@@ -630,6 +632,21 @@ export const I18N = {
     'notFound.p':
       'このアドレスのページはありません。アドレスが正しいかお確かめのうえ、トップページからお探しください。',
     'notFound.home': 'トップページへ',
+    'guides.meta.title': 'CSVの困りごと別 使い方ガイド｜Refrain Sheet',
+    'guides.meta.desc':
+      'CSVの文字化け、数字や日付の勝手な変換、取り込みエラー、改行コードの変化。よくある困りごとを、無料の表計算ソフトRefrain Sheetで解決する手順を、試せるサンプルファイルつきで説明します。',
+    'guides.name': '使い方ガイド',
+    'guides.h1': 'CSVの困りごと別 使い方ガイド',
+    'guides.lede':
+      'CSVを開いたら文字化けした、先頭の0が消えた、取り込みでエラーになった。そんなときの手順を、困りごとごとにまとめました。どのページにも、そのまま試せるサンプルファイルがあります。',
+    'guides.trail.label': 'パンくずリスト',
+    'guides.trail.home': 'ホーム',
+    'guides.try.h': 'サンプルで試す',
+    'guides.try.p':
+      'このページの手順は、下のサンプルファイルで試せます。ダウンロードしたファイルを、Webアプリで開いてください。インストールもログインも要りません。',
+    'guides.try.download': 'サンプルをダウンロード',
+    'guides.try.app': 'Webアプリを開く',
+    'guides.more.h': 'ほかの使い方',
   },
 
   en: {
@@ -825,6 +842,7 @@ export const I18N = {
     'use.c5h': 'A CSV is broken and you can’t tell where',
     'use.c5p':
       'See unclosed quotes and mismatched field counts with their row and column, without any automatic repair.',
+    'use.more': 'See the how-to guides for these problems',
     'mobile.h2': 'On a phone or tablet, too.\nEvery command, within reach.',
     'mobile.lead':
       'Open it in the browser on a phone or tablet and it works the same way. Where the controls sit follows the size and orientation of the screen.',
@@ -1010,6 +1028,7 @@ export const I18N = {
     'footer.privacy': 'Cookie settings',
     'footer.privacyPolicy': 'Privacy Policy',
     'footer.terms': 'Terms of Service',
+    'footer.guides': 'How-to guides',
     'footer.review': 'For IT review',
     'footer.note': 'MIT License · The official introduction page for Refrain Sheet',
     'consent.text':
@@ -1261,5 +1280,20 @@ export const I18N = {
     'notFound.p':
       'There is no page at this address. Check that the address is right, or start from the home page.',
     'notFound.home': 'Go to the home page',
+    'guides.meta.title': 'How-to guides for common CSV problems | Refrain Sheet',
+    'guides.meta.desc':
+      'Step-by-step fixes for garbled Japanese CSV files, numbers and dates that get converted, rows that break an import, and line endings that change, each with a sample file to try in a free browser-based spreadsheet.',
+    'guides.name': 'How-to guides',
+    'guides.h1': 'How-to guides for common CSV problems',
+    'guides.lede':
+      'The text came out garbled, the leading zeros disappeared, the import stopped with an error. Each guide below takes one of these problems and walks through it, with a sample file you can try it on.',
+    'guides.trail.label': 'Breadcrumb',
+    'guides.trail.home': 'Home',
+    'guides.try.h': 'Try it with a sample',
+    'guides.try.p':
+      'You can follow this page with the sample file below. Download it, then open it in the web app; there is nothing to install and no sign-in.',
+    'guides.try.download': 'Download the sample',
+    'guides.try.app': 'Open the web app',
+    'guides.more.h': 'More guides',
   },
 };

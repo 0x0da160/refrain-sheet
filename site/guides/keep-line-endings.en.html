@@ -1,0 +1,103 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Edit a CSV without changing its line endings (CRLF or LF) | Refrain Sheet</title>
+    <meta
+      content="The importer wants CRLF line endings, but saving the CSV again changed them. Refrain Sheet keeps every line ending, at the end of a row or inside a cell, byte for byte except in the cells you edit, and lets you choose them when you save."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Edit a CSV without changing its line endings</h1>
+          <p class="lede">
+            Each row of a CSV ends with a line ending: CRLF, common on Windows, or LF, common on macOS and
+            Linux. Some importers accept only one of them, yet some apps rewrite every line ending just
+            because you saved the file again. Refrain Sheet saves every line ending outside the cells you edit
+            exactly as it was when you opened the file.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>What is in the sample file</h2>
+          <p>
+            A list of support tickets. Rows end with CRLF, and the message cells of rows 2 and 4 hold a line
+            break that is a bare LF, a common mix in CSV files with multi-line text.
+          </p>
+          <pre class="howto-file"><code>ticket,received,subject,message<span class="howto-eol">CRLF</span>
+2001,2024-04-01,Delivery,"The box arrived wet.<span class="howto-eol">LF</span>
+Please send a replacement."<span class="howto-eol">CRLF</span>
+2002,2024-04-02,Invoice,Please send the April invoice again.<span class="howto-eol">CRLF</span>
+2003,2024-04-03,New address,"Please use:<span class="howto-eol">LF</span>
+1-1 Chiyoda, Tokyo"<span class="howto-eol">CRLF</span></code></pre>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Open the CSV and check its line endings</h3>
+              <p>
+                In the web app, choose <b data-app-i18n="welcome.open">Open File…</b> or drop the file on the
+                window. The status bar names the line ending at the end of the rows, for example
+                <b
+                  data-app-i18n="status.format"
+                  data-app-i18n-args='{"encoding":"app:encoding.utf-8","delimiter":"app:status.delimiter.comma","lineEndings":"demo.crlf"}'
+                  >UTF-8 · Comma · CRLF</b
+                >. If rows end in different ways, it says
+                <b data-app-i18n="status.lineEndings.mixed">Mixed</b>.
+              </p>
+            </li>
+            <li>
+              <h3>Start editing and change cells</h3>
+              <p>
+                Press <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table,
+                then select a cell and type. To start a new line inside a cell, press <kbd>Alt</kbd>+<kbd
+                  >Enter</kbd
+                >
+                (<kbd>Option</kbd>+<kbd>Enter</kbd> on a Mac) while you type.
+              </p>
+            </li>
+            <li>
+              <h3>Save</h3>
+              <p>
+                Choose <b data-app-i18n="menu.file">File</b> &gt; <b data-app-i18n="menu.file.save">Save</b>.
+                The CRLF at the end of each row and the LF inside cells stay exactly as they were, except in
+                the cells you changed. A line break you add to a cell is written as LF, and that cell is
+                quoted as it needs to be.
+              </p>
+            </li>
+          </ol>
+
+          <h2>When you need one kind of line ending</h2>
+          <p>
+            If the importer asks for a particular line ending, choose
+            <b data-app-i18n="menu.file">File</b> &gt; <b data-app-i18n="menu.file.export">Export</b> &gt;
+            <b data-app-i18n="menu.file.saveOptions">Save with Options…</b>, pick CRLF or LF under
+            <b data-app-i18n="dialog.saveOptions.lineEnding">Line endings</b>, and save. Only the line endings
+            at the ends of rows are rewritten: line breaks inside cells stay as they are, and a file whose
+            last row has no line ending does not get one.
+            <b data-app-i18n="dialog.saveOptions.keep">Keep original</b> saves the line endings as they are
+            now.
+          </p>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

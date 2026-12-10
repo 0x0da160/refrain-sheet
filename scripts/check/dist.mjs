@@ -17,6 +17,8 @@
 //   8. the AI assistant's runtime (hosted build only) is compiled out of the
 //      offline bundle, and in the hosted build ships only as the exact
 //      ai-runtime/ files the app fetches after the user starts the model.
+//   9. the service worker and manifest belong to the hosted build alone,
+//  10. only the hosted page carries the search title and description.
 //
 // Usage:
 //   node scripts/check/dist.mjs [--dir <path>] [--mode offline|hosted]
@@ -36,6 +38,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allowedKeywords, allowedOrigins, assertBuildMode, buildCsp } from '../lib/csp.mjs';
+import { HOSTED_DESCRIPTION, HOSTED_TITLE } from '../lib/hosted-page.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -430,6 +433,26 @@ if (mode === 'offline') {
       ok(`manifest icons are all present (${manifest.icons.length})`);
     }
   }
+}
+
+// 10. The hosted page is found through search, so it carries a title and a
+//     description that say what the tool is (scripts/lib/hosted-page.mjs). The
+//     offline page keeps its own title and carries no description.
+const hasDescription = /<meta name="description"/.test(indexHtml);
+const hasHostedTitle = indexHtml.includes(`<title>${HOSTED_TITLE}</title>`);
+if (mode === 'offline') {
+  if (hasDescription || hasHostedTitle) {
+    fail('the offline index.html carries the hosted search title or description');
+  } else {
+    ok('offline index.html keeps its own title and carries no description');
+  }
+} else if (
+  !hasHostedTitle ||
+  !indexHtml.includes(`<meta name="description" content="${HOSTED_DESCRIPTION}" />`)
+) {
+  fail('the hosted index.html lacks the search title or description from scripts/lib/hosted-page.mjs');
+} else {
+  ok('hosted index.html carries the search title and description');
 }
 
 if (failures > 0) {

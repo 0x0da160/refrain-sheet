@@ -9,17 +9,20 @@
  *
  * Layout, wording, and icons are this app's own: a title line naming the
  * column, a pair of direction buttons, a search field over a checkbox list
- * whose first entry toggles every listed value, and a footer with the
- * Conditions… hand-over and Apply. Everything is text-only (`textContent`).
+ * (each value with how many rows hold it) whose first entry toggles every
+ * listed value, and a footer with the Conditions… hand-over, Reapply and
+ * Apply. Everything is text-only (`textContent`).
  *
  * Behavior: opens below the button (flipped/clamped by {@link positionPopup}),
  * focuses the search field, and resolves exactly once — with the chosen
  * action, or null on Escape, an outside pointer interaction, window blur,
  * resize, or a scroll outside the popover (the anchor has moved away).
  */
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter } from 'lucide';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, ListRestart } from 'lucide';
 import type { ColumnMenuInput, ColumnMenuResult } from '../app/commands';
 import { t } from '../app/i18n';
+import { foldFilterText } from '../core/workbook/filter';
+import { valueCount } from './dialogs/filter-dialog';
 import { el, focusWithoutKeyboard } from './dom';
 import { isComposingKey } from './ime';
 import { createIcon } from './icon';
@@ -87,6 +90,8 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
     const { search, allCheck, allLabel, list } = valuesSection(root, input);
 
     const selected = input.selected === null ? null : new Set(input.selected);
+    const counts = input.counts;
+    const countOf = counts ? new Map(input.values.map((v, i) => [v, counts[i] ?? 0])) : null;
     const checked = new Set(input.values.filter((v) => selected === null || selected.has(v)));
     let matches: string[] = input.values;
 
@@ -113,9 +118,9 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
       applyBtn.disabled = checked.size === 0;
     };
     const renderValues = (): void => {
-      const term = search.value.toLowerCase();
-      matches = term === '' ? input.values : input.values.filter((v) => v.toLowerCase().includes(term));
-      list.replaceChildren(...valueRows(matches, checked, syncAll));
+      const term = foldFilterText(search.value);
+      matches = term === '' ? input.values : input.values.filter((v) => foldFilterText(v).includes(term));
+      list.replaceChildren(...valueRows(matches, countOf, checked, syncAll));
       syncAll();
     };
     allCheck.addEventListener('change', () => {
@@ -187,7 +192,9 @@ function sortSection(
 
 /**
  * "More filter options…" and "Clear filter" (when the column has one) at the
- * left, Apply alone at the right (design system D-49).
+ * left, then Reapply, and Apply last at the right (design system D-49). In a
+ * narrow menu Reapply wraps onto the line of Apply rather than a line of its
+ * own.
  */
 function footer(
   input: ColumnMenuInput,
@@ -218,12 +225,24 @@ function footer(
     clearBtn.addEventListener('click', () => finish({ action: 'clearColumn' }));
     start.append(clearBtn);
   }
-  foot.append(applyBtn);
+  const reapplyBtn = el('button', {
+    className: 'panel-button column-menu-more',
+    text: t('columnMenu.reapply'),
+    attrs: { type: 'button', title: t('columnMenu.reapplyTitle') },
+  });
+  reapplyBtn.prepend(createIcon(ListRestart, 'column-menu-icon', 14));
+  reapplyBtn.addEventListener('click', () => finish({ action: 'reapply' }));
+  foot.append(reapplyBtn, applyBtn);
   return { foot, applyBtn };
 }
 
-/** Checkbox rows for the matching values (capped), plus "more" / "no matches" notes. */
-function valueRows(matches: string[], checked: Set<string>, changed: () => void): HTMLElement[] {
+/** Checkbox rows for the matching values (capped) with their row counts, plus "more" / "no matches" notes. */
+function valueRows(
+  matches: string[],
+  countOf: ReadonlyMap<string, number> | null,
+  checked: Set<string>,
+  changed: () => void,
+): HTMLElement[] {
   const shown = matches.slice(0, VALUE_DISPLAY_CAP);
   const rows: HTMLElement[] = shown.map((v) => {
     const cb = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
@@ -236,13 +255,17 @@ function valueRows(matches: string[], checked: Set<string>, changed: () => void)
       }
       changed();
     });
-    return el('label', { className: 'column-menu-value' }, [
+    const label = el('label', { className: 'column-menu-value' }, [
       cb,
       el('span', {
-        className: v === '' ? 'column-menu-blank' : '',
+        className: v === '' ? 'column-menu-text column-menu-blank' : 'column-menu-text',
         text: v === '' ? t('dialog.filter.blankValue') : v,
       }),
     ]);
+    if (countOf) {
+      label.append(valueCount('column-menu-count', countOf.get(v) ?? 0));
+    }
+    return label;
   });
   if (matches.length > shown.length) {
     rows.push(

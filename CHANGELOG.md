@@ -55,9 +55,22 @@ really is internal, rather than inventing an entry to satisfy it.
 - The pivot table panel now lists the rows, the column, the values and the filters in their own sections, where you add, move and remove fields, and shows a preview of the result that follows every change, with how many rows of the table it covers. A new summary starts by adding up the last field that holds numbers, or by counting rows when none does. Nothing is written until you choose Create in New Sheet or Update This Sheet.
 - A pivot table sheet is easier to read: the title, the headings, the subtotals and the total are bold, a line separates the headings and the total, numbers have thousands separators (with the decimal places the source had, two for averages and medians), shares show as percentages, and the headings and group labels stay in view while you scroll. The title names the column field, and a note under it says when filters or a limit leave rows out.
 - Pivot tables are faster and read much larger tables: only the fields a pivot table uses are read, and the fields already read are reused while the panel is open, so a table of a million rows is summarized in about a second (it was refused before), and a change in the panel is previewed faster still. A pivot table now reads up to 2,000,000 data rows (up from 200,000) and up to 10,000 row groups (up from 1,000). A file saved with a pivot table now keeps its new settings under a new key; an earlier version of Refrain Sheet opens such a sheet as an ordinary sheet, with its values and formatting.
+- Inserting or deleting rows or columns no longer clears the filter. The filter moves with its rows and columns, and the rows it hid stay hidden. It is cleared only when its header row, or every row or column of it, is deleted. Deleting a column also deletes that column's filter criteria, and a message says so. Undo brings back both.
+- With a filter on, Delete Rows deletes only the rows you can see in the selection. The hidden rows between them stay, and the confirmation says how many rows are deleted and how many stay.
+- Filtering a million-row sheet is faster: it no longer pauses every few thousand rows, and the value list in a column's filter menu is remembered while nothing changes, so opening the menu again is immediate.
+
+### Added
+
+- Filter has new kinds of conditions. Date: on, before, after or between dates, today, yesterday, this or last month, this or last year, and the last N days. Rank: the top or bottom N rows or N %, and above or below average. Text: matches a pattern, where `*` stands for any text and `?` for any one character. Dates can be written as 2025-04-01, 2025/4/1 or 2025年4月1日. Relative dates count from today in the file's time zone (in a CSV file, this device's) when the filter is applied.
+- A new choice in Filter, Ignore differences in letter case and full-width/half-width, makes text conditions find "Tokyo", "tokyo" and "ＴＯＫＹＯ" alike. It is on for a new filter; a filter saved before keeps comparing exactly.
+- The value lists in Filter and in a column's filter menu show how many rows hold each value, counting only the rows the other columns' filters leave. Searching the list ignores letter case and full-width/half-width.
+- Right-click a cell and choose Filter & Sort > Filter by This Cell's Value to show only the rows with that value, or Hide This Cell's Value to hide them. Without a filter, one is made over the data around the cell.
+- Reapply Filter, in the right-click menu, the column filter menu and Search Actions, checks the filter again against the cells as they are now and takes in rows typed directly below it.
+- Ctrl+Shift+L (Cmd+Shift+L on a Mac) turns Filter & Sort from Headers on and off: the filter buttons on the header row of the data around the selected cell.
 
 ### Fixed
 
+- A number condition in Filter now compares the number a cell holds, whatever its number format, so a cell shown as 1,234.50, ¥1,200 or 12% is no longer treated as text. Numbers typed with thousands commas, a currency sign, a % sign or full-width digits count as numbers too.
 - Discard on a phone, and Esc in the formula bar, no longer take back a change you had already applied to the same cell. Typing in the formula bar, pressing Apply (or Ctrl+Enter), then typing again and pressing Discard (or Esc) now keeps the applied value instead of going back to the value the cell had before.
 
 ## [0.10.0] - 2026-12-09

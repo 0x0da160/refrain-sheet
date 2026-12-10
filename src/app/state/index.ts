@@ -84,8 +84,10 @@ export class AppState {
   constructor() {
     this.stickyFirstRow = safeStorageGet(STICKY_KEY) === '1';
     this.stickyFirstColumn = safeStorageGet(STICKY_COL_KEY) === '1';
-    this.structuralOps = new StructuralOpsState(this);
     this.worksheetsState = new WorksheetsState(this);
+    this.structuralOps = new StructuralOpsState(this, this.worksheetsState, (...a) =>
+      this.editing.pushSteps(...a),
+    );
     this.folders = new SheetFoldersState(this, this.worksheetsState);
     this.guards = new WriteGuards(this);
     this.editing = new EditingState(this, this.guards, this.structuralOps, this.worksheetsState);
@@ -376,6 +378,11 @@ export class AppState {
     return this.structuralOps.deleteRows(tab, index, count);
   }
 
+  /** Delete separate blocks of rows as one undoable step. See `StructuralOpsState.deleteRowBlocks`. */
+  deleteRowBlocks(tab: Tab, blocks: ReadonlyArray<{ index: number; count: number }>): boolean {
+    return this.structuralOps.deleteRowBlocks(tab, blocks);
+  }
+
   insertCols(tab: Tab, index: number, count: number): boolean {
     return this.structuralOps.insertCols(tab, index, count);
   }
@@ -565,13 +572,7 @@ export class AppState {
     return this.worksheetsState.setFilter(tab, filter);
   }
 
-  /**
-   * A filter-clearing operation to prepend to a structural entry. Structural
-   * row/column insertion and deletion clear an active filter as part of the
-   * same atomic entry (documented behavior): the stored range would otherwise
-   * silently drift against the moved rows. Undo restores structure *and*
-   * filter together.
-   */
+  /** A filter-clearing operation for a structural entry that moves rows or columns (undo restores both). */
   filterClearOpsFor(doc: RsfDocument): Operation[] {
     return this.worksheetsState.filterClearOpsFor(doc);
   }

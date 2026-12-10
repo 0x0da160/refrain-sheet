@@ -11,7 +11,15 @@ import {
   validationRangesEqual,
   type CellValidation,
 } from '../../core/workbook/data-validation';
-import { computeHiddenRows, filtersEqual, type SheetFilter } from '../../core/workbook/filter';
+import {
+  computeHiddenRows,
+  filtersEqual,
+  shiftFilter,
+  shiftHiddenRows,
+  validateFilter,
+  type SheetFilter,
+} from '../../core/workbook/filter';
+import { filterSourceOf } from './filter-source';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
@@ -51,7 +59,7 @@ export class WorksheetsState {
    * Hidden-row snapshots per filter object. A filter's hidden set is computed
    * when the filter is applied/edited/restored (documented snapshot
    * semantics: editing cells afterwards does not re-evaluate the filter —
-   * re-apply it from the Filter dialog to re-evaluate). Filter objects are
+   * Data > Reapply Filter does). Filter objects are
    * immutable, so a WeakMap keyed by them caches undo/redo restores for free
    * and releases the sets with their filters.
    */
@@ -71,7 +79,7 @@ export class WorksheetsState {
     }
     let hidden = this.hiddenRowsCache.get(doc.filter);
     if (!hidden) {
-      hidden = computeHiddenRows(doc.filter, (r, c) => doc.getDisplayValue(r, c));
+      hidden = computeHiddenRows(doc.filter, filterSourceOf(doc));
       this.hiddenRowsCache.set(doc.filter, hidden);
     }
     return hidden;
@@ -111,14 +119,49 @@ export class WorksheetsState {
   }
 
   /**
-   * A filter-clearing operation to prepend to a structural entry. Structural
-   * row/column insertion and deletion clear an active filter as part of the
-   * same atomic entry (documented behavior): the stored range would otherwise
-   * silently drift against the moved rows. Undo restores structure *and*
-   * filter together.
+   * A filter-clearing operation to prepend to a structural entry that moves
+   * rows or columns around (a drag-move, inserting copied cells) as part of
+   * the same atomic entry: the stored range would otherwise silently drift
+   * against the moved rows. Undo restores structure *and* filter together.
    */
   filterClearOpsFor(doc: RsfDocument): Operation[] {
     return this.filterClearOps(doc);
+  }
+
+  /**
+   * The filter operation to prepend to a row/column insertion or deletion at
+   * `index`: the range and its criteria move with the cells (see
+   * `shiftFilter`), rows inserted inside the range join it, and the rows it
+   * hid stay hidden — the snapshot moves with them rather than being
+   * evaluated again. Criteria on a deleted column are dropped, and the
+   * remaining ones are then evaluated afresh. When nothing of the filter can
+   * remain (its header row, every data row or every column deleted, or the
+   * range would grow past its bound), the filter is cleared instead.
+   */
+  filterShiftOpsFor(
+    doc: RsfDocument,
+    axis: 'row' | 'col',
+    action: 'insert' | 'delete',
+    index: number,
+    count: number,
+  ): Operation[] {
+    const filter = doc.filter;
+    if (filter === null) {
+      return [];
+    }
+    const delta = action === 'insert' ? count : -count;
+    const rows = doc.rowCount + (axis === 'row' ? delta : 0);
+    const cols = doc.columnCount + (axis === 'col' ? delta : 0);
+    const shifted = shiftFilter(filter, axis, action, index, count);
+    const after = shifted ? validateFilter(shifted.filter, rows, cols) : null;
+    if (after !== null && shifted !== null && !shifted.dropped) {
+      const hidden = this.hiddenRowsCache.get(filter) ?? computeHiddenRows(filter, filterSourceOf(doc));
+      this.hiddenRowsCache.set(
+        after,
+        axis === 'row' ? shiftHiddenRows(hidden, action, index, count) : hidden,
+      );
+    }
+    return [{ type: 'filter', before: filter, after, sheetId: doc.activeSheetId }];
   }
 
   private filterClearOps(doc: RsfDocument): Operation[] {

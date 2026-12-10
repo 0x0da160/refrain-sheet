@@ -15,16 +15,37 @@
  *   the row must also satisfy (AND with the column's conditions).
  * - Criteria across different columns always combine with AND.
  *
+ * What each kind of condition reads:
+ * - **Text** conditions read the *displayed* value. With the column's `fold`
+ *   flag they compare after Unicode NFKC normalization and lowercasing, so
+ *   `ＡＢＣ`, `abc` and `ABC` are the same; without it they are exact.
+ *   `matches`/`notMatches` take a whole-cell pattern where `*` is any run of
+ *   characters, `?` one character, and `~` escapes either.
+ * - **Number** and **rank** conditions read the cell's *number* (its computed
+ *   value, whatever number format displays it — see {@link FilterSource}),
+ *   falling back to `parseFilterNumber` on the displayed text.
+ * - **Date** conditions read dates written as text (`2025-04-01`,
+ *   `2025/4/1`, `2025年4月1日`; see `parseFilterDate`). Relative ones
+ *   (today, this month, the last N days, …) use the source's `today`.
+ * - **Rank** conditions (top/bottom N or N %, above/below average) are
+ *   measured over every data row of the range, not only the rows the other
+ *   columns leave visible.
+ *
  * The hidden-row set is a snapshot taken when the filter is applied, edited,
  * or restored (open/undo/redo) — editing a cell afterwards does not
- * automatically re-evaluate the filter (re-open the filter dialog and Apply
- * to re-evaluate). This matches conventional spreadsheets and keeps every
- * keystroke O(1).
+ * automatically re-evaluate the filter (Data > Reapply Filter does). This
+ * matches conventional spreadsheets and keeps every keystroke O(1).
  *
  * Everything here is pure and DOM-free; predicates never use regular
  * expressions, `eval`, or any dynamic code — only plain string/number
- * comparisons on the displayed values.
+ * comparisons on the cell values, and a linear-time wildcard scan.
+ *
+ * This module holds the shapes, bounds, validation and equality; the
+ * matcher is `match.ts`, the number/date/text readers `values.ts`, and
+ * moving a filter with structural edits `shift.ts`. `index.ts` is the
+ * import surface.
  */
+import { parseFilterDate } from './values';
 
 // ----- Bounds (shared by the UI and the RSF codec) ---------------------------
 // Persisted filter metadata is validated against these on load; the UI
@@ -44,8 +65,10 @@ export const MAX_FILTER_CONDITIONS = 4;
 export const MAX_FILTER_VALUES = 1000;
 /** Maximum length (UTF-16 code units) of any filter comparison string/value. */
 const MAX_FILTER_STRING = 1024;
+/** Largest "last N days" a date condition accepts (about a century). */
+export const MAX_FILTER_DAYS = 36_600;
 
-/** Text comparison operators (case-sensitive, exact string semantics). */
+/** Text comparison operators (on the displayed value). */
 export const FILTER_TEXT_OPS = [
   'contains',
   'notContains',
@@ -55,10 +78,12 @@ export const FILTER_TEXT_OPS = [
   'endsWith',
   'blank',
   'notBlank',
+  'matches',
+  'notMatches',
 ] as const;
 export type FilterTextOp = (typeof FILTER_TEXT_OPS)[number];
 
-/** Numeric comparison operators (displayed value must parse as a number). */
+/** Numeric comparison operators (on the cell's number). */
 export const FILTER_NUMBER_OPS = [
   'numEquals',
   'numNotEquals',
@@ -70,10 +95,47 @@ export const FILTER_NUMBER_OPS = [
 ] as const;
 export type FilterNumberOp = (typeof FILTER_NUMBER_OPS)[number];
 
-/** One comparison condition on a column's displayed values. */
+/** Date operators (on dates written as text). */
+export const FILTER_DATE_OPS = [
+  'dateEquals',
+  'dateBefore',
+  'dateAfter',
+  'dateBetween',
+  'today',
+  'yesterday',
+  'thisMonth',
+  'lastMonth',
+  'thisYear',
+  'lastYear',
+  'lastDays',
+] as const;
+export type FilterDateOp = (typeof FILTER_DATE_OPS)[number];
+
+/** Rank operators (on the cell's number, measured over the whole range). */
+export const FILTER_RANK_OPS = ['top', 'bottom', 'aboveAverage', 'belowAverage'] as const;
+export type FilterRankOp = (typeof FILTER_RANK_OPS)[number];
+
+/** One comparison condition on a column. */
 export type FilterCondition =
   | { kind: 'text'; op: FilterTextOp; value: string }
-  | { kind: 'number'; op: FilterNumberOp; value: number; value2?: number };
+  | { kind: 'number'; op: FilterNumberOp; value: number; value2?: number }
+  | {
+      kind: 'date';
+      op: FilterDateOp;
+      /** `YYYY-MM-DD` for dateEquals/Before/After/Between. */
+      value?: string;
+      /** The second date of dateBetween. */
+      value2?: string;
+      /** How many days lastDays covers, today included. */
+      days?: number;
+    }
+  | {
+      kind: 'rank';
+      op: FilterRankOp;
+      /** How many (or, with `percent`, what percentage) top/bottom keeps. */
+      count?: number;
+      percent?: boolean;
+    };
 
 /** Criteria for one column of the filtered range. */
 export interface ColumnFilter {
@@ -89,6 +151,12 @@ export interface ColumnFilter {
    * {@link MAX_FILTER_VALUES}.
    */
   values: string[] | null;
+  /**
+   * True when text conditions ignore case and full-width/half-width
+   * differences. Absent (as in files written before it existed) means exact.
+   * The values list always matches exactly.
+   */
+  fold?: boolean;
 }
 
 /** The whole filter state of a sheet (one filtered range at a time). */
@@ -104,6 +172,19 @@ export interface SheetFilter {
   columns: ColumnFilter[];
 }
 
+/**
+ * Where a filter reads its cells. `display` is the text a cell shows;
+ * `number`, when given, is the number a cell holds whatever its number format
+ * (null when it holds none) — without it numbers are parsed from `display`.
+ * `today` (`YYYY-MM-DD`) anchors relative date conditions; without it they
+ * match nothing.
+ */
+export interface FilterSource {
+  display: (row: number, col: number) => string;
+  number?: (row: number, col: number) => number | null;
+  today?: string;
+}
+
 /** First data row of a filter (the row below the header when one is set). */
 export function filterDataTop(filter: SheetFilter): number {
   return filter.headerRow ? filter.top + 1 : filter.top;
@@ -117,139 +198,7 @@ export function maxFilterSpan(headerRow: boolean): number {
   return MAX_FILTER_ROWS + (headerRow ? 1 : 0);
 }
 
-/**
- * Parse a displayed value as a finite number for numeric conditions, or null.
- * Mirrors the selection-statistics rule (`Number()` on the trimmed text) so
- * "numeric" means the same thing everywhere.
- */
-function filterNumericValue(display: string): number | null {
-  const trimmed = display.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** Evaluate one condition against a displayed cell value. */
-function matchCondition(cond: FilterCondition, display: string): boolean {
-  if (cond.kind === 'text') {
-    switch (cond.op) {
-      case 'contains':
-        return display.includes(cond.value);
-      case 'notContains':
-        return !display.includes(cond.value);
-      case 'equals':
-        return display === cond.value;
-      case 'notEquals':
-        return display !== cond.value;
-      case 'beginsWith':
-        return display.startsWith(cond.value);
-      case 'endsWith':
-        return display.endsWith(cond.value);
-      case 'blank':
-        return display.trim() === '';
-      case 'notBlank':
-        return display.trim() !== '';
-    }
-  }
-  const n = filterNumericValue(display);
-  if (n === null) {
-    // Non-numeric cells never satisfy a numeric comparison (including the
-    // negated ones — "not equal to 5" still means "is a number other than 5").
-    return false;
-  }
-  switch (cond.op) {
-    case 'numEquals':
-      return n === cond.value;
-    case 'numNotEquals':
-      return n !== cond.value;
-    case 'numGreater':
-      return n > cond.value;
-    case 'numGreaterEq':
-      return n >= cond.value;
-    case 'numLess':
-      return n < cond.value;
-    case 'numLessEq':
-      return n <= cond.value;
-    case 'numBetween': {
-      const lo = Math.min(cond.value, cond.value2 ?? cond.value);
-      const hi = Math.max(cond.value, cond.value2 ?? cond.value);
-      return n >= lo && n <= hi;
-    }
-  }
-}
-
-// A row scan re-evaluates every column's criteria once per row (up to
-// MAX_FILTER_ROWS times per filter application). `column.values` stays the
-// same array instance for the whole scan, so its membership Set is built
-// once — lazily, on first use — and cached here rather than rescanned with
-// `Array.includes` on every row. Keying by the array (not the ColumnFilter
-// object) means a fresh `values` array from a new filter application never
-// collides with a stale cache entry; the WeakMap lets old entries be
-// collected once that array is no longer referenced.
-const valuesSetCache = new WeakMap<string[], Set<string>>();
-
-function valuesSet(values: string[]): Set<string> {
-  let set = valuesSetCache.get(values);
-  if (!set) {
-    set = new Set(values);
-    valuesSetCache.set(values, set);
-  }
-  return set;
-}
-
-/** Evaluate one column's criteria against a displayed cell value. */
-export function matchColumn(column: ColumnFilter, display: string): boolean {
-  if (column.conditions.length > 0) {
-    if (column.join === 'or') {
-      if (!column.conditions.some((c) => matchCondition(c, display))) {
-        return false;
-      }
-    } else if (!column.conditions.every((c) => matchCondition(c, display))) {
-      return false;
-    }
-  }
-  if (column.values !== null && !valuesSet(column.values).has(display)) {
-    return false;
-  }
-  return true;
-}
-
-/**
- * True when a data row satisfies every column's criteria (columns combine
- * with AND). `get` returns the *displayed* value of an absolute cell.
- */
-export function rowMatchesFilter(
-  filter: SheetFilter,
-  row: number,
-  get: (row: number, col: number) => string,
-): boolean {
-  for (const column of filter.columns) {
-    if (!matchColumn(column, get(row, column.col))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Compute the complete hidden-row set of a filter synchronously. Bounded by
- * the filter range (itself bounded by {@link MAX_FILTER_ROWS}); the command
- * layer uses a time-sliced equivalent with progress for large ranges.
- */
-export function computeHiddenRows(
-  filter: SheetFilter,
-  get: (row: number, col: number) => string,
-): Set<number> {
-  const hidden = new Set<number>();
-  for (let r = filterDataTop(filter); r <= filter.bottom; r++) {
-    if (!rowMatchesFilter(filter, r, get)) {
-      hidden.add(r);
-    }
-  }
-  return hidden;
-}
+// ----- Validation ------------------------------------------------------------
 
 /**
  * Structural validation of a (possibly untrusted) filter against the sheet
@@ -309,6 +258,9 @@ function validFilterColumn(column: ColumnFilter, filter: SheetFilter): boolean {
   if (column.join !== 'and' && column.join !== 'or') {
     return false;
   }
+  if (column.fold !== undefined && typeof column.fold !== 'boolean') {
+    return false;
+  }
   if (!Array.isArray(column.conditions) || column.conditions.length > MAX_FILTER_CONDITIONS) {
     return false;
   }
@@ -326,23 +278,109 @@ function validFilterColumn(column: ColumnFilter, filter: SheetFilter): boolean {
   return column.conditions.length > 0 || column.values !== null;
 }
 
-/** A text or number condition with a known operator and bounded, finite operands. */
+const isOneOf = (list: readonly string[], op: unknown): boolean =>
+  typeof op === 'string' && list.includes(op);
+const boundedInt = (n: unknown, min: number, max: number): boolean =>
+  typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max;
+const validDate = (text: unknown): boolean =>
+  typeof text === 'string' && text.length <= 32 && parseFilterDate(text) !== null;
+
+/** A condition with a known operator and bounded, well-formed operands. */
 function validFilterCondition(cond: FilterCondition): boolean {
-  if (cond.kind === 'text') {
-    return (
-      (FILTER_TEXT_OPS as readonly string[]).includes(cond.op) &&
-      typeof cond.value === 'string' &&
-      cond.value.length <= MAX_FILTER_STRING
-    );
+  if (cond === null || typeof cond !== 'object') {
+    return false;
   }
-  if (cond.kind === 'number') {
-    return (
-      (FILTER_NUMBER_OPS as readonly string[]).includes(cond.op) &&
-      Number.isFinite(cond.value) &&
-      !(cond.op === 'numBetween' && cond.value2 !== undefined && !Number.isFinite(cond.value2))
-    );
+  switch (cond.kind) {
+    case 'text':
+      return (
+        isOneOf(FILTER_TEXT_OPS, cond.op) &&
+        typeof cond.value === 'string' &&
+        cond.value.length <= MAX_FILTER_STRING
+      );
+    case 'number':
+      return (
+        isOneOf(FILTER_NUMBER_OPS, cond.op) &&
+        Number.isFinite(cond.value) &&
+        !(cond.op === 'numBetween' && cond.value2 !== undefined && !Number.isFinite(cond.value2))
+      );
+    case 'date':
+      if (!isOneOf(FILTER_DATE_OPS, cond.op)) {
+        return false;
+      }
+      if (cond.op === 'dateEquals' || cond.op === 'dateBefore' || cond.op === 'dateAfter') {
+        return validDate(cond.value);
+      }
+      if (cond.op === 'dateBetween') {
+        return validDate(cond.value) && validDate(cond.value2);
+      }
+      if (cond.op === 'lastDays') {
+        return boundedInt(cond.days, 1, MAX_FILTER_DAYS);
+      }
+      return true;
+    case 'rank':
+      if (!isOneOf(FILTER_RANK_OPS, cond.op)) {
+        return false;
+      }
+      if (cond.op === 'top' || cond.op === 'bottom') {
+        if (cond.percent !== undefined && typeof cond.percent !== 'boolean') {
+          return false;
+        }
+        return boundedInt(cond.count, 1, cond.percent ? 100 : MAX_FILTER_ROWS);
+      }
+      return true;
+    default:
+      return false;
   }
-  return false;
+}
+
+// ----- Equality --------------------------------------------------------------
+
+function conditionsEqual(a: FilterCondition, b: FilterCondition): boolean {
+  if (a.kind !== b.kind || a.op !== b.op) {
+    return false;
+  }
+  switch (a.kind) {
+    case 'text':
+      return a.value === (b as typeof a).value;
+    case 'number':
+      return a.value === (b as typeof a).value && a.value2 === (b as typeof a).value2;
+    case 'date': {
+      const d = b as typeof a;
+      return a.value === d.value && a.value2 === d.value2 && a.days === d.days;
+    }
+    case 'rank': {
+      const r = b as typeof a;
+      return a.count === r.count && (a.percent === true) === (r.percent === true);
+    }
+  }
+}
+
+function columnsEqual(ca: ColumnFilter, cb: ColumnFilter): boolean {
+  if (
+    ca.col !== cb.col ||
+    ca.join !== cb.join ||
+    (ca.fold === true) !== (cb.fold === true) ||
+    ca.conditions.length !== cb.conditions.length
+  ) {
+    return false;
+  }
+  for (let j = 0; j < ca.conditions.length; j++) {
+    if (!conditionsEqual(ca.conditions[j], cb.conditions[j])) {
+      return false;
+    }
+  }
+  if (ca.values === null || cb.values === null) {
+    return ca.values === cb.values;
+  }
+  if (ca.values.length !== cb.values.length) {
+    return false;
+  }
+  for (let j = 0; j < ca.values.length; j++) {
+    if (ca.values[j] !== cb.values[j]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Deep structural equality of two filter states (null-safe). */
@@ -363,42 +401,5 @@ export function filtersEqual(a: SheetFilter | null, b: SheetFilter | null): bool
   ) {
     return false;
   }
-  for (let i = 0; i < a.columns.length; i++) {
-    const ca = a.columns[i];
-    const cb = b.columns[i];
-    if (ca.col !== cb.col || ca.join !== cb.join || ca.conditions.length !== cb.conditions.length) {
-      return false;
-    }
-    for (let j = 0; j < ca.conditions.length; j++) {
-      const xa = ca.conditions[j];
-      const xb = cb.conditions[j];
-      if (xa.kind !== xb.kind || xa.op !== xb.op) {
-        return false;
-      }
-      if (xa.kind === 'text' && xb.kind === 'text' && xa.value !== xb.value) {
-        return false;
-      }
-      if (
-        xa.kind === 'number' &&
-        xb.kind === 'number' &&
-        (xa.value !== xb.value || xa.value2 !== xb.value2)
-      ) {
-        return false;
-      }
-    }
-    if ((ca.values === null) !== (cb.values === null)) {
-      return false;
-    }
-    if (ca.values !== null && cb.values !== null) {
-      if (ca.values.length !== cb.values.length) {
-        return false;
-      }
-      for (let j = 0; j < ca.values.length; j++) {
-        if (ca.values[j] !== cb.values[j]) {
-          return false;
-        }
-      }
-    }
-  }
-  return true;
+  return a.columns.every((column, i) => columnsEqual(column, b.columns[i]));
 }

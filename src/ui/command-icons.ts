@@ -107,6 +107,9 @@ import {
   ListIndentIncrease,
   Import,
   TextSearch,
+  ListRestart,
+  FunnelPlus,
+  FunnelX,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -220,6 +223,9 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'sheet.filter': Filter,
   'sheet.headerFilter': ListFilter,
   'sheet.filterClear': FilterX,
+  'sheet.filterReapply': ListRestart,
+  'sheet.filterByCell': FunnelPlus,
+  'sheet.filterExcludeCell': FunnelX,
   'sheet.sort': ArrowDownAZ,
   'sheet.sortClear': ArrowUpDown,
   'format.font': Type,

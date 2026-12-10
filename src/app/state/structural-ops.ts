@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { encodeCsvExport } from '../../core/interchange/csv-export';
-import { adjustFormulaForAxis, isFormula, sheetNameKey, shiftFormulaRefs } from '../../core/formula';
+import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
+import type { WorksheetsState } from './worksheets';
 import type { Selection, Tab } from './types';
 import { defaultSheetName, STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { getLocale, t } from '../i18n';
@@ -16,7 +17,7 @@ import { resolveWrap, resolveZoom } from './view-layers';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { planAxisMove } from './axis-move';
-import { showsSheet } from '../../core/workbook/sheet-charts';
+import { formulaRewrites, objectsSnapshots, sheetSnapshots } from './structural-rewrites';
 import { validateFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -38,7 +39,17 @@ import { validateSort } from '../../core/workbook/sort';
  * on-disk byte layout to protect yet.
  */
 export class StructuralOpsState {
-  constructor(private readonly state: AppState) {}
+  constructor(
+    private readonly state: AppState,
+    private readonly worksheets: WorksheetsState,
+    /** `EditingState.pushSteps`: one undoable entry built in steps. */
+    private readonly pushSteps: (
+      tab: Tab,
+      label: string,
+      sheetId: string | undefined,
+      steps: Array<() => Operation[]>,
+    ) => boolean,
+  ) {}
 
   /**
    * Insert empty rows. Formula references in the whole sheet are adjusted
@@ -59,13 +70,13 @@ export class StructuralOpsState {
     if (!isWorkbook(doc) || count < 1) {
       return false;
     }
-    const rewrites = this.formulaRewrites(doc, 'row', 'insert', index, count);
+    const rewrites = formulaRewrites(doc, 'row', 'insert', index, count);
     const sheetId = doc.activeSheetId;
     const entry: HistoryEntry = {
       label: 'history.insertRows',
       sheetId,
       ops: [
-        ...this.state.filterClearOpsFor(doc),
+        ...this.worksheets.filterShiftOpsFor(doc, 'row', 'insert', index, count),
         {
           type: 'rows',
           action: 'insert',
@@ -104,6 +115,64 @@ export class StructuralOpsState {
     if (count >= doc.rowCount) {
       return false; // the last remaining rows cannot be deleted
     }
+    return this.state.pushEntry(tab, {
+      label: 'history.deleteRows',
+      sheetId: doc.activeSheetId,
+      ops: [
+        ...this.worksheets.filterShiftOpsFor(doc, 'row', 'delete', index, count),
+        ...this.deleteRowsOps(doc, index, count),
+      ],
+    });
+  }
+
+  /**
+   * Delete several separate blocks of rows as one undoable step — the rows
+   * a filter leaves visible inside a selection, so the hidden rows between
+   * them stay. Blocks are disjoint `{ index, count }`; they are deleted from
+   * the bottom up, each with its own formula rewrites against the sheet as
+   * the blocks below it left it, and the filter's range shrinks by every
+   * deleted row while the rows it hid stay hidden.
+   */
+  deleteRowBlocks(tab: Tab, blocks: ReadonlyArray<{ index: number; count: number }>): boolean {
+    const doc = tab.doc;
+    const ordered = [...blocks].filter((b) => b.count > 0).sort((a, b) => b.index - a.index);
+    const total = ordered.reduce((sum, b) => sum + b.count, 0);
+    if (ordered.length === 0 || total >= doc.rowCount) {
+      return false; // the last remaining rows cannot be deleted
+    }
+    if (ordered.some((b) => b.index < 0 || b.index + b.count > doc.rowCount)) {
+      return false;
+    }
+    if (ordered.length === 1) {
+      return this.deleteRows(tab, ordered[0].index, ordered[0].count);
+    }
+    if (isCsv(doc)) {
+      if (!tab.neverSaved) {
+        return false;
+      }
+      const rows = this.csvMatrix(doc);
+      for (const block of ordered) {
+        rows.splice(block.index, block.count);
+      }
+      return this.pushCsvStructure(tab, doc, rows, 'history.deleteRows');
+    }
+    if (!isWorkbook(doc)) {
+      return false;
+    }
+    const sheetId = doc.activeSheetId;
+    return this.pushSteps(
+      tab,
+      'history.deleteRows',
+      sheetId,
+      ordered.map((block) => () => [
+        ...this.worksheets.filterShiftOpsFor(doc, 'row', 'delete', block.index, block.count),
+        ...this.deleteRowsOps(doc, block.index, block.count),
+      ]),
+    );
+  }
+
+  /** The operations deleting rows `index..index+count-1` of the active sheet as it is now (no filter op). */
+  private deleteRowsOps(doc: RsfDocument, index: number, count: number): Operation[] {
     const data: string[][] = [];
     for (let r = index; r < index + count; r++) {
       const row: string[] = [];
@@ -112,29 +181,23 @@ export class StructuralOpsState {
       }
       data.push(row);
     }
-    const rewrites = this.formulaRewrites(doc, 'row', 'delete', index, count);
+    const rewrites = formulaRewrites(doc, 'row', 'delete', index, count);
     const sheetId = doc.activeSheetId;
-    const entry: HistoryEntry = {
-      label: 'history.deleteRows',
-      sheetId,
-      ops: [
-        ...this.state.filterClearOpsFor(doc),
-        ...sheetSnapshots(doc),
-        ...objectsSnapshots(doc),
-        {
-          type: 'rows',
-          action: 'delete',
-          index,
-          count,
-          data,
-          sheetId,
-          heights: rowHeightsAt(doc.activeSheet.rowHeights, index, count),
-        },
-        { type: 'cells', changes: rewrites.active, sheetId },
-        ...rewrites.others,
-      ],
-    };
-    return this.state.pushEntry(tab, entry);
+    return [
+      ...sheetSnapshots(doc),
+      ...objectsSnapshots(doc),
+      {
+        type: 'rows',
+        action: 'delete',
+        index,
+        count,
+        data,
+        sheetId,
+        heights: rowHeightsAt(doc.activeSheet.rowHeights, index, count),
+      },
+      { type: 'cells', changes: rewrites.active, sheetId },
+      ...rewrites.others,
+    ];
   }
 
   insertCols(tab: Tab, index: number, count: number): boolean {
@@ -155,13 +218,13 @@ export class StructuralOpsState {
     if (!isWorkbook(doc) || count < 1) {
       return false;
     }
-    const rewrites = this.formulaRewrites(doc, 'col', 'insert', index, count);
+    const rewrites = formulaRewrites(doc, 'col', 'insert', index, count);
     const sheetId = doc.activeSheetId;
     const entry: HistoryEntry = {
       label: 'history.insertCols',
       sheetId,
       ops: [
-        ...this.state.filterClearOpsFor(doc),
+        ...this.worksheets.filterShiftOpsFor(doc, 'col', 'insert', index, count),
         {
           type: 'cols',
           action: 'insert',
@@ -211,13 +274,13 @@ export class StructuralOpsState {
       }
       return col;
     });
-    const rewrites = this.formulaRewrites(doc, 'col', 'delete', index, count);
+    const rewrites = formulaRewrites(doc, 'col', 'delete', index, count);
     const sheetId = doc.activeSheetId;
     const entry: HistoryEntry = {
       label: 'history.deleteCols',
       sheetId,
       ops: [
-        ...this.state.filterClearOpsFor(doc),
+        ...this.worksheets.filterShiftOpsFor(doc, 'col', 'delete', index, count),
         ...sheetSnapshots(doc),
         ...objectsSnapshots(doc),
         {
@@ -275,7 +338,7 @@ export class StructuralOpsState {
     const ops: Operation[] = [...this.state.filterClearOpsFor(doc)];
     let rewrites: { active: CellChange[]; others: Operation[] };
     if (direction === 'down') {
-      rewrites = this.formulaRewrites(doc, 'row', 'insert', at.row, height);
+      rewrites = formulaRewrites(doc, 'row', 'insert', at.row, height);
       ops.push({
         type: 'rows',
         action: 'insert',
@@ -296,7 +359,7 @@ export class StructuralOpsState {
         });
       }
     } else {
-      rewrites = this.formulaRewrites(doc, 'col', 'insert', at.col, width);
+      rewrites = formulaRewrites(doc, 'col', 'insert', at.col, width);
       ops.push({
         type: 'cols',
         action: 'insert',
@@ -673,108 +736,6 @@ export class StructuralOpsState {
       tab.freeze = null;
     }
   }
-
-  /**
-   * Formula rewrites for a structural change on the active worksheet.
-   *
-   * Two groups of formulas are affected, and only these two:
-   * - formulas **on the edited worksheet** whose unqualified references move
-   *   (their own coordinates also shift, so they target post-change positions);
-   * - formulas **on any other worksheet** that reference the edited worksheet
-   *   explicitly (`Sheet1!A5`) — their own coordinates do not move.
-   *
-   * A formula on another worksheet with unqualified references is untouched:
-   * those point at its own worksheet, which is not being edited. The returned
-   * `others` operations are already scoped to their worksheets.
-   */
-  private formulaRewrites(
-    doc: RsfDocument,
-    axis: 'row' | 'col',
-    op: 'insert' | 'delete',
-    index: number,
-    count: number,
-  ): { active: CellChange[]; others: Operation[] } {
-    const target = doc.activeSheet;
-    const targetKey = sheetNameKey(target.name);
-    const shouldMapCoords = (sheet: string | null): boolean =>
-      sheet !== null && sheetNameKey(sheet) === targetKey;
-
-    const active: CellChange[] = [];
-    for (const { row, col, src } of target.listFormulaCells()) {
-      const pos = axis === 'row' ? row : col;
-      if (op === 'delete' && pos >= index && pos < index + count) {
-        continue; // the cell itself is deleted with its row/column
-      }
-      const after = adjustFormulaForAxis(src, axis, op, index, count, {
-        homeSheet: target.name,
-        shouldMapCoords,
-      });
-      if (after === src) {
-        continue;
-      }
-      let postRow = row;
-      let postCol = col;
-      if (axis === 'row') {
-        postRow =
-          op === 'insert' ? (row >= index ? row + count : row) : row >= index + count ? row - count : row;
-      } else {
-        postCol =
-          op === 'insert' ? (col >= index ? col + count : col) : col >= index + count ? col - count : col;
-      }
-      active.push({ row: postRow, col: postCol, before: src, after });
-    }
-
-    const others: Operation[] = [];
-    for (const sheet of doc.sheets) {
-      if (sheet.id === target.id) {
-        continue;
-      }
-      const changes: CellChange[] = [];
-      for (const { row, col, src } of sheet.listFormulaCells()) {
-        const after = adjustFormulaForAxis(src, axis, op, index, count, {
-          homeSheet: sheet.name,
-          shouldMapCoords,
-        });
-        if (after !== src) {
-          changes.push({ row, col, before: src, after });
-        }
-      }
-      if (changes.length > 0) {
-        others.push({ type: 'cells', changes, sheetId: sheet.id });
-      }
-    }
-    return { active, others };
-  }
-}
-
-/**
- * The active worksheet's data-validation rules and print area as they are,
- * placed ahead of a deletion so undo restores what it shrank or removed (see
- * the `validations` and `printArea` operations).
- */
-function sheetSnapshots(doc: RsfDocument): Operation[] {
-  const { validations: rules, printArea: area } = doc.activeSheet;
-  const sheetId = doc.activeSheetId;
-  return [
-    { type: 'validations', before: rules, after: rules, sheetId },
-    { type: 'printArea', before: area, after: area, sheetId },
-  ];
-}
-
-/**
- * The active worksheet's objects as they are, placed ahead of a deletion so
- * undo puts back objects the deletion moved (see the `objects` operation).
- */
-/**
- * The objects as they stand, restored first on undo: the active worksheet's,
- * and those of every worksheet with a chart that shows it (a delete shrinks
- * the chart's range, which re-inserting the cells would not grow back).
- */
-function objectsSnapshots(doc: RsfDocument): Operation[] {
-  const active = doc.activeSheetId;
-  return doc.sheets
-    .filter((sheet) => sheet.id === active || showsSheet(sheet.objects, [active]))
-    .map((sheet) => ({ type: 'objects', before: sheet.objects, after: sheet.objects, sheetId: sheet.id }));
 }
 
 /**

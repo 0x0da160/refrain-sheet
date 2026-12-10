@@ -311,7 +311,12 @@ function dataMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.sheet.filterClear', command: 'sheet.filterClear' },
       'separator',
       // A toggle with a check: a group of its own (D-58).
-      { labelKey: 'menu.sheet.headerFilter', command: 'sheet.headerFilter', checked: checks.headerFilter },
+      {
+        labelKey: 'menu.sheet.headerFilter',
+        command: 'sheet.headerFilter',
+        checked: checks.headerFilter,
+        shortcut: 'Ctrl+Shift+L',
+      },
       'separator',
       { labelKey: 'menu.data.validation', command: 'data.validation' },
       { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },

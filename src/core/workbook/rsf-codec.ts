@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import type { CellStyle } from './cell-style';
-import { validateFilter, type SheetFilter } from './filter';
+import type { SheetFilter } from './filter';
 import { getRsfCodec } from '../csv/csv-engine';
 import { MAX_COMMENT_LENGTH } from './cell-comment';
 import { DEFAULT_DISPLAY_LANGUAGE } from './display-language';
 import { DEFAULT_TIMEZONE } from './timezone';
 import { hasViewSettings, sheetWrapFalse, viewFromJson, viewToJson, type RsfViewSettings } from './rsf-view';
+import { filterFromJson, filterToJson } from './rsf-filter';
 import * as place from './rsf-sheet-extras';
 import * as cellStyle from './rsf-cell-style';
 import { applyJsonDelta, diffJson, HistoryDeltaError } from './history-delta';
@@ -237,31 +238,6 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 function isoTime(ms: number): string {
   return new Date(ms).toISOString();
-}
-
-function filterToJson(filter: SheetFilter): Json {
-  return {
-    top: filter.top,
-    left: filter.left,
-    bottom: filter.bottom,
-    right: filter.right,
-    headerRow: filter.headerRow,
-    columns: filter.columns.map((column) => ({
-      col: column.col,
-      join: column.join,
-      conditions: column.conditions.map((cond) =>
-        cond.kind === 'text'
-          ? { kind: 'text', op: cond.op, value: cond.value }
-          : {
-              kind: 'number',
-              op: cond.op,
-              value: cond.value,
-              ...(cond.value2 !== undefined ? { value2: cond.value2 } : {}),
-            },
-      ),
-      values: column.values,
-    })),
-  };
 }
 
 function sheetToJson(sheet: RsfWorksheetData): { [key: string]: Json } {
@@ -618,18 +594,10 @@ function sheetFromJson(value: unknown, totals: Totals): RsfWorksheetData {
     }
   }
   if (value.filter !== undefined && value.filter !== null) {
-    // Full semantic validation against this worksheet's dimensions; an
-    // invalid filter is dropped (never guessed at) and the caller warns.
-    let validated: SheetFilter | null;
-    try {
-      validated = isObject(value.filter)
-        ? validateFilter(value.filter as unknown as SheetFilter, sheet.rowCount, sheet.columnCount)
-        : null;
-    } catch {
-      validated = null;
-    }
-    if (validated) {
-      sheet.filter = validated;
+    // An invalid filter is dropped (never guessed at) and the caller warns.
+    const filter = filterFromJson(value.filter, sheet.rowCount, sheet.columnCount);
+    if (filter) {
+      sheet.filter = filter;
     } else {
       sheet.filterDropped = true;
     }

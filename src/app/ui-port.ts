@@ -177,6 +177,8 @@ export interface FilterDialogInput {
   otherColumns: number;
   /** Bounded, sorted list of distinct displayed values in the data rows. */
   values: string[];
+  /** How many of those rows hold each of `values` (same order); without it no counts show. */
+  counts?: number[];
   /** True when the column holds more distinct values than `values` lists. */
   valuesTruncated: boolean;
 }
@@ -209,6 +211,8 @@ export interface ColumnMenuInput {
   anchor: { left: number; top: number; right: number; bottom: number } | null;
   /** Bounded, sorted list of distinct displayed values. */
   values: string[];
+  /** How many rows hold each of `values` (same order); without it no counts show. */
+  counts?: number[];
   /** True when the column holds more distinct values than `values` lists. */
   valuesTruncated: boolean;
   /** The values currently allowed for this column, or null when all are. */
@@ -227,6 +231,7 @@ export type ColumnMenuResult =
   | { action: 'clearSort' }
   | { action: 'apply'; values: string[] | null }
   | { action: 'clearColumn' }
+  | { action: 'reapply' }
   | { action: 'more' };
 
 /**

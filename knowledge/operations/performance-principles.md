@@ -154,9 +154,11 @@ moved into the Rust core.
   into JavaScript once per key per comparison via an injected
   `get(row, col)` closure; materializing every cell's displayed text
   first would cost more than the sort itself.
-- **Filter row matching** (`src/core/workbook/filter.ts`, `computeHiddenRows`) — a
-  linear scan of plain `includes`/`startsWith`/`===`/`Number()` comparisons
-  per cell, no regex. Like `statsAggregate` (see the note in
+- **Filter row matching** (`src/core/workbook/filter/match.ts`, `computeHiddenRows`) — a
+  linear scan of per-column closures compiled once per filter: plain
+  `includes`/`startsWith`/`===` comparisons and a linear-time wildcard scan,
+  no regex, each cell read only when a condition needs it, and each distinct
+  text parsed (number, date, folded text) once per column. Like `statsAggregate` (see the note in
   [performance-measurements.md](performance-measurements.md)), the cost is
   dominated by `Number()` parsing and string comparisons V8 already
   optimizes well, not by anything a Rust loop would meaningfully speed up;

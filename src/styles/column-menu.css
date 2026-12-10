@@ -131,6 +131,22 @@
   text-overflow: ellipsis;
 }
 
+.column-menu-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.column-menu-count {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
 .column-menu-all {
   font-weight: var(--weight-bold);
 }
@@ -157,7 +173,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--button-gap);
-  margin-inline-end: auto;
+}
+
+/* Apply stays at the right end of its line, whichever line it wraps onto. */
+.column-menu-foot > .primary {
+  margin-inline-start: auto;
 }
 
 .column-menu-more {

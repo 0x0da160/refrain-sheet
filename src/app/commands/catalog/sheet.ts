@@ -185,6 +185,18 @@ export const SHEET_COMMANDS = {
     enabled: (ctx) => hasCellSelection(ctx) || ctx.commands.hasFilter(ctx.tab),
     run: ({ tab, commands }) => tab && commands.toggleHeaderFilter(tab),
   },
+  'sheet.filterReapply': withTab(
+    (ctx, tab) => ctx.parts.filter.reapplyFilter(tab),
+    (_, tab) => tab.doc.filter !== null,
+  ),
+  'sheet.filterByCell': {
+    enabled: hasCellSelection,
+    run: ({ tab, parts }) => tab && parts.filter.filterByCell(tab, 'keep'),
+  },
+  'sheet.filterExcludeCell': {
+    enabled: hasCellSelection,
+    run: ({ tab, parts }) => tab && parts.filter.filterByCell(tab, 'exclude'),
+  },
   'sheet.sort': { enabled: hasCellSelection, run: ({ tab, commands }) => tab && commands.sortDialog(tab) },
   'sheet.sortClear': withTab(
     (ctx, tab) => ctx.commands.clearSort(tab),

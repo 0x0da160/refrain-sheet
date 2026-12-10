@@ -141,42 +141,8 @@ export class EditingState {
       return false;
     }
     const retry = (): void => void this.pushEntry(tab, entry);
-    if (this.guards.refuseReadOnlyWrite(tab, retry)) {
+    if (this.guards.refuseReadOnlyWrite(tab, retry) || this.refusesOps(tab, entry.ops, retry)) {
       return false;
-    }
-    // A worksheet's lock blocks its own cell/structural/filter/wrap changes,
-    // checked per operation (`op.sheetId`, defaulting to the active
-    // worksheet) so an entry that also touches other, unlocked worksheets —
-    // e.g. renaming a worksheet rewrites formulas across the whole workbook —
-    // is not refused wholesale. `sheets` (worksheet lifecycle: add/remove/
-    // rename/move) and `csvStructure` act on the workbook or a plain CSV
-    // document rather than one worksheet's content, so they are exempt.
-    for (const op of entry.ops) {
-      if (op.type === 'sheets' || op.type === 'csvStructure') {
-        continue;
-      }
-      if (this.guards.refuseLockedSheetWrite(tab, retry, op.sheetId)) {
-        return false;
-      }
-    }
-    // Structural operations (row/column insert and delete) move a spill's
-    // anchor rather than writing into it, so only the cell writes are checked.
-    for (const op of entry.ops) {
-      if (
-        (op.type === 'cells' || op.type === 'styles') &&
-        op.changes.length > 0 &&
-        this.guards.refusePaperWrite(tab, op.sheetId)
-      ) {
-        return false;
-      }
-      if (
-        op.type === 'cells' &&
-        (this.guards.refuseSpillWrite(tab, op.changes) ||
-          this.guards.refuseSortedWrite(tab, op.changes) ||
-          this.guards.refuseInvalidWrite(tab, op.changes))
-      ) {
-        return false;
-      }
     }
     // Applied before the entry is recorded so the automatic wrap enable — which
     // is decided from the *committed* values — can join the same entry and
@@ -192,6 +158,81 @@ export class EditingState {
     this.state.clampSelection(tab);
     this.state.emit('doc');
     return true;
+  }
+
+  /**
+   * Push one entry built in steps: each step's operations are built against
+   * the document as the earlier steps left it, and applied before the next
+   * step is built. Used where one user action is several structural changes
+   * whose formula rewrites compound (deleting the visible rows of a filtered
+   * range, block by block). The steps undo and redo together; a step a guard
+   * refuses rolls back the ones already applied and changes nothing.
+   */
+  pushSteps(tab: Tab, label: string, sheetId: string | undefined, steps: Array<() => Operation[]>): boolean {
+    const retry = (): void => void this.pushSteps(tab, label, sheetId, steps);
+    if (this.guards.refuseReadOnlyWrite(tab, retry)) {
+      return false;
+    }
+    const ops: Operation[] = [];
+    for (const step of steps) {
+      const stepOps = step();
+      if (this.refusesOps(tab, stepOps, retry)) {
+        this.applyEntry(tab, { label, sheetId, ops }, 'before');
+        return false;
+      }
+      this.applyEntry(tab, { label, sheetId, ops: stepOps }, 'after');
+      ops.push(...stepOps);
+    }
+    if (ops.length === 0) {
+      return false;
+    }
+    tab.history.push({ label, sheetId, ops });
+    this.state.clampSelection(tab);
+    this.state.emit('doc');
+    return true;
+  }
+
+  /**
+   * The per-operation write guards of a prebuilt entry: a worksheet's lock
+   * (per `op.sheetId`), grid paper, spills, the sorted range and data
+   * validation. True (after telling the user) when any refuses.
+   */
+  private refusesOps(tab: Tab, ops: Operation[], retry: () => void): boolean {
+    // A worksheet's lock blocks its own cell/structural/filter/wrap changes,
+    // checked per operation (`op.sheetId`, defaulting to the active
+    // worksheet) so an entry that also touches other, unlocked worksheets —
+    // e.g. renaming a worksheet rewrites formulas across the whole workbook —
+    // is not refused wholesale. `sheets` (worksheet lifecycle: add/remove/
+    // rename/move) and `csvStructure` act on the workbook or a plain CSV
+    // document rather than one worksheet's content, so they are exempt.
+    for (const op of ops) {
+      if (op.type === 'sheets' || op.type === 'csvStructure') {
+        continue;
+      }
+      if (this.guards.refuseLockedSheetWrite(tab, retry, op.sheetId)) {
+        return true;
+      }
+    }
+    // Structural operations (row/column insert and delete) move a spill's
+    // anchor rather than writing into it, so only the cell writes are checked.
+    for (const op of ops) {
+      if (
+        (op.type === 'cells' || op.type === 'styles') &&
+        op.changes.length > 0 &&
+        this.guards.refusePaperWrite(tab, op.sheetId)
+      ) {
+        return true;
+      }
+      if (
+        op.type === 'cells' &&
+        (this.guards.refuseSpillWrite(tab, op.changes) ||
+          this.guards.refuseSortedWrite(tab, op.changes) ||
+          this.guards.refuseInvalidWrite(tab, op.changes))
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   revertCell(tab: Tab, row: number, col: number): boolean {

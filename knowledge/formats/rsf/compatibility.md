@@ -77,6 +77,16 @@ key means, and no earlier reader refuses the file as a whole. Raising the
 version would make those releases refuse the whole workbook (`bad-version`) to
 keep one filter.
 
+The date, rank and pattern conditions and the column's `fold` choice keep
+`"version": 1` too (see [json-document.md](json-document.md#filter)). A
+release before them does not know `kind: "date"`, `kind: "rank"` or the
+`matches`/`notMatches` operators, so it drops a filter that uses one — the
+file opens, the user is warned, and the rest of the workbook loads — and it
+ignores `fold`, so such a filter compares its text exactly there. A filter
+that uses none of them is written byte for byte as before. As with the
+filter bound, raising the version would make those releases refuse the whole
+workbook to keep one filter.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

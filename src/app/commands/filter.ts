@@ -2,16 +2,20 @@
 import type { NotifyPort, RangeDialogsPort } from '../ui-port';
 import { sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
 import {
+  compileFilter,
   filterDataTop,
-  rowMatchesFilter,
   validateFilter,
   maxFilterSpan,
+  MAX_FILTER_CONDITIONS,
   MAX_FILTER_VALUES,
+  type ColumnFilter,
+  type FilterCondition,
   type SheetFilter,
 } from '../../core/workbook/filter';
 import { cellLabel, columnLabel } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Tab } from '../state';
+import { filterSourceOf } from '../state/filter-source';
 import { t } from '../i18n';
 import type { ColumnMenuInput, FilterDialogInput, FilterDialogResult } from '../commands';
 import { compareSortValues, validateSort, type SheetSort } from '../../core/workbook/sort';
@@ -26,6 +30,33 @@ interface CellRange {
   right: number;
 }
 
+/** A column's distinct displayed values (bounded, sorted) and how many rows hold each. */
+interface ValueScan {
+  values: string[];
+  counts: number[];
+  valuesTruncated: boolean;
+}
+
+/**
+ * Rows per time slice of a filter scan. A row costs well under a microsecond,
+ * so slices end on the scheduler's time budget rather than on this cap — the
+ * scheduler's default cap would yield (and wait out a clamped timer) every
+ * few thousand rows, which is most of the time a million-row scan takes.
+ */
+const FILTER_SLICE_ROWS = 1 << 18;
+
+/** Scans remembered per document (a column menu opened again reuses its list). */
+const VALUE_SCAN_CACHE_SIZE = 8;
+
+/** One remembered value scan and everything it depended on. */
+interface ScanEntry {
+  key: string;
+  owner: object;
+  filter: SheetFilter | null;
+  hidden: Set<number> | null;
+  scan: ValueScan;
+}
+
 /**
  * Filtering commands (RSF documents and CSV tables alike): the hidden-row query,
  * the filter dialog flow, applying/clearing a filter, and moving a selection
@@ -34,9 +65,15 @@ interface CellRange {
  * `src/app/commands/file-io.ts`) — `Commands` still exposes the same public
  * methods, delegating to an instance of this class. This is the `Commands`-
  * layer dispatch code, distinct from (and a consumer of) the pure filter
- * logic in `src/core/workbook/filter.ts`.
+ * logic in `src/core/workbook/filter/`.
  */
 export class FilterCommands {
+  /**
+   * Recent value scans per document: reused while the document's revision,
+   * its sheet, the filter and the rows that filter hides are all the same.
+   */
+  private readonly scans = new WeakMap<EditorDocument, ScanEntry[]>();
+
   constructor(
     private readonly state: AppState,
     private readonly ui: NotifyPort & RangeDialogsPort,
@@ -59,10 +96,11 @@ export class FilterCommands {
    * otherwise the selected rectangle (when more than one cell is selected)
    * or the detected contiguous data block around the active cell, with the
    * first row treated as a header by default — the dialog shows this
-   * assumption and lets the user change it before applying. Value
-   * enumeration and hidden-row evaluation run in time slices with honest
-   * progress for large ranges; cancellation (dialog, document change while
-   * yielding) never applies a partial filter.
+   * assumption and lets the user change it before applying. The value list
+   * holds the values of the rows the *other* columns' criteria leave visible,
+   * with how many rows hold each. Value enumeration and hidden-row evaluation
+   * run in time slices with honest progress for large ranges; cancellation
+   * (dialog, document change while yielding) never applies a partial filter.
    */
   async filterDialog(tab: Tab, targetCol?: number): Promise<boolean> {
     if (!tab.selection) {
@@ -91,11 +129,10 @@ export class FilterCommands {
     const col = Math.max(left, Math.min(right, targetCol ?? tab.selection.col));
 
     const dataTop = headerRow ? Math.min(top + 1, bottom) : top;
-    const scanned = await this.distinctValues(tab, doc, col, dataTop, bottom, null);
+    const scanned = await this.distinctValues(tab, doc, col, dataTop, bottom);
     if (!scanned) {
       return false;
     }
-    const { values, valuesTruncated } = scanned;
 
     const input: FilterDialogInput = {
       col,
@@ -106,8 +143,9 @@ export class FilterCommands {
       hasActiveFilter: existing !== null,
       existing: existing?.columns.find((c) => c.col === col) ?? null,
       otherColumns: existing ? existing.columns.filter((c) => c.col !== col).length : 0,
-      values,
-      valuesTruncated,
+      values: scanned.values,
+      counts: scanned.counts,
+      valuesTruncated: scanned.valuesTruncated,
     };
     const sheet = sortFilterOwnerOf(doc);
     return applyWhileOpen<FilterDialogResult>(
@@ -157,7 +195,7 @@ export class FilterCommands {
   }
 
   /**
-   * Data > Filter & Sort from Headers: turn the header
+   * Data > Filter & Sort from Headers (Ctrl+Shift+L): turn the header
    * row's filter buttons on or off (one undoable step either way).
    *
    * Turning on creates a filter with no criteria over the selected rectangle
@@ -200,8 +238,9 @@ export class FilterCommands {
    * A header cell's filter button (or Alt+Down on it): open the column menu
    * for `col` beside `anchor` and apply what it resolves to — a one-column
    * sort of the filter's data rows, a new allowed-values list for the column
-   * (undoable, like every filter change), clearing the column's criteria, or
-   * handing over to the full Filter panel for conditions.
+   * (undoable, like every filter change), clearing the column's criteria,
+   * reapplying the filter, or handing over to the full Filter panel for
+   * conditions.
    *
    * The value checklist lists the distinct values of the rows the *other*
    * columns' criteria leave visible, so narrowing one column after another
@@ -217,16 +256,7 @@ export class FilterCommands {
     if (col < filter.left || col > filter.right) {
       return false;
     }
-    const dataTop = filterDataTop(filter);
-    const others = filter.columns.filter((c) => c.col !== col);
-    const scanned = await this.distinctValues(
-      tab,
-      doc,
-      col,
-      dataTop,
-      filter.bottom,
-      others.length > 0 ? { ...filter, columns: others } : null,
-    );
+    const scanned = await this.distinctValues(tab, doc, col, filterDataTop(filter), filter.bottom);
     if (!scanned) {
       return false;
     }
@@ -237,6 +267,7 @@ export class FilterCommands {
       header: filter.headerRow ? doc.getDisplayValue(filter.top, col) : '',
       anchor,
       values: scanned.values,
+      counts: scanned.counts,
       valuesTruncated: scanned.valuesTruncated,
       selected: existing?.values ?? null,
       hasConditions: (existing?.conditions.length ?? 0) > 0,
@@ -255,6 +286,8 @@ export class FilterCommands {
     switch (result.action) {
       case 'more':
         return this.filterDialog(tab, col);
+      case 'reapply':
+        return this.reapplyFilter(tab);
       case 'clearSort':
         return this.sort.clearSort(tab);
       case 'sort':
@@ -269,6 +302,83 @@ export class FilterCommands {
           result.action === 'apply' ? result.values : null,
         );
     }
+  }
+
+  /**
+   * Data > Reapply Filter: evaluate the active filter's criteria again
+   * against the cells as they are now — rows edited since it was applied
+   * show or hide accordingly — and extend its range over rows typed directly
+   * below it. Re-evaluating alone changes what is shown, not the document,
+   * so it is not an undo step; extending the range is.
+   */
+  async reapplyFilter(tab: Tab): Promise<boolean> {
+    const doc = tab.doc;
+    const filter = doc.filter;
+    if (filter === null) {
+      return false;
+    }
+    const span = maxFilterSpan(filter.headerRow);
+    let bottom = filter.bottom;
+    while (
+      bottom + 1 < doc.rowCount &&
+      bottom + 1 - filter.top < span &&
+      rowHasDataIn(doc, bottom + 1, filter.left, filter.right)
+    ) {
+      bottom += 1;
+    }
+    const next =
+      bottom === filter.bottom
+        ? filter
+        : validateFilter({ ...filter, bottom }, doc.rowCount, doc.columnCount);
+    return this.applyFilter(tab, next ?? filter, 'notify.filterReapplied');
+  }
+
+  /**
+   * The cell menu's Filter by This Value (`keep`) and Hide This Value
+   * (`exclude`): filter the active cell's column on its displayed value.
+   * Keeping replaces the column's criteria with just that value; hiding
+   * takes it out of the column's value list, or adds a "does not equal"
+   * condition to the column's other conditions. Without a filter, one is
+   * made first over the data block around the cell, its first row the header.
+   */
+  async filterByCell(tab: Tab, mode: 'keep' | 'exclude'): Promise<boolean> {
+    const sel = tab.selection;
+    if (!sel) {
+      return false;
+    }
+    const doc = tab.doc;
+    let filter = doc.filter;
+    if (filter === null) {
+      const range = await this.defaultRange(tab, doc, true);
+      if (!range) {
+        return false;
+      }
+      filter = { ...range, headerRow: true, columns: [] };
+    }
+    const { row, col } = sel;
+    if (col < filter.left || col > filter.right || row < filterDataTop(filter) || row > filter.bottom) {
+      this.ui.notify(
+        t(row === filter.top ? 'notify.filterByCellHeader' : 'notify.filterByCellOutside'),
+        'warn',
+      );
+      return false;
+    }
+    const value = doc.getDisplayValue(row, col);
+    const before = filter.columns.find((c) => c.col === col) ?? null;
+    const column = mode === 'keep' ? keepValueColumn(col, value) : excludeValueColumn(col, value, before);
+    const next = validateFilter(
+      {
+        ...filter,
+        columns: [...filter.columns.filter((c) => c.col !== col), column].sort((a, b) => a.col - b.col),
+      },
+      doc.rowCount,
+      doc.columnCount,
+    );
+    if (!next) {
+      await this.ui.showMessage(t('dialog.filter.title'), t('dialog.filter.invalid'));
+      return false;
+    }
+    return this.applyFilter(tab, next);
   }
 
   /**
@@ -316,10 +426,14 @@ export class FilterCommands {
     const kept = current.columns.filter((c) => c.col !== col);
     const before = current.columns.find((c) => c.col === col) ?? null;
     const conditions = values !== null ? (before?.conditions ?? []) : [];
-    const columns =
-      conditions.length > 0 || values !== null
-        ? [...kept, { col, join: before?.join ?? 'and', conditions, values }]
-        : kept;
+    const column: ColumnFilter = {
+      col,
+      join: before?.join ?? 'and',
+      conditions,
+      values,
+      ...(before?.fold ? { fold: true } : {}),
+    };
+    const columns = conditions.length > 0 || values !== null ? [...kept, column] : kept;
     const next = validateFilter(
       { ...current, columns: columns.sort((a, b) => a.col - b.col) },
       doc.rowCount,
@@ -334,11 +448,12 @@ export class FilterCommands {
 
   /**
    * The range a new filter covers: the selected rectangle when more than one
-   * cell is selected, otherwise the contiguous block of data rows around the
-   * active cell (bounded by {@link maxFilterSpan}), spanning every sheet
-   * column. Null (after telling the user) when there is no data there.
+   * cell is selected (unless `aroundCell`), otherwise the contiguous block of
+   * data rows around the active cell (bounded by {@link maxFilterSpan}),
+   * spanning every sheet column. Null (after telling the user) when there is
+   * no data there.
    */
-  private async defaultRange(tab: Tab, doc: EditorDocument): Promise<CellRange | null> {
+  private async defaultRange(tab: Tab, doc: EditorDocument, aroundCell = false): Promise<CellRange | null> {
     const active = tab.selection;
     if (!active) {
       return null;
@@ -350,19 +465,12 @@ export class FilterCommands {
     // A range made here gets a header row (see toggleHeaderFilter and filterDialog).
     const span = maxFilterSpan(true);
     const sel = this.state.selectedRange(tab);
-    if (sel && (sel.bottom > sel.top || sel.right > sel.left)) {
+    if (!aroundCell && sel && (sel.bottom > sel.top || sel.right > sel.left)) {
       ({ top, left, bottom, right } = sel);
     } else {
       // Detect the contiguous block of data rows around the active cell
       // (bounded), spanning every sheet column.
-      const rowHasData = (r: number): boolean => {
-        for (let c = 0; c < doc.columnCount; c++) {
-          if (doc.getValue(r, c) !== '') {
-            return true;
-          }
-        }
-        return false;
-      };
+      const rowHasData = (r: number): boolean => rowHasDataIn(doc, r, 0, doc.columnCount - 1);
       top = active.row;
       bottom = active.row;
       while (top > 0 && bottom - top + 1 < span && rowHasData(top - 1)) {
@@ -386,9 +494,12 @@ export class FilterCommands {
 
   /**
    * Bounded distinct displayed values of column `col` over rows
-   * `dataTop..bottom` — only the rows that satisfy `within` when given
-   * (sliced with progress for large ranges) — in ascending sort order, so
-   * numbers list numerically. Null when the document is
+   * `dataTop..bottom` with how many rows hold each, in ascending sort order
+   * (so numbers list numerically). With an active filter, only the rows the
+   * *other* columns' criteria leave visible count — read straight off the
+   * hidden-row snapshot when the column itself has no criteria. Sliced with
+   * progress for large ranges; a list read before is reused while the
+   * document and its filter are unchanged. Null when the document is
    * replaced while yielding.
    */
   private async distinctValues(
@@ -397,30 +508,44 @@ export class FilterCommands {
     col: number,
     dataTop: number,
     bottom: number,
-    within: SheetFilter | null,
-  ): Promise<{ values: string[]; valuesTruncated: boolean } | null> {
+  ): Promise<ValueScan | null> {
+    const filter = doc.filter;
+    const owner = sortFilterOwnerOf(doc);
+    const hidden = this.state.hiddenRows(tab);
+    const key = `${doc.revisionCounter}:${col}:${dataTop}:${bottom}`;
+    const cached = this.scans
+      .get(doc)
+      ?.find(
+        (entry) =>
+          entry.key === key && entry.owner === owner && entry.filter === filter && entry.hidden === hidden,
+      );
+    if (cached) {
+      return cached.scan;
+    }
+    const visible = this.otherColumnsTest(tab, doc, col);
     const scanRows = bottom - dataTop + 1;
-    const distinct = new Set<string>();
+    const counts = new Map<string, number>();
     let valuesTruncated = false;
-    const get = (r: number, c: number): string => doc.getDisplayValue(r, c);
     const collectRow = (i: number): void => {
-      if (within && !rowMatchesFilter(within, dataTop + i, get)) {
+      const row = dataTop + i;
+      if (visible && !visible(row)) {
         return;
       }
-      const value = doc.getDisplayValue(dataTop + i, col);
-      if (distinct.has(value)) {
-        return;
-      }
-      if (distinct.size >= MAX_FILTER_VALUES) {
+      const value = doc.getDisplayValue(row, col);
+      const seen = counts.get(value);
+      if (seen !== undefined) {
+        counts.set(value, seen + 1);
+      } else if (counts.size >= MAX_FILTER_VALUES) {
         valuesTruncated = true; // the list stays bounded; the dialog says so
-        return;
+      } else {
+        counts.set(value, 1);
       }
-      distinct.add(value);
     };
     if (scanRows > LARGE_OP_CELLS) {
       const label = t('loading.filterValues');
       const completed = await withBusy(this.ui, label, () =>
         forEachIndexSliced(scanRows, collectRow, {
+          maxSlice: FILTER_SLICE_ROWS,
           onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
           shouldStop: () => tab.doc !== doc,
         }),
@@ -433,22 +558,53 @@ export class FilterCommands {
         collectRow(i);
       }
     }
-    return { values: [...distinct].sort(compareSortValues), valuesTruncated };
+    const values = [...counts.keys()].sort(compareSortValues);
+    const scan: ValueScan = { values, counts: values.map((v) => counts.get(v) ?? 0), valuesTruncated };
+    const list = this.scans.get(doc) ?? [];
+    list.unshift({ key, owner, filter, hidden, scan });
+    list.length = Math.min(list.length, VALUE_SCAN_CACHE_SIZE);
+    this.scans.set(doc, list);
+    return scan;
+  }
+
+  /**
+   * Which data rows the active filter's criteria on columns other than `col`
+   * leave visible, or null when every row counts (no filter, or no criteria
+   * elsewhere).
+   */
+  private otherColumnsTest(tab: Tab, doc: EditorDocument, col: number): ((row: number) => boolean) | null {
+    const filter = doc.filter;
+    if (filter === null) {
+      return null;
+    }
+    const others = filter.columns.filter((c) => c.col !== col);
+    if (others.length === 0) {
+      return null;
+    }
+    if (others.length === filter.columns.length) {
+      // This column has no criteria: the rows the others leave visible are
+      // exactly the rows on screen.
+      const hidden = this.state.hiddenRows(tab);
+      return hidden ? (row) => !hidden.has(row) : null;
+    }
+    return compileFilter({ ...filter, columns: others }, filterSourceOf(doc));
   }
 
   /**
    * Evaluate `filter` (time-sliced with progress for large ranges) and apply
-   * it as one atomic, undoable history entry. Aborts — changing nothing — if
-   * the document is replaced while yielding.
+   * it as one atomic, undoable history entry — or, when `filter` is the
+   * active filter itself (Reapply), refresh what it hides without one.
+   * Aborts — changing nothing — if the document is replaced while yielding.
    */
-  private async applyFilter(tab: Tab, filter: SheetFilter): Promise<boolean> {
+  private async applyFilter(tab: Tab, filter: SheetFilter, notifyKey = 'notify.filtered'): Promise<boolean> {
     const doc = tab.doc;
     const dataTop = filterDataTop(filter);
     const rows = filter.bottom - dataTop + 1;
     const hidden = new Set<number>();
+    const matches = compileFilter(filter, filterSourceOf(doc));
     const evaluateRow = (i: number): void => {
       const row = dataTop + i;
-      if (!rowMatchesFilter(filter, row, (r, c) => doc.getDisplayValue(r, c))) {
+      if (!matches(row)) {
         hidden.add(row);
       }
     };
@@ -456,6 +612,7 @@ export class FilterCommands {
       const label = t('loading.filtering');
       const completed = await withBusy(this.ui, label, () =>
         forEachIndexSliced(rows, evaluateRow, {
+          maxSlice: FILTER_SLICE_ROWS,
           onProgress: (done, total) => this.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
           shouldStop: () => tab.doc !== doc,
         }),
@@ -470,11 +627,17 @@ export class FilterCommands {
     }
     // Seed the snapshot before the atomic apply so the grid never recomputes.
     this.state.seedHiddenRows(filter, hidden);
-    const applied = this.state.setFilter(tab, filter);
+    let applied: boolean;
+    if (doc.filter === filter) {
+      this.state.emit('doc'); // reapplied in place: same filter, fresh snapshot
+      applied = true;
+    } else {
+      applied = this.state.setFilter(tab, filter);
+    }
     if (applied) {
       await this.resort(tab);
       this.moveSelectionOffHiddenRow(tab);
-      this.ui.notify(t('notify.filtered', { shown: rows - hidden.size, total: rows }), 'info');
+      this.ui.notify(t(notifyKey, { shown: rows - hidden.size, total: rows }), 'info');
     }
     return applied;
   }
@@ -528,6 +691,43 @@ export class FilterCommands {
       this.state.setSelection(tab, { row, col: sel.col }, null);
     }
   }
+}
+
+/** True when any cell of `row` in columns `left..right` holds a value. */
+function rowHasDataIn(doc: EditorDocument, row: number, left: number, right: number): boolean {
+  for (let c = left; c <= right; c++) {
+    if (doc.getValue(row, c) !== '') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A column criterion that keeps only rows showing `value`. */
+function keepValueColumn(col: number, value: string): ColumnFilter {
+  return { col, join: 'and', conditions: [], values: [value] };
+}
+
+/**
+ * A column criterion that also hides rows showing `value`: the value leaves
+ * the column's value list when it has one, otherwise a "does not equal"
+ * (for a blank: "is not blank") joins its conditions. Conditions combined
+ * with OR cannot take one more AND clause, so they give way to it.
+ */
+function excludeValueColumn(col: number, value: string, before: ColumnFilter | null): ColumnFilter {
+  if (before?.values) {
+    return { ...before, values: before.values.filter((v) => v !== value) };
+  }
+  const fold = before?.fold ? { fold: true } : {};
+  const exclusion: FilterCondition =
+    value.trim() === ''
+      ? { kind: 'text', op: 'notBlank', value: '' }
+      : { kind: 'text', op: 'notEquals', value };
+  const kept = before && (before.join === 'and' || before.conditions.length <= 1) ? before.conditions : [];
+  if (kept.length >= MAX_FILTER_CONDITIONS) {
+    return { col, join: 'and', conditions: [exclusion], values: null };
+  }
+  return { col, join: 'and', conditions: [...kept, exclusion], values: null, ...fold };
 }
 
 /** How `col` is sorted when the active sort is exactly one key on it over the filter's rows, else null. */

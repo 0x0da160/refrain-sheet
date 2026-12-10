@@ -27,13 +27,13 @@ Five RSF-only commands — **Filter**, **Sort**, **Data Validation**,
 (Sheet/Format/Data) and a UI shell (the dockable side panel, below), but
 differ sharply in one dimension: **what survives a save**.
 
-| Feature                    | Saved to `.rsf`?                    | Undoable?                                                         | Marks document dirty? |
-| -------------------------- | ----------------------------------- | ----------------------------------------------------------------- | --------------------- |
-| **Filter**                 | Yes (the worksheet's `filter`)      | Yes (as one atomic step; clearing it via structural edits is too) | Yes                   |
-| **Cell Formatting**        | Yes                                 | Yes (one atomic history entry per change)                         | Yes                   |
-| **Sort**                   | No — session-only view state        | No                                                                | No                    |
-| **Data Validation**        | Yes (the worksheet's `validations`) | Yes (one atomic history entry per change)                         | Yes                   |
-| **Conditional Formatting** | No — session-only view state        | No                                                                | No                    |
+| Feature                    | Saved to `.rsf`?                    | Undoable?                                                                   | Marks document dirty? |
+| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------- | --------------------- |
+| **Filter**                 | Yes (the worksheet's `filter`)      | Yes (as one atomic step; moving or clearing it via structural edits is too) | Yes                   |
+| **Cell Formatting**        | Yes                                 | Yes (one atomic history entry per change)                                   | Yes                   |
+| **Sort**                   | No — session-only view state        | No                                                                          | No                    |
+| **Data Validation**        | Yes (the worksheet's `validations`) | Yes (one atomic history entry per change)                                   | Yes                   |
+| **Conditional Formatting** | No — session-only view state        | No                                                                          | No                    |
 
 This split is deliberate and recorded as an invariant in
 [../architecture/invariants.md](../architecture/invariants.md) ("Filter =
@@ -66,15 +66,50 @@ undo/redo are all preserved.
   detected data block around the active cell; the first row is treated as
   a header (never hidden) by default, shown and changeable in the dialog.
 - **Criteria.** Text (contains / does not contain / equals / does not
-  equal / begins with / ends with / blank / not blank), numeric (=, ≠, >,
-  ≥, <, ≤, between), and a searchable, bounded list of the column's
-  distinct displayed values. Conditions within one column combine with a
-  documented AND/OR choice (the value list is an extra AND clause);
-  different columns always combine with AND.
+  equal / begins with / ends with / blank / not blank / matches or does
+  not match a `*`/`?` pattern), number (=, ≠, >, ≥, <, ≤, between), date
+  (on / before / after / between dates; today, yesterday, this or last
+  month, this or last year, the last N days), rank (top or bottom N rows or
+  N %, above or below average), and a searchable, bounded list of the
+  column's distinct displayed values with how many rows hold each.
+  Conditions within one column combine with a documented AND/OR choice
+  (the value list is an extra AND clause); different columns always
+  combine with AND. The operator list is grouped by kind.
+- **What a condition reads.** Text conditions and the value list read the
+  displayed text; a column's "ignore case and width" choice (`fold`, on for
+  a new column, off for one saved before it existed) folds text conditions
+  with NFKC and lower case. Number and rank conditions read the number a
+  cell holds whatever its number format, and otherwise parse the displayed
+  text leniently (`1,200`, `¥1,200`, `12%`, full-width digits;
+  `parseFilterNumber`). Date conditions read `2025-04-01`, `2025/4/1` and
+  `2025年4月1日`. Relative dates count from today in the workbook's time
+  zone (a CSV table: the device's), fixed when the filter is applied or
+  reapplied. Rank thresholds are measured over every data row of the
+  range, not just the rows other columns leave visible.
+- **Quick routes.** The cell menu's Filter & Sort submenu has Filter by
+  This Cell's Value (keep only that value) and Hide This Cell's Value (out
+  of the value list, or a "does not equal" / "is not blank" condition),
+  making a filter over the data block when there is none. Reapply Filter
+  (cell menu, column menu, Search Actions — not the Data menu, which is at
+  its item cap) re-evaluates against the cells as they are now and grows
+  the range over rows typed directly below it; re-evaluating alone is not
+  an undo step, growing is. Ctrl+Shift+L toggles Filter & Sort from
+  Headers.
+- **Value lists.** The panel's and the column menu's lists count only rows
+  the other columns' criteria leave visible (read off the hidden-row
+  snapshot when the column itself has no criteria) and are remembered per
+  document while its revision, sheet, filter and hidden rows are unchanged.
+  Scans and evaluation run in time slices of up to 2^18 rows, ending on the
+  scheduler's time budget rather than its small default cap.
 - **Hidden-row safety.** Copy, fill, clear, Flash Fill, and selection
   statistics operate on visible rows only; keyboard navigation skips
-  hidden rows. Row/column insertion or deletion clears the active filter
-  as one atomic, undoable step.
+  hidden rows. Delete Rows deletes only the visible rows in the selection
+  (the confirmation counts both), as one step. Row/column insertion or
+  deletion moves the filter with its rows and columns in the same undoable
+  step, and the rows it hid stay hidden (`shiftFilter`, `shiftHiddenRows`);
+  a deleted column's criteria go with it, and the filter is cleared only
+  when its header row or every row or column of it is deleted. Moving rows
+  or columns still clears it.
 
 ## Sort
 

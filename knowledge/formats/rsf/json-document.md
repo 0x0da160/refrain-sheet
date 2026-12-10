@@ -8,6 +8,7 @@ sources:
   - resource: ../../../src/core/workbook/rsf-folders.ts
   - resource: ../../../src/core/workbook/rsf-sheet-extras.ts
   - resource: ../../../src/core/workbook/rsf-sheet-charts.ts
+  - resource: ../../../src/core/workbook/rsf-filter.ts
   - resource: ../../../tests/core/rsf-codec.test.ts
   - resource: ../../../tests/fixtures/rsf/v1/features.rsf
 status: stable
@@ -252,17 +253,37 @@ older than this key ignore it and show the text with the cell's own style.
 
 ### Filter
 
-`filter` has the in-memory shape of `SheetFilter` (`src/core/workbook/filter.ts`):
+`filter` has the in-memory shape of `SheetFilter` (`src/core/workbook/filter/model.ts`):
 `top`, `left`, `bottom`, `right` (0-based, inclusive), `headerRow`, and
-`columns`, each with `col`, `join` (`and`/`or`), `conditions` (`{ kind:
-"text", op, value }` or `{ kind: "number", op, value, value2? }`), and
-`values` (a list of allowed display values, or `null`). It is validated
-against the worksheet; a filter that fails validation is **dropped** and
-the user is warned, while the rest of the file loads. A range spans at most
-1,000,000 data rows (`MAX_FILTER_ROWS`). When `headerRow` is `true`, the
-first row of the range is not a data row and does not count, so a header row
-plus 1,000,000 data rows is valid. Earlier releases count the header row too,
-so they drop such a filter (see [compatibility.md](compatibility.md)).
+`columns`, each with `col`, `join` (`and`/`or`), `conditions` (at most 4),
+`values` (a list of allowed display values, or `null`), and an optional
+`fold`. A condition is one of:
+
+| Condition                                        | `op`                                                                                                                     | Operands                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `{ "kind": "text", op, value }`                  | `contains`, `notContains`, `equals`, `notEquals`, `beginsWith`, `endsWith`, `blank`, `notBlank`, `matches`, `notMatches` | `value` (a string; `""` for blank / not blank; `*` and `?` are wildcards in a pattern) |
+| `{ "kind": "number", op, value, value2? }`       | `numEquals`, `numNotEquals`, `numGreater`, `numGreaterEq`, `numLess`, `numLessEq`, `numBetween`                          | finite numbers; `value2` for `numBetween` only                                         |
+| `{ "kind": "date", op, value?, value2?, days? }` | `dateEquals`, `dateBefore`, `dateAfter`, `dateBetween`                                                                   | `value` (and `value2` for `dateBetween`) as `YYYY-MM-DD`                               |
+|                                                  | `today`, `yesterday`, `thisMonth`, `lastMonth`, `thisYear`, `lastYear`                                                   | none                                                                                   |
+|                                                  | `lastDays`                                                                                                               | `days`, a whole number 1–36,600 (`MAX_FILTER_DAYS`)                                    |
+| `{ "kind": "rank", op, count?, percent? }`       | `top`, `bottom`                                                                                                          | `count`, a whole number ≥ 1 (≤ 100 with `"percent": true`)                             |
+|                                                  | `aboveAverage`, `belowAverage`                                                                                           | none                                                                                   |
+
+A date or rank condition is written with only the operands its operator
+uses; a reader ignores any other key on a condition. `fold: true` makes the column's text conditions ignore
+letter case and full-width/half-width (NFKC); the writer leaves it out
+when false, so a filter without it is written exactly as before. Relative
+dates are not stored as dates: they are worked out from today when the
+filter is applied (see [../../ui/view-formatting-and-panels.md](../../ui/view-formatting-and-panels.md#filter)).
+
+The filter is validated against the worksheet; a filter that fails
+validation — including one with a condition kind or operator the reader
+does not know — is **dropped** and the user is warned, while the rest of
+the file loads. A range spans at most 1,000,000 data rows (`MAX_FILTER_ROWS`).
+When `headerRow` is `true`, the first row of the range is not a data row and
+does not count, so a header row plus 1,000,000 data rows is valid. Earlier
+releases count the header row too, so they drop such a filter (see
+[compatibility.md](compatibility.md)).
 
 ### Validations
 

@@ -417,6 +417,30 @@ export class WorksheetCommands {
   }
 
   /**
+   * The runs of rows in `top..bottom` an active filter leaves visible, as
+   * `{ index, count }` blocks top to bottom (the whole span when nothing is
+   * filtered).
+   */
+  private visibleRowBlocks(tab: Tab, top: number, bottom: number): Array<{ index: number; count: number }> {
+    const hidden = this.state.hiddenRows(tab);
+    if (!hidden || hidden.size === 0) {
+      return [{ index: top, count: bottom - top + 1 }];
+    }
+    const blocks: Array<{ index: number; count: number }> = [];
+    let start = -1;
+    for (let row = top; row <= bottom + 1; row++) {
+      const visible = row <= bottom && !hidden.has(row);
+      if (visible && start < 0) {
+        start = row;
+      } else if (!visible && start >= 0) {
+        blocks.push({ index: start, count: row - start });
+        start = -1;
+      }
+    }
+    return blocks;
+  }
+
+  /**
    * Row/column structural commands, driven by the selected range. A still-
    * unsaved CSV tab created by `File > New CSV` (`tab.neverSaved`) edits its
    * CSV document directly, skipping the RSF conversion prompt entirely —
@@ -435,17 +459,21 @@ export class WorksheetCommands {
     const clampedRange = this.state.selectedRange(tab) ?? range;
     const rows = clampedRange.bottom - clampedRange.top + 1;
     const cols = clampedRange.right - clampedRange.left + 1;
-    // Structural row/column changes clear an active filter atomically (its
-    // stored range would otherwise drift against the moved rows — documented
-    // behavior; Undo restores structure and filter together). The user is
-    // told when that happened. An active sort is dropped the same way (see
-    // `Worksheet.insertRows` etc.) but, being session-only view state, is not
+    // Structural row/column changes move an active filter with its rows and
+    // columns in the same undoable step (see `filterShiftOpsFor`); it is
+    // cleared only when its header row or every row or column of it is
+    // deleted, and a deleted column's criteria go with the column. The user
+    // is told when either happened. An active sort is dropped (see
+    // `Worksheet.insertRows` etc.) and, being session-only view state, is not
     // restored by undo. A CSV table's are dropped too (the table is rebuilt).
     const hadFilter = doc.filter !== null;
+    const criteriaBefore = doc.filter?.columns.length ?? 0;
     const hadSort = doc.sort !== null;
     const done = (applied: boolean): void => {
       if (applied && hadFilter && tab.doc.filter === null) {
         this.ui.notify(t('notify.filterClearedByStructure'), 'info');
+      } else if (applied && tab.doc.filter !== null && tab.doc.filter.columns.length < criteriaBefore) {
+        this.ui.notify(t('notify.filterCriteriaDeleted'), 'info');
       }
       if (applied && hadSort && tab.doc.sort === null) {
         this.ui.notify(t('notify.sortClearedByStructure'), 'info');
@@ -459,14 +487,24 @@ export class WorksheetCommands {
         done(this.state.insertRows(tab, clampedRange.bottom + 1, rows));
         return;
       case 'sheet.deleteRows': {
-        if (rows >= doc.rowCount) {
+        // With a filter on, only the rows it leaves visible are deleted: the
+        // hidden rows between them were never seen, so they stay.
+        const blocks = this.visibleRowBlocks(tab, clampedRange.top, clampedRange.bottom);
+        const visible = blocks.reduce((sum, block) => sum + block.count, 0);
+        if (visible === 0) {
+          return;
+        }
+        if (visible >= doc.rowCount) {
           this.ui.notify(t('notify.cannotDeleteAll'), 'warn');
           return;
         }
-        if (this.state.hasContent(tab, 'row', clampedRange.top, rows)) {
+        if (blocks.some((block) => this.state.hasContent(tab, 'row', block.index, block.count))) {
           const ok = await this.ui.confirm(
             t('dialog.deleteRows.title'),
-            t('dialog.deleteRows.message', { n: rows }),
+            t(visible < rows ? 'dialog.deleteRows.visibleMessage' : 'dialog.deleteRows.message', {
+              n: visible,
+              hidden: rows - visible,
+            }),
             t('dialog.delete.ok'),
             t('dialog.delete.cancel'),
           );
@@ -474,7 +512,7 @@ export class WorksheetCommands {
             return;
           }
         }
-        done(this.state.deleteRows(tab, clampedRange.top, rows));
+        done(this.state.deleteRowBlocks(tab, blocks));
         return;
       }
       case 'sheet.insertColLeft':

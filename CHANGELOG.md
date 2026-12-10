@@ -50,6 +50,22 @@ really is internal, rather than inventing an entry to satisfy it.
 - A submenu whose commands all cannot be used now, such as File > Export with no file open, is now greyed in its menu like those commands. It still opens, so you can see what is inside and why each one cannot be used. This works in the menu bar, in All Actions on a phone and in right-click menus.
 - The landing page at refrain-sheet.com is rebuilt. It opens with a figure of one small CSV shown as the table you edit and as the bytes of the file: fix one cell and save, and only that cell's bytes change (the rest are counted and shown as kept). The page now reads as seven short chapters (why a CSV breaks, keeping the CSV as it is, the spreadsheet, phones, security, how it compares, FAQ) instead of rows of cards. The spreadsheet chapter shows the app large, with a switch between fixing a CSV and working with formulas, and each step can be clicked to jump to it. On a phone, the comparison table reads as one card per row. Links shared on social media now show a picture in the page's own language, taken from that figure.
 - The landing page is easier for search engines and AI assistants to read. Each page now names its own address and its other language to search engines, links shared on social media find their picture, and search engines get a sitemap. An address with no page now answers "Page not found" instead of showing the home page. The FAQ starts with what Refrain Sheet is and adds what an RSF file is, opening XLSX and tab- or semicolon-separated files, and which computers and browsers it works on. A summary for AI assistants is at refrain-sheet.com/llms.txt, with the whole page as text at llms-full.txt.
+- Inserting or deleting rows or columns no longer clears the filter. The filter moves with its rows and columns, and the rows it hid stay hidden. It is cleared only when its header row, or every row or column of it, is deleted. Deleting a column also deletes that column's filter criteria, and a message says so. Undo brings back both.
+- With a filter on, Delete Rows deletes only the rows you can see in the selection. The hidden rows between them stay, and the confirmation says how many rows are deleted and how many stay.
+- Filtering a million-row sheet is faster: it no longer pauses every few thousand rows, and the value list in a column's filter menu is remembered while nothing changes, so opening the menu again is immediate.
+
+### Added
+
+- Filter has new kinds of conditions. Date: on, before, after or between dates, today, yesterday, this or last month, this or last year, and the last N days. Rank: the top or bottom N rows or N %, and above or below average. Text: matches a pattern, where `*` stands for any text and `?` for any one character. Dates can be written as 2025-04-01, 2025/4/1 or 2025年4月1日. Relative dates count from today in the file's time zone (in a CSV file, this device's) when the filter is applied.
+- A new choice in Filter, Ignore differences in letter case and full-width/half-width, makes text conditions find "Tokyo", "tokyo" and "ＴＯＫＹＯ" alike. It is on for a new filter; a filter saved before keeps comparing exactly.
+- The value lists in Filter and in a column's filter menu show how many rows hold each value, counting only the rows the other columns' filters leave. Searching the list ignores letter case and full-width/half-width.
+- Right-click a cell and choose Filter & Sort > Filter by This Cell's Value to show only the rows with that value, or Hide This Cell's Value to hide them. Without a filter, one is made over the data around the cell.
+- Reapply Filter, in the right-click menu, the column filter menu and Search Actions, checks the filter again against the cells as they are now and takes in rows typed directly below it.
+- Ctrl+Shift+L (Cmd+Shift+L on a Mac) turns Filter & Sort from Headers on and off: the filter buttons on the header row of the data around the selected cell.
+
+### Fixed
+
+- A number condition in Filter now compares the number a cell holds, whatever its number format, so a cell shown as 1,234.50, ¥1,200 or 12% is no longer treated as text. Numbers typed with thousands commas, a currency sign, a % sign or full-width digits count as numbers too.
 
 ## [0.10.0] - 2026-12-09
 

@@ -56,12 +56,16 @@ generated:
   never affect cell data, never mark a document dirty. A structurally
   readable but invalid filter is dropped (never guessed at) with a warning
   (see [formats/rsf/index.md](../formats/rsf/index.md)).
-- **Filter = hide only, never mutate:** a filter (`src/core/workbook/filter.ts`) only
+- **Filter = hide only, never mutate:** a filter (`src/core/workbook/filter/`) only
   computes a hidden-row set; it never deletes, reorders, or rewrites cells,
   and formula evaluation is unaffected. The virtualized grid collapses
   hidden rows to zero height in the row-height index — no DOM is
-  materialized for them — and copy/fill/clear/Flash Fill/selection-stats
-  and keyboard navigation all skip hidden rows consistently.
+  materialized for them — and copy/fill/clear/Flash Fill/selection-stats,
+  Delete Rows and keyboard navigation all skip hidden rows consistently.
+  Inserted and deleted rows and columns move the filter with them in the
+  same undoable step: the rows it hid stay hidden, and only a deleted
+  column's own criteria (or the whole filter, when its header row or every
+  row or column of it goes) are removed.
 - **Sort = display order only, never mutate:** a sort (`src/core/workbook/sort.ts`)
   only computes a display-order mapping; it never deletes, reorders, or
   rewrites cells. Unlike a filter, a sort is session-only view state — never

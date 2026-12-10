@@ -206,7 +206,8 @@ function resolveAlwaysOwned(key: string, shift: boolean): CommandId | null {
  * never disturbed. Spreadsheet zoom: Period (in) / Comma (out) / Digit0
  * (reset) — deliberately NOT the browser's zoom keys (Ctrl +/-/0), which are
  * never intercepted. Number format presets: Digit1 (number), Digit4
- * (currency), Digit5 (percent). Matched on `code` so Shift-shifted layouts
+ * (currency), Digit5 (percent). KeyL turns the header filter buttons on or
+ * off. Matched on `code` so Shift-shifted layouts
  * (>, <, !, $, %) resolve identically.
  */
 const PHYSICAL_SHIFT_KEYS: ReadonlyMap<string, CommandId> = new Map([
@@ -216,6 +217,7 @@ const PHYSICAL_SHIFT_KEYS: ReadonlyMap<string, CommandId> = new Map([
   ['Digit1', 'format.presetNumber'],
   ['Digit4', 'format.presetCurrency'],
   ['Digit5', 'format.presetPercent'],
+  ['KeyL', 'sheet.headerFilter'],
 ]);
 
 /**
@@ -359,6 +361,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Ctrl+A'], descKey: 'shortcut.selectAll' },
       { keys: ['Ctrl+G'], descKey: 'shortcut.goToCell' },
       { keys: ['Alt+Down'], descKey: 'shortcut.filterMenu' },
+      { keys: ['Ctrl+Shift+L'], descKey: 'shortcut.headerFilter' },
     ],
   },
   {

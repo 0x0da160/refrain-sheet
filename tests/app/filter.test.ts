@@ -12,9 +12,8 @@ import { AppState } from '../../src/app/state';
 import { Commands, type FilterDialogResult } from '../../src/app/commands';
 import { copyRows } from '../../src/core/clipboard';
 import {
+  compileFilter,
   computeHiddenRows,
-  matchColumn,
-  rowMatchesFilter,
   validateFilter,
   MAX_FILTER_ROWS,
   type ColumnFilter,
@@ -37,8 +36,15 @@ const textCol = (
   values,
 });
 
+/** One column's criteria against one displayed value (a one-cell filter). */
+const matchColumn = (column: ColumnFilter, display: string): boolean =>
+  compileFilter(
+    { top: 0, left: 0, bottom: 0, right: column.col, headerRow: false, columns: [column] },
+    { display: () => display },
+  )(0);
+
 describe('filter predicate core', () => {
-  const get = (values: string[][]) => (r: number, c: number) => values[r]?.[c] ?? '';
+  const get = (values: string[][]) => ({ display: (r: number, c: number) => values[r]?.[c] ?? '' });
 
   it('text operators match the displayed value', () => {
     expect(matchColumn(textCol(0, [{ kind: 'text', op: 'contains', value: 'pp' }]), 'apple')).toBe(true);
@@ -113,7 +119,7 @@ describe('filter predicate core', () => {
     expect(hidden.has(1)).toBe(false); // 10
     expect(hidden.has(2)).toBe(true); // 3
     expect(hidden.has(3)).toBe(false); // 20
-    expect(rowMatchesFilter(filter, 2, get(values))).toBe(false);
+    expect(compileFilter(filter, get(values))(2)).toBe(false);
   });
 });
 
@@ -387,7 +393,7 @@ describe('filter command flow', () => {
     expect(state.hiddenRows(tab)).toBeNull();
   });
 
-  it('structural edits clear the active filter atomically (undo restores both)', () => {
+  it('structural edits move the active filter with its rows (undo restores both)', () => {
     const { state, tab, doc } = openRsfSheet([['1'], ['2'], ['3']]);
     state.setFilter(tab, {
       top: 0,
@@ -397,11 +403,14 @@ describe('filter command flow', () => {
       headerRow: false,
       columns: [textCol(0, [{ kind: 'number', op: 'numGreater', value: 1 }])],
     });
-    expect(doc.filter).not.toBeNull();
+    expect(state.isRowHidden(tab, 0)).toBe(true);
     state.insertRows(tab, 0, 1);
-    expect(doc.filter).toBeNull(); // cleared as part of the structural entry
+    // Moved down with its rows in the same structural entry; the row it hid stays hidden.
+    expect(doc.filter).toMatchObject({ top: 1, bottom: 3 });
+    expect(state.isRowHidden(tab, 0)).toBe(false);
+    expect(state.isRowHidden(tab, 1)).toBe(true);
     state.undo(tab);
-    expect(doc.filter).not.toBeNull(); // structure and filter restored together
+    expect(doc.filter).toMatchObject({ top: 0, bottom: 2 }); // structure and filter restored together
     expect(doc.rowCount).toBe(3);
   });
 

@@ -328,7 +328,7 @@ against the row limit (see Known limits).
 ## Known limits
 
 - **A filter may cover one million data rows plus its header row.**
-  `MAX_FILTER_ROWS` (1,000,000, in `src/core/workbook/filter.ts`) counts data
+  `MAX_FILTER_ROWS` (1,000,000, in `src/core/workbook/filter/model.ts`) counts data
   rows only. Before this change the header row counted too, so a whole
   million-row sheet with a header could not be filtered to its last row. A
   `.rsf` file saved with a filter over a whole million-row sheet opens without

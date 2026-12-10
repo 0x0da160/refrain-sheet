@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- The web app at app.refrain-sheet.com now has a title and a description that say what it does, in Japanese and then English, so a search result shows that it edits CSV files without breaking them. Its browser tab shows the new title too. The downloaded version keeps its title as it was.
+
 ## [0.10.3] - 2026-12-10
 
 ### Changed

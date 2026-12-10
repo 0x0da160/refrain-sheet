@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-10
+
 ### Added
 
 - Data > Clean Up Values fixes the values of a column in one step: Trim Spaces (half-width and full-width spaces, tabs and line breaks before and after a value), Full-width and Half-width (letters, digits, symbols and spaces one width, katakana another, so ﾔﾏﾀﾞ becomes ヤマダ), Uppercase or Lowercase, Remove Line Breaks in Cells (joined with a space or with nothing), Pad Numbers with Zeros (for columns with a fixed number of digits, such as employee numbers or postal codes, so 600001 becomes 0600001; not for phone numbers) and Replace in Column. Each works on the selected cells, or on the whole column when one cell is selected, leaving row 1 (the headings) as it is unless you include it. Before anything changes, the dialog shows how many cells will change and the first few before and after, and one Ctrl+Z undoes all of it. Rows a filter hides and formula cells never change. On a CSV file, saving rewrites only the cells that changed; the encoding, line endings and every other byte stay as they were. Pad Numbers with Zeros is for CSV files, because a spreadsheet sheet shows a value of only digits as a number.

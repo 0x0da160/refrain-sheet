@@ -5,6 +5,8 @@ import type {
   BordersDialogResult,
   CellCommentDialogInput,
   CellCommentDialogResult,
+  CleanUpChoice,
+  CleanUpDialogInput,
   ColumnMenuInput,
   ColumnMenuResult,
   ColorDialogResult,
@@ -47,6 +49,7 @@ import { createIcon } from '../icon';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import { reviewCsvChanges } from './csv-changes';
+import { chooseCleanUp } from './clean-up';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -339,6 +342,11 @@ export class Dialogs {
   /** See `RangeRuleDialogs.chooseCellComment` for the full behavior contract. */
   chooseCellComment(input: CellCommentDialogInput): Promise<CellCommentDialogResult | null> {
     return this.ruleDialogs.chooseCellComment(input);
+  }
+
+  /** A Data > Clean Up Values dialog — see `chooseCleanUp` (`./clean-up.ts`). */
+  chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null> {
+    return chooseCleanUp(input);
   }
 
   /** See `SheetOpsDialogs.chooseInsertShift` for the full behavior contract. */

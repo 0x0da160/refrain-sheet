@@ -12,6 +12,7 @@
 import { isWorkbook } from '../../../core/editor-document';
 import type { AppState, Tab } from '../../state';
 import type { UiPort } from '../../ui-port';
+import type { CleanUpCommands } from '../clean-up';
 import type { ConditionalFormatCommands } from '../conditional-format';
 import type { CommentCommands } from '../comment';
 import type { ValidationCommands } from '../data-validation';
@@ -45,6 +46,7 @@ export interface CommandParts {
   readonly folders: SheetFolderCommands;
   readonly pasteFill: PasteFillCommands;
   readonly rangeOps: RangeOpsCommands;
+  readonly cleanUp: CleanUpCommands;
   readonly format: FormatCommands;
   readonly sql: SqlCommands;
   readonly diff: DiffCommands;

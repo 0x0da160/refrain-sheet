@@ -26,9 +26,11 @@ import type { Tab } from './state';
 import type { LocaleId } from './i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
 import type { PivotDialogInput } from './pivot-port';
+import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
+export type * from './clean-up-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -552,6 +554,12 @@ export interface RangeDialogsPort {
    * null when cancelled (nothing changes).
    */
   chooseCellComment(input: CellCommentDialogInput): Promise<CellCommentDialogResult | null>;
+  /**
+   * A Data > Clean Up Values dialog: the tool's options, with a live count
+   * and sample of the cells they would change. Resolves with the confirmed
+   * options, or null when cancelled (nothing changes).
+   */
+  chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null>;
 }
 
 /** Cell formatting pickers. */

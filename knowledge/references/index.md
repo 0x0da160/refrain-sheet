@@ -22,6 +22,10 @@ For the knowledge bundle's own domains, start at
 - [`docs/proposals/csv-diff-review.md`](../../docs/proposals/csv-diff-review.md)
   — integration analysis for the "CSV Diff Review" feature request
   (Issue #255); proposal only, no feature code.
+- [`docs/proposals/csv-row-deletion.md`](../../docs/proposals/csv-row-deletion.md)
+  — design for deleting rows and duplicate rows in a plain CSV while every
+  byte outside the deleted rows stays unchanged; proposal only, awaiting
+  review.
 - [`CHANGELOG.md`](../../CHANGELOG.md) — user-visible change history,
   Keep a Changelog format; it holds the current minor series, and older
   series are archived under [`docs/changelog/`](../../docs/changelog/0.8.md).

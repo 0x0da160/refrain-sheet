@@ -229,13 +229,18 @@ that changes layout without touching desktop-width behavior:
   action bar are hidden until the keyboard closes, so the grid gets their
   room; the protection banner and the find bar stay. The bar shows the
   cell's reference and the text being typed (mirrored from the cell's own
-  editor), two lines high, and **Cancel** (×) and **Apply** (✓) at its end,
-  shown only in this state because a phone keyboard has no Esc. Apply keeps
-  the text and stays on the cell; Cancel puts the cell's value back; both
-  close the keyboard and leave the grid focused without one
-  (`Grid.finishEditing`, `Grid.dismissKeyboard`). On a protected file,
-  Apply asks in the protection banner as Enter does and leaves the text and
-  the keyboard up for the answer. A press on either keeps focus where it is
+  editor), two lines high, and **Discard** (×, 「破棄」) and **Apply** (✓,
+  「確定」) at its end, shown only in this state because a phone keyboard has
+  no Esc. Each is an icon over its name, as on the action bar: a touch
+  screen shows no tooltip, and a bare × was read as close, clear the field,
+  or undo. The title says what a press does. Apply keeps the text and stays
+  on the cell; Discard drops only what was typed since the edit began and
+  puts the cell's value back, so an edit applied earlier on the same cell
+  stays (it reads the document's value, as Esc in the bar does); neither is
+  Undo, which is the action bar's. Both close the keyboard and leave the
+  grid focused without one (`Grid.finishEditing`, `Grid.dismissKeyboard`).
+  On a protected file, Apply asks in the protection banner as Enter does
+  and leaves the text and the keyboard up for the answer. A press on either keeps focus where it is
   (`mousedown` is prevented). The safe-area padding under `#app` is dropped
   in this state, since the keyboard covers the home indicator. Neither the
   layout nor the buttons have been checked on a real iPhone yet; the

@@ -40,6 +40,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- The landing page has a new page for people who approve software at work, in Japanese and English, at refrain-sheet.com/it-review: every host the web app can connect to and when (the offline version connects to none), what stays in the browser and where files are kept, the license and SBOM, how to check a downloaded ZIP's checksum and signed build provenance, how updates reach the offline version and the web app, and three ways to check for yourself that the offline version makes no connections (the browser's developer tools, airplane mode, and the policy written in its index.html). The footer and the security chapter link to it.
 - The landing page has a new chapter, "Offline version", on how to open the version you download, in four steps with a small picture each: which file to pick on the GitHub releases list (the .zip whose name starts with refrain-sheet-v, not Source code), unzipping it, opening the index.html inside, and bookmarking it. The pictures show the release's real file names. The download button still goes to the releases list, and the closing section links to the new chapter.
 - The top of the README now has a short moving picture of the app (a Shift_JIS CSV opens protected, one cell is changed, and only that cell is highlighted) and a link to open the app.
 

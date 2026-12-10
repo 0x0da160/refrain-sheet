@@ -76,7 +76,8 @@ the same content is the same document.
 | `paper`       | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`  | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`   | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
-| `pivot`       | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
+| `pivotTable`  | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
+| `pivot`       | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
 
 ### Grid paper
 
@@ -115,19 +116,46 @@ so the key keeps `"version": 1`.
 
 ### Pivot table
 
-`pivot` is the link of a pivot table sheet (`src/core/pivot.ts`), kept so
-Data > Pivot Table… reopens it with the settings it was made with. `source`
-is the worksheet it reads, by its `id`. `request` holds `rowField`,
-`columnField` (a 0-based column position, or `null` for none), `valueField`,
-and `aggregation` (`count`, `sum`, `average`, `min` or `max`). `rows` and
-`cols` are the size of the summary as last written, and `digest` is 16
-lowercase hex digits fingerprinting its cells. Any other shape is
-`bad-shape`, and so is the key on a non-grid worksheet. A `source` that is not
-a worksheet of the file is kept as written: the link then reads as missing,
-and an update says so. An update writes only while the summary still matches
-`digest`, so a summary that was moved or edited is left alone. A reader that
-does not know the key ignores it and opens the sheet as an ordinary grid, so
-the key keeps `"version": 1`.
+`pivotTable` is the link of a pivot table sheet (`src/core/pivot.ts`,
+read and written by `src/core/workbook/rsf-pivot.ts`), kept so Data >
+Pivot Table… reopens it with the settings it was made with. `source` is
+the worksheet it reads, by its `id`. `rows` and `cols` are the size of the
+summary as last written, and `digest` is 16 lowercase hex digits
+fingerprinting its cells. `settings` holds:
+
+| Key         | Type             | Meaning                                                                                       |
+| ----------- | ---------------- | --------------------------------------------------------------------------------------------- |
+| `rows`      | array of objects | 0–3 row fields, outermost first: `{ "field": 0 }`, with `"dateGroup"` for a field of dates.   |
+| `column`    | object or `null` | The column field, in the same shape, or `null` (or left out) for none.                        |
+| `values`    | array of objects | 1–5 values: `{ "field", "aggregation", "showAs" }`.                                           |
+| `filters`   | array of objects | 0–5 filters: a field in the row-field shape plus `"exclude"`, the labels left out (≤ 10,000). |
+| `sort`      | string           | `labelAsc` (default), `labelDesc`, `valueDesc` or `valueAsc`.                                 |
+| `limit`     | integer or null  | Show only this many groups of the first row field (1–10,000); `null` or left out for all.     |
+| `subtotals` | boolean          | Subtotal rows (default `true`).                                                               |
+| `totals`    | boolean          | The total row and total columns (default `true`).                                             |
+
+A `field` is a 0-based column position. `dateGroup` is `year`, `quarter`,
+`month` or `day`; `aggregation` is `count`, `sum`, `average`, `min`, `max`,
+`countDistinct` or `median`; `showAs` is `value` (the default when left
+out), `percentOfTotal`, `percentOfRow` or `percentOfColumn`. A filter label
+is a string of at most 32,767 characters, or `null` for the blank group.
+`rows` and `values` are required; the other settings take their defaults
+when left out. The same field with the same date grouping used twice among
+the rows and the column, or any other shape, is `bad-shape`, and so is the
+key on a non-grid worksheet. A `source` that is not a worksheet of the file
+is kept as written: the link then reads as missing, and an update says so.
+An update writes only while the summary still matches `digest`, so a
+summary that was moved or edited is left alone.
+
+`pivot` is the same link as the first release wrote it: `source`, `rows`,
+`cols` and `digest` as above, and `request` with `rowField`, `columnField`
+(a column position, or `null` for none), `valueField`, and `aggregation`
+(`count`, `sum`, `average`, `min` or `max` only). It is still read, as the
+summary with that one row field and that one value, and any other shape is
+`bad-shape` as before; it is no longer written. When a worksheet has both
+keys, `pivotTable` is used. A reader that does not know `pivotTable`
+ignores it and opens the sheet as an ordinary grid with its values and
+formatting, so the keys keep `"version": 1`.
 
 ### Folders
 

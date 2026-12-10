@@ -5,7 +5,7 @@
  * the records a file keeps.
  */
 import { describe, expect, it } from 'vitest';
-import { pivotRecordsEqual, summaryDigest, type PivotRecord } from '../../src/core/pivot';
+import { pivotRecordsEqual, simplePivotRequest, summaryDigest, type PivotRecord } from '../../src/core/pivot';
 
 function digestOf(rows: string[][], cols: number): string {
   return summaryDigest(rows.length, cols, (r, c) => rows[r][c] ?? '');
@@ -13,7 +13,7 @@ function digestOf(rows: string[][], cols: number): string {
 
 const record: PivotRecord = {
   sourceId: 's1',
-  request: { rowField: 0, columnField: null, valueField: 2, aggregation: 'sum' },
+  request: simplePivotRequest(0, null, 2, 'sum'),
   rows: 2,
   cols: 2,
   digest: '0123456789abcdef',
@@ -97,9 +97,21 @@ describe('pivotRecordsEqual', () => {
   it('compares every field, and treats two missing records as equal', () => {
     expect(pivotRecordsEqual(record, { ...record })).toBe(true);
     expect(pivotRecordsEqual(record, { ...record, digest: 'fedcba9876543210' })).toBe(false);
-    expect(pivotRecordsEqual(record, { ...record, request: { ...record.request, aggregation: 'max' } })).toBe(
+    expect(pivotRecordsEqual(record, { ...record, request: simplePivotRequest(0, null, 2, 'max') })).toBe(
       false,
     );
+    expect(pivotRecordsEqual(record, { ...record, request: simplePivotRequest(0, null, 2, 'sum') })).toBe(
+      true,
+    );
+    const filtered = { ...record.request, filters: [{ field: 0, dateGroup: null, exclude: ['East'] }] };
+    expect(pivotRecordsEqual(record, { ...record, request: filtered })).toBe(false);
+    expect(pivotRecordsEqual(record, { ...record, request: { ...record.request, limit: 3 } })).toBe(false);
+    expect(
+      pivotRecordsEqual(record, {
+        ...record,
+        request: { ...record.request, rows: [{ field: 0, dateGroup: 'year' }] },
+      }),
+    ).toBe(false);
     expect(pivotRecordsEqual(null, undefined)).toBe(true);
     expect(pivotRecordsEqual(record, null)).toBe(false);
   });

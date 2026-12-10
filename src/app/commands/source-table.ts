@@ -59,3 +59,56 @@ export function readSourceTable(
   }
   return { headers, rows };
 }
+
+/**
+ * A source table read a field at a time, for the pivot table: the header row,
+ * how many data rows follow it (at most `maxDataRows`), and the texts of one
+ * field, read only when asked for. Group fields read as shown; a value field
+ * reads its plain values (`plain`), so a formatted amount is its number. A
+ * worksheet's used range is read, as {@link readSourceTable} reads it.
+ */
+export interface SourceColumns {
+  headers: string[];
+  rowCount: number;
+  column(field: number, plain: boolean): string[];
+}
+
+export function readSourceColumns(tab: Tab, sourceId: string, maxDataRows: number): SourceColumns {
+  const doc = tab.doc;
+  if (isWorkbook(doc)) {
+    const sheet = doc.sheetById(sourceId) ?? doc.activeSheet;
+    const { rows: totalRows, cols: columnCount } = sheet.usedExtent();
+    const rowCount = Math.max(0, Math.min(totalRows - 1, maxDataRows));
+    return {
+      headers:
+        totalRows > 0
+          ? Array.from({ length: columnCount }, (_, c) => doc.getSheetDisplayValue(sheet.id, 0, c))
+          : [],
+      rowCount,
+      column: (field, plain) => {
+        const texts = new Array<string>(rowCount);
+        for (let r = 0; r < rowCount; r++) {
+          texts[r] = plain
+            ? doc.getSheetPlainValue(sheet.id, r + 1, field)
+            : doc.getSheetDisplayValue(sheet.id, r + 1, field);
+        }
+        return texts;
+      },
+    };
+  }
+  const columnCount = doc.columnCount;
+  const totalRows = doc.rowCount;
+  const rowCount = Math.max(0, Math.min(totalRows - 1, maxDataRows));
+  const read = (r: number, c: number): string => (c < doc.fieldCount(r) ? doc.getDisplayValue(r, c) : '');
+  return {
+    headers: totalRows > 0 ? Array.from({ length: columnCount }, (_, c) => read(0, c)) : [],
+    rowCount,
+    column: (field) => {
+      const texts = new Array<string>(rowCount);
+      for (let r = 0; r < rowCount; r++) {
+        texts[r] = read(r + 1, field);
+      }
+      return texts;
+    },
+  };
+}

@@ -176,12 +176,13 @@ img {
   color: var(--fg-default);
 }
 /* Japanese headings break between phrases where the browser supports it. */
-:lang(ja) :is(.rb-display, .rb-h2, .rb-h3, .case-problem, .specimen-text) {
+:lang(ja) :is(.rb-display, .rb-h2, .rb-h3, .case-problem, .specimen-text, .guide-name) {
   word-break: auto-phrase;
 }
 /* Sections on the white ground, between the Paper ones. */
 .use,
 .mobile,
+.offline,
 .faq-section {
   background-color: var(--bg-surface);
 }
@@ -1606,7 +1607,191 @@ img {
 }
 
 /* =========================================================================
-   06 Compare
+   06 Offline version — four steps, each over a small diagram of the files,
+   the address or the keys. A diagram is not a screen: no window, toolbar
+   or other product's look, only names on the page's own paper.
+   ========================================================================= */
+.guide {
+  display: grid;
+  gap: var(--space-10) var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+}
+@media (min-width: 56.25em) {
+  .guide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Each step spans three rows of the list (diagram, name, text) as a
+   subgrid, so the two diagrams side by side share one height. */
+.guide-step {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  min-inline-size: 0;
+  counter-increment: guide;
+}
+.guide-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  font-size: var(--brand-text-lead);
+  line-height: 1.4;
+}
+.guide-name::before {
+  content: counter(guide, decimal-leading-zero);
+  font-family: var(--font-code);
+  font-size: var(--brand-text-small);
+  font-weight: var(--weight-regular);
+  color: var(--fg-subtle);
+}
+.guide-step > p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--brand-text-small);
+  color: var(--fg-muted);
+}
+.guide-fig {
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  padding: var(--space-5);
+  font-size: var(--brand-text-caption);
+  line-height: 1.4;
+  background-color: var(--bg-page);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--brand-radius-card);
+}
+.guide-fig p {
+  margin: 0;
+}
+.gf-head {
+  font-weight: var(--weight-bold);
+  color: var(--fg-default);
+}
+.gf-files {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-files li,
+.gf-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+/* A name wraps anywhere rather than be cut: the one to pick must be read whole. */
+.gf-name {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+.gf-dir .gf-name::after {
+  content: '/';
+  color: var(--fg-subtle);
+}
+/* The one file to pick: the accent's quiet tint, a firmer edge, a label. */
+.guide-fig .gf-pick {
+  font-weight: var(--weight-bold);
+  color: var(--accent-subtle-text);
+  background-color: var(--accent-subtle);
+  border-color: var(--accent);
+}
+.gf-tag {
+  flex: none;
+  padding: 0 var(--space-2);
+  font-weight: var(--weight-bold);
+  color: var(--accent-contrast);
+  background-color: var(--accent);
+  border-radius: var(--radius-full);
+}
+.gf-unzip {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+.gf-unzip .gf-item {
+  inline-size: 100%;
+}
+.gf-icon {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+/* Unzip: a downward arrow drawn from two strokes, then the step's name. */
+.gf-arrow {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-bold);
+  color: var(--fg-muted);
+}
+.gf-arrow::before {
+  content: '';
+  inline-size: var(--stroke-medium);
+  block-size: var(--space-6);
+  background-color: var(--border-strong);
+}
+.gf-address {
+  overflow-wrap: anywhere;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-code);
+  color: var(--fg-default);
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-full);
+}
+.gf-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-8);
+}
+.gf-combo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+.gf-os {
+  margin-inline-end: var(--space-1);
+}
+.gf-combo kbd {
+  min-inline-size: var(--space-10);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--brand-text-small);
+  font-weight: var(--weight-bold);
+  color: var(--fg-default);
+  text-align: center;
+  background-color: var(--bg-surface);
+  border: var(--stroke-thin) solid var(--border-strong);
+  border-block-end-width: var(--stroke-medium);
+  border-radius: var(--radius-md);
+}
+.offline-actions {
+  margin-block-start: var(--space-10);
+}
+
+/* =========================================================================
+   07 Compare
    ========================================================================= */
 .cmp-scroll {
   overflow-x: auto;
@@ -1704,7 +1889,7 @@ img {
 }
 
 /* =========================================================================
-   07 FAQ
+   08 FAQ
    ========================================================================= */
 .faq {
   display: grid;

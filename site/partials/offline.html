@@ -1,0 +1,156 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- OFFLINE: how to open the offline version, in four steps, each with a
+     small diagram. The download link stays the GitHub releases list (the
+     maintainer's decision, 2026-12-10); step 1 shows which file on it to
+     pick. The diagrams draw file names, an address and keys only: never a
+     screen of GitHub, an operating system or a browser (brand guidelines:
+     no other product's screens or logos), and never the app's screen. The
+     file names are the release's own (.github/workflows/release.yml, checked
+     by tests/site/landing-page.test.ts): the build writes this page's version
+     into each [data-version], and the commit part of the ZIP's name, which
+     changes with every release, is drawn as "…". -->
+<section aria-labelledby="offline-title" class="rb-section offline" id="offline">
+  <div class="rb-wrap">
+    <div class="section-head">
+      <p class="rb-eyebrow chapter" lang="en"><span class="chapter-no">06</span>Offline version</p>
+      <h2 class="rb-h2" data-i18n="off.h2" id="offline-title">オフライン版の開き方は、4ステップ。</h2>
+      <p class="rb-lead" data-i18n="off.lead">
+        ネットワークにつながっていないパソコンでも使える、ダウンロード版です。ZIPを展開して、中の index.html
+        をブラウザで開くだけで、インストールはいりません。
+      </p>
+    </div>
+    <ol class="guide">
+      <li class="guide-step">
+        <div
+          aria-label="リリースのファイルの一覧。refrain-sheet-v で始まる .zip に印が付いている"
+          class="guide-fig"
+          data-i18n="off.f1"
+          data-i18n-attr="aria-label"
+          role="img"
+        >
+          <p class="gf-head" lang="en">Assets</p>
+          <ul class="gf-files">
+            <li class="gf-pick">
+              <span class="gf-name" data-release-file="zip"
+                >refrain-sheet-v<span data-version>0.0.0</span>-….zip</span
+              ><span class="gf-tag" data-i18n="off.f1tag">これを押す</span>
+            </li>
+            <li>
+              <span class="gf-name" data-release-file="sha256"
+                >refrain-sheet-v<span data-version>0.0.0</span>-….zip.sha256</span
+              >
+            </li>
+            <li>
+              <span class="gf-name" data-release-file="sbom"
+                >refrain-sheet-v<span data-version>0.0.0</span>.sbom.cdx.json</span
+              >
+            </li>
+            <li><span class="gf-name" lang="en">Source code (zip)</span></li>
+            <li><span class="gf-name" lang="en">Source code (tar.gz)</span></li>
+          </ul>
+        </div>
+        <h3 class="guide-name" data-i18n="off.s1h">リリース一覧から、ZIPをダウンロード</h3>
+        <p data-i18n="off.s1p">
+          GitHubのリリース一覧で、いちばん上の版の「Assets」から、名前が refrain-sheet-v で始まる .zip
+          を押します。「Source code」の2つは、開発用のソースコードです。
+        </p>
+      </li>
+      <li class="guide-step">
+        <div
+          aria-label="ZIPを展開すると、同じ名前のフォルダができる"
+          class="guide-fig"
+          data-i18n="off.f2"
+          data-i18n-attr="aria-label"
+          role="img"
+        >
+          <div class="gf-unzip">
+            <p class="gf-item">
+              <svg aria-hidden="true" class="gf-icon" viewBox="0 0 24 24">
+                <path d="M6 2.75h8.5L19 7.25v14H6z"></path>
+                <path d="M14.5 2.75v4.5H19M10.5 5h2M10.5 8h2M10.5 11h2M10 14h3v3h-3z"></path>
+              </svg>
+              <span class="gf-name">refrain-sheet-v<span data-version>0.0.0</span>-….zip</span>
+            </p>
+            <p class="gf-arrow" data-i18n="off.f2do">展開</p>
+            <p class="gf-item gf-pick">
+              <svg aria-hidden="true" class="gf-icon" viewBox="0 0 24 24">
+                <path d="M2.75 5.75h7l2 2.5h9.5v11h-18.5z"></path>
+              </svg>
+              <span class="gf-name" data-release-file="folder"
+                >refrain-sheet-v<span data-version>0.0.0</span></span
+              >
+            </p>
+          </div>
+        </div>
+        <h3 class="guide-name" data-i18n="off.s2h">ZIPを展開する</h3>
+        <p data-i18n="off.s2p">
+          Windowsでは右クリックして「すべて展開」を、Macではダブルクリックします。できたフォルダは、ドキュメントなど、消さない場所に置きます。
+        </p>
+      </li>
+      <li class="guide-step">
+        <div
+          aria-label="展開したフォルダの中身。index.html に印が付いている"
+          class="guide-fig"
+          data-i18n="off.f3"
+          data-i18n-attr="aria-label"
+          role="img"
+        >
+          <p class="gf-head">refrain-sheet-v<span data-version>0.0.0</span></p>
+          <ul class="gf-files" data-release-folder>
+            <li class="gf-dir"><span class="gf-name">assets</span></li>
+            <li><span class="gf-name">favicon.svg</span></li>
+            <li class="gf-pick">
+              <span class="gf-name">index.html</span
+              ><span class="gf-tag" data-i18n="off.f3tag">ダブルクリック</span>
+            </li>
+            <li><span class="gf-name">LICENSE</span></li>
+            <li><span class="gf-name">README.md</span></li>
+            <li>
+              <span class="gf-name">refrain-sheet-v<span data-version>0.0.0</span>.sbom.cdx.json</span>
+            </li>
+            <li><span class="gf-name">THIRD-PARTY-NOTICES.md</span></li>
+          </ul>
+        </div>
+        <h3 class="guide-name" data-i18n="off.s3h">index.html を開く</h3>
+        <p data-i18n="off.s3p">
+          フォルダの中の index.html
+          をダブルクリックすると、ブラウザでアプリが開きます。拡張子を表示しない設定では「index」と表示されます。
+        </p>
+      </li>
+      <li class="guide-step">
+        <div
+          aria-label="アドレスは file:// で始まる。Windowsは Ctrl と D、Macは ⌘ と D を押してブックマークする"
+          class="guide-fig"
+          data-i18n="off.f4"
+          data-i18n-attr="aria-label"
+          role="img"
+        >
+          <p class="gf-address">file:///…/refrain-sheet-v<span data-version>0.0.0</span>/index.html</p>
+          <div class="gf-keys">
+            <p class="gf-combo">
+              <span class="gf-os">Windows</span><kbd>Ctrl</kbd><span aria-hidden="true">+</span><kbd>D</kbd>
+            </p>
+            <p class="gf-combo">
+              <span class="gf-os">Mac</span><kbd>⌘</kbd><span aria-hidden="true">+</span><kbd>D</kbd>
+            </p>
+          </div>
+        </div>
+        <h3 class="guide-name" data-i18n="off.s4h">ブックマークしておく</h3>
+        <p data-i18n="off.s4p">
+          開いたページを、Ctrl＋D（Macは
+          ⌘＋D）でブックマークします。次からは、ブックマークから開けます。フォルダを移したときは、ブックマークし直します。
+        </p>
+      </li>
+    </ol>
+    <div class="rb-actions offline-actions">
+      <a
+        class="rb-btn"
+        data-i18n="off.cta"
+        href="https://github.com/0x0da160/refrain-sheet/releases/"
+        rel="noopener"
+        target="_blank"
+        >リリース一覧を開く</a
+      >
+    </div>
+  </div>
+</section>

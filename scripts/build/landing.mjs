@@ -248,6 +248,11 @@ function build(pageId, lang) {
     }
   }
 
+  // ---------- release file names ----------
+  // The offline guide (site/partials/offline.html) spells out the names of
+  // the release's files, which carry the version: this build's.
+  for (const el of doc.querySelectorAll('[data-version]')) el.replaceWith(VERSION);
+
   // ---------- app UI strings (drawn demos, hero figure) ----------
   // `data-app-i18n-args` maps each {placeholder} to a key of this page's
   // own dictionary (the demo's sample file name, which differs per language),

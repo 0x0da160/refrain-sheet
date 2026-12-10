@@ -8,6 +8,7 @@
 import { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
+import { installLaunchFiles, launchQueueOf } from '../../app/launch-files';
 import { installOpenFilesChannel } from '../../app/open-elsewhere';
 import { Dialogs, Toasts } from '../dialogs';
 import type { FindBar } from '../find-bar';
@@ -78,4 +79,10 @@ export function startApp(): void {
 
   refreshAll(true);
   drop.message.textContent = t('drop.hint');
+  // Files opened from the operating system into the installed hosted app
+  // (double-click, Open With). Taken once the app is drawn, so they open as
+  // tabs over the home screen. The offline file:// build compiles this out.
+  if (__HOSTED_PWA__) {
+    installLaunchFiles(launchQueueOf(window), commands);
+  }
 }

@@ -100,7 +100,7 @@ describe('README links', () => {
     const head = readmeRaw.slice(0, 400);
     expect(head).toContain(`(${SITE_URL})`);
     expect(head).toContain(`(${RELEASES_URL})`);
-    expect(head).toContain('Web App');
+    expect(head).toContain('Open the app / アプリを開く');
     expect(head).toContain('Releases');
   });
 });

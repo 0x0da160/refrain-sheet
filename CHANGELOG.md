@@ -38,12 +38,18 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The landing page has a new chapter, "Offline version", on how to open the version you download, in four steps with a small picture each: which file to pick on the GitHub releases list (the .zip whose name starts with refrain-sheet-v, not Source code), unzipping it, opening the index.html inside, and bookmarking it. The pictures show the release's real file names. The download button still goes to the releases list, and the closing section links to the new chapter.
+- The top of the README now has a short moving picture of the app (a Shift_JIS CSV opens protected, one cell is changed, and only that cell is highlighted) and a link to open the app.
+
 ### Changed
 
 - The web app at app.refrain-sheet.com now has a title and a description that say what it does, in Japanese and then English, so a search result shows that it edits CSV files without breaking them. Its browser tab shows the new title too. The downloaded version keeps its title as it was.
 
 ### Added
 
+- The web app at app.refrain-sheet.com, once installed from Chrome or Edge on a computer, can now open files straight from your desktop or file manager. Right-click a CSV, TSV, RSF, Markdown, JSON or YAML file and choose Open With > Refrain Sheet, or make Refrain Sheet the default app for CSV so a double-click opens it. The first time, the browser asks whether Refrain Sheet may open the file. The file opens as a tab, as it would from File > Open, and joins File > Open Recent. Save writes back to the same file; the browser may first ask whether Refrain Sheet may save changes to it. Files chosen together open as tabs of one window. The `index.html` you open from a folder works as before: a page opened from a file cannot be installed.
 - You can now see what a CSV file's save will change before you save it. The count of edited cells (under Details in the status bar, or in the bar if you placed it there) opens a list of every edited cell with its value before and after, how many cells were edited, and that the encoding, the line endings and the bytes of every cell you did not edit stay as they are. Choosing a cell's position goes to it in the sheet, and Save saves the file from the list. File > Save with Options… shows the same facts for the options you choose there, such as a new encoding rewriting the whole file, with the edited cells folded below them. Saving never stops to show the list.
 
 ## [0.10.3] - 2026-12-10

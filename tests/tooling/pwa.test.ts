@@ -452,6 +452,35 @@ describe('web app manifest and icons', () => {
     expect(JSON.stringify(master)).toBe(before);
   });
 
+  it('offers the installed app as the opener for the file types it edits, and nothing broader', () => {
+    const handlers = buildWebManifest(master).file_handlers as Array<{
+      action: string;
+      accept: Record<string, string[]>;
+    }>;
+    // One handler, so files opened together become tabs of one window.
+    expect(handlers).toHaveLength(1);
+    // The launch opens the app itself, inside the manifest's scope.
+    expect(handlers[0].action).toBe('./');
+    expect(Object.keys(handlers[0]).sort()).toEqual(['accept', 'action']);
+    const extensions = Object.values(handlers[0].accept).flat().sort();
+    expect(extensions).toEqual(['.csv', '.json', '.markdown', '.md', '.rsf', '.tsv', '.yaml', '.yml']);
+    for (const [type, exts] of Object.entries(handlers[0].accept)) {
+      expect(type).toMatch(/^[a-z]+\/[a-z0-9.+-]+$/);
+      // A catch-all type would make the app the opener for every file of it.
+      expect(type).not.toMatch(/\*|octet-stream/);
+      for (const ext of exts) {
+        expect(ext).toMatch(/^\.[a-z0-9]+$/);
+      }
+    }
+  });
+
+  it('gives each manifest its own copy of the file handlers', () => {
+    const first = buildWebManifest(master).file_handlers as Array<{ accept: Record<string, string[]> }>;
+    first[0].accept['text/csv'].push('.changed');
+    const second = buildWebManifest(master).file_handlers as Array<{ accept: Record<string, string[]> }>;
+    expect(second[0].accept['text/csv']).toEqual(['.csv']);
+  });
+
   it('names exactly the icon files to copy under icons/, and each one exists', () => {
     const names = iconFileNames(master);
     expect(names).toEqual(['icon-192.png', 'icon-512.png', 'maskable-512.png']);

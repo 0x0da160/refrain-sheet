@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The web app at app.refrain-sheet.com, once installed from Chrome or Edge on a computer, can now open files straight from your desktop or file manager. Right-click a CSV, TSV, RSF, Markdown, JSON or YAML file and choose Open With > Refrain Sheet, or make Refrain Sheet the default app for CSV so a double-click opens it. The first time, the browser asks whether Refrain Sheet may open the file. The file opens as a tab, as it would from File > Open, and joins File > Open Recent. Save writes back to the same file; the browser may first ask whether Refrain Sheet may save changes to it. Files chosen together open as tabs of one window. The `index.html` you open from a folder works as before: a page opened from a file cannot be installed.
+
 ## [0.10.3] - 2026-12-10
 
 ### Changed

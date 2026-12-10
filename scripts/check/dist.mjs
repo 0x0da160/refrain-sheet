@@ -347,6 +347,8 @@ if (/<script[^>]*type="module"/.test(indexHtml)) {
 //    carries none of it and registers no worker. The hosted artifact carries all
 //    of it: its worker precaches only files that exist, never the AI runtime or
 //    itself, and names no absolute URL, so it never reaches beyond the app's origin.
+//    Opening files from the operating system (the manifest's file_handlers, taken
+//    on window.launchQueue) is part of the installed hosted app alone.
 if (mode === 'offline') {
   const shipped = ['sw.js', 'manifest.webmanifest', 'icons'].filter((name) => existsSync(join(dist, name)));
   if (shipped.length > 0) {
@@ -360,6 +362,13 @@ if (mode === 'offline') {
     fail('the offline build links a manifest or registers a service worker — both are hosted-only');
   } else {
     ok('offline build neither links a manifest nor registers a service worker');
+  }
+  if (/launchQueue/.test(bundle)) {
+    fail(
+      'the offline build takes files from window.launchQueue — opening files from the system is hosted-only',
+    );
+  } else {
+    ok('offline build does not take files from window.launchQueue');
   }
 } else {
   const workerPath = join(dist, 'sw.js');
@@ -404,6 +413,16 @@ if (mode === 'offline') {
       ok('index.html names its files from the site root');
     }
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const handlers = Array.isArray(manifest.file_handlers) ? manifest.file_handlers : [];
+    if (handlers.length === 0 || !/launchQueue/.test(bundle)) {
+      fail(
+        'the hosted manifest declares no file_handlers, or the bundle does not take files from window.launchQueue',
+      );
+    } else if (handlers.some((handler) => handler.action !== './')) {
+      fail('a manifest file handler opens somewhere other than the app itself (./)');
+    } else {
+      ok(`manifest declares ${handlers.length} file handler(s), taken from window.launchQueue`);
+    }
     const missingIcons = manifest.icons.map((icon) => icon.src).filter((src) => !existsSync(join(dist, src)));
     if (missingIcons.length > 0) {
       fail(`manifest icons missing from ${targetDir}: ${missingIcons.join(', ')}`);

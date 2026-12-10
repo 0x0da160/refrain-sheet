@@ -6,6 +6,7 @@ import { build as viteBuild } from 'vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { assertBuildMode, buildCsp } from './scripts/lib/csp.mjs';
+import { applyHostedPageMetadata } from './scripts/lib/hosted-page.mjs';
 import {
   APPLE_TOUCH_ICON_NAME,
   buildServiceWorkerSource,
@@ -244,6 +245,14 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       tailwindcss(),
       hostedOfflinePlugin(hostedPwa),
+      {
+        // The hosted page's search title and description (scripts/lib/hosted-page.mjs).
+        // The offline and minimal builds keep index.html's own title and no description.
+        name: 'hosted-page-metadata',
+        transformIndexHtml(html: string) {
+          return buildMode === 'hosted' ? applyHostedPageMetadata(html) : html;
+        },
+      },
       {
         name: 'brand-favicon',
         configureServer(server) {

@@ -116,6 +116,9 @@ export type ConvertReason =
  * `UiPort.chooseVersionHistory`): either the enabled/cap settings were
  * confirmed, or a specific snapshot's Restore action was chosen.
  */
+/** What the edited-cells list was closed with: save the file, or go to one of the cells. */
+export type CsvChangesChoice = { kind: 'save' } | { kind: 'goTo'; row: number; col: number };
+
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
   id: string;
@@ -365,6 +368,12 @@ export interface FileDialogsPort {
    */
   confirmChangedOnDisk(name: string): Promise<'overwrite' | 'saveAs' | 'cancel'>;
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null>;
+  /**
+   * The edited cells of a CSV file, each with its value before and after,
+   * and what a save keeps (encoding, line endings, the other cells' bytes).
+   * Resolves with Save, a cell to go to, or null when closed.
+   */
+  reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null>;
   /**
    * Ask for the filename to create in Google Drive, preselected with
    * `suggested`. Resolves with the chosen name, or null when cancelled.

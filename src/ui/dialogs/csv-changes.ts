@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The edited cells of a CSV file before it is saved: each edited cell's
+ * value before and after, and what a save keeps (the encoding, the line
+ * endings and the bytes of every other cell). It opens only when asked, from
+ * the status bar's edited-cells count, and shows in File > Save with
+ * Options…; a save never stops to show it. The facts come from
+ * `src/core/csv/save-preview.ts`; nothing here changes the file.
+ */
+import type { Tab } from '../../app/state';
+import type { CsvChangesChoice } from '../../app/ui-port';
+import { t } from '../../app/i18n';
+import { isCsv } from '../../core/editor-document';
+import type { EncodingId } from '../../core/csv/encoding';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { listCellChanges, saveEffect } from '../../core/csv/save-preview';
+import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
+import { cellLabel } from '../../core/formula';
+import { el } from '../dom';
+import { lineEndingLabel } from '../status-format';
+import { formSection } from './form-layout';
+import { dialogButton, openDialog } from './shared';
+
+/** At most this many edited cells are listed; the count above the list is always the full one. */
+const CHANGE_LIST_LIMIT = 1000;
+
+/** A value longer than this shows its start and an ellipsis; the cell's tooltip has all of it. */
+const VALUE_PREVIEW_CHARS = 300;
+
+function count(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+function encodingName(encoding: EncodingId, bom: boolean): string {
+  return `${t(`encoding.${encoding}`)}${encoding === 'utf-8' && bom ? ` ${t('status.bom.yes')}` : ''}`;
+}
+
+/** The label and value of each line of what a save with `options` changes. */
+function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string, string]> {
+  const effect = saveEffect(doc, options);
+  const from = encodingName(effect.encoding.from, effect.bom.from);
+  const to = encodingName(effect.encoding.to, effect.bom.to);
+  const endings = lineEndingLabel(doc, false);
+  return [
+    [
+      t('csvChanges.editedCells'),
+      effect.editedCells === 0
+        ? t('csvChanges.editedCellsNone')
+        : t('csvChanges.editedCellsValue', { n: count(effect.editedCells) }),
+    ],
+    [
+      t('status.encoding'),
+      from === to ? t('csvChanges.unchanged', { value: from }) : t('csvChanges.changed', { from, to }),
+    ],
+    [
+      t('status.lineEndings'),
+      effect.lineEndingsTo === null
+        ? t('csvChanges.unchanged', { value: endings })
+        : t('csvChanges.changed', { from: endings, to: effect.lineEndingsTo.toUpperCase() }),
+    ],
+    [
+      t('csvChanges.otherCells'),
+      t(effect.uneditedBytesKept ? 'csvChanges.otherCells.kept' : 'csvChanges.otherCells.rewritten'),
+    ],
+  ];
+}
+
+/** What a save changes, as a list that `update` redraws for other options. */
+export function saveEffectList(
+  doc: LosslessDocument,
+  options: SaveOptions,
+): { element: HTMLElement; update: (next: SaveOptions) => void } {
+  const element = el('dl', { className: 'csv-save-effect' });
+  const update = (next: SaveOptions): void => {
+    element.replaceChildren(
+      ...effectLines(doc, next).map(([label, value]) =>
+        el('div', { className: 'csv-save-effect-line' }, [
+          el('dt', { text: label }),
+          el('dd', { text: value }),
+        ]),
+      ),
+    );
+  };
+  update(options);
+  return { element, update };
+}
+
+/** One value, exactly as stored; an empty one says so, apart from any text. */
+function valueCell(value: string): HTMLElement {
+  if (value === '') {
+    return el('td', {}, [el('span', { className: 'csv-changes-empty', text: t('csvChanges.empty') })]);
+  }
+  const chars = Array.from(value);
+  if (chars.length <= VALUE_PREVIEW_CHARS) {
+    return el('td', { className: 'csv-changes-value', text: value });
+  }
+  return el('td', {
+    className: 'csv-changes-value',
+    text: `${chars.slice(0, VALUE_PREVIEW_CHARS).join('')}…`,
+    attrs: { title: value },
+  });
+}
+
+/**
+ * The edited cells of `doc` in reading order, each with its value before and
+ * after, and a note when only the first ones are listed. With `onGoTo`, each
+ * cell's position is a button that goes to it.
+ */
+export function changeList(
+  doc: LosslessDocument,
+  onGoTo: ((row: number, col: number) => void) | null,
+): HTMLElement[] {
+  const { total, changes } = listCellChanges(doc, CHANGE_LIST_LIMIT);
+  const body = el('tbody');
+  for (const change of changes) {
+    const label = cellLabel(change.row, change.col);
+    const where = el('th', { attrs: { scope: 'row' } });
+    if (onGoTo) {
+      const button = el('button', {
+        className: 'csv-changes-goto',
+        text: label,
+        attrs: { type: 'button', title: t('csvChanges.goTo', { cell: label }) },
+      });
+      button.addEventListener('click', () => onGoTo(change.row, change.col));
+      where.append(button);
+    } else {
+      where.textContent = label;
+    }
+    body.append(el('tr', {}, [where, valueCell(change.before), valueCell(change.after)]));
+  }
+  const table = el('table', { className: 'diag-table csv-changes-table' }, [
+    el('caption', { className: 'visually-hidden', text: t('csvChanges.caption') }),
+    el('thead', {}, [
+      el('tr', {}, [
+        el('th', { text: t('csvChanges.cell'), attrs: { scope: 'col' } }),
+        el('th', { text: t('csvChanges.before'), attrs: { scope: 'col' } }),
+        el('th', { text: t('csvChanges.after'), attrs: { scope: 'col' } }),
+      ]),
+    ]),
+    body,
+  ]);
+  const out: HTMLElement[] = [
+    el(
+      'div',
+      {
+        className: 'csv-changes-list',
+        attrs: { tabindex: '0', role: 'region', 'aria-label': t('csvChanges.caption') },
+      },
+      [table],
+    ),
+  ];
+  if (total > changes.length) {
+    out.push(
+      el('p', {
+        className: 'dialog-note',
+        text: t('csvChanges.limited', { shown: count(changes.length), total: count(total) }),
+      }),
+    );
+  }
+  if (onGoTo) {
+    out.push(el('p', { className: 'dialog-note', text: t('csvChanges.goToHint') }));
+  }
+  return out;
+}
+
+/**
+ * The edited-cells list on its own, from the status bar: what a plain save
+ * keeps, then every edited cell before and after. Close, go to a cell, or
+ * save the file as it is listed.
+ */
+export function reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null> {
+  const doc = tab.doc;
+  if (!isCsv(doc)) {
+    return Promise.resolve(null);
+  }
+  return openDialog<CsvChangesChoice | null>(
+    t('csvChanges.title'),
+    null,
+    (body, buttons, close) => {
+      body.append(
+        formSection(t('csvChanges.effectTitle'), [saveEffectList(doc, KEEP_SAVE_OPTIONS).element]),
+        formSection(
+          t('csvChanges.listTitle'),
+          changeList(doc, (row, col) => close({ kind: 'goTo', row, col })),
+        ),
+      );
+      buttons.append(
+        dialogButton(t('dialog.close'), false, true, () => close(null)),
+        dialogButton(t('csvChanges.save'), true, false, () => close({ kind: 'save' })),
+      );
+    },
+    'lg',
+  );
+}

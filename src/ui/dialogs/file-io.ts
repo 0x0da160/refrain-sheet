@@ -11,10 +11,38 @@ import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/workbook/rsf-encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
-import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
+import {
+  KEEP_SAVE_OPTIONS,
+  type NcrCellReport,
+  type SaveOptions,
+  type UnrepresentableCell,
+} from '../../core/csv/serializer';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { el } from '../dom';
+import { changeList, saveEffectList } from './csv-changes';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+
+/**
+ * The edited cells, folded until opened: listing many of them takes a moment,
+ * so the list is built the first time it opens. None when nothing is edited.
+ */
+function editedCellsDetails(doc: LosslessDocument): HTMLElement[] {
+  if (doc.editCount === 0) {
+    return [];
+  }
+  const details = el('details', { className: 'csv-changes-details' }, [
+    el('summary', { text: t('csvChanges.show', { n: doc.editCount.toLocaleString('en-US') }) }),
+  ]);
+  let built = false;
+  details.addEventListener('toggle', () => {
+    if (details.open && !built) {
+      built = true;
+      details.append(...changeList(doc, null));
+    }
+  });
+  return [details];
+}
 
 /**
  * File I/O and CSV/RSF conversion dialogs: save options, encoding/delimiter
@@ -121,16 +149,29 @@ export class FileIoDialogs {
         text: t('dialog.saveOptions.reencodeWarning'),
       });
       reencodeWarning.hidden = true;
+      const chosen = (): SaveOptions => ({
+        encoding: encoding.select.value as SaveOptions['encoding'],
+        bom: bom.select.disabled ? 'keep' : (bom.select.value as SaveOptions['bom']),
+        lineEnding: lineEnding.select.value as SaveOptions['lineEnding'],
+      });
+      // A new CSV has no original file whose bytes a save could keep.
+      const effect = tab.neverSaved ? null : saveEffectList(doc, KEEP_SAVE_OPTIONS);
       const updateState = () => {
         const enc = encoding.select.value;
         const effective = enc === 'keep' ? doc.encoding : enc;
         bom.select.disabled = effective !== 'utf-8';
         reencodeWarning.hidden = enc === 'keep' || enc === doc.encoding;
+        effect?.update(chosen());
       };
-      encoding.select.addEventListener('change', updateState);
+      for (const field of [encoding, bom, lineEnding]) {
+        field.select.addEventListener('change', updateState);
+      }
       updateState();
 
       body.append(formSection(null, [encoding.row, bom.row, lineEnding.row, reencodeWarning]));
+      if (effect) {
+        body.append(formSection(t('csvChanges.effectTitle'), [effect.element, ...editedCellsDetails(doc)]));
+      }
       if (downloadNote) {
         body.append(el('p', { className: 'dialog-note', text: downloadNote }));
       }
@@ -138,13 +179,7 @@ export class FileIoDialogs {
 
       buttons.append(
         dialogButton(t('dialog.saveOptions.cancel'), false, false, () => close(null)),
-        dialogButton(t('dialog.saveOptions.save'), true, true, () =>
-          close({
-            encoding: encoding.select.value as SaveOptions['encoding'],
-            bom: bom.select.disabled ? 'keep' : (bom.select.value as SaveOptions['bom']),
-            lineEnding: lineEnding.select.value as SaveOptions['lineEnding'],
-          }),
-        ),
+        dialogButton(t('dialog.saveOptions.save'), true, true, () => close(chosen())),
       );
     });
   }

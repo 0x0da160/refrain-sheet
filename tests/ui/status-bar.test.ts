@@ -282,6 +282,37 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(run).toHaveBeenCalledWith('file.saveOptions');
   });
 
+  it('lists the edited cells from their count, in the bar or under Details', () => {
+    const { commands, state, tab, statusBar } = withCommands();
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    state.setReadOnly(tab, false);
+    state.editCell(tab, 1, 1, '3');
+    statusBar.render();
+    // Under Details by default (design system D-55): the line there opens the list.
+    statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+    const action = document.querySelector<HTMLButtonElement>(
+      '.status-details-popover .status-details-action',
+    )!;
+    expect(action.textContent).toBe('1 edited cells');
+    expect(action.title).toBe(t('status.edits.review'));
+    action.click();
+    expect(run).toHaveBeenCalledWith('file.reviewChanges');
+
+    setStatusItemPlace('edits', 'bar');
+    statusBar.render();
+    const chip = statusBar.element.querySelector<HTMLButtonElement>('button.status-edits')!;
+    expect(chip.classList.contains('status-chip')).toBe(true);
+    chip.click();
+    expect(run).toHaveBeenCalledTimes(2);
+
+    // A new CSV has no original to compare with: the count only informs.
+    tab.neverSaved = true;
+    statusBar.render();
+    expect(statusBar.element.querySelector('button.status-edits')).toBeNull();
+    expect(statusBar.element.textContent).toContain('1 edited cells');
+    setStatusItemPlace('edits', 'details');
+  });
+
   it('shows the size of an RSF or text file once it was opened or saved, in bytes and KB', () => {
     const { state, statusBar } = withCommands();
     expect(formatFileSize(512)).toBe('512 bytes');

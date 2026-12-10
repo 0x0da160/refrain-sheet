@@ -18,6 +18,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     confirmUnsaved: vi.fn(async () => 'discard' as const),
     confirmChangedOnDisk: vi.fn(async () => 'overwrite' as const),
     chooseSaveOptions: vi.fn(async () => null),
+    reviewCsvChanges: vi.fn(async () => null),
     promptDriveName: vi.fn(async () => null),
     promptRsfPassword: vi.fn(async () => null),
     promptNewRsfPassword: vi.fn(async () => null),

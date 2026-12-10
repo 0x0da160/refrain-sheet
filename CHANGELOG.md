@@ -41,12 +41,21 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Added
 
 - Data > Clean Up Values fixes the values of a column in one step: Trim Spaces (half-width and full-width spaces, tabs and line breaks before and after a value), Full-width and Half-width (letters, digits, symbols and spaces one width, katakana another, so ﾔﾏﾀﾞ becomes ヤマダ), Uppercase or Lowercase, Remove Line Breaks in Cells (joined with a space or with nothing), Pad Numbers with Zeros (for columns with a fixed number of digits, such as employee numbers or postal codes, so 600001 becomes 0600001; not for phone numbers) and Replace in Column. Each works on the selected cells, or on the whole column when one cell is selected, leaving row 1 (the headings) as it is unless you include it. Before anything changes, the dialog shows how many cells will change and the first few before and after, and one Ctrl+Z undoes all of it. Rows a filter hides and formula cells never change. On a CSV file, saving rewrites only the cells that changed; the encoding, line endings and every other byte stay as they were. Pad Numbers with Zeros is for CSV files, because a spreadsheet sheet shows a value of only digits as a number.
+- The landing page has a new page for people who approve software at work, in Japanese and English, at refrain-sheet.com/it-review: every host the web app can connect to and when (the offline version connects to none), what stays in the browser and where files are kept, the license and SBOM, how to check a downloaded ZIP's checksum and signed build provenance, how updates reach the offline version and the web app, and three ways to check for yourself that the offline version makes no connections (the browser's developer tools, airplane mode, and the policy written in its index.html). The footer and the security chapter link to it.
+
+### Changed
+
+- Data Validation… and Check Data… are now under Data > Validation, which keeps the Data menu to twelve entries with Clean Up Values added.
+
+## [0.10.4] - 2026-12-10
+
+### Added
+
 - The landing page has a new chapter, "Offline version", on how to open the version you download, in four steps with a small picture each: which file to pick on the GitHub releases list (the .zip whose name starts with refrain-sheet-v, not Source code), unzipping it, opening the index.html inside, and bookmarking it. The pictures show the release's real file names. The download button still goes to the releases list, and the closing section links to the new chapter.
 - The top of the README now has a short moving picture of the app (a Shift_JIS CSV opens protected, one cell is changed, and only that cell is highlighted) and a link to open the app.
 
 ### Changed
 
-- Data Validation… and Check Data… are now under Data > Validation, which keeps the Data menu to twelve entries with Clean Up Values added.
 - The web app at app.refrain-sheet.com now has a title and a description that say what it does, in Japanese and then English, so a search result shows that it edits CSV files without breaking them. Its browser tab shows the new title too. The downloaded version keeps its title as it was.
 
 ### Added

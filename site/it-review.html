@@ -1,0 +1,508 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title data-i18n="review.meta.title">導入審査のための資料 | Refrain Sheet</title>
+    <meta
+      content="Refrain Sheetの導入を判断する方に向けて、通信先、データの保存場所、ライセンスとSBOM、配布物の確かめ方、更新の仕組み、通信しないことを自分で確かめる手順をまとめています。"
+      data-i18n="review.meta.desc"
+      data-i18n-attr="content"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <!-- IT REVIEW: one page for the people who approve software at work.
+         Every fact here is one a reviewer can check: the host list is the
+         hosted CSP's own (scripts/lib/csp.mjs), the quoted policy is the
+         offline build's, and the commands are the ones the release notes
+         give (.github/workflows/release.yml). tests/site/it-review-page.test.ts
+         keeps them in step. Source: knowledge/operations/security-threat-model.md. -->
+    <main id="main">
+      <section class="legal review">
+        <div class="rb-wrap">
+          <h1 data-i18n="review.h1">導入審査のための資料</h1>
+          <p class="lede" data-i18n="review.intro.p">
+            職場でRefrain
+            Sheetを使ってよいかを判断する方（情報システム部門やセキュリティの担当者など）に向けた資料です。どの項目も、公開しているソースコードと配布物、お使いのブラウザで確かめられます。
+          </p>
+
+          <nav
+            aria-label="このページの内容"
+            class="review-toc"
+            data-i18n="review.toc"
+            data-i18n-attr="aria-label"
+          >
+            <ol>
+              <li><a data-i18n="review.summary.h2" href="#summary">要点</a></li>
+              <li><a data-i18n="review.editions.h2" href="#editions">配布版とWebアプリの違い</a></li>
+              <li><a data-i18n="review.network.h2" href="#network">通信先</a></li>
+              <li><a data-i18n="review.data.h2" href="#data">データの保存場所</a></li>
+              <li><a data-i18n="review.license.h2" href="#license">ライセンスとSBOM</a></li>
+              <li><a data-i18n="review.verify.h2" href="#verify">配布物を検証する</a></li>
+              <li><a data-i18n="review.update.h2" href="#updates">更新の仕組み</a></li>
+              <li><a data-i18n="review.check.h2" href="#check">通信しないことを自分で確かめる</a></li>
+              <li><a data-i18n="review.contact.h2" href="#contact">お問い合わせ</a></li>
+            </ol>
+          </nav>
+
+          <h2 data-i18n="review.summary.h2" id="summary">要点</h2>
+          <ul>
+            <li data-i18n="review.summary.li1">
+              ブラウザだけで動くCSV・表計算エディタです。サーバー側の処理はなく、アカウント登録もいりません。開いたファイルは、ブラウザの中で読み込み、編集し、保存します。
+            </li>
+            <li data-i18n="review.summary.li2">
+              ダウンロードして使う配布版（オフライン版）は、どこにも通信しません。Webアプリ（app.refrain-sheet.com）は、アプリ自身の配信元のほかには、利用者がGoogle
+              ドライブ連携を使うときと、AIモデルをダウンロードするときだけ通信します。
+            </li>
+            <li data-i18n="review.summary.li3">
+              MIT
+              Licenseのオープンソースで、無料です。配布版のリリースには、SHA-256のチェックサム、SBOM（CycloneDX形式）、署名付きのビルドの来歴が付きます。
+            </li>
+            <li data-i18n="review.summary.li4">
+              開発者は0x0da160（GitHub）です。保証やサポート契約はなく、現状のまま提供しています（利用規約）。ご質問はGitHub
+              Issuesで受け付けます。
+            </li>
+          </ul>
+
+          <h2 data-i18n="review.editions.h2" id="editions">配布版とWebアプリの違い</h2>
+          <p data-i18n="review.editions.p">
+            社外との通信を認めていない環境や、使う版を固定して審査したい場合は、配布版をお勧めします。
+          </p>
+          <div class="review-scroll">
+            <table class="rb-table review-table">
+              <thead>
+                <tr>
+                  <th data-i18n="review.editions.col0" scope="col">項目</th>
+                  <th data-i18n="review.editions.col1" scope="col">配布版（オフライン版）</th>
+                  <th data-i18n="review.editions.col2" scope="col">Webアプリ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th data-i18n="review.editions.r1" scope="row">使い方</th>
+                  <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r1a"
+                      >GitHubのリリース一覧からZIPをダウンロードし、展開した index.html
+                      をブラウザで開きます。</span
+                    >
+                  </td>
+                  <td data-i18n="review.editions.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r1b"
+                      >ブラウザで app.refrain-sheet.com を開きます。ブラウザからインストールもできます。</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th data-i18n="review.editions.r2" scope="row">通信</th>
+                  <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r2a"
+                      >しません。Content Security Policyで、ページからの通信そのものを禁止しています。</span
+                    >
+                  </td>
+                  <td data-i18n="review.editions.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r2b">次の「通信先」の表のとおりです。</span>
+                  </td>
+                </tr>
+                <tr>
+                  <th data-i18n="review.editions.r3" scope="row">Google ドライブ連携とAIアシスタント</th>
+                  <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r3a">含みません。ビルドの時点で取り除いています。</span>
+                  </td>
+                  <td data-i18n="review.editions.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r3b">あります。利用者が選んだときだけ動きます。</span>
+                  </td>
+                </tr>
+                <tr>
+                  <th data-i18n="review.editions.r4" scope="row">更新</th>
+                  <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r4a"
+                      >自分では更新しません。新しい版のZIPに置き換えます。</span
+                    >
+                  </td>
+                  <td data-i18n="review.editions.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r4b"
+                      >新しい版を見つけると知らせ、利用者が選んだときに切り替わります。</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th data-i18n="review.editions.r5" scope="row">配布物の検証</th>
+                  <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r5a"
+                      >チェックサムと署名付きのビルドの来歴で確かめられます。</span
+                    >
+                  </td>
+                  <td data-i18n="review.editions.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.editions.r5b">版ごとの署名はありません。</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2 data-i18n="review.network.h2" id="network">通信先</h2>
+          <p data-i18n="review.network.offline">
+            配布版は、どこにも通信しません。index.html に書かれたContent Security Policy（connect-src
+            'none'）により、ページからの通信をブラウザが止めます。default-src 'none'
+            などの指定で、外部のスクリプト・画像・フォントも読み込みません。WebAssemblyのコアもファイルの中に埋め込んであり、外から取得しません。
+          </p>
+          <p data-i18n="review.network.hosted">
+            Webアプリが通信する先は、次の表のとおりです。ページからの通信はContent Security
+            Policyでこの表のホストに限っていて、ほかのホストへの通信はブラウザが止めます。
+          </p>
+          <div class="review-scroll">
+            <table class="rb-table review-table review-hosts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="review.network.col0" scope="col">通信先</th>
+                  <th data-i18n="review.network.col1" scope="col">通信するとき</th>
+                  <th data-i18n="review.network.col2" scope="col">やり取りするもの</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <span data-i18n="review.network.app">アプリの配信元</span>
+                    <ul class="review-hosts">
+                      <li><code data-host="app">app.refrain-sheet.com</code></li>
+                    </ul>
+                  </th>
+                  <td data-i18n="review.network.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.appWhen"
+                      >アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。AIアシスタントを使い始めるとき。</span
+                    >
+                  </td>
+                  <td data-i18n="review.network.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.appWhat"
+                      >アプリ自身のファイルを受け取ります。シートの内容は送りません。</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span data-i18n="review.network.nel">配信網のCloudflare</span>
+                    <ul class="review-hosts">
+                      <li><code data-host="nel">a.nel.cloudflare.com</code></li>
+                    </ul>
+                  </th>
+                  <td data-i18n="review.network.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.nelWhen"
+                      >ChromeやEdgeなどで、アプリの読み込みに失敗したとき。</span
+                    >
+                  </td>
+                  <td data-i18n="review.network.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.nelWhat"
+                      >失敗の記録（アドレス、エラーの種類、かかった時間など）を、ページではなくブラウザ自身が送ります（Network
+                      Error Logging）。シートの内容は含みません。</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span>Google</span>
+                    <ul class="review-hosts">
+                      <li><code data-host="csp">accounts.google.com</code></li>
+                      <li><code data-host="csp">apis.google.com</code></li>
+                      <li><code data-host="csp">www.googleapis.com</code></li>
+                      <li><code data-host="csp">content.googleapis.com</code></li>
+                      <li><code data-host="csp">docs.google.com</code></li>
+                      <li><code data-host="csp">*.googleusercontent.com</code></li>
+                      <li><code data-host="csp">ssl.gstatic.com</code></li>
+                      <li><code data-host="csp">www.gstatic.com</code></li>
+                    </ul>
+                  </th>
+                  <td data-i18n="review.network.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.googleWhen"
+                      >「ファイル > Google
+                      ドライブ」で、ドライブから開く・ドライブに保存を選んだときだけ。</span
+                    >
+                  </td>
+                  <td data-i18n="review.network.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.googleWhat"
+                      >Googleアカウントへのサインインと、開くファイル・保存するファイルのやり取りです。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。</span
+                    >
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span>Hugging Face</span>
+                    <ul class="review-hosts">
+                      <li><code data-host="csp">huggingface.co</code></li>
+                      <li><code data-host="csp">*.hf.co</code></li>
+                    </ul>
+                  </th>
+                  <td data-i18n="review.network.col1" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.hfWhen"
+                      >「表示 > AIアシスタント」で［AIモデルをダウンロード］を押したときだけ。</span
+                    >
+                  </td>
+                  <td data-i18n="review.network.col2" data-i18n-attr="data-label">
+                    <span data-i18n="review.network.hfWhat"
+                      >AIモデルのファイル（約190 MB。WebGPUのないブラウザでは約490
+                      MB）を受け取ります。質問やシートの内容は送りません。</span
+                    >
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p data-i18n="review.network.firewall">
+            プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com
+            を許可すれば足ります。GoogleやHugging Faceのホストを許可しなければ、Google
+            ドライブ連携やAIアシスタントだけが使えなくなり、ほかの機能はそのまま使えます。
+          </p>
+          <p data-i18n="review.network.links">
+            アプリの中のリンク（「ヘルプ >
+            このアプリについて」のWebアプリとリリース一覧へのリンクや、Markdownの文書の中のリンクなど）は、押したときにだけブラウザで開きます。
+          </p>
+          <p data-i18n="review.network.landing">
+            この紹介ページ（refrain-sheet.com）は、アプリとは別のサイトです。アクセス解析（Google
+            Analytics）は、ページ下部のバナーで同意したときだけ読み込みます。アプリには、アクセス解析もテレメトリーもありません。
+          </p>
+          <p data-i18n="review.network.browser">
+            ブラウザ自身が行う通信（ブラウザの更新の確認や、危険なサイトの確認など）は、アプリではなくブラウザの設定に従います。
+          </p>
+
+          <h2 data-i18n="review.data.h2" id="data">データの保存場所</h2>
+          <p data-i18n="review.data.files">
+            開いたファイルは、お使いの端末の中にあります。アプリはファイルをブラウザの中で読み込んで編集し、元のファイルへの上書き（対応するブラウザ）か、ダウンロードで保存します。Refrain
+            Sheetには、ファイルを受け取るサーバーがありません。Google
+            ドライブ連携を使ったときは、ブラウザとGoogle ドライブの間で直接やり取りします。
+          </p>
+          <p data-i18n="review.data.browser">
+            ブラウザの中には、次のものが残ります。どれもその端末のブラウザの中だけにあり、開発者には送られません。
+          </p>
+          <ul>
+            <li data-i18n="review.data.li1">設定（言語、テーマ、表示など）。</li>
+            <li data-i18n="review.data.li2">
+              最近使ったファイルの一覧（対応するブラウザのみ）：ファイル名、日時、ファイルを開き直すための参照で、最大10件です。参照はブラウザが管理するもので、パスではありません。ファイルの中身は保存しません。
+            </li>
+            <li data-i18n="review.data.li3">SQLクエリの実行履歴と、保存したクエリ。</li>
+            <li data-i18n="review.data.li4">
+              Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、ダウンロードしたAIモデル、Google
+              ドライブで最近使ったファイルの名前とファイルID。
+            </li>
+          </ul>
+          <p data-i18n="review.data.fileUrl">
+            配布版を index.html
+            から開いたときは、最近使ったファイルの一覧とSQLクエリの履歴を保存せず、ページを閉じると消えます。ブラウザによっては、ほかのローカルのHTMLファイルと保存場所を共有するためです。
+          </p>
+          <p data-i18n="review.data.token">
+            Google
+            ドライブのアクセストークンは、メモリの上にだけ置きます（有効期間は約1時間）。ページを再読み込みすると消え、localStorage・Cookie・IndexedDBには保存しません。長く使える更新用のトークンは求めません。
+          </p>
+          <p data-i18n="review.data.history">
+            RSFファイル（このアプリの表計算の形式）は、変更して保存するたびに、前の版をファイルの中に記録します（バージョン履歴。既定で有効）。RSFファイルを人に渡すと、前の版も一緒に渡ります。渡す前に消すには「ファイル
+            > このファイル > バージョン履歴を削除」を使います。CSVファイルには、こうした情報は加わりません。
+          </p>
+          <p data-i18n="review.data.encrypt">
+            RSFファイルは、パスワードで暗号化して保存することもできます（AES-256-GCM、鍵の導出はArgon2id）。パスワードを忘れると、ファイルは開けません。
+          </p>
+          <p data-i18n="review.data.clear">
+            最近使ったファイルの一覧は［一覧を消去］で、AIモデルは［AIモデルを削除］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。
+          </p>
+
+          <h2 data-i18n="review.license.h2" id="license">ライセンスとSBOM</h2>
+          <p data-i18n="review.license.p1">
+            Refrain SheetはMIT
+            Licenseのオープンソースです。無料で、仕事でも使えます。ソースコードはGitHubで公開しています。
+          </p>
+          <p data-i18n="review.license.p2">
+            組み込んでいるライブラリと、WebAssemblyのコア（Rust）が使うクレートは、どれもMIT、ISC、Apache-2.0などの、再配布を認めるライセンスです。一覧と全文は
+            THIRD-PARTY-NOTICES.md にあり、配布版のZIPにも入っています。
+          </p>
+          <p data-i18n="review.license.p3">
+            SBOM（CycloneDX形式）は、リリースごとに refrain-sheet-v（版）.sbom.cdx.json
+            として添付し、ZIPの中にも入れています。npmの本番依存パッケージを載せています。
+          </p>
+          <p data-i18n="review.license.p4">
+            AIアシスタントのモデルはアプリに含まず、ダウンロードしたときに取得します。ライセンスは、Gemma 3
+            270M（Japanese）がGemma Terms of Use、Qwen2.5 0.5B
+            InstructがApache-2.0で、AIアシスタントの画面にも表示します。
+          </p>
+          <p class="legal-link">
+            <a
+              data-i18n="review.license.link"
+              href="https://github.com/0x0da160/refrain-sheet/blob/main/THIRD-PARTY-NOTICES.md"
+              rel="noopener"
+              target="_blank"
+              >THIRD-PARTY-NOTICES.md</a
+            >
+          </p>
+
+          <h2 data-i18n="review.verify.h2" id="verify">配布物を検証する</h2>
+          <p data-i18n="review.verify.p">
+            配布版のZIPは、GitHub
+            Actionsがこのリポジトリのソースコードからビルドし、リリースに公開しています。ダウンロードしたZIPがそのビルドの成果物のままであることを、次の2つの方法で確かめられます。
+          </p>
+          <h3 data-i18n="review.verify.sha.h3">1. チェックサムを照合する</h3>
+          <p data-i18n="review.verify.sha.p">
+            同じリリースから、ZIPと、名前が .zip.sha256
+            で終わるファイルをダウンロードし、2つを置いたフォルダで次のコマンドを実行します。「OK」と表示されれば一致しています。
+          </p>
+          <pre class="review-code"><code># macOS
+shasum -a 256 -c refrain-sheet-v*.zip.sha256
+
+# Linux
+sha256sum -c refrain-sheet-v*.zip.sha256</code></pre>
+          <p data-i18n="review.verify.sha.win">
+            WindowsではPowerShellで次の2つを実行し、1つ目のHashの値が、2つ目に表示される値の先頭と同じかを見ます（大文字と小文字の違いは無視します）。
+          </p>
+          <pre class="review-code"><code>Get-FileHash .\refrain-sheet-v*.zip -Algorithm SHA256
+Get-Content .\refrain-sheet-v*.zip.sha256</code></pre>
+          <p data-i18n="review.verify.sha.note">
+            チェックサムで分かるのは、ダウンロードの途中で壊れていないことです。誰がビルドしたかは、次の来歴で確かめます。
+          </p>
+          <h3 data-i18n="review.verify.prov.h3">2. 署名付きのビルドの来歴を確かめる</h3>
+          <p data-i18n="review.verify.prov.p">
+            リリースのZIPには、GitHub Actionsが署名したビルドの来歴（SLSA形式のattestation）があります。GitHub
+            CLI（gh）を入れて gh auth login でサインインし、ZIPを置いたフォルダで次のコマンドを実行します。
+          </p>
+          <pre
+            class="review-code"
+          ><code data-verify-command>gh attestation verify refrain-sheet-v*.zip --repo 0x0da160/refrain-sheet --signer-workflow 0x0da160/refrain-sheet/.github/workflows/release.yml</code></pre>
+          <p data-i18n="review.verify.prov.result">
+            「✓ Verification
+            succeeded!」と表示されれば、このZIPは、このリポジトリのリリース用のワークフロー（.github/workflows/release.yml）がGitHub
+            Actionsでビルドしたもので、その後に変更されていません。
+          </p>
+          <p data-i18n="review.verify.prov.win">
+            WindowsのPowerShellでは * が展開されないため、ZIPのファイル名を省かずに書きます。
+          </p>
+
+          <h2 data-i18n="review.update.h2" id="updates">更新の仕組み</h2>
+          <h3 data-i18n="review.update.offline.h3">配布版</h3>
+          <p data-i18n="review.update.offline.p1">
+            配布版は、自分では更新しません。通信しないため、新しい版があるかどうかも確かめません。新しい版は、版番号を付けてGitHubのリリース一覧に公開し、変更点はCHANGELOGに記録しています。
+          </p>
+          <p data-i18n="review.update.offline.p2">
+            更新するときは、新しい版のZIPをダウンロードし、上の手順で検証してから展開して、前の版のフォルダと置き換えます。使っている版は「ヘルプ
+            > このアプリについて」で確かめられます。
+          </p>
+          <p data-i18n="review.update.offline.p3">
+            新しい版の公開を知るには、GitHubのリポジトリで「Watch > Custom >
+            Releases」を選ぶか、リリースのフィード（releases.atom）を購読します。
+          </p>
+          <p class="legal-link">
+            <a
+              data-i18n="review.update.offline.link"
+              href="https://github.com/0x0da160/refrain-sheet/releases/"
+              rel="noopener"
+              target="_blank"
+              >リリース一覧</a
+            >
+            ·
+            <a href="https://github.com/0x0da160/refrain-sheet/releases.atom" rel="noopener" target="_blank"
+              >releases.atom</a
+            >
+            ·
+            <a
+              href="https://github.com/0x0da160/refrain-sheet/blob/main/CHANGELOG.md"
+              rel="noopener"
+              target="_blank"
+              >CHANGELOG</a
+            >
+          </p>
+          <h3 data-i18n="review.update.hosted.h3">Webアプリ</h3>
+          <p data-i18n="review.update.hosted.p1">
+            Webアプリは、公開しているサイトの更新に合わせて新しくなります。リリースの間に更新されることもあります。
+          </p>
+          <p data-i18n="review.update.hosted.p2">
+            アプリを開いたときと、アプリの画面に戻ったときに、新しい版があるかを確かめます。見つかると「Refrain
+            Sheetの新しい版があります。」と表示し、［再読み込みして更新］を押すまでは今の版のまま動きます。保存していない変更があるときは、押しても再読み込みせず、先に保存するよう知らせます。
+          </p>
+          <p data-i18n="review.update.hosted.p3">
+            使う版を固定したい場合や、版ごとに審査したい場合は、配布版をお使いください。
+          </p>
+
+          <h2 data-i18n="review.check.h2" id="check">通信しないことを自分で確かめる</h2>
+          <p data-i18n="review.check.lead">次の3つの方法で、お使いのパソコンで確かめられます。</p>
+          <h3 data-i18n="review.check.devtools.h3">1. ブラウザの開発者ツールで見る</h3>
+          <ol>
+            <li data-i18n="review.check.devtools.s1">配布版の index.html を、ChromeかEdgeで開きます。</li>
+            <li data-i18n="review.check.devtools.s2">
+              F12キー（Macは ⌥⌘I）で開発者ツールを開き、［ネットワーク］（Network）タブを選びます。
+            </li>
+            <li data-i18n="review.check.devtools.s3">
+              ［ログを保持］（Preserve log）にチェックを入れ、ページを再読み込みします（Ctrl＋R、Macは
+              ⌘＋R）。
+            </li>
+            <li data-i18n="review.check.devtools.s4">CSVファイルを開き、セルを編集して、保存します。</li>
+            <li data-i18n="review.check.devtools.s5">
+              一覧に並ぶのは、file:// で読み込んだアプリ自身のファイルと、ページの中に埋め込まれた data:
+              の画像だけです。フィルタ欄に次のとおり入れると、それ以外の通信だけが表示され、何も残らないことを確かめられます。
+            </li>
+          </ol>
+          <pre class="review-code"><code>-scheme:file -scheme:data</code></pre>
+          <p data-i18n="review.check.devtools.hosted">
+            Webアプリで確かめるときは、app.refrain-sheet.com を開き、フィルタ欄に次のとおり入れます。Google
+            ドライブ連携とAIモデルのダウンロードを使うまでは、何も表示されません。
+          </p>
+          <pre class="review-code"><code>-domain:app.refrain-sheet.com -scheme:data</code></pre>
+          <p data-i18n="review.check.devtools.ext">
+            ブラウザの拡張機能が通信すると、それも一覧に表示されることがあります。拡張機能がふだんは動かないシークレットウィンドウ（EdgeではInPrivateウィンドウ）で確かめると確実です。
+          </p>
+          <h3 data-i18n="review.check.offline.h3">2. ネットワークを切って使う</h3>
+          <ol>
+            <li data-i18n="review.check.offline.s1">
+              機内モードをオンにするか、Wi-Fiを切ってLANケーブルを抜きます。
+            </li>
+            <li data-i18n="review.check.offline.s2">
+              配布版の index.html を開き、CSVファイルを開いて、編集して、保存します。
+            </li>
+            <li data-i18n="review.check.offline.s3">どの操作も、ネットワークなしで最後まで動きます。</li>
+          </ol>
+          <p data-i18n="review.check.offline.hosted">
+            Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google
+            ドライブ連携は使えません。AIアシスタントも、使えないことがあります。
+          </p>
+          <h3 data-i18n="review.check.csp.h3">3. ファイルの中の指定を読む</h3>
+          <p data-i18n="review.check.csp.p">
+            配布版の index.html をテキストエディタで開き、Content-Security-Policy
+            を検索すると、次のとおり書かれています。connect-src 'none'
+            は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。
+          </p>
+          <pre
+            class="review-code review-code--wrap"
+          ><code data-csp="offline">default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'</code></pre>
+
+          <h2 data-i18n="review.contact.h2" id="contact">お問い合わせ</h2>
+          <p data-i18n="review.contact.p">
+            ご質問や、審査に足りない情報があれば、GitHub
+            Issuesでお知らせください。このページの内容は、ソースコードの中の脅威モデル（knowledge/operations/security-threat-model.md）に基づいています。
+          </p>
+          <p class="legal-link">
+            <a
+              data-i18n="review.contact.link"
+              href="https://github.com/0x0da160/refrain-sheet/issues"
+              rel="noopener"
+              target="_blank"
+              >GitHub Issues</a
+            >
+            ·
+            <a
+              data-i18n="review.contact.model"
+              href="https://github.com/0x0da160/refrain-sheet/blob/main/knowledge/operations/security-threat-model.md"
+              rel="noopener"
+              target="_blank"
+              >脅威モデル</a
+            >
+          </p>
+        </div>
+      </section>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

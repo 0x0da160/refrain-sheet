@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The landing page has a new page for people who approve software at work, in Japanese and English, at refrain-sheet.com/it-review: every host the web app can connect to and when (the offline version connects to none), what stays in the browser and where files are kept, the license and SBOM, how to check a downloaded ZIP's checksum and signed build provenance, how updates reach the offline version and the web app, and three ways to check for yourself that the offline version makes no connections (the browser's developer tools, airplane mode, and the policy written in its index.html). The footer and the security chapter link to it.
+
 ## [0.10.4] - 2026-12-10
 
 ### Added

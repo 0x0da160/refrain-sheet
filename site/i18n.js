@@ -243,6 +243,7 @@ export const I18N = {
     'sec.c8h': 'AIアシスタントも、シートを送らない',
     'sec.c8p':
       'AIアシスタントのモデルは、ブラウザの中で動きます。シートの内容は送信しません。モデルを取得するのは、ダウンロードを押したときだけで、そのときに限りHugging Faceと通信します。',
+    'sec.more': '導入を審査する方へ：通信先、データの保存場所、確かめ方をまとめた資料',
     'off.h2': 'オフライン版の開き方は、4ステップ。',
     'off.lead':
       'ネットワークにつながっていないパソコンでも使える、ダウンロード版です。ZIPを展開して、中の index.html をブラウザで開くだけで、インストールはいりません。',
@@ -378,6 +379,7 @@ export const I18N = {
     'footer.privacy': 'Cookie設定',
     'footer.privacyPolicy': 'プライバシーポリシー',
     'footer.terms': '利用規約',
+    'footer.review': '導入審査の資料',
     'footer.note': 'MIT License · Refrain Sheet公式の紹介ページです',
     'consent.text':
       'このページ（refrain-sheet.com）は、訪問状況の把握のためにGoogle Analyticsを利用します。同意した場合のみ読み込まれ、いつでも取り消せます。CSVを編集するアプリ本体（app.refrain-sheet.com）にアクセス解析は含まれません。',
@@ -460,6 +462,168 @@ export const I18N = {
     'terms.governing.p':
       '本規約は特定の国の法律や裁判管轄を指定せず、MIT Licenseと同様に簡易な内容としています。本サービスに関するご質問やご意見は、以下のGitHub Issuesからお寄せください。開発者: 0x0da160。',
     'terms.governing.link': 'GitHub Issues',
+    'review.meta.title': '導入審査のための資料 | Refrain Sheet',
+    'review.meta.desc':
+      'Refrain Sheetの導入を判断する方に向けて、通信先、データの保存場所、ライセンスとSBOM、配布物の確かめ方、更新の仕組み、通信しないことを自分で確かめる手順をまとめています。',
+    'review.h1': '導入審査のための資料',
+    'review.intro.p':
+      '職場でRefrain Sheetを使ってよいかを判断する方（情報システム部門やセキュリティの担当者など）に向けた資料です。どの項目も、公開しているソースコードと配布物、お使いのブラウザで確かめられます。',
+    'review.toc': 'このページの内容',
+    'review.summary.h2': '要点',
+    'review.editions.h2': '配布版とWebアプリの違い',
+    'review.network.h2': '通信先',
+    'review.data.h2': 'データの保存場所',
+    'review.license.h2': 'ライセンスとSBOM',
+    'review.verify.h2': '配布物を検証する',
+    'review.update.h2': '更新の仕組み',
+    'review.check.h2': '通信しないことを自分で確かめる',
+    'review.contact.h2': 'お問い合わせ',
+    'review.summary.li1':
+      'ブラウザだけで動くCSV・表計算エディタです。サーバー側の処理はなく、アカウント登録もいりません。開いたファイルは、ブラウザの中で読み込み、編集し、保存します。',
+    'review.summary.li2':
+      'ダウンロードして使う配布版（オフライン版）は、どこにも通信しません。Webアプリ（app.refrain-sheet.com）は、アプリ自身の配信元のほかには、利用者がGoogle ドライブ連携を使うときと、AIモデルをダウンロードするときだけ通信します。',
+    'review.summary.li3':
+      'MIT Licenseのオープンソースで、無料です。配布版のリリースには、SHA-256のチェックサム、SBOM（CycloneDX形式）、署名付きのビルドの来歴が付きます。',
+    'review.summary.li4':
+      '開発者は0x0da160（GitHub）です。保証やサポート契約はなく、現状のまま提供しています（利用規約）。ご質問はGitHub Issuesで受け付けます。',
+    'review.editions.p':
+      '社外との通信を認めていない環境や、使う版を固定して審査したい場合は、配布版をお勧めします。',
+    'review.editions.col0': '項目',
+    'review.editions.col1': '配布版（オフライン版）',
+    'review.editions.col2': 'Webアプリ',
+    'review.editions.r1': '使い方',
+    'review.editions.r1a':
+      'GitHubのリリース一覧からZIPをダウンロードし、展開した index.html をブラウザで開きます。',
+    'review.editions.r1b':
+      'ブラウザで app.refrain-sheet.com を開きます。ブラウザからインストールもできます。',
+    'review.editions.r2': '通信',
+    'review.editions.r2a': 'しません。Content Security Policyで、ページからの通信そのものを禁止しています。',
+    'review.editions.r2b': '次の「通信先」の表のとおりです。',
+    'review.editions.r3': 'Google ドライブ連携とAIアシスタント',
+    'review.editions.r3a': '含みません。ビルドの時点で取り除いています。',
+    'review.editions.r3b': 'あります。利用者が選んだときだけ動きます。',
+    'review.editions.r4': '更新',
+    'review.editions.r4a': '自分では更新しません。新しい版のZIPに置き換えます。',
+    'review.editions.r4b': '新しい版を見つけると知らせ、利用者が選んだときに切り替わります。',
+    'review.editions.r5': '配布物の検証',
+    'review.editions.r5a': 'チェックサムと署名付きのビルドの来歴で確かめられます。',
+    'review.editions.r5b': '版ごとの署名はありません。',
+    'review.network.offline':
+      "配布版は、どこにも通信しません。index.html に書かれたContent Security Policy（connect-src 'none'）により、ページからの通信をブラウザが止めます。default-src 'none' などの指定で、外部のスクリプト・画像・フォントも読み込みません。WebAssemblyのコアもファイルの中に埋め込んであり、外から取得しません。",
+    'review.network.hosted':
+      'Webアプリが通信する先は、次の表のとおりです。ページからの通信はContent Security Policyでこの表のホストに限っていて、ほかのホストへの通信はブラウザが止めます。',
+    'review.network.col0': '通信先',
+    'review.network.col1': '通信するとき',
+    'review.network.col2': 'やり取りするもの',
+    'review.network.app': 'アプリの配信元',
+    'review.network.appWhen':
+      'アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。AIアシスタントを使い始めるとき。',
+    'review.network.appWhat': 'アプリ自身のファイルを受け取ります。シートの内容は送りません。',
+    'review.network.nel': '配信網のCloudflare',
+    'review.network.nelWhen': 'ChromeやEdgeなどで、アプリの読み込みに失敗したとき。',
+    'review.network.nelWhat':
+      '失敗の記録（アドレス、エラーの種類、かかった時間など）を、ページではなくブラウザ自身が送ります（Network Error Logging）。シートの内容は含みません。',
+    'review.network.googleWhen':
+      '「ファイル > Google ドライブ」で、ドライブから開く・ドライブに保存を選んだときだけ。',
+    'review.network.googleWhat':
+      'Googleアカウントへのサインインと、開くファイル・保存するファイルのやり取りです。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。',
+    'review.network.hfWhen': '「表示 > AIアシスタント」で［AIモデルをダウンロード］を押したときだけ。',
+    'review.network.hfWhat':
+      'AIモデルのファイル（約190 MB。WebGPUのないブラウザでは約490 MB）を受け取ります。質問やシートの内容は送りません。',
+    'review.network.firewall':
+      'プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com を許可すれば足ります。GoogleやHugging Faceのホストを許可しなければ、Google ドライブ連携やAIアシスタントだけが使えなくなり、ほかの機能はそのまま使えます。',
+    'review.network.links':
+      'アプリの中のリンク（「ヘルプ > このアプリについて」のWebアプリとリリース一覧へのリンクや、Markdownの文書の中のリンクなど）は、押したときにだけブラウザで開きます。',
+    'review.network.landing':
+      'この紹介ページ（refrain-sheet.com）は、アプリとは別のサイトです。アクセス解析（Google Analytics）は、ページ下部のバナーで同意したときだけ読み込みます。アプリには、アクセス解析もテレメトリーもありません。',
+    'review.network.browser':
+      'ブラウザ自身が行う通信（ブラウザの更新の確認や、危険なサイトの確認など）は、アプリではなくブラウザの設定に従います。',
+    'review.data.files':
+      '開いたファイルは、お使いの端末の中にあります。アプリはファイルをブラウザの中で読み込んで編集し、元のファイルへの上書き（対応するブラウザ）か、ダウンロードで保存します。Refrain Sheetには、ファイルを受け取るサーバーがありません。Google ドライブ連携を使ったときは、ブラウザとGoogle ドライブの間で直接やり取りします。',
+    'review.data.browser':
+      'ブラウザの中には、次のものが残ります。どれもその端末のブラウザの中だけにあり、開発者には送られません。',
+    'review.data.li1': '設定（言語、テーマ、表示など）。',
+    'review.data.li2':
+      '最近使ったファイルの一覧（対応するブラウザのみ）：ファイル名、日時、ファイルを開き直すための参照で、最大10件です。参照はブラウザが管理するもので、パスではありません。ファイルの中身は保存しません。',
+    'review.data.li3': 'SQLクエリの実行履歴と、保存したクエリ。',
+    'review.data.li4':
+      'Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、ダウンロードしたAIモデル、Google ドライブで最近使ったファイルの名前とファイルID。',
+    'review.data.fileUrl':
+      '配布版を index.html から開いたときは、最近使ったファイルの一覧とSQLクエリの履歴を保存せず、ページを閉じると消えます。ブラウザによっては、ほかのローカルのHTMLファイルと保存場所を共有するためです。',
+    'review.data.token':
+      'Google ドライブのアクセストークンは、メモリの上にだけ置きます（有効期間は約1時間）。ページを再読み込みすると消え、localStorage・Cookie・IndexedDBには保存しません。長く使える更新用のトークンは求めません。',
+    'review.data.history':
+      'RSFファイル（このアプリの表計算の形式）は、変更して保存するたびに、前の版をファイルの中に記録します（バージョン履歴。既定で有効）。RSFファイルを人に渡すと、前の版も一緒に渡ります。渡す前に消すには「ファイル > このファイル > バージョン履歴を削除」を使います。CSVファイルには、こうした情報は加わりません。',
+    'review.data.encrypt':
+      'RSFファイルは、パスワードで暗号化して保存することもできます（AES-256-GCM、鍵の導出はArgon2id）。パスワードを忘れると、ファイルは開けません。',
+    'review.data.clear':
+      '最近使ったファイルの一覧は［一覧を消去］で、AIモデルは［AIモデルを削除］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。',
+    'review.license.p1':
+      'Refrain SheetはMIT Licenseのオープンソースです。無料で、仕事でも使えます。ソースコードはGitHubで公開しています。',
+    'review.license.p2':
+      '組み込んでいるライブラリと、WebAssemblyのコア（Rust）が使うクレートは、どれもMIT、ISC、Apache-2.0などの、再配布を認めるライセンスです。一覧と全文は THIRD-PARTY-NOTICES.md にあり、配布版のZIPにも入っています。',
+    'review.license.p3':
+      'SBOM（CycloneDX形式）は、リリースごとに refrain-sheet-v（版）.sbom.cdx.json として添付し、ZIPの中にも入れています。npmの本番依存パッケージを載せています。',
+    'review.license.p4':
+      'AIアシスタントのモデルはアプリに含まず、ダウンロードしたときに取得します。ライセンスは、Gemma 3 270M（Japanese）がGemma Terms of Use、Qwen2.5 0.5B InstructがApache-2.0で、AIアシスタントの画面にも表示します。',
+    'review.license.link': 'THIRD-PARTY-NOTICES.md',
+    'review.verify.p':
+      '配布版のZIPは、GitHub Actionsがこのリポジトリのソースコードからビルドし、リリースに公開しています。ダウンロードしたZIPがそのビルドの成果物のままであることを、次の2つの方法で確かめられます。',
+    'review.verify.sha.h3': '1. チェックサムを照合する',
+    'review.verify.sha.p':
+      '同じリリースから、ZIPと、名前が .zip.sha256 で終わるファイルをダウンロードし、2つを置いたフォルダで次のコマンドを実行します。「OK」と表示されれば一致しています。',
+    'review.verify.sha.win':
+      'WindowsではPowerShellで次の2つを実行し、1つ目のHashの値が、2つ目に表示される値の先頭と同じかを見ます（大文字と小文字の違いは無視します）。',
+    'review.verify.sha.note':
+      'チェックサムで分かるのは、ダウンロードの途中で壊れていないことです。誰がビルドしたかは、次の来歴で確かめます。',
+    'review.verify.prov.h3': '2. 署名付きのビルドの来歴を確かめる',
+    'review.verify.prov.p':
+      'リリースのZIPには、GitHub Actionsが署名したビルドの来歴（SLSA形式のattestation）があります。GitHub CLI（gh）を入れて gh auth login でサインインし、ZIPを置いたフォルダで次のコマンドを実行します。',
+    'review.verify.prov.result':
+      '「✓ Verification succeeded!」と表示されれば、このZIPは、このリポジトリのリリース用のワークフロー（.github/workflows/release.yml）がGitHub Actionsでビルドしたもので、その後に変更されていません。',
+    'review.verify.prov.win':
+      'WindowsのPowerShellでは * が展開されないため、ZIPのファイル名を省かずに書きます。',
+    'review.update.offline.h3': '配布版',
+    'review.update.offline.p1':
+      '配布版は、自分では更新しません。通信しないため、新しい版があるかどうかも確かめません。新しい版は、版番号を付けてGitHubのリリース一覧に公開し、変更点はCHANGELOGに記録しています。',
+    'review.update.offline.p2':
+      '更新するときは、新しい版のZIPをダウンロードし、上の手順で検証してから展開して、前の版のフォルダと置き換えます。使っている版は「ヘルプ > このアプリについて」で確かめられます。',
+    'review.update.offline.p3':
+      '新しい版の公開を知るには、GitHubのリポジトリで「Watch > Custom > Releases」を選ぶか、リリースのフィード（releases.atom）を購読します。',
+    'review.update.offline.link': 'リリース一覧',
+    'review.update.hosted.h3': 'Webアプリ',
+    'review.update.hosted.p1':
+      'Webアプリは、公開しているサイトの更新に合わせて新しくなります。リリースの間に更新されることもあります。',
+    'review.update.hosted.p2':
+      'アプリを開いたときと、アプリの画面に戻ったときに、新しい版があるかを確かめます。見つかると「Refrain Sheetの新しい版があります。」と表示し、［再読み込みして更新］を押すまでは今の版のまま動きます。保存していない変更があるときは、押しても再読み込みせず、先に保存するよう知らせます。',
+    'review.update.hosted.p3': '使う版を固定したい場合や、版ごとに審査したい場合は、配布版をお使いください。',
+    'review.check.lead': '次の3つの方法で、お使いのパソコンで確かめられます。',
+    'review.check.devtools.h3': '1. ブラウザの開発者ツールで見る',
+    'review.check.devtools.s1': '配布版の index.html を、ChromeかEdgeで開きます。',
+    'review.check.devtools.s2':
+      'F12キー（Macは ⌥⌘I）で開発者ツールを開き、［ネットワーク］（Network）タブを選びます。',
+    'review.check.devtools.s3':
+      '［ログを保持］（Preserve log）にチェックを入れ、ページを再読み込みします（Ctrl＋R、Macは ⌘＋R）。',
+    'review.check.devtools.s4': 'CSVファイルを開き、セルを編集して、保存します。',
+    'review.check.devtools.s5':
+      '一覧に並ぶのは、file:// で読み込んだアプリ自身のファイルと、ページの中に埋め込まれた data: の画像だけです。フィルタ欄に次のとおり入れると、それ以外の通信だけが表示され、何も残らないことを確かめられます。',
+    'review.check.devtools.hosted':
+      'Webアプリで確かめるときは、app.refrain-sheet.com を開き、フィルタ欄に次のとおり入れます。Google ドライブ連携とAIモデルのダウンロードを使うまでは、何も表示されません。',
+    'review.check.devtools.ext':
+      'ブラウザの拡張機能が通信すると、それも一覧に表示されることがあります。拡張機能がふだんは動かないシークレットウィンドウ（EdgeではInPrivateウィンドウ）で確かめると確実です。',
+    'review.check.offline.h3': '2. ネットワークを切って使う',
+    'review.check.offline.s1': '機内モードをオンにするか、Wi-Fiを切ってLANケーブルを抜きます。',
+    'review.check.offline.s2': '配布版の index.html を開き、CSVファイルを開いて、編集して、保存します。',
+    'review.check.offline.s3': 'どの操作も、ネットワークなしで最後まで動きます。',
+    'review.check.offline.hosted':
+      'Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google ドライブ連携は使えません。AIアシスタントも、使えないことがあります。',
+    'review.check.csp.h3': '3. ファイルの中の指定を読む',
+    'review.check.csp.p':
+      "配布版の index.html をテキストエディタで開き、Content-Security-Policy を検索すると、次のとおり書かれています。connect-src 'none' は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。",
+    'review.contact.p':
+      'ご質問や、審査に足りない情報があれば、GitHub Issuesでお知らせください。このページの内容は、ソースコードの中の脅威モデル（knowledge/operations/security-threat-model.md）に基づいています。',
+    'review.contact.link': 'GitHub Issues',
+    'review.contact.model': '脅威モデル',
     'notFound.meta.title': 'ページが見つかりません | Refrain Sheet',
     'notFound.meta.desc': 'このアドレスのページはありません。',
     'notFound.h1': 'ページが見つかりません',
@@ -707,6 +871,7 @@ export const I18N = {
     'sec.c8h': 'The AI assistant keeps your sheet local',
     'sec.c8p':
       'The AI model runs inside your browser, and the sheet is never sent. The model is downloaded only when you choose to, and only that download contacts Hugging Face.',
+    'sec.more': 'For IT and security review: where it connects, where data is kept, and how to check',
     'off.h2': 'Open the offline version in four steps.',
     'off.lead':
       'The offline version is a download that works on a computer with no network connection. Unzip it and open the index.html inside in your browser; there is nothing to install.',
@@ -845,6 +1010,7 @@ export const I18N = {
     'footer.privacy': 'Cookie settings',
     'footer.privacyPolicy': 'Privacy Policy',
     'footer.terms': 'Terms of Service',
+    'footer.review': 'For IT review',
     'footer.note': 'MIT License · The official introduction page for Refrain Sheet',
     'consent.text':
       'This page (refrain-sheet.com) uses Google Analytics to understand visits. It loads only with your consent, which you can withdraw at any time. The app itself (app.refrain-sheet.com), where you edit CSVs, contains no analytics.',
@@ -927,6 +1093,168 @@ export const I18N = {
     'terms.governing.p':
       'These Terms do not name a specific governing law or jurisdiction, kept informal in the same spirit as the MIT License. For questions or feedback about the Service, please reach out via the GitHub Issues linked below. Developer: 0x0da160.',
     'terms.governing.link': 'GitHub Issues',
+    'review.meta.title': 'For IT and security review | Refrain Sheet',
+    'review.meta.desc':
+      'For people who approve software at work: where Refrain Sheet connects, where data is kept, its license and SBOM, how to verify a download, how updates work, and how to check for yourself that it makes no network connections.',
+    'review.h1': 'For IT and security review',
+    'review.intro.p':
+      'This page is for the people who decide whether Refrain Sheet may be used at work, such as IT or security staff. Everything on it can be checked against the published source code, the release files and your own browser.',
+    'review.toc': 'On this page',
+    'review.summary.h2': 'In short',
+    'review.editions.h2': 'The offline version and the web app',
+    'review.network.h2': 'Network destinations',
+    'review.data.h2': 'Where data is kept',
+    'review.license.h2': 'License and SBOM',
+    'review.verify.h2': 'Verifying a download',
+    'review.update.h2': 'How updates work',
+    'review.check.h2': 'Check for yourself that it makes no connections',
+    'review.contact.h2': 'Contact',
+    'review.summary.li1':
+      'A CSV and spreadsheet editor that runs entirely in the browser. There is no server-side processing and no account. Files you open are read, edited and saved inside the browser.',
+    'review.summary.li2':
+      'The offline version you download connects to nothing. The web app (app.refrain-sheet.com) connects only to the site that serves it, and otherwise only when a person uses Google Drive or downloads the AI model.',
+    'review.summary.li3':
+      'Free and open source under the MIT License. Each release of the offline version comes with a SHA-256 checksum, an SBOM (CycloneDX) and signed build provenance.',
+    'review.summary.li4':
+      'Made by 0x0da160 (GitHub). It is provided as is, with no warranty and no support contract (see the Terms of Service). Questions are welcome on GitHub Issues.',
+    'review.editions.p':
+      'Where connections outside your organization are not allowed, or where you want to review one fixed version, we recommend the offline version.',
+    'review.editions.col0': 'Item',
+    'review.editions.col1': 'Offline version',
+    'review.editions.col2': 'Web app',
+    'review.editions.r1': 'How to use',
+    'review.editions.r1a':
+      'Download the ZIP from the GitHub releases list, unzip it, and open the index.html inside in a browser.',
+    'review.editions.r1b':
+      'Open app.refrain-sheet.com in a browser. It can also be installed from the browser.',
+    'review.editions.r2': 'Network',
+    'review.editions.r2a': 'None. Its Content Security Policy forbids the page from making any connection.',
+    'review.editions.r2b': 'Only the destinations in the table under "Network destinations".',
+    'review.editions.r3': 'Google Drive and the AI assistant',
+    'review.editions.r3a': 'Not included: they are removed when it is built.',
+    'review.editions.r3b': 'Included. They run only when a person chooses them.',
+    'review.editions.r4': 'Updates',
+    'review.editions.r4a': 'Never updates itself. You replace it with the ZIP of a newer version.',
+    'review.editions.r4b': 'Tells you when it finds a newer version, and switches when the person chooses.',
+    'review.editions.r5': 'Verifying the download',
+    'review.editions.r5a': 'With the checksum and the signed build provenance.',
+    'review.editions.r5b': 'No per-version signature.',
+    'review.network.offline':
+      "The offline version connects to nothing. The Content Security Policy written in its index.html (connect-src 'none') makes the browser stop every connection from the page, and default-src 'none' and the other directives keep it from loading outside scripts, images or fonts. The WebAssembly core is embedded in the files too, never fetched.",
+    'review.network.hosted':
+      "The web app connects only to the destinations below. Its Content Security Policy limits the page's connections to these hosts, and the browser stops any connection to another host.",
+    'review.network.col0': 'Destination',
+    'review.network.col1': 'When',
+    'review.network.col2': 'What is exchanged',
+    'review.network.app': 'The site that serves the app',
+    'review.network.appWhen':
+      'When the app is opened, when you come back to it (to look for a newer version), and when the AI assistant starts.',
+    'review.network.appWhat': "The app's own files are received. Nothing from your sheets is sent.",
+    'review.network.nel': "Cloudflare, the app's delivery network",
+    'review.network.nelWhen': 'In Chrome, Edge and similar browsers, when loading the app fails.',
+    'review.network.nelWhat':
+      'A record of the failure (the address, the kind of error, how long it took and the like), sent by the browser itself, not by the page (Network Error Logging). It contains nothing from your sheets.',
+    'review.network.googleWhen':
+      'Only when Open from Drive or Save to Drive is chosen under File > Google Drive.',
+    'review.network.googleWhat':
+      'Signing in to a Google account, and the files being opened or saved. The app can reach only files opened or created through this feature (drive.file).',
+    'review.network.hfWhen': 'Only when Download AI Model is pressed in View > AI Assistant.',
+    'review.network.hfWhat':
+      "The AI model's files are received (about 190 MB, or about 490 MB in a browser without WebGPU). Nothing from your questions or sheets is sent.",
+    'review.network.firewall':
+      'If you restrict traffic with a proxy or firewall, allowing app.refrain-sheet.com is enough to use the app. If the Google or Hugging Face hosts are not allowed, only Google Drive or the AI assistant stops working, and everything else works as before.',
+    'review.network.links':
+      'Links in the app, such as those to the web app and the releases list in Help > About Refrain Sheet, or links in a Markdown document, open in the browser only when clicked.',
+    'review.network.landing':
+      'This introduction page (refrain-sheet.com) is a separate site from the app. It loads analytics (Google Analytics) only if you accept in the banner at the bottom of the page. The app has no analytics and no telemetry.',
+    'review.network.browser':
+      "Connections the browser makes on its own, such as checking for browser updates or for dangerous sites, follow the browser's settings, not the app.",
+    'review.data.files':
+      'Files you open stay on your device. The app reads and edits them inside the browser, and saves by writing back to the original file (in browsers that support it) or as a download. Refrain Sheet has no server that receives files. When Google Drive is used, files go directly between the browser and Google Drive.',
+    'review.data.browser':
+      'The browser keeps the following. All of it stays in that browser on that device and is never sent to the developer.',
+    'review.data.li1': 'Settings, such as language, theme and view.',
+    'review.data.li2':
+      "The recently opened files list (in browsers that support it): each file's name, the time, and a reference for reopening it, up to 10 entries. The reference is managed by the browser and is not a path. File contents are not stored.",
+    'review.data.li3': 'SQL query history and saved queries.',
+    'review.data.li4':
+      "In the web app only: the app's own files, so it opens offline; a downloaded AI model; and the names and file IDs of Google Drive files used recently.",
+    'review.data.fileUrl':
+      'When the offline version is opened from its index.html, the recently opened files list and the SQL query history are not stored and are gone when the page closes, because some browsers give every local HTML file the same storage.',
+    'review.data.token':
+      'The Google Drive access token is kept in memory only (it lasts about an hour). It is gone when the page reloads and is never stored in localStorage, cookies or IndexedDB. No long-lived refresh token is requested.',
+    'review.data.history':
+      "An RSF file (the app's spreadsheet format) records the previous version inside the file each time it is changed and saved (version history, on by default). If you give an RSF file to someone, the earlier versions go with it. To remove them first, use File > This File > Clear Version History. Nothing of this kind is added to CSV files.",
+    'review.data.encrypt':
+      'RSF files can also be saved encrypted with a password (AES-256-GCM, with the key derived by Argon2id). If the password is forgotten, the file cannot be opened.',
+    'review.data.clear':
+      "The recently opened files list is cleared with Clear List, and the AI model with Delete AI Model. Deleting this site's data in the browser settings removes everything the web app kept.",
+    'review.license.p1':
+      'Refrain Sheet is open source under the MIT License. It is free, including for use at work. The source code is public on GitHub.',
+    'review.license.p2':
+      "The libraries it includes, and the crates its WebAssembly core (Rust) uses, are all under licenses that allow redistribution, such as MIT, ISC and Apache-2.0. The list and the full texts are in THIRD-PARTY-NOTICES.md, which is also inside the offline version's ZIP.",
+    'review.license.p3':
+      'An SBOM (CycloneDX) is attached to each release as refrain-sheet-v(version).sbom.cdx.json and is also inside the ZIP. It lists the production npm packages.',
+    'review.license.p4':
+      "The AI assistant's models are not part of the app: they are fetched when downloaded. Gemma 3 270M (Japanese) is under the Gemma Terms of Use and Qwen2.5 0.5B Instruct under Apache-2.0, and the AI assistant shows the license too.",
+    'review.license.link': 'THIRD-PARTY-NOTICES.md',
+    'review.verify.p':
+      "The offline version's ZIP is built from this repository's source code by GitHub Actions and published on the release. Two checks show that the ZIP you downloaded is exactly what that build produced.",
+    'review.verify.sha.h3': '1. Compare the checksum',
+    'review.verify.sha.p':
+      'From the same release, download the ZIP and the file whose name ends in .zip.sha256, and run the command below in the folder that holds both. "OK" means they match.',
+    'review.verify.sha.win':
+      'On Windows, run these two in PowerShell and check that the Hash from the first is the same as the start of what the second shows (ignore upper and lower case).',
+    'review.verify.sha.note':
+      'A checksum shows that the file was not damaged on the way. Who built it is what the provenance below confirms.',
+    'review.verify.prov.h3': '2. Check the signed build provenance',
+    'review.verify.prov.p':
+      'Each release ZIP has build provenance signed by GitHub Actions (an SLSA attestation). Install the GitHub CLI (gh), sign in with gh auth login, and run this in the folder that holds the ZIP.',
+    'review.verify.prov.result':
+      '"✓ Verification succeeded!" means this ZIP was built on GitHub Actions by this repository\'s release workflow (.github/workflows/release.yml) and has not changed since.',
+    'review.verify.prov.win':
+      "PowerShell on Windows does not expand *, so write out the ZIP's full file name.",
+    'review.update.offline.h3': 'Offline version',
+    'review.update.offline.p1':
+      'The offline version never updates itself. Since it makes no connections, it does not even check whether a newer version exists. New versions are published with a version number on the GitHub releases list, and their changes are recorded in the CHANGELOG.',
+    'review.update.offline.p2':
+      "To update, download the newer ZIP, verify it as above, unzip it, and replace the previous version's folder. Help > About Refrain Sheet shows which version you are using.",
+    'review.update.offline.p3':
+      'To hear about new versions, choose Watch > Custom > Releases on the GitHub repository, or subscribe to the releases feed (releases.atom).',
+    'review.update.offline.link': 'Releases list',
+    'review.update.hosted.h3': 'Web app',
+    'review.update.hosted.p1':
+      'The web app changes when the site that serves it is updated. That can also happen between releases.',
+    'review.update.hosted.p2':
+      'It looks for a newer version when the app is opened and when you come back to it. When it finds one, it shows "A new version of Refrain Sheet is ready." and keeps running the current version until Reload to update is pressed. With unsaved changes, pressing it does not reload: it asks you to save first.',
+    'review.update.hosted.p3':
+      'If you want to fix the version in use, or review each version, use the offline version.',
+    'review.check.lead': 'Three ways to check it on your own computer.',
+    'review.check.devtools.h3': "1. Watch in the browser's developer tools",
+    'review.check.devtools.s1': "Open the offline version's index.html in Chrome or Edge.",
+    'review.check.devtools.s2':
+      'Press F12 (⌥⌘I on a Mac) to open the developer tools, and choose the Network tab.',
+    'review.check.devtools.s3': 'Check Preserve log, then reload the page (Ctrl+R, or ⌘R on a Mac).',
+    'review.check.devtools.s4': 'Open a CSV file, edit a cell, and save.',
+    'review.check.devtools.s5':
+      "The list shows only the app's own files, loaded from file://, and a data: image embedded in the page. Type the following into the filter box to show only other traffic, and see that nothing is left.",
+    'review.check.devtools.hosted':
+      'To check the web app, open app.refrain-sheet.com and type the following into the filter box. Nothing shows until Google Drive is used or the AI model is downloaded.',
+    'review.check.devtools.ext':
+      'Connections made by browser extensions can also appear in the list. For a clean check, use a private window (Incognito in Chrome, InPrivate in Edge), where extensions normally do not run.',
+    'review.check.offline.h3': '2. Use it with the network off',
+    'review.check.offline.s1': 'Turn on airplane mode, or turn off Wi-Fi and unplug the network cable.',
+    'review.check.offline.s2': "Open the offline version's index.html, open a CSV file, edit it, and save.",
+    'review.check.offline.s3': 'Every step works to the end without a network.',
+    'review.check.offline.hosted':
+      'The web app also opens without a network once it has been opened before. Google Drive does not work then, and the AI assistant may not either.',
+    'review.check.csp.h3': '3. Read the policy in the file',
+    'review.check.csp.p':
+      "Open the offline version's index.html in a text editor and search for Content-Security-Policy. It reads as below. connect-src 'none' forbids every connection from the page (fetch, XMLHttpRequest, WebSocket and the like).",
+    'review.contact.p':
+      'If you have questions, or your review needs information that is not here, let us know on GitHub Issues. This page is based on the threat model in the source code (knowledge/operations/security-threat-model.md).',
+    'review.contact.link': 'GitHub Issues',
+    'review.contact.model': 'Threat model',
     'notFound.meta.title': 'Page not found | Refrain Sheet',
     'notFound.meta.desc': 'There is no page at this address.',
     'notFound.h1': 'Page not found',

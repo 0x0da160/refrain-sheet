@@ -52,6 +52,7 @@ function noOpUiPort(): UiPort {
     chooseDataValidation: async () => null,
     chooseConditionalFormat: async () => null,
     chooseCellComment: async () => null,
+    chooseCleanUp: async () => null,
     promptSheetName: async () => null,
     chooseSheetTabColor: async () => null,
     promptFolderName: async () => null,

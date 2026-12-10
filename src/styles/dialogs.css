@@ -544,6 +544,14 @@ table.diag-table th {
   font-style: italic;
 }
 
+/* Clean Up Values (`clean-up.ts`): spaces before or after a value, which
+   are otherwise invisible, are shaded so trimming them can be seen. */
+.clean-up-space {
+  background: var(--warning-subtle);
+  outline: 1px dashed var(--warning);
+  outline-offset: -1px;
+}
+
 .csv-changes-goto {
   border: none;
   background: none;

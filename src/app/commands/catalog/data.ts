@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** Data commands (`data.*`): SQL query, two-tab compare, pivot table, validation, comments. */
+/** Data commands (`data.*`): clean up values, SQL query, two-tab compare, pivot table, validation, comments. */
+import type { CleanUpTool } from '../../../core/clean-up';
 import type { DiffResult } from '../../../core/diff-engine';
 import { isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
@@ -13,7 +14,7 @@ import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
 import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ui-port';
 import type { PivotSheet, PivotSource } from '../pivot';
-import { hasCellSelection, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
  * Data > Run SQL Query…: open the local, read-only SQL query panel. See
@@ -262,7 +263,27 @@ async function exportDiffCsv(ctx: CommandContext, tab: Tab, result: DiffResult):
   }
 }
 
+/** Data > Clean Up Values: one tool's dialog, on a CSV file or a spreadsheet sheet of cells. */
+function cleanUp(tool: CleanUpTool): CommandSpec {
+  return {
+    enabled: hasCellSelection,
+    run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, tool),
+  };
+}
+
 export const DATA_COMMANDS = {
+  'data.trimSpaces': cleanUp('trim'),
+  'data.convertWidth': cleanUp('width'),
+  'data.changeCase': cleanUp('case'),
+  'data.removeLineBreaks': cleanUp('lineBreaks'),
+  // CSV only: a spreadsheet sheet shows a value of only digits as a number,
+  // so the zeros it would add would not show there.
+  'data.zeroPad': {
+    enabled: (ctx) => hasCellSelection(ctx) && sceneOf(ctx.tab) === 'csv',
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('cleanUp.zeroPad.csvOnly') : null),
+    run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, 'zeroPad'),
+  },
+  'data.replaceInColumn': cleanUp('replace'),
   'data.runSqlQuery': withTab(showSqlQuery),
   // A second open tab is required to pick a baseline against.
   'data.compareDiff': withTab(showDiff, (ctx) => ctx.state.tabs.length >= 2),

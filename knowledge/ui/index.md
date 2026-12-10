@@ -32,7 +32,7 @@ it.
   drag-resize, single- and multi-column auto-fit, what auto-fit actually
   measures, and the virtualized sampling strategy for huge sheets.
 - [View, formatting, and dockable panels](view-formatting-and-panels.md) —
-  Filter, Sort, Data Validation, Conditional Formatting, and Cell Formatting
+  Filter, Sort, Clean Up Values, Data Validation, Conditional Formatting, and Cell Formatting
   as a functional group (what's saved vs. session-only), plus the shared
   dockable-panel chrome (dock/resize/maximize) those and other panels share.
 - [Print and PDF](print-and-pdf.md) — File > Print…: what prints, the page

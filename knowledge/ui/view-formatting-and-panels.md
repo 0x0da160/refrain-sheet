@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: View, formatting, and dockable panels
-description: Filter, Sort, Data Validation, Conditional Formatting, and Cell Formatting as a functional group — what's saved vs session-only — plus the shared dockable-panel chrome those and other panels use.
+description: Filter, Sort, Clean Up Values, Data Validation, Conditional Formatting, and Cell Formatting as a functional group — what's saved vs session-only — plus the shared dockable-panel chrome those and other panels use.
 sources:
   - resource: ../../README.md
   - resource: ../../CHANGELOG.md
@@ -14,6 +14,8 @@ sources:
   - resource: ../../src/app/toolbar-prefs.ts
   - resource: ../../src/ui/source-code-layer.ts
   - resource: ../../src/ui/data-tree-view.ts
+  - resource: ../../src/core/clean-up.ts
+  - resource: ../../src/app/commands/clean-up.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -122,9 +124,51 @@ filter leaves visible participate. **Editing is disabled inside the sorted
 range** while a sort is active (the header stays editable) — clear the sort
 to edit again. Row/column insertion or deletion drops the sort outright.
 
+## Clean Up Values
+
+**Data > Clean Up Values** holds six tools that rewrite values, each in
+its own dialog: Trim Spaces, Full-width and Half-width, Uppercase or
+Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros, and
+Replace in Column. The transforms are pure functions of one value
+(`src/core/clean-up.ts`); the command side (`src/app/commands/clean-up.ts`)
+decides the target and applies the result.
+
+- **Target.** The selected range; or, when one cell or whole columns are
+  selected, the whole columns down to the last row with data, with row 1
+  left as it is by default (a checkbox includes it). Rows the active
+  filter hides and formula cells (RSF) are never changed.
+- **Count first.** The dialog asks the command layer to count before
+  anything is written: how many cells would change, out of how many, and
+  the first six before and after. The count runs in time slices and a
+  newer count cancels an older one; typing waits 200 ms. The apply button
+  names the count and stays off until the count for the options on
+  screen is in and is above zero.
+- **One edit.** Applying is one `bulkEdit` (one history entry, one
+  Ctrl+Z), built again from the values as they are at that moment, so the
+  ordinary write guards (protection, locked sheet, sorted range,
+  validation) apply. On a CSV file the changes use the original-value
+  convention (`before`/`after` null), so undo restores the original
+  bytes and a save rewrites only the changed fields
+  ([csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md)).
+- **Width.** Letters, digits, ASCII symbols and the space map to and from
+  U+FF01–U+FF5E and U+3000; katakana covers the half-width katakana block,
+  joining a kana and its sound mark into one character (ｶﾞ → ガ) and
+  splitting it the other way. Making katakana half-width keeps 。、「」.
+  ￥ and other characters outside these ranges never change, so the result
+  stays representable in Shift_JIS (CP932).
+- **Zero padding** pads only values made of the digits 0–9, starts at the
+  longest such value in the target, and is CSV-only: an RSF sheet shows a
+  digits-only value as a number, so the zeros would not show.
+- **Replace in Column** uses Find & Replace's matching
+  (`src/core/search.ts`): match case, regex with `$1` templates, and the
+  same pattern-length limit.
+
+The minimal (CSV-only) edition leaves the whole `data.` group out, these
+tools included (`src/app/edition.ts`).
+
 ## Data Validation
 
-**Data > Data Validation…** restricts which values a cell accepts: a
+**Data > Validation > Data Validation…** restricts which values a cell accepts: a
 **list** rule (allowed values, one per line), a **number** rule (optional
 min/max, optionally whole numbers only), a **text length** rule (fewest
 and/or most characters), or a **date** rule (`YYYY-MM-DD`, optional
@@ -139,7 +183,7 @@ same refusal pattern as editing inside a sorted range. Up to 64 rules per
 worksheet, up to 500 values in one list rule; overlapping ranges resolve to
 the most recently applied rule.
 
-**Data > Check Data…** opens a dockable panel (like the comments panel)
+**Data > Validation > Check Data…** opens a dockable panel (like the comments panel)
 listing every cell whose value breaks its rule — values that got in before
 the rule, or blanks in a required column — on the sheet or the whole file,
 down to the last row with data and at most 1,000 at a time. Selecting an

@@ -76,6 +76,7 @@ export function createUiPort({
     chooseDataValidation: (input, onApply) => dialogs.chooseDataValidation(input, onApply),
     chooseConditionalFormat: (input, onApply) => dialogs.chooseConditionalFormat(input, onApply),
     chooseCellComment: (input) => dialogs.chooseCellComment(input),
+    chooseCleanUp: (input) => dialogs.chooseCleanUp(input),
     chooseSheetTabColor: (current) => dialogs.chooseSheetTabColor(current),
     promptFolderName: (mode, current, validate) => dialogs.promptFolderName(mode, current, validate),
     chooseFolder: (input) => dialogs.chooseFolder(input),

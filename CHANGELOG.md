@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-10
+
 ### Added
 
 - The landing page has a new chapter, "Offline version", on how to open the version you download, in four steps with a small picture each: which file to pick on the GitHub releases list (the .zip whose name starts with refrain-sheet-v, not Source code), unzipping it, opening the index.html inside, and bookmarking it. The pictures show the release's real file names. The download button still goes to the releases list, and the closing section links to the new chapter.

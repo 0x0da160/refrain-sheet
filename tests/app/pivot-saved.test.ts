@@ -10,6 +10,7 @@ import { AppState } from '../../src/app/state';
 import { Commands, type PivotDialogInput, type UiPort } from '../../src/app/commands';
 import { setLocale } from '../../src/app/i18n';
 import { pivotLinkOn } from '../../src/app/state/pivot-links';
+import { simplePivotRequest, type PivotRequest } from '../../src/core/pivot';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 
 beforeAll(() => {
@@ -52,7 +53,8 @@ function block(doc: RsfDocument, rows: number, cols: number): string[][] {
   );
 }
 
-const byRegion = { rowField: 0, columnField: null, valueField: 2, aggregation: 'sum' as const };
+const byRegion = simplePivotRequest(0, null, 2, 'sum');
+const average = simplePivotRequest(0, null, 2, 'average');
 
 describe('a pivot table sheet in a saved file', () => {
   it('keeps its link when the file is saved and opened again, and updates from the reopened panel', async () => {
@@ -75,13 +77,45 @@ describe('a pivot table sheet in a saved file', () => {
 
     const panel = await openPanel(reopened);
     expect(panel.initial).toEqual(byRegion);
-    const average = { ...byRegion, aggregation: 'average' as const };
     expect(panel.update!(average)).toEqual({
       ok: true,
       sheetName: 'Pivot Table',
       ignored: 0,
       mode: 'updated',
     });
+  });
+
+  it('keeps every setting, and the formatting, through a save', async () => {
+    const { state, doc } = salesBook();
+    const request: PivotRequest = {
+      ...byRegion,
+      rows: [
+        { field: 0, dateGroup: null },
+        { field: 1, dateGroup: null },
+      ],
+      values: [
+        { field: 2, aggregation: 'sum', showAs: 'value' },
+        { field: 2, aggregation: 'median', showAs: 'percentOfTotal' },
+      ],
+      filters: [{ field: 1, dateGroup: null, exclude: ['ink'] }],
+      sort: 'valueDesc',
+      limit: 1,
+      subtotals: false,
+    };
+    (await openPanel(state)).create(request);
+    const pivotId = doc.activeSheetId;
+    const shown = block(doc, 6, 4);
+
+    const loaded = RsfDocument.fromBytes(doc.toBytes(), 'sales.rsf');
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const reopened = new AppState();
+    reopened.addTab('sales.rsf', loaded.doc, null);
+    expect(block(loaded.doc, 6, 4)).toEqual(shown);
+    expect(loaded.doc.sheetById(pivotId)!.getStyle(0, 0)).toMatchObject({ bold: true });
+    const panel = await openPanel(reopened);
+    expect(panel.initial).toEqual(request);
+    expect(panel.update!(request)).toMatchObject({ ok: true, mode: 'unchanged' });
   });
 
   it('refuses to update a summary that was moved, and writes nothing', async () => {
@@ -91,7 +125,7 @@ describe('a pivot table sheet in a saved file', () => {
     doc.sheetById(doc.activeSheetId)!.insertRows(0, [[]]);
     const moved = block(doc, 6, 3);
 
-    const outcome = (await openPanel(state)).update!({ ...byRegion, aggregation: 'average' });
+    const outcome = (await openPanel(state)).update!(average);
     expect(outcome).toEqual({ ok: false, error: { code: 'summaryChanged', params: {} } });
     expect(block(doc, 6, 3)).toEqual(moved);
   });
@@ -102,7 +136,7 @@ describe('a pivot table sheet in a saved file', () => {
     const pivotId = doc.activeSheetId;
     doc.setCellOn(pivotId, 1, 1, 'edited');
 
-    const outcome = (await openPanel(state)).update!({ ...byRegion, aggregation: 'average' });
+    const outcome = (await openPanel(state)).update!(average);
     expect(outcome).toEqual({ ok: false, error: { code: 'summaryChanged', params: {} } });
     expect(doc.getSheetDisplayValue(pivotId, 1, 1)).toBe('edited');
   });
@@ -112,7 +146,7 @@ describe('a pivot table sheet in a saved file', () => {
     (await openPanel(state)).create(byRegion);
     doc.sheetById(doc.activeSheetId)!.insertRows(20, [[]]);
 
-    const outcome = (await openPanel(state)).update!({ ...byRegion, aggregation: 'average' });
+    const outcome = (await openPanel(state)).update!(average);
     expect(outcome).toMatchObject({ ok: true, mode: 'updated' });
   });
 });

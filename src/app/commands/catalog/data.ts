@@ -4,14 +4,15 @@ import type { DiffResult } from '../../../core/diff-engine';
 import { isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
 import type { SqlQueryResult } from '../../../core/sql-engine';
+import type { Operation } from '../../../core/workbook/history';
 import { RsfDocument, RSF_EXTENSION } from '../../../core/workbook/rsf-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { saveBytesAs } from '../../file-access';
 import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
-import type { PivotCreateOutcome } from '../../ui-port';
-import type { PivotSource } from '../pivot';
+import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ui-port';
+import type { PivotSheet, PivotSource } from '../pivot';
 import { hasCellSelection, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
@@ -28,25 +29,44 @@ function showSqlQuery(ctx: CommandContext, tab: Tab): Promise<void> {
   });
 }
 
+/** What a pivot table's new sheet carries besides its values: its link and its formatting. */
+interface PivotExtras {
+  link: PivotLink;
+  sheet: PivotSheet;
+}
+
 /**
  * Put a table of rows into a new sheet titled `sheetTitle`: a new worksheet
  * after the active one (one undoable step) for a workbook, or a new unsaved
- * spreadsheet tab for a CSV tab. The source is never changed. Returns the new
- * sheet's name, or null when it could not be added.
+ * spreadsheet tab for a CSV tab. The source is never changed. A pivot table's
+ * sheet also gets its formatting and its link, in the same step. Returns the
+ * new sheet's name, or null when it could not be added.
  */
 function writeResultSheet(
   ctx: CommandContext,
   tab: Tab,
   rows: string[][],
   sheetTitle: string,
-  pivot: PivotLink | null = null,
+  pivot: PivotExtras | null = null,
 ): string | null {
   const doc = tab.doc;
   if (isWorkbook(doc)) {
     const name = doc.uniqueSheetName(sheetTitle);
-    // A pivot table's link is part of the step that adds its sheet, so undoing the sheet unlinks it.
+    // A pivot table's formatting and link are part of the step that adds its sheet, so undoing the sheet unlinks it.
     const extra = pivot
-      ? (sheet: { id: string }) => [{ type: 'pivot' as const, sheetId: sheet.id, before: null, after: pivot }]
+      ? (sheet: { id: string }): Operation[] => [
+          {
+            type: 'styles',
+            changes: pivot.sheet.styles.map(({ row, col, style }) => ({
+              row,
+              col,
+              before: null,
+              after: style,
+            })),
+            sheetId: sheet.id,
+          },
+          { type: 'pivot', sheetId: sheet.id, before: null, after: pivot.link },
+        ]
       : undefined;
     return ctx.state.addSheetFromValues(tab, name, rows, extra)?.name ?? null;
   }
@@ -57,10 +77,15 @@ function writeResultSheet(
     rows.reduce((max, row) => Math.max(max, row.length), 0),
   );
   const book = RsfDocument.fromValues(fileName, ',', rows, width, sheetTitle, getLocale());
+  if (pivot) {
+    for (const { row, col, style } of pivot.sheet.styles) {
+      book.setCellStyleOn(book.activeSheetId, row, col, style);
+    }
+  }
   book.markUnsaved();
   const added = ctx.state.addTab(fileName, book, null);
   if (pivot) {
-    setPivotLinkOn(added, book.activeSheetId, pivot);
+    setPivotLinkOn(added, book.activeSheetId, pivot.link);
   }
   return sheetTitle;
 }
@@ -78,17 +103,55 @@ function writeSqlResult(ctx: CommandContext, tab: Tab, result: SqlQueryResult): 
  * Data > Pivot Table…: open the pivot table panel. On a pivot table sheet it
  * opens with that sheet's settings, and Update This Sheet rebuilds the sheet
  * from its source. Anywhere else it summarizes the active table, and Create in
- * New Sheet puts the summary into a new sheet (see `src/core/pivot.ts`).
+ * New Sheet puts the summary into a new sheet (see `src/core/pivot.ts`). While
+ * it is open the panel previews the summary as the settings change; the
+ * fields it read for that are let go when it closes.
  */
 function showPivot(ctx: CommandContext, tab: Tab): Promise<void> {
   const { ui, parts, state } = ctx;
   const { source, pivot } = parts.pivot.panelOf(state, tab);
-  return ui.showPivot({
-    columns: parts.pivot.listColumns(source),
-    initial: pivot ? pivot.link.request : null,
-    create: (request) => createPivot(ctx, source, request),
-    update: pivot ? (request) => updatePivot(ctx, tab, pivot.sheetId, request) : null,
-  });
+  const fields = parts.pivot.fieldsOf(source);
+  return ui
+    .showPivot({
+      columns: fields.names,
+      dateFields: fields.dates,
+      numberFields: fields.numbers,
+      sourceRows: fields.rows,
+      initial: pivot ? pivot.link.request : null,
+      create: (request) => createPivot(ctx, source, request),
+      update: pivot ? (request) => updatePivot(ctx, tab, pivot.sheetId, request) : null,
+      preview: (request) => previewPivot(ctx, source, request),
+      filterLabels: (field, dateGroup) => parts.pivot.filterLabels(source, field, dateGroup),
+    })
+    .finally(() => parts.pivot.forget());
+}
+
+/** The panel's preview: the summary's first rows as the sheet would show them. Nothing is written. */
+function previewPivot(ctx: CommandContext, source: PivotSource, request: PivotRequest): PivotPreviewOutcome {
+  const outcome = ctx.parts.pivot.preview(ctx.state, source, request);
+  if (!outcome.ok) {
+    return { ok: false, error: outcome.error };
+  }
+  const { sheet, rows } = outcome;
+  return {
+    ok: true,
+    rows,
+    kinds: sheet.kinds.slice(0, rows.length),
+    labelCols: sheet.labelCols,
+    totalRows: sheet.rows.length,
+    totalCols: sheet.cols,
+    summarizedRows: sheet.summarizedRows,
+    sourceRows: sheet.sourceRows,
+    ignored: sheet.ignoredValues,
+  };
+}
+
+/** Keep a new or rebuilt summary's headers and group labels in view while its tab shows it. */
+function freezeHeaders(ctx: CommandContext, sheet: PivotSheet): void {
+  const tab = ctx.state.activeTab;
+  if (tab) {
+    ctx.state.setTabFreeze(tab, { rows: sheet.headerRows, cols: sheet.labelCols });
+  }
 }
 
 /** Create in New Sheet: a new sheet holding a summary of `source`, beside its table. */
@@ -99,10 +162,14 @@ function createPivot(ctx: CommandContext, source: PivotSource, request: PivotReq
     return { ok: false, error: outcome.error };
   }
   const link = parts.pivot.linkFor(source, request, outcome.sheet);
-  const name = writeResultSheet(ctx, source.tab, outcome.sheet.rows, t('pivot.sheetName'), link);
+  const name = writeResultSheet(ctx, source.tab, outcome.sheet.rows, t('pivot.sheetName'), {
+    link,
+    sheet: outcome.sheet,
+  });
   if (name === null) {
     return { ok: false, error: { code: 'sheetFailed', params: {} } };
   }
+  freezeHeaders(ctx, outcome.sheet);
   return { ok: true, sheetName: name, ignored: outcome.sheet.ignoredValues };
 }
 
@@ -134,6 +201,9 @@ function updatePivot(
   }
   if (result === 'changed') {
     return { ok: false, error: { code: 'summaryChanged', params: {} } };
+  }
+  if (state.activeTab === tab && isWorkbook(tab.doc) && tab.doc.activeSheetId === sheetId) {
+    freezeHeaders(ctx, outcome.sheet);
   }
   const name = isWorkbook(tab.doc) ? (tab.doc.sheetById(sheetId)?.name ?? '') : '';
   return {

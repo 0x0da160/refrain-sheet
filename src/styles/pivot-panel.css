@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Pivot table panel (Data > Pivot Table…) ----------
+   Each row field, value and filter is an entry: its field and buttons on
+   one line, its other choices below, inside a light frame so the list reads
+   as separate items. The preview scrolls on its own, so a wide or long
+   summary never widens the panel. */
+
+.pivot-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.pivot-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.pivot-entry-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pivot-entry-line > select {
+  flex: 1 1 auto;
+}
+
+.pivot-entry-line > .panel-icon-button {
+  flex: none;
+}
+
+/* How a value is summarized and shown: side by side, stacking when narrow. */
+.pivot-entry-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-1);
+}
+
+.pivot-add {
+  align-self: flex-start;
+  gap: var(--space-1);
+}
+
+.pivot-preview {
+  overflow: auto;
+  max-height: 320px;
+}
+
+.pivot-preview:empty {
+  display: none;
+}
+
+.pivot-preview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+table.pivot-preview-table {
+  width: auto;
+  min-width: 100%;
+  margin-bottom: 0;
+}
+
+table.pivot-preview-table th,
+table.pivot-preview-table td {
+  white-space: nowrap;
+}
+
+table.pivot-preview-table .pivot-preview-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+table.pivot-preview-table tr.pivot-preview-strong td {
+  font-weight: var(--weight-bold);
+}

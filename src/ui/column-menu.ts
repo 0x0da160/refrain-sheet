@@ -191,8 +191,10 @@ function sortSection(
 }
 
 /**
- * "More filter options…", "Clear filter" (when the column has one) and
- * Reapply at the left, Apply alone at the right (design system D-49).
+ * "More filter options…" and "Clear filter" (when the column has one) at the
+ * left, then Reapply, and Apply last at the right (design system D-49). In a
+ * narrow menu Reapply wraps onto the line of Apply rather than a line of its
+ * own.
  */
 function footer(
   input: ColumnMenuInput,
@@ -230,8 +232,7 @@ function footer(
   });
   reapplyBtn.prepend(createIcon(ListRestart, 'column-menu-icon', 14));
   reapplyBtn.addEventListener('click', () => finish({ action: 'reapply' }));
-  start.append(reapplyBtn);
-  foot.append(applyBtn);
+  foot.append(reapplyBtn, applyBtn);
   return { foot, applyBtn };
 }
 

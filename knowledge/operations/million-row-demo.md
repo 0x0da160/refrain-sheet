@@ -295,6 +295,42 @@ What the tables say:
   recalculation commit at 10,000 and 100,000 rows, and at one million rows
   v0.9.40 and the final build, and the recalculation commit and the final build.
 
+## Filter results (snapshot, 2026-12-10)
+
+Machine: 4 vCPU, 16 GB of memory, Linux; Chromium 158.0.8127.88
+(headless); Node 22.23.5. "Before" is main at 244fcd9, "after" the filter
+change on top of it. Both builds ran the same steps on the same generated
+file, alternating, three rounds each. The steps are this benchmark's own
+open, move and filter steps, plus two more: opening the Filter panel again
+with the filter on, and once more with nothing changed. The run stopped
+after the filter steps: in this environment the full script, run on main,
+was still waiting at its search step after almost ten minutes, so search,
+the summary and saving were not part of this run. Medians, with the lowest
+and highest in brackets.
+
+| Step                                             |         Before (ms) |          After (ms) | Longest main-thread task, before → after (ms) |
+| ------------------------------------------------ | ------------------: | ------------------: | --------------------------------------------: |
+| filter: open the panel (lists the column values) | 1,457 (1,456–1,507) |       655 (585–686) |                                         0 → 0 |
+| filter: apply department = 福岡営業部            | 2,260 (2,025–2,357) | 1,168 (1,131–1,471) |                                     360 → 369 |
+| filter: reopen the panel with the filter on      | 1,562 (1,461–1,613) |       543 (458–609) |                                         0 → 0 |
+| filter: reopen the panel again (nothing changed) | 1,645 (1,383–1,815) |          11 (10–11) |                                         0 → 0 |
+| filter: clear                                    |          49 (44–73) |          47 (46–59) |                                       73 → 59 |
+
+- **Scanning no longer waits on the timer.** The panel's value list and the
+  filter itself run in time slices; the scheduler's default cap ended a slice
+  every 4,096 rows and then waited out a clamped timer, about 244 times per
+  million rows. A slice now ends on its time budget (up to 2^18 rows), which
+  halves both steps.
+- **A value list read once is reused** while the document, its filter and
+  the rows that filter hides are unchanged, so opening the panel again costs
+  one frame.
+- **One task of about a third of a second remains when a filter is
+  applied**, in both builds: the grid takes in the new hidden rows in one
+  piece. It is the next thing to measure if applying a filter needs to be
+  faster still.
+- Memory did not change: the JavaScript heap after clearing is 1,137 to
+  1,138 MiB after and 1,146 to 1,168 MiB before.
+
 ## What the measurements led to
 
 Before the change, opening, moving, searching and opening the filter panel

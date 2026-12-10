@@ -173,7 +173,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--button-gap);
-  margin-inline-end: auto;
+}
+
+/* Apply stays at the right end of its line, whichever line it wraps onto. */
+.column-menu-foot > .primary {
+  margin-inline-start: auto;
 }
 
 .column-menu-more {

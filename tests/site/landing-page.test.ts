@@ -202,6 +202,55 @@ describe('the hero figure shows the bytes the app really saves (D-59)', () => {
   });
 });
 
+// The offline guide (site/partials/offline.html) draws the release's files
+// by name, so a reader can match them on the releases list and in the
+// unzipped folder. The names must stay the ones the release workflow makes.
+describe('the offline guide names the files the release really ships', () => {
+  const guide = parse('offline.html');
+  const release = read('.github/workflows/release.yml');
+  // Each drawn name, with the version the build writes into [data-version]
+  // spelled as the workflow does.
+  const nameOf = (el: Element): string => {
+    const copy = el.cloneNode(true) as Element;
+    for (const v of copy.querySelectorAll('[data-version]')) v.replaceWith('${VERSION}');
+    return copy.textContent!.trim();
+  };
+  const named = (key: string): string => nameOf(guide.querySelector(`[data-release-file="${key}"]`)!);
+
+  it('draws the ZIP, checksum, SBOM and folder names as release.yml makes them', () => {
+    // The commit part of the ZIP name changes with every release; the guide draws it as "…".
+    expect(release).toContain('ZIP_NAME="refrain-sheet-v${VERSION}-${SHORT_HASH}.zip"');
+    expect(named('zip')).toBe('refrain-sheet-v${VERSION}-….zip');
+    expect(release).toContain('sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256"');
+    expect(named('sha256')).toBe('refrain-sheet-v${VERSION}-….zip.sha256');
+    expect(release).toContain('SBOM_NAME="refrain-sheet-${TAG}.sbom.cdx.json"');
+    expect(named('sbom')).toBe('refrain-sheet-v${VERSION}.sbom.cdx.json');
+    expect(release).toContain('STAGE="refrain-sheet-v${VERSION}"');
+    expect(named('folder')).toBe('refrain-sheet-v${VERSION}');
+  });
+
+  it('lists the folder as the release packs it: the built app, the docs and the SBOM', () => {
+    expect(release).toContain('cp -r dist/* "stage/${STAGE}/"');
+    expect(release).toContain('cp README.md LICENSE THIRD-PARTY-NOTICES.md "stage/${STAGE}/"');
+    expect(release).toContain('cp "${SBOM_NAME}" "stage/${STAGE}/"');
+    const listed = [...guide.querySelectorAll('[data-release-folder] .gf-name')].map(nameOf);
+    expect(listed).toEqual([
+      'assets', // dist/: the built app's scripts and styles
+      'favicon.svg', // dist/
+      'index.html', // dist/
+      'LICENSE',
+      'README.md',
+      'refrain-sheet-v${VERSION}.sbom.cdx.json',
+      'THIRD-PARTY-NOTICES.md',
+    ]);
+    expect(guide.querySelector('[data-release-folder] .gf-pick .gf-name')!.textContent).toBe('index.html');
+  });
+
+  it('draws no app screen and no other product: names, an address and keys only', () => {
+    expect(guide.querySelector('.demo-app, img')).toBeNull();
+  });
+});
+
 describe('landing share images', () => {
   // One per language, taken from the hero figure by scripts/build/og-image.mjs.
   it.each(['ja', 'en'])('%s: has its own 1200×630 PNG', (lang) => {

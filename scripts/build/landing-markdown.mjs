@@ -7,7 +7,8 @@
 // What a reader cannot see as text is left out: decoration hidden from
 // assistive technology (aria-hidden, such as the drawn app screens),
 // controls that only appear with JavaScript ([hidden]), icons, and the
-// small English chapter labels.
+// small English chapter labels. A drawn diagram (role="img", such as the
+// offline guide's) reads as its label, as assistive technology reads it.
 
 import { URL } from 'node:url';
 
@@ -105,6 +106,8 @@ export function pageToMarkdown(doc, pageUrl) {
         push(`${'#'.repeat(Number(heading[1]))} ${squash(inline(child))}`);
       } else if (child.tagName === 'IMG') {
         push(image(child));
+      } else if (child.getAttribute('role') === 'img') {
+        push(squash(child.getAttribute('aria-label') ?? ''));
       } else if (child.tagName === 'UL' || child.tagName === 'OL') {
         list(child);
       } else if (child.tagName === 'TABLE') {

@@ -50,6 +50,19 @@ describe('pageToMarkdown', () => {
     );
   });
 
+  it('reads a drawn diagram (role="img") as its label, not as the names drawn in it', () => {
+    const md = pageToMarkdown(
+      page(
+        'en',
+        '<ol><li><div role="img" aria-label="The files, with a mark on the .zip">' +
+          '<p>Assets</p><ul><li>a.zip</li><li>b.json</li></ul></div>' +
+          '<h3>Download the ZIP</h3><p>Click the .zip.</p></li></ol>',
+      ),
+      URL_EN,
+    );
+    expect(md).toBe('The files, with a mark on the .zip\n\n### Download the ZIP\n\nClick the .zip.\n');
+  });
+
   it('writes a table as a Markdown table, escaping a | in a cell', () => {
     const md = pageToMarkdown(
       page(

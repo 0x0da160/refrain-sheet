@@ -110,6 +110,12 @@ import {
   ListRestart,
   FunnelPlus,
   FunnelX,
+  FoldHorizontal,
+  Languages,
+  CaseSensitive,
+  CornerDownLeft,
+  Binary,
+  ReplaceAll,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -247,6 +253,12 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'format.presetNumber': Hash,
   'format.presetCurrency': DollarSign,
   'format.presetPercent': Percent,
+  'data.trimSpaces': FoldHorizontal,
+  'data.convertWidth': Languages,
+  'data.changeCase': CaseSensitive,
+  'data.removeLineBreaks': CornerDownLeft,
+  'data.zeroPad': Binary,
+  'data.replaceInColumn': ReplaceAll,
   'data.runSqlQuery': Database,
   'data.compareDiff': GitCompare,
   'data.pivotTable': Sigma,

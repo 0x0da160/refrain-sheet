@@ -274,20 +274,33 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Data holds sorting, filtering, checking, pivot tables, queries and comparing', () => {
+  it('Data holds sorting, filtering, cleaning up values, checking, pivot tables, queries and comparing', () => {
     expect(outline(menu('menu.data'))).toEqual([
       'sheet.sort',
       'sheet.sortClear',
       'sheet.filter',
       'sheet.filterClear',
       'sheet.headerFilter',
-      'data.validation',
-      'data.checkValidation',
+      '▸ menu.data.cleanUp',
+      '▸ menu.data.validationGroup',
       'data.pivotTable',
       'data.runSqlQuery',
       'data.compareDiff',
       'sheet.recalculate',
       'file.importJsonTable',
+    ]);
+    const data = menu('menu.data').items;
+    expect(commandsIn(submenuOf(data, 'menu.data.cleanUp'))).toEqual([
+      'data.trimSpaces',
+      'data.convertWidth',
+      'data.changeCase',
+      'data.removeLineBreaks',
+      'data.zeroPad',
+      'data.replaceInColumn',
+    ]);
+    expect(commandsIn(submenuOf(data, 'menu.data.validationGroup'))).toEqual([
+      'data.validation',
+      'data.checkValidation',
     ]);
   });
 

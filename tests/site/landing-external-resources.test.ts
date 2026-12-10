@@ -27,6 +27,7 @@ const template = [
   'site/template.html',
   'site/privacy.html',
   'site/terms.html',
+  'site/it-review.html',
   'site/404.html',
   ...PARTIALS.map((name) => `site/partials/${name}.html`),
 ]
@@ -86,7 +87,13 @@ describe('landing page analytics is consent-gated', () => {
 
   it('shows the consent banner hidden by default, so it never flashes as loaded', () => {
     expect(consentBanner).toMatch(/<div class="cookie-consent" hidden id="cookie-consent"/);
-    for (const page of ['site/template.html', 'site/privacy.html', 'site/terms.html', 'site/404.html']) {
+    for (const page of [
+      'site/template.html',
+      'site/privacy.html',
+      'site/terms.html',
+      'site/it-review.html',
+      'site/404.html',
+    ]) {
       expect(readFileSync(page, 'utf8'), page).toMatch(/<!-- @include partials\/consent\.html -->/);
     }
   });

@@ -17,6 +17,7 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   Braces,
+  BrushCleaning,
   ClipboardCopy,
   ClipboardPaste,
   Cloud,
@@ -33,6 +34,7 @@ import {
   Pin,
   Search,
   Shapes,
+  ShieldCheck,
   SwatchBook,
   Table,
   Type as TypeIcon,
@@ -296,10 +298,11 @@ function formatMenu(checks: MenuChecks): MenuDef {
 }
 
 /**
- * Data: what the rows say — sorting, filtering, validation, pivot tables,
- * queries, comparing. Filtering and sorting only change how rows are shown:
- * sort never reorders, deletes, or rewrites cell data (see
- * knowledge/architecture/index.md), so it combines cleanly with a filter.
+ * Data: what the rows say — sorting, filtering, cleaning up values,
+ * validation, pivot tables, queries, comparing. Filtering and sorting only
+ * change how rows are shown: sort never reorders, deletes, or rewrites cell
+ * data (see knowledge/architecture/index.md), so it combines cleanly with a
+ * filter. Cleaning up values does change them, as one undoable edit each.
  */
 function dataMenu(checks: MenuChecks): MenuDef {
   return {
@@ -318,8 +321,17 @@ function dataMenu(checks: MenuChecks): MenuDef {
         shortcut: 'Ctrl+Shift+L',
       },
       'separator',
-      { labelKey: 'menu.data.validation', command: 'data.validation' },
-      { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
+      // The clean-up tools and the two validation commands each share a
+      // submenu, so the menu stays within its 12 items (D-54).
+      { labelKey: 'menu.data.cleanUp', icon: BrushCleaning, submenu: cleanUpItems() },
+      {
+        labelKey: 'menu.data.validationGroup',
+        icon: ShieldCheck,
+        submenu: [
+          { labelKey: 'menu.data.validation', command: 'data.validation' },
+          { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
+        ],
+      },
       'separator',
       { labelKey: 'menu.data.pivot', command: 'data.pivotTable' },
       { labelKey: 'menu.data.runQuery', command: 'data.runSqlQuery' },
@@ -409,6 +421,23 @@ function helpMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.help.about', command: 'help.about' },
     ],
   };
+}
+
+/**
+ * Data > Clean Up Values: tools that rewrite the values of the selection, or
+ * of the whole column of a single selected cell, each after showing how many
+ * cells it would change (`src/app/commands/clean-up.ts`).
+ */
+function cleanUpItems(): Array<MenuItemDef | 'separator'> {
+  return [
+    { labelKey: 'menu.data.trimSpaces', command: 'data.trimSpaces' },
+    { labelKey: 'menu.data.convertWidth', command: 'data.convertWidth' },
+    { labelKey: 'menu.data.changeCase', command: 'data.changeCase' },
+    { labelKey: 'menu.data.removeLineBreaks', command: 'data.removeLineBreaks' },
+    { labelKey: 'menu.data.zeroPad', command: 'data.zeroPad' },
+    'separator',
+    { labelKey: 'menu.data.replaceInColumn', command: 'data.replaceInColumn' },
+  ];
 }
 
 /** Insert > Rows & Columns: inserting, deleting and fitting rows and columns. */

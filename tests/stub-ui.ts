@@ -40,6 +40,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseDataValidation: vi.fn(async () => null),
     chooseConditionalFormat: vi.fn(async () => null),
     chooseCellComment: vi.fn(async () => null),
+    chooseCleanUp: vi.fn(async () => null),
     promptSheetName: vi.fn(async () => null),
     chooseSheetTabColor: vi.fn(async () => null),
     promptFolderName: vi.fn(async () => null),

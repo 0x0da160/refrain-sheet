@@ -15,6 +15,7 @@ const PAGES = [
   'site/template.html',
   'site/privacy.html',
   'site/terms.html',
+  'site/it-review.html',
   'site/404.html',
   // The how-to guides: the list page and one template per guide and language.
   ...readdirSync('site/guides')

@@ -93,7 +93,8 @@ const ogImage = (lang) => `assets/refrain-sheet-og-image-${lang}.png`;
 // the path it is served at (`url`). Cloudflare Pages serves `privacy.html` at
 // `privacy` and redirects the .html address there (308), so canonical tags,
 // hreflang and the sitemap name the address that answers 200. Only `index`
-// gets structured data; `privacy` and `terms` are simple pages served
+// gets structured data; `privacy`, `terms` and `review` (the page for people
+// who approve software at work, it-review.html) are simple pages served
 // alongside it. `notFound` is what Pages answers, with status 404, for an
 // address that has no file (the nearest 404.html up the path): without it,
 // Pages would answer every unknown address with the home page and status
@@ -117,6 +118,12 @@ const PAGE_FILES = {
     ja: 'terms.html',
     en: 'en/terms.html',
     url: { ja: 'terms', en: 'en/terms' },
+  },
+  review: {
+    template: 'it-review.html',
+    ja: 'it-review.html',
+    en: 'en/it-review.html',
+    url: { ja: 'it-review', en: 'en/it-review' },
   },
   notFound: { template: '404.html', ja: '404.html', en: 'en/404.html', notFound: true },
   // The how-to guides: a list page, then one page per guide (GUIDES).
@@ -843,6 +850,7 @@ function llmsTxt() {
     `- [Changelog](${REPO}/blob/main/CHANGELOG.md): What changed in each release`,
     `- [CSV preservation guarantee](${REPO}/blob/main/knowledge/domains/csv-preservation-guarantee.md): Exactly which bytes a save keeps, and the documented exceptions`,
     `- [RSF file format](${REPO}/blob/main/knowledge/formats/rsf/index.md): The specification of the spreadsheet file format`,
+    `- [For IT and security review](${pageUrl('review', 'en')}): ${I18N.en['review.meta.desc']}`,
     '',
     '## Optional',
     '',

@@ -4,6 +4,7 @@ title: Security threat model
 description: The offline-by-design guarantee, the Google Drive sync exception's exact scope, the trust-boundary/control table, and how the formula engine treats every input as hostile.
 sources:
   - resource: ../../src/app/recent-files.ts
+  - resource: ../../src/app/launch-files.ts
   - resource: docs/security.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
@@ -174,9 +175,23 @@ worker: a service worker cannot be registered from `file://` at all.
   whenever a precached file changes. A newer version waits until the person
   chooses to update. Only caches under this app's prefix are ever deleted, so
   the assistant's model cache is left alone.
+- **Opening files from the operating system.** The manifest's `file_handlers`
+  (`scripts/lib/pwa.mjs`) list the app, once installed, as an opener for
+  `.csv`, `.tsv`, `.rsf`, Markdown, JSON and YAML files: Open With, or a
+  double-click once the person makes it the default. Nothing broader is
+  claimed (no wildcard or `application/octet-stream` type, no `.txt` or
+  `.xlsx`), and every launch opens the app itself (`./`). The browser asks the
+  person before the app first reads a launched file and hands it over as a
+  file handle on `window.launchQueue` (`src/app/launch-files.ts`). The file
+  then opens through the same path as File > Open, as untrusted input, and
+  Save writes through that handle as it does for a dropped file: the browser
+  decides whether to ask for write permission, and a refusal falls back to a
+  download.
 - **Checked by** `npm run check:dist` (the offline artifact has no worker,
-  manifest, or icons, and registers no worker) and `npm run check:dist:hosted`
-  (every precached file exists, and the AI runtime is never precached).
+  manifest, or icons, registers no worker, and never reads
+  `window.launchQueue`) and `npm run check:dist:hosted` (every precached file
+  exists, the AI runtime is never precached, and the manifest's file handlers
+  open the app itself).
 
 ## Threat model
 

@@ -193,8 +193,37 @@ export function iconLocation(src) {
 }
 
 /**
+ * The files the installed hosted app offers to open from the operating system:
+ * a double-click once the person has made it the default app for the file
+ * type, or Open With. The browser lists the app for these types only once it is
+ * installed, asks the person before the app first reads a file, and hands the
+ * files to the page on window.launchQueue (src/app/launch-files.ts). One
+ * handler covers every type, so the files picked together open as tabs of one
+ * window. The action is the app itself, inside the manifest's scope.
+ *
+ * .rsf has no registered media type; it is named by an unregistered one of its
+ * own, so the operating system does not take every binary file for it. XLSX
+ * (an import into a new workbook), plain .txt (too broad) and the legacy .rcsv
+ * name are left out; File > Open still opens them.
+ */
+const FILE_HANDLERS = [
+  {
+    action: './',
+    accept: {
+      'text/csv': ['.csv'],
+      'text/tab-separated-values': ['.tsv'],
+      'application/x-refrain-sheet': ['.rsf'],
+      'text/markdown': ['.md', '.markdown'],
+      'application/json': ['.json'],
+      'application/yaml': ['.yaml', '.yml'],
+    },
+  },
+];
+
+/**
  * The web app manifest for the hosted build: the brand's own manifest, with
- * paths made relative so it works under any base path.
+ * paths made relative so it works under any base path, and the file types the
+ * installed app opens ({@link FILE_HANDLERS}).
  *
  * @param {BrandManifest} master the parsed brand manifest
  * @returns {BrandManifest}
@@ -205,6 +234,7 @@ export function buildWebManifest(master) {
     start_url: './',
     scope: './',
     icons: master.icons.map((icon) => ({ ...icon, src: iconLocation(icon.src) })),
+    file_handlers: JSON.parse(JSON.stringify(FILE_HANDLERS)),
   };
 }
 

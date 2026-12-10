@@ -11,6 +11,7 @@ sources:
   - resource: ../../src/core/interchange/xlsx-import.ts
   - resource: ../../src/core/interchange/xlsx-export.ts
   - resource: ../../src/core/interchange/text-file.ts
+  - resource: ../../src/app/launch-files.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -50,6 +51,16 @@ the other.
   a table, written in the display language from the locale text
   (`sample.budget.rows`, `sample.notes.text`; `src/app/commands/samples.ts`).
   An untouched sample closes without asking. The minimal edition has neither.
+- **From the operating system** (hosted build, installed from Chromium on a
+  computer): the web app manifest lists the app as an opener for `.csv`,
+  `.tsv`, `.rsf`, `.md`/`.markdown`, `.json` and `.yaml`/`.yml` files, so
+  Open With, or a double-click once it is the default app, opens the file.
+  The browser hands the files to `window.launchQueue`
+  (`src/app/launch-files.ts`), and each opens through the same path as
+  **File > Open**, keeping its handle and joining **File > Open Recent**.
+  Files chosen together open as tabs of one window; a launch with no file
+  (the app's icon) opens nothing. The offline `file://` build cannot be
+  installed and has none of this (`npm run check:dist` asserts it).
 - **JSON as a table** (`src/core/interchange/json-import.ts`):
   **Data > Import JSON as Table…** accepts a `.json`
   file containing a top-level array of flat (non-nested) objects — one

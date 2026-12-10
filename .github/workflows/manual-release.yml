@@ -155,8 +155,13 @@ jobs:
           node-version: 22
           cache: npm
 
+      # `--no-audit` skips only npm's informational install-time report, which
+      # never fails an install. With the restored npm cache it re-derives every
+      # advisory across each package's version history and took up to 1.5
+      # minutes per job. The audit that gates a release is `npm run audit:ci`,
+      # which the dry run below and release.yml still run unchanged.
       - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit
 
       # Eligibility check 10: the documented release tooling and everything it
       # needs must actually be present before anything else is considered.
@@ -441,8 +446,10 @@ jobs:
           node-version: 22
           cache: npm
 
+      # `--no-audit`: see the validate job. The release script's own lockfile
+      # refresh skips the same report for the same reason.
       - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit
 
       # For the README.md code statistics folded into the release commit.
       - name: Install cloc

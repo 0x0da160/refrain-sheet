@@ -316,8 +316,10 @@ async function main() {
   pkg.version = version;
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   // Regenerate the lockfile through the approved reproducible procedure only.
+  // `--no-audit` skips npm's informational report, which does not change the
+  // lockfile and can take over a minute; the audit gate is `audit:ci` above.
   try {
-    execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], {
+    execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit'], {
       cwd: root,
       stdio: 'inherit',
     });

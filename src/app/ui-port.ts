@@ -15,7 +15,6 @@ import type { OpenAsKind } from '../core/interchange/open-kind';
 import type { EncodingId } from '../core/csv/encoding';
 import type { ValidationRule } from '../core/workbook/data-validation';
 import type { DiffOptions, DiffResult } from '../core/diff-engine';
-import type { PivotRequest } from '../core/pivot';
 import type { SqlQueryResult } from '../core/sql-engine';
 import type { ColumnFilter } from '../core/workbook/filter';
 import type { SortKey } from '../core/workbook/sort';
@@ -26,8 +25,10 @@ import type { AddSheetKind } from '../core/workbook/grid-paper';
 import type { Tab } from './state';
 import type { LocaleId } from './i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
+import type { PivotDialogInput } from './pivot-port';
 
 export type * from './conditional-format-port';
+export type * from './pivot-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -92,28 +93,6 @@ export interface DiffDialogInput {
   /** Export the shown diff rows as a CSV file. Returns false if the user cancels the save. */
   exportCsv: (result: DiffResult) => Promise<boolean>;
 }
-
-/** The pivot table panel: the active table's field names, and the action that builds a summary sheet. */
-export interface PivotDialogInput {
-  /** Field names of the table the panel reads, left to right; a blank header reads as its column letter. */
-  columns: string[];
-  /** The settings of the pivot table sheet the panel opened on, or null for a new summary. */
-  initial: PivotRequest | null;
-  /** Put a summary of the table in a new sheet. */
-  create: (request: PivotRequest) => PivotCreateOutcome;
-  /** Rebuild the pivot table sheet the panel opened on, in place; null when it did not open on one. */
-  update: ((request: PivotRequest) => PivotCreateOutcome) | null;
-}
-
-/**
- * What a pivot table action produced: the sheet's name and how many values the
- * totals left out, or the reason it could not be built (`code` names a
- * `pivot.error.*` message). An update sets `mode`: 'updated', or 'unchanged'
- * when the sheet already showed this summary.
- */
-export type PivotCreateOutcome =
-  | { ok: true; sheetName: string; ignored: number; mode?: 'updated' | 'unchanged' }
-  | { ok: false; error: { code: string; params: Record<string, number> } };
 
 /**
  * Why a CSV document needs converting to an RSF spreadsheet document.

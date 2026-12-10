@@ -39,13 +39,14 @@ import type { RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
-import type { FolderPickerInput, SheetNameResult } from '../../app/ui-port';
+import type { CsvChangesChoice, FolderPickerInput, SheetNameResult } from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
+import { reviewCsvChanges } from './csv-changes';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -184,6 +185,11 @@ export class Dialogs {
   /** See `FileIoDialogs.chooseSaveOptions` for the full behavior contract. */
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null> {
     return this.fileIo.chooseSaveOptions(tab, downloadNote);
+  }
+
+  /** See `reviewCsvChanges` (`csv-changes.ts`) for the full behavior contract. */
+  reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null> {
+    return reviewCsvChanges(tab);
   }
 
   /** See `FileIoDialogs.confirmUnrepresentable` for the full behavior contract. */

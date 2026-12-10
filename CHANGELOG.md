@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- You can now see what a CSV file's save will change before you save it. The count of edited cells (under Details in the status bar, or in the bar if you placed it there) opens a list of every edited cell with its value before and after, how many cells were edited, and that the encoding, the line endings and the bytes of every cell you did not edit stay as they are. Choosing a cell's position goes to it in the sheet, and Save saves the file from the list. File > Save with Options… shows the same facts for the options you choose there, such as a new encoding rewriting the whole file, with the edited cells folded below them. Saving never stops to show the list.
+
 ## [0.10.3] - 2026-12-10
 
 ### Changed

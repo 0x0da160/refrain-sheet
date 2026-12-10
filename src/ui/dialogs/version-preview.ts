@@ -31,6 +31,7 @@ function noOpUiPort(): UiPort {
     confirmUnsaved: async () => 'cancel',
     confirmChangedOnDisk: async () => 'overwrite',
     chooseSaveOptions: async () => null,
+    reviewCsvChanges: async () => null,
     promptDriveName: async () => null,
     promptRsfPassword: async () => null,
     promptNewRsfPassword: async () => null,

@@ -276,6 +276,51 @@ describe('saving', () => {
     expect(tab.history.canUndo).toBe(false);
   });
 
+  describe('the edited cells before saving', () => {
+    async function openEdited(ui: UiPort) {
+      const fake = fakeHandle();
+      const { state, commands } = setup(ui);
+      await commands.openFiles([opened('a.csv', utf8('a,b\n1,2\n'), fake.handle)]);
+      const tab = state.activeTab!;
+      state.setReadOnly(tab, false);
+      return { fake, state, commands, tab };
+    }
+
+    it('opens only for an edited CSV file that has an original to compare with', async () => {
+      const { state, commands, tab } = await openEdited(stubUi());
+      expect(commands.isEnabled('file.reviewChanges')).toBe(false);
+      state.editCell(tab, 1, 1, '3');
+      expect(commands.isEnabled('file.reviewChanges')).toBe(true);
+      tab.neverSaved = true;
+      expect(commands.isEnabled('file.reviewChanges')).toBe(false);
+    });
+
+    it('saves the file as it is when Save is chosen, and never asks on a save', async () => {
+      const ui = stubUi({ reviewCsvChanges: vi.fn(async () => ({ kind: 'save' as const })) });
+      const { fake, state, commands, tab } = await openEdited(ui);
+      state.editCell(tab, 1, 1, '3');
+      await commands.run('file.reviewChanges');
+      expect(ui.reviewCsvChanges).toHaveBeenCalledWith(tab);
+      expect(decodeBytes(fake.written()!, 'utf-8')).toBe('a,b\n1,3\n');
+      expect(tab.doc.isDirty).toBe(false);
+
+      state.editCell(tab, 0, 0, 'z');
+      await commands.save(tab, KEEP);
+      expect(ui.reviewCsvChanges).toHaveBeenCalledOnce();
+    });
+
+    it('goes to the cell chosen in the list', async () => {
+      const ui = stubUi({ reviewCsvChanges: vi.fn(async () => ({ kind: 'goTo' as const, row: 1, col: 1 })) });
+      const { state, commands, tab } = await openEdited(ui);
+      const goToCell = vi.fn();
+      commands.gridActions = { autoFitSelectedColumns: vi.fn(), autoFitAllColumns: vi.fn(), goToCell };
+      state.editCell(tab, 1, 1, '3');
+      await commands.run('file.reviewChanges');
+      expect(goToCell).toHaveBeenCalledWith(1, 1);
+      expect(tab.doc.isDirty).toBe(true);
+    });
+  });
+
   describe('when the file changed on disk since it was opened', () => {
     async function openEdited(ui: UiPort, name = 'a.csv', bytes = utf8('a,b\n')) {
       const disk = diskHandle(name, bytes);

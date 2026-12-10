@@ -495,6 +495,91 @@ table.diag-table th {
   background: var(--bg-surface);
 }
 
+/* What a CSV save changes (`csv-changes.ts`): one line per fact, its label
+   above its value, as the form fields are laid out (D-47). */
+.csv-save-effect {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.csv-save-effect dt {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  color: var(--fg-muted);
+}
+
+.csv-save-effect dd {
+  margin: 0;
+}
+
+/* The edited cells, each before and after: the list scrolls, not the dialog. */
+.csv-changes-list {
+  max-height: 50vh;
+  overflow: auto;
+  margin-bottom: var(--space-2);
+}
+
+.csv-changes-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.csv-changes-table {
+  table-layout: fixed;
+}
+
+.csv-changes-table th:first-child {
+  width: 6em;
+}
+
+/* A value keeps its spaces and line breaks, and a long one wraps. */
+.csv-changes-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.csv-changes-empty {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.csv-changes-goto {
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  padding: 0;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.csv-changes-goto:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Save with Options: the same list, folded under what the save changes. */
+.csv-changes-details {
+  margin-top: var(--space-2);
+}
+
+.csv-changes-details summary {
+  cursor: pointer;
+}
+
+.csv-changes-details[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+.csv-changes-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 .form-unit {
   color: var(--fg-muted);
 }

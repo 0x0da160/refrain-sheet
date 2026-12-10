@@ -100,7 +100,8 @@
 }
 
 /* WCAG 2.5.8: 24px at least, wherever Details shows it (a popover, or a sheet on a phone). */
-button.status-customize {
+button.status-customize,
+button.status-details-action {
   min-height: 24px;
 }
 
@@ -200,6 +201,8 @@ button.status-customize {
   list-style: none;
 }
 
+/* A detail that opens something (the edited cells): a link-like button in the list. */
+.status-details-popover .status-details-action,
 .status-details-popover .status-customize {
   border: none;
   background: none;

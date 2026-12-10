@@ -61,6 +61,22 @@ export const FILE_COMMANDS = {
     // Encoding/EOL/BOM options; an .rsf file has nothing to choose.
     (_, tab) => isCsv(tab.doc),
   ),
+  // The edited cells of a CSV file before and after, opened from the status
+  // bar's edited-cells count. A new CSV has no original file to compare with.
+  'file.reviewChanges': withTab(
+    async (ctx, tab) => {
+      const choice = await ctx.ui.reviewCsvChanges(tab);
+      if (!choice || ctx.state.activeTab !== tab) {
+        return;
+      }
+      if (choice.kind === 'save') {
+        await ctx.commands.save(tab, KEEP_SAVE_OPTIONS);
+      } else {
+        ctx.commands.gridActions?.goToCell(choice.row, choice.col);
+      }
+    },
+    (_, tab) => isCsv(tab.doc) && !tab.neverSaved && tab.doc.isDirty,
+  ),
   // The panel prints through the browser's own print, which also saves PDFs.
   'file.print': withTab((ctx) => ctx.commands.panelActions?.openPrint()),
   'file.setPrintArea': withTab(

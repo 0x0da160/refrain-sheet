@@ -29,7 +29,15 @@ import { openAnchoredPopover } from './anchored-popover';
 import { ContextMenu } from './context-menu';
 import { LongPress } from './grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './status-figures';
-import { csvFormatLines, delimiterKey, editorSizeText, lineEndingLabel } from './status-format';
+import { csvFormatLines, editorSizeText } from './status-format';
+import {
+  csvFormatItem,
+  detailLine,
+  editsItem,
+  reviewEditsAction,
+  type DetailAction,
+  type StatusBarCommands,
+} from './status-items';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -53,12 +61,6 @@ export function formatFileSize(bytes: number): string {
   return t('status.sizeRounded', { exact, rounded: `${value.toFixed(1)} ${unit}` });
 }
 
-/** What the status bar's own controls (format, zoom, full screen, Details) run. */
-export interface StatusBarCommands {
-  run(id: CommandId): Promise<void>;
-  isEnabled(id: CommandId): boolean;
-}
-
 /** The bar's three groups, left to right (design system D-55). */
 interface Groups {
   /** The file: its kind and format, its warnings, the filter and sort. */
@@ -75,10 +77,18 @@ interface Placed {
   node: HTMLElement;
 }
 
+/** One line of the Details popover, and what pressing it runs, if anything. */
+interface DetailLine {
+  text: string;
+  action?: DetailAction;
+}
+
 /** One status item as the Details popover lists it. */
 interface Detail {
   id: StatusItemId;
   lines: readonly string[];
+  /** What pressing it there runs, when it can be pressed. */
+  action?: DetailAction;
 }
 
 /**
@@ -214,9 +224,15 @@ export class StatusBar {
   }
 
   /** Record item `id` for Details and, when it is set to show in the bar, add it to `into`. */
-  private place(id: StatusItemId, node: HTMLElement, into: Placed[], lines?: readonly string[]): void {
+  private place(
+    id: StatusItemId,
+    node: HTMLElement,
+    into: Placed[],
+    lines?: readonly string[],
+    action?: DetailAction,
+  ): void {
     if (id !== 'selection' && id !== 'cell') {
-      this.details.push({ id, lines: lines ?? [node.textContent ?? ''] });
+      this.details.push({ id, lines: lines ?? [node.textContent ?? ''], action });
     }
     if (getStatusItemPlace(id) === 'bar') {
       into.push({ id, node });
@@ -336,10 +352,10 @@ export class StatusBar {
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
     this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
-    this.place('format', this.csvFormat(doc), placed, csvFormatLines(doc));
+    this.place('format', csvFormatItem(doc, this.commands), placed, csvFormatLines(doc));
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0) {
-      this.place('edits', el('span', { text: t('status.edits', { n: doc.editCount }) }), placed);
+      this.place('edits', editsItem(doc, this.commands), placed, undefined, reviewEditsAction());
     }
     this.placeSortFilter(tab, placed);
     this.place(
@@ -366,31 +382,6 @@ export class StatusBar {
     }
     this.appendSelection(tab, groups.selection);
     return nodes;
-  }
-
-  /**
-   * The CSV format as one chip, such as "UTF-8 · Comma · CRLF": a click opens
-   * File > Save with Options…, where the encoding, delimiter and line endings
-   * for saving are chosen.
-   */
-  private csvFormat(doc: LosslessDocument): HTMLElement {
-    const encoding = `${t(`encoding.${doc.encoding}`)}${doc.encoding === 'utf-8' && doc.bomLength > 0 ? ` ${t('status.bom.yes')}` : ''}`;
-    const text = t('status.format', {
-      encoding,
-      delimiter: t(delimiterKey(doc.delimiter)),
-      lineEndings: lineEndingLabel(doc, false),
-    });
-    const commands = this.commands;
-    if (!commands?.isEnabled('file.saveOptions')) {
-      return el('span', { className: 'status-format', text });
-    }
-    const chip = el('button', {
-      className: 'status-chip status-format',
-      text,
-      attrs: { type: 'button', title: `${csvFormatLines(doc).join('\n')}\n${t('status.format.change')}` },
-    });
-    chip.addEventListener('click', () => void commands.run('file.saveOptions'));
-    return chip;
   }
 
   /** Show where the editor's caret is (cheap: only the two segments change). */
@@ -538,12 +529,15 @@ export class StatusBar {
           ? t('status.location.opened')
           : t('status.location.none');
     const rank = rankOf(getStatusItemOrder());
-    const lines = [
-      t('status.fileName', { name: tab.name }),
-      t('status.location', { place: location }),
-      ...(isWorkbook(doc) && !tab.textFile ? [t('status.sheetCount', { n: doc.sheetCount })] : []),
-      ...[...this.details].sort((a, b) => rank(a.id) - rank(b.id)).flatMap((item) => item.lines),
-      t('dialog.about.version', { version: APP_VERSION_DISPLAY }),
+    const line = (text: string, action?: DetailAction): DetailLine => ({ text, action });
+    const lines: DetailLine[] = [
+      line(t('status.fileName', { name: tab.name })),
+      line(t('status.location', { place: location })),
+      ...(isWorkbook(doc) && !tab.textFile ? [line(t('status.sheetCount', { n: doc.sheetCount }))] : []),
+      ...[...this.details]
+        .sort((a, b) => rank(a.id) - rank(b.id))
+        .flatMap((item) => item.lines.map((text) => line(text, item.action))),
+      line(t('dialog.about.version', { version: APP_VERSION_DISPLAY })),
     ];
     button.addEventListener('click', () => {
       const madeWay = (node: HTMLElement | null): boolean =>
@@ -551,8 +545,8 @@ export class StatusBar {
       const caret = this.editorPosition ? (this.editorCaret?.() ?? null) : null;
       const shown = [
         ...lines,
-        ...(caret ? [editorSizeText(caret)] : []),
-        ...(madeWay(this.unsavedNode) ? [t('status.unsaved')] : []),
+        ...(caret ? [line(editorSizeText(caret))] : []),
+        ...(madeWay(this.unsavedNode) ? [line(t('status.unsaved'))] : []),
       ];
       void openAnchoredPopover({
         placement: { kind: 'below', rect: button.getBoundingClientRect(), anchor: button },
@@ -563,7 +557,7 @@ export class StatusBar {
             el(
               'ul',
               { className: 'status-details-list' },
-              shown.map((line) => el('li', { text: line })),
+              shown.map(({ text, action }) => detailLine(text, action, this.commands, close)),
             ),
           );
           // The controls that made way for the rest of the bar.

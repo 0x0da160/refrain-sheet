@@ -6,6 +6,7 @@ sources:
   - resource: ../../README.md
   - resource: ../../src/core/csv/lossless-document.ts
   - resource: ../../src/core/csv/serializer.ts
+  - resource: ../../src/core/csv/save-preview.ts
   - resource: ../../src/core/csv/encoding.ts
   - resource: ../../src/core/csv/byte-csv-parser.ts
 status: stable
@@ -81,6 +82,22 @@ does not apply when you explicitly ask for a transformation:
   how many replacements were made — the same numeric-character-reference
   fallback used by CSV export (see
   [import-export-and-conversion.md](import-export-and-conversion.md)).
+
+## Seeing the changes before a save
+
+The guarantee is also shown, not only stated. The status bar's edited-cells
+count (under Details by default, or in the bar) opens a list of every
+edited cell with its value before and after, the number of edited cells,
+and what a normal save keeps: the encoding and BOM, the line endings, and
+the bytes of every cell that was not edited. A position in the list goes
+to that cell, and Save saves from the list. File > Save with Options…
+shows the same facts for the options chosen there (a new encoding rewrites
+the whole file, a new line ending rewrites the row ends), with the edited
+cells folded below. The list opens only when asked: a save never stops to
+show it. A new, never-saved CSV has no original file to compare with, so
+it has no list. The facts come from `src/core/csv/save-preview.ts`, which
+follows the same rules as `serializer.ts`; the dialogs are
+`src/ui/dialogs/csv-changes.ts`.
 
 ## Encodings
 

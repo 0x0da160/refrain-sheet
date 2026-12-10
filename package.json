@@ -26,6 +26,7 @@
     "ui:catalog": "node scripts/ui-check/catalog.mjs",
     "ui:tasks": "node scripts/ui-check/tasks.mjs",
     "capture:landing-screenshots": "node scripts/build/capture-landing-screenshots.mjs",
+    "capture:readme-demo": "node scripts/build/capture-landing-screenshots.mjs --readme",
     "build:og-image": "node scripts/build/og-image.mjs",
     "build:ad-banners": "node scripts/build/ad-banners.mjs",
     "preview": "vite preview",

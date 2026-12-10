@@ -243,6 +243,29 @@ export const I18N = {
     'sec.c8h': 'AIアシスタントも、シートを送らない',
     'sec.c8p':
       'AIアシスタントのモデルは、ブラウザの中で動きます。シートの内容は送信しません。モデルを取得するのは、ダウンロードを押したときだけで、そのときに限りHugging Faceと通信します。',
+    'off.h2': 'オフライン版の開き方は、4ステップ。',
+    'off.lead':
+      'ネットワークにつながっていないパソコンでも使える、ダウンロード版です。ZIPを展開して、中の index.html をブラウザで開くだけで、インストールはいりません。',
+    'off.f1': 'リリースのファイルの一覧。refrain-sheet-v で始まる .zip に印が付いている',
+    'off.f1tag': 'これを押す',
+    'off.s1h': 'リリース一覧から、ZIPをダウンロード',
+    'off.s1p':
+      'GitHubのリリース一覧で、いちばん上の版の「Assets」から、名前が refrain-sheet-v で始まる .zip を押します。「Source code」の2つは、開発用のソースコードです。',
+    'off.f2': 'ZIPを展開すると、同じ名前のフォルダができる',
+    'off.f2do': '展開',
+    'off.s2h': 'ZIPを展開する',
+    'off.s2p':
+      'Windowsでは右クリックして「すべて展開」を、Macではダブルクリックします。できたフォルダは、ドキュメントなど、消さない場所に置きます。',
+    'off.f3': '展開したフォルダの中身。index.html に印が付いている',
+    'off.f3tag': 'ダブルクリック',
+    'off.s3h': 'index.html を開く',
+    'off.s3p':
+      'フォルダの中の index.html をダブルクリックすると、ブラウザでアプリが開きます。拡張子を表示しない設定では「index」と表示されます。',
+    'off.f4': 'アドレスは file:// で始まる。Windowsは Ctrl と D、Macは ⌘ と D を押してブックマークする',
+    'off.s4h': 'ブックマークしておく',
+    'off.s4p':
+      '開いたページを、Ctrl＋D（Macは ⌘＋D）でブックマークします。次からは、ブックマークから開けます。フォルダを移したときは、ブックマークし直します。',
+    'off.cta': 'リリース一覧を開く',
     'cmp.h2': '一般的な表計算ソフトとの違い',
     'cmp.lead':
       '大きな表計算ソフトの代わりではありません。違いは、CSVを開いて保存するときの扱いと、使いはじめるまでの手間です。',
@@ -346,6 +369,7 @@ export const I18N = {
     'start.cta1': 'ブラウザで開いてみる',
     'start.cta2': 'オフライン版をダウンロード',
     'start.cta3': 'GitHubでソースコードを見る',
+    'start.cta4': 'オフライン版の開き方',
     'footer.tagline': 'CSVが壊れない、軽い表計算ソフト',
     'footer.l1': 'Webアプリ',
     'footer.l2': 'GitHub',
@@ -683,6 +707,30 @@ export const I18N = {
     'sec.c8h': 'The AI assistant keeps your sheet local',
     'sec.c8p':
       'The AI model runs inside your browser, and the sheet is never sent. The model is downloaded only when you choose to, and only that download contacts Hugging Face.',
+    'off.h2': 'Open the offline version in four steps.',
+    'off.lead':
+      'The offline version is a download that works on a computer with no network connection. Unzip it and open the index.html inside in your browser; there is nothing to install.',
+    'off.f1': 'The files of a release, with a mark on the .zip whose name starts with refrain-sheet-v',
+    'off.f1tag': 'Click this',
+    'off.s1h': 'Download the ZIP from Releases',
+    'off.s1p':
+      'On the GitHub releases list, under Assets of the top release, click the .zip whose name starts with refrain-sheet-v. The two Source code files are the source code, for developers.',
+    'off.f2': 'Unzipping the ZIP makes a folder of the same name',
+    'off.f2do': 'Unzip',
+    'off.s2h': 'Unzip it',
+    'off.s2p':
+      'On Windows, right-click it and choose Extract All. On a Mac, double-click it. Keep the folder somewhere you will not delete it, such as Documents.',
+    'off.f3': 'The files in the folder, with a mark on index.html',
+    'off.f3tag': 'Double-click',
+    'off.s3h': 'Open index.html',
+    'off.s3p':
+      'Double-click index.html in the folder, and the app opens in your browser. If file extensions are hidden, it shows as index.',
+    'off.f4':
+      'The address starts with file://. Press Ctrl and D on Windows, or ⌘ and D on a Mac, to bookmark it',
+    'off.s4h': 'Bookmark it',
+    'off.s4p':
+      'Press Ctrl+D (⌘D on a Mac) to bookmark the page, and open it from the bookmark next time. If you move the folder, bookmark it again.',
+    'off.cta': 'Open the releases list',
     'cmp.h2': 'How it differs from a typical spreadsheet app',
     'cmp.lead':
       "It isn't meant to replace a full office suite. The difference is in how a CSV is opened and saved, and in how quickly you can start.",
@@ -788,6 +836,7 @@ export const I18N = {
     'start.cta1': 'Open in your browser',
     'start.cta2': 'Download the offline version',
     'start.cta3': 'View the source on GitHub',
+    'start.cta4': 'How to open the offline version',
     'footer.tagline': 'A lightweight spreadsheet that edits CSV without breaking it',
     'footer.l1': 'Web app',
     'footer.l2': 'GitHub',

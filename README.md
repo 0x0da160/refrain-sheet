@@ -2,7 +2,12 @@
 
 A local-first, format-preserving CSV and spreadsheet editor.
 
-**[Web App](https://app.refrain-sheet.com/)** · **[Releases](https://github.com/0x0da160/refrain-sheet/releases/)**
+**[Open the app / アプリを開く](https://app.refrain-sheet.com/)** (no install or sign-in) ·
+**[Releases](https://github.com/0x0da160/refrain-sheet/releases/)** (offline version) ·
+How to open the offline version: [English](https://refrain-sheet.com/en/#offline) /
+[日本語](https://refrain-sheet.com/#offline)
+
+<a href="https://app.refrain-sheet.com/"><img alt="Refrain Sheet in a browser: a Shift_JIS CSV opens protected, Start Editing is pressed, one cell in the remarks column is typed, and only that cell is highlighted." src="docs/readme/refrain-sheet-demo.gif" width="760"></a>
 
 Refrain Sheet is a local-first, offline CSV and spreadsheet editor that runs
 directly from a local HTML file. It preserves CSV files as faithfully as

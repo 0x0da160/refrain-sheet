@@ -17,13 +17,20 @@
 // stage are drawn, not captured (brand guidelines D-42, D-59) — compare it against a fresh capture of
 // the same flow when either changes.
 //
+// With --readme it instead captures the moving image at the top of README.md
+// (docs/readme/refrain-sheet-demo.gif): the same ledger in the English UI,
+// opened protected, one cell edited, and that one cell highlighted. It is a
+// GIF, not a WebP, because GitHub can pause an animated GIF and holds it
+// still for a reader who asks for reduced motion.
+//
 //   npm run build                        # dist/ must already exist
 //   npm run capture:landing-screenshots
+//   npm run capture:readme-demo          # the README's moving image only
 //
-// Requires `sharp` (devDependency) to encode/resize into .webp — Playwright's
-// own page.screenshot() only writes PNG/JPEG.
+// Requires `sharp` (devDependency) to encode/resize into .webp and .gif —
+// Playwright's own page.screenshot() only writes PNG/JPEG.
 
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -33,6 +40,9 @@ import Encoding from 'encoding-japanese';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
 const assetsDir = join(root, 'site', 'assets');
+const readmeDemo = join(root, 'docs', 'readme', 'refrain-sheet-demo.gif');
+const appLocale = (locale) =>
+  JSON.parse(readFileSync(join(root, 'src', 'locales', `${locale}.json`), 'utf8'));
 
 if (!existsSync(indexHtml)) {
   console.error(
@@ -206,28 +216,34 @@ async function openCleanFile(page, name, bytes) {
   await page.waitForSelector('[data-row][data-col]');
 }
 
+// Column 4 ("備考"/remarks) of the B-2002 row (row index 2 — row 0 is the
+// header) — empty in the fixture, so editing it demonstrates the landing
+// page's "only the cells you edit change" claim: only this cell turns
+// colored.
+const REMARK_CELL = '[data-row="2"][data-col="4"]';
+const REMARK = ['残り12点', '・要発注'];
+
+/** Widens the selected cell's column to its text, by name through Search Actions (Alt+/). */
+async function autoFitColumn(page, locale) {
+  // Column widths are view state: the file and its edit count do not change.
+  await page.keyboard.press('Alt+/');
+  await page.keyboard.type(appLocale(locale)['menu.sheet.autoFitCols']);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+}
+
 async function editRemarkCell(page) {
   // An existing file opens protected (design system D-55): start editing
   // from the banner above the table, as the landing page's demo says.
   await page.locator('.protection-banner-start').click();
 
-  // Column 4 ("備考"/remarks) of the B-2002 row (row index 2 — row 0 is the
-  // header) — empty in the fixture, so editing it demonstrates the landing
-  // page's "only the cells you edit change" claim: only this cell turns
-  // colored.
-  const cell = page.locator('[data-row="2"][data-col="4"]');
-  await cell.dblclick();
-  await page.keyboard.type('残り12点・要発注');
+  await page.locator(REMARK_CELL).dblclick();
+  await page.keyboard.type(REMARK.join(''));
   await page.keyboard.press('Enter');
   await page.waitForSelector('.vcell.edited');
 
-  // Widen the remarks column to its text (Search Actions, Alt+/), so the
-  // edited cell shows what was typed. Column widths are view state: the file
-  // and its edit count do not change.
-  await page.keyboard.press('Alt+/');
-  await page.keyboard.type('列幅の自動調整');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
+  // Widen the remarks column so the edited cell shows what was typed.
+  await autoFitColumn(page, 'ja');
 }
 
 /**
@@ -259,10 +275,63 @@ async function capturePhone(browser, locale) {
   await page.context().close();
 }
 
+// The README's moving image: GitHub shows README images at most about 880
+// CSS pixels wide, so this desktop window is narrower than the landing
+// page's, and captured at 2x so the text stays sharp on a high-density screen.
+const README = { viewport: { width: 760, height: 460 }, deviceScaleFactor: 2 };
+
+/**
+ * The README's moving image, one frame per step of the landing page's CSV
+ * demo (site/i18n.js demo.csv.step1–3): the Shift_JIS ledger opens
+ * protected, Start Editing, one cell typed and committed, and only that cell
+ * highlighted. Each frame is a real screenshot; `ms` is how long it stays.
+ */
+async function captureReadmeDemo(browser) {
+  const page = await newPage(browser, { locale: 'en', theme: 'light', device: README });
+  await openCleanFile(page, 'sales.csv', toShiftJis(SALES_LEDGER_CSV));
+  const frames = [];
+  const frame = async (ms) => frames.push({ png: await page.screenshot(), ms });
+
+  await frame(1800);
+  const start = page.locator('.protection-banner-start');
+  await start.hover();
+  await frame(600);
+  await start.click();
+  const cell = page.locator(REMARK_CELL);
+  await cell.click();
+  await frame(800);
+  await cell.dblclick();
+  await page.keyboard.type(REMARK[0]);
+  await frame(500);
+  await page.keyboard.type(REMARK[1]);
+  await frame(900);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.vcell.edited');
+  await autoFitColumn(page, 'en');
+  await frame(2600);
+  await page.context().close();
+
+  mkdirSync(dirname(readmeDemo), { recursive: true });
+  await sharp(
+    frames.map((f) => f.png),
+    { join: { animated: true } },
+  )
+    .gif({ delay: frames.map((f) => f.ms), loop: 0, effort: 10 })
+    .toFile(readmeDemo);
+  const meta = await sharp(readmeDemo, { animated: true }).metadata();
+  console.warn(
+    `capture-landing-screenshots: wrote docs/readme/refrain-sheet-demo.gif (${meta.width}x${meta.pageHeight}, ${meta.pages} frames)`,
+  );
+}
+
 async function main() {
-  mkdirSync(assetsDir, { recursive: true });
   const browser = await chromium.launch();
   try {
+    if (process.argv.includes('--readme')) {
+      await captureReadmeDemo(browser);
+      return;
+    }
+    mkdirSync(assetsDir, { recursive: true });
     const page = await newPage(browser, { locale: 'ja', theme: 'light', device: DESKTOP });
     await openCleanFile(page, 'sales.csv', toShiftJis(SALES_LEDGER_CSV));
     await editRemarkCell(page);

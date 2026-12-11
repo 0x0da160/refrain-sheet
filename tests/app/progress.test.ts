@@ -37,6 +37,16 @@ function progressValues(ui: UiPort): number[] {
     .filter((p): p is number => typeof p === 'number');
 }
 
+/**
+ * Make `performance.now()` advance by `stepMs` on every read, so a time-sliced
+ * scan ends each slice on the scheduler's wall-clock budget after a fixed
+ * number of rows, however fast the machine is. Restore with `mockRestore()`.
+ */
+function steppingClock(stepMs: number) {
+  let clock = 0;
+  return vi.spyOn(performance, 'now').mockImplementation(() => (clock += stepMs));
+}
+
 /** A CSV document large enough to cross the large-operation threshold. */
 function largeCsv(): string {
   // 5,000 rows × 6 columns = 30,000 cells > LARGE_OP_CELLS.
@@ -214,9 +224,22 @@ describe('Filter and worksheet-duplication progress', () => {
     rsf.markSaved();
     const tab = state.addTab('big.rsf', rsf, null);
     state.setSelection(tab, { row: 0, col: 1 }, { row: rows - 1, col: 1 });
-    expect(await commands.filterDialog(tab)).toBe(true);
-    const percents = percentValues(busyLabels(ui));
+    // Filter scans yield only when a slice runs out of time, and a fast
+    // machine finishes 21,000 rows inside one slice and reports nothing. A
+    // clock that advances 0.01 ms per read ends every slice after the same
+    // number of rows on any machine, so both scans yield and report progress.
+    const clock = steppingClock(0.01);
+    try {
+      expect(await commands.filterDialog(tab)).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+    const labels = busyLabels(ui);
+    const percents = percentValues(labels);
     expect(percents.length).toBeGreaterThan(0);
+    for (const phase of [t('loading.filterValues'), t('loading.filtering')]) {
+      expect(labels.some((l) => typeof l === 'string' && l.startsWith(`${phase} (`))).toBe(true);
+    }
     // Both the value-collection scan and the hidden-row evaluation pass a
     // determinate progress value alongside their percentage label.
     expect(progressValues(ui)).toEqual(percents);

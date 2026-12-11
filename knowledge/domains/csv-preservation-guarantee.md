@@ -53,6 +53,11 @@ Editing a field reserializes only that field's byte range:
 - An unquoted field gains quotes only when the new value contains the
   delimiter, a quote, or a newline; any `"` inside the new value is escaped
   as `""`.
+- A row of one field emptied by an edit is written as `""` where an empty
+  line would not read as that row: as the last row with nothing after it
+  (it would read as no row), or after a row ending in a lone CR when its own
+  line ending is LF (the two would read as one CRLF). Elsewhere it stays an
+  empty line (#880).
 
 `LosslessDocument` keeps the original bytes verbatim and stores edits as an
 overlay keyed by cell position, so a document with no edits can always be
@@ -117,6 +122,10 @@ does not apply when you explicitly ask for a transformation:
 - **Line-ending conversion** rewrites record terminators only; a missing
   final newline is never added.
 - **BOM include/omit** adds or removes exactly the three UTF-8 BOM bytes.
+  When the first value starts with BOM bytes too (they show as nothing),
+  removing the BOM removes those as well, so the file does not still start
+  with one; that value is quoted if it then starts with a quote (#880). A
+  re-encode treats BOM bytes at the start of any field the same way.
 - **Editing a field** replaces that field's bytes, including any malformed
   trailing text that was part of its displayed value. If an edited field
   originally contained undecodable bytes, a warning is shown before saving.
@@ -126,7 +135,9 @@ does not apply when you explicitly ask for a transformation:
   references such as `&#128512;` and reports which cells were affected and
   how many replacements were made — the same numeric-character-reference
   fallback used by CSV export (see
-  [import-export-and-conversion.md](import-export-and-conversion.md)).
+  [import-export-and-conversion.md](import-export-and-conversion.md)). In a
+  `;`-separated file such a field is quoted, since the reference holds a
+  `;` (#880).
 
 ## Seeing the changes before a save
 

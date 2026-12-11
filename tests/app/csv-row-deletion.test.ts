@@ -7,7 +7,7 @@
  * that say why, Discard All Edits bringing the rows back, the save safety
  * net, and the CSV-only edition.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
@@ -16,6 +16,20 @@ import { serializeDocument, KEEP_SAVE_OPTIONS } from '../../src/core/csv/seriali
 import type { SheetFilter } from '../../src/core/workbook/filter';
 import { asCsv, utf8 } from '../helpers';
 import { stubUi } from '../stub-ui';
+
+// The save's read-back safety net does not fire for any file a test can
+// build (#880 fixed the last known ones), so one test makes it fire.
+const readBack = vi.hoisted(() => ({ fail: false }));
+vi.mock('../../src/core/csv/serializer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/csv/serializer')>();
+  return {
+    ...actual,
+    serializeDocument: (...args: Parameters<typeof actual.serializeDocument>) => {
+      if (readBack.fail) throw new actual.ReadBackError();
+      return actual.serializeDocument(...args);
+    },
+  };
+});
 
 /** A file handle that keeps what is written through it. */
 function handle(name: string) {
@@ -77,6 +91,7 @@ beforeEach(() => setLocale('en'));
 afterEach(() => {
   setLocale(locale);
   setMinimalEditionForTests(false);
+  readBack.fail = false;
 });
 
 describe('Delete Rows on a saved CSV file', () => {
@@ -312,15 +327,23 @@ describe('undo of a deletion after the filter changed', () => {
 });
 
 describe('saving with deleted rows', () => {
-  it('refuses, writing nothing, when the rows would not read back the same', async () => {
-    // Emptying "y" makes x's lone CR meet the LF after it: a save without
-    // deleted rows writes that as it always has, but with rows deleted the
-    // safety net refuses it.
-    const { state, commands, tab, ui, disk } = await open('x\ry\nz\nw\n');
+  it('saves a row emptied next to a lone CR as a row, also with rows deleted', async () => {
+    // Emptying "y" would make x's lone CR meet the LF after it, so it is
+    // saved as "" (#880).
+    const { state, commands, tab, disk } = await open('x\ry\nz\nw\n');
     state.editCell(tab, 1, 0, '');
     selectRows(state, tab, 3);
     await commands.run('sheet.deleteRows');
     expect(tab.doc.rowCount).toBe(3);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(text(disk.written())).toBe('x\r""\nz\n');
+  });
+
+  it('refuses, writing nothing, when the saved file would not read back the same', async () => {
+    const { state, commands, tab, ui, disk } = await open('x\ny\nz\n');
+    selectRows(state, tab, 2);
+    await commands.run('sheet.deleteRows');
+    readBack.fail = true;
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect(disk.written()).toBeNull();
     expect(notified(ui, 'error')).toContain(t('notify.saveFailedReadBack', { name: 't.csv' }));

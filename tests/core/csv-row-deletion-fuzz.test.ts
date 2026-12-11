@@ -97,6 +97,13 @@ function readsBackTheSame(source: LosslessDocument, saved: Uint8Array, options?:
   return true;
 }
 
+/** Every row's values as they are now, edits included. */
+function values(d: LosslessDocument): string[][] {
+  return Array.from({ length: d.rowCount }, (_, r) =>
+    Array.from({ length: d.fieldCount(r) }, (_, c) => d.getValue(r, c)),
+  );
+}
+
 function startsWithBom(bytes: Uint8Array): boolean {
   return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
 }
@@ -115,6 +122,8 @@ describe('row deletion properties', () => {
           if (check.reason === 'all-rows') return;
         }
         // What the oracle's bytes read as: the same rows (and no new BOM) or not.
+        // A BOM is new only when the first row went: a file that is not read
+        // as UTF-8 may start with the bytes of one and keep them.
         const expected = bytesWithoutRecords(open(bytes, encoding, delimiter), deleted);
         const reread = open(expected, encoding, delimiter);
         const kept = open(bytes, encoding, delimiter);
@@ -122,7 +131,7 @@ describe('row deletion properties', () => {
         const same =
           JSON.stringify(readRows(reread)) === JSON.stringify(readRows(kept)) &&
           reread.bomLength === kept.bomLength &&
-          !(kept.bomLength === 0 && startsWithBom(expected));
+          !(kept.bomLength === 0 && deleted.has(0) && startsWithBom(expected));
         expect(check.ok).toBe(same);
         if (!check.ok) return;
         expect(Array.from(check.records)).toEqual([...deleted].sort((a, b) => a - b));
@@ -201,16 +210,8 @@ describe('row deletion properties', () => {
             reference.setValue(row, col, v);
           }
           const want = serializeDocument(reference, undefined, true);
-          let got: ReturnType<typeof serializeDocument>;
-          try {
-            got = serializeDocument(d, undefined, true);
-          } catch {
-            // Refused only when the edits alone already make the saved file
-            // read back differently (an emptied row after a bare CR joins the
-            // two line endings) — a save without deleted rows does not check.
-            expect(want.ok && readsBackTheSame(reference, want.bytes)).toBe(false);
-            return;
-          }
+          // Never refused: every save reads back as its rows (#880).
+          const got = serializeDocument(d, undefined, true);
           expect(got.ok && Array.from(got.bytes)).toEqual(want.ok && Array.from(want.bytes));
         },
       ),
@@ -237,23 +238,63 @@ describe('row deletion properties', () => {
           delimiter,
         );
         const want = serializeDocument(reference, opts, true);
-        let got: ReturnType<typeof serializeDocument>;
-        try {
-          got = serializeDocument(d, opts, true);
-        } catch {
-          // Refused only when the same save of a file without those rows
-          // already reads back differently: a numeric character reference
-          // (`&#65533;`) written into an unquoted field holds a `;`, the
-          // delimiter of a semicolon-separated file; or removing the BOM
-          // uncovers BOM bytes at the start of the first field.
-          expect(want.ok && readsBackTheSame(reference, want.bytes, opts)).toBe(false);
-          return;
-        }
+        // Never refused: every save reads back as its rows (#880).
+        const got = serializeDocument(d, opts, true);
         expect(got.ok).toBe(want.ok);
         if (got.ok && want.ok) {
           expect(Array.from(got.bytes)).toEqual(Array.from(want.bytes));
         }
       }),
+      { numRuns: RUNS },
+    );
+  });
+});
+
+describe('saving without deleted rows (#880)', () => {
+  const value = fc.constantFrom('', '', 'x', 'q"q', 'c;d', 'line\nbreak', 'あい', '😀', ' pad ');
+  const options = fc.record<SaveOptions>({
+    encoding: fc.constantFrom<SaveOptions['encoding']>('keep', 'utf-8', 'shift_jis', 'euc-jp'),
+    bom: fc.constantFrom<SaveOptions['bom']>('keep', 'add', 'remove'),
+    lineEnding: fc.constantFrom<SaveOptions['lineEnding']>('keep', 'crlf', 'lf', 'cr'),
+  });
+
+  it('reads back as the same rows, with the BOM asked for, whatever the edits and save options', () => {
+    fc.assert(
+      fc.property(
+        input,
+        fc.array(fc.tuple(fc.nat(1000), fc.nat(10), value), { maxLength: 6 }),
+        options,
+        ({ bytes, encoding, delimiter }, rawEdits, opts) => {
+          const d = open(bytes, encoding, delimiter);
+          for (const [r, c, v] of rawEdits) {
+            const row = r % Math.max(d.rowCount, 1);
+            if (d.fieldCount(row) > 0) d.setValue(row, c % d.fieldCount(row), v);
+          }
+          const result = serializeDocument(d, opts, true);
+          expect(result.ok).toBe(true);
+          if (result.ok) expect(readsBackTheSame(d, result.bytes, opts)).toBe(true);
+        },
+      ),
+      { numRuns: RUNS },
+    );
+  });
+
+  it('keeps every value when saved as it is', () => {
+    fc.assert(
+      fc.property(
+        input,
+        fc.array(fc.tuple(fc.nat(1000), fc.nat(10), value), { maxLength: 6 }),
+        ({ bytes, encoding, delimiter }, rawEdits) => {
+          const d = open(bytes, encoding, delimiter);
+          for (const [r, c, v] of rawEdits) {
+            const row = r % Math.max(d.rowCount, 1);
+            if (d.fieldCount(row) > 0) d.setValue(row, c % d.fieldCount(row), v);
+          }
+          const result = serializeDocument(d, undefined, true);
+          if (!result.ok || result.ncrReplacements.length > 0) return;
+          expect(values(open(result.bytes, encoding, delimiter))).toEqual(values(d));
+        },
+      ),
       { numRuns: RUNS },
     );
   });

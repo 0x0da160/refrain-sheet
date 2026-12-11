@@ -84,11 +84,16 @@ every Claude Code session starts knowing what is overdue.
   then `npm ci --ignore-scripts`.
 - **Overrides:** an `overrides` entry in `package.json` is a stopgap for a
   published advisory in dev tooling, pinned exactly like every other
-  dependency. `minimatch` is pinned to `11.0.3`: GHSA-g3hv-75wg-m249 covers
-  every 10.x release, while eslint, `@eslint/config-array` and
-  `@typescript-eslint/typescript-estree` still declare `^10`. Remove the
-  override once those packages resolve a release at or above 11.0.1 without
-  it, and look for that at each quarterly review.
+  dependency. Prefer a real upgrade within the dependents' declared ranges
+  (`npm update <pkg> --package-lock-only --ignore-scripts`) and add an
+  override only when no dependent's range admits a fixed release. An exact
+  pin freezes the version, so a later advisory against the pinned release
+  cannot be fixed by an update: remove the override as soon as every
+  dependent resolves a fixed release without it, and look for that at each
+  quarterly review. (The `minimatch@11.0.3` pin, added for
+  GHSA-g3hv-75wg-m249 while eslint still declared `^10`, was removed once
+  eslint, `@eslint/config-array` and `@typescript-eslint/typescript-estree`
+  declared `^11` and 11.0.3 itself fell under GHSA-cf2h-pxjq-68xw.)
 - **Release and deploy workflows** (`release.yml`, `manual-release.yml`,
   `release-docs.yml`) are high-risk: their action and Node.js upgrades are
   planned in the register and need human approval.

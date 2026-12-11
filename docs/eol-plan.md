@@ -3,10 +3,10 @@
 ## English
 
 **Reviewed 2026-12-11. Next review due by 2027-03-13** (`npm run check:eol`
-fails after that date). Built from the full SBOM (`npm run sbom:full`: 373
-components: 328 npm packages, 30 Rust crates, 6 toolchain entries — Node.js,
+fails after that date). Built from the full SBOM (`npm run sbom:full`: 395
+components: 350 npm packages, 30 Rust crates, 6 toolchain entries — Node.js,
 Debian, Rust, rustup, wasm-pack, wasm-bindgen-cli — and 9 GitHub Action
-majors; the 44 direct and toolchain components each have a lifecycle entry).
+majors; the 45 direct and toolchain components each have a lifecycle entry).
 The machine-readable source of truth is
 [`eol-register.json`](eol-register.json); the policy is in
 [`knowledge/operations/dependency-lifecycle.md`](../knowledge/operations/dependency-lifecycle.md).
@@ -22,7 +22,7 @@ The machine-readable source of truth is
 | Node.js (release workflows) | 22                              | 24                              | Approved 2026-09-26; `generic:nodejs@22` removed from the register. Verify with the first tag release after merge |
 | npm resolution              | —                               | `min-release-age=3` in `.npmrc` | A hand-run `npm install` / `npm update` now waits three days for a new release, as Dependabot's cooldown does     |
 | sql.js                      | 1.15.2 recorded (1.17.0 in use) | 1.17.0 / SQLite 3.54.1 recorded | 3.54.1 has every fix sqlite.org lists for 2026; SQLite 3.55.0 (2026-12-07) is not in a sql.js release yet         |
-| TypeScript 7                | blocked                         | still blocked                   | typescript-eslint 8.75.0 still requires `<6.1.0`; the code already type-checks under 7.0.2 with no errors         |
+| TypeScript 7                | blocked                         | 7.0.2 runs `tsc`                | Side by side as the 7.0 announcement recommends: 6.0's API stays installed as `typescript` for typescript-eslint  |
 
 ### Open plan
 
@@ -30,7 +30,7 @@ The machine-readable source of truth is
 | ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 2027-03-13 | Rust 1.100                        | Bump to the current stable at the next review (policy: never more than four releases behind; 1.104 ships 2027-04-29)        | Normal PR |
 | 2027-03-13 | sql.js 1.x (embeds SQLite 3.54.1) | Check whether sql.js ships a newer SQLite; if advisories apply and it lags, open an Issue on building SQLite WASM ourselves | Issue     |
-| 2027-03-31 | TypeScript 6.0                    | Move to 7.x once typescript-eslint supports it                                                                              | Normal PR |
+| 2027-03-31 | TypeScript 6.0 (API only)         | Remove the `typescript` → `@typescript/typescript6` alias once typescript-eslint runs on TypeScript 7's API                 | Normal PR |
 | 2027-03-31 | wasm-pack 0.15                    | Decide whether to drop wasm-pack for cargo + wasm-bindgen-cli (rustwasm org archived in 2025)                               | Issue     |
 
 ### Horizon (no action yet)
@@ -49,10 +49,10 @@ The machine-readable source of truth is
 ## 日本語
 
 **2026-12-11 にレビュー実施。次回レビュー期限は 2027-03-13**（期限を過ぎると
-`npm run check:eol` が失敗します）。フル SBOM（`npm run sbom:full`：373
-コンポーネント：npm パッケージ 328、Rust クレート 30、ツールチェーン 6 件
+`npm run check:eol` が失敗します）。フル SBOM（`npm run sbom:full`：395
+コンポーネント：npm パッケージ 350、Rust クレート 30、ツールチェーン 6 件
 （Node.js・Debian・Rust・rustup・wasm-pack・wasm-bindgen-cli）、GitHub Actions
-のメジャー 9 件。直接依存とツールチェーンの 44 件すべてにライフサイクル
+のメジャー 9 件。直接依存とツールチェーンの 45 件すべてにライフサイクル
 エントリあり）を基に作成しました。機械可読な正本は
 [`eol-register.json`](eol-register.json)、方針は
 [`knowledge/operations/dependency-lifecycle.md`](../knowledge/operations/dependency-lifecycle.md)
@@ -69,7 +69,7 @@ The machine-readable source of truth is
 | Node.js（リリース系ワークフロー） | 22                             | 24                              | 2026-09-26 承認済み。台帳から `generic:nodejs@22` を削除。マージ後最初のタグリリースで確認                   |
 | npm の解決                        | —                              | `.npmrc` に `min-release-age=3` | 手動の `npm install` / `npm update` も、Dependabot の cooldown と同様に公開から 3 日待つ                     |
 | sql.js                            | 1.15.2 と記録（実際は 1.17.0） | 1.17.0 / SQLite 3.54.1 と記録   | 3.54.1 は sqlite.org が 2026 年に挙げた修正をすべて含む。SQLite 3.55.0（2026-12-07）を含む sql.js はまだない |
-| TypeScript 7                      | 対応待ち                       | 引き続き対応待ち                | typescript-eslint 8.75.0 は依然 `<6.1.0` を要求。コードは 7.0.2 で型エラー 0 件を確認済み                    |
+| TypeScript 7                      | 対応待ち                       | `tsc` を 7.0.2 に               | 7.0 の告知が勧める併存構成。typescript-eslint 用に 6.0 の API を `typescript` として残す                     |
 
 ### 未完了の計画
 
@@ -77,7 +77,7 @@ The machine-readable source of truth is
 | ---------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- | ------- |
 | 2027-03-13 | Rust 1.100                         | 次回レビューで最新安定版へ（方針：4 リリース以上遅れない。1.104 は 2027-04-29 公開予定）            | 通常 PR |
 | 2027-03-13 | sql.js 1.x（SQLite 3.54.1 を内包） | 新しい SQLite を含む版の有無を確認。遅れていて該当アドバイザリがあれば自前ビルドを Issue 化         | Issue   |
-| 2027-03-31 | TypeScript 6.0                     | typescript-eslint の対応後に 7.x へ                                                                 | 通常 PR |
+| 2027-03-31 | TypeScript 6.0（API のみ）         | typescript-eslint が TypeScript 7 の API に対応したら `typescript` の別名を外す                     | 通常 PR |
 | 2027-03-31 | wasm-pack 0.15                     | wasm-pack を廃し cargo + wasm-bindgen-cli に置き換えるか判断（rustwasm org は 2025 年にアーカイブ） | Issue   |
 
 ### 先の見通し（現時点で対応不要）

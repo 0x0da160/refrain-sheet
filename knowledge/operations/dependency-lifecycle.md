@@ -31,8 +31,9 @@ end of life is caught before it arrives_.
 
 Majors are not deferred by default: take a major when its ecosystem
 supports it (peers, engines) and the full verification suite passes. When
-it cannot be taken yet (e.g. TypeScript 7 before typescript-eslint supports
-it), record why and a due date as the entry's `plan`.
+it cannot be taken yet, record why and a due date as the entry's `plan`.
+When upstream publishes a side-by-side path, take the new major and plan
+only the remaining shim (e.g. TypeScript 7, below).
 
 ## The full SBOM is the inventory
 
@@ -98,6 +99,17 @@ every Claude Code session starts knowing what is overdue.
   GHSA-g3hv-75wg-m249 while eslint still declared `^10`, was removed once
   eslint, `@eslint/config-array` and `@typescript-eslint/typescript-estree`
   declared `^11` and 11.0.3 itself fell under GHSA-cf2h-pxjq-68xw.)
+- **Two TypeScripts (npm aliases):** `tsc` is TypeScript 7, installed as
+  `"@typescript/native": "npm:typescript@^7…"`. TypeScript 7.0 ships no
+  JavaScript API, so `typescript` is an alias of TypeScript's compatibility
+  package `@typescript/typescript6` (the 6.0 API, `tsc6`) for typescript-eslint,
+  as the 7.0 announcement recommends. Never move `typescript` itself to 7.x
+  while typescript-eslint requires `<6.1.0`. npm checks only the version of an
+  installed alias, not its package name, so changing an alias's target needs
+  the old `node_modules/<alias>` entry deleted from `package-lock.json` before
+  `npm update <alias> --package-lock-only --ignore-scripts`. The SBOM tracks an
+  alias under its real package name (`npm:typescript@7`,
+  `npm:@typescript/typescript6@6`).
 - **Release and deploy workflows** (`release.yml`, `manual-release.yml`,
   `release-docs.yml`) are high-risk: their action and Node.js upgrades are
   planned in the register and need human approval.

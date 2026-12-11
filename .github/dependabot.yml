@@ -30,10 +30,12 @@ updates:
       npm-patch-minor:
         update-types: [minor, patch]
     ignore:
-      # TypeScript 7 is blocked on typescript-eslint's peer range (<6.1.0),
-      # so `npm ci` fails on it; the upgrade is tracked as a dated plan in
-      # docs/eol-register.json and done by hand once typescript-eslint
-      # supports it. Drop this entry at that point.
+      # `tsc` is TypeScript 7 (the `@typescript/native` alias), while
+      # `typescript` is an alias of the TypeScript 6 compatibility package,
+      # kept for typescript-eslint's peer range (<6.1.0). A major bump of
+      # `typescript` would break ESLint; the alias is removed by hand once
+      # typescript-eslint supports TypeScript 7 (a dated plan in
+      # docs/eol-register.json). Drop this entry at that point.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
       # The AI assistant's default model (gemma3-270m-japanese-webllm-04)

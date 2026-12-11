@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ui-port';
@@ -176,4 +177,10 @@ export async function applyWhileOpen<R>(
     await run(result);
   }
   return applied;
+}
+
+/** Row 1 of a CSV file, one value per column ('' past the row's last field): the headings when it holds them. */
+export function headingsOf(doc: LosslessDocument): string[] {
+  const fields = doc.rowCount > 0 ? doc.fieldCount(0) : 0;
+  return Array.from({ length: doc.columnCount }, (_, col) => (col < fields ? doc.getValue(0, col) : ''));
 }

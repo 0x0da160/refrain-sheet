@@ -22,10 +22,12 @@ file under a name and runs them again on the next file of the same shape.
    pressing a record button: people usually notice a job repeats after doing it. A tool applied to a selected
    range (for example `B2:B50`) is listed but cannot be saved, since the range means nothing in next month's
    file.
-2. **One Undo undoes the whole run.** The run's operations go into one `HistoryEntry`, whose `ops` already run
-   in order. If a step is refused (a deletion `refusesCsvRowDeletion` turns down, for example), everything the
-   run did is undone and the message names the step. No dry run: the result shows a count per step and one
-   Undo puts it back.
+2. **One Undo undoes the whole run.** The steps are planned first without touching the file
+   (`src/core/csv/steps-plan.ts`): each step sees the values the steps before it would leave and skips the rows
+   they would delete. The result is applied as one `HistoryEntry`: a `cells` operation, then a `csvRows`
+   deletion. If a step is refused (a deletion `checkRowDeletion` turns down, for example), nothing is applied
+   and the message names the step. No dry run for the user: the result shows a count per step and one Undo
+   puts it back.
 3. **Columns by heading.** With a header row a column is named by its heading, so a file whose columns moved
    still matches. A heading that is empty or repeated in the file the step ran on is named by position instead.
    Headings compare exactly, ignoring only whitespace before and after; a missing or repeated heading is
@@ -92,10 +94,11 @@ Remove Duplicate Rows does.
 1. **あとから保存する。** 「記録」を押してから録るのではなく、開いているファイルで行った操作の一覧から選んで保存
    します。くり返しだと気づくのは、たいてい作業の後だからです。範囲（たとえば `B2:B50`）を選んで当てた操作は、
    一覧に出しますが保存できません。来月のファイルでは同じ意味を持たないためです。
-2. **1 回の取り消しで全部戻す。** 実行した操作を 1 つの `HistoryEntry` にまとめます。`ops` はもともと順に実行
-   されます。途中の手順が断られたとき（`refusesCsvRowDeletion` が行の削除を断る場合など）は、その実行で行った
-   ことを全部戻し、どの手順で止まったかを伝えます。試し実行は作りません。結果に手順ごとの件数を出し、1 回の
-   取り消しで戻せるからです。
+2. **1 回の取り消しで全部戻す。** まずファイルに触れずに全手順を計算します（`src/core/csv/steps-plan.ts`）。
+   各手順は、前の手順が残す値を見て、前の手順が消す行を飛ばします。結果は 1 つの `HistoryEntry`（`cells` の
+   操作、続いて `csvRows` の削除）として適用します。途中の手順が断られたとき（`checkRowDeletion` が行の削除を
+   断る場合など）は何も適用せず、どの手順で止まったかを伝えます。利用者向けの試し実行は作りません。結果に
+   手順ごとの件数を出し、1 回の取り消しで戻せるからです。
 3. **列は見出しで指す。** 見出し行があれば列を見出しの名前で指すので、列の位置が変わったファイルにも当たります。
    手順を行ったファイルで見出しが空か重なっている列は、位置で指します。見出しは前後の空白だけを無視して完全一致
    で比べ、見つからない見出しや重なる見出しは、実行の前に人が列を選びます。推測はしません。

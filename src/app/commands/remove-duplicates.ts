@@ -9,10 +9,12 @@
  * dialog shows is taken before anything is deleted.
  */
 import { DuplicateRowFinder, type DuplicateRows } from '../../core/csv/row-dedupe';
+import { stepColumnsOf } from '../../core/csv-steps';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
+import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type {
@@ -22,7 +24,7 @@ import type {
   RemoveDuplicatesPreview,
 } from '../ui-port';
 import { refusesCsvRowDeletion } from './csv-row-deletion';
-import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
+import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -103,8 +105,18 @@ export class RemoveDuplicatesCommands {
     }
     const sorted = doc.sort !== null;
     const filtered = doc.filter !== null;
+    const headings = choice.headerRow ? headingsOf(doc) : null;
+    const latest = tab.history.latest;
     if (!this.state.deleteRowBlocks(tab, blocksOf(found.duplicates))) {
       return false;
+    }
+    const entry = entryAddedSince(tab, latest);
+    if (entry) {
+      logStep(tab, entry, {
+        step: { tool: 'removeDuplicateRows', columns: stepColumnsOf(choice.columns, headings) },
+        headerRow: choice.headerRow,
+        unsavable: hidden !== null && hidden.size > 0 ? 'filtered' : null,
+      });
     }
     this.ui.notify(t('notify.duplicateRowsRemoved', { n: number(found.duplicates.length) }), 'info');
     if (filtered && tab.doc.filter === null) {

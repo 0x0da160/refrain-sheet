@@ -27,7 +27,7 @@ import { MAX_PATTERN_LENGTH } from './search';
 export type StepColumn = { heading: string } | { index: number };
 
 /** One step: a clean-up tool with its settings, or Remove Duplicate Rows, and the columns it works on. */
-type CsvStep =
+export type CsvStep =
   (CleanUpOptions & { columns: StepColumn[] }) | { tool: 'removeDuplicateRows'; columns: StepColumn[] };
 
 /** Steps saved under a name. */

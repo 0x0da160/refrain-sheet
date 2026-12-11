@@ -81,7 +81,11 @@ every Claude Code session starts knowing what is overdue.
   that changes the bytes is caught by `tests/core/rsf-fixtures.test.ts`.
 - **Lockfile-only resolution:** agents do not run `npm install`; edit
   `package.json`, then `npm update --package-lock-only --ignore-scripts`,
-  then `npm ci --ignore-scripts`.
+  then `npm ci --ignore-scripts`. The committed `.npmrc` sets
+  `min-release-age=3`, so that resolution skips anything published less
+  than three days ago, the same wait as Dependabot's `cooldown` (npm 11.10+;
+  Node.js 24 ships npm 11). A security fix that cannot wait passes
+  `--min-release-age=0` to that one command, noted in the pull request.
 - **Overrides:** an `overrides` entry in `package.json` is a stopgap for a
   published advisory in dev tooling, pinned exactly like every other
   dependency. Prefer a real upgrade within the dependents' declared ranges

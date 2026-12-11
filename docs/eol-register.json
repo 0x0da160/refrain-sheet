@@ -1,33 +1,25 @@
 {
   "$comment": "Lifecycle register for every direct dependency and toolchain component in the full SBOM (npm run sbom:full). Checked by npm run check:eol; policy in knowledge/operations/dependency-lifecycle.md; plan in docs/eol-plan.md. Keys are <ecosystem>:<name>@<cycle>. eol = the date upstream (or, where marked, this project's policy) stops supporting the cycle; null = rolling release with no fixed date (only the newest line is supported, so stay current).",
-  "reviewed": "2026-09-26",
+  "reviewed": "2026-12-11",
   "reviewIntervalDays": 92,
   "warnWithinDays": 180,
   "components": {
     "generic:nodejs@24": {
       "eol": "2028-04-30",
-      "support": "Active LTS; maintenance LTS from 2026-10-20 (nodejs/Release schedule.json).",
+      "support": "Maintenance LTS since 2026-10-20 (nodejs/Release schedule.json); CI, the Docker image and, since 2026-12-11, the release workflows all run on it. 26 is Active LTS since 2026-10-28.",
       "plan": null
-    },
-    "generic:nodejs@22": {
-      "eol": "2027-04-30",
-      "support": "Maintenance LTS. Still used by the release workflows only.",
-      "plan": {
-        "action": "Move manual-release.yml, release.yml and release-docs.yml to node-version 24 (release-workflow change: human approval required).",
-        "due": "2026-12-31"
-      }
     },
     "generic:debian@trixie": {
       "eol": "2028-08-09",
       "support": "Debian 13, base of the Docker toolchain image. Estimated end of regular security support (one year after Debian 14); Debian LTS continues to 2030-06-30.",
       "plan": null
     },
-    "generic:rust@1.98": {
-      "eol": "2027-02-04",
-      "support": "Upstream supports only the newest stable (6-week cadence). Project policy: never more than four releases behind stable; 1.102 is due 2027-02-04.",
+    "generic:rust@1.100": {
+      "eol": "2027-04-29",
+      "support": "Upstream supports only the newest stable (6-week cadence). Project policy: never more than four releases behind stable; 1.104 is due 2027-04-29. On 1.100.1 since 2026-12-11.",
       "plan": {
         "action": "Bump rust-toolchain.toml, the Dockerfile and the session hook to the current stable at the next quarterly review; rebuild the WASM payload (npm run build:wasm).",
-        "due": "2027-01-15"
+        "due": "2027-03-13"
       }
     },
     "generic:rustup@1": {
@@ -37,7 +29,7 @@
     },
     "generic:wasm-pack@0.15": {
       "eol": null,
-      "support": "Rolling. The rustwasm organization was archived in 2025; wasm-pack continues outside it with a small maintainer base.",
+      "support": "Rolling; on 0.15.1. The rustwasm organization was archived in 2025; wasm-pack continues outside it with a small maintainer base.",
       "plan": {
         "action": "Evaluate replacing wasm-pack with cargo build + wasm-bindgen-cli directly (one fewer pinned binary); decide in an Issue.",
         "due": "2027-03-31"
@@ -85,10 +77,10 @@
     },
     "npm:sql.js@1": {
       "eol": null,
-      "support": "Runtime dependency; infrequent releases. 1.15.2 embeds SQLite 3.54.0 (2026-10), so SQLite fixes reach the app only through sql.js releases.",
+      "support": "Runtime dependency; infrequent releases. 1.17.0 embeds SQLite 3.54.1 (2026-10-16), which has every fix sqlite.org/cves.html lists for 2026 (all fixed in 3.54.0). SQLite 3.55.0 (2026-12-07) is not in a sql.js release yet. SQLite fixes reach the app only through sql.js releases.",
       "plan": {
         "action": "Check at each quarterly review whether sql.js has shipped a newer SQLite; if SQLite advisories affect in-memory use and sql.js lags, open an Issue on building the SQLite WASM ourselves.",
-        "due": "2026-12-31"
+        "due": "2027-03-13"
       }
     },
     "npm:@mlc-ai/web-llm@0.2": {
@@ -128,7 +120,7 @@
     },
     "npm:typescript@6": {
       "eol": null,
-      "support": "6.0 is the last JavaScript-based TypeScript line; 7.x (native compiler) is current. Held on 6 because typescript-eslint 8 supports <6.1.",
+      "support": "6.0 is the last JavaScript-based TypeScript line; 7.x (native compiler) is current (7.0.2; 7.1 in release candidate since 2026-12-04). Held on 6 because typescript-eslint 8.75.0 still requires typescript >=4.8.4 <6.1.0. The project already type-checks with 7.0.2 with no errors (checked 2026-12-11).",
       "plan": {
         "action": "Move to TypeScript 7 once typescript-eslint publishes support for it.",
         "due": "2027-03-31"

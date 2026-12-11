@@ -115,7 +115,8 @@ source anywhere) blocks all outgoing connections.
 
 ## Development
 
-Requirements: Node.js ≥ 20 and npm, or Docker.
+Requirements: Node.js 22.22.2+, 24.15.0+ or 26+ (`engines` in `package.json`; CI
+and Docker use 24) and npm, or Docker.
 
 ```sh
 npm ci --ignore-scripts  # install exact locked deps, no lifecycle scripts

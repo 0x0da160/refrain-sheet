@@ -14,6 +14,7 @@ import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
 import { nextZoomLevel } from '../settings';
 import { CleanUpCommands } from './clean-up';
+import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
 import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
@@ -169,6 +170,7 @@ export class Commands {
       ),
       rangeOps: new RangeOpsCommands(state, ui, ensureRsf),
       cleanUp: new CleanUpCommands(state, ui),
+      removeDuplicates: new RemoveDuplicatesCommands(state, ui),
       format: new FormatCommands(state, ui),
       sql: new SqlCommands(),
       diff: new DiffCommands(),

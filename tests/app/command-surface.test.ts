@@ -86,6 +86,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'sheet.filterExcludeCell',
   'sheet.sort',
   'sheet.sortClear',
+  'sheet.removeDuplicateRows',
   'format.bold',
   'format.italic',
   'format.underline',

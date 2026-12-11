@@ -26,6 +26,7 @@ import type { ObjectCommands } from '../objects';
 import type { PasteFillCommands } from '../paste-fill';
 import type { PivotCommands } from '../pivot';
 import type { RangeOpsCommands } from '../range-ops';
+import type { RemoveDuplicatesCommands } from '../remove-duplicates';
 import type { SortCommands } from '../sort';
 import type { SqlCommands } from '../sql';
 import type { SheetFolderCommands } from '../sheet-folders';
@@ -47,6 +48,7 @@ export interface CommandParts {
   readonly pasteFill: PasteFillCommands;
   readonly rangeOps: RangeOpsCommands;
   readonly cleanUp: CleanUpCommands;
+  readonly removeDuplicates: RemoveDuplicatesCommands;
   readonly format: FormatCommands;
   readonly sql: SqlCommands;
   readonly diff: DiffCommands;

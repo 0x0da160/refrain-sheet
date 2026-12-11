@@ -96,6 +96,15 @@ operation still ask to convert to an RSF spreadsheet. A file never saved
 yet (File > New CSV) has no bytes to keep, so it rebuilds the table
 instead.
 
+**Remove Duplicate Rows…** (Data > Clean Up Values) is built on the same
+deletion: it finds the rows whose chosen columns repeat an earlier row's
+(`src/core/csv/row-dedupe.ts`), keeps the first in file order whatever the
+sort, and deletes the rest as one Delete Rows step, refused for the same
+reasons. Values are compared exactly as they are now, edits included. The
+headings row, rows a filter hides, rows empty in every chosen column, and
+unedited rows with an undecodable byte in a chosen column (they would all
+read as U+FFFD) are never compared or deleted.
+
 ## Where exceptions apply
 
 Full byte preservation applies to a normal save with no options changed. It

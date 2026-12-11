@@ -24,6 +24,8 @@ import type {
   PivotDialogInput,
   RangeMoveConfirmInput,
   RecentFileChoice,
+  RemoveDuplicatesChoice,
+  RemoveDuplicatesDialogInput,
   SortDialogInput,
   SortDialogResult,
   SqlQueryDialogInput,
@@ -50,6 +52,7 @@ import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import { reviewCsvChanges } from './csv-changes';
 import { chooseCleanUp } from './clean-up';
+import { chooseRemoveDuplicates } from './remove-duplicates';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -347,6 +350,11 @@ export class Dialogs {
   /** A Data > Clean Up Values dialog — see `chooseCleanUp` (`./clean-up.ts`). */
   chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null> {
     return chooseCleanUp(input);
+  }
+
+  /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */
+  chooseRemoveDuplicates(input: RemoveDuplicatesDialogInput): Promise<RemoveDuplicatesChoice | null> {
+    return chooseRemoveDuplicates(input);
   }
 
   /** See `SheetOpsDialogs.chooseInsertShift` for the full behavior contract. */

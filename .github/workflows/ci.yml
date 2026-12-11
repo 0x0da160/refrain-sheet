@@ -46,6 +46,7 @@ jobs:
       # (the base branch tip) and derive the pull request's own diff from it.
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 2
 
       - uses: actions/setup-node@v7
@@ -140,6 +141,8 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -170,6 +173,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:

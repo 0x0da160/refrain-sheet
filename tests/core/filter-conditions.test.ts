@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compileFilter,
   computeHiddenRows,
+  filterAfterRowBlocksDeleted,
   filtersEqual,
   foldFilterText,
   parseFilterDate,
@@ -438,5 +439,21 @@ describe('moving a filter with inserted and deleted rows and columns', () => {
     const hidden = new Set([3, 5, 8]);
     expect([...shiftHiddenRows(hidden, 'insert', 4, 2)]).toEqual([3, 7, 10]);
     expect([...shiftHiddenRows(hidden, 'delete', 4, 2)]).toEqual([3, 6]);
+  });
+
+  it('moves with several deleted blocks at once, as deleting them one by one from the bottom does', () => {
+    const hidden = new Set([4, 6, 9]);
+    const blocks = [
+      { index: 3, count: 1 },
+      { index: 7, count: 2 },
+      { index: 5, count: 1 },
+    ];
+    const moved = filterAfterRowBlocksDeleted(filter, hidden, blocks, 12, 5);
+    expect(moved?.filter).toMatchObject({ top: 2, bottom: 6 });
+    expect([...(moved?.hidden ?? [])].sort()).toEqual([3, 4, 5]);
+    // The input is left alone.
+    expect([...hidden]).toEqual([4, 6, 9]);
+    expect(filterAfterRowBlocksDeleted(filter, hidden, [{ index: 2, count: 1 }], 12, 5)).toBeNull();
+    expect(filterAfterRowBlocksDeleted(filter, hidden, [], 12, 5)?.filter).toEqual(filter);
   });
 });

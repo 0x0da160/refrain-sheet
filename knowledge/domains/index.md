@@ -9,8 +9,8 @@ from `README.md`, cross-checked against `src/core/`; see that file for
 anything not yet split into a concept here.
 
 - [CSV preservation guarantee](csv-preservation-guarantee.md) — the Refrain
-  principle, byte-identical unedited saves, minimal-diff edits, the
-  documented exceptions, encoding support and detection, opening
+  principle, byte-identical unedited saves, minimal-diff edits, deleting
+  whole rows, the documented exceptions, encoding support and detection, opening
   structurally invalid CSV, and the CSV-injection warning.
 - [Workbook and worksheet lifecycle](workbook-and-worksheet-lifecycle.md) —
   RSF workbooks vs. worksheets, worksheet kinds, add/rename/duplicate/

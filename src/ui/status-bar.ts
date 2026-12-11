@@ -354,7 +354,7 @@ export class StatusBar {
     this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
     this.place('format', csvFormatItem(doc, this.commands), placed, csvFormatLines(doc));
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
-    if (doc.editCount > 0) {
+    if (doc.editCount > 0 || doc.deletedRowCount > 0) {
       this.place('edits', editsItem(doc, this.commands), placed, undefined, reviewEditsAction());
     }
     this.placeSortFilter(tab, placed);

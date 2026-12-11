@@ -9,6 +9,7 @@ import { sheetKindOf, type AddSheetKind } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
+import { refusesCsvRowDeletion, rowsOfBlocks } from './csv-row-deletion';
 
 /** Where Move Worksheet puts the active worksheet. */
 export type WorksheetMove =
@@ -444,15 +445,18 @@ export class WorksheetCommands {
    * Row/column structural commands, driven by the selected range. A still-
    * unsaved CSV tab created by `File > New CSV` (`tab.neverSaved`) edits its
    * CSV document directly, skipping the RSF conversion prompt entirely —
-   * there is no on-disk byte layout to protect yet (#479). Every other CSV
-   * tab still goes through `ensureRsf`, which asks first.
+   * there is no on-disk byte layout to protect yet (#479). Delete Rows edits
+   * any CSV directly too: it removes whole rows and keeps every other byte
+   * (docs/proposals/csv-row-deletion.md). Every other command on a CSV tab
+   * still goes through `ensureRsf`, which asks first.
    */
   async runSheetOp(tab: Tab, id: SheetOpId): Promise<void> {
     const range = this.state.selectedRange(tab);
     if (!range) {
       return;
     }
-    const doc = isCsv(tab.doc) && tab.neverSaved ? tab.doc : await this.ensureRsf(tab, 'structure');
+    const csvDirect = isCsv(tab.doc) && (tab.neverSaved || id === 'sheet.deleteRows');
+    const doc = csvDirect ? tab.doc : await this.ensureRsf(tab, 'structure');
     if (!doc) {
       return;
     }
@@ -496,6 +500,9 @@ export class WorksheetCommands {
         }
         if (visible >= doc.rowCount) {
           this.ui.notify(t('notify.cannotDeleteAll'), 'warn');
+          return;
+        }
+        if (isCsv(doc) && !tab.neverSaved && refusesCsvRowDeletion(this.ui, doc, rowsOfBlocks(blocks))) {
           return;
         }
         if (blocks.some((block) => this.state.hasContent(tab, 'row', block.index, block.count))) {

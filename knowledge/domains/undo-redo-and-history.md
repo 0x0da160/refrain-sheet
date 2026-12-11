@@ -5,6 +5,7 @@ description: What a person experiences pressing Ctrl+Z — one HistoryEntry per 
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/workbook/history.ts
+  - resource: ../../src/app/state/editing.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -26,8 +27,11 @@ actually does from the user's side.
   **Cmd+Shift+Z** redoes.
 - Typing within one cell edit is grouped into a single undo step (one step
   per commit) — you don't get a separate undo for every keystroke.
-- **Replace All** and **Revert All Edits** are atomic: one Undo reverses
-  the whole operation, however many cells it touched.
+- **Replace All** and **Discard All Edits** are atomic: one Undo reverses
+  the whole operation, however many cells it touched. On a CSV file,
+  Discard All Edits also brings back the rows deleted since the file was
+  opened (with any edits made in them before they were deleted), in the
+  same step.
 - After a successful save, the saved bytes become the new baseline and
   history is cleared — you cannot undo past a save.
 
@@ -53,6 +57,17 @@ one step:
 - **Workbook-wide Replace All.** Replacing across every matching worksheet
   applies as **one** undoable step, even though it may touch many
   worksheets.
+- **Deleting rows of a CSV file.** Delete Rows on a CSV file is one
+  `csvRows` operation, however many rows or separate blocks (the rows a
+  filter shows) it deletes. It records the rows by their number in the
+  file as opened, so it stays valid whatever the visible row numbers
+  become, and an edit in a deleted row comes back when Undo restores the
+  row. A CSV filter is view state outside history, so the filter before
+  and after rides in the operation: Undo puts it back only when it is still
+  the one the deletion left, and clears it otherwise, since its row
+  numbers no longer match. A file never saved yet (File > New CSV) still
+  rebuilds the whole table in one `csvStructure` swap instead. See
+  [csv-preservation-guarantee.md](csv-preservation-guarantee.md).
 
 ## What is not undoable
 
@@ -67,7 +82,9 @@ one step:
 - Row/column insertion or deletion drops the active sort outright (with a
   notification) rather than trying to keep it consistent with the new
   layout — since a sort was never in history to begin with, this is not
-  an undo-related event, just a side effect of the structural edit.
+  an undo-related event, just a side effect of the structural edit. On a
+  CSV file, undoing or redoing a row deletion drops it too, and so does
+  Discard All Edits when it brings rows back (which also clears a filter).
 
 See the README's "Undo / Redo" and "Sorting (RSF)" sections for the full
 behavioral detail this file summarizes, and

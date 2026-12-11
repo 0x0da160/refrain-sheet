@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Sheet > Delete Rows now works on a CSV file without converting it to an RSF spreadsheet first, in the CSV-only edition too. Saving removes exactly the bytes of the deleted rows: every other row keeps its bytes, line endings, quotes and encoding, and a file that did not end with a line break still does not. With a filter on, only the rows it shows are deleted, as in a spreadsheet, and one Ctrl+Z brings back every row deleted in one go. The status bar counts deleted rows next to edited cells, and the list of edited cells says how many rows a save leaves out. Discard All Edits now also brings deleted rows back, and Reopen with Encoding says it does. In the rare files where deleting the chosen rows would make the remaining ones read differently (a blank row after a row that ends with a lone CR line break, or a row starting with the bytes of a BOM becoming the first row), or where the file may be in UTF-16 or ISO-2022-JP, the rows are not deleted and a notice says why. Inserting rows and changing columns still ask to convert first.
+
 ## [0.10.6] - 2026-12-11
 
 ### Fixed

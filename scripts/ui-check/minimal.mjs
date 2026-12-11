@@ -3,8 +3,10 @@
 //
 // Loads dist/index.html (the regular edition) and dist-minimal/index.html
 // (the minimal edition) over file://, drops the same CSV on each, makes the
-// same two edits, saves with Ctrl+S (a download on file://), and fails
-// unless both saves wrote exactly the same bytes. On the minimal edition it
+// same two edits, deletes the same row (Delete Rows from the row header,
+// with no conversion to a workbook), saves with Ctrl+S (a download on
+// file://), and fails unless both saves wrote exactly the expected bytes.
+// On the minimal edition it
 // also checks that the Format, Insert and Data menus are gone and that a
 // dropped .rsf file is turned away without opening a tab.
 //
@@ -72,6 +74,17 @@ async function appendTo(page, row, col, suffix) {
   await page.waitForTimeout(200);
 }
 
+/** The saved file: the two edits, and the row of Ann gone with nothing else changed. */
+const EXPECTED = '﻿id,name,note\r\n2,"Bobby","say ""hi"""\r\n3,Cy,plain text\r\n';
+
+/** Delete a row from its row header's right-click menu, confirming that its values go too. */
+async function deleteRow(page, row) {
+  await page.click(`[data-rowhead="${row}"]`, { button: 'right' });
+  await page.locator('.context-menu .menu-item', { hasText: /^(Delete Rows|行を削除)$/ }).click();
+  await page.locator('dialog[open] button', { hasText: /^(Delete|削除)$/ }).click();
+  await page.waitForTimeout(200);
+}
+
 /** Open, edit and save the CSV in one edition; the saved bytes, or null. */
 async function editAndSave(browser, edition) {
   const fail = (message) => errors.push(`${edition.name}: ${message}`);
@@ -106,6 +119,11 @@ async function editAndSave(browser, edition) {
   }
   await appendTo(page, 1, 1, 'by');
   await appendTo(page, 3, 2, ' text');
+  try {
+    await deleteRow(page, 2);
+  } catch (error) {
+    fail(`Delete Rows did not run: ${error.message.split('\n')[0]}`);
+  }
   const download = page.waitForEvent('download', { timeout: 10_000 });
   await page.keyboard.press('Control+S');
   let saved = null;
@@ -131,8 +149,10 @@ try {
 const [regular, minimal] = saved;
 if (regular && minimal) {
   const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(regular);
-  if (!text.includes('Bobby') || !text.includes('plain text')) {
-    errors.push(`the regular edition saved without the edits: ${JSON.stringify(text)}`);
+  if (text !== EXPECTED) {
+    errors.push(
+      `the regular edition did not save the edits and the deleted row as expected: ${JSON.stringify(text)}`,
+    );
   }
   if (regular.length !== minimal.length || regular.some((byte, i) => byte !== minimal[i])) {
     errors.push(
@@ -148,4 +168,6 @@ if (errors.length > 0) {
   }
   process.exit(1);
 }
-console.warn('ui-check-minimal: ok: both editions saved the same bytes, and the minimal edition is CSV-only');
+console.warn(
+  'ui-check-minimal: ok: both editions saved the same edits and deleted row, and the minimal edition is CSV-only',
+);

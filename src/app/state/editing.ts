@@ -135,6 +135,9 @@ export class EditingState {
       if (op.type === 'sheets' || op.type === 'csvStructure') {
         return true;
       }
+      if (op.type === 'csvRows') {
+        return op.records.length > 0;
+      }
       return op.count > 0;
     });
     if (!nonEmpty) {
@@ -203,10 +206,10 @@ export class EditingState {
     // worksheet) so an entry that also touches other, unlocked worksheets —
     // e.g. renaming a worksheet rewrites formulas across the whole workbook —
     // is not refused wholesale. `sheets` (worksheet lifecycle: add/remove/
-    // rename/move) and `csvStructure` act on the workbook or a plain CSV
-    // document rather than one worksheet's content, so they are exempt.
+    // rename/move), `csvStructure` and `csvRows` act on the workbook or a
+    // plain CSV document rather than one worksheet's content, so they are exempt.
     for (const op of ops) {
-      if (op.type === 'sheets' || op.type === 'csvStructure') {
+      if (op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows') {
         continue;
       }
       if (this.guards.refuseLockedSheetWrite(tab, retry, op.sheetId)) {
@@ -242,14 +245,39 @@ export class EditingState {
     return this.editCell(tab, row, col, tab.doc.getOriginalValue(row, col), 'history.revertCell');
   }
 
+  /**
+   * Discard All Edits: back to the file as opened. Every edited value goes
+   * back to the file's, and deleted rows come back, as one undoable step
+   * (with any edits made in them before they were deleted). Restoring rows
+   * renumbers the ones below, so an active filter and sort are cleared, as a
+   * row deletion clears a sort.
+   */
   revertAll(tab: Tab): boolean {
-    if (!isCsv(tab.doc)) {
+    const doc = tab.doc;
+    if (!isCsv(doc)) {
       return false;
     }
-    const changes: CellChange[] = tab.doc
-      .listEdits()
-      .map(({ row, col, value }) => ({ row, col, before: value, after: null }));
-    return this.bulkEdit(tab, changes, 'history.revertAll');
+    const revertEdits = (): CellChange[] =>
+      doc.listEdits().map(({ row, col, value }) => ({ row, col, before: value, after: null }));
+    if (doc.deletedRowCount === 0) {
+      return this.bulkEdit(tab, revertEdits(), 'history.revertAll');
+    }
+    // A cell in a sorted range cannot be written, as for any edit.
+    if (this.guards.refuseSortedWrite(tab, revertEdits())) {
+      return false;
+    }
+    const filter = doc.filter !== null ? { before: doc.filter, after: null } : undefined;
+    // The rows come back first, so the values reverted after them include
+    // the edits made in rows before they were deleted. Undo runs in reverse.
+    return this.pushSteps(tab, 'history.revertAll', undefined, [
+      () => [
+        { type: 'csvRows', action: 'restore', records: doc.deletedRecords(), ...(filter ? { filter } : {}) },
+      ],
+      () => {
+        const changes = revertEdits();
+        return changes.length > 0 ? [{ type: 'cells', changes }] : [];
+      },
+    ]);
   }
 
   undo(tab: Tab): HistoryEntry | null {
@@ -279,6 +307,8 @@ export class EditingState {
     for (const op of ops) {
       if (op.type === 'pivot') {
         setPivotLinkOn(tab, op.sheetId, direction === 'after' ? op.after : op.before);
+      } else if (op.type === 'csvRows') {
+        this.applyCsvRows(tab, op, direction);
       } else {
         this.applyOp(tab, op, direction);
       }
@@ -291,7 +321,11 @@ export class EditingState {
     }
   }
 
-  private applyOp(tab: Tab, op: Exclude<Operation, { type: 'pivot' }>, direction: 'before' | 'after'): void {
+  private applyOp(
+    tab: Tab,
+    op: Exclude<Operation, { type: 'pivot' | 'csvRows' }>,
+    direction: 'before' | 'after',
+  ): void {
     if (op.type === 'cells') {
       const changes = direction === 'after' ? op.changes : [...op.changes].reverse();
       for (const change of changes) {
@@ -367,6 +401,33 @@ export class EditingState {
       return;
     }
     this.applyAxisOp(tab, doc, op, direction);
+  }
+
+  /**
+   * Delete or restore whole CSV rows (see `csvRows` in history.ts). The
+   * filter moves with the rows only when it is still the one the other
+   * direction left; otherwise its row numbers no longer match, so it is
+   * cleared. The sort's display order is a snapshot of the old rows, so it
+   * is always cleared.
+   */
+  private applyCsvRows(
+    tab: Tab,
+    op: Extract<Operation, { type: 'csvRows' }>,
+    direction: 'before' | 'after',
+  ): void {
+    const doc = tab.doc;
+    if (!isCsv(doc)) {
+      return;
+    }
+    if ((op.action === 'delete') === (direction === 'after')) {
+      doc.deleteRecords(op.records);
+    } else {
+      doc.restoreRecords(op.records);
+    }
+    const from = op.filter ? (direction === 'after' ? op.filter.before : op.filter.after) : null;
+    const to = op.filter ? (direction === 'after' ? op.filter.after : op.filter.before) : null;
+    doc.filter = doc.filter === from ? to : null;
+    doc.sort = null;
   }
 
   /** Apply (or invert) a whole-row or whole-column insert/delete. */

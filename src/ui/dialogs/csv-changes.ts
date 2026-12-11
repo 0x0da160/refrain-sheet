@@ -41,6 +41,10 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
   const from = encodingName(effect.encoding.from, effect.bom.from);
   const to = encodingName(effect.encoding.to, effect.bom.to);
   const endings = lineEndingLabel(doc, false);
+  const deleted: Array<[string, string]> =
+    effect.deletedRows > 0
+      ? [[t('csvChanges.deletedRows'), t('csvChanges.deletedRowsValue', { n: count(effect.deletedRows) })]]
+      : [];
   return [
     [
       t('csvChanges.editedCells'),
@@ -48,6 +52,7 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
         ? t('csvChanges.editedCellsNone')
         : t('csvChanges.editedCellsValue', { n: count(effect.editedCells) }),
     ],
+    ...deleted,
     [
       t('status.encoding'),
       from === to ? t('csvChanges.unchanged', { value: from }) : t('csvChanges.changed', { from, to }),

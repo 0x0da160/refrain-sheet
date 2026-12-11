@@ -5,8 +5,9 @@
  * the line endings and the bytes of the unedited cells stay as they are. It
  * reads the document and the save options only; nothing is saved here. The
  * rules mirror `serializeDocument` (`serializer.ts`): a save that keeps the
- * encoding copies every byte outside the edited cells (and, when asked, the
- * row ends) from the original file; a new encoding rewrites the whole file.
+ * encoding copies every byte outside the edited cells and the deleted rows
+ * (and, when asked, the row ends) from the original file; a new encoding
+ * rewrites the whole file.
  */
 import type { EncodingId } from './encoding';
 import type { LosslessDocument } from './lossless-document';
@@ -31,6 +32,8 @@ export interface CellChangeList {
 export interface SaveEffect {
   /** Cells whose new value is written. */
   editedCells: number;
+  /** Rows left out of the file; every other row keeps its bytes. */
+  deletedRows: number;
   encoding: { from: EncodingId; to: EncodingId };
   /** Whether the file starts with a UTF-8 BOM, now and after the save. */
   bom: { from: boolean; to: boolean };
@@ -59,6 +62,7 @@ export function saveEffect(doc: LosslessDocument, options: SaveOptions): SaveEff
   const bomTo = to === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && bomFrom));
   return {
     editedCells: doc.editCount,
+    deletedRows: doc.deletedRowCount,
     encoding: { from: doc.encoding, to },
     bom: { from: bomFrom, to: bomTo },
     lineEndingsTo: changedLineEnding(doc, options.lineEnding),

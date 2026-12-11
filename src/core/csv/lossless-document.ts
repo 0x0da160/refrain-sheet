@@ -506,6 +506,20 @@ export class LosslessDocument {
     return this.deletedTotal;
   }
 
+  /** The deleted records (original numbering), ascending: what `restoreRecords` takes to bring every row back. */
+  deletedRecords(): Uint32Array {
+    const flags = this.deletedFlags;
+    const out = new Uint32Array(this.deletedTotal);
+    if (!flags) {
+      return out;
+    }
+    let n = 0;
+    for (let record = 0; record < flags.length; record++) {
+      if (flags[record] !== 0) out[n++] = record;
+    }
+    return out;
+  }
+
   get isDirty(): boolean {
     return this.deletedTotal > 0 || this.edits.size > 0;
   }

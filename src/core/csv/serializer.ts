@@ -37,6 +37,17 @@ export type SerializeResult =
 
 const NO_BYTES = new Uint8Array(0);
 
+/**
+ * Thrown by `serializeDocument` when a save with deleted rows would not read
+ * back as the rows that remain (see `checkSurvivors`). Nothing was written.
+ */
+export class ReadBackError extends Error {
+  constructor() {
+    super('Not saved: the saved file would not read back as the rows that remain.');
+    this.name = 'ReadBackError';
+  }
+}
+
 const LINE_ENDING_BYTES = {
   crlf: new Uint8Array([0x0d, 0x0a]),
   lf: new Uint8Array([0x0a]),
@@ -273,7 +284,7 @@ function checkSurvivors(
   const index = getCsvEngine().parseIndex(out, doc.delimiter, encoding === 'utf-8');
   const records = index.records;
   const fail = (): never => {
-    throw new Error('Not saved: the saved file would not read back as the rows that remain.');
+    throw new ReadBackError();
   };
   let rows = doc.rowCount;
   const parsed = records.length / RECORD_STRIDE;

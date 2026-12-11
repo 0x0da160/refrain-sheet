@@ -313,6 +313,25 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     setStatusItemPlace('edits', 'details');
   });
 
+  it('counts deleted rows with the edited cells, and lists them from the same chip', () => {
+    const { commands, state, tab, statusBar } = withCommands('a,1\nb,2\nc,3\n');
+    const run = vi.spyOn(commands, 'run').mockResolvedValue(undefined);
+    state.setReadOnly(tab, false);
+    setStatusItemPlace('edits', 'bar');
+    expect(state.deleteRows(tab, 1, 1)).toBe(true);
+    statusBar.render();
+    const chip = (): HTMLButtonElement =>
+      statusBar.element.querySelector<HTMLButtonElement>('button.status-edits')!;
+    expect(chip().textContent).toBe('1 deleted rows');
+    chip().click();
+    expect(run).toHaveBeenCalledWith('file.reviewChanges');
+    state.editCell(tab, 0, 1, '9');
+    statusBar.render();
+    expect(chip().textContent).toBe('1 edited cells, 1 deleted rows');
+    expect(statusBar.element.textContent).toContain(t('status.unsaved'));
+    setStatusItemPlace('edits', 'details');
+  });
+
   it('shows the size of an RSF or text file once it was opened or saved, in bytes and KB', () => {
     const { state, statusBar } = withCommands();
     expect(formatFileSize(512)).toBe('512 bytes');

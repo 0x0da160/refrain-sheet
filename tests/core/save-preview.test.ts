@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { listCellChanges, saveEffect } from '../../src/core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, serializeDocument, type SaveOptions } from '../../src/core/csv/serializer';
-import { doc, utf8 } from '../helpers';
+import { deleteRows, doc, utf8 } from '../helpers';
 
 const options = (patch: Partial<SaveOptions>): SaveOptions => ({ ...KEEP_SAVE_OPTIONS, ...patch });
 
@@ -51,6 +51,7 @@ describe('saveEffect', () => {
     d.setValue(1, 1, '3');
     expect(saveEffect(d, KEEP_SAVE_OPTIONS)).toEqual({
       editedCells: 1,
+      deletedRows: 0,
       encoding: { from: 'utf-8', to: 'utf-8' },
       bom: { from: true, to: true },
       lineEndingsTo: null,
@@ -59,6 +60,20 @@ describe('saveEffect', () => {
     // What the save writes: the edited cell, and every other byte as it was.
     const saved = serializeDocument(d, KEEP_SAVE_OPTIONS);
     expect(saved.ok && Array.from(saved.bytes)).toEqual([0xef, 0xbb, 0xbf, ...utf8('a,b\r\n1,3\r\n')]);
+  });
+
+  it('counts the deleted rows, whose edits are left out with them', () => {
+    const d = doc('a,b\n1,2\n3,4\n');
+    d.setValue(1, 0, 'x');
+    d.setValue(2, 0, 'y');
+    deleteRows(d, [1]);
+    const effect = saveEffect(d, KEEP_SAVE_OPTIONS);
+    expect(effect.deletedRows).toBe(1);
+    expect(effect.editedCells).toBe(1);
+    expect(listCellChanges(d, 10)).toEqual({
+      total: 1,
+      changes: [{ row: 1, col: 0, before: '3', after: 'y' }],
+    });
   });
 
   it('says a new encoding rewrites the other cells too', () => {

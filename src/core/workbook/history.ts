@@ -72,7 +72,9 @@ export type SheetOperation =
  * filter state (never cell values), so applying and clearing filters undo/redo
  * exactly like any other document operation.
  *
- * `csvStructure` is the one structural operation that exists for plain CSV
+ * `csvRows` deletes whole rows of a plain CSV document that has a file
+ * behind it, byte for byte (see the operation below). `csvStructure` is the
+ * other structural operation for plain CSV
  * documents: row/column insert and delete on a still-unsaved, freshly created
  * CSV tab (`Tab.neverSaved`), which has no on-disk byte layout to protect. It
  * swaps the whole document object rather than editing it in place — cheaper
@@ -158,6 +160,23 @@ export type Operation =
    * an area the deletion shrank or removed.
    */
   | { type: 'printArea'; before: PrintArea | null; after: PrintArea | null; sheetId?: string }
+  /**
+   * Delete or restore whole rows of a plain CSV document, keeping every
+   * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
+   * are record numbers in the file as opened, ascending, so the operation
+   * stays valid whatever the visible row numbers become. `delete` deletes
+   * them when applied and restores them when undone; `restore` (Discard All
+   * Edits) is the reverse. A CSV filter is view state, outside history, so
+   * the filter before and after rides along: it is put back only when it is
+   * still the one this operation left, and cleared otherwise, since its rows
+   * would no longer match. An active sort is cleared both ways.
+   */
+  | {
+      type: 'csvRows';
+      action: 'delete' | 'restore';
+      records: Uint32Array;
+      filter?: { before: SheetFilter | null; after: SheetFilter | null };
+    }
   /** Whole-document swap for a structural edit on a still-unsaved new CSV (see above). */
   | {
       type: 'csvStructure';
@@ -218,6 +237,9 @@ function isEmpty(entry: HistoryEntry): boolean {
     }
     if (op.type === 'pivot') {
       return pivotLinksEqual(op.before, op.after);
+    }
+    if (op.type === 'csvRows') {
+      return op.records.length === 0;
     }
     return op.count === 0;
   });

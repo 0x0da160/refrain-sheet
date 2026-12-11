@@ -153,6 +153,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "MAX_FILTER_VALUES",
     "compileFilter",
     "computeHiddenRows",
+    "filterAfterRowBlocksDeleted",
     "filterDataTop",
     "filtersEqual",
     "foldFilterText",
@@ -378,6 +379,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "serializer": [
     "KEEP_SAVE_OPTIONS",
+    "ReadBackError",
     "serializeDocument",
   ],
   "settings-cascade": [

@@ -103,8 +103,12 @@ export function collectInventory(root = defaultRoot) {
   const direct = new Set([...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})]);
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
     if (path === '' || !entry.version) continue;
-    const name = entry.name ?? path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
-    const isDirect = path === `node_modules/${name}` && direct.has(name);
+    // An npm alias (`"@typescript/native": "npm:typescript@^7"`) is installed
+    // under the alias but records the real package in `name`: the alias decides
+    // whether it is direct, the real name is what the SBOM and register track.
+    const installedAs = path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    const name = entry.name ?? installedAs;
+    const isDirect = path === `node_modules/${installedAs}` && direct.has(installedAs);
     add({
       name,
       version: entry.version,

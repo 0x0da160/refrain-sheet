@@ -42,8 +42,11 @@ major's `action.yml` `runs.using` and its README's breaking changes).
 2. `npm update --package-lock-only --ignore-scripts`, then
    `npm ci --ignore-scripts`. Never `npm install`.
 3. Check peers and engines of every major (`npm view <pkg>@<ver>
-peerDependencies engines`). A major blocked by a peer (e.g. TypeScript 7
-   vs typescript-eslint) becomes a dated `plan` in the register instead.
+peerDependencies engines`). A major blocked by a peer becomes a dated
+   `plan` in the register instead. `typescript` is an alias of the
+   TypeScript 6 compatibility package (typescript-eslint's peer);
+   TypeScript 7 is `@typescript/native`
+   (`knowledge/operations/dependency-lifecycle.md`).
 4. `sql.js` changed → `npm run build:sqljs` (`check:generated`). A runtime
    dependency changed → its version in `THIRD-PARTY-NOTICES.md`.
 5. New lint rules, API changes: fix the code minimally and behavior-neutrally;

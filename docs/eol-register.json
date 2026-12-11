@@ -118,11 +118,16 @@
       "support": "Released in lockstep with Vitest; always pinned to the exact vitest version and moved with it.",
       "plan": null
     },
-    "npm:typescript@6": {
+    "npm:typescript@7": {
       "eol": null,
-      "support": "6.0 is the last JavaScript-based TypeScript line; 7.x (native compiler) is current (7.0.2; 7.1 in release candidate since 2026-12-04). Held on 6 because typescript-eslint 8.75.0 still requires typescript >=4.8.4 <6.1.0. The project already type-checks with 7.0.2 with no errors (checked 2026-12-11).",
+      "support": "Current major (native compiler; 7.1 in release candidate since 2026-12-04). Installed as the @typescript/native alias, so `tsc` (npm run build) runs 7.x since 2026-12-11. 7.0 ships no JavaScript API; that comes with 7.1.",
+      "plan": null
+    },
+    "npm:@typescript/typescript6@6": {
+      "eol": null,
+      "support": "TypeScript's compatibility package: re-exports the 6.0 API and ships `tsc6`. Installed under the `typescript` alias, as the TypeScript 7.0 announcement recommends, because typescript-eslint 8.75.0 imports `typescript` and still requires >=4.8.4 <6.1.0.",
       "plan": {
-        "action": "Move to TypeScript 7 once typescript-eslint publishes support for it.",
+        "action": "Remove the alias once typescript-eslint runs on TypeScript 7's API (its experimental tsgo backend already loads @typescript/native >= 7.1).",
         "due": "2027-03-31"
       }
     },

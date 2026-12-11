@@ -113,6 +113,29 @@ const DIRECTIVES = [
   ['form-action', ["'none'"]],
 ];
 
+// Directives only the offline policy carries, emitted after DIRECTIVES.
+//
+//   require-trusted-types-for 'script'  the browser refuses a plain string at
+//     every DOM injection sink: innerHTML, insertAdjacentHTML, document.write,
+//     a script element's src or text, new Worker(url), and the rest of the
+//     Trusted Types list. The application writes to none of them (every value
+//     reaches the page through textContent; src/ui/dom.ts), so today this
+//     changes nothing a user can see, and a future HTML sink becomes a hard
+//     error instead of a silent cross-site scripting hole.
+//   trusted-types 'none'  no Trusted Types policy may be created, so nothing
+//     in the page can mint a trusted value to get past the rule above.
+//
+// Browsers that predate Trusted Types (Firefox before 148, Safari before 26)
+// ignore both directives. The hosted build omits them: it loads Google's
+// Picker and Identity Services and the WebLLM runtime through a script
+// element's src (src/app/drive/script-loader.ts, src/app/ai/webllm-engine.ts),
+// and Google's scripts have not been verified under Trusted Types.
+/** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
+const OFFLINE_ONLY_DIRECTIVES = [
+  ['require-trusted-types-for', ["'script'"]],
+  ['trusted-types', ["'none'"]],
+];
+
 /**
  * @param {string} mode
  * @returns {BuildMode}
@@ -192,6 +215,10 @@ export function buildCsp(mode) {
       }
     }
     for (const [directive, sources] of extra) {
+      emitted.push(`${directive} ${sources.join(' ')}`);
+    }
+  } else {
+    for (const [directive, sources] of OFFLINE_ONLY_DIRECTIVES) {
       emitted.push(`${directive} ${sources.join(' ')}`);
     }
   }

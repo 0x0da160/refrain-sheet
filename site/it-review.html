@@ -469,10 +469,12 @@ Get-Content .\refrain-sheet-v*.zip.sha256</code></pre>
             配布版の index.html をテキストエディタで開き、Content-Security-Policy
             を検索すると、次のとおり書かれています。connect-src 'none'
             は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。
+            require-trusted-types-for 'script' と trusted-types 'none'
+            は、文字列をHTMLやスクリプトとしてページに書き込む操作を、対応するブラウザに拒否させる指定です。
           </p>
           <pre
             class="review-code review-code--wrap"
-          ><code data-csp="offline">default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'</code></pre>
+          ><code data-csp="offline">default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'</code></pre>
 
           <h2 data-i18n="review.contact.h2" id="contact">お問い合わせ</h2>
           <p data-i18n="review.contact.p">

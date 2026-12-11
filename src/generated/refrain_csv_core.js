@@ -92,21 +92,30 @@ if (Symbol.dispose) ParseIndex.prototype[Symbol.dispose] = ParseIndex.prototype.
  * replaced ranges are copied verbatim. Rejects (throws a JS error for)
  * mismatched-length or out-of-bounds inputs instead of panicking; see
  * `csv::apply_replacements`.
- * @param {Uint8Array} bytes
- * @param {Uint32Array} ranges
- * @param {Uint8Array} payload
- * @param {Uint32Array} payload_lens
+ * @param {Uint8Array | number[]} bytes
+ * @param {Uint32Array | number[]} ranges
+ * @param {Uint8Array | number[]} payload
+ * @param {Uint32Array | number[]} payload_lens
  * @returns {Uint8Array}
  */
 export function applyReplacements(bytes, ranges, payload, payload_lens) {
-    const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray32ToWasm0(ranges, wasm.__wbindgen_malloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passArray8ToWasm0(payload, wasm.__wbindgen_malloc);
-    const len2 = WASM_VECTOR_LEN;
-    const ptr3 = passArray32ToWasm0(payload_lens, wasm.__wbindgen_malloc);
-    const len3 = WASM_VECTOR_LEN;
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray32ToWasm0(ranges, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(payload, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray32ToWasm0(payload_lens, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 4, 4); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
     const ret = wasm.applyReplacements(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
@@ -118,15 +127,22 @@ export function applyReplacements(bytes, ranges, payload, payload_lens) {
 
 /**
  * Count non-overlapping occurrences of `needle` in `haystack` (literal search).
- * @param {Uint8Array} haystack
- * @param {Uint8Array} needle
+ * @param {Uint8Array | number[]} haystack
+ * @param {Uint8Array | number[]} needle
  * @returns {number}
  */
 export function countLiteral(haystack, needle) {
-    const ptr0 = passArray8ToWasm0(haystack, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray8ToWasm0(needle, wasm.__wbindgen_malloc);
-    const len1 = WASM_VECTOR_LEN;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(haystack, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(needle, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
     const ret = wasm.countLiteral(ptr0, len0, ptr1, len1);
     return ret >>> 0;
 }
@@ -134,15 +150,17 @@ export function countLiteral(haystack, needle) {
 /**
  * Parse CSV structure at the byte level. Never modifies or normalizes the
  * input; text decoding stays on the JavaScript side.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {number} delimiter
  * @param {boolean} treat_utf8_bom
  * @returns {ParseIndex}
  */
 export function parseCsv(bytes, delimiter, treat_utf8_bom) {
+    const val2 = +delimiter;
+    const val3 = +treat_utf8_bom;
     const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.parseCsv(ptr0, len0, delimiter, treat_utf8_bom);
+    const ret = wasm.parseCsv(ptr0, len0, val2, val3);
     return ParseIndex.__wrap(ret);
 }
 
@@ -152,52 +170,70 @@ export function parseCsv(bytes, delimiter, treat_utf8_bom) {
  * Rejects (throws a JS error for) mismatched-length or out-of-bounds inputs
  * instead of panicking; see `csv::plan_replacements`.
  * @param {number} bytes_len
- * @param {Uint32Array} ranges
- * @param {Uint32Array} payload_lens
+ * @param {Uint32Array | number[]} ranges
+ * @param {Uint32Array | number[]} payload_lens
  * @returns {Uint32Array}
  */
 export function planReplacements(bytes_len, ranges, payload_lens) {
-    const ptr0 = passArray32ToWasm0(ranges, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray32ToWasm0(payload_lens, wasm.__wbindgen_malloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.planReplacements(bytes_len, ptr0, len0, ptr1, len1);
+    const val3 = +bytes_len;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray32ToWasm0(ranges, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray32ToWasm0(payload_lens, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.planReplacements(val3, ptr0, len0, ptr1, len1);
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
     }
-    var v3 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    var v4 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v3;
+    return v4;
 }
 
 /**
  * Argon2id (RFC 9106, version 0x13): a 32-byte key-encryption key from a
  * password and a 16-byte salt. Returns `undefined` when a cost parameter is out
  * of bounds or the salt length is wrong. AES-GCM runs in WebCrypto instead.
- * @param {Uint8Array} password
- * @param {Uint8Array} salt
+ * @param {Uint8Array | number[]} password
+ * @param {Uint8Array | number[]} salt
  * @param {number} m_kib
  * @param {number} passes
  * @param {number} lanes
  * @returns {Uint8Array | undefined}
  */
 export function rsfArgon2id(password, salt, m_kib, passes, lanes) {
-    const ptr0 = passArray8ToWasm0(password, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passArray8ToWasm0(salt, wasm.__wbindgen_malloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.rsfArgon2id(ptr0, len0, ptr1, len1, m_kib, passes, lanes);
-    let v3;
+    const val3 = +m_kib;
+    const val4 = +passes;
+    const val5 = +lanes;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(password, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(salt, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.rsfArgon2id(ptr0, len0, ptr1, len1, val3, val4, val5);
+    let v6;
     if (ret[0] !== 0) {
-        v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        v6 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     }
-    return v3;
+    return v6;
 }
 
 /**
  * CRC-32 (IEEE) checksum of the container's uncompressed body.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {number}
  */
 export function rsfCrc32(bytes) {
@@ -209,7 +245,7 @@ export function rsfCrc32(bytes) {
 
 /**
  * Raw DEFLATE compression for the RSF container payload.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {Uint8Array}
  */
 export function rsfDeflate(bytes) {
@@ -225,25 +261,26 @@ export function rsfDeflate(bytes) {
  * Raw DEFLATE decompression, bounded by `max_len` output bytes (a
  * decompression-bomb guard). Returns an empty array on failure; the caller
  * distinguishes "empty payload" via the container's stored length.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {number} max_len
  * @returns {Uint8Array | undefined}
  */
 export function rsfInflate(bytes, max_len) {
+    const val2 = +max_len;
     const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.rsfInflate(ptr0, len0, max_len);
-    let v2;
+    const ret = wasm.rsfInflate(ptr0, len0, val2);
+    let v3;
     if (ret[0] !== 0) {
-        v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     }
-    return v2;
+    return v3;
 }
 
 /**
  * LZ4 Frame compression (method 0x03) for the RSF container payload.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {Uint8Array}
  */
 export function rsfLz4(bytes) {
@@ -257,43 +294,45 @@ export function rsfLz4(bytes) {
 
 /**
  * LZ4 Frame decompression, bounded by `max_len` output bytes (bomb guard).
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {number} max_len
  * @returns {Uint8Array | undefined}
  */
 export function rsfUnlz4(bytes, max_len) {
+    const val2 = +max_len;
     const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.rsfUnlz4(ptr0, len0, max_len);
-    let v2;
+    const ret = wasm.rsfUnlz4(ptr0, len0, val2);
+    let v3;
     if (ret[0] !== 0) {
-        v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     }
-    return v2;
+    return v3;
 }
 
 /**
  * Zstandard decompression, bounded by `max_len` output bytes (bomb guard).
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @param {number} max_len
  * @returns {Uint8Array | undefined}
  */
 export function rsfUnzstd(bytes, max_len) {
+    const val2 = +max_len;
     const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.rsfUnzstd(ptr0, len0, max_len);
-    let v2;
+    const ret = wasm.rsfUnzstd(ptr0, len0, val2);
+    let v3;
     if (ret[0] !== 0) {
-        v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     }
-    return v2;
+    return v3;
 }
 
 /**
  * Zstandard compression (method 0x02) for the RSF container payload.
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {Uint8Array}
  */
 export function rsfZstd(bytes) {
@@ -307,7 +346,7 @@ export function rsfZstd(bytes) {
 
 /**
  * Delimiter sniffing over the first 64 KiB (outside quoted regions).
- * @param {Uint8Array} bytes
+ * @param {Uint8Array | number[]} bytes
  * @returns {number}
  */
 export function sniffDelimiter(bytes) {
@@ -319,7 +358,7 @@ export function sniffDelimiter(bytes) {
 
 /**
  * Reduce finite numbers to `[sum, min, max]` for selection statistics.
- * @param {Float64Array} values
+ * @param {Float64Array | number[]} values
  * @returns {Float64Array}
  */
 export function statsAggregate(values) {
@@ -333,7 +372,7 @@ export function statsAggregate(values) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg___wbindgen_throw_41e9ee4f547fc59a: function(arg0, arg1) {
+        __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
@@ -343,12 +382,11 @@ function __wbg_get_imports() {
         },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
-            const offset = table.grow(4);
             table.set(0, undefined);
-            table.set(offset + 0, undefined);
-            table.set(offset + 1, null);
-            table.set(offset + 2, true);
-            table.set(offset + 3, false);
+            table.set(1024, undefined);
+            table.set(1025, null);
+            table.set(1026, true);
+            table.set(1027, false);
         },
     };
     return {
@@ -385,7 +423,8 @@ function getFloat64ArrayMemory0() {
 }
 
 function getStringFromWasm0(ptr, len) {
-    return decodeText(ptr >>> 0, len);
+    ptr = ptr >>> 0;
+    return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
 
 let cachedUint32ArrayMemory0 = null;
@@ -431,18 +470,18 @@ function takeFromExternrefTable0(idx) {
     return value;
 }
 
-let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 cachedTextDecoder.decode();
 const MAX_SAFARI_DECODE_BYTES = 2146435072;
 let numBytesDecoded = 0;
-function decodeText(ptr, len) {
-    numBytesDecoded += len;
+function decodeText(bytes) {
+    numBytesDecoded += bytes.length;
     if (numBytesDecoded >= MAX_SAFARI_DECODE_BYTES) {
-        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+        cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
         cachedTextDecoder.decode();
-        numBytesDecoded = len;
+        numBytesDecoded = bytes.length;
     }
-    return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
+    return cachedTextDecoder.decode(bytes);
 }
 
 let WASM_VECTOR_LEN = 0;
@@ -518,9 +557,17 @@ function initSync(module) {
     return __wbg_finalize_init(instance, module);
 }
 
+let __wbg_init_promise;
 async function __wbg_init(module_or_path) {
     if (wasm !== undefined) return wasm;
+    if (__wbg_init_promise === undefined) {
+        __wbg_init_promise = __wbg_init_once(module_or_path);
+        __wbg_init_promise.catch(() => { __wbg_init_promise = undefined; });
+    }
+    return __wbg_init_promise;
+}
 
+async function __wbg_init_once(module_or_path) {
 
     if (module_or_path !== undefined) {
         if (Object.getPrototypeOf(module_or_path) === Object.prototype) {

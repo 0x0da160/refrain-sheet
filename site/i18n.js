@@ -621,7 +621,7 @@ export const I18N = {
       'Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google ドライブ連携は使えません。AIアシスタントも、使えないことがあります。',
     'review.check.csp.h3': '3. ファイルの中の指定を読む',
     'review.check.csp.p':
-      "配布版の index.html をテキストエディタで開き、Content-Security-Policy を検索すると、次のとおり書かれています。connect-src 'none' は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。",
+      "配布版の index.html をテキストエディタで開き、Content-Security-Policy を検索すると、次のとおり書かれています。connect-src 'none' は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。require-trusted-types-for 'script' と trusted-types 'none' は、文字列をHTMLやスクリプトとしてページに書き込む操作を、対応するブラウザに拒否させる指定です。",
     'review.contact.p':
       'ご質問や、審査に足りない情報があれば、GitHub Issuesでお知らせください。このページの内容は、ソースコードの中の脅威モデル（knowledge/operations/security-threat-model.md）に基づいています。',
     'review.contact.link': 'GitHub Issues',
@@ -1269,7 +1269,7 @@ export const I18N = {
       'The web app also opens without a network once it has been opened before. Google Drive does not work then, and the AI assistant may not either.',
     'review.check.csp.h3': '3. Read the policy in the file',
     'review.check.csp.p':
-      "Open the offline version's index.html in a text editor and search for Content-Security-Policy. It reads as below. connect-src 'none' forbids every connection from the page (fetch, XMLHttpRequest, WebSocket and the like).",
+      "Open the offline version's index.html in a text editor and search for Content-Security-Policy. It reads as below. connect-src 'none' forbids every connection from the page (fetch, XMLHttpRequest, WebSocket and the like). require-trusted-types-for 'script' and trusted-types 'none' make a browser that supports them refuse any write of a string into the page as HTML or script.",
     'review.contact.p':
       'If you have questions, or your review needs information that is not here, let us know on GitHub Issues. This page is based on the threat model in the source code (knowledge/operations/security-threat-model.md).',
     'review.contact.link': 'GitHub Issues',

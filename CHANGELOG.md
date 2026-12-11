@@ -42,6 +42,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - On an iPhone or iPad, tapping a sheet tab no longer brings up the on-screen keyboard. Safari reports a tap as a mouse click, so the switch put the cursor in the new sheet's cell or text as a mouse click does, and the keyboard opened. A tap now only switches the sheet; to type, double-tap a cell or tap the text, as before. After a click with a mouse you can still type into the sheet straight away.
 
+### Security
+
+- The downloaded version now tells the browser to refuse any attempt to write HTML or script into the page from plain text (Trusted Types, in Chrome and Edge, Firefox 148 and later, and Safari 26 and later). Refrain Sheet never does this, since cell values are always shown as text, so nothing changes in use; if a future bug tried to, the browser would block it instead of running it. The policy quoted on the IT review page (refrain-sheet.com/it-review) shows the two new directives. The web app at app.refrain-sheet.com does not have this yet, because the Google Drive file picker loads its scripts in a way that has not been checked with it.
+
 ## [0.10.5] - 2026-12-10
 
 ### Added

@@ -58,6 +58,13 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   supply-chain attack surface; this project's toolchain needs none. CI and
   the Dockerfile also pass `--ignore-scripts` explicitly.
 - `save-exact=true` — pin new dependencies to an exact version.
+- `min-release-age=3` — `npm install` and `npm update` resolve only
+  versions published at least three days ago (npm 11.10+; older npm ignores
+  the key). It extends Dependabot's three-day `cooldown` to updates run by
+  hand or by an agent, so a hijacked release that is yanked within days
+  never reaches the lockfile. `npm ci` installs the committed lockfile and is
+  unaffected. A security fix that cannot wait passes `--min-release-age=0`
+  to that one command and says so in its pull request.
 - The file holds **configuration only** — never an `_authToken` or
   registry credential.
 

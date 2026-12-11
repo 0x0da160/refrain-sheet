@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # Pinned exactly: wasm-pack downloads the matching wasm-bindgen-cli, so the
 # crate version must stay deterministic.
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.130"
 # Pure-Rust compression codecs for the binary .rsf container. All three build
 # cleanly for wasm32-unknown-unknown with no C/C++ toolchain (unlike the `zstd`
 # crate, whose zstd-sys needs cc). The container records a method id per file

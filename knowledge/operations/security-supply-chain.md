@@ -101,7 +101,16 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   `release` job holds `contents: write`, `id-token: write`, and
   `attestations: write`; the `deploy-pages` job holds only `pages: write`
   and `id-token: write`. Neither uses any repository secret — the
-  built-in `GITHUB_TOKEN` and OIDC are sufficient.
+  built-in `GITHUB_TOKEN` and OIDC are sufficient. The `release` job
+  builds without an npm cache (a poisoned cache entry would reach the
+  published assets), keeps no token in `.git/config` after checkout, and
+  passes the tag to scripts through `env:`, never by expanding
+  `${{ … }}` inside `run:`.
+- **Checkout tokens** stay in `.git/config` only in jobs that push or
+  fetch through `origin` (`manual-release.yml`'s validate and bump jobs,
+  `release-docs.yml`); each such checkout says why and carries
+  `# zizmor: ignore[artipacked]`. Every other checkout sets
+  `persist-credentials: false`.
 - **No `pull_request_target`** anywhere.
 
 ### GitHub Actions pinning policy

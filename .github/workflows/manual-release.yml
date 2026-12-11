@@ -144,8 +144,10 @@ jobs:
           printf 'Most recently merged pull requests into %s:\n%s\n' "$PRODUCTION_BRANCH" "$recent"
           printf '::notice::Newest merged pull request: %s\n' "$(printf '%s\n' "$recent" | head -n1)"
 
+      # Keeps the checkout token: the release dry run fetches main and lists
+      # tags through origin. The token is read-only in this job.
       - name: Checkout the production branch (full history and tags)
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
         with:
           ref: main
           fetch-depth: 0
@@ -435,8 +437,10 @@ jobs:
     outputs:
       tag: ${{ steps.run.outputs.tag }}
     steps:
+      # Keeps the checkout token: `npm run release` pushes the release commit
+      # and the tag with it.
       - name: Checkout the production branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
         with:
           ref: main
           fetch-depth: 0
@@ -521,6 +525,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           sparse-checkout: scripts/release/summary.mjs
           sparse-checkout-cone-mode: false
 

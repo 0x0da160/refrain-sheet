@@ -39,12 +39,12 @@ The machine-readable source of truth is
   2028-04-30); 26 is Active LTS since 2026-10-28. `engines` already accepts 26. Plan the move (Docker, CI, release workflows) at the 2027 Q2 review.
 - **Debian 13 trixie:** regular security support until about 2028-08; LTS to
   2030-06-30.
-- **Release workflows (zizmor findings):** `release.yml` expands
-  `${{ inputs.tag || github.ref_name }}` straight into a `run:` script
-  (template injection; pass it through `env:` instead) and restores the npm
-  cache while building release assets (cache poisoning); the three release
-  workflows keep the checkout token in `.git/config`. Fixing these edits the
-  release workflows, so it needs human approval.
+- **Release workflows (zizmor findings):** fixed on 2026-12-11 with the
+  maintainer's approval: `release.yml` passes the tag through `env:`, builds
+  without an npm cache and keeps no checkout token; only the jobs that push
+  or fetch through `origin` keep theirs. What zizmor still reports is
+  `unpinned-uses` on official `actions/*` (the documented pinning policy) and
+  a `self-repository` style hint.
 
 ## 日本語
 
@@ -88,9 +88,9 @@ The machine-readable source of truth is
   計画します。
 - **Debian 13 trixie:** 通常のセキュリティサポートは 2028-08 頃まで、LTS は
   2030-06-30 まで。
-- **リリース系ワークフロー（zizmor の指摘）:** `release.yml` は
-  `${{ inputs.tag || github.ref_name }}` を `run:` スクリプトへ直接展開して
-  います（テンプレートインジェクション。`env:` 経由で渡すべき）。また、
-  リリース成果物のビルドで npm キャッシュを復元しています（キャッシュ
-  ポイズニング）。リリース系 3 本は checkout のトークンを `.git/config` に
-  残します。修正はリリース系ワークフローの編集になるため人間の承認が必要です。
+- **リリース系ワークフロー（zizmor の指摘）:** 2026-12-11 にメンテナーの承認を
+  得て修正済み。`release.yml` はタグを `env:` 経由で渡し、npm キャッシュなしで
+  ビルドし、checkout のトークンを残しません。トークンを残すのは `origin` へ
+  push や fetch をするジョブだけです。zizmor に残る指摘は、公式 `actions/*`
+  の `unpinned-uses`（文書化された固定方針どおり）と、`self-repository` の
+  書き方の提案だけです。

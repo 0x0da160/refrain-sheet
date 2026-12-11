@@ -6,8 +6,8 @@
 // same two edits, deletes the same row (Delete Rows from the row header,
 // with no conversion to a workbook), saves with Ctrl+S (a download on
 // file://), and fails unless both saves wrote exactly the expected bytes.
-// On the minimal edition it
-// also checks that the Format, Insert and Data menus are gone and that a
+// It checks each edition's top-level menus against the exact list that
+// edition shows (MENUS below). On the minimal edition it also checks that a
 // dropped .rsf file is turned away without opening a tab.
 //
 //   npm run build && npm run build:minimal   # both outputs must exist
@@ -27,6 +27,26 @@ const EDITIONS = [
   { name: 'regular', html: join(root, 'dist', 'index.html') },
   { name: 'minimal', html: join(root, 'dist-minimal', 'index.html') },
 ];
+
+/**
+ * The top-level menus of each edition, by their `data-menu` key (the same in
+ * every language). The minimal edition has no Format or Sheet menu; it keeps
+ * Insert for rows and columns (Delete Rows included) and Data for sorting,
+ * filtering and Remove Duplicate Rows (src/app/edition.ts).
+ */
+const MENUS = {
+  regular: [
+    'menu.file',
+    'menu.edit',
+    'menu.view',
+    'menu.insert',
+    'menu.format',
+    'menu.data',
+    'menu.sheet',
+    'menu.help',
+  ],
+  minimal: ['menu.file', 'menu.edit', 'menu.view', 'menu.insert', 'menu.data', 'menu.help'],
+};
 
 /** A CSV with a BOM, CRLF line ends, quoted fields and an empty field. */
 const CSV = '﻿id,name,note\r\n2,"Bob","say ""hi"""\r\n1,Ann,\r\n3,Cy,plain\r\n';
@@ -93,15 +113,15 @@ async function editAndSave(browser, edition) {
   await page.goto(pathToFileURL(edition.html).href);
   await page.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
 
+  // The top-level menus are buttons in the menu bar's `role="menubar"` row.
+  const menus = await page.$$eval('.menu-bar button[data-menu]', (buttons) =>
+    buttons.map((button) => button.getAttribute('data-menu')),
+  );
+  if (JSON.stringify(menus) !== JSON.stringify(MENUS[edition.name])) {
+    fail(`the menu bar shows ${JSON.stringify(menus)}, expected ${JSON.stringify(MENUS[edition.name])}`);
+  }
+
   if (edition.name === 'minimal') {
-    const menus = await page.$$eval('.menu-bar [role="menuitem"]', (items) =>
-      items.map((item) => item.textContent?.trim() ?? ''),
-    );
-    for (const gone of ['Insert', 'Format', 'Data', '挿入', '書式', 'データ']) {
-      if (menus.includes(gone)) {
-        fail(`the ${gone} menu is still shown`);
-      }
-    }
     await drop(page, 'book.rsf', 'not a workbook');
     await page.waitForTimeout(500);
     if ((await page.$$('.tab-bar .tab')).length > 0) {
@@ -169,5 +189,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.warn(
-  'ui-check-minimal: ok: both editions saved the same edits and deleted row, and the minimal edition is CSV-only',
+  'ui-check-minimal: ok: both editions show their menus and saved the same edits and deleted row, and the minimal edition is CSV-only',
 );

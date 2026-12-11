@@ -32,7 +32,7 @@ import { showsSheetTabs } from '../app/scene';
 import { sheetKindOf, type NewSheetKind } from '../core/workbook/grid-paper';
 import { ICON_BY_COMMAND } from './command-icons';
 import { ContextMenu, type ContextMenuEntry } from './context-menu';
-import { el, clearChildren } from './dom';
+import { el, clearChildren, onClickWithPointer } from './dom';
 import { createIcon } from './icon';
 import { editNameInPlace } from './sheet-name-field';
 import { buildSheetListResizer } from './sheet-list-resizer';
@@ -463,14 +463,14 @@ export class SheetBar {
       tabEl.classList.add('has-color');
       tabEl.style.setProperty('--sheet-tab-color', tabColor);
     }
-    tabEl.addEventListener('click', (event) => {
+    onClickWithPointer(tabEl, (event, pointerType) => {
       this.activate(id);
       // A double-click types a new name on the tab.
       if (this.secondClick(`sheet:${id}`, event)) {
         this.renameSheetInPlace(id);
       } else {
         // Clicked, not keyed: typing goes to the sheet's cells or text, not the tab.
-        this.onPointerActivate?.(event instanceof PointerEvent ? event.pointerType : 'mouse');
+        this.onPointerActivate?.(pointerType);
       }
     });
     tabEl.addEventListener('keydown', (event) => this.onKeyDown(event, id));

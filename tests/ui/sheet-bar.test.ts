@@ -616,6 +616,28 @@ describe('sheet folders in the strip', () => {
     expect(onPointerActivate).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a tap from a mouse click by the press, as iOS Safari calls a tapped click a mouse one', () => {
+    const { bar } = setup(['Sheet1', 'Second', 'Third']);
+    const onPointerActivate = vi.fn();
+    bar.onPointerActivate = onPointerActivate;
+    // WebKit bug 282988: the press says "touch", the click it makes says "mouse".
+    const tap = (target: HTMLElement, pressedWith: string): void => {
+      target.dispatchEvent(new PointerEvent('pointerdown', { pointerType: pressedWith, bubbles: true }));
+      target.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', bubbles: true }));
+    };
+    tap(tabs(bar)[1], 'touch');
+    expect(onPointerActivate).toHaveBeenLastCalledWith('touch');
+    tap(tabs(bar)[2], 'pen');
+    expect(onPointerActivate).toHaveBeenLastCalledWith('pen');
+    tap(tabs(bar)[0], 'mouse');
+    expect(onPointerActivate).toHaveBeenLastCalledWith('mouse');
+    // A click with no press of its own (assistive technology) keeps its own type;
+    // an earlier tap's press is not carried over to it.
+    tap(tabs(bar)[1], 'touch');
+    tabs(bar)[2].dispatchEvent(new PointerEvent('click', { pointerType: '', bubbles: true }));
+    expect(onPointerActivate).toHaveBeenLastCalledWith('');
+  });
+
   it('moves with the arrows through the worksheets as shown, skipping closed folders', () => {
     const { bar, doc } = withFolders();
     header(bar, '2026').click();

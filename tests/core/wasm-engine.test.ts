@@ -176,6 +176,105 @@ describe('WASM/JS engine parity', () => {
       { numRuns: 200 },
     );
   });
+
+  /** True when `fn` throws (the WASM planner throws a string, the JS one an Error). */
+  function throws(fn: () => unknown): boolean {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
+  it('rejects overlapping ranges in both engines, and plans the rest identically', () => {
+    fc.assert(
+      fc.property(
+        fc.uint8Array({ minLength: 0, maxLength: 60 }),
+        fc.array(fc.record({ start: fc.nat(60), len: fc.nat(8), payload: fc.uint8Array({ maxLength: 4 }) }), {
+          maxLength: 5,
+        }),
+        (bytes, rawEdits) => {
+          const edits = rawEdits.map((e) => ({
+            start: Math.min(e.start, bytes.length),
+            end: Math.min(e.start + e.len, bytes.length),
+            payload: e.payload,
+          }));
+          const ranges = Uint32Array.from(edits.flatMap((e) => [e.start, e.end]));
+          const lens = Uint32Array.from(edits.map((e) => e.payload.length));
+          const payload = Uint8Array.from(edits.flatMap((e) => Array.from(e.payload)));
+          // Reference: in (start, end) order, each range starts at or after the previous end.
+          const ordered = edits
+            .map((e, i) => ({ ...e, i }))
+            .sort((a, b) => a.start - b.start || a.end - b.end || a.i - b.i);
+          let prev = 0;
+          let overlaps = false;
+          for (const e of ordered) {
+            overlaps ||= e.start < prev;
+            prev = e.end;
+          }
+          const engine = getCsvEngine();
+          expect(throws(() => engine.planReplacements(bytes.length, ranges, lens))).toBe(overlaps);
+          expect(throws(() => engine.applyReplacements(bytes, ranges, payload, lens))).toBe(overlaps);
+          expect(throws(() => planReplacementsJs(bytes.length, ranges, lens))).toBe(overlaps);
+          if (overlaps) {
+            return;
+          }
+          expect(Array.from(engine.planReplacements(bytes.length, ranges, lens))).toEqual(
+            Array.from(planReplacementsJs(bytes.length, ranges, lens)),
+          );
+          const expected: number[] = [];
+          let src = 0;
+          for (const e of ordered) {
+            expected.push(...bytes.subarray(src, e.start), ...e.payload);
+            src = e.end;
+          }
+          expected.push(...bytes.subarray(src));
+          expect(Array.from(engine.applyReplacements(bytes, ranges, payload, lens))).toEqual(expected);
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
+  it('never copies bytes back from inside a replaced range', () => {
+    // A deletion 10..20 with an edit 12..15 inside it used to bring bytes
+    // 15..20 back into the output; now both engines refuse the plan.
+    const bytes = utf8('0123456789ABCDEFGHIJKLMNOP');
+    const ranges = Uint32Array.from([10, 20, 12, 15]);
+    const lens = Uint32Array.from([0, 2]);
+    expect(throws(() => getCsvEngine().applyReplacements(bytes, ranges, utf8('xx'), lens))).toBe(true);
+    expect(throws(() => planReplacementsJs(bytes.length, ranges, lens))).toBe(true);
+  });
+
+  it('applies an insertion before a range that starts at the same offset', () => {
+    // Deleting 0..5 and inserting at 0, given deletion first, used to undo
+    // the deletion. Both engines now insert first, then delete.
+    const bytes = utf8('01234567');
+    const ranges = Uint32Array.from([0, 5, 0, 0]);
+    const lens = Uint32Array.from([0, 3]);
+    const out = getCsvEngine().applyReplacements(bytes, ranges, utf8('BOM'), lens);
+    expect(new TextDecoder().decode(out)).toBe('BOM567');
+    expect(Array.from(planReplacementsJs(bytes.length, ranges, lens))).toEqual(
+      Array.from(getCsvEngine().planReplacements(bytes.length, ranges, lens)),
+    );
+  });
+
+  it('rejects mismatched or out-of-bounds input in the JS planner, as the WASM planner does', () => {
+    const engine = getCsvEngine();
+    const cases: Array<[number, number[], number[]]> = [
+      [4, [0, 1, 2, 3], [1]], // two ranges, one payload length
+      [4, [0, 1, 2], [1, 1]], // odd number of range values
+      [10, [5, 2], [0]], // start after end
+      [10, [0, 20], [0]], // end past the input
+    ];
+    for (const [len, r, l] of cases) {
+      const ranges = Uint32Array.from(r);
+      const lens = Uint32Array.from(l);
+      expect(throws(() => engine.planReplacements(len, ranges, lens))).toBe(true);
+      expect(throws(() => planReplacementsJs(len, ranges, lens))).toBe(true);
+    }
+  });
 });
 
 describe('stats and search primitives (WASM/JS parity)', () => {

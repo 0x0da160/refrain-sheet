@@ -305,11 +305,12 @@ pub const PLAN_COPY: u32 = 0;
 pub const PLAN_PAYLOAD: u32 = 1;
 
 /// Returned when `ranges`/`payload_lens` are internally inconsistent: their
-/// lengths disagree, a range doesn't satisfy `a <= b <= len`, or the payload
-/// buffer is shorter than the offsets computed from `payload_lens`. Callers
-/// today always construct matched arrays, so this should never fire in
-/// practice; it exists so a future caller bug becomes a recoverable error
-/// instead of an out-of-bounds panic (a WASM trap).
+/// lengths disagree, a range doesn't satisfy `a <= b <= len`, two ranges
+/// overlap, or the payload buffer is shorter than the offsets computed from
+/// `payload_lens`. Callers today always construct matched, non-overlapping
+/// ranges, so this should never fire in practice; it exists so a future
+/// caller bug becomes a recoverable error instead of an out-of-bounds panic
+/// (a WASM trap) or silently wrong output bytes.
 #[derive(Debug)]
 pub struct ReplacementError;
 
@@ -329,12 +330,19 @@ impl std::fmt::Display for ReplacementError {
 ///
 /// Every byte outside a replaced range is copied from the original input, so
 /// unmodified regions are preserved byte-for-byte. Replacements are applied
-/// in order of their start offset (stable for equal starts, matching the
-/// TypeScript serializer).
+/// in order of their start offset, then their end offset, so a zero-length
+/// insertion comes before a range that starts at the same offset (stable for
+/// equal ranges, matching the TypeScript serializer).
+///
+/// Ranges must not overlap: a range may start where the previous one ends,
+/// but not before. Overlapping ranges have no single meaning — the earlier
+/// code copied bytes from inside a replaced range back into the output, or
+/// undid a deletion — so they are rejected rather than guessed at.
 ///
 /// Returns `Err` when `ranges` and `payload_lens` disagree in length, a
-/// range doesn't satisfy `a <= b <= bytes_len`, or the payload offsets would
-/// overflow `u32`, rather than indexing with unvalidated input.
+/// range doesn't satisfy `a <= b <= bytes_len`, two ranges overlap, or the
+/// payload offsets would overflow `u32`, rather than indexing with
+/// unvalidated input or producing wrong bytes.
 pub fn plan_replacements(
     bytes_len: u32,
     ranges: &[u32],
@@ -358,12 +366,16 @@ pub fn plan_replacements(
         off = off.checked_add(payload_lens[i]).ok_or(ReplacementError)?;
     }
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by_key(|&i| ranges[i * 2]);
+    order.sort_by_key(|&i| (ranges[i * 2], ranges[i * 2 + 1]));
 
     let mut plan: Vec<u32> = Vec::new();
     let mut src: u32 = 0;
     for &i in &order {
         let (start, end) = (ranges[i * 2], ranges[i * 2 + 1]);
+        if start < src {
+            // Starts inside the previous range: the two overlap.
+            return Err(ReplacementError);
+        }
         if start > src {
             plan.extend_from_slice(&[PLAN_COPY, src, start]);
         }
@@ -665,6 +677,63 @@ mod tests {
         let ranges = [5u32, 2];
         let lens = [0u32];
         assert!(plan_replacements(10, &ranges, &lens).is_err());
+    }
+
+    #[test]
+    fn plan_replacements_rejects_a_range_inside_another() {
+        // Delete 10..20 and edit 12..15 inside it: the old planner copied
+        // bytes 15..20 back into the output.
+        let ranges = [10u32, 20, 12, 15];
+        let lens = [0u32, 2];
+        assert!(plan_replacements(30, &ranges, &lens).is_err());
+    }
+
+    #[test]
+    fn plan_replacements_rejects_partly_overlapping_ranges() {
+        let ranges = [0u32, 5, 3, 8];
+        let lens = [1u32, 1];
+        assert!(plan_replacements(10, &ranges, &lens).is_err());
+        // The same pair given in the other order is rejected too.
+        let ranges = [3u32, 8, 0, 5];
+        assert!(plan_replacements(10, &ranges, &lens).is_err());
+    }
+
+    #[test]
+    fn plan_replacements_rejects_two_ranges_with_the_same_start() {
+        let ranges = [2u32, 4, 2, 6];
+        let lens = [0u32, 0];
+        assert!(plan_replacements(10, &ranges, &lens).is_err());
+    }
+
+    #[test]
+    fn plan_replacements_rejects_an_insertion_inside_a_range() {
+        let ranges = [10u32, 20, 15, 15];
+        let lens = [0u32, 3];
+        assert!(plan_replacements(30, &ranges, &lens).is_err());
+    }
+
+    #[test]
+    fn apply_replacements_puts_an_insertion_before_a_range_with_the_same_start() {
+        // Delete 0..5 and insert "BOM" at 0, given deletion first: the old
+        // planner undid the deletion here.
+        let bytes = b"01234567";
+        let ranges = [0u32, 5, 0, 0];
+        let payload = b"BOM";
+        let lens = [0u32, 3];
+        let out = apply_replacements(bytes, &ranges, payload, &lens).expect("valid apply");
+        assert_eq!(out, b"BOM567");
+    }
+
+    #[test]
+    fn apply_replacements_allows_ranges_that_touch() {
+        // A range may start exactly where the previous one ends, including a
+        // zero-length insertion right after a deletion.
+        let bytes = b"0123456789";
+        let ranges = [2u32, 4, 4, 6, 6, 6];
+        let payload = b"AB";
+        let lens = [0u32, 1, 1];
+        let out = apply_replacements(bytes, &ranges, payload, &lens).expect("valid apply");
+        assert_eq!(out, b"01AB6789");
     }
 
     #[test]

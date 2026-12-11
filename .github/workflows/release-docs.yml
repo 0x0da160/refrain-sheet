@@ -45,8 +45,9 @@ jobs:
       contents: write # push the chore/release-docs branch
       pull-requests: write # open the pull request that carries it
     steps:
-      # Full history so the release tags (and their dates) are available.
-      - uses: actions/checkout@v7
+      # Full history so the release tags (and their dates) are available. Keeps
+      # the checkout token: the job pushes the chore/release-docs branch with it.
+      - uses: actions/checkout@v7 # zizmor: ignore[artipacked]
         with:
           fetch-depth: 0
 

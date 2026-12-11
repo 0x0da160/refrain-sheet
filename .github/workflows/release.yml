@@ -79,14 +79,20 @@ jobs:
       # Always check out the exact tag being released. On a tag push that is what
       # checkout would do by default; when called, the caller's ref would otherwise
       # be used, so naming it here is what keeps both paths building the same tree.
+      # The job needs no git credentials after checkout (gh reads GH_TOKEN), so
+      # the token is not left in .git/config.
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
 
+      # No npm cache on the release path: a poisoned cache entry would flow
+      # straight into the published assets. The install below fetches every
+      # locked package afresh.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
 
       - name: Verify tag matches package.json version
         env:
@@ -104,15 +110,18 @@ jobs:
       # committed lockfile (and fails if it disagrees with package.json —
       # lockfile integrity), while blocking dependency lifecycle scripts on the
       # release path. `--no-audit` drops only npm's informational install-time
-      # report, which never fails an install and can take over a minute with a
-      # restored npm cache; the "Audit production dependencies" step below is
-      # the audit gate and still runs.
+      # report, which never fails an install and can take over a minute; the
+      # "Audit production dependencies" step below is the audit gate and still
+      # runs.
       - name: Install dependencies (no lifecycle scripts)
         run: npm ci --ignore-scripts --no-audit
 
       # Belt-and-suspenders version gate: package.json ⇄ package-lock.json ⇄ tag.
+      # The tag goes through env, never straight into the script text.
       - name: Version consistency (package.json / lockfile / tag)
-        run: npm run check:versions -- --tag "${{ inputs.tag || github.ref_name }}"
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: npm run check:versions -- --tag "$TAG"
 
       - name: Check formatting
         run: npm run format:check

@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-11
+
 ### Fixed
 
 - On an iPhone or iPad, tapping a sheet tab no longer brings up the on-screen keyboard. Safari reports a tap as a mouse click, so the switch put the cursor in the new sheet's cell or text as a mouse click does, and the keyboard opened. A tap now only switches the sheet; to type, double-tap a cell or tap the text, as before. After a click with a mouse you can still type into the sheet straight away.

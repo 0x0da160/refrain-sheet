@@ -154,6 +154,17 @@ CSP matches `scripts/lib/csp.mjs` byte-for-byte. `.github/workflows/ci.yml` and
 `.github/workflows/release.yml` build and validate both artifacts on every
 change.
 
+The offline policy (and so the minimal edition's) also enforces Trusted
+Types: `require-trusted-types-for 'script'` makes a supporting browser refuse
+a plain string at every DOM injection sink (`innerHTML`,
+`insertAdjacentHTML`, `document.write`, a script element's `src`,
+`new Worker(url)`, …), and `trusted-types 'none'` forbids creating a policy
+that could mint a trusted value. The application writes to none of those
+sinks, so this is defence in depth behind "values render as text": a future
+HTML sink fails loudly instead of opening an XSS hole. The hosted policy
+omits both until Google's Picker and Identity Services, which load through a
+script element's `src`, are verified under Trusted Types.
+
 ## Exception: offline support for the hosted build (service worker)
 
 The hosted build also works offline after its first visit. A service worker

@@ -14,14 +14,21 @@ import {
   HOSTED_KEYWORD_GRANTS,
 } from '../../scripts/lib/csp.mjs';
 
-// The exact policy that shipped before the split existed. This string moving
-// means the offline artifact's permissions changed — never an incidental edit.
+// The exact offline policy: the one that shipped before the split existed,
+// plus the Trusted Types enforcement added after it. This string moving means
+// the offline artifact's permissions changed — never an incidental edit.
 const OFFLINE_CSP =
-  "default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'";
 
 describe('offline CSP', () => {
-  it('is byte-identical to the policy that shipped before the split', () => {
+  it('is byte-identical to the pinned policy', () => {
     expect(buildCsp('offline')).toBe(OFFLINE_CSP);
+  });
+
+  it('enforces Trusted Types and lets no policy be created', () => {
+    const csp = buildCsp('offline');
+    expect(csp).toContain("require-trusted-types-for 'script'");
+    expect(csp).toContain("trusted-types 'none'");
   });
 
   it('forbids every network connection', () => {
@@ -115,6 +122,12 @@ describe('hosted CSP', () => {
     expect(hosted).toContain("manifest-src 'self'");
     // The offline build has no worker and no manifest, so it gains neither directive.
     expect(buildCsp('offline')).not.toContain('manifest-src');
+  });
+
+  it('leaves Trusted Types out, as Google’s scripts load through a script element’s src', () => {
+    const hosted = buildCsp('hosted');
+    expect(hosted).not.toContain('require-trusted-types-for');
+    expect(hosted).not.toContain('trusted-types');
   });
 
   it('adds frame-src for the Picker iframe, which the offline policy never gains', () => {

@@ -145,3 +145,24 @@ export function focusOnTapWithoutRevealScroll(field: HTMLTextAreaElement | HTMLI
     field.setSelectionRange(end, end);
   });
 }
+
+/**
+ * Listens for clicks on `element`, telling `listener` which pointer made
+ * each one: "mouse", "touch", "pen", or "" for a click no pointer made (the
+ * keyboard, assistive technology). The pointer is read from the press, not
+ * the click: iOS Safari reports a tapped `click` as "mouse" (WebKit bug
+ * 282988) though its `pointerdown` says "touch", and a tap taken for a mouse
+ * click would focus a text field and pop the on-screen keyboard.
+ */
+export function onClickWithPointer(
+  element: HTMLElement,
+  listener: (event: MouseEvent, pointerType: string) => void,
+): void {
+  let pressedWith: string | null = null;
+  element.addEventListener('pointerdown', (event) => (pressedWith = event.pointerType));
+  element.addEventListener('click', (event) => {
+    const pointerType = pressedWith ?? (event instanceof PointerEvent ? event.pointerType : 'mouse');
+    pressedWith = null;
+    listener(event, pointerType);
+  });
+}

@@ -30,10 +30,10 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-WASM_PACK_VERSION=v0.15.0
-WASM_PACK_SHA256=c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a
-WASM_BINDGEN_VERSION=0.2.129
-WASM_BINDGEN_SHA256=82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e
+WASM_PACK_VERSION=v0.15.1
+WASM_PACK_SHA256=410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
+WASM_BINDGEN_VERSION=0.2.130
+WASM_BINDGEN_SHA256=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
 
 # npm dependencies: lockfile-strict and without lifecycle scripts (see CLAUDE.md).
 # Skipped when node_modules already matches the lockfile.

@@ -26,18 +26,18 @@ export class ParseIndex {
  * mismatched-length or out-of-bounds inputs instead of panicking; see
  * `csv::apply_replacements`.
  */
-export function applyReplacements(bytes: Uint8Array, ranges: Uint32Array, payload: Uint8Array, payload_lens: Uint32Array): Uint8Array;
+export function applyReplacements(bytes: Uint8Array | number[], ranges: Uint32Array | number[], payload: Uint8Array | number[], payload_lens: Uint32Array | number[]): Uint8Array;
 
 /**
  * Count non-overlapping occurrences of `needle` in `haystack` (literal search).
  */
-export function countLiteral(haystack: Uint8Array, needle: Uint8Array): number;
+export function countLiteral(haystack: Uint8Array | number[], needle: Uint8Array | number[]): number;
 
 /**
  * Parse CSV structure at the byte level. Never modifies or normalizes the
  * input; text decoding stays on the JavaScript side.
  */
-export function parseCsv(bytes: Uint8Array, delimiter: number, treat_utf8_bom: boolean): ParseIndex;
+export function parseCsv(bytes: Uint8Array | number[], delimiter: number, treat_utf8_bom: boolean): ParseIndex;
 
 /**
  * Serialization planning: ordered `[kind, a, b]` triples describing the
@@ -45,61 +45,61 @@ export function parseCsv(bytes: Uint8Array, delimiter: number, treat_utf8_bom: b
  * Rejects (throws a JS error for) mismatched-length or out-of-bounds inputs
  * instead of panicking; see `csv::plan_replacements`.
  */
-export function planReplacements(bytes_len: number, ranges: Uint32Array, payload_lens: Uint32Array): Uint32Array;
+export function planReplacements(bytes_len: number, ranges: Uint32Array | number[], payload_lens: Uint32Array | number[]): Uint32Array;
 
 /**
  * Argon2id (RFC 9106, version 0x13): a 32-byte key-encryption key from a
  * password and a 16-byte salt. Returns `undefined` when a cost parameter is out
  * of bounds or the salt length is wrong. AES-GCM runs in WebCrypto instead.
  */
-export function rsfArgon2id(password: Uint8Array, salt: Uint8Array, m_kib: number, passes: number, lanes: number): Uint8Array | undefined;
+export function rsfArgon2id(password: Uint8Array | number[], salt: Uint8Array | number[], m_kib: number, passes: number, lanes: number): Uint8Array | undefined;
 
 /**
  * CRC-32 (IEEE) checksum of the container's uncompressed body.
  */
-export function rsfCrc32(bytes: Uint8Array): number;
+export function rsfCrc32(bytes: Uint8Array | number[]): number;
 
 /**
  * Raw DEFLATE compression for the RSF container payload.
  */
-export function rsfDeflate(bytes: Uint8Array): Uint8Array;
+export function rsfDeflate(bytes: Uint8Array | number[]): Uint8Array;
 
 /**
  * Raw DEFLATE decompression, bounded by `max_len` output bytes (a
  * decompression-bomb guard). Returns an empty array on failure; the caller
  * distinguishes "empty payload" via the container's stored length.
  */
-export function rsfInflate(bytes: Uint8Array, max_len: number): Uint8Array | undefined;
+export function rsfInflate(bytes: Uint8Array | number[], max_len: number): Uint8Array | undefined;
 
 /**
  * LZ4 Frame compression (method 0x03) for the RSF container payload.
  */
-export function rsfLz4(bytes: Uint8Array): Uint8Array;
+export function rsfLz4(bytes: Uint8Array | number[]): Uint8Array;
 
 /**
  * LZ4 Frame decompression, bounded by `max_len` output bytes (bomb guard).
  */
-export function rsfUnlz4(bytes: Uint8Array, max_len: number): Uint8Array | undefined;
+export function rsfUnlz4(bytes: Uint8Array | number[], max_len: number): Uint8Array | undefined;
 
 /**
  * Zstandard decompression, bounded by `max_len` output bytes (bomb guard).
  */
-export function rsfUnzstd(bytes: Uint8Array, max_len: number): Uint8Array | undefined;
+export function rsfUnzstd(bytes: Uint8Array | number[], max_len: number): Uint8Array | undefined;
 
 /**
  * Zstandard compression (method 0x02) for the RSF container payload.
  */
-export function rsfZstd(bytes: Uint8Array): Uint8Array;
+export function rsfZstd(bytes: Uint8Array | number[]): Uint8Array;
 
 /**
  * Delimiter sniffing over the first 64 KiB (outside quoted regions).
  */
-export function sniffDelimiter(bytes: Uint8Array): number;
+export function sniffDelimiter(bytes: Uint8Array | number[]): number;
 
 /**
  * Reduce finite numbers to `[sum, min, max]` for selection statistics.
  */
-export function statsAggregate(values: Float64Array): Float64Array;
+export function statsAggregate(values: Float64Array | number[]): Float64Array;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -130,8 +130,8 @@ export interface InitOutput {
     readonly statsAggregate: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

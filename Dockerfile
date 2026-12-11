@@ -24,13 +24,13 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 # is checked against a recorded SHA-256 before it runs (no `curl | sh`).
 # gcc/libc are required to build proc-macro crates for the host; git lets the
 # one-command release script (scripts/release/index.mjs) run inside the container.
-ARG RUSTUP_VERSION=1.29.1
-ARG RUSTUP_INIT_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71
-ARG RUST_TOOLCHAIN=1.98.1
-ARG WASM_PACK_VERSION=v0.15.0
-ARG WASM_PACK_SHA256=c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a
-ARG WASM_BINDGEN_VERSION=0.2.129
-ARG WASM_BINDGEN_SHA256=82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e
+ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_INIT_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+ARG RUST_TOOLCHAIN=1.100.1
+ARG WASM_PACK_VERSION=v0.15.1
+ARG WASM_PACK_SHA256=410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
+ARG WASM_BINDGEN_VERSION=0.2.130
+ARG WASM_BINDGEN_SHA256=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gcc git libc6-dev \
     && rm -rf /var/lib/apt/lists/* \

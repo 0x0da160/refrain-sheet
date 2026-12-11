@@ -218,7 +218,7 @@ licensed and build for `wasm32-unknown-unknown` with no C/C++ toolchain.
 
 | Crate          | Version | Purpose                                | SPDX license                |
 | -------------- | ------- | -------------------------------------- | --------------------------- |
-| `wasm-bindgen` | 0.2.129 | JS ⇄ WASM bindings                     | `MIT OR Apache-2.0`         |
+| `wasm-bindgen` | 0.2.130 | JS ⇄ WASM bindings                     | `MIT OR Apache-2.0`         |
 | `miniz_oxide`  | 0.9.1   | DEFLATE codec (`.xlsx` import)         | `MIT OR Zlib OR Apache-2.0` |
 | `ruzstd`       | 0.9.0   | Zstandard encoder+decoder (`.rsf`)     | `MIT`                       |
 | `lz4_flex`     | 0.14.0  | LZ4 Frame codec (unused; still linked) | `MIT`                       |

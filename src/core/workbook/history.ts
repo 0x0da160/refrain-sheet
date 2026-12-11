@@ -254,6 +254,12 @@ function isEmpty(entry: HistoryEntry): boolean {
 export class History {
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
+  /**
+   * Entries undone and not redone since. Kept apart from the stacks, so an
+   * entry a save cleared from history still reads as done, while one undone
+   * before a new edit dropped it from the redo stack stays undone for good.
+   */
+  private readonly undone = new WeakSet<HistoryEntry>();
 
   push(entry: HistoryEntry): void {
     if (isEmpty(entry)) {
@@ -271,12 +277,23 @@ export class History {
     return this.redoStack.length > 0;
   }
 
+  /** The entry the next Undo would undo, or null. */
+  get latest(): HistoryEntry | null {
+    return this.undoStack[this.undoStack.length - 1] ?? null;
+  }
+
+  /** Whether `entry` was undone and not redone since (a save's clear does not undo anything). */
+  isUndone(entry: HistoryEntry): boolean {
+    return this.undone.has(entry);
+  }
+
   undo(): HistoryEntry | null {
     const entry = this.undoStack.pop();
     if (!entry) {
       return null;
     }
     this.redoStack.push(entry);
+    this.undone.add(entry);
     return entry;
   }
 
@@ -286,6 +303,7 @@ export class History {
       return null;
     }
     this.undoStack.push(entry);
+    this.undone.delete(entry);
     return entry;
   }
 

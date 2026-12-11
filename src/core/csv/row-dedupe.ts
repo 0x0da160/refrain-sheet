@@ -28,7 +28,20 @@ import type { LosslessDocument } from './lossless-document';
 type RowKey = { kind: 'key'; key: string } | { kind: 'blank' } | { kind: 'undecodable' };
 
 /** The key of visible `row` over `columns`. */
-function rowKey(doc: LosslessDocument, row: number, columns: readonly number[], checkBytes: boolean): RowKey {
+/**
+ * A value not yet written to the document (saved steps plan several tools
+ * before applying any): the value `row`, `col` would have, or undefined to
+ * read the document.
+ */
+export type PendingValue = (row: number, col: number) => string | undefined;
+
+function rowKey(
+  doc: LosslessDocument,
+  row: number,
+  columns: readonly number[],
+  checkBytes: boolean,
+  pending: PendingValue | undefined,
+): RowKey {
   const fields = doc.fieldCount(row);
   let key = '';
   let blank = true;
@@ -37,8 +50,14 @@ function rowKey(doc: LosslessDocument, row: number, columns: readonly number[], 
       key += 'x';
       continue;
     }
-    const value = doc.getValue(row, col);
-    if (checkBytes && !doc.isEdited(row, col) && doc.getField(row, col)?.hasUndecodable) {
+    const planned = pending?.(row, col);
+    const value = planned ?? doc.getValue(row, col);
+    if (
+      checkBytes &&
+      planned === undefined &&
+      !doc.isEdited(row, col) &&
+      doc.getField(row, col)?.hasUndecodable
+    ) {
       return { kind: 'undecodable' };
     }
     if (value !== '') {
@@ -71,10 +90,11 @@ export class DuplicateRowFinder {
   private readonly found: DuplicateRows = { duplicates: [], compared: 0, blank: 0, undecodable: 0 };
   private last = -1;
 
-  /** `columns`: the columns to compare (at least one). */
+  /** `columns`: the columns to compare (at least one); `pending`: values to compare instead of the document's. */
   constructor(
     private readonly doc: LosslessDocument,
     private readonly columns: readonly number[],
+    private readonly pending?: PendingValue,
   ) {
     if (columns.length === 0) {
       throw new Error('no column to compare');
@@ -88,7 +108,7 @@ export class DuplicateRowFinder {
       throw new Error(`row ${row} out of order`);
     }
     this.last = row;
-    const key = rowKey(this.doc, row, this.columns, this.checkBytes);
+    const key = rowKey(this.doc, row, this.columns, this.checkBytes, this.pending);
     if (key.kind === 'blank') {
       this.found.blank += 1;
     } else if (key.kind === 'undecodable') {

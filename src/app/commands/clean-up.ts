@@ -16,15 +16,17 @@
  * rewrites only the changed fields.
  */
 import { digitsOnlyLength, makeCleaner, type CleanUpOptions, type CleanUpTool } from '../../core/clean-up';
+import { stepColumnsOf } from '../../core/csv-steps';
 import type { CellRange } from '../../core/clipboard';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel, columnLabel, isFormula } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { CellChange } from '../../core/workbook/history';
+import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ui-port';
-import { LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { headingsOf, LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
 
 /** How many changes the dialog shows before and after. */
 const SAMPLE_SIZE = 6;
@@ -131,8 +133,19 @@ export class CleanUpCommands {
       this.ui.notify(t('notify.cleanUpNothing'), 'info');
       return false;
     }
+    const latest = tab.history.latest;
     const applied = this.state.bulkEdit(tab, changes, `history.cleanUp.${tool}`);
     if (applied) {
+      const entry = entryAddedSince(tab, latest);
+      if (entry && isCsv(doc)) {
+        const headerRow = choice.keepFirstRow && offerKeepFirstRow;
+        const columns = Array.from({ length: range.right - range.left + 1 }, (_, i) => range.left + i);
+        logStep(tab, entry, {
+          step: { ...choice.options, columns: stepColumnsOf(columns, headerRow ? headingsOf(doc) : null) },
+          headerRow,
+          unsavable: !target.wholeColumns ? 'range' : hiddenRows > 0 ? 'filtered' : null,
+        });
+      }
       this.ui.notify(t('notify.cleanedUp', { n: number(changes.length) }), 'info');
     }
     return applied;

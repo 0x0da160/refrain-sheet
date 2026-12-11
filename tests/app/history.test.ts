@@ -35,6 +35,31 @@ describe('History', () => {
     history.push(cellsEntry('empty', []));
     expect(history.canUndo).toBe(false);
   });
+
+  it('names the latest entry, and remembers which entries were undone, across a clear', () => {
+    const history = new History();
+    expect(history.latest).toBeNull();
+    const a = cellsEntry('a', [{ row: 0, col: 0, before: null, after: '1' }]);
+    const b = cellsEntry('b', [{ row: 0, col: 0, before: '1', after: '2' }]);
+    history.push(a);
+    history.push(b);
+    expect(history.latest).toBe(b);
+    history.undo();
+    expect(history.latest).toBe(a);
+    expect([history.isUndone(a), history.isUndone(b)]).toEqual([false, true]);
+    history.redo();
+    expect(history.isUndone(b)).toBe(false);
+    // A save clears history without undoing anything.
+    history.clear();
+    expect(history.latest).toBeNull();
+    expect([history.isUndone(a), history.isUndone(b)]).toEqual([false, false]);
+    // An entry undone before a new edit dropped it from the redo stack stays undone.
+    const c = cellsEntry('c', [{ row: 0, col: 0, before: '2', after: '3' }]);
+    history.push(c);
+    history.undo();
+    history.push(cellsEntry('d', [{ row: 0, col: 0, before: '2', after: '4' }]));
+    expect(history.isUndone(c)).toBe(true);
+  });
 });
 
 describe('undo/redo through AppState', () => {

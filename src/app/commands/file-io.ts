@@ -14,8 +14,10 @@ import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
 import {
   serializeDocument,
   KEEP_SAVE_OPTIONS,
+  ReadBackError,
   type NcrCellReport,
   type SaveOptions,
+  type SerializeResult,
 } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -147,7 +149,10 @@ export class FileIoCommands {
       }
     }
 
-    let result = serializeDocument(tab.doc, options, false);
+    let result = this.serializeCsv(tab, tab.doc, options, false);
+    if (result === null) {
+      return false;
+    }
     let ncrReports: NcrCellReport[] = [];
     if (!result.ok) {
       const targetEncoding = options.encoding === 'keep' ? tab.doc.encoding : options.encoding;
@@ -158,7 +163,10 @@ export class FileIoCommands {
       if (!proceed) {
         return false;
       }
-      result = serializeDocument(tab.doc, options, true);
+      result = this.serializeCsv(tab, tab.doc, options, true);
+      if (result === null) {
+        return false;
+      }
       if (!result.ok) {
         this.ui.notify(t('notify.saveFailedUnrepresentable', { name: tab.name }), 'error');
         return false;
@@ -188,8 +196,9 @@ export class FileIoCommands {
     tab.fileSize = result.bytes.length;
     await this.recordWrittenFile(tab, outcome);
     // A real save (however it landed) ends the "brand-new, never-saved CSV"
-    // exception (#479): further structural edits go through the normal
-    // explicit RSF conversion again.
+    // exception (#479): the file now has bytes to keep, so rows are deleted
+    // byte for byte from here on, and other structural edits go through the
+    // normal explicit RSF conversion again.
     tab.neverSaved = false;
 
     if (outcome.fellBack) {
@@ -434,7 +443,10 @@ export class FileIoCommands {
       const bytes = await encodeRsfTabBytes(this.ui, tab);
       return bytes === null ? null : { bytes, mimeType: 'application/octet-stream' };
     }
-    let result = serializeDocument(tab.doc, KEEP_SAVE_OPTIONS, false);
+    let result = this.serializeCsv(tab, tab.doc, KEEP_SAVE_OPTIONS, false);
+    if (result === null) {
+      return null;
+    }
     if (!result.ok) {
       const proceed = await this.ui.confirmUnrepresentable(
         t(`encoding.${tab.doc.encoding}`),
@@ -443,12 +455,34 @@ export class FileIoCommands {
       if (!proceed) {
         return null;
       }
-      result = serializeDocument(tab.doc, KEEP_SAVE_OPTIONS, true);
-      if (!result.ok) {
+      result = this.serializeCsv(tab, tab.doc, KEEP_SAVE_OPTIONS, true);
+      if (result === null || !result.ok) {
         return null;
       }
     }
     return { bytes: result.bytes, mimeType: 'text/csv' };
+  }
+
+  /**
+   * `serializeDocument`, or null after telling the user when a save with
+   * deleted rows would not read back as the rows that remain (the safety
+   * net behind `checkRowDeletion`): nothing is written then.
+   */
+  private serializeCsv(
+    tab: Tab,
+    doc: LosslessDocument,
+    options: SaveOptions,
+    allowNcr: boolean,
+  ): SerializeResult | null {
+    try {
+      return serializeDocument(doc, options, allowNcr);
+    } catch (error) {
+      if (error instanceof ReadBackError) {
+        this.ui.notify(t('notify.saveFailedReadBack', { name: tab.name }), 'error');
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**

@@ -106,7 +106,13 @@ export const EDIT_COMMANDS = {
   },
   'edit.revertAll': withTab(
     (ctx, tab) => {
-      if (ctx.state.revertAll(tab)) ctx.ui.notify(t('notify.reverted'), 'info');
+      // Deleted rows come back too (D3 in docs/proposals/csv-row-deletion.md),
+      // which clears an active filter or sort.
+      const rows = isCsv(tab.doc) ? tab.doc.deletedRowCount : 0;
+      const view = tab.doc.filter !== null || tab.doc.sort !== null;
+      if (!ctx.state.revertAll(tab)) return;
+      ctx.ui.notify(rows > 0 ? t('notify.revertedRows', { n: rows }) : t('notify.reverted'), 'info');
+      if (rows > 0 && view) ctx.ui.notify(t('notify.viewClearedByRestore'), 'info');
     },
     (_, tab) => isCsv(tab.doc) && tab.doc.isDirty,
   ),

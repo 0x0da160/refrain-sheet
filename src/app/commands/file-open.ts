@@ -655,7 +655,8 @@ export class FileOpening {
     if (!isCsv(tab.doc)) {
       return;
     }
-    // The reopen dialog itself warns that unsaved edits are discarded.
+    // The reopen dialog itself warns that unsaved edits are discarded and
+    // deleted rows come back: the original bytes are read again.
     const choice = await this.core.ui.chooseReopen(tab);
     if (!choice) {
       return;

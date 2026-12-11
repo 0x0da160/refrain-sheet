@@ -13,9 +13,15 @@ generated:
 # Key invariants
 
 - **CSV byte preservation:** saving an unedited CSV writes the loaded bytes
-  verbatim; edits reserialize only the affected field ranges. No performance
-  or refactoring change may normalize or reserialize unaffected content
-  (guarded by identity + fuzz tests).
+  verbatim; edits reserialize only the affected field ranges. Deleting
+  whole rows removes exactly those records' bytes (record start through
+  its line ending) and nothing else, except that a file without a final
+  newline keeps ending without one; a deletion that would make the rest
+  read as different rows is refused (`checkRowDeletion`), and a save with
+  deleted rows parses its own output and refuses to return bytes that
+  read back differently. No performance or refactoring change may
+  normalize or reserialize unaffected content (guarded by identity, fuzz
+  and row-deletion property tests: `tests/core/csv-row-deletion*.test.ts`).
 - **Atomic history:** every user-visible mutation is exactly one
   `HistoryEntry`; undo/redo replays entries in reverse/forward order.
   Structural edits bundle their formula-reference rewrites into the same

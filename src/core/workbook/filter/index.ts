@@ -30,4 +30,4 @@ export {
 } from './model';
 export { foldFilterText, parseFilterDate, parseFilterNumber } from './values';
 export { compileFilter, computeHiddenRows } from './match';
-export { shiftFilter, shiftHiddenRows } from './shift';
+export { filterAfterRowBlocksDeleted, shiftFilter, shiftHiddenRows } from './shift';

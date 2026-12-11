@@ -75,17 +75,29 @@ describe('dirty state', () => {
 });
 
 describe('CSV structural edits require "never saved" (#479)', () => {
-  it('insertRows/deleteRows/insertCols/deleteCols refuse a CSV tab that is not marked never-saved', () => {
+  it('insertRows/insertCols/deleteCols refuse a CSV tab that is not marked never-saved', () => {
     const state = new AppState();
     const tab = state.addTab('a.csv', doc('a,b\nc,d\n'), null);
     expect(tab.neverSaved).toBe(false);
+    const before = tab.doc;
     expect(state.insertRows(tab, 0, 1)).toBe(false);
-    expect(state.deleteRows(tab, 0, 1)).toBe(false);
     expect(state.insertCols(tab, 0, 1)).toBe(false);
     expect(state.deleteCols(tab, 0, 1)).toBe(false);
-    expect(tab.doc.kind).toBe('csv');
+    expect(tab.doc).toBe(before);
     expect(tab.doc.rowCount).toBe(2);
     expect(tab.doc.columnCount).toBe(2);
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('deleteRows deletes whole rows of a saved CSV in place, keeping the document (csvRows)', () => {
+    const state = new AppState();
+    const tab = state.addTab('a.csv', doc('a,b\nc,d\n'), null);
+    const before = tab.doc;
+    expect(state.deleteRows(tab, 0, 1)).toBe(true);
+    expect(tab.doc).toBe(before);
+    expect(tab.doc.kind).toBe('csv');
+    expect(tab.doc.rowCount).toBe(1);
+    expect(tab.doc.getValue(0, 0)).toBe('c');
   });
 
   it('insertRows/deleteRows/insertCols/deleteCols work directly on a never-saved CSV tab', () => {

@@ -18,7 +18,7 @@ import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { planAxisMove } from './axis-move';
 import { formulaRewrites, objectsSnapshots, sheetSnapshots } from './structural-rewrites';
-import { validateFilter } from '../../core/workbook/filter';
+import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
 /**
@@ -36,7 +36,9 @@ import { validateSort } from '../../core/workbook/sort';
  * still-unsaved, freshly created CSV document (`Tab.neverSaved`) — see
  * `csvStructural` (#479). That path never touches the RSF machinery: it
  * rebuilds the whole CSV document from its current values, since there is no
- * on-disk byte layout to protect yet.
+ * on-disk byte layout to protect yet. `deleteRows`/`deleteRowBlocks` also
+ * accept any other CSV document: they delete whole rows and keep every
+ * other byte of the file (`deleteCsvRows`).
  */
 export class StructuralOpsState {
   constructor(
@@ -97,13 +99,15 @@ export class StructuralOpsState {
     const doc = tab.doc;
     if (isCsv(doc)) {
       if (
-        !tab.neverSaved ||
         count < 1 ||
         index < 0 ||
         index + count > doc.rowCount ||
         count >= doc.rowCount // the last remaining rows cannot be deleted
       ) {
         return false;
+      }
+      if (!tab.neverSaved) {
+        return this.deleteCsvRows(tab, doc, [{ index, count }]);
       }
       const rows = this.csvMatrix(doc);
       rows.splice(index, count);
@@ -148,7 +152,7 @@ export class StructuralOpsState {
     }
     if (isCsv(doc)) {
       if (!tab.neverSaved) {
-        return false;
+        return this.deleteCsvRows(tab, doc, ordered);
       }
       const rows = this.csvMatrix(doc);
       for (const block of ordered) {
@@ -169,6 +173,42 @@ export class StructuralOpsState {
         ...this.deleteRowsOps(doc, block.index, block.count),
       ]),
     );
+  }
+
+  /**
+   * Delete whole rows of a CSV file that has a file behind it, keeping every
+   * other byte (docs/proposals/csv-row-deletion.md): one `csvRows` entry,
+   * whatever the number of blocks. False, changing nothing, when the
+   * deletion is refused (`checkRowDeletion`); the command checks first and
+   * says why. A filter moves with its rows, as in a workbook.
+   */
+  private deleteCsvRows(
+    tab: Tab,
+    doc: LosslessDocument,
+    blocks: ReadonlyArray<{ index: number; count: number }>,
+  ): boolean {
+    const rows: number[] = [];
+    for (const block of blocks) {
+      for (let row = block.index; row < block.index + block.count; row++) rows.push(row);
+    }
+    const check = doc.checkRowDeletion(rows);
+    if (!check.ok) {
+      return false;
+    }
+    // The filter's range moves with its rows, and the rows it hid stay hidden.
+    let filter: { before: SheetFilter; after: SheetFilter | null } | undefined;
+    if (doc.filter !== null) {
+      const hidden = this.worksheets.hiddenRows(tab) ?? new Set<number>();
+      const moved = filterAfterRowBlocksDeleted(doc.filter, hidden, blocks, doc.rowCount, doc.columnCount);
+      if (moved) {
+        this.worksheets.seedHiddenRows(moved.filter, moved.hidden);
+      }
+      filter = { before: doc.filter, after: moved?.filter ?? null };
+    }
+    return this.state.pushEntry(tab, {
+      label: 'history.deleteRows',
+      ops: [{ type: 'csvRows', action: 'delete', records: check.records, ...(filter ? { filter } : {}) }],
+    });
   }
 
   /** The operations deleting rows `index..index+count-1` of the active sheet as it is now (no filter op). */

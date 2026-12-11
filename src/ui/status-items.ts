@@ -64,12 +64,24 @@ export function reviewEditsAction(): DetailAction {
   return { command: 'file.reviewChanges', hint: t('status.edits.review') };
 }
 
+/** The count of edited cells and of deleted rows, each only when there are any. */
+function editsText(doc: LosslessDocument): string {
+  const cells = doc.editCount;
+  const rows = doc.deletedRowCount;
+  if (rows === 0) {
+    return t('status.edits', { n: cells });
+  }
+  return cells === 0
+    ? t('status.deletedRows', { n: rows })
+    : t('status.editsAndDeletedRows', { n: cells, rows });
+}
+
 /**
- * The count of edited cells: a chip that lists them. A new CSV has no
- * original to compare with, so there it only counts.
+ * The count of edited cells (and deleted rows): a chip that lists them. A
+ * new CSV has no original to compare with, so there it only counts.
  */
 export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {
-  return commandItem(t('status.edits', { n: doc.editCount }), 'status-edits', reviewEditsAction(), commands);
+  return commandItem(editsText(doc), 'status-edits', reviewEditsAction(), commands);
 }
 
 /** One line of the Details popover: text, or a button that closes the popover and runs its action. */

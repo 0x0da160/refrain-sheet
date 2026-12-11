@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: CSV preservation guarantee
-description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
+description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, deleting whole rows, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/csv/lossless-document.ts
@@ -60,6 +60,42 @@ saved as the exact original byte sequence; `serializer.ts` plans a save as
 verbatim-copy segments interleaved with replacement segments for edited
 fields only, rather than reserializing the whole document.
 
+## Deleting whole rows
+
+**Delete Rows** works on a CSV file directly, with no conversion prompt
+(design: [`docs/proposals/csv-row-deletion.md`](../../docs/proposals/csv-row-deletion.md)).
+The saved file is the original bytes with exactly the deleted records'
+bytes removed — each from its first byte through its line ending — so
+every remaining row keeps its bytes, line ending, quoting, whitespace and
+malformed regions, in every supported encoding, and an edit in a
+remaining row is patched as above. One rule changes a byte outside the
+deleted rows: when the file has no final newline and its last row is
+deleted, the new last row's line ending goes too, so the file still ends
+without one (not when the new last row is empty, since that would remove
+it).
+
+`LosslessDocument` keeps deletions as a second overlay, a flag per record
+of the original parse; every public row number is a visible row, and
+edits are keyed by the original record, so an edit in a deleted row comes
+back when the row is restored. A deletion is refused, with a notice that
+says why and suggests converting to an RSF spreadsheet, when the rows
+that remain would read differently: a row whose line ending is a lone CR
+would meet a blank row ending in LF (the two would read as one CRLF), or
+the new first row starts with the bytes of a UTF-8 BOM in a file without
+one. It is also refused while the open-time detector flags an
+unsupported encoding (UTF-16, ISO-2022-JP), where a line-break byte can
+sit inside a character. As a safety net, a save with deleted rows parses
+its own output and writes nothing if the rows would not read back as the
+rows that remain (`checkSurvivors` in `serializer.ts`).
+
+The rows a filter hides are never deleted, one Undo brings every deleted
+row back, and **Discard All Edits** restores deleted rows as well as
+values. **Reopen with Encoding…** reads the original bytes again, so
+deleted rows come back there too. Inserting rows and every column
+operation still ask to convert to an RSF spreadsheet. A file never saved
+yet (File > New CSV) has no bytes to keep, so it rebuilds the table
+instead.
+
 ## Where exceptions apply
 
 Full byte preservation applies to a normal save with no options changed. It
@@ -86,10 +122,11 @@ does not apply when you explicitly ask for a transformation:
 ## Seeing the changes before a save
 
 The guarantee is also shown, not only stated. The status bar's edited-cells
-count (under Details by default, or in the bar) opens a list of every
-edited cell with its value before and after, the number of edited cells,
-and what a normal save keeps: the encoding and BOM, the line endings, and
-the bytes of every cell that was not edited. A position in the list goes
+count (under Details by default, or in the bar; it also counts deleted
+rows) opens a list of every edited cell with its value before and after,
+the number of edited cells and of deleted rows, and what a normal save
+keeps: the encoding and BOM, the line endings, and the bytes of every cell
+that was not edited. A position in the list goes
 to that cell, and Save saves from the list. File > Save with Options…
 shows the same facts for the options chosen there (a new encoding rewrites
 the whole file, a new line ending rewrites the row ends), with the edited

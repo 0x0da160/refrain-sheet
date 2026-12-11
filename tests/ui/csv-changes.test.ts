@@ -11,7 +11,8 @@ import { AppState } from '../../src/app/state';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { shimDialogElement } from '../dialog-shim';
-import { doc, utf8 } from '../helpers';
+import { deleteRows, doc, utf8 } from '../helpers';
+import type { LosslessDocument } from '../../src/core/csv/lossless-document';
 
 function csvTab(csv: string | Uint8Array, edits: Array<[number, number, string]>) {
   const csvDoc = doc(csv);
@@ -104,6 +105,22 @@ describe('edited cells before saving', () => {
     const dialog = openDialog();
     expect(rows(dialog)).toHaveLength(1000);
     expect(dialog.textContent).toContain('Showing the first 1,000 of 1,200 edited cells.');
+  });
+
+  it('counts the deleted rows apart from the edited cells', () => {
+    const tab = csvTab('a,b\n1,2\n3,4\n', [[0, 0, 'z']]);
+    const csvDoc = tab.doc as LosslessDocument;
+    deleteRows(csvDoc, [1]);
+    void new Dialogs().reviewCsvChanges(tab);
+    expect(effectLines(openDialog()).slice(0, 2)).toEqual([
+      'Edited cells: 1, each saved with its new value',
+      'Deleted rows: 1, left out of the file; every other row keeps its bytes',
+    ]);
+    setLocale('ja');
+    void new Dialogs().reviewCsvChanges(tab);
+    expect(effectLines(openDialog())[1]).toBe(
+      '削除した行: 1 行（ファイルから取り除きます。ほかの行のバイト列は変わりません）',
+    );
   });
 
   it('shows the encoding with its BOM, in Japanese too', () => {

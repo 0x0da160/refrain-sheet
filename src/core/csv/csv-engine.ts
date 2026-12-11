@@ -165,25 +165,49 @@ const DELIMITER_BY_BYTE: Record<number, DelimiterId> = { 0x2c: ',', 0x3b: ';', 0
 const PLAN_COPY = 0;
 const PLAN_PAYLOAD = 1;
 
-/** JS implementation of serialization planning (mirrors wasm/src/csv.rs). */
+/** Thrown by {@link planReplacementsJs}; the same message as the WASM planner's error. */
+const REPLACEMENT_ERROR = 'invalid replacement ranges or payload lengths';
+
+/**
+ * JS implementation of serialization planning (mirrors wasm/src/csv.rs).
+ * Replacements apply in order of start, then end, so a zero-length insertion
+ * comes before a range that starts at the same offset. Ranges may touch but
+ * never overlap: overlapping, backward, out-of-bounds or mismatched input
+ * throws instead of producing wrong bytes.
+ */
 export function planReplacementsJs(
   bytesLength: number,
   ranges: Uint32Array,
   payloadLens: Uint32Array,
 ): Uint32Array {
-  const n = ranges.length / 2;
+  const n = payloadLens.length;
+  if (ranges.length !== n * 2) {
+    throw new Error(REPLACEMENT_ERROR);
+  }
   const payloadOffsets = new Uint32Array(n);
   let off = 0;
   for (let i = 0; i < n; i++) {
+    if (ranges[i * 2] > ranges[i * 2 + 1] || ranges[i * 2 + 1] > bytesLength) {
+      throw new Error(REPLACEMENT_ERROR);
+    }
     payloadOffsets[i] = off;
     off += payloadLens[i];
+    if (off > 0xffffffff) {
+      throw new Error(REPLACEMENT_ERROR);
+    }
   }
-  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => ranges[a * 2] - ranges[b * 2]);
+  const order = Array.from({ length: n }, (_, i) => i).sort(
+    (a, b) => ranges[a * 2] - ranges[b * 2] || ranges[a * 2 + 1] - ranges[b * 2 + 1],
+  );
   const plan: number[] = [];
   let src = 0;
   for (const i of order) {
     const start = ranges[i * 2];
     const end = ranges[i * 2 + 1];
+    if (start < src) {
+      // Starts inside the previous range: the two overlap.
+      throw new Error(REPLACEMENT_ERROR);
+    }
     if (start > src) {
       plan.push(PLAN_COPY, src, start);
     }

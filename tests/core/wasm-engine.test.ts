@@ -260,6 +260,36 @@ describe('WASM/JS engine parity', () => {
     );
   });
 
+  it('saves a CSV with deleted rows to the same bytes in both engines', () => {
+    const csvChar = fc.constantFrom('a', '"', ',', ' ', '\r', '\n', '\r\n', 'あ', '﻿');
+    fc.assert(
+      fc.property(
+        fc.array(csvChar, { maxLength: 120 }).map((chars) => utf8(chars.join(''))),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 5 }),
+        fc.constantFrom<'keep' | 'lf'>('keep', 'lf'),
+        (bytes, picks, lineEnding) => {
+          const saveWith = (engine: 'wasm' | 'js'): number[] | string => {
+            setCsvEngineForTesting(engine);
+            try {
+              const d = new LosslessDocument(bytes, { encoding: 'utf-8', hasBom: false, delimiter: ',' });
+              if (d.rowCount < 2) return 'too few rows';
+              const rows = [...new Set(picks.map((p) => p % d.rowCount))].slice(0, d.rowCount - 1);
+              const check = d.checkRowDeletion(rows);
+              if (!check.ok) return check.reason;
+              d.deleteRecords(check.records);
+              const result = serializeDocument(d, { encoding: 'keep', bom: 'keep', lineEnding });
+              return result.ok ? Array.from(result.bytes) : 'unrepresentable';
+            } finally {
+              setCsvEngineForTesting('wasm');
+            }
+          };
+          expect(saveWith('wasm')).toEqual(saveWith('js'));
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
   it('rejects mismatched or out-of-bounds input in the JS planner, as the WASM planner does', () => {
     const engine = getCsvEngine();
     const cases: Array<[number, number[], number[]]> = [

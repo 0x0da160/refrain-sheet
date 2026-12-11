@@ -101,3 +101,54 @@ export function chooseSidePanelPlacement(panel: Element, label: string): void {
 export function dockSidePanel(panel: Element, position: 'top' | 'right' | 'bottom' | 'left'): void {
   chooseSidePanelPlacement(panel, t(`dialog.sidePanel.position.${position}`));
 }
+
+/**
+ * What saving `source` without the records in `deleted` (original numbering)
+ * should give, built from the record spans alone — not from the serializer or
+ * its planner, so it can check them. `source` has no deleted rows. Follows
+ * docs/proposals/csv-row-deletion.md: the BOM, then every other record with
+ * its own line ending; when the file had no final newline and its last
+ * record is deleted, the new last row loses its line ending, unless that row
+ * is empty.
+ */
+export function bytesWithoutRecords(source: LosslessDocument, deleted: ReadonlySet<number>): Uint8Array {
+  const n = source.recordCount;
+  const kept: number[] = [];
+  for (let r = 0; r < n; r++) {
+    if (!deleted.has(r)) kept.push(r);
+  }
+  const parts: Uint8Array[] = [source.bytes.subarray(0, source.bomLength)];
+  const lastSpan = n > 0 ? source.recordSpan(n - 1) : null;
+  const tail =
+    lastSpan !== null && deleted.has(n - 1) && lastSpan.termStart === lastSpan.termEnd && kept.length > 0;
+  kept.forEach((r, i) => {
+    const span = source.recordSpan(r)!;
+    const isLast = i === kept.length - 1;
+    const end = tail && isLast && span.end > span.start ? span.termStart : span.termEnd;
+    parts.push(source.bytes.subarray(span.start, end));
+  });
+  return concat(...parts);
+}
+
+/** Every row's fields as [value, quoted, malformed], to compare how two CSV documents read. */
+export function readRows(document: LosslessDocument): Array<Array<[string, boolean, boolean]>> {
+  const rows: Array<Array<[string, boolean, boolean]>> = [];
+  for (let r = 0; r < document.rowCount; r++) {
+    const row: Array<[string, boolean, boolean]> = [];
+    for (let c = 0; c < document.fieldCount(r); c++) {
+      const field = document.getField(r, c)!;
+      row.push([field.value, field.quoted, field.malformed]);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Delete the visible `rows`, asserting that the deletion is allowed. */
+export function deleteRows(document: LosslessDocument, rows: number[]): void {
+  const check = document.checkRowDeletion(rows);
+  expect(check).toMatchObject({ ok: true });
+  if (check.ok) {
+    document.deleteRecords(check.records);
+  }
+}

@@ -62,6 +62,94 @@ function escapeQuotes(value: string): string {
   return value.replace(/"/g, '""');
 }
 
+/** `""`: an empty value written so that its row still reads as a row. */
+const QUOTED_EMPTY = new Uint8Array([0x22, 0x22]);
+
+/**
+ * Whether `row`, a row of one field written as no bytes, must have that
+ * field written as `""` to read back as a row. As nothing, it reads as no
+ * row when it is the last row and nothing ends it, and it joins the row
+ * before when that row ends in a lone CR and this one's line ending starts
+ * with LF (the two read as one CRLF). Anywhere else an empty line reads as
+ * a row with one empty field, so the bytes stay as they are.
+ */
+function emptyRowNeedsQuotes(doc: LosslessDocument, row: number, options: SaveOptions): boolean {
+  const span = doc.recordSpan(row);
+  if (!span || span.fieldCount !== 1) {
+    return false;
+  }
+  if (span.termStart === span.termEnd || (doc.dropsLastLineEnding && row === doc.rowCount - 1)) {
+    return true;
+  }
+  const before = row > 0 ? doc.recordSpan(row - 1) : null;
+  return (
+    options.lineEnding === 'keep' &&
+    !!before &&
+    before.termEnd - before.termStart === 1 &&
+    doc.bytes[before.termStart] === 0x0d &&
+    doc.bytes[span.termStart] === 0x0a
+  );
+}
+
+/** How many UTF-8 BOMs follow one another in `bytes` from `at`, up to `end`. */
+function bomsAt(bytes: Uint8Array, at: number, end = bytes.length): number {
+  let n = 0;
+  while (
+    at + n * 3 + 3 <= end &&
+    bytes[at + n * 3] === 0xef &&
+    bytes[at + n * 3 + 1] === 0xbb &&
+    bytes[at + n * 3 + 2] === 0xbf
+  ) {
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * The bytes of the first remaining field for a save that removes the BOM,
+ * when that field starts with BOM bytes too (they show as nothing): removing
+ * only the file's BOM would leave one at the start, and the file would still
+ * read as having a BOM. The field is written without any of them — its own
+ * bytes when they read the same without, otherwise again from its value
+ * (which then starts with a quote, so it is quoted).
+ */
+function firstFieldWithoutBoms(doc: LosslessDocument, field: FieldNode, options: SaveOptions): Uint8Array {
+  const value = doc.getValue(0, 0).replace(/^\uFEFF+/, '');
+  let bytes: Uint8Array;
+  if (!doc.isEdited(0, 0) && !/^[ \t]*"/.test(value)) {
+    bytes = doc.bytes.subarray(field.start + bomsAt(doc.bytes, field.start, field.end) * 3, field.end);
+  } else {
+    bytes = encodeText(needsQuoting(value, doc.delimiter) ? `"${escapeQuotes(value)}"` : value, doc.encoding);
+  }
+  return bytes.length === 0 && emptyRowNeedsQuotes(doc, 0, options) ? QUOTED_EMPTY : bytes;
+}
+
+/**
+ * `text`, a field's image for a re-encode, with the characters `encoding`
+ * cannot hold written as `&#…;` references. A reference holds a `;`, so in
+ * a `;`-separated file a field whose image is not one well-formed quoted
+ * value is written again from its value, quoted, or the `;` would split it.
+ */
+function withReferences(
+  doc: LosslessDocument,
+  field: FieldNode,
+  row: number,
+  col: number,
+  text: string,
+  encoding: EncodingId,
+): { text: string; count: number } {
+  const replaced = replaceUnrepresentableChars(text, encoding);
+  const edited = doc.isEdited(row, col);
+  const quotedImage = edited
+    ? field.quoted || needsQuoting(doc.getValue(row, col), doc.delimiter)
+    : field.quoted && !field.malformed;
+  if (doc.delimiter !== ';' || quotedImage) {
+    return replaced;
+  }
+  const value = replaceUnrepresentableChars(doc.getValue(row, col), encoding);
+  return { text: `"${escapeQuotes(value.text)}"`, count: value.count };
+}
+
 interface Replacement {
   start: number;
   end: number;
@@ -133,7 +221,14 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
     // Unmodified fields keep their exact textual image (quotes, whitespace,
     // escaped quotes, malformed trailing text). Undecodable bytes cannot
     // survive a re-encode and become replacement characters.
-    return decodeBytes(doc.bytes.subarray(field.start, field.end), doc.encoding);
+    const image = decodeBytes(doc.bytes.subarray(field.start, field.end), doc.encoding);
+    // BOM bytes at the start of a field show as nothing and are not written;
+    // a value that would then start with a quote is quoted, or it would read
+    // as a quoted field.
+    if (!field.quoted && bomsAt(doc.bytes, field.start, field.end) > 0 && /^[ \t]*"/.test(image)) {
+      return `"${escapeQuotes(image)}"`;
+    }
+    return image;
   }
   const value = doc.getValue(row, col);
   if (field.quoted) {
@@ -171,7 +266,13 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
  *
  * Characters the target encoding cannot represent cancel the save
  * (`ok: false`) unless `allowNcr` is set, in which case they are replaced by
- * numeric character references such as `&#128512;` and reported per cell.
+ * numeric character references such as `&#128512;` and reported per cell
+ * (in a `;`-separated file, the field is quoted so the `;` does not split it).
+ *
+ * Every saved row reads back as a row: a row of one field emptied by an edit
+ * is written as `""` where nothing would read as no row or join the row
+ * before (`emptyRowNeedsQuotes`). Removing the BOM leaves none, also when
+ * the first value starts with BOM bytes (`firstFieldWithoutBoms`).
  */
 export function serializeDocument(
   doc: LosslessDocument,
@@ -185,17 +286,61 @@ export function serializeDocument(
   return serializePatched(doc, options, allowNcr);
 }
 
+/**
+ * The replacements for the BOM a save adds or removes, and the first field
+ * when it is written again: removing the BOM from a file whose first
+ * remaining value starts with BOM bytes too also writes that field without
+ * them (`firstFieldWithoutBoms`).
+ */
+function bomReplacements(
+  doc: LosslessDocument,
+  options: SaveOptions,
+): { replacements: Replacement[]; rewritten: boolean } {
+  if (options.bom === 'add' && doc.bomLength === 0 && doc.encoding === 'utf-8') {
+    return { replacements: [{ start: 0, end: 0, bytes: UTF8_BOM }], rewritten: false };
+  }
+  if (options.bom !== 'remove' || doc.bomLength === 0) {
+    return { replacements: [], rewritten: false };
+  }
+  const replacements: Replacement[] = [{ start: 0, end: doc.bomLength, bytes: NO_BYTES }];
+  const first = doc.getField(0, 0);
+  if (!first || bomsAt(doc.bytes, first.start, first.end) === 0) {
+    return { replacements, rewritten: false };
+  }
+  replacements.push({
+    start: first.start,
+    end: first.end,
+    bytes: firstFieldWithoutBoms(doc, first, options),
+  });
+  return { replacements, rewritten: true };
+}
+
+/** Add to `out` a replacement for each line ending of the remaining rows that differs from `target`. */
+function addLineEndingReplacements(
+  out: Replacement[],
+  doc: LosslessDocument,
+  target: Uint8Array,
+  dropLast: boolean,
+): void {
+  for (let r = 0; r < doc.rowCount; r++) {
+    const record = doc.recordSpan(r);
+    if (!record || record.termStart >= record.termEnd || (dropLast && r === doc.rowCount - 1)) continue;
+    const current = doc.bytes.subarray(record.termStart, record.termEnd);
+    if (current.length === target.length && current.every((b, i) => b === target[i])) continue;
+    out.push({ start: record.termStart, end: record.termEnd, bytes: target });
+  }
+}
+
 function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr: boolean): SerializeResult {
   const encoding = doc.encoding;
   const replacements: Replacement[] = [];
   const unrepresentable: UnrepresentableCell[] = [];
   const ncrReplacements: NcrCellReport[] = [];
 
-  if (options.bom === 'remove' && doc.bomLength > 0) {
-    replacements.push({ start: 0, end: doc.bomLength, bytes: new Uint8Array(0) });
-  } else if (options.bom === 'add' && doc.bomLength === 0 && encoding === 'utf-8') {
-    replacements.push({ start: 0, end: 0, bytes: UTF8_BOM });
-  }
+  // Removing BOMs from the first field writes that field again, edit included.
+  const bom = bomReplacements(doc, options);
+  replacements.push(...bom.replacements);
+  const rewriteFirst = bom.rewritten;
 
   for (const { start, end } of doc.deletedByteRanges()) {
     replacements.push({ start, end, bytes: NO_BYTES });
@@ -211,7 +356,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   const edits = doc.listEdits();
   for (const { row, col, value } of edits) {
     const field = doc.getField(row, col);
-    if (!field) continue;
+    if (!field || (rewriteFirst && row === 0 && col === 0)) continue;
     let text = value;
     const bad = findUnrepresentableChars(text, encoding);
     if (bad.length > 0) {
@@ -223,10 +368,11 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
       text = replaced.text;
       ncrReplacements.push({ row, col, count: replaced.count });
     }
+    const bytes = buildFieldBytes(doc, field, text, encoding);
     replacements.push({
       start: field.start,
       end: field.end,
-      bytes: buildFieldBytes(doc, field, text, encoding),
+      bytes: bytes.length === 0 && emptyRowNeedsQuotes(doc, row, options) ? QUOTED_EMPTY : bytes,
     });
   }
 
@@ -235,14 +381,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   }
 
   if (options.lineEnding !== 'keep') {
-    const target = LINE_ENDING_BYTES[options.lineEnding];
-    for (let r = 0; r < doc.rowCount; r++) {
-      const record = doc.recordSpan(r);
-      if (!record || record.termStart >= record.termEnd || (dropLast && r === doc.rowCount - 1)) continue;
-      const current = doc.bytes.subarray(record.termStart, record.termEnd);
-      if (current.length === target.length && current.every((b, i) => b === target[i])) continue;
-      replacements.push({ start: record.termStart, end: record.termEnd, bytes: target });
-    }
+    addLineEndingReplacements(replacements, doc, LINE_ENDING_BYTES[options.lineEnding], dropLast);
   }
 
   if (replacements.length === 0) {
@@ -250,9 +389,13 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   }
   const bytes = applyReplacements(doc.bytes, replacements);
   if (doc.deletedRowCount > 0) {
-    const bom =
+    const bomBytes =
       options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
-    checkSurvivors(doc, bytes, encoding, bom, new Set(edits.map((edit) => edit.row)), true);
+    const written = new Set(edits.map((edit) => edit.row));
+    if (rewriteFirst) {
+      written.add(0);
+    }
+    checkSurvivors(doc, bytes, encoding, bomBytes, written, true);
   }
   return { ok: true, bytes, mode: 'patch', ncrReplacements };
 }
@@ -265,13 +408,10 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
  * path), every row without an edit must also have exactly its original
  * bytes. Throws rather than returning bytes that would read differently.
  *
- * One difference is not the deletion's doing and is let through, as it is
- * in a save without deleted rows: when an edit empties the last row and
- * that row has no line ending, it is saved as no bytes and reads as no row.
- * The other differences an edit or a save option can cause on its own (an
- * emptied row after a bare CR, a `&#…;` reference in a `;`-separated file,
- * removing a BOM that uncovers another) are refused here, although a save
- * without deleted rows does not check for them.
+ * A save without deleted rows does not run this check: what it guards
+ * against there (an emptied row that would read as no row or join the row
+ * before, a `&#…;` reference splitting a field, a BOM left after removing
+ * one) is prevented where the bytes are written.
  */
 function checkSurvivors(
   doc: LosslessDocument,
@@ -286,19 +426,8 @@ function checkSurvivors(
   const fail = (): never => {
     throw new ReadBackError();
   };
-  let rows = doc.rowCount;
+  const rows = doc.rowCount;
   const parsed = records.length / RECORD_STRIDE;
-  if (parsed === rows - 1 && editedRows.has(rows - 1)) {
-    const last = doc.recordSpan(rows - 1);
-    const noLineEnding = !!last && (last.termStart === last.termEnd || doc.dropsLastLineEnding);
-    const nothingAfter =
-      parsed === 0
-        ? out.length === index.bomLength
-        : records[(parsed - 1) * RECORD_STRIDE + 3] === out.length;
-    if (noLineEnding && nothingAfter) {
-      rows -= 1;
-    }
-  }
   if (parsed !== rows || (encoding === 'utf-8' && index.bomLength !== bomLength)) {
     fail();
   }
@@ -349,10 +478,19 @@ function serializeReencoded(
         if (!allowNcr) {
           unrepresentable.push({ row: r, col: c, chars: bad });
         } else {
-          const replaced = replaceUnrepresentableChars(text, encoding);
+          const replaced = withReferences(doc, field, r, c, text, encoding);
           text = replaced.text;
           ncrReplacements.push({ row: r, col: c, count: replaced.count });
         }
+      }
+      // An edit, or a field of only BOM bytes (shown as nothing), can make a
+      // row that had bytes an empty line.
+      if (
+        text === '' &&
+        (doc.isEdited(r, c) || field.end > field.start) &&
+        emptyRowNeedsQuotes(doc, r, options)
+      ) {
+        text = '""';
       }
       parts.push(text);
     }

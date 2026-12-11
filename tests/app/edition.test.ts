@@ -94,7 +94,16 @@ describe('the CSV-only minimal edition', () => {
     setMinimalEditionForTests(true);
     const menus = defaultMenus(checks);
     const listed = menus.flatMap((m: MenuDef) => commandsIn(m.items));
-    for (const id of ['file.open', 'file.save', 'edit.undo', 'search.find', 'sheet.sort', 'sheet.filter']) {
+    for (const id of [
+      'file.open',
+      'file.save',
+      'edit.undo',
+      'search.find',
+      'sheet.sort',
+      'sheet.filter',
+      'sheet.deleteRows',
+      'sheet.removeDuplicateRows',
+    ]) {
       expect(listed).toContain(id);
     }
     expect(listed.filter((id) => /^(data|drive|format|insert|object|worksheet)\./.test(id))).toEqual([]);

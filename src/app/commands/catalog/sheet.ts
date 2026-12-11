@@ -164,6 +164,14 @@ export const SHEET_COMMANDS = {
   'sheet.insertColLeft': sheetOp('sheet.insertColLeft', 'col'),
   'sheet.insertColRight': sheetOp('sheet.insertColRight', 'col'),
   'sheet.deleteCols': sheetOp('sheet.deleteCols', 'col'),
+  // A CSV file only, in both editions: the rows go as Delete Rows deletes them.
+  'sheet.removeDuplicateRows': {
+    ...withTab(
+      (ctx, tab) => ctx.parts.removeDuplicates.open(tab),
+      (_, tab) => isCsv(tab.doc),
+    ),
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('removeDuplicates.csvOnly') : null),
+  },
   // Appends at the very end of the sheet, so — unlike the selection-relative
   // insert commands — no selection is required.
   'sheet.addRow': withTab((ctx, tab) => ctx.parts.worksheets.appendAxis(tab, 'row')),

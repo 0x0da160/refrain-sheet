@@ -163,8 +163,16 @@ decides the target and applies the result.
   (`src/core/search.ts`): match case, regex with `$1` templates, and the
   same pattern-length limit.
 
+After a separator the submenu also holds **Remove Duplicate Rows…**
+(`sheet.removeDuplicateRows`, CSV only), which deletes whole rows rather
+than rewriting values; it sits here because the Data menu is at its
+twelve-item limit (D-54). Its dialog follows the same count-first pattern,
+and its rules are in
+[csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md).
+
 The minimal (CSV-only) edition leaves the whole `data.` group out, these
-tools included (`src/app/edition.ts`).
+tools included (`src/app/edition.ts`), but keeps Remove Duplicate Rows,
+alone in the submenu.
 
 ## Data Validation
 

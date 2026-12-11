@@ -27,10 +27,12 @@ import type { LocaleId } from './i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from './conditional-format-port';
 import type { PivotDialogInput } from './pivot-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
+import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
 export type * from './clean-up-port';
+export type * from './remove-duplicates-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -560,6 +562,8 @@ export interface RangeDialogsPort {
    * options, or null when cancelled (nothing changes).
    */
   chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null>;
+  /** Remove Duplicate Rows: the columns to compare, with a live count. Null when cancelled. */
+  chooseRemoveDuplicates(input: RemoveDuplicatesDialogInput): Promise<RemoveDuplicatesChoice | null>;
 }
 
 /** Cell formatting pickers. */

@@ -59,10 +59,33 @@ function asciiString(bytes: Uint8Array, start: number, end: number, unescape: bo
 /** Cap on the number of lazily materialized FieldNodes kept in memory. */
 const FIELD_CACHE_LIMIT = 100_000;
 
+const CR = 0x0d;
+const LF = 0x0a;
+
+/**
+ * Whether rows can be deleted as asked (`checkRowDeletion`), and if so which
+ * records (original numbering, ascending) that deletes. A refusal names why:
+ *
+ * - `line-ending-fusion`: a row ending in a bare CR would meet a blank row
+ *   ending in LF, and the two line endings would read as one CRLF, losing
+ *   the blank row.
+ * - `new-bom`: the new first row would start with the bytes of a UTF-8 BOM
+ *   in a file that has none, so it would be read as the file's BOM.
+ */
+export type RowDeletionCheck =
+  | { ok: true; records: Uint32Array }
+  | { ok: false; reason: 'empty' | 'out-of-range' | 'all-rows' | 'line-ending-fusion' | 'new-bom' };
+
 /**
  * A byte-preserving CSV document. The original bytes are kept verbatim and
  * edits are stored as an overlay keyed by cell position, so a document with
  * no edits can always be saved as the exact original byte sequence.
+ *
+ * Deleted rows are a second overlay: a flag per record of the original
+ * parse. Every public row number is a *visible* row — the rows that remain,
+ * numbered from 0 — so callers never see a deleted row. Edits are keyed by
+ * the original record, so an edit in a deleted row comes back when the row
+ * is restored (see docs/proposals/csv-row-deletion.md).
  *
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with
@@ -77,7 +100,8 @@ export class LosslessDocument {
   readonly lineEndings: ParsedIndex['lineEndings'];
   readonly hasFinalNewline: boolean;
   readonly bomLength: number;
-  readonly columnCount: number;
+  /** Highest field count over all records of the original parse. */
+  private readonly allColumnCount: number;
   /** Name of the engine that parsed this document ('wasm' or 'js'). */
   readonly engineName: string;
   /**
@@ -97,6 +121,13 @@ export class LosslessDocument {
   private diagnosticsCache: Diagnostic[] | null = null;
   private diagnosticsByField: Map<string, Diagnostic[]> | null = null;
   private undecodableCache: boolean | null = null;
+  /** One flag per record (original numbering), 1 when deleted; null until a row is deleted. */
+  private deletedFlags: Uint8Array | null = null;
+  private deletedTotal = 0;
+  /** Visible row → record while any row is deleted (rebuilt lazily). */
+  private survivorsCache: Uint32Array | null = null;
+  private columnCountCache: number | null = null;
+  private liveDiagnosticsCache: Diagnostic[] | null = null;
 
   constructor(bytes: Uint8Array, interpretation: DocumentInterpretation) {
     this.bytes = bytes;
@@ -114,7 +145,7 @@ export class LosslessDocument {
     for (let i = RECORD_STRIDE - 1; i < records.length; i += RECORD_STRIDE) {
       if (records[i] > maxFields) maxFields = records[i];
     }
-    this.columnCount = maxFields;
+    this.allColumnCount = maxFields;
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
@@ -126,7 +157,7 @@ export class LosslessDocument {
     });
   }
 
-  /** Reinterpret the same original bytes with a different encoding or delimiter. Edits are not carried over. */
+  /** Reinterpret the same original bytes with a different encoding or delimiter. Edits and deleted rows are not carried over. */
   reinterpret(interpretation: Partial<DocumentInterpretation>): LosslessDocument {
     return new LosslessDocument(this.bytes, {
       encoding: interpretation.encoding ?? this.encoding,
@@ -137,24 +168,53 @@ export class LosslessDocument {
     });
   }
 
+  /** Rows that remain: the records of the original parse less the deleted ones. */
   get rowCount(): number {
+    return this.recordCount - this.deletedTotal;
+  }
+
+  /** Records in the original parse, deleted ones included. */
+  get recordCount(): number {
     return this.index.records.length / RECORD_STRIDE;
   }
 
-  /** Number of fields in one record (0 for out-of-range rows). */
-  fieldCount(row: number): number {
-    if (row < 0 || row >= this.rowCount) {
-      return 0;
+  /** Highest field count over the rows that remain. */
+  get columnCount(): number {
+    if (this.deletedTotal === 0) {
+      return this.allColumnCount;
     }
-    return this.index.records[row * RECORD_STRIDE + 5];
+    if (this.columnCountCache === null) {
+      const records = this.index.records;
+      let max = 0;
+      for (const record of this.survivors()) {
+        const count = records[record * RECORD_STRIDE + 5];
+        if (count > max) max = count;
+      }
+      this.columnCountCache = max;
+    }
+    return this.columnCountCache;
   }
 
-  /** Byte spans of one record, including its terminator. */
+  /** Number of fields in one row (0 for out-of-range rows). */
+  fieldCount(row: number): number {
+    const record = this.recordOf(row);
+    if (record < 0 || record >= this.recordCount) {
+      return 0;
+    }
+    return this.index.records[record * RECORD_STRIDE + 5];
+  }
+
+  /** Byte spans of one row's record in the original bytes, including its terminator. */
   recordSpan(row: number): RecordSpan | null {
-    if (row < 0 || row >= this.rowCount) {
+    const record = this.recordOf(row);
+    if (record < 0 || record >= this.recordCount) {
       return null;
     }
-    const base = row * RECORD_STRIDE;
+    return this.spanOfRecord(record);
+  }
+
+  private spanOfRecord(record: number): RecordSpan {
+    const base = record * RECORD_STRIDE;
     const records = this.index.records;
     return {
       start: records[base],
@@ -165,22 +225,39 @@ export class LosslessDocument {
     };
   }
 
-  /** Structural diagnostics (materialized lazily from the parse index). */
+  /**
+   * Structural diagnostics (materialized lazily from the parse index), with
+   * row numbers of the rows that remain; those in deleted rows are left out.
+   * They describe the file as opened: a field-count mismatch is still
+   * counted against the original first row until the next save reparses.
+   */
   get diagnostics(): Diagnostic[] {
+    const all = this.originalDiagnostics();
+    if (this.deletedTotal === 0) {
+      return all;
+    }
+    this.liveDiagnosticsCache ??= all.flatMap((d) => {
+      const row = this.rowOfRecord(d.row - 1);
+      return row < 0 ? [] : [{ ...d, row: row + 1 }];
+    });
+    return this.liveDiagnosticsCache;
+  }
+
+  private originalDiagnostics(): Diagnostic[] {
     this.diagnosticsCache ??= materializeDiagnostics(this.index);
     return this.diagnosticsCache;
   }
 
-  /** Number of structural diagnostics without materializing them. */
+  /** Number of structural diagnostics (without materializing them while no row is deleted). */
   get diagnosticCount(): number {
-    return this.index.diagnostics.length / 5;
+    return this.deletedTotal === 0 ? this.index.diagnostics.length / 5 : this.diagnostics.length;
   }
 
   /** Structural diagnostics attached to one field (row/col are 0-based). */
   getFieldDiagnostics(row: number, col: number): Diagnostic[] {
     if (!this.diagnosticsByField) {
       const map = new Map<string, Diagnostic[]>();
-      for (const d of this.diagnostics) {
+      for (const d of this.originalDiagnostics()) {
         const key = `${d.row - 1},${d.column - 1}`;
         const list = map.get(key);
         if (list) {
@@ -191,7 +268,7 @@ export class LosslessDocument {
       }
       this.diagnosticsByField = map;
     }
-    return this.diagnosticsByField.get(`${row},${col}`) ?? [];
+    return this.diagnosticsByField.get(`${this.recordOf(row)},${col}`) ?? [];
   }
 
   /**
@@ -199,7 +276,7 @@ export class LosslessDocument {
    * value is decoded on demand and cached (bounded cache).
    */
   getField(row: number, col: number): FieldNode | null {
-    const fieldIndex = this.fieldIndexOf(row, col);
+    const fieldIndex = this.fieldIndexOf(this.recordOf(row), col);
     if (fieldIndex < 0) {
       return null;
     }
@@ -252,14 +329,68 @@ export class LosslessDocument {
     return node;
   }
 
-  /** Flat index of a field in the parse index, or -1 when (row, col) holds none. */
-  private fieldIndexOf(row: number, col: number): number {
+  /** Flat index of a field in the parse index, or -1 when (record, col) holds none. */
+  private fieldIndexOf(record: number, col: number): number {
     const records = this.index.records;
-    const base = row * RECORD_STRIDE;
-    if (row < 0 || base >= records.length || col < 0 || col >= records[base + 5]) {
+    const base = record * RECORD_STRIDE;
+    if (record < 0 || base >= records.length || col < 0 || col >= records[base + 5]) {
       return -1;
     }
     return records[base + 4] + col;
+  }
+
+  /**
+   * The record (original numbering) shown at visible `row`. While no row is
+   * deleted this is `row` itself, unchecked (callers bound it); otherwise -1
+   * outside the rows.
+   */
+  private recordOf(row: number): number {
+    if (this.deletedTotal === 0) {
+      return row;
+    }
+    return row >= 0 && row < this.rowCount ? this.survivors()[row] : -1;
+  }
+
+  /** The visible row showing `record`, or -1 when it is deleted or out of range. */
+  private rowOfRecord(record: number): number {
+    if (record < 0 || record >= this.recordCount) {
+      return -1;
+    }
+    if (this.deletedTotal === 0) {
+      return record;
+    }
+    if (this.deletedFlags![record] !== 0) {
+      return -1;
+    }
+    const survivors = this.survivors();
+    let lo = 0;
+    let hi = survivors.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      if (survivors[mid] < record) lo = mid + 1;
+      else if (survivors[mid] > record) hi = mid - 1;
+      else return mid;
+    }
+    return -1;
+  }
+
+  /** The records that remain, in order (only while some row is deleted). */
+  private survivors(): Uint32Array {
+    if (!this.survivorsCache) {
+      const flags = this.deletedFlags!;
+      const out = new Uint32Array(this.rowCount);
+      let n = 0;
+      for (let record = 0; record < flags.length; record++) {
+        if (flags[record] === 0) out[n++] = record;
+      }
+      this.survivorsCache = out;
+    }
+    return this.survivorsCache;
+  }
+
+  /** The edit-overlay key of a visible cell: its record and column. */
+  private editKey(row: number, col: number): string {
+    return `${this.recordOf(row)},${col}`;
   }
 
   /**
@@ -300,7 +431,7 @@ export class LosslessDocument {
   getOriginalValue(row: number, col: number): string {
     // Value-only reads (whole-sheet scans, conversion, rendering) skip the
     // FieldNode and its cache: decoding is cheaper than the bookkeeping.
-    const fieldIndex = this.fieldIndexOf(row, col);
+    const fieldIndex = this.fieldIndexOf(this.recordOf(row), col);
     if (fieldIndex < 0) {
       return '';
     }
@@ -312,7 +443,7 @@ export class LosslessDocument {
     if (this.edits.size === 0) {
       return this.getOriginalValue(row, col);
     }
-    return this.edits.get(`${row},${col}`) ?? this.getOriginalValue(row, col);
+    return this.edits.get(this.editKey(row, col)) ?? this.getOriginalValue(row, col);
   }
 
   /** Displayed value; identical to getValue for CSV documents (no formulas). */
@@ -321,7 +452,7 @@ export class LosslessDocument {
   }
 
   isEdited(row: number, col: number): boolean {
-    return this.edits.size > 0 && this.edits.has(`${row},${col}`);
+    return this.edits.size > 0 && this.edits.has(this.editKey(row, col));
   }
 
   /**
@@ -333,19 +464,21 @@ export class LosslessDocument {
     if (!field) {
       return;
     }
+    const key = this.editKey(row, col);
     if (value === field.value) {
-      this.edits.delete(`${row},${col}`);
+      this.edits.delete(key);
     } else {
-      this.edits.set(`${row},${col}`, value);
+      this.edits.set(key, value);
     }
     this.revision += 1;
   }
 
   revert(row: number, col: number): void {
-    this.edits.delete(`${row},${col}`);
+    this.edits.delete(this.editKey(row, col));
     this.revision += 1;
   }
 
+  /** Drop every value edit. Deleted rows stay deleted. */
   revertAll(): void {
     this.edits.clear();
     this.revision += 1;
@@ -356,20 +489,36 @@ export class LosslessDocument {
     return this.revision;
   }
 
+  /** Edited cells in the rows that remain (an edit in a deleted row is kept but not counted). */
   get editCount(): number {
-    return this.edits.size;
+    if (this.deletedTotal === 0) {
+      return this.edits.size;
+    }
+    let count = 0;
+    for (const key of this.edits.keys()) {
+      if (this.deletedFlags![parseInt(key, 10)] === 0) count += 1;
+    }
+    return count;
+  }
+
+  /** Rows deleted since the file was opened (or last saved). */
+  get deletedRowCount(): number {
+    return this.deletedTotal;
   }
 
   get isDirty(): boolean {
-    return this.edits.size > 0;
+    return this.deletedTotal > 0 || this.edits.size > 0;
   }
 
-  /** All current edits as [row, col, value] triples, in row/column order. */
+  /** All current edits in the rows that remain as [row, col, value] triples, in row/column order. */
   listEdits(): Array<{ row: number; col: number; value: string }> {
     const out: Array<{ row: number; col: number; value: string }> = [];
     for (const [key, value] of this.edits) {
-      const [row, col] = key.split(',').map(Number);
-      out.push({ row, col, value });
+      const [record, col] = key.split(',').map(Number);
+      const row = this.rowOfRecord(record);
+      if (row >= 0) {
+        out.push({ row, col, value });
+      }
     }
     out.sort((a, b) => a.row - b.row || a.col - b.col);
     return out;
@@ -380,6 +529,153 @@ export class LosslessDocument {
     return this.listEdits()
       .filter(({ row, col }) => this.getField(row, col)?.hasUndecodable)
       .map(({ row, col }) => ({ row, col }));
+  }
+
+  /**
+   * Check deleting the visible `rows` (in any order, repeats ignored) and
+   * name the records that would go. Refused when nothing is named, a row is
+   * out of range, every row would go, or the bytes that remain would read
+   * differently from the rows that remain (see {@link RowDeletionCheck}).
+   * The check covers the whole result, rows deleted earlier included.
+   */
+  checkRowDeletion(rows: readonly number[]): RowDeletionCheck {
+    if (rows.length === 0) {
+      return { ok: false, reason: 'empty' };
+    }
+    const total = this.recordCount;
+    const combined = this.deletedFlags ? this.deletedFlags.slice() : new Uint8Array(total);
+    const picked: number[] = [];
+    for (const row of rows) {
+      if (!Number.isInteger(row) || row < 0 || row >= this.rowCount) {
+        return { ok: false, reason: 'out-of-range' };
+      }
+      const record = this.recordOf(row);
+      if (combined[record] === 0) {
+        combined[record] = 1;
+        picked.push(record);
+      }
+    }
+    if (this.deletedTotal + picked.length >= total) {
+      return { ok: false, reason: 'all-rows' };
+    }
+    const bytes = this.bytes;
+    let first = -1;
+    let prev = -1;
+    for (let record = 0; record < total; record++) {
+      if (combined[record] !== 0) continue;
+      if (first < 0) first = record;
+      if (prev >= 0 && record > prev + 1) {
+        const before = this.spanOfRecord(prev);
+        const start = this.spanOfRecord(record).start;
+        if (
+          before.termEnd - before.termStart === 1 &&
+          bytes[before.termStart] === CR &&
+          bytes[start] === LF
+        ) {
+          return { ok: false, reason: 'line-ending-fusion' };
+        }
+      }
+      prev = record;
+    }
+    if (first > 0 && this.bomLength === 0) {
+      const start = this.spanOfRecord(first).start;
+      if (bytes[start] === 0xef && bytes[start + 1] === 0xbb && bytes[start + 2] === 0xbf) {
+        return { ok: false, reason: 'new-bom' };
+      }
+    }
+    picked.sort((a, b) => a - b);
+    return { ok: true, records: Uint32Array.from(picked) };
+  }
+
+  /**
+   * Delete records (original numbering), as `checkRowDeletion` named them.
+   * Throws when a record is out of range or already deleted: history replays
+   * these in order, so a mismatch is a bug, never something to guess at.
+   */
+  deleteRecords(records: Uint32Array): void {
+    const flags = (this.deletedFlags ??= new Uint8Array(this.recordCount));
+    for (const record of records) {
+      if (record >= flags.length || flags[record] !== 0) {
+        throw new Error(`record ${record} cannot be deleted`);
+      }
+    }
+    for (const record of records) {
+      flags[record] = 1;
+    }
+    this.deletedTotal += records.length;
+    this.rowsChanged();
+  }
+
+  /** Restore deleted records (original numbering); the inverse of {@link deleteRecords}. */
+  restoreRecords(records: Uint32Array): void {
+    const flags = this.deletedFlags;
+    for (const record of records) {
+      if (!flags || record >= flags.length || flags[record] === 0) {
+        throw new Error(`record ${record} is not deleted`);
+      }
+    }
+    if (!flags) {
+      return;
+    }
+    for (const record of records) {
+      flags[record] = 0;
+    }
+    this.deletedTotal -= records.length;
+    if (this.deletedTotal === 0) {
+      this.deletedFlags = null;
+    }
+    this.rowsChanged();
+  }
+
+  private rowsChanged(): void {
+    this.survivorsCache = null;
+    this.columnCountCache = null;
+    this.liveDiagnosticsCache = null;
+    this.revision += 1;
+  }
+
+  /**
+   * Byte ranges of the deleted records in the original bytes, each run of
+   * neighbouring records merged into one range (record start to the end of
+   * its line ending), in file order.
+   */
+  deletedByteRanges(): Array<{ start: number; end: number }> {
+    const flags = this.deletedFlags;
+    const out: Array<{ start: number; end: number }> = [];
+    if (!flags) {
+      return out;
+    }
+    for (let record = 0; record < flags.length; record++) {
+      if (flags[record] === 0) continue;
+      const span = this.spanOfRecord(record);
+      const last = out[out.length - 1];
+      if (last && last.end === span.start) {
+        last.end = span.termEnd;
+      } else {
+        out.push({ start: span.start, end: span.termEnd });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * True when saving drops the line ending of the row that is now last, so
+   * a file without a final newline still ends without one: its last record
+   * is deleted and had no line ending. Not when the new last row is empty,
+   * because dropping its line ending would drop the row itself.
+   */
+  get dropsLastLineEnding(): boolean {
+    const flags = this.deletedFlags;
+    const total = this.recordCount;
+    if (!flags || flags[total - 1] === 0 || this.rowCount === 0) {
+      return false;
+    }
+    const removed = this.spanOfRecord(total - 1);
+    if (removed.termStart < removed.termEnd) {
+      return false;
+    }
+    const last = this.spanOfRecord(this.survivors()[this.rowCount - 1]);
+    return last.end > last.start && last.termStart < last.termEnd;
   }
 
   /**

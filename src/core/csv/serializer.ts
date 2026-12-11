@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { DelimiterId, FieldNode } from './byte-csv-parser';
+import { RECORD_STRIDE, type DelimiterId, type FieldNode } from './byte-csv-parser';
 import { getCsvEngine } from './csv-engine';
 import {
   UTF8_BOM,
@@ -34,6 +34,8 @@ export interface NcrCellReport {
 export type SerializeResult =
   | { ok: true; bytes: Uint8Array; mode: 'identity' | 'patch' | 'reencode'; ncrReplacements: NcrCellReport[] }
   | { ok: false; unrepresentable: UnrepresentableCell[] };
+
+const NO_BYTES = new Uint8Array(0);
 
 const LINE_ENDING_BYTES = {
   crlf: new Uint8Array([0x0d, 0x0a]),
@@ -144,8 +146,17 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
  * - With edits but no encoding change, only the byte ranges of edited fields
  *   (and, when requested, record terminators) are replaced; every other byte
  *   is copied verbatim from the original file.
+ * - Deleted rows are left out whole: each record with its own line ending.
+ *   When the file had no final newline and its last record is deleted, the
+ *   new last row's line ending goes too (`dropsLastLineEnding`), so the file
+ *   still ends without one. Nothing else changes for the rows that remain.
  * - An explicit encoding change re-encodes the whole document while
  *   preserving quoting, whitespace, delimiters, and record structure.
+ *
+ * A save with deleted rows reparses its own output before returning it and
+ * throws if the rows read back differently from the rows that remain (see
+ * `checkSurvivors`). `checkRowDeletion` refuses the deletions that would do
+ * that, so this is a safety net: nothing is returned to be written.
  *
  * Characters the target encoding cannot represent cancel the save
  * (`ok: false`) unless `allowNcr` is set, in which case they are replaced by
@@ -175,7 +186,19 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
     replacements.push({ start: 0, end: 0, bytes: UTF8_BOM });
   }
 
-  for (const { row, col, value } of doc.listEdits()) {
+  for (const { start, end } of doc.deletedByteRanges()) {
+    replacements.push({ start, end, bytes: NO_BYTES });
+  }
+  const dropLast = doc.dropsLastLineEnding;
+  if (dropLast) {
+    const last = doc.recordSpan(doc.rowCount - 1);
+    if (last) {
+      replacements.push({ start: last.termStart, end: last.termEnd, bytes: NO_BYTES });
+    }
+  }
+
+  const edits = doc.listEdits();
+  for (const { row, col, value } of edits) {
     const field = doc.getField(row, col);
     if (!field) continue;
     let text = value;
@@ -204,7 +227,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
     const target = LINE_ENDING_BYTES[options.lineEnding];
     for (let r = 0; r < doc.rowCount; r++) {
       const record = doc.recordSpan(r);
-      if (!record || record.termStart >= record.termEnd) continue;
+      if (!record || record.termStart >= record.termEnd || (dropLast && r === doc.rowCount - 1)) continue;
       const current = doc.bytes.subarray(record.termStart, record.termEnd);
       if (current.length === target.length && current.every((b, i) => b === target[i])) continue;
       replacements.push({ start: record.termStart, end: record.termEnd, bytes: target });
@@ -214,7 +237,81 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   if (replacements.length === 0) {
     return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements };
   }
-  return { ok: true, bytes: applyReplacements(doc.bytes, replacements), mode: 'patch', ncrReplacements };
+  const bytes = applyReplacements(doc.bytes, replacements);
+  if (doc.deletedRowCount > 0) {
+    const bom =
+      options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
+    checkSurvivors(doc, bytes, encoding, bom, new Set(edits.map((edit) => edit.row)), true);
+  }
+  return { ok: true, bytes, mode: 'patch', ncrReplacements };
+}
+
+/**
+ * The safety net for a save with deleted rows: parse `out` the way the
+ * saved file will be read (same delimiter, `encoding`) and confirm it holds
+ * exactly the rows that remain — the same number of rows, the same number
+ * of fields in each, and the BOM expected. With `compareBytes` (the patch
+ * path), every row without an edit must also have exactly its original
+ * bytes. Throws rather than returning bytes that would read differently.
+ *
+ * One difference is not the deletion's doing and is let through, as it is
+ * in a save without deleted rows: when an edit empties the last row and
+ * that row has no line ending, it is saved as no bytes and reads as no row.
+ * The other differences an edit or a save option can cause on its own (an
+ * emptied row after a bare CR, a `&#…;` reference in a `;`-separated file,
+ * removing a BOM that uncovers another) are refused here, although a save
+ * without deleted rows does not check for them.
+ */
+function checkSurvivors(
+  doc: LosslessDocument,
+  out: Uint8Array,
+  encoding: EncodingId,
+  bomLength: number,
+  editedRows: ReadonlySet<number>,
+  compareBytes: boolean,
+): void {
+  const index = getCsvEngine().parseIndex(out, doc.delimiter, encoding === 'utf-8');
+  const records = index.records;
+  const fail = (): never => {
+    throw new Error('Not saved: the saved file would not read back as the rows that remain.');
+  };
+  let rows = doc.rowCount;
+  const parsed = records.length / RECORD_STRIDE;
+  if (parsed === rows - 1 && editedRows.has(rows - 1)) {
+    const last = doc.recordSpan(rows - 1);
+    const noLineEnding = !!last && (last.termStart === last.termEnd || doc.dropsLastLineEnding);
+    const nothingAfter =
+      parsed === 0
+        ? out.length === index.bomLength
+        : records[(parsed - 1) * RECORD_STRIDE + 3] === out.length;
+    if (noLineEnding && nothingAfter) {
+      rows -= 1;
+    }
+  }
+  if (parsed !== rows || (encoding === 'utf-8' && index.bomLength !== bomLength)) {
+    fail();
+  }
+  for (let row = 0; row < rows; row++) {
+    const base = row * RECORD_STRIDE;
+    if (records[base + 5] !== doc.fieldCount(row)) {
+      fail();
+    }
+    if (!compareBytes || editedRows.has(row)) {
+      continue;
+    }
+    const span = doc.recordSpan(row);
+    const start = records[base];
+    const length = records[base + 1] - start;
+    if (!span || span.end - span.start !== length) {
+      fail();
+      return;
+    }
+    for (let i = 0; i < length; i++) {
+      if (out[start + i] !== doc.bytes[span.start + i]) {
+        fail();
+      }
+    }
+  }
 }
 
 function serializeReencoded(
@@ -226,6 +323,7 @@ function serializeReencoded(
   const unrepresentable: UnrepresentableCell[] = [];
   const ncrReplacements: NcrCellReport[] = [];
   const parts: string[] = [];
+  const dropLast = doc.dropsLastLineEnding;
 
   for (let r = 0; r < doc.rowCount; r++) {
     const record = doc.recordSpan(r);
@@ -247,9 +345,9 @@ function serializeReencoded(
       }
       parts.push(text);
     }
-    if (record.termStart < record.termEnd) {
+    if (record.termStart < record.termEnd && !(dropLast && r === doc.rowCount - 1)) {
       // Only existing record terminators are rewritten; a missing final
-      // newline stays missing.
+      // newline stays missing (also after its last row was deleted).
       if (options.lineEnding === 'keep') {
         parts.push(decodeBytes(doc.bytes.subarray(record.termStart, record.termEnd), doc.encoding));
       } else {
@@ -265,11 +363,15 @@ function serializeReencoded(
   const body = encodeText(parts.join(''), encoding);
   const wantBom =
     encoding === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && doc.bomLength > 0));
-  if (!wantBom) {
-    return { ok: true, bytes: body, mode: 'reencode', ncrReplacements };
+  let out = body;
+  if (wantBom) {
+    out = new Uint8Array(UTF8_BOM.length + body.length);
+    out.set(UTF8_BOM, 0);
+    out.set(body, UTF8_BOM.length);
   }
-  const out = new Uint8Array(UTF8_BOM.length + body.length);
-  out.set(UTF8_BOM, 0);
-  out.set(body, UTF8_BOM.length);
+  if (doc.deletedRowCount > 0) {
+    const editedRows = new Set(doc.listEdits().map((edit) => edit.row));
+    checkSurvivors(doc, out, encoding, wantBom ? UTF8_BOM.length : 0, editedRows, false);
+  }
   return { ok: true, bytes: out, mode: 'reencode', ncrReplacements };
 }

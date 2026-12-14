@@ -19,6 +19,7 @@ sources:
   - resource: ../../src/ui/menu-bar/all-actions.ts
   - resource: ../../src/ui/dom.ts
   - resource: ../../src/ui/grid/index.ts
+  - resource: ../../src/ui/grid/edit-session.ts
   - resource: ../../src/ui/grid/touch-gestures.ts
   - resource: ../../src/ui/grid/keyboard-viewport.ts
   - resource: ../../src/ui/popup.ts
@@ -140,7 +141,24 @@ docked-panel text field (the Find and Replace panel included):
   for): a touch tap-to-select focuses the sink read-only, so no keyboard
   appears, and a subsequent double-tap that actually opens the cell editor
   focuses it normally (not read-only), so the keyboard appears exactly when
-  editing starts. That focus must go to a _different_ element: iOS Safari
+  editing starts. The read-only mark alone is not enough on the grid: current
+  WebKit (`main` and `safari-7625-branch`) sends the focused field's state to
+  Safari only at the next rendering update (`PendingFocusedElementUpdate` in
+  `WebPage::elementDidFocus`; `safari-7620-branch` still sent it from inside
+  the focus call), by which time the mark is gone, so a tap opened the
+  keyboard; and Chrome on Android shows
+  the keyboard after any tap while an editable field has focus. So a silent
+  focus also marks the sink `inputmode="none"`, which asks for no on-screen
+  keyboard while leaving the field editable (a physical keyboard and its IME
+  still type), and the mark stays until `openEditor` lifts it for an explicit
+  edit (double-tap, F2, the action bar's Type); type-to-edit keeps it. It is
+  set only for touch use (a finger or pen press on the grid, or a coarse main
+  pointer), and not while the keyboard is already up for the sink, so typing
+  down a column with Enter, or tapping another cell mid-entry, keeps the
+  keyboard up as before. The input bar's Apply and Discard
+  (`Grid.dismissKeyboard`) mark the sink before taking focus from it, since
+  WebKit takes a blur and refocus of the same field in one go as no change.
+  That focus must go to a _different_ element: iOS Safari
   shows no keyboard for blurring and refocusing the same, already
   silently focused textarea (the on-device keyboard probe, #588), so the
   double-tap swaps in a fresh sink (`Grid.replaceSink`) and focuses it

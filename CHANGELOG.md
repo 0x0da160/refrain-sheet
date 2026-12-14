@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, tapping a cell only selects it again: the on-screen keyboard no longer opens and covers the table. Double-tap a cell, or press Type on the bar at the bottom, to start typing, and the keyboard opens then. While you type down a column, the keyboard stays up from cell to cell as before. Newer versions of Safari on the iPhone had started opening the keyboard on a single tap.
+
 ## [0.10.9] - 2026-12-14
 
 ### Fixed

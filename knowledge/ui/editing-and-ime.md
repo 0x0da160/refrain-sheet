@@ -237,5 +237,8 @@ guard.
 
 The mobile/touch variant of the same "focus without popping the keyboard"
 technique — marking a field `readOnly` for a tap-to-select focus, then
-restoring it — is a related but distinct mechanism; see
-[mobile-and-touch.md](mobile-and-touch.md).
+restoring it, and for the sink also `inputmode="none"` until an edit starts —
+is a related but distinct mechanism; see
+[mobile-and-touch.md](mobile-and-touch.md). `inputmode="none"` only keeps the
+on-screen keyboard down: the sink stays editable, so a physical keyboard's
+first keystroke and IME composition still start inside it.

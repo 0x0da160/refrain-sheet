@@ -494,6 +494,129 @@ describe('a touch tap-to-select does not pop the on-screen keyboard (#469)', () 
   });
 });
 
+describe('the on-screen keyboard stays down after a tap until editing starts', () => {
+  // Safari reads the focused field's state at its next rendering update, after
+  // the read-only mark around `.focus()` is gone, and Chrome on Android shows
+  // the keyboard after any tap while an editable field has focus. So the sink
+  // has to keep asking for no keyboard (`inputmode="none"`) after the tap, not
+  // only during the focus call.
+  function tap(cell: HTMLElement): void {
+    touchDown(cell);
+    touchUp(cell);
+    // The browser's own mousedown after a tap is what selects the cell.
+    cell.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+  }
+
+  function sinkOf(grid: Grid): HTMLTextAreaElement {
+    return grid.element.querySelector<HTMLTextAreaElement>('textarea.grid-sink')!;
+  }
+
+  afterEach(() => {
+    delete document.documentElement.dataset.keyboardOpen;
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the focused sink asking for no keyboard after a tap selects a cell', () => {
+    const { grid, tab } = setupCsv(10, 3);
+    tap(cellEl(grid, 1, 1));
+    const sink = sinkOf(grid);
+    expect(tab.selection).toMatchObject({ row: 1, col: 1 });
+    expect(document.activeElement).toBe(sink);
+    expect(sink.getAttribute('inputmode')).toBe('none');
+    expect(sink.readOnly).toBe(false);
+    expect(grid.element.querySelector('.cell-editor')).toBeNull();
+    // A second tap on another cell still only selects it.
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 50);
+    tap(cellEl(grid, 2, 1));
+    expect(tab.selection).toMatchObject({ row: 2, col: 1 });
+    expect(sinkOf(grid).getAttribute('inputmode')).toBe('none');
+  });
+
+  it('lets the keyboard up when a double-tap opens the editor', () => {
+    const { grid } = setupCsv(10, 3);
+    const cell = cellEl(grid, 1, 1);
+    tap(cell);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS - 50);
+    tap(cell);
+    const editor = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    expect(editor).not.toBeNull();
+    expect(document.activeElement).toBe(editor);
+    expect(editor.hasAttribute('inputmode')).toBe(false);
+  });
+
+  it('lets the keyboard up when editing starts on the same, already focused sink (F2, the Type button)', () => {
+    // A phone: the sheet was opened before any touch reached the grid.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    const { grid, tab } = setupCsv(10, 3);
+    grid.focusGridSilently();
+    const sink = sinkOf(grid);
+    expect(sink.getAttribute('inputmode')).toBe('none');
+    grid.openEditor(tab, 0, 0, null);
+    expect(grid.element.querySelector('.cell-editor')).toBe(sink);
+    expect(sink.hasAttribute('inputmode')).toBe(false);
+  });
+
+  it('keeps the keyboard up while typing down a column with it', () => {
+    const { grid, tab } = setupCsv(10, 3);
+    const cell = cellEl(grid, 1, 1);
+    tap(cell);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS - 50);
+    tap(cell);
+    document.documentElement.dataset.keyboardOpen = '';
+    const editor = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    editor.value = 'typed';
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    // Enter applied the value and moved down, with the keyboard still up for the next cell.
+    expect(tab.doc.getValue(1, 1)).toBe('typed');
+    expect(tab.selection).toMatchObject({ row: 2, col: 1 });
+    expect(document.activeElement).toBe(editor);
+    expect(editor.hasAttribute('inputmode')).toBe(false);
+    // A tap on another cell mid-entry leaves it up too, as before.
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 50);
+    tap(cellEl(grid, 4, 2));
+    expect(tab.selection).toMatchObject({ row: 4, col: 2 });
+    expect(sinkOf(grid).hasAttribute('inputmode')).toBe(false);
+  });
+
+  it('keeps the mark when typing on a physical keyboard starts an edit', () => {
+    const { grid } = setupCsv(10, 3);
+    tap(cellEl(grid, 1, 1));
+    const sink = sinkOf(grid);
+    sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }));
+    expect(grid.element.querySelector('.cell-editor')).toBe(sink);
+    expect(sink.getAttribute('inputmode')).toBe('none');
+  });
+
+  it('asks for no keyboard before Apply or Discard takes focus from the editor', () => {
+    const { grid } = setupCsv(10, 3);
+    const cell = cellEl(grid, 1, 1);
+    tap(cell);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS - 50);
+    tap(cell);
+    const editor = grid.element.querySelector<HTMLTextAreaElement>('.cell-editor')!;
+    const markAtBlur: (string | null)[] = [];
+    editor.addEventListener('blur', () => markAtBlur.push(editor.getAttribute('inputmode')));
+    expect(grid.finishEditing(true)).toBe(true);
+    grid.dismissKeyboard();
+    expect(markAtBlur).toEqual(['none']);
+    expect(document.activeElement).toBe(sinkOf(grid));
+    expect(sinkOf(grid).getAttribute('inputmode')).toBe('none');
+  });
+
+  it('leaves a desktop unmarked: a mouse click, or a document opening with a mouse for the pointer', () => {
+    const { grid } = setupCsv(10, 3);
+    // The document just opened and took the keyboard (see #496 below).
+    expect(document.activeElement).toBe(sinkOf(grid));
+    expect(sinkOf(grid).hasAttribute('inputmode')).toBe(false);
+    const cell = cellEl(grid, 1, 1);
+    cell.dispatchEvent(pointerEvent('pointerdown', { pointerType: 'mouse' }));
+    cell.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(document.activeElement).toBe(sinkOf(grid));
+    expect(sinkOf(grid).hasAttribute('inputmode')).toBe(false);
+  });
+});
+
 describe('a new document claiming focus does not pop the on-screen keyboard (#496)', () => {
   it('focuses the sink read-only when a document first becomes active, even though this grid instance has never seen a touch event', () => {
     // `lastPointerType` (used by `focusGrid()` to tell touch from mouse)
@@ -501,7 +624,9 @@ describe('a new document claiming focus does not pop the on-screen keyboard (#49
     // instance. A brand-new workbook's first render claims keyboard focus
     // before the user has touched the grid at all, so that default must
     // never be read as "this is a mouse user" and skip the keyboard-safe
-    // read-only-focus technique.
+    // read-only-focus technique. On a phone (a coarse main pointer) the sink
+    // keeps asking for no keyboard afterwards, too.
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
     const grid = new Grid(state, commands);
@@ -520,7 +645,9 @@ describe('a new document claiming focus does not pop the on-screen keyboard (#49
     grid.refresh();
     expect(readOnlyAtEachFocus).toEqual([true]);
     expect(sink.readOnly).toBe(false);
+    expect(sink.getAttribute('inputmode')).toBe('none');
     focusSpy.mockRestore();
+    vi.unstubAllGlobals();
     void tab;
   });
 });

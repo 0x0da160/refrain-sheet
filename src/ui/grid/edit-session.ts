@@ -121,16 +121,25 @@ export class EditSession {
   }
 
   /**
+   * A touch edit starting on the silently focused sink gets a fresh one to
+   * focus: iOS Safari shows no keyboard for refocusing the same element,
+   * even after a blur, only for focus moving to another (#588, #590).
+   */
+  private freshSinkAfterTap(): void {
+    if (this.core.lastPointerType !== 'mouse' && document.activeElement === this.core.sink) {
+      this.replaceSink();
+    }
+  }
+
+  /**
    * Focus the grid's keyboard target (the hidden IME-capturing sink). A plain
    * touch/pen tap only selects a cell — it must not pop the on-screen
    * keyboard (#469) — so DOM focus still moves (scroll-into-view, IME
    * readiness, and any attached physical keyboard keep working exactly as
-   * before), but the virtual keyboard is suppressed for that one focus call
-   * by briefly making the sink read-only around it, the standard technique
-   * for focusing an input without triggering a mobile on-screen keyboard.
-   * `openEditor`'s own direct `.focus()` call when editing actually starts
-   * (double-tap, Enter, F2, the formula bar, …) is untouched, so the
-   * keyboard still appears exactly then.
+   * before), but the sink is focused through `focusSinkSilently`, which
+   * keeps the on-screen keyboard down. `openEditor` lets it up again when
+   * editing actually starts (double-tap, F2, the Type button, …),
+   * so the keyboard appears exactly then.
    */
   focusGrid(): void {
     if (this.core.lastPointerType === 'mouse') {
@@ -140,15 +149,36 @@ export class EditSession {
     this.focusSinkSilently();
   }
 
-  /** Focus the sink without ever popping the mobile on-screen keyboard —
-   * the standard technique of briefly marking the target read-only around
-   * the focus call. Used for focus claims that are never themselves an
-   * explicit edit-entry gesture (a touch tap-to-select, or a document
-   * becoming active with nothing else focused), regardless of device. */
+  /**
+   * Focus the sink without popping the mobile on-screen keyboard, for focus
+   * claims that are never an explicit edit-entry gesture (a touch
+   * tap-to-select, a document becoming active with nothing else focused).
+   * On touch, the sink also keeps `inputmode="none"` (no on-screen keyboard;
+   * still editable for a physical keyboard and its IME) until `openEditor`
+   * lifts it: Safari reads the field's state only after the read-only mark
+   * is gone (see knowledge/ui/mobile-and-touch.md). A keyboard already up
+   * for the sink (typing down a column) stays up.
+   */
   focusSinkSilently(): void {
-    this.core.sink.readOnly = true;
-    this.core.sink.focus({ preventScroll: true });
-    this.core.sink.readOnly = false;
+    const sink = this.core.sink;
+    const doc = sink.ownerDocument;
+    const typingWithKeyboard =
+      doc.activeElement === sink && doc.documentElement.dataset.keyboardOpen !== undefined;
+    if (this.touchFirst() && !typingWithKeyboard) {
+      sink.setAttribute('inputmode', 'none');
+    }
+    sink.readOnly = true;
+    sink.focus({ preventScroll: true });
+    sink.readOnly = false;
+  }
+
+  /** A finger or pen pressed the grid last, or the main pointer is coarse (a phone, before any touch). */
+  private touchFirst(): boolean {
+    if (this.core.lastPointerType !== 'mouse') {
+      return true;
+    }
+    const view = this.core.element.ownerDocument.defaultView;
+    return typeof view?.matchMedia === 'function' && view.matchMedia('(pointer: coarse)').matches;
   }
 
   /** Promote the focused sink into an empty cell editor for type-to-edit. */
@@ -195,19 +225,10 @@ export class EditSession {
       this.core.state.announce?.(t('notify.paperCells'));
       return;
     }
-    // A double-tap's first tap already focused the sink through `focusGrid()`'s
-    // read-only suppression (#469). iOS Safari shows no on-screen keyboard
-    // for refocusing that same element, even after a blur (on-device probe,
-    // #588), but does for focus moving to a different one: so swap in a
-    // fresh sink to focus below. Not for `initial === ''`, the type-to-edit
-    // path, where the sink is deliberately already focused and mid-keystroke/
-    // IME-composition (#487).
-    if (
-      initial !== '' &&
-      this.core.lastPointerType !== 'mouse' &&
-      document.activeElement === this.core.sink
-    ) {
-      this.replaceSink();
+    // Not for `initial === ''`, the type-to-edit path, where the sink is
+    // deliberately already focused and mid-keystroke/IME-composition (#487).
+    if (initial !== '') {
+      this.freshSinkAfterTap();
     }
     this.core.navigation.select(tab, row, col, true);
     const cell = this.core.pointer.cellAt(row, col);
@@ -297,6 +318,10 @@ export class EditSession {
       rich,
       grow: getAutoGrowCells(),
     };
+    if (initial !== '') {
+      // Editing starts: let the on-screen keyboard up (see `focusSinkSilently`).
+      input.removeAttribute('inputmode');
+    }
     input.focus({ preventScroll: true });
     if (initial === null) {
       // Never select-all here: that would silently replace the whole cell on
@@ -737,9 +762,11 @@ export class EditSession {
   /**
    * Close the on-screen keyboard: take focus from the field that has it,
    * which commits that field as leaving it always does, and give it back to
-   * the grid without a keyboard (`focusSinkSilently`).
+   * the grid without a keyboard (`focusSinkSilently`). The sink is marked
+   * first: Safari takes a blur and refocus of the same field as no change.
    */
   dismissKeyboard(): void {
+    this.core.sink.setAttribute('inputmode', 'none');
     const active = this.core.element.ownerDocument.activeElement;
     if (active instanceof HTMLElement) {
       active.blur();

@@ -46,6 +46,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - Turning a filter on (Filter & Sort from Headers, or Filter…) no longer cuts the headings down to a letter or two, such as "r…" for "region", to make room for their buttons: a column whose heading would not fit beside its button is widened just enough. Columns are never narrowed, the file does not change, and Auto-Fit Column Width now keeps that room too.
 - In the list of edited cells, each cell's position now lines up with its values before and after; it sat a little lower than them.
 - The Japanese Sort and Filter dialogs now say 見出し for the first row, as every other screen does, instead of ヘッダー.
+- The formula bar no longer shows the top of the next line, cut in half, under a long value that wraps or a value with line breaks: it shows one whole line (two above a phone's on-screen keyboard), and dragging its corner still shows more.
 
 ## [0.10.8] - 2026-12-14
 

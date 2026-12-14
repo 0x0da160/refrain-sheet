@@ -131,6 +131,10 @@ properties, used everywhere outside the grid instead of scattered literals
   `--inset` (4 / 12 / 20px). The values follow one design-system rule: each
   step moves every vertical size by 8px from Standard, never below 24px;
   horizontal padding does not change.
+  The formula bar's field (`.formula-field`) draws the frame around a text
+  area exactly one line tall (two on the phone's input bar), never vertical
+  padding inside the text area: that padding lies inside its scrolling box,
+  where it showed the top of a wrapped value's next line.
   A coarse pointer (touch) has its own Standard — bars 40px, status bar and
   controls 36px, fields 40px — and the same 8px step, never below 28px
   (Compact bars 32px, Comfortable 48px), so the choice also works on a

@@ -115,15 +115,20 @@
     display: flex;
   }
 
-  /* Two lines of the text, so a long value wraps where it can be read. */
+  /* Two whole lines of the text, so a long value wraps where it can be read. */
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    .formula-bar
+    .formula-field {
+    padding-block: var(--space-1);
+  }
+
   :root[data-keyboard-open]
     #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
     .formula-bar
     textarea {
-    height: auto;
-    min-height: calc(2.5em + 2 * var(--space-1) + 2px);
-    padding: var(--space-1) var(--space-1-5);
-    line-height: 1.25;
+    height: 2.5em;
+    min-height: 2.5em;
     resize: none;
   }
 

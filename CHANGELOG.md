@@ -41,6 +41,9 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - On a protected file, the Data > Clean Up Values tools and Delete Rows (and Delete Columns) now ask you to start editing before their dialog or confirmation, as Remove Duplicate Rows and Run Steps already did. Before, the dialog opened first and the banner asked afterwards; the change was made once you started editing, but a Clean Up Values change made that way was missing from Save as Steps… ("no steps to save yet") and its "Changed N cells" message never showed.
+- The Clean Up Values and Remove Duplicate Rows dialogs no longer leave a blank band between the count and the note below it when there is nothing more to show.
+- Replace in Column no longer opens with "Type the text to find." in red, as if something were wrong: the empty Find field is where it starts, so the request is shown in plain text until you type.
+- The Japanese Sort and Filter dialogs now say 見出し for the first row, as every other screen does, instead of ヘッダー.
 
 ## [0.10.8] - 2026-12-14
 

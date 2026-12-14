@@ -287,7 +287,8 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         notes.replaceChildren();
         sample.replaceChildren();
         if (!preview.ok) {
-          status.className = 'dialog-error';
+          // An empty Find field is where Replace in Column starts, not a mistake: it asks in plain text.
+          status.className = preview.error === 'emptyFind' ? '' : 'dialog-error';
           status.textContent = errorText(preview);
           return;
         }

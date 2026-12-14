@@ -222,3 +222,11 @@ dialog .form-grid {
   background: var(--bg-surface);
   cursor: pointer;
 }
+
+/* A part a dialog fills in later (the notes under a count, a sample table)
+   takes no gap while it is still empty, so no blank band opens up above the
+   parts below it. */
+.form-layout > div:not([class]):empty,
+.form-section > div:not([class]):empty {
+  display: none;
+}

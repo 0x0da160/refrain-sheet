@@ -24,6 +24,7 @@ import { addSheetFromTab } from './tab-as-sheet';
 import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
+import type { GridActionsPort } from './grid-actions-port';
 import { FormatCommands } from './format';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
@@ -93,16 +94,7 @@ export class Commands {
   } | null = null;
 
   /** Set by main.ts so commands can drive grid-only operations (measurement needs the DOM). */
-  gridActions: {
-    /** Auto-fit every column intersecting the current selection. */
-    autoFitSelectedColumns: () => Promise<void>;
-    /** Auto-fit every column of `tab` — used for the "auto-fit on open" preference. */
-    autoFitAllColumns: (tab: Tab) => Promise<void>;
-    /** Widen the columns whose heading no longer fits beside its new filter button (never narrows). */
-    fitFilterHeadings: (tab: Tab) => void;
-    /** Select a cell and scroll it into view ("Go to Cell…"). */
-    goToCell: (row: number, col: number) => void;
-  } | null = null;
+  gridActions: GridActionsPort | null = null;
 
   /** Set by the shell so Format > Markdown can drive the active Markdown sheet's editor. */
   markdownEditor: MarkdownEditorPort | null = null;

@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What the command layer asks of the grid: the operations that need the DOM
+ * to measure or scroll. The shell sets it (`ui/shell/surfaces.ts`), so the
+ * app layer never imports the grid.
+ */
+import type { Tab } from '../state';
+
+export interface GridActionsPort {
+  /** Auto-fit every column intersecting the current selection. */
+  autoFitSelectedColumns: () => Promise<void>;
+  /** Auto-fit every column of `tab` — used for the "auto-fit on open" preference. */
+  autoFitAllColumns: (tab: Tab) => Promise<void>;
+  /** Widen the columns whose heading no longer fits beside its new filter button (never narrows). */
+  fitFilterHeadings: (tab: Tab) => void;
+  /** Select a cell and scroll it into view ("Go to Cell…"). */
+  goToCell: (row: number, col: number) => void;
+}

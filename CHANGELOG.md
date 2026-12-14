@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.11] - 2026-12-14
+
 ### Removed
 
 - The web app no longer has the AI Assistant (Help > AI Assistant). None of the small models that can run in a browser, including the one it shipped with and LFM2.5-230M, answered questions about a sheet or proposed cell changes reliably enough to be useful, so it is set aside until a better approach is found. If you downloaded its AI model, the web app deletes it from your browser the next time it opens, freeing up to about 500 MB. The web app no longer contacts Hugging Face at all. The offline version never had the assistant and is unchanged.

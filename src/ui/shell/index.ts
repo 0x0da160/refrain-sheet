@@ -5,6 +5,7 @@
  * connect them to state events and window-level input. `main.ts` only calls
  * {@link startApp}.
  */
+import { removeAiModelLeftovers } from '../../app/ai-model-cleanup';
 import { Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
@@ -84,5 +85,7 @@ export function startApp(): void {
   // tabs over the home screen. The offline file:// build compiles this out.
   if (__HOSTED_PWA__) {
     installLaunchFiles(launchQueueOf(window), commands);
+    // The removed AI assistant's downloaded model, if this browser still has one.
+    void removeAiModelLeftovers();
   }
 }

@@ -439,3 +439,13 @@ dated numbers. Linked from `ui/index.md`.
 is edited now names the landing site's how-to guides: one template per guide
 and language under `site/guides/`, their sample files in
 `site/guides/catalog.js`, and the test that keeps both in line with the app.
+
+## 2026-12-14
+
+**`decisions/ai-assistant-frozen.md` added; the AI assistant removed.** The
+hosted build's in-browser AI assistant was removed after the shipped models
+and LFM2.5-230M all failed a ten-question evaluation. The new decision
+records the evaluation, what was removed, and what to check before a
+revival, and is linked from `decisions/index.md`.
+`operations/security-threat-model.md` replaces its AI assistant exception
+with a short note that the grants are gone.

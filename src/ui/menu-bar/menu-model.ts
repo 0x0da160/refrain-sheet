@@ -111,9 +111,4 @@ export interface MenuChecks {
    * — there is nothing the user could do to enable it there.
    */
   driveAvailable: () => boolean;
-  /**
-   * Whether the AI assistant exists here: the hosted build, served over
-   * http(s). Elsewhere its menu item is left out, like the Drive submenu.
-   */
-  aiAvailable?: () => boolean;
 }

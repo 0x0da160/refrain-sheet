@@ -102,7 +102,7 @@ function allMenus(checks: MenuChecks): MenuDef[] {
     formatMenu(checks),
     dataMenu(checks),
     sheetMenu(checks),
-    helpMenu(checks),
+    helpMenu(),
   ];
 }
 
@@ -397,7 +397,7 @@ function sheetMenu(checks: MenuChecks): MenuDef {
   };
 }
 
-function helpMenu(checks: MenuChecks): MenuDef {
+function helpMenu(): MenuDef {
   return {
     labelKey: 'menu.help',
     items: [
@@ -415,9 +415,6 @@ function helpMenu(checks: MenuChecks): MenuDef {
       },
       { labelKey: 'menu.help.formula', command: 'help.formula' },
       { labelKey: 'menu.help.shortcuts', command: 'help.shortcuts', shortcut: 'Ctrl+/' },
-      ...(checks.aiAvailable?.()
-        ? [{ labelKey: 'menu.view.aiAssistant', command: 'view.aiAssistant' } as const]
-        : []),
       { labelKey: 'menu.help.about', command: 'help.about' },
     ],
   };

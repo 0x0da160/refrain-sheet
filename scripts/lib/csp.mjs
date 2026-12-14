@@ -34,19 +34,6 @@ export const BUILD_MODES = ['offline', 'hosted'];
 //   docs.google.com        the iframe the Picker itself renders in
 //   *.googleusercontent.com, ssl/www.gstatic.com  Picker thumbnails and icons
 //
-// And these are what the opt-in AI assistant needs (hosted build only;
-// src/app/ai/model.ts). None is used until the user presses Download or the
-// panel starts a model already stored in the browser:
-//   'self'                 the inference runtimes' own WebAssembly files,
-//                          served next to the app from ai-runtime/ (the
-//                          WebLLM script there needs no grant: script-src
-//                          already allows 'self')
-//   huggingface.co, *.hf.co  the model files, the model repository's file
-//                          list, and the CDN hosts Hugging Face redirects a
-//                          download to
-//   worker-src blob:       the runtime runs the model in a Web Worker it
-//                          builds from its own bundled code
-//
 // And these are what the hosted build's offline support needs: the service
 // worker that lets the app work offline, and the web app manifest that lets it
 // be installed (scripts/lib/pwa.mjs). Both come from the app's own origin:
@@ -66,13 +53,10 @@ export const HOSTED_ALLOWLIST = {
     'https://www.googleapis.com',
     'https://content.googleapis.com',
     'https://accounts.google.com',
-    "'self'",
-    'https://huggingface.co',
-    'https://*.hf.co',
   ],
   'frame-src': ['https://docs.google.com', 'https://content.googleapis.com', 'https://accounts.google.com'],
   'img-src': ['https://*.googleusercontent.com', 'https://ssl.gstatic.com', 'https://www.gstatic.com'],
-  'worker-src': ['blob:', "'self'"],
+  'worker-src': ["'self'"],
   'manifest-src': ["'self'"],
 };
 
@@ -127,9 +111,9 @@ const DIRECTIVES = [
 //
 // Browsers that predate Trusted Types (Firefox before 148, Safari before 26)
 // ignore both directives. The hosted build omits them: it loads Google's
-// Picker and Identity Services and the WebLLM runtime through a script
-// element's src (src/app/drive/script-loader.ts, src/app/ai/webllm-engine.ts),
-// and Google's scripts have not been verified under Trusted Types.
+// Picker and Identity Services through a script element's src
+// (src/app/drive/script-loader.ts), and Google's scripts have not been
+// verified under Trusted Types.
 /** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
 const OFFLINE_ONLY_DIRECTIVES = [
   ['require-trusted-types-for', ["'script'"]],

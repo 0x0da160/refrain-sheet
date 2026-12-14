@@ -78,7 +78,6 @@ const LEFT_OUT = new Set<CommandId>([
   'sheet.exportSheetText',
   'view.commentsPanel',
   'view.preview',
-  'view.aiAssistant',
   'view.sheetTabsVertical',
   'help.formula',
   // The guide walks through formulas and text documents, which this edition has not.

@@ -74,7 +74,6 @@ function noOpUiPort(): UiPort {
     showAbout: () => {},
     showFormulaHelp: () => {},
     showSqlQuery: async () => undefined,
-    showAiAssistant: () => {},
     showDiff: async () => undefined,
     showPivot: async () => undefined,
     confirmReplaceAllWorkbook: async () => false,

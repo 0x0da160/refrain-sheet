@@ -225,8 +225,9 @@ dialog .form-grid {
 
 /* A part a dialog fills in later (the notes under a count, a sample table)
    takes no gap while it is still empty, so no blank band opens up above the
-   parts below it. */
-.form-layout > div:not([class]):empty,
-.form-section > div:not([class]):empty {
+   parts below it. A live region is left to the rule above, so what it later
+   says is still announced. */
+.form-layout > div:not([class], [aria-live], [role]):empty,
+.form-section > div:not([class], [aria-live], [role]):empty {
   display: none;
 }

@@ -124,6 +124,23 @@ describe('Delete Rows on a saved CSV file', () => {
     expect(tab.history.canUndo).toBe(false);
   });
 
+  it('asks to start editing a protected file before the confirmation, then deletes the rows', async () => {
+    const { state, commands, tab, ui } = await open('id,name\r\n1,a\r\n2,b\r\n');
+    state.setReadOnly(tab, true);
+    selectRows(state, tab, 1);
+    vi.mocked(ui.requestEditing).mockResolvedValueOnce(false);
+    await commands.run('sheet.deleteRows');
+    expect(ui.confirm).not.toHaveBeenCalled();
+    expect(firsts(tab)).toEqual(['id', '1', '2']);
+
+    await commands.run('sheet.deleteRows');
+    expect(vi.mocked(ui.requestEditing).mock.invocationCallOrder[1]).toBeLessThan(
+      vi.mocked(ui.confirm).mock.invocationCallOrder[0],
+    );
+    expect(tab.readOnly).toBe(false);
+    expect(firsts(tab)).toEqual(['id', '2']);
+  });
+
   it('deletes only the rows a filter shows; the rows it hides stay hidden, and undo brings the filter back', async () => {
     const { state, commands, tab, ui } = await open('name,team\na,x\nb,y\nc,x\nd,y\ne,x\n');
     const filter: SheetFilter = {

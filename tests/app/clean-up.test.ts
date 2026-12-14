@@ -16,6 +16,7 @@ import {
   type CommandId,
   type UiPort,
 } from '../../src/app/commands';
+import { loggedSteps } from '../../src/app/csv-step-log';
 import { setLocale } from '../../src/app/i18n';
 import type { CleanUpOptions } from '../../src/core/clean-up';
 import type { LosslessDocument } from '../../src/core/csv/lossless-document';
@@ -112,6 +113,28 @@ describe('applying', () => {
     await commands.run('edit.undo');
     expect(decode(saved(doc))).toBe(csv);
     expect(doc.isDirty).toBe(false);
+  });
+
+  it('asks to start editing a protected file before the dialog, and logs the step it then applies', async () => {
+    const { ui } = cleanUpUi({ tool: 'trim' });
+    const { state, commands, tab, doc } = await openCsv('code\n 1 \n', ui);
+    state.setReadOnly(tab, true);
+    state.setSelection(tab, { row: 1, col: 0 });
+    vi.mocked(ui.requestEditing).mockResolvedValueOnce(false);
+    await commands.run('data.trimSpaces');
+    expect(ui.chooseCleanUp).not.toHaveBeenCalled();
+    expect(doc.getValue(1, 0)).toBe(' 1 ');
+
+    await commands.run('data.trimSpaces');
+    expect(ui.requestEditing).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(ui.requestEditing).mock.invocationCallOrder[1]).toBeLessThan(
+      vi.mocked(ui.chooseCleanUp).mock.invocationCallOrder[0],
+    );
+    expect(tab.readOnly).toBe(false);
+    expect(doc.getValue(1, 0)).toBe('1');
+    // Applied there and then, not replayed by the write guard: announced, and kept as a step to save.
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('1'), 'info');
+    expect(loggedSteps(tab)).toHaveLength(1);
   });
 
   it('changes nothing when the dialog is cancelled', async () => {

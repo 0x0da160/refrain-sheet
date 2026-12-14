@@ -13,7 +13,10 @@
  * Rows a filter hides and formula cells are never changed. The edit is an
  * ordinary `bulkEdit`, so the write guards (protection, locked sheets,
  * sorted views, validation) apply as for any edit, and on a CSV file a save
- * rewrites only the changed fields.
+ * rewrites only the changed fields. A protected file or a locked worksheet
+ * asks to be opened up before the dialog, as Remove Duplicate Rows and Run
+ * Steps do, so the edit the person confirms is applied there and then: it is
+ * logged as a step and announced, rather than replayed by the guard later.
  */
 import { digitsOnlyLength, makeCleaner, type CleanUpOptions, type CleanUpTool } from '../../core/clean-up';
 import { stepColumnsOf } from '../../core/csv-steps';
@@ -26,7 +29,7 @@ import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ui-port';
-import { headingsOf, LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { headingsOf, LARGE_OP_CELLS, offerEditAccess, pct, withBusyIfLarge } from './shared';
 
 /** How many changes the dialog shows before and after. */
 const SAMPLE_SIZE = 6;
@@ -66,7 +69,7 @@ export class CleanUpCommands {
    */
   async open(tab: Tab, tool: CleanUpTool): Promise<boolean> {
     const target = this.targetOf(tab);
-    if (!target) {
+    if (!target || !(await offerEditAccess(this.ui, this.state, tab))) {
       return false;
     }
     const doc = tab.doc;

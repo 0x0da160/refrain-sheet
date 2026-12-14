@@ -23,7 +23,7 @@ export type SheetOpId =
   | 'sheet.insertColLeft'
   | 'sheet.insertColRight'
   | 'sheet.deleteCols';
-import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
 
 /**
  * Worksheet lifecycle within an RSF workbook — add, rename, duplicate,
@@ -505,6 +505,10 @@ export class WorksheetCommands {
         if (isCsv(doc) && !tab.neverSaved && refusesCsvRowDeletion(this.ui, doc, rowsOfBlocks(blocks))) {
           return;
         }
+        // A protected file asks to start editing before the confirmation, not after it.
+        if (!(await offerEditAccess(this.ui, this.state, tab))) {
+          return;
+        }
         if (blocks.some((block) => this.state.hasContent(tab, 'row', block.index, block.count))) {
           const ok = await this.ui.confirm(
             t('dialog.deleteRows.title'),
@@ -531,6 +535,9 @@ export class WorksheetCommands {
       case 'sheet.deleteCols': {
         if (cols >= doc.columnCount) {
           this.ui.notify(t('notify.cannotDeleteAll'), 'warn');
+          return;
+        }
+        if (!(await offerEditAccess(this.ui, this.state, tab))) {
           return;
         }
         if (this.state.hasContent(tab, 'col', clampedRange.left, cols)) {

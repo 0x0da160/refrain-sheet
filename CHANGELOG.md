@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a protected file, the Data > Clean Up Values tools and Delete Rows (and Delete Columns) now ask you to start editing before their dialog or confirmation, as Remove Duplicate Rows and Run Steps already did. Before, the dialog opened first and the banner asked afterwards; the change was made once you started editing, but a Clean Up Values change made that way was missing from Save as Steps… ("no steps to save yet") and its "Changed N cells" message never showed.
+
 ## [0.10.8] - 2026-12-14
 
 ### Added

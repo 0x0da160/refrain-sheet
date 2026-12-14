@@ -48,6 +48,9 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
+  /* The text area takes it with `font: inherit`; no rule that picks a font
+     sets a line height of its own (tests/ui/grid-typography.test.ts). */
+  line-height: 1.25;
 }
 
 .formula-bar .formula-field:has(textarea:focus-visible) {
@@ -63,7 +66,6 @@
   font-size: calc(13px * var(--sheet-zoom, 1));
   /* Formulas are shown upright everywhere, never italic. */
   font-style: normal;
-  line-height: 1.25;
   border: none;
   /* One whole line, centred in the field; dragging the corner shows more. */
   padding: 0 var(--space-1-5);

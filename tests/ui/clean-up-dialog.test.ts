@@ -97,6 +97,8 @@ describe('a Clean Up Values dialog', () => {
     const promise = new Dialogs().chooseCleanUp(input({ tool: 'replace', preview }));
     await vi.runAllTimersAsync();
     expect(status()).toBe('Type the text to find.');
+    // The empty field it opens with is not a mistake, so the request is plain text, not an error.
+    expect(dialog().querySelector('.dialog-error')).toBeNull();
     const [find] = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="text"]'));
     find.value = '株式会社';
     find.dispatchEvent(new Event('input'));

@@ -71,6 +71,13 @@ average-width guesses:
 - The **column header is included** in the measurement.
 - Formula cells contribute their **displayed calculated values**, never
   their hidden formula source.
+- With a filter on, the **heading in its header row keeps room for the
+  filter button** (`roomyRow` in `autofit.ts`): that row is always measured,
+  with the button's padding instead of a plain cell's, and the plain cell
+  the font and padding are read from is never one of those header cells.
+  Turning a filter on also widens (never narrows) each column whose heading
+  would no longer fit beside its button (`AutoFitter.fitFilterHeadings`),
+  so a heading is not cut down to "r…".
 
 Because everything is recomputed on demand, edits, recalculation,
 sheet-font changes, and locale changes are all reflected on the next

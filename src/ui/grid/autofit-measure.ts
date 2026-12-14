@@ -18,6 +18,12 @@ import {
 } from './autofit';
 import { createTextMeasurer } from './dom-support';
 
+/**
+ * A rendered cell whose font and box stand for every cell's: not a filter
+ * header cell, whose right padding keeps room for its button.
+ */
+const SAMPLE_CELL = '.vcell[data-row][data-col]:not(.has-filter-button)';
+
 export interface AutoFitMeasureOptions {
   /** The grid's rendered cell layer (cells carry `data-row` / `data-col`). */
   canvas: HTMLElement;
@@ -47,7 +53,7 @@ export function measureAutoFitColumns({
   setBusy,
   shouldStop,
 }: AutoFitMeasureOptions): MultiAutoFitResult | Promise<MultiAutoFitResult> {
-  const sampleCell = canvas.querySelector<HTMLElement>('.vcell[data-row][data-col]');
+  const sampleCell = canvas.querySelector<HTMLElement>(SAMPLE_CELL);
   const measure = sampleCell ? createTextMeasurer(sampleCell) : null;
 
   if (measure && sampleCell) {
@@ -59,6 +65,8 @@ export function measureAutoFitColumns({
     // +2px keeps content clear of the ellipsis threshold.
     const cellChrome =
       px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 2;
+    const filter = doc.filter?.headerRow ? doc.filter : null;
+    const headingChrome = filter ? cellChrome - px(cs.paddingRight) + filterButtonRoom(canvas, cs) : 0;
     const makeInput = (col: number): AutoFitInput => {
       const visibleRows: number[] = [];
       for (const cell of canvas.querySelectorAll<HTMLElement>(`.vcell[data-row][data-col="${col}"]`)) {
@@ -73,6 +81,10 @@ export function measureAutoFitColumns({
         cellChrome,
         headerChrome: cellChrome + 10, // the header also holds the resize handle
         sampleBudget: AUTOFIT_SAMPLE_BUDGET,
+        // A heading of the filter's header row keeps room for its button, so a fit never hides it.
+        ...(filter && col >= filter.left && col <= filter.right
+          ? { roomyRow: { row: filter.top, chrome: headingChrome } }
+          : {}),
       };
     };
     // Progress + yielding only for genuinely large jobs (measured cells
@@ -114,4 +126,43 @@ export function measureAutoFitColumns({
     }
     return { plans, completed: true };
   }
+}
+
+/**
+ * The room a header-row cell of an active filter keeps on its right for the
+ * filter button (`.vcell.has-filter-button` in `column-menu.css`), read
+ * from such a cell when one is rendered and otherwise from the same rule's
+ * 26px at the cell's zoom.
+ */
+function filterButtonRoom(canvas: HTMLElement, cellStyle: CSSStyleDeclaration): number {
+  const rendered = canvas.querySelector<HTMLElement>('.vcell.has-filter-button');
+  const room = Number.parseFloat(rendered ? getComputedStyle(rendered).paddingRight : '');
+  if (Number.isFinite(room)) {
+    return room;
+  }
+  const zoom = Number.parseFloat(cellStyle.getPropertyValue('--sheet-zoom'));
+  return 26 * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
+}
+
+/**
+ * How the headings of `doc`'s filter header row are measured: the cell font,
+ * and the chrome of a cell that keeps room for a filter button. Null without
+ * a rendered cell or a 2D canvas (jsdom), when nothing can be measured.
+ */
+export function filterHeadingMeasure(
+  canvas: HTMLElement,
+): { measure: (text: string) => number; chrome: number } | null {
+  const sampleCell = canvas.querySelector<HTMLElement>(SAMPLE_CELL);
+  const measure = sampleCell ? createTextMeasurer(sampleCell) : null;
+  if (!sampleCell || !measure) {
+    return null;
+  }
+  const cs = getComputedStyle(sampleCell);
+  const px = (v: string): number => {
+    const n = Number.parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const chrome =
+    px(cs.paddingLeft) + filterButtonRoom(canvas, cs) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 2;
+  return { measure, chrome };
 }

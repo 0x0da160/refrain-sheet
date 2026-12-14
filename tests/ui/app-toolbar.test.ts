@@ -318,6 +318,9 @@ describe('toolbar: one arrangement per scene', () => {
     expect(note()).toBe(t('toolbar.sceneNote', { scene: t('toolbar.scene.markdown') }));
     const rearrange = toolbar.element.querySelector<HTMLButtonElement>('.app-toolbar-customize')!;
     expect(rearrange.textContent).toBe(t('toolbar.rearrange'));
+    // A phone shows only its icon, so the name is also its accessible name and tooltip.
+    expect(rearrange.getAttribute('aria-label')).toBe(t('toolbar.rearrange'));
+    expect(rearrange.dataset.tooltip).toBe(t('toolbar.rearrange'));
   });
 
   it('changes only the scene the panel was opened for, and says which', () => {

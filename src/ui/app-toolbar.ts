@@ -259,7 +259,12 @@ export class AppToolbar {
   }
 
   private customizeButton(): HTMLButtonElement {
-    this.customizeLabel.textContent = t('toolbar.rearrange');
+    const name = t('toolbar.rearrange');
+    this.customizeLabel.textContent = name;
+    // At phone width the button is an icon only, as the named buttons are:
+    // its name stays in the tooltip and the accessible name.
+    this.customize.setAttribute('aria-label', name);
+    this.customize.setAttribute('data-tooltip', name);
     return this.customize;
   }
 

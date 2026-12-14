@@ -20,6 +20,7 @@ function gridSetup(ui: UiPort) {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
   };
   Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });

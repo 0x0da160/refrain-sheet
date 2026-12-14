@@ -19,8 +19,10 @@
   z-index: var(--z-menu);
   min-width: 180px;
   /* Never wider than the viewport, so a long localized label cannot push the
-     menu off-screen in a narrow window. */
-  max-width: min(320px, calc(100vw - 8px));
+     menu off-screen in a narrow window. 360px leaves room for the longest
+     label at a touch screen's 16px text (このシートをファイルとして書き出す…),
+     which 320px cut short on a phone. */
+  max-width: min(360px, calc(100vw - 8px));
 }
 
 .context-menu.submenu {

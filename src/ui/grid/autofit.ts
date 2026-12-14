@@ -41,6 +41,12 @@ export interface AutoFitInput {
   headerChrome: number;
   /** Maximum number of off-screen rows to sample (0 disables sampling). */
   sampleBudget: number;
+  /**
+   * A row whose cell has more chrome than the others, always measured: the
+   * header row of an active filter, whose cells keep room for the filter
+   * button on their right.
+   */
+  roomyRow?: { row: number; chrome: number };
   min?: number;
   max?: number;
 }
@@ -83,9 +89,14 @@ export function planAutoFit(input: AutoFitInput): AutoFitResult {
       rows.add(Math.min(input.rowCount - 1, Math.floor(k * step)));
     }
   }
+  const roomy = input.roomyRow;
+  if (roomy && roomy.row >= 0 && roomy.row < input.rowCount) {
+    rows.add(roomy.row);
+  }
   let measuredRows = 0;
   for (const r of rows) {
-    const w = input.measure(input.getDisplayValue(r)) + input.cellChrome;
+    const chrome = roomy?.row === r ? roomy.chrome : input.cellChrome;
+    const w = input.measure(input.getDisplayValue(r)) + chrome;
     if (w > needed) {
       needed = w;
     }

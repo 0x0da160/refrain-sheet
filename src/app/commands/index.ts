@@ -24,6 +24,7 @@ import { addSheetFromTab } from './tab-as-sheet';
 import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
+import type { GridActionsPort } from './grid-actions-port';
 import { FormatCommands } from './format';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
@@ -93,14 +94,7 @@ export class Commands {
   } | null = null;
 
   /** Set by main.ts so commands can drive grid-only operations (measurement needs the DOM). */
-  gridActions: {
-    /** Auto-fit every column intersecting the current selection. */
-    autoFitSelectedColumns: () => Promise<void>;
-    /** Auto-fit every column of `tab` — used for the "auto-fit on open" preference. */
-    autoFitAllColumns: (tab: Tab) => Promise<void>;
-    /** Select a cell and scroll it into view ("Go to Cell…"). */
-    goToCell: (row: number, col: number) => void;
-  } | null = null;
+  gridActions: GridActionsPort | null = null;
 
   /** Set by the shell so Format > Markdown can drive the active Markdown sheet's editor. */
   markdownEditor: MarkdownEditorPort | null = null;
@@ -155,7 +149,7 @@ export class Commands {
       fileIo,
       drive: __OFFLINE_BUILD__ ? null : new DriveIoCommands(state, ui, fileIo),
       sort,
-      filter: new FilterCommands(state, ui, sort),
+      filter: new FilterCommands(state, ui, sort, (tab) => this.gridActions?.fitFilterHeadings(tab)),
       validation: new ValidationCommands(state, ui, ensureRsf),
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),

@@ -105,6 +105,22 @@ describe('planAutoFit (measured displayed widths)', () => {
     expect(plan.width).toBe(fakeMeasure('EXTREMELY-WIDE-HEADER-LABEL') + 28);
   });
 
+  it("keeps room for a filter button beside the filter header row's heading, measured even when off screen", () => {
+    const values = ['region', 'East', 'West'];
+    const plain = planAutoFit(input({ rowCount: 3, getDisplayValue: (r) => values[r] }));
+    expect(plain.width).toBe(Math.max(MIN_COL_WIDTH, fakeMeasure('region') + 18));
+    const roomy = planAutoFit(
+      input({
+        rowCount: 3,
+        visibleRows: [2],
+        sampleBudget: 0,
+        getDisplayValue: (r) => values[r],
+        roomyRow: { row: 0, chrome: 40 },
+      }),
+    );
+    expect(roomy.width).toBe(fakeMeasure('region') + 40);
+  });
+
   it('uses displayed formula results, not formula source text', () => {
     // The document reports the *display* value; a formula cell whose source
     // is long but whose result is short fits to the short result.
@@ -244,6 +260,7 @@ function gridSetup(csv: string) {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
   };
   Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });
@@ -311,6 +328,7 @@ describe('auto-fit is limited to grid surfaces', () => {
     commands.gridActions = {
       autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
       autoFitAllColumns: (t) => grid.autoFitAllColumns(t),
+      fitFilterHeadings: (t) => grid.fitFilterHeadings(t),
       goToCell: (row, col) => grid.reveal(row, col),
     };
     Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });
@@ -368,6 +386,7 @@ function openSetup() {
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
   };
   Object.defineProperty(grid.element, 'clientHeight', { value: 520, configurable: true });

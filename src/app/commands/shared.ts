@@ -83,6 +83,26 @@ export async function warnProtectedAndOfferUnlock(
 }
 
 /**
+ * Asks for what an edit to `tab`'s active sheet needs before the dialog or
+ * the confirmation that leads to it: to start editing a protected file, then
+ * to unlock the worksheet when it is locked. Resolves true when the edit can
+ * go ahead. Asking first, rather than letting the write guards ask after the
+ * person has confirmed, means the confirmed edit is applied there and then,
+ * with its notices (and, on a CSV file, its saved-steps log entry), instead
+ * of being replayed later by the guard's retry.
+ */
+export async function offerEditAccess(ui: NotifyPort, state: AppState, tab: Tab): Promise<boolean> {
+  if (tab.readOnly && !(await warnProtectedAndOfferUnlock(ui, state, tab, 'book'))) {
+    return false;
+  }
+  const doc = tab.doc;
+  if (isWorkbook(doc) && doc.activeSheet.locked) {
+    return warnProtectedAndOfferUnlock(ui, state, tab, 'sheet');
+  }
+  return true;
+}
+
+/**
  * Cell-count threshold above which an operation counts as "large": its
  * read/prepare phase runs in cooperative time slices behind the progress
  * indicator (with a percentage), and the atomic apply is wrapped in the busy

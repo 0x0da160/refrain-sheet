@@ -38,6 +38,18 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a protected file, the Data > Clean Up Values tools and Delete Rows (and Delete Columns) now ask you to start editing before their dialog or confirmation, as Remove Duplicate Rows and Run Steps already did. Before, the dialog opened first and the banner asked afterwards; the change was made once you started editing, but a Clean Up Values change made that way was missing from Save as Steps… ("no steps to save yet") and its "Changed N cells" message never showed.
+- The Clean Up Values and Remove Duplicate Rows dialogs no longer leave a blank band between the count and the note below it when there is nothing more to show.
+- Replace in Column no longer opens with "Type the text to find." in red, as if something were wrong: the empty Find field is where it starts, so the request is shown in plain text until you type.
+- Turning a filter on (Filter & Sort from Headers, or Filter…) no longer cuts the headings down to a letter or two, such as "r…" for "region", to make room for their buttons: a column whose heading would not fit beside its button is widened just enough. Columns are never narrowed, the file does not change, and Auto-Fit Column Width now keeps that room too.
+- In the list of edited cells, each cell's position now lines up with its values before and after; it sat a little lower than them.
+- The Japanese Sort and Filter dialogs now say 見出し for the first row, as every other screen does, instead of ヘッダー.
+- The formula bar no longer shows the top of the next line, cut in half, under a long value that wraps or a value with line breaks: it shows one whole line (two above a phone's on-screen keyboard), and dragging its corner still shows more.
+- On a phone, the Japanese sheet tab menu shows このシートをファイルとして書き出す… (Export This Sheet as a File…) in full instead of cutting it short.
+- On a phone, the toolbar's Rearrange button is an icon like the buttons beside it, so a CSV file's toolbar fits the screen instead of ending in a button cut in half; its name is still read out by screen readers.
+
 ## [0.10.8] - 2026-12-14
 
 ### Added

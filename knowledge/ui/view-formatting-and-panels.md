@@ -146,7 +146,11 @@ decides the target and applies the result.
 - **One edit.** Applying is one `bulkEdit` (one history entry, one
   Ctrl+Z), built again from the values as they are at that moment, so the
   ordinary write guards (protection, locked sheet, sorted range,
-  validation) apply. On a CSV file the changes use the original-value
+  validation) apply. A protected file asks to start editing (and a locked
+  sheet to be unlocked) before the dialog opens, as Remove Duplicate Rows,
+  Run Steps and Delete Rows do before theirs, so the edit is applied, announced
+  and logged as a saved step when it is confirmed rather than replayed
+  later by the guard. On a CSV file the changes use the original-value
   convention (`before`/`after` null), so undo restores the original
   bytes and a save rewrites only the changed fields
   ([csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md)).
@@ -302,7 +306,8 @@ Markdown, JSON and YAML their own tools (below). A few commands per scene
 Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
 Text on Markdown; Format Document and Check Syntax on JSON and YAML; Find
 on text) show their name beside the icon wherever
-they sit, without the menu's "…"; at phone width they stay icons. A
+they sit, without the menu's "…"; at phone width they stay icons, and so
+does Rearrange, so a CSV file's bar fits a phone without scrolling. A
 button keeps its element from one render to the next (only its state is
 updated), so a popover anchored under it stays put while the bar updates.
 

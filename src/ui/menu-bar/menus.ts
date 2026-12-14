@@ -427,7 +427,9 @@ function helpMenu(checks: MenuChecks): MenuDef {
  * Data > Clean Up Values: tools that rewrite the values of the selection, or
  * of the whole column of a single selected cell, each after showing how many
  * cells it would change (`src/app/commands/clean-up.ts`), and Remove
- * Duplicate Rows on a CSV file (`src/app/commands/remove-duplicates.ts`).
+ * Duplicate Rows on a CSV file (`src/app/commands/remove-duplicates.ts`),
+ * then saving those steps and running them on another CSV file
+ * (`src/app/commands/csv-steps.ts`).
  */
 function cleanUpItems(): Array<MenuItemDef | 'separator'> {
   return [
@@ -441,6 +443,10 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     'separator',
     // Whole rows rather than values, but the same kind of tidying; a CSV file only.
     { labelKey: 'menu.data.removeDuplicateRows', command: 'sheet.removeDuplicateRows' },
+    'separator',
+    // The tools above, done to one CSV file, saved and run again on the next (docs/proposals/csv-steps.md).
+    { labelKey: 'menu.data.saveSteps', command: 'data.saveSteps' },
+    { labelKey: 'menu.data.runSteps', command: 'data.runSteps' },
   ];
 }
 

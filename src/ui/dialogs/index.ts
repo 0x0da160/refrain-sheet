@@ -13,6 +13,11 @@ import type {
   ConditionalFormatDialogInput,
   ConditionalFormatDialogResult,
   ConvertReason,
+  CsvStepsResultInput,
+  CsvStepsRunChoice,
+  CsvStepsRunDialogInput,
+  CsvStepsSaveChoice,
+  CsvStepsSaveDialogInput,
   DataValidationDialogInput,
   DataValidationDialogResult,
   DiffDialogInput,
@@ -53,6 +58,7 @@ import { FileIoDialogs } from './file-io';
 import { reviewCsvChanges } from './csv-changes';
 import { chooseCleanUp } from './clean-up';
 import { chooseRemoveDuplicates } from './remove-duplicates';
+import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -355,6 +361,21 @@ export class Dialogs {
   /** Remove Duplicate Rows — see `chooseRemoveDuplicates` (`./remove-duplicates.ts`). */
   chooseRemoveDuplicates(input: RemoveDuplicatesDialogInput): Promise<RemoveDuplicatesChoice | null> {
     return chooseRemoveDuplicates(input);
+  }
+
+  /** Save as Steps — see `chooseCsvStepsToSave` (`./csv-steps.ts`). */
+  chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<CsvStepsSaveChoice | null> {
+    return chooseCsvStepsToSave(input);
+  }
+
+  /** Run Steps — see `chooseCsvStepsToRun` (`./csv-steps.ts`). */
+  chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvStepsRunChoice | null> {
+    return chooseCsvStepsToRun(input);
+  }
+
+  /** What a run of saved steps did — see `showCsvStepsResult` (`./csv-steps.ts`). */
+  showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
+    return showCsvStepsResult(input);
   }
 
   /** See `SheetOpsDialogs.chooseInsertShift` for the full behavior contract. */

@@ -28,11 +28,13 @@ import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult } from
 import type { PivotDialogInput } from './pivot-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
+import type { CsvStepsDialogsPort } from './csv-steps-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
+export type * from './csv-steps-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -505,7 +507,7 @@ export interface EditDialogsPort {
 }
 
 /** Rules attached to a range: filter, sort, data validation, conditional formatting and cell comments. */
-export interface RangeDialogsPort {
+export interface RangeDialogsPort extends CsvStepsDialogsPort {
   /**
    * The accessible filter dialog for one column: conditions, AND/OR join,
    * the bounded searchable value list, and the header-row setting. Resolves

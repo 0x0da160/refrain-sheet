@@ -552,6 +552,45 @@ table.diag-table th {
   outline-offset: -1px;
 }
 
+/* Saved steps (`csv-steps.ts`): each step's tool, then its settings. A
+   search text or heading is the user's own, so it keeps its spaces and a
+   long one wraps. */
+.csv-steps-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.75em;
+}
+
+.csv-steps-title {
+  font-weight: 600;
+}
+
+.csv-steps-settings {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.csv-steps-list .dialog-note {
+  margin: var(--space-1) 0 0;
+}
+
+/* The status line keeps its height when it wraps: as a flex item it would
+   otherwise shrink to its minimum and overlap the note below it. */
+.csv-steps-status {
+  flex: none;
+}
+
+/* Run Steps: one field per column the steps use, spaced as a section's fields are. */
+.csv-steps-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
+
 .csv-changes-goto {
   border: none;
   background: none;

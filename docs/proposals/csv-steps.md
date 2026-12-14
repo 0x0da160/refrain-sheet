@@ -32,17 +32,22 @@ file under a name and runs them again on the next file of the same shape.
    still matches. A heading that is empty or repeated in the file the step ran on is named by position instead.
    Headings compare exactly, ignoring only whitespace before and after; a missing or repeated heading is
    chosen by the user before anything runs. Nothing is guessed.
-4. **Scope of the first version.** CSV files only (the CSV-only edition included), and only the six clean-up
-   tools and Remove Duplicate Rows. Not included: cells edited by hand, sorting, deleting rows by a condition,
-   RSF workbooks, and running a loaded steps file without showing it first.
-5. **Names.** "作業手順" / "Steps" for now, under Data > Clean Up Values; the wording is settled in the UI pull
-   request against `knowledge/ui/ui-writing-and-wording.md`.
+4. **Scope of the first version.** CSV files only, and only the six clean-up tools and Remove Duplicate Rows.
+   Not included: cells edited by hand, sorting, deleting rows by a condition, RSF workbooks, and running a
+   loaded steps file without showing it first. The CSV-only edition leaves saved steps out after all: it has no
+   Clean Up Values tools (it leaves out every `data.` command, `src/app/edition.ts`), so it could save only Remove
+   Duplicate Rows, and running a steps file there would bring the clean-up tools in by another door.
+5. **Names.** Data > Clean Up Values > "Save as Steps…" / "手順として保存…" and "Run Steps…" / "手順を実行…"
+   (`data.saveSteps`, `data.runSteps`), worded by `knowledge/ui/ui-writing-and-wording.md`.
 
 ### Where steps are kept
 
-On this device (browser storage) under a name, and as a steps file to give to a colleague or carry to another
-computer. A steps file is the durable copy: browser storage may not last for the downloaded version opened from
-`file://`. Steps are never written into the CSV or an RSF file, so neither format changes.
+On this device (`localStorage`, `src/app/saved-csv-steps.ts`) under a name, up to 50 sets, and as a steps file
+(`<name>.steps.json`) to give to a colleague or carry to another computer. What is kept on the device is stored
+as steps-file text and read back through `parseCsvStepsFile`, so it passes the same checks. A steps file is the
+durable copy: opened from `file://`, where every local HTML file shares one storage, the app keeps steps in
+memory only, as it does saved SQL queries, and both dialogs say so. Steps are never written into the CSV or an
+RSF file, so neither format changes.
 
 ### The steps file
 
@@ -102,17 +107,22 @@ Remove Duplicate Rows does.
 3. **列は見出しで指す。** 見出し行があれば列を見出しの名前で指すので、列の位置が変わったファイルにも当たります。
    手順を行ったファイルで見出しが空か重なっている列は、位置で指します。見出しは前後の空白だけを無視して完全一致
    で比べ、見つからない見出しや重なる見出しは、実行の前に人が列を選びます。推測はしません。
-4. **最初の版の範囲。** CSV ファイルだけ（CSV 専用の最小版を含む）、6 つの値を整える道具と重複する行の削除だけ
-   です。手で打ち直したセル、並べ替え、条件で行を消す操作、RSF のスプレッドシート、読み込んだ手順を見せずに
-   実行することは含みません。
-5. **呼び名。** 仮に「作業手順」とし、「データ > 値を整える」の下に置きます。文言は UI の PR で
-   `knowledge/ui/ui-writing-and-wording.md` に合わせて決めます。
+4. **最初の版の範囲。** CSV ファイルだけ、6 つの値を整える道具と重複する行の削除だけです。手で打ち直したセル、
+   並べ替え、条件で行を消す操作、RSF のスプレッドシート、読み込んだ手順を見せずに実行することは含みません。
+   CSV 専用の最小版には、結局入れませんでした。最小版には値を整える道具がなく（`data.` の命令をすべて外している。
+   `src/app/edition.ts`）、保存できるのは重複する行の削除だけになり、手順ファイルを実行できると値を整える道具が
+   別の入り口から入ってしまうためです。
+5. **呼び名。** 「データ > 値を整える」の下の「手順として保存…」／ "Save as Steps…" と「手順を実行…」／
+   "Run Steps…"（`data.saveSteps`、`data.runSteps`）です。文言は `knowledge/ui/ui-writing-and-wording.md` に
+   合わせました。
 
 ### 保存の場所
 
-名前を付けて端末の中（ブラウザの保存領域）に残し、同僚に渡すときや別のパソコンで使うときは手順ファイルにします。
-ダウンロード版を `file://` で開くとブラウザの保存領域が続かないことがあるため、手順ファイルを正本とします。手順は
-CSV にも RSF にも書き込まないので、どちらの形式も変わりません。
+名前を付けて端末の中（`localStorage`、`src/app/saved-csv-steps.ts`）に 50 件まで残し、同僚に渡すときや別の
+パソコンで使うときは手順ファイル（`<名前>.steps.json`）にします。端末の中には手順ファイルと同じテキストで保存し、
+読み戻すときも `parseCsvStepsFile` の同じ確認を通します。手順ファイルを正本とします。`file://` で開いたときは、
+どのローカルの HTML ファイルも同じ保存領域を使うため、保存した SQL クエリと同じく手順もメモリーの中だけに置き、
+両方のダイアログでそう伝えます。手順は CSV にも RSF にも書き込まないので、どちらの形式も変わりません。
 
 ### 手順ファイル
 

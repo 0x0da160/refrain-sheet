@@ -2,7 +2,7 @@
 /** Data commands (`data.*`): clean up values, SQL query, two-tab compare, pivot table, validation, comments. */
 import type { CleanUpTool } from '../../../core/clean-up';
 import type { DiffResult } from '../../../core/diff-engine';
-import { isWorkbook } from '../../../core/editor-document';
+import { isCsv, isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
 import type { SqlQueryResult } from '../../../core/sql-engine';
 import type { Operation } from '../../../core/workbook/history';
@@ -13,6 +13,7 @@ import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
 import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ui-port';
+import { CsvStepsCommands } from '../csv-steps';
 import type { PivotSheet, PivotSource } from '../pivot';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -271,6 +272,14 @@ function cleanUp(tool: CleanUpTool): CommandSpec {
   };
 }
 
+/** Data > Clean Up Values > Save as Steps… or Run Steps…: on a CSV file only. */
+function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
+  return {
+    ...withTab(run, (_, tab) => isCsv(tab.doc)),
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('csvSteps.csvOnly') : null),
+  };
+}
+
 export const DATA_COMMANDS = {
   'data.trimSpaces': cleanUp('trim'),
   'data.convertWidth': cleanUp('width'),
@@ -284,6 +293,9 @@ export const DATA_COMMANDS = {
     run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, 'zeroPad'),
   },
   'data.replaceInColumn': cleanUp('replace'),
+  // Saved steps: a CSV file only, as Remove Duplicate Rows (docs/proposals/csv-steps.md).
+  'data.saveSteps': csvSteps((ctx, tab) => new CsvStepsCommands(ctx.state, ctx.ui, ctx.dom).save(tab)),
+  'data.runSteps': csvSteps((ctx, tab) => new CsvStepsCommands(ctx.state, ctx.ui, ctx.dom).open(tab)),
   'data.runSqlQuery': withTab(showSqlQuery),
   // A second open tab is required to pick a baseline against.
   'data.compareDiff': withTab(showDiff, (ctx) => ctx.state.tabs.length >= 2),

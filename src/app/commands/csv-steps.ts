@@ -1,27 +1,92 @@
 // SPDX-License-Identifier: MIT
 /**
- * Running saved steps on an open CSV file (docs/proposals/csv-steps.md).
- * The steps are planned first, without touching the document
- * (`src/core/csv/steps-plan.ts`), and then applied as one history entry:
- * the cell changes, then the row deletion. One Undo undoes the whole run, a
- * step the file refuses leaves the file as it was, and a save rewrites only
- * the changed fields and drops only the deleted rows, as when the tools run
- * one by one.
+ * Saved steps on an open CSV file (docs/proposals/csv-steps.md): Data >
+ * Clean Up Values > Save as Steps… and Run Steps….
+ *
+ * Saving picks from the steps done to the file (`../csv-step-log.ts`) and
+ * keeps them on this device (`../saved-csv-steps.ts`) or writes a steps
+ * file. A steps file read back is untrusted data: anything it holds that
+ * this version does not know refuses the whole file, and nothing in it runs
+ * until the user has seen every step and matched every column.
+ *
+ * Running plans the steps first, without touching the document
+ * (`src/core/csv/steps-plan.ts`), and then applies them as one history
+ * entry: the cell changes, then the row deletion. One Undo undoes the whole
+ * run, a step the file refuses leaves the file as it was, and a save
+ * rewrites only the changed fields and drops only the deleted rows, as when
+ * the tools run one by one.
  *
  * A run is refused while a filter or a sort is on: the tools leave the rows
  * a filter hides alone, so the same steps would not do the same thing as
- * last time. Choosing the columns and showing the result are the caller's.
+ * last time.
  */
 import { planCsvSteps } from '../../core/csv/steps-plan';
-import type { CsvSteps, ResolvedCsvStep } from '../../core/csv-steps';
+import {
+  CSV_STEPS_FILE_MAX_BYTES,
+  lookUpColumns,
+  parseCsvStepsFile,
+  resolveCsvSteps,
+  serializeCsvSteps,
+  type CsvStep,
+  type CsvSteps,
+  type CsvStepsFileProblem,
+  type ResolvedCsvStep,
+} from '../../core/csv-steps';
 import { isCsv } from '../../core/editor-document';
+import { columnLabel } from '../../core/formula';
 import type { Operation } from '../../core/workbook/history';
-import { logStep } from '../csv-step-log';
+import { loggedSteps, logStep } from '../csv-step-log';
+import { pickFiles, requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
+import {
+  deleteSavedCsvSteps,
+  getSavedCsvSteps,
+  SAVED_CSV_STEPS_MAX,
+  saveCsvSteps,
+  savedCsvStepsPersist,
+} from '../saved-csv-steps';
 import type { AppState, Tab } from '../state';
-import type { NotifyPort } from '../ui-port';
+import type { CsvStepsSaveItem, CsvStepsSelection, NotifyPort, RangeDialogsPort } from '../ui-port';
 import { refusesCsvRowDeletion } from './csv-row-deletion';
-import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
+import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
+
+/** The ending of a steps file's name; it is JSON. */
+const CSV_STEPS_FILE_SUFFIX = '.steps.json';
+
+/** A steps file's name for steps called `name`: the characters file systems refuse replaced. */
+export function csvStepsFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '');
+  return `${base || 'steps'}${CSV_STEPS_FILE_SUFFIX}`;
+}
+
+/** `steps` as a steps file would read them back, or null when no steps file holds them. */
+function asFileReads(steps: CsvSteps): CsvSteps | null {
+  const read = parseCsvStepsFile(serializeCsvSteps(steps));
+  return 'steps' in read ? read.steps : null;
+}
+
+/** A step's tool, as its menu names it. */
+function stepTitle(step: CsvStep): string {
+  return step.tool === 'removeDuplicateRows' ? t('removeDuplicates.title') : t(`cleanUp.${step.tool}.title`);
+}
+
+/** Why the steps file `name` was not read, for a notice. */
+function fileProblemText(problem: CsvStepsFileProblem, name: string): string {
+  switch (problem.kind) {
+    case 'too-large':
+      return t('csvSteps.file.tooLarge', { name });
+    case 'not-json':
+    case 'not-steps':
+      return t('csvSteps.file.notSteps', { name });
+    case 'newer-version':
+      return t('csvSteps.file.newer', { name });
+    case 'invalid':
+      return problem.step === null
+        ? t('csvSteps.file.invalid', { name })
+        : t('csvSteps.file.invalidStep', { name, n: problem.step + 1 });
+  }
+}
 
 /** What a run did, or why it did nothing. */
 export type CsvStepsRunOutcome =
@@ -54,8 +119,264 @@ export type CsvStepsRunOutcome =
 export class CsvStepsCommands {
   constructor(
     private readonly state: AppState,
-    private readonly ui: NotifyPort,
+    private readonly ui: NotifyPort & RangeDialogsPort,
+    private readonly dom: Document,
   ) {}
+
+  /**
+   * Save as Steps…: pick from the steps done to `tab`'s CSV file and keep
+   * them on this device or save them as a steps file. Resolves true when
+   * they were kept or written.
+   */
+  async save(tab: Tab): Promise<boolean> {
+    if (!isCsv(tab.doc)) {
+      return false;
+    }
+    const logged = loggedSteps(tab);
+    if (logged.length === 0) {
+      this.ui.notify(t('csvSteps.save.nothing'), 'info');
+      return false;
+    }
+    const items: CsvStepsSaveItem[] = logged.map(({ step, headerRow, unsavable }) => ({
+      step,
+      headerRow,
+      unsavable: unsavable ?? (asFileReads({ name: 'steps', headerRow, steps: [step] }) ? null : 'tooLarge'),
+    }));
+    const choice = await this.ui.chooseCsvStepsToSave({
+      items,
+      defaultName: tab.name.replace(/\.[^.]*$/, ''),
+      savedNames: getSavedCsvSteps().map((set) => set.name),
+      keptOnDevice: savedCsvStepsPersist(),
+    });
+    if (!choice) {
+      return false;
+    }
+    const picked = choice.picks.map((index) => items[index]);
+    const headerRow = picked[0]?.headerRow;
+    if (
+      headerRow === undefined ||
+      picked.some((item) => item === undefined || item.unsavable !== null || item.headerRow !== headerRow)
+    ) {
+      return false;
+    }
+    const steps = asFileReads({ name: choice.name, headerRow, steps: picked.map((item) => item.step) });
+    if (!steps) {
+      this.ui.notify(t('csvSteps.save.tooLarge'), 'error');
+      return false;
+    }
+    return choice.to === 'device' ? this.keep(steps) : this.saveToFile(steps);
+  }
+
+  /**
+   * Run Steps…: choose a set kept on this device or read from a steps file,
+   * see it in full, match its columns to `tab`'s file, and run it. Resolves
+   * with what the run did, or null when nothing was run.
+   */
+  async open(tab: Tab): Promise<CsvStepsRunOutcome | null> {
+    const doc = tab.doc;
+    if (!isCsv(doc)) {
+      return null;
+    }
+    // Asked before the dialog, so no one matches columns for a run that cannot happen.
+    if (doc.filter !== null || doc.sort !== null) {
+      this.explain({ ok: false, reason: doc.filter !== null ? 'filtered' : 'sorted' });
+      return null;
+    }
+    if (tab.readOnly && !(await warnProtectedAndOfferUnlock(this.ui, this.state, tab, 'book'))) {
+      return null;
+    }
+    let fromFile: CsvSteps | null = null;
+    let selected: CsvStepsSelection | null = null;
+    for (;;) {
+      const choice = await this.ui.chooseCsvStepsToRun({
+        saved: getSavedCsvSteps(),
+        fromFile,
+        selected,
+        columns: headingsOf(doc).map((heading, col) => ({ letter: columnLabel(col), heading })),
+        keptOnDevice: savedCsvStepsPersist(),
+        lookUp: (steps) => lookUpColumns(steps, headingsOf(doc)),
+      });
+      if (!choice || tab.doc !== doc) {
+        return null;
+      }
+      switch (choice.action) {
+        case 'openFile': {
+          const read = await this.readStepsFile();
+          if (read) {
+            fromFile = read;
+          }
+          selected = read ? { source: 'file' } : choice.selected;
+          break;
+        }
+        case 'saveToFile':
+          await this.saveToFile(choice.steps);
+          selected = choice.selected;
+          break;
+        case 'keepOnDevice':
+          if (this.keep(choice.steps)) {
+            fromFile = null;
+            selected = { source: 'device', name: choice.steps.name };
+          } else {
+            selected = { source: 'file' };
+          }
+          break;
+        case 'delete':
+          await this.deleteSaved(choice.name);
+          selected = null;
+          break;
+        case 'run': {
+          const resolved = resolveCsvSteps(choice.steps, choice.columns);
+          if (!resolved) {
+            return null;
+          }
+          const outcome = await this.run(tab, choice.steps, resolved);
+          if (outcome.ok) {
+            await this.ui.showCsvStepsResult({
+              name: choice.steps.name,
+              steps: choice.steps.steps,
+              counts: outcome.counts,
+            });
+          } else {
+            this.explain(outcome, choice.steps);
+          }
+          return outcome;
+        }
+      }
+    }
+  }
+
+  /** Keep `steps` on this device and say so. True when they were kept. */
+  private keep(steps: CsvSteps): boolean {
+    const result = saveCsvSteps(steps);
+    if (result === 'full') {
+      this.ui.notify(t('csvSteps.keep.full', { max: SAVED_CSV_STEPS_MAX }), 'warn');
+      return false;
+    }
+    if (result === 'failed') {
+      this.ui.notify(t('csvSteps.keep.failed', { name: steps.name }), 'error');
+      return false;
+    }
+    this.ui.notify(
+      t(result === 'replaced' ? 'csvSteps.keep.replaced' : 'csvSteps.keep.saved', { name: steps.name }),
+      'info',
+    );
+    return true;
+  }
+
+  /** Save `steps` as a steps file, where the user picks (or as a download). True when written. */
+  private async saveToFile(steps: CsvSteps): Promise<boolean> {
+    const name = csvStepsFileName(steps.name);
+    const bytes = new TextEncoder().encode(serializeCsvSteps(steps));
+    try {
+      // Asked for at once: the save picker needs the click that chose to save.
+      const handle = await requestSaveHandle(name, 'json');
+      const outcome = await saveBytes(this.dom, name, bytes, handle, 'application/json');
+      this.ui.notify(
+        outcome.mode === 'download'
+          ? t('csvSteps.file.downloaded', { name })
+          : t('csvSteps.file.saved', { name: outcome.handle?.name ?? name }),
+        'info',
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return false;
+      }
+      this.ui.notify(
+        t('csvSteps.file.saveFailed', { name, error: err instanceof Error ? err.message : String(err) }),
+        'error',
+      );
+      return false;
+    }
+  }
+
+  /** Read a steps file the user picks: its steps, or null (cancelled, or not read, with a notice saying why). */
+  private async readStepsFile(): Promise<CsvSteps | null> {
+    let files;
+    try {
+      files = await pickFiles(this.dom, CSV_STEPS_FILE_MAX_BYTES, '.json,application/json');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return null;
+      }
+      throw err;
+    }
+    const file = files[0];
+    if (!file) {
+      return null;
+    }
+    let text: string | null = null;
+    if (!file.tooLarge) {
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
+      } catch {
+        text = null;
+      }
+    }
+    const read: ReturnType<typeof parseCsvStepsFile> = file.tooLarge
+      ? { problem: { kind: 'too-large' } }
+      : text === null
+        ? { problem: { kind: 'not-steps' } }
+        : parseCsvStepsFile(text);
+    if ('problem' in read) {
+      this.ui.notify(fileProblemText(read.problem, file.name), 'error');
+      return null;
+    }
+    return read.steps;
+  }
+
+  /** Remove the set `name` from this device once the user confirms. */
+  private async deleteSaved(name: string): Promise<void> {
+    const confirmed = await this.ui.confirm(
+      t('csvSteps.delete.title', { name }),
+      t('csvSteps.delete.message'),
+      t('csvSteps.delete.ok'),
+      t('csvSteps.delete.cancel'),
+    );
+    if (!confirmed) {
+      return;
+    }
+    if (deleteSavedCsvSteps(name)) {
+      this.ui.notify(t('csvSteps.delete.done', { name }), 'info');
+    } else {
+      this.ui.notify(t('csvSteps.delete.failed', { name }), 'error');
+    }
+  }
+
+  /** Say why a run did nothing, when the user did not choose that themselves. */
+  private explain(outcome: CsvStepsRunOutcome, steps?: CsvSteps): void {
+    if (outcome.ok) {
+      return;
+    }
+    const step = outcome.step !== undefined ? steps?.steps[outcome.step] : undefined;
+    const n = (outcome.step ?? 0) + 1;
+    switch (outcome.reason) {
+      case 'filtered':
+        this.ui.notify(t('csvSteps.run.filtered'), 'warn');
+        break;
+      case 'sorted':
+        this.ui.notify(t('csvSteps.run.sorted'), 'warn');
+        break;
+      case 'unsaved':
+        this.ui.notify(t('csvSteps.run.unsaved', { n }), 'warn');
+        break;
+      case 'refused':
+        if (step) {
+          this.ui.notify(t('csvSteps.run.refused', { n, step: stepTitle(step) }), 'error');
+        }
+        break;
+      case 'nothing':
+        this.ui.notify(t('csvSteps.run.nothing', { name: steps?.name ?? '' }), 'info');
+        break;
+      case 'stopped':
+        this.ui.notify(t('csvSteps.run.stopped'), 'warn');
+        break;
+      case 'not-csv':
+      case 'protected':
+      case 'not-applied':
+        break;
+    }
+  }
 
   /**
    * Run `steps` on `tab`'s CSV file, their columns at the positions

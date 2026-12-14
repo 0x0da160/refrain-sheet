@@ -298,6 +298,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.zeroPad',
       'data.replaceInColumn',
       'sheet.removeDuplicateRows',
+      'data.saveSteps',
+      'data.runSteps',
     ]);
     expect(commandsIn(submenuOf(data, 'menu.data.validationGroup'))).toEqual([
       'data.validation',

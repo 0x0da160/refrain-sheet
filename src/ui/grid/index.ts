@@ -77,12 +77,9 @@ export class Grid {
    * touch/pen tap only selects a cell — it must not pop the on-screen
    * keyboard (#469) — so DOM focus still moves (scroll-into-view, IME
    * readiness, and any attached physical keyboard keep working exactly as
-   * before), but the virtual keyboard is suppressed for that one focus call
-   * by briefly making the sink read-only around it, the standard technique
-   * for focusing an input without triggering a mobile on-screen keyboard.
-   * `openEditor`'s own direct `.focus()` call when editing actually starts
-   * (double-tap, Enter, F2, the formula bar, …) is untouched, so the
-   * keyboard still appears exactly then.
+   * before), but the sink is marked `inputmode="none"` until editing
+   * actually starts (double-tap, F2, the Type button, …), so the
+   * keyboard appears exactly then (see `EditSession.focusSinkSilently`).
    */
   focusGrid(): void {
     return this.core.editing.focusGrid();

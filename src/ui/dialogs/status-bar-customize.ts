@@ -14,7 +14,7 @@ import {
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { installTooltips } from '../tooltip';
-import { dialogButton } from './shared';
+import { dialogButton, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
 import { formSection } from './form-layout';
 
@@ -108,6 +108,7 @@ export function customizeStatusBar(onChange: () => void): Promise<null> {
         ...STATUS_ITEM_PLACES.map((place) =>
           formSection(t(`dialog.statusBar.place.${place}`), [lists[place]]),
         ),
+        helpDetails(t('dialog.statusBar.help')),
       );
       buttons.append(dialogButton(t('dialog.statusBar.reset'), false, false, () => save(null)));
     },

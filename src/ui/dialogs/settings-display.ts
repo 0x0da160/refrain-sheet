@@ -65,7 +65,8 @@ export function displaySettings(current: DisplayLevels): {
           : 'dialog.settings.unsetDefault';
   };
 
-  // One "Used now" line under every picker of every level.
+  // A line under a picker, shown only when a more specific level overrides
+  // it; otherwise the picker itself already shows the value in use.
   const effective = new Map<string, HTMLElement[]>();
   for (const level of levels) {
     for (const [key, select] of fields[level]!.selects) {
@@ -84,13 +85,17 @@ export function displaySettings(current: DisplayLevels): {
     }
     for (const [key, notes] of effective) {
       const decided = [...levels].reverse().find((level) => value(level, key) !== '');
-      const used = decided ? { value: value(decided, key), from: decided } : below('browser', key);
-      const select = fields[decided ?? 'browser']!.selects.get(key)!;
-      const text = t('dialog.settings.usedNow', {
-        value: optionText(select, used.value),
-        level: t(`dialog.settings.from.${used.from}`),
+      const text = decided
+        ? t('dialog.settings.usedNow', {
+            value: optionText(fields[decided]!.selects.get(key)!, value(decided, key)),
+            level: t(`dialog.settings.from.${decided}`),
+          })
+        : '';
+      notes.forEach((note, i) => {
+        const overridden = decided !== undefined && levels.indexOf(decided) > i;
+        note.textContent = overridden ? text : '';
+        note.hidden = !overridden;
       });
-      for (const note of notes) note.textContent = text;
     }
   };
   for (const level of levels) {

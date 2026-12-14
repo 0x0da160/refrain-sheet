@@ -592,14 +592,35 @@ export class Dialogs {
   }
 }
 
-/** How long a toast stays up after it (or its latest repeat) was shown. */
+/** The shortest time an info or warning toast stays up after it (or its latest repeat) was shown. */
 const TOAST_DURATION_MS = 7000;
+/** The longest time a long info or warning toast stays up. */
+const TOAST_MAX_DURATION_MS = 15000;
+/** Reading time added per character, on top of a fixed lead time. */
+const TOAST_MS_PER_CHAR = 100;
+const TOAST_LEAD_MS = 2000;
+
+/**
+ * How long a toast stays up, or null when it stays until closed. An error
+ * says what failed and what to do next, so it waits for the user to close
+ * it; a 7-second timer would take it away before a long one is read. Other
+ * toasts stay at least 7 seconds, longer for a longer message (about ten
+ * characters a second), up to 15 seconds.
+ */
+export function toastDuration(text: string, kind: 'info' | 'warn' | 'error'): number | null {
+  if (kind === 'error') {
+    return null;
+  }
+  const reading = TOAST_LEAD_MS + [...text].length * TOAST_MS_PER_CHAR;
+  return Math.min(TOAST_MAX_DURATION_MS, Math.max(TOAST_DURATION_MS, reading));
+}
 
 interface ShownToast {
   element: HTMLElement;
   count: HTMLElement;
   repeats: number;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ReturnType<typeof setTimeout> | null;
+  duration: number | null;
 }
 
 /**
@@ -623,8 +644,7 @@ export class Toasts {
       existing.repeats += 1;
       existing.count.textContent = t('toast.count', { count: existing.repeats });
       existing.count.hidden = false;
-      clearTimeout(existing.timer);
-      existing.timer = setTimeout(() => this.dismiss(key), TOAST_DURATION_MS);
+      this.restartTimer(key, existing);
       return;
     }
     const toast = el('div', {
@@ -642,12 +662,17 @@ export class Toasts {
     closeBtn.addEventListener('click', () => this.dismiss(key));
     toast.append(message, count, closeBtn);
     this.element.append(toast);
-    this.shown.set(key, {
-      element: toast,
-      count,
-      repeats: 1,
-      timer: setTimeout(() => this.dismiss(key), TOAST_DURATION_MS),
-    });
+    const shown: ShownToast = { element: toast, count, repeats: 1, timer: null, duration: toastDuration(text, kind) };
+    this.shown.set(key, shown);
+    this.restartTimer(key, shown);
+  }
+
+  /** Starts (or starts over) a toast's dismiss timer; an error toast has none. */
+  private restartTimer(key: string, shown: ShownToast): void {
+    if (shown.timer !== null) {
+      clearTimeout(shown.timer);
+    }
+    shown.timer = shown.duration === null ? null : setTimeout(() => this.dismiss(key), shown.duration);
   }
 
   private dismiss(key: string): void {
@@ -655,7 +680,9 @@ export class Toasts {
     if (!shown) {
       return;
     }
-    clearTimeout(shown.timer);
+    if (shown.timer !== null) {
+      clearTimeout(shown.timer);
+    }
     shown.element.remove();
     this.shown.delete(key);
   }

@@ -119,7 +119,7 @@ describe('edited cells before saving', () => {
     setLocale('ja');
     void new Dialogs().reviewCsvChanges(tab);
     expect(effectLines(openDialog())[1]).toBe(
-      '削除した行: 1 行（ファイルから取り除きます。ほかの行のバイト列は変わりません）',
+      '削除した行: 1 行を取り除き、ほかの行のバイト列は変えません',
     );
   });
 
@@ -129,7 +129,7 @@ describe('edited cells before saving', () => {
     const tab = csvTab(bytes, [[0, 0, 'z']]);
     void new Dialogs().reviewCsvChanges(tab);
     expect(effectLines(openDialog())).toEqual([
-      '編集済みセル: 1 セル（それぞれ新しい値で保存します）',
+      '編集済みセル: 1 セルを新しい値で保存',
       '文字コード: UTF-8 BOMあり（変わりません）',
       '改行コード: LF（変わりません）',
       '編集していないセル: 元のファイルと同じバイト列のまま保存します',

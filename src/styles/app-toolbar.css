@@ -130,7 +130,7 @@
   height: 100%;
 }
 
-/* "Rearrange": the one toolbar button with its name beside the icon. */
+/* "Rearrange": its name beside the icon, wider than a phone. */
 .app-toolbar-button.app-toolbar-customize {
   gap: var(--space-1);
   width: auto;
@@ -143,6 +143,20 @@
 
 .app-toolbar-button.app-toolbar-customize:hover {
   color: var(--fg-default);
+}
+
+/* A phone shows Rearrange as an icon too, as the named buttons above, so a
+   CSV file's bar fits without scrolling; the name stays in the tooltip and
+   the accessible name. */
+@media (max-width: 43.75em) {
+  .app-toolbar-button.app-toolbar-customize {
+    width: 28px;
+    padding: 0;
+  }
+
+  .app-toolbar-customize-label {
+    display: none;
+  }
 }
 
 /* View > Customize Toolbar… (src/ui/dialogs/toolbar-customize.ts). */

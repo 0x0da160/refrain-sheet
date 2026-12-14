@@ -306,7 +306,8 @@ Markdown, JSON and YAML their own tools (below). A few commands per scene
 Sort, Filter and Find on a CSV file; Link, Table, Formatted and Markdown
 Text on Markdown; Format Document and Check Syntax on JSON and YAML; Find
 on text) show their name beside the icon wherever
-they sit, without the menu's "…"; at phone width they stay icons. A
+they sit, without the menu's "…"; at phone width they stay icons, and so
+does Rearrange, so a CSV file's bar fits a phone without scrolling. A
 button keeps its element from one render to the next (only its state is
 updated), so a popover anchored under it stays put while the bar updates.
 

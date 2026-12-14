@@ -48,6 +48,7 @@ really is internal, rather than inventing an entry to satisfy it.
 - The Japanese Sort and Filter dialogs now say 見出し for the first row, as every other screen does, instead of ヘッダー.
 - The formula bar no longer shows the top of the next line, cut in half, under a long value that wraps or a value with line breaks: it shows one whole line (two above a phone's on-screen keyboard), and dragging its corner still shows more.
 - On a phone, the Japanese sheet tab menu shows このシートをファイルとして書き出す… (Export This Sheet as a File…) in full instead of cutting it short.
+- On a phone, the toolbar's Rearrange button is an icon like the buttons beside it, so a CSV file's toolbar fits the screen instead of ending in a button cut in half; its name is still read out by screen readers.
 
 ## [0.10.8] - 2026-12-14
 

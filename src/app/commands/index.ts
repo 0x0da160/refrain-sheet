@@ -98,6 +98,8 @@ export class Commands {
     autoFitSelectedColumns: () => Promise<void>;
     /** Auto-fit every column of `tab` — used for the "auto-fit on open" preference. */
     autoFitAllColumns: (tab: Tab) => Promise<void>;
+    /** Widen the columns whose heading no longer fits beside its new filter button (never narrows). */
+    fitFilterHeadings: (tab: Tab) => void;
     /** Select a cell and scroll it into view ("Go to Cell…"). */
     goToCell: (row: number, col: number) => void;
   } | null = null;
@@ -155,7 +157,7 @@ export class Commands {
       fileIo,
       drive: __OFFLINE_BUILD__ ? null : new DriveIoCommands(state, ui, fileIo),
       sort,
-      filter: new FilterCommands(state, ui, sort),
+      filter: new FilterCommands(state, ui, sort, (tab) => this.gridActions?.fitFilterHeadings(tab)),
       validation: new ValidationCommands(state, ui, ensureRsf),
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),

@@ -78,6 +78,8 @@ export class FilterCommands {
     private readonly state: AppState,
     private readonly ui: NotifyPort & RangeDialogsPort,
     private readonly sort: SortCommands,
+    /** Widens the columns whose heading no longer fits beside a new filter button (the grid measures). */
+    private readonly fitFilterHeadings: (tab: Tab) => void = () => {},
   ) {}
 
   /** The active filter's hidden-row set for a tab (null when unfiltered). */
@@ -224,6 +226,7 @@ export class FilterCommands {
     this.state.seedHiddenRows(filter, new Set());
     const applied = this.state.setFilter(tab, filter);
     if (applied) {
+      this.fitFilterHeadings(tab);
       this.ui.notify(
         t('notify.headerFilterOn', {
           range: `${cellLabel(filter.top, filter.left)}:${cellLabel(filter.bottom, filter.right)}`,
@@ -628,11 +631,15 @@ export class FilterCommands {
     // Seed the snapshot before the atomic apply so the grid never recomputes.
     this.state.seedHiddenRows(filter, hidden);
     let applied: boolean;
+    const hadFilter = doc.filter !== null;
     if (doc.filter === filter) {
       this.state.emit('doc'); // reapplied in place: same filter, fresh snapshot
       applied = true;
     } else {
       applied = this.state.setFilter(tab, filter);
+    }
+    if (applied && !hadFilter) {
+      this.fitFilterHeadings(tab);
     }
     if (applied) {
       await this.resort(tab);

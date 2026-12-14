@@ -313,7 +313,12 @@ describe('saving', () => {
       const ui = stubUi({ reviewCsvChanges: vi.fn(async () => ({ kind: 'goTo' as const, row: 1, col: 1 })) });
       const { state, commands, tab } = await openEdited(ui);
       const goToCell = vi.fn();
-      commands.gridActions = { autoFitSelectedColumns: vi.fn(), autoFitAllColumns: vi.fn(), goToCell };
+      commands.gridActions = {
+        autoFitSelectedColumns: vi.fn(),
+        autoFitAllColumns: vi.fn(),
+        fitFilterHeadings: vi.fn(),
+        goToCell,
+      };
       state.editCell(tab, 1, 1, '3');
       await commands.run('file.reviewChanges');
       expect(goToCell).toHaveBeenCalledWith(1, 1);

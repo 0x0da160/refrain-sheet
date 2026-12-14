@@ -10,8 +10,8 @@
 import type { Tab } from '../../app/state';
 import { t } from '../../app/i18n';
 import { columnLabel } from '../../core/formula';
-import { MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
-import { measureAutoFitColumns } from './autofit-measure';
+import { COL_WIDTH, MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
+import { filterHeadingMeasure, measureAutoFitColumns } from './autofit-measure';
 import type { GridCore } from './core';
 
 export class AutoFitter {
@@ -118,11 +118,7 @@ export class AutoFitter {
       }
     }
     if (changed) {
-      // New column widths change wrapping, so cached wrap heights are stale.
-      this.core.renderer.invalidateRowHeights(tab);
-      this.core.metrics.invalidateColOffsets(tab);
-      this.core.window = null;
-      this.core.renderer.render(tab);
+      this.relayout(tab);
     }
     const sampledPlans = [...result.plans.entries()].filter(([, plan]) => plan.sampled);
     if (sampledPlans.length === 1 && cols.length === 1) {
@@ -134,5 +130,48 @@ export class AutoFitter {
     } else if (sampledPlans.length > 0) {
       this.core.commands.notify(t('grid.autoFitSampledMulti', { n: sampledPlans.length }), 'info');
     }
+  }
+
+  /**
+   * Widen each column whose heading in the active filter's header row no
+   * longer fits beside its filter button, so turning a filter on never cuts
+   * a heading down to a letter or two. Only widens, never narrows, and only
+   * as far as the heading needs; like every column width this is per-tab
+   * view state, never document content, and not an undo step.
+   */
+  fitFilterHeadings(tab: Tab): void {
+    const filter = tab.doc.filter;
+    if (!filter?.headerRow || this.core.state.activeTab !== tab) {
+      return;
+    }
+    const heading = filterHeadingMeasure(this.core.canvas);
+    if (!heading) {
+      return;
+    }
+    const zoom = this.core.metrics.zoomOf(tab);
+    let changed = false;
+    for (let col = filter.left; col <= filter.right; col++) {
+      const text = tab.doc.getDisplayValue(filter.top, col);
+      if (text === '') {
+        continue;
+      }
+      const needed = Math.min(MAX_COL_WIDTH, Math.ceil((heading.measure(text) + heading.chrome) / zoom));
+      if (needed > (tab.colWidths[col] ?? COL_WIDTH)) {
+        tab.colWidths[col] = needed;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.relayout(tab);
+    }
+  }
+
+  /** Lay the grid out again after column widths changed. */
+  private relayout(tab: Tab): void {
+    // New column widths change wrapping, so cached wrap heights are stale.
+    this.core.renderer.invalidateRowHeights(tab);
+    this.core.metrics.invalidateColOffsets(tab);
+    this.core.window = null;
+    this.core.renderer.render(tab);
   }
 }

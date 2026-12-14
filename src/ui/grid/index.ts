@@ -250,6 +250,11 @@ export class Grid {
     return this.core.autofit.autoFitAllColumns(tab);
   }
 
+  /** Widen the columns whose filter heading no longer fits beside its button. */
+  fitFilterHeadings(tab: Tab): void {
+    this.core.autofit.fitFilterHeadings(tab);
+  }
+
   // ----- Selection movement -----
 
   select(tab: Tab, row: number, col: number, scroll = false): void {

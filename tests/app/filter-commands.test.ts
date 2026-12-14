@@ -401,6 +401,31 @@ describe('value counts and the remembered value list', () => {
   });
 });
 
+describe('a new filter and its headings', () => {
+  it('asks the grid to widen headings that no longer fit beside their buttons, only when a filter starts', async () => {
+    const env = openRsfSheet([
+      ['region', 'amount'],
+      ['East', '10'],
+      ['West', '20'],
+    ]);
+    const fitFilterHeadings = vi.fn();
+    env.commands.gridActions = {
+      autoFitSelectedColumns: vi.fn(),
+      autoFitAllColumns: vi.fn(),
+      fitFilterHeadings,
+      goToCell: vi.fn(),
+    };
+    env.state.setSelection(env.tab, { row: 1, col: 0 });
+    await env.commands.run('sheet.headerFilter');
+    expect(env.doc.filter).not.toBeNull();
+    expect(fitFilterHeadings).toHaveBeenCalledTimes(1);
+    expect(fitFilterHeadings).toHaveBeenCalledWith(env.tab);
+    await env.commands.run('sheet.headerFilter');
+    expect(env.doc.filter).toBeNull();
+    expect(fitFilterHeadings).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Ctrl+Shift+L', () => {
   const key = (code: string, extra: Partial<{ metaKey: boolean; ctrlKey: boolean }> = { ctrlKey: true }) => ({
     key: 'L',

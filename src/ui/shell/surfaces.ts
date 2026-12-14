@@ -382,6 +382,7 @@ function wireCommandActions(
   commands.gridActions = {
     autoFitSelectedColumns: () => grid.autoFitSelectedColumns(),
     autoFitAllColumns: (tab) => grid.autoFitAllColumns(tab),
+    fitFilterHeadings: (tab) => grid.fitFilterHeadings(tab),
     goToCell: (row, col) => grid.reveal(row, col),
   };
   commands.objectGeometry = {

@@ -6,11 +6,10 @@
 // app unnoticed: the hosts it lists are the hosted build's Content Security
 // Policy, the policy it quotes is the offline build's, the verify command is
 // the one the release workflow's attestation answers to, and the app labels
-// and model sizes it names are the app's own.
+// it names are the app's own.
 // `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
 import { existsSync, readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { GEMMA_MODEL, QWEN_MODEL } from '../../src/app/ai/model';
 import { allowedOrigins, buildCsp } from '../../scripts/lib/csp.mjs';
 
 const read = (f: string): string => readFileSync(f, 'utf8');
@@ -98,15 +97,11 @@ describe('the IT review page names what the app shows, in its own words', () => 
     ['review.network.googleWhen', 'menu.file.drive'],
     ['review.network.googleWhen', 'menu.file.drive.open'],
     ['review.network.googleWhen', 'menu.file.drive.save'],
-    ['review.network.hfWhen', 'menu.view'],
-    ['review.network.hfWhen', 'menu.view.aiAssistant'],
-    ['review.network.hfWhen', 'aiAssistant.download'],
     ['review.network.links', 'menu.help'],
     ['review.network.links', 'menu.help.about'],
     ['review.data.history', 'menu.file.document'],
     ['review.data.history', 'menu.sheet.clearVersionHistory'],
     ['review.data.clear', 'dialog.recentFiles.clear'],
-    ['review.data.clear', 'aiAssistant.deleteModel'],
     ['review.update.offline.p2', 'menu.help.about'],
     ['review.update.hosted.p2', 'update.ready'],
     ['review.update.hosted.p2', 'update.reload'],
@@ -117,16 +112,5 @@ describe('the IT review page names what the app shows, in its own words', () => 
       const label = appLocales[lang][appKey].replace(/\s*[（(]\{size\} MB[)）]$/, '').replace(/…$/, '');
       expect(copy(lang, key), `${key} quotes ${appKey}`).toContain(label);
     }
-  });
-
-  it.each([
-    ['ja', '約'],
-    ['en', 'about '],
-  ])('%s: the AI model sizes and licenses are the ones the panel shows', (lang, about) => {
-    for (const model of [GEMMA_MODEL, QWEN_MODEL]) {
-      expect(copy(lang, 'review.network.hfWhat')).toContain(`${about}${model.approxSizeMb} MB`);
-    }
-    expect(copy(lang, 'review.license.p4')).toContain(GEMMA_MODEL.license);
-    expect(copy(lang, 'review.license.p4')).toContain(QWEN_MODEL.license);
   });
 });

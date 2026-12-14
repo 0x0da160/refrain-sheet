@@ -65,7 +65,6 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     showAbout: vi.fn(),
     showFormulaHelp: vi.fn(),
     showSqlQuery: vi.fn(async () => undefined),
-    showAiAssistant: vi.fn(),
     showDiff: vi.fn(async () => undefined),
     showPivot: vi.fn(async () => undefined),
     chooseSettings: vi.fn(async () => null),

@@ -26,7 +26,6 @@ import { stubMenuChecks } from '../stub-menu-checks';
 const everything = (): MenuChecks => ({
   ...stubMenuChecks(),
   driveAvailable: () => true,
-  aiAvailable: () => true,
 });
 
 const items = (list: ReadonlyArray<MenuItemDef | 'separator'>): MenuItemDef[] =>
@@ -332,22 +331,13 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Help offers the action search, and the AI assistant only where it exists', () => {
+  it('Help offers the action search', () => {
     expect(outline(menu('menu.help'))).toEqual([
       'app.findAction',
       'help.gettingStarted',
       '▸ menu.help.samples',
       'help.formula',
       'help.shortcuts',
-      'help.about',
-    ]);
-    expect(outline(menu('menu.help', everything()))).toEqual([
-      'app.findAction',
-      'help.gettingStarted',
-      '▸ menu.help.samples',
-      'help.formula',
-      'help.shortcuts',
-      'view.aiAssistant',
       'help.about',
     ]);
   });

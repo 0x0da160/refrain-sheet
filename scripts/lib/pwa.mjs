@@ -24,8 +24,8 @@ export const CACHE_PREFIX = 'refrain-sheet-app-';
 /** The brand's iPhone home-screen icon. iOS reads it from a link, not the manifest. */
 export const APPLE_TOUCH_ICON_NAME = 'apple-touch-icon-180.png';
 
-/** Paths the worker never precaches: the worker itself, and the AI runtime, which is large and loads only when the person starts the assistant (src/app/ai/model.ts). */
-const NEVER_PRECACHED = [/^sw\.js$/, /^ai-runtime\//];
+/** Paths the worker never precaches: the worker itself. */
+const NEVER_PRECACHED = [/^sw\.js$/];
 
 /**
  * The files to precache, from the files the hosted output holds.

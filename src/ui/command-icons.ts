@@ -2,7 +2,6 @@
 import {
   ArrowDown,
   BookOpen,
-  BotMessageSquare,
   BringToFront,
   ChartColumn,
   CopyMinus,
@@ -286,7 +285,6 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'help.sampleBudget': Wallet,
   'help.sampleNotes': NotebookText,
   'help.formula': FunctionSquare,
-  'view.aiAssistant': BotMessageSquare,
   'help.shortcuts': Keyboard,
   'help.about': Info,
 };

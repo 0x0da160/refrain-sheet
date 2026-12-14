@@ -52,17 +52,16 @@ describe('offline CSP', () => {
 });
 
 describe('hosted CSP', () => {
-  it('grants only Google (Drive) and Hugging Face (AI model) origins, and only ones on the allowlist', () => {
+  it('grants only Google (Drive) origins, and only ones on the allowlist', () => {
     const hosted = buildCsp('hosted');
     const allowed = allowedOrigins('hosted');
     expect(allowed.length).toBeGreaterThan(0);
-    // The two non-origin sources the AI assistant needs: its runtime files
-    // on the app's own origin, and the Web Worker it builds from a blob.
+    // The one non-origin source: the service worker and manifest on the app's own origin.
     const sources = allowed.filter((source) => !source.startsWith('https://'));
-    expect(sources.sort()).toEqual(["'self'", 'blob:']);
+    expect([...new Set(sources)]).toEqual(["'self'"]);
     for (const origin of allowed.filter((source) => source.startsWith('https://'))) {
-      expect(origin, `${origin} must be a Google or Hugging Face origin`).toMatch(
-        /^https:\/\/(([a-z*.]+\.)?(google|googleapis|googleusercontent|gstatic)\.com|huggingface\.co|\*\.hf\.co)$/,
+      expect(origin, `${origin} must be a Google origin`).toMatch(
+        /^https:\/\/([a-z*.]+\.)?(google|googleapis|googleusercontent|gstatic)\.com$/,
       );
     }
     // Every origin the policy names must come from the allowlist — the same
@@ -102,23 +101,20 @@ describe('hosted CSP', () => {
     expect(allowedOrigins('hosted')).not.toContain("'unsafe-inline'");
   });
 
-  it('lets the AI runtime reach only its own files, the model host, and a blob worker', () => {
+  it('keeps no grant for the removed AI assistant: no model host, no blob worker', () => {
+    // knowledge/decisions/ai-assistant-frozen.md
     const hosted = buildCsp('hosted');
     const connectSrc = /connect-src ([^;]+)/.exec(hosted)![1].split(' ');
-    expect(connectSrc).toEqual(
-      expect.arrayContaining(["'self'", 'https://huggingface.co', 'https://*.hf.co']),
-    );
-    expect(hosted).toContain('worker-src blob:');
-    // blob: is a worker source only: scripts are never loaded from blobs.
-    expect(/script-src ([^;]+)/.exec(hosted)![1]).not.toContain('blob:');
+    expect(connectSrc).not.toContain("'self'");
+    expect(hosted).not.toMatch(/huggingface\.co|hf\.co/);
+    expect(hosted).not.toContain('blob:');
     expect(buildCsp('offline')).not.toContain('worker-src');
-    expect(buildCsp('offline')).not.toContain('hf.co');
   });
 
   it('lets the service worker and manifest load from the app origin only', () => {
     const hosted = buildCsp('hosted');
     const workerSrc = /worker-src ([^;]+)/.exec(hosted)![1].split(' ');
-    expect(workerSrc).toEqual(expect.arrayContaining(['blob:', "'self'"]));
+    expect(workerSrc).toEqual(["'self'"]);
     expect(hosted).toContain("manifest-src 'self'");
     // The offline build has no worker and no manifest, so it gains neither directive.
     expect(buildCsp('offline')).not.toContain('manifest-src');

@@ -2,7 +2,6 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import { build as viteBuild } from 'vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { assertBuildMode, buildCsp } from './scripts/lib/csp.mjs';
@@ -38,81 +37,6 @@ import {
  */
 /** The favicon master; the build emits it as dist/favicon.svg (no copy is kept in the repo). */
 const FAVICON_MASTER = 'design-system/v2/foundations/icons/favicon.svg';
-
-/**
- * The AI assistant's inference runtime (`@wllama/wllama`, hosted build only;
- * src/app/ai/model.ts). Its WebAssembly files are too large to embed, so the
- * hosted build serves them from `ai-runtime/` next to the app, named by
- * version so a new release never pairs new code with an old cached file.
- * They are fetched only when the user starts the AI model. The offline build
- * never emits them (scripts/check/dist.mjs fails if it does).
- */
-const WLLAMA_VERSION: string = JSON.parse(
-  readFileSync('node_modules/@wllama/wllama/package.json', 'utf8'),
-).version;
-const AI_RUNTIME_FILES: ReadonlyArray<{ fileName: string; source: string; type: string }> = [
-  {
-    fileName: `ai-runtime/wllama-${WLLAMA_VERSION}.wasm`,
-    source: 'node_modules/@wllama/wllama/esm/wasm/wllama.wasm',
-    type: 'application/wasm',
-  },
-  {
-    fileName: `ai-runtime/wllama-compat-${WLLAMA_VERSION}.wasm`,
-    source: 'node_modules/@wllama/wllama-compat/wasm/wllama.wasm',
-    type: 'application/wasm',
-  },
-  {
-    fileName: `ai-runtime/wllama-compat-${WLLAMA_VERSION}.js`,
-    source: 'node_modules/@wllama/wllama-compat/wasm/wllama.js',
-    type: 'text/javascript',
-  },
-];
-
-/**
- * The WebLLM runtime (`@mlc-ai/web-llm`, which runs the default model on
- * WebGPU) is several MB, so it is not part of the app's script either: it is
- * built on its own from src/app/ai/webllm-runtime.ts into one classic script,
- * `ai-runtime/webllm-<version>.js`, which src/app/ai/webllm-engine.ts adds to
- * the page only when the user downloads or starts the model.
- */
-const WEBLLM_VERSION: string = JSON.parse(
-  readFileSync('node_modules/@mlc-ai/web-llm/package.json', 'utf8'),
-).version;
-const WEBLLM_RUNTIME_FILE = `ai-runtime/webllm-${WEBLLM_VERSION}.js`;
-
-let webLlmRuntime: Promise<string> | null = null;
-
-/** Build the WebLLM runtime script (once per process) and return its code. */
-function buildWebLlmRuntime(): Promise<string> {
-  webLlmRuntime ??= (async () => {
-    const result = await viteBuild({
-      configFile: false,
-      logLevel: 'warn',
-      publicDir: false,
-      build: {
-        write: false,
-        target: 'es2020',
-        lib: {
-          entry: 'src/app/ai/webllm-runtime.ts',
-          formats: ['iife'],
-          name: '__refrainSheetWebLlm',
-          fileName: () => 'webllm.js',
-        },
-      },
-    });
-    const outputs = Array.isArray(result) ? result : [result];
-    for (const output of outputs) {
-      if ('output' in output) {
-        const chunk = output.output.find((item) => item.type === 'chunk');
-        if (chunk && chunk.type === 'chunk') {
-          return chunk.code;
-        }
-      }
-    }
-    throw new Error('the WebLLM runtime build produced no script');
-  })();
-  return webLlmRuntime;
-}
 
 /** The brand's icon masters. The hosted build copies only the ones its manifest names. */
 const BRAND_ICON_DIR = 'design-system/v2/foundations/icons';
@@ -213,8 +137,6 @@ export default defineConfig(({ command, mode }) => {
       // The hosted build's offline support (src/ui/shell/index.ts): the service
       // worker registration and the update notice. False everywhere else.
       __HOSTED_PWA__: JSON.stringify(hostedPwa),
-      __WLLAMA_VERSION__: JSON.stringify(WLLAMA_VERSION),
-      __WEBLLM_VERSION__: JSON.stringify(WEBLLM_VERSION),
       __DRIVE_CLIENT_ID__: hostedEnv('VITE_GOOGLE_OAUTH_CLIENT_ID'),
       __DRIVE_API_KEY__: hostedEnv('VITE_GOOGLE_DRIVE_API_KEY'),
     },
@@ -224,15 +146,6 @@ export default defineConfig(({ command, mode }) => {
       modulePreload: false,
       cssCodeSplit: false,
       rolldownOptions: {
-        // `@wllama/wllama` (4.x) ends its module with a top-level static-field
-        // assignment on its `Wllama` class, which the bundler must assume has
-        // side effects. That alone kept the whole runtime in the offline build,
-        // where `__OFFLINE_BUILD__` leaves nothing that imports it. Importing
-        // the package does nothing the app relies on, so it is marked
-        // side-effect-free: bundled where it is used, dropped where it is not.
-        treeshake: {
-          moduleSideEffects: [{ test: /[\\/]node_modules[\\/]@wllama[\\/]wllama[\\/]/, sideEffects: false }],
-        },
         output: {
           format: 'iife' as const,
           // One classic script: IIFE output cannot be split into chunks.
@@ -263,32 +176,6 @@ export default defineConfig(({ command, mode }) => {
         },
         generateBundle() {
           this.emitFile({ type: 'asset', fileName: 'favicon.svg', source: readFileSync(FAVICON_MASTER) });
-        },
-      },
-      {
-        name: 'ai-runtime',
-        configureServer(server) {
-          for (const file of AI_RUNTIME_FILES) {
-            server.middlewares.use(`/${file.fileName}`, (_req, res) => {
-              res.setHeader('Content-Type', file.type);
-              res.end(readFileSync(file.source));
-            });
-          }
-          server.middlewares.use(`/${WEBLLM_RUNTIME_FILE}`, (_req, res, next) => {
-            buildWebLlmRuntime().then((code) => {
-              res.setHeader('Content-Type', 'text/javascript');
-              res.end(code);
-            }, next);
-          });
-        },
-        async generateBundle() {
-          if (buildMode !== 'hosted') {
-            return;
-          }
-          for (const file of AI_RUNTIME_FILES) {
-            this.emitFile({ type: 'asset', fileName: file.fileName, source: readFileSync(file.source) });
-          }
-          this.emitFile({ type: 'asset', fileName: WEBLLM_RUNTIME_FILE, source: await buildWebLlmRuntime() });
         },
       },
       {

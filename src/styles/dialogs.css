@@ -533,6 +533,13 @@ table.diag-table th {
   width: 6em;
 }
 
+/* A cell's position is a link button taller than a line of text: its label
+   and the values before and after share one baseline, and a long value
+   wraps below it. */
+.csv-changes-table td {
+  vertical-align: baseline;
+}
+
 /* A value keeps its spaces and line breaks, and a long one wraps. */
 .csv-changes-value {
   white-space: pre-wrap;

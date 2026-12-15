@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.14] - 2026-12-15
+
 ### Changed
 
 - In the web app installed on a computer with Chrome or Edge, a file opened from the desktop while the app is open now becomes a new tab in the open window, which comes to the front, instead of opening another window. Opening the app from its icon also brings the open window to the front. Unsaved edits in the open window are kept. Other browsers and the offline version are unchanged.

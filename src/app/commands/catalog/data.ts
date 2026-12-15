@@ -313,6 +313,15 @@ export const DATA_COMMANDS = {
       ctx.commands.panelActions?.openValidationCheck();
     },
   },
+  // Read-only, so it runs on a protected file too; a CSV file only, since
+  // it checks the characters against the encoding the file is saved in.
+  'data.checkCharacters': {
+    ...withTab(
+      (ctx) => ctx.commands.panelActions?.openCharacterCheck(),
+      (_, tab) => isCsv(tab.doc),
+    ),
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.checkChars.csvOnly')),
+  },
   'data.comment': {
     enabled: hasCellSelection,
     run: ({ tab, commands }) => tab && commands.commentDialog(tab),

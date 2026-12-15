@@ -16,6 +16,8 @@ sources:
   - resource: ../../src/ui/data-tree-view.ts
   - resource: ../../src/core/clean-up.ts
   - resource: ../../src/app/commands/clean-up.ts
+  - resource: ../../src/core/csv/char-check.ts
+  - resource: ../../src/ui/char-check-panel.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -204,6 +206,22 @@ the rule, or blanks in a required column — on the sheet or the whole file,
 down to the last row with data and at most 1,000 at a time. Selecting an
 entry goes to the cell; the list updates as cells are fixed. It only
 reports; nothing is changed.
+
+**Data > Validation > Check Characters…** is the same kind of panel for a
+CSV file (`src/ui/char-check-panel.ts`, `src/core/csv/char-check.ts`): it
+lists the cells holding characters that may not save or import cleanly —
+characters the chosen encoding cannot represent (the same round trip a
+save uses; an unedited cell counts only when the encoding differs from the
+file's, since a save in the file's own encoding keeps its bytes),
+Shift_JIS / CP932 vendor and private-use characters, invisible characters,
+and half-width katakana — each character under the first of those kinds
+that fits. The encoding starts as the file's own; the kind checkboxes only
+filter the finished check. A file of up to `LARGE_OP_CELLS` cells is
+checked again on every change; a larger one is checked in slices with its
+progress shown, and after a change keeps its list, marked out of date,
+until Check Again. At most 1,000 cells are listed for any set of kinds,
+with exact counts. Read-only, so it works on a protected file; not in the
+CSV-only edition (the `data.` group).
 
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and

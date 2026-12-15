@@ -456,9 +456,11 @@ export const I18N = {
     'privacy.storage.li2':
       '［最近使ったファイル…］の一覧：ファイル名、開いた日時、ファイルを開き直すための参照（対応するブラウザのみ）。Googleドライブのファイルは、ファイル名とファイルIDです。ファイルの中身は保存しません。',
     'privacy.storage.li3': 'SQLクエリの実行履歴と、保存したクエリ',
+    'privacy.storage.li5':
+      '［手順として保存…］でこの端末に保存した手順（最大50件）：列の見出しと、置換で検索する文字列・置換後の文字列が、そのまま入ります。',
     'privacy.storage.li4': 'オフラインでも開けるようにするための、アプリ自身のファイル',
     'privacy.storage.clear':
-      '最近使ったファイルの一覧は［ファイル］メニューの［最近使ったファイル…］から、クエリ履歴は［SQLクエリ］の画面から消去できます。ブラウザの設定でこのサイトのデータを削除すると、これらはすべて消えます。以前のホスト版アプリにあったAIアシスタントでダウンロードしたAIモデルがブラウザに残っている場合は、ホスト版アプリを開いたときに自動で削除します。',
+      '最近使ったファイルの一覧は［ファイル］メニューの［最近使ったファイル…］から、クエリ履歴は［SQLクエリ］の画面から、保存した手順は［手順を実行…］の画面から消去できます。ブラウザの設定でこのサイトのデータを削除すると、これらはすべて消えます。以前のホスト版アプリにあったAIアシスタントでダウンロードしたAIモデルがブラウザに残っている場合は、ホスト版アプリを開いたときに自動で削除します。',
     'privacy.changes.h2': '本ポリシーの変更',
     'privacy.changes.p':
       '機能の追加や法令の変更に応じて、本ポリシーを更新することがあります。重要な変更がある場合は、このページの内容を更新してお知らせします。',
@@ -1126,9 +1128,11 @@ export const I18N = {
     'privacy.storage.li2':
       'The "Open Recent…" list: file names, when each was opened, and a reference the browser uses to reopen the file (in browsers that support it). For Google Drive files, the file name and its Drive file ID. File contents are never stored.',
     'privacy.storage.li3': 'Your SQL query history and saved queries',
+    'privacy.storage.li5':
+      'Steps saved on this device with "Save as Steps…" (up to 50): they hold the column headings and the text to find and replace exactly as typed.',
     'privacy.storage.li4': "The app's own files, so it can open offline",
     'privacy.storage.clear':
-      "You can clear the recent files list from File > Open Recent…, and the query history in the SQL Query dialog. Deleting this site's data in your browser's settings removes all of it. If an AI model downloaded with the AI assistant that earlier versions of the hosted app had is still in your browser, the hosted app deletes it when it opens.",
+      "You can clear the recent files list from File > Open Recent…, the query history in the SQL Query dialog, and saved steps in the Run Steps… dialog. Deleting this site's data in your browser's settings removes all of it. If an AI model downloaded with the AI assistant that earlier versions of the hosted app had is still in your browser, the hosted app deletes it when it opens.",
     'privacy.changes.h2': 'Changes to this policy',
     'privacy.changes.p':
       'This policy may be updated as features change or as required by law. Material changes will be reflected on this page.',

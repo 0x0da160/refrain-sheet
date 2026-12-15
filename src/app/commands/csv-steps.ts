@@ -23,8 +23,10 @@
 import { planCsvSteps } from '../../core/csv/steps-plan';
 import {
   CSV_STEPS_FILE_MAX_BYTES,
+  joinSteps,
   lookUpColumns,
   parseCsvStepsFile,
+  removesLeadingNotes,
   resolveCsvSteps,
   serializeCsvSteps,
   type CsvStep,
@@ -32,6 +34,7 @@ import {
   type CsvStepsFileProblem,
   type ResolvedCsvStep,
 } from '../../core/csv-steps';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
 import type { Operation } from '../../core/workbook/history';
@@ -68,7 +71,23 @@ function asFileReads(steps: CsvSteps): CsvSteps | null {
 
 /** A step's tool, as its menu names it. */
 function stepTitle(step: CsvStep): string {
-  return step.tool === 'removeDuplicateRows' ? t('removeDuplicates.title') : t(`cleanUp.${step.tool}.title`);
+  switch (step.tool) {
+    case 'removeDuplicateRows':
+      return t('removeDuplicates.title');
+    case 'removeLeadingNotes':
+      return t('leadingNotes.title');
+    default:
+      return t(`cleanUp.${step.tool}.title`);
+  }
+}
+
+/**
+ * The headings `steps` name columns by in `doc`: row 1, or when the steps
+ * start with Remove Notes Above Table, the first row after the notes, which
+ * is row 1 once that step has run.
+ */
+function headingsFor(doc: LosslessDocument, steps: CsvSteps): string[] {
+  return headingsOf(doc, removesLeadingNotes(steps) ? doc.leadingNoteRows : 0);
 }
 
 /** Why the steps file `name` was not read, for a notice. */
@@ -152,13 +171,14 @@ export class CsvStepsCommands {
       return false;
     }
     const picked = choice.picks.map((index) => items[index]);
-    const headerRow = picked[0]?.headerRow;
-    if (
-      headerRow === undefined ||
-      picked.some((item) => item === undefined || item.unsavable !== null || item.headerRow !== headerRow)
-    ) {
+    if (picked.some((item) => item === undefined || item.unsavable !== null)) {
       return false;
     }
+    const joined = joinSteps(picked);
+    if ('problem' in joined) {
+      return false;
+    }
+    const { headerRow } = joined;
     const steps = asFileReads({ name: choice.name, headerRow, steps: picked.map((item) => item.step) });
     if (!steps) {
       this.ui.notify(t('csvSteps.save.tooLarge'), 'error');
@@ -192,9 +212,10 @@ export class CsvStepsCommands {
         saved: getSavedCsvSteps(),
         fromFile,
         selected,
-        columns: headingsOf(doc).map((heading, col) => ({ letter: columnLabel(col), heading })),
+        columns: (steps) =>
+          headingsFor(doc, steps).map((heading, col) => ({ letter: columnLabel(col), heading })),
         keptOnDevice: savedCsvStepsPersist(),
-        lookUp: (steps) => lookUpColumns(steps, headingsOf(doc)),
+        lookUp: (steps) => lookUpColumns(steps, headingsFor(doc, steps)),
       });
       if (!choice || tab.doc !== doc) {
         return null;
@@ -396,7 +417,7 @@ export class CsvStepsCommands {
     if (doc.sort !== null) {
       return { ok: false, reason: 'sorted' };
     }
-    const firstDeletion = resolved.findIndex((step) => step.kind === 'removeDuplicateRows');
+    const firstDeletion = resolved.findIndex((step) => step.kind !== 'cleanUp');
     if (firstDeletion >= 0) {
       // A file never saved rebuilds itself to delete rows, which one entry cannot hold with the edits.
       if (tab.neverSaved) {
@@ -412,7 +433,7 @@ export class CsvStepsCommands {
     }
     const revision = doc.revisionCounter;
     const unchanged = (): boolean => tab.doc === doc && doc.revisionCounter === revision;
-    const columns = resolved.reduce((sum, step) => sum + step.columns.length, 0);
+    const columns = resolved.reduce((sum, step) => sum + ('columns' in step ? step.columns.length : 0), 0);
     const large = doc.rowCount * columns > LARGE_OP_CELLS;
     const label = t('loading.cleanUp');
     const planned = await withBusyIfLarge(large, this.ui, label, () =>

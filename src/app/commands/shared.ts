@@ -199,8 +199,11 @@ export async function applyWhileOpen<R>(
   return applied;
 }
 
-/** Row 1 of a CSV file, one value per column ('' past the row's last field): the headings when it holds them. */
-export function headingsOf(doc: LosslessDocument): string[] {
-  const fields = doc.rowCount > 0 ? doc.fieldCount(0) : 0;
-  return Array.from({ length: doc.columnCount }, (_, col) => (col < fields ? doc.getValue(0, col) : ''));
+/**
+ * Row 1 of a CSV file, or the row `row` (from 0), one value per column (''
+ * past the row's last field): the headings when it holds them.
+ */
+export function headingsOf(doc: LosslessDocument, row = 0): string[] {
+  const fields = row < doc.rowCount ? doc.fieldCount(row) : 0;
+  return Array.from({ length: doc.columnCount }, (_, col) => (col < fields ? doc.getValue(row, col) : ''));
 }

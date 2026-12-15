@@ -8,7 +8,7 @@
  */
 import type { ColumnLookup, CsvStep, CsvSteps } from '../core/csv-steps';
 
-/** A column of the open file: its letter, and its value in row 1. */
+/** A column of the open file: its letter, and its heading (its value in row 1, or after the notes). */
 interface CsvStepsFileColumn {
   letter: string;
   heading: string;
@@ -17,7 +17,7 @@ interface CsvStepsFileColumn {
 /** A step done to the open file, as the Save as Steps dialog lists it. */
 export interface CsvStepsSaveItem {
   step: CsvStep;
-  /** Row 1 held the headings when the step was done. */
+  /** Row 1 held the headings when the step was done (Remove Notes Above Table does not use it). */
   headerRow: boolean;
   /**
    * Why the step cannot be saved, or null: it ran on a selected range, on
@@ -43,7 +43,7 @@ export interface CsvStepsSaveChoice {
   /** Keep the steps on this device, or save them as a steps file. */
   to: 'device' | 'file';
   name: string;
-  /** Positions in `items`, ascending; all savable, with the same `headerRow`. */
+  /** Positions in `items`, ascending; all savable, and one set by `joinSteps`. */
   picks: number[];
 }
 
@@ -58,8 +58,12 @@ export interface CsvStepsRunDialogInput {
   fromFile: CsvSteps | null;
   /** The set shown first; null shows the first one listed. */
   selected: CsvStepsSelection | null;
-  /** The open file's columns, in order. */
-  columns: CsvStepsFileColumn[];
+  /**
+   * The open file's columns, in order, with the headings `steps` name them
+   * by: row 1, or the first row after the notes when the steps start with
+   * Remove Notes Above Table.
+   */
+  columns(steps: CsvSteps): CsvStepsFileColumn[];
   /** False when steps kept on this device last only until the app is closed. */
   keptOnDevice: boolean;
   /** The columns `steps` name, looked up in the open file (`lookUpColumns`). */

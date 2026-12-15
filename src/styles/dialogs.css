@@ -2,13 +2,7 @@
 
 /* ---------- Dialogs ---------- */
 
-/* A flex column so a resized dialog grows/shrinks its body only, keeping the
-   header and footer pinned in place instead of leaving dead space below a
-   viewport-capped body (#393): the body is the only flexible child
-   (flex: 1, min-height: 0), and overflowing content scrolls within it. */
 dialog {
-  display: flex;
-  flex-direction: column;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
@@ -21,6 +15,17 @@ dialog {
   font-size: var(--text-body);
   background: var(--bg-raised);
   color: var(--fg-default);
+}
+
+/* A flex column so a resized dialog grows/shrinks its body only, keeping the
+   header and footer pinned in place instead of leaving dead space below a
+   viewport-capped body (#393): the body is the only flexible child
+   (flex: 1, min-height: 0), and overflowing content scrolls within it.
+   Only an open dialog gets it: a display on every dialog would override the
+   browser's display: none for a closed one and show it in the page. */
+dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 dialog[data-size='sm'] {

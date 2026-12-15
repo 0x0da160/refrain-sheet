@@ -12,3 +12,9 @@ design-system/
 # (pinned in skills-lock.json). Kept byte-for-byte as upstream so its hash
 # matches the lock file; its formatting is upstream's, not this repo's.
 .claude/skills/yomiyasu/
+
+# Third-party agent skill installed with `npx modern-web-guidance install`
+# (which runs `npx skills add GoogleChrome/modern-web-guidance`; pinned in
+# skills-lock.json). Kept byte-for-byte as upstream so its hash matches the
+# lock file; its formatting is upstream's, not this repo's.
+.claude/skills/modern-web-guidance/

@@ -13,6 +13,7 @@ import {
 } from './byte-csv-parser';
 import { getCsvEngine } from './csv-engine';
 import { decodeBytes, decodesCleanly, detectEncoding, type EncodingId } from './encoding';
+import { countLeadingNoteRows } from './leading-notes';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
 
@@ -128,6 +129,11 @@ export class LosslessDocument {
   private survivorsCache: Uint32Array | null = null;
   private columnCountCache: number | null = null;
   private liveDiagnosticsCache: Diagnostic[] | null = null;
+  /**
+   * Rows of notes above the table in the original parse (`countLeadingNoteRows`):
+   * the field-count check measures rows against the row after them.
+   */
+  private readonly noteRecords: number;
 
   constructor(bytes: Uint8Array, interpretation: DocumentInterpretation) {
     this.bytes = bytes;
@@ -146,6 +152,7 @@ export class LosslessDocument {
       if (records[i] > maxFields) maxFields = records[i];
     }
     this.allColumnCount = maxFields;
+    this.noteRecords = countLeadingNoteRows(bytes, this.index);
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
@@ -195,6 +202,22 @@ export class LosslessDocument {
     return this.columnCountCache;
   }
 
+  /**
+   * How many rows at the top are notes above the table that remain
+   * (`countLeadingNoteRows`; deleted ones left out): rows 0 to this count,
+   * less one, are notes. 0 when there are none.
+   */
+  get leadingNoteRows(): number {
+    if (this.deletedFlags === null) {
+      return this.noteRecords;
+    }
+    let rows = 0;
+    for (let record = 0; record < this.noteRecords; record++) {
+      if (this.deletedFlags[record] === 0) rows += 1;
+    }
+    return rows;
+  }
+
   /** Number of fields in one row (0 for out-of-range rows). */
   fieldCount(row: number): number {
     const record = this.recordOf(row);
@@ -228,8 +251,9 @@ export class LosslessDocument {
   /**
    * Structural diagnostics (materialized lazily from the parse index), with
    * row numbers of the rows that remain; those in deleted rows are left out.
-   * They describe the file as opened: a field-count mismatch is still
-   * counted against the original first row until the next save reparses.
+   * They describe the file as opened: a field-count mismatch is counted
+   * against the original first row, or the table's first row when notes
+   * stand above it (`countLeadingNoteRows`), until the next save reparses.
    */
   get diagnostics(): Diagnostic[] {
     const all = this.originalDiagnostics();
@@ -244,13 +268,51 @@ export class LosslessDocument {
   }
 
   private originalDiagnostics(): Diagnostic[] {
-    this.diagnosticsCache ??= materializeDiagnostics(this.index);
+    if (!this.diagnosticsCache) {
+      const parsed = materializeDiagnostics(this.index);
+      // The engines count every row against row 1. With notes above the
+      // table, row 1 is a note: count the table's rows against its first
+      // row instead, and the notes against nothing. The engines report
+      // field counts after every other diagnostic, so the order holds.
+      this.diagnosticsCache =
+        this.noteRecords === 0
+          ? parsed
+          : [
+              ...parsed.filter((d) => d.type !== 'inconsistent-field-count'),
+              ...this.tableFieldCountDiagnostics(),
+            ];
+    }
     return this.diagnosticsCache;
   }
 
-  /** Number of structural diagnostics (without materializing them while no row is deleted). */
+  /** Field-count mismatches against the table's first row, the one after the notes. */
+  private tableFieldCountDiagnostics(): Diagnostic[] {
+    const records = this.index.records;
+    const total = this.recordCount;
+    const first = this.noteRecords;
+    const expected = records[first * RECORD_STRIDE + 5];
+    const out: Diagnostic[] = [];
+    for (let record = first + 1; record < total; record++) {
+      const actual = records[record * RECORD_STRIDE + 5];
+      if (actual !== expected) {
+        out.push({
+          row: record + 1,
+          column: 1,
+          type: 'inconsistent-field-count',
+          expected,
+          actual,
+          reference: first + 1,
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Number of structural diagnostics (without materializing them while no row is deleted and no notes stand above the table). */
   get diagnosticCount(): number {
-    return this.deletedTotal === 0 ? this.index.diagnostics.length / 5 : this.diagnostics.length;
+    return this.deletedTotal === 0 && this.noteRecords === 0
+      ? this.index.diagnostics.length / 5
+      : this.diagnostics.length;
   }
 
   /** Structural diagnostics attached to one field (row/col are 0-based). */

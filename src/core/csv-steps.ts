@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * Saved steps for a CSV file (docs/proposals/csv-steps.md): the Data >
- * Clean Up Values tools and Remove Duplicate Rows, run on one file, kept
- * with their settings so the same steps can run again on next month's file
- * of the same shape.
+ * Clean Up Values tools, Remove Duplicate Rows and Remove Notes Above Table,
+ * run on one file, kept with their settings so the same steps can run again
+ * on next month's file of the same shape.
  *
  * This module is the format only: the steps as data, the steps file read
  * and written as JSON, and the lookup from a step's columns to a file's
@@ -26,9 +26,15 @@ import { MAX_PATTERN_LENGTH } from './search';
  */
 export type StepColumn = { heading: string } | { index: number };
 
-/** One step: a clean-up tool with its settings, or Remove Duplicate Rows, and the columns it works on. */
+/**
+ * One step: a clean-up tool with its settings, or Remove Duplicate Rows, and
+ * the columns it works on; or Remove Notes Above Table, which names no
+ * columns and is only ever the first step (`src/core/csv/leading-notes.ts`).
+ */
 export type CsvStep =
-  (CleanUpOptions & { columns: StepColumn[] }) | { tool: 'removeDuplicateRows'; columns: StepColumn[] };
+  | (CleanUpOptions & { columns: StepColumn[] })
+  | { tool: 'removeDuplicateRows'; columns: StepColumn[] }
+  | { tool: 'removeLeadingNotes' };
 
 /** Steps saved under a name. */
 export interface CsvSteps {
@@ -36,7 +42,8 @@ export interface CsvSteps {
   /**
    * Row 1 holds the headings: the clean-up tools leave it as it is,
    * Remove Duplicate Rows never compares or deletes it, and columns may be
-   * named by it.
+   * named by it. After Remove Notes Above Table, row 1 is the first row
+   * after the notes.
    */
   headerRow: boolean;
   steps: CsvStep[];
@@ -44,8 +51,14 @@ export interface CsvSteps {
 
 /** What a steps file's `type` says, so any other JSON file is turned away. */
 export const CSV_STEPS_FILE_TYPE = 'refrain-sheet.csv-steps';
-/** The file format's version. A file from a newer version is refused, not read in part. */
-const CSV_STEPS_FILE_VERSION = 1;
+/**
+ * The file format's newest version. A file from a newer version is refused,
+ * not read in part. Version 2 added Remove Notes Above Table; a file is
+ * written as the oldest version that holds its steps, so an app that knows
+ * only version 1 still reads a file without that step, and says a file with
+ * it is from a newer version instead of calling it broken.
+ */
+const CSV_STEPS_FILE_VERSION = 2;
 /** The longest steps file read, in characters (the UI also checks the file's size in bytes). */
 export const CSV_STEPS_FILE_MAX_BYTES = 64 * 1024;
 /** The most steps one set holds. */
@@ -88,6 +101,20 @@ export function cleanStepsName(value: unknown): string {
 /** How a heading is compared: only the whitespace before and after it is ignored. */
 function headingKey(heading: string): string {
   return heading.trim();
+}
+
+/** The columns `step` works on: none for Remove Notes Above Table. */
+export function stepColumns(step: CsvStep): readonly StepColumn[] {
+  return step.tool === 'removeLeadingNotes' ? [] : step.columns;
+}
+
+/**
+ * True when `steps` start with Remove Notes Above Table: their row 1, and the
+ * headings their columns are named by, is then the first row after the
+ * notes.
+ */
+export function removesLeadingNotes(steps: CsvSteps): boolean {
+  return steps.steps[0]?.tool === 'removeLeadingNotes';
 }
 
 /** A key that is the same for two columns that name the same heading or the same position. */
@@ -207,9 +234,13 @@ function readCleanUpOptions(value: Record<string, unknown>): CleanUpOptions | nu
   return makeCleaner(options).ok ? options : null;
 }
 
-function readStep(value: unknown, headerRow: boolean): CsvStep | null {
+function readStep(value: unknown, headerRow: boolean, first: boolean): CsvStep | null {
   if (!isRecord(value)) {
     return null;
+  }
+  if (value.tool === 'removeLeadingNotes') {
+    // The notes are the rows above the table, so no other step can come before.
+    return first && onlyKeys(value, ['tool']) ? { tool: 'removeLeadingNotes' } : null;
   }
   const columns = readColumns(value.columns, headerRow);
   if (!columns) {
@@ -223,6 +254,28 @@ function readStep(value: unknown, headerRow: boolean): CsvStep | null {
   }
   const options = readCleanUpOptions(value);
   return options ? { ...options, columns } : null;
+}
+
+/**
+ * Steps done to a file, in the order they were done, as one set: its first
+ * row, or why they cannot be one. Remove Notes Above Table must come first,
+ * since it removes the rows above the table the other steps work on; the
+ * other steps must all have been done with row 1 as headings, or all
+ * without. Remove Notes Above Table does not use row 1, so it goes with
+ * either.
+ */
+export function joinSteps(
+  done: ReadonlyArray<{ step: CsvStep; headerRow: boolean }>,
+): { headerRow: boolean } | { problem: 'none' | 'notesNotFirst' | 'mixedFirstRow' } {
+  if (done.slice(1).some(({ step }) => step.tool === 'removeLeadingNotes')) {
+    return { problem: 'notesNotFirst' };
+  }
+  const naming = done.filter(({ step }) => step.tool !== 'removeLeadingNotes');
+  const headerRow = (naming[0] ?? done[0])?.headerRow;
+  if (headerRow === undefined) {
+    return { problem: 'none' };
+  }
+  return naming.some((item) => item.headerRow !== headerRow) ? { problem: 'mixedFirstRow' } : { headerRow };
 }
 
 /** Why steps could not be read: which step (from 0), or null when the problem is outside the steps. */
@@ -248,7 +301,7 @@ export function readCsvSteps(value: unknown): { steps: CsvSteps } | { problem: C
   const { headerRow } = value;
   const steps: CsvStep[] = [];
   for (const [index, item] of value.steps.entries()) {
-    const step = readStep(item, headerRow);
+    const step = readStep(item, headerRow, index === 0);
     if (!step) {
       return { problem: { step: index } };
     }
@@ -262,6 +315,9 @@ export function readCsvSteps(value: unknown): { steps: CsvSteps } | { problem: C
 
 /** A step as a steps file holds it: its known keys only, the tool first and the columns last. */
 function stepForFile(step: CsvStep): Record<string, unknown> {
+  if (step.tool === 'removeLeadingNotes') {
+    return { tool: 'removeLeadingNotes' };
+  }
   const columns = step.columns.map((column) =>
     'heading' in column ? { heading: column.heading } : { index: column.index },
   );
@@ -270,11 +326,16 @@ function stepForFile(step: CsvStep): Record<string, unknown> {
     : { ...optionsOf(step), columns };
 }
 
+/** The oldest file version that holds `steps` (see {@link CSV_STEPS_FILE_VERSION}). */
+function fileVersionFor(steps: CsvSteps): number {
+  return removesLeadingNotes(steps) ? 2 : 1;
+}
+
 /** Steps as the text of a steps file: pretty-printed JSON, with a final newline. */
 export function serializeCsvSteps(steps: CsvSteps): string {
   const file = {
     type: CSV_STEPS_FILE_TYPE,
-    version: CSV_STEPS_FILE_VERSION,
+    version: fileVersionFor(steps),
     name: cleanStepsName(steps.name),
     headerRow: steps.headerRow,
     steps: steps.steps.map(stepForFile),
@@ -294,7 +355,8 @@ export type CsvStepsFileProblem =
  * Read a steps file's text: the steps, or why it is not a steps file this
  * version can read. A file must be a JSON object whose `type` is
  * {@link CSV_STEPS_FILE_TYPE} and whose `version` is one this reader knows;
- * then all of it must pass {@link readCsvSteps}.
+ * then all of it must pass {@link readCsvSteps}, and hold only steps its
+ * version has.
  */
 export function parseCsvStepsFile(text: string): { steps: CsvSteps } | { problem: CsvStepsFileProblem } {
   if (text.length > CSV_STEPS_FILE_MAX_BYTES) {
@@ -309,16 +371,23 @@ export function parseCsvStepsFile(text: string): { steps: CsvSteps } | { problem
   if (!isRecord(data) || data.type !== CSV_STEPS_FILE_TYPE || typeof data.version !== 'number') {
     return { problem: { kind: 'not-steps' } };
   }
-  if (data.version !== CSV_STEPS_FILE_VERSION) {
+  const version = data.version;
+  if (!Number.isInteger(version) || version < 1 || version > CSV_STEPS_FILE_VERSION) {
     return {
-      problem: data.version > CSV_STEPS_FILE_VERSION ? { kind: 'newer-version' } : { kind: 'not-steps' },
+      problem: version > CSV_STEPS_FILE_VERSION ? { kind: 'newer-version' } : { kind: 'not-steps' },
     };
   }
   if (!onlyKeys(data, ['type', 'version', 'name', 'headerRow', 'steps'])) {
     return { problem: { kind: 'invalid', step: null } };
   }
   const read = readCsvSteps(data);
-  return 'steps' in read ? read : { problem: { kind: 'invalid', step: read.problem.step } };
+  if ('problem' in read) {
+    return { problem: { kind: 'invalid', step: read.problem.step } };
+  }
+  if (fileVersionFor(read.steps) > version) {
+    return { problem: { kind: 'invalid', step: 0 } }; // a step this version of the file cannot hold
+  }
+  return read;
 }
 
 // ---------------------------------------------------------------------------
@@ -356,8 +425,9 @@ export type ColumnLookup =
 
 /**
  * Each column `steps` name, once, in the order they first appear, looked up
- * in a file whose row 1 is `headings` (one value per column; its length is
- * the file's column count). A heading is found when exactly one column has
+ * in a file whose headings are `headings` (one value per column; its length
+ * is the file's column count): row 1, or the first row after the notes when
+ * the steps start with Remove Notes Above Table. A heading is found when exactly one column has
  * it, ignoring only the whitespace before and after; no similar heading is
  * guessed. A position is found when the file has that column.
  */
@@ -375,7 +445,7 @@ export function lookUpColumns(steps: CsvSteps, headings: readonly string[]): Col
   const lookups: ColumnLookup[] = [];
   const seen = new Set<string>();
   for (const step of steps.steps) {
-    for (const column of step.columns) {
+    for (const column of stepColumns(step)) {
       const key = stepColumnKey(column);
       if (seen.has(key)) {
         continue;
@@ -405,7 +475,8 @@ export function lookUpColumns(steps: CsvSteps, headings: readonly string[]): Col
 /** A step with its columns as positions in one file. */
 export type ResolvedCsvStep =
   | { kind: 'cleanUp'; options: CleanUpOptions; columns: number[] }
-  | { kind: 'removeDuplicateRows'; columns: number[] };
+  | { kind: 'removeDuplicateRows'; columns: number[] }
+  | { kind: 'removeLeadingNotes' };
 
 /** The clean-up settings of a step, without its columns. */
 function optionsOf(step: CleanUpOptions & { columns: StepColumn[] }): CleanUpOptions {
@@ -443,6 +514,10 @@ export function resolveCsvSteps(
 ): ResolvedCsvStep[] | null {
   const resolved: ResolvedCsvStep[] = [];
   for (const step of steps.steps) {
+    if (step.tool === 'removeLeadingNotes') {
+      resolved.push({ kind: 'removeLeadingNotes' });
+      continue;
+    }
     const columns = new Set<number>();
     for (const column of step.columns) {
       const index = columnAt.get(stepColumnKey(column));

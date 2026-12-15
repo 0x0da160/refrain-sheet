@@ -28,6 +28,7 @@ import { MarkdownSheetView } from '../markdown-sheet';
 import { MenuBar } from '../menu-bar';
 import { ActionBar } from '../menu-bar/action-bar';
 import { PixelPets } from '../pixel-pets';
+import { NotesBanner } from '../notes-banner';
 import { ProtectionBanner } from '../protection-banner';
 import { defaultMenus, type MenuChecks } from '../menu-bar/menus';
 import { AppToolbar } from '../app-toolbar';
@@ -72,6 +73,8 @@ export interface Surfaces {
   formulaBar: FormulaBar;
   /** Above the table: says a file is protected and offers Start Editing (D-57). */
   protectionBanner: ProtectionBanner;
+  /** Above the table: says a CSV file starts with notes (# lines) and offers Remove Notes. */
+  notesBanner: NotesBanner;
   statusBar: StatusBar;
   /** The puppy and kitten at the top right (File > Settings… hides them). */
   pets: PixelPets;
@@ -214,11 +217,22 @@ export function createSurfaces(
     findBar,
     welcome,
     formulaBar,
-    protectionBanner: new ProtectionBanner(state, () => void commands.run('file.toggleProtect')),
+    ...createBanners(state, commands),
     statusBar,
     pets: new PixelPets(),
     refreshSourceSheetViews,
     applySourceSheetDisplay,
+  };
+}
+
+/** The bars above the table: protection (D-57), and notes above a CSV table. */
+function createBanners(
+  state: AppState,
+  commands: Commands,
+): Pick<Surfaces, 'protectionBanner' | 'notesBanner'> {
+  return {
+    protectionBanner: new ProtectionBanner(state, () => void commands.run('file.toggleProtect')),
+    notesBanner: new NotesBanner(state, () => void commands.run('sheet.removeLeadingNotes')),
   };
 }
 

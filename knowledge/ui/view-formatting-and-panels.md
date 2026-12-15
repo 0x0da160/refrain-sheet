@@ -175,10 +175,13 @@ than rewriting values; it sits here because the Data menu is at its
 twelve-item limit (D-54). Its dialog follows the same count-first pattern,
 and its rules are in
 [csv-preservation-guarantee.md](../domains/csv-preservation-guarantee.md).
+Beside it, **Remove Notes Above Table** (`sheet.removeLeadingNotes`, CSV
+only, enabled when the file starts with `#` notes) deletes those rows with
+no dialog; the notes banner above the table offers the same command.
 
 The minimal (CSV-only) edition leaves the whole `data.` group out, these
-tools included (`src/app/edition.ts`), but keeps Remove Duplicate Rows,
-alone in the submenu.
+tools included (`src/app/edition.ts`), but keeps Remove Duplicate Rows and
+Remove Notes Above Table, alone in the submenu.
 
 ## Data Validation
 

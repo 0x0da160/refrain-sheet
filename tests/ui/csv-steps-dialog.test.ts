@@ -67,7 +67,7 @@ function runInput(
     saved: [MONTHLY],
     fromFile: null,
     selected: null,
-    columns: headings.map((heading, i) => ({ letter: String.fromCharCode(65 + i), heading })),
+    columns: () => headings.map((heading, i) => ({ letter: String.fromCharCode(65 + i), heading })),
     keptOnDevice: true,
     lookUp: (steps) => lookUpColumns(steps, headings),
     ...overrides,
@@ -223,5 +223,65 @@ describe('the saved-steps dialogs', () => {
     const dialog = openDialog();
     expect(dialog.querySelector('img, b')).toBeNull();
     expect(dialog.textContent).toContain('"<b>name</b>"');
+  });
+
+  it('shows Remove Notes Above Table with the rows it deletes, and saves it only first', async () => {
+    const notes = { step: { tool: 'removeLeadingNotes' as const }, headerRow: true, unsavable: null };
+    const pad = {
+      step: { tool: 'zeroPad' as const, digits: 3, columns: [{ index: 1 }] },
+      headerRow: false,
+      unsavable: null,
+    };
+    const choice = new Dialogs().chooseCsvStepsToSave(saveInput({ items: [pad, notes, pad] }));
+    const dialog = openDialog();
+    expect(texts(dialog, '.csv-steps-title')[1]).toBe('Remove Notes Above Table');
+    // It does not use row 1, so it says nothing about it, and goes with steps done either way.
+    expect(texts(dialog, '.csv-steps-settings')[1]).toBe(
+      'Rows deleted: Every row starting with # above the table',
+    );
+    const status = dialog.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('only when it was done before them');
+    expect(button(dialog, 'Save on This Device').disabled).toBe(true);
+    const boxes = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    boxes[0].checked = false;
+    boxes[0].dispatchEvent(new Event('change'));
+    expect(button(dialog, 'Save on This Device').disabled).toBe(false);
+    button(dialog, 'Save on This Device').click();
+    await expect(choice).resolves.toEqual({ to: 'device', name: 'staff', picks: [1, 2] });
+  });
+
+  it('Run Steps names the file’s columns by the headings the set reads, and the result counts deleted notes', async () => {
+    const steps: CsvSteps = {
+      name: 'GA4',
+      headerRow: true,
+      steps: [{ tool: 'removeLeadingNotes' }, { tool: 'trim', columns: [{ heading: 'Event name' }] }],
+    };
+    void new Dialogs().chooseCsvStepsToRun(
+      runInput(['# ----', ''], {
+        saved: [steps],
+        columns: (set) =>
+          (set === steps ? ['Event name', 'Event count'] : []).map((heading, i) => ({
+            letter: String.fromCharCode(65 + i),
+            heading,
+          })),
+        lookUp: (set) => lookUpColumns(set, ['Event name', 'Event count']),
+      }),
+    );
+    const dialog = openDialog();
+    expect(texts(dialog, '.csv-steps-title')).toEqual(['Remove Notes Above Table', 'Trim Spaces']);
+    expect(texts(dialog, '.csv-steps-columns option')).toEqual([
+      'Choose a column',
+      'A: Event name',
+      'B: Event count',
+    ]);
+    expect(dialog.querySelector<HTMLSelectElement>('.csv-steps-columns select')?.value).toBe('0');
+
+    const result = new Dialogs().showCsvStepsResult({ name: 'GA4', steps: steps.steps, counts: [9, 0] });
+    expect(texts(openDialog(), '.csv-steps-settings')).toEqual([
+      'Result: 9 row(s) deleted',
+      'Result: Nothing changed',
+    ]);
+    button(openDialog(), 'Close').click();
+    await expect(result).resolves.toBeUndefined();
   });
 });

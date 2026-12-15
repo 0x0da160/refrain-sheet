@@ -440,8 +440,10 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     'separator',
     { labelKey: 'menu.data.replaceInColumn', command: 'data.replaceInColumn' },
     'separator',
-    // Whole rows rather than values, but the same kind of tidying; a CSV file only.
+    // Whole rows rather than values, but the same kind of tidying; a CSV file only:
+    // repeated rows, and the notes above a table (lines starting with #).
     { labelKey: 'menu.data.removeDuplicateRows', command: 'sheet.removeDuplicateRows' },
+    { labelKey: 'menu.data.removeLeadingNotes', command: 'sheet.removeLeadingNotes' },
     'separator',
     // The tools above, done to one CSV file, saved and run again on the next (docs/proposals/csv-steps.md).
     { labelKey: 'menu.data.saveSteps', command: 'data.saveSteps' },

@@ -30,6 +30,7 @@ function setup() {
   commands.panelActions = {
     openComments: vi.fn(),
     openValidationCheck: vi.fn(),
+    openCharacterCheck: vi.fn(),
     openPrint: vi.fn(),
     customizeToolbar: vi.fn(),
     customizeStatusBar: vi.fn(),

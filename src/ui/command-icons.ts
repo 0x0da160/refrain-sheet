@@ -119,6 +119,7 @@ import {
   CornerDownLeft,
   Binary,
   ReplaceAll,
+  ScanText,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -270,6 +271,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'data.pivotTable': Sigma,
   'data.validation': CheckSquare,
   'data.checkValidation': ListChecks,
+  'data.checkCharacters': ScanText,
   'data.comment': MessageSquare,
   'insert.rectangle': Square,
   'insert.ellipse': Circle,

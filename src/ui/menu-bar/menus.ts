@@ -321,8 +321,8 @@ function dataMenu(checks: MenuChecks): MenuDef {
         shortcut: 'Ctrl+Shift+L',
       },
       'separator',
-      // The clean-up tools and the two validation commands each share a
-      // submenu, so the menu stays within its 12 items (D-54).
+      // The clean-up tools and the checks each share a submenu, so the
+      // menu stays within its 12 items (D-54).
       { labelKey: 'menu.data.cleanUp', icon: BrushCleaning, submenu: cleanUpItems() },
       {
         labelKey: 'menu.data.validationGroup',
@@ -330,6 +330,7 @@ function dataMenu(checks: MenuChecks): MenuDef {
         submenu: [
           { labelKey: 'menu.data.validation', command: 'data.validation' },
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
+          { labelKey: 'menu.data.checkCharacters', command: 'data.checkCharacters' },
         ],
       },
       'separator',

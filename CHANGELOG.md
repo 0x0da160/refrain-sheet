@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Data > Validation > Check Characters… lists the cells of a CSV file that hold characters which may not save or import cleanly: characters the chosen encoding cannot represent, platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932) and private-use characters, invisible characters such as zero-width spaces, control characters and no-break spaces, and half-width katakana. The check starts with the file's own encoding; pick another one to see what Save with Options could not write in it. Selecting an entry goes to the cell, and the list follows your edits; a file of more than 20,000 cells is checked with its progress shown and is checked again when you press Check Again. It only reads the file, so it also works on a protected file. It is not in the CSV-only edition.
+
 ## [0.10.14] - 2026-12-15
 
 ### Changed

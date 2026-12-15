@@ -15,6 +15,7 @@ import { isCsv, isWorkbook } from '../../core/editor-document';
 import { validateDocument } from '../../core/csv/validation';
 import { CommentsPanel } from '../comments-panel';
 import { ValidationCheckPanel } from '../validation-check-panel';
+import { CharCheckPanel } from '../char-check-panel';
 import { ObjectsPanel } from '../objects-panel';
 import { openPrint } from '../print-view';
 import { objectImageBytes, textMeasure } from '../object-export';
@@ -55,6 +56,8 @@ export interface Surfaces {
   clipboard: ClipboardController;
   commentsPanel: CommentsPanel;
   validationCheckPanel: ValidationCheckPanel;
+  /** Data > Validation > Check Characters… (a CSV file's characters that may not save or import cleanly). */
+  charCheckPanel: CharCheckPanel;
   /** Insert > Object List… (the shapes on the sheet, their properties and locks). */
   objectsPanel: ObjectsPanel;
   menuBar: MenuBar;
@@ -105,11 +108,7 @@ export function createSurfaces(
   const sourceSheetViews = [markdownSheetView, jsonSheetView, yamlSheetView, textSheetView];
   const sourceElements = sourceSheetViews.map((view) => view.element);
   rememberTextEditors(document, sourceElements);
-  // The cell comments list: a dockable side panel like Filter/Sort/Format —
-  // see src/ui/comments-panel.ts.
-  const commentsPanel = new CommentsPanel(state, grid);
-  // Data > Check Data…: the same kind of panel, listing values that break a rule.
-  const validationCheckPanel = new ValidationCheckPanel(state, grid);
+  const panels = createCellListPanels(state, grid);
   const objectsPanel = new ObjectsPanel(state, commands, grid);
   const checks = menuChecks(state, commands, markdownSheetView);
   const menuBar = new MenuBar(commands, checks);
@@ -119,8 +118,9 @@ export function createSurfaces(
   commands.panelActions = {
     customizeToolbar: () => openToolbarCustomizer(toolbar),
     customizeStatusBar: () => void customizeStatusBar(() => statusBar.render()),
-    openComments: () => commentsPanel.open(),
-    openValidationCheck: () => validationCheckPanel.open(),
+    openComments: () => panels.commentsPanel.open(),
+    openValidationCheck: () => panels.validationCheckPanel.open(),
+    openCharacterCheck: () => panels.charCheckPanel.open(),
     openObjects: (settings, focus) => (settings ? objectsPanel.openSettings(focus) : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
     openActionSearch: () => menuBar.openSearch(),
@@ -204,8 +204,7 @@ export function createSurfaces(
     yamlSheetView,
     textSheetView,
     clipboard,
-    commentsPanel,
-    validationCheckPanel,
+    ...panels,
     objectsPanel,
     menuBar,
     actionBar: createActionBar(state, commands, grid, sourceSheetViews, menuBar),
@@ -220,6 +219,19 @@ export function createSurfaces(
     pets: new PixelPets(),
     refreshSourceSheetViews,
     applySourceSheetDisplay,
+  };
+}
+
+/** The side panels that list cells, each choosing an entry goes to its cell. */
+function createCellListPanels(state: AppState, grid: Grid) {
+  return {
+    // The cell comments list: a dockable side panel like Filter/Sort/Format —
+    // see src/ui/comments-panel.ts.
+    commentsPanel: new CommentsPanel(state, grid),
+    // Data > Check Data…: the same kind of panel, listing values that break a rule.
+    validationCheckPanel: new ValidationCheckPanel(state, grid),
+    // Data > Validation > Check Characters…: the same kind of panel, for a CSV file's characters.
+    charCheckPanel: new CharCheckPanel(state, grid),
   };
 }
 

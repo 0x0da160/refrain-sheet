@@ -129,6 +129,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'data.pivotTable',
   'data.validation',
   'data.checkValidation',
+  'data.checkCharacters',
   'data.comment',
   'insert.rectangle',
   'insert.ellipse',

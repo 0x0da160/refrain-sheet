@@ -108,12 +108,14 @@ export class Commands {
   /** Set by main.ts so the selected objects can be saved as a picture drawn like the grid draws them. */
   objectImages: ObjectImagePort | null = null;
 
-  /** Set by main.ts so the menus can open the comments and Check Data panels. */
+  /** Set by main.ts so the menus can open the comments, Check Data and Check Characters panels. */
   panelActions: {
     /** Open the cell comments panel (only its header × closes it). */
     openComments: () => void;
     /** Open the Check Data panel (values that break a data-validation rule). */
     openValidationCheck: () => void;
+    /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
+    openCharacterCheck: () => void;
     /** Open the File > Print… panel (page settings, then the browser's print). */
     openPrint: () => void;
     /** Open View > Customize Toolbar… (which commands the toolbar shows, in which order). */

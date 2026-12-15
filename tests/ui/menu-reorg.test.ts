@@ -303,6 +303,7 @@ describe('menus by what they act on (design system D-54)', () => {
     expect(commandsIn(submenuOf(data, 'menu.data.validationGroup'))).toEqual([
       'data.validation',
       'data.checkValidation',
+      'data.checkCharacters',
     ]);
   });
 

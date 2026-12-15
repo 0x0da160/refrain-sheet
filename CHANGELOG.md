@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- A CSV file with notes above its table, such as a Google Analytics 4 report download, opens without the "problems" dialog. These notes are the lines at the top that start with `#` (report name, property, date range). The column count of each row is now checked against the table's first row instead of the first note, so a well-formed export shows no problems. The notes stay in the file as rows and are saved as they were. A row whose column count really differs is still reported, and the message names the row it was compared with.
+
 ## [0.10.14] - 2026-12-15
 
 ### Changed

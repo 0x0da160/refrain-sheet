@@ -113,7 +113,11 @@ export class Dialogs {
               el('td', { text: String(diag.column) }),
               el('td', { text: t(`diag.${diag.type}`) }),
               el('td', {
-                text: t(`diagDesc.${diag.type}`, { expected: diag.expected ?? 0, actual: diag.actual ?? 0 }),
+                text: t(`diagDesc.${diag.type}`, {
+                  expected: diag.expected ?? 0,
+                  actual: diag.actual ?? 0,
+                  reference: diag.reference ?? 1,
+                }),
               }),
             ]),
           );

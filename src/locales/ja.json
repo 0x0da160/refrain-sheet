@@ -533,7 +533,7 @@
   "diag.bare-quote": "引用符で囲まれていないフィールド内の引用符",
   "diagDesc.bare-quote": "引用符で囲まれていないフィールドの中に二重引用符があります。",
   "diag.inconsistent-field-count": "列数の不一致",
-  "diagDesc.inconsistent-field-count": "1行目と同じ {expected} 列のはずですが、{actual} 列あります。",
+  "diagDesc.inconsistent-field-count": "{reference}行目と同じ {expected} 列のはずですが、{actual} 列あります。",
   "diag.ambiguous": "構造を判別できない部分",
   "diagDesc.ambiguous": "閉じられていない引用符の中に改行があるため、これ以降の区切りを確実に判別できません。",
   "dialog.saveOptions.title": "オプションを指定して保存",

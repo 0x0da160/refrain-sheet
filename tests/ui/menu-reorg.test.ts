@@ -297,6 +297,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.zeroPad',
       'data.replaceInColumn',
       'sheet.removeDuplicateRows',
+      'sheet.removeLeadingNotes',
       'data.saveSteps',
       'data.runSteps',
     ]);

@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- A CSV file that starts with notes above its table (lines starting with `#`, such as the report name and date range in a Google Analytics 4 download) shows a bar above the table saying how many rows are notes and where the table starts. Its Remove Notes button deletes those rows in one step that one Ctrl+Z undoes; saving then writes the table's rows exactly as they were in the file. The same command is in Data > Clean Up Values > Remove Notes Above Table. Nothing is deleted unless you ask, and closing the bar hides it for that file.
+
 ### Fixed
 
 - A CSV file with notes above its table, such as a Google Analytics 4 report download, opens without the "problems" dialog. These notes are the lines at the top that start with `#` (report name, property, date range). The column count of each row is now checked against the table's first row instead of the first note, so a well-formed export shows no problems. The notes stay in the file as rows and are saved as they were. A row whose column count really differs is still reported, and the message names the row it was compared with.

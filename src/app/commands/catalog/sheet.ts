@@ -8,6 +8,7 @@ import type { RsfDocument } from '../../../core/workbook/rsf-document';
 import { formatDateTime, t } from '../../i18n';
 import type { Tab } from '../../state';
 import { clearPivotLinks } from '../../state/pivot-links';
+import { hasLeadingNotes, removeLeadingNotes } from '../leading-notes';
 import { isGridSurface } from '../shared';
 import type { SheetOpId } from '../worksheets';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
@@ -171,6 +172,18 @@ export const SHEET_COMMANDS = {
       (_, tab) => isCsv(tab.doc),
     ),
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('removeDuplicates.csvOnly') : null),
+  },
+  // A CSV file with notes above its table (lines starting with #, as a GA4
+  // export has): the rows go as Delete Rows deletes them.
+  'sheet.removeLeadingNotes': {
+    ...withTab(
+      (ctx, tab) => removeLeadingNotes(ctx.state, ctx.ui, tab),
+      (_, tab) => hasLeadingNotes(tab),
+    ),
+    disabledReason: (ctx) => {
+      const scene = sceneOf(ctx.tab);
+      return scene === 'grid' ? t('leadingNotes.csvOnly') : scene === 'csv' ? t('leadingNotes.none') : null;
+    },
   },
   // Appends at the very end of the sheet, so — unlike the selection-relative
   // insert commands — no selection is required.

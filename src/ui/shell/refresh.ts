@@ -39,6 +39,7 @@ export function subscribeSurfaces(
     s.grid.refresh();
     s.formulaBar.refresh(selectionChanged);
     s.protectionBanner.render();
+    s.notesBanner.render();
     s.statusBar.render();
     s.commentsPanel.render();
     s.validationCheckPanel.render();
@@ -154,6 +155,8 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.formulaBar.refresh(selectionChanged);
   s.statusBar.render();
   s.findBar.refresh();
+  // Deleting the notes above a CSV table, or undoing that, changes whether its bar shows.
+  s.notesBanner.render();
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.objectsPanel.render();

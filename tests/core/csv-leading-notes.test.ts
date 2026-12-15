@@ -152,3 +152,15 @@ describe.each(engines)('notes above the table (%s engine)', (engine) => {
     expect(open(saved(d)).diagnostics).toEqual([]);
   });
 });
+
+describe('the notes that remain', () => {
+  it('counts the note rows left after some are deleted, and none once all are', () => {
+    const d = doc(GA4_JA);
+    expect(d.leadingNoteRows).toBe(9);
+    deleteRows(d, [2, 3, 4]);
+    expect(d.leadingNoteRows).toBe(6);
+    deleteRows(d, [0, 1, 2, 3, 4, 5]);
+    expect(d.leadingNoteRows).toBe(0);
+    expect(doc('a,b\n1,2\n').leadingNoteRows).toBe(0);
+  });
+});

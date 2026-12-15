@@ -1,12 +1,13 @@
 # Check sheets and routines for CSV files — design memo / CSV の検品表と型 — 設計メモ
 
-**Status: draft for the maintainer's review (2026-12-15). Nothing here is built. The first pieces it builds on
-are Check Characters (#908) and Export List as CSV (#909). The file formats below are proposals and must not
-ship in a release until they are approved.**
+**Status: approved by the maintainer on 2026-12-15, with every recommended choice below. Built in the pull
+requests listed under "Pull requests after approval"; the first adds only the check-sheet format in
+`src/core/csv-check.ts`. The format is frozen only when (2) ships, after the interviews. It builds on Check
+Characters (#908) and Export List as CSV (#909).**
 
-**状態：メンテナーの確認待ちの下書き（2026-12-15）。ここに書いたものは、まだ何も作っていません。土台になる
-最初の部品は、文字のチェック（#908）と変更一覧の書き出し（#909）です。下のファイル形式は案であり、承認の
-前にリリースに含めてはいけません。**
+**状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
+分け方」の PR で作ります。1 本目は `src/core/csv-check.ts` の検品表の形式だけを足します。形式を固めるのは、
+インタビューの後で（2）を出すときです。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
 
 ## English
 

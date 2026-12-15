@@ -2,8 +2,8 @@
 /**
  * The steps done to an open CSV file that could be saved as steps
  * (docs/proposals/csv-steps.md, "save afterwards"): each Clean Up Values
- * tool and Remove Duplicate Rows that changed the file, and each step of a
- * saved-steps run, in the order they were done. A step leaves the list when
+ * tool, Remove Duplicate Rows and Remove Notes Above Table that changed the
+ * file, and each step of a saved-steps run, in the order they were done. A step leaves the list when
  * its history entry is undone and comes back when it is redone; saving the
  * file, which clears history, keeps the list, so steps can still be saved
  * after the file is.
@@ -18,7 +18,10 @@ import type { Tab } from './state';
 export interface LoggedStep {
   /** The step, its columns named as they were in the file at the time (`stepColumnsOf`). */
   step: CsvStep;
-  /** Row 1 held the headings: the step left it alone and may name columns by it. */
+  /**
+   * Row 1 held the headings: the step left it alone and may name columns by
+   * it. Remove Notes Above Table does not use row 1 (`joinSteps`).
+   */
   headerRow: boolean;
   /**
    * Why the step cannot be saved as it was done, or null: it ran on a

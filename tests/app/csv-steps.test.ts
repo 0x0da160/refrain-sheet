@@ -433,7 +433,7 @@ describe('the Run Steps dialog', () => {
     });
     const { state, commands, tab } = await open(MOVED, ui);
     await commands.run('data.runSteps');
-    expect(shown!.columns).toEqual([
+    expect(shown!.columns(MONTHLY)).toEqual([
       { letter: 'A', heading: 'mail' },
       { letter: 'B', heading: 'id' },
       { letter: 'C', heading: 'name' },

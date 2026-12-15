@@ -6,9 +6,12 @@
  * `src/core/csv/leading-notes.ts`) in one undoable step. The deletion is the
  * one Delete Rows makes, so every row that stays keeps its bytes and a save
  * writes the original bytes from the table's first row on. Nothing is
- * deleted unless the person asks.
+ * deleted unless the person asks. The deletion is noted as a step that
+ * Save as Steps can keep (`../csv-step-log.ts`), so next month's report
+ * loses its notes in the same run as the other steps.
  */
 import { isCsv } from '../../core/editor-document';
+import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import type { NotifyPort } from '../ui-port';
@@ -43,8 +46,14 @@ export async function removeLeadingNotes(state: AppState, ui: NotifyPort, tab: T
   }
   const filtered = doc.filter !== null;
   const sorted = doc.sort !== null;
+  const latest = tab.history.latest;
   if (!state.deleteRowBlocks(tab, [{ index: 0, count }])) {
     return false;
+  }
+  const entry = entryAddedSince(tab, latest);
+  if (entry) {
+    // The rows are the notes whatever a filter shows, so the step is saved as done.
+    logStep(tab, entry, { step: { tool: 'removeLeadingNotes' }, headerRow: true, unsavable: null });
   }
   ui.notify(t('notify.leadingNotesRemoved', { n: count }), 'info');
   if (filtered && tab.doc.filter === null) {

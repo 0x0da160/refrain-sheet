@@ -130,3 +130,58 @@ describe('planning steps', () => {
     expect(seen.some(([done]) => done > rows)).toBe(true);
   });
 });
+
+describe('planning Remove Notes Above Table', () => {
+  const notes: ResolvedCsvStep = { kind: 'removeLeadingNotes' };
+  /** A report download with three notes above its table, as Google Analytics 4 writes one. */
+  const REPORT =
+    '# ----\r\n# Events\r\n# Start date: 20261101\r\nEvent name, Event count\r\n' +
+    'page_view, 4\r\npage_view,4\r\nscroll,2\r\n';
+
+  it('deletes the notes first and starts the other steps at the headings after them', async () => {
+    const d = doc(REPORT);
+    const { changes, deletion, counts } = await plan(d, [notes, trim(1), dedupe(0, 1)]);
+    expect(counts).toEqual([3, 1, 1]);
+    expect(deletion?.rows).toEqual([0, 1, 2, 5]);
+    expect(Array.from(deletion?.records ?? [])).toEqual([0, 1, 2, 5]);
+    // Row 4 holds the headings once the notes are gone: trimmed, " Event count" would change.
+    expect(changes).toEqual([{ row: 4, col: 1, before: null, after: '4' }]);
+  });
+
+  it('starts at the first row after the notes without a header row too', async () => {
+    const d = doc('# note\na, b\nc, d\n');
+    const { changes, deletion, counts } = await plan(d, [notes, trim(1)], false);
+    expect(counts).toEqual([1, 2]);
+    expect(deletion?.rows).toEqual([0]);
+    expect(changes.map((c) => [c.row, c.after])).toEqual([
+      [1, 'b'],
+      [2, 'd'],
+    ]);
+  });
+
+  it('deletes nothing from a file without notes, and the other steps start at row 1', async () => {
+    const d = doc('id,v\n1, a\n');
+    const { deletion, counts } = await plan(d, [notes, trim(1)]);
+    expect(counts).toEqual([0, 1]);
+    expect(deletion).toBeNull();
+  });
+
+  it('runs only as the first step', async () => {
+    await expect(planCsvSteps(doc(REPORT), [trim(0), notes], { headerRow: true })).rejects.toThrow(
+      /first step/,
+    );
+  });
+
+  it('reports progress over the steps that go through the rows', async () => {
+    const rows = 30_000;
+    const long = doc(`# report\nh,v\n${Array.from({ length: rows }, (_, i) => `${i % 7},x\n`).join('')}`);
+    const seen: Array<[number, number]> = [];
+    const result = await planCsvSteps(long, [notes, trim(0)], {
+      headerRow: true,
+      onProgress: (done, total) => seen.push([done, total]),
+    });
+    expect(result && 'plan' in result ? result.plan.counts : null).toEqual([1, 0]);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every(([done, total]) => total === rows && done <= total)).toBe(true);
+  });
+});

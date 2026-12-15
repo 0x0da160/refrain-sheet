@@ -13,13 +13,17 @@ import {
   CSV_STEPS_MAX_STEPS,
   CSV_STEPS_NAME_MAX,
   cleanStepsName,
+  joinSteps,
   lookUpColumns,
   parseCsvStepsFile,
   readCsvSteps,
+  removesLeadingNotes,
   resolveCsvSteps,
   serializeCsvSteps,
   stepColumnKey,
+  stepColumns,
   stepColumnsOf,
+  type CsvStep,
   type CsvSteps,
 } from '../../src/core/csv-steps';
 import { MAX_PATTERN_LENGTH } from '../../src/core/search';
@@ -92,7 +96,8 @@ describe('the steps file', () => {
     });
     expect(problemOf(fileWith({ version: '1' }))).toEqual({ kind: 'not-steps' });
     expect(problemOf(fileWith({ version: 0 }))).toEqual({ kind: 'not-steps' });
-    expect(problemOf(fileWith({ version: 2 }))).toEqual({ kind: 'newer-version' });
+    expect(problemOf(fileWith({ version: 1.5 }))).toEqual({ kind: 'not-steps' });
+    expect(problemOf(fileWith({ version: 3 }))).toEqual({ kind: 'newer-version' });
   });
 
   it('refuses text over the size limit before parsing it', () => {
@@ -284,5 +289,62 @@ describe('columns', () => {
       { tool: 'replace', find: '^株式会社\\s*', replacement: '', matchCase: true, regex: true },
       'removeDuplicateRows',
     ]);
+  });
+});
+
+describe('Remove Notes Above Table', () => {
+  const notes: CsvStep = { tool: 'removeLeadingNotes' };
+  const report: CsvSteps = {
+    name: 'GA4 monthly',
+    headerRow: true,
+    steps: [notes, { tool: 'trim', columns: [{ heading: 'Event name' }] }],
+  };
+
+  it('is written as a step with no columns, in a version 2 file, and reads back', () => {
+    const text = serializeCsvSteps(report);
+    const file = JSON.parse(text) as { version: number; steps: unknown[] };
+    expect(file.version).toBe(2);
+    expect(file.steps[0]).toEqual({ tool: 'removeLeadingNotes' });
+    expect(parseCsvStepsFile(text)).toEqual({ steps: report });
+    // Steps without it stay version 1, so an app that knows only version 1 still reads them.
+    expect(JSON.parse(serializeCsvSteps(monthly))).toMatchObject({ version: 1 });
+    expect(parseCsvStepsFile(fileWith({ version: 2 }))).toEqual({ steps: monthly });
+  });
+
+  it('is refused anywhere but first, with any other key, and in a version 1 file', () => {
+    const trim = { tool: 'trim', columns: [{ index: 0 }] };
+    expect(problemOf(fileWith({ version: 2, steps: [trim, notes] }))).toEqual({ kind: 'invalid', step: 1 });
+    expect(problemOf(fileWith({ version: 2, steps: [notes, notes] }))).toEqual({ kind: 'invalid', step: 1 });
+    expect(
+      problemOf(fileWith({ version: 2, steps: [{ tool: 'removeLeadingNotes', columns: [{ index: 0 }] }] })),
+    ).toEqual({ kind: 'invalid', step: 0 });
+    expect(problemOf(fileWith({ version: 1, steps: [notes, trim] }))).toEqual({ kind: 'invalid', step: 0 });
+    expect(problemOf(fileWith({ version: 2, headerRow: false, steps: [notes] }))).toBeNull();
+  });
+
+  it('names no columns, and resolves to a step that names none', () => {
+    expect(stepColumns(notes)).toEqual([]);
+    expect(removesLeadingNotes(report)).toBe(true);
+    expect(removesLeadingNotes(monthly)).toBe(false);
+    const lookups = lookUpColumns(report, ['Event name', 'Event count']);
+    expect(lookups.map((l) => [l.key, l.status])).toEqual([['h:Event name', 'found']]);
+    expect(resolveCsvSteps(report, new Map([['h:Event name', 0]]))).toEqual([
+      { kind: 'removeLeadingNotes' },
+      { kind: 'cleanUp', options: { tool: 'trim' }, columns: [0] },
+    ]);
+  });
+
+  it('joins with steps done either way with row 1, but only as the first step', () => {
+    const trim = (headerRow: boolean) => ({
+      step: { tool: 'trim', columns: [{ index: 0 }] } as CsvStep,
+      headerRow,
+    });
+    const removed = { step: notes, headerRow: true };
+    expect(joinSteps([removed, trim(false)])).toEqual({ headerRow: false });
+    expect(joinSteps([removed, trim(true)])).toEqual({ headerRow: true });
+    expect(joinSteps([removed])).toEqual({ headerRow: true });
+    expect(joinSteps([trim(true), removed])).toEqual({ problem: 'notesNotFirst' });
+    expect(joinSteps([removed, trim(true), trim(false)])).toEqual({ problem: 'mixedFirstRow' });
+    expect(joinSteps([])).toEqual({ problem: 'none' });
   });
 });

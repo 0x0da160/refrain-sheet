@@ -41,6 +41,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Added
 
 - A CSV file that starts with notes above its table (lines starting with `#`, such as the report name and date range in a Google Analytics 4 download) shows a bar above the table saying how many rows are notes and where the table starts. Its Remove Notes button deletes those rows in one step that one Ctrl+Z undoes; saving then writes the table's rows exactly as they were in the file. The same command is in Data > Clean Up Values > Remove Notes Above Table. Nothing is deleted unless you ask, and closing the bar hides it for that file.
+- Remove Notes Above Table can be saved as a step with Data > Clean Up Values > Save as Steps…, so Run Steps removes the notes from next month's Google Analytics 4 download along with the other steps. It always comes first and removes however many `#` rows the file has; the steps after it find their columns by the headings in the row after the notes. An earlier version of Refrain Sheet does not open a steps file that holds this step and says the file was saved by a newer version. Steps files without it open as before.
 
 ### Fixed
 

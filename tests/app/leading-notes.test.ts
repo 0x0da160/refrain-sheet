@@ -4,12 +4,17 @@
  * Notes above a CSV table (lines starting with `#`, as a GA4 report download
  * has): the file opens without the problems dialog, and Remove Notes Above
  * Table (`src/app/commands/leading-notes.ts`) deletes them in one undo step,
- * keeping every byte of the table, only when asked.
+ * keeping every byte of the table, only when asked. It is a step Save as
+ * Steps keeps, so next month's report loses its notes in the same run.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../src/app/commands';
+import { loggedSteps } from '../../src/app/csv-step-log';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
+import { getSavedCsvSteps, saveCsvSteps } from '../../src/app/saved-csv-steps';
 import { AppState, type Tab } from '../../src/app/state';
+import type { CsvStepsRunDialogInput } from '../../src/app/ui-port';
+import type { CsvStep, CsvSteps } from '../../src/core/csv-steps';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from '../../src/core/csv/serializer';
 import { asCsv, utf8 } from '../helpers';
 import { stubUi } from '../stub-ui';
@@ -106,5 +111,76 @@ describe('a CSV file with notes above its table', () => {
     const { commands } = await open('#,name\r\n1,a\r\n');
     expect(commands.isEnabled('sheet.removeLeadingNotes')).toBe(false);
     expect(commands.disabledReason('sheet.removeLeadingNotes')).toBe(t('leadingNotes.none'));
+  });
+});
+
+describe('Remove Notes Above Table as a saved step', () => {
+  beforeEach(() => localStorage.clear());
+
+  const PAD: CsvStep = { tool: 'zeroPad', digits: 3, columns: [{ heading: 'Event count' }] };
+  const padChoice = { options: { tool: 'zeroPad' as const, digits: 3 }, keepFirstRow: true };
+
+  it('is noted as a step, and saved first with the steps done after it', async () => {
+    const ui = stubUi({
+      chooseCleanUp: vi.fn(async () => padChoice),
+      chooseCsvStepsToSave: vi.fn(async () => ({ to: 'device' as const, name: 'GA4', picks: [0, 1] })),
+    });
+    const { commands, state, tab } = await open(GA4, ui);
+    await commands.run('sheet.removeLeadingNotes');
+    state.setSelection(tab, { row: 1, col: 1 });
+    await commands.run('data.zeroPad');
+    expect(loggedSteps(tab)).toEqual([
+      { step: { tool: 'removeLeadingNotes' }, headerRow: true, unsavable: null },
+      { step: PAD, headerRow: true, unsavable: null },
+    ]);
+    await commands.run('data.saveSteps');
+    expect(getSavedCsvSteps()).toEqual([
+      { name: 'GA4', headerRow: true, steps: [{ tool: 'removeLeadingNotes' }, PAD] },
+    ]);
+    state.undo(tab);
+    state.undo(tab);
+    expect(loggedSteps(tab)).toEqual([]);
+  });
+
+  it('is not saved after a step done before it', async () => {
+    const ui = stubUi({
+      chooseCleanUp: vi.fn(async () => padChoice),
+      chooseCsvStepsToSave: vi.fn(async () => ({ to: 'device' as const, name: 'GA4', picks: [0, 1] })),
+    });
+    const { commands, state, tab } = await open(GA4, ui);
+    state.setSelection(tab, { row: 10, col: 1 });
+    await commands.run('data.zeroPad');
+    await commands.run('sheet.removeLeadingNotes');
+    expect(loggedSteps(tab).map((logged) => logged.step.tool)).toEqual(['zeroPad', 'removeLeadingNotes']);
+    await commands.run('data.saveSteps');
+    expect(getSavedCsvSteps()).toEqual([]);
+  });
+
+  it('runs on next month’s report: its notes go, and columns are found by the headings after them', async () => {
+    const steps: CsvSteps = { name: 'GA4', headerRow: true, steps: [{ tool: 'removeLeadingNotes' }, PAD] };
+    saveCsvSteps(steps);
+    let shown: CsvStepsRunDialogInput | null = null;
+    const ui = stubUi({
+      chooseCsvStepsToRun: vi.fn(async (input: CsvStepsRunDialogInput) => {
+        shown = input;
+        const set = input.saved[0];
+        const columns = new Map(
+          input.lookUp(set).flatMap((l) => (l.status === 'found' ? [[l.key, l.index] as const] : [])),
+        );
+        return { action: 'run' as const, steps: set, columns };
+      }),
+    });
+    const { commands, state, tab } = await open(GA4, ui);
+    await commands.run('data.runSteps');
+    expect(shown!.columns(steps).map((column) => column.heading)).toEqual([
+      'Event name',
+      'Event count',
+      'Total users',
+    ]);
+    expect(wouldSave(tab)).toBe('Event name,Event count,Total users\r\npage_view,004,4\r\nscroll,001,1');
+    expect(ui.showCsvStepsResult).toHaveBeenCalledWith({ name: 'GA4', steps: steps.steps, counts: [9, 2] });
+    expect(loggedSteps(tab).map((logged) => logged.step)).toEqual(steps.steps);
+    state.undo(tab);
+    expect(wouldSave(tab)).toBe(GA4);
   });
 });

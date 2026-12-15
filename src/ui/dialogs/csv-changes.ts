@@ -5,7 +5,8 @@
  * endings and the bytes of every other cell). It opens only when asked, from
  * the status bar's edited-cells count, and shows in File > Save with
  * Options…; a save never stops to show it. The facts come from
- * `src/core/csv/save-preview.ts`; nothing here changes the file.
+ * `src/core/csv/save-preview.ts`; nothing here changes the file. From the
+ * status bar the list can also be written to a CSV file of its own.
  */
 import type { Tab } from '../../app/state';
 import type { CsvChangesChoice } from '../../app/ui-port';
@@ -191,11 +192,46 @@ export function changeList(
 }
 
 /**
+ * Export List as CSV under the list: every edited cell, not only the ones
+ * shown, written by `exportList` to a new file. The dialog stays open, and
+ * the line under the button says where the list went (or why it did not).
+ */
+function exportListRow(doc: LosslessDocument, exportList: () => Promise<string | null>): HTMLElement[] {
+  const status = el('p', { className: 'dialog-note', attrs: { role: 'status' } });
+  const button = el('button', {
+    className: 'panel-button',
+    text: t('csvChanges.export'),
+    attrs: { type: 'button' },
+  }) as HTMLButtonElement;
+  button.addEventListener('click', () => {
+    // Called inside the click: the browser's save picker needs it.
+    void exportList().then((line) => {
+      if (line !== null) {
+        status.textContent = line;
+      }
+    });
+  });
+  const hint =
+    doc.deletedRowCount > 0
+      ? `${t('csvChanges.exportHint')} ${t('csvChanges.exportNoDeleted', { n: count(doc.deletedRowCount) })}`
+      : t('csvChanges.exportHint');
+  return [
+    el('div', { className: 'csv-changes-export' }, [button]),
+    el('p', { className: 'dialog-note', text: hint }),
+    status,
+  ];
+}
+
+/**
  * The edited-cells list on its own, from the status bar: what a plain save
  * keeps, then every edited cell before and after. Close, go to a cell, or
- * save the file as it is listed.
+ * save the file as it is listed; with `exportList`, also write the list to
+ * a CSV file of its own and stay open.
  */
-export function reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null> {
+export function reviewCsvChanges(
+  tab: Tab,
+  exportList?: () => Promise<string | null>,
+): Promise<CsvChangesChoice | null> {
   const doc = tab.doc;
   if (!isCsv(doc)) {
     return Promise.resolve(null);
@@ -206,10 +242,10 @@ export function reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null> {
     (body, buttons, close) => {
       body.append(
         formSection(t('csvChanges.effectTitle'), [saveEffectList(doc, KEEP_SAVE_OPTIONS).element]),
-        formSection(
-          t('csvChanges.listTitle'),
-          changeList(doc, (row, col) => close({ kind: 'goTo', row, col })),
-        ),
+        formSection(t('csvChanges.listTitle'), [
+          ...changeList(doc, (row, col) => close({ kind: 'goTo', row, col })),
+          ...(exportList ? exportListRow(doc, exportList) : []),
+        ]),
       );
       buttons.append(
         dialogButton(t('dialog.close'), false, true, () => close(null)),

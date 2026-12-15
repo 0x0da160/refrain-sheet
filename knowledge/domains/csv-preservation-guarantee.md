@@ -148,7 +148,13 @@ rows) opens a list of every edited cell with its value before and after,
 the number of edited cells and of deleted rows, and what a normal save
 keeps: the encoding and BOM, the line endings, and the bytes of every cell
 that was not edited. A position in the list goes
-to that cell, and Save saves from the list. File > Save with Options…
+to that cell, and Save saves from the list. Export List as CSV writes every
+edited cell (not only the first 1,000 the list shows) with its position,
+value before and value after to a new UTF-8 CSV file with a BOM and CRLF
+row ends, whatever the edited file's encoding, so someone else can check
+the changes; the edited file is not touched, and deleted rows are not in
+that file (the list says so). It is `src/app/commands/csv-change-export.ts`.
+File > Save with Options…
 shows the same facts for the options chosen there (a new encoding rewrites
 the whole file, a new line ending rewrites the row ends), with the edited
 cells folded below. The list opens only when asked: a save never stops to

@@ -6,7 +6,7 @@
  * status bar, and the same facts in File > Save with Options…, which follow
  * the options chosen there. Neither stops a save.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
@@ -96,6 +96,31 @@ describe('edited cells before saving', () => {
     const save = dialogs.reviewCsvChanges(tab);
     button(openDialog(), t('csvChanges.save')).click();
     await expect(save).resolves.toEqual({ kind: 'save' });
+  });
+
+  it('writes the list to a CSV file and stays open, only when asked from the status bar', async () => {
+    const tab = csvTab('a,b\n1,2\n3,4\n', [[1, 1, '9']]);
+    deleteRows(tab.doc as LosslessDocument, [2]);
+    const exportList = vi.fn(async () => 'Exported the list as "data-changes.csv".');
+    const choice = new Dialogs().reviewCsvChanges(tab, exportList);
+    const dialog = openDialog();
+    // Deleted rows are not in the list, and the hint says so.
+    expect(dialog.textContent).toContain(t('csvChanges.exportNoDeleted', { n: '1' }));
+    button(dialog, t('csvChanges.export')).click();
+    expect(exportList).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(dialog.querySelector('[role="status"]')?.textContent).toBe(
+        'Exported the list as "data-changes.csv".',
+      ),
+    );
+    expect(dialog.open).toBe(true);
+    button(dialog, t('dialog.close')).click();
+    await expect(choice).resolves.toBeNull();
+    // Without a way to export (Save with Options shows the same list), there is no button.
+    void new Dialogs().reviewCsvChanges(tab);
+    expect(Array.from(openDialog().querySelectorAll('button')).map((b) => b.textContent)).not.toContain(
+      t('csvChanges.export'),
+    );
   });
 
   it('lists the first thousand edited cells and says how many there are', () => {

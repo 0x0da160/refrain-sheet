@@ -2,6 +2,7 @@
 /** File and Google Drive commands (`file.*`, `drive.*`). */
 import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
+import { exportChangeList } from '../csv-change-export';
 import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
 import { getMaxFileSize } from '../../settings';
 import { printAreaToText } from '../../../core/workbook/print-area';
@@ -63,9 +64,10 @@ export const FILE_COMMANDS = {
   ),
   // The edited cells of a CSV file before and after, opened from the status
   // bar's edited-cells count. A new CSV has no original file to compare with.
+  // The list can also be written to a CSV file of its own, for someone to check.
   'file.reviewChanges': withTab(
     async (ctx, tab) => {
-      const choice = await ctx.ui.reviewCsvChanges(tab);
+      const choice = await ctx.ui.reviewCsvChanges(tab, () => exportChangeList(ctx.dom, tab));
       if (!choice || ctx.state.activeTab !== tab) {
         return;
       }

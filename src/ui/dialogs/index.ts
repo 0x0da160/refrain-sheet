@@ -207,8 +207,8 @@ export class Dialogs {
   }
 
   /** See `reviewCsvChanges` (`csv-changes.ts`) for the full behavior contract. */
-  reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null> {
-    return reviewCsvChanges(tab);
+  reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null> {
+    return reviewCsvChanges(tab, exportList);
   }
 
   /** See `FileIoDialogs.confirmUnrepresentable` for the full behavior contract. */

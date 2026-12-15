@@ -122,7 +122,13 @@ export function stepColumnKey(column: StepColumn): string {
   return 'heading' in column ? `h:${headingKey(column.heading)}` : `i:${column.index}`;
 }
 
-function readColumn(value: unknown, headerRow: boolean): StepColumn | null {
+/**
+ * A column as a file names it (`{ "heading": … }` or `{ "index": … }`), or
+ * null: a heading only when there is a header row, not empty and not too
+ * long; a position within the largest spreadsheets. Check sheets
+ * (`src/core/csv-check.ts`) name their columns the same way.
+ */
+export function readStepColumn(value: unknown, headerRow: boolean): StepColumn | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -159,7 +165,7 @@ function readColumns(value: unknown, headerRow: boolean): StepColumn[] | null {
   const columns: StepColumn[] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    const column = readColumn(item, headerRow);
+    const column = readStepColumn(item, headerRow);
     if (!column || seen.has(stepColumnKey(column))) {
       return null;
     }
@@ -427,11 +433,23 @@ export type ColumnLookup =
  * Each column `steps` name, once, in the order they first appear, looked up
  * in a file whose headings are `headings` (one value per column; its length
  * is the file's column count): row 1, or the first row after the notes when
- * the steps start with Remove Notes Above Table. A heading is found when exactly one column has
+ * the steps start with Remove Notes Above Table. See {@link lookUpStepColumns}.
+ */
+export function lookUpColumns(steps: CsvSteps, headings: readonly string[]): ColumnLookup[] {
+  return lookUpStepColumns(steps.steps.flatMap(stepColumns), headings);
+}
+
+/**
+ * Each of `columns`, once, in the order they first appear, looked up in a
+ * file whose headings are `headings` (one value per column; its length is
+ * the file's column count). A heading is found when exactly one column has
  * it, ignoring only the whitespace before and after; no similar heading is
  * guessed. A position is found when the file has that column.
  */
-export function lookUpColumns(steps: CsvSteps, headings: readonly string[]): ColumnLookup[] {
+export function lookUpStepColumns(
+  columns: Iterable<StepColumn>,
+  headings: readonly string[],
+): ColumnLookup[] {
   const byHeading = new Map<string, number[]>();
   headings.forEach((heading, index) => {
     const key = headingKey(heading);
@@ -444,29 +462,27 @@ export function lookUpColumns(steps: CsvSteps, headings: readonly string[]): Col
   });
   const lookups: ColumnLookup[] = [];
   const seen = new Set<string>();
-  for (const step of steps.steps) {
-    for (const column of stepColumns(step)) {
-      const key = stepColumnKey(column);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      if ('index' in column) {
-        lookups.push(
-          column.index < headings.length
-            ? { key, column, status: 'found', index: column.index }
-            : { key, column, status: 'missing' },
-        );
-        continue;
-      }
-      const found = byHeading.get(headingKey(column.heading)) ?? [];
-      if (found.length === 1) {
-        lookups.push({ key, column, status: 'found', index: found[0] });
-      } else if (found.length === 0) {
-        lookups.push({ key, column, status: 'missing' });
-      } else {
-        lookups.push({ key, column, status: 'ambiguous', candidates: found });
-      }
+  for (const column of columns) {
+    const key = stepColumnKey(column);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    if ('index' in column) {
+      lookups.push(
+        column.index < headings.length
+          ? { key, column, status: 'found', index: column.index }
+          : { key, column, status: 'missing' },
+      );
+      continue;
+    }
+    const found = byHeading.get(headingKey(column.heading)) ?? [];
+    if (found.length === 1) {
+      lookups.push({ key, column, status: 'found', index: found[0] });
+    } else if (found.length === 0) {
+      lookups.push({ key, column, status: 'missing' });
+    } else {
+      lookups.push({ key, column, status: 'ambiguous', candidates: found });
     }
   }
   return lookups;

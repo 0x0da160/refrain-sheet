@@ -60,7 +60,7 @@
             </li>
             <li data-i18n="review.summary.li2">
               ダウンロードして使う配布版（オフライン版）は、どこにも通信しません。Webアプリ（app.refrain-sheet.com）は、アプリ自身の配信元のほかには、利用者がGoogle
-              ドライブ連携を使うときと、AIモデルをダウンロードするときだけ通信します。
+              ドライブ連携を使うときだけ通信します。
             </li>
             <li data-i18n="review.summary.li3">
               MIT
@@ -112,7 +112,7 @@
                   </td>
                 </tr>
                 <tr>
-                  <th data-i18n="review.editions.r3" scope="row">Google ドライブ連携とAIアシスタント</th>
+                  <th data-i18n="review.editions.r3" scope="row">Google ドライブ連携</th>
                   <td data-i18n="review.editions.col1" data-i18n-attr="data-label">
                     <span data-i18n="review.editions.r3a">含みません。ビルドの時点で取り除いています。</span>
                   </td>
@@ -177,7 +177,7 @@
                   </th>
                   <td data-i18n="review.network.col1" data-i18n-attr="data-label">
                     <span data-i18n="review.network.appWhen"
-                      >アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。AIアシスタントを使い始めるとき。</span
+                      >アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。</span
                     >
                   </td>
                   <td data-i18n="review.network.col2" data-i18n-attr="data-label">
@@ -231,33 +231,13 @@
                     >
                   </td>
                 </tr>
-                <tr>
-                  <th scope="row">
-                    <span>Hugging Face</span>
-                    <ul class="review-hosts">
-                      <li><code data-host="csp">huggingface.co</code></li>
-                      <li><code data-host="csp">*.hf.co</code></li>
-                    </ul>
-                  </th>
-                  <td data-i18n="review.network.col1" data-i18n-attr="data-label">
-                    <span data-i18n="review.network.hfWhen"
-                      >「表示 > AIアシスタント」で［AIモデルをダウンロード］を押したときだけ。</span
-                    >
-                  </td>
-                  <td data-i18n="review.network.col2" data-i18n-attr="data-label">
-                    <span data-i18n="review.network.hfWhat"
-                      >AIモデルのファイル（約190 MB。WebGPUのないブラウザでは約490
-                      MB）を受け取ります。質問やシートの内容は送りません。</span
-                    >
-                  </td>
-                </tr>
               </tbody>
             </table>
           </div>
           <p data-i18n="review.network.firewall">
             プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com
-            を許可すれば足ります。GoogleやHugging Faceのホストを許可しなければ、Google
-            ドライブ連携やAIアシスタントだけが使えなくなり、ほかの機能はそのまま使えます。
+            を許可すれば足ります。Googleのホストを許可しなければ、Google
+            ドライブ連携だけが使えなくなり、ほかの機能はそのまま使えます。
           </p>
           <p data-i18n="review.network.links">
             アプリの中のリンク（「ヘルプ >
@@ -287,7 +267,7 @@
             </li>
             <li data-i18n="review.data.li3">SQLクエリの実行履歴と、保存したクエリ。</li>
             <li data-i18n="review.data.li4">
-              Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、ダウンロードしたAIモデル、Google
+              Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、Google
               ドライブで最近使ったファイルの名前とファイルID。
             </li>
           </ul>
@@ -307,7 +287,7 @@
             RSFファイルは、パスワードで暗号化して保存することもできます（AES-256-GCM、鍵の導出はArgon2id）。パスワードを忘れると、ファイルは開けません。
           </p>
           <p data-i18n="review.data.clear">
-            最近使ったファイルの一覧は［一覧を消去］で、AIモデルは［AIモデルを削除］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。
+            最近使ったファイルの一覧は［一覧を消去］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。
           </p>
 
           <h2 data-i18n="review.license.h2" id="license">ライセンスとSBOM</h2>
@@ -322,11 +302,6 @@
           <p data-i18n="review.license.p3">
             SBOM（CycloneDX形式）は、リリースごとに refrain-sheet-v（版）.sbom.cdx.json
             として添付し、ZIPの中にも入れています。npmの本番依存パッケージを載せています。
-          </p>
-          <p data-i18n="review.license.p4">
-            AIアシスタントのモデルはアプリに含まず、ダウンロードしたときに取得します。ライセンスは、Gemma 3
-            270M（Japanese）がGemma Terms of Use、Qwen2.5 0.5B
-            InstructがApache-2.0で、AIアシスタントの画面にも表示します。
           </p>
           <p class="legal-link">
             <a
@@ -444,7 +419,7 @@ Get-Content .\refrain-sheet-v*.zip.sha256</code></pre>
           <pre class="review-code"><code>-scheme:file -scheme:data</code></pre>
           <p data-i18n="review.check.devtools.hosted">
             Webアプリで確かめるときは、app.refrain-sheet.com を開き、フィルタ欄に次のとおり入れます。Google
-            ドライブ連携とAIモデルのダウンロードを使うまでは、何も表示されません。
+            ドライブ連携を使うまでは、何も表示されません。
           </p>
           <pre class="review-code"><code>-domain:app.refrain-sheet.com -scheme:data</code></pre>
           <p data-i18n="review.check.devtools.ext">
@@ -462,7 +437,7 @@ Get-Content .\refrain-sheet-v*.zip.sha256</code></pre>
           </ol>
           <p data-i18n="review.check.offline.hosted">
             Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google
-            ドライブ連携は使えません。AIアシスタントも、使えないことがあります。
+            ドライブ連携は使えません。
           </p>
           <h3 data-i18n="review.check.csp.h3">3. ファイルの中の指定を読む</h3>
           <p data-i18n="review.check.csp.p">

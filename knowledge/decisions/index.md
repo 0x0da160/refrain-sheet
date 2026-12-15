@@ -19,3 +19,7 @@ that aren't already anchored to one of those files.
   visual expression, assets, or branding, the design boundary that follows,
   and when a UI change must be escalated for IP review (Japan-focused;
   canonical text in Japanese).
+- [The in-browser AI assistant is frozen](ai-assistant-frozen.md) — why the
+  hosted build's AI assistant was removed in December 2026, the ten-question
+  evaluation of the shipped models and LFM2.5-230M behind it, and what to
+  check before bringing it back.

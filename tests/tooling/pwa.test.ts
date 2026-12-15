@@ -35,20 +35,13 @@ describe('selectPrecacheList', () => {
     ]);
   });
 
-  it('leaves out the worker itself and the AI runtime', () => {
-    const paths = [
-      'index.html',
-      'sw.js',
-      'ai-runtime/wllama-1.wasm',
-      'ai-runtime/webllm-1.js',
-      'assets/app.js',
-    ];
+  it('leaves out the worker itself', () => {
+    const paths = ['index.html', 'sw.js', 'assets/app.js'];
     expect(selectPrecacheList(paths)).toEqual(['assets/app.js', 'index.html']);
   });
 
-  it('matches only the exact worker name and the ai-runtime folder', () => {
-    expect(selectPrecacheList(['sw.js.map', 'docs/sw.js', 'ai-runtime.txt', 'icons/sw.js'])).toEqual([
-      'ai-runtime.txt',
+  it('matches only the exact worker name', () => {
+    expect(selectPrecacheList(['sw.js.map', 'docs/sw.js', 'icons/sw.js'])).toEqual([
       'docs/sw.js',
       'icons/sw.js',
       'sw.js.map',
@@ -339,15 +332,15 @@ describe('service worker, install and update', () => {
   });
 
   it('removes older caches of this app, keeps other caches, and claims open pages on activate', async () => {
-    // 'webllm/model' stands in for the assistant's model cache, which must survive an update.
+    // 'other-cache' stands in for a cache the app does not own, which an update leaves alone.
     const stores: Stores = new Map([
       [`${CACHE_PREFIX}0000000000000000`, new Map()],
       [CURRENT_CACHE, new Map()],
-      ['webllm/model', new Map()],
+      ['other-cache', new Map()],
     ]);
     const { scope, dispatch } = runWorker({ stores });
     await dispatch('activate', {}).settled;
-    expect([...stores.keys()].sort()).toEqual([CURRENT_CACHE, 'webllm/model'].sort());
+    expect([...stores.keys()].sort()).toEqual([CURRENT_CACHE, 'other-cache'].sort());
     expect(scope.clients.claim).toHaveBeenCalledTimes(1);
   });
 });

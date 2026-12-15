@@ -1,6 +1,6 @@
 {
   "name": "refrain-sheet",
-  "version": "0.10.10",
+  "version": "0.10.11",
   "description": "A format-preserving CSV editor that runs directly from a local HTML file.",
   "private": true,
   "type": "module",
@@ -54,9 +54,6 @@
     "changelog:archive": "node scripts/release/changelog.mjs archive"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "0.2.84",
-    "@wllama/wllama": "4.0.0",
-    "@wllama/wllama-compat": "4.0.0",
     "encoding-japanese": "^2.5.0",
     "lucide": "1.89.0",
     "sql.js": "1.17.0",

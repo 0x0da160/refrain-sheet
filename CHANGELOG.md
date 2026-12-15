@@ -51,6 +51,12 @@ really is internal, rather than inventing an entry to satisfy it.
 - Formula and Function Help splits each long topic (references, criteria, lookups, dates, text, arrays and others) into short paragraphs, each starting with its main point.
 - The Japanese text uses one word for each idea: 版 is a version recorded in a file's version history, and バージョン is the app's version; ブラウザ and 読み取れない文字 are used throughout.
 
+## [0.10.11] - 2026-12-14
+
+### Removed
+
+- The web app no longer has the AI Assistant (Help > AI Assistant). None of the small models that can run in a browser, including the one it shipped with and LFM2.5-230M, answered questions about a sheet or proposed cell changes reliably enough to be useful, so it is set aside until a better approach is found. If you downloaded its AI model, the web app deletes it from your browser the next time it opens, freeing up to about 500 MB. The web app no longer contacts Hugging Face at all. The offline version never had the assistant and is unchanged.
+
 ## [0.10.10] - 2026-12-14
 
 ### Fixed

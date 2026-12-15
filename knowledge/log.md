@@ -442,6 +442,14 @@ and language under `site/guides/`, their sample files in
 
 ## 2026-12-14
 
+**`decisions/ai-assistant-frozen.md` added; the AI assistant removed.** The
+hosted build's in-browser AI assistant was removed after the shipped models
+and LFM2.5-230M all failed a ten-question evaluation. The new decision
+records the evaluation, what was removed, and what to check before a
+revival, and is linked from `decisions/index.md`.
+`operations/security-threat-model.md` replaces its AI assistant exception
+with a short note that the grants are gone.
+
 **Wording review in `ui/ui-writing-and-wording.md`.** A new §3.1 says where
 each kind of text goes (always shown with the point first, folded behind
 "More details", or once in Help > Terms and How It Works or Formula and

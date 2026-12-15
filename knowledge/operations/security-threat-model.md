@@ -84,51 +84,18 @@ Google Drive sync.
 - **Same encoders as a local save.** An upload reuses the ordinary save
   path, so CSV fidelity is not weakened by the network path.
 
-## Exception: opt-in AI assistant (hosted build only)
+## Removed: the in-browser AI assistant
 
-The hosted build also offers an **opt-in** AI assistant (Help > AI
-Assistant): a small language model run inside the browser. A browser with
-WebGPU (Safari on macOS, iOS and iPadOS 26, Chrome, Edge) runs the default
-model, gemma3-270m-japanese-webllm-04 (q4f32_1, Gemma Terms of Use), with
-`@mlc-ai/web-llm` (`src/app/ai/webllm-engine.ts`). Any other browser runs
-Qwen2.5-0.5B-Instruct (GGUF Q4_K_M) with `@wllama/wllama` (llama.cpp
-compiled to WebAssembly, in a Web Worker; `src/app/ai/engine.ts`).
-
-- **Nothing is fetched until the user asks.** Page load and opening the
-  panel make no request; the panel only lists what the browser already
-  stores. The model is downloaded from Hugging Face only when the user
-  presses Download AI Model. The WebLLM model's download first reads the
-  repository's file list (`huggingface.co/api/models/…/tree/main`) to find
-  its compiled WebGPU library, then fetches the model's files into Cache
-  Storage; the Qwen model is kept in the Origin Private File System. Later
-  visits start the stored model with no download: the WebLLM engine refuses
-  to start unless every file is stored, so a start never fetches. Delete AI
-  Model removes it.
-- **The runtime is served by the app, not a CDN.** wllama's WebAssembly and
-  the WebLLM script (several MB, built from `src/app/ai/webllm-runtime.ts`)
-  are versioned files in `ai-runtime/` next to the hosted app, loaded only
-  when a model is downloaded or started — never at page load.
-- **The sheet never leaves the browser.** Inference runs locally; the only
-  remote host is the model download. The model's replies are rendered as
-  text, and a proposed edit is a list of `cell → value` pairs the user must
-  approve; it is applied through the command layer as one undoable
-  `bulkEdit`, under the usual write guards (`src/app/commands/ai-assistant.ts`).
-- **Hosted build only, compiled out of the offline build.** The panel and
-  runtimes are gated on `__OFFLINE_BUILD__`; `npm run check:dist` fails if the
-  offline bundle contains `wllama`, `webllm`, or a Hugging Face host, or
-  ships any `ai-runtime/` file.
-- **CSP.** The hosted policy gains `connect-src 'self' https://huggingface.co
-https://*.hf.co` (the runtime's own WebAssembly from `ai-runtime/`, the
-  model, and Hugging Face's download CDN) and `worker-src blob:` (wllama's
-  worker). `script-src` gains nothing: the WebLLM script comes from
-  `'self'`. `check:dist:hosted` allows exactly the four versioned
-  `ai-runtime/` files and nothing else there.
-- **Model integrity.** The files are fetched by fixed Hugging Face URLs over
-  HTTPS from the models' repositories; the app does not pin a checksum. The
-  WebLLM model's compiled library is WebAssembly that runs with the page's
-  privileges (under the same CSP), so the repository is trusted the way a
-  dependency is. A tampered model can otherwise only produce bad text or bad
-  proposals, which the user reviews before anything is applied.
+Up to v0.10.10 the hosted build also offered an opt-in AI assistant that
+downloaded a small language model from Hugging Face and ran it in the
+browser. It was removed on 2026-12-14
+([ai-assistant-frozen.md](../decisions/ai-assistant-frozen.md)), and with
+it every grant it needed: the hosted CSP no longer names Hugging Face
+(`huggingface.co`, `*.hf.co`), `connect-src 'self'`, or `worker-src blob:`,
+and no build ships `ai-runtime/` files (`npm run check:dist` and
+`check:dist:hosted` fail if one does). The hosted app deletes a model an
+earlier version stored in the browser when it starts
+(`src/app/ai-model-cleanup.ts`); that contacts nothing.
 
 ### The hosted / offline build split
 
@@ -177,15 +144,13 @@ worker: a service worker cannot be registered from `file://` at all.
   from the app's own origin, and `manifest-src 'self'` is added for the manifest.
   `connect-src` is unchanged, so the worker opens no connection of its own.
 - **Same-origin requests only.** The worker answers this app's own `GET`
-  requests from its precache. Everything else, including Google Drive, the
-  Picker, and Hugging Face, passes straight to the network.
+  requests from its precache. Everything else, including Google Drive and the
+  Picker, passes straight to the network.
 - **What is precached.** The app shell, its assets, the icons, and the manifest.
-  The AI runtime is excluded: it is large, and it loads only when the person
-  starts the assistant. The worker never caches itself.
+  The worker never caches itself.
 - **Versions.** Each build has a content version, so the worker file changes
   whenever a precached file changes. A newer version waits until the person
-  chooses to update. Only caches under this app's prefix are ever deleted, so
-  the assistant's model cache is left alone.
+  chooses to update. The worker deletes only caches under this app's prefix.
 - **Opening files from the operating system.** The manifest's `file_handlers`
   (`scripts/lib/pwa.mjs`) list the app, once installed, as an opener for
   `.csv`, `.tsv`, `.rsf`, Markdown, JSON and YAML files: Open With, or a
@@ -201,7 +166,7 @@ worker: a service worker cannot be registered from `file://` at all.
 - **Checked by** `npm run check:dist` (the offline artifact has no worker,
   manifest, or icons, registers no worker, and never reads
   `window.launchQueue`) and `npm run check:dist:hosted` (every precached file
-  exists, the AI runtime is never precached, and the manifest's file handlers
+  exists, the worker never precaches itself, and the manifest's file handlers
   open the app itself).
 
 ## Threat model

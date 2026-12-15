@@ -14,9 +14,9 @@
 //   5./6. the offline bundle carries no Google credential and no Google
 //      endpoint at all (the Drive client is compiled out of it),
 //   7. the JS bundle stays within a size budget,
-//   8. the AI assistant's runtime (hosted build only) is compiled out of the
-//      offline bundle, and in the hosted build ships only as the exact
-//      ai-runtime/ files the app fetches after the user starts the model.
+//   8. no build ships the AI assistant's runtime (the assistant was removed;
+//      knowledge/decisions/ai-assistant-frozen.md), and the offline bundle
+//      names none of its runtimes or the model host,
 //   9. the service worker and manifest belong to the hosted build alone,
 //  10. only the hosted page carries the search title and description.
 //
@@ -91,28 +91,13 @@ function walk(dir) {
 
 const allFiles = walk(dist);
 
-// The AI assistant's inference runtime (@wllama/wllama) is too large to embed,
-// so the hosted build serves its files from ai-runtime/ (vite.config.ts). They
-// are fetched only after the user starts the AI model, never on page load.
-// Only the exact files the app asks for are allowed there, and only in the
-// hosted build; the offline build must carry none of them.
+// The AI assistant served its inference runtime from ai-runtime/ until it was
+// removed (knowledge/decisions/ai-assistant-frozen.md). No build ships it now.
 const AI_RUNTIME_DIR = join(dist, 'ai-runtime');
-const wllamaVersion = JSON.parse(
-  readFileSync(join(root, 'node_modules', '@wllama', 'wllama', 'package.json'), 'utf8'),
-).version;
-const webllmVersion = JSON.parse(
-  readFileSync(join(root, 'node_modules', '@mlc-ai', 'web-llm', 'package.json'), 'utf8'),
-).version;
-const expectedAiRuntime = [
-  `wllama-${wllamaVersion}.wasm`,
-  `wllama-compat-${wllamaVersion}.wasm`,
-  `wllama-compat-${wllamaVersion}.js`,
-  `webllm-${webllmVersion}.js`,
-];
 const aiRuntimeFiles = allFiles.filter((f) => f.startsWith(AI_RUNTIME_DIR + '/'));
-const files = allFiles.filter((f) => !aiRuntimeFiles.includes(f));
+const files = allFiles;
 
-// 1. No .wasm asset may ship with the distribution (the AI runtime aside, check 8).
+// 1. No .wasm asset may ship with the distribution.
 const wasmFiles = files.filter((f) => f.endsWith('.wasm'));
 if (wasmFiles.length > 0) {
   fail(`found .wasm files in ${targetDir}: ${wasmFiles.join(', ')} — the binary must be embedded`);
@@ -310,32 +295,23 @@ if (jsBytes > MAX_JS_BYTES) {
   ok(`JS bundle is ${jsBytes} bytes (budget ${MAX_JS_BYTES})`);
 }
 
-// 8. The AI assistant exists only in the hosted build. The offline bundle must
-// not contain its inference runtime or the model host at all (it is compiled
-// out through __OFFLINE_BUILD__, src/ui/shell/ui-port.ts), and must ship no
-// ai-runtime/ files. The hosted build must ship exactly the runtime files the
-// app fetches (src/app/ai/model.ts), and nothing else in that directory.
+// 8. The AI assistant was removed (knowledge/decisions/ai-assistant-frozen.md).
+// No build ships its runtime files, and the offline bundle names none of its
+// runtimes or the model host. (The hosted bundle may name the old runtimes'
+// storage, which src/app/ai-model-cleanup.ts clears from the browser.)
+if (aiRuntimeFiles.length > 0) {
+  fail(`the build ships AI runtime files: ${aiRuntimeFiles.join(', ')}`);
+} else {
+  ok('build ships no AI runtime files');
+}
 if (mode === 'offline') {
-  if (aiRuntimeFiles.length > 0) {
-    fail(`the offline build ships AI runtime files: ${aiRuntimeFiles.join(', ')}`);
-  } else {
-    ok('offline build ships no AI runtime files');
-  }
   const aiTraces = [
     ...new Set(bundle.match(/huggingface\.co|\bhf\.co\b|wllama|webllm|web-llm|MLCEngine/gi) ?? []),
   ];
   if (aiTraces.length > 0) {
-    fail(`the offline bundle contains the AI assistant (${aiTraces.join(', ')}) — it must be compiled out`);
+    fail(`the offline bundle contains the AI assistant (${aiTraces.join(', ')})`);
   } else {
-    ok('offline bundle contains no AI assistant (compiled out)');
-  }
-} else {
-  const shipped = aiRuntimeFiles.map((f) => f.slice(AI_RUNTIME_DIR.length + 1)).sort();
-  const expected = [...expectedAiRuntime].sort();
-  if (JSON.stringify(shipped) !== JSON.stringify(expected)) {
-    fail(`ai-runtime/ holds [${shipped.join(', ')}], expected exactly [${expected.join(', ')}]`);
-  } else {
-    ok(`ai-runtime/ holds exactly the AI runtime files (${expected.join(', ')})`);
+    ok('offline bundle contains no AI assistant');
   }
 }
 
@@ -348,8 +324,8 @@ if (/<script[^>]*type="module"/.test(indexHtml)) {
 // 9. The offline support (service worker, manifest, icons) belongs to the hosted
 //    build alone. The offline artifact (the file:// build and the release ZIP)
 //    carries none of it and registers no worker. The hosted artifact carries all
-//    of it: its worker precaches only files that exist, never the AI runtime or
-//    itself, and names no absolute URL, so it never reaches beyond the app's origin.
+//    of it: its worker precaches only files that exist, never itself, and names
+//    no absolute URL, so it never reaches beyond the app's origin.
 //    Opening files from the operating system (the manifest's file_handlers, taken
 //    on window.launchQueue) is part of the installed hosted app alone.
 if (mode === 'offline') {
@@ -388,15 +364,15 @@ if (mode === 'offline') {
     const precacheMatch = /const PRECACHE = (\[[^\n]*\]);/.exec(worker);
     const precache = precacheMatch ? JSON.parse(precacheMatch[1]) : [];
     const missing = precache.filter((path) => !existsSync(join(dist, path)));
-    const forbidden = precache.filter((path) => path.startsWith('./ai-runtime/') || path === './sw.js');
+    const forbidden = precache.filter((path) => path === './sw.js');
     if (precache.length === 0) {
       fail('sw.js has no PRECACHE list');
     } else if (missing.length > 0) {
       fail(`sw.js precaches files missing from ${targetDir}: ${missing.join(', ')}`);
     } else if (forbidden.length > 0) {
-      fail(`sw.js precaches ${forbidden.join(', ')} — the AI runtime and the worker are never precached`);
+      fail(`sw.js precaches ${forbidden.join(', ')} — the worker never precaches itself`);
     } else {
-      ok(`sw.js precaches ${precache.length} files, all present (AI runtime and worker excluded)`);
+      ok(`sw.js precaches ${precache.length} files, all present (the worker excluded)`);
     }
     if (/https?:\/\//.test(worker)) {
       fail('sw.js names an absolute URL — the worker must stay on its own origin');

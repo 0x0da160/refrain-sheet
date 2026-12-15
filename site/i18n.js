@@ -129,9 +129,6 @@ export const I18N = {
     'feat.f11h': '印刷・PDF',
     'feat.f11p':
       '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
-    'feat.f12h': 'ブラウザで動くAIアシスタント',
-    'feat.f12p':
-      'Webアプリでは、開いているシートについて質問したり、セルの変更を提案してもらったりできます。変更は一覧で確かめてから適用し、元に戻せます。',
     'feat.f13h': 'JSON・YAMLの設定ファイル',
     'feat.f13p':
       'JSONやYAMLも、ファイルのまま開いて保存できます。書式を整えたり文法を確かめたりでき、プレビューでは構造を木の形で見られます。',
@@ -241,9 +238,6 @@ export const I18N = {
     'sec.c7h': 'RSFファイルをパスワードで暗号化',
     'sec.c7p':
       'RSFファイルは、AES-256-GCMで暗号化して保存できます（鍵の導出はArgon2id）。パスワードは12文字以上です。パスワードを忘れると、ファイルは復元できません。',
-    'sec.c8h': 'AIアシスタントも、シートを送らない',
-    'sec.c8p':
-      'AIアシスタントのモデルは、ブラウザの中で動きます。シートの内容は送信しません。モデルを取得するのは、ダウンロードを押したときだけで、そのときに限りHugging Faceと通信します。',
     'sec.more': '導入を審査する方へ：通信先、データの保存場所、確かめ方をまとめた資料',
     'off.h2': 'オフライン版の開き方は、4ステップ。',
     'off.lead':
@@ -327,7 +321,7 @@ export const I18N = {
       'Refrain Sheetの表計算ファイルの形式（Refrain Sheet Format、拡張子は.rsf）です。数式、複数のシート、セルの書式、グラフや画像、版の履歴を1つのファイルに保存します。CSVで数式や書式を使いたいときはRSFに変換し、元のCSVファイルはそのまま残ります。パスワードで暗号化して保存することもできます。中身はZstandardで圧縮したJSONで、仕様はGitHubで公開しています。',
     'faq.q1': 'データは外部へ送信されますか？',
     'faq.a1':
-      '通常の編集では送信されません。ファイルはブラウザ内で読み込まれ、保存もお使いの端末に対して行われます。Webアプリで Google ドライブ連携を使ったときだけ、操作に応じてブラウザと Google ドライブの間で直接ファイルをやり取りします。AIアシスタントのモデルを取得するとき（ダウンロードを押したとき）はHugging Faceと通信しますが、シートの内容は送信されません。',
+      '通常の編集では送信されません。ファイルはブラウザ内で読み込まれ、保存もお使いの端末に対して行われます。Webアプリで Google ドライブ連携を使ったときだけ、操作に応じてブラウザと Google ドライブの間で直接ファイルをやり取りします。',
     'faq.q11': 'インターネットにつながっていないパソコンで使えますか？',
     'faq.a11':
       '使えます。リリースページからオフライン版（ZIP）をダウンロードして展開し、index.html をブラウザで開くだけです。file:// でも動き、ネットワークには接続しません。Webアプリも、一度開いたあとはオフラインで使えます。',
@@ -355,9 +349,6 @@ export const I18N = {
     'faq.q14': 'スマートフォンやタブレットでも使えますか？',
     'faq.a14':
       'ブラウザで開けば使えます。ホーム画面に追加して、アプリのように開くこともできます。スマートフォンでは、よく使う操作が画面の下に並び、セルに入力するときは、入力中の文字がキーボードのすぐ上に出ます。タッチで操作する端末では、ボタンを指で押しやすい大きさで表示し、長押しで右クリックと同じメニューが開きます。',
-    'faq.q15': 'AIアシスタントを使うと、シートが送信されますか？',
-    'faq.a15':
-      'いいえ。WebアプリのAIアシスタントは、ブラウザの中でモデルを動かすため、シートの内容は送信されません。モデルは、ダウンロードを押したときだけHugging Faceから取得します（既定のモデルは約190MB）。取得したモデルはブラウザに残り、削除するまで再びダウンロードする必要はありません。オフライン版には含まれません。',
     'faq.q16': 'ファイルをパスワードで保護できますか？',
     'faq.a16':
       'はい。RSFスプレッドシートは、AES-256-GCMでパスワード暗号化して保存できます。パスワードは12文字以上で、大文字と小文字を区別します。暗号化できるのはRSFファイルだけで、CSVは対象外です。パスワードを忘れると、ファイルは開けず、復元もできません。',
@@ -409,15 +400,7 @@ export const I18N = {
     'privacy.drive.googleLink': 'Google プライバシーポリシー',
     'privacy.app.h2': 'CSVエディタ本体の通信',
     'privacy.app.p':
-      'Googleドライブ連携を使わない限り、CSVを開く・編集する・保存するといった操作は、いかなるネットワーク通信も発生させません。ファイルはすべてブラウザの中だけで処理され、外部に送信されることはありません。ホスト版アプリのAIアシスタントがAIモデルを取得するときの通信は、次の節で説明します。',
-    'privacy.ai.h2': 'ホスト版アプリのAIアシスタント',
-    'privacy.ai.p1':
-      'ホスト版アプリのAIアシスタントは、AIモデルをお使いのブラウザの中で動かします。入力した質問や開いているシートの内容は、外部に送信されません。ダウンロードして使う配布版には、AIアシスタントは含まれません。',
-    'privacy.ai.p2':
-      'AIモデルは、AIアシスタントの［AIモデルをダウンロード］を押したときだけ、Hugging Face（huggingface.co とその配信用サーバー）から取得します。ページやAIアシスタントを開いただけでは、Hugging Faceとは通信しません。この通信で送るのはモデルのファイルを受け取るための要求だけで、シートの内容や質問は含まれません。ただし、一般的なWebの通信と同じく、IPアドレスやブラウザの種類などの情報はHugging Faceに届きます。',
-    'privacy.ai.p3':
-      '取得したAIモデルは、次回からダウンロードし直さずに使えるよう、お使いのブラウザの中に保存されます。保存したモデルが消されないよう、ブラウザに保存の継続を求めますが、空き容量が少ないときなどには、ブラウザが削除することがあります。AIアシスタントの［AIモデルを削除］を押すか、ブラウザの設定でこのサイトのデータを削除すると、モデルは削除されます。',
-    'privacy.ai.hfLink': 'Hugging Face プライバシーポリシー',
+      'Googleドライブ連携を使わない限り、CSVを開く・編集する・保存するといった操作は、いかなるネットワーク通信も発生させません。ファイルはすべてブラウザの中だけで処理され、外部に送信されることはありません。',
     'privacy.storage.h2': 'Cookieとローカルストレージ',
     'privacy.storage.p':
       '紹介ページの同意設定（Analyticsに同意したかどうか）と、ライト・ダークを選んだときのテーマの設定は、お使いのブラウザのlocalStorageに保存されます。ブラウザの設定からいつでも削除できます。',
@@ -429,9 +412,8 @@ export const I18N = {
       '［最近使ったファイル…］の一覧：ファイル名、開いた日時、ファイルを開き直すための参照（対応するブラウザのみ）。Googleドライブのファイルは、ファイル名とファイルIDです。ファイルの中身は保存しません。',
     'privacy.storage.li3': 'SQLクエリの実行履歴と、保存したクエリ',
     'privacy.storage.li4': 'オフラインでも開けるようにするための、アプリ自身のファイル',
-    'privacy.storage.li5': 'ダウンロードしたAIモデル（前の節を参照）',
     'privacy.storage.clear':
-      '最近使ったファイルの一覧は［ファイル］メニューの［最近使ったファイル…］から、クエリ履歴は［SQLクエリ］の画面から、AIモデルは［AIモデルを削除］から消去できます。ブラウザの設定でこのサイトのデータを削除すると、これらはすべて消えます。',
+      '最近使ったファイルの一覧は［ファイル］メニューの［最近使ったファイル…］から、クエリ履歴は［SQLクエリ］の画面から消去できます。ブラウザの設定でこのサイトのデータを削除すると、これらはすべて消えます。以前のホスト版アプリにあったAIアシスタントでダウンロードしたAIモデルがブラウザに残っている場合は、ホスト版アプリを開いたときに自動で削除します。',
     'privacy.changes.h2': '本ポリシーの変更',
     'privacy.changes.p':
       '機能の追加や法令の変更に応じて、本ポリシーを更新することがあります。重要な変更がある場合は、このページの内容を更新してお知らせします。',
@@ -456,7 +438,7 @@ export const I18N = {
       '本サービスに対して、法令に違反する行為、本サービスや関連インフラへ過度な負荷をかける行為、脆弱性を悪用する行為、その他本サービスの通常の提供を妨げる行為を行わないでください。',
     'terms.third.h2': '第三者サービス',
     'terms.third.p':
-      '本サービスは、紹介ページでのGoogle Analytics（同意時のみ）、ホスト版アプリでのGoogleドライブ連携、ホスト版アプリのAIアシスタントがモデルの取得に使うHugging Face（ダウンロードボタンを押したときのみ）など、第三者のサービスを利用する場合があります。これらの利用には、各サービス提供者自身の利用規約・プライバシーポリシーが別途適用されます。',
+      '本サービスは、紹介ページでのGoogle Analytics（同意時のみ）、ホスト版アプリでのGoogleドライブ連携など、第三者のサービスを利用する場合があります。これらの利用には、各サービス提供者自身の利用規約・プライバシーポリシーが別途適用されます。',
     'terms.changes.h2': '規約の変更',
     'terms.changes.p':
       '本規約は、機能の追加や法令の変更に応じて、予告なく変更されることがあります。変更後も本サービスの利用を継続した場合、変更後の規約に同意したものとみなします。',
@@ -483,7 +465,7 @@ export const I18N = {
     'review.summary.li1':
       'ブラウザだけで動くCSV・表計算エディタです。サーバー側の処理はなく、アカウント登録もいりません。開いたファイルは、ブラウザの中で読み込み、編集し、保存します。',
     'review.summary.li2':
-      'ダウンロードして使う配布版（オフライン版）は、どこにも通信しません。Webアプリ（app.refrain-sheet.com）は、アプリ自身の配信元のほかには、利用者がGoogle ドライブ連携を使うときと、AIモデルをダウンロードするときだけ通信します。',
+      'ダウンロードして使う配布版（オフライン版）は、どこにも通信しません。Webアプリ（app.refrain-sheet.com）は、アプリ自身の配信元のほかには、利用者がGoogle ドライブ連携を使うときだけ通信します。',
     'review.summary.li3':
       'MIT Licenseのオープンソースで、無料です。配布版のリリースには、SHA-256のチェックサム、SBOM（CycloneDX形式）、署名付きのビルドの来歴が付きます。',
     'review.summary.li4':
@@ -501,7 +483,7 @@ export const I18N = {
     'review.editions.r2': '通信',
     'review.editions.r2a': 'しません。Content Security Policyで、ページからの通信そのものを禁止しています。',
     'review.editions.r2b': '次の「通信先」の表のとおりです。',
-    'review.editions.r3': 'Google ドライブ連携とAIアシスタント',
+    'review.editions.r3': 'Google ドライブ連携',
     'review.editions.r3a': '含みません。ビルドの時点で取り除いています。',
     'review.editions.r3b': 'あります。利用者が選んだときだけ動きます。',
     'review.editions.r4': '更新',
@@ -518,8 +500,7 @@ export const I18N = {
     'review.network.col1': '通信するとき',
     'review.network.col2': 'やり取りするもの',
     'review.network.app': 'アプリの配信元',
-    'review.network.appWhen':
-      'アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。AIアシスタントを使い始めるとき。',
+    'review.network.appWhen': 'アプリを開いたとき。アプリの画面に戻ったとき（新しい版の確認）。',
     'review.network.appWhat': 'アプリ自身のファイルを受け取ります。シートの内容は送りません。',
     'review.network.nel': '配信網のCloudflare',
     'review.network.nelWhen': 'ChromeやEdgeなどで、アプリの読み込みに失敗したとき。',
@@ -529,11 +510,8 @@ export const I18N = {
       '「ファイル > Google ドライブ」で、ドライブから開く・ドライブに保存を選んだときだけ。',
     'review.network.googleWhat':
       'Googleアカウントへのサインインと、開くファイル・保存するファイルのやり取りです。アクセスできるのは、この機能で開いたファイルと作ったファイルだけです（drive.file）。',
-    'review.network.hfWhen': '「表示 > AIアシスタント」で［AIモデルをダウンロード］を押したときだけ。',
-    'review.network.hfWhat':
-      'AIモデルのファイル（約190 MB。WebGPUのないブラウザでは約490 MB）を受け取ります。質問やシートの内容は送りません。',
     'review.network.firewall':
-      'プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com を許可すれば足ります。GoogleやHugging Faceのホストを許可しなければ、Google ドライブ連携やAIアシスタントだけが使えなくなり、ほかの機能はそのまま使えます。',
+      'プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com を許可すれば足ります。Googleのホストを許可しなければ、Google ドライブ連携だけが使えなくなり、ほかの機能はそのまま使えます。',
     'review.network.links':
       'アプリの中のリンク（「ヘルプ > このアプリについて」のWebアプリとリリース一覧へのリンクや、Markdownの文書の中のリンクなど）は、押したときにだけブラウザで開きます。',
     'review.network.landing':
@@ -549,7 +527,7 @@ export const I18N = {
       '最近使ったファイルの一覧（対応するブラウザのみ）：ファイル名、日時、ファイルを開き直すための参照で、最大10件です。参照はブラウザが管理するもので、パスではありません。ファイルの中身は保存しません。',
     'review.data.li3': 'SQLクエリの実行履歴と、保存したクエリ。',
     'review.data.li4':
-      'Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、ダウンロードしたAIモデル、Google ドライブで最近使ったファイルの名前とファイルID。',
+      'Webアプリだけにあるもの：オフラインでも開くためのアプリ自身のファイル、Google ドライブで最近使ったファイルの名前とファイルID。',
     'review.data.fileUrl':
       '配布版を index.html から開いたときは、最近使ったファイルの一覧とSQLクエリの履歴を保存せず、ページを閉じると消えます。ブラウザによっては、ほかのローカルのHTMLファイルと保存場所を共有するためです。',
     'review.data.token':
@@ -559,15 +537,13 @@ export const I18N = {
     'review.data.encrypt':
       'RSFファイルは、パスワードで暗号化して保存することもできます（AES-256-GCM、鍵の導出はArgon2id）。パスワードを忘れると、ファイルは開けません。',
     'review.data.clear':
-      '最近使ったファイルの一覧は［一覧を消去］で、AIモデルは［AIモデルを削除］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。',
+      '最近使ったファイルの一覧は［一覧を消去］で消せます。Webアプリのデータは、ブラウザの設定でこのサイトのデータを削除すると、すべて消えます。',
     'review.license.p1':
       'Refrain SheetはMIT Licenseのオープンソースです。無料で、仕事でも使えます。ソースコードはGitHubで公開しています。',
     'review.license.p2':
       '組み込んでいるライブラリと、WebAssemblyのコア（Rust）が使うクレートは、どれもMIT、ISC、Apache-2.0などの、再配布を認めるライセンスです。一覧と全文は THIRD-PARTY-NOTICES.md にあり、配布版のZIPにも入っています。',
     'review.license.p3':
       'SBOM（CycloneDX形式）は、リリースごとに refrain-sheet-v（版）.sbom.cdx.json として添付し、ZIPの中にも入れています。npmの本番依存パッケージを載せています。',
-    'review.license.p4':
-      'AIアシスタントのモデルはアプリに含まず、ダウンロードしたときに取得します。ライセンスは、Gemma 3 270M（Japanese）がGemma Terms of Use、Qwen2.5 0.5B InstructがApache-2.0で、AIアシスタントの画面にも表示します。',
     'review.license.link': 'THIRD-PARTY-NOTICES.md',
     'review.verify.p':
       '配布版のZIPは、GitHub Actionsがこのリポジトリのソースコードからビルドし、リリースに公開しています。ダウンロードしたZIPがそのビルドの成果物のままであることを、次の2つの方法で確かめられます。',
@@ -610,7 +586,7 @@ export const I18N = {
     'review.check.devtools.s5':
       '一覧に並ぶのは、file:// で読み込んだアプリ自身のファイルと、ページの中に埋め込まれた data: の画像だけです。フィルタ欄に次のとおり入れると、それ以外の通信だけが表示され、何も残らないことを確かめられます。',
     'review.check.devtools.hosted':
-      'Webアプリで確かめるときは、app.refrain-sheet.com を開き、フィルタ欄に次のとおり入れます。Google ドライブ連携とAIモデルのダウンロードを使うまでは、何も表示されません。',
+      'Webアプリで確かめるときは、app.refrain-sheet.com を開き、フィルタ欄に次のとおり入れます。Google ドライブ連携を使うまでは、何も表示されません。',
     'review.check.devtools.ext':
       'ブラウザの拡張機能が通信すると、それも一覧に表示されることがあります。拡張機能がふだんは動かないシークレットウィンドウ（EdgeではInPrivateウィンドウ）で確かめると確実です。',
     'review.check.offline.h3': '2. ネットワークを切って使う',
@@ -618,7 +594,7 @@ export const I18N = {
     'review.check.offline.s2': '配布版の index.html を開き、CSVファイルを開いて、編集して、保存します。',
     'review.check.offline.s3': 'どの操作も、ネットワークなしで最後まで動きます。',
     'review.check.offline.hosted':
-      'Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google ドライブ連携は使えません。AIアシスタントも、使えないことがあります。',
+      'Webアプリも、一度開いたあとは、ネットワークがなくても開けます。このとき、Google ドライブ連携は使えません。',
     'review.check.csp.h3': '3. ファイルの中の指定を読む',
     'review.check.csp.p':
       "配布版の index.html をテキストエディタで開き、Content-Security-Policy を検索すると、次のとおり書かれています。connect-src 'none' は、ページからの通信（fetch、XMLHttpRequest、WebSocketなど）をすべて禁じる指定です。require-trusted-types-for 'script' と trusted-types 'none' は、文字列をHTMLやスクリプトとしてページに書き込む操作を、対応するブラウザに拒否させる指定です。",
@@ -774,9 +750,6 @@ export const I18N = {
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
       'Set a print area, choose the paper size, orientation and scale, and see how many pages it takes in the preview. To make a PDF, choose Save as PDF in the print dialog.',
-    'feat.f12h': 'An AI assistant in your browser',
-    'feat.f12p':
-      'In the web app, ask about the open sheet or have changes to cells proposed. Review the list, apply it, and undo it if you need to.',
     'feat.f13h': 'JSON and YAML files',
     'feat.f13p':
       'Open and save JSON and YAML files as they are. Format them, check their syntax, and see their structure as a tree in the preview.',
@@ -886,9 +859,6 @@ export const I18N = {
     'sec.c7h': 'RSF files can be password-encrypted',
     'sec.c7p':
       'An RSF file can be saved encrypted with AES-256-GCM, with the key derived by Argon2id. The password must be at least 12 characters. A lost password cannot be recovered.',
-    'sec.c8h': 'The AI assistant keeps your sheet local',
-    'sec.c8p':
-      'The AI model runs inside your browser, and the sheet is never sent. The model is downloaded only when you choose to, and only that download contacts Hugging Face.',
     'sec.more': 'For IT and security review: where it connects, where data is kept, and how to check',
     'off.h2': 'Open the offline version in four steps.',
     'off.lead':
@@ -974,7 +944,7 @@ export const I18N = {
       'RSF (Refrain Sheet Format, with the .rsf extension) is Refrain Sheet’s spreadsheet file format. One file holds formulas, multiple sheets, cell formatting, charts and pictures, and version history. To use formulas or formatting with a CSV file, you convert it to RSF, and the original CSV file stays as it was. An RSF file can also be saved encrypted with a password. Inside, it is JSON compressed with Zstandard, and the specification is published on GitHub.',
     'faq.q1': 'Is my data sent anywhere?',
     'faq.a1':
-      'Not during normal editing. Files are read inside the browser and saved back to your own device. Only when you use the Google Drive integration in the web app are files exchanged, at your request, directly between your browser and Google Drive. Downloading the AI assistant’s model (only when you choose to) contacts Hugging Face, but your sheet is not sent.',
+      'Not during normal editing. Files are read inside the browser and saved back to your own device. Only when you use the Google Drive integration in the web app are files exchanged, at your request, directly between your browser and Google Drive.',
     'faq.q11': 'Can I use it on a computer that isn’t connected to the internet?',
     'faq.a11':
       'Yes. Download the offline version (ZIP) from the releases page, unzip it and open index.html in your browser. It works from file:// and never connects to the network. The web app also works offline after your first visit.',
@@ -1002,9 +972,6 @@ export const I18N = {
     'faq.q14': 'Can I use it on a phone or tablet?',
     'faq.a14':
       'Yes, in the browser. You can also add the web app to your home screen and open it like an app. On a phone, the everyday commands sit at the bottom of the screen, and what you type into a cell shows right above the keyboard. On a touch screen, buttons are sized for a finger, and pressing and holding opens the menu a right-click opens.',
-    'faq.q15': 'Does the AI assistant send my sheet anywhere?',
-    'faq.a15':
-      'No. The AI assistant in the web app runs its model inside your browser, so the sheet is never sent. The model is downloaded from Hugging Face only when you press the download button (the default model is about 190 MB). Once downloaded, it stays in your browser until you delete it. The offline version does not include the assistant.',
     'faq.q16': 'Can I protect a file with a password?',
     'faq.a16':
       'Yes. An RSF spreadsheet can be saved encrypted with a password, using AES-256-GCM. The password must be at least 12 characters and is case-sensitive. Only RSF files can be encrypted; CSV files are not included. If the password is lost, the file cannot be opened and cannot be recovered.',
@@ -1057,15 +1024,7 @@ export const I18N = {
     'privacy.drive.googleLink': 'Google Privacy Policy',
     'privacy.app.h2': 'The CSV editor itself',
     'privacy.app.p':
-      "Unless you use the Google Drive integration, opening, editing, and saving a CSV makes no network requests at all. Files are processed entirely inside your browser and are never sent anywhere. The connection the hosted app's AI assistant makes to download its AI model is described in the next section.",
-    'privacy.ai.h2': 'The AI assistant in the hosted app',
-    'privacy.ai.p1':
-      "The hosted app's AI assistant runs its AI model inside your browser. The questions you type and the contents of the open sheet are never sent anywhere. The downloadable build does not include the AI assistant.",
-    'privacy.ai.p2':
-      'The AI model is downloaded from Hugging Face (huggingface.co and its download servers) only when you press "Download AI Model" in the AI assistant. Opening the page or the AI assistant does not contact Hugging Face. The download only requests the model\'s files; it carries no sheet content and none of your questions. As with any web request, Hugging Face receives information such as your IP address and browser type.',
-    'privacy.ai.p3':
-      'The downloaded AI model is kept in your browser, so the assistant can start next time without downloading it again. The app asks the browser to keep it, but the browser may still remove it, for example when storage runs low. The model is removed when you press "Delete AI Model" in the AI assistant, or when you delete this site\'s data in your browser\'s settings.',
-    'privacy.ai.hfLink': 'Hugging Face Privacy Policy',
+      'Unless you use the Google Drive integration, opening, editing, and saving a CSV makes no network requests at all. Files are processed entirely inside your browser and are never sent anywhere.',
     'privacy.storage.h2': 'Cookies and local storage',
     'privacy.storage.p':
       "Your analytics consent choice on the introduction page, and the theme if you pick Light or Dark, are stored in your browser's localStorage. You can delete them at any time from your browser's settings.",
@@ -1077,9 +1036,8 @@ export const I18N = {
       'The "Open Recent…" list: file names, when each was opened, and a reference the browser uses to reopen the file (in browsers that support it). For Google Drive files, the file name and its Drive file ID. File contents are never stored.',
     'privacy.storage.li3': 'Your SQL query history and saved queries',
     'privacy.storage.li4': "The app's own files, so it can open offline",
-    'privacy.storage.li5': 'A downloaded AI model (see the previous section)',
     'privacy.storage.clear':
-      'You can clear the recent files list from File > Open Recent…, the query history in the SQL Query dialog, and the AI model with "Delete AI Model". Deleting this site\'s data in your browser\'s settings removes all of it.',
+      "You can clear the recent files list from File > Open Recent…, and the query history in the SQL Query dialog. Deleting this site's data in your browser's settings removes all of it. If an AI model downloaded with the AI assistant that earlier versions of the hosted app had is still in your browser, the hosted app deletes it when it opens.",
     'privacy.changes.h2': 'Changes to this policy',
     'privacy.changes.p':
       'This policy may be updated as features change or as required by law. Material changes will be reflected on this page.',
@@ -1104,7 +1062,7 @@ export const I18N = {
       "Do not use the Service to violate any law, to place undue load on the Service or its infrastructure, to exploit a vulnerability, or to otherwise interfere with the Service's normal operation.",
     'terms.third.h2': 'Third-party services',
     'terms.third.p':
-      "The Service may use third-party services, such as Google Analytics on the introduction page (only with consent), the Google Drive integration in the hosted app, and Hugging Face, from which the hosted app's AI assistant downloads its AI model (only when you press the download button). Use of those services is separately governed by each provider's own terms and privacy policy.",
+      "The Service may use third-party services, such as Google Analytics on the introduction page (only with consent) and the Google Drive integration in the hosted app. Use of those services is separately governed by each provider's own terms and privacy policy.",
     'terms.changes.h2': 'Changes to these Terms',
     'terms.changes.p':
       'These Terms may change without notice as features change or as required by law. Continuing to use the Service after a change means you accept the revised Terms.',
@@ -1131,7 +1089,7 @@ export const I18N = {
     'review.summary.li1':
       'A CSV and spreadsheet editor that runs entirely in the browser. There is no server-side processing and no account. Files you open are read, edited and saved inside the browser.',
     'review.summary.li2':
-      'The offline version you download connects to nothing. The web app (app.refrain-sheet.com) connects only to the site that serves it, and otherwise only when a person uses Google Drive or downloads the AI model.',
+      'The offline version you download connects to nothing. The web app (app.refrain-sheet.com) connects only to the site that serves it, and otherwise only when a person uses Google Drive.',
     'review.summary.li3':
       'Free and open source under the MIT License. Each release of the offline version comes with a SHA-256 checksum, an SBOM (CycloneDX) and signed build provenance.',
     'review.summary.li4':
@@ -1149,7 +1107,7 @@ export const I18N = {
     'review.editions.r2': 'Network',
     'review.editions.r2a': 'None. Its Content Security Policy forbids the page from making any connection.',
     'review.editions.r2b': 'Only the destinations in the table under "Network destinations".',
-    'review.editions.r3': 'Google Drive and the AI assistant',
+    'review.editions.r3': 'Google Drive',
     'review.editions.r3a': 'Not included: they are removed when it is built.',
     'review.editions.r3b': 'Included. They run only when a person chooses them.',
     'review.editions.r4': 'Updates',
@@ -1167,7 +1125,7 @@ export const I18N = {
     'review.network.col2': 'What is exchanged',
     'review.network.app': 'The site that serves the app',
     'review.network.appWhen':
-      'When the app is opened, when you come back to it (to look for a newer version), and when the AI assistant starts.',
+      'When the app is opened, and when you come back to it (to look for a newer version).',
     'review.network.appWhat': "The app's own files are received. Nothing from your sheets is sent.",
     'review.network.nel': "Cloudflare, the app's delivery network",
     'review.network.nelWhen': 'In Chrome, Edge and similar browsers, when loading the app fails.',
@@ -1177,11 +1135,8 @@ export const I18N = {
       'Only when Open from Drive or Save to Drive is chosen under File > Google Drive.',
     'review.network.googleWhat':
       'Signing in to a Google account, and the files being opened or saved. The app can reach only files opened or created through this feature (drive.file).',
-    'review.network.hfWhen': 'Only when Download AI Model is pressed in View > AI Assistant.',
-    'review.network.hfWhat':
-      "The AI model's files are received (about 190 MB, or about 490 MB in a browser without WebGPU). Nothing from your questions or sheets is sent.",
     'review.network.firewall':
-      'If you restrict traffic with a proxy or firewall, allowing app.refrain-sheet.com is enough to use the app. If the Google or Hugging Face hosts are not allowed, only Google Drive or the AI assistant stops working, and everything else works as before.',
+      'If you restrict traffic with a proxy or firewall, allowing app.refrain-sheet.com is enough to use the app. If the Google hosts are not allowed, only Google Drive stops working, and everything else works as before.',
     'review.network.links':
       'Links in the app, such as those to the web app and the releases list in Help > About Refrain Sheet, or links in a Markdown document, open in the browser only when clicked.',
     'review.network.landing':
@@ -1197,7 +1152,7 @@ export const I18N = {
       "The recently opened files list (in browsers that support it): each file's name, the time, and a reference for reopening it, up to 10 entries. The reference is managed by the browser and is not a path. File contents are not stored.",
     'review.data.li3': 'SQL query history and saved queries.',
     'review.data.li4':
-      "In the web app only: the app's own files, so it opens offline; a downloaded AI model; and the names and file IDs of Google Drive files used recently.",
+      "In the web app only: the app's own files, so it opens offline; and the names and file IDs of Google Drive files used recently.",
     'review.data.fileUrl':
       'When the offline version is opened from its index.html, the recently opened files list and the SQL query history are not stored and are gone when the page closes, because some browsers give every local HTML file the same storage.',
     'review.data.token':
@@ -1207,15 +1162,13 @@ export const I18N = {
     'review.data.encrypt':
       'RSF files can also be saved encrypted with a password (AES-256-GCM, with the key derived by Argon2id). If the password is forgotten, the file cannot be opened.',
     'review.data.clear':
-      "The recently opened files list is cleared with Clear List, and the AI model with Delete AI Model. Deleting this site's data in the browser settings removes everything the web app kept.",
+      "The recently opened files list is cleared with Clear List. Deleting this site's data in the browser settings removes everything the web app kept.",
     'review.license.p1':
       'Refrain Sheet is open source under the MIT License. It is free, including for use at work. The source code is public on GitHub.',
     'review.license.p2':
       "The libraries it includes, and the crates its WebAssembly core (Rust) uses, are all under licenses that allow redistribution, such as MIT, ISC and Apache-2.0. The list and the full texts are in THIRD-PARTY-NOTICES.md, which is also inside the offline version's ZIP.",
     'review.license.p3':
       'An SBOM (CycloneDX) is attached to each release as refrain-sheet-v(version).sbom.cdx.json and is also inside the ZIP. It lists the production npm packages.',
-    'review.license.p4':
-      "The AI assistant's models are not part of the app: they are fetched when downloaded. Gemma 3 270M (Japanese) is under the Gemma Terms of Use and Qwen2.5 0.5B Instruct under Apache-2.0, and the AI assistant shows the license too.",
     'review.license.link': 'THIRD-PARTY-NOTICES.md',
     'review.verify.p':
       "The offline version's ZIP is built from this repository's source code by GitHub Actions and published on the release. Two checks show that the ZIP you downloaded is exactly what that build produced.",
@@ -1258,7 +1211,7 @@ export const I18N = {
     'review.check.devtools.s5':
       "The list shows only the app's own files, loaded from file://, and a data: image embedded in the page. Type the following into the filter box to show only other traffic, and see that nothing is left.",
     'review.check.devtools.hosted':
-      'To check the web app, open app.refrain-sheet.com and type the following into the filter box. Nothing shows until Google Drive is used or the AI model is downloaded.',
+      'To check the web app, open app.refrain-sheet.com and type the following into the filter box. Nothing shows until Google Drive is used.',
     'review.check.devtools.ext':
       'Connections made by browser extensions can also appear in the list. For a clean check, use a private window (Incognito in Chrome, InPrivate in Edge), where extensions normally do not run.',
     'review.check.offline.h3': '2. Use it with the network off',
@@ -1266,7 +1219,7 @@ export const I18N = {
     'review.check.offline.s2': "Open the offline version's index.html, open a CSV file, edit it, and save.",
     'review.check.offline.s3': 'Every step works to the end without a network.',
     'review.check.offline.hosted':
-      'The web app also opens without a network once it has been opened before. Google Drive does not work then, and the AI assistant may not either.',
+      'The web app also opens without a network once it has been opened before. Google Drive does not work then.',
     'review.check.csp.h3': '3. Read the policy in the file',
     'review.check.csp.p':
       "Open the offline version's index.html in a text editor and search for Content-Security-Policy. It reads as below. connect-src 'none' forbids every connection from the page (fetch, XMLHttpRequest, WebSocket and the like). require-trusted-types-for 'script' and trusted-types 'none' make a browser that supports them refuse any write of a string into the page as HTML or script.",

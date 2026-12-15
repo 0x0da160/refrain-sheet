@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- CSV: the one dark band. A real capture of the app
      (scripts/build/capture-landing-screenshots.mjs), never a drawn screen,
-     beside what is kept; then the six things that keep a file as it was. -->
+     beside what is kept; then the six things that keep a file as it was,
+     and the six tools that clean up or check a CSV and still save only the
+     cells they change, beside a real capture of the edited-cells list. -->
 <section aria-labelledby="csv-title" class="rb-section rb-band csv-band" data-theme="dark" id="csv">
   <div class="rb-wrap csv-grid">
     <div class="csv-copy">
@@ -88,6 +90,80 @@
           変換中の Enter
           や矢印キーは日本語入力のほうで使われ、確定してからセルに入ります。メニューのどの操作も、Alt+/（Macでは
           Option+/）で名前から探して、キーボードだけで実行できます。
+        </p>
+      </li>
+    </ul>
+  </div>
+  <div class="rb-wrap csv-more">
+    <div class="csv-grid">
+      <div class="csv-more-head">
+        <h3 class="rb-h3" data-i18n="csv.more.h3">まとめて直しても、書き換わるのは直したセルだけ。</h3>
+        <p class="rb-prose" data-i18n="csv.more.p">
+          毎月届くCSVの手直しも、Refrain
+          Sheetだけで済みます。列の値をまとめて整え、重複した行を消し、保存の前に変更を一覧で確かめられます。どの操作でも文字コードや改行コードは変わらず、手を付けていない行とセルは元のバイト列のまま保存します。
+        </p>
+      </div>
+      <figure class="rb-shot csv-shot">
+        <img
+          alt="Refrain Sheetの「編集済みセル」の画面。Shift_JISの会員名簿で、会員番号を6桁にゼロ埋めし、半角カナのフリガナを全角にした10セルの変更前と変更後が並び、文字コードと改行コードは変わらないと示している"
+          data-i18n="csv.more.alt"
+          data-i18n-attr="alt"
+          decoding="async"
+          height="1520"
+          loading="lazy"
+          sizes="(min-width: 56.25em) 560px, calc(100vw - 2.5rem)"
+          src="assets/refrain-sheet-csv-changes-list.webp"
+          srcset="
+            assets/refrain-sheet-csv-changes-list-400w.webp  400w,
+            assets/refrain-sheet-csv-changes-list-800w.webp  800w,
+            assets/refrain-sheet-csv-changes-list.webp      1800w
+          "
+          width="1800"
+        />
+        <figcaption data-i18n="csv.more.cap">
+          会員番号をゼロ埋めし、フリガナの全角と半角をそろえたあとの、編集済みセルの一覧。変わる10セルの変更前と変更後に加えて、文字コード・改行コード・ほかのセルが変わらないことを示します。
+        </figcaption>
+      </figure>
+    </div>
+    <ul class="points csv-features">
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m1h">列の値を、まとめて整える</h4>
+        <p data-i18n="csv.m1p">
+          「データ >
+          値を整える」で、前後の空白、全角と半角、大文字と小文字、セル内の改行、ゼロ埋め、列の中の置換を、列ごとにまとめて直せます。変わるセルの数と前後の値を確かめてから実行し、元に戻すときは
+          Ctrl+Z を1回押すだけです。
+        </p>
+      </li>
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m2h">行の削除と、重複する行の削除</h4>
+        <p data-i18n="csv.m2p">
+          CSVのまま行を削除できます。「重複する行を削除」は、選んだ列の値が前の行と同じ行を、最初の1行を残して削除します。保存すると、削除した行のバイト列だけがなくなります。
+        </p>
+      </li>
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m3h">毎月の作業を、手順にして繰り返す</h4>
+        <p data-i18n="csv.m3p">
+          「値を整える」と「重複する行を削除」で行った操作を「手順として保存」しておけば、来月の同じ形のCSVにも「手順を実行」で一度に行えます。列は見出しで探すので、列の順番が変わっても使えます。
+        </p>
+      </li>
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m4h">表の上の注記行も、警告なしで開く</h4>
+        <p data-i18n="csv.m4p">
+          Google アナリティクス 4のレポートのように、表の上に #
+          で始まる注記行があるCSVも、そのまま開きます。注記行は表の上の帯から1回で削除でき、手順にも入れられます。
+        </p>
+      </li>
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m5h">取り込みで困る文字を、先に見つける</h4>
+        <p data-i18n="csv.m5p">
+          「データ > 入力規則 >
+          文字のチェック」で、①や㈱などの機種依存文字、ゼロ幅スペースなどの見えない文字、半角カナ、保存する文字コードで表せない文字があるセルを一覧にします。ファイルは変更しません。
+        </p>
+      </li>
+      <li class="point">
+        <h4 class="point-name" data-i18n="csv.m6h">保存の前に、変わるセルを一覧で</h4>
+        <p data-i18n="csv.m6p">
+          ステータスバーの編集済みセルの数から、直したセルごとに変更前と変更後の値を確かめられます。一覧はCSVファイルに書き出して、確認する人に渡せます。
         </p>
       </li>
     </ul>

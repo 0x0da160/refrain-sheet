@@ -9,7 +9,11 @@
 //     cell, on a desktop window, in Japanese;
 //   - site/partials/mobile.html: the same ledger on a phone with one edited
 //     cell and the bottom action bar, and All Actions, once per language
-//     (the page picks its own language's files: `{lang}` in their names).
+//     (the page picks its own language's files: `{lang}` in their names);
+//   - the clean-up block of site/partials/csv.html: a Shift_JIS member list
+//     after two Data > Clean Up Values tools (Pad Numbers with Zeros, then
+//     Full-width and Half-width), with its edited-cells list open, in
+//     Japanese.
 // It writes each shot into site/assets/ as a master-resolution .webp plus
 // the smaller responsive srcset variants the partials already reference. Re-run this whenever the UI changes enough
 // that the screenshot looks stale; it always overwrites the same file
@@ -275,6 +279,61 @@ async function capturePhone(browser, locale) {
   await page.context().close();
 }
 
+// A member list as another system exported it: member numbers that lost
+// their leading zeros, and readings typed in half-width katakana. Two Clean
+// Up Values tools fix both columns, and the edited-cells list shows every
+// changed cell before and after.
+const MEMBER_LIST_ROWS = [
+  ['104522', '山田 太郎', 'ﾔﾏﾀﾞ ﾀﾛｳ', '150-0001', 'ゴールド'],
+  ['812', '佐藤 花子', 'サトウ ハナコ', '530-0012', 'シルバー'],
+  ['230017', '鈴木 一郎', 'ｽｽﾞｷ ｲﾁﾛｳ', '460-0008', 'シルバー'],
+  ['4401', '高橋 美咲', 'タカハシ ミサキ', '810-0001', 'ゴールド'],
+  ['57', '田中 健', 'ﾀﾅｶ ｹﾝ', '060-0005', 'ブロンズ'],
+  ['310264', '伊藤 さくら', 'イトウ サクラ', '980-0021', 'シルバー'],
+  ['2290', '渡辺 翔', 'ﾜﾀﾅﾍﾞ ｼｮｳ', '730-0011', 'ブロンズ'],
+  ['150003', '中村 優子', 'ナカムラ ユウコ', '900-0015', 'ゴールド'],
+  ['88016', '小林 大輔', 'ｺﾊﾞﾔｼ ﾀﾞｲｽｹ', '220-0011', 'シルバー'],
+];
+const MEMBER_LIST_CSV = ledgerCsv('会員番号,氏名,フリガナ,郵便番号,ランク', MEMBER_LIST_ROWS);
+
+/** Runs one Clean Up Values tool on the column of `cell`, by name through Search Actions, with its defaults. */
+async function cleanUpColumn(page, cell, labelKey) {
+  await page.locator(cell).click();
+  await page.keyboard.press('Alt+/');
+  await page.keyboard.type(appLocale('ja')[labelKey].replace('…', ''));
+  await page.keyboard.press('Enter');
+  // The dialog counts the cells it will change before its button can be pressed.
+  const apply = page.locator('dialog[open] button.primary');
+  await apply.filter({ hasText: /\d/ }).waitFor();
+  await apply.click();
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+}
+
+/**
+ * The clean-up block's shot: two Clean Up Values tools on a Shift_JIS member
+ * list, then the edited-cells list opened from the status bar's details,
+ * as a user would before saving.
+ */
+async function captureChangesList(browser) {
+  const page = await newPage(browser, { locale: 'ja', theme: 'light', device: DESKTOP });
+  await openCleanFile(page, 'kaiin.csv', toShiftJis(MEMBER_LIST_CSV));
+  await page.locator('.protection-banner-start').click();
+  await cleanUpColumn(page, '[data-row="1"][data-col="0"]', 'menu.data.zeroPad');
+  await cleanUpColumn(page, '[data-row="1"][data-col="2"]', 'menu.data.convertWidth');
+  // Close the "Changed N cells" notices, which would show through the dialog's backdrop.
+  for (const close of await page.locator('.toast-close').all()) await close.click();
+  await page.locator('.status-more:visible').click();
+  await page
+    .locator('.status-details-popover .status-details-action', {
+      hasText: appLocale('ja')['csvChanges.title'],
+    })
+    .click();
+  await page.waitForSelector('dialog[open] .csv-changes-list');
+  await page.waitForTimeout(300);
+  await writeWebp('csv-changes-list', await page.screenshot(), DESKTOP_WIDTHS);
+  await page.context().close();
+}
+
 // The README's moving image: GitHub shows README images at most about 880
 // CSS pixels wide, so this desktop window is narrower than the landing
 // page's, and captured at 2x so the text stays sharp on a high-density screen.
@@ -338,6 +397,7 @@ async function main() {
     await writeWebp('shift-jis-csv-editor', await page.screenshot(), DESKTOP_WIDTHS);
     await page.context().close();
     for (const locale of ['ja', 'en']) await capturePhone(browser, locale);
+    await captureChangesList(browser);
   } finally {
     await browser.close();
   }

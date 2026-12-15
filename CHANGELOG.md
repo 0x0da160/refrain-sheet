@@ -44,7 +44,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
-- The app's text is shorter and easier to read, in Japanese and English. Dialogs, notifications, settings and tooltips now start with what happened or what will happen to your file, and keep only what you need to decide there; background moved behind More details or into Help. What a save, conversion, discard or encoding change does to the file is still always shown. Notifications no longer remind you that Ctrl+Z works; they still say when it does not, such as after sorting or conditional formatting.
+- The app's text is shorter and easier to read, in Japanese and English. Dialogs, notifications, settings and tooltips now start with what happened or what will happen to your file, and keep only what you need to decide there; background moved behind More details or into Help. What a save, conversion, discard or encoding change does to the file is still always shown. Notifications no longer remind you that Ctrl+Z undoes an ordinary edit. They still say when it cannot, such as after sorting or conditional formatting, and when one Ctrl+Z undoes a bulk change such as Clean Up Values.
 - Error notifications now stay until you close them, so a long one can be read in full. Other notifications stay for 7 to 15 seconds, depending on their length, instead of always 7 seconds.
 - In Settings, the line saying which value is in use now appears only under a picker that a more specific level overrides (for example, the file's setting over this browser's), instead of under every picker.
 - The status bar's Customize dialog puts how the bar groups and fits its items behind More details.

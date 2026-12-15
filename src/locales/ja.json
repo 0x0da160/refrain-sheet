@@ -987,7 +987,7 @@
   "dialog.flashFill.note": "適用した後も、Ctrl+Z でまとめて元に戻せます。",
   "dialog.flashFill.apply": "フラッシュフィルを適用",
   "dialog.flashFill.cancel": "キャンセル",
-  "notify.flashFilled": "フラッシュフィルで {n} 個のセルを変更しました。Ctrl+Z で元に戻せます。",
+  "notify.flashFilled": "フラッシュフィルで {n} セルを変更しました。Ctrl+Z でまとめて元に戻せます。",
   "loading.flashFill": "フラッシュフィル — 行を分析中…",
   "flashFill.op.copy": "列 {col} をコピー",
   "flashFill.op.concat": "{parts} を結合",

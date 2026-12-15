@@ -118,9 +118,7 @@ describe('edited cells before saving', () => {
     ]);
     setLocale('ja');
     void new Dialogs().reviewCsvChanges(tab);
-    expect(effectLines(openDialog())[1]).toBe(
-      '削除した行: 1 行を取り除き、ほかの行のバイト列は変えません',
-    );
+    expect(effectLines(openDialog())[1]).toBe('削除した行: 1 行を取り除き、ほかの行のバイト列は変えません');
   });
 
   it('shows the encoding with its BOM, in Japanese too', () => {

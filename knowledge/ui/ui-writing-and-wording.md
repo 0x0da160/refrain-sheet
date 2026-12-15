@@ -1,11 +1,15 @@
 ---
 type: ui-concept
 title: UI writing and wording rules
-description: How Refrain Sheet's in-app text is written — action-first labels, calm polite Japanese, full impact statements for save/convert/discard/encoding changes, recommended terms, and the review checklist for any string change (Japanese UI first; canonical text in Japanese).
+description: How Refrain Sheet's in-app text is written — action-first labels, calm polite Japanese, full impact statements for save/convert/discard/encoding changes, where each kind of text goes (always shown, folded, or Help), recommended terms, and the review checklist for any string change (Japanese UI first; canonical text in Japanese).
 sources:
   - resource: ../../src/locales/ja.json
   - resource: ../../src/locales/en.json
   - resource: ../../site/i18n.js
+  - resource: ../../src/ui/dialogs/shared.ts
+  - resource: ../../src/ui/dialogs/help-panels.ts
+  - resource: ../../src/ui/dialogs/index.ts
+  - resource: ../../.claude/skills/yomiyasu/SKILL.md
   - resource: https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style
   - resource: https://design.digital.go.jp/dads/components/input-text/usage/
   - resource: https://design.digital.go.jp/dads/components/input-text/accessibility/
@@ -45,9 +49,20 @@ encoding changes, preventing a wrong decision beats brevity.
   a finished one; a download is not an in-place save).
 - **Text carries state on its own** (never colour/icon only), and
   **Japanese and English match in meaning**, not word-for-word.
+- **Point first, one layer at a time** (§3.1). What a user needs in order to
+  act is always shown, starting with the result or the impact; background
+  goes behind "More details"; concepts that many screens share (how a CSV
+  file is saved, encodings, what a file keeps, where settings apply,
+  protection, versions) live once in Help > Terms and How It Works, and
+  formula reference in Formula and Function Help.
+- **Notifications are short and last as long as they need to.** The first
+  sentence says what happened. An error notification stays until it is
+  closed; others stay 7 to 15 seconds by length. Only say what Ctrl+Z
+  cannot undo, not what it can.
 
 These rules apply to every new or changed string. The owner-requested
-review of 2026-09-26 brought the existing strings in line (§7).
+reviews of 2026-09-26 and 2026-12-14 brought the existing strings in line
+(§7). Japanese wording can be checked with the `yomiyasu` skill (§6).
 Explanations a user does not need in order to act go behind a folded
 "More details" disclosure (§3), never impact on risky operations. Because the primary audience is Japanese office users, the
 canonical text follows in Japanese. It also applies to the landing page's
@@ -148,21 +163,59 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 - 成功・警告・エラーの強さは実際の影響に合わせる。「必ず」「完全」などの断定
   は、対応範囲と検証結果が一致する場合だけ使う。
 
+### 3.1 情報の置き場所と書き方の目安
+
+説明は、要点を先に、詳細を後に置く。1つの文には1つのことを書く。情報は次の
+3つの層に分け、上の層ほど短くする。
+
+1. **常に表示する**：その場で判断し操作するのに必要なこと。結果や影響を最初の
+   文に書く。保存・変換・破棄・文字コード変更の影響は必ずここに置く。
+2. **詳しい説明（折りたたみ）**：その画面だけに関係する理由・仕組み・例外。
+   `helpDetails` で畳む。
+3. **ヘルプ・リファレンス**：複数の画面に共通する考え方と用語。「ヘルプ >
+   用語と仕組み」（CSVの保存のしかたとRSF、文字コード・BOM・改行コード、
+   ファイルに保存されるもの、設定する対象と優先順位、保護とロック、版）と
+   「ヘルプ > 数式・関数ヘルプ」に1か所だけ書き、各画面では繰り返さない。
+   ヘルプの本文は1段落に1つの要点を書き、段落は値の中の改行（`\n`）で分ける
+   （`help-panels.ts` が段落ごとに `<p>` にする）。
+
+種類ごとの目安は次のとおり。字数は目安であり、必要な情報を削る理由にしない。
+
+| 種類             | 目安                                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| ラベル・ボタン   | 体言止めか動詞。補足のかっこは、選択肢を区別するか書式の例を示すときだけ使う。                              |
+| 常に表示する説明 | 1〜2文。3文以上になるなら、理由や例外を折りたたみかヘルプへ移せないか検討する。                             |
+| 通知             | 最初の文で結果を書く。60字程度まで。元に戻せることは書かず、Ctrl+Z で戻せない操作だけ書く。                 |
+| エラー・確認     | 対象・問題・元のファイルへの影響・次の行動の順。原因の説明は1文にする。                                     |
+| ヘルプ           | 見出しは名詞で、本文は1段落1要点。メニューの場所は「ファイル > このファイル > …」のように実際の表記で書く。 |
+
+通知（`notify`）の表示時間は `toastDuration`（`src/ui/dialogs/index.ts`）が
+決める。エラーは閉じるまで残り、情報と警告は字数に応じて7〜15秒表示する。
+長いエラー通知は閉じるまで読めるが、それでも最初の文で結果が分かるように書く。
+
 ## 4. 推奨用語
 
-| 概念                   | 推奨表記                               | 注意点                                            |
-| ---------------------- | -------------------------------------- | ------------------------------------------------- |
-| ファイルを読み込む     | CSVを開く                              | 端末外へ送信しないなら「アップロード」は使わない  |
-| 解釈だけを変更する     | 文字コードを指定して開き直す           | 出力ファイルを変える「変換」と区別する            |
-| 保存形式を選ぶ         | オプションを指定して保存               | 選択で変わる文字コード・BOM・改行コードを明示する |
-| 元の場所へ書き込む     | 元のファイルに上書き保存               | ダウンロード保存を一律に「上書き保存」と書かない  |
-| 別形式にする           | RSFスプレッドシートに変換              | 元のCSVを変更しない場合は、その点を確認画面で示す |
-| 診断付きで続行する     | このまま開く                           | 自動修復しないこと、問題の位置を併記する          |
-| 保存できない文字を示す | この文字コードで表せない文字があります | 「不正な文字」「保存エラー」だけで終わらせない    |
-| 一致しない行を隠す     | フィルター                             | 「絞り込み」と混ぜない（同じ機能）                |
+| 概念                   | 推奨表記                               | 注意点                                                                           |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| ファイルを読み込む     | CSVを開く                              | 端末外へ送信しないなら「アップロード」は使わない                                 |
+| 解釈だけを変更する     | 文字コードを指定して開き直す           | 出力ファイルを変える「変換」と区別する                                           |
+| 保存形式を選ぶ         | オプションを指定して保存               | 選択で変わる文字コード・BOM・改行コードを明示する                                |
+| 元の場所へ書き込む     | 元のファイルに上書き保存               | ダウンロード保存を一律に「上書き保存」と書かない                                 |
+| 別形式にする           | RSFスプレッドシートに変換              | 元のCSVを変更しない場合は、その点を確認画面で示す                                |
+| 診断付きで続行する     | このまま開く                           | 自動修復しないこと、問題の位置を併記する                                         |
+| 保存できない文字を示す | この文字コードで表せない文字があります | 「不正な文字」「保存エラー」だけで終わらせない                                   |
+| 一致しない行を隠す     | フィルター                             | 「絞り込み」と混ぜない（同じ機能）                                               |
+| 記録したファイルの状態 | 版                                     | バージョン履歴に記録した内容。機能名は「バージョン履歴」                         |
+| アプリの新しさ         | バージョン                             | アプリの更新や対応状況には「版」を使わない                                       |
+| Webブラウザ            | ブラウザ                               | 「ブラウザー」と混ぜない                                                         |
+| 解釈できないバイト     | 読み取れない文字                       | 「読めない文字」「文字化け」と混ぜない（文字化けは利用者の見え方を言うときだけ） |
 
 「アップロード」は、Google ドライブ同期のように実際に端末外へ送信する場合に
 限って使う。
+
+「CSV専用版」「通常版」はアプリの種類（エディション）の名前であり、上の「版」
+の例外として使う。「文書」はMarkdown・JSON・YAML・テキストのシートを指すとき
+だけ使い、CSVファイルやファイル全般には「ファイル」を使う。
 
 公開済みのラベルと異なる表記を採用するときは、メニュー、ダイアログ、ヘルプ、
 ショートカット一覧の表記を同じ変更で揃える。
@@ -220,6 +273,17 @@ CSV インジェクションなどの注意書きは、該当する条件、想�
 - **表示と操作**：狭い画面、拡大表示、キーボード、日本語 IME、スクリーン
   リーダーで意味が伝わるか。
 
+日本語の文言は、リポジトリに入れた `yomiyasu` スキル
+（`.claude/skills/yomiyasu/`、`skills-lock.json` で固定）の検査を参考にできる。
+
+```bash
+python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --reader general - < 文言.txt
+```
+
+結果は直す候補であり、自動では直さない。意味、主張の強さ、文の役割を変えない
+範囲で直す。§4 で決めた用語（「版」など）への指摘は、その用語の定義どおりに
+使っていれば残してよい。
+
 影響の大きい文言（保存・変換・破棄・文字コード）の提案では、可能な範囲で
 「表示条件／日本語／英語／押した後の動作／元ファイルへの影響」を PR 本文に
 記録する。
@@ -236,7 +300,7 @@ CSV インジェクションなどの注意書きは、該当する条件、想�
   書かず、`data-app-i18n` でアプリの文言から取る。手順とサンプルが実際の
   動作に合っていることは `tests/site/guide-pages.test.ts` が検査する。
 
-## 7. 現行文言との差分（2026年9月26日の見直しで是正済み）
+## 7. 見直しの記録
 
 本ルール制定時に `src/locales/ja.json` と照合して見つかった次の差分は、同日、
 オーナーの依頼による全文言の見直しで是正した。
@@ -266,6 +330,29 @@ CSV インジェクションなどの注意書きは、該当する条件、想�
 コロンに揃えた。プライバシーポリシーと利用規約（`privacy.*` と `terms.*`）は
 法的な文書なので、この見直しの対象外とした。「Google アカウント」は「Google
 ドライブ」と同じく、正式な名前の空白を残す。
+
+2026年12月14日、オーナーの依頼で全文言を「簡潔・端的・明瞭・平易か」の観点で
+見直し、§3.1（情報の置き場所と種類ごとの目安）と §4 の用語（版とバージョン、
+ブラウザ、読み取れない文字）を加えた。主な変更は次のとおり。
+
+- 常に表示する3文以上の説明を42件から23件に減らした。残りは、結果・元の
+  ファイルへの影響・次の行動を順に書くエラーと確認の文である。
+- 60字を超える通知を21件から8件に減らし、最長を116字から98字にした。残りの
+  多くはエラーで、閉じるまで表示される。決まった言い方だった「Ctrl+Z で元に
+  戻せます」を通知から外し、戻せない操作（並べ替え、条件付き書式）にだけ残した。
+- エラー通知は閉じるまで残し、情報と警告は字数に応じて7〜15秒表示するように
+  した（それまでは種類にかかわらず7秒）。
+- 設定画面の「現在の値」の行は、より狭い対象の設定が優先されるときだけ表示
+  する。
+- 数式・関数ヘルプの長い説明を、1段落1要点に分けた。複数の画面にまたがる
+  考え方は、新しい「ヘルプ > 用語と仕組み」にまとめた。
+- ラベルの補足のかっこ（100件から93件）は、選択肢を区別するもの、書式の例、状態の
+  表示がほとんどで、外すと情報が減るため、和文の中の半角かっこを全角に揃える
+  にとどめた。
+- AI アシスタント（`aiAssistant.*`）は機能を外す作業が別に進んでいたため、
+  プライバシーポリシーと利用規約、見本ファイル（`sample.*`）、紹介ページと
+  あわせて対象外とした。紹介ページのうち IT 審査向けページ
+  （`site/it-review.html`）は、アプリの文言を引用している1か所だけ合わせた。
 
 ## 8. 参考資料
 

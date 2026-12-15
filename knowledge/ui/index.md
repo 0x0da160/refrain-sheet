@@ -55,9 +55,9 @@ it.
   the UI overhaul.
 - [UI writing and wording rules](ui-writing-and-wording.md) — how in-app
   text is written: action-first labels, calm polite Japanese, full impact
-  statements for save/convert/discard/encoding changes, recommended terms,
-  and the review checklist for any string change (canonical text in
-  Japanese).
+  statements for save/convert/discard/encoding changes, where each kind of
+  text goes (always shown, folded, or Help), recommended terms, and the
+  review checklist for any string change (canonical text in Japanese).
 
 Before choosing or changing a keyboard shortcut, the
 [spreadsheet shortcut comparison](../references/spreadsheet-shortcut-comparison.md)

@@ -499,8 +499,8 @@ instead of separate popup layouts:
   everything used while looking at the sheet (reference text such as the
   shortcut list and formula help, settings adjusted while watching the
   result, lists moved through) is a side panel. Help ▸ Getting Started,
-  About, Keyboard Shortcuts and Formula and Function Help
-  (`src/ui/dialogs/help-panels.ts`),
+  About, Keyboard Shortcuts, Formula and Function Help and Terms and How
+  It Works (`src/ui/dialogs/help-panels.ts`),
   Sheet ▸ File Version History (`version-history-panel.ts`) and Data ▸
   Compare / Diff (`diff.ts`) are panels. A panel opened with a `key` exists
   once: asking for it again expands the open one. Keyboard Shortcuts has a

@@ -16,6 +16,11 @@
  * Chromium-based browsers, so another local page could read the handles. There
  * the list is kept in memory for the session only, and a list an earlier
  * release stored is deleted.
+ *
+ * Every window and tab of the app shares the one stored list, and each change
+ * reads it, waits, and writes the whole list back. The changes therefore run
+ * one at a time under a Web Locks API lock ({@link updateList}), so two windows
+ * recording a file at the same moment both keep their entry.
  */
 
 import { storageSharedWithOtherLocalFiles } from './storage';
@@ -135,6 +140,65 @@ async function saveSafely(entries: RecentFileEntry[]): Promise<void> {
   }
 }
 
+/** The Web Locks API lock every change to the list is made under. */
+const LIST_LOCK = 'refrain-sheet-recent-files';
+
+/** The part of the Web Locks API (`navigator.locks`) used here; swappable for tests. */
+export interface RecentFilesLocks {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+/** Set by tests; `undefined` means the browser's own `navigator.locks`. */
+let locksOverride: RecentFilesLocks | null | undefined;
+
+/** Replaces the lock manager (tests): null runs every change without a lock, undefined restores the browser's. */
+export function setRecentFilesLocks(next: RecentFilesLocks | null | undefined): void {
+  locksOverride = next;
+}
+
+function currentLocks(): RecentFilesLocks | null {
+  if (locksOverride !== undefined) {
+    return locksOverride;
+  }
+  const locks = typeof navigator === 'undefined' ? undefined : (navigator as { locks?: unknown }).locks;
+  return typeof (locks as Partial<RecentFilesLocks> | undefined)?.request === 'function'
+    ? (locks as RecentFilesLocks)
+    : null;
+}
+
+/**
+ * Applies one change to the stored list: read it, let `change` work out the
+ * new list, write it back. The change awaits in between (`isSameEntry()`, the
+ * two IndexedDB transactions), so two changes that overlap, from two windows or
+ * from one, would each write a list without the other's work. Holding
+ * {@link LIST_LOCK}, which every window and tab of this origin shares, makes
+ * them run one after another. Where the browser has no Web Locks API, or
+ * refuses the lock (a storage-less context), the change runs without it, as it
+ * always did.
+ */
+async function updateList(change: (entries: RecentFileEntry[]) => Promise<RecentFileEntry[]>): Promise<void> {
+  const apply = async (): Promise<void> => {
+    await saveSafely(await change(await listRecentFiles()));
+  };
+  const locks = currentLocks();
+  if (!locks) {
+    await apply();
+    return;
+  }
+  let granted = false;
+  try {
+    await locks.request(LIST_LOCK, () => {
+      granted = true;
+      return apply();
+    });
+  } catch (err) {
+    if (granted) {
+      throw err;
+    }
+    await apply();
+  }
+}
+
 async function sameEntry(a: FileSystemFileHandle, b: FileSystemFileHandle): Promise<boolean> {
   if (a === b) {
     return true;
@@ -161,25 +225,25 @@ export async function recordRecentFile(
   name: string,
   now = Date.now(),
 ): Promise<void> {
-  const entries = await listRecentFiles();
-  const kept: RecentFileEntry[] = [];
-  for (const entry of entries) {
-    if (!(await sameEntry(entry.handle, handle))) {
-      kept.push(entry);
+  await updateList(async (entries) => {
+    const kept: RecentFileEntry[] = [];
+    for (const entry of entries) {
+      if (!(await sameEntry(entry.handle, handle))) {
+        kept.push(entry);
+      }
     }
-  }
-  const id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  kept.unshift({ id, name, openedAt: now, handle });
-  await saveSafely(kept.slice(0, MAX_RECENT_FILES));
+    const id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    kept.unshift({ id, name, openedAt: now, handle });
+    return kept.slice(0, MAX_RECENT_FILES);
+  });
 }
 
 export async function removeRecentFile(id: string): Promise<void> {
-  const entries = await listRecentFiles();
-  await saveSafely(entries.filter((entry) => entry.id !== id));
+  await updateList(async (entries) => entries.filter((entry) => entry.id !== id));
 }
 
 export async function clearRecentFiles(): Promise<void> {
-  await saveSafely([]);
+  await updateList(async () => []);
 }
 
 interface PermissionCapableHandle {

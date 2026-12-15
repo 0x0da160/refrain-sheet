@@ -12,9 +12,15 @@ import { Commands, type UiPort } from '../../src/app/commands';
 import {
   MAX_RECENT_FILES,
   MemoryRecentFilesStore,
+  clearRecentFiles,
   listRecentFiles,
   recordRecentFile,
+  removeRecentFile,
+  setRecentFilesLocks,
   setRecentFilesStore,
+  type RecentFileEntry,
+  type RecentFilesLocks,
+  type RecentFilesStore,
 } from '../../src/app/recent-files';
 
 interface FakeHandle {
@@ -58,8 +64,39 @@ function stubUi(overrides: Partial<UiPort> = {}): UiPort {
 
 beforeEach(() => {
   setRecentFilesStore(new MemoryRecentFilesStore());
+  setRecentFilesLocks(undefined);
   document.body.textContent = '';
 });
+
+/** A store that takes a moment to read and to write, as IndexedDB does. */
+class SlowRecentFilesStore implements RecentFilesStore {
+  private entries: RecentFileEntry[] = [];
+
+  async load(): Promise<RecentFileEntry[]> {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return [...this.entries];
+  }
+
+  async save(entries: RecentFileEntry[]): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    this.entries = [...entries];
+  }
+}
+
+/** A stand-in for `navigator.locks`: grants each lock in turn, first come first served. */
+function queueLocks(): RecentFilesLocks & { names: string[] } {
+  let tail: Promise<unknown> = Promise.resolve();
+  const names: string[] = [];
+  return {
+    names,
+    request<T>(name: string, callback: () => Promise<T>): Promise<T> {
+      names.push(name);
+      const granted = tail.then(callback);
+      tail = granted.catch(() => undefined);
+      return granted;
+    },
+  };
+}
 
 describe('recent files list', () => {
   it('keeps one entry per file, newest first, and at most MAX_RECENT_FILES', async () => {
@@ -149,5 +186,51 @@ describe('File > Open Recent', () => {
     await commands.run('file.openRecent');
     expect(chooseRecentFile).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalledWith(expect.any(String), 'info');
+  });
+});
+
+describe('recent files list shared by several windows', () => {
+  it('keeps both entries when two windows record a file at the same moment', async () => {
+    setRecentFilesStore(new SlowRecentFilesStore());
+    const locks = queueLocks();
+    setRecentFilesLocks(locks);
+    await Promise.all([
+      recordRecentFile(fakeHandle('a.csv', ''), 'a.csv', 1),
+      recordRecentFile(fakeHandle('b.csv', ''), 'b.csv', 2),
+    ]);
+    expect((await listRecentFiles()).map((e) => e.name)).toEqual(['b.csv', 'a.csv']);
+    expect(locks.names).toEqual(['refrain-sheet-recent-files', 'refrain-sheet-recent-files']);
+  });
+
+  it('loses one of the two entries without the lock (the overlap the lock prevents)', async () => {
+    setRecentFilesStore(new SlowRecentFilesStore());
+    setRecentFilesLocks(null);
+    await Promise.all([
+      recordRecentFile(fakeHandle('a.csv', ''), 'a.csv', 1),
+      recordRecentFile(fakeHandle('b.csv', ''), 'b.csv', 2),
+    ]);
+    expect(await listRecentFiles()).toHaveLength(1);
+  });
+
+  it('removes and clears under the same lock', async () => {
+    setRecentFilesStore(new SlowRecentFilesStore());
+    const locks = queueLocks();
+    setRecentFilesLocks(locks);
+    await recordRecentFile(fakeHandle('a.csv', ''), 'a.csv', 1);
+    await recordRecentFile(fakeHandle('b.csv', ''), 'b.csv', 2);
+    const [, older] = await listRecentFiles();
+    await Promise.all([removeRecentFile(older.id), recordRecentFile(fakeHandle('c.csv', ''), 'c.csv', 3)]);
+    expect((await listRecentFiles()).map((e) => e.name)).toEqual(['c.csv', 'b.csv']);
+    await clearRecentFiles();
+    expect(await listRecentFiles()).toEqual([]);
+    expect(locks.names).toHaveLength(5);
+  });
+
+  it('still records the file when the browser refuses the lock', async () => {
+    setRecentFilesLocks({
+      request: () => Promise.reject(new DOMException('no locks here', 'SecurityError')),
+    });
+    await recordRecentFile(fakeHandle('a.csv', ''), 'a.csv', 1);
+    expect((await listRecentFiles()).map((e) => e.name)).toEqual(['a.csv']);
   });
 });

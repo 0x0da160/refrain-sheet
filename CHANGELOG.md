@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.12] - 2026-12-15
+
 ### Added
 
 - Help > Terms and How It Works explains, in one place, what several screens used to repeat: how a CSV file is saved and what an RSF file adds, the encoding with the BOM and line endings, what a file keeps (sorting and conditional formatting are not saved), where settings apply and which one wins, file protection and sheet locks, and versions. Search Actions finds it by words such as "encoding", "BOM" or "versions". It is not in the CSV-only edition.

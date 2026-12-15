@@ -746,6 +746,22 @@ img {
 .csv-features {
   margin-block-start: clamp(var(--space-12), 6vw, var(--space-16));
 }
+/* The tools that clean up or check a CSV: a second head inside the band,
+   then their points. */
+.csv-more {
+  margin-block-start: clamp(var(--space-16), 8vw, var(--space-20));
+}
+.csv-more-head {
+  display: grid;
+  gap: var(--space-4);
+}
+.csv-more-head .rb-prose {
+  margin: 0;
+  color: var(--fg-muted);
+}
+.csv-more .csv-features {
+  margin-block-start: clamp(var(--space-8), 4vw, var(--space-10));
+}
 
 /* =========================================================================
    The drawn app screen (the demos in features.html)

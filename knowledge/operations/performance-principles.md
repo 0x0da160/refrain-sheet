@@ -37,7 +37,12 @@ progress.
   progress state — never a frozen UI and never a misleading "done" state.
 - **The main thread is for input and paint.** Long scans are sliced
   (~12 ms budget per slice, hard index cap per slice) with yields in
-  between; byte-heavy work runs in Rust/WASM.
+  between; byte-heavy work runs in Rust/WASM. A yield is
+  `scheduler.yield()` where the browser has it and `setTimeout(0)`
+  elsewhere (`yieldToBrowser` in `src/core/scheduler.ts`): a timer set
+  from five or more nested timers waits at least 4 ms, which made a
+  1,000,000-cell scan of 245 slices about four times slower in Chromium
+  (1.36 s against 0.33 s, measured 2026-12-15).
 - **Mutations are atomic.** Slicing only ever wraps _read-only_ scan
   phases. Mutations are applied synchronously in one undoable operation
   after a scan completes, so cancellation or interleaving can never leave

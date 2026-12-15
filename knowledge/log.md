@@ -470,3 +470,8 @@ icons on notifications, help topics, Getting Started steps and the "what
 changes when saved" list. What is read never changes (`t()` drops the
 marks). §7 records the 2026-12-15 review that applied them, and the
 design system records the components as D-61.
+
+**Yielding in `operations/performance-principles.md`.** The time-slicer
+now yields with `scheduler.yield()` where the browser has it, falling back
+to `setTimeout(0)`; the principle records why (the 4 ms clamp on nested
+timers) and the 2026-12-15 measurement.

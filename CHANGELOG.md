@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- Long operations that show their progress as a percentage, such as Replace All, filtering, Clean Up Values, Remove Duplicate Rows and the statistics of a large selection, finish sooner in Chrome, Edge and Firefox. The app still pauses between short bursts of work so the page keeps responding, but each pause used to add about 4 ms of waiting, which on a scan of a million cells came to about a second. Safari works as before.
+
 ## [0.10.12] - 2026-12-15
 
 ### Added

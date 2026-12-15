@@ -3,9 +3,9 @@
  * Cooperative time-slicing for data-volume-dependent work on the main thread.
  *
  * Long scans (Replace All, large selection statistics) are split into slices
- * bounded by a wall-clock budget and a maximum index count, yielding a
- * macrotask between slices so input handling, rendering, and the busy
- * indicator stay live. Slicing only ever wraps *read-only* scan phases;
+ * bounded by a wall-clock budget and a maximum index count, yielding to the
+ * browser between slices (see {@link yieldToBrowser}) so input handling,
+ * rendering, and the busy indicator stay live. Slicing only ever wraps *read-only* scan phases;
  * mutations are applied synchronously and atomically after a scan completes,
  * so an abandoned scan can never leave a partially-mutated document.
  */
@@ -20,8 +20,26 @@ function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
-/** Yield the main thread for one macrotask so pending input and paints run. */
+/** The part of the Prioritized Task Scheduling API's global `scheduler` used here. */
+interface YieldScheduler {
+  yield?: () => Promise<void>;
+}
+
+/**
+ * Yield the main thread so pending input and paints run, then carry on.
+ *
+ * Uses `scheduler.yield()` where the browser has it (Chromium 129+, Firefox
+ * 142+): the scan resumes ahead of other queued tasks, with no added delay.
+ * Elsewhere (Safari, Node) it falls back to a `setTimeout(0)` macrotask.
+ * That fallback is slower on long scans: browsers clamp a timer set from
+ * inside five or more nested timers to at least 4 ms, so every slice after
+ * the fifth waits about 4 ms before it starts.
+ */
 export function yieldToBrowser(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: YieldScheduler }).scheduler;
+  if (typeof scheduler?.yield === 'function') {
+    return scheduler.yield();
+  }
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 

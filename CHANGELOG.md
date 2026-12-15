@@ -40,9 +40,15 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
+- The edited-cells list (opened from the status bar's edited-cells count) can now be written to a CSV file with Export List as CSV, so a manager or reviewer can check the changes without the app. It holds every edited cell, with its position and its value before and after, even when the list shows only the first 1,000. The file is UTF-8 with a BOM, whatever the edited file's encoding, and the edited file itself is not changed. Deleted rows are not in it, and the list says so.
+
+## [0.10.15] - 2026-12-15
+
+### Added
+
 - A CSV file that starts with notes above its table (lines starting with `#`, such as the report name and date range in a Google Analytics 4 download) shows a bar above the table saying how many rows are notes and where the table starts. Its Remove Notes button deletes those rows in one step that one Ctrl+Z undoes; saving then writes the table's rows exactly as they were in the file. The same command is in Data > Clean Up Values > Remove Notes Above Table. Nothing is deleted unless you ask, and closing the bar hides it for that file.
 - Remove Notes Above Table can be saved as a step with Data > Clean Up Values > Save as Steps…, so Run Steps removes the notes from next month's Google Analytics 4 download along with the other steps. It always comes first and removes however many `#` rows the file has; the steps after it find their columns by the headings in the row after the notes. An earlier version of Refrain Sheet does not open a steps file that holds this step and says the file was saved by a newer version. Steps files without it open as before.
-- The edited-cells list (opened from the status bar's edited-cells count) can now be written to a CSV file with Export List as CSV, so a manager or reviewer can check the changes without the app. It holds every edited cell, with its position and its value before and after, even when the list shows only the first 1,000. The file is UTF-8 with a BOM, whatever the edited file's encoding, and the edited file itself is not changed. Deleted rows are not in it, and the list says so.
+- Data > Validation > Check Characters… lists the cells of a CSV file that hold characters which may not save or import cleanly: characters the chosen encoding cannot represent, platform-dependent characters such as ①, ㈱ and 髙 (the vendor extensions of Shift_JIS / CP932) and private-use characters, invisible characters such as zero-width spaces, control characters and no-break spaces, and half-width katakana. The check starts with the file's own encoding; pick another one to see what Save with Options could not write in it. Selecting an entry goes to the cell, and the list follows your edits; a file of more than 20,000 cells is checked with its progress shown and is checked again when you press Check Again. It only reads the file, so it also works on a protected file. It is not in the CSV-only edition.
 
 ### Fixed
 

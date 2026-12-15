@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Help, Keyboard Shortcuts, Formula Help, File Version History and Compare /
+ * Help, Keyboard Shortcuts, Formula Help, Terms and How It Works, File Version History and Compare /
  * Diff open as side panels beside the sheet (design system D-46): each only
  * once at a time, Version History answering through its Save Settings and
  * Restore buttons, and Compare staying open to run again.
@@ -149,7 +149,45 @@ describe('Formula Help: formula cells in the sheet', () => {
     const marks = headings.indexOf(t('dialog.formulaHelp.section.marks'));
     expect(marks).toBe(1);
     expect(marks).toBeLessThan(headings.indexOf(t('dialog.formulaHelp.section.functions')));
-    expect(document.querySelector('.formula-help')!.textContent).toContain(t('dialog.formulaHelp.marksBody'));
+    const shown = Array.from(document.querySelectorAll('.formula-help p'), (p) => p.textContent);
+    expect(shown).toEqual(expect.arrayContaining(t('dialog.formulaHelp.marksBody').split('\n')));
+  });
+
+  it('shows each line of a topic as its own paragraph, the point first', () => {
+    void new Dialogs().showFormulaHelp();
+    const lines = t('dialog.formulaHelp.referencesBody').split('\n');
+    expect(lines.length).toBeGreaterThan(1);
+    const section = Array.from(document.querySelectorAll<HTMLElement>('.formula-help .help-section')).find(
+      (sec) => sec.textContent?.includes(lines[0]),
+    )!;
+    expect(Array.from(section.querySelectorAll('p:not(.help-examples)'), (p) => p.textContent)).toEqual(
+      lines,
+    );
+  });
+});
+
+describe('Terms and How It Works panel', () => {
+  const TOPICS = ['files', 'encoding', 'saved', 'settings', 'protect', 'versions'];
+
+  it('opens beside the sheet with its topics in order, each line its own paragraph', () => {
+    void new Dialogs().showAbout('terms');
+    expect(document.querySelector('dialog')).toBeNull();
+    const panel = panels()[0];
+    expect(titleOf(panel)).toBe(t('dialog.terms.title'));
+    const paragraphs = Array.from(panel.querySelectorAll('p'), (p) => p.textContent ?? '');
+    const expected = TOPICS.flatMap((topic) => t(`dialog.terms.${topic}.body`).split('\n'));
+    expect(paragraphs).toEqual(expected);
+    expect(paragraphs.every((text) => !text.includes('\n'))).toBe(true);
+    for (const topic of TOPICS) {
+      expect(panel.textContent).toContain(t(`dialog.terms.${topic}.title`));
+    }
+  });
+
+  it('opens only once at a time', async () => {
+    const dialogs = new Dialogs();
+    void dialogs.showAbout('terms');
+    await dialogs.showAbout('terms');
+    expect(panels()).toHaveLength(1);
   });
 });
 

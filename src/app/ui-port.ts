@@ -706,8 +706,8 @@ export interface SheetNameResult {
 interface PanelsPort {
   openFindBar(replaceMode: boolean): void;
   findNext(direction: 1 | -1): void;
-  /** Open the About dialog, or its independent Keyboard Shortcuts dialog. */
-  showAbout(section?: 'about' | 'shortcuts' | 'gettingStarted'): void;
+  /** Open a Help side panel: About (the default), Keyboard Shortcuts, Getting Started, or Terms and How It Works. */
+  showAbout(section?: 'about' | 'shortcuts' | 'gettingStarted' | 'terms'): void;
   /** Open the offline formula & function help panel. */
   showFormulaHelp(): void;
   /** Open the local, read-only SQL query panel (see `src/core/sql-engine.ts`). */

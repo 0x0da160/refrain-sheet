@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The Help menu's side panels: Getting Started, Formula and Function Help,
- * Keyboard Shortcuts (both searchable), and About. Each is something read while working on the sheet,
+ * Terms and How It Works, Keyboard Shortcuts (Formula Help and Shortcuts are
+ * searchable), and About. Each is something read while working on the sheet,
  * so each opens as a side panel beside the grid rather than a dialog over it
  * (design system D-46), only once at a time, and closes with its × or
  * Escape.
  */
-import { BookOpen, FunctionSquare, Info, Keyboard } from 'lucide';
+import { BookOpen, BookText, FunctionSquare, Info, Keyboard } from 'lucide';
 import { driveConfigured } from '../../app/drive/config';
 import { t } from '../../app/i18n';
 import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
@@ -109,6 +110,37 @@ export function showGettingStartedPanel(): Promise<void> {
               el('p', { text: t(`dialog.gettingStarted.${step}.body`, keys) }),
             ]),
           ),
+        ),
+      );
+    },
+  );
+}
+
+/** A help text's paragraphs, one per line of the catalog value: the point first, then the details. */
+function paragraphs(key: string): HTMLElement[] {
+  return t(key)
+    .split('\n')
+    .map((text) => el('p', { text }));
+}
+
+/** The topics of Terms and How It Works, in order: each a heading and its paragraphs (`dialog.terms.<topic>`). */
+const TERMS_TOPICS = ['files', 'encoding', 'saved', 'settings', 'protect', 'versions'] as const;
+
+/**
+ * Help ▸ Terms and How It Works: the background that dialogs and messages
+ * would otherwise repeat, so they can stay short. How a CSV file is saved
+ * and what RSF adds, encodings with the BOM and line endings, what a file
+ * keeps, where settings apply, file protection and sheet locks, and
+ * versions. Each topic leads with its point.
+ */
+export function showTermsPanel(): Promise<void> {
+  return openSidePanel<void>(
+    { title: t('dialog.terms.title'), icon: BookText, fallback: undefined, key: 'help.terms' },
+    (body) => {
+      body.classList.add('terms-help');
+      body.append(
+        ...TERMS_TOPICS.map((topic) =>
+          formSection(t(`dialog.terms.${topic}.title`), paragraphs(`dialog.terms.${topic}.body`)),
         ),
       );
     },
@@ -247,54 +279,54 @@ function helpCodeList(samples: string[]): HTMLElement {
  * topics (after them).
  */
 function topicSections(section: SectionBuilder): HTMLElement[] {
-  const p = (key: string): HTMLElement => el('p', { text: t(key) });
+  const p = paragraphs;
   const s = 'dialog.formulaHelp.section.';
   return [
-    section(`${s}syntax`, p('dialog.formulaHelp.syntaxBody')),
-    section(`${s}marks`, p('dialog.formulaHelp.marksBody')),
+    section(`${s}syntax`, ...p('dialog.formulaHelp.syntaxBody')),
+    section(`${s}marks`, ...p('dialog.formulaHelp.marksBody')),
     section(
       `${s}references`,
-      p('dialog.formulaHelp.referencesBody'),
+      ...p('dialog.formulaHelp.referencesBody'),
       helpCodeList(['A1', 'B2', 'AA10', '$A$1', '$A1', 'A$1']),
     ),
     section(
       `${s}ranges`,
-      p('dialog.formulaHelp.rangesBody'),
+      ...p('dialog.formulaHelp.rangesBody'),
       helpCodeList(['A1:B10', 'A:A', 'A:C', '1:1', '2:10']),
     ),
     section(
       `${s}operators`,
-      p('dialog.formulaHelp.operatorsBody'),
+      ...p('dialog.formulaHelp.operatorsBody'),
       helpCodeList(['+', '-', '*', '/', '&', '( )', '=', '<>', '<', '>', '<=', '>=']),
     ),
-    section(`${s}errors`, p('dialog.formulaHelp.errorsIntro'), helpErrorList()),
+    section(`${s}errors`, ...p('dialog.formulaHelp.errorsIntro'), helpErrorList()),
     section(
       `${s}criteria`,
-      p('dialog.formulaHelp.criteriaBody'),
+      ...p('dialog.formulaHelp.criteriaBody'),
       helpCodeList(['"apple"', '"<>apple"', '">10"', '"<=5"', '"*text*"', '"?"', '"~*"']),
     ),
     section(
       `${s}lookups`,
-      p('dialog.formulaHelp.lookupsBody'),
+      ...p('dialog.formulaHelp.lookupsBody'),
       helpCodeList(['=XLOOKUP(A1,B:B,C:C,"none")', '=VLOOKUP(A1,B1:D9,3,FALSE)', '=MATCH(A1,B1:B9,0)']),
     ),
     section(
       `${s}dates`,
-      p('dialog.formulaHelp.datesBody'),
+      ...p('dialog.formulaHelp.datesBody'),
       helpCodeList(['=DATE(2026,7,25)', '=YEAR(A1)', '=DATEDIF(A1,B1,"Y")', '=TODAY()', '=NOW()']),
     ),
     section(
       `${s}text`,
-      p('dialog.formulaHelp.textBody'),
+      ...p('dialog.formulaHelp.textBody'),
       helpCodeList(['=LEN(A1)', '=MID(A1,2,3)', '=TEXTJOIN(", ",TRUE,A1:A9)', '=SUBSTITUTE(A1,"-","/")']),
     ),
     section(
       `${s}arrays`,
-      p('dialog.formulaHelp.arraysBody'),
+      ...p('dialog.formulaHelp.arraysBody'),
       helpCodeList(['=SORT(A1:C9,2,FALSE)', '=UNIQUE(A1:A9)', '=FILTER(A1:C9,B1:B9>5)', '=SEQUENCE(5,2)']),
     ),
-    section(`${s}filterVsFilter`, p('dialog.formulaHelp.filterVsFilterBody')),
-    section(`${s}autocomplete`, p('dialog.formulaHelp.autocompleteBody')),
+    section(`${s}filterVsFilter`, ...p('dialog.formulaHelp.filterVsFilterBody')),
+    section(`${s}autocomplete`, ...p('dialog.formulaHelp.autocompleteBody')),
   ];
 }
 

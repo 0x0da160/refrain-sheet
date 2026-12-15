@@ -185,6 +185,8 @@ export const APP_COMMANDS = {
   'help.sampleBudget': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('budget') },
   'help.sampleNotes': { run: (ctx) => void ctx.parts.fileIo.creating.openSample('notes') },
   'help.formula': { run: (ctx) => ctx.ui.showFormulaHelp() },
+  // Help ▸ Terms and How It Works: the background dialogs and messages point to.
+  'help.terms': { run: (ctx) => ctx.ui.showAbout('terms') },
   'help.shortcuts': { run: (ctx) => ctx.ui.showAbout('shortcuts') },
   'help.about': { run: (ctx) => ctx.ui.showAbout('about') },
   'tab.moveLeft': moveTab('left'),

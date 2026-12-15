@@ -637,6 +637,7 @@ export const STATES = [
   },
   dialog('getting-started', 'Getting started', 'help.gettingStarted'),
   dialog('formula-help', 'Formula help', 'help.formula'),
+  dialog('terms-help', 'Terms and how it works', 'help.terms'),
   dialog('shortcuts', 'Keyboard shortcuts', 'help.shortcuts'),
   dialog('about', 'About', 'help.about'),
   dialog('add-sheet', 'Add a sheet', 'worksheet.add'),

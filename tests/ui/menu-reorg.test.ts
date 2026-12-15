@@ -338,6 +338,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'help.gettingStarted',
       '▸ menu.help.samples',
       'help.formula',
+      'help.terms',
       'help.shortcuts',
       'help.about',
     ]);
@@ -346,6 +347,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'help.gettingStarted',
       '▸ menu.help.samples',
       'help.formula',
+      'help.terms',
       'help.shortcuts',
       'view.aiAssistant',
       'help.about',

@@ -67,6 +67,7 @@ import {
   showFormulaHelpPanel,
   showGettingStartedPanel,
   showShortcutsPanel,
+  showTermsPanel,
 } from './help-panels';
 import { RangeRuleDialogs } from './range-rule-dialogs';
 import { SheetOpsDialogs } from './sheet-ops';
@@ -562,13 +563,15 @@ export class Dialogs {
     );
   }
 
-  /** Help ▸ About, or Help ▸ Keyboard Shortcuts: each its own side panel (`help-panels.ts`). */
-  showAbout(section: 'about' | 'shortcuts' | 'gettingStarted' = 'about'): Promise<void> {
-    return section === 'shortcuts'
-      ? showShortcutsPanel()
-      : section === 'gettingStarted'
-        ? showGettingStartedPanel()
-        : showAboutPanel();
+  /** Help ▸ About, Keyboard Shortcuts, Getting Started, or Terms and How It Works: each its own side panel (`help-panels.ts`). */
+  showAbout(section: 'about' | 'shortcuts' | 'gettingStarted' | 'terms' = 'about'): Promise<void> {
+    const panels = {
+      about: showAboutPanel,
+      shortcuts: showShortcutsPanel,
+      gettingStarted: showGettingStartedPanel,
+      terms: showTermsPanel,
+    };
+    return panels[section]();
   }
 
   /** See `showFormulaHelpPanel` (`help-panels.ts`). */
@@ -662,7 +665,13 @@ export class Toasts {
     closeBtn.addEventListener('click', () => this.dismiss(key));
     toast.append(message, count, closeBtn);
     this.element.append(toast);
-    const shown: ShownToast = { element: toast, count, repeats: 1, timer: null, duration: toastDuration(text, kind) };
+    const shown: ShownToast = {
+      element: toast,
+      count,
+      repeats: 1,
+      timer: null,
+      duration: toastDuration(text, kind),
+    };
     this.shown.set(key, shown);
     this.restartTimer(key, shown);
   }

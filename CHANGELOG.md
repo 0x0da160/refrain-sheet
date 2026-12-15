@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.17] - 2026-12-15
+
 ### Added
 
 - The edited-cells list (opened from the status bar's edited-cells count) can now be written to a CSV file with Export List as CSV, so a manager or reviewer can check the changes without the app. It holds every edited cell, with its position and its value before and after, even when the list shows only the first 1,000. The file is UTF-8 with a BOM, whatever the edited file's encoding, and the edited file itself is not changed. Deleted rows are not in it, and the list says so.

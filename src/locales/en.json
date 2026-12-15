@@ -533,7 +533,7 @@
   "diag.bare-quote": "Quote inside an unquoted field",
   "diagDesc.bare-quote": "A double quote appears inside an unquoted field.",
   "diag.inconsistent-field-count": "Column count differs",
-  "diagDesc.inconsistent-field-count": "Expected {expected} columns (as in row 1) but found {actual}.",
+  "diagDesc.inconsistent-field-count": "Expected {expected} columns (as in row {reference}) but found {actual}.",
   "diag.ambiguous": "Structure cannot be determined",
   "diagDesc.ambiguous": "Line breaks inside an unclosed quote make the remaining structure unreliable.",
   "dialog.saveOptions.title": "Save with Options",

@@ -21,6 +21,12 @@ export interface Diagnostic {
   /** Extra data for inconsistent-field-count. */
   expected?: number;
   actual?: number;
+  /**
+   * For inconsistent-field-count: the 1-based row whose field count is
+   * `expected`. Absent means row 1; a file with notes above its table counts
+   * from the table's first row instead (see `countLeadingNoteRows`).
+   */
+  reference?: number;
 }
 
 /**

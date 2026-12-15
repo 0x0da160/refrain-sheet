@@ -32,7 +32,7 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
   return diags
     .map(
       (d) =>
-        `${t(`diag.${d.type}`)}: ${t(`diagDesc.${d.type}`, { expected: d.expected ?? 0, actual: d.actual ?? 0 })}`,
+        `${t(`diag.${d.type}`)}: ${t(`diagDesc.${d.type}`, { expected: d.expected ?? 0, actual: d.actual ?? 0, reference: d.reference ?? 1 })}`,
     )
     .join('\n');
 }

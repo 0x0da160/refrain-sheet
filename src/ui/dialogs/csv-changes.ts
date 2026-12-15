@@ -16,7 +16,9 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { listCellChanges, saveEffect } from '../../core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import { cellLabel } from '../../core/formula';
+import { CircleArrowRight, CircleCheck } from 'lucide';
 import { el } from '../dom';
+import { createIcon } from '../icon';
 import { lineEndingLabel } from '../status-format';
 import { formSection } from './form-layout';
 import { dialogButton, openDialog } from './shared';
@@ -35,15 +37,28 @@ function encodingName(encoding: EncodingId, bom: boolean): string {
   return `${t(`encoding.${encoding}`)}${encoding === 'utf-8' && bom ? ` ${t('status.bom.yes')}` : ''}`;
 }
 
-/** The label and value of each line of what a save with `options` changes. */
-function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string, string]> {
+/** Whether a line of what a save changes stays as it was or changes. */
+type EffectState = 'kept' | 'changed';
+
+/**
+ * The label, value and state of each line of what a save with `options`
+ * changes. The value says it in words; the state adds an icon and a colour
+ * (D-61).
+ */
+function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string, string, EffectState]> {
   const effect = saveEffect(doc, options);
   const from = encodingName(effect.encoding.from, effect.bom.from);
   const to = encodingName(effect.encoding.to, effect.bom.to);
   const endings = lineEndingLabel(doc, false);
-  const deleted: Array<[string, string]> =
+  const deleted: Array<[string, string, EffectState]> =
     effect.deletedRows > 0
-      ? [[t('csvChanges.deletedRows'), t('csvChanges.deletedRowsValue', { n: count(effect.deletedRows) })]]
+      ? [
+          [
+            t('csvChanges.deletedRows'),
+            t('csvChanges.deletedRowsValue', { n: count(effect.deletedRows) }),
+            'changed',
+          ],
+        ]
       : [];
   return [
     [
@@ -51,21 +66,25 @@ function effectLines(doc: LosslessDocument, options: SaveOptions): Array<[string
       effect.editedCells === 0
         ? t('csvChanges.editedCellsNone')
         : t('csvChanges.editedCellsValue', { n: count(effect.editedCells) }),
+      effect.editedCells === 0 ? 'kept' : 'changed',
     ],
     ...deleted,
     [
       t('status.encoding'),
       from === to ? t('csvChanges.unchanged', { value: from }) : t('csvChanges.changed', { from, to }),
+      from === to ? 'kept' : 'changed',
     ],
     [
       t('status.lineEndings'),
       effect.lineEndingsTo === null
         ? t('csvChanges.unchanged', { value: endings })
         : t('csvChanges.changed', { from: endings, to: effect.lineEndingsTo.toUpperCase() }),
+      effect.lineEndingsTo === null ? 'kept' : 'changed',
     ],
     [
       t('csvChanges.otherCells'),
       t(effect.uneditedBytesKept ? 'csvChanges.otherCells.kept' : 'csvChanges.otherCells.rewritten'),
+      effect.uneditedBytesKept ? 'kept' : 'changed',
     ],
   ];
 }
@@ -78,10 +97,13 @@ export function saveEffectList(
   const element = el('dl', { className: 'csv-save-effect' });
   const update = (next: SaveOptions): void => {
     element.replaceChildren(
-      ...effectLines(doc, next).map(([label, value]) =>
-        el('div', { className: 'csv-save-effect-line' }, [
+      ...effectLines(doc, next).map(([label, value, state]) =>
+        el('div', { className: `csv-save-effect-line csv-save-effect-${state}` }, [
           el('dt', { text: label }),
-          el('dd', { text: value }),
+          el('dd', {}, [
+            createIcon(state === 'kept' ? CircleCheck : CircleArrowRight, 'csv-save-effect-icon', 14),
+            value,
+          ]),
         ]),
       ),
     );

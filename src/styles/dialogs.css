@@ -123,34 +123,66 @@ dialog::backdrop {
   border-radius: var(--radius-sm);
 }
 
-/* Supplementary explanation folded behind a disclosure (`helpDetails`). */
+/* Supplementary explanation folded behind a disclosure (`helpDetails`):
+   the summary reads as something to open (accent text and a chevron that
+   turns), and the open text hangs off a rule so it reads as one aside. */
 .dialog-help {
   margin: 0 0 var(--space-2);
 }
 
 .dialog-help summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   cursor: pointer;
-  color: var(--fg-muted);
+  list-style: none;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
   font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.dialog-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.dialog-help-chevron {
+  transition: transform var(--duration-fast) ease-out;
+}
+
+.dialog-help[open] .dialog-help-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-help-chevron {
+    transition: none;
+  }
+}
+
+.dialog-help summary:hover span {
+  text-decoration: underline;
 }
 
 .dialog-help[open] summary {
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-1-5);
+}
+
+.dialog-help > p {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--stroke-medium) solid var(--border-default);
+  line-height: 1.6;
+}
+
+.dialog-help > p + p {
+  padding-top: var(--space-1-5);
 }
 
 .dialog-help summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
-}
-
-.dialog-warning {
-  background: var(--warning-subtle);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-2);
-  margin: 0 0 var(--space-2);
-  line-height: 1.5;
 }
 
 .dialog-buttons {
@@ -510,7 +542,25 @@ table.diag-table th {
 }
 
 .csv-save-effect dd {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
   margin: 0;
+}
+
+/* Kept as it was, or changed by this save: an icon and a colour beside the
+   words that already say it (D-61). */
+.csv-save-effect-icon {
+  flex: none;
+  align-self: center;
+}
+
+.csv-save-effect-kept .csv-save-effect-icon {
+  color: var(--success-text);
+}
+
+.csv-save-effect-changed .csv-save-effect-icon {
+  color: var(--warning-text);
 }
 
 /* The edited cells, each before and after: the list scrolls, not the dialog. */

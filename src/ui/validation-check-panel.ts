@@ -6,6 +6,7 @@ import { checkValidations, MAX_VALIDATION_ISSUES } from '../core/workbook/valida
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { CellListPanel, type CellListScope } from './cell-list-panel';
 import { el } from './dom';
+import { tFormatted } from './formatted-text';
 import type { Grid } from './grid';
 
 /** The longest cell value an entry shows before cutting it off with "…". */
@@ -73,7 +74,7 @@ export class ValidationCheckPanel {
     }
     const sheets = scope === 'workbook' ? doc.sheets : [doc.activeSheet];
     if (sheets.every((sheet) => sheet.validations.length === 0)) {
-      message.textContent = t('panel.checkData.noRules');
+      message.replaceChildren(tFormatted('panel.checkData.noRules'));
       return;
     }
     const { issues, truncated } = checkValidations(sheets);

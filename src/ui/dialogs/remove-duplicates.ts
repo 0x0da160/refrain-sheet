@@ -13,7 +13,10 @@ import type {
   RemoveDuplicatesPreview,
 } from '../../app/ui-port';
 import { t } from '../../app/i18n';
+import { Undo2 } from 'lucide';
 import { el } from '../dom';
+import { callout } from '../callout';
+import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
 import { dialogButton, helpDetails, openDialog } from './shared';
 
@@ -98,8 +101,8 @@ export function chooseRemoveDuplicates(
         formSection(t('removeDuplicates.columns'), picker.nodes),
         status,
         notes,
-        el('p', { className: 'dialog-note', text: t('removeDuplicates.undoNote') }),
-        helpDetails(t('removeDuplicates.help')),
+        callout('tip', tFormatted('removeDuplicates.undoNote'), Undo2),
+        helpDetails(tFormatted('removeDuplicates.help')),
       );
 
       let ready: RemoveDuplicatesChoice | null = null;

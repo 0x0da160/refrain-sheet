@@ -53,19 +53,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The keys, as a key cap; one per alternative. */
-.shortcut-table kbd {
-  display: inline-block;
-  margin-block: 1px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border-default);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  font-family: var(--font-code);
-  font-size: 0.9em;
-}
-
 /* The search fields of Keyboard Shortcuts and Formula Help: a control's height, so each is a full-size target. */
 :is(.shortcut-search, .formula-help-search) {
   min-height: var(--control-h);
@@ -76,22 +63,71 @@
   margin-bottom: var(--space-2);
 }
 
-/* Getting Started: numbered steps, each a short heading over one paragraph. */
+/* Getting Started: numbered steps on a rail — a filled number, a line
+   down to the next step — each a heading (led by its command's icon) over
+   one paragraph. The <ol> still numbers them for screen readers, so the
+   drawn number is hidden from them. */
 .getting-started-steps {
   display: grid;
-  gap: var(--space-3);
   margin: 0;
-  padding-left: var(--space-5);
+  padding: 0;
+  list-style: none;
+  counter-reset: getting-started;
+}
+
+.getting-started-steps > li {
+  position: relative;
+  padding: 0 0 var(--space-4) calc(28px + var(--space-3));
+  counter-increment: getting-started;
+}
+
+.getting-started-steps > li::before {
+  content: counter(getting-started) / '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.getting-started-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(28px + var(--space-1));
+  bottom: var(--space-1);
+  left: 13.5px;
+  width: var(--stroke-thin);
+  background: var(--border-strong);
 }
 
 .getting-started-step {
+  min-height: 28px;
   margin: 0 0 var(--space-1);
   font-size: var(--text-body);
   font-weight: var(--weight-bold);
 }
 
+/* In a step, the icon sits in the heading's line without a tile: the
+   number beside it is already the step's mark. */
+.getting-started-step .help-topic-icon {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
 .getting-started-steps p {
   margin: 0;
+}
+
+.getting-started-intro {
+  margin-bottom: var(--space-1);
 }
 
 /* ---------- What changed since the previous version ---------- */

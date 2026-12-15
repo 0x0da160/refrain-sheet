@@ -12,6 +12,7 @@ import {
   type StatusItemPlace,
 } from '../../app/status-bar-prefs';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';
 import { installTooltips } from '../tooltip';
 import { dialogButton, helpDetails } from './shared';
@@ -108,7 +109,7 @@ export function customizeStatusBar(onChange: () => void): Promise<null> {
         ...STATUS_ITEM_PLACES.map((place) =>
           formSection(t(`dialog.statusBar.place.${place}`), [lists[place]]),
         ),
-        helpDetails(t('dialog.statusBar.help')),
+        helpDetails(tFormatted('dialog.statusBar.help')),
       );
       buttons.append(dialogButton(t('dialog.statusBar.reset'), false, false, () => save(null)));
     },

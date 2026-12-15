@@ -58,11 +58,37 @@ export function onLocaleChange(fn: () => void): () => void {
 }
 
 /**
+ * The marks an explanatory catalog value may carry for the screens that draw
+ * it as formatted text (`tFormatted` in `src/ui/formatted-text.ts`, design system
+ * D-61): `**…**` around the point a reader must not miss, and `` `…` ``
+ * around a literal — a formula, a value, a key. The sample documents
+ * (`sample.*`) are Markdown, so their asterisks and backquotes are content.
+ */
+const MARKS = /\*\*|`/g;
+
+/** `text` without the formatting marks of {@link MARKS}. */
+export function stripMarks(text: string): string {
+  return text.includes('`') || text.includes('**') ? text.replace(MARKS, '') : text;
+}
+
+/**
+ * A key's catalog value as written, formatting marks and `{param}`
+ * placeholders included: the source `tFormatted` (`src/ui/formatted-text.ts`) formats.
+ * Falls back like {@link t}.
+ */
+export function markedTemplate(key: string): string {
+  return CATALOGS[current][key] ?? CATALOGS.en[key] ?? key;
+}
+
+/**
  * Translate a key with `{param}` substitution. Missing keys fall back to
- * English, then to the key itself.
+ * English, then to the key itself. The formatting marks (`**`, `` ` ``) are
+ * dropped, so a label, a tooltip, an accessible name or a notification reads
+ * as plain text; a parameter's value is never changed.
  */
 export function t(key: string, params?: Record<string, string | number>): string {
-  const template = CATALOGS[current][key] ?? CATALOGS.en[key] ?? key;
+  const marked = markedTemplate(key);
+  const template = key.startsWith('sample.') ? marked : stripMarks(marked);
   if (!params) {
     return template;
   }

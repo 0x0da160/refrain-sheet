@@ -19,6 +19,7 @@ import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
 import { el } from './dom';
 import { createIcon } from './icon';
+import { tFormatted } from './formatted-text';
 
 /** A refused edit waiting for the person to start editing or to move on. */
 interface PendingRequest {
@@ -128,7 +129,7 @@ export class ProtectionBanner {
     this.element.classList.toggle('protection-banner-attention', attention);
     this.button.classList.toggle('primary', attention);
     this.title.textContent = t(this.seenEditable.has(tab) ? 'protection.on' : 'protection.opened');
-    this.hint.textContent = attention ? t('protection.hint') : '';
+    this.hint.replaceChildren(attention ? tFormatted('protection.hint') : '');
     this.button.title = t('protection.startEditingTitle');
     this.button.querySelector('.protection-banner-start-label')!.textContent = t('protection.startEditing');
   }

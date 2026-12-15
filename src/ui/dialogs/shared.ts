@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
+import { ChevronRight } from 'lucide';
 import { el, focusWithoutKeyboard } from '../dom';
 import { makeDraggable, makeResizable } from '../drag-resize';
+import { createIcon } from '../icon';
 import { isComposingKey } from '../ime';
+import { formattedParagraph } from '../formatted-text';
 import { t } from '../../app/i18n';
 
 /**
@@ -27,12 +30,21 @@ export function externalLink(text: string, href: string): HTMLAnchorElement {
  * decision needs. Impact a user must see before a save, convert, discard, or
  * encoding change never goes here (`knowledge/ui/ui-writing-and-wording.md`
  * §2-3). `<details>`/`<summary>` are keyboard- and screen-reader-accessible
- * natively.
+ * natively; the summary's chevron turns when it opens (D-61). Each paragraph
+ * is plain text (its keys and menu locations drawn as such) or formatted
+ * text from `tFormatted`.
  */
-export function helpDetails(...paragraphs: string[]): HTMLDetailsElement {
+export function helpDetails(...paragraphs: Array<string | Node>): HTMLDetailsElement {
   return el('details', { className: 'dialog-help' }, [
-    el('summary', { text: t('dialog.help.summary') }),
-    ...paragraphs.map((text) => el('p', { className: 'dialog-note', text })),
+    el('summary', {}, [
+      createIcon(ChevronRight, 'dialog-help-chevron', 14),
+      el('span', { text: t('dialog.help.summary') }),
+    ]),
+    ...paragraphs.map((paragraph) =>
+      typeof paragraph === 'string'
+        ? formattedParagraph(paragraph, 'dialog-note')
+        : el('p', { className: 'dialog-note' }, [paragraph]),
+    ),
   ]);
 }
 

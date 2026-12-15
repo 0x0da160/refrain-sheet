@@ -16,6 +16,8 @@ import { t } from '../../app/i18n';
 import { MAX_COMMENT_LENGTH } from '../../core/workbook/cell-comment';
 import { MAX_SHEET_SORT_KEYS, type SortKey } from '../../core/workbook/sort';
 import { el } from '../dom';
+import { callout } from '../callout';
+import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';
 import { ArrowDownAZ, Trash2 } from 'lucide';
 import { chooseDataValidation } from './data-validation-dialog';
@@ -139,8 +141,8 @@ export class RangeRuleDialogs {
         addBtn.disabled = rows.length >= MAX_SHEET_SORT_KEYS;
         keysSection.append(
           el('div', { className: 'form-inline' }, [addBtn]),
-          el('p', { className: 'dialog-note', text: t('dialog.sort.note') }),
-          helpDetails(t('dialog.sort.help')),
+          callout('info', tFormatted('dialog.sort.note')),
+          helpDetails(tFormatted('dialog.sort.help')),
         );
 
         if (input.hasActiveSort) {

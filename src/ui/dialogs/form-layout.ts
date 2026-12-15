@@ -7,6 +7,7 @@
  * `src/styles/form-layout.css`; a body takes that class to get them.
  */
 import { el } from '../dom';
+import { formattedParagraph } from '../formatted-text';
 
 let fieldSeq = 0;
 
@@ -24,7 +25,7 @@ export function formField(label: string, control: HTMLElement, hint?: string): H
     control,
   ];
   if (hint) {
-    children.push(el('p', { className: 'dialog-note form-field-hint', text: hint }));
+    children.push(formattedParagraph(hint, 'dialog-note form-field-hint'));
   }
   return el('div', { className: 'form-field' }, children);
 }

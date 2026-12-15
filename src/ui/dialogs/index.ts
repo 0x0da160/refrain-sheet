@@ -37,7 +37,7 @@ import type {
   VersionHistoryChoice,
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
-import { X } from 'lucide';
+import { CircleAlert, Info, TriangleAlert, Undo2, X, type IconNode } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell-style';
@@ -51,8 +51,10 @@ import type { AddSheetKind } from '../../core/workbook/grid-paper';
 import type { CsvChangesChoice, FolderPickerInput, SheetNameResult } from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
+import { callout } from '../callout';
 import { el } from '../dom';
 import { createIcon } from '../icon';
+import { formattedParagraph, formattedText, tFormatted, tFormattedParagraph } from '../formatted-text';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import { reviewCsvChanges } from './csv-changes';
@@ -94,7 +96,7 @@ export class Dialogs {
       t('dialog.validation.title'),
       false,
       (body, buttons, close) => {
-        body.append(el('p', { text: t('dialog.validation.intro', { name }) }));
+        body.append(tFormattedParagraph('dialog.validation.intro', { name }));
         const table = el('table', { className: 'diag-table' });
         const head = el('tr', {}, [
           el('th', { text: t('dialog.validation.row') }),
@@ -140,11 +142,11 @@ export class Dialogs {
       t('dialog.unsaved.title'),
       'cancel',
       (body, buttons, close) => {
-        const message =
+        body.append(
           names.length === 1
-            ? t('dialog.unsaved.messageOne', { name: names[0] })
-            : t('dialog.unsaved.messageMany', { n: names.length, names: names.join(', ') });
-        body.append(el('p', { text: message }));
+            ? tFormattedParagraph('dialog.unsaved.messageOne', { name: names[0] })
+            : tFormattedParagraph('dialog.unsaved.messageMany', { n: names.length, names: names.join(', ') }),
+        );
         buttons.append(
           atStart(
             dialogButton(
@@ -168,7 +170,7 @@ export class Dialogs {
       t('dialog.changedOnDisk.title'),
       'cancel',
       (body, buttons, close) => {
-        body.append(el('p', { text: t('dialog.changedOnDisk.message', { name }) }));
+        body.append(tFormattedParagraph('dialog.changedOnDisk.message', { name }));
         buttons.append(
           atStart(dialogButton(t('dialog.changedOnDisk.overwrite'), false, false, () => close('overwrite'))),
           dialogButton(t('dialog.changedOnDisk.cancel'), false, true, () => close('cancel')),
@@ -274,10 +276,10 @@ export class Dialogs {
         );
         if (preview.overwriteCount > 0) {
           body.append(
-            el('p', {
-              className: 'dialog-warning',
-              text: t('dialog.flashFill.overwriteWarning', { n: preview.overwriteCount }),
-            }),
+            callout(
+              'warning',
+              tFormatted('dialog.flashFill.overwriteWarning', { n: preview.overwriteCount }),
+            ),
           );
         }
         const table = el('table', { className: 'diag-table' });
@@ -310,7 +312,7 @@ export class Dialogs {
             }),
           );
         }
-        body.append(el('p', { className: 'dialog-note', text: t('dialog.flashFill.note') }));
+        body.append(callout('tip', tFormatted('dialog.flashFill.note'), Undo2));
         buttons.append(
           dialogButton(t('dialog.flashFill.cancel'), false, true, () => close(false)),
           dialogButton(t('dialog.flashFill.apply'), true, false, () => close(true)),
@@ -541,7 +543,7 @@ export class Dialogs {
       title,
       false,
       (body, buttons, close) => {
-        body.append(el('p', { text: message }));
+        body.append(...message.split('\n').map((line) => formattedParagraph(line)));
         buttons.append(
           dialogButton(cancelLabel, false, true, () => close(false)),
           dialogButton(okLabel, true, false, () => close(true)),
@@ -556,7 +558,7 @@ export class Dialogs {
       title,
       undefined,
       (body, buttons, close) => {
-        body.append(el('p', { text: message }));
+        body.append(...message.split('\n').map((line) => formattedParagraph(line)));
         buttons.append(dialogButton(t('dialog.ok'), true, true, () => close(undefined)));
       },
       'sm',
@@ -618,6 +620,37 @@ export function toastDuration(text: string, kind: 'info' | 'warn' | 'error'): nu
   return Math.min(TOAST_MAX_DURATION_MS, Math.max(TOAST_DURATION_MS, reading));
 }
 
+/** Each toast's kind, told by its icon as well as by its colours and its words (D-61). */
+const TOAST_ICONS: Record<'info' | 'warn' | 'error', IconNode> = {
+  info: Info,
+  warn: TriangleAlert,
+  error: CircleAlert,
+};
+
+/** Where a message's first sentence ends (after "。", or after ".", "?" or "!" and a space), or -1. */
+function firstSentenceEnd(text: string): number {
+  const match = /。|[.?!](?=\s)/.exec(text);
+  return match ? match.index + match[0].length : -1;
+}
+
+/**
+ * A toast's message: the first sentence, which says what happened (§3.1 of
+ * `knowledge/ui/ui-writing-and-wording.md`), in bold when more follows, and
+ * key combinations and menu locations drawn as such.
+ */
+function toastMessage(text: string): HTMLElement {
+  const message = el('span', { className: 'toast-message' });
+  const end = firstSentenceEnd(text);
+  if (end > 0 && text.slice(end).trim() !== '') {
+    const lead = el('strong', { className: 'toast-lead' });
+    lead.append(formattedText(text.slice(0, end)));
+    message.append(lead, formattedText(text.slice(end)));
+  } else {
+    message.append(formattedText(text));
+  }
+  return message;
+}
+
 interface ShownToast {
   element: HTMLElement;
   count: HTMLElement;
@@ -654,7 +687,8 @@ export class Toasts {
       className: kind === 'info' ? 'toast' : `toast ${kind}`,
       attrs: { role: kind === 'error' ? 'alert' : 'status' },
     });
-    const message = el('span', { className: 'toast-message', text });
+    const icon = createIcon(TOAST_ICONS[kind], 'toast-icon', 16);
+    const message = toastMessage(text);
     const count = el('span', { className: 'toast-count' });
     count.hidden = true;
     const closeBtn = el('button', {
@@ -663,7 +697,7 @@ export class Toasts {
     });
     closeBtn.append(createIcon(X, 'toast-close-icon', 14));
     closeBtn.addEventListener('click', () => this.dismiss(key));
-    toast.append(message, count, closeBtn);
+    toast.append(icon, message, count, closeBtn);
     this.element.append(toast);
     const shown: ShownToast = {
       element: toast,

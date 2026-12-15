@@ -12,6 +12,7 @@ import {
 } from '../../app/settings';
 import { listTimeZones } from '../../core/workbook/timezone';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { formCheck, formField } from './form-layout';
 import { displaySettings } from './settings-display';
 import { settingsPages } from './settings-pages';
@@ -94,13 +95,13 @@ export class AppSettingsDialogs {
               item(
                 labelledField(t('dialog.settings.shiftPaste'), pasteId, [
                   pasteSelect,
-                  helpDetails(t('dialog.settings.shiftPasteNote')),
+                  helpDetails(tFormatted('dialog.settings.shiftPasteNote')),
                 ]),
               ),
               item(
                 el('div', { className: 'settings-check-with-note' }, [
                   formCheck(growCheck, t('dialog.settings.autoGrowCells')),
-                  helpDetails(t('dialog.settings.autoGrowNote')),
+                  helpDetails(tFormatted('dialog.settings.autoGrowNote')),
                 ]),
               ),
             ],
@@ -173,7 +174,7 @@ export class AppSettingsDialogs {
         }
         body.append(
           formField(t('dialog.timezone.label'), select, t('dialog.timezone.note')),
-          helpDetails(t('dialog.timezone.help')),
+          helpDetails(tFormatted('dialog.timezone.help')),
         );
         buttons.append(
           dialogButton(t('dialog.timezone.cancel'), false, false, () => close(null)),
@@ -207,7 +208,7 @@ export class AppSettingsDialogs {
         }
         body.append(
           formField(t('dialog.displayLanguage.label'), select, t('dialog.displayLanguage.note')),
-          helpDetails(t('dialog.displayLanguage.help')),
+          helpDetails(tFormatted('dialog.displayLanguage.help')),
         );
         buttons.append(
           dialogButton(t('dialog.displayLanguage.cancel'), false, false, () => close(null)),
@@ -306,6 +307,6 @@ function maxSizeField(input: HTMLElement, minMiB: number, maxMiB: number): HTMLE
       text: t('dialog.settings.range', { min: minMiB, max: maxMiB }),
       attrs: { id: 'settings-maxsize-help' },
     }),
-    helpDetails(t('dialog.settings.note')),
+    helpDetails(tFormatted('dialog.settings.note')),
   ]);
 }

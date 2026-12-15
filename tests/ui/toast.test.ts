@@ -130,4 +130,21 @@ describe('Toasts', () => {
     vi.advanceTimersByTime(1000);
     expect(toasts.element.querySelectorAll('.toast')).toHaveLength(0);
   });
+
+  it('marks its kind with an icon and puts the first sentence of a longer message in bold', () => {
+    const toasts = new Toasts();
+    toasts.notify('Sorted by A. Use Data > Clear Sort to restore it (Ctrl+Z does not undo a sort).', 'warn');
+    toasts.notify('Saved.', 'info');
+    const [sorted, saved] = Array.from(toasts.element.querySelectorAll<HTMLElement>('.toast'));
+    expect(sorted.querySelector('.toast-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(sorted.querySelector('.toast-lead')?.textContent).toBe('Sorted by A.');
+    expect(sorted.querySelector('.fmt-path')?.textContent).toBe('Data > Clear Sort');
+    expect(sorted.querySelector('.fmt-keys')?.textContent).toBe('Ctrl+Z');
+    expect(sorted.querySelector('.toast-message')?.textContent).toBe(
+      'Sorted by A. Use Data > Clear Sort to restore it (Ctrl+Z does not undo a sort).',
+    );
+    // A one-sentence message has nothing to set apart.
+    expect(saved.querySelector('.toast-lead')).toBeNull();
+    expect(saved.querySelector('.toast-message')?.textContent).toBe('Saved.');
+  });
 });

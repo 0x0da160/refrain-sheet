@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: UI writing and wording rules
-description: How Refrain Sheet's in-app text is written — action-first labels, calm polite Japanese, full impact statements for save/convert/discard/encoding changes, where each kind of text goes (always shown, folded, or Help), recommended terms, and the review checklist for any string change (Japanese UI first; canonical text in Japanese).
+description: How Refrain Sheet's in-app text is written — action-first labels, calm polite Japanese, full impact statements for save/convert/discard/encoding changes, where each kind of text goes (always shown, folded, or Help), how explanatory text is formatted (emphasis, literals, key caps, menu locations, callouts), recommended terms, and the review checklist for any string change (Japanese UI first; canonical text in Japanese).
 sources:
   - resource: ../../src/locales/ja.json
   - resource: ../../src/locales/en.json
@@ -9,6 +9,9 @@ sources:
   - resource: ../../src/ui/dialogs/shared.ts
   - resource: ../../src/ui/dialogs/help-panels.ts
   - resource: ../../src/ui/dialogs/index.ts
+  - resource: ../../src/ui/formatted-text.ts
+  - resource: ../../src/ui/callout.ts
+  - resource: ../../src/styles/formatted-text.css
   - resource: ../../.claude/skills/yomiyasu/SKILL.md
   - resource: https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style
   - resource: https://design.digital.go.jp/dads/components/input-text/usage/
@@ -60,9 +63,16 @@ encoding changes, preventing a wrong decision beats brevity.
   closed; others stay 7 to 15 seconds by length. Do not say that Ctrl+Z
   undoes an ordinary edit; say when it cannot, and when one Ctrl+Z undoes
   a bulk change.
+- **Format to be scanned, not to decorate** (§3.2). A catalog value may mark
+  the one point not to miss with `**…**` and a literal or a lone key with
+  `` `…` ``; key combinations (Ctrl+S) and menu locations
+  (「ファイル > 保存」, File > Save) are drawn as key caps and a chip without
+  any mark. Impact, warnings, background and undo tips that sit apart from
+  the running text go in a callout with its icon. What is read never
+  changes: `t()` drops the marks, and a `{param}` value is never formatted.
 
 These rules apply to every new or changed string. The owner-requested
-reviews of 2026-09-26 and 2026-12-14 brought the existing strings in line
+reviews of 2026-09-26, 2026-12-14 and 2026-12-15 brought the existing strings in line
 (§7). Japanese wording can be checked with the `yomiyasu` skill (§6).
 Explanations a user does not need in order to act go behind a folded
 "More details" disclosure (§3), never impact on risky operations. Because the primary audience is Japanese office users, the
@@ -193,6 +203,58 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 通知（`notify`）の表示時間は `toastDuration`（`src/ui/dialogs/index.ts`）が
 決める。エラーは閉じるまで残り、情報と警告は字数に応じて7〜15秒表示する。
 長いエラー通知は閉じるまで読めるが、それでも最初の文で結果が分かるように書く。
+
+### 3.2 書式と装飾
+
+説明文の書式は、読み飛ばしてよい所と読み落としてはいけない所を見分けるために
+使い、飾りのためには使わない。書式は意味を足さない。書式を外しても同じことが
+伝わる文を書き、そのうえで次の印と部品を使う（デザインシステム D-61）。
+
+**文言カタログに書く印**（`src/locales/*.json` の値）
+
+| 印         | 表示                                                | 使う場面                                                                                                                        |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `**…**`    | 太字（淡い色の注記の中では標準の文字色）            | 読み落とすと判断を誤る1か所：結果、元のファイルへの影響、戻せないこと。1段落に1か所までにする。文全体や見出しの代わりにしない。 |
+| `` `…` ``  | 等幅の地に入れたコード表記。中身がキーならキーの形  | 入力どおりに書く文字列（数式、セル参照、値、拡張子、正規表現）と、単独のキー名（`` `Enter` ``、`` `Esc` ``、`` `Tab` ``）。     |
+| （印なし） | キーの組み合わせはキーの形、メニューの場所は1つの枠 | `Ctrl+S`、`Cmd+Shift+Z`、`Alt+/` と、「ファイル > このファイル > ファイルを保護」（英語は `File > This File > Protect File`）。 |
+
+- 印は1行の中で対にし、印を付けたキーは日英の両方の値に付ける（どちらも
+  `tests/app/i18n.test.ts` が検査する）。
+- メニューの場所は、日本語ではかぎかっこで囲み、英語では囲まずに書く。項目名は
+  実際のメニューの表記（`menu.*`）と一致させる。一致しないと枠にならず、
+  `tests/ui/formatted-text.test.ts` が見つける。
+- `{name}` などの差し込みには印を付けない。差し込む値（ファイル名、セル値）は
+  印として読まず、そのまま表示する。
+- `t()` は印を外した文字列を返すので、読み上げ、検索、`aria-label`、`title` には
+  印が出ない。印を表示に使うのは `tFormatted`・`tFormattedParagraph`・
+  `tFormattedParagraphs`（`src/ui/formatted-text.ts`）で、HTML としては解釈
+  しない。見本ファイル（`sample.*`）は Markdown の本文なので、印をそのまま残す。
+
+**注意書きの枠**（`callout`、`src/ui/callout.ts`）
+
+本文から離して目に入れたい1〜2文は、色付きの地、先頭の線、アイコンを持つ枠に
+入れる。アイコンと色は種類を早く見分けるためのもので、意味は文字だけで伝わる
+ようにする（§2-9）。
+
+| 種類      | アイコン       | 使う場面                                                                  |
+| --------- | -------------- | ------------------------------------------------------------------------- |
+| `impact`  | ファイルと印   | 操作がファイルに何をするか（「元のCSVは変更しません」）。実行の前に示す。 |
+| `warning` | 三角の注意     | 戻せない、データが失われる、ほかのアプリで開けなくなるなどの影響。        |
+| `info`    | i              | 折りたたまずに見せる背景（書き出しに含まれないもの、並べ替えの範囲）。    |
+| `tip`     | 元に戻す・電球 | 戻し方や次に役立つこと（「Ctrl+Z 1回で…」）。                             |
+
+1つの画面に枠は2つまでを目安にし、エラーは枠ではなく通知か入力欄の下の
+エラー文で示す。
+
+**そのほかの装飾**
+
+- 通知は、種類のアイコンを付け、2文以上のときは最初の文（結果）を太字にする。
+- 「詳しい説明」の折りたたみは、開閉が分かる矢印を付け、開いた本文を左の線で
+  まとめる。
+- ヘルプの「用語と仕組み」は見出しごとに話題のアイコンを付け、「はじめに」は
+  手順に番号と線を付ける。キーはキーの形で示す。
+- 「オプションを指定して保存」の「保存したときの変化」は、変わらない項目と
+  変わる項目をアイコンと色で分ける（文字でも「変わりません」と書く）。
 
 ## 4. 推奨用語
 
@@ -353,6 +415,20 @@ python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --
   プライバシーポリシーと利用規約、見本ファイル（`sample.*`）、紹介ページと
   あわせて対象外とした。紹介ページのうち IT 審査向けページ
   （`site/it-review.html`）は、アプリの文言を引用している1か所だけ合わせた。
+
+2026年12月15日、オーナーの依頼で、説明文を「書式・装飾・色・強調・アイコン」
+で読みやすくする見直しをし、§3.2 を加えた。文言は変えず、次のように表示を
+変えた。
+
+- 49件の説明文に、読み落としてはいけない所の太字と、入力どおりの文字列・
+  単独のキーのコード表記を付けた。キーの組み合わせとメニューの場所は、印を
+  付けずに表示で見分けるようにした。
+- ダイアログの注意書き（それまでの `.dialog-warning` と、常に表示する注記）
+  を、影響・注意・背景・戻し方の4種類の枠にした（23か所）。
+- 通知にアイコンと最初の文の太字を、ヘルプの話題にアイコンを、「はじめに」に
+  番号付きの手順を、「保存したときの変化」に状態のアイコンを付けた。
+- 印を外した読み上げと検索の文字列は、すべてのキーで見直し前の `t()` と
+  一致することを確かめた（`tests/ui/formatted-text.test.ts`）。
 
 ## 8. 参考資料
 

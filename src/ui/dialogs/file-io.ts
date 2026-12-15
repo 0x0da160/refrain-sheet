@@ -18,7 +18,9 @@ import {
   type UnrepresentableCell,
 } from '../../core/csv/serializer';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { callout } from '../callout';
 import { el } from '../dom';
+import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { changeList, saveEffectList } from './csv-changes';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
@@ -144,10 +146,7 @@ export class FileIoDialogs {
         { value: 'cr', label: 'CR (\\r)' },
       ]);
 
-      const reencodeWarning = el('p', {
-        className: 'dialog-warning',
-        text: t('dialog.saveOptions.reencodeWarning'),
-      });
+      const reencodeWarning = callout('warning', tFormatted('dialog.saveOptions.reencodeWarning'));
       reencodeWarning.hidden = true;
       const chosen = (): SaveOptions => ({
         encoding: encoding.select.value as SaveOptions['encoding'],
@@ -173,9 +172,9 @@ export class FileIoDialogs {
         body.append(formSection(t('csvChanges.effectTitle'), [effect.element, ...editedCellsDetails(doc)]));
       }
       if (downloadNote) {
-        body.append(el('p', { className: 'dialog-note', text: downloadNote }));
+        body.append(callout('info', downloadNote));
       }
-      body.append(helpDetails(t('dialog.saveOptions.injectionWarning')));
+      body.append(helpDetails(tFormatted('dialog.saveOptions.injectionWarning')));
 
       buttons.append(
         dialogButton(t('dialog.saveOptions.cancel'), false, false, () => close(null)),
@@ -190,7 +189,7 @@ export class FileIoDialogs {
       t('dialog.unrepresentable.title'),
       false,
       (body, buttons, close) => {
-        body.append(el('p', { text: t('dialog.unrepresentable.message', { encoding: encodingLabel }) }));
+        body.append(tFormattedParagraph('dialog.unrepresentable.message', { encoding: encodingLabel }));
         body.append(
           el('p', {
             className: 'dialog-note',
@@ -273,10 +272,7 @@ export class FileIoDialogs {
             formField(t('dialog.reopen.encoding'), encodingSelect),
             formField(t('dialog.reopen.delimiter'), delimiterSelect),
           ]),
-          el('p', {
-            className: tab.doc.isDirty ? 'dialog-warning' : 'dialog-note',
-            text: t('dialog.reopen.warning'),
-          }),
+          callout(tab.doc.isDirty ? 'warning' : 'info', tFormatted('dialog.reopen.warning')),
         );
         buttons.append(
           dialogButton(t('dialog.reopen.cancel'), false, false, () => close(null)),
@@ -326,7 +322,7 @@ export class FileIoDialogs {
         }
         body.append(list);
         if (reopen) {
-          body.append(el('p', { className: 'dialog-warning', text: t('dialog.fileType.reopenWarning') }));
+          body.append(callout('warning', tFormatted('dialog.fileType.reopenWarning')));
         }
         buttons.append(dialogButton(t('dialog.fileType.cancel'), false, false, () => close(null)));
       },
@@ -336,11 +332,11 @@ export class FileIoDialogs {
   /** Explain and confirm the explicit CSV -> RSF spreadsheet conversion. */
   confirmConvert(reason: ConvertReason, name: string): Promise<boolean> {
     return openDialog(t('dialog.convert.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t(`dialog.convert.${reason}`, { name }) }));
+      body.append(tFormattedParagraph(`dialog.convert.${reason}`, { name }));
       // The explicit command opens a new tab (source preserved); the implicit
       // conversions convert the current tab in place.
       const noteKey = reason === 'command' ? 'dialog.convert.commandNote' : 'dialog.convert.note';
-      body.append(el('p', { className: 'dialog-warning', text: t(noteKey) }));
+      body.append(callout('impact', tFormatted(noteKey)));
       buttons.append(
         dialogButton(t('dialog.convert.cancel'), false, false, () => close(false)),
         dialogButton(t('dialog.convert.ok'), true, true, () => close(true)),
@@ -406,7 +402,7 @@ export class FileIoDialogs {
     return openDialog<string | null>(t('dialog.rsfEncrypt.title'), null, (body, buttons, close) => {
       body.append(
         el('p', { text: t('dialog.rsfEncrypt.message', { name }) }),
-        el('p', { className: 'dialog-warning', text: t('dialog.rsfEncrypt.warning') }),
+        callout('warning', tFormatted('dialog.rsfEncrypt.warning')),
       );
       const attrs = { type: 'password', autocomplete: 'new-password' };
       const first = el('input', {
@@ -482,10 +478,10 @@ export class FileIoDialogs {
   /** Explain that spreadsheet documents are saved in the .rsf format. */
   explainRsfSave(name: string): Promise<boolean> {
     return openDialog(t('dialog.rsfSave.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.rsfSave.message', { name }) }));
+      body.append(tFormattedParagraph('dialog.rsfSave.message', { name }));
       body.append(
-        el('p', { className: 'dialog-note', text: t('dialog.rsfSave.note') }),
-        helpDetails(t('dialog.rsfSave.help')),
+        callout('impact', tFormatted('dialog.rsfSave.note')),
+        helpDetails(tFormatted('dialog.rsfSave.help')),
       );
       buttons.append(
         dialogButton(t('dialog.rsfSave.cancel'), false, false, () => close(false)),
@@ -535,8 +531,8 @@ export class FileIoDialogs {
   chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null> {
     return openDialog<CsvExportOptions | null>(t('dialog.exportCsv.title'), null, (body, buttons, close) => {
       body.append(el('p', { text: t('dialog.exportCsv.message', { name }) }));
-      body.append(el('p', { className: 'dialog-warning', text: t('dialog.exportCsv.warning') }));
-      body.append(helpDetails(t('dialog.exportCsv.notPreserved')));
+      body.append(callout('info', tFormatted('dialog.exportCsv.warning')));
+      body.append(helpDetails(tFormatted('dialog.exportCsv.notPreserved')));
 
       const makeSelect = (
         labelText: string,
@@ -596,7 +592,7 @@ export class FileIoDialogs {
           formGrid([lineEnding.row]),
         ]),
       );
-      body.append(helpDetails(t('dialog.saveOptions.injectionWarning')));
+      body.append(helpDetails(tFormatted('dialog.saveOptions.injectionWarning')));
 
       buttons.append(
         dialogButton(t('dialog.exportCsv.cancel'), false, true, () => close(null)),
@@ -617,8 +613,8 @@ export class FileIoDialogs {
   confirmExportXlsx(name: string): Promise<boolean> {
     return openDialog(t('dialog.exportXlsx.title'), false, (body, buttons, close) => {
       body.append(el('p', { text: t('dialog.exportXlsx.message', { name }) }));
-      body.append(el('p', { className: 'dialog-warning', text: t('dialog.exportXlsx.warning') }));
-      body.append(helpDetails(t('dialog.exportXlsx.notPreserved')));
+      body.append(callout('info', tFormatted('dialog.exportXlsx.warning')));
+      body.append(helpDetails(tFormatted('dialog.exportXlsx.notPreserved')));
       buttons.append(
         dialogButton(t('dialog.exportXlsx.cancel'), false, false, () => close(false)),
         dialogButton(t('dialog.exportXlsx.ok'), true, true, () => close(true)),
@@ -630,8 +626,8 @@ export class FileIoDialogs {
   confirmExportJson(name: string): Promise<boolean> {
     return openDialog(t('dialog.exportJson.title'), false, (body, buttons, close) => {
       body.append(el('p', { text: t('dialog.exportJson.message', { name }) }));
-      body.append(el('p', { className: 'dialog-warning', text: t('dialog.exportJson.warning') }));
-      body.append(helpDetails(t('dialog.exportJson.notPreserved')));
+      body.append(callout('info', tFormatted('dialog.exportJson.warning')));
+      body.append(helpDetails(tFormatted('dialog.exportJson.notPreserved')));
       buttons.append(
         dialogButton(t('dialog.exportJson.cancel'), false, false, () => close(false)),
         dialogButton(t('dialog.exportJson.ok'), true, true, () => close(true)),

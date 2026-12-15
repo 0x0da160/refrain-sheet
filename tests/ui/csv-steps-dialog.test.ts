@@ -122,7 +122,7 @@ describe('the saved-steps dialogs', () => {
 
   it('Save as Steps says steps last only until closing when the app runs from a file', () => {
     void new Dialogs().chooseCsvStepsToSave(saveInput({ keptOnDevice: false }));
-    expect(openDialog().querySelector('.dialog-warning')?.textContent).toContain(
+    expect(openDialog().querySelector('.callout-warning')?.textContent).toContain(
       'kept only until it is closed',
     );
   });

@@ -154,7 +154,13 @@ const THEMES = [
  *  - fg-default / warning-text on warning-subtle: the warning banner in
  *    dialogs and the diff panel, the warning toast, the diff panel's
  *    "modified" badge, and the protection banner asking to start editing.
- *  - fg-default on info-subtle: the protection banner above the table.
+ *  - fg-default on info-subtle: the protection banner above the table and
+ *    the background callout.
+ *  - fg-default on accent-subtle, fg-default on bg-sunken: the callouts that
+ *    say what an action does to the file and that give a tip, and a literal
+ *    (`…`) in explanatory text (design system D-61).
+ *  - accent-text on accent-subtle, fg-muted on bg-sunken (3:1, icons): a
+ *    help topic's icon tile and the tip callout's icon.
  *  - success-text on success-subtle, danger-text on danger-subtle: the diff
  *    panel's "added" and "deleted" badges.
  *  - danger-text on bg-raised / bg-surface: error text in dialogs and bars.
@@ -184,6 +190,10 @@ const PAIRS = [
   ['link', 'bg-raised', 4.5],
   ['fg-default', 'warning-subtle', 4.5],
   ['fg-default', 'info-subtle', 4.5],
+  ['fg-default', 'accent-subtle', 4.5],
+  ['fg-default', 'bg-sunken', 4.5],
+  ['accent-text', 'accent-subtle', 3],
+  ['fg-muted', 'bg-sunken', 3],
   ['warning-text', 'warning-subtle', 4.5],
   ['danger-text', 'bg-raised', 4.5],
   ['danger-text', 'bg-surface', 4.5],

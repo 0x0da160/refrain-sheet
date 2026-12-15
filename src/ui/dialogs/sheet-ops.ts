@@ -8,6 +8,8 @@ import { MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../core/workbook/row-heights'
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { buildColorPicker } from '../color-picker';
 import { el } from '../dom';
+import { callout } from '../callout';
+import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';
 import {
   FileCode,
@@ -17,6 +19,7 @@ import {
   FileType,
   Grid3x3,
   Table,
+  Undo2,
   type IconNode,
 } from 'lucide';
 import { formField, formFieldWithStatus } from './form-layout';
@@ -131,7 +134,7 @@ export class SheetOpsDialogs {
       null,
       (body, buttons, close) => {
         body.append(el('p', { text: t('dialog.insertCells.message', { rows, cols }) }));
-        body.append(helpDetails(t('dialog.insertCells.note')));
+        body.append(helpDetails(tFormatted('dialog.insertCells.note')));
         buttons.append(
           atStart(dialogButton(t('dialog.insertCells.right'), false, false, () => close('right'))),
           dialogButton(t('dialog.insertCells.cancel'), false, true, () => close(null)),
@@ -278,7 +281,7 @@ export class SheetOpsDialogs {
             }),
           );
         }
-        body.append(el('p', { className: 'dialog-note', text: t('dialog.deleteSheet.undo') }));
+        body.append(callout('tip', tFormatted('dialog.deleteSheet.undo'), Undo2));
         buttons.append(
           dialogButton(t('dialog.deleteSheet.cancel'), false, true, () => close(false)),
           dialogButton(t('dialog.deleteSheet.ok'), true, false, () => close(true)),
@@ -305,7 +308,7 @@ export class SheetOpsDialogs {
               n: input.overwriteCount,
             }),
           }),
-          el('p', { className: 'dialog-note', text: t('dialog.moveRange.overwriteUndo') }),
+          callout('tip', tFormatted('dialog.moveRange.overwriteUndo'), Undo2),
         );
         buttons.append(
           dialogButton(t('dialog.moveRange.cancel'), false, true, () => close(false)),
@@ -507,7 +510,7 @@ export class SheetOpsDialogs {
             }),
           }),
           el('p', { className: 'dialog-note', text: t('dialog.replaceWorkbook.scope') }),
-          el('p', { className: 'dialog-note', text: t('dialog.replaceWorkbook.undo') }),
+          callout('tip', tFormatted('dialog.replaceWorkbook.undo'), Undo2),
         );
         buttons.append(
           dialogButton(t('dialog.replaceWorkbook.cancel'), false, true, () => close(false)),

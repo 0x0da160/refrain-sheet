@@ -44,7 +44,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
-- File > Open Recent no longer drops a file when two windows of the web app record a file at the same moment, for example two CSV files opened from the desktop at almost the same time. Every window and tab now updates the list in turn. The offline version keeps its list for the open window only and is unchanged.
+- File > Open Recent no longer drops a file when two windows of the web app record a file at the same moment. Every window and tab now updates the list in turn. The offline version keeps its list for the open window only and is unchanged.
 
 ## [0.10.13] - 2026-12-15
 

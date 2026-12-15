@@ -467,6 +467,14 @@ describe('web app manifest and icons', () => {
     }
   });
 
+  it('sends a launch to the open window instead of a new one, without reloading it', () => {
+    const manifest = buildWebManifest(master);
+    // 'navigate-existing' would reload the open window and lose unsaved edits.
+    expect(manifest.launch_handler).toEqual({ client_mode: 'focus-existing' });
+    (manifest.launch_handler as { client_mode: string }).client_mode = 'changed';
+    expect(buildWebManifest(master).launch_handler).toEqual({ client_mode: 'focus-existing' });
+  });
+
   it('gives each manifest its own copy of the file handlers', () => {
     const first = buildWebManifest(master).file_handlers as Array<{ accept: Record<string, string[]> }>;
     first[0].accept['text/csv'].push('.changed');

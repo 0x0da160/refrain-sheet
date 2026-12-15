@@ -327,7 +327,9 @@ if (/<script[^>]*type="module"/.test(indexHtml)) {
 //    of it: its worker precaches only files that exist, never itself, and names
 //    no absolute URL, so it never reaches beyond the app's origin.
 //    Opening files from the operating system (the manifest's file_handlers, taken
-//    on window.launchQueue) is part of the installed hosted app alone.
+//    on window.launchQueue) is part of the installed hosted app alone. A launch
+//    while the app is open goes to the open window ('focus-existing'), never one
+//    that reloads it ('navigate-existing') and would lose unsaved edits.
 if (mode === 'offline') {
   const shipped = ['sw.js', 'manifest.webmanifest', 'icons'].filter((name) => existsSync(join(dist, name)));
   if (shipped.length > 0) {
@@ -401,6 +403,14 @@ if (mode === 'offline') {
       fail('a manifest file handler opens somewhere other than the app itself (./)');
     } else {
       ok(`manifest declares ${handlers.length} file handler(s), taken from window.launchQueue`);
+    }
+    const clientMode = manifest.launch_handler?.client_mode;
+    if (clientMode !== 'focus-existing') {
+      fail(
+        `the hosted manifest's launch_handler.client_mode is ${JSON.stringify(clientMode)}, not "focus-existing" — a launch must join the open window without reloading it`,
+      );
+    } else {
+      ok('manifest sends a launch to the open window (launch_handler focus-existing)');
     }
     const missingIcons = manifest.icons.map((icon) => icon.src).filter((src) => !existsSync(join(dist, src)));
     if (missingIcons.length > 0) {

@@ -45,7 +45,7 @@ export function createUiPort({
     confirmUnsaved: (names) => dialogs.confirmUnsaved(names),
     confirmChangedOnDisk: (name) => dialogs.confirmChangedOnDisk(name),
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
-    reviewCsvChanges: (tab) => dialogs.reviewCsvChanges(tab),
+    reviewCsvChanges: (tab, exportList) => dialogs.reviewCsvChanges(tab, exportList),
     promptDriveName: (suggested) => dialogs.promptDriveName(suggested),
     promptRsfPassword: (name, retry) => dialogs.promptRsfPassword(name, retry),
     promptNewRsfPassword: (name) => dialogs.promptNewRsfPassword(name),

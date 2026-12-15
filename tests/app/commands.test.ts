@@ -300,7 +300,7 @@ describe('saving', () => {
       const { fake, state, commands, tab } = await openEdited(ui);
       state.editCell(tab, 1, 1, '3');
       await commands.run('file.reviewChanges');
-      expect(ui.reviewCsvChanges).toHaveBeenCalledWith(tab);
+      expect(ui.reviewCsvChanges).toHaveBeenCalledWith(tab, expect.any(Function));
       expect(decodeBytes(fake.written()!, 'utf-8')).toBe('a,b\n1,3\n');
       expect(tab.doc.isDirty).toBe(false);
 

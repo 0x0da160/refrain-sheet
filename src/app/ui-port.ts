@@ -363,9 +363,11 @@ export interface FileDialogsPort {
   /**
    * The edited cells of a CSV file, each with its value before and after,
    * and what a save keeps (encoding, line endings, the other cells' bytes).
-   * Resolves with Save, a cell to go to, or null when closed.
+   * Resolves with Save, a cell to go to, or null when closed. With
+   * `exportList`, the list offers to write itself to a CSV file, staying
+   * open: it resolves with the line to show after it, or null when cancelled.
    */
-  reviewCsvChanges(tab: Tab): Promise<CsvChangesChoice | null>;
+  reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null>;
   /**
    * Ask for the filename to create in Google Drive, preselected with
    * `suggested`. Resolves with the chosen name, or null when cancelled.

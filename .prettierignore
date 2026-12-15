@@ -7,3 +7,8 @@ wasm/pkg/
 # Vendored design-team deliverable (tokens, docs, logos, icons); its
 # formatting comes from the design system's own tooling, not this repo's.
 design-system/
+
+# Third-party agent skill installed with `npx skills add nanaism/yomiyasu`
+# (pinned in skills-lock.json). Kept byte-for-byte as upstream so its hash
+# matches the lock file; its formatting is upstream's, not this repo's.
+.claude/skills/yomiyasu/

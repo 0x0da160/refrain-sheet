@@ -1513,6 +1513,8 @@ describe('Help menu commands', () => {
     expect(ui.showAbout).toHaveBeenLastCalledWith('shortcuts');
     await commands.run('help.formula');
     expect(ui.showFormulaHelp).toHaveBeenCalled();
+    await commands.run('help.terms');
+    expect(ui.showAbout).toHaveBeenLastCalledWith('terms');
   });
 });
 

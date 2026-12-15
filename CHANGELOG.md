@@ -38,6 +38,19 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Help > Terms and How It Works explains, in one place, what several screens used to repeat: how a CSV file is saved and what an RSF file adds, the encoding with the BOM and line endings, what a file keeps (sorting and conditional formatting are not saved), where settings apply and which one wins, file protection and sheet locks, and versions. Search Actions finds it by words such as "encoding", "BOM" or "versions". It is not in the CSV-only edition.
+
+### Changed
+
+- The app's text is shorter and easier to read, in Japanese and English. Dialogs, notifications, settings and tooltips now start with what happened or what will happen to your file, and keep only what you need to decide there; background moved behind More details or into Help. What a save, conversion, discard or encoding change does to the file is still always shown. Notifications no longer remind you that Ctrl+Z undoes an ordinary edit. They still say when it cannot, such as after sorting or conditional formatting, and when one Ctrl+Z undoes a bulk change such as Clean Up Values.
+- Error notifications now stay until you close them, so a long one can be read in full. Other notifications stay for 7 to 15 seconds, depending on their length, instead of always 7 seconds.
+- In Settings, the line saying which value is in use now appears only under a picker that a more specific level overrides (for example, the file's setting over this browser's), instead of under every picker.
+- The status bar's Customize dialog puts how the bar groups and fits its items behind More details.
+- Formula and Function Help splits each long topic (references, criteria, lookups, dates, text, arrays and others) into short paragraphs, each starting with its main point.
+- The Japanese text uses one word for each idea: 版 is a version recorded in a file's version history, and バージョン is the app's version; ブラウザ and 読み取れない文字 are used throughout.
+
 ## [0.10.11] - 2026-12-14
 
 ### Removed

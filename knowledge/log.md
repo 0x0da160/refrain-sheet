@@ -449,3 +449,12 @@ records the evaluation, what was removed, and what to check before a
 revival, and is linked from `decisions/index.md`.
 `operations/security-threat-model.md` replaces its AI assistant exception
 with a short note that the grants are gone.
+
+**Wording review in `ui/ui-writing-and-wording.md`.** A new §3.1 says where
+each kind of text goes (always shown with the point first, folded behind
+"More details", or once in Help > Terms and How It Works or Formula and
+Function Help) and gives per-type targets for labels, notes, notifications,
+errors and help. §4 adds 版 (a recorded file state) against バージョン (the
+app's version), ブラウザ and 読み取れない文字. §6 names the `yomiyasu` skill
+as an optional check of Japanese wording, and §7, now a record of every
+review, adds the 2026-12-14 one with its before-and-after counts.

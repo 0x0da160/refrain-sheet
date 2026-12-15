@@ -126,7 +126,7 @@ describe('Settings in categories', () => {
 });
 
 describe('Settings, Display: this browser, this file, this sheet', () => {
-  it('opens on the sheet level and says which value is used now and from where', async () => {
+  it('opens on the sheet level and says when a more specific level overrides a picker', async () => {
     const result = new Dialogs().chooseSettings(
       settings({
         browserDisplay: { ...unspecified, zoom: 125 },
@@ -148,12 +148,14 @@ describe('Settings, Display: this browser, this file, this sheet', () => {
     expect(usedNow('settings-browser-zoom')).toBe(
       t('dialog.settings.usedNow', { value: '150%', level: t('dialog.settings.from.sheet') }),
     );
-    expect(usedNow('settings-sheet-gridlines')).toBe(
+    expect(usedNow('settings-browser-gridlines')).toBe(
       t('dialog.settings.usedNow', {
         value: t('dialog.settings.hide'),
         level: t('dialog.settings.from.file'),
       }),
     );
+    // Nothing more specific overrides the sheet's own picker: no line under it.
+    expect(usedNow('settings-sheet-gridlines')).toBe('');
     // "Not specified" at the sheet names the file's value; it follows a change there.
     const sheetGrid = dialog().querySelector<HTMLSelectElement>('#settings-sheet-gridlines')!;
     expect(sheetGrid.options[0].textContent).toBe(
@@ -162,9 +164,7 @@ describe('Settings, Display: this browser, this file, this sheet', () => {
     const sheetZoom = dialog().querySelector<HTMLSelectElement>('#settings-sheet-zoom')!;
     sheetZoom.value = '';
     sheetZoom.dispatchEvent(new Event('change'));
-    expect(usedNow('settings-browser-zoom')).toBe(
-      t('dialog.settings.usedNow', { value: '125%', level: t('dialog.settings.from.browser') }),
-    );
+    expect(usedNow('settings-browser-zoom')).toBe('');
     radios[0].checked = true;
     radios[0].dispatchEvent(new Event('change'));
     expect(dialog().querySelector<HTMLElement>('#settings-browser-zoom')!.closest('[hidden]')).toBeNull();

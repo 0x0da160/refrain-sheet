@@ -82,6 +82,8 @@ const LEFT_OUT = new Set<CommandId>([
   'help.formula',
   // The guide walks through formulas and text documents, which this edition has not.
   'help.gettingStarted',
+  // Terms and How It Works explains RSF files, their settings and versions alongside CSV.
+  'help.terms',
   // A workbook with formulas and a Markdown document: neither is a CSV file.
   'help.sampleBudget',
   'help.sampleNotes',

@@ -4,12 +4,13 @@
  * with no way to close one early. `Toasts.notify()` now appends a close
  * button that removes the toast immediately and cancels its pending
  * auto-dismiss timer. Toasts sit at the top-right of the viewport on every
- * screen size (#534).
+ * screen size (#534). An error toast stays until it is closed, and a long
+ * info or warning toast stays up longer than a short one.
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
-import { Toasts } from '../../src/ui/dialogs';
+import { Toasts, toastDuration } from '../../src/ui/dialogs';
 
 describe('Toasts', () => {
   const locale = getLocale();
@@ -105,5 +106,28 @@ describe('Toasts', () => {
 
     expect(toasts.element.querySelectorAll('.toast')).toHaveLength(1);
     expect(toasts.element.querySelector<HTMLElement>('.toast-count')?.hidden).toBe(true);
+  });
+
+  it('keeps an error toast until it is closed', () => {
+    const toasts = new Toasts();
+    toasts.notify('Could not save.', 'error');
+    vi.advanceTimersByTime(60_000);
+    expect(toasts.element.querySelectorAll('.toast')).toHaveLength(1);
+    toasts.element.querySelector<HTMLButtonElement>('.toast-close')?.click();
+    expect(toasts.element.querySelectorAll('.toast')).toHaveLength(0);
+  });
+
+  it('keeps a long message up longer than a short one, up to 15 seconds', () => {
+    expect(toastDuration('Saved.', 'info')).toBe(7000);
+    expect(toastDuration('あ'.repeat(80), 'warn')).toBe(10_000);
+    expect(toastDuration('x'.repeat(500), 'info')).toBe(15_000);
+    expect(toastDuration('x'.repeat(500), 'error')).toBeNull();
+
+    const toasts = new Toasts();
+    toasts.notify('あ'.repeat(80), 'info');
+    vi.advanceTimersByTime(9000);
+    expect(toasts.element.querySelectorAll('.toast')).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    expect(toasts.element.querySelectorAll('.toast')).toHaveLength(0);
   });
 });

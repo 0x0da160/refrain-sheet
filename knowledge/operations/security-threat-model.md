@@ -162,12 +162,14 @@ worker: a service worker cannot be registered from `file://` at all.
   then opens through the same path as File > Open, as untrusted input, and
   Save writes through that handle as it does for a dropped file: the browser
   decides whether to ask for write permission, and a refusal falls back to a
-  download.
+  download. A launch while the app is already open goes to the open window
+  (`launch_handler` `focus-existing`), whose launch queue takes the files as
+  more tabs; the window is never reloaded, so unsaved edits stay.
 - **Checked by** `npm run check:dist` (the offline artifact has no worker,
   manifest, or icons, registers no worker, and never reads
   `window.launchQueue`) and `npm run check:dist:hosted` (every precached file
-  exists, the worker never precaches itself, and the manifest's file handlers
-  open the app itself).
+  exists, the worker never precaches itself, the manifest's file handlers
+  open the app itself, and a launch goes to the open window).
 
 ## Threat model
 

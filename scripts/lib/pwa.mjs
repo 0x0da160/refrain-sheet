@@ -199,7 +199,8 @@ export function iconLocation(src) {
  * installed, asks the person before the app first reads a file, and hands the
  * files to the page on window.launchQueue (src/app/launch-files.ts). One
  * handler covers every type, so the files picked together open as tabs of one
- * window. The action is the app itself, inside the manifest's scope.
+ * window ({@link LAUNCH_HANDLER} keeps later launches in that window too). The
+ * action is the app itself, inside the manifest's scope.
  *
  * .rsf has no registered media type; it is named by an unregistered one of its
  * own, so the operating system does not take every binary file for it. XLSX
@@ -221,9 +222,22 @@ const FILE_HANDLERS = [
 ];
 
 /**
+ * Where a launch of the installed hosted app goes while it is already open:
+ * to the open window, which the browser brings forward ('focus-existing'). The
+ * files of the launch arrive on that window's launchQueue and open as more tabs
+ * (src/app/launch-files.ts takes every launch, in order), so opening a second
+ * CSV file from the desktop no longer starts a second window. Opening the app
+ * from its icon brings the open window forward too. Never 'navigate-existing':
+ * it reloads the open window and would throw away unsaved edits. Browsers
+ * without Launch Handler (anything but desktop Chrome and Edge) ignore it.
+ */
+const LAUNCH_HANDLER = { client_mode: 'focus-existing' };
+
+/**
  * The web app manifest for the hosted build: the brand's own manifest, with
- * paths made relative so it works under any base path, and the file types the
- * installed app opens ({@link FILE_HANDLERS}).
+ * paths made relative so it works under any base path, the file types the
+ * installed app opens ({@link FILE_HANDLERS}), and where a launch goes while the
+ * app is open ({@link LAUNCH_HANDLER}).
  *
  * @param {BrandManifest} master the parsed brand manifest
  * @returns {BrandManifest}
@@ -235,6 +249,7 @@ export function buildWebManifest(master) {
     scope: './',
     icons: master.icons.map((icon) => ({ ...icon, src: iconLocation(icon.src) })),
     file_handlers: JSON.parse(JSON.stringify(FILE_HANDLERS)),
+    launch_handler: { ...LAUNCH_HANDLER },
   };
 }
 

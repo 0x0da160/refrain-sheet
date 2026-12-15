@@ -195,6 +195,11 @@ that start with `#` (blank lines among them included), each with fewer fields
 than the row after the run, within the first 64 rows. Then the rows after the
 notes are compared with that row, and the notes themselves are not reported.
 The notes stay ordinary rows, and their bytes are kept like any others.
+A bar above the table says how many rows are notes and offers **Remove
+Notes** (also Data > Clean Up Values > Remove Notes Above Table,
+`src/app/commands/leading-notes.ts`): the notes are deleted as Delete Rows
+deletes rows, in one undoable step, so a save writes the table's bytes
+unchanged. They are never deleted unless the person asks.
 
 Nothing is ever repaired or normalized. The dialog offers exactly two
 choices: **Open Anyway** (malformed regions are preserved byte-for-byte as

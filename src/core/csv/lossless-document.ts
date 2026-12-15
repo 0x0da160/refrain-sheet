@@ -202,6 +202,22 @@ export class LosslessDocument {
     return this.columnCountCache;
   }
 
+  /**
+   * How many rows at the top are notes above the table that remain
+   * (`countLeadingNoteRows`; deleted ones left out): rows 0 to this count,
+   * less one, are notes. 0 when there are none.
+   */
+  get leadingNoteRows(): number {
+    if (this.deletedFlags === null) {
+      return this.noteRecords;
+    }
+    let rows = 0;
+    for (let record = 0; record < this.noteRecords; record++) {
+      if (this.deletedFlags[record] === 0) rows += 1;
+    }
+    return rows;
+  }
+
   /** Number of fields in one row (0 for out-of-range rows). */
   fieldCount(row: number): number {
     const record = this.recordOf(row);

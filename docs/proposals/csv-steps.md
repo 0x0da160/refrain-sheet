@@ -51,10 +51,10 @@ RSF file, so neither format changes.
 
 ### The steps file
 
-JSON with `type: "refrain-sheet.csv-steps"`, `version: 1`, `name`, `headerRow` and `steps`. Each step is a
-clean-up tool's settings as `CleanUpOptions` (`src/core/clean-up.ts`) plus `columns`, or
-`{ "tool": "removeDuplicateRows", "columns": [...] }`. A column is `{ "heading": "社員番号" }` or
-`{ "index": 2 }` (from 0).
+JSON with `type: "refrain-sheet.csv-steps"`, `version: 1` (or `2`, below), `name`, `headerRow` and `steps`.
+Each step is a clean-up tool's settings as `CleanUpOptions` (`src/core/clean-up.ts`) plus `columns`,
+`{ "tool": "removeDuplicateRows", "columns": [...] }`, or `{ "tool": "removeLeadingNotes" }` (added later,
+below). A column is `{ "heading": "社員番号" }` or `{ "index": 2 }` (from 0).
 
 A steps file may come from someone else, so it is untrusted data (`parseCsvStepsFile`):
 
@@ -76,6 +76,18 @@ Nothing in the save path changes. Clean-up steps are `bulkEdit` value edits and 
 save preview lists the result. A run is refused while a filter or a sort is on (the tools skip rows a filter
 hides, so the result would differ from last month's), and a protected file first asks to start editing, as
 Remove Duplicate Rows does.
+
+### Added later: Remove Notes Above Table
+
+Remove Notes Above Table (Data > Clean Up Values, and the bar shown for a CSV file with `#` notes above its
+table; `src/core/csv/leading-notes.ts`) is a step too, so next month's Google Analytics 4 download loses its notes
+in the same run as the other steps. It names no columns and deletes however many notes the file has, found as
+when the file is opened. It can only be the first step: the steps after it start at the first row after the
+notes, which is their row 1, and find their columns by the headings in that row. Save as Steps keeps it only
+before every other step picked; it does not use row 1, so it goes with steps done with or without headings
+(`joinSteps`). A file holding it is written as `version: 2` and every other file stays `version: 1`, so an older
+app still reads those, and says a `version: 2` file is from a newer version instead of calling a step broken. A
+`version: 1` file holding it is refused.
 
 ### Pull requests
 
@@ -126,10 +138,10 @@ Remove Duplicate Rows does.
 
 ### 手順ファイル
 
-JSON で、`type: "refrain-sheet.csv-steps"`、`version: 1`、`name`、`headerRow`、`steps` を持ちます。各手順は、
-値を整える道具の設定（`src/core/clean-up.ts` の `CleanUpOptions`）に `columns` を足したもの、または
-`{ "tool": "removeDuplicateRows", "columns": [...] }` です。列は `{ "heading": "社員番号" }` か
-`{ "index": 2 }`（0 から数える）です。
+JSON で、`type: "refrain-sheet.csv-steps"`、`version: 1`（または `2`。後述）、`name`、`headerRow`、`steps` を
+持ちます。各手順は、値を整える道具の設定（`src/core/clean-up.ts` の `CleanUpOptions`）に `columns` を足したもの、
+`{ "tool": "removeDuplicateRows", "columns": [...] }`、または `{ "tool": "removeLeadingNotes" }`（後から追加。
+後述）です。列は `{ "heading": "社員番号" }` か `{ "index": 2 }`（0 から数える）です。
 
 手順ファイルは他人から受け取ることがあるので、信頼できないデータとして読みます（`parseCsvStepsFile`）。
 
@@ -149,6 +161,18 @@ JSON で、`type: "refrain-sheet.csv-steps"`、`version: 1`、`name`、`headerRo
 行の削除なので、保存で書き直すのは変えたフィールドと消した行だけで、保存前の変更一覧にも結果が出ます。フィルター
 か並べ替えがかかっている間は実行しません（道具はフィルターで隠れた行を変えないので、先月と結果が変わるため）。
 保護して開いたファイルでは、重複する行の削除と同じく、先に編集を始めるかを聞きます。
+
+### 後から足した手順：先頭の注記行を削除
+
+「先頭の注記行を削除」（「データ > 値を整える」と、表の上に `#` の注記がある CSV ファイルで出る案内。
+`src/core/csv/leading-notes.ts`）も手順にできます。来月の Google Analytics 4 のファイルも、ほかの手順と同じ 1 回の
+実行で注記がなくなります。列は指さず、ファイルを開いたときと同じ方法で見つけた注記を、何行でもすべて消します。
+置けるのは最初の手順だけです。後の手順は注記のすぐ後の行から始まり、その行を 1 行目として、その行の見出しで列を
+探します。「手順として保存」では、選んだほかのどの手順よりも前にあるときだけ保存できます。1 行目を使わないので、
+見出しありで行った手順とも、見出しなしで行った手順とも一緒に保存できます（`joinSteps`）。この手順を含むファイルは
+`version: 2` で書き、それ以外のファイルは `version: 1` のままにします。そのため古いアプリでも `version: 1` の
+ファイルは読め、`version: 2` のファイルは「手順が壊れている」ではなく「新しいバージョンのファイル」として断ります。
+この手順を含む `version: 1` のファイルは断ります。
 
 ### PR の分け方
 

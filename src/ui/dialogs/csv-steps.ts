@@ -21,6 +21,7 @@ import {
   cleanStepsName,
   CSV_STEPS_MAX_STEPS,
   CSV_STEPS_NAME_MAX,
+  joinSteps,
   type ColumnLookup,
   type CsvStep,
   type CsvSteps,
@@ -78,6 +79,8 @@ function stepTitle(step: CsvStep): string {
       return t('cleanUp.replace.title');
     case 'removeDuplicateRows':
       return t('removeDuplicates.title');
+    case 'removeLeadingNotes':
+      return t('leadingNotes.title');
   }
 }
 
@@ -89,6 +92,9 @@ const WIDTH: Record<'keep' | 'half' | 'full', string> = {
 
 /** Each setting of a step as "label: value", its columns last. */
 function stepSettings(step: CsvStep): string[] {
+  if (step.tool === 'removeLeadingNotes') {
+    return [setting(t('csvSteps.notes.rows'), t('csvSteps.notes.rowsValue'))];
+  }
   const lines: string[] = [];
   switch (step.tool) {
     case 'width':
@@ -199,7 +205,11 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
               boxes[i],
               el('span', { className: 'csv-steps-title', text: stepTitle(item.step) }),
             ]),
-            settingsList([firstRowLine(item.headerRow), ...stepSettings(item.step)]),
+            settingsList([
+              // Remove Notes Above Table does not use row 1, so it does not say how.
+              ...(item.step.tool === 'removeLeadingNotes' ? [] : [firstRowLine(item.headerRow)]),
+              ...stepSettings(item.step),
+            ]),
             ...(item.unsavable
               ? [el('p', { className: 'dialog-note', text: t(UNSAVABLE[item.unsavable]) })]
               : []),
@@ -244,9 +254,11 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
         if (chosen.length > CSV_STEPS_MAX_STEPS) {
           return t('csvSteps.save.tooMany', { max: CSV_STEPS_MAX_STEPS });
         }
-        const headerRow = input.items[chosen[0]].headerRow;
-        if (chosen.some((i) => input.items[i].headerRow !== headerRow)) {
-          return t('csvSteps.save.mixedFirstRow');
+        const joined = joinSteps(chosen.map((i) => input.items[i]));
+        if ('problem' in joined) {
+          return joined.problem === 'notesNotFirst'
+            ? t('csvSteps.save.notesNotFirst')
+            : t('csvSteps.save.mixedFirstRow');
         }
         if (cleanStepsName(name.value) === '') {
           return t('csvSteps.save.noName');
@@ -365,7 +377,7 @@ function columnPickers(input: CsvStepsRunDialogInput, steps: CsvSteps, onChange:
   return input.lookUp(steps).map((lookup) => {
     const select = el('select', {}, [
       el('option', { text: t('csvSteps.run.chooseColumn'), attrs: { value: '' } }),
-      ...input.columns.map((column, index) =>
+      ...input.columns(steps).map((column, index) =>
         el('option', {
           text:
             steps.headerRow && column.heading.trim() !== ''
@@ -540,7 +552,7 @@ export function showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
             const outcome =
               count === 0
                 ? t('csvSteps.result.unchanged')
-                : step.tool === 'removeDuplicateRows'
+                : step.tool === 'removeDuplicateRows' || step.tool === 'removeLeadingNotes'
                   ? t('csvSteps.result.rows', { n: number(count) })
                   : t('csvSteps.result.cells', { n: number(count) });
             return el('li', {}, [

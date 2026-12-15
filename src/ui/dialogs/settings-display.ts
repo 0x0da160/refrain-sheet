@@ -14,6 +14,7 @@
 import { t } from '../../app/i18n';
 import type { DisplayLevelSettings } from '../../app/settings';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import {
   browserFallback,
   displayLevelFields,
@@ -147,7 +148,7 @@ export function displaySettings(current: DisplayLevels): {
   if (!current.file) {
     content.push(el('p', { className: 'dialog-note', text: t('dialog.settings.levelsNeedRsf') }));
   }
-  content.push(helpDetails(t('dialog.settings.sheetLevelNote')));
+  content.push(helpDetails(tFormatted('dialog.settings.sheetLevelNote')));
   return {
     content,
     read: () => ({

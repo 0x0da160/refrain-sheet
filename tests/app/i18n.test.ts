@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { afterEach, describe, expect, it } from 'vitest';
-import { CATALOGS, getLocale, setLocale, t } from '../../src/app/i18n';
+import { CATALOGS, getLocale, markedTemplate, setLocale, stripMarks, t } from '../../src/app/i18n';
 
 function placeholders(template: string): string[] {
   return [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -75,6 +75,24 @@ describe('locale catalogs', () => {
     });
   });
 
+  // The formatting marks of knowledge/ui/ui-writing-and-wording.md §3.2 (src/ui/formatted-text.ts).
+  it('closes every formatting mark on the line it opens, and both languages mark the same keys', () => {
+    for (const [locale, catalog] of Object.entries(CATALOGS)) {
+      for (const [key, value] of Object.entries(catalog)) {
+        if (key.startsWith('sample.')) continue;
+        for (const line of value.split('\n')) {
+          expect(line.split('**').length % 2, `${locale} ${key}: unclosed **`).toBe(1);
+          expect(line.split('`').length % 2, `${locale} ${key}: unclosed backquote`).toBe(1);
+        }
+      }
+    }
+    const marked = (value: string): boolean => /\*\*|`/.test(value);
+    for (const key of Object.keys(CATALOGS.en)) {
+      if (key.startsWith('sample.')) continue;
+      expect(marked(CATALOGS.ja[key]), `marks in one language only: ${key}`).toBe(marked(CATALOGS.en[key]));
+    }
+  });
+
   it('en and ja use the same substitution placeholders per key', () => {
     for (const key of Object.keys(CATALOGS.en)) {
       expect(placeholders(CATALOGS.ja[key] ?? ''), `placeholder mismatch for ${key}`).toEqual(
@@ -100,6 +118,17 @@ describe('t()', () => {
     // Every real key exists in both catalogs; a fabricated key must fall
     // back to the key text instead of crashing.
     expect(t('nonexistent.key')).toBe('nonexistent.key');
+  });
+
+  it('drops the formatting marks, but never from a parameter or a sample document', () => {
+    setLocale('en');
+    expect(markedTemplate('dialog.convert.note')).toContain('**The original CSV file is not changed**');
+    expect(t('dialog.convert.note')).toContain(
+      'saving creates an .rsf file. The original CSV file is not changed.',
+    );
+    expect(t('dialog.unsaved.messageOne', { name: '**a** `b`' })).toContain('"**a** `b`"');
+    expect(t('sample.notes.text')).toBe(CATALOGS.en['sample.notes.text']);
+    expect(stripMarks('a **b** `c`')).toBe('a b c');
   });
 
   it('substitutes parameters', () => {

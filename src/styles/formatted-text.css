@@ -1,0 +1,192 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Readable explanatory text (design system D-61) ----------
+   What src/ui/formatted-text.ts and src/ui/callout.ts draw: key caps, literals,
+   menu locations and the point not to miss inside running text, and
+   callouts set apart from it. Every mark is em-based, so it follows the
+   size of the text it sits in (a caption note, a body paragraph, a toast). */
+
+/* The point a reader must not miss (`**…**`). */
+.fmt-strong {
+  font-weight: var(--weight-bold);
+}
+
+/* In a muted note, the point also takes the default text colour. */
+.dialog-note .fmt-strong {
+  color: var(--fg-default);
+}
+
+/* A key cap; a combination is one <kbd class="fmt-keys"> of caps joined by "+". */
+.fmt-keys {
+  font: inherit;
+  white-space: nowrap;
+}
+
+.fmt-key {
+  display: inline-block;
+  min-width: 1.7em;
+  margin-block: 0.1em;
+  padding: 0 0.4em;
+  border: var(--stroke-thin) solid var(--border-strong);
+  border-bottom-width: var(--stroke-medium);
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  color: var(--fg-default);
+  font-family: var(--font-code);
+  font-size: 0.875em;
+  font-style: normal;
+  font-weight: normal;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.fmt-key-plus {
+  margin-inline: 0.15em;
+  color: var(--fg-subtle);
+  font-size: 0.875em;
+}
+
+/* A literal: a formula, a cell reference, a value, an extension (`…`).
+   An inline block, so it moves to the next line whole when it does not
+   fit, and wraps inside only when it is longer than a whole line. */
+.fmt-code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.05em 0.35em;
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+  color: var(--fg-default);
+  font-family: var(--font-code);
+  font-size: 0.875em;
+  font-feature-settings: var(--font-feature-data);
+  overflow-wrap: anywhere;
+}
+
+/* A menu location: one tinted chip, its steps joined by chevrons. It may
+   wrap inside a narrow panel; each line then keeps the chip's ends. */
+.fmt-path {
+  padding: 0.05em 0.4em;
+  border-radius: var(--radius-xs);
+  background: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* The chip shows where the location starts and ends, so the corner
+   brackets of the Japanese text stay in the text but out of view. */
+.fmt-path-quote {
+  display: none;
+}
+
+/* Each step stays whole on a line when it fits; the chip breaks between steps. */
+.fmt-path-step {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.fmt-path-chevron {
+  margin-inline: 0.1em;
+  vertical-align: -0.1em;
+  opacity: 0.75;
+}
+
+/* On a callout's tint, a literal takes a shade of the text colour, so it
+   stays set apart on every tint. */
+.callout .fmt-code {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* Inside a toast (inverse, warning or danger colours) the marks take the
+   toast's own text colour, so they read on every variant. */
+.toast :is(.fmt-key, .fmt-code, .fmt-path) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+  color: inherit;
+}
+
+.toast .fmt-key-plus {
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* ---------- Callouts (src/ui/callout.ts) ----------
+   A tinted box with a stripe at its start and an icon: what an action does
+   to the file, a warning, background, or a tip. */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: var(--stroke-thick) solid var(--callout-stripe);
+  /* Square on the stripe's side, like the banner (.rs-banner). */
+  border-start-end-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+  background: var(--callout-bg);
+  color: var(--fg-default);
+  line-height: 1.6;
+}
+
+.callout-icon {
+  flex: none;
+  /* Centred on the first line of text. */
+  margin-block-start: calc((1.6em - 16px) / 2);
+  color: var(--callout-icon);
+}
+
+.callout-body {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.callout-impact {
+  --callout-bg: var(--accent-subtle);
+  --callout-stripe: var(--accent);
+  --callout-icon: var(--accent-text);
+}
+
+.callout-warning {
+  --callout-bg: var(--warning-subtle);
+  --callout-stripe: var(--warning);
+  --callout-icon: var(--warning-text);
+}
+
+.callout-info {
+  --callout-bg: var(--info-subtle);
+  --callout-stripe: var(--info);
+  --callout-icon: var(--info-text);
+}
+
+.callout-tip {
+  --callout-bg: var(--bg-sunken);
+  --callout-stripe: var(--border-control);
+  --callout-icon: var(--fg-muted);
+}
+
+/* ---------- Help to read beside the sheet ----------
+   Getting Started, Terms and How It Works, and Formula Help: paragraphs
+   set for reading, a topic heading led by its icon, numbered steps. */
+:is(.getting-started, .terms-help, .formula-help) p {
+  line-height: 1.7;
+}
+
+.help-topic-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The topic's icon on a small tinted tile: the same picture as the
+   command it is about (D-58). */
+.help-topic-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}

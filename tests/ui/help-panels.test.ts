@@ -87,15 +87,23 @@ describe('Keyboard Shortcuts: search', () => {
     expect(visibleRows(panel)).toHaveLength(all);
   });
 
-  it('shows each row’s keys as a key cap, and lists the Markdown keys', () => {
+  it('shows each row’s keys as key caps, and lists the Markdown keys', () => {
     const panel = shortcutsPanel();
     expect(panel.querySelector('.shortcut-table kbd')?.textContent).toBe('Ctrl+O');
     const redo = Array.from(panel.querySelectorAll<HTMLTableRowElement>('.shortcut-table tr')).find(
       (row) => row.cells[1].textContent === t('shortcut.redo'),
     )!;
-    expect(Array.from(redo.cells[0].querySelectorAll('kbd')).map((k) => k.textContent)).toEqual([
+    // One <kbd> per alternative, each holding one cap per key.
+    expect(Array.from(redo.cells[0].querySelectorAll(':scope > kbd')).map((k) => k.textContent)).toEqual([
       'Ctrl+Y',
       'Ctrl+Shift+Z',
+    ]);
+    expect(Array.from(redo.cells[0].querySelectorAll('kbd.fmt-key')).map((k) => k.textContent)).toEqual([
+      'Ctrl',
+      'Y',
+      'Ctrl',
+      'Shift',
+      'Z',
     ]);
     expect(redo.cells[0].textContent).toBe('Ctrl+Y / Ctrl+Shift+Z');
     expect(Array.from(panel.querySelectorAll('.form-section-title')).map((h) => h.textContent)).toContain(

@@ -14,6 +14,7 @@ import {
   type RsfHistorySnapshot,
 } from '../../core/workbook/rsf-codec';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
 import { dialogButton, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
@@ -47,7 +48,7 @@ export function chooseVersionHistoryPanel(
         formSection(null, [
           formCheck(checkbox, t('dialog.versionHistory.label')),
           el('p', { className: 'dialog-note', text: t('dialog.versionHistory.note') }),
-          helpDetails(t('dialog.versionHistory.help')),
+          helpDetails(tFormatted('dialog.versionHistory.help')),
         ]),
         formSection(t('dialog.versionHistory.keep'), [cap.element]),
         versionList(history, (index) => apply({ kind: 'restore', index })),

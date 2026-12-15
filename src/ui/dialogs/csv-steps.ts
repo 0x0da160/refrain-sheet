@@ -27,7 +27,10 @@ import {
   type StepColumn,
 } from '../../core/csv-steps';
 import { columnLabel } from '../../core/formula';
+import { callout } from '../callout';
+import { Undo2 } from 'lucide';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { formField, formSection } from './form-layout';
 import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 
@@ -220,14 +223,14 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
 
       body.append(el('p', { text: t('csvSteps.save.intro') }));
       if (!input.keptOnDevice) {
-        body.append(el('p', { className: 'dialog-warning', text: t('csvSteps.notKept') }));
+        body.append(callout('warning', tFormatted('csvSteps.notKept')));
       }
       body.append(
         formSection(t('csvSteps.save.steps'), [list]),
         formField(t('csvSteps.save.name'), name),
         status,
         el('p', { className: 'dialog-note', text: t('csvSteps.save.private') }),
-        helpDetails(t('csvSteps.save.help')),
+        helpDetails(tFormatted('csvSteps.save.help')),
       );
 
       const picks = (): number[] => boxes.flatMap((box, i) => (box.checked && !box.disabled ? [i] : []));
@@ -452,17 +455,17 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
         body.append(el('p', { className: 'dialog-note', text: t('csvSteps.save.private') }));
       }
       if (!input.keptOnDevice) {
-        body.append(el('p', { className: 'dialog-warning', text: t('csvSteps.notKept') }));
+        body.append(callout('warning', tFormatted('csvSteps.notKept')));
       }
       if (listed.length > 0) {
         body.append(
           formSection(t('csvSteps.run.content'), [content]),
           formSection(t('csvSteps.run.columns'), [columns]),
           status,
-          el('p', { className: 'dialog-note', text: t('csvSteps.run.undoNote') }),
+          callout('tip', tFormatted('csvSteps.run.undoNote'), Undo2),
         );
       }
-      body.append(helpDetails(t('csvSteps.run.help'), t('csvSteps.run.helpFile')));
+      body.append(helpDetails(tFormatted('csvSteps.run.help'), tFormatted('csvSteps.run.helpFile')));
 
       let selects: ColumnPicker[] = [];
 
@@ -546,7 +549,7 @@ export function showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
             ]);
           }),
         ),
-        el('p', { className: 'dialog-note', text: t('csvSteps.result.note') }),
+        callout('tip', tFormatted('csvSteps.result.note'), Undo2),
       );
       buttons.append(dialogButton(t('csvSteps.result.close'), true, true, () => close(undefined)));
     },

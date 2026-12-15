@@ -458,3 +458,15 @@ errors and help. §4 adds 版 (a recorded file state) against バージョン (t
 app's version), ブラウザ and 読み取れない文字. §6 names the `yomiyasu` skill
 as an optional check of Japanese wording, and §7, now a record of every
 review, adds the 2026-12-14 one with its before-and-after counts.
+
+## 2026-12-15
+
+**Formatting rules in `ui/ui-writing-and-wording.md`.** A new §3.2 says how
+explanatory text is formatted so it can be scanned: the `**…**` and
+`` `…` `` marks a catalog value may carry, key combinations and menu
+locations drawn as key caps and a chip without any mark, the four callout
+kinds (impact, warning, background, undo tip) and when to use each, and the
+icons on notifications, help topics, Getting Started steps and the "what
+changes when saved" list. What is read never changes (`t()` drops the
+marks). §7 records the 2026-12-15 review that applied them, and the
+design system records the components as D-61.

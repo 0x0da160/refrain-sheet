@@ -33,6 +33,17 @@
   overflow-wrap: anywhere;
 }
 
+/* The kind's icon (information, warning, error), centred on the first line. */
+.toast-icon {
+  flex: none;
+  margin-top: calc((1.45em - 16px) / 2);
+}
+
+/* The first sentence, which says what happened, when more follows. */
+.toast-lead {
+  font-weight: var(--weight-bold);
+}
+
 /* How many times the same message was shown while this toast was up. */
 .toast-count {
   flex: none;

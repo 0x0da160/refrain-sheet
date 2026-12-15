@@ -12,6 +12,7 @@ import type { Tab } from '../../app/state';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
 import { el, clearChildren } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { OVERSCAN_COLS, OVERSCAN_ROWS } from './geometry';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, LayoutSignature, RenderWindow } from './core';
@@ -54,7 +55,7 @@ export class GridRenderer {
       this.core.canvas.style.height = '';
       this.core.addRowAnchor.hidden = true;
       this.core.addColAnchor.hidden = true;
-      this.core.emptyEl.textContent = t('grid.empty');
+      this.core.emptyEl.replaceChildren(tFormatted('grid.empty'));
       if (!this.core.emptyEl.parentElement) {
         this.core.element.append(this.core.emptyEl);
       }

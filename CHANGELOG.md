@@ -50,6 +50,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - The status bar's Customize dialog puts how the bar groups and fits its items behind More details.
 - Formula and Function Help splits each long topic (references, criteria, lookups, dates, text, arrays and others) into short paragraphs, each starting with its main point.
 - The Japanese text uses one word for each idea: 版 is a version recorded in a file's version history, and バージョン is the app's version; ブラウザ and 読み取れない文字 are used throughout.
+- Explanations are easier to scan. In dialogs, help and notifications, the one point not to miss (such as "The original CSV file is not changed") is in bold, keys and key combinations look like keys (Ctrl + S), menu locations such as File > This File > Protect File are shown as one highlighted path, and formulas, values and file extensions are set in code type. The wording itself did not change, and screen readers and the help search read the same text as before.
+- What a dialog wants you to notice now sits in its own box with an icon: what the action does to the file, a warning about something that cannot be undone, background, or how to undo it. Notifications start with an icon for their kind (information, warning or error) and put their first sentence, the result, in bold. Help > Terms and How It Works has an icon for each topic, Getting Started numbers its steps, More details shows an arrow that turns when opened, and Save with Options marks what stays the same and what changes with icons.
 
 ## [0.10.11] - 2026-12-14
 

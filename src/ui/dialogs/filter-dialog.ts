@@ -26,6 +26,7 @@ import {
   type FilterTextOp,
 } from '../../core/workbook/filter';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { Filter } from 'lucide';
 import { dialogButton, helpDetails } from './shared';
 import { formCheck, formSection } from './form-layout';
@@ -59,9 +60,9 @@ export class FilterDialog {
         body.append(
           formSection(null, [
             helpDetails(
-              t('dialog.filter.combineNote'),
-              t('dialog.filter.crossNote', { n: input.otherColumns }),
-              t('dialog.filter.kindsNote'),
+              tFormatted('dialog.filter.combineNote'),
+              tFormatted('dialog.filter.crossNote', { n: input.otherColumns }),
+              tFormatted('dialog.filter.kindsNote'),
             ),
           ]),
         );

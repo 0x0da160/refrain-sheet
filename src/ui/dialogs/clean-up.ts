@@ -10,7 +10,10 @@
 import type { CleanUpChoice, CleanUpDialogInput, CleanUpPreview } from '../../app/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_PAD_DIGITS, MIN_PAD_DIGITS, type CleanUpOptions, type WidthChange } from '../../core/clean-up';
+import { callout } from '../callout';
+import { Undo2 } from 'lucide';
 import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
 import { formCheck, formField, formGrid } from './form-layout';
 import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 
@@ -127,7 +130,7 @@ function toolFields(input: CleanUpDialogInput): ToolFields {
             digits,
             t('cleanUp.zeroPad.digitsHint', { min: MIN_PAD_DIGITS, max: MAX_PAD_DIGITS }),
           ),
-          el('p', { className: 'dialog-warning', text: t('cleanUp.zeroPad.warning') }),
+          callout('warning', tFormatted('cleanUp.zeroPad.warning')),
         ],
         first: digits,
         typed: [digits],
@@ -276,8 +279,8 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         body.append(formCheck(keepFirstRow, t('cleanUp.keepFirstRow')));
       }
       body.append(...fields.nodes, status, notes, sample);
-      body.append(el('p', { className: 'dialog-note', text: t('cleanUp.undoNote') }));
-      body.append(helpDetails(t(`cleanUp.${tool}.help`), t('cleanUp.help.common')));
+      body.append(callout('tip', tFormatted('cleanUp.undoNote'), Undo2));
+      body.append(helpDetails(tFormatted(`cleanUp.${tool}.help`), tFormatted('cleanUp.help.common')));
 
       let ready: CleanUpChoice | null = null;
       let sequence = 0;

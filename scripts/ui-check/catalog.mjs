@@ -187,7 +187,8 @@ function inspectPage({ keys, foreign }) {
       textSeen.add(`k:${text}`);
       problems.push({ kind: 'raw-key', where: describe(el), detail: text });
     }
-    if (foreignSet.has(text) && !textSeen.has(`f:${text}`)) {
+    // A key cap names a key as it is printed on the keyboard ("Tab", "Delete"), in every language.
+    if (foreignSet.has(text) && !el.closest('kbd') && !textSeen.has(`f:${text}`)) {
       textSeen.add(`f:${text}`);
       problems.push({ kind: 'untranslated', where: describe(el), detail: text });
     }

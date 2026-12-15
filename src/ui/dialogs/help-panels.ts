@@ -7,13 +7,33 @@
  * (design system D-46), only once at a time, and closes with its × or
  * Escape.
  */
-import { BookOpen, BookText, FunctionSquare, Info, Keyboard } from 'lucide';
+import {
+  Binary,
+  BookOpen,
+  BookText,
+  FileSpreadsheet,
+  FolderOpen,
+  FunctionSquare,
+  History,
+  Info,
+  Keyboard,
+  Lock,
+  PencilLine,
+  Save,
+  Search,
+  Settings,
+  TextCursorInput,
+  Undo2,
+  type IconNode,
+} from 'lucide';
 import { driveConfigured } from '../../app/drive/config';
 import { t } from '../../app/i18n';
 import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } from '../../app/shortcuts';
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import { FUNCTION_INFOS, type FunctionCategory } from '../../core/formula';
 import { el } from '../dom';
+import { createIcon } from '../icon';
+import { keyCaps, tFormatted, tFormattedParagraph, tFormattedParagraphs } from '../formatted-text';
 import { formSection } from './form-layout';
 import { externalLink, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
@@ -71,8 +91,32 @@ export function showAboutPanel(): Promise<void> {
   );
 }
 
-/** The steps of Getting Started, in order: each a heading and one paragraph (`dialog.gettingStarted.<step>`). */
-const GETTING_STARTED_STEPS = ['open', 'protect', 'type', 'save', 'find', 'undo'] as const;
+/**
+ * The steps of Getting Started, in order: each a heading and one paragraph
+ * (`dialog.gettingStarted.<step>`), led by the icon of the command or button
+ * the step is about (D-58).
+ */
+const GETTING_STARTED_STEPS: ReadonlyArray<readonly [string, IconNode]> = [
+  ['open', FolderOpen],
+  ['protect', PencilLine],
+  ['type', TextCursorInput],
+  ['save', Save],
+  ['find', Search],
+  ['undo', Undo2],
+];
+
+/**
+ * A help topic's heading: its icon on a small tinted tile, then its title
+ * (D-61). The icon is the one the topic's command has elsewhere (D-58).
+ */
+function helpTopicTitle(icon: IconNode, title: string, className = 'form-section-title'): HTMLElement {
+  return el('h3', { className: `${className} help-topic-title` }, [
+    el('span', { className: 'help-topic-icon', attrs: { 'aria-hidden': 'true' } }, [
+      createIcon(icon, '', 16),
+    ]),
+    el('span', { text: title }),
+  ]);
+}
 
 /**
  * Help ▸ Getting Started: the first things to know, in six short steps — open
@@ -90,24 +134,27 @@ export function showGettingStartedPanel(): Promise<void> {
     (body) => {
       body.classList.add('getting-started');
       const mac = isMacPlatform();
-      const keys = {
-        open: displayShortcut('Ctrl+O', mac),
-        save: displayShortcut('Ctrl+S', mac),
-        undo: displayShortcut('Ctrl+Z', mac),
-        search: displayShortcut('Alt+/', mac),
-        shortcuts: displayShortcut('Ctrl+/', mac),
-      };
+      // Each key as key caps (formatted-text.ts), placed into the text as it is.
+      const keys = () => ({
+        open: keyCaps(displayShortcut('Ctrl+O', mac)),
+        save: keyCaps(displayShortcut('Ctrl+S', mac)),
+        undo: keyCaps(displayShortcut('Ctrl+Z', mac)),
+        search: keyCaps(displayShortcut('Alt+/', mac)),
+        shortcuts: keyCaps(displayShortcut('Ctrl+/', mac)),
+      });
       body.append(
-        el('p', {
-          text: t(driveConfigured() ? 'dialog.gettingStarted.introHosted' : 'dialog.gettingStarted.intro'),
-        }),
+        tFormattedParagraph(
+          driveConfigured() ? 'dialog.gettingStarted.introHosted' : 'dialog.gettingStarted.intro',
+          undefined,
+          'getting-started-intro',
+        ),
         el(
           'ol',
           { className: 'getting-started-steps' },
-          GETTING_STARTED_STEPS.map((step) =>
+          GETTING_STARTED_STEPS.map(([step, icon]) =>
             el('li', {}, [
-              el('h3', { className: 'getting-started-step', text: t(`dialog.gettingStarted.${step}.title`) }),
-              el('p', { text: t(`dialog.gettingStarted.${step}.body`, keys) }),
+              helpTopicTitle(icon, t(`dialog.gettingStarted.${step}.title`), 'getting-started-step'),
+              tFormattedParagraph(`dialog.gettingStarted.${step}.body`, keys()),
             ]),
           ),
         ),
@@ -117,14 +164,21 @@ export function showGettingStartedPanel(): Promise<void> {
 }
 
 /** A help text's paragraphs, one per line of the catalog value: the point first, then the details. */
-function paragraphs(key: string): HTMLElement[] {
-  return t(key)
-    .split('\n')
-    .map((text) => el('p', { text }));
-}
+const paragraphs = tFormattedParagraphs;
 
-/** The topics of Terms and How It Works, in order: each a heading and its paragraphs (`dialog.terms.<topic>`). */
-const TERMS_TOPICS = ['files', 'encoding', 'saved', 'settings', 'protect', 'versions'] as const;
+/**
+ * The topics of Terms and How It Works, in order: each a heading and its
+ * paragraphs (`dialog.terms.<topic>`), led by the icon of the commands the
+ * topic is about (D-58).
+ */
+const TERMS_TOPICS: ReadonlyArray<readonly [string, IconNode]> = [
+  ['files', FileSpreadsheet],
+  ['encoding', Binary],
+  ['saved', Save],
+  ['settings', Settings],
+  ['protect', Lock],
+  ['versions', History],
+];
 
 /**
  * Help ▸ Terms and How It Works: the background that dialogs and messages
@@ -139,8 +193,11 @@ export function showTermsPanel(): Promise<void> {
     (body) => {
       body.classList.add('terms-help');
       body.append(
-        ...TERMS_TOPICS.map((topic) =>
-          formSection(t(`dialog.terms.${topic}.title`), paragraphs(`dialog.terms.${topic}.body`)),
+        ...TERMS_TOPICS.map(([topic, icon]) =>
+          el('section', { className: 'form-section help-topic' }, [
+            helpTopicTitle(icon, t(`dialog.terms.${topic}.title`)),
+            ...paragraphs(`dialog.terms.${topic}.body`),
+          ]),
         ),
       );
     },
@@ -165,7 +222,10 @@ export function showShortcutsPanel(): Promise<void> {
           'aria-label': t('dialog.shortcuts.search'),
         },
       });
-      body.append(search, helpDetails(t('dialog.shortcuts.note'), t('dialog.shortcuts.appearanceNote')));
+      body.append(
+        search,
+        helpDetails(tFormatted('dialog.shortcuts.note'), tFormatted('dialog.shortcuts.appearanceNote')),
+      );
       const mac = isMacPlatform();
       const groups: FunctionGroup[] = [];
       for (const group of SHORTCUT_GROUPS) {
@@ -174,9 +234,7 @@ export function showShortcutsPanel(): Promise<void> {
         for (const { keys, descKey } of group.items) {
           const shown = displayShortcutKeys(keys, mac);
           // One key cap per alternative ("Ctrl+Y / Ctrl+Shift+Z"); no key combination holds a space.
-          const caps = shown
-            .split(' / ')
-            .flatMap((combo, i) => [...(i > 0 ? [' / '] : []), el('kbd', { text: combo })]);
+          const caps = shown.split(' / ').flatMap((combo, i) => [...(i > 0 ? [' / '] : []), keyCaps(combo)]);
           const row = el('tr', {}, [el('td', {}, caps), el('td', { text: t(descKey) })]);
           table.append(row);
           rows.push({ el: row, text: `${shown} ${t(descKey)}`.toLowerCase() });
@@ -227,7 +285,7 @@ export function showFormulaHelpPanel(): Promise<void> {
           'aria-label': t('dialog.formulaHelp.search'),
         },
       }) as HTMLInputElement;
-      body.append(el('p', { text: t('dialog.formulaHelp.intro') }), search);
+      body.append(tFormattedParagraph('dialog.formulaHelp.intro'), search);
 
       const entries: HelpEntry[] = [];
       const section = (headingKey: string, ...blocks: HTMLElement[]): HTMLElement => {
@@ -262,7 +320,7 @@ interface FunctionGroup {
 
 type SectionBuilder = (headingKey: string, ...blocks: HTMLElement[]) => HTMLElement;
 
-const helpCode = (text: string): HTMLElement => el('code', { className: 'help-code', text });
+const helpCode = (text: string): HTMLElement => el('code', { className: 'help-code fmt-code', text });
 
 /** Code samples on one line, separated by spaces. */
 function helpCodeList(samples: string[]): HTMLElement {

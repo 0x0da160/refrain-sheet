@@ -37,7 +37,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v2.8.0 · 2026-12-09<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v2.9.0 · 2026-12-15<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -590,6 +590,7 @@
     <li>エラーは「何が起きたか」「なぜか」「どうすればよいか」の順に、利用者の言葉で書きます。コードやスタックトレースは詳細に畳みます。</li>
     <li>ファイルを変えるかどうかを常に明示します（「ファイルは変更されません」「保存すると改行コードが LF になります」）。</li>
     <li>すべての文言は <code>src/locales/en.json</code> と <code>ja.json</code> にあります。日本語のラベル・ボタン・メニューは体言止め（「保存」「ファイル名」）、説明文とメッセージは敬体（です・ます）にします。</li>
+    <li><b>説明文は目で拾えるようにします。</b>読み落としてはいけない 1 か所を太字（<code>**…**</code>）、打つ文字をコード表記（<code>`…`</code>）にし、キーの組み合わせはキーの形、メニューの場所は山形でつないだ札で示します。ファイルへの影響・注意・背景・戻し方は、アイコン付きの枠に入れます。読み上げと検索の文字は変えません（D-61）。</li>
   </ul>
 </div></section>
 
@@ -691,7 +692,7 @@ node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査�
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v2.8.0 · 2026-12-09<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v2.9.0 · 2026-12-15<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

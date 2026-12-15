@@ -2,14 +2,6 @@
 
 /* ---------- Formula & function help ---------- */
 
-.formula-help .help-code {
-  font-family: var(--font-code);
-  font-style: normal;
-  background: var(--bg-surface);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-1);
-}
-
 .formula-help .help-examples {
   line-height: 1.8;
 }

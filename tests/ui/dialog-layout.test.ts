@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { shimDialogElement } from '../dialog-shim';
+import { readBundledCss } from '../helpers';
 
 const locale = getLocale();
 beforeEach(() => {
@@ -80,5 +81,25 @@ describe('dialog layout', () => {
     });
     expect(dialog().dataset.size).toBe('lg');
     expect(dialog().querySelector('.form-row')).toBeNull();
+  });
+
+  it('lays out only an open dialog as a flex column, so a closed one stays hidden', () => {
+    const css = readBundledCss().replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+      selectors: selectors.split(',').map((s) => s.trim()),
+      body,
+    }));
+    // A rule on the dialog element itself (not on something inside it) that
+    // does not require it to be open would override the browser's display:
+    // none for a closed dialog.
+    const onAnyDialog = (selector: string): boolean =>
+      /^dialog(?![\w-])/.test(selector) && !/[\s>+~]/.test(selector) && !/\[open\]|:modal/.test(selector);
+    const offending = rules.filter(
+      (r) => r.selectors.some(onAnyDialog) && /(^|[;\s])display\s*:/.test(r.body),
+    );
+    expect(offending.map((r) => r.selectors.join(', '))).toEqual([]);
+    const open = rules.find((r) => r.selectors.includes('dialog[open]'));
+    expect(open?.body).toMatch(/display: flex;/);
+    expect(open?.body).toMatch(/flex-direction: column;/);
   });
 });

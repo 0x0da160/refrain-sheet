@@ -26,6 +26,9 @@ For the knowledge bundle's own domains, start at
   — design for deleting rows and duplicate rows in a plain CSV while every
   byte outside the deleted rows stays unchanged; proposal only, awaiting
   review.
+- [`docs/proposals/feature-ideas-2026-12.md`](../../docs/proposals/feature-ideas-2026-12.md)
+  — candidate features as of 2026-12-15 (practical, innovative and
+  ambitious), in English and Japanese; an idea list only, nothing approved.
 - [`CHANGELOG.md`](../../CHANGELOG.md) — user-visible change history,
   Keep a Changelog format; it holds the current minor series, and older
   series are archived under [`docs/changelog/`](../../docs/changelog/0.8.md).

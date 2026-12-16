@@ -13,6 +13,7 @@ import { getSavedCsvChecks, saveCsvCheck } from '../../src/app/saved-csv-checks'
 import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv-check';
 import { checkSheetFromDraft, proposalStartsChosen } from '../../src/core/csv/learn-check';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import type { CheckFormInput } from '../../src/ui/dialogs/csv-check-form';
 import type { LearnCheckInput } from '../../src/ui/dialogs/csv-check-learn';
 import { ImportCheckPanel } from '../../src/ui/import-check-panel';
 import type { CheckSheetIo } from '../../src/ui/import-check-sheets';
@@ -353,5 +354,46 @@ describe('ImportCheckPanel', () => {
     expect(state.editCell(tab, 5, 0, 'x')).toBe(true);
     await vi.waitFor(() => expect(panel.sheets.status.textContent).toBe(t('panel.checkImport.learnChanged')));
     expect(chooseLearned).toHaveBeenCalledOnce();
+  });
+  it('edits a kept check sheet in the form, renaming it', async () => {
+    expect(saveCsvCheck(PRODUCTS)).toBe('saved');
+    let shown: CheckFormInput | null = null;
+    const editSheet = vi.fn(async (input: CheckFormInput) => {
+      shown = input;
+      return {
+        to: 'device' as const,
+        sheet: { ...PRODUCTS, name: 'Shop import v2', columns: [PRODUCTS.columns[0]] },
+      };
+    });
+    const { panel } = setup(FILE, { editSheet });
+    panel.open();
+    expect(panel.sheets.editButton.hidden).toBe(true);
+    panel.sheets.select.value = 'device:Shop import';
+    panel.sheets.select.dispatchEvent(new Event('change'));
+    expect(panel.sheets.editButton.hidden).toBe(false);
+    panel.sheets.editButton.click();
+    await vi.waitFor(() => expect(panel.sheets.sheet?.name).toBe('Shop import v2'));
+    expect(shown!.sheet).toEqual(PRODUCTS);
+    expect(shown!.headings).toEqual(['code', 'name']);
+    expect(panel.sheets.status.textContent).toBe(
+      t('checkImport.keep.renamed', { old: 'Shop import', name: 'Shop import v2' }),
+    );
+    expect(getSavedCsvChecks().map((sheet) => sheet.name)).toEqual(['Shop import v2']);
+    // The name rule is gone, so only the code column fails.
+    expect(items(panel).map(([ref]) => ref)).toEqual(['A4', 'A5']);
+  });
+
+  it('makes a check sheet by hand and saves it as a file', async () => {
+    const editSheet = vi.fn(async () => ({ to: 'file' as const, sheet: { ...PRODUCTS, name: 'By hand' } }));
+    const saveFile = vi.fn(async () => ({ saved: true, fileName: 'By hand.check.json', message: 'Saved.' }));
+    const { panel } = setup(FILE, { editSheet, saveFile });
+    panel.open();
+    panel.sheets.newButton.click();
+    await vi.waitFor(() => expect(panel.sheets.sheet?.name).toBe('By hand'));
+    expect(editSheet).toHaveBeenCalledWith(expect.objectContaining({ sheet: null, defaultName: 'products' }));
+    expect(chosenText(panel)).toBe(
+      t('panel.checkImport.sheetName', { name: 'By hand', file: 'By hand.check.json' }),
+    );
+    expect(getSavedCsvChecks()).toEqual([]);
   });
 });

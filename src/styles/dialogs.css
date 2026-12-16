@@ -675,6 +675,41 @@ table.diag-table th {
   gap: var(--stack-gap);
 }
 
+/* Edit a check sheet (`csv-check-form.ts`): one card per column, its
+   fields spaced as a section's are, and its checkboxes side by side. */
+.check-form-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-form-column,
+.check-form-format,
+.check-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
+
+.check-form-column {
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+.check-form-column > .panel-button {
+  align-self: flex-start;
+}
+
+.check-form-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
 /* Run Steps: one field per column the steps use, spaced as a section's fields are. */
 .csv-steps-columns {
   display: flex;

@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.21] - 2026-12-16
+
 ### Added
 
 - Format > Number Format… has a Date kind. Choose how the date is written: 2026/12/16, 2026-12-16, 2026/12/16 with the weekday, 26/12/16, 12/16/2026, 2026-12, 12/16, or the weekday alone; each choice is listed as the selected cell's date would look. It shows a number as a date (as `DATE()` and `TODAY()` return them) and also text the app reads as a date, such as `2026/12/16` or `2026年12月16日` from a CSV file; text with a time of day keeps its time and is shown as typed. Weekday names follow the file's Date and Weekday Language, as in `TEXT()`. The value itself does not change: formulas, sorting and filters see it as before, and Export as CSV writes the value, not the shown date (a `DATE()` result as its serial number, text as typed), as with the other number formats. The format is saved in the `.rsf` file; an earlier version of Refrain Sheet opens such a file and shows the number or the text as typed, and saving it there drops the date format.

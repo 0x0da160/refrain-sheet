@@ -1,0 +1,660 @@
+// SPDX-License-Identifier: MIT
+import { ClipboardCheck } from 'lucide';
+import { pickCsvCheckSheet, type PickedCheckSheet } from '../app/csv-check-file';
+import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
+import { t } from '../app/i18n';
+import type { AppState, Tab } from '../app/state';
+import { lookUpCheckColumns, type CheckFormat, type CsvCheckSheet } from '../core/csv-check';
+import type { ColumnLookup, StepColumn } from '../core/csv-steps';
+import type { DelimiterId } from '../core/csv/byte-csv-parser';
+import {
+  ImportCheckScan,
+  MAX_IMPORT_CHECK_CELLS,
+  type ImportCheckCell,
+  type ImportCheckFailure,
+  type ImportCheckFileFinding,
+  type ImportCheckResult,
+} from '../core/csv/import-check';
+import type { LosslessDocument } from '../core/csv/lossless-document';
+import { isCsv } from '../core/editor-document';
+import { cellLabel, columnLabel } from '../core/formula';
+import { forEachIndexSliced } from '../core/scheduler';
+import {
+  buildSidePanelChrome,
+  hideDockedPanel,
+  showDockedPanel,
+  type SidePanelChrome,
+} from './dialogs/side-panel';
+import { formField, formSection } from './dialogs/form-layout';
+import { helpDetails } from './dialogs/shared';
+import { clearChildren, el } from './dom';
+import type { Grid } from './grid';
+
+/** The longest part of a value an entry shows before cutting off with "…". */
+const MAX_SHOWN_VALUE = 40;
+/** The most rows a field-count finding names; the count covers them all. */
+const MAX_SHOWN_ROWS = 5;
+/** The value of the rule filter that shows every failing rule. */
+const ALL_RULES = 'all';
+
+/** A finished check of one state of one document against one check sheet and column choice. */
+interface ShownCheck {
+  doc: LosslessDocument;
+  revision: number;
+  sheet: CsvCheckSheet;
+  columnsKey: string;
+  result: ImportCheckResult;
+}
+
+/** A long check that is still running. */
+interface RunningCheck {
+  doc: LosslessDocument;
+  sheet: CsvCheckSheet;
+  columnsKey: string;
+}
+
+/** A column the check sheet names that the lookup did not find, with the field to choose it by hand. */
+interface ColumnChoice {
+  lookup: ColumnLookup;
+  select: HTMLSelectElement;
+}
+
+/**
+ * Data > Validation > Check Import…: the open CSV file checked against a
+ * check sheet (`src/core/csv/import-check.ts`), the rules another system
+ * sets for the files it imports. A dockable side panel like Check
+ * Characters, created once and opened and closed, closed only from its
+ * header ×. It only reads the file, so it works on a protected file too.
+ *
+ * Open Check Sheet… reads a check sheet file; it stays chosen for every CSV
+ * tab until another one is opened. A column the check sheet names that the
+ * file has no single match for is chosen here by hand, or left out and
+ * reported as missing. File rules the file breaks are listed first, then
+ * the failing cells, filtered by rule; choosing a cell selects and reveals
+ * it, a view change only. A file of up to `LARGE_OP_CELLS` cells is checked
+ * again whenever it changes; a larger one keeps its last result, marked as
+ * out of date, until Check Again is pressed.
+ */
+export class ImportCheckPanel {
+  readonly element: HTMLElement;
+  readonly openButton: HTMLButtonElement;
+  readonly sheetName: HTMLElement;
+  readonly ruleSelect: HTMLSelectElement;
+  readonly message: HTMLElement;
+  readonly findings: HTMLElement;
+  readonly list: HTMLElement;
+  readonly recheckButton: HTMLButtonElement;
+  private readonly chrome: SidePanelChrome;
+  private readonly sheetSection: HTMLElement;
+  private sheetHelp: HTMLDetailsElement;
+  private readonly columnsSection: HTMLElement;
+  private readonly ruleField: HTMLElement;
+  private readonly truncatedNote: HTMLElement;
+  private readonly staleBox: HTMLElement;
+  private readonly staleNote: HTMLElement;
+  private sheet: CsvCheckSheet | null = null;
+  private fileName = '';
+  /** A file that was picked but not read, and why. */
+  private openError = '';
+  private choices: ColumnChoice[] = [];
+  /** The tab and check sheet the column choices belong to. */
+  private choicesFor: { tab: Tab; sheet: CsvCheckSheet } | null = null;
+  private shown: ShownCheck | null = null;
+  private running: RunningCheck | null = null;
+  private token = 0;
+
+  constructor(
+    private readonly state: AppState,
+    private readonly grid: Grid,
+    private readonly pick: () => Promise<PickedCheckSheet | null> = () => pickCsvCheckSheet(document),
+  ) {
+    this.openButton = button(t('panel.checkImport.open'), () => void this.openSheet());
+    this.sheetName = el('p', { className: 'dialog-note import-check-sheet' });
+    this.sheetHelp = helpDetails(t('panel.checkImport.sheetHint'));
+    this.sheetSection = formSection(t('panel.checkImport.sheet'), [
+      this.sheetName,
+      this.openButton,
+      this.sheetHelp,
+    ]);
+    this.columnsSection = formSection(t('panel.checkImport.columns'), []);
+    this.columnsSection.hidden = true;
+    this.ruleSelect = el('select', { className: 'import-check-rule' }) as HTMLSelectElement;
+    this.ruleSelect.addEventListener('change', () => this.render());
+    this.ruleField = formField(t('panel.checkImport.rule'), this.ruleSelect);
+    this.ruleField.hidden = true;
+    this.message = el('p', { className: 'comments-empty', attrs: { role: 'status' } });
+    this.findings = el('ul', { className: 'import-check-findings' });
+    this.truncatedNote = el('p', { className: 'dialog-note' });
+    this.truncatedNote.hidden = true;
+    this.staleNote = el('p', { className: 'dialog-note', text: t('panel.checkImport.stale') });
+    this.recheckButton = button(t('panel.checkImport.recheck'), () => this.recheck());
+    this.staleBox = el('div', { className: 'form-section' }, [this.staleNote, this.recheckButton]);
+    this.staleBox.hidden = true;
+    this.list = el('ul', { className: 'comments-list' });
+    this.element = el('div', {
+      className: 'side-panel comments-panel import-check-panel',
+      attrs: { role: 'complementary', 'aria-label': t('panel.checkImport.title') },
+    });
+    this.chrome = buildSidePanelChrome(this.element, {
+      icon: ClipboardCheck,
+      title: t('panel.checkImport.title'),
+      closeLabel: t('panel.checkImport.close'),
+      onClose: () => this.close(),
+    });
+    const controls = el('div', { className: 'form-layout comments-controls' }, [
+      this.sheetSection,
+      this.columnsSection,
+      this.message,
+      this.findings,
+      this.ruleField,
+      this.truncatedNote,
+      this.staleBox,
+    ]);
+    const body = el('div', { className: 'dialog-body' }, [controls, this.list]);
+    this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
+    this.element.hidden = true;
+  }
+
+  get isOpen(): boolean {
+    return !this.element.hidden;
+  }
+
+  open(): void {
+    if (!this.isOpen) {
+      showDockedPanel(this.element);
+    }
+    this.render();
+  }
+
+  close(): void {
+    hideDockedPanel(this.element);
+    this.stop();
+  }
+
+  /** Re-translate labels (locale change) and show the result again. */
+  refresh(): void {
+    this.chrome.relabel(t('panel.checkImport.title'), t('panel.checkImport.close'));
+    this.element.setAttribute('aria-label', t('panel.checkImport.title'));
+    this.openButton.textContent = t('panel.checkImport.open');
+    this.sheetSection.querySelector('.form-section-title')!.textContent = t('panel.checkImport.sheet');
+    const sheetHelp = helpDetails(t('panel.checkImport.sheetHint'));
+    sheetHelp.open = this.sheetHelp.open;
+    this.sheetHelp.replaceWith(sheetHelp);
+    this.sheetHelp = sheetHelp;
+    this.columnsSection.querySelector('.form-section-title')!.textContent = t('panel.checkImport.columns');
+    this.ruleField.querySelector('label')!.textContent = t('panel.checkImport.rule');
+    this.staleNote.textContent = t('panel.checkImport.stale');
+    this.recheckButton.textContent = t('panel.checkImport.recheck');
+    this.choicesFor = null; // the column choices are rebuilt with their labels
+    this.render();
+  }
+
+  /** Show the check of the active tab as it is now, checking it again when that is needed. */
+  render(): void {
+    if (!this.isOpen) {
+      return;
+    }
+    this.sheetName.textContent = this.sheet
+      ? t('panel.checkImport.sheetName', { name: this.sheet.name, file: this.fileName })
+      : t('panel.checkImport.noSheet');
+    const tab = this.state.activeTab;
+    const doc = tab && isCsv(tab.doc) ? tab.doc : null;
+    if (!tab || !doc) {
+      this.stop();
+      this.shown = null;
+      this.showMessage(t('panel.checkImport.csvOnly'));
+      return;
+    }
+    if (!this.sheet) {
+      this.showMessage(this.openError || t('panel.checkImport.chooseSheet'));
+      return;
+    }
+    this.renderChoices(tab, doc, this.sheet);
+    const columnAt = this.columnAt();
+    const columnsKey = [...columnAt].join(';');
+    const shown = this.shown;
+    const same =
+      shown !== null && shown.doc === doc && shown.sheet === this.sheet && shown.columnsKey === columnsKey;
+    if (same && shown.revision === doc.revisionCounter) {
+      this.showResult(shown.result, false);
+      return;
+    }
+    const running = this.running;
+    if (running && running.doc === doc && running.sheet === this.sheet && running.columnsKey === columnsKey) {
+      return;
+    }
+    if (same && isLarge(doc)) {
+      this.showResult(shown.result, true);
+      return;
+    }
+    void this.check(doc, this.sheet, columnAt, columnsKey);
+  }
+
+  /** Open Check Sheet…: read a check sheet file and check the open file against it. */
+  private async openSheet(): Promise<void> {
+    let picked: PickedCheckSheet | null;
+    try {
+      picked = await this.pick();
+    } catch (err) {
+      picked = {
+        error: t('panel.checkImport.openFailed', { error: err instanceof Error ? err.message : String(err) }),
+      };
+    }
+    if (!picked) {
+      return;
+    }
+    if ('error' in picked) {
+      this.openError = picked.error;
+      if (!this.sheet) {
+        this.render();
+      } else {
+        this.message.textContent = picked.error;
+      }
+      return;
+    }
+    this.openError = '';
+    this.sheet = picked.sheet;
+    this.fileName = picked.fileName;
+    this.choicesFor = null;
+    this.ruleSelect.value = ALL_RULES;
+    this.render();
+  }
+
+  /** The fields for the columns the lookup did not find, kept while the tab and check sheet stay the same. */
+  private renderChoices(tab: Tab, doc: LosslessDocument, sheet: CsvCheckSheet): void {
+    if (this.choicesFor?.tab === tab && this.choicesFor.sheet === sheet) {
+      return;
+    }
+    this.choicesFor = { tab, sheet };
+    const headings = headingsOf(doc, sheet.headerRow);
+    this.choices = lookUpCheckColumns(sheet, headings).map((lookup) => {
+      const select = el('select', {}, [
+        el('option', { text: t('panel.checkImport.noColumn'), attrs: { value: '' } }),
+        ...headings.map((heading, index) =>
+          el('option', {
+            text:
+              sheet.headerRow && heading.trim() !== ''
+                ? t('removeDuplicates.column', { letter: columnLabel(index), heading })
+                : columnLabel(index),
+            attrs: { value: String(index) },
+          }),
+        ),
+      ]) as HTMLSelectElement;
+      select.value = lookup.status === 'found' ? String(lookup.index) : '';
+      select.addEventListener('change', () => this.render());
+      return { lookup, select };
+    });
+    const title = this.columnsSection.querySelector('.form-section-title');
+    clearChildren(this.columnsSection);
+    if (title) {
+      this.columnsSection.append(title);
+    }
+    const unmatched = this.choices.filter(({ lookup }) => lookup.status !== 'found');
+    for (const { lookup, select } of unmatched) {
+      this.columnsSection.append(formField(columnName(lookup.column), select, lookupHint(lookup)));
+    }
+    this.columnsSection.hidden = unmatched.length === 0;
+  }
+
+  /** Each column's key and the column it is checked in: found by the lookup or chosen here. */
+  private columnAt(): Map<string, number> {
+    const map = new Map<string, number>();
+    for (const { lookup, select } of this.choices) {
+      if (select.value !== '') {
+        map.set(lookup.key, Number(select.value));
+      }
+    }
+    return map;
+  }
+
+  /** Check Again: the large file's result is out of date. */
+  private recheck(): void {
+    const tab = this.state.activeTab;
+    if (tab && isCsv(tab.doc) && this.sheet) {
+      const columnAt = this.columnAt();
+      void this.check(tab.doc, this.sheet, columnAt, [...columnAt].join(';'));
+    }
+  }
+
+  /** Stop a running check; it shows nothing more. */
+  private stop(): void {
+    this.token += 1;
+    this.running = null;
+  }
+
+  private async check(
+    doc: LosslessDocument,
+    sheet: CsvCheckSheet,
+    columnAt: Map<string, number>,
+    columnsKey: string,
+  ): Promise<void> {
+    this.stop();
+    const token = this.token;
+    const revision = doc.revisionCounter;
+    const scan = new ImportCheckScan(doc, sheet, columnAt);
+    if (!isLarge(doc)) {
+      for (let row = 0; row < doc.rowCount; row++) {
+        scan.scanRow(row);
+      }
+      this.shown = { doc, revision, sheet, columnsKey, result: scan.result() };
+      this.showResult(this.shown.result, false);
+      return;
+    }
+    this.running = { doc, sheet, columnsKey };
+    this.showMessage(t('panel.checkImport.checking', { pct: 0 }));
+    const done = await forEachIndexSliced(doc.rowCount, (row) => scan.scanRow(row), {
+      onProgress: (n, total) => {
+        if (token === this.token) {
+          this.message.textContent = t('panel.checkImport.checking', { pct: pct(n, total) });
+        }
+      },
+      // A change while checking makes the rows read so far describe no one state of the file.
+      shouldStop: () => token !== this.token || doc.revisionCounter !== revision,
+    });
+    if (token !== this.token) {
+      return;
+    }
+    this.running = null;
+    if (done) {
+      this.shown = { doc, revision, sheet, columnsKey, result: scan.result() };
+    }
+    this.render();
+  }
+
+  /** A message with no result: the panel cannot check this tab, has no check sheet, or is checking. */
+  private showMessage(text: string): void {
+    this.message.textContent = text;
+    clearChildren(this.findings);
+    clearChildren(this.list);
+    this.ruleField.hidden = true;
+    this.truncatedNote.hidden = true;
+    this.staleBox.hidden = true;
+    if (!this.sheet) {
+      this.columnsSection.hidden = true;
+    }
+  }
+
+  private showResult(result: ImportCheckResult, stale: boolean): void {
+    const sheet = this.sheet!;
+    const cellCount = result.failures.reduce((n, failure) => n + failure.count, 0);
+    const ruleCount = result.file.length + result.failures.length;
+    this.message.textContent =
+      ruleCount === 0
+        ? t('panel.checkImport.passed')
+        : cellCount === 0
+          ? t('panel.checkImport.failed', { rules: ruleCount })
+          : t('panel.checkImport.failedCells', { rules: ruleCount, cells: cellCount });
+    clearChildren(this.findings);
+    for (const finding of result.file) {
+      this.findings.append(el('li', { className: 'import-check-finding', text: findingText(finding) }));
+    }
+    for (const index of result.stoppedRegex) {
+      const name = columnName(sheet.columns[index].column);
+      this.findings.append(
+        el('li', {
+          className: 'import-check-finding',
+          text: t('panel.checkImport.regexStopped', { column: name }),
+        }),
+      );
+    }
+    this.fillRuleSelect(result.failures, sheet);
+    const chosen = this.ruleSelect.value;
+    const failures = chosen === ALL_RULES ? result.failures : [result.failures[Number(chosen)]];
+    const entries = failures
+      .flatMap((failure) => failure.cells.map((cell) => ({ failure, cell })))
+      .sort((a, b) => a.cell.row - b.cell.row || a.cell.col - b.cell.col)
+      .slice(0, MAX_IMPORT_CHECK_CELLS);
+    const total = failures.reduce((n, failure) => n + failure.count, 0);
+    clearChildren(this.list);
+    for (const { failure, cell } of entries) {
+      this.list.append(this.entry(failure, cell, sheet));
+    }
+    this.truncatedNote.hidden = total <= entries.length;
+    this.truncatedNote.textContent =
+      total > entries.length ? t('panel.checkImport.truncated', { n: entries.length }) : '';
+    this.staleBox.hidden = !stale;
+  }
+
+  /** The rule filter: every failing rule, and the failing rule chosen before when it still fails. */
+  private fillRuleSelect(failures: readonly ImportCheckFailure[], sheet: CsvCheckSheet): void {
+    const before = this.ruleSelect.value;
+    const beforeLabel = this.ruleSelect.selectedOptions[0]?.dataset.rule;
+    clearChildren(this.ruleSelect);
+    this.ruleSelect.append(
+      el('option', { text: t('panel.checkImport.allRules'), attrs: { value: ALL_RULES } }),
+    );
+    failures.forEach((failure, index) => {
+      const option = el('option', {
+        text: t('panel.checkImport.ruleCount', { rule: ruleLabel(failure, sheet), n: failure.count }),
+        attrs: { value: String(index) },
+      }) as HTMLOptionElement;
+      option.dataset.rule = `${failure.columnRule}:${failure.kind}`;
+      this.ruleSelect.append(option);
+    });
+    const again = [...this.ruleSelect.options].find((option) => option.dataset.rule === beforeLabel);
+    this.ruleSelect.value = before !== ALL_RULES && again ? again.value : ALL_RULES;
+    this.ruleField.hidden = failures.length === 0;
+  }
+
+  /** One entry: the cell reference and rule over why it fails and its value. */
+  private entry(failure: ImportCheckFailure, cell: ImportCheckCell, sheet: CsvCheckSheet): HTMLElement {
+    const ref = cellLabel(cell.row, cell.col);
+    const rule = ruleLabel(failure, sheet);
+    const doc = this.shown?.doc;
+    const value = doc && cell.col < doc.fieldCount(cell.row) ? doc.getValue(cell.row, cell.col) : '';
+    const lines = [detailText(failure, cell, sheet)];
+    if (value.trim() !== '') {
+      lines.push(t('panel.checkImport.value', { value: shortened(value) }));
+    }
+    const item = el(
+      'li',
+      {
+        className: 'comment-item',
+        attrs: {
+          role: 'button',
+          tabindex: '0',
+          'aria-label': t('panel.checkImport.jumpTo', { cell: ref, rule }),
+        },
+      },
+      [
+        el('div', { className: 'comment-item-header' }, [
+          el('span', { className: 'comment-item-ref', text: ref }),
+          el('span', { className: 'comment-item-sheet', text: rule }),
+        ]),
+        el('div', { className: 'comment-item-text', text: lines.join('\n') }),
+      ],
+    );
+    const activate = () => {
+      if (this.state.activeTab?.doc === this.shown?.doc) {
+        this.grid.reveal(cell.row, cell.col);
+      }
+    };
+    item.addEventListener('click', activate);
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        activate();
+      }
+    });
+    return item;
+  }
+}
+
+function button(text: string, onClick: () => void): HTMLButtonElement {
+  const element = el('button', {
+    className: 'panel-button',
+    text,
+    attrs: { type: 'button' },
+  }) as HTMLButtonElement;
+  element.addEventListener('click', onClick);
+  return element;
+}
+
+/** More cells than a check runs through at once without yielding to the browser. */
+function isLarge(doc: LosslessDocument): boolean {
+  return doc.rowCount * doc.columnCount > LARGE_OP_CELLS;
+}
+
+/** Row 1 as headings, one per column of the file; empty ones without a header row, so only positions match. */
+function headingsOf(doc: LosslessDocument, headerRow: boolean): string[] {
+  const fields = doc.rowCount > 0 ? doc.fieldCount(0) : 0;
+  return Array.from({ length: doc.columnCount }, (_, col) =>
+    headerRow && col < fields ? doc.getValue(0, col) : '',
+  );
+}
+
+/** A column as the check sheet names it: its heading, or its letter. */
+function columnName(column: StepColumn): string {
+  return 'heading' in column ? column.heading : columnLabel(column.index);
+}
+
+/** What the user must do about a column the lookup did not find. */
+function lookupHint(lookup: ColumnLookup): string {
+  if (lookup.status === 'ambiguous') {
+    return t('panel.checkImport.columnTwice', {
+      letters: lookup.candidates.map(columnLabel).join(t('panel.checkImport.listSeparator')),
+    });
+  }
+  return t('panel.checkImport.columnMissing');
+}
+
+/** A failing rule in words: the column, then the rule. */
+function ruleLabel(failure: ImportCheckFailure, sheet: CsvCheckSheet): string {
+  if (failure.columnRule === null) {
+    const columns = (sheet.key ?? []).map(columnName).join(t('panel.checkImport.listSeparator'));
+    return t('panel.checkImport.keyRule', { columns });
+  }
+  const column = columnName(sheet.columns[failure.columnRule].column);
+  return t('panel.checkImport.columnRule', { column, rule: t(`panel.checkImport.ruleKind.${failure.kind}`) });
+}
+
+/** A format in words. */
+function formatText(format: CheckFormat): string {
+  switch (format.kind) {
+    case 'digits':
+      return format.length !== undefined
+        ? t('panel.checkImport.format.digitsLength', { n: format.length })
+        : format.maxLength !== undefined
+          ? t('panel.checkImport.format.digitsMax', { n: format.maxLength })
+          : t('panel.checkImport.format.digits');
+    case 'number':
+      return format.decimals === 0
+        ? t(format.negative ? 'panel.checkImport.format.integer' : 'panel.checkImport.format.wholeNumber')
+        : t(
+            format.negative ? 'panel.checkImport.format.decimal' : 'panel.checkImport.format.positiveDecimal',
+            {
+              n: format.decimals,
+            },
+          );
+    case 'date':
+      return t('panel.checkImport.format.date', { pattern: format.pattern });
+  }
+}
+
+/** Why one cell fails its rule, in a sentence. */
+function detailText(failure: ImportCheckFailure, cell: ImportCheckCell, sheet: CsvCheckSheet): string {
+  const detail = cell.detail;
+  switch (detail.kind) {
+    case 'key':
+      return t('panel.checkImport.detail.key', { row: detail.firstRow + 1 });
+    case 'unique':
+      return t('panel.checkImport.detail.unique', { row: detail.firstRow + 1 });
+    case 'maxChars':
+    case 'maxWidth':
+    case 'maxBytes':
+      return t(`panel.checkImport.detail.${detail.kind}`, { count: detail.count, max: detail.max });
+    case 'refuse':
+      return detail.groups
+        .map((group) =>
+          t('panel.checkChars.group', {
+            kind: t(`panel.checkChars.kind.${group.kind}`),
+            chars: group.chars
+              .slice(0, 10)
+              .map((ch) => (/^[\p{C}\p{M}\p{Z}]$/u.test(ch) ? codePoint(ch) : ch))
+              .join(' '),
+          }),
+        )
+        .join('\n');
+    case 'format': {
+      const format = failure.columnRule === null ? undefined : sheet.columns[failure.columnRule].format;
+      return format ? t('panel.checkImport.detail.format', { format: formatText(format) }) : '';
+    }
+    case 'required':
+    case 'allowed':
+    case 'regex':
+      return t(`panel.checkImport.detail.${detail.kind}`);
+  }
+}
+
+function codePoint(ch: string): string {
+  return `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+const DELIMITER_NAMES: Record<DelimiterId, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab' };
+
+/** A file rule the file breaks, in a sentence. */
+function findingText(finding: ImportCheckFileFinding): string {
+  const separator = t('panel.checkImport.listSeparator');
+  switch (finding.kind) {
+    case 'encoding':
+      return t('panel.checkImport.finding.encoding', {
+        expected: t(`encoding.${finding.expected}`),
+        actual: t(`encoding.${finding.actual}`),
+      });
+    case 'bom':
+      return t(
+        finding.expected ? 'panel.checkImport.finding.bomMissing' : 'panel.checkImport.finding.bomPresent',
+      );
+    case 'lineEndings':
+      return t('panel.checkImport.finding.lineEndings', {
+        expected: finding.expected.toUpperCase(),
+        n: finding.others,
+      });
+    case 'delimiter':
+      return t('panel.checkImport.finding.delimiter', {
+        expected: t(`status.delimiter.${DELIMITER_NAMES[finding.expected]}`),
+        actual: t(`status.delimiter.${DELIMITER_NAMES[finding.actual]}`),
+      });
+    case 'headings': {
+      const named = (list: string[]) =>
+        list
+          .map((heading) => (heading === '' ? t('panel.checkImport.emptyHeading') : heading))
+          .join(separator);
+      const parts: [string[], string][] = [
+        [finding.missing, 'headingsMissing'],
+        [finding.unknown, 'headingsUnknown'],
+        [finding.repeated, 'headingsRepeated'],
+      ];
+      const lines = parts
+        .filter(([list]) => list.length > 0)
+        .map(([list, key]) => t(`panel.checkImport.finding.${key}`, { names: named(list) }));
+      if (finding.outOfOrder) {
+        lines.push(t('panel.checkImport.finding.headingsOrder'));
+      }
+      return lines.join('\n');
+    }
+    case 'columnCount': {
+      const rows = finding.rows.slice(0, MAX_SHOWN_ROWS).map((row) => String(row + 1));
+      return t('panel.checkImport.finding.columnCount', {
+        expected: finding.expected,
+        n: finding.count,
+        rows: finding.count > rows.length ? `${rows.join(separator)}…` : rows.join(separator),
+      });
+    }
+    case 'rows':
+      return finding.min !== undefined && finding.max !== undefined
+        ? t('panel.checkImport.finding.rowsBetween', { n: finding.count, min: finding.min, max: finding.max })
+        : finding.min !== undefined
+          ? t('panel.checkImport.finding.rowsMin', { n: finding.count, min: finding.min })
+          : t('panel.checkImport.finding.rowsMax', { n: finding.count, max: finding.max ?? 0 });
+    case 'column':
+      return t('panel.checkImport.finding.column', { column: columnName(finding.column) });
+  }
+}
+
+/** A value as an entry shows it: its first characters on one line. */
+function shortened(value: string): string {
+  const oneLine = value.replace(/[\r\n]+/g, ' ');
+  const chars = [...oneLine];
+  return chars.length > MAX_SHOWN_VALUE ? `${chars.slice(0, MAX_SHOWN_VALUE).join('')}…` : oneLine;
+}

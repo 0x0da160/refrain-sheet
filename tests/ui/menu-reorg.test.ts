@@ -305,6 +305,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'data.validation',
       'data.checkValidation',
       'data.checkCharacters',
+      'data.checkImport',
     ]);
   });
 

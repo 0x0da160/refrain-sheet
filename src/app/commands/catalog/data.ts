@@ -322,6 +322,15 @@ export const DATA_COMMANDS = {
     ),
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.checkChars.csvOnly')),
   },
+  // Read-only too, and a CSV file only: a check sheet describes the CSV
+  // file another system imports, down to its encoding and line endings.
+  'data.checkImport': {
+    ...withTab(
+      (ctx) => ctx.commands.panelActions?.openImportCheck(),
+      (_, tab) => isCsv(tab.doc),
+    ),
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.checkImport.csvOnly')),
+  },
   'data.comment': {
     enabled: hasCellSelection,
     run: ({ tab, commands }) => tab && commands.commentDialog(tab),

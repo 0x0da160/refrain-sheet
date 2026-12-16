@@ -173,6 +173,55 @@ class CharClassifier {
   }
 }
 
+/**
+ * Every kind of character a value holds, for a check sheet's `refuse`
+ * (`src/core/csv-check.ts`). Unlike a check, which lists each character
+ * under the first kind it fits, a character counts here for every kind it
+ * fits, so refusing only the characters an encoding cannot hold still finds
+ * an invisible one that encoding cannot hold either.
+ */
+export class CharKindFinder {
+  private readonly classifier: CharClassifier;
+
+  constructor(readonly target: EncodingId) {
+    this.classifier = new CharClassifier(target);
+  }
+
+  /**
+   * The characters of `value` of each of `kinds`, as groups in
+   * {@link CHAR_ISSUE_KINDS} order with their distinct characters; none
+   * when the value has none. `keepsBytes` leaves out `unrepresentable`, for
+   * a cell that a save writes back byte for byte.
+   */
+  find(value: string, kinds: readonly CharIssueKind[], keepsBytes: boolean): CharIssueGroup[] {
+    const mask = maskOf(kinds) & (keepsBytes ? ~BIT.unrepresentable : ~0);
+    if (mask === 0 || isPlainAscii(value)) {
+      return [];
+    }
+    const found = new Map<CharIssueKind, string[]>();
+    for (const ch of value) {
+      const bits = this.classifier.bitsOf(ch, ch.codePointAt(0)!) & mask;
+      if (bits === 0) {
+        continue;
+      }
+      for (const kind of CHAR_ISSUE_KINDS) {
+        if (bits & BIT[kind]) {
+          const chars = found.get(kind);
+          if (!chars) {
+            found.set(kind, [ch]);
+          } else if (!chars.includes(ch)) {
+            chars.push(ch);
+          }
+        }
+      }
+    }
+    return CHAR_ISSUE_KINDS.filter((kind) => found.has(kind)).map((kind) => ({
+      kind,
+      chars: found.get(kind)!,
+    }));
+  }
+}
+
 /** The kind a character is listed under: the first of `bits` in {@link CHAR_ISSUE_KINDS} order. */
 function kindOf(bits: number): CharIssueKind | null {
   for (const kind of CHAR_ISSUE_KINDS) {

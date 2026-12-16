@@ -43,7 +43,7 @@ type CheckDatePattern = 'yyyy/mm/dd' | 'yyyy/m/d' | 'yyyy-mm-dd' | 'yyyymmdd';
  *   thousands separators or exponent.
  * - `date`: a real calendar date written as `pattern`.
  */
-type CheckFormat =
+export type CheckFormat =
   | { kind: 'digits'; length?: number; maxLength?: number }
   | { kind: 'number'; decimals: number; negative: boolean }
   | { kind: 'date'; pattern: CheckDatePattern };
@@ -82,7 +82,7 @@ interface CheckFileRules {
  * holds headings. Each rule is checked only when it is set, and every rule
  * after `required` passes an empty value.
  */
-interface CheckColumnRule {
+export interface CheckColumnRule {
   column: StepColumn;
   /** No value may be empty or only whitespace. */
   required: boolean;

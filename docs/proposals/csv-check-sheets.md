@@ -2,15 +2,16 @@
 
 **Status: approved by the maintainer on 2026-12-15, with every recommended choice below. Built in the pull
 requests listed under "Pull requests after approval"; the first adds only the check-sheet format in
-`src/core/csv-check.ts`. The format is frozen only when (2) ships, after the interviews. It builds on Check
-Characters (#908) and Export List as CSV (#909). Revised on 2026-12-16 after the requester's research: the
-maintainer approved three rules added to the first version (see "What the research changed").**
+`src/core/csv-check.ts`. Revised on 2026-12-16 after the requester's research: the maintainer approved three
+rules added to the first version (see "What the research changed"). The second adds the checks and the Check
+Import panel; with it the format of version 1 is frozen, and a later change to it is a new version. It builds on
+Check Characters (#908) and Export List as CSV (#909).**
 
 **状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
-分け方」の PR で作ります。1 本目は `src/core/csv-check.ts` の検品表の形式だけを足します。形式を固めるのは、
-インタビューの後で（2）を出すときです。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。
-2026-12-16 に依頼者の調査を受けて、最初の版に 3 つの決まりを足すことをメンテナーが承認しました（「調査の結果と
-変えたこと」）。**
+分け方」の PR で作ります。1 本目は `src/core/csv-check.ts` の検品表の形式だけを足します。2026-12-16 に
+依頼者の調査を受けて、最初の版に 3 つの決まりを足すことをメンテナーが承認しました（「調査の結果と変えたこと」）。
+2 本目で検品の処理と「取り込み前の検品」パネルを足し、ここで版 1 の形式を固めます。この後に形式を変えるときは、
+新しい版にします。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
 
 ## English
 

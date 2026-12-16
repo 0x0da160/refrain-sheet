@@ -12,6 +12,7 @@ import {
   CSV_CHECK_MAX_COLUMNS,
   CSV_CHECK_MAX_COUNT,
   CSV_CHECK_MAX_DECIMALS,
+  CSV_CHECK_MAX_KEY_COLUMNS,
   CSV_CHECK_MAX_VALUES,
   CSV_CHECK_VALUE_MAX,
   lookUpCheckColumns,
@@ -32,7 +33,7 @@ const sketch = {
     encoding: 'shift_jis',
     bom: false,
     lineEndings: 'crlf',
-    headings: { names: ['受注番号', '受注日', '品名', '金額'], order: 'exact' },
+    headings: { names: ['受注番号', '受注日', '品名', '金額'], match: 'exact' },
     rows: { min: 1, max: 10000 },
   },
   columns: [
@@ -61,10 +62,11 @@ const everyRule: CsvCheckSheet = {
     bom: true,
     lineEndings: 'lf',
     delimiter: '\t',
-    headings: { names: ['コード', '区分', '金額', '日付', 'メモ'], order: 'any' },
+    headings: { names: ['コード', '区分', '金額', '日付', 'メモ'], match: 'anyOrder' },
     columnCount: 5,
     rows: { max: 500 },
   },
+  key: [{ heading: 'コード' }, { index: 3 }],
   columns: [
     { column: { heading: 'コード' }, required: true, unique: true, format: { kind: 'digits', maxLength: 8 } },
     { column: { heading: '区分' }, required: false, unique: false, allowed: ['売上', '返品', ''] },
@@ -80,6 +82,7 @@ const everyRule: CsvCheckSheet = {
       required: false,
       unique: false,
       maxChars: 200,
+      maxWidth: 400,
       maxBytes: 600,
       refuse: ['unrepresentable', 'invisible'],
       regex: '^[^<>]*$',
@@ -178,7 +181,7 @@ describe('the check sheet file', () => {
     expect(problemOf(fileWith({ fix: true }))).toEqual(outside);
     expect(problemOf(fileWithRules({ encoding: 'utf-8', note: 'x' }))).toEqual(outside);
     expect(problemOf(fileWithRules({ rows: { min: 1, most: 2 } }))).toEqual(outside);
-    expect(problemOf(fileWithRules({ headings: { names: ['a'], order: 'any', trim: true } }))).toEqual(
+    expect(problemOf(fileWithRules({ headings: { names: ['a'], match: 'subset', trim: true } }))).toEqual(
       outside,
     );
     expect(problemOf(fileWithColumn({ column: { index: 0 }, required: true, fix: 'trim' }))).toEqual(
@@ -278,12 +281,15 @@ describe('the file rules', () => {
     expect(problemOf(fileWithRules({ bom: true }))).toBeNull();
   });
 
-  it('name headings only with a header row, each once and not empty, in an order that is exact or any', () => {
-    const headings = (names: unknown, order: unknown = 'exact') => ({ headings: { names, order } });
+  it('name headings only with a header row, each once and not empty, matched exactly, in any order or as a subset', () => {
+    const headings = (names: unknown, match: unknown = 'exact') => ({ headings: { names, match } });
     expect(problemOf(fileWithRules(headings(['a', 'b'])))).toBeNull();
-    expect(problemOf(fileWithRules(headings(['a', 'b'], 'any')))).toBeNull();
+    expect(problemOf(fileWithRules(headings(['a', 'b'], 'anyOrder')))).toBeNull();
+    expect(problemOf(fileWithRules(headings(['a', 'b'], 'subset')))).toBeNull();
     expect(problemOf(fileWithRules(headings(['a', 'b']), false))).toEqual(outside);
+    expect(problemOf(fileWithRules(headings(['a', 'b'], 'any')))).toEqual(outside);
     expect(problemOf(fileWithRules(headings(['a', 'b'], 'loose')))).toEqual(outside);
+    expect(problemOf(fileWithRules({ headings: { names: ['a', 'b'], order: 'exact' } }))).toEqual(outside);
     expect(problemOf(fileWithRules(headings([])))).toEqual(outside);
     expect(problemOf(fileWithRules(headings(['a', ' a'])))).toEqual(outside);
     expect(problemOf(fileWithRules(headings(['a', ' '])))).toEqual(outside);
@@ -298,9 +304,14 @@ describe('the file rules', () => {
     expect(problemOf(fileWithRules({ columnCount: 0 }))).toEqual(outside);
     expect(problemOf(fileWithRules({ columnCount: 1.5 }))).toEqual(outside);
     expect(problemOf(fileWithRules({ columnCount: CSV_CHECK_MAX_COUNT + 1 }))).toEqual(outside);
-    expect(
-      problemOf(fileWithRules({ columnCount: 3, headings: { names: ['a', 'b'], order: 'exact' } })),
-    ).toEqual(outside);
+    const headings = (columnCount: number, match: string) =>
+      problemOf(fileWithRules({ columnCount, headings: { names: ['a', 'b'], match } }));
+    expect(headings(2, 'exact')).toBeNull();
+    expect(headings(3, 'exact')).toEqual(outside);
+    expect(headings(1, 'anyOrder')).toEqual(outside);
+    expect(headings(1, 'subset')).toBeNull();
+    expect(headings(2, 'subset')).toBeNull();
+    expect(headings(3, 'subset')).toEqual(outside);
     expect(problemOf(fileWithRules({ rows: { min: 0 } }))).toBeNull();
     expect(problemOf(fileWithRules({ rows: { max: 0 } }))).toBeNull();
     expect(problemOf(fileWithRules({ rows: { min: 5, max: 5 } }))).toBeNull();
@@ -321,9 +332,12 @@ describe('the column rules', () => {
     expect(problemOf(fileWithColumn({ column: { index: 0 }, required: 'yes' }))).toEqual(firstColumn);
   });
 
-  it('count characters and bytes from one, and bytes only in the encoding the file rules name', () => {
+  it('count characters, half-width columns and bytes from one, and bytes only in the encoding the file rules name', () => {
     expect(problemOf(fileWithColumn({ column: { index: 0 }, maxChars: 0 }))).toEqual(firstColumn);
     expect(problemOf(fileWithColumn({ column: { index: 0 }, maxChars: 2.5 }))).toEqual(firstColumn);
+    expect(problemOf(fileWithColumn({ column: { index: 0 }, maxWidth: 64 }))).toBeNull();
+    expect(problemOf(fileWithColumn({ column: { index: 0 }, maxWidth: 0 }))).toEqual(firstColumn);
+    expect(problemOf(fileWithColumn({ column: { index: 0 }, maxWidth: '64' }))).toEqual(firstColumn);
     expect(problemOf(fileWithColumn({ column: { index: 0 }, maxBytes: 10 }))).toEqual(firstColumn);
     expect(
       problemOf(fileWithColumn({ column: { index: 0 }, maxBytes: 10 }, { encoding: 'euc-jp' })),
@@ -403,11 +417,43 @@ describe('the column rules', () => {
   });
 });
 
+describe('the key', () => {
+  const keyed = (key: unknown, headerRow = true) =>
+    problemOf(fileWith({ headerRow, file: {}, key, columns: [] }));
+
+  it('is one to the most columns, each named once, by a heading only with a header row', () => {
+    expect(keyed([{ heading: '商品管理番号' }, { heading: 'SKU管理番号' }])).toBeNull();
+    expect(keyed([{ index: 0 }], false)).toBeNull();
+    expect(keyed([{ heading: 'ID' }], false)).toEqual(outside);
+    expect(keyed([])).toEqual(outside);
+    expect(keyed([{ heading: 'ID' }, { heading: ' ID ' }])).toEqual(outside);
+    expect(keyed([{ index: 0, note: 'x' }])).toEqual(outside);
+    expect(keyed({ heading: 'ID' })).toEqual(outside);
+    const columns = Array.from({ length: CSV_CHECK_MAX_KEY_COLUMNS + 1 }, (_, index) => ({ index }));
+    expect(keyed(columns.slice(0, CSV_CHECK_MAX_KEY_COLUMNS))).toBeNull();
+    expect(keyed(columns)).toEqual(outside);
+  });
+
+  it('counts as a rule on its own, and is written only when set', () => {
+    const read = parseCsvCheckFile(fileWith({ file: {}, key: [{ heading: '受注番号' }], columns: [] }));
+    expect(read).toEqual({
+      sheet: { name: sketch.name, headerRow: true, file: {}, key: [{ heading: '受注番号' }], columns: [] },
+    });
+    expect('sheet' in read && JSON.parse(serializeCsvCheckSheet(read.sheet)).key).toEqual([
+      { heading: '受注番号' },
+    ]);
+    const unkeyed = parseCsvCheckFile(JSON.stringify(sketch));
+    expect('sheet' in unkeyed && unkeyed.sheet).not.toHaveProperty('key');
+    expect('sheet' in unkeyed && JSON.parse(serializeCsvCheckSheet(unkeyed.sheet))).not.toHaveProperty('key');
+  });
+});
+
 describe('columns', () => {
   const sheet: CsvCheckSheet = {
     name: 'x',
     headerRow: true,
     file: {},
+    key: [{ heading: 'メモ' }, { heading: '品名' }],
     columns: [
       { column: { heading: '品名' }, required: true, unique: false },
       { column: { index: 4 }, required: true, unique: false },
@@ -417,9 +463,10 @@ describe('columns', () => {
     ],
   };
 
-  it('finds each column by heading wherever it moved, or by position, and never guesses', () => {
+  it('finds the key and then each column once, by heading wherever it moved, or by position, and never guesses', () => {
     const headings = ['金額', ' 品名 ', '受注番号', '受注日', '受注番号', 'メモ'];
     expect(lookUpCheckColumns(sheet, headings)).toEqual([
+      { key: 'h:メモ', column: { heading: 'メモ' }, status: 'found', index: 5 },
       { key: 'h:品名', column: { heading: '品名' }, status: 'found', index: 1 },
       { key: 'i:4', column: { index: 4 }, status: 'found', index: 4 },
       { key: 'h:受注番号', column: { heading: '受注番号' }, status: 'ambiguous', candidates: [2, 4] },

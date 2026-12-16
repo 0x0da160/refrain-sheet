@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
+import { fixImportCells } from '../../src/app/commands/import-fix';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { getSavedCsvChecks, saveCsvCheck } from '../../src/app/saved-csv-checks';
 import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv-check';
@@ -15,7 +16,7 @@ import { checkSheetFromDraft, proposalStartsChosen } from '../../src/core/csv/le
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import type { CheckFormInput } from '../../src/ui/dialogs/csv-check-form';
 import type { LearnCheckInput } from '../../src/ui/dialogs/csv-check-learn';
-import { ImportCheckPanel } from '../../src/ui/import-check-panel';
+import { ImportCheckPanel, type FixCells } from '../../src/ui/import-check-panel';
 import type { CheckSheetIo } from '../../src/ui/import-check-sheets';
 import { Grid } from '../../src/ui/grid';
 import { doc } from '../helpers';
@@ -51,7 +52,7 @@ const PRODUCTS: CsvCheckSheet = {
 
 const FILE = 'code,name\n001,Apple\n002,\n001,Banana\n12,Kiwi\n';
 
-function setup(text: string, io: Partial<CheckSheetIo> = {}) {
+function setup(text: string, io: Partial<CheckSheetIo> = {}, fix: FixCells | null = null) {
   const state = new AppState();
   const commands = new Commands(state, stubUi(), document);
   const grid = new Grid(state, commands);
@@ -59,8 +60,16 @@ function setup(text: string, io: Partial<CheckSheetIo> = {}) {
   const csv = doc(text);
   const tab = state.addTab('products.csv', csv, null);
   const panel = new ImportCheckPanel(state, grid, io);
+  panel.fixCells = fix;
   document.body.append(panel.element);
   return { state, tab, csv, panel };
+}
+
+/** Show only `label`'s rule in the list. */
+function showRule(panel: ImportCheckPanel, label: string): void {
+  const option = Array.from(panel.ruleSelect.options).find((o) => o.textContent?.startsWith(label))!;
+  panel.ruleSelect.value = option.value;
+  panel.ruleSelect.dispatchEvent(new Event('change'));
 }
 
 /** A picker that hands back the check sheet `sheet` saved as the file `name`. */
@@ -395,5 +404,56 @@ describe('ImportCheckPanel', () => {
       t('panel.checkImport.sheetName', { name: 'By hand', file: 'By hand.check.json' }),
     );
     expect(getSavedCsvChecks()).toEqual([]);
+  });
+
+  it('offers Fix Cells for one shown rule that a Clean Up Values tool can help', async () => {
+    const fix = vi.fn(async () => false);
+    const { tab, panel } = setup(FILE, {}, fix);
+    panel.open();
+    await openSheet(panel);
+    // With every rule shown, a note says how to fix the ones a tool can help.
+    expect(panel.fixButton.hidden).toBe(true);
+    expect(panel.fixHint.hidden).toBe(false);
+    showRule(panel, ruleLabel('name', 'required'));
+    expect(panel.fixButton.hidden).toBe(true);
+    expect(panel.fixHint.hidden).toBe(true);
+    showRule(panel, ruleLabel('code', 'format'));
+    expect(panel.fixButton.hidden).toBe(false);
+    panel.fixButton.click();
+    await vi.waitFor(() => expect(fix).toHaveBeenCalled());
+    expect(fix).toHaveBeenCalledWith(tab, {
+      sheet: panel.sheets.sheet,
+      columnRule: 0,
+      kind: 'format',
+      col: 0,
+      rule: ruleLabel('code', 'format'),
+    });
+  });
+
+  it('fixes the cells of the shown rule through the command layer and checks again', async () => {
+    const state = new AppState();
+    const ui = stubUi({ confirmImportFix: vi.fn(async () => true) });
+    const commands = new Commands(state, ui, document);
+    const grid = new Grid(state, commands);
+    const tab = state.addTab('products.csv', doc(FILE), null);
+    const panel = new ImportCheckPanel(state, grid);
+    panel.fixCells = (target, request) => fixImportCells(state, ui, target, request);
+    document.body.append(grid.element, panel.element);
+    panel.open();
+    await openSheet(panel);
+    showRule(panel, ruleLabel('code', 'format'));
+    panel.fixButton.click();
+    await vi.waitFor(() => expect(items(panel).map(([ref]) => ref)).toEqual(['B3', 'A4', 'B4']));
+    expect(state.activeTab).toBe(tab);
+    expect(panel.ruleSelect.value).toBe('all');
+  });
+
+  it('has no Fix Cells without a way to fix', async () => {
+    const { panel } = setup(FILE);
+    panel.open();
+    await openSheet(panel);
+    showRule(panel, ruleLabel('code', 'format'));
+    expect(panel.fixButton.hidden).toBe(true);
+    expect(panel.fixHint.hidden).toBe(true);
   });
 });

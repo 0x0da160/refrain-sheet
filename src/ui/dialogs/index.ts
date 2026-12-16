@@ -25,6 +25,7 @@ import type {
   FilterDialogResult,
   FlashFillPreview,
   FontDialogResult,
+  ImportFixDialogInput,
   NumberFormatDialogResult,
   PivotDialogInput,
   RangeMoveConfirmInput,
@@ -61,6 +62,7 @@ import { reviewCsvChanges } from './csv-changes';
 import { chooseCleanUp } from './clean-up';
 import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
+import { confirmImportFix } from './import-fix';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -383,6 +385,11 @@ export class Dialogs {
   /** What a run of saved steps did — see `showCsvStepsResult` (`./csv-steps.ts`). */
   showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
     return showCsvStepsResult(input);
+  }
+
+  /** Check Import's Fix Cells — see `confirmImportFix` (`./import-fix.ts`). */
+  confirmImportFix(input: ImportFixDialogInput): Promise<boolean> {
+    return confirmImportFix(input);
   }
 
   /** See `SheetOpsDialogs.chooseInsertShift` for the full behavior contract. */

@@ -57,6 +57,7 @@ function noOpUiPort(): UiPort {
     chooseCsvStepsToSave: async () => null,
     chooseCsvStepsToRun: async () => null,
     showCsvStepsResult: async () => undefined,
+    confirmImportFix: async () => false,
     promptSheetName: async () => null,
     chooseSheetTabColor: async () => null,
     promptFolderName: async () => null,

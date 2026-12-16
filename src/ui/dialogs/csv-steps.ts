@@ -37,9 +37,10 @@ import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from '.
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
-const UNSAVABLE: Record<'range' | 'filtered' | 'tooLarge', string> = {
+const UNSAVABLE: Record<'range' | 'filtered' | 'fixedCells' | 'tooLarge', string> = {
   range: 'csvSteps.save.unsavable.range',
   filtered: 'csvSteps.save.unsavable.filtered',
+  fixedCells: 'csvSteps.save.unsavable.fixedCells',
   tooLarge: 'csvSteps.save.unsavable.tooLarge',
 };
 
@@ -155,8 +156,8 @@ function settingsList(lines: string[]): HTMLUListElement {
   );
 }
 
-/** Steps in order, each its tool and then its settings. */
-function stepList(steps: readonly CsvStep[], label: string): HTMLOListElement {
+/** Steps in order, each its tool and then its settings; Fix Cells lists its tools this way too. */
+export function stepList(steps: readonly CsvStep[], label: string): HTMLOListElement {
   return el(
     'ol',
     { className: 'csv-steps-list', attrs: { 'aria-label': label } },

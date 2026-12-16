@@ -45,6 +45,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseCsvStepsToSave: vi.fn(async () => null),
     chooseCsvStepsToRun: vi.fn(async () => null),
     showCsvStepsResult: vi.fn(async () => undefined),
+    confirmImportFix: vi.fn(async () => false),
     promptSheetName: vi.fn(async () => null),
     chooseSheetTabColor: vi.fn(async () => null),
     promptFolderName: vi.fn(async () => null),

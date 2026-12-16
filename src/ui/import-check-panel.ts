@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { ClipboardCheck } from 'lucide';
+import type { ImportFixRequest } from '../app/commands/import-fix';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
@@ -14,6 +15,7 @@ import {
   type ImportCheckFileFinding,
   type ImportCheckResult,
 } from '../core/csv/import-check';
+import { fixTools } from '../core/csv/import-fix';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { isCsv } from '../core/editor-document';
 import { cellLabel, columnLabel } from '../core/formula';
@@ -53,6 +55,9 @@ interface RunningCheck {
   columnsKey: string;
 }
 
+/** Fix Cells for one failing rule of the active tab (`fixImportCells`); true when cells changed. */
+export type FixCells = (tab: Tab, request: ImportFixRequest) => Promise<boolean>;
+
 /** A column the check sheet names that the lookup did not find, with the field to choose it by hand. */
 interface ColumnChoice {
   lookup: ColumnLookup;
@@ -71,7 +76,8 @@ interface ColumnChoice {
  * file has no single match for is chosen here by hand, or left out and
  * reported as missing. File rules the file breaks are listed first, then
  * the failing cells, filtered by rule; choosing a cell selects and reveals
- * it, a view change only. A file of up to `LARGE_OP_CELLS` cells is checked
+ * it, a view change only. With one rule shown, Fix Cells fixes its cells
+ * with Clean Up Values tools where a tool can help, after a confirmation. A file of up to `LARGE_OP_CELLS` cells is checked
  * again whenever it changes; a larger one keeps its last result, marked as
  * out of date, until Check Again is pressed.
  */
@@ -84,6 +90,10 @@ export class ImportCheckPanel {
   readonly findings: HTMLElement;
   readonly list: HTMLElement;
   readonly recheckButton: HTMLButtonElement;
+  readonly fixButton: HTMLButtonElement;
+  readonly fixHint: HTMLElement;
+  /** Set by the shell: Fix Cells, bound to the app's UI port. Without it the panel offers no fix. */
+  fixCells: FixCells | null = null;
   private readonly chrome: SidePanelChrome;
   private readonly columnsSection: HTMLElement;
   private readonly ruleField: HTMLElement;
@@ -118,6 +128,10 @@ export class ImportCheckPanel {
     this.ruleSelect.addEventListener('change', () => this.render());
     this.ruleField = formField(t('panel.checkImport.rule'), this.ruleSelect);
     this.ruleField.hidden = true;
+    this.fixButton = button(t('panel.checkImport.fix'), () => void this.fixChosen());
+    this.fixButton.hidden = true;
+    this.fixHint = el('p', { className: 'dialog-note', text: t('panel.checkImport.fixHint') });
+    this.fixHint.hidden = true;
     this.message = el('p', { className: 'comments-empty', attrs: { role: 'status' } });
     this.findings = el('ul', { className: 'import-check-findings' });
     this.truncatedNote = el('p', { className: 'dialog-note' });
@@ -143,6 +157,8 @@ export class ImportCheckPanel {
       this.message,
       this.findings,
       this.ruleField,
+      this.fixButton,
+      this.fixHint,
       this.truncatedNote,
       this.staleBox,
     ]);
@@ -177,6 +193,8 @@ export class ImportCheckPanel {
     this.ruleField.querySelector('label')!.textContent = t('panel.checkImport.rule');
     this.staleNote.textContent = t('panel.checkImport.stale');
     this.recheckButton.textContent = t('panel.checkImport.recheck');
+    this.fixButton.textContent = t('panel.checkImport.fix');
+    this.fixHint.textContent = t('panel.checkImport.fixHint');
     this.choicesFor = null; // the column choices are rebuilt with their labels
     this.render();
   }
@@ -329,6 +347,8 @@ export class ImportCheckPanel {
     clearChildren(this.findings);
     clearChildren(this.list);
     this.ruleField.hidden = true;
+    this.fixButton.hidden = true;
+    this.fixHint.hidden = true;
     this.truncatedNote.hidden = true;
     this.staleBox.hidden = true;
     if (!this.sheets.sheet) {
@@ -362,6 +382,9 @@ export class ImportCheckPanel {
     this.fillRuleSelect(result.failures, sheet);
     const chosen = this.ruleSelect.value;
     const failures = chosen === ALL_RULES ? result.failures : [result.failures[Number(chosen)]];
+    const fixable = this.fixCells ? failures.filter((failure) => canFix(failure, sheet)) : [];
+    this.fixButton.hidden = chosen === ALL_RULES || fixable.length === 0;
+    this.fixHint.hidden = chosen !== ALL_RULES || fixable.length === 0;
     const entries = failures
       .flatMap((failure) => failure.cells.map((cell) => ({ failure, cell })))
       .sort((a, b) => a.cell.row - b.cell.row || a.cell.col - b.cell.col)
@@ -396,6 +419,25 @@ export class ImportCheckPanel {
     const again = [...this.ruleSelect.options].find((option) => option.dataset.rule === beforeLabel);
     this.ruleSelect.value = before !== ALL_RULES && again ? again.value : ALL_RULES;
     this.ruleField.hidden = failures.length === 0;
+  }
+
+  /** Fix Cells on the rule chosen under Show, then show the check again. */
+  private async fixChosen(): Promise<void> {
+    const tab = this.state.activeTab;
+    const shown = this.shown;
+    const failure = shown?.result.failures[Number(this.ruleSelect.value)];
+    const fixCells = this.fixCells;
+    if (!fixCells || !tab || !shown || tab.doc !== shown.doc || !failure || failure.columnRule === null) {
+      return;
+    }
+    await fixCells(tab, {
+      sheet: shown.sheet,
+      columnRule: failure.columnRule,
+      kind: failure.kind,
+      col: failure.col,
+      rule: ruleLabel(failure, shown.sheet),
+    });
+    this.render();
   }
 
   /** One entry: the cell reference and rule over why it fails and its value. */
@@ -478,6 +520,12 @@ function lookupHint(lookup: ColumnLookup): string {
     });
   }
   return t('panel.checkImport.columnMissing');
+}
+
+/** Whether a Clean Up Values tool may fix some cells of a failing rule. */
+function canFix(failure: ImportCheckFailure, sheet: CsvCheckSheet): boolean {
+  const rule = failure.columnRule === null ? undefined : sheet.columns[failure.columnRule];
+  return rule !== undefined && fixTools(rule, failure.kind) !== null;
 }
 
 /** A failing rule in words: the column, then the rule. */

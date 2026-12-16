@@ -23,6 +23,8 @@ sources:
   - resource: ../../src/core/csv/learn-check.ts
   - resource: ../../src/ui/import-check-sheets.ts
   - resource: ../../src/ui/dialogs/csv-check-form.ts
+  - resource: ../../src/core/csv/import-fix.ts
+  - resource: ../../src/app/commands/import-fix.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -267,6 +269,19 @@ rule out. The form names the first problem with its column and builds
 nothing until there is none; the result is serialized and read back through
 `readCsvCheckSheet`, so the form can only keep what a check sheet file could
 hold. Renaming a kept check sheet replaces it under the new name.
+
+**Fix Cells…** shows with one failing rule chosen under Show when a Clean
+Up Values tool may help it (`fixTools` in `src/core/csv/import-fix.ts`):
+trim, then letters, digits and symbols half-width, then zero padding to a
+digits format's length, or full-width katakana for refused half-width kana.
+It plans on the file as it is now, in slices for a long one, and changes a
+cell only when the result passes the rule and fails no other rule of its
+column that it passed before; No duplicates and the key are not tested on
+the result. The dialog (`src/ui/dialogs/import-fix.ts`) shows the tools as
+steps, the counts and the first fixes; the command
+(`src/app/commands/import-fix.ts`) applies them as one `bulkEdit` and logs
+each tool used as a step, savable only when on the whole column it would
+change exactly the fixed cells (otherwise `fixedCells`).
 
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and

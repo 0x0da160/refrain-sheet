@@ -63,7 +63,7 @@ export type ImportCheckFileFinding =
   | { kind: 'column'; column: StepColumn };
 
 /** Which rule a cell fails. */
-type ImportCheckRuleKind =
+export type ImportCheckRuleKind =
   | 'key'
   | 'required'
   | 'unique'
@@ -265,98 +265,143 @@ class Bucket {
   }
 }
 
-/** A column rule with its column in the file and what its tests need. */
-class ColumnCheck {
-  readonly buckets = new Map<ImportCheckRuleKind, Bucket>();
-  private readonly seen: Map<string, number> | null;
+/**
+ * The tests of one column rule that look at one value on its own: every
+ * rule but No duplicates, which needs the whole column. Fix uses them too
+ * (`import-fix.ts`), to tell whether a cleaned value passes.
+ */
+export class ColumnValueTests {
   private readonly formatOk: ((value: string) => boolean) | null;
   private readonly allowed: ReadonlySet<string> | null;
   private readonly regex: RegExp | null;
   private regexTime = 0;
+  /** The pattern took more than its time budget and is no longer tested. */
   regexStopped = false;
 
   constructor(
-    readonly index: number,
     readonly rule: CheckColumnRule,
-    readonly col: number,
+    private readonly context: CheckContext,
   ) {
-    for (const kind of COLUMN_RULE_KINDS) {
-      this.buckets.set(kind, new Bucket(kind, index, col));
-    }
-    this.seen = rule.unique ? new Map() : null;
     this.formatOk = rule.format ? formatTest(rule.format) : null;
     this.allowed = rule.allowed ? new Set(rule.allowed) : null;
     this.regex = rule.regex === undefined ? null : wholeValueRegex(rule.regex);
   }
 
-  check(row: number, value: string, context: CheckContext, keepsBytes: boolean): void {
-    const { rule } = this;
+  /**
+   * Each rule `value` fails, with why, in {@link COLUMN_RULE_KINDS} order.
+   * An empty (all-space) value fails only Required.
+   */
+  failures(value: string, keepsBytes: boolean): ImportCheckDetail[] {
+    const { rule, context } = this;
     if (isEmpty(value)) {
-      if (rule.required) {
-        this.fail('required', row, { kind: 'required' });
-      }
-      return;
+      return rule.required ? [{ kind: 'required' }] : [];
     }
-    if (this.seen) {
-      const first = this.seen.get(value);
-      if (first === undefined) {
-        this.seen.set(value, row);
-      } else {
-        this.fail('unique', row, { kind: 'unique', firstRow: first });
-      }
-    }
+    const failures: ImportCheckDetail[] = [];
     if (rule.maxChars !== undefined) {
       const count = charCount(value);
       if (count > rule.maxChars) {
-        this.fail('maxChars', row, { kind: 'maxChars', count, max: rule.maxChars });
+        failures.push({ kind: 'maxChars', count, max: rule.maxChars });
       }
     }
     if (rule.maxWidth !== undefined) {
       const count = halfWidthCount(value);
       if (count > rule.maxWidth) {
-        this.fail('maxWidth', row, { kind: 'maxWidth', count, max: rule.maxWidth });
+        failures.push({ kind: 'maxWidth', count, max: rule.maxWidth });
       }
     }
     if (rule.maxBytes !== undefined && context.bytes) {
       const count = context.bytes.count(value);
       if (count > rule.maxBytes) {
-        this.fail('maxBytes', row, { kind: 'maxBytes', count, max: rule.maxBytes });
+        failures.push({ kind: 'maxBytes', count, max: rule.maxBytes });
       }
     }
     if (rule.refuse && context.kinds) {
       const groups = context.kinds.find(value, rule.refuse, keepsBytes);
       if (groups.length > 0) {
-        this.fail('refuse', row, { kind: 'refuse', groups });
+        failures.push({ kind: 'refuse', groups });
       }
     }
     if (this.formatOk && !this.formatOk(value)) {
-      this.fail('format', row, { kind: 'format' });
+      failures.push({ kind: 'format' });
     }
     if (this.allowed && !this.allowed.has(value)) {
-      this.fail('allowed', row, { kind: 'allowed' });
+      failures.push({ kind: 'allowed' });
     }
     if (this.regex && !this.regexStopped) {
       const started = Date.now();
       const matches = this.regex.test(value);
       this.regexTime += Date.now() - started;
       if (!matches) {
-        this.fail('regex', row, { kind: 'regex' });
+        failures.push({ kind: 'regex' });
       }
       if (this.regexTime > REGEX_TIME_BUDGET_MS) {
         this.regexStopped = true;
       }
     }
+    return failures;
+  }
+}
+
+/** A column rule with its column in the file, its value tests, and the values seen for No duplicates. */
+class ColumnCheck {
+  readonly buckets = new Map<ImportCheckRuleKind, Bucket>();
+  private readonly seen: Map<string, number> | null;
+  readonly tests: ColumnValueTests;
+
+  constructor(
+    readonly index: number,
+    rule: CheckColumnRule,
+    readonly col: number,
+    context: CheckContext,
+  ) {
+    for (const kind of COLUMN_RULE_KINDS) {
+      this.buckets.set(kind, new Bucket(kind, index, col));
+    }
+    this.seen = rule.unique ? new Map() : null;
+    this.tests = new ColumnValueTests(rule, context);
   }
 
-  private fail(kind: ImportCheckRuleKind, row: number, detail: ImportCheckDetail): void {
-    this.buckets.get(kind)!.add(row, this.col, detail);
+  check(row: number, value: string, keepsBytes: boolean): void {
+    if (this.seen && !isEmpty(value)) {
+      const first = this.seen.get(value);
+      if (first === undefined) {
+        this.seen.set(value, row);
+      } else {
+        this.fail(row, { kind: 'unique', firstRow: first });
+      }
+    }
+    for (const detail of this.tests.failures(value, keepsBytes)) {
+      this.fail(row, detail);
+    }
+  }
+
+  private fail(row: number, detail: ImportCheckDetail): void {
+    this.buckets.get(detail.kind)!.add(row, this.col, detail);
   }
 }
 
 /** What every column's tests share: the counters and finders for the check sheet's encoding. */
-interface CheckContext {
+export interface CheckContext {
   bytes: ByteCounter | null;
   kinds: CharKindFinder | null;
+}
+
+/** The counters and finders `sheet`'s column rules need, for a file in `fileEncoding`. */
+export function checkContext(sheet: CsvCheckSheet, fileEncoding: EncodingId): CheckContext {
+  const encoding = sheet.file.encoding;
+  return {
+    bytes: encoding ? new ByteCounter(encoding) : null,
+    kinds: sheet.columns.some((rule) => rule.refuse) ? new CharKindFinder(encoding ?? fileEncoding) : null,
+  };
+}
+
+/**
+ * Whether an unedited cell keeps its original bytes in the file the check
+ * sheet asks for: it does when that is the file's own encoding (or none is
+ * asked), as in Check Characters.
+ */
+export function keepsOriginalBytes(sheet: CsvCheckSheet, fileEncoding: EncodingId): boolean {
+  return sheet.file.encoding === undefined || sheet.file.encoding === fileEncoding;
 }
 
 /** The file rules a source fails that need no row by row scan. */
@@ -436,7 +481,6 @@ function headingsFinding(
 export class ImportCheckScan {
   private readonly findings: ImportCheckFileFinding[];
   private readonly columns: ColumnCheck[] = [];
-  private readonly context: CheckContext;
   private readonly keyCols: number[] | null;
   private readonly keySeen = new Map<string, number>();
   private readonly keyBucket: Bucket | null;
@@ -450,15 +494,8 @@ export class ImportCheckScan {
     columnAt: ReadonlyMap<string, number>,
   ) {
     this.findings = fileFindings(source, sheet);
-    const encoding = sheet.file.encoding;
-    this.context = {
-      bytes: encoding ? new ByteCounter(encoding) : null,
-      kinds: sheet.columns.some((rule) => rule.refuse)
-        ? new CharKindFinder(encoding ?? source.encoding)
-        : null,
-    };
-    // Saved in its own encoding, an unedited cell keeps its original bytes (as in Check Characters).
-    this.keepsBytes = encoding === undefined || encoding === source.encoding;
+    const context = checkContext(sheet, source.encoding);
+    this.keepsBytes = keepsOriginalBytes(sheet, source.encoding);
     const missing = new Set<string>();
     const colOf = (column: StepColumn): number | undefined => {
       const col = columnAt.get(stepColumnKey(column));
@@ -474,7 +511,7 @@ export class ImportCheckScan {
     sheet.columns.forEach((rule, index) => {
       const col = colOf(rule.column);
       if (col !== undefined) {
-        this.columns.push(new ColumnCheck(index, rule, col));
+        this.columns.push(new ColumnCheck(index, rule, col, context));
       }
     });
     const expected = sheet.file.columnCount;
@@ -509,7 +546,7 @@ export class ImportCheckScan {
     }
     for (const column of this.columns) {
       const keepsBytes = this.keepsBytes && !(column.col < fields && source.isEdited(row, column.col));
-      column.check(row, value(column.col), this.context, keepsBytes);
+      column.check(row, value(column.col), keepsBytes);
     }
   }
 
@@ -538,7 +575,9 @@ export class ImportCheckScan {
         }
       }
     }
-    const stoppedRegex = this.columns.filter((column) => column.regexStopped).map((column) => column.index);
+    const stoppedRegex = this.columns
+      .filter((column) => column.tests.regexStopped)
+      .map((column) => column.index);
     return { file, failures, stoppedRegex };
   }
 }

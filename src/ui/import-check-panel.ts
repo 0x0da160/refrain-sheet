@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { ChangeRecordCheck } from '../core/csv/change-record';
 import { ClipboardCheck } from 'lucide';
 import type { ImportFixRequest } from '../app/commands/import-fix';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
@@ -358,6 +359,24 @@ export class ImportCheckPanel {
     if (!this.sheets.sheet) {
       this.columnsSection.hidden = true;
     }
+  }
+
+  /**
+   * The result the panel shows for `tab`'s file as it is now, for a change
+   * record: the check sheet's name, the rules not met and the failing
+   * cells. Null when the panel is closed, checking, or out of date.
+   */
+  summaryFor(tab: Tab): ChangeRecordCheck | null {
+    const shown = this.shown;
+    if (!this.isOpen || !shown || shown.doc !== tab.doc || shown.revision !== shown.doc.revisionCounter) {
+      return null;
+    }
+    const { result } = shown;
+    return {
+      sheet: shown.sheet.name,
+      rules: result.file.length + result.failures.length,
+      cells: result.failures.reduce((n, failure) => n + failure.count, 0),
+    };
   }
 
   private showResult(result: ImportCheckResult, stale: boolean): void {

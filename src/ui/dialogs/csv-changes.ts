@@ -14,6 +14,7 @@ import { t } from '../../app/i18n';
 import { isCsv } from '../../core/editor-document';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { CHANGE_RECORD_MAX_CHANGES, tooManyChangesForRecord } from '../../core/csv/change-record';
 import { listCellChanges, saveEffect } from '../../core/csv/save-preview';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import { cellLabel } from '../../core/formula';
@@ -223,10 +224,33 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
 }
 
 /**
+ * Save and Make Change Record… under the list: closes it with the choice,
+ * or, for a change too large for a record, says so with the button off.
+ */
+function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
+  const tooMany = tooManyChangesForRecord(doc);
+  const button = el('button', {
+    className: 'panel-button',
+    text: t('csvChanges.record'),
+    attrs: { type: 'button' },
+  }) as HTMLButtonElement;
+  button.disabled = tooMany;
+  button.addEventListener('click', choose);
+  const hint = tooMany
+    ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
+    : t('csvChanges.recordHint');
+  return [
+    el('div', { className: 'csv-changes-export' }, [button]),
+    el('p', { className: 'dialog-note', text: hint }),
+  ];
+}
+
+/**
  * The edited-cells list on its own, from the status bar: what a plain save
  * keeps, then every edited cell before and after. Close, go to a cell, or
  * save the file as it is listed; with `exportList`, also write the list to
- * a CSV file of its own and stay open.
+ * a CSV file of its own and stay open, or save it and make a change
+ * record of the save.
  */
 export function reviewCsvChanges(
   tab: Tab,
@@ -245,6 +269,7 @@ export function reviewCsvChanges(
         formSection(t('csvChanges.listTitle'), [
           ...changeList(doc, (row, col) => close({ kind: 'goTo', row, col })),
           ...(exportList ? exportListRow(doc, exportList) : []),
+          ...(exportList ? recordRow(doc, () => close({ kind: 'record' })) : []),
         ]),
       );
       buttons.append(

@@ -275,6 +275,12 @@ const SAVE_PICKER_TYPES = {
       accept: { 'application/json': ['.json'] },
     },
   ],
+  html: [
+    {
+      description: 'HTML',
+      accept: { 'text/html': ['.html'] },
+    },
+  ],
   markdown: [
     {
       description: 'Markdown',

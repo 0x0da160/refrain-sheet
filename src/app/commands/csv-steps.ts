@@ -97,7 +97,7 @@ function asFileReads(steps: CsvSteps): CsvSteps | null {
 }
 
 /** A step's tool, as its menu names it. */
-function stepTitle(step: CsvStep): string {
+export function stepTitle(step: CsvStep): string {
   switch (step.tool) {
     case 'removeDuplicateRows':
       return t('removeDuplicates.title');

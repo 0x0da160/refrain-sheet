@@ -5,10 +5,11 @@ import type {
   ColorDialogResult,
   ConditionalFormatDialogInput,
   ConditionalFormatDialogResult,
+  NumberFormatDatePreview,
   NumberFormatDialogResult,
 } from '../../app/commands';
 import { localCurrency } from '../../app/currency';
-import { t } from '../../app/i18n';
+import { getLocale, t } from '../../app/i18n';
 import {
   BORDER_LINE_STYLES,
   BORDER_SIDES,
@@ -47,7 +48,9 @@ import {
 import { atStart, dialogButton, popoverButton, submitOnEnter } from './shared';
 import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
-import { formatCellNumber } from '../../core/workbook/cell-number-format';
+import { DATE_FORMAT_PRESETS, formatCellNumber } from '../../core/workbook/cell-number-format';
+import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../core/workbook/display-language';
+import { partsToSerial } from '../../core/formula/date';
 import { ruleListSection } from './conditional-format-rules';
 import { svgNode } from '../svg';
 
@@ -194,11 +197,74 @@ const BORDER_WIDTH_LABEL_KEY: Record<BorderWidth, string> = {
   thick: 'dialog.borders.width.thick',
 };
 
-const NUMBER_FORMAT_KIND_LABEL_KEY: Record<NumberFormatKind, string> = {
+/** The Number Format panel's kinds: the stored ones, and a date (a number kind with a date code). */
+type NumberFormatChoice = NumberFormatKind | 'date';
+
+const NUMBER_FORMAT_KIND_LABEL_KEY: Record<NumberFormatChoice, string> = {
   number: 'dialog.numberFormat.kind.number',
   percent: 'dialog.numberFormat.kind.percent',
   currency: 'dialog.numberFormat.kind.currency',
+  date: 'dialog.numberFormat.kind.date',
 };
+
+/** The date code a new date format starts with: the one each display language writes most. */
+function localDateFormat(): string {
+  return getLocale() === 'ja' ? 'yyyy/mm/dd' : 'yyyy-mm-dd';
+}
+
+/** Today's date serial on this computer's calendar, for the date preview when the cell holds no date. */
+function todayOnThisComputer(): number {
+  const now = new Date();
+  return partsToSerial(now.getFullYear(), now.getMonth() + 1, now.getDate()) ?? 0;
+}
+
+/** The Number Format panel's kind list, `selected` chosen. */
+function numberFormatKindSelect(selected: NumberFormatChoice): HTMLSelectElement {
+  const select = el('select', {
+    attrs: { id: 'format-number-kind', 'data-autofocus': 'true' },
+  }) as HTMLSelectElement;
+  for (const kind of [...NUMBER_FORMAT_KINDS, 'date'] as const) {
+    const option = el('option', {
+      text: t(NUMBER_FORMAT_KIND_LABEL_KEY[kind]),
+      attrs: { value: kind },
+    }) as HTMLOptionElement;
+    option.selected = kind === selected;
+    select.append(option);
+  }
+  return select;
+}
+
+/**
+ * The Number Format panel's date codes, each listed as the date it draws
+ * (`example`, a serial) with the code after it. `current` is chosen, and kept
+ * as a choice when the list does not offer it (a hand-edited file); without
+ * one, the display language's usual code is.
+ */
+function dateFormatSelect(
+  current: string | undefined,
+  example: number,
+  language: DisplayLanguageId,
+): HTMLSelectElement {
+  const select = el('select', { attrs: { id: 'format-number-date' } }) as HTMLSelectElement;
+  const codes =
+    current === undefined || DATE_FORMAT_PRESETS.includes(current)
+      ? DATE_FORMAT_PRESETS
+      : [...DATE_FORMAT_PRESETS, current];
+  for (const code of codes) {
+    const shown = formatCellNumber(
+      example,
+      { kind: 'number', decimals: 0, thousands: false, dateFormat: code },
+      language,
+    );
+    const option = el('option', {
+      text: t('dialog.numberFormat.dateOption', { example: shown, code }),
+      attrs: { value: code },
+    }) as HTMLOptionElement;
+    option.selected = code === (current ?? localDateFormat());
+    select.append(option);
+  }
+  return select;
+}
 
 /**
  * The Text Color / Background Color / Borders / Number Format dialogs for
@@ -340,43 +406,42 @@ export class FormatDialogs {
   }
 
   /**
-   * Choose a cell's numeric display format: kind (number/percent/currency),
-   * decimal places, thousands separator, and — for currency — a symbol.
-   * `current` preselects every field from the top-left selected cell's
-   * existing format (falls back to a 2-decimal Number when there is none).
-   * A popover like the colors (design system D-53). "Clear" removes the
-   * format ("General"); resolves null when closed with Escape or a press
-   * outside, leaving the format untouched.
+   * Choose a cell's numeric display format: kind (number/percent/currency/
+   * date), decimal places, thousands separator, for currency a symbol, and
+   * for a date how it is written (`DATE_FORMAT_PRESETS`, each shown as an
+   * example). `current` preselects every field from the top-left selected
+   * cell's existing format (falls back to a 2-decimal Number when there is
+   * none). A popover like the colors (design system D-53). "Clear" removes
+   * the format ("General"); resolves null when closed with Escape or a
+   * press outside, leaving the format untouched.
    *
    * A preview shows `sample` (the top-left selected cell's number) in the
    * chosen format as the fields change, or an example number when the cell
-   * holds none.
+   * holds none. A date previews `dates.sample` (the cell's date, from its
+   * number or its text), or today when it holds none, with weekday names
+   * in `dates.language` (the workbook's).
    */
   chooseNumberFormat(
     current: NumberFormat | null,
     sample: number | null = null,
+    dates: NumberFormatDatePreview = { sample, language: DEFAULT_DISPLAY_LANGUAGE },
   ): Promise<NumberFormatDialogResult | null> {
     return openFormPopover<NumberFormatDialogResult>({
       placement: popoverPlacement(),
       title: t('dialog.numberFormat.title'),
       className: 'number-format-popover',
       build: (body, buttons, apply) => {
-        const kindId = 'format-number-kind';
         const decimalsId = 'format-number-decimals';
         const thousandsId = 'format-number-thousands';
         const symbolId = 'format-number-symbol';
 
-        const kindSelect = el('select', {
-          attrs: { id: kindId, 'data-autofocus': 'true' },
-        }) as HTMLSelectElement;
-        for (const kind of NUMBER_FORMAT_KINDS) {
-          const option = el('option', {
-            text: t(NUMBER_FORMAT_KIND_LABEL_KEY[kind]),
-            attrs: { value: kind },
-          }) as HTMLOptionElement;
-          option.selected = kind === (current?.kind ?? 'number');
-          kindSelect.append(option);
-        }
+        const currentDate = current?.kind === 'number' ? current.dateFormat : undefined;
+        const kindSelect = numberFormatKindSelect(
+          currentDate !== undefined ? 'date' : (current?.kind ?? 'number'),
+        );
+        const isDate = (): boolean => kindSelect.value === 'date';
+        const exampleDate = dates.sample ?? todayOnThisComputer();
+        const dateSelect = dateFormatSelect(currentDate, exampleDate, dates.language);
 
         const decimalsInput = el('input', {
           attrs: {
@@ -401,19 +466,24 @@ export class FormatDialogs {
             value: current?.currencySymbol ?? localCurrency().symbol,
           },
         }) as HTMLInputElement;
-        const updateSymbolEnabled = (): void => {
+        // Only the fields the chosen kind uses can be changed.
+        const updateEnabled = (): void => {
           symbolInput.disabled = kindSelect.value !== 'currency';
+          decimalsInput.disabled = isDate();
+          thousandsInput.disabled = isDate();
+          dateSelect.disabled = !isDate();
         };
-        kindSelect.addEventListener('change', updateSymbolEnabled);
-        updateSymbolEnabled();
+        kindSelect.addEventListener('change', updateEnabled);
+        updateEnabled();
 
         const chosen = (): NumberFormat => {
           const decimals = Number.parseInt(decimalsInput.value, 10);
           return normalizeNumberFormat({
-            kind: kindSelect.value as NumberFormatKind,
+            kind: isDate() ? 'number' : (kindSelect.value as NumberFormatKind),
             decimals: Number.isFinite(decimals) ? decimals : 0,
             thousands: thousandsInput.checked,
             currencySymbol: symbolInput.value,
+            ...(isDate() ? { dateFormat: dateSelect.value } : {}),
           });
         };
         // Read out politely as the fields change (an <output> is a status region).
@@ -421,11 +491,25 @@ export class FormatDialogs {
           className: 'number-format-preview',
           attrs: { 'aria-live': 'polite' },
         });
+        const previewLabel = el('label', {
+          className: 'form-field-label',
+          attrs: { for: 'format-number-preview' },
+        });
+        preview.id = 'format-number-preview';
         const updatePreview = (): void => {
           const format = chosen();
-          preview.textContent = formatCellNumber(sample ?? exampleNumber(format.kind), format);
+          const own = isDate() ? dates.sample : sample;
+          previewLabel.textContent = t(
+            own !== null
+              ? 'dialog.numberFormat.preview'
+              : isDate()
+                ? 'dialog.numberFormat.previewToday'
+                : 'dialog.numberFormat.previewExample',
+          );
+          const value = isDate() ? exampleDate : (sample ?? exampleNumber(format.kind));
+          preview.textContent = formatCellNumber(value, format, dates.language);
         };
-        for (const field of [kindSelect, decimalsInput, thousandsInput, symbolInput]) {
+        for (const field of [kindSelect, decimalsInput, thousandsInput, symbolInput, dateSelect]) {
           field.addEventListener('input', updatePreview);
           field.addEventListener('change', updatePreview);
         }
@@ -439,10 +523,8 @@ export class FormatDialogs {
             ]),
             formCheck(thousandsInput, t('dialog.numberFormat.thousands')),
             formField(t('dialog.numberFormat.currencySymbol'), symbolInput),
-            formField(
-              t(sample === null ? 'dialog.numberFormat.previewExample' : 'dialog.numberFormat.preview'),
-              preview,
-            ),
+            formField(t('dialog.numberFormat.dateFormat'), dateSelect),
+            el('div', { className: 'form-field' }, [previewLabel, preview]),
           ]),
         );
         const submit = (): void => {

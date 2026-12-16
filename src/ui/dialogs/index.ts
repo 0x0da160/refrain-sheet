@@ -29,6 +29,7 @@ import type {
   FlashFillPreview,
   FontDialogResult,
   ImportFixDialogInput,
+  NumberFormatDatePreview,
   NumberFormatDialogResult,
   PivotDialogInput,
   RangeMoveConfirmInput,
@@ -510,8 +511,9 @@ export class Dialogs {
   chooseNumberFormat(
     current: NumberFormat | null,
     sample?: number | null,
+    dates?: NumberFormatDatePreview,
   ): Promise<NumberFormatDialogResult | null> {
-    return this.format.chooseNumberFormat(current, sample);
+    return this.format.chooseNumberFormat(current, sample, dates);
   }
 
   /** See `chooseFont` (`./font.ts`) for the full behavior contract. */

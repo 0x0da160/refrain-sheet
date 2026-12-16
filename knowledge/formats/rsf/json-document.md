@@ -227,24 +227,40 @@ Readers older than this key ignore it and use the worksheet settings.
 `styles` maps an A1 reference (`"B2"`) to a style object; a reference
 outside the grid, or a malformed one, is `bad-shape`.
 
-| Key                                                      | Type    | Meaning                                                   |
-| -------------------------------------------------------- | ------- | --------------------------------------------------------- |
-| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                            |
-| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                |
-| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                  |
-| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double` |
-| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`             |
-| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol" }`   |
-| `fontFamily`                                             | string  | The cell's own font, by family name                       |
-| `fontSize`                                               | number  | The cell's own font size in points                        |
-| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value     |
-| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                   |
-| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format |
+| Key                                                      | Type    | Meaning                                                               |
+| -------------------------------------------------------- | ------- | --------------------------------------------------------------------- |
+| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                        |
+| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                            |
+| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                              |
+| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`             |
+| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                         |
+| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat" }` |
+| `fontFamily`                                             | string  | The cell's own font, by family name                                   |
+| `fontSize`                                               | number  | The cell's own font size in points                                    |
+| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                 |
+| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                               |
+| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format             |
 
 A line style or width without its border color is ignored. `numberFormat`'s
 `kind` is `number`, `percent`, or `currency`; `decimals` is an integer
 0–10; `currencySymbol` (currency only) is cut to 4 characters. Any other
 value is `bad-shape`.
+
+`dateFormat` shows the cell as a date: a code in `TEXT()`'s date grammar
+(`yyyy`, `yy`, `mm`, `dd`, `dddd`, `ddd`, joined by `-`, `/`, `.` or a space;
+`src/core/formula/text-format.ts`), such as
+`{ "kind": "number", "decimals": 0, "thousands": false, "dateFormat": "yyyy/mm/dd" }`.
+It draws a number as a date serial (0 is 1899-12-30) and text that is a date
+alone (`2026-12-08`, `2026/12/08`, `2026年12月8日`; `src/core/date-text.ts`), with
+weekday names in the workbook's `language`; the value is unchanged. It is a
+string of 1–64 characters on the `number` kind only, and the writer gives it
+`decimals` 0 and `thousands` false; on another kind, empty, longer, or not a
+string, it is `bad-shape`. A reader takes `decimals` and `thousands` as 0 and
+false when it is present. A code this reader cannot draw (a later release's,
+say) is not an error: it is kept as written and saved back, and the cell
+shows the number, so adding codes needs no new `version`. Readers older than
+this key ignore it and show the number with no decimals (`46372`), and date
+text as written.
 
 `fontFamily` is a family name of 1–100 characters without control
 characters, `"` or `\`; `fontSize` is a half point from 6 to 96 (`10.5`).

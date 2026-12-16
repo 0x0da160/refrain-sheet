@@ -87,6 +87,16 @@ that uses none of them is written byte for byte as before. As with the
 filter bound, raising the version would make those releases refuse the whole
 workbook to keep one filter.
 
+A cell's date format keeps `"version": 1` the same way (see
+[json-document.md](json-document.md#styles)). It is not a new `kind` of
+`numberFormat`, which an earlier reader would refuse (`bad-shape`, failing
+the whole file), but a new optional key, `dateFormat`, inside a `number`
+format written with no decimals and no separator. A release before it
+ignores the key and shows the cell's number (`46372`), or its date text as
+typed; saving the file there drops the date format. A code this release
+cannot draw is kept, not refused, so a later release can add codes without
+a new version.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

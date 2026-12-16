@@ -116,7 +116,7 @@ export function createUiPort({
     chooseBackgroundColor: (current) => dialogs.chooseBackgroundColor(current),
     chooseBorders: (current, currentLineStyle, currentWidth, onApply) =>
       dialogs.chooseBorders(current, currentLineStyle, currentWidth, onApply),
-    chooseNumberFormat: (current, sample) => dialogs.chooseNumberFormat(current, sample),
+    chooseNumberFormat: (current, sample, dates) => dialogs.chooseNumberFormat(current, sample, dates),
     chooseFont: (current) => dialogs.chooseFont(current),
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { formatValue, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
-import { formatCellNumber } from './cell-number-format';
+import { formatCellValue } from './cell-number-format';
 import type { CellStyle } from './cell-style';
 import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
 import { validationListsEqual, type CellValidation } from './data-validation';
@@ -411,9 +411,9 @@ export class Workbook {
   /**
    * The computed display value (formula results, error codes, or the
    * literal), rendered through the cell's `numberFormat` when it has one and
-   * the result is a number — see `cell-number-format.ts`. Every other value
-   * kind, and cells with no number format, render exactly as `formatValue`
-   * always has.
+   * the result is a number, or a date written as text that a date format
+   * redraws — see `cell-number-format.ts`. Every other value kind, and cells
+   * with no number format, render exactly as `formatValue` always has.
    */
   getDisplayValue(row: number, col: number): string {
     return this.displayText(this.evaluateCell(row, col), this.activeSheet.getStyle(row, col));
@@ -432,10 +432,7 @@ export class Workbook {
   }
 
   private displayText(value: FormulaValue, style: CellStyle | null): string {
-    if (value.type === 'number' && style?.numberFormat) {
-      return formatCellNumber(value.value, style.numberFormat);
-    }
-    return formatValue(value);
+    return formatCellValue(value, style?.numberFormat, this.displayLanguageId);
   }
 
   isFormulaCell(row: number, col: number): boolean {

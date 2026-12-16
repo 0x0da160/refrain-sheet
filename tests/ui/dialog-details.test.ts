@@ -105,6 +105,63 @@ describe('dialog and panel details', () => {
     await promise;
   });
 
+  it('offers a Date kind whose codes are listed as the date they draw, and applies a number format with that code', async () => {
+    setLocale('ja');
+    const promise = new Dialogs().chooseNumberFormat(null, null, { sample: 46372, language: 'ja' });
+    const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+    const kind = popover.querySelector<HTMLSelectElement>('#format-number-kind')!;
+    const dateSelect = popover.querySelector<HTMLSelectElement>('#format-number-date')!;
+    const decimals = popover.querySelector<HTMLInputElement>('#format-number-decimals')!;
+    const preview = popover.querySelector('output.number-format-preview')!;
+    expect(dateSelect.disabled).toBe(true);
+    kind.value = 'date';
+    kind.dispatchEvent(new Event('change'));
+    expect(dateSelect.disabled).toBe(false);
+    expect(decimals.disabled).toBe(true);
+    // The Japanese display starts with the slash code; each choice shows the cell's date.
+    expect(dateSelect.value).toBe('yyyy/mm/dd');
+    expect(Array.from(dateSelect.options, (o) => o.textContent)).toContain('2026/12/16 水（yyyy/mm/dd ddd）');
+    expect(popover.querySelector(`label[for="${preview.id}"]`)!.textContent).toBe(
+      t('dialog.numberFormat.preview'),
+    );
+    expect(preview.textContent).toBe('2026/12/16');
+    dateSelect.value = 'dddd';
+    dateSelect.dispatchEvent(new Event('change'));
+    expect(preview.textContent).toBe('水曜日');
+    dialogButton(popover, t('dialog.numberFormat.apply')).click();
+    expect(await promise).toEqual({
+      action: 'apply',
+      format: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'dddd' },
+    });
+  });
+
+  it('preselects a date format, keeps a code the list does not offer, and previews today without a date', async () => {
+    setLocale('en');
+    const current = { kind: 'number' as const, decimals: 0, thousands: false, dateFormat: 'dd.mm.yyyy' };
+    const promise = new Dialogs().chooseNumberFormat(current, null, { sample: null, language: 'en' });
+    const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+    expect(popover.querySelector<HTMLSelectElement>('#format-number-kind')!.value).toBe('date');
+    const dateSelect = popover.querySelector<HTMLSelectElement>('#format-number-date')!;
+    expect(dateSelect.value).toBe('dd.mm.yyyy');
+    expect(dateSelect.options).toHaveLength(9);
+    const preview = popover.querySelector('output.number-format-preview')!;
+    expect(popover.querySelector(`label[for="${preview.id}"]`)!.textContent).toBe(
+      t('dialog.numberFormat.previewToday'),
+    );
+    expect(preview.textContent).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
+
+  it('starts a new date format with the dash code in English', async () => {
+    setLocale('en');
+    const promise = new Dialogs().chooseNumberFormat(null);
+    const popover = document.querySelector<HTMLElement>('.number-format-popover')!;
+    expect(popover.querySelector<HTMLSelectElement>('#format-number-date')!.value).toBe('yyyy-mm-dd');
+    popover.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await promise;
+  });
+
   it('previews an example number when the selected cell holds none', async () => {
     setLocale('en');
     const promise = new Dialogs().chooseNumberFormat(

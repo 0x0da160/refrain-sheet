@@ -15,6 +15,7 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import { borderPresetPatch } from '../../core/workbook/border-presets';
+import { dateTextSerial } from '../../core/workbook/cell-number-format';
 import type { CellRange } from '../../core/clipboard';
 import type { Operation, StyleChange } from '../../core/workbook/history';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
@@ -195,8 +196,11 @@ export class FormatCommands {
     const current = doc.getStyle(range.top, range.left)?.numberFormat ?? null;
     const value = doc.evaluateCell(range.top, range.left);
     const sample = value.type === 'number' ? value.value : null;
+    // A date format also redraws a date written as text, so its preview shows that date.
+    const dateSample = value.type === 'string' ? dateTextSerial(value.value) : sample;
+    const dates = { sample: dateSample, language: doc.displayLanguage };
     return applyWhileOpen<NumberFormatDialogResult>(
-      () => this.ui.chooseNumberFormat(current, sample),
+      () => this.ui.chooseNumberFormat(current, sample, dates),
       (result) =>
         this.isStillActive(tab, doc) &&
         this.applyToSelection(

@@ -23,7 +23,11 @@ exports[`core export surface > keeps every core module exporting the same names 
     "normalizeCommentText",
   ],
   "cell-number-format": [
+    "DATE_FORMAT_PRESETS",
+    "dateTextSerial",
     "formatCellNumber",
+    "formatCellText",
+    "formatCellValue",
   ],
   "cell-style": [
     "BORDER_LINE_STYLES",
@@ -36,6 +40,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "DEFAULT_BORDER_WIDTH",
     "HORIZONTAL_ALIGNS",
     "MAX_CURRENCY_SYMBOL_LENGTH",
+    "MAX_DATE_FORMAT_LENGTH",
     "MAX_NUMBER_FORMAT_DECIMALS",
     "NUMBER_FORMAT_KINDS",
     "VERTICAL_ALIGNS",
@@ -251,6 +256,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "trimText",
   ],
   "formula-text-format": [
+    "formatSerialAsDate",
     "formatValueAsText",
   ],
   "formula-value": [

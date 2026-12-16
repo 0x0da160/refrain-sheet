@@ -230,10 +230,10 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
     );
     state.setSelection(tab, { row: 0, col: 0 }, { row: 0, col: 1 });
     await commands.promptNumberFormat(tab);
-    expect(choose).toHaveBeenLastCalledWith(null, 7);
+    expect(choose).toHaveBeenLastCalledWith(null, 7, { sample: 7, language: 'en' });
     state.setSelection(tab, { row: 0, col: 1 }, null);
     await commands.promptNumberFormat(tab);
-    expect(choose).toHaveBeenLastCalledWith(null, null);
+    expect(choose).toHaveBeenLastCalledWith(null, null, { sample: null, language: 'en' });
   });
 
   it('does nothing when the dialog is cancelled', async () => {

@@ -362,10 +362,18 @@ thousands separator, and a currency symbol, and a **preview** under them
 shows the top-left selected cell's number in the chosen format as the
 fields change (labelled Preview), or an example (1234.5, or 0.125 for
 Percent; labelled Preview of an example) when that cell holds no number.
-It never adds a date kind (see
-[theming-and-visual-system.md](theming-and-visual-system.md) and
-`README.md`'s "Dates and times" section for how this interacts with date
-serials). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
+Its **Date** kind shows the value as a date instead, in one of eight ways
+listed as the date each draws (`DATE_FORMAT_PRESETS` in
+`src/core/workbook/cell-number-format.ts`: `yyyy/mm/dd`, the Japanese
+display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
+two-digit year, US order, year and month, month and day, and the weekday
+alone). It draws a number as a date serial and text the app reads as a date
+with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
+`TEXT()`'s date codes and weekday names in the file's language; text with a
+time of day, other text, and a number that is no date keep their own
+spelling. The preview shows the selected cell's date, or today's (labelled
+Preview of today's date). It is saved as `numberFormat.dateFormat`
+([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
 (Clear Formatting), and the one-step number format presets **Ctrl+Shift+1**
 (Number, 2 decimals with thousands separator), **Ctrl+Shift+4** (Currency:
 ¥ with no decimals in Japanese, $ with 2 decimals otherwise), and

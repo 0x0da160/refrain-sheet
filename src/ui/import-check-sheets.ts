@@ -4,8 +4,9 @@
  * which check sheet the open file is checked against, chosen from those
  * kept on this device (`src/app/saved-csv-checks.ts`) or opened from a
  * file, and the actions on it: open a check sheet file, make one from this
- * file (`src/core/csv/learn-check.ts`), keep it on this device, save it as
- * a file, delete it from this device. None of them changes the open file.
+ * file (`src/core/csv/learn-check.ts`), make one by hand or edit the chosen
+ * one in a form, keep it on this device, save it as a file, delete it from
+ * this device. None of them changes the open file.
  */
 import {
   pickCsvCheckSheet,
@@ -35,6 +36,7 @@ import {
   type LearnCheckChoice,
   type LearnCheckInput,
 } from './dialogs/csv-check-learn';
+import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dialogs/csv-check-form';
 import { formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';
@@ -45,6 +47,7 @@ export interface CheckSheetIo {
   chooseLearned: (input: LearnCheckInput) => Promise<LearnCheckChoice | null>;
   saveFile: (sheet: CsvCheckSheet) => Promise<SavedCheckFile>;
   confirmDelete: (name: string) => Promise<boolean>;
+  editSheet: (input: CheckFormInput) => Promise<CheckFormChoice | null>;
 }
 
 const BROWSER_IO: CheckSheetIo = {
@@ -52,6 +55,7 @@ const BROWSER_IO: CheckSheetIo = {
   chooseLearned: chooseLearnedCheck,
   saveFile: (sheet) => saveCsvCheckFile(document, sheet),
   confirmDelete: confirmDeleteCheck,
+  editSheet: editCheckSheet,
 };
 
 /** The value of the option for the check sheet opened from a file. */
@@ -74,6 +78,8 @@ export class CheckSheetChooser {
   readonly select: HTMLSelectElement;
   readonly openButton: HTMLButtonElement;
   readonly learnButton: HTMLButtonElement;
+  readonly newButton: HTMLButtonElement;
+  readonly editButton: HTMLButtonElement;
   readonly keepButton: HTMLButtonElement;
   readonly saveButton: HTMLButtonElement;
   readonly deleteButton: HTMLButtonElement;
@@ -98,6 +104,8 @@ export class CheckSheetChooser {
     this.selectField = formField(t('panel.checkImport.sheetChoice'), this.select);
     this.openButton = button(t('panel.checkImport.open'), () => void this.openFile());
     this.learnButton = button(t('panel.checkImport.learn'), () => void this.learn());
+    this.newButton = button(t('panel.checkImport.newSheet'), () => void this.edit(null));
+    this.editButton = button(t('panel.checkImport.edit'), () => void this.edit(this.current));
     this.keepButton = button(t('panel.checkImport.keep'), () => this.keepCurrent());
     this.saveButton = button(t('panel.checkImport.saveFile'), () => void this.saveCurrent());
     this.deleteButton = button(t('panel.checkImport.delete'), () => void this.deleteCurrent());
@@ -105,8 +113,13 @@ export class CheckSheetChooser {
     this.help = helpDetails(t('panel.checkImport.sheetHint'));
     this.element = formSection(t('panel.checkImport.sheet'), [
       this.selectField,
-      el('div', { className: 'import-check-actions' }, [this.openButton, this.learnButton]),
-      el('div', { className: 'import-check-actions' }, [this.keepButton, this.saveButton, this.deleteButton]),
+      el('div', { className: 'import-check-actions' }, [this.openButton, this.learnButton, this.newButton]),
+      el('div', { className: 'import-check-actions' }, [
+        this.editButton,
+        this.keepButton,
+        this.saveButton,
+        this.deleteButton,
+      ]),
       this.status,
       this.help,
     ]);
@@ -150,6 +163,7 @@ export class CheckSheetChooser {
         : FROM_FILE;
     this.selectField.hidden = this.kept.length === 0 && !this.fromFile;
     this.keepButton.hidden = !this.current || this.current.onDevice;
+    this.editButton.hidden = !this.current;
     this.saveButton.hidden = !this.current;
     this.deleteButton.hidden = !this.current?.onDevice;
     this.keepButton.parentElement!.hidden = !this.current;
@@ -163,6 +177,8 @@ export class CheckSheetChooser {
     this.selectField.querySelector('label')!.textContent = t('panel.checkImport.sheetChoice');
     this.openButton.textContent = t('panel.checkImport.open');
     this.learnButton.textContent = t('panel.checkImport.learn');
+    this.newButton.textContent = t('panel.checkImport.newSheet');
+    this.editButton.textContent = t('panel.checkImport.edit');
     this.keepButton.textContent = t('panel.checkImport.keep');
     this.saveButton.textContent = t('panel.checkImport.saveFile');
     this.deleteButton.textContent = t('panel.checkImport.delete');
@@ -244,15 +260,8 @@ export class CheckSheetChooser {
       }
       if (choice.to === 'device') {
         this.keep(choice.sheet);
-        return;
-      }
-      const saved = await this.io.saveFile(choice.sheet);
-      if (saved) {
-        this.status.textContent = saved.message;
-      }
-      if (saved?.saved) {
-        this.fromFile = { sheet: choice.sheet, fileName: saved.fileName };
-        this.setCurrent({ sheet: choice.sheet, onDevice: false });
+      } else {
+        await this.saveAsFile(choice.sheet);
       }
     } finally {
       this.learning = false;
@@ -278,6 +287,51 @@ export class CheckSheetChooser {
       shouldStop: () => doc.revisionCounter !== revision,
     });
     return done && doc.revisionCounter === revision ? learner : null;
+  }
+
+  /**
+   * Make by Hand… (`current` null) or Edit…: the check sheet in a form, kept
+   * on this device or saved as a file. A kept check sheet given another
+   * name is renamed: the one under its old name goes.
+   */
+  private async edit(current: { sheet: CsvCheckSheet; onDevice: boolean } | null): Promise<void> {
+    const tab = this.state.activeTab;
+    const doc = tab && isCsv(tab.doc) ? tab.doc : null;
+    const fields = doc && doc.rowCount > 0 ? doc.fieldCount(0) : 0;
+    const choice = await this.io.editSheet({
+      sheet: current?.sheet ?? null,
+      headings: Array.from({ length: fields }, (_, col) => doc!.getValue(0, col)),
+      defaultName: tab ? tab.name.replace(/\.[^.]*$/, '') : '',
+      savedNames: this.kept.map((sheet) => sheet.name),
+      keptOnDevice: savedCsvChecksPersist(),
+    });
+    if (!choice) {
+      return;
+    }
+    if (choice.to === 'file') {
+      await this.saveAsFile(choice.sheet);
+      return;
+    }
+    const oldName = current?.onDevice ? current.sheet.name : null;
+    if (this.keep(choice.sheet) && oldName !== null && oldName !== choice.sheet.name) {
+      if (deleteSavedCsvCheck(oldName)) {
+        this.status.textContent = t('checkImport.keep.renamed', { old: oldName, name: choice.sheet.name });
+      }
+      this.kept = getSavedCsvChecks();
+      this.render();
+    }
+  }
+
+  /** Save `sheet` as a file, say how it went, and choose it once it is saved. */
+  private async saveAsFile(sheet: CsvCheckSheet): Promise<void> {
+    const saved = await this.io.saveFile(sheet);
+    if (saved) {
+      this.status.textContent = saved.message;
+    }
+    if (saved?.saved) {
+      this.fromFile = { sheet, fileName: saved.fileName };
+      this.setCurrent({ sheet, onDevice: false });
+    }
   }
 
   /** Keep `sheet` on this device, choose it, and say so. */

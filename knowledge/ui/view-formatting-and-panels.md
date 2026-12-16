@@ -22,6 +22,7 @@ sources:
   - resource: ../../src/ui/import-check-panel.ts
   - resource: ../../src/core/csv/learn-check.ts
   - resource: ../../src/ui/import-check-sheets.ts
+  - resource: ../../src/ui/dialogs/csv-check-form.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -258,6 +259,14 @@ cleared (`proposalStartsChosen`); every proposal passes the file it came
 from. Bytes and unrepresentable characters are left out without the
 encoding. The dialog (`src/ui/dialogs/csv-check-learn.ts`) keeps the result
 on this device or saves it as a `.check.json` file.
+**Edit…** and **Make by Hand…** show a check sheet, or an empty one, in a
+form (`src/ui/dialogs/csv-check-form.ts`): the file rules, then one card per
+column with every column rule and whether it is part of the key (a key
+column with no rule of its own gets a card too). An empty field leaves its
+rule out. The form names the first problem with its column and builds
+nothing until there is none; the result is serialized and read back through
+`readCsvCheckSheet`, so the form can only keep what a check sheet file could
+hold. Renaming a kept check sheet replaces it under the new name.
 
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and

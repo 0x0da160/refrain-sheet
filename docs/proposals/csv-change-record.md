@@ -1,15 +1,15 @@
 # Change records for CSV files — design memo / CSV の変更票 — 設計メモ
 
-**Status: proposed on 2026-12-16, waiting for the maintainer's approval. Nothing is built yet. It is stage 4 of
-the feature review of 2026-12-15 (pillar 3, "proof of the change") and builds on Export List as CSV (#909),
-Check Import (`docs/proposals/csv-check-sheets.md`) and saved steps (`docs/proposals/csv-steps.md`). A SHA-256
-hash is close to cryptography, which `CLAUDE.md` lists as a high-risk area, so this memo asks for a design
-review before any code.**
+**Status: approved by the maintainer on 2026-12-16, with every recommended choice below. It is stage 4 of the
+feature review of 2026-12-15 (pillar 3, "proof of the change") and builds on Export List as CSV (#909), Check
+Import (`docs/proposals/csv-check-sheets.md`) and saved steps (`docs/proposals/csv-steps.md`). A SHA-256 hash is
+close to cryptography, which `CLAUDE.md` lists as a high-risk area; this memo was the design review asked for
+before any code. Built in the pull requests listed under "Pull requests after approval".**
 
-**状態：2026-12-16 に提案し、メンテナーの承認を待っています。まだ何も作っていません。2026-12-15 の機能の見直しの
-段階 4（柱 3「変更の証明」）で、変更一覧の書き出し（#909）、取り込み前の検品（`docs/proposals/csv-check-sheets.md`）、
+**状態：2026-12-16 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。2026-12-15 の機能の
+見直しの段階 4（柱 3「変更の証明」）で、変更一覧の書き出し（#909）、取り込み前の検品（`docs/proposals/csv-check-sheets.md`）、
 保存した手順（`docs/proposals/csv-steps.md`）の上に作ります。SHA-256 のハッシュ値は暗号に近く、`CLAUDE.md` では
-高リスクの領域にあたるので、コードを書く前に設計のレビューをお願いします。**
+高リスクの領域にあたります。このメモが、コードを書く前の設計のレビューです。「承認後の PR の分け方」の PR で作ります。**
 
 ## English
 

@@ -103,3 +103,14 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+
+/* Check Import: the actions on the check sheet, side by side while they fit. */
+.import-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.import-check-actions > .panel-button {
+  flex: 1 1 auto;
+}

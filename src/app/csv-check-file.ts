@@ -1,18 +1,56 @@
 // SPDX-License-Identifier: MIT
 /**
- * Opening a check sheet file (`src/core/csv-check.ts`) for Data >
- * Validation > Check Import…: the user picks a `.check.json` file, which is
- * read as untrusted data and either gives a check sheet or a sentence
- * saying why it was not read. Nothing from the file runs.
+ * Check sheet files (`src/core/csv-check.ts`) for Data > Validation > Check
+ * Import…: the user picks a `.check.json` file, which is read as untrusted
+ * data and either gives a check sheet or a sentence saying why it was not
+ * read (nothing from the file runs), or saves a check sheet as one.
  */
 import {
   CSV_CHECK_FILE_MAX_BYTES,
   parseCsvCheckFile,
+  serializeCsvCheckSheet,
   type CsvCheckFileProblem,
   type CsvCheckSheet,
 } from '../core/csv-check';
-import { pickFiles } from './file-access';
+import { pickFiles, requestSaveHandle, saveBytes } from './file-access';
 import { t } from './i18n';
+
+/** The ending of a check sheet file's name; it is JSON. */
+const CSV_CHECK_FILE_SUFFIX = '.check.json';
+
+/** A check sheet file's name for the check sheet `name`: the characters file systems refuse replaced. */
+export function csvCheckFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '');
+  return `${base || 'check'}${CSV_CHECK_FILE_SUFFIX}`;
+}
+
+/** What saving a check sheet file did, in a sentence, or null when the user cancelled. */
+export type SavedCheckFile = { saved: boolean; message: string; fileName: string } | null;
+
+/**
+ * Save `sheet` as a check sheet file, where the user picks (or as a
+ * download). Must be called from the click that chose to save: the save
+ * picker needs it.
+ */
+export async function saveCsvCheckFile(dom: Document, sheet: CsvCheckSheet): Promise<SavedCheckFile> {
+  const name = csvCheckFileName(sheet.name);
+  const bytes = new TextEncoder().encode(serializeCsvCheckSheet(sheet));
+  try {
+    const handle = await requestSaveHandle(name, 'json');
+    const outcome = await saveBytes(dom, name, bytes, handle, 'application/json');
+    const fileName = outcome.handle?.name ?? name;
+    return outcome.mode === 'download'
+      ? { saved: true, fileName: name, message: t('checkImport.file.downloaded', { name }) }
+      : { saved: true, fileName, message: t('checkImport.file.saved', { name: fileName }) };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return null;
+    }
+    const error = err instanceof Error ? err.message : String(err);
+    return { saved: false, fileName: name, message: t('checkImport.file.saveFailed', { name, error }) };
+  }
+}
 
 /** A check sheet read from a file, or why the file was not read. */
 export type PickedCheckSheet = { sheet: CsvCheckSheet; fileName: string } | { error: string };

@@ -55,6 +55,11 @@ function saveInput(overrides: Partial<CsvStepsSaveDialogInput> = {}): CsvStepsSa
     defaultName: 'staff',
     savedNames: ['Monthly'],
     keptOnDevice: true,
+    routine: {
+      headings: ['id', 'name'],
+      checkSheets: [],
+      save: { encoding: 'utf-8', bom: false, lineEndings: 'crlf' },
+    },
     ...overrides,
   };
 }
@@ -70,6 +75,7 @@ function runInput(
     columns: () => headings.map((heading, i) => ({ letter: String.fromCharCode(65 + i), heading })),
     keptOnDevice: true,
     lookUp: (steps) => lookUpColumns(steps, headings),
+    differences: () => [],
     ...overrides,
   };
 }
@@ -94,7 +100,9 @@ describe('the saved-steps dialogs', () => {
     expect(texts(dialog, '.csv-steps-settings')[1]).toContain('Change letters to: Lowercase (abc)');
     expect(texts(dialog, '.csv-steps-settings')[1]).toContain('Columns: column B');
     expect(dialog.textContent).toContain('This step was done to a selected range');
-    const boxes = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const boxes = Array.from(
+      dialog.querySelectorAll<HTMLInputElement>('.csv-steps-list input[type="checkbox"]'),
+    );
     expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
       [true, false],
       [false, true],
@@ -117,7 +125,12 @@ describe('the saved-steps dialogs', () => {
     name.dispatchEvent(new Event('input'));
     expect(status.textContent).toContain('Saving on this device replaces them');
     button(dialog, 'Save to File…').click();
-    await expect(choice).resolves.toEqual({ to: 'file', name: 'Monthly', picks: [0] });
+    await expect(choice).resolves.toEqual({
+      to: 'file',
+      name: 'Monthly',
+      picks: [0],
+      routine: { match: false, check: null, save: null },
+    });
   });
 
   it('Save as Steps says steps last only until closing when the app runs from a file', () => {
@@ -201,6 +214,8 @@ describe('the saved-steps dialogs', () => {
       name: 'Monthly',
       steps: MONTHLY.steps,
       counts: [12, 0, 3],
+      save: null,
+      check: false,
     });
     const dialog = openDialog();
     expect(dialog.textContent).toContain('Ran the steps "Monthly" on this file (3 in all).');
@@ -210,7 +225,7 @@ describe('the saved-steps dialogs', () => {
       'Result: 3 row(s) deleted',
     ]);
     button(dialog, 'Close').click();
-    await expect(shown).resolves.toBeUndefined();
+    await expect(shown).resolves.toBe(false);
   });
 
   it('shows names and headings as text, never as HTML', () => {
@@ -242,12 +257,19 @@ describe('the saved-steps dialogs', () => {
     const status = dialog.querySelector('[role="status"]')!;
     expect(status.textContent).toContain('only when it was done before them');
     expect(button(dialog, 'Save on This Device').disabled).toBe(true);
-    const boxes = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const boxes = Array.from(
+      dialog.querySelectorAll<HTMLInputElement>('.csv-steps-list input[type="checkbox"]'),
+    );
     boxes[0].checked = false;
     boxes[0].dispatchEvent(new Event('change'));
     expect(button(dialog, 'Save on This Device').disabled).toBe(false);
     button(dialog, 'Save on This Device').click();
-    await expect(choice).resolves.toEqual({ to: 'device', name: 'staff', picks: [1, 2] });
+    await expect(choice).resolves.toEqual({
+      to: 'device',
+      name: 'staff',
+      picks: [1, 2],
+      routine: { match: false, check: null, save: null },
+    });
   });
 
   it('Run Steps names the file’s columns by the headings the set reads, and the result counts deleted notes', async () => {
@@ -276,12 +298,18 @@ describe('the saved-steps dialogs', () => {
     ]);
     expect(dialog.querySelector<HTMLSelectElement>('.csv-steps-columns select')?.value).toBe('0');
 
-    const result = new Dialogs().showCsvStepsResult({ name: 'GA4', steps: steps.steps, counts: [9, 0] });
+    const result = new Dialogs().showCsvStepsResult({
+      name: 'GA4',
+      steps: steps.steps,
+      counts: [9, 0],
+      save: null,
+      check: false,
+    });
     expect(texts(openDialog(), '.csv-steps-settings')).toEqual([
       'Result: 9 row(s) deleted',
       'Result: Nothing changed',
     ]);
     button(openDialog(), 'Close').click();
-    await expect(result).resolves.toBeUndefined();
+    await expect(result).resolves.toBe(false);
   });
 });

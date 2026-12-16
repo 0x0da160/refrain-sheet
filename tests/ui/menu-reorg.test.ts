@@ -300,6 +300,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.removeLeadingNotes',
       'data.saveSteps',
       'data.runSteps',
+      'data.runStepsOnFiles',
     ]);
     expect(commandsIn(submenuOf(data, 'menu.data.validationGroup'))).toEqual([
       'data.validation',

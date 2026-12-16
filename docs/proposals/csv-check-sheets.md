@@ -7,7 +7,8 @@ rules added to the first version (see "What the research changed"). The second a
 Import panel; with it the format of version 1 is frozen, and a later change to it is a new version. The third
 makes a check sheet from the open file and keeps check sheets on this device. The fourth shows a check sheet in
 a form to edit it or to make one by hand. The fifth fixes the cells that fail a rule with Clean Up Values
-tools. It builds on Check Characters (#908)
+tools. The sixth and seventh, in one pull request at the requester's word, add routines and running steps on
+several files. It builds on Check Characters (#908)
 and Export List as CSV (#909).**
 
 **状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
@@ -17,6 +18,7 @@ and Export List as CSV (#909).**
 新しい版にします。3 本目で、開いているファイルから検品表を作る機能と、検品表をこの端末に残す機能を足します。
 4 本目で、検品表をフォームに出して直す機能と、手で作る機能を足します。
 5 本目で、検品で外れたセルを値を整える道具で直す機能を足します。
+6 本目と 7 本目は依頼者の指示で 1 つの PR にまとめ、型と、複数のファイルへの手順の実行を足します。
 土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
 
 ## English
@@ -100,6 +102,10 @@ Each has the recommended choice first.
    to run it. It never runs by itself. Before running, the app says what differs from the routine: headings
    added, removed or moved, another encoding or line ending. Comparing row counts with last month needs the
    last run's figures, kept on the device, not in the file.
+   _As built:_ `save` holds the encoding, BOM and line endings only, since Save with Options never changes the
+   delimiter; each part is off until chosen in Save as Steps. Headings match ignoring the whitespace around each
+   and the empty ones at the end. The bar shows only while the file is as it was opened. Comparing row counts
+   with the last run is not built yet.
 10. **Not done:** running a routine without showing it, sending data to any checking service, AI, and auto-fixing
     without the user pressing Fix.
 
@@ -293,6 +299,9 @@ not named here. What it showed, and what changed in the format:
    のままです。見出しが型の `match` と同じ CSV を開くと、バーで実行を提案します。ひとりでには実行しません。実行の
    前に、型との違い（見出しの追加、削除、移動、文字コードや改行コードの違い）を知らせます。先月との件数の比較には
    前回の実行の数字が要るので、それはファイルではなく端末の中に残します。
+   _作ったもの:_ Save with Options は区切り文字を変えないので、`save` には文字コード、BOM、改行コードだけを
+   入れます。どれも「手順として保存」で選ぶまでオフです。見出しは前後の空白と末尾の空の見出しを無視して比べます。
+   バーは、ファイルが開いたときのままの間だけ出ます。前回の実行との件数の比較は、まだ作っていません。
 10. **やらないこと:** 見せずに型を実行すること、検証のサービスにデータを送ること、AI、「直す」を押さずに直す
     こと。
 

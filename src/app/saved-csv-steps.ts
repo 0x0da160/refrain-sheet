@@ -11,7 +11,8 @@
  * session only, as the SQL dialog's saved queries are: steps hold headings
  * and search text, which may be private. A steps file is the durable copy.
  */
-import { parseCsvStepsFile, serializeCsvSteps, type CsvSteps } from '../core/csv-steps';
+import type { CsvSteps } from '../core/csv-steps';
+import { parseCsvStepsFile, serializeCsvSteps } from '../core/csv-steps-file';
 import {
   safeStorageGet,
   safeStorageRemove,

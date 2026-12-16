@@ -125,6 +125,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'data.replaceInColumn',
   'data.saveSteps',
   'data.runSteps',
+  'data.runStepsOnFiles',
   'data.runSqlQuery',
   'data.compareDiff',
   'data.pivotTable',

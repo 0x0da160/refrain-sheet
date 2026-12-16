@@ -13,6 +13,9 @@ import type {
   ConditionalFormatDialogInput,
   ConditionalFormatDialogResult,
   ConvertReason,
+  CsvStepsBatchChoice,
+  CsvStepsBatchDialogInput,
+  CsvStepsBatchResultInput,
   CsvStepsResultInput,
   CsvStepsRunChoice,
   CsvStepsRunDialogInput,
@@ -62,6 +65,7 @@ import { reviewCsvChanges } from './csv-changes';
 import { chooseCleanUp } from './clean-up';
 import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
+import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv-steps-batch';
 import { confirmImportFix } from './import-fix';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
@@ -383,8 +387,18 @@ export class Dialogs {
   }
 
   /** What a run of saved steps did — see `showCsvStepsResult` (`./csv-steps.ts`). */
-  showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
+  showCsvStepsResult(input: CsvStepsResultInput): Promise<boolean> {
     return showCsvStepsResult(input);
+  }
+
+  /** Run Steps on Several Files — see `chooseCsvStepsForFiles` (`./csv-steps-batch.ts`). */
+  chooseCsvStepsForFiles(input: CsvStepsBatchDialogInput): Promise<CsvStepsBatchChoice | null> {
+    return chooseCsvStepsForFiles(input);
+  }
+
+  /** What a run on several files did — see `showCsvStepsBatchResult` (`./csv-steps-batch.ts`). */
+  showCsvStepsBatchResult(input: CsvStepsBatchResultInput): Promise<void> {
+    return showCsvStepsBatchResult(input);
   }
 
   /** Check Import's Fix Cells — see `confirmImportFix` (`./import-fix.ts`). */

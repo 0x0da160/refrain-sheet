@@ -449,6 +449,8 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     // The tools above, done to one CSV file, saved and run again on the next (docs/proposals/csv-steps.md).
     { labelKey: 'menu.data.saveSteps', command: 'data.saveSteps' },
     { labelKey: 'menu.data.runSteps', command: 'data.runSteps' },
+    // The same steps on several files picked from disk, each result a new file.
+    { labelKey: 'menu.data.runStepsOnFiles', command: 'data.runStepsOnFiles' },
   ];
 }
 

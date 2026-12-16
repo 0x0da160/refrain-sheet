@@ -30,6 +30,7 @@ import { MenuBar } from '../menu-bar';
 import { ActionBar } from '../menu-bar/action-bar';
 import { PixelPets } from '../pixel-pets';
 import { NotesBanner } from '../notes-banner';
+import { RoutineBanner } from '../routine-banner';
 import { ProtectionBanner } from '../protection-banner';
 import { defaultMenus, type MenuChecks } from '../menu-bar/menus';
 import { AppToolbar } from '../app-toolbar';
@@ -78,6 +79,7 @@ export interface Surfaces {
   protectionBanner: ProtectionBanner;
   /** Above the table: says a CSV file starts with notes (# lines) and offers Remove Notes. */
   notesBanner: NotesBanner;
+  routineBanner: RoutineBanner;
   statusBar: StatusBar;
   /** The puppy and kitten at the top right (File > Settings… hides them). */
   pets: PixelPets;
@@ -127,7 +129,7 @@ export function createSurfaces(
     openComments: () => panels.commentsPanel.open(),
     openValidationCheck: () => panels.validationCheckPanel.open(),
     openCharacterCheck: () => panels.charCheckPanel.open(),
-    openImportCheck: () => panels.importCheckPanel.open(),
+    openImportCheck: (sheet) => panels.importCheckPanel.open(sheet),
     openObjects: (settings, focus) => (settings ? objectsPanel.openSettings(focus) : objectsPanel.open()),
     openPrint: () => openPrint(state, (text) => toasts.notify(text, 'warn')),
     openActionSearch: () => menuBar.openSearch(),
@@ -229,14 +231,15 @@ export function createSurfaces(
   };
 }
 
-/** The bars above the table: protection (D-57), and notes above a CSV table. */
+/** The bars above the table: protection (D-57), notes above a CSV table, and a routine for the file. */
 function createBanners(
   state: AppState,
   commands: Commands,
-): Pick<Surfaces, 'protectionBanner' | 'notesBanner'> {
+): Pick<Surfaces, 'protectionBanner' | 'notesBanner' | 'routineBanner'> {
   return {
     protectionBanner: new ProtectionBanner(state, () => void commands.run('file.toggleProtect')),
     notesBanner: new NotesBanner(state, () => void commands.run('sheet.removeLeadingNotes')),
+    routineBanner: new RoutineBanner(state, () => void commands.run('data.runSteps')),
   };
 }
 

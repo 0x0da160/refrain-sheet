@@ -40,6 +40,7 @@ export function subscribeSurfaces(
     s.formulaBar.refresh(selectionChanged);
     s.protectionBanner.render();
     s.notesBanner.render();
+    s.routineBanner.render();
     s.statusBar.render();
     s.commentsPanel.render();
     s.validationCheckPanel.render();
@@ -161,8 +162,10 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.formulaBar.refresh(selectionChanged);
   s.statusBar.render();
   s.findBar.refresh();
-  // Deleting the notes above a CSV table, or undoing that, changes whether its bar shows.
+  // Deleting the notes above a CSV table, or undoing that, changes whether its bar shows;
+  // any change to the file hides the routine banner.
   s.notesBanner.render();
+  s.routineBanner.render();
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.charCheckPanel.render();

@@ -9,17 +9,19 @@ import { describe, expect, it } from 'vitest';
 import {
   CSV_STEPS_FILE_MAX_BYTES,
   CSV_STEPS_FILE_TYPE,
+  parseCsvStepsFile,
+  serializeCsvSteps,
+} from '../../src/core/csv-steps-file';
+import {
   CSV_STEPS_MAX_COLUMNS,
   CSV_STEPS_MAX_STEPS,
   CSV_STEPS_NAME_MAX,
   cleanStepsName,
   joinSteps,
   lookUpColumns,
-  parseCsvStepsFile,
   readCsvSteps,
   removesLeadingNotes,
   resolveCsvSteps,
-  serializeCsvSteps,
   stepColumnKey,
   stepColumns,
   stepColumnsOf,
@@ -97,7 +99,7 @@ describe('the steps file', () => {
     expect(problemOf(fileWith({ version: '1' }))).toEqual({ kind: 'not-steps' });
     expect(problemOf(fileWith({ version: 0 }))).toEqual({ kind: 'not-steps' });
     expect(problemOf(fileWith({ version: 1.5 }))).toEqual({ kind: 'not-steps' });
-    expect(problemOf(fileWith({ version: 3 }))).toEqual({ kind: 'newer-version' });
+    expect(problemOf(fileWith({ version: 4 }))).toEqual({ kind: 'newer-version' });
   });
 
   it('refuses text over the size limit before parsing it', () => {

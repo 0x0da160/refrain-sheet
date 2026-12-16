@@ -27,12 +27,11 @@ import { getLocale, setLocale } from '../../src/app/i18n';
 import type { CleanUpOptions } from '../../src/core/clean-up';
 import {
   lookUpColumns,
-  parseCsvStepsFile,
   resolveCsvSteps,
-  serializeCsvSteps,
   type CsvSteps,
   type ResolvedCsvStep,
 } from '../../src/core/csv-steps';
+import { parseCsvStepsFile, serializeCsvSteps } from '../../src/core/csv-steps-file';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from '../../src/core/csv/serializer';
 import { headingsOf } from '../../src/app/commands/shared';
 import { asCsv, utf8 } from '../helpers';
@@ -444,6 +443,8 @@ describe('the Run Steps dialog', () => {
       name: 'Monthly',
       steps: MONTHLY.steps,
       counts: [1, 3, 1, 1],
+      save: null,
+      check: false,
     });
     state.undo(tab);
     expect(wouldSave(tab)).toBe(MOVED);

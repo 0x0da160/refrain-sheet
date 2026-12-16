@@ -19,21 +19,40 @@
  * A run is refused while a filter or a sort is on: the tools leave the rows
  * a filter hides alone, so the same steps would not do the same thing as
  * last time.
+ *
+ * Steps saved with the file's headings, a check sheet or save settings are a
+ * routine (docs/proposals/csv-check-sheets.md, decision 9): Run Steps shows
+ * first the routine whose headings the file has, and what differs from last
+ * time; after the run it offers to save in the routine's settings and opens
+ * Check Import with its check sheet.
  */
+import type { CsvCheckSheet } from '../../core/csv-check';
+import {
+  routineDifferences,
+  routineFor,
+  routineHeadings,
+  saveOptionsFor,
+  saveSettingsOf,
+  type RoutineFile,
+} from '../../core/csv-routine';
+import type { SaveOptions } from '../../core/csv/serializer';
 import { planCsvSteps } from '../../core/csv/steps-plan';
 import {
-  CSV_STEPS_FILE_MAX_BYTES,
+  CSV_STEPS_MAX_COLUMNS,
   joinSteps,
   lookUpColumns,
-  parseCsvStepsFile,
   removesLeadingNotes,
   resolveCsvSteps,
-  serializeCsvSteps,
   type CsvStep,
   type CsvSteps,
-  type CsvStepsFileProblem,
   type ResolvedCsvStep,
 } from '../../core/csv-steps';
+import {
+  CSV_STEPS_FILE_MAX_BYTES,
+  parseCsvStepsFile,
+  serializeCsvSteps,
+  type CsvStepsFileProblem,
+} from '../../core/csv-steps-file';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
@@ -41,6 +60,7 @@ import type { Operation } from '../../core/workbook/history';
 import { loggedSteps, logStep } from '../csv-step-log';
 import { pickFiles, requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
+import { getSavedCsvChecks } from '../saved-csv-checks';
 import {
   deleteSavedCsvSteps,
   getSavedCsvSteps,
@@ -49,7 +69,14 @@ import {
   savedCsvStepsPersist,
 } from '../saved-csv-steps';
 import type { AppState, Tab } from '../state';
-import type { CsvStepsSaveItem, CsvStepsSelection, NotifyPort, RangeDialogsPort } from '../ui-port';
+import type {
+  CsvStepsRoutineChoice,
+  CsvStepsRoutineOptions,
+  CsvStepsSaveItem,
+  CsvStepsSelection,
+  NotifyPort,
+  RangeDialogsPort,
+} from '../ui-port';
 import { refusesCsvRowDeletion } from './csv-row-deletion';
 import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
 
@@ -88,6 +115,36 @@ function stepTitle(step: CsvStep): string {
  */
 function headingsFor(doc: LosslessDocument, steps: CsvSteps): string[] {
   return headingsOf(doc, removesLeadingNotes(steps) ? doc.leadingNoteRows : 0);
+}
+
+/** The longest heading a routine keeps (as the steps file reads it). */
+const ROUTINE_HEADING_MAX = 1024;
+
+/** `doc` as a routine compares it: its headings as `steps` name them, and how it is saved. */
+function routineFile(doc: LosslessDocument, steps: CsvSteps): RoutineFile {
+  return {
+    headings: headingsFor(doc, steps),
+    encoding: doc.encoding,
+    hasBom: doc.hasBom,
+    lineEndings: doc.lineEndings,
+  };
+}
+
+/**
+ * Row 1's headings as the file was opened (the values before any edit),
+ * for a routine to offer itself to the next file with them; null when there
+ * are none, or more or longer ones than a steps file holds. Once Remove
+ * Notes Above Table has run, row 1 is the row after the notes, as Run Steps
+ * reads it on the next file when the steps start with that step.
+ */
+function openedHeadings(doc: LosslessDocument): string[] | null {
+  const fields = doc.rowCount > 0 ? doc.fieldCount(0) : 0;
+  const headings = routineHeadings(Array.from({ length: fields }, (_, col) => doc.getOriginalValue(0, col)));
+  return headings.length === 0 ||
+    headings.length > CSV_STEPS_MAX_COLUMNS ||
+    headings.some((heading) => heading.length > ROUTINE_HEADING_MAX)
+    ? null
+    : headings;
 }
 
 /** Why the steps file `name` was not read, for a notice. */
@@ -135,11 +192,55 @@ export type CsvStepsRunOutcome =
       step?: number;
     };
 
+/** What a routine does after a run on an open file, bound by the command catalog. */
+export interface CsvStepsFollowUp {
+  /** Save the tab with these options, as File > Save with Options… saves. */
+  save(tab: Tab, options: SaveOptions): Promise<boolean>;
+  /** Open Check Import with this check sheet. */
+  check(sheet: CsvCheckSheet): void;
+}
+
+/** Read a steps file the user picks: its steps, or null (cancelled, or not read, with a notice saying why). */
+export async function readStepsFile(dom: Document, ui: NotifyPort): Promise<CsvSteps | null> {
+  let files;
+  try {
+    files = await pickFiles(dom, CSV_STEPS_FILE_MAX_BYTES, '.json,application/json');
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return null;
+    }
+    throw err;
+  }
+  const file = files[0];
+  if (!file) {
+    return null;
+  }
+  let text: string | null = null;
+  if (!file.tooLarge) {
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
+    } catch {
+      text = null;
+    }
+  }
+  const read: ReturnType<typeof parseCsvStepsFile> = file.tooLarge
+    ? { problem: { kind: 'too-large' } }
+    : text === null
+      ? { problem: { kind: 'not-steps' } }
+      : parseCsvStepsFile(text);
+  if ('problem' in read) {
+    ui.notify(fileProblemText(read.problem, file.name), 'error');
+    return null;
+  }
+  return read.steps;
+}
+
 export class CsvStepsCommands {
   constructor(
     private readonly state: AppState,
     private readonly ui: NotifyPort & RangeDialogsPort,
     private readonly dom: Document,
+    private readonly followUp: CsvStepsFollowUp | null = null,
   ) {}
 
   /**
@@ -161,11 +262,18 @@ export class CsvStepsCommands {
       headerRow,
       unsavable: unsavable ?? (asFileReads({ name: 'steps', headerRow, steps: [step] }) ? null : 'tooLarge'),
     }));
+    const doc = tab.doc;
+    const routine: CsvStepsRoutineOptions = {
+      headings: openedHeadings(doc),
+      checkSheets: getSavedCsvChecks().map((sheet) => sheet.name),
+      save: saveSettingsOf(routineFile(doc, { name: '', headerRow: true, steps: [] })),
+    };
     const choice = await this.ui.chooseCsvStepsToSave({
       items,
       defaultName: tab.name.replace(/\.[^.]*$/, ''),
       savedNames: getSavedCsvSteps().map((set) => set.name),
       keptOnDevice: savedCsvStepsPersist(),
+      routine,
     });
     if (!choice) {
       return false;
@@ -179,12 +287,56 @@ export class CsvStepsCommands {
       return false;
     }
     const { headerRow } = joined;
-    const steps = asFileReads({ name: choice.name, headerRow, steps: picked.map((item) => item.step) });
+    const parts = choice.routine ? this.routineParts(choice.routine, routine, choice.name, headerRow) : {};
+    if (!parts) {
+      return false;
+    }
+    const steps = asFileReads({
+      name: choice.name,
+      headerRow,
+      steps: picked.map((item) => item.step),
+      ...parts,
+    });
     if (!steps) {
       this.ui.notify(t('csvSteps.save.tooLarge'), 'error');
       return false;
     }
     return choice.to === 'device' ? this.keep(steps) : this.saveToFile(steps);
+  }
+
+  /**
+   * What the user chose to keep with the steps, as the parts of a routine,
+   * or null after saying why it cannot be kept: the check sheet is gone from
+   * this device, or reads row 1 differently from the steps.
+   */
+  private routineParts(
+    choice: CsvStepsRoutineChoice,
+    options: CsvStepsRoutineOptions,
+    name: string,
+    headerRow: boolean,
+  ): Pick<CsvSteps, 'match' | 'check' | 'save'> | null {
+    const parts: Pick<CsvSteps, 'match' | 'check' | 'save'> = {};
+    // Headings name row 1, so steps that treat row 1 as values keep none.
+    if (choice.match && headerRow && options.headings) {
+      parts.match = { headings: options.headings };
+    }
+    if (choice.check !== null) {
+      const sheet = getSavedCsvChecks().find((kept) => kept.name === choice.check);
+      if (!sheet) {
+        this.ui.notify(t('csvSteps.save.checkGone', { name: choice.check }), 'error');
+        return null;
+      }
+      if (sheet.headerRow !== headerRow) {
+        this.ui.notify(t('csvSteps.save.checkFirstRow', { name: sheet.name }), 'error');
+        return null;
+      }
+      // The steps file holds the rules: the check sheet is named as the routine.
+      parts.check = { ...sheet, name };
+    }
+    if (choice.save) {
+      parts.save = choice.save;
+    }
+    return parts;
   }
 
   /**
@@ -206,7 +358,9 @@ export class CsvStepsCommands {
       return null;
     }
     let fromFile: CsvSteps | null = null;
-    let selected: CsvStepsSelection | null = null;
+    // The routine whose headings the file has is shown first.
+    const offered = routineFor(getSavedCsvSteps(), (steps) => headingsFor(doc, steps));
+    let selected: CsvStepsSelection | null = offered ? { source: 'device', name: offered.name } : null;
     for (;;) {
       const choice = await this.ui.chooseCsvStepsToRun({
         saved: getSavedCsvSteps(),
@@ -216,6 +370,7 @@ export class CsvStepsCommands {
           headingsFor(doc, steps).map((heading, col) => ({ letter: columnLabel(col), heading })),
         keptOnDevice: savedCsvStepsPersist(),
         lookUp: (steps) => lookUpColumns(steps, headingsFor(doc, steps)),
+        differences: (steps) => routineDifferences(steps, routineFile(doc, steps)),
       });
       if (!choice || tab.doc !== doc) {
         return null;
@@ -252,17 +407,36 @@ export class CsvStepsCommands {
           }
           const outcome = await this.run(tab, choice.steps, resolved);
           if (outcome.ok) {
-            await this.ui.showCsvStepsResult({
-              name: choice.steps.name,
-              steps: choice.steps.steps,
-              counts: outcome.counts,
-            });
+            await this.finish(tab, choice.steps, outcome.counts);
           } else {
             this.explain(outcome, choice.steps);
           }
           return outcome;
         }
       }
+    }
+  }
+
+  /**
+   * After a run: what it did, then for a routine, the save in its settings
+   * when the user chooses it and Check Import with its check sheet.
+   */
+  private async finish(tab: Tab, steps: CsvSteps, counts: number[]): Promise<void> {
+    const followUp = this.followUp;
+    const save = followUp && steps.save ? steps.save : null;
+    const check = followUp && steps.check ? steps.check : null;
+    const saveNow = await this.ui.showCsvStepsResult({
+      name: steps.name,
+      steps: steps.steps,
+      counts,
+      save,
+      check: check !== null,
+    });
+    if (saveNow && save && followUp) {
+      await followUp.save(tab, saveOptionsFor(save));
+    }
+    if (check && followUp) {
+      followUp.check(check);
     }
   }
 
@@ -312,38 +486,8 @@ export class CsvStepsCommands {
   }
 
   /** Read a steps file the user picks: its steps, or null (cancelled, or not read, with a notice saying why). */
-  private async readStepsFile(): Promise<CsvSteps | null> {
-    let files;
-    try {
-      files = await pickFiles(this.dom, CSV_STEPS_FILE_MAX_BYTES, '.json,application/json');
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return null;
-      }
-      throw err;
-    }
-    const file = files[0];
-    if (!file) {
-      return null;
-    }
-    let text: string | null = null;
-    if (!file.tooLarge) {
-      try {
-        text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
-      } catch {
-        text = null;
-      }
-    }
-    const read: ReturnType<typeof parseCsvStepsFile> = file.tooLarge
-      ? { problem: { kind: 'too-large' } }
-      : text === null
-        ? { problem: { kind: 'not-steps' } }
-        : parseCsvStepsFile(text);
-    if ('problem' in read) {
-      this.ui.notify(fileProblemText(read.problem, file.name), 'error');
-      return null;
-    }
-    return read.steps;
+  private readStepsFile(): Promise<CsvSteps | null> {
+    return readStepsFile(this.dom, this.ui);
   }
 
   /** Remove the set `name` from this device once the user confirms. */

@@ -17,6 +17,8 @@
  * own dialog applies (`makeCleaner`).
  */
 import { makeCleaner, type CleanUpOptions } from './clean-up';
+import type { CsvCheckSheet } from './csv-check';
+import type { EncodingId } from './csv/encoding';
 import { MAX_PATTERN_LENGTH } from './search';
 
 /**
@@ -36,7 +38,23 @@ export type CsvStep =
   | { tool: 'removeDuplicateRows'; columns: StepColumn[] }
   | { tool: 'removeLeadingNotes' };
 
-/** Steps saved under a name. */
+/**
+ * How a routine's file is saved after its steps, as Save with Options
+ * saves it: the encoding, whether a UTF-8 file starts with a byte order
+ * mark (never in another encoding), and the line endings.
+ */
+export interface CsvStepsSaveSettings {
+  encoding: EncodingId;
+  bom: boolean;
+  lineEndings: 'crlf' | 'lf' | 'cr';
+}
+
+/**
+ * Steps saved under a name. With any of `match`, `check` and `save` they
+ * are a routine (steps file version 3, `src/core/csv-steps-file.ts`): the
+ * shape of the file they are for, the check sheet it must pass after them,
+ * and how it is saved.
+ */
 export interface CsvSteps {
   name: string;
   /**
@@ -47,20 +65,14 @@ export interface CsvSteps {
    */
   headerRow: boolean;
   steps: CsvStep[];
+  /** Row 1's headings of a file of the routine's shape, in order (only with a header row). */
+  match?: { headings: string[] };
+  /** The check sheet the file is checked against after the steps; its name is the routine's. */
+  check?: CsvCheckSheet;
+  /** How the file is saved after the steps. */
+  save?: CsvStepsSaveSettings;
 }
 
-/** What a steps file's `type` says, so any other JSON file is turned away. */
-export const CSV_STEPS_FILE_TYPE = 'refrain-sheet.csv-steps';
-/**
- * The file format's newest version. A file from a newer version is refused,
- * not read in part. Version 2 added Remove Notes Above Table; a file is
- * written as the oldest version that holds its steps, so an app that knows
- * only version 1 still reads a file without that step, and says a file with
- * it is from a newer version instead of calling it broken.
- */
-const CSV_STEPS_FILE_VERSION = 2;
-/** The longest steps file read, in characters (the UI also checks the file's size in bytes). */
-export const CSV_STEPS_FILE_MAX_BYTES = 64 * 1024;
 /** The most steps one set holds. */
 export const CSV_STEPS_MAX_STEPS = 50;
 /** The most columns one step names. */
@@ -317,86 +329,6 @@ export function readCsvSteps(value: unknown): { steps: CsvSteps } | { problem: C
 }
 
 // ---------------------------------------------------------------------------
-// The steps file (export and import).
-
-/** A step as a steps file holds it: its known keys only, the tool first and the columns last. */
-function stepForFile(step: CsvStep): Record<string, unknown> {
-  if (step.tool === 'removeLeadingNotes') {
-    return { tool: 'removeLeadingNotes' };
-  }
-  const columns = step.columns.map((column) =>
-    'heading' in column ? { heading: column.heading } : { index: column.index },
-  );
-  return step.tool === 'removeDuplicateRows'
-    ? { tool: 'removeDuplicateRows', columns }
-    : { ...optionsOf(step), columns };
-}
-
-/** The oldest file version that holds `steps` (see {@link CSV_STEPS_FILE_VERSION}). */
-function fileVersionFor(steps: CsvSteps): number {
-  return removesLeadingNotes(steps) ? 2 : 1;
-}
-
-/** Steps as the text of a steps file: pretty-printed JSON, with a final newline. */
-export function serializeCsvSteps(steps: CsvSteps): string {
-  const file = {
-    type: CSV_STEPS_FILE_TYPE,
-    version: fileVersionFor(steps),
-    name: cleanStepsName(steps.name),
-    headerRow: steps.headerRow,
-    steps: steps.steps.map(stepForFile),
-  };
-  return `${JSON.stringify(file, null, 2)}\n`;
-}
-
-/** Why a steps file could not be read. */
-export type CsvStepsFileProblem =
-  | { kind: 'too-large' }
-  | { kind: 'not-json' }
-  | { kind: 'not-steps' }
-  | { kind: 'newer-version' }
-  | { kind: 'invalid'; step: number | null };
-
-/**
- * Read a steps file's text: the steps, or why it is not a steps file this
- * version can read. A file must be a JSON object whose `type` is
- * {@link CSV_STEPS_FILE_TYPE} and whose `version` is one this reader knows;
- * then all of it must pass {@link readCsvSteps}, and hold only steps its
- * version has.
- */
-export function parseCsvStepsFile(text: string): { steps: CsvSteps } | { problem: CsvStepsFileProblem } {
-  if (text.length > CSV_STEPS_FILE_MAX_BYTES) {
-    return { problem: { kind: 'too-large' } };
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch {
-    return { problem: { kind: 'not-json' } };
-  }
-  if (!isRecord(data) || data.type !== CSV_STEPS_FILE_TYPE || typeof data.version !== 'number') {
-    return { problem: { kind: 'not-steps' } };
-  }
-  const version = data.version;
-  if (!Number.isInteger(version) || version < 1 || version > CSV_STEPS_FILE_VERSION) {
-    return {
-      problem: version > CSV_STEPS_FILE_VERSION ? { kind: 'newer-version' } : { kind: 'not-steps' },
-    };
-  }
-  if (!onlyKeys(data, ['type', 'version', 'name', 'headerRow', 'steps'])) {
-    return { problem: { kind: 'invalid', step: null } };
-  }
-  const read = readCsvSteps(data);
-  if ('problem' in read) {
-    return { problem: { kind: 'invalid', step: read.problem.step } };
-  }
-  if (fileVersionFor(read.steps) > version) {
-    return { problem: { kind: 'invalid', step: 0 } }; // a step this version of the file cannot hold
-  }
-  return read;
-}
-
-// ---------------------------------------------------------------------------
 // Columns: from a file to a step, and from a step to a file.
 
 /**
@@ -495,7 +427,7 @@ export type ResolvedCsvStep =
   | { kind: 'removeLeadingNotes' };
 
 /** The clean-up settings of a step, without its columns. */
-function optionsOf(step: CleanUpOptions & { columns: StepColumn[] }): CleanUpOptions {
+export function optionsOf(step: CleanUpOptions & { columns: StepColumn[] }): CleanUpOptions {
   switch (step.tool) {
     case 'trim':
       return { tool: 'trim' };

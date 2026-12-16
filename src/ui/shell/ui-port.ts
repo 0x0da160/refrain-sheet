@@ -73,6 +73,8 @@ export function createUiPort({
     chooseCsvStepsToSave: (input) => dialogs.chooseCsvStepsToSave(input),
     chooseCsvStepsToRun: (input) => dialogs.chooseCsvStepsToRun(input),
     showCsvStepsResult: (input) => dialogs.showCsvStepsResult(input),
+    chooseCsvStepsForFiles: (input) => dialogs.chooseCsvStepsForFiles(input),
+    showCsvStepsBatchResult: (input) => dialogs.showCsvStepsBatchResult(input),
     confirmImportFix: (input) => dialogs.confirmImportFix(input),
     chooseSheetTabColor: (current) => dialogs.chooseSheetTabColor(current),
     promptFolderName: (mode, current, validate) => dialogs.promptFolderName(mode, current, validate),

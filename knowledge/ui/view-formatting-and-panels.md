@@ -283,6 +283,34 @@ steps, the counts and the first fixes; the command
 each tool used as a step, savable only when on the whole column it would
 change exactly the fixed cells (otherwise `fixedCells`).
 
+**Routines** (`src/core/csv-routine.ts`; decision 9 of the memo) are saved
+steps that also keep row 1's headings as the file was opened (`match`), a
+check sheet kept on this device (`check`, its rules only, named as the
+steps) and save settings (`save`: encoding, BOM, line endings; the
+delimiter is never changed by a save), each chosen in Save as Steps' Keep
+as a Routine section (`src/ui/dialogs/csv-routine.ts`). Any of them makes
+the steps file version 3 (`src/core/csv-steps-file.ts`), read as strictly as
+the rest; 256 KB at most. Headings match ignoring the whitespace around each
+and the empty ones at the end. Opening a CSV file whose headings a routine
+holds shows the routine banner (`src/ui/routine-banner.ts`, the notes
+banner's styles) until the file changes or the banner is closed; it only
+opens Run Steps, which shows that routine first, lists what differs (headings
+added, removed or moved, encoding, BOM, line endings), and after the run
+offers Save in <settings> (File > Save with Options…'s save) and opens Check
+Import with the routine's check sheet (`useSheet`, listed as from the steps).
+
+**Run Steps on Several Files…** (`src/app/commands/csv-steps-batch.ts`)
+runs a set on files picked one by one or, in Chrome and Edge, on the `.csv`
+and `.tsv` files directly in a folder (`src/app/folder-access.ts`), read one
+at a time. `runStepsOnBytes` (`src/core/csv/routine-run.ts`) reads each as
+opening would, skips one with diagnostics or a column the lookup cannot
+place (no one is there to choose), applies the plan as a run on an open file
+does, writes it in the routine's settings or as read, and checks the file as
+written. Results are new files of the same name in a folder picked for
+them (an existing name is skipped, never replaced; the source folder is
+refused) or downloads; the files picked are never changed. A dialog lists
+each file's changes, differences, check and result.
+
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and
 applying or clearing one is undoable. They follow row and column insertion,

@@ -178,7 +178,13 @@ describe('Remove Notes Above Table as a saved step', () => {
       'Total users',
     ]);
     expect(wouldSave(tab)).toBe('Event name,Event count,Total users\r\npage_view,004,4\r\nscroll,001,1');
-    expect(ui.showCsvStepsResult).toHaveBeenCalledWith({ name: 'GA4', steps: steps.steps, counts: [9, 2] });
+    expect(ui.showCsvStepsResult).toHaveBeenCalledWith({
+      name: 'GA4',
+      steps: steps.steps,
+      counts: [9, 2],
+      save: null,
+      check: false,
+    });
     expect(loggedSteps(tab).map((logged) => logged.step)).toEqual(steps.steps);
     state.undo(tab);
     expect(wouldSave(tab)).toBe(GA4);

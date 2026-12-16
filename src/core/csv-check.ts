@@ -529,6 +529,22 @@ function columnRuleForFile(rule: CheckColumnRule): Record<string, unknown> {
   );
 }
 
+/**
+ * A check sheet's rules as a file holds them: its file rules, key and
+ * column rules. A routine (`src/core/csv-steps-file.ts`) holds these as its
+ * `check`, with the routine's own name and header row.
+ */
+export function checkRulesForFile(sheet: CsvCheckSheet): Record<string, unknown> {
+  return {
+    file: fileRulesForFile(sheet.file),
+    key: sheet.key?.map(columnForFile),
+    columns: sheet.columns.map(columnRuleForFile),
+  };
+}
+
+/** The keys of {@link checkRulesForFile}. */
+export const CHECK_RULES_KEYS: readonly string[] = ['file', 'key', 'columns'];
+
 /** A check sheet as the text of a check sheet file: pretty-printed JSON, with a final newline. */
 export function serializeCsvCheckSheet(sheet: CsvCheckSheet): string {
   const file = {
@@ -536,9 +552,7 @@ export function serializeCsvCheckSheet(sheet: CsvCheckSheet): string {
     version: CSV_CHECK_FILE_VERSION,
     name: cleanStepsName(sheet.name),
     headerRow: sheet.headerRow,
-    file: fileRulesForFile(sheet.file),
-    key: sheet.key?.map(columnForFile),
-    columns: sheet.columns.map(columnRuleForFile),
+    ...checkRulesForFile(sheet),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }

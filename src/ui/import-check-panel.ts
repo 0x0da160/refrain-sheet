@@ -171,10 +171,14 @@ export class ImportCheckPanel {
     return !this.element.hidden;
   }
 
-  open(): void {
+  /** Open the panel; with `sheet` (a routine's, after its run), check against it. */
+  open(sheet?: CsvCheckSheet): void {
     if (!this.isOpen) {
       showDockedPanel(this.element);
       this.sheets.reload();
+    }
+    if (sheet) {
+      this.sheets.useSheet(sheet, t('panel.checkImport.fromSteps'));
     }
     this.render();
   }

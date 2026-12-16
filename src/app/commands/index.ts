@@ -117,7 +117,7 @@ export class Commands {
     /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
     openCharacterCheck: () => void;
     /** Open the Check Import panel (a CSV file checked against a check sheet, the rules of the system it goes to). */
-    openImportCheck: () => void;
+    openImportCheck: (sheet?: import('../../core/csv-check').CsvCheckSheet) => void;
     /** Open the File > Print… panel (page settings, then the browser's print). */
     openPrint: () => void;
     /** Open View > Customize Toolbar… (which commands the toolbar shows, in which order). */

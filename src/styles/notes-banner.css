@@ -4,7 +4,8 @@
 
 /* Above the table when a CSV file starts with notes (lines starting with #):
    the design system's information banner, as the protection banner above
-   it, with Remove Notes and a button that closes it. */
+   it, with Remove Notes and a button that closes it. The routine banner
+   (src/ui/routine-banner.ts) uses the same styles for Run Steps. */
 .notes-banner {
   display: flex;
   align-items: center;

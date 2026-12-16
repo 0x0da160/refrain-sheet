@@ -130,6 +130,16 @@ export class CheckSheetChooser {
     return this.current?.sheet ?? null;
   }
 
+  /**
+   * Check against `sheet`, which came with other steps (a routine's check
+   * sheet, after its run): listed as from them, as a file read once is.
+   */
+  useSheet(sheet: CsvCheckSheet, source: string): void {
+    this.status.textContent = '';
+    this.fromFile = { sheet, fileName: source };
+    this.setCurrent({ sheet, onDevice: false });
+  }
+
   /** Read the check sheets kept on this device again (the panel opens). */
   reload(): void {
     this.kept = getSavedCsvChecks();

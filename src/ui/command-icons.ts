@@ -269,6 +269,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'sheet.removeLeadingNotes': ListX,
   'data.saveSteps': ListPlus,
   'data.runSteps': ListVideo,
+  'data.runStepsOnFiles': FolderInput,
   'data.runSqlQuery': Database,
   'data.compareDiff': GitCompare,
   'data.pivotTable': Sigma,

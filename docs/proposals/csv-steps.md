@@ -60,7 +60,7 @@ A steps file may come from someone else, so it is untrusted data (`parseCsvSteps
 
 - An unknown key, an unknown tool, a wrong type or a value over a limit refuses the whole file; nothing is read
   in part, dropped or defaulted. A newer `version` is refused as such.
-- Limits: 64 KB of text, 50 steps, 256 columns a step, a name of 100 characters, a heading of 1,024 characters,
+- Limits: 256 KB of text (64 KB before routines, version 3), 50 steps, 256 columns a step, a name of 100 characters, a heading of 1,024 characters,
   a search or replacement of `MAX_PATTERN_LENGTH` (1,024) characters, 1–30 digits for zero padding.
 - Every clean-up step must pass `makeCleaner`, the same check the tool's dialog applies (an empty search, a
   pattern that does not compile, a digit count out of range).
@@ -147,7 +147,7 @@ JSON で、`type: "refrain-sheet.csv-steps"`、`version: 1`（または `2`。�
 
 - 知らない項目、知らない道具、型の違う値、上限を超える値が 1 つでもあれば、ファイル全体を読み込みません。一部
   だけ読む、捨てる、既定値で補うことはしません。新しい `version` のファイルは、そう伝えて断ります。
-- 上限：テキスト 64 KB、手順 50 件、1 手順あたり列 256、名前 100 文字、見出し 1,024 文字、検索と置換の文字は
+- 上限：テキスト 256 KB（型を入れる version 3 より前は 64 KB）、手順 50 件、1 手順あたり列 256、名前 100 文字、見出し 1,024 文字、検索と置換の文字は
   `MAX_PATTERN_LENGTH`（1,024 文字）、ゼロ埋めの桁数は 1〜30。
 - 値を整える手順は、どれもダイアログと同じ `makeCleaner` の確認を通ります（空の検索、解釈できない正規表現、
   範囲外の桁数）。

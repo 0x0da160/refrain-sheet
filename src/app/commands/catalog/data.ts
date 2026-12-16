@@ -14,6 +14,7 @@ import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
 import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ui-port';
 import { CsvStepsCommands } from '../csv-steps';
+import { CsvStepsBatchCommands } from '../csv-steps-batch';
 import type { PivotSheet, PivotSource } from '../pivot';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -272,6 +273,17 @@ function cleanUp(tool: CleanUpTool): CommandSpec {
   };
 }
 
+/**
+ * Saved steps on the active tab; a routine's run saves through File > Save
+ * with Options…'s save and opens Check Import with its check sheet.
+ */
+function stepsCommands(ctx: CommandContext): CsvStepsCommands {
+  return new CsvStepsCommands(ctx.state, ctx.ui, ctx.dom, {
+    save: (tab, options) => ctx.parts.fileIo.save(tab, options),
+    check: (sheet) => ctx.commands.panelActions?.openImportCheck(sheet),
+  });
+}
+
 /** Data > Clean Up Values > Save as Steps… or Run Steps…: on a CSV file only. */
 function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
   return {
@@ -294,8 +306,10 @@ export const DATA_COMMANDS = {
   },
   'data.replaceInColumn': cleanUp('replace'),
   // Saved steps: a CSV file only, as Remove Duplicate Rows (docs/proposals/csv-steps.md).
-  'data.saveSteps': csvSteps((ctx, tab) => new CsvStepsCommands(ctx.state, ctx.ui, ctx.dom).save(tab)),
-  'data.runSteps': csvSteps((ctx, tab) => new CsvStepsCommands(ctx.state, ctx.ui, ctx.dom).open(tab)),
+  'data.saveSteps': csvSteps((ctx, tab) => stepsCommands(ctx).save(tab)),
+  'data.runSteps': csvSteps((ctx, tab) => stepsCommands(ctx).open(tab)),
+  // Files picked from disk, not an open tab, so it runs with none open (csv-check-sheets.md, PR 7).
+  'data.runStepsOnFiles': { run: (ctx) => new CsvStepsBatchCommands(ctx.ui, ctx.dom).open() },
   'data.runSqlQuery': withTab(showSqlQuery),
   // A second open tab is required to pick a baseline against.
   'data.compareDiff': withTab(showDiff, (ctx) => ctx.state.tabs.length >= 2),

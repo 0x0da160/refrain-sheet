@@ -32,6 +32,7 @@ import { callout } from '../callout';
 import { Undo2 } from 'lucide';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
+import { differencesSection, routineLines, routineSaveSection, saveSettingsLabel } from './csv-routine';
 import { formField, formSection } from './form-layout';
 import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 
@@ -48,7 +49,7 @@ function quoted(text: string): string {
   return t('csvSteps.quoted', { text });
 }
 
-function setting(label: string, value: string): string {
+export function setting(label: string, value: string): string {
   return t('csvSteps.setting', { label, value });
 }
 
@@ -57,7 +58,7 @@ function onOff(on: boolean): string {
 }
 
 /** A column as a step names it: its heading, or its position as a letter. */
-function columnName(column: StepColumn): string {
+export function columnName(column: StepColumn): string {
   return 'heading' in column
     ? quoted(column.heading)
     : t('csvSteps.columnAt', { letter: columnLabel(column.index) });
@@ -141,14 +142,14 @@ function stepSettings(step: CsvStep): string[] {
 }
 
 /** Whether row 1 is left alone and names the columns, as a line of settings. */
-function firstRowLine(headerRow: boolean): string {
+export function firstRowLine(headerRow: boolean): string {
   return setting(
     t('csvSteps.firstRow'),
     headerRow ? t('csvSteps.firstRow.headings') : t('csvSteps.firstRow.values'),
   );
 }
 
-function settingsList(lines: string[]): HTMLUListElement {
+export function settingsList(lines: string[]): HTMLUListElement {
   return el(
     'ul',
     { className: 'csv-steps-settings' },
@@ -176,7 +177,7 @@ function checkbox(checked: boolean): HTMLInputElement {
   return box;
 }
 
-function smallButton(label: string, onClick: () => void): HTMLButtonElement {
+export function smallButton(label: string, onClick: () => void): HTMLButtonElement {
   const button = el('button', { className: 'panel-button', text: label, attrs: { type: 'button' } });
   button.addEventListener('click', onClick);
   return button;
@@ -229,6 +230,7 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
         className: 'csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
+      const routine = routineSaveSection(input.routine);
       const toDevice = dialogButton(t('csvSteps.save.toDevice'), true, false, () => commit('device'));
       const toFile = atStart(dialogButton(t('csvSteps.save.toFile'), false, false, () => commit('file')));
 
@@ -239,6 +241,7 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
       body.append(
         formSection(t('csvSteps.save.steps'), [list]),
         formField(t('csvSteps.save.name'), name),
+        routine.element,
         status,
         el('p', { className: 'dialog-note', text: t('csvSteps.save.private') }),
         helpDetails(tFormatted('csvSteps.save.help')),
@@ -268,6 +271,9 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
       };
 
       const refresh = (): void => {
+        const chosen = picks();
+        const joined = chosen.length > 0 ? joinSteps(chosen.map((i) => input.items[i])) : null;
+        routine.setHeaderRow(joined !== null && 'headerRow' in joined && joined.headerRow);
         const found = problem();
         toDevice.disabled = found !== null;
         toFile.disabled = found !== null;
@@ -284,7 +290,7 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
 
       const commit = (to: 'device' | 'file'): void => {
         if (problem() === null) {
-          close({ to, name: cleanStepsName(name.value), picks: picks() });
+          close({ to, name: cleanStepsName(name.value), picks: picks(), routine: routine.choice() });
         }
       };
 
@@ -307,7 +313,7 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
 }
 
 /** A set the Run Steps dialog lists: where it is, the steps, and its label. */
-interface Listed {
+export interface Listed {
   selection: CsvStepsSelection;
   steps: CsvSteps;
   label: string;
@@ -337,7 +343,7 @@ function lookupHint(lookup: ColumnLookup): string {
 }
 
 /** The sets the Run Steps dialog lists: the one read from a file first, then those kept on this device. */
-function listedSets(input: CsvStepsRunDialogInput): Listed[] {
+export function listedSets(input: Pick<CsvStepsRunDialogInput, 'saved' | 'fromFile'>): Listed[] {
   const listed: Listed[] = input.saved.map((steps) => ({
     selection: { source: 'device', name: steps.name },
     steps,
@@ -354,7 +360,7 @@ function listedSets(input: CsvStepsRunDialogInput): Listed[] {
 }
 
 /** Where `selected` is in `listed`, or 0 (the first) when it is not there. */
-function listedIndex(listed: readonly Listed[], selected: CsvStepsSelection | null): number {
+export function listedIndex(listed: readonly Listed[], selected: CsvStepsSelection | null): number {
   if (selected === null) {
     return 0;
   }
@@ -444,6 +450,7 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
         );
       });
       const content = el('div');
+      const differences = differencesSection();
       const columns = el('div', { className: 'csv-steps-columns' });
       const status = el('p', {
         className: 'csv-steps-status',
@@ -473,6 +480,7 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
       if (listed.length > 0) {
         body.append(
           formSection(t('csvSteps.run.content'), [content]),
+          differences.element,
           formSection(t('csvSteps.run.columns'), [columns]),
           status,
           callout('tip', tFormatted('csvSteps.run.undoNote'), Undo2),
@@ -501,6 +509,7 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
         const item = current();
         content.replaceChildren();
         columns.replaceChildren();
+        differences.show([]);
         selects = [];
         if (!item) {
           refreshRun();
@@ -509,9 +518,10 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
         keepOrDelete.textContent =
           item.selection.source === 'file' ? t('csvSteps.run.keep') : t('csvSteps.run.delete');
         content.append(
-          settingsList([firstRowLine(item.steps.headerRow)]),
+          settingsList([firstRowLine(item.steps.headerRow), ...routineLines(item.steps, setting)]),
           stepList(item.steps.steps, t('csvSteps.run.content')),
         );
+        differences.show(input.differences(item.steps));
         selects = columnPickers(input, item.steps, refreshRun);
         columns.append(...selects.map(({ field }) => field));
         refreshRun();
@@ -537,11 +547,15 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
   );
 }
 
-/** What a run did: per step, the cells it changed or the rows it deleted. */
-export function showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
-  return openDialog<void>(
+/**
+ * What a run did: per step, the cells it changed or the rows it deleted.
+ * For a routine, a button saves the file in its settings (resolving true),
+ * and a note says Check Import opens with its check sheet next.
+ */
+export function showCsvStepsResult(input: CsvStepsResultInput): Promise<boolean> {
+  return openDialog<boolean>(
     t('csvSteps.result.title'),
-    undefined,
+    false,
     (body, buttons, close) => {
       body.append(
         el('p', { text: t('csvSteps.result.intro', { name: input.name, n: number(input.steps.length) }) }),
@@ -564,7 +578,17 @@ export function showCsvStepsResult(input: CsvStepsResultInput): Promise<void> {
         ),
         callout('tip', tFormatted('csvSteps.result.note'), Undo2),
       );
-      buttons.append(dialogButton(t('csvSteps.result.close'), true, true, () => close(undefined)));
+      if (input.check) {
+        body.append(el('p', { className: 'dialog-note', text: t('csvSteps.result.checkNext') }));
+      }
+      if (input.save) {
+        const settings = saveSettingsLabel(input.save);
+        body.append(el('p', { className: 'dialog-note', text: t('csvSteps.result.saveNote', { settings }) }));
+        buttons.append(
+          atStart(dialogButton(t('csvSteps.result.save', { settings }), false, false, () => close(true))),
+        );
+      }
+      buttons.append(dialogButton(t('csvSteps.result.close'), true, true, () => close(false)));
     },
     'md',
   );

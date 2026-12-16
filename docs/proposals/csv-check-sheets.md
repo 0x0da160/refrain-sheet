@@ -3,11 +3,14 @@
 **Status: approved by the maintainer on 2026-12-15, with every recommended choice below. Built in the pull
 requests listed under "Pull requests after approval"; the first adds only the check-sheet format in
 `src/core/csv-check.ts`. The format is frozen only when (2) ships, after the interviews. It builds on Check
-Characters (#908) and Export List as CSV (#909).**
+Characters (#908) and Export List as CSV (#909). Revised on 2026-12-16 after the requester's research: the
+maintainer approved three rules added to the first version (see "What the research changed").**
 
 **状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
 分け方」の PR で作ります。1 本目は `src/core/csv-check.ts` の検品表の形式だけを足します。形式を固めるのは、
-インタビューの後で（2）を出すときです。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
+インタビューの後で（2）を出すときです。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。
+2026-12-16 に依頼者の調査を受けて、最初の版に 3 つの決まりを足すことをメンテナーが承認しました（「調査の結果と
+変えたこと」）。**
 
 ## English
 
@@ -38,20 +41,25 @@ Each has the recommended choice first.
    spec), and a routine without a check sheet is today's steps file. _Alternative:_ only routines, no separate
    check sheet. Rejected: someone who just wants to check would have to make a routine with no steps.
 2. **Rules of the first version.**
-   - File: encoding, BOM, line endings, delimiter, headings (exact names and order, or names in any order),
-     number of columns, number of data rows (minimum and maximum).
-   - Column: required (not empty after trimming), unique, maximum characters, **maximum bytes in the target
-     encoding**, characters refused (the four kinds of Check Characters: invisible, not representable in the
+   - File: encoding, BOM, line endings, delimiter, headings (exact names and order, the same names in any
+     order, or only known names with any of them left out), number of columns, number of data rows (minimum
+     and maximum).
+   - Rows: a **key** of one or more columns whose values together no two rows may share; a row whose key
+     columns are all empty is not compared.
+   - Column: required (not empty after trimming), unique, maximum characters, **maximum half-width columns**
+     (a full-width character counts two), **maximum bytes in the target encoding**, characters refused (the four kinds of Check Characters: invisible, not representable in the
      target encoding, platform-dependent, half-width katakana), format (`digits` with an exact or maximum
      length, `number` with decimals and sign, `date` with one of a fixed list of patterns such as
      `yyyy/mm/dd`, `yyyy-mm-dd`, `yyyymmdd`), a list of allowed values, a regular expression.
    - Not in the first version: checking a value against another CSV file (a master list), postal code and
-     prefecture agreement, Japanese era dates, rules between columns. They come after the interviews show they
-     are needed.
+     prefecture agreement, Japanese era dates, rules between columns other than the key, rules between rows
+     (such as the start and end flags of a journal voucher that spans several rows), UTF-16 files. They come
+     after real use shows they are needed.
 3. **Bytes are counted on the value, in the check sheet's encoding, with the same encoder a save uses**
    (`encodeText` in `src/core/csv/encoding.ts`). The quotes and doubled quotes a CSV field may carry are not
    counted: import specs count the value. "Passed the check" then means "saved in this encoding, it has this
-   many bytes".
+   many bytes". Half-width columns are counted on the value too, but without the encoding: a character from
+   U+0000 to U+007F or a half-width katakana takes one column, every other character two.
 4. **Columns are found as steps find them**, by heading when there is a header row and by position otherwise,
    with the same rules: exact match ignoring the spaces around a heading, and a missing or repeated heading is
    chosen by the user before the check runs (`StepColumn` in `src/core/csv-steps.ts`). The header row is never
@@ -67,8 +75,8 @@ Each has the recommended choice first.
    column has at most 20 distinct values. The result is a draft the user reads and edits before saving.
 7. **Kept like steps.** On this device under a name (up to 50), and as a file (`<name>.check.json`) to give to
    a colleague. A check sheet file is untrusted data, read with the steps file's rules: an unknown key, a wrong
-   type or a value over a limit refuses the whole file; limits on size (64 KB), columns (256), allowed values
-   (1,000 per column), pattern length (`MAX_PATTERN_LENGTH`, 1,024); a regular expression runs through the
+   type or a value over a limit refuses the whole file; limits on size (64 KB), columns (256), key columns
+   (16), allowed values (1,000 per column), pattern length (`MAX_PATTERN_LENGTH`, 1,024); a regular expression runs through the
    search code with its time budget. It never runs anything by itself.
 8. **Where it appears.** Data > Validation > **Check Import…** (「取り込み前の検品…」) opens a docked panel:
    pick a check sheet, see a count per rule and the failing cells, choose one to go to it. It re-checks on
@@ -98,7 +106,7 @@ A check sheet:
     "encoding": "shift_jis",
     "bom": false,
     "lineEndings": "crlf",
-    "headings": { "names": ["受注番号", "受注日", "品名", "金額"], "order": "exact" },
+    "headings": { "names": ["受注番号", "受注日", "品名", "金額"], "match": "exact" },
     "rows": { "min": 1, "max": 10000 }
   },
   "columns": [
@@ -170,6 +178,38 @@ ships, after the interviews.
 4. How many files a month, and are they the same shape each time?
 5. Who checks the file before or after the import, and how do they see what changed?
 
+### What the research changed (2026-12-16)
+
+The requester answered the five questions with desk research rather than interviews: official specs and help
+pages, and first-hand posts in blogs and forums, about accounting software, an online mall's product CSV, an
+ad-upload tool and a no-code database's import. The research is kept outside this repository, and products are
+not named here. What it showed, and what changed in the format:
+
+- **Limits come in three units, not two.** Characters ("30 characters, full- or half-width alike"), bytes
+  ("within 10,240 bytes"), and half-width columns ("half-width 64 digits"; "30 half-width characters, a
+  full-width one counting as two"). Half-width columns are not bytes: in a UTF-8 or UTF-16 file a full-width
+  character takes three or two bytes. → A column rule `maxWidth`, counted without the encoding.
+- **Going over a limit may not be an error.** One target cuts the value at the limit when importing. → The
+  check matters most there; the panel (2) says the value is over the limit, not what the target will do.
+- **A file may hold only some of the known columns, and a garbled heading is a common error.** A product CSV
+  can be exported with only the columns being updated. → `headings.match` is `exact`, `anyOrder` or `subset`
+  (each heading one of the names, any of them left out).
+- **Rows are identified by an ID, not by their position.** One item may span several rows (so one column is
+  not unique), an import may fail on a repeated ID, and people compare an original and an edited file by ID.
+  → A sheet-level `key` of up to 16 columns. Rows whose key columns are all empty are skipped, since a target
+  may add them as new rows. Later steps compare files by this key.
+- **Errors point near the cause, not at it.** A log named the row after the one to fix (a voucher's start
+  flag); another named a range of 100 rows; another the header row. → The panel lists failing cells and moves
+  to them, so the rows around stay in view. Rules between rows stay out of the first version.
+- **One target recommends UTF-16 for Japanese text.** Refrain Sheet reads and writes UTF-8, Shift_JIS and
+  EUC-JP only, so a check sheet cannot ask for UTF-16. Supporting it is a separate decision.
+- **Specs are mostly official web pages, with CSV templates beside them;** some people keep only the last
+  file that passed. → The order of making check sheets stays: learn from a file, a form, then pasting a spec.
+- **Monthly volumes and who checks after the import are mostly assumptions** in the research. The value of
+  routines (stage 3) and of the change record (stage 4) still needs real interviews. The research suggests
+  asking for the last month's originals and resubmissions, and who made, imported and checked the last file
+  that passed.
+
 ## 日本語
 
 ### なぜ作るか
@@ -196,17 +236,22 @@ ships, after the interviews.
    _別案:_ 型だけにして、検品表を単独のファイルにしない。検品だけしたい人が、手順のない型を作ることになるため
    採りません。
 2. **最初の版の決まり。**
-   - ファイル: 文字コード、BOM、改行コード、区切り文字、見出し（名前と順番の完全一致、または順不同の名前）、列の
-     数、データ行の数（最小と最大）。
-   - 列: 必須（前後の空白を除いて空でない）、重複なし、最大の文字数、**取り込み先の文字コードで数えた最大の
-     バイト数**、受け付けない文字（文字のチェックの 4 種類: 見えない文字、この文字コードで表せない文字、機種依存
+   - ファイル: 文字コード、BOM、改行コード、区切り文字、見出し（名前と順番の完全一致、同じ名前で順不同、または
+     一覧にある名前だけで欠けてもよい）、列の数、データ行の数（最小と最大）。
+   - 行: 1 つ以上の列からなる**キー**。その列の値の組み合わせが同じ行は 2 つあってはいけません。キーの列がすべて
+     空の行は比べません。
+   - 列: 必須（前後の空白を除いて空でない）、重複なし、最大の文字数、**最大の半角換算の桁数**（全角は 2 桁）、
+     **取り込み先の文字コードで数えた最大のバイト数**、受け付けない文字（文字のチェックの 4 種類: 見えない文字、この文字コードで表せない文字、機種依存
      文字・外字、半角カナ）、書式（桁数を決めた `digits`、小数と符号を決めた `number`、`yyyy/mm/dd`・
      `yyyy-mm-dd`・`yyyymmdd` などの決まった一覧から選ぶ `date`）、使える値の一覧、正規表現。
-   - 最初の版に入れないもの: 別の CSV（マスタ）との照合、郵便番号と都道府県の整合、和暦、列どうしの関係。
-     インタビューで必要とわかってから足します。
+   - 最初の版に入れないもの: 別の CSV（マスタ）との照合、郵便番号と都道府県の整合、和暦、キー以外の列どうしの
+     関係、行どうしの関係（複数行にわたる伝票の開始と終了の印など）、UTF-16 のファイル。実際の使い方で必要と
+     わかってから足します。
 3. **バイト数は値で数え、検品表の文字コードで、保存と同じ変換を使う**（`src/core/csv/encoding.ts` の
    `encodeText`）。CSV のフィールドに付く引用符や二重にした引用符は数えません。取り込み先の仕様は値で数えるため
    です。これで「検品に通った」は「この文字コードで保存すると、このバイト数になる」と同じ意味になります。
+   半角換算の桁数も値で数えますが、文字コードによりません。U+0000〜U+007F の文字と半角カナは 1 桁、ほかの文字は
+   すべて 2 桁です。
 4. **列は手順と同じ方法で探す。** 見出し行があれば見出しで、なければ位置で指し、決まりも同じです。見出しは前後
    の空白だけを無視して完全一致で比べ、見つからない見出しや重なる見出しは、検品の前に人が列を選びます
    （`src/core/csv-steps.ts` の `StepColumn`）。見出し行には列の決まりを当てません。
@@ -220,8 +265,8 @@ ships, after the interviews.
    の列ではその一覧を提案します。結果は下書きで、保存の前に人が読んで直します。
 7. **手順と同じように残す。** 端末の中に名前を付けて 50 件まで、同僚に渡すときはファイル（`<名前>.check.json`）
    にします。検品表のファイルは信頼できないデータとして、手順ファイルと同じ決まりで読みます。知らないキー、違う
-   型、上限を超える値があれば、ファイル全体を読みません。上限は、大きさ（64 KB）、列（256）、使える値（列ごとに
-   1,000）、パターンの長さ（`MAX_PATTERN_LENGTH`、1,024）です。正規表現は検索と同じ処理で、時間の上限付きで
+   型、上限を超える値があれば、ファイル全体を読みません。上限は、大きさ（64 KB）、列（256）、キーの列（16）、
+   使える値（列ごとに 1,000）、パターンの長さ（`MAX_PATTERN_LENGTH`、1,024）です。正規表現は検索と同じ処理で、時間の上限付きで
    動かします。ひとりでに何かを実行することはありません。
 8. **出てくる場所。** 「データ > 入力規則 > 取り込み前の検品…」で、ドッキングするパネルを開きます。検品表を選ぶ
    と、決まりごとの件数と外れたセルが並び、選ぶとそのセルに移動します。`LARGE_OP_CELLS` セルまでは変更のたびに
@@ -274,3 +319,34 @@ ships, after the interviews.
 3. 取り込み先の項目の仕様を文書で持っていますか。どんな形（PDF、Excel、Web ページ）ですか。
 4. 月に何ファイルくらいで、毎回同じ形ですか。
 5. 取り込みの前か後に、誰がファイルを確かめますか。その人は、何が変わったかをどうやって見ていますか。
+
+### 調査の結果と変えたこと（2026-12-16）
+
+依頼者は 5 つの質問に、インタビューではなく机上の調査で答えました。公式の仕様とヘルプ、ブログや掲示板の当事者の
+投稿をもとに、会計ソフト、オンラインモールの商品 CSV、広告の入稿ツール、ノーコードのデータベースへの取り込みを
+調べたものです。調査そのものはこのリポジトリの外にあり、ここでは製品の名前を出しません。わかったことと、形式で
+変えたことは次のとおりです。
+
+- **上限の単位は 2 つではなく 3 つ。** 文字数（「全角半角を問わず 30 文字」）、バイト数（「10,240 バイト以内」）、
+  半角換算の桁数（「半角 64 桁」「半角 30 文字相当、全角 1 文字は半角 2 文字分」）です。半角換算の桁数はバイト数
+  ではありません。UTF-8 や UTF-16 のファイルでは、全角 1 文字が 3 バイトや 2 バイトになります。→ 列の決まりに
+  `maxWidth` を足し、文字コードによらずに数えます。
+- **上限を超えてもエラーにならないことがある。** 取り込みのときに上限で切り捨てる取り込み先があります。→ そこでは
+  検品がいちばん効きます。パネル（2）は「上限を超えている」ことを示し、取り込み先がどう扱うかは書きません。
+- **知っている列の一部だけのファイルがあり、文字化けした見出しはよくあるエラー。** 商品 CSV は、更新する列だけを
+  選んで書き出せます。→ `headings.match` を `exact`、`anyOrder`、`subset`（どの見出しも一覧の名前で、欠けて
+  もよい）にします。
+- **行は位置ではなく ID で見分ける。** 1 つの商品が複数行にわたることがあり（1 列だけでは重複する）、ID の重複で
+  取り込みが失敗することがあり、原本と修正版を ID で突き合わせて確かめています。→ 検品表に 16 列までの `key` を
+  足します。キーの列がすべて空の行は、取り込み先が新しい行として足すことがあるので比べません。後の段階で、
+  ファイルどうしをこのキーで突き合わせます。
+- **エラーは原因の近くを指し、原因そのものは指さないことがある。** ログが直すべき行の次の行を指した例（伝票の
+  開始の印）、100 行の範囲を指した例、見出し行を指した例があります。→ パネルは外れたセルを並べてそこへ移動する
+  ので、前後の行も見えます。行どうしの決まりは最初の版に入れません。
+- **日本語には UTF-16 を勧める取り込み先がある。** Refrain Sheet が読み書きできるのは UTF-8、Shift_JIS、EUC-JP
+  だけなので、検品表で UTF-16 は指定できません。対応するかは別に決めます。
+- **仕様はほとんどが公式の Web ページで、CSV のひな形が別にある。** 前回通ったファイルしか持っていない人もいます。
+  → 検品表の作り方の順番は変えません（ファイルから学ぶ、フォーム、先々は仕様の貼り付け）。
+- **月の本数と、取り込みの後に誰が確かめるかは、調査でも想定が中心。** 型（段階 3）と変更票（段階 4）の価値は、
+  実際の聞き取りで確かめる必要が残ります。調査は、直近 1 か月の原本と再提出の本数、最後に通した 1 本を作った人、
+  取り込んだ人、確かめた人を聞くよう勧めています。

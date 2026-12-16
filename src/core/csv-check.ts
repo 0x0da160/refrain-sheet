@@ -48,6 +48,9 @@ type CheckFormat =
   | { kind: 'number'; decimals: number; negative: boolean }
   | { kind: 'date'; pattern: CheckDatePattern };
 
+/** How row 1's headings must match the names a check sheet gives. */
+type HeadingMatch = 'exact' | 'anyOrder' | 'subset';
+
 /** What the whole file must be. Each rule is checked only when it is set. */
 interface CheckFileRules {
   /** The encoding the file is saved in; bytes and the characters it cannot hold are counted in it. */
@@ -58,12 +61,16 @@ interface CheckFileRules {
   lineEndings?: 'crlf' | 'lf' | 'cr';
   delimiter?: DelimiterId;
   /**
-   * Row 1's headings (only with a header row): exactly `names`, in that
-   * order with `exact`, or in any order with `any`. Either way no heading may
-   * be added or left out. Headings are compared ignoring only the whitespace
-   * before and after them.
+   * Row 1's headings (only with a header row), compared ignoring only the
+   * whitespace before and after them:
+   *
+   * - `exact`: exactly `names`, in that order.
+   * - `anyOrder`: exactly `names`, in any order.
+   * - `subset`: each heading is one of `names`, in any order, and any of
+   *   them may be left out, as when an import target lets the file hold only
+   *   the columns being updated. A misspelt or garbled heading fails.
    */
-  headings?: { names: string[]; order: 'exact' | 'any' };
+  headings?: { names: string[]; match: HeadingMatch };
   /** How many columns every row must have. */
   columnCount?: number;
   /** How many data rows (not counting row 1 when it holds headings) the file may have. */
@@ -79,10 +86,17 @@ interface CheckColumnRule {
   column: StepColumn;
   /** No value may be empty or only whitespace. */
   required: boolean;
-  /** No two values may be the same. */
+  /** No two values that are not empty may be the same. */
   unique: boolean;
   /** The most characters a value may have, counted as Unicode code points. */
   maxChars?: number;
+  /**
+   * The most half-width columns a value may take, as import specs that say
+   * "half-width 64 digits" count them: a character from U+0000 to U+007F, or a
+   * half-width katakana (U+FF61 to U+FF9F), takes one; every other character
+   * takes two. Unlike `maxBytes`, it does not depend on the file's encoding.
+   */
+  maxWidth?: number;
   /**
    * The most bytes a value may take in the check sheet's encoding, counted
    * on the value as a save encodes it, without the quotes a CSV field may
@@ -107,6 +121,14 @@ export interface CsvCheckSheet {
   /** Row 1 holds the headings: it is never checked against column rules, and columns may be named by it. */
   headerRow: boolean;
   file: CheckFileRules;
+  /**
+   * The columns that together identify a row, such as an ID, or a product
+   * number and a variant number: no two rows may have the same values in
+   * them. A row whose key columns are all empty is not compared, as an
+   * import target may add such a row as a new one. Later steps compare an
+   * original and an edited file by this key.
+   */
+  key?: StepColumn[];
   columns: CheckColumnRule[];
 }
 
@@ -124,13 +146,15 @@ export const CSV_CHECK_MAX_VALUES = 1000;
 export const CSV_CHECK_VALUE_MAX = 1024;
 /** The largest length, character or byte count, column count or row count a rule may name. */
 export const CSV_CHECK_MAX_COUNT = 1_000_000_000;
+/** The most columns a key may have. */
+export const CSV_CHECK_MAX_KEY_COLUMNS = 16;
 /** The most digits after the full stop a number may be allowed. */
 export const CSV_CHECK_MAX_DECIMALS = 20;
 
 const ENCODINGS: readonly EncodingId[] = ['utf-8', 'shift_jis', 'euc-jp'];
 const LINE_ENDINGS = ['crlf', 'lf', 'cr'] as const;
 const DELIMITERS: readonly DelimiterId[] = [',', ';', '\t'];
-const HEADING_ORDERS = ['exact', 'any'] as const;
+const HEADING_MATCHES: readonly HeadingMatch[] = ['exact', 'anyOrder', 'subset'];
 const DATE_PATTERNS: readonly CheckDatePattern[] = ['yyyy/mm/dd', 'yyyy/m/d', 'yyyy-mm-dd', 'yyyymmdd'];
 
 const FILE_KEYS = ['encoding', 'bom', 'lineEndings', 'delimiter', 'headings', 'columnCount', 'rows'] as const;
@@ -139,6 +163,7 @@ const COLUMN_KEYS = [
   'required',
   'unique',
   'maxChars',
+  'maxWidth',
   'maxBytes',
   'refuse',
   'format',
@@ -191,7 +216,7 @@ function optional<T>(
 }
 
 function readHeadings(value: unknown): CheckFileRules['headings'] | null {
-  if (!isRecord(value) || !onlyKeys(value, ['names', 'order']) || !oneOf(HEADING_ORDERS, value.order)) {
+  if (!isRecord(value) || !onlyKeys(value, ['names', 'match']) || !oneOf(HEADING_MATCHES, value.match)) {
     return null;
   }
   const { names } = value;
@@ -206,7 +231,7 @@ function readHeadings(value: unknown): CheckFileRules['headings'] | null {
     }
     seen.add(stepColumnKey(column));
   }
-  return { names: [...(names as string[])], order: value.order };
+  return { names: [...(names as string[])], match: value.match };
 }
 
 function readRows(value: unknown): CheckFileRules['rows'] | null {
@@ -254,8 +279,14 @@ function readFileRules(value: unknown, headerRow: boolean): CheckFileRules | nul
   if (bom === true && encoding !== undefined && encoding !== 'utf-8') {
     return null; // only UTF-8 has a byte order mark
   }
-  if (headings && columnCount !== undefined && headings.names.length !== columnCount) {
-    return null;
+  if (
+    headings &&
+    columnCount !== undefined &&
+    (headings.match === 'subset'
+      ? columnCount > headings.names.length
+      : columnCount !== headings.names.length)
+  ) {
+    return null; // the headings and the column count could never both pass
   }
   return definedOnly({ encoding, bom, lineEndings, delimiter, headings, columnCount, rows });
 }
@@ -342,6 +373,7 @@ function readColumnRule(
   const required = optional(value, 'required', (v) => (typeof v === 'boolean' ? v : null));
   const unique = optional(value, 'unique', (v) => (typeof v === 'boolean' ? v : null));
   const maxChars = optional(value, 'maxChars', (v) => (isCount(v, 1) ? v : null));
+  const maxWidth = optional(value, 'maxWidth', (v) => (isCount(v, 1) ? v : null));
   const maxBytes = optional(value, 'maxBytes', (v) => (isCount(v, 1) && encoding !== undefined ? v : null));
   const refuse = optional(value, 'refuse', (v) =>
     readList(v, CHAR_ISSUE_KINDS.length, (kind) =>
@@ -360,6 +392,7 @@ function readColumnRule(
     required === invalid ||
     unique === invalid ||
     maxChars === invalid ||
+    maxWidth === invalid ||
     maxBytes === invalid ||
     refuse === invalid ||
     format === invalid ||
@@ -368,11 +401,29 @@ function readColumnRule(
   ) {
     return null;
   }
-  const rule = definedOnly({ maxChars, maxBytes, refuse, format, allowed, regex });
+  const rule = definedOnly({ maxChars, maxWidth, maxBytes, refuse, format, allowed, regex });
   if (!required && !unique && Object.keys(rule).length === 0) {
     return null;
   }
   return { column, required: required ?? false, unique: unique ?? false, ...rule };
+}
+
+/** The columns of a key, or null: one to the most, each named once, by a heading only with a header row. */
+function readKey(value: unknown, headerRow: boolean): StepColumn[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > CSV_CHECK_MAX_KEY_COLUMNS) {
+    return null;
+  }
+  const columns: StepColumn[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    const column = readStepColumn(item, headerRow);
+    if (!column || seen.has(stepColumnKey(column))) {
+      return null;
+    }
+    seen.add(stepColumnKey(column));
+    columns.push(column);
+  }
+  return columns;
 }
 
 /** Why a check sheet could not be read: which column rule (from 0), or null when the problem is outside them. */
@@ -385,9 +436,9 @@ export interface CsvCheckProblem {
  * a check sheet kept on this device), or the first problem found. Every key
  * must be known and every value valid: nothing is dropped, so the rules that
  * run are exactly the rules that were shown. `required` and `unique` are
- * false when left out. A sheet must have at least one rule, each column has
- * rules once at most, and byte counts and the characters an encoding cannot
- * hold need the file's encoding.
+ * false when left out. A sheet must have at least one rule (a key counts as
+ * one), each column has rules once at most, and byte counts and the
+ * characters an encoding cannot hold need the file's encoding.
  */
 export function readCsvCheckSheet(value: unknown): { sheet: CsvCheckSheet } | { problem: CsvCheckProblem } {
   const outside = { problem: { column: null } };
@@ -397,7 +448,8 @@ export function readCsvCheckSheet(value: unknown): { sheet: CsvCheckSheet } | { 
   const name = cleanStepsName(value.name);
   const { headerRow } = value;
   const file = readFileRules(value.file, headerRow);
-  if (name === '' || !file || value.columns.length > CSV_CHECK_MAX_COLUMNS) {
+  const key = optional(value, 'key', (v) => readKey(v, headerRow));
+  if (name === '' || !file || key === invalid || value.columns.length > CSV_CHECK_MAX_COLUMNS) {
     return outside;
   }
   const columns: CheckColumnRule[] = [];
@@ -410,10 +462,10 @@ export function readCsvCheckSheet(value: unknown): { sheet: CsvCheckSheet } | { 
     seen.add(stepColumnKey(rule.column));
     columns.push(rule);
   }
-  if (columns.length === 0 && Object.keys(file).length === 0) {
+  if (columns.length === 0 && Object.keys(file).length === 0 && !key) {
     return outside;
   }
-  return { sheet: { name, headerRow, file, columns } };
+  return { sheet: key ? { name, headerRow, file, key, columns } : { name, headerRow, file, columns } };
 }
 
 // ---------------------------------------------------------------------------
@@ -435,7 +487,7 @@ function fileRulesForFile(file: CheckFileRules): Record<string, unknown> {
   return setKeys(
     {
       ...file,
-      headings: file.headings && { names: [...file.headings.names], order: file.headings.order },
+      headings: file.headings && { names: [...file.headings.names], match: file.headings.match },
       rows: file.rows && setKeys(file.rows, ['min', 'max']),
     },
     FILE_KEYS,
@@ -453,14 +505,20 @@ function formatForFile(format: CheckFormat): Record<string, unknown> {
   }
 }
 
+/** A column as a file names it: its heading or its position, nothing else. */
+function columnForFile(column: StepColumn): Record<string, unknown> {
+  return 'heading' in column ? { heading: column.heading } : { index: column.index };
+}
+
 /** A column rule as a check sheet file holds it: its known keys only, `required` and `unique` only when true. */
 function columnRuleForFile(rule: CheckColumnRule): Record<string, unknown> {
   return setKeys(
     {
-      column: 'heading' in rule.column ? { heading: rule.column.heading } : { index: rule.column.index },
+      column: columnForFile(rule.column),
       required: rule.required || undefined,
       unique: rule.unique || undefined,
       maxChars: rule.maxChars,
+      maxWidth: rule.maxWidth,
       maxBytes: rule.maxBytes,
       refuse: rule.refuse && [...rule.refuse],
       format: rule.format && formatForFile(rule.format),
@@ -479,6 +537,7 @@ export function serializeCsvCheckSheet(sheet: CsvCheckSheet): string {
     name: cleanStepsName(sheet.name),
     headerRow: sheet.headerRow,
     file: fileRulesForFile(sheet.file),
+    key: sheet.key?.map(columnForFile),
     columns: sheet.columns.map(columnRuleForFile),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -520,7 +579,7 @@ export function parseCsvCheckFile(text: string): { sheet: CsvCheckSheet } | { pr
           : { kind: 'not-check' },
     };
   }
-  if (!onlyKeys(data, ['type', 'version', 'name', 'headerRow', 'file', 'columns'])) {
+  if (!onlyKeys(data, ['type', 'version', 'name', 'headerRow', 'file', 'key', 'columns'])) {
     return { problem: { kind: 'invalid', column: null } };
   }
   const read = readCsvCheckSheet(data);
@@ -531,15 +590,13 @@ export function parseCsvCheckFile(text: string): { sheet: CsvCheckSheet } | { pr
 // Columns: from a rule to a file.
 
 /**
- * Each column `sheet` has rules for, looked up in a file whose row 1 is
- * `headings` (one value per column; its length is the file's column count),
- * as steps find theirs (`lookUpStepColumns`): a heading when exactly one
- * column has it, ignoring only the whitespace before and after, a position
- * when the file has that column, and never a guess.
+ * Each column `sheet` names, its key's first and then the ones it has rules
+ * for, once each, looked up in a file whose row 1 is `headings` (one value
+ * per column; its length is the file's column count), as steps find theirs
+ * (`lookUpStepColumns`): a heading when exactly one column has it, ignoring
+ * only the whitespace before and after, a position when the file has that
+ * column, and never a guess.
  */
 export function lookUpCheckColumns(sheet: CsvCheckSheet, headings: readonly string[]): ColumnLookup[] {
-  return lookUpStepColumns(
-    sheet.columns.map((rule) => rule.column),
-    headings,
-  );
+  return lookUpStepColumns([...(sheet.key ?? []), ...sheet.columns.map((rule) => rule.column)], headings);
 }

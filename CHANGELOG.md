@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- The edited-cells list (open it from the status bar's count of edited cells) can save the file and make a change record of that save. Save and Make Change Record… asks for an optional note and whether to leave out the values, saves the file as Save does, and then saves one HTML file with the edited cells and deleted rows, the steps run on the file, the Check Import result when the panel shows one, and the SHA-256 hash of the file before and after the save. Whoever checks the file opens the record in any browser, without a network, and drops files on it to see whether each is the file before or the file after the save. The record reads and prints with scripts off; it shows which files it describes, not who made it.
+
 ## [0.10.19] - 2026-12-16
 
 ### Added

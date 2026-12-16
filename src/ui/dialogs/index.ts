@@ -61,7 +61,9 @@ import { createIcon } from '../icon';
 import { formattedParagraph, formattedText, tFormatted, tFormattedParagraph } from '../formatted-text';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
+import type { ChangeRecordOptions } from '../../core/csv/change-record';
 import { reviewCsvChanges } from './csv-changes';
+import { askChangeRecord, offerChangeRecord } from './change-record';
 import { chooseCleanUp } from './clean-up';
 import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
@@ -215,6 +217,16 @@ export class Dialogs {
   /** See `reviewCsvChanges` (`csv-changes.ts`) for the full behavior contract. */
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null> {
     return reviewCsvChanges(tab, exportList);
+  }
+
+  /** Save and Make Change Record… (`change-record.ts`): what goes in the record. */
+  askChangeRecord(name: string): Promise<ChangeRecordOptions | null> {
+    return askChangeRecord(name);
+  }
+
+  /** Save and Make Change Record… (`change-record.ts`): the saved file's record, ready to save. */
+  offerChangeRecord(name: string, record: string, write: () => Promise<string | null>): Promise<void> {
+    return offerChangeRecord(name, record, write);
   }
 
   /** See `FileIoDialogs.confirmUnrepresentable` for the full behavior contract. */

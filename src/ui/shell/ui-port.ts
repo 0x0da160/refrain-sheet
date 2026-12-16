@@ -10,6 +10,7 @@ import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs, Toasts } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
+import type { ImportCheckPanel } from '../import-check-panel';
 import type { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
 import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
@@ -27,6 +28,8 @@ export interface UiPortParts {
   grid: () => Grid;
   /** Late-bound like the grid: the banner above the table that asks to start editing. */
   protectionBanner: () => ProtectionBanner;
+  /** Late-bound like the grid: Check Import, whose result a change record notes. */
+  importCheckPanel: () => ImportCheckPanel;
 }
 
 export function createUiPort({
@@ -36,6 +39,7 @@ export function createUiPort({
   findBar,
   grid,
   protectionBanner,
+  importCheckPanel,
 }: UiPortParts): UiPort {
   return {
     requestEditing: (tab) => protectionBanner().request(tab),
@@ -46,6 +50,9 @@ export function createUiPort({
     confirmChangedOnDisk: (name) => dialogs.confirmChangedOnDisk(name),
     chooseSaveOptions: (tab, note) => dialogs.chooseSaveOptions(tab, note),
     reviewCsvChanges: (tab, exportList) => dialogs.reviewCsvChanges(tab, exportList),
+    askChangeRecord: (name) => dialogs.askChangeRecord(name),
+    offerChangeRecord: (name, record, write) => dialogs.offerChangeRecord(name, record, write),
+    importCheckSummary: (tab) => importCheckPanel().summaryFor(tab),
     promptDriveName: (suggested) => dialogs.promptDriveName(suggested),
     promptRsfPassword: (name, retry) => dialogs.promptRsfPassword(name, retry),
     promptNewRsfPassword: (name) => dialogs.promptNewRsfPassword(name),

@@ -76,7 +76,7 @@ interface ChangeRecordStep {
 }
 
 /** The Check Import result for the file as saved: the check sheet's name, the rules not met and the cells that fail one. */
-interface ChangeRecordCheck {
+export interface ChangeRecordCheck {
   sheet: string;
   rules: number;
   cells: number;
@@ -176,6 +176,27 @@ export function changeRecordChanges(
     options.values ? { row, values: doc.originalRecordValues(row) } : { row },
   );
   return { cells, deletedRows };
+}
+
+/** What the maker chooses for a record: a note, whether the values go in, and whether row 1 holds the headings. */
+export interface ChangeRecordOptions {
+  note: string;
+  values: boolean;
+  headingRow: boolean;
+}
+
+/**
+ * `cells` with each value after the save read back from `saved`, the file
+ * the save wrote: a character the encoding cannot hold was written as a
+ * character reference, and the record shows what the file holds.
+ */
+export function withSavedValues(
+  cells: readonly ChangeRecordCell[],
+  saved: LosslessDocument,
+): ChangeRecordCell[] {
+  return cells.map((cell) =>
+    cell.after === undefined ? cell : { ...cell, after: saved.getValue(cell.row, cell.col) },
+  );
 }
 
 /** `ms` as local time with its offset (`offsetMinutes` east of UTC): `2026-12-16T17:40:00+09:00`. */

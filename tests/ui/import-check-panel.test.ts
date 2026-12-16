@@ -134,6 +134,21 @@ describe('ImportCheckPanel', () => {
     );
   });
 
+  it('gives a change record its result while it is current for the file', async () => {
+    const { state, tab, panel } = setup(FILE);
+    expect(panel.summaryFor(tab)).toBeNull();
+    panel.open();
+    await openSheet(panel);
+    expect(panel.summaryFor(tab)).toEqual({ sheet: 'Shop import', rules: 5, cells: 4 });
+    state.editCell(tab, 2, 1, 'Pear');
+    // The edit changed the file: until the panel checks it again, it has no result for it.
+    expect(panel.summaryFor(tab)).toBeNull();
+    panel.render();
+    expect(panel.summaryFor(tab)).toEqual({ sheet: 'Shop import', rules: 4, cells: 3 });
+    panel.close();
+    expect(panel.summaryFor(tab)).toBeNull();
+  });
+
   it('says the file passes when every rule is met', async () => {
     const { panel } = setup('code,name\n001,Apple\n');
     panel.open();

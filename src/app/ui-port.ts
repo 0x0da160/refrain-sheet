@@ -109,7 +109,8 @@ export type ConvertReason =
  * confirmed, or a specific snapshot's Restore action was chosen.
  */
 /** What the edited-cells list was closed with: save the file, or go to one of the cells. */
-export type CsvChangesChoice = { kind: 'save' } | { kind: 'goTo'; row: number; col: number };
+export type CsvChangesChoice =
+  { kind: 'save' } | { kind: 'record' } | { kind: 'goTo'; row: number; col: number };
 
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
@@ -363,11 +364,17 @@ export interface FileDialogsPort {
   /**
    * The edited cells of a CSV file, each with its value before and after,
    * and what a save keeps (encoding, line endings, the other cells' bytes).
-   * Resolves with Save, a cell to go to, or null when closed. With
+   * Resolves with Save, Save and Make Change Record, a cell to go to, or null when closed. With
    * `exportList`, the list offers to write itself to a CSV file, staying
    * open: it resolves with the line to show after it, or null when cancelled.
    */
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null>;
+  /** Save and Make Change Record…: ask for the note, the values and the heading row of `name`'s record, or null. */
+  askChangeRecord(name: string): Promise<import('../core/csv/change-record').ChangeRecordOptions | null>;
+  /** The saved file's record is ready: `write` saves it as `record`, called in a click; resolves when closed. */
+  offerChangeRecord(name: string, record: string, write: () => Promise<string | null>): Promise<void>;
+  /** The Check Import result the panel shows for `tab`'s file as it is now, or null. */
+  importCheckSummary(tab: Tab): import('../core/csv/change-record').ChangeRecordCheck | null;
   /**
    * Ask for the filename to create in Google Drive, preselected with
    * `suggested`. Resolves with the chosen name, or null when cancelled.

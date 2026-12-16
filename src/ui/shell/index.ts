@@ -15,6 +15,7 @@ import { installOpenFilesChannel } from '../../app/open-elsewhere';
 import { Dialogs, Toasts } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
+import type { ImportCheckPanel } from '../import-check-panel';
 import { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
@@ -44,6 +45,7 @@ export function startApp(): void {
   let findBar: FindBar | null = null;
   let grid: Grid | null = null;
   let protectionBanner: ProtectionBanner | null = null;
+  let importCheckPanel: ImportCheckPanel | null = null;
   const ui = createUiPort({
     dialogs,
     toasts,
@@ -51,6 +53,7 @@ export function startApp(): void {
     findBar: () => findBar!,
     grid: () => grid!,
     protectionBanner: () => protectionBanner!,
+    importCheckPanel: () => importCheckPanel!,
   });
   installProtectedWarning(state, ui);
 
@@ -62,6 +65,7 @@ export function startApp(): void {
   findBar = surfaces.findBar;
   grid = surfaces.grid;
   protectionBanner = surfaces.protectionBanner;
+  importCheckPanel = surfaces.importCheckPanel;
   protectionBanner.install(window);
 
   const app = document.getElementById('app');

@@ -2,8 +2,17 @@
 /**
  * Math and rounding functions.
  */
-import { numberValue } from '../value';
-import { DIV0_ERR, NUM_ERR, numberOf, optionalNumber, roundTo } from './helpers';
+import { numberValue, type ValueGrid } from '../value';
+import {
+  DIV0_ERR,
+  gridOf,
+  NUM_ERR,
+  numberOf,
+  optionalNumber,
+  roundTo,
+  sameShape,
+  VALUE_ERR,
+} from './helpers';
 import { functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
@@ -72,6 +81,49 @@ def({
     // Spreadsheet MOD takes the sign of the divisor, unlike JavaScript's `%`
     // which takes the sign of the dividend: MOD(-3, 2) is 1, not -1.
     return numberValue(a.n - b.n * Math.floor(a.n / b.n));
+  },
+});
+
+def({
+  name: 'SUMPRODUCT',
+  minArgs: 1,
+  maxArgs: Infinity,
+  signature: 'SUMPRODUCT(array1, [array2], …)',
+  example: '=SUMPRODUCT(B1:B5, C1:C5)',
+  category: 'math',
+  call: (args) => {
+    const grids: ValueGrid[] = [];
+    for (const arg of args) {
+      const g = gridOf(arg);
+      if (!g.ok) {
+        return g.error;
+      }
+      // Every array must line up cell for cell; a mismatch is refused rather
+      // than truncated or recycled.
+      if (grids.length > 0 && !sameShape(grids[0], g.grid)) {
+        return VALUE_ERR;
+      }
+      grids.push(g.grid);
+    }
+    const { rows, cols } = grids[0];
+    let total = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        let product = 1;
+        for (const grid of grids) {
+          const v = grid.cells[r][c];
+          if (v.type === 'error') {
+            return v;
+          }
+          // A number counts as itself and TRUE/FALSE as 1/0, as booleans do
+          // inside SUM's ranges, so a comparison such as (A1:A5="x") works as
+          // a condition. Text and blanks count as 0.
+          product *= v.type === 'number' ? v.value : v.type === 'boolean' ? (v.value ? 1 : 0) : 0;
+        }
+        total += product;
+      }
+    }
+    return numberValue(total);
   },
 });
 

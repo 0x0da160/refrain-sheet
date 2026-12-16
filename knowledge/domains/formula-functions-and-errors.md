@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 55-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, Unicode-code-point-safe text functions, dates as numbers, and the full error code list.
+description: The 65-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT and width conversion), dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/formula-functions.ts
@@ -24,29 +24,74 @@ are deliberate, not accidental.
 
 ## Function inventory
 
-All 55 functions, grouped as they appear in the offline help
+All 65 functions, grouped as they appear in the offline help
 (**Help > Formula and Function Help**). `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
 evaluator, so documented functions cannot drift from implemented ones — a
 test enforces this.
 
-| Group                      | Functions                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------------- |
-| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK`                                           |
-| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS`                                      |
-| Logical and error handling | `IF` `AND` `OR` `NOT` `IFERROR`                                                                     |
-| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD`                                                           |
-| Lookup and reference       | `XLOOKUP` `VLOOKUP` `INDEX` `MATCH`                                                                 |
-| Text                       | `LEFT` `RIGHT` `MID` `LEN` `TRIM` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `UPPER` `LOWER` `TEXT` |
-| Date and time              | `TODAY` `NOW` `DATE` `YEAR` `MONTH` `DAY` `DATEDIF`                                                 |
-| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `RANK.EQ`                                                  |
-| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SEQUENCE`                                                                 |
+| Group                      | Functions                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK`                                                                   |
+| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS`                                                              |
+| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `NOT` `IFERROR`                                                                              |
+| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD` `SUMPRODUCT`                                                                      |
+| Lookup and reference       | `XLOOKUP` `VLOOKUP` `INDEX` `MATCH` `ROW` `COLUMN`                                                                          |
+| Text                       | `LEFT` `RIGHT` `MID` `LEN` `TRIM` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `UPPER` `LOWER` `TEXT` `TEXTSPLIT` `ASC` `JIS` |
+| Date and time              | `TODAY` `NOW` `DATE` `YEAR` `MONTH` `DAY` `DATEDIF` `EDATE` `EOMONTH`                                                       |
+| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `RANK.EQ`                                                                          |
+| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SEQUENCE`                                                                                         |
 
-Dynamic-array functions (`FILTER`, `UNIQUE`, `SORT`, `SEQUENCE`, plus
-`XLOOKUP`/`INDEX`/`IFERROR` when asked for a whole row or column) are
-covered in depth in
+Dynamic-array functions (`FILTER`, `UNIQUE`, `SORT`, `SEQUENCE`,
+`TEXTSPLIT`, plus `XLOOKUP`/`INDEX`/`IFERROR` when asked for a whole row or
+column and `ROW`/`COLUMN` when given a range of several rows or columns)
+are covered in depth in
 [dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md).
+
+## Choosing among cases (`IFS`, `SWITCH`)
+
+- `IFS` tests its conditions in order and returns the value paired with
+  the first true one. When none is true it is `#N/A`; write `TRUE` as the
+  last condition for a default. Conditions read as `IF`'s does: a number is
+  true unless it is zero, text is `#VALUE!`, and an error propagates. An
+  odd number of arguments is `#ERROR!`, like any wrong argument count.
+- `SWITCH` compares its first argument with each case using the lookups'
+  equality (below): text ignores case, a number never equals text, and a
+  blank equals `""`. A last argument without a pair is the default; with
+  none, no match is `#N/A`.
+- Both evaluate only what they need, as `IF` does: the value or result
+  that is not chosen is never evaluated, so it may hold an error.
+
+## `SUMPRODUCT`
+
+Multiplies the cells at the same position in every array and adds the
+products. The arrays must have the same shape, or the result is
+`#VALUE!` (never truncated or recycled). A number counts as itself,
+`TRUE`/`FALSE` as 1/0 (as they do inside `SUM`'s ranges), and text and
+blanks as 0; an error propagates.
+
+Because a comparison spreads over a range but arithmetic does not (see
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)), a
+condition is written as its own argument —
+`=SUMPRODUCT(A1:A9="Tokyo", C1:C9)` — not multiplied in:
+`(A1:A9="Tokyo")*C1:C9` is `#VALUE!`. Counting a boolean as 1 is a
+deliberate difference from conventional spreadsheets, which count it as 0
+here and need `--(…)` to convert it.
+
+## Cell positions (`ROW`, `COLUMN`)
+
+- With nothing between the brackets they report the formula's own cell,
+  1-based, so they change when rows or columns are inserted above or to
+  the left of it.
+- With a reference they report where it points: `ROW(C5)` is 5,
+  `COLUMN(C5)` is 3. A range of several rows (for `ROW`) or columns (for
+  `COLUMN`) spills one number per row down a column, or per column along a
+  row; a whole-column range covers the used rows.
+- The reference is never read, so `=ROW(A1)` in `A1` is not a circular
+  reference. Anything not written as a reference — `ROW(5)`, or the result
+  of another function — is `#VALUE!`; no function here returns a
+  reference.
 
 ## Errors
 
@@ -115,6 +160,30 @@ removes surrounding whitespace and collapses runs of ordinary spaces, but
 never touches a line break or an ideographic space. Text results are capped
 at 32,767 characters.
 
+`TEXTSPLIT(text, col_delimiter, [row_delimiter], [ignore_empty],
+[match_mode], [pad_with])` splits at the row delimiters first, then each
+row at the column delimiters, and returns the pieces as text:
+
+- A delimiter argument may be a range naming several delimiters (there
+  are no `{…}` array constants in formulas), up to 32 in all. Where two
+  match at the same position the longer is used. An empty delimiter is
+  ignored, and at least one non-empty one is needed (`#VALUE!` otherwise).
+- `ignore_empty` `TRUE` drops empty pieces and empty rows; `match_mode` 1
+  ignores case (0, the default, matches it exactly). Rows shorter than the
+  widest are padded with `pad_with`, `#N/A` unless given. `text` must be a
+  single value, and a result that would exceed the dynamic-array limits is
+  `#NUM!`.
+
+`ASC` makes text half-width and `JIS` full-width, with the same table as
+**Data > Clean Up Values**' width tool (`convertWidth` in
+`src/core/formula/text.ts`): ASCII letters, digits, symbols and the space
+against their full-width forms (U+FF01–U+FF5E and U+3000), and katakana
+against the half-width katakana block, where `ｶﾞ` and `ガ` correspond.
+Kanji, hiragana and every other character are kept, and the punctuation
+`「」。、` stays full-width under `ASC`, as in Clean Up. The table is fixed
+in the code rather than asked of the host, so the result is the same on
+every machine.
+
 ## Dates and times
 
 A date is a **number**, not a separate kind of value:
@@ -125,8 +194,8 @@ A date is a **number**, not a separate kind of value:
   every date from **1900-03-01 onward**. RSF deliberately does not
   reproduce Excel's fictitious 1900-02-29, so for the 60 days before that
   an RSF serial is one greater than the Excel serial.
-- **Date arithmetic is UTC.** `DATE`, `YEAR`, `MONTH`, `DAY`, and `DATEDIF`
-  have no timezone or DST input at all, so they return the same answer on
+- **Date arithmetic is UTC.** `DATE`, `YEAR`, `MONTH`, `DAY`, `DATEDIF`,
+  `EDATE`, and `EOMONTH` have no timezone or DST input at all, so they return the same answer on
   every machine.
 - **`TODAY()` and `NOW()` use the workbook's own timezone**, not the
   opening machine's clock. Every workbook stores an IANA timezone
@@ -154,6 +223,11 @@ A date is a **number**, not a separate kind of value:
 - `DATE` rolls month and day overflow into neighbouring months and years,
   so `DATE(2020, 3, 0)` is 29 February 2020 and `DATE(2020, 13, 1)` is
   1 January 2021. A year of 0–1899 means 1900 + year.
+- `EDATE` moves a date by whole months, keeping its day of the month or
+  using the target month's last day when that month is shorter: one month
+  after 31 January 2024 is 29 February 2024. `EOMONTH` gives the last day
+  of the month that many months away. Both drop the time of day, truncate
+  the month count toward zero, and work in UTC like `DATE`.
 - `DATEDIF` supports `"Y"`, `"M"`, `"D"`, `"YM"`, `"YD"`, and `"MD"`. `YD`
   and `MD` advance the start date to its last anniversary on or before the
   end date, so they never return the negative values Excel's `MD` is known

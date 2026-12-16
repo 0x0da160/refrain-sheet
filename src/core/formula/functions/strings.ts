@@ -5,8 +5,10 @@
 import {
   boundedText,
   codePointLength,
+  convertWidth,
   lastCodePoints,
   sliceCodePoints,
+  splitText,
   substituteText,
   toCodePoints,
   trimText,
@@ -16,12 +18,27 @@ import {
   coerceToBoolean,
   coerceToText,
   type FormulaValue,
+  MAX_ARRAY_CELLS,
+  MAX_SPLIT_DELIMITERS,
   MAX_TEXT_LENGTH,
   numberValue,
   textValue,
 } from '../value';
-import { collectValues, numberOf, optionalNumber, textOf, VALUE_ERR } from './helpers';
-import { functionGroup, type FunctionDef } from './contract';
+import {
+  boundedGrid,
+  CALC_ERR,
+  collectValues,
+  gridOf,
+  gridOrScalar,
+  NA_ERR,
+  NUM_ERR,
+  numberOf,
+  optionalBoolean,
+  optionalNumber,
+  textOf,
+  VALUE_ERR,
+} from './helpers';
+import { type FnArg, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -299,5 +316,135 @@ def({
     return bounded === null ? VALUE_ERR : textValue(bounded);
   },
 });
+
+/**
+ * The delimiters one TEXTSPLIT argument names: none when the slot is absent
+ * or left empty, otherwise the text of every cell of the value or range,
+ * leaving out empty ones.
+ */
+function delimitersOf(
+  args: readonly FnArg[],
+  index: number,
+): { ok: true; list: string[] } | { ok: false; error: FormulaValue } {
+  if (index >= args.length || args[index].isOmitted()) {
+    return { ok: true, list: [] };
+  }
+  const g = gridOf(args[index]);
+  if (!g.ok) {
+    return g;
+  }
+  if (g.grid.rows * g.grid.cols > MAX_SPLIT_DELIMITERS) {
+    return { ok: false, error: VALUE_ERR };
+  }
+  const list: string[] = [];
+  for (const row of g.grid.cells) {
+    for (const v of row) {
+      if (v.type === 'error') {
+        return { ok: false, error: v };
+      }
+      const text = coerceToText(v) ?? '';
+      if (text !== '') {
+        list.push(text);
+      }
+    }
+  }
+  return { ok: true, list };
+}
+
+def({
+  name: 'TEXTSPLIT',
+  minArgs: 2,
+  maxArgs: 6,
+  signature: 'TEXTSPLIT(text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with])',
+  example: '=TEXTSPLIT(A1, ",")',
+  category: 'text',
+  dynamic: true,
+  call: (args) => {
+    const text = textOf(args[0]);
+    if (!text.ok) {
+      return text.error;
+    }
+    const colDelims = delimitersOf(args, 1);
+    if (!colDelims.ok) {
+      return colDelims.error;
+    }
+    const rowDelims = delimitersOf(args, 2);
+    if (!rowDelims.ok) {
+      return rowDelims.error;
+    }
+    const delimiterCount = colDelims.list.length + rowDelims.list.length;
+    if (delimiterCount === 0 || delimiterCount > MAX_SPLIT_DELIMITERS) {
+      return VALUE_ERR;
+    }
+    const ignoreEmpty = optionalBoolean(args, 3, false);
+    if (!ignoreEmpty.ok) {
+      return ignoreEmpty.error;
+    }
+    const mode = optionalNumber(args, 4, 0);
+    if (!mode.ok) {
+      return mode.error;
+    }
+    const matchMode = Math.trunc(mode.n);
+    if (matchMode !== 0 && matchMode !== 1) {
+      return VALUE_ERR;
+    }
+    const pad = args.length > 5 && !args[5].isOmitted() ? args[5].value() : NA_ERR;
+    const ignoreCase = matchMode === 1;
+    // Rows first, then each row into columns: a row delimiter wins over a
+    // column delimiter that overlaps it.
+    const keep = (pieces: string[]): string[] =>
+      ignoreEmpty.b ? pieces.filter((piece) => piece !== '') : pieces;
+    const lines = keep(rowDelims.list.length > 0 ? splitText(text.s, rowDelims.list, ignoreCase) : [text.s]);
+    const table: string[][] = [];
+    let width = 0;
+    for (const line of lines) {
+      const pieces = keep(colDelims.list.length > 0 ? splitText(line, colDelims.list, ignoreCase) : [line]);
+      if (pieces.length > 0) {
+        table.push(pieces);
+        width = Math.max(width, pieces.length);
+      }
+    }
+    if (table.length === 0) {
+      return CALC_ERR;
+    }
+    // Checked before the padded rectangle is built: a few long rows and many
+    // short ones could otherwise ask for far more cells than the text holds.
+    if (table.length * width > MAX_ARRAY_CELLS) {
+      return NUM_ERR;
+    }
+    const cells = table.map((pieces) => {
+      const row: FormulaValue[] = pieces.map(textValue);
+      while (row.length < width) {
+        row.push(pad);
+      }
+      return row;
+    });
+    return gridOrScalar(boundedGrid(cells));
+  },
+});
+
+for (const [name, width] of [
+  ['ASC', 'half'],
+  ['JIS', 'full'],
+] as const) {
+  def({
+    name,
+    minArgs: 1,
+    maxArgs: 1,
+    signature: `${name}(text)`,
+    example: `=${name}(A1)`,
+    category: 'text',
+    call: (args) => {
+      const t = textOf(args[0]);
+      if (!t.ok) {
+        return t.error;
+      }
+      // The same conversion as Data > Clean Up Values' width tool, applied
+      // to letters, digits, symbols, spaces, and katakana together.
+      const bounded = boundedText(convertWidth(t.s, width, width));
+      return bounded === null ? VALUE_ERR : textValue(bounded);
+    },
+  });
+}
 
 export const TEXT_FUNCTIONS: readonly FunctionDef[] = defs;

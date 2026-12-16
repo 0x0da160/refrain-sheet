@@ -47,6 +47,20 @@ describe('canSpill', () => {
       expect(canSpill(ast(src)!), src).toBe(false);
     }
   });
+
+  it('counts ROW and COLUMN only when they are given a range', () => {
+    const ast = (src: string) => {
+      const parsed = parseFormula(src);
+      expect(parsed.ok, src).toBe(true);
+      return parsed.ok ? parsed.ast : null;
+    };
+    for (const src of ['=ROW(A1:A3)', '=COLUMN(A:C)', '=SUM(ROW(1:3))', '=TEXTSPLIT(A1,",")']) {
+      expect(canSpill(ast(src)!), src).toBe(true);
+    }
+    for (const src of ['=ROW()', '=ROW(A1)', '=COLUMN($B$2)-1', '=IF(ROW()>1,1,2)']) {
+      expect(canSpill(ast(src)!), src).toBe(false);
+    }
+  });
 });
 
 describe('result shapes', () => {

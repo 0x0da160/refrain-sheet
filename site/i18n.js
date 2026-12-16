@@ -99,7 +99,7 @@ export const I18N = {
     'feat.g2': '整える・確かめる',
     'feat.g3': 'CSVのほかのファイル',
     'feat.g4': '手早く使う',
-    'feat.f1h': '数式と55の関数',
+    'feat.f1h': '数式と65の関数',
     'feat.f1p':
       'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
     'feat.f2h': '並べ替えとフィルタ',
@@ -318,7 +318,7 @@ export const I18N = {
     'cmp.r5b': '自動で直さず、問題の位置を示して開く',
     'cmp.r6': '数式・関数・書式',
     'cmp.r6a': '豊富にそろっている',
-    'cmp.r6b': '55の関数、ピボットテーブル、グラフ。数式と書式はRSFスプレッドシートで使う',
+    'cmp.r6b': '65の関数、ピボットテーブル、グラフ。数式と書式はRSFスプレッドシートで使う',
     'cmp.r7': '使いはじめるまで',
     'cmp.r7a': 'インストールやアカウント登録が必要なことがある',
     'cmp.r7b': 'ブラウザで開くだけ。ログインもアカウント登録も不要',
@@ -769,9 +769,9 @@ export const I18N = {
     'feat.g2': 'Tidy and check',
     'feat.g3': 'Beyond CSV',
     'feat.g4': 'Work faster',
-    'feat.f1h': 'Formulas and 55 functions',
+    'feat.f1h': 'Formulas and 65 functions',
     'feat.f1p':
-      '55 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
+      '65 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
     'feat.f2h': 'Sort and filter',
     'feat.f2p':
       'Narrow down to the rows you need and sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10. Works on a CSV as it is, and saving writes the same bytes as before.',
@@ -989,7 +989,7 @@ export const I18N = {
     'cmp.r6': 'Formulas, functions, formatting',
     'cmp.r6a': 'A very wide range',
     'cmp.r6b':
-      '55 functions, pivot tables and charts. Formulas and formatting are used in an RSF spreadsheet.',
+      '65 functions, pivot tables and charts. Formulas and formatting are used in an RSF spreadsheet.',
     'cmp.r7': 'Getting started',
     'cmp.r7a': 'May need an install or an account',
     'cmp.r7b': 'Just open it in a browser — no sign-in, no account',

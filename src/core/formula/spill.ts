@@ -111,17 +111,20 @@ export function isEmptySpillMap(map: SpillMap): boolean {
 /**
  * Static, cheap test for whether a parsed formula could return an array.
  *
- * Only calls to functions the registry marks `dynamic` can, so a workbook full
- * of ordinary `SUM` formulas costs one AST walk per formula and no evaluation
- * at all. The walk is conservative: it says yes whenever a dynamic function
- * appears anywhere, even somewhere its result would be collapsed to a scalar.
+ * Only calls to functions the registry marks `dynamic` can — and of those
+ * marked `spillsOnlyForRange`, only a call given a range — so a workbook full
+ * of ordinary `SUM` or `ROW()` formulas costs one AST walk per formula and no
+ * evaluation at all. The walk is conservative: it says yes whenever a dynamic
+ * function appears anywhere, even somewhere its result would be collapsed to
+ * a scalar.
  * A false yes only costs one evaluation; a false *no* would lose a spill, so
  * the bias is deliberate.
  */
 export function canSpill(ast: AstNode): boolean {
   switch (ast.kind) {
     case 'call': {
-      if (lookupFunction(ast.name)?.dynamic === true) {
+      const fn = lookupFunction(ast.name);
+      if (fn?.dynamic === true && (fn.spillsOnlyForRange !== true || ast.args.some(isRangeNode))) {
         return true;
       }
       return ast.args.some(canSpill);

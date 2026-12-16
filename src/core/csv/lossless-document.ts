@@ -568,6 +568,20 @@ export class LosslessDocument {
     return this.deletedTotal;
   }
 
+  /** The values `record` (original numbering, deleted or not) holds in the file as opened, or [] outside the records. */
+  originalRecordValues(record: number): string[] {
+    const records = this.index.records;
+    const base = record * RECORD_STRIDE;
+    if (!Number.isInteger(record) || record < 0 || base >= records.length) {
+      return [];
+    }
+    const first = records[base + 4];
+    return Array.from(
+      { length: records[base + 5] },
+      (_, col) => this.fieldCache.get(first + col)?.value ?? this.decodeField(first + col),
+    );
+  }
+
   /** The deleted records (original numbering), ascending: what `restoreRecords` takes to bring every row back. */
   deletedRecords(): Uint32Array {
     const flags = this.deletedFlags;

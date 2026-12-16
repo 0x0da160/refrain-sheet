@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.10.19] - 2026-12-16
+
 ### Added
 
 - Check Import can show a check sheet in a form to change it. Edit… opens the chosen check sheet with every rule in a field: the file rules at the top, then one card per column with its heading or letter, required, no duplicates, part of the key, the longest value in characters, width and bytes, the characters it must not hold, its format, its allowed values and its pattern. Make by Hand… opens the same form empty, for a system whose rules you already know; the open file's headings are offered when you name a column. Only the rules you fill in are checked. The form says what is wrong (for example a number out of range, a column named twice, or a byte limit without an encoding) and keeps the check sheet only once it is right. Keep it on this device or save it as a `.check.json` file; renaming a check sheet kept on this device replaces the old one.

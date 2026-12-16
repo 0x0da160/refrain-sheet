@@ -10,15 +10,20 @@ import {
   flattenGrid,
   type FormulaValue,
   makeGrid,
+  MAX_ARRAY_COLS,
+  MAX_ARRAY_ROWS,
   numberValue,
   textValue,
   type ValueGrid,
   valuesEqual,
 } from '../value';
 import {
+  boundedGrid,
+  CALC_ERR,
   gridOf,
   gridOrScalar,
   NA_ERR,
+  NUM_ERR,
   numberOf,
   optionalBoolean,
   optionalNumber,
@@ -443,5 +448,56 @@ def({
     return grid.cells[first - 1][second - 1];
   },
 });
+
+// ----- Where a cell is -----
+
+for (const name of ['ROW', 'COLUMN'] as const) {
+  def({
+    name,
+    minArgs: 0,
+    maxArgs: 1,
+    signature: `${name}([reference])`,
+    example: `=${name}()`,
+    category: 'lookup',
+    dynamic: true,
+    spillsOnlyForRange: true,
+    call: (args, ctx) => {
+      const rows = name === 'ROW';
+      if (args.length === 0 || args[0].isOmitted()) {
+        // The formula's own cell; 1-based, as the grid's headings number it.
+        if (!ctx.cell) {
+          return VALUE_ERR;
+        }
+        return numberValue((rows ? ctx.cell.row : ctx.cell.col) + 1);
+      }
+      // Only a reference names cells; ROW(5) or ROW("A1") has none to report.
+      const where = args[0].area ? args[0].area() : null;
+      if (where === null) {
+        return VALUE_ERR;
+      }
+      if (!where.ok) {
+        return where.error;
+      }
+      const first = rows ? where.area.top : where.area.left;
+      const last = rows ? where.area.bottom : where.area.right;
+      if (last < first) {
+        return CALC_ERR;
+      }
+      if (first === last) {
+        return numberValue(first + 1);
+      }
+      // A range of several rows (columns) gives each of their numbers, down
+      // a column for ROW and along a row for COLUMN.
+      if (last - first + 1 > (rows ? MAX_ARRAY_ROWS : MAX_ARRAY_COLS)) {
+        return NUM_ERR;
+      }
+      const numbers: FormulaValue[] = [];
+      for (let i = first; i <= last; i++) {
+        numbers.push(numberValue(i + 1));
+      }
+      return boundedGrid(rows ? numbers.map((n) => [n]) : [numbers]);
+    },
+  });
+}
 
 export const LOOKUP_FUNCTIONS: readonly FunctionDef[] = defs;

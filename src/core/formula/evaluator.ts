@@ -9,9 +9,11 @@ import {
   type FnArg,
   type FnContext,
   type FnResult,
+  type FormulaCell,
   type GridResult,
   isGrid,
   lookupFunction,
+  type RefArea,
 } from './functions';
 import type { AstNode } from './parser';
 import {
@@ -87,12 +89,26 @@ export interface EvalContext {
 }
 
 /**
- * The clock (and other per-pass settings) a recalculation pass reads.
- * Supplied by the workbook so every volatile function in one pass agrees, and
- * injectable so tests never depend on the wall clock.
+ * What one formula's evaluation carries down its tree: the row shift its
+ * relative rows move by (see {@link evaluateAst}), and the context every
+ * function call in it receives.
  */
-function contextClock(ctx: EvalContext): FnContext {
-  return { nowMs: ctx.nowMs ?? 0, displayLanguage: ctx.displayLanguage ?? DEFAULT_DISPLAY_LANGUAGE };
+interface Frame {
+  readonly shift: number;
+  readonly fn: FnContext;
+}
+
+/**
+ * The frame for evaluating one formula: the clock (and other per-pass
+ * settings) the recalculation pass reads — supplied by the workbook so every
+ * volatile function in one pass agrees, and injectable so tests never depend
+ * on the wall clock — and the formula's own cell, when there is one.
+ */
+function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined): Frame {
+  const nowMs = ctx.nowMs ?? 0;
+  const displayLanguage = ctx.displayLanguage ?? DEFAULT_DISPLAY_LANGUAGE;
+  const fn: FnContext = cell ? { nowMs, displayLanguage, cell } : { nowMs, displayLanguage };
+  return { shift, fn };
 }
 
 /**
@@ -112,9 +128,12 @@ function contextClock(ctx: EvalContext): FnContext {
  * every row reference without a `$` moves by that many rows. It is how one
  * parsed formula serves a whole column of filled-down copies (see
  * `./template.ts`); 0 evaluates the formula exactly as parsed.
+ *
+ * `cell` is the cell the formula is in, which `ROW()` and `COLUMN()` report.
+ * Without it (a bare context) they are `#VALUE!`.
  */
-export function evaluateAst(ast: AstNode, ctx: EvalContext, rowShift = 0): FormulaValue {
-  const result = evalNode(ast, ctx, rowShift);
+export function evaluateAst(ast: AstNode, ctx: EvalContext, rowShift = 0, cell?: FormulaCell): FormulaValue {
+  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
   if (result.kind === 'range') {
     return errorValue('#VALUE!');
   }
@@ -138,8 +157,9 @@ export function evaluateAstArray(
   ast: AstNode,
   ctx: EvalContext,
   rowShift = 0,
+  cell?: FormulaCell,
 ): { value: FormulaValue; grid: ValueGrid | null } {
-  const result = evalNode(ast, ctx, rowShift);
+  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
   if (result.kind === 'range') {
     return { value: errorValue('#VALUE!'), grid: null };
   }
@@ -208,7 +228,7 @@ function cellReaderFor(
   return (row, col) => getSheetCell(sheet, row, col);
 }
 
-function evalNode(ast: AstNode, ctx: EvalContext, shift: number): EvalResult {
+function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
   switch (ast.kind) {
     case 'number':
       return scalar(numberValue(ast.value));
@@ -226,14 +246,14 @@ function evalNode(ast: AstNode, ctx: EvalContext, shift: number): EvalResult {
       if (ast.sheet !== undefined && boundsFor(ast.sheet, ctx) === null) {
         return scalar(errorValue('#REF!'));
       }
-      return scalar(cellReaderFor(ast.sheet, ctx)(ast.absRow ? ast.row : ast.row + shift, ast.col));
+      return scalar(cellReaderFor(ast.sheet, ctx)(ast.absRow ? ast.row : ast.row + frame.shift, ast.col));
     }
     case 'range': {
       if (ast.sheet !== undefined && boundsFor(ast.sheet, ctx) === null) {
         return scalar(errorValue('#REF!'));
       }
-      const fromRow = ast.from.absRow ? ast.from.row : ast.from.row + shift;
-      const toRow = ast.to.absRow ? ast.to.row : ast.to.row + shift;
+      const fromRow = ast.from.absRow ? ast.from.row : ast.from.row + frame.shift;
+      const toRow = ast.to.absRow ? ast.to.row : ast.to.row + frame.shift;
       const top = Math.min(fromRow, toRow);
       const bottom = Math.max(fromRow, toRow);
       const left = Math.min(ast.from.col, ast.to.col);
@@ -256,14 +276,14 @@ function evalNode(ast: AstNode, ctx: EvalContext, shift: number): EvalResult {
       if (!bounds) {
         return scalar(errorValue('#REF!'));
       }
-      const fromRow = ast.absFrom ? ast.fromRow : ast.fromRow + shift;
-      const toRow = ast.absTo ? ast.toRow : ast.toRow + shift;
+      const fromRow = ast.absFrom ? ast.fromRow : ast.fromRow + frame.shift;
+      const toRow = ast.absTo ? ast.toRow : ast.toRow + frame.shift;
       const top = Math.min(fromRow, toRow);
       const bottom = Math.min(Math.max(fromRow, toRow), bounds.rows - 1);
       return range(top, bottom, 0, bounds.cols - 1, ast.sheet);
     }
     case 'unary': {
-      const operand = asScalar(evalNode(ast.operand, ctx, shift));
+      const operand = asScalar(evalNode(ast.operand, ctx, frame));
       if (operand === null) {
         return scalar(errorValue('#VALUE!'));
       }
@@ -278,9 +298,9 @@ function evalNode(ast: AstNode, ctx: EvalContext, shift: number): EvalResult {
       return scalar(numberValue(ast.op === '-' ? -n : n));
     }
     case 'binary':
-      return evalBinary(ast.op, ast.left, ast.right, ctx, shift);
+      return evalBinary(ast.op, ast.left, ast.right, ctx, frame);
     case 'call':
-      return evalCall(ast.name, ast.args, ctx, shift);
+      return evalCall(ast.name, ast.args, ctx, frame);
   }
 }
 
@@ -375,10 +395,10 @@ function evalBinary(
   leftAst: AstNode,
   rightAst: AstNode,
   ctx: EvalContext,
-  shift: number,
+  frame: Frame,
 ): EvalResult {
-  const leftResult = evalNode(leftAst, ctx, shift);
-  const rightResult = evalNode(rightAst, ctx, shift);
+  const leftResult = evalNode(leftAst, ctx, frame);
+  const rightResult = evalNode(rightAst, ctx, frame);
   if (COMPARISON_OPS.includes(op) && (leftResult.kind !== 'scalar' || rightResult.kind !== 'scalar')) {
     const a = materialize(leftResult, ctx);
     if (!a.ok) {
@@ -647,9 +667,9 @@ function rangeToGrid(result: Extract<EvalResult, { kind: 'range' }>, ctx: EvalCo
  * a function reading the same argument as both a value and a grid evaluates
  * it once.
  */
-function makeArg(node: AstNode, ctx: EvalContext, shift: number): FnArg {
+function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
   let evaluated: EvalResult | null = null;
-  const resolve = (): EvalResult => (evaluated ??= evalNode(node, ctx, shift));
+  const resolve = (): EvalResult => (evaluated ??= evalNode(node, ctx, frame));
   let gridCache: GridResult | null = null;
   const isRangeNode = node.kind === 'range' || node.kind === 'colrange' || node.kind === 'rowrange';
   const lazyGrid = (): GridResult => {
@@ -687,7 +707,55 @@ function makeArg(node: AstNode, ctx: EvalContext, shift: number): FnArg {
     isOmitted(): boolean {
       return node.kind === 'blank';
     },
+    area() {
+      return referenceArea(node, ctx, frame.shift);
+    },
   };
+}
+
+/**
+ * The cells a reference node names, worked out from the node alone — no cell
+ * is read, so `=ROW(A1)` in A1 is not a circular reference. Null for a node
+ * that is not a reference. Rows move by `shift` as they do when the
+ * reference is read; a whole-column or whole-row range spans the used rows or
+ * columns of its worksheet, and a worksheet that does not exist is #REF!.
+ */
+function referenceArea(
+  node: AstNode,
+  ctx: EvalContext,
+  shift: number,
+): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null {
+  if (node.kind !== 'ref' && node.kind !== 'range' && node.kind !== 'colrange' && node.kind !== 'rowrange') {
+    return null;
+  }
+  const bounds = boundsFor(node.sheet, ctx);
+  if (!bounds) {
+    return { ok: false, error: errorValue('#REF!') };
+  }
+  const row = (written: number, fixed: true | undefined): number => (fixed ? written : written + shift);
+  // Two written ends, in either order, as an inclusive [first, last].
+  const ends = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
+  let rows: [number, number];
+  let cols: [number, number];
+  switch (node.kind) {
+    case 'ref':
+      rows = ends(row(node.row, node.absRow), row(node.row, node.absRow));
+      cols = [node.col, node.col];
+      break;
+    case 'range':
+      rows = ends(row(node.from.row, node.from.absRow), row(node.to.row, node.to.absRow));
+      cols = ends(node.from.col, node.to.col);
+      break;
+    case 'colrange':
+      rows = [0, bounds.rows - 1];
+      cols = ends(node.fromCol, node.toCol);
+      break;
+    case 'rowrange':
+      rows = ends(row(node.fromRow, node.absFrom), row(node.toRow, node.absTo));
+      cols = [0, bounds.cols - 1];
+      break;
+  }
+  return { ok: true, area: { top: rows[0], bottom: rows[1], left: cols[0], right: cols[1] } };
 }
 
 /**
@@ -698,7 +766,7 @@ function makeArg(node: AstNode, ctx: EvalContext, shift: number): FnArg {
  * A grid result becomes a `grid` evaluation result, which the workbook turns
  * into a spill. Everything else is a scalar.
  */
-function evalCall(name: string, args: AstNode[], ctx: EvalContext, shift: number): EvalResult {
+function evalCall(name: string, args: AstNode[], ctx: EvalContext, frame: Frame): EvalResult {
   const fn = lookupFunction(name);
   if (!fn) {
     return scalar(errorValue('#NAME?'));
@@ -706,10 +774,10 @@ function evalCall(name: string, args: AstNode[], ctx: EvalContext, shift: number
   if (args.length < fn.minArgs || args.length > fn.maxArgs) {
     return scalar(errorValue('#ERROR!'));
   }
-  const accessors = args.map((node) => makeArg(node, ctx, shift));
+  const accessors = args.map((node) => makeArg(node, ctx, frame));
   let result: FnResult;
   try {
-    result = fn.call(accessors, contextClock(ctx));
+    result = fn.call(accessors, frame.fn);
   } catch {
     // A function must not be able to take the whole application down. Any
     // unexpected throw (a host limit such as string length, or a bug) becomes

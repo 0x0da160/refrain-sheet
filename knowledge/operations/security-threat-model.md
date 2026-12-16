@@ -203,8 +203,8 @@ exponential time — costs milliseconds instead.
 parser nesting depth (400 units), cells per range argument (2,000,000),
 dynamic-array rows/columns/cells (100,000 / 16,384 / 1,000,000), spill
 anchors per worksheet (512), spilled cells per worksheet (1,000,000), text
-result length (32,767), criteria length (512), criteria pairs (32), and
-sort keys (8) — [formats/rsf/dynamic-arrays.md](../formats/rsf/dynamic-arrays.md)
+result length (32,767), criteria length (512), criteria pairs (32), sort
+keys (8), and `TEXTSPLIT` delimiters (32) — [formats/rsf/dynamic-arrays.md](../formats/rsf/dynamic-arrays.md)
 carries the same table with each bound's rationale. Exceeding one produces
 an ordinary formula error in that one cell (`#NUM!`, `#VALUE!`, `#SPILL!`),
 never a crash or hang.

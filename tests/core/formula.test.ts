@@ -358,7 +358,7 @@ describe('function autocomplete', () => {
     functionCompletions(text, caret).matches.map((m) => m.name);
 
   it('completes a bare function-name prefix at the caret', () => {
-    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS']);
+    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT']);
     expect(names('=MOD')).toEqual(['MOD', 'MODE.SNGL']);
     expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
     expect(functionCompletions('=SU', 3).word).toBe('SU');

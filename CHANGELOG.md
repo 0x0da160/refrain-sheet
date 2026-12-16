@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Data > Validation > Check Import… checks a CSV file against a check sheet before you import it into another system, such as an accounting service or an online shop. A check sheet is a `.check.json` file with that system's rules: the encoding, BOM, line endings, delimiter, headings, number of fields and rows, a key that must not repeat, and for each column whether it is required or must not repeat, its longest value in characters, in width (a full-width character counts as 2) or in bytes, characters it must not hold, a digits, number or date format, a list of allowed values, or a pattern. Open one with Open Check Sheet…: the panel lists the file rules the file breaks, then each failing cell with the rule and the reason, and can show one rule at a time. Selecting a cell goes to it. A column the check sheet names that the file has no heading for can be chosen in the panel. The check only reads the file, so nothing changes and it also works on a protected file. A file of more than 20,000 cells is checked with its progress shown and checked again when you press Check Again. This version opens check sheets but cannot make one yet. It is not in the CSV-only edition.
+
 ## [0.10.17] - 2026-12-15
 
 ### Added

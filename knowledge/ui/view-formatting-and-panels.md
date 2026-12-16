@@ -18,6 +18,8 @@ sources:
   - resource: ../../src/app/commands/clean-up.ts
   - resource: ../../src/core/csv/char-check.ts
   - resource: ../../src/ui/char-check-panel.ts
+  - resource: ../../src/core/csv/import-check.ts
+  - resource: ../../src/ui/import-check-panel.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -222,6 +224,23 @@ progress shown, and after a change keeps its list, marked out of date,
 until Check Again. At most 1,000 cells are listed for any set of kinds,
 with exact counts. Read-only, so it works on a protected file; not in the
 CSV-only edition (the `data.` group).
+
+**Data > Validation > Check Import…** is the same kind of panel for a CSV
+file checked against a check sheet (`src/ui/import-check-panel.ts`,
+`src/core/csv/import-check.ts`; the format is `src/core/csv-check.ts` and
+`docs/proposals/csv-check-sheets.md`): the rules of the system the file is
+imported into. Open Check Sheet… reads a `.check.json` file as untrusted
+data (`src/app/csv-check-file.ts`); it stays chosen for every CSV tab until
+another is opened. Columns are found by heading as steps find them; one the
+lookup cannot place is chosen in the panel or reported as missing, and its
+rules are then skipped. File rules (encoding, BOM, line endings, delimiter,
+headings, field and row counts) are listed first, then the failing cells,
+filtered by rule; only `required` looks at an empty (all-space) value. Bytes
+and refused characters reuse Check Characters' round trip, so an unedited
+cell keeps its bytes in the file's own encoding. A pattern stops for its
+column after two seconds in total and says so. Counts are exact; at most
+1,000 cells per rule are kept and listed. The same large-file slicing and
+Check Again apply; read-only, and not in the CSV-only edition.
 
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and

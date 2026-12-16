@@ -131,6 +131,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'data.validation',
   'data.checkValidation',
   'data.checkCharacters',
+  'data.checkImport',
   'data.comment',
   'insert.rectangle',
   'insert.ellipse',

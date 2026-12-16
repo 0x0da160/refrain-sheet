@@ -119,6 +119,7 @@ describe('the action search field', () => {
       openComments: vi.fn(),
       openValidationCheck: vi.fn(),
       openCharacterCheck: vi.fn(),
+      openImportCheck: vi.fn(),
       openPrint: vi.fn(),
       customizeToolbar: vi.fn(),
       customizeStatusBar: vi.fn(),

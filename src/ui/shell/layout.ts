@@ -47,6 +47,7 @@ export function mountLayout(
     s.commentsPanel.element,
     s.validationCheckPanel.element,
     s.charCheckPanel.element,
+    s.importCheckPanel.element,
     s.objectsPanel.element,
     s.markdownSheetView.panelElement,
     s.jsonSheetView.panelElement,

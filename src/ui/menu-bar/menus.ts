@@ -331,6 +331,7 @@ function dataMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.data.validation', command: 'data.validation' },
           { labelKey: 'menu.data.checkValidation', command: 'data.checkValidation' },
           { labelKey: 'menu.data.checkCharacters', command: 'data.checkCharacters' },
+          { labelKey: 'menu.data.checkImport', command: 'data.checkImport' },
         ],
       },
       'separator',

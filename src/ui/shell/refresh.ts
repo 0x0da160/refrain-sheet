@@ -44,6 +44,7 @@ export function subscribeSurfaces(
     s.commentsPanel.render();
     s.validationCheckPanel.render();
     s.charCheckPanel.render();
+    s.importCheckPanel.render();
     s.objectsPanel.render();
   };
 
@@ -123,6 +124,7 @@ export function subscribeSurfaces(
         s.commentsPanel.render();
         s.validationCheckPanel.render();
         s.charCheckPanel.render();
+        s.importCheckPanel.render();
         s.objectsPanel.render();
         return;
     }
@@ -135,6 +137,7 @@ export function subscribeSurfaces(
     s.commentsPanel.refresh();
     s.validationCheckPanel.refresh();
     s.charCheckPanel.refresh();
+    s.importCheckPanel.refresh();
     s.objectsPanel.refresh();
     dropMessage.textContent = t('drop.hint');
   });
@@ -163,5 +166,6 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.charCheckPanel.render();
+  s.importCheckPanel.render();
   s.objectsPanel.render();
 }

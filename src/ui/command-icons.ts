@@ -121,6 +121,7 @@ import {
   Binary,
   ReplaceAll,
   ScanText,
+  ClipboardCheck,
 } from 'lucide';
 import type { CommandId } from '../app/commands';
 
@@ -274,6 +275,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'data.validation': CheckSquare,
   'data.checkValidation': ListChecks,
   'data.checkCharacters': ScanText,
+  'data.checkImport': ClipboardCheck,
   'data.comment': MessageSquare,
   'insert.rectangle': Square,
   'insert.ellipse': Circle,

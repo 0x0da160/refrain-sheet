@@ -12,15 +12,15 @@ const names = (text: string): string[] => functionCompletions(text, text.length)
 
 describe('completion order', () => {
   it('puts the common functions first, then the rest by name', () => {
-    expect(names('=SU')).toEqual(['SUM', 'SUMIF', 'SUBSTITUTE', 'SUMIFS']);
-    expect(names('=C')).toEqual(['COUNT', 'COUNTA', 'COUNTIF', 'CONCAT', 'COUNTBLANK', 'COUNTIFS']);
-    expect(names('=I')).toEqual(['IF', 'IFERROR', 'INDEX']);
+    expect(names('=SU')).toEqual(['SUM', 'SUMIF', 'SUBSTITUTE', 'SUMIFS', 'SUMPRODUCT']);
+    expect(names('=C')).toEqual(['COUNT', 'COUNTA', 'COUNTIF', 'CONCAT', 'COLUMN', 'COUNTBLANK', 'COUNTIFS']);
+    expect(names('=I')).toEqual(['IF', 'IFERROR', 'INDEX', 'IFS']);
   });
 
   it('puts the name typed in full first', () => {
     expect(names('=MOD')[0]).toBe('MOD');
     expect(names('=COUNTIFS')).toEqual(['COUNTIFS']);
-    expect(names('=TEXT')).toEqual(['TEXT', 'TEXTJOIN']);
+    expect(names('=TEXT')).toEqual(['TEXT', 'TEXTJOIN', 'TEXTSPLIT']);
   });
 
   it('lists only functions that exist, each once', () => {

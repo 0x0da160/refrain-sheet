@@ -590,6 +590,207 @@ describe('value model and coercion', () => {
   });
 });
 
+describe('choosing among cases (IFS, SWITCH)', () => {
+  it('IFS returns the value of the first true condition', () => {
+    const grade = (score: string) => evaluate('=IFS(A1>=80,"A",A1>=60,"B",TRUE,"C")', { A1: score });
+    expect(grade('85')).toBe('A');
+    expect(grade('70')).toBe('B');
+    expect(grade('10')).toBe('C');
+    expect(evaluate('=IFS(0,"zero",2,"two")')).toBe('two'); // numbers coerce
+  });
+
+  it('IFS is #N/A when no condition is true, and #ERROR! without pairs', () => {
+    expect(evaluate('=IFS(FALSE,1,1>2,2)')).toBe('#N/A');
+    expect(evaluate('=IFS(TRUE,1,FALSE)')).toBe('#ERROR!');
+  });
+
+  it('IFS evaluates only what it needs, and propagates a condition error', () => {
+    expect(evaluate('=IFS(TRUE,1,1/0,2)')).toBe('1');
+    expect(evaluate('=IFS(FALSE,1/0,TRUE,2)')).toBe('2');
+    expect(evaluate('=IFS(1/0,1,TRUE,2)')).toBe('#DIV/0!');
+    expect(evaluate('=IFS("yes",1)')).toBe('#VALUE!');
+  });
+
+  it('SWITCH returns the result of the matching case, or the default', () => {
+    const day = (value: string) => evaluate('=SWITCH(A1,1,"Mon",2,"Tue","other")', { A1: value });
+    expect(day('2')).toBe('Tue');
+    expect(day('9')).toBe('other');
+    expect(evaluate('=SWITCH(9,1,"Mon",2,"Tue")')).toBe('#N/A');
+  });
+
+  it('SWITCH matches as lookups do', () => {
+    expect(evaluate('=SWITCH("tokyo","TOKYO","found","none")')).toBe('found'); // case ignored
+    expect(evaluate('=SWITCH(1,"1","text","none")')).toBe('none'); // a number is not text
+    expect(evaluate('=SWITCH(A1,"","blank","x")')).toBe('blank'); // a blank equals ""
+  });
+
+  it('SWITCH evaluates only the chosen result and propagates errors', () => {
+    expect(evaluate('=SWITCH(1,1,"one",2,1/0)')).toBe('one');
+    expect(evaluate('=SWITCH(1/0,1,"one")')).toBe('#DIV/0!');
+    expect(evaluate('=SWITCH(2,1/0,"one",2,"two")')).toBe('#DIV/0!');
+  });
+});
+
+describe('SUMPRODUCT', () => {
+  const data = { B1: '2', B2: '3', B3: '4', C1: '10', C2: '20', C3: '30', D1: '1', D2: '0', D3: '2' };
+
+  it('adds the products of matching cells', () => {
+    expect(evaluate('=SUMPRODUCT(B1:B3,C1:C3)', data)).toBe('200');
+    expect(evaluate('=SUMPRODUCT(B1:B3,C1:C3,D1:D3)', data)).toBe('260');
+    expect(evaluate('=SUMPRODUCT(B1:B3)', data)).toBe('9');
+    expect(evaluate('=SUMPRODUCT(B1:C3)', data)).toBe('69');
+  });
+
+  it('counts a comparison as 1 and 0, so it works as a condition', () => {
+    const rows = { A1: 'Tokyo', A2: 'Osaka', A3: 'tokyo', C1: '10', C2: '20', C3: '30' };
+    expect(evaluate('=SUMPRODUCT(A1:A3="Tokyo",C1:C3)', rows)).toBe('10');
+    // Arithmetic does not spread over a range, so multiplying arrays is refused.
+    expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('#VALUE!');
+  });
+
+  it('counts text and blanks as 0', () => {
+    expect(evaluate('=SUMPRODUCT(A1:A3,C1:C3)', { A1: '2', A2: 'x', C1: '5', C2: '7', C3: '9' })).toBe('10');
+  });
+
+  it('refuses arrays of different shapes and propagates errors', () => {
+    expect(evaluate('=SUMPRODUCT(B1:B3,C1:C2)', data)).toBe('#VALUE!');
+    expect(evaluate('=SUMPRODUCT(B1:B3,C1:C3)', { ...data, C2: '=1/0' })).toBe('#DIV/0!');
+  });
+});
+
+describe('ROW and COLUMN', () => {
+  it("report the formula's own cell when the reference is left out", () => {
+    expect(evaluate('=ROW()')).toBe('20');
+    expect(evaluate('=COLUMN()')).toBe('10');
+    expect(evaluate('=ROW()-1')).toBe('19');
+  });
+
+  it('report the row or column a reference names, without reading it', () => {
+    expect(evaluate('=ROW(C5)')).toBe('5');
+    expect(evaluate('=COLUMN(C5)')).toBe('3');
+    expect(evaluate('=ROW($C$5)')).toBe('5');
+    // Naming its own cell is not a circular reference: nothing is read.
+    expect(at(sheet({ A1: '=ROW(A1)+COLUMN(A1)' }), 'A1')).toBe('2');
+  });
+
+  it('follow each copy of a filled-down formula', () => {
+    const doc = sheet({
+      A1: '=ROW()',
+      A2: '=ROW()',
+      A3: '=ROW()',
+      B1: '=ROW(C1)',
+      B2: '=ROW(C2)',
+      B3: '=ROW(C3)',
+    });
+    expect(['A1', 'A2', 'A3', 'B1', 'B2', 'B3'].map((ref) => at(doc, ref))).toEqual([
+      '1',
+      '2',
+      '3',
+      '1',
+      '2',
+      '3',
+    ]);
+  });
+
+  it('follow the cell when rows are inserted above it', () => {
+    const doc = sheet({ A1: '=ROW()&","&COLUMN()' });
+    expect(at(doc, 'A1')).toBe('1,1');
+    doc.insertRows(0, [new Array(10).fill('')]);
+    expect(at(doc, 'A2')).toBe('2,1');
+  });
+
+  it('spill every row or column of a range', () => {
+    const doc = sheet({ A1: '=ROW(B2:B4)', C1: '=COLUMN(B1:D1)' });
+    expect(['A1', 'A2', 'A3'].map((ref) => at(doc, ref))).toEqual(['2', '3', '4']);
+    expect(['C1', 'D1', 'E1'].map((ref) => at(doc, ref))).toEqual(['2', '3', '4']);
+    expect(evaluate('=SUM(ROW(A1:A3))')).toBe('6');
+    expect(evaluate('=SUM(COLUMN(C:E))')).toBe('12');
+    expect(evaluate('=ROW(2:2)')).toBe('2');
+  });
+
+  it('refuse a value that is not a reference', () => {
+    expect(evaluate('=ROW(5)')).toBe('#VALUE!');
+    expect(evaluate('=COLUMN("A1")')).toBe('#VALUE!');
+    expect(evaluate('=ROW(Nowhere!A1)')).toBe('#REF!');
+  });
+});
+
+describe('TEXTSPLIT', () => {
+  /** The displayed values of a rectangle whose top-left cell is A1. */
+  const spilled = (formula: string, rows: number, cols: number, data: Record<string, string> = {}) => {
+    const doc = sheet({ ...data, A1: formula });
+    return Array.from({ length: rows }, (_r, r) =>
+      Array.from({ length: cols }, (_c, c) => doc.getDisplayValue(r, c)),
+    );
+  };
+
+  it('splits into columns, and into rows with a row delimiter', () => {
+    expect(spilled('=TEXTSPLIT("a,b,c",",")', 1, 3)).toEqual([['a', 'b', 'c']]);
+    expect(spilled('=TEXTSPLIT("a,b;c,d",",",";")', 2, 2)).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    expect(spilled('=TEXTSPLIT("a;b",,";")', 2, 1)).toEqual([['a'], ['b']]);
+    expect(evaluate('=TEXTSPLIT("abc",",")')).toBe('abc'); // one piece stays a value
+  });
+
+  it('pads short rows with #N/A, or with the given value', () => {
+    expect(spilled('=TEXTSPLIT("a,b;c",",",";")', 2, 2)).toEqual([
+      ['a', 'b'],
+      ['c', '#N/A'],
+    ]);
+    expect(spilled('=TEXTSPLIT("a,b;c",",",";",,,"-")', 2, 2)).toEqual([
+      ['a', 'b'],
+      ['c', '-'],
+    ]);
+  });
+
+  it('keeps empty pieces unless told to ignore them', () => {
+    expect(spilled('=TEXTSPLIT("a,,b",",")', 1, 3)).toEqual([['a', '', 'b']]);
+    expect(spilled('=TEXTSPLIT("a,,b",",",,TRUE)', 1, 3)).toEqual([['a', 'b', '']]);
+    expect(evaluate('=TEXTSPLIT(",,",",",,TRUE)')).toBe('#CALC!');
+  });
+
+  it('matches case only when asked to ignore it', () => {
+    expect(spilled('=TEXTSPLIT("1x2X3","x")', 1, 3)).toEqual([['1', '2X3', '']]);
+    expect(spilled('=TEXTSPLIT("1x2X3","x",,,1)', 1, 3)).toEqual([['1', '2', '3']]);
+    expect(evaluate('=TEXTSPLIT("a","x",,,2)')).toBe('#VALUE!');
+  });
+
+  it('splits at any of several delimiters, preferring the longer at one place', () => {
+    expect(spilled('=TEXTSPLIT("a,b、c",D1:D2)', 1, 3, { D1: ',', D2: '、' })).toEqual([['a', 'b', 'c']]);
+    expect(spilled('=TEXTSPLIT("a--b-c",D1:D2)', 1, 3, { D1: '-', D2: '--' })).toEqual([['a', 'b', 'c']]);
+  });
+
+  it('needs at least one non-empty delimiter', () => {
+    expect(evaluate('=TEXTSPLIT("abc","")')).toBe('#VALUE!');
+    expect(evaluate('=TEXTSPLIT("abc",,)')).toBe('#VALUE!');
+    expect(evaluate('=TEXTSPLIT(1/0,",")')).toBe('#DIV/0!');
+  });
+});
+
+describe('ASC and JIS (character width)', () => {
+  it('ASC makes letters, digits, symbols, spaces, and katakana half-width', () => {
+    expect(evaluate('=ASC("ＡＢＣ　１２３－４５")')).toBe('ABC 123-45');
+    expect(evaluate('=ASC("ガッコウ・パン")')).toBe('ｶﾞｯｺｳ･ﾊﾟﾝ');
+    expect(evaluate('=ASC(123)')).toBe('123');
+  });
+
+  it('JIS makes them full-width, joining a kana with its sound mark', () => {
+    expect(evaluate('=JIS("ｶﾞｯｺｳ ABC-1")')).toBe('ガッコウ　ＡＢＣ－１');
+    expect(evaluate('=JIS("ﾊﾟﾝ ｳﾞ")')).toBe('パン　ヴ');
+  });
+
+  it('leave kanji, hiragana, and Japanese punctuation as they are', () => {
+    expect(evaluate('=ASC("「漢字ひらがな」。")')).toBe('「漢字ひらがな」。');
+    expect(evaluate('=JIS("漢字ひらがな")')).toBe('漢字ひらがな');
+  });
+
+  it('propagate errors', () => {
+    expect(evaluate('=ASC(1/0)')).toBe('#DIV/0!');
+  });
+});
+
 describe('resource limits', () => {
   it('refuses an oversized dynamic array rather than allocating it', () => {
     expect(evaluate('=SEQUENCE(100000,1000)')).toBe('#NUM!');
@@ -605,6 +806,15 @@ describe('resource limits', () => {
     expect(evaluate('=LEN(CONCAT(A1,A1,A1))', long)).toBe('27000');
     expect(evaluate('=CONCAT(A1,A1,A1,A1)', long)).toBe('#VALUE!');
     expect(evaluate('=TEXTJOIN("",TRUE,A1,A1,A1,A1)', long)).toBe('#VALUE!');
+  });
+
+  it('bounds TEXTSPLIT: its delimiters, and the padded rectangle it would build', () => {
+    const many = Object.fromEntries(Array.from({ length: 33 }, (_v, i) => [`A${i + 1}`, String(i)]));
+    expect(at(sheet({ ...many, C1: '=TEXTSPLIT("a1b",A1:A33)' }, 40), 'C1')).toBe('#VALUE!');
+    // 1,101 columns in the first row and 1,000 more one-piece rows: about
+    // 1.1 million padded cells from a few thousand characters of text.
+    const text = ','.repeat(1100) + ';x'.repeat(1000);
+    expect(evaluate('=TEXTSPLIT(A1,",",";")', { A1: text })).toBe('#NUM!');
   });
 
   it('caps the number of criteria pairs', () => {

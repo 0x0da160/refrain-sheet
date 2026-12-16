@@ -46,10 +46,12 @@ export {
   type FnArg,
   type FnContext,
   type FnResult,
+  type FormulaCell,
   type FunctionCategory,
   type FunctionDef,
   type GridResult,
   isGrid,
+  type RefArea,
 } from './contract';
 
 // ---------------------------------------------------------------------------

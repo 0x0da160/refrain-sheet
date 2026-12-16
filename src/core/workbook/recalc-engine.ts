@@ -309,7 +309,10 @@ export class RecalcEngine {
             const key = `${sheet.id}|${row},${col}`;
             this.spilling.add(key);
             try {
-              const { grid } = evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow);
+              const { grid } = evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow, {
+                row,
+                col,
+              });
               if (grid || this.sawCycle) {
                 return true;
               }
@@ -392,7 +395,7 @@ export class RecalcEngine {
     } else {
       memo.set(row, col, EVALUATING);
       try {
-        result = evaluateAst(parsed.ast, this.contextFor(sheet), run ? row - run.baseRow : 0);
+        result = evaluateAst(parsed.ast, this.contextFor(sheet), run ? row - run.baseRow : 0, { row, col });
       } catch (err) {
         memo.set(row, col, undefined);
         throw err;
@@ -576,7 +579,10 @@ export class RecalcEngine {
       }
       this.spilling.add(key);
       try {
-        const { grid } = evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow);
+        const { grid } = evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow, {
+          row,
+          col: run.col,
+        });
         out.push({ row, col: run.col, grid });
       } finally {
         this.spilling.delete(key);

@@ -26,8 +26,8 @@
  *
  * **Every conversion in this module is UTC.** There is no host-timezone or DST
  * input anywhere in `serialToParts`/`partsToSerial`/`dateDif` and friends, so
- * `DATE`, `YEAR`, `MONTH`, `DAY`, and `DATEDIF` return the same answer on every
- * machine regardless of any setting.
+ * `DATE`, `YEAR`, `MONTH`, `DAY`, `DATEDIF`, `EDATE`, and `EOMONTH` return the
+ * same answer on every machine regardless of any setting.
  *
  * `TODAY()` and `NOW()` (`todaySerial`/`nowSerial` below) are handed a
  * millisecond instant by the caller and convert it as UTC, full stop — this
@@ -268,9 +268,41 @@ export function dateDif(startSerial: number, endSerial: number, unit: DateDifUni
 }
 
 /**
+ * `EDATE`: the date `months` whole months after the date of `serial` (before
+ * it, when negative), on the same day of the month or, when the target month
+ * is shorter, on its last day — one month after 31 January 2024 is 29
+ * February 2024. The time of day is dropped and `months` is truncated toward
+ * zero. Null when either date is out of range.
+ */
+export function addMonths(serial: number, months: number): number | null {
+  const parts = serialToParts(serial);
+  const shift = Math.trunc(months);
+  if (!parts || !Number.isSafeInteger(shift)) {
+    return null;
+  }
+  return advanceMonths(parts, shift);
+}
+
+/**
+ * `EOMONTH`: the last day of the month `months` whole months after the month
+ * of `serial` (before it, when negative). The time of day is dropped and
+ * `months` is truncated toward zero. Null when either date is out of range.
+ */
+export function endOfMonth(serial: number, months: number): number | null {
+  const parts = serialToParts(serial);
+  const shift = Math.trunc(months);
+  if (!parts || !Number.isSafeInteger(shift)) {
+    return null;
+  }
+  // Day 31 clamps to whatever the target month's last day is.
+  return advanceMonths({ ...parts, day: 31 }, shift);
+}
+
+/**
  * The serial of `parts` moved forward by `months`, clamping the day to the
  * target month's length (so 31 January plus one month is 28/29 February, not
- * a rolled-over 2/3 March). Used only by `DATEDIF`'s `YD` / `MD`.
+ * a rolled-over 2/3 March). Used by `DATEDIF`'s `YD` / `MD`, `EDATE`, and
+ * `EOMONTH`.
  */
 function advanceMonths(parts: DateParts, months: number): number | null {
   const monthIndex = parts.month - 1 + months;

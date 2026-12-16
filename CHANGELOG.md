@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Ten more functions for formulas in RSF spreadsheets. IFS returns the value of the first condition that is true, and SWITCH the result of the case that matches a value. SUMPRODUCT multiplies the matching cells of ranges of the same size and adds the products; a comparison such as `A1:A9="Tokyo"` counts as 1 or 0, so it works as a condition. EDATE gives the date a number of months before or after a date, and EOMONTH the last day of that month. ROW and COLUMN give the row or column number of a reference, or of the formula's own cell when left empty, so `=ROW()-1` numbers rows. TEXTSPLIT splits text at delimiters into columns, and into rows too, and spills the pieces. ASC makes letters, digits, symbols, spaces and katakana half-width and JIS makes them full-width, the same way as Clean Up Values' width tool. Each is in Formula and Function Help with an example, and is offered as you type.
+
 ## [0.10.20] - 2026-12-16
 
 ### Added

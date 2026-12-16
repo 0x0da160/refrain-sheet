@@ -158,6 +158,40 @@ describe('DATEDIF', () => {
   });
 });
 
+describe('EDATE and EOMONTH', () => {
+  it('EDATE moves by whole months, keeping the day or clamping it to the month end', () => {
+    expect(evaluate('=EDATE(DATE(2024,1,15),1)')).toBe(String(serial(2024, 2, 15)));
+    expect(evaluate('=EDATE(DATE(2024,1,31),1)')).toBe(String(serial(2024, 2, 29)));
+    expect(evaluate('=EDATE(DATE(2023,1,31),1)')).toBe(String(serial(2023, 2, 28)));
+    expect(evaluate('=EDATE(DATE(2024,3,31),-1)')).toBe(String(serial(2024, 2, 29)));
+    expect(evaluate('=EDATE(DATE(2024,11,30),3)')).toBe(String(serial(2025, 2, 28)));
+    expect(evaluate('=EDATE(DATE(2024,5,10),-17)')).toBe(String(serial(2022, 12, 10)));
+  });
+
+  it('EOMONTH gives the last day of the month', () => {
+    expect(evaluate('=EOMONTH(DATE(2024,2,10),0)')).toBe(String(serial(2024, 2, 29)));
+    expect(evaluate('=EOMONTH(DATE(2024,1,15),-1)')).toBe(String(serial(2023, 12, 31)));
+    expect(evaluate('=EOMONTH(DATE(2024,1,31),1)')).toBe(String(serial(2024, 2, 29)));
+    expect(evaluate('=EOMONTH(DATE(2024,12,1),2)')).toBe(String(serial(2025, 2, 28)));
+    expect(evaluate('=EOMONTH(DATE(9999,12,1),0)')).toBe(String(serial(9999, 12, 31)));
+  });
+
+  it('drop the time of day and truncate months toward zero', () => {
+    expect(evaluate('=EDATE(DATE(2024,1,15)+0.5,1)')).toBe(String(serial(2024, 2, 15)));
+    expect(evaluate('=EDATE(DATE(2024,1,15),1.9)')).toBe(String(serial(2024, 2, 15)));
+    expect(evaluate('=EDATE(DATE(2024,1,15),-1.9)')).toBe(String(serial(2023, 12, 15)));
+    expect(evaluate('=EOMONTH(DATE(2024,1,15)+0.75,0)')).toBe(String(serial(2024, 1, 31)));
+  });
+
+  it('report a date out of range as #NUM! and a non-number as #VALUE!', () => {
+    expect(evaluate('=EDATE(DATE(9999,12,1),1)')).toBe('#NUM!');
+    expect(evaluate('=EOMONTH(-1,0)')).toBe('#NUM!');
+    expect(evaluate('=EDATE(DATE(2024,1,1),A1)', { A1: '1E+300' })).toBe('#NUM!');
+    expect(evaluate('=EDATE("soon",1)')).toBe('#VALUE!');
+    expect(evaluate('=EOMONTH(DATE(2024,1,1),"x")')).toBe('#VALUE!');
+  });
+});
+
 describe('the UTC timezone policy', () => {
   it('computes the same serial regardless of the host timezone', () => {
     // Every conversion goes through Date.UTC / getUTC*, so a serial is a pure

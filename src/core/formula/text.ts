@@ -148,3 +148,176 @@ export function substituteText(
   }
   return boundedText(out + text.slice(from));
 }
+
+// ---------------------------------------------------------------------------
+// Character width
+// ---------------------------------------------------------------------------
+
+/** What to do with one class of characters: leave it, or make it half-width or full-width. */
+export type WidthChange = 'keep' | 'half' | 'full';
+
+/**
+ * The half-width katakana block (U+FF61–U+FF9F) in order, as full-width
+ * characters: the marks 。「」、・, the kana, the long vowel mark, and the
+ * two sound marks.
+ */
+const FULL_FOR_HALF_KANA =
+  '。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜';
+const HALF_KANA_FIRST = 0xff61;
+const HALF_VOICED_MARK = 0xff9e;
+const HALF_SEMI_VOICED_MARK = 0xff9f;
+
+/** Half-width kana that take the voiced mark ﾞ, and the full-width character they make with it. */
+const VOICED: ReadonlyMap<string, string> = new Map([
+  ...[...'カキクケコサシスセソタチツテトハヒフヘホ'].map(
+    (kana) => [kana, String.fromCharCode(kana.charCodeAt(0) + 1)] as const,
+  ),
+  ['ウ', 'ヴ'],
+]);
+
+/** Half-width kana that take the semi-voiced mark ﾟ, and the full-width character they make with it. */
+const SEMI_VOICED: ReadonlyMap<string, string> = new Map(
+  [...'ハヒフヘホ'].map((kana) => [kana, String.fromCharCode(kana.charCodeAt(0) + 2)] as const),
+);
+
+/**
+ * Full-width characters with a half-width form, and that form. The marks
+ * 。「」、 are left out: in Japanese text they are punctuation, not part of a
+ * katakana word, so making katakana half-width keeps them.
+ */
+const HALF_FOR_FULL_KANA: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  [...FULL_FOR_HALF_KANA].forEach((full, i) => {
+    if (!'。「」、'.includes(full)) {
+      map.set(full, String.fromCharCode(HALF_KANA_FIRST + i));
+    }
+  });
+  const half = (full: string): string => map.get(full)!;
+  for (const [base, voiced] of VOICED) {
+    map.set(voiced, half(base) + String.fromCharCode(HALF_VOICED_MARK));
+  }
+  for (const [base, semi] of SEMI_VOICED) {
+    map.set(semi, half(base) + String.fromCharCode(HALF_SEMI_VOICED_MARK));
+  }
+  return map;
+})();
+
+/**
+ * `value` with Latin letters, digits, ASCII symbols and spaces made half- or
+ * full-width (`alphanumeric`), and katakana made full- or half-width
+ * (`katakana`). Every other character is kept. A half-width kana followed by
+ * its sound mark becomes the one full-width character (ｶﾞ → ガ); the
+ * reverse splits it (ガ → ｶﾞ).
+ *
+ * Shared by Data > Clean Up Values (`src/core/clean-up.ts`) and the `ASC` /
+ * `JIS` functions, so a formula and the menu make the same text. The table
+ * is fixed here rather than asked of the host, so the result is the same on
+ * every machine.
+ */
+export function convertWidth(value: string, alphanumeric: WidthChange, katakana: WidthChange): string {
+  let out = '';
+  let changed = false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    let next: string | null = null;
+    if (alphanumeric === 'half') {
+      if (code >= 0xff01 && code <= 0xff5e) {
+        next = String.fromCharCode(code - 0xfee0);
+      } else if (code === 0x3000) {
+        next = ' ';
+      }
+    } else if (alphanumeric === 'full') {
+      if (code >= 0x21 && code <= 0x7e) {
+        next = String.fromCharCode(code + 0xfee0);
+      } else if (code === 0x20) {
+        next = '　';
+      }
+    }
+    if (next === null && katakana === 'full' && code >= HALF_KANA_FIRST && code <= HALF_SEMI_VOICED_MARK) {
+      next = FULL_FOR_HALF_KANA[code - HALF_KANA_FIRST];
+      const mark = value.charCodeAt(i + 1);
+      const combined =
+        mark === HALF_VOICED_MARK
+          ? VOICED.get(next)
+          : mark === HALF_SEMI_VOICED_MARK
+            ? SEMI_VOICED.get(next)
+            : undefined;
+      if (combined) {
+        next = combined;
+        i += 1;
+      }
+    } else if (next === null && katakana === 'half') {
+      next = HALF_FOR_FULL_KANA.get(value[i]) ?? null;
+    }
+    if (next === null) {
+      out += value[i];
+    } else {
+      out += next;
+      changed = true;
+    }
+  }
+  return changed ? out : value;
+}
+
+// ---------------------------------------------------------------------------
+// Splitting
+// ---------------------------------------------------------------------------
+
+/**
+ * `text` with each code point lower-cased where that keeps its UTF-16
+ * length, so a position in the result is the same position in `text`. The
+ * few characters whose lower case is longer (`İ`) are left as they are.
+ */
+function foldKeepingLength(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const lower = ch.toLowerCase();
+    out += lower.length === ch.length ? lower : ch;
+  }
+  return out;
+}
+
+/**
+ * `text` cut at every occurrence of any of `delimiters`, left to right; an
+ * empty delimiter is ignored. Where two delimiters are found at the same position the
+ * longer one is used. The pieces between them are returned in order,
+ * including empty ones, so n delimiters found make n + 1 pieces.
+ *
+ * Matching is literal — a delimiter is never compiled as a pattern — and
+ * `ignoreCase` compares a locale-independent lower case of both sides. Each
+ * delimiter's search moves only forward through the text, so the work is
+ * bounded by the text's length times the number of delimiters.
+ */
+export function splitText(text: string, delimiters: readonly string[], ignoreCase: boolean): string[] {
+  const subject = ignoreCase ? foldKeepingLength(text) : text;
+  const needles = ignoreCase ? delimiters.map(foldKeepingLength) : delimiters;
+  // An empty delimiter would match everywhere without moving on: never used.
+  const next = needles.map((needle) => (needle === '' ? -1 : subject.indexOf(needle)));
+  const pieces: string[] = [];
+  let from = 0;
+  for (;;) {
+    let best = -1;
+    for (let k = 0; k < needles.length; k++) {
+      if (next[k] !== -1 && next[k] < from) {
+        next[k] = subject.indexOf(needles[k], from);
+      }
+      if (next[k] === -1) {
+        continue;
+      }
+      if (
+        best === -1 ||
+        next[k] < next[best] ||
+        (next[k] === next[best] && needles[k].length > needles[best].length)
+      ) {
+        best = k;
+      }
+    }
+    if (best === -1) {
+      break;
+    }
+    pieces.push(text.slice(from, next[best]));
+    from = next[best] + needles[best].length;
+  }
+  pieces.push(text.slice(from));
+  return pieces;
+}

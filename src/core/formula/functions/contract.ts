@@ -50,9 +50,32 @@ export interface FnArg {
   isRange(): boolean;
   /** True when the argument slot was left empty (`XLOOKUP(a,b,c,,2)`). */
   isOmitted(): boolean;
+  /**
+   * Which cells the argument names when it is written as a reference (`A1`,
+   * `A1:B2`, `A:A`, `1:1`, or a worksheet-qualified one), without reading any
+   * of them; null when it is written any other way. A whole-column or
+   * whole-row range spans the used rows or columns of its worksheet. A
+   * worksheet that does not exist is the `#REF!` error. Absent on hand-built
+   * arguments, which name no cells.
+   */
+  area?(): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null;
 }
 
-/** Per-recalculation context handed to volatile functions. */
+/** A rectangle of cells a reference names: 0-based, inclusive bounds. */
+export interface RefArea {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+}
+
+/** The cell a formula is in: 0-based row and column. */
+export interface FormulaCell {
+  readonly row: number;
+  readonly col: number;
+}
+
+/** The context every function call receives: per-recalculation settings, and the formula's own cell. */
 export interface FnContext {
   /**
    * The wall-clock instant this recalculation pass reads, in milliseconds
@@ -65,6 +88,11 @@ export interface FnContext {
    * weekday-name tokens. See `display-language.ts`.
    */
   readonly displayLanguage: DisplayLanguageId;
+  /**
+   * The cell the formula being evaluated is in, read by `ROW()` and
+   * `COLUMN()`. Absent where evaluation has no cell (a bare test context).
+   */
+  readonly cell?: FormulaCell;
 }
 
 /** Coarse grouping for the formula-help table (autocomplete ignores this). */
@@ -87,6 +115,12 @@ export interface FunctionDef {
   readonly volatile?: boolean;
   /** True when the function can return a grid (a dynamic array). */
   readonly dynamic?: boolean;
+  /**
+   * With `dynamic`: a grid comes back only when an argument is written as a
+   * range (`ROW(A1:A3)`), so a call without one (`ROW()`, `ROW(A1)`) is not a
+   * possible spill and `canSpill` need not evaluate it.
+   */
+  readonly spillsOnlyForRange?: boolean;
   readonly call: (args: readonly FnArg[], ctx: FnContext) => FnResult;
 }
 

@@ -3,7 +3,9 @@
  * Date and time functions.
  */
 import {
+  addMonths,
   dateDif,
+  endOfMonth,
   isDateDifUnit,
   nowSerial,
   partsToSerial,
@@ -122,5 +124,28 @@ def({
     return result === null ? NUM_ERR : numberValue(result);
   },
 });
+
+for (const name of ['EDATE', 'EOMONTH'] as const) {
+  def({
+    name,
+    minArgs: 2,
+    maxArgs: 2,
+    signature: `${name}(start_date, months)`,
+    example: `=${name}(A1, 1)`,
+    category: 'date',
+    call: (args) => {
+      const start = numberOf(args[0]);
+      if (!start.ok) {
+        return start.error;
+      }
+      const months = numberOf(args[1]);
+      if (!months.ok) {
+        return months.error;
+      }
+      const result = name === 'EDATE' ? addMonths(start.n, months.n) : endOfMonth(start.n, months.n);
+      return result === null ? NUM_ERR : numberValue(result);
+    },
+  });
+}
 
 export const DATE_FUNCTIONS: readonly FunctionDef[] = defs;

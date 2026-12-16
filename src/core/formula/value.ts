@@ -264,6 +264,9 @@ export const MAX_CRITERIA_PAIRS = 32;
 /** Maximum sort_index/order pairs accepted by SORT. */
 export const MAX_SORT_KEYS = 8;
 
+/** Maximum delimiters (column and row together) one TEXTSPLIT call may search for. */
+export const MAX_SPLIT_DELIMITERS = 32;
+
 // ---------------------------------------------------------------------------
 // Coercion
 // ---------------------------------------------------------------------------

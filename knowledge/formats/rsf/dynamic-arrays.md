@@ -69,6 +69,7 @@ an untrusted `.rsf` file cannot hang the tab or exhaust memory:
 | Criteria string length               | 512                          |
 | Criteria pairs per call              | 32                           |
 | Sort keys per `SORT`                 | 8                            |
+| Delimiters per `TEXTSPLIT`           | 32                           |
 
 Exceeding a bound produces an ordinary formula error (`#NUM!`, `#VALUE!`,
 or `#SPILL!`) in that one cell. A function that throws unexpectedly is

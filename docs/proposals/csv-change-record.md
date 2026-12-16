@@ -64,7 +64,7 @@ Each has the recommended choice first.
 5. **The HTML is locked down.** A `Content-Security-Policy` meta tag allows nothing but the record's own script
    and style, by their hashes: `default-src 'none'`, no `connect-src`, `form-action 'none'`, `base-uri 'none'`.
    Every value goes through one HTML escape function in `src/core/` (it is never written as markup), and the
-   data the script needs is a `<script type="application/json">` block with `<` written as `<`, so no
+   data the script needs is a `<script type="application/json">` block with `<` written as `\u003c`, so no
    value can end it. Tests feed hostile values (`</script>`, `<img onerror>`, quotes, NUL, lone surrogates,
    right-to-left marks) and check that the HTML parses to the same text and that the CSP's hashes match.
 6. **Values are private data.** The record holds changed values and whole deleted rows, so it needs the same
@@ -189,7 +189,7 @@ Refrain Sheet は、保存で何が変わるかを正確に知っています。
 5. **HTML は締めておく。** `Content-Security-Policy` の meta タグで、変更票自身のスクリプトとスタイル（ハッシュ値で
    指定）以外を何も許しません。`default-src 'none'`、`connect-src` なし、`form-action 'none'`、`base-uri 'none'`
    です。値はすべて `src/core/` の 1 つの HTML エスケープ関数を通し、マークアップとしては書きません。スクリプトが
-   使うデータは `<script type="application/json">` に入れ、`<` を `<` と書くので、値でブロックが閉じることは
+   使うデータは `<script type="application/json">` に入れ、`<` を `\u003c` と書くので、値でブロックが閉じることは
    ありません。テストでは悪意のある値（`</script>`、`<img onerror>`、引用符、NUL、対になっていないサロゲート、
    右から左の記号）を入れ、HTML を読み直すと同じ文字になることと、CSP のハッシュ値が合うことを確かめます。
 6. **値は個人のデータになりうる。** 変更票には変えた値と削除した行がまるごと入るので、CSV ファイルと同じ扱いが

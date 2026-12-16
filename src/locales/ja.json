@@ -977,7 +977,7 @@
   "notify.sortedRangeReadOnly": "並べ替え中の範囲のセルは編集できません。編集するには「データ > 並べ替えを解除」で解除してください。",
   "notify.validationApplied": "入力規則を適用しました。入力規則はファイルに保存されます。",
   "notify.validationCleared": "この範囲の入力規則を解除しました。",
-  "notify.conditionalFormatApplied": "条件付き書式を適用しました。保存はされず、Ctrl+Z でも戻りません。解除は「書式 > 条件付き書式…」で行います。",
+  "notify.conditionalFormatApplied": "条件付き書式を適用しました。条件付き書式はファイルに保存されます。",
   "notify.conditionalFormatCleared": "この範囲の条件付き書式を解除しました。",
   "notify.commentApplied": "コメントを設定しました。",
   "notify.commentCleared": "このセルのコメントを削除しました。",

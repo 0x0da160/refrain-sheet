@@ -18,6 +18,7 @@ import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } 
 import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
 import { WorksheetsState } from './worksheets';
+import * as conditionalFormats from './conditional-formats';
 import { WriteGuards } from './write-guards';
 
 export type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
@@ -638,15 +639,14 @@ export class AppState {
     return this.worksheetsState.validationAt(tab, row, col);
   }
 
-  // ----- Conditional formatting (RSF spreadsheet documents only; view-only, unsaved) -----
+  // ----- Conditional formatting (RSF spreadsheet documents only) -----
 
   /**
-   * Apply (add or replace) a conditional-formatting rule. Session-only view
-   * state, not an undoable history entry and never saved to the container —
-   * see {@link Worksheet.conditionalFormats}.
+   * Apply (add or replace) a conditional-formatting rule, as one undoable
+   * entry saved with the file — see {@link Worksheet.conditionalFormats}.
    */
   setConditionalFormat(tab: Tab, format: CellConditionalFormat): boolean {
-    return this.worksheetsState.setConditionalFormat(tab, format);
+    return conditionalFormats.setConditionalFormat(this, tab, format);
   }
 
   /** Clear the conditional-formatting rule covering exactly `range`, if one exists. */
@@ -654,7 +654,7 @@ export class AppState {
     tab: Tab,
     range: Pick<CellConditionalFormat, 'top' | 'left' | 'bottom' | 'right'>,
   ): boolean {
-    return this.worksheetsState.clearConditionalFormat(tab, range);
+    return conditionalFormats.clearConditionalFormat(this, tab, range);
   }
 
   /** The rule covering exactly `range` on the active worksheet, or null. */
@@ -662,7 +662,7 @@ export class AppState {
     tab: Tab,
     range: Pick<CellConditionalFormat, 'top' | 'left' | 'bottom' | 'right'>,
   ): CellConditionalFormat | null {
-    return this.worksheetsState.conditionalFormatForRange(tab, range);
+    return conditionalFormats.conditionalFormatForRange(tab, range);
   }
 
   // ----- Cell comments (RSF spreadsheet documents only) -----

@@ -84,15 +84,17 @@ export function formulaRewrites(
 }
 
 /**
- * The active worksheet's data-validation rules and print area as they are,
- * placed ahead of a deletion so undo restores what it shrank or removed (see
- * the `validations` and `printArea` operations).
+ * The active worksheet's data-validation rules, conditional formats and
+ * print area as they are, placed ahead of a deletion so undo restores what it
+ * shrank or removed (see the `validations`, `conditionalFormats` and
+ * `printArea` operations).
  */
 export function sheetSnapshots(doc: RsfDocument): Operation[] {
-  const { validations: rules, printArea: area } = doc.activeSheet;
+  const { validations: rules, conditionalFormats: formats, printArea: area } = doc.activeSheet;
   const sheetId = doc.activeSheetId;
   return [
     { type: 'validations', before: rules, after: rules, sheetId },
+    { type: 'conditionalFormats', before: formats, after: formats, sheetId },
     { type: 'printArea', before: area, after: area, sheetId },
   ];
 }

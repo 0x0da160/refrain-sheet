@@ -22,10 +22,9 @@ import { applyWhileOpen } from './shared';
  * `Commands`-layer dispatch code, distinct from (and a consumer of) the pure
  * logic in `src/core/workbook/conditional-format.ts`.
  *
- * Like data validation, a worksheet's rules are session-only view state (see
- * `Worksheet.conditionalFormats`): applying or clearing one is a direct state
- * change, not a `HistoryEntry` — never undoable and never marks the document
- * dirty.
+ * Like data validation, a worksheet's rules are saved with the file (see
+ * `Worksheet.conditionalFormats`): applying or clearing one is one undoable
+ * `HistoryEntry` and marks the document dirty.
  */
 export class ConditionalFormatCommands {
   constructor(
@@ -36,7 +35,7 @@ export class ConditionalFormatCommands {
 
   /**
    * Format > Conditional Formatting…: open the dialog for the selected range
-   * and apply the result as one (non-undoable) view-state change.
+   * and apply the result as one undoable change.
    *
    * RSF-only: on a plain CSV document the explicit-conversion dialog explains
    * that conditional formatting requires converting to RSF and offers to do

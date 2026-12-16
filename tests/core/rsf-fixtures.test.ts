@@ -602,6 +602,126 @@ const legacyCases: FixtureCase[] = [
       ],
     },
   },
+  {
+    // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
+    // this release cannot draw) and conditional formats of every kind, two on
+    // one range, in the order applied (`conditionalFormats`).
+    file: 'date-and-conditional-formats.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: 'Orders',
+          rowCount: 4,
+          columnCount: 4,
+          cells: [
+            [0, 0, 'date'],
+            [0, 1, 'amount'],
+            [0, 2, 'code'],
+            [0, 3, 'due'],
+            [1, 0, '46372'],
+            [1, 1, '120'],
+            [1, 2, 'A-1'],
+            [1, 3, '2026/12/16'],
+            [2, 0, '=DATE(2026,12,17)'],
+            [2, 1, '80'],
+            [2, 2, 'A-1'],
+            [2, 3, '2026年12月17日'],
+            [3, 0, '46374'],
+            [3, 1, '15'],
+            [3, 2, 'B-2'],
+            [3, 3, '2026-12-18'],
+          ],
+          styles: [
+            [
+              1,
+              0,
+              {
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy/mm/dd ddd' },
+              },
+            ],
+            [
+              2,
+              0,
+              { numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm-dd' } },
+            ],
+            [
+              3,
+              0,
+              {
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy年mm月dd日' },
+              },
+            ],
+            [
+              1,
+              3,
+              {
+                bold: true,
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'mm/dd' },
+              },
+            ],
+          ],
+          conditionalFormats: [
+            {
+              top: 1,
+              left: 1,
+              bottom: 3,
+              right: 1,
+              rule: {
+                kind: 'cellValue',
+                operator: 'greaterThan',
+                value1: '100',
+                style: { backgroundColor: '#fde2e1' },
+              },
+            },
+            {
+              top: 1,
+              left: 1,
+              bottom: 3,
+              right: 1,
+              rule: {
+                kind: 'cellValue',
+                operator: 'between',
+                value1: '10',
+                value2: '20',
+                style: { textColor: '#1d4ed8' },
+              },
+            },
+            {
+              top: 1,
+              left: 2,
+              bottom: 3,
+              right: 2,
+              rule: { kind: 'duplicate', style: { backgroundColor: '#fff4cc', textColor: '#b42318' } },
+            },
+            {
+              top: 0,
+              left: 2,
+              bottom: 0,
+              right: 2,
+              rule: {
+                kind: 'cellValue',
+                operator: 'textContains',
+                value1: 'co',
+                style: { textColor: '#047857' },
+              },
+            },
+            {
+              top: 1,
+              left: 0,
+              bottom: 3,
+              right: 0,
+              rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#2e7d32' },
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 /**

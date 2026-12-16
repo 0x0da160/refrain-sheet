@@ -977,7 +977,7 @@
   "notify.sortedRangeReadOnly": "Cells in the sorted range can't be edited. To edit, clear the sort with Data > Clear Sort.",
   "notify.validationApplied": "Data validation rule applied. It is saved with the file.",
   "notify.validationCleared": "Data validation rule cleared for this range.",
-  "notify.conditionalFormatApplied": "Conditional formatting applied. It is not saved, and Ctrl+Z does not undo it; clear it in Format > Conditional Formatting….",
+  "notify.conditionalFormatApplied": "Conditional formatting applied. It is saved with the file.",
   "notify.conditionalFormatCleared": "Conditional formatting rule cleared for this range.",
   "notify.commentApplied": "Comment set.",
   "notify.commentCleared": "Deleted the comment on this cell.",

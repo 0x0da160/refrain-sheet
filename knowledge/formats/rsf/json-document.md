@@ -7,6 +7,8 @@ sources:
   - resource: ../../../src/core/workbook/history-delta.ts
   - resource: ../../../src/core/workbook/rsf-folders.ts
   - resource: ../../../src/core/workbook/rsf-sheet-extras.ts
+  - resource: ../../../src/core/workbook/rsf-conditional-formats.ts
+  - resource: ../../../src/core/workbook/rsf-cell-style.ts
   - resource: ../../../src/core/workbook/rsf-sheet-charts.ts
   - resource: ../../../src/core/workbook/rsf-filter.ts
   - resource: ../../../tests/core/rsf-codec.test.ts
@@ -56,29 +58,30 @@ the same content is the same document.
 
 ## Worksheet
 
-| Key           | Type             | Meaning                                                                                  |
-| ------------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| `id`          | string (1–255)   | Stable internal identifier, unique in the workbook; a duplicate is `bad-shape`.          |
-| `name`        | string           | Display name used by cross-sheet formulas (at most 400 UTF-8 bytes).                     |
-| `kind`        | string           | `grid` (default), `markdown`, `json`, `yaml`, or `text`.                                 |
-| `locked`      | boolean          | Protected against editing. Left out when `false`.                                        |
-| `tabColor`    | string           | The tab's color, `#rrggbb` (written lowercase). Left out when none; else `bad-shape`.    |
-| `folder`      | string           | The id of the folder (in `folders`) the worksheet is in. Left out at the top level.      |
-| `rows`        | integer          | Grid only: row count, 1–2,000,000.                                                       |
-| `cols`        | integer          | Grid only: column count, 1–16,384 (and `rows × cols` at most 20,000,000).                |
-| `cells`       | array of arrays  | Grid only: rows of cell inputs (below).                                                  |
-| `lines`       | array of strings | Source kinds only: the document text, split on `\n`.                                     |
-| `view`        | object           | Display settings (below).                                                                |
-| `filter`      | object           | The worksheet's filter (below).                                                          |
-| `styles`      | object           | Cell formatting keyed by A1 reference (below).                                           |
-| `comments`    | object           | Cell comments keyed by A1 reference: `{ "B2": "text" }` (at most 2,000 characters each). |
-| `validations` | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
-| `objects`     | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
-| `paper`       | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
-| `rowHeights`  | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
-| `printArea`   | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
-| `pivotTable`  | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
-| `pivot`       | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
+| Key                  | Type             | Meaning                                                                                  |
+| -------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| `id`                 | string (1–255)   | Stable internal identifier, unique in the workbook; a duplicate is `bad-shape`.          |
+| `name`               | string           | Display name used by cross-sheet formulas (at most 400 UTF-8 bytes).                     |
+| `kind`               | string           | `grid` (default), `markdown`, `json`, `yaml`, or `text`.                                 |
+| `locked`             | boolean          | Protected against editing. Left out when `false`.                                        |
+| `tabColor`           | string           | The tab's color, `#rrggbb` (written lowercase). Left out when none; else `bad-shape`.    |
+| `folder`             | string           | The id of the folder (in `folders`) the worksheet is in. Left out at the top level.      |
+| `rows`               | integer          | Grid only: row count, 1–2,000,000.                                                       |
+| `cols`               | integer          | Grid only: column count, 1–16,384 (and `rows × cols` at most 20,000,000).                |
+| `cells`              | array of arrays  | Grid only: rows of cell inputs (below).                                                  |
+| `lines`              | array of strings | Source kinds only: the document text, split on `\n`.                                     |
+| `view`               | object           | Display settings (below).                                                                |
+| `filter`             | object           | The worksheet's filter (below).                                                          |
+| `styles`             | object           | Cell formatting keyed by A1 reference (below).                                           |
+| `comments`           | object           | Cell comments keyed by A1 reference: `{ "B2": "text" }` (at most 2,000 characters each). |
+| `validations`        | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
+| `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 64. Left out when none.         |
+| `objects`            | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
+| `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
+| `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
+| `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
+| `pivotTable`         | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
+| `pivot`              | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
 
 ### Grid paper
 
@@ -352,6 +355,46 @@ else — an unknown `type`, a `list` with `type`/`min`/`max`/`integer`,
 key on a source worksheet — is `bad-shape`; more than 64 rules or 500
 values is `too-large`. Releases older than this key ignore it and apply no
 rules.
+
+### Conditional formats
+
+`conditionalFormats` lists the worksheet's conditional-formatting rules
+(Format > Conditional Formatting…; `src/core/workbook/conditional-format.ts`)
+in the order they were applied; where ranges overlap, the later rule that
+matches a cell paints it. Each entry has a `range`, written as for
+`validations`, and a `rule`:
+
+| `rule`                                                              | Colors                                               |
+| ------------------------------------------------------------------- | ---------------------------------------------------- |
+| `{ "kind": "cellValue", "operator", "value1", "value2"?, "style" }` | cells whose value meets the comparison               |
+| `{ "kind": "duplicate", "style" }`                                  | every value that appears more than once in the range |
+| `{ "kind": "colorScale", "minColor", "maxColor" }`                  | each number's background, between the two colors     |
+
+`operator` is `greaterThan`, `lessThan`, `between`, `equal` (each comparing
+the cell's number with `value1`, and for `between` with `value2` too) or
+`textContains` (the cell's text holds `value1`, ignoring case). `value1` and
+`value2` are strings of at most 2,000 characters: finite numbers for the
+comparisons, text that is not only spaces for `textContains`; `value2` is
+written for `between` only and ignored elsewhere. `style` has
+`backgroundColor` and/or `textColor`, at least one; every color is `#rrggbb`,
+written lowercase. Several rules may share a range; all are kept in order.
+
+```json
+"conditionalFormats": [
+  { "range": "C2:C40", "rule": { "kind": "cellValue", "operator": "greaterThan", "value1": "100", "style": { "backgroundColor": "#fde2e1" } } },
+  { "range": "D2:D40", "rule": { "kind": "colorScale", "minColor": "#ffffff", "maxColor": "#2e7d32" } }
+]
+```
+
+A rule whose `kind` or `operator` the reader does not know is skipped, and
+the rest of the file loads, so a later release can add kinds of rule without
+a new `version`. Anything else — a range outside the worksheet or spelled
+another way, a color that is not `#rrggbb`, a style with no color, a
+comparison value that is not a number, a missing or blank operand, or the
+key on a source worksheet — is `bad-shape`; more than 64 entries is
+`too-large`. Inserting, deleting and moving rows and columns move the
+ranges with them, as for `validations`. Releases older than this key ignore
+it and open the worksheet without the colors.
 
 ### Objects
 

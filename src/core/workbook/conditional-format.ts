@@ -3,13 +3,14 @@
  * Conditional formatting: rules that change a cell's *display* background/text
  * color based on its computed value — never the value itself, formula
  * results, sort/filter order, or CSV/XLSX export (see Format > Cell styling,
- * `cell-style.ts`). Mirrors `data-validation.ts`'s session-only-view-state
- * model: a worksheet's rules (`Worksheet.conditionalFormats`) live only in
- * memory, are never persisted in the RSF container, and are dropped (not
- * shifted) whenever the worksheet's row/column structure changes underneath
- * them, exactly like a validation rule's stored range. A worksheet may carry
- * several rules at once (one per exact range); when ranges overlap, the most
- * recently applied rule that actually matches a given cell wins.
+ * `cell-style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
+ * (`Worksheet.conditionalFormats`) are saved in the RSF container (the
+ * worksheet's `conditionalFormats` key, `rsf-conditional-formats.ts`),
+ * changed only through undoable history entries, and shifted with row and
+ * column insertion, deletion and moves exactly like a validation rule's
+ * range. A worksheet may carry several rules at once (the dialog keeps one
+ * per exact range); when ranges overlap, the most recently applied rule that
+ * actually matches a given cell wins.
  *
  * Three rule kinds, matching the three examples in the feature request:
  *  - `cellValue`: color cells whose value satisfies a comparison (e.g. "> 100").
@@ -22,9 +23,17 @@
  * module never evaluates a formula itself.
  */
 import type { FormulaValue } from '../formula/value';
+import { moveValidations, shiftValidationsForDelete, shiftValidationsForInsert } from './data-validation';
 
 /** Maximum rules a single worksheet may carry at once (mirrors `MAX_VALIDATION_RULES`). */
 export const MAX_CONDITIONAL_FORMAT_RULES = 64;
+
+/** Longest comparison value or search text a rule may hold (mirrors `MAX_VALIDATION_VALUE_LENGTH`). */
+export const MAX_CONDITIONAL_FORMAT_VALUE_LENGTH = 2000;
+
+/** The rule kinds and comparison operators this release knows (a file may name later ones). */
+export const CONDITIONAL_FORMAT_KINDS = ['cellValue', 'duplicate', 'colorScale'] as const;
+export const CELL_VALUE_OPERATORS = ['greaterThan', 'lessThan', 'between', 'equal', 'textContains'] as const;
 
 /** Background/text color a matching rule paints — a subset of `CellStyle`'s color keys. */
 export interface ConditionalFormatStyle {
@@ -32,7 +41,7 @@ export interface ConditionalFormatStyle {
   textColor?: string;
 }
 
-export type CellValueOperator = 'greaterThan' | 'lessThan' | 'between' | 'equal' | 'textContains';
+export type CellValueOperator = (typeof CELL_VALUE_OPERATORS)[number];
 
 /** Color every cell whose value satisfies a comparison against one or two operands. */
 export interface CellValueRule {
@@ -114,7 +123,9 @@ export function validateConditionalFormat(
     return null;
   }
   if (rule.kind === 'cellValue') {
-    if (!isValidStyle(rule.style)) {
+    const tooLong = (text: string | undefined): boolean =>
+      text !== undefined && text.length > MAX_CONDITIONAL_FORMAT_VALUE_LENGTH;
+    if (!isValidStyle(rule.style) || tooLong(rule.value1) || tooLong(rule.value2)) {
       return null;
     }
     if (rule.operator === 'textContains') {
@@ -135,6 +146,45 @@ export function validateConditionalFormat(
     return HEX_COLOR_RE.test(rule.minColor) && HEX_COLOR_RE.test(rule.maxColor) ? candidate : null;
   }
   return null;
+}
+
+/** Whether two rule lists are the same, rule for rule. */
+export function conditionalFormatListsEqual(
+  a: readonly CellConditionalFormat[],
+  b: readonly CellConditionalFormat[],
+): boolean {
+  return a.length === b.length && a.every((cf, i) => JSON.stringify(cf) === JSON.stringify(b[i]));
+}
+
+/** The rules after `count` rows or columns were inserted at `index` on `axis` (as validations shift). */
+export function shiftConditionalFormatsForInsert(
+  rules: readonly CellConditionalFormat[],
+  axis: 'row' | 'col',
+  index: number,
+  count: number,
+): CellConditionalFormat[] {
+  return shiftValidationsForInsert(rules, axis, index, count);
+}
+
+/** The rules after a deletion on `axis`: a range shrinks, and one left with no cells is dropped. */
+export function shiftConditionalFormatsForDelete(
+  rules: readonly CellConditionalFormat[],
+  axis: 'row' | 'col',
+  index: number,
+  count: number,
+): CellConditionalFormat[] {
+  return shiftValidationsForDelete(rules, axis, index, count);
+}
+
+/** The rules after moving `count` rows or columns from `from` to the boundary `to` (as validations move). */
+export function moveConditionalFormats(
+  rules: readonly CellConditionalFormat[],
+  axis: 'row' | 'col',
+  from: number,
+  count: number,
+  to: number,
+): CellConditionalFormat[] {
+  return moveValidations(rules, axis, from, count, to);
 }
 
 /** The rule's numeric operand for a cell whose computed value is `number`-typed; null otherwise. */

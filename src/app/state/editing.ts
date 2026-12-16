@@ -9,6 +9,7 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
+import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
 import { objectListsEqual } from '../../core/workbook/sheet-objects';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { pivotLinksEqual } from '../../core/pivot';
@@ -122,6 +123,9 @@ export class EditingState {
       }
       if (op.type === 'validations') {
         return !validationListsEqual(op.before, op.after);
+      }
+      if (op.type === 'conditionalFormats') {
+        return !conditionalFormatListsEqual(op.before, op.after);
       }
       if (op.type === 'objects') {
         return !objectListsEqual(op.before, op.after);
@@ -384,23 +388,11 @@ export class EditingState {
       this.applySheetOp(tab, doc, op.op, direction);
       return;
     }
-    if (op.type === 'filter') {
-      doc.setFilterStateOn(op.sheetId, direction === 'after' ? op.after : op.before);
+    if (op.type === 'rows' || op.type === 'cols') {
+      this.applyAxisOp(tab, doc, op, direction);
       return;
     }
-    if (op.type === 'validations') {
-      doc.setValidationsOn(op.sheetId, direction === 'after' ? op.after : op.before);
-      return;
-    }
-    if (op.type === 'objects') {
-      doc.setObjectsOn(op.sheetId, direction === 'after' ? op.after : op.before);
-      return;
-    }
-    if (op.type === 'printArea') {
-      doc.setPrintAreaOn(op.sheetId, direction === 'after' ? op.after : op.before);
-      return;
-    }
-    this.applyAxisOp(tab, doc, op, direction);
+    applySwapOp(doc, op, direction);
   }
 
   /**
@@ -543,5 +535,35 @@ export class EditingState {
     } else {
       tab.doc.setCellOn(sheetId, change.row, change.col, value ?? '');
     }
+  }
+}
+
+/**
+ * Apply an operation that swaps one of a worksheet's whole saved settings —
+ * its filter, data-validation rules, conditional formats, objects or print
+ * area — to its `before` or `after` value.
+ */
+function applySwapOp(
+  doc: RsfDocument,
+  op: Extract<Operation, { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' }>,
+  direction: 'before' | 'after',
+): void {
+  const pick = <T>(swap: { before: T; after: T }): T => (direction === 'after' ? swap.after : swap.before);
+  switch (op.type) {
+    case 'filter':
+      doc.setFilterStateOn(op.sheetId, pick(op));
+      return;
+    case 'validations':
+      doc.setValidationsOn(op.sheetId, pick(op));
+      return;
+    case 'conditionalFormats':
+      doc.setConditionalFormatsOn(op.sheetId, pick(op));
+      return;
+    case 'objects':
+      doc.setObjectsOn(op.sheetId, pick(op));
+      return;
+    case 'printArea':
+      doc.setPrintAreaOn(op.sheetId, pick(op));
+      return;
   }
 }

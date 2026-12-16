@@ -3,7 +3,8 @@
  * `.rsf` keys that `rsf-codec.ts` reads and writes through this module
  * rather than itself (knowledge/formats/rsf/json-document.md): a
  * worksheet's `tabColor` and `folder` and the file's `folders`
- * (`rsf-folders.ts`), a worksheet's `validations`, its `objects`
+ * (`rsf-folders.ts`), a worksheet's `validations`, its
+ * `conditionalFormats` (`rsf-conditional-formats.ts`), its `objects`
  * (`rsf-sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its pivot table link
  * (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
@@ -27,6 +28,8 @@ import {
   type RsfSheetPlacement,
 } from './rsf-folders';
 import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './rsf-images';
+import type { CellConditionalFormat } from './conditional-format';
+import { conditionalFormatsFromJson, conditionalFormatsToJson } from './rsf-conditional-formats';
 import { checkChartSources } from './rsf-sheet-charts';
 import { objectsFromJson, objectsToJson } from './rsf-sheet-objects';
 import type { SheetObject } from './sheet-objects';
@@ -76,6 +79,8 @@ export function fileExtrasFromJson(
 export interface RsfSheetExtras extends RsfSheetPlacement {
   /** Data-validation rules, in the order they were applied (later wins). */
   validations?: CellValidation[];
+  /** Conditional-formatting rules, in the order they were applied (later wins). */
+  conditionalFormats?: CellConditionalFormat[];
   /** Shapes over the grid, bottom to top. */
   objects?: SheetObject[];
   /** A grid-paper sheet's square side (px at 100% zoom). */
@@ -96,6 +101,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   const out: { [key: string]: Json } = { ...placementToJson(sheet) };
   if (sheet.validations && sheet.validations.length > 0) {
     out.validations = sheet.validations.map(validationToJson);
+  }
+  if (sheet.conditionalFormats && sheet.conditionalFormats.length > 0) {
+    out.conditionalFormats = conditionalFormatsToJson(sheet.conditionalFormats);
   }
   if (sheet.objects && sheet.objects.length > 0) {
     out.objects = objectsToJson(sheet.objects);
@@ -139,14 +147,13 @@ export function sheetExtrasFromJson(
       out.validations = rules;
     }
   }
-  if (value.objects !== undefined) {
-    if ((sheet.kind ?? 'grid') !== 'grid') {
-      return fail();
-    }
-    const objects = objectsFromJson(value.objects, sheet.rowCount, sheet.columnCount, fail);
-    if (objects.length > 0) {
-      out.objects = objects;
-    }
+  const formats = gridList(value.conditionalFormats, sheet, fail, conditionalFormatsFromJson);
+  if (formats) {
+    out.conditionalFormats = formats;
+  }
+  const objects = gridList(value.objects, sheet, fail, objectsFromJson);
+  if (objects) {
+    out.objects = objects;
   }
   if (value.paper !== undefined) {
     out.paper = (sheet.kind ?? 'grid') === 'grid' && isPaperSquare(value.paper) ? value.paper : fail();
@@ -179,6 +186,27 @@ export function sheetExtrasFromJson(
     out.pivot = value.pivotTable === undefined ? first : pivotFromJson(value.pivotTable, fail);
   }
   return out;
+}
+
+/**
+ * A grid-only list key (`conditionalFormats`, `objects`) read by `read`
+ * against the worksheet's size: undefined when absent or empty, and
+ * `bad-shape` on any other kind of worksheet.
+ */
+function gridList<T>(
+  value: unknown,
+  sheet: { kind?: string; rowCount: number; columnCount: number },
+  fail: Fail,
+  read: (value: unknown, rowCount: number, columnCount: number, fail: Fail) => T[],
+): T[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if ((sheet.kind ?? 'grid') !== 'grid') {
+    return fail();
+  }
+  const list = read(value, sheet.rowCount, sheet.columnCount, fail);
+  return list.length > 0 ? list : undefined;
 }
 
 /**

@@ -6,7 +6,8 @@ requests listed under "Pull requests after approval"; the first adds only the ch
 rules added to the first version (see "What the research changed"). The second adds the checks and the Check
 Import panel; with it the format of version 1 is frozen, and a later change to it is a new version. The third
 makes a check sheet from the open file and keeps check sheets on this device. The fourth shows a check sheet in
-a form to edit it or to make one by hand. It builds on Check Characters (#908)
+a form to edit it or to make one by hand. The fifth fixes the cells that fail a rule with Clean Up Values
+tools. It builds on Check Characters (#908)
 and Export List as CSV (#909).**
 
 **状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
@@ -15,6 +16,7 @@ and Export List as CSV (#909).**
 2 本目で検品の処理と「取り込み前の検品」パネルを足し、ここで版 1 の形式を固めます。この後に形式を変えるときは、
 新しい版にします。3 本目で、開いているファイルから検品表を作る機能と、検品表をこの端末に残す機能を足します。
 4 本目で、検品表をフォームに出して直す機能と、手で作る機能を足します。
+5 本目で、検品で外れたセルを値を整える道具で直す機能を足します。
 土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
 
 ## English

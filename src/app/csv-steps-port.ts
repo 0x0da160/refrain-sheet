@@ -21,9 +21,10 @@ export interface CsvStepsSaveItem {
   headerRow: boolean;
   /**
    * Why the step cannot be saved, or null: it ran on a selected range, on
-   * the rows a filter showed, or it names more than a steps file holds.
+   * the rows a filter showed, only on the cells Fix Cells fixed, or it
+   * names more than a steps file holds.
    */
-  unsavable: 'range' | 'filtered' | 'tooLarge' | null;
+  unsavable: 'range' | 'filtered' | 'fixedCells' | 'tooLarge' | null;
 }
 
 /** Everything the Save as Steps dialog needs. */
@@ -90,6 +91,28 @@ export interface CsvStepsResultInput {
   counts: number[];
 }
 
+/** A cell Fix Cells changes, as the dialog shows it. */
+interface ImportFixSample {
+  cell: string;
+  before: string;
+  after: string;
+}
+
+/** Check Import's Fix Cells: what it would do to the cells that fail one rule. */
+export interface ImportFixDialogInput {
+  /** The rule, as the Check Import panel names it. */
+  rule: string;
+  /** The Clean Up Values tools it runs, in order, as steps on the rule's column. */
+  steps: CsvStep[];
+  /** Row 1 holds the headings and is left alone. */
+  headerRow: boolean;
+  /** The cells the tools fix, and the cells that fail the rule. */
+  fixed: number;
+  failing: number;
+  /** The first fixes, as examples. */
+  sample: ImportFixSample[];
+}
+
 /** The saved-steps dialogs, part of `RangeDialogsPort`. */
 export interface CsvStepsDialogsPort {
   /**
@@ -105,4 +128,9 @@ export interface CsvStepsDialogsPort {
   chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvStepsRunChoice | null>;
   /** What a run of saved steps did, step by step. */
   showCsvStepsResult(input: CsvStepsResultInput): Promise<void>;
+  /**
+   * Check Import's Fix Cells: the tools and how many cells they fix, with
+   * examples. Resolves true to fix them, false when cancelled.
+   */
+  confirmImportFix(input: ImportFixDialogInput): Promise<boolean>;
 }

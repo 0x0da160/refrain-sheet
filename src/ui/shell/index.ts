@@ -7,6 +7,7 @@
  */
 import { removeAiModelLeftovers } from '../../app/ai-model-cleanup';
 import { Commands } from '../../app/commands';
+import { fixImportCells } from '../../app/commands/import-fix';
 import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
 import { installLaunchFiles, launchQueueOf } from '../../app/launch-files';
@@ -57,6 +58,7 @@ export function startApp(): void {
   // Answer other browser tabs asking whether a file is already open here.
   installOpenFilesChannel(() => state.tabs.flatMap((tab) => (tab.handle ? [tab.handle] : [])));
   const surfaces = createSurfaces(state, commands, dialogs, toasts);
+  surfaces.importCheckPanel.fixCells = (tab, request) => fixImportCells(state, ui, tab, request);
   findBar = surfaces.findBar;
   grid = surfaces.grid;
   protectionBanner = surfaces.protectionBanner;

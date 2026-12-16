@@ -205,10 +205,17 @@ function valueCell(value: string): { cell: HTMLElement; marked: boolean } {
   return { cell, marked: lead !== '' || trail !== '' };
 }
 
-function sampleTable(preview: Extract<CleanUpPreview, { ok: true }>): HTMLElement[] {
+/**
+ * The first cells a change makes, before and after, with a note on the rest
+ * and on the shading of spaces; Fix Cells shows its examples this way too.
+ */
+export function sampleTable(
+  sample: ReadonlyArray<{ cell: string; before: string; after: string }>,
+  changes: number,
+): HTMLElement[] {
   const body = el('tbody');
   let marked = false;
-  for (const change of preview.sample) {
+  for (const change of sample) {
     const before = valueCell(change.before);
     const after = valueCell(change.after);
     marked ||= before.marked || after.marked;
@@ -216,7 +223,7 @@ function sampleTable(preview: Extract<CleanUpPreview, { ok: true }>): HTMLElemen
       el('tr', {}, [el('th', { text: change.cell, attrs: { scope: 'row' } }), before.cell, after.cell]),
     );
   }
-  const caption = t('cleanUp.sampleCaption', { n: preview.sample.length });
+  const caption = t('cleanUp.sampleCaption', { n: sample.length });
   const nodes: HTMLElement[] = [
     el(
       'div',
@@ -236,11 +243,11 @@ function sampleTable(preview: Extract<CleanUpPreview, { ok: true }>): HTMLElemen
       ],
     ),
   ];
-  if (preview.changes > preview.sample.length) {
+  if (changes > sample.length) {
     nodes.push(
       el('p', {
         className: 'dialog-note',
-        text: t('cleanUp.sampleMore', { n: number(preview.changes - preview.sample.length) }),
+        text: t('cleanUp.sampleMore', { n: number(changes - sample.length) }),
       }),
     );
   }
@@ -304,7 +311,7 @@ export function chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice 
         if (input.hiddenRows > 0) note(t('cleanUp.hiddenRows', { n: number(input.hiddenRows) }));
         if (preview.formulas > 0) note(t('cleanUp.formulas', { n: number(preview.formulas) }));
         if (preview.notDigits > 0) note(t('cleanUp.notDigits', { n: number(preview.notDigits) }));
-        if (preview.changes > 0) sample.append(...sampleTable(preview));
+        if (preview.changes > 0) sample.append(...sampleTable(preview.sample, preview.changes));
       };
 
       /** Take the count for the options on screen; the newest call wins. */

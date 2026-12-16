@@ -3,7 +3,8 @@
  * The steps done to an open CSV file that could be saved as steps
  * (docs/proposals/csv-steps.md, "save afterwards"): each Clean Up Values
  * tool, Remove Duplicate Rows and Remove Notes Above Table that changed the
- * file, and each step of a saved-steps run, in the order they were done. A step leaves the list when
+ * file, each tool of Check Import's Fix Cells, and each step of a
+ * saved-steps run, in the order they were done. A step leaves the list when
  * its history entry is undone and comes back when it is redone; saving the
  * file, which clears history, keeps the list, so steps can still be saved
  * after the file is.
@@ -25,10 +26,11 @@ export interface LoggedStep {
   headerRow: boolean;
   /**
    * Why the step cannot be saved as it was done, or null: it ran on a
-   * selected range, which means nothing in another file, or on the rows a
-   * filter showed, which another file would not repeat.
+   * selected range, which means nothing in another file, on the rows a
+   * filter showed, which another file would not repeat, or only on the
+   * cells Fix Cells fixed, when on the whole column it would change others.
    */
-  unsavable: 'range' | 'filtered' | null;
+  unsavable: 'range' | 'filtered' | 'fixedCells' | null;
 }
 
 /** The most steps kept per tab; the oldest go first. */

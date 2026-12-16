@@ -288,13 +288,26 @@ export function validationListsEqual(a: readonly CellValidation[], b: readonly C
   return a.length === b.length && a.every((v, i) => JSON.stringify(v) === JSON.stringify(b[i]));
 }
 
+/**
+ * A rule over a rectangular range that follows row and column insertion and
+ * deletion: a validation, or a conditional format (`conditional-format.ts`),
+ * which shifts the same way and has no `toEnd`.
+ */
+export interface RangedRule {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+  toEnd?: boolean;
+}
+
 /** The rules after `count` rows or columns were inserted at `index` on `axis`. */
-export function shiftValidationsForInsert(
-  rules: readonly CellValidation[],
+export function shiftValidationsForInsert<T extends RangedRule>(
+  rules: readonly T[],
   axis: 'row' | 'col',
   index: number,
   count: number,
-): CellValidation[] {
+): T[] {
   return rules.map((v) => {
     const [start, end] = axis === 'row' ? [v.top, v.bottom] : [v.left, v.right];
     // At or before the start moves the whole range; inside it grows the
@@ -311,13 +324,13 @@ export function shiftValidationsForInsert(
  * on `axis`. A range shrinks by the deleted part; one left with no cells is
  * dropped.
  */
-export function shiftValidationsForDelete(
-  rules: readonly CellValidation[],
+export function shiftValidationsForDelete<T extends RangedRule>(
+  rules: readonly T[],
   axis: 'row' | 'col',
   index: number,
   count: number,
-): CellValidation[] {
-  const out: CellValidation[] = [];
+): T[] {
+  const out: T[] = [];
   const last = index + count; // one past the deleted span
   for (const v of rules) {
     const [start, end] = axis === 'row' ? [v.top, v.bottom] : [v.left, v.right];
@@ -336,15 +349,15 @@ export function shiftValidationsForDelete(
  * `to` lands once it is gone). A rule wholly inside the span moves with it;
  * any other rule follows the delete and the insert.
  */
-export function moveValidations(
-  rules: readonly CellValidation[],
+export function moveValidations<T extends RangedRule>(
+  rules: readonly T[],
   axis: 'row' | 'col',
   from: number,
   count: number,
   to: number,
-): CellValidation[] {
+): T[] {
   const dest = to > from ? to - count : to;
-  const out: CellValidation[] = [];
+  const out: T[] = [];
   for (const v of rules) {
     const [start, end] = axis === 'row' ? [v.top, v.bottom] : [v.left, v.right];
     if (start >= from && end < from + count) {
@@ -357,6 +370,6 @@ export function moveValidations(
   return out;
 }
 
-function withSpan(v: CellValidation, axis: 'row' | 'col', from: number, to: number): CellValidation {
+function withSpan<T extends RangedRule>(v: T, axis: 'row' | 'col', from: number, to: number): T {
   return axis === 'row' ? { ...v, top: from, bottom: to } : { ...v, left: from, right: to };
 }

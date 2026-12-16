@@ -70,6 +70,9 @@ export const MAX_NUMBER_FORMAT_DECIMALS = 10;
 /** Highest currency-symbol length (UTF-16 code units) stored; longer input is truncated. */
 export const MAX_CURRENCY_SYMBOL_LENGTH = 4;
 
+/** Longest date format code (UTF-16 code units) a `numberFormat` may carry; the codec refuses longer. */
+export const MAX_DATE_FORMAT_LENGTH = 64;
+
 export interface NumberFormat {
   kind: NumberFormatKind;
   /** Fixed decimal places, `0`-`{@link MAX_NUMBER_FORMAT_DECIMALS}`. */
@@ -78,10 +81,30 @@ export interface NumberFormat {
   thousands: boolean;
   /** The prefix shown for `kind: 'currency'` (e.g. `"$"`, `"¥"`); ignored otherwise. */
   currencySymbol?: string;
+  /**
+   * `kind: 'number'` only: show the value as a date, in `TEXT()`'s date
+   * format grammar (`"yyyy/mm/dd"`; see `cell-number-format.ts`). Kept
+   * inside the number kind, rather than a `date` kind, so a reader that
+   * predates it still opens the file and shows the plain number. A code
+   * this release cannot render is kept as written and the cell shows the
+   * number, so a later release may add codes without breaking this one.
+   */
+  dateFormat?: string;
 }
 
 /** Clamp/truncate a `NumberFormat` to the bounds every writer (dialog, codec) must respect. */
 export function normalizeNumberFormat(format: NumberFormat): NumberFormat {
+  const { dateFormat } = format;
+  if (
+    format.kind === 'number' &&
+    typeof dateFormat === 'string' &&
+    dateFormat !== '' &&
+    dateFormat.length <= MAX_DATE_FORMAT_LENGTH
+  ) {
+    // A date has no decimals or separators: one spelling, which also shows
+    // a reader that predates dates the plain serial number.
+    return { kind: 'number', decimals: 0, thousands: false, dateFormat };
+  }
   const decimals = Math.max(0, Math.min(MAX_NUMBER_FORMAT_DECIMALS, Math.round(format.decimals)));
   const normalized: NumberFormat = { kind: format.kind, decimals, thousands: !!format.thousands };
   if (format.kind === 'currency') {
@@ -99,7 +122,8 @@ export function numberFormatsEqual(a: NumberFormat | undefined, b: NumberFormat 
     a.kind === b.kind &&
     a.decimals === b.decimals &&
     a.thousands === b.thousands &&
-    (a.kind !== 'currency' || a.currencySymbol === b.currencySymbol)
+    (a.kind !== 'currency' || a.currencySymbol === b.currencySymbol) &&
+    a.dateFormat === b.dateFormat
   );
 }
 

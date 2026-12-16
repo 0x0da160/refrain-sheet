@@ -10,6 +10,7 @@ import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../core/workbook/cell-style';
 import type { BorderPreset } from '../core/workbook/border-presets';
+import type { DisplayLanguageId } from '../core/workbook/display-language';
 import type { CsvExportOptions } from '../core/interchange/csv-export';
 import type { OpenAsKind } from '../core/interchange/open-kind';
 import type { EncodingId } from '../core/csv/encoding';
@@ -330,6 +331,14 @@ export interface FontDialogResult {
 /** What the Number Format dialog resolved to (null = cancelled, nothing changes). */
 export type NumberFormatDialogResult = { action: 'apply'; format: NumberFormat } | { action: 'clear' };
 
+/** What the Number Format dialog's date preview draws: the cell's date, and the workbook's weekday language. */
+export interface NumberFormatDatePreview {
+  /** The top-left selected cell's date serial (its number, or the date its text names), or null. */
+  sample: number | null;
+  /** The workbook's language for weekday names (`TEXT()`'s, File > This File > Date and Weekday Language…). */
+  language: DisplayLanguageId;
+}
+
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
 export interface NotifyPort {
   confirm(title: string, message: string, okLabel: string, cancelLabel: string): Promise<boolean>;
@@ -586,16 +595,18 @@ export interface FormatDialogsPort {
     onApply?: ApplyHandler<BordersDialogResult>,
   ): Promise<BordersDialogResult | null>;
   /**
-   * The Number Format dialog: kind (number/percent/currency), decimal places,
-   * thousands separator, and (for currency) a symbol, preselected from
-   * `current` (null when the selection has none, or is mixed). A preview
-   * shows `sample` (the top-left selected cell's number, null when it holds
-   * none) in the chosen format. Resolves with the chosen format, `'clear'` to
-   * remove it, or null when closed (nothing changes).
+   * The Number Format dialog: kind (number/percent/currency/date), decimal
+   * places, thousands separator, (for currency) a symbol and (for a date) a
+   * date code, preselected from `current` (null when the selection has
+   * none, or is mixed). A preview shows `sample` (the top-left selected
+   * cell's number, null when it holds none) in the chosen format, or for a
+   * date `dates.sample`, in `dates.language`. Resolves with the chosen
+   * format, `'clear'` to remove it, or null when closed (nothing changes).
    */
   chooseNumberFormat(
     current: NumberFormat | null,
     sample?: number | null,
+    dates?: NumberFormatDatePreview,
   ): Promise<NumberFormatDialogResult | null>;
   /**
    * The Font dialog: a font family and a size, preselected from `current`

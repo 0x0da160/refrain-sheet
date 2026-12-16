@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 import { formatValue, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
-import { formatCellNumber } from './cell-number-format';
+import { formatCellValue } from './cell-number-format';
 import type { CellStyle } from './cell-style';
 import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
+import { conditionalFormatListsEqual } from './conditional-format';
 import { validationListsEqual, type CellValidation } from './data-validation';
 import { objectListsEqual, type SheetObject } from './sheet-objects';
 import { ImageStore } from './sheet-images';
@@ -410,10 +411,8 @@ export class Workbook {
 
   /**
    * The computed display value (formula results, error codes, or the
-   * literal), rendered through the cell's `numberFormat` when it has one and
-   * the result is a number — see `cell-number-format.ts`. Every other value
-   * kind, and cells with no number format, render exactly as `formatValue`
-   * always has.
+   * literal), drawn through the cell's `numberFormat` when it has one
+   * (`formatCellValue`, `cell-number-format.ts`).
    */
   getDisplayValue(row: number, col: number): string {
     return this.displayText(this.evaluateCell(row, col), this.activeSheet.getStyle(row, col));
@@ -432,10 +431,7 @@ export class Workbook {
   }
 
   private displayText(value: FormulaValue, style: CellStyle | null): string {
-    if (value.type === 'number' && style?.numberFormat) {
-      return formatCellNumber(value.value, style.numberFormat);
-    }
-    return formatValue(value);
+    return formatCellValue(value, style?.numberFormat, this.displayLanguageId);
   }
 
   isFormulaCell(row: number, col: number): boolean {
@@ -555,18 +551,22 @@ export class Workbook {
     this.bumpIf(this.resolveSheet(sheetId).setStyle(row, col, style));
   }
 
-  // ----- Conditional formatting (session-only view state; never persisted) -----
+  // ----- Conditional formatting -----
 
   /** The active worksheet's conditional-formatting rules, in application order. */
   get conditionalFormats(): readonly CellConditionalFormat[] {
     return this.activeSheet.conditionalFormats;
   }
 
-  /**
-   * The background/text color a conditional-formatting rule paints on one
-   * cell of the active worksheet, from its *computed* value, or null when no
-   * rule applies (see `RecalcEngine.conditionalFormatStyle`).
-   */
+  /** Replace a worksheet's rules (persisted, so this marks the workbook changed). */
+  setConditionalFormatsOn(sheetId: string | undefined, rules: readonly CellConditionalFormat[]): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!conditionalFormatListsEqual(sheet.conditionalFormats, rules))) {
+      sheet.conditionalFormats = rules.slice();
+    }
+  }
+
+  /** The color a rule paints on one active-worksheet cell from its computed value, or null (`RecalcEngine`). */
   getConditionalFormatStyle(row: number, col: number): ConditionalFormatStyle | null {
     return this.engine.conditionalFormatStyle(this.activeSheet, row, col);
   }

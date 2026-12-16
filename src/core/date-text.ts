@@ -13,6 +13,8 @@ const DATE_WITH_SEPARATOR =
   /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 /** `2026年12月8日`, optionally with a time: ` 10:30`. */
 const DATE_IN_KANJI = /^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*\d{1,2}:\d{2}(?::\d{2})?)?$/;
+/** Either of the above with no time of day. */
+const DATE_ALONE = /^\d{4}(?:([-/])\d{1,2}\1\d{1,2}|年\d{1,2}月\d{1,2}日)$/;
 
 /** A calendar date: the year, the month (1-12), and the day of the month. */
 export interface DateParts {
@@ -42,4 +44,14 @@ export function parseDateText(text: string): DateParts | null {
   const valid =
     month >= 1 && month <= 12 && day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
   return valid ? { year, month, day } : null;
+}
+
+/**
+ * The date `text` (trimmed) names when it is a date alone, with no time of
+ * day, or null. A cell's date display format redraws only such text
+ * (`cell-number-format.ts`), so a time written after the date is never hidden.
+ */
+export function parseDateOnlyText(text: string): DateParts | null {
+  const trimmed = text.trim();
+  return DATE_ALONE.test(trimmed) ? parseDateText(trimmed) : null;
 }

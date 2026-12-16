@@ -11,9 +11,11 @@ import {
   moveValidations,
   shiftValidationsForDelete,
   shiftValidationsForInsert,
-  type CellValidation,
+  type RangedRule,
 } from '../../core/workbook/data-validation';
+import { moveConditionalFormats } from '../../core/workbook/conditional-format';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import { showsSheet } from '../../core/workbook/sheet-charts';
 import {
   moveObjects,
@@ -58,8 +60,8 @@ function chartedSnapshots(doc: RsfDocument, sheetId: string): Operation[] {
  * formula rewrites in the pre-move layout, then clearing the source's
  * styles/comments (so undoing the delete gets them back), deleting the
  * source span, inserting it at the destination, and restoring its styles
- * and comments there. Data-validation rules and the print area move with
- * their rows or columns the same way. `leading` (e.g. the filter-clear operations) goes
+ * and comments there. Data-validation rules, conditional formats, objects
+ * and the print area move with their rows or columns the same way. `leading` (e.g. the filter-clear operations) goes
  * first.
  */
 export function planAxisMove(
@@ -137,17 +139,11 @@ export function planAxisMove(
   const widths = axis === 'col' ? { widths: colWidthsAt(colWidths, from, count) } : {};
   const heights = axis === 'row' ? { heights: rowHeightsAt(sheet.rowHeights, from, count) } : {};
 
-  // The rules as they stand, restored first on undo; after the insert, the
-  // moved rules are put where their rows or columns went.
-  const rules = sheet.validations;
-  const objects = sheet.objects;
-  const area = sheet.printArea;
+  const ranged = rangedOps(sheet, axis, from, count, to);
   const charted = chartedSnapshots(doc, sheetId);
   const ops: Operation[] = [
     ...leading,
-    { type: 'validations', before: rules, after: rules, sheetId },
-    { type: 'objects', before: objects, after: objects, sheetId },
-    { type: 'printArea', before: area, after: area, sheetId },
+    ...ranged.snapshot,
     ...charted,
     { type: 'cells', changes: active, sheetId },
     ...others,
@@ -161,27 +157,61 @@ export function planAxisMove(
       : { type: 'cols', action: 'insert', index: dest, count, data, sheetId, ...widths },
     { type: 'styles', changes: placeStyles, sheetId },
     { type: 'comments', changes: placeComments, sheetId },
-    {
-      type: 'validations',
-      before: structuralMove(rules, axis, from, count, to),
-      after: moveValidations(rules, axis, from, count, to),
-      sheetId,
-    },
-    {
-      type: 'objects',
-      before: objectsAfterDeleteInsert(sheet, axis, from, count, to),
-      after: moveObjects(objects, axis, from, count, to),
-      sheetId,
-    },
-    {
-      type: 'printArea',
-      before: shiftPrintAreaForInsert(shiftPrintAreaForDelete(area, axis, from, count), axis, dest, count),
-      after: movePrintArea(area, axis, from, count, to),
-      sheetId,
-    },
+    ...ranged.placed,
     ...charted,
   ];
   return { label: axis === 'row' ? 'history.moveRows' : 'history.moveCols', sheetId, ops };
+}
+
+/**
+ * The moved worksheet's data-validation rules, conditional formats, objects
+ * and print area: as they stand, restored first on undo (`snapshot`), and,
+ * after the insert, put where their rows or columns went (`placed`; its
+ * `before` is where the delete and insert alone leave them).
+ */
+function rangedOps(
+  sheet: Worksheet,
+  axis: 'row' | 'col',
+  from: number,
+  count: number,
+  to: number,
+): { snapshot: Operation[]; placed: Operation[] } {
+  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, printArea: area } = sheet;
+  const dest = to > from ? to - count : to;
+  return {
+    snapshot: [
+      { type: 'validations', before: rules, after: rules, sheetId },
+      { type: 'conditionalFormats', before: formats, after: formats, sheetId },
+      { type: 'objects', before: objects, after: objects, sheetId },
+      { type: 'printArea', before: area, after: area, sheetId },
+    ],
+    placed: [
+      {
+        type: 'validations',
+        before: structuralMove(rules, axis, from, count, to),
+        after: moveValidations(rules, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'conditionalFormats',
+        before: structuralMove(formats, axis, from, count, to),
+        after: moveConditionalFormats(formats, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'objects',
+        before: objectsAfterDeleteInsert(sheet, axis, from, count, to),
+        after: moveObjects(objects, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'printArea',
+        before: shiftPrintAreaForInsert(shiftPrintAreaForDelete(area, axis, from, count), axis, dest, count),
+        after: movePrintArea(area, axis, from, count, to),
+        sheetId,
+      },
+    ],
+  };
 }
 
 /** The formula rewrites a move makes on every other worksheet, one operation each. */
@@ -209,14 +239,14 @@ function otherSheetRewrites(
   return others;
 }
 
-/** Where the delete and insert of a move leave the rules on their own. */
-function structuralMove(
-  rules: readonly CellValidation[],
+/** Where the delete and insert of a move leave the rules (validations or conditional formats) on their own. */
+function structuralMove<T extends RangedRule>(
+  rules: readonly T[],
   axis: 'row' | 'col',
   from: number,
   count: number,
   to: number,
-): CellValidation[] {
+): T[] {
   const dest = to > from ? to - count : to;
   return shiftValidationsForInsert(shiftValidationsForDelete(rules, axis, from, count), axis, dest, count);
 }

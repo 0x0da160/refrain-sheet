@@ -77,7 +77,18 @@ function formatNumeric(value: number, format: string): string | null {
   return `${sign}${body}${percent ? '%' : ''}`;
 }
 
-function formatDate(serial: number, format: string, language: DisplayLanguageId): string | null {
+/**
+ * Render a date serial with a date format code alone (the date half of the
+ * grammar above), or null when `format` is not a date code — a numeric code
+ * such as `0.00` included — or `serial` is not a representable date. A cell's
+ * date display format (`cell-number-format.ts`) draws through this, so it
+ * reads exactly the codes `TEXT()` does.
+ */
+export function formatSerialAsDate(
+  serial: number,
+  format: string,
+  language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
+): string | null {
   const tokens = format.match(DATE_TOKENS);
   if (!tokens || tokens.join('') !== format) {
     return null;
@@ -130,5 +141,5 @@ export function formatValueAsText(
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
   const numeric = formatNumeric(value, format);
-  return numeric !== null ? numeric : formatDate(value, format, language);
+  return numeric !== null ? numeric : formatSerialAsDate(value, format, language);
 }

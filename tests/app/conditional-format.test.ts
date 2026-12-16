@@ -4,8 +4,8 @@
  * Conditional formatting: the pure rule core (structural validation,
  * cell-value/duplicate/color-scale matching, color interpolation) and the
  * command-level flow — dialog apply/clear, CSV-mode restriction, the rule
- * cap, and non-undoable/non-dirty session-only behavior. Mirrors
- * `data-validation.test.ts`.
+ * cap, and saving: undoable, marking the file changed, saved with it, and
+ * following row and column edits. Mirrors `data-validation.test.ts`.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
@@ -29,6 +29,7 @@ import {
   type ColorScaleRule,
 } from '../../src/core/workbook/conditional-format';
 import type { FormulaValue } from '../../src/core/formula/value';
+import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc as csvDoc } from '../helpers';
 import { editingUi, openRsfSheet } from '../command-sheet';
 
@@ -341,21 +342,54 @@ describe('conditional format command flow', () => {
     expect(doc.conditionalFormats).toHaveLength(MAX_CONDITIONAL_FORMAT_RULES);
   });
 
-  it('structural row/column edits drop every active conditional-formatting rule', () => {
-    const { state, tab, doc } = openRsfSheet([['1'], ['2']]);
+  it('follows row and column inserts and deletes, and undo restores a removed rule', () => {
+    const { state, tab, doc } = openRsfSheet([[''], [''], [''], ['']]);
     const format: CellConditionalFormat = {
-      top: 0,
+      top: 1,
       left: 0,
-      bottom: 1,
+      bottom: 2,
       right: 0,
       rule: { kind: 'duplicate', style: { backgroundColor: '#ff0000' } },
     };
     expect(state.setConditionalFormat(tab, format)).toBe(true);
-    expect(state.insertRows(tab, 0, 1)).toBe(true);
+    expect(state.insertRows(tab, 0, 1)).toBe(true); // above: moves
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 3 });
+    expect(state.insertRows(tab, 3, 2)).toBe(true); // inside: grows
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 5 });
+    expect(state.insertRows(tab, 6, 1)).toBe(true); // just below: no `toEnd`, so it stays
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 5 });
+    expect(state.insertCols(tab, 0, 1)).toBe(true);
+    expect(doc.conditionalFormats[0]).toMatchObject({ left: 1, right: 1 });
+    expect(state.deleteRows(tab, 3, 1)).toBe(true); // part of it: shrinks
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 4 });
+    expect(state.deleteCols(tab, 1, 1)).toBe(true); // every column of the rule
+    expect(doc.conditionalFormats).toHaveLength(0);
+    state.undo(tab);
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 4, left: 1, right: 1 });
+    state.undo(tab);
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 5 });
+    state.redo(tab);
+    state.redo(tab);
     expect(doc.conditionalFormats).toHaveLength(0);
   });
 
-  it('is session-only view state: not undoable, does not mark the document dirty, and never changes cell values', () => {
+  it('moves a rule with the rows it is on, and undo puts it back', () => {
+    const { state, tab, doc } = openRsfSheet([['a'], ['b'], ['c'], ['d']]);
+    const format: CellConditionalFormat = {
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      rule: { kind: 'duplicate', style: { textColor: '#00ff00' } },
+    };
+    expect(state.setConditionalFormat(tab, format)).toBe(true);
+    expect(state.moveAxis(tab, 'row', 0, 1, 3)).toBe(true);
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 2, bottom: 2 });
+    state.undo(tab);
+    expect(doc.conditionalFormats[0]).toMatchObject({ top: 0, bottom: 0 });
+  });
+
+  it('is saved with the file: undoable, marks the document changed, and never changes cell values', () => {
     const { state, tab, doc } = openRsfSheet([['5']]);
     expect(doc.isDirty).toBe(false);
     const format: CellConditionalFormat = {
@@ -371,11 +405,47 @@ describe('conditional format command flow', () => {
       },
     };
     expect(state.setConditionalFormat(tab, format)).toBe(true);
-    expect(doc.isDirty).toBe(false);
+    expect(doc.isDirty).toBe(true);
+    expect(doc.getValue(0, 0)).toBe('5');
+    const reopened = RsfDocument.fromBytes(doc.toBytes(), 't.rsf');
+    expect(reopened.ok && reopened.doc.conditionalFormats).toEqual([format]);
+    state.undo(tab);
+    expect(doc.conditionalFormats).toHaveLength(0);
+    state.redo(tab);
+    expect(doc.conditionalFormats).toEqual([format]);
+    expect(state.clearConditionalFormat(tab, format)).toBe(true);
+    expect(doc.conditionalFormats).toHaveLength(0);
+    state.undo(tab);
+    expect(doc.conditionalFormats).toEqual([format]);
+  });
+
+  it('records nothing when the same rule is applied again', () => {
+    const { state, tab } = openRsfSheet([['5']]);
+    const format: CellConditionalFormat = {
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      rule: { kind: 'duplicate', style: { backgroundColor: '#ff0000' } },
+    };
+    expect(state.setConditionalFormat(tab, format)).toBe(true);
+    expect(state.setConditionalFormat(tab, { ...format })).toBe(false);
+    state.undo(tab);
     expect(tab.history.canUndo).toBe(false);
-    state.undo(tab); // no-op: nothing to undo
-    expect(doc.conditionalFormats).toHaveLength(1); // survives, since it was never history-tracked
-    expect(doc.getValue(0, 0)).toBe('5'); // the cell's value is untouched
+  });
+
+  it('copies the rules with a duplicated worksheet', () => {
+    const { state, tab, doc } = openRsfSheet([['5']]);
+    const format: CellConditionalFormat = {
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#000000' },
+    };
+    expect(state.setConditionalFormat(tab, format)).toBe(true);
+    const copy = state.duplicateSheet(tab, doc.activeSheetId, 'Copy');
+    expect(copy?.conditionalFormats).toEqual([format]);
   });
 
   it('several rules can be active at once, each covering its own range, and only the last-applied overlap wins', () => {

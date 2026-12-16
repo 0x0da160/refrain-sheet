@@ -38,21 +38,23 @@ Five RSF-only commands — **Filter**, **Sort**, **Data Validation**,
 (Sheet/Format/Data) and a UI shell (the dockable side panel, below), but
 differ sharply in one dimension: **what survives a save**.
 
-| Feature                    | Saved to `.rsf`?                    | Undoable?                                                                   | Marks document dirty? |
-| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------- | --------------------- |
-| **Filter**                 | Yes (the worksheet's `filter`)      | Yes (as one atomic step; moving or clearing it via structural edits is too) | Yes                   |
-| **Cell Formatting**        | Yes                                 | Yes (one atomic history entry per change)                                   | Yes                   |
-| **Sort**                   | No — session-only view state        | No                                                                          | No                    |
-| **Data Validation**        | Yes (the worksheet's `validations`) | Yes (one atomic history entry per change)                                   | Yes                   |
-| **Conditional Formatting** | No — session-only view state        | No                                                                          | No                    |
+| Feature                    | Saved to `.rsf`?                           | Undoable?                                                                   | Marks document dirty? |
+| -------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | --------------------- |
+| **Filter**                 | Yes (the worksheet's `filter`)             | Yes (as one atomic step; moving or clearing it via structural edits is too) | Yes                   |
+| **Cell Formatting**        | Yes                                        | Yes (one atomic history entry per change)                                   | Yes                   |
+| **Sort**                   | No — session-only view state               | No                                                                          | No                    |
+| **Data Validation**        | Yes (the worksheet's `validations`)        | Yes (one atomic history entry per change)                                   | Yes                   |
+| **Conditional Formatting** | Yes (the worksheet's `conditionalFormats`) | Yes (one atomic history entry per change)                                   | Yes                   |
 
 This split is deliberate and recorded as an invariant in
 [../architecture/invariants.md](../architecture/invariants.md) ("Filter =
 hide only, never mutate" and "Sort = display order only, never mutate"):
-Filter, Cell Formatting, and Data Validation change what reopens with the
-file; Sort and Conditional Formatting are purely how the current session
-looks at the data, cleared the moment the sort/rules are cleared or the tab
-closes.
+Filter, Cell Formatting, Data Validation and Conditional Formatting change
+what reopens with the file; Sort is purely how the current session looks at
+the data, cleared the moment the sort is cleared or the tab closes.
+Conditional Formatting was session-only too until its rules were saved
+(`conditionalFormats`, see
+[../formats/rsf/json-document.md](../formats/rsf/json-document.md#conditional-formats)).
 
 All five are **RSF only** — on a plain CSV document each explains that it
 requires converting to RSF first and changes nothing (see
@@ -328,6 +330,14 @@ presentational — never changes a value, formula result, or sort/filter
 behavior. When a conditional rule and manual Cell Formatting both apply to
 one cell, the conditional rule's color wins.
 
+The rules are saved with the file. Applying or clearing a rule is one
+undoable history entry and marks the file changed (on a protected file or a
+locked sheet it is refused like any other edit); applying the same rule
+again records nothing. Like a data-validation rule's range, a rule's range
+moves with inserted, deleted and moved rows and columns: an insert inside it
+grows it, a delete shrinks it, a rule whose cells are all deleted goes away
+(undo brings it back), and a duplicated worksheet copies its rules.
+
 Under the rule being edited, the panel lists **every rule on the sheet**
 (`src/ui/dialogs/conditional-format-rules.ts`), oldest first: its range in
 bold, what it looks for in words ("Greater than 1000", "Duplicate values",
@@ -362,10 +372,18 @@ thousands separator, and a currency symbol, and a **preview** under them
 shows the top-left selected cell's number in the chosen format as the
 fields change (labelled Preview), or an example (1234.5, or 0.125 for
 Percent; labelled Preview of an example) when that cell holds no number.
-It never adds a date kind (see
-[theming-and-visual-system.md](theming-and-visual-system.md) and
-`README.md`'s "Dates and times" section for how this interacts with date
-serials). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
+Its **Date** kind shows the value as a date instead, in one of eight ways
+listed as the date each draws (`DATE_FORMAT_PRESETS` in
+`src/core/workbook/cell-number-format.ts`: `yyyy/mm/dd`, the Japanese
+display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
+two-digit year, US order, year and month, month and day, and the weekday
+alone). It draws a number as a date serial and text the app reads as a date
+with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
+`TEXT()`'s date codes and weekday names in the file's language; text with a
+time of day, other text, and a number that is no date keep their own
+spelling. The preview shows the selected cell's date, or today's (labelled
+Preview of today's date). It is saved as `numberFormat.dateFormat`
+([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
 (Clear Formatting), and the one-step number format presets **Ctrl+Shift+1**
 (Number, 2 decimals with thousands separator), **Ctrl+Shift+4** (Currency:
 ¥ with no decimals in Japanese, $ with 2 decimals otherwise), and

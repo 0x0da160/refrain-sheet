@@ -8,6 +8,7 @@
  */
 import { isEmptyGridLook } from '../grid-look';
 import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
+import { MAX_CONDITIONAL_FORMAT_RULES, validateConditionalFormat } from './conditional-format';
 import type { RsfWorksheetData } from './rsf-codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
 import { clipPrintArea } from './print-area';
@@ -46,6 +47,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   }
   sheet.printArea = entry.printArea ?? null;
   sheet.validations = entry.validations?.slice() ?? [];
+  sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
   for (const [r, c, style] of entry.styles ?? []) {
     sheet.setStyle(r, c, style);
@@ -134,6 +136,14 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   );
   if (validations.length > 0 && sheet.kind === 'grid') {
     entry.validations = validations.slice(0, MAX_VALIDATION_RULES);
+  }
+  // Likewise only conditional formats that fit, the last ones applied when
+  // there are too many (a list longer than the bound never reads back).
+  const formats = sheet.conditionalFormats.filter((cf) =>
+    validateConditionalFormat(cf, sheet.rowCount, sheet.columnCount),
+  );
+  if (formats.length > 0 && sheet.kind === 'grid') {
+    entry.conditionalFormats = formats.slice(-MAX_CONDITIONAL_FORMAT_RULES);
   }
   // Likewise only objects that fit (an anchor past the last row never reads
   // back), each id once.

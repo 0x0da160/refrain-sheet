@@ -15,6 +15,7 @@ import {
   DEFAULT_BORDER_LINE_STYLE,
   DEFAULT_BORDER_WIDTH,
   MAX_CURRENCY_SYMBOL_LENGTH,
+  MAX_DATE_FORMAT_LENGTH,
   MAX_NUMBER_FORMAT_DECIMALS,
   NUMBER_FORMAT_KINDS,
   VERTICAL_ALIGNS,
@@ -64,6 +65,9 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     const format: { [key: string]: Json } = { kind: f.kind, decimals: f.decimals, thousands: f.thousands };
     if (f.kind === 'currency' && f.currencySymbol !== undefined) {
       format.currencySymbol = f.currencySymbol;
+    }
+    if (f.kind === 'number' && f.dateFormat !== undefined) {
+      format.dateFormat = f.dateFormat;
     }
     out.numberFormat = format;
   }
@@ -187,6 +191,16 @@ class Reader {
     if (kind === 'currency') {
       const symbol = this.string(value, 'currencySymbol', 64);
       numberFormat.currencySymbol = (symbol ?? '$').slice(0, MAX_CURRENCY_SYMBOL_LENGTH);
+    }
+    // A date code, `number` kind only. It is kept as written even when this
+    // release cannot draw it (the cell then shows the number), so a later
+    // release may add codes without this one refusing the file.
+    const dateFormat = this.string(value, 'dateFormat', MAX_DATE_FORMAT_LENGTH);
+    if (dateFormat !== undefined) {
+      if (kind !== 'number' || dateFormat === '') {
+        return this.fail();
+      }
+      return { kind, decimals: 0, thousands: false, dateFormat };
     }
     return numberFormat;
   }

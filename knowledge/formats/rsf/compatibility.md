@@ -87,6 +87,23 @@ that uses none of them is written byte for byte as before. As with the
 filter bound, raising the version would make those releases refuse the whole
 workbook to keep one filter.
 
+A cell's date format keeps `"version": 1` the same way (see
+[json-document.md](json-document.md#styles)). It is not a new `kind` of
+`numberFormat`, which an earlier reader would refuse (`bad-shape`, failing
+the whole file), but a new optional key, `dateFormat`, inside a `number`
+format written with no decimals and no separator. A release before it
+ignores the key and shows the cell's number (`46372`), or its date text as
+typed; saving the file there drops the date format. A code this release
+cannot draw is kept, not refused, so a later release can add codes without
+a new version.
+
+A worksheet's conditional formats, `conditionalFormats`, are a new optional
+key too (see [json-document.md](json-document.md#conditional-formats)). A
+release before it opens the worksheet without the colors, and saving the
+file there drops them. A rule of a kind or operator a reader does not know
+is skipped, not refused, so a later release can add kinds of rule without a
+new version.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.
@@ -98,7 +115,9 @@ feature on one sheet, the four source worksheet kinds, version history, a
 compressed bulk sheet, and a Raw-block file written by the JavaScript
 fallback, each both pretty-printed with full-copy history (as releases up
 to 0.9.14 wrote, `encodes: false`) and compact with history deltas
-(`*-compact.rsf`, `history-deltas.rsf`) — and `tests/core/rsf-fixtures.test.ts` checks each two ways: the
+(`*-compact.rsf`, `history-deltas.rsf`), and one file per later feature
+(date and conditional formats in `date-and-conditional-formats.rsf`, for
+example) — and `tests/core/rsf-fixtures.test.ts` checks each two ways: the
 committed bytes must still **decode** to the data they were written from (a
 fixture is never rewritten), and the current encoder must still
 **reproduce** them byte-for-byte (output stability, which also pins the

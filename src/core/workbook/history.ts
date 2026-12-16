@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { CellStyle } from './cell-style';
+import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
@@ -143,6 +144,17 @@ export type Operation =
       sheetId?: string;
     }
   /**
+   * Swap a worksheet's whole conditional-formatting rule list. Like
+   * `validations`, a structural entry carries a snapshot ahead of a deletion
+   * or move, so undo puts back rules the deletion shrank or removed.
+   */
+  | {
+      type: 'conditionalFormats';
+      before: readonly CellConditionalFormat[];
+      after: readonly CellConditionalFormat[];
+      sheetId?: string;
+    }
+  /**
    * Swap a worksheet's whole object list (shapes; see `sheet-objects.ts`).
    * Like `validations`, a structural entry carries a snapshot (`before` and
    * `after` the list as it was) ahead of a deletion or move, so undo puts
@@ -228,7 +240,12 @@ function isEmpty(entry: HistoryEntry): boolean {
     if (op.type === 'filter' || op.type === 'wrap') {
       return op.before === op.after;
     }
-    if (op.type === 'validations' || op.type === 'objects' || op.type === 'printArea') {
+    if (
+      op.type === 'validations' ||
+      op.type === 'conditionalFormats' ||
+      op.type === 'objects' ||
+      op.type === 'printArea'
+    ) {
       return op.before === op.after;
     }
     if (op.type === 'sheets' || op.type === 'csvStructure') {

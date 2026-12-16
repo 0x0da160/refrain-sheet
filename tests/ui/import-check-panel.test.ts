@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
-import type { PickedCheckSheet } from '../../src/app/csv-check-file';
+import { getSavedCsvChecks, saveCsvCheck } from '../../src/app/saved-csv-checks';
 import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv-check';
+import { checkSheetFromDraft, proposalStartsChosen } from '../../src/core/csv/learn-check';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import type { LearnCheckInput } from '../../src/ui/dialogs/csv-check-learn';
 import { ImportCheckPanel } from '../../src/ui/import-check-panel';
+import type { CheckSheetIo } from '../../src/ui/import-check-sheets';
 import { Grid } from '../../src/ui/grid';
 import { doc } from '../helpers';
 import { stubUi } from '../stub-ui';
@@ -20,6 +23,7 @@ import { stubUi } from '../stub-ui';
 const locale = getLocale();
 beforeEach(() => {
   document.body.textContent = '';
+  localStorage.clear();
   setLocale('en');
   vi.stubGlobal('innerWidth', 1000);
   vi.stubGlobal('innerHeight', 800);
@@ -46,14 +50,14 @@ const PRODUCTS: CsvCheckSheet = {
 
 const FILE = 'code,name\n001,Apple\n002,\n001,Banana\n12,Kiwi\n';
 
-function setup(text: string, pick?: () => Promise<PickedCheckSheet | null>) {
+function setup(text: string, io: Partial<CheckSheetIo> = {}) {
   const state = new AppState();
   const commands = new Commands(state, stubUi(), document);
   const grid = new Grid(state, commands);
   document.body.append(grid.element);
   const csv = doc(text);
   const tab = state.addTab('products.csv', csv, null);
-  const panel = new ImportCheckPanel(state, grid, pick);
+  const panel = new ImportCheckPanel(state, grid, io);
   document.body.append(panel.element);
   return { state, tab, csv, panel };
 }
@@ -69,9 +73,12 @@ function stubOpenPicker(name: string, text: string): void {
 /** Open Check Sheet… and wait until the panel shows what it read. */
 async function openSheet(panel: ImportCheckPanel, sheet: CsvCheckSheet = PRODUCTS): Promise<void> {
   stubOpenPicker('shop.check.json', serializeCsvCheckSheet(sheet));
-  panel.openButton.click();
-  await vi.waitFor(() => expect(panel.sheetName.textContent).toContain(sheet.name));
+  panel.sheets.openButton.click();
+  await vi.waitFor(() => expect(panel.sheets.sheet?.name).toBe(sheet.name));
 }
+
+/** The text of the chosen check sheet in the list. */
+const chosenText = (panel: ImportCheckPanel) => panel.sheets.select.selectedOptions[0]?.textContent;
 
 const items = (panel: ImportCheckPanel) =>
   Array.from(panel.list.querySelectorAll('.comment-item')).map((li) => [
@@ -90,9 +97,10 @@ describe('ImportCheckPanel', () => {
     const { panel } = setup(FILE);
     panel.open();
     expect(panel.message.textContent).toBe(t('panel.checkImport.chooseSheet'));
-    expect(panel.sheetName.textContent).toBe(t('panel.checkImport.noSheet'));
+    // With nothing kept and no file open there is nothing to choose from.
+    expect(panel.sheets.select.closest('.form-field')?.hasAttribute('hidden')).toBe(true);
     await openSheet(panel);
-    expect(panel.sheetName.textContent).toBe(
+    expect(chosenText(panel)).toBe(
       t('panel.checkImport.sheetName', { name: 'Shop import', file: 'shop.check.json' }),
     );
     expect(findings(panel)).toEqual([
@@ -153,7 +161,7 @@ describe('ImportCheckPanel', () => {
     await openSheet(panel, { ...PRODUCTS, file: {} });
     expect(findings(panel)).toEqual([t('panel.checkImport.finding.column', { column: 'name' })]);
     expect(panel.message.textContent).toBe(t('panel.checkImport.failed', { rules: 1 }));
-    const select = panel.element.querySelector<HTMLSelectElement>('.form-section:not([hidden]) select')!;
+    const select = panel.element.querySelector<HTMLSelectElement>('.import-check-columns select')!;
     expect(select.value).toBe('');
     expect(select.closest('.form-section')?.textContent).toContain(t('panel.checkImport.columnMissing'));
     select.value = '1';
@@ -166,27 +174,31 @@ describe('ImportCheckPanel', () => {
     const { panel } = setup(FILE);
     panel.open();
     stubOpenPicker('notes.json', '{"type":"something-else"}');
-    panel.openButton.click();
+    panel.sheets.openButton.click();
     await vi.waitFor(() =>
-      expect(panel.message.textContent).toBe(t('checkImport.file.notCheck', { name: 'notes.json' })),
+      expect(panel.sheets.status.textContent).toBe(t('checkImport.file.notCheck', { name: 'notes.json' })),
     );
     await openSheet(panel);
     stubOpenPicker('broken.check.json', 'not json');
-    panel.openButton.click();
+    panel.sheets.openButton.click();
     await vi.waitFor(() =>
-      expect(panel.message.textContent).toBe(t('checkImport.file.notCheck', { name: 'broken.check.json' })),
+      expect(panel.sheets.status.textContent).toBe(
+        t('checkImport.file.notCheck', { name: 'broken.check.json' }),
+      ),
     );
-    expect(panel.sheetName.textContent).toContain('Shop import');
+    expect(panel.sheets.sheet?.name).toBe('Shop import');
   });
 
   it('says when the picker itself fails', async () => {
-    const { panel } = setup(FILE, async () => {
-      throw new Error('denied');
+    const { panel } = setup(FILE, {
+      pick: async () => {
+        throw new Error('denied');
+      },
     });
     panel.open();
-    panel.openButton.click();
+    panel.sheets.openButton.click();
     await vi.waitFor(() =>
-      expect(panel.message.textContent).toBe(t('panel.checkImport.openFailed', { error: 'denied' })),
+      expect(panel.sheets.status.textContent).toBe(t('panel.checkImport.openFailed', { error: 'denied' })),
     );
   });
 
@@ -217,7 +229,7 @@ describe('ImportCheckPanel', () => {
     setLocale('ja');
     panel.refresh();
     expect(panel.element.getAttribute('aria-label')).toBe('取り込み前の検品');
-    expect(panel.openButton.textContent).toBe('検品表を開く…');
+    expect(panel.sheets.openButton.textContent).toBe('検品表のファイルを開く…');
     expect(items(panel)[0]).toEqual(['B3', ruleLabel('name', 'required')]);
     expect(ruleLabel('name', 'required')).toBe('name: 必須');
   });
@@ -244,5 +256,102 @@ describe('ImportCheckPanel', () => {
     panel.recheckButton.click();
     await vi.waitFor(() => expect(items(panel).map(([ref]) => ref)).toEqual(['A2', 'A12000']));
     expect(panel.recheckButton.parentElement?.hidden).toBe(true);
+  });
+  it('makes a check sheet from this file and keeps it on this device', async () => {
+    let shown: LearnCheckInput | null = null;
+    const chooseLearned = vi.fn(async (input: LearnCheckInput) => {
+      shown = input;
+      return {
+        to: 'device' as const,
+        sheet: checkSheetFromDraft(input.draft(true), 'Monthly', proposalStartsChosen),
+      };
+    });
+    const { panel } = setup(FILE, { chooseLearned });
+    panel.open();
+    panel.sheets.learnButton.click();
+    await vi.waitFor(() => expect(panel.sheets.sheet?.name).toBe('Monthly'));
+    expect(shown!.defaultName).toBe('products');
+    expect(shown!.columnLabel(0, true)).toBe(t('removeDuplicates.column', { letter: 'A', heading: 'code' }));
+    expect(shown!.columnLabel(0, false)).toBe('A');
+    expect(panel.sheets.status.textContent).toBe(t('checkImport.keep.saved', { name: 'Monthly' }));
+    expect(getSavedCsvChecks().map((sheet) => sheet.name)).toEqual(['Monthly']);
+    // Made from this file, so the file passes it.
+    expect(panel.message.textContent).toBe(t('panel.checkImport.passed'));
+    expect(panel.sheets.deleteButton.hidden).toBe(false);
+    expect(panel.sheets.keepButton.hidden).toBe(true);
+  });
+
+  it('saves a check sheet made from this file as a file', async () => {
+    const saveFile = vi.fn(async () => ({ saved: true, fileName: 'Monthly.check.json', message: 'Saved.' }));
+    const { panel } = setup(FILE, {
+      chooseLearned: async (input) => ({
+        to: 'file',
+        sheet: checkSheetFromDraft(input.draft(true), 'Monthly', proposalStartsChosen),
+      }),
+      saveFile,
+    });
+    panel.open();
+    panel.sheets.learnButton.click();
+    await vi.waitFor(() => expect(panel.sheets.sheet?.name).toBe('Monthly'));
+    expect(saveFile).toHaveBeenCalledOnce();
+    expect(panel.sheets.status.textContent).toBe('Saved.');
+    expect(chosenText(panel)).toBe(
+      t('panel.checkImport.sheetName', { name: 'Monthly', file: 'Monthly.check.json' }),
+    );
+    expect(getSavedCsvChecks()).toEqual([]);
+  });
+
+  it('keeps a check sheet opened from a file, and deletes it after asking', async () => {
+    const confirmDelete = vi.fn(async () => true);
+    const { panel } = setup(FILE, { confirmDelete });
+    panel.open();
+    await openSheet(panel);
+    expect(panel.sheets.keepButton.hidden).toBe(false);
+    expect(panel.sheets.deleteButton.hidden).toBe(true);
+    panel.sheets.keepButton.click();
+    expect(getSavedCsvChecks().map((sheet) => sheet.name)).toEqual(['Shop import']);
+    expect(chosenText(panel)).toBe('Shop import');
+    panel.sheets.deleteButton.click();
+    await vi.waitFor(() =>
+      expect(panel.sheets.status.textContent).toBe(t('checkImport.delete.done', { name: 'Shop import' })),
+    );
+    expect(confirmDelete).toHaveBeenCalledWith('Shop import');
+    expect(getSavedCsvChecks()).toEqual([]);
+    expect(panel.sheets.sheet).toBeNull();
+    expect(panel.message.textContent).toBe(t('panel.checkImport.chooseSheet'));
+  });
+
+  it('offers the check sheets kept on this device', () => {
+    expect(saveCsvCheck(PRODUCTS)).toBe('saved');
+    const { panel } = setup(FILE);
+    panel.open();
+    expect(Array.from(panel.sheets.select.options).map((o) => o.textContent)).toEqual([
+      t('panel.checkImport.noSheet'),
+      'Shop import',
+    ]);
+    panel.sheets.select.value = 'device:Shop import';
+    panel.sheets.select.dispatchEvent(new Event('change'));
+    expect(panel.sheets.sheet?.name).toBe('Shop import');
+    expect(items(panel).map(([ref]) => ref)).toEqual(['B3', 'A4', 'B4', 'A5']);
+  });
+  it('reads a large file a slice at a time before making a check sheet, and stops when it changes', async () => {
+    const rows = Array.from({ length: 12_000 }, (_, i) => `${String(i).padStart(5, '0')},y`);
+    const chooseLearned = vi.fn(async () => null);
+    const { state, tab, panel } = setup(`code,name\n${rows.join('\n')}\n`, { chooseLearned });
+    panel.open();
+    panel.sheets.learnButton.click();
+    expect(panel.sheets.status.textContent).toMatch(/^Reading this file… \d+%$/);
+    expect(panel.sheets.learnButton.disabled).toBe(true);
+    await vi.waitFor(() => expect(chooseLearned).toHaveBeenCalledOnce());
+    const [input] = chooseLearned.mock.calls[0] as unknown as [LearnCheckInput];
+    expect(input.draft(true).columns[0].proposals[0]).toEqual({
+      kind: 'format',
+      format: { kind: 'digits', length: 5 },
+    });
+    await vi.waitFor(() => expect(panel.sheets.learnButton.disabled).toBe(false));
+    panel.sheets.learnButton.click();
+    expect(state.editCell(tab, 5, 0, 'x')).toBe(true);
+    await vi.waitFor(() => expect(panel.sheets.status.textContent).toBe(t('panel.checkImport.learnChanged')));
+    expect(chooseLearned).toHaveBeenCalledOnce();
   });
 });

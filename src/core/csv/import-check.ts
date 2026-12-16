@@ -163,7 +163,7 @@ export function halfWidthCount(value: string): number {
  * and EUC-JP encode each character on its own, so each character's length
  * is worked out once and remembered.
  */
-class ByteCounter {
+export class ByteCounter {
   private readonly lengths = new Map<number, number>();
 
   constructor(private readonly encoding: EncodingId) {}
@@ -206,7 +206,7 @@ function isRealDate(year: number, month: number, day: number): boolean {
 }
 
 /** A test for one format: the value (not empty) has it. */
-function formatTest(format: CheckFormat): (value: string) => boolean {
+export function formatTest(format: CheckFormat): (value: string) => boolean {
   switch (format.kind) {
     case 'digits': {
       const { length, maxLength } = format;

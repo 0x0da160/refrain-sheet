@@ -646,6 +646,35 @@ table.diag-table th {
   flex: none;
 }
 
+/* Make from This File (`csv-check-learn.ts`): each rule the file meets, with
+   its checkbox, the file's first and then each column's under its name. A
+   heading or value is the user's own, so a long one wraps. */
+.check-learn-list,
+.check-learn-columns {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.check-learn-columns {
+  gap: var(--space-3);
+}
+
+.check-learn-column {
+  display: block;
+  margin-block-end: var(--space-1);
+  font-weight: 600;
+}
+
+.check-learn-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
+
 /* Run Steps: one field per column the steps use, spaced as a section's fields are. */
 .csv-steps-columns {
   display: flex;

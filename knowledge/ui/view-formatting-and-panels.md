@@ -20,6 +20,8 @@ sources:
   - resource: ../../src/ui/char-check-panel.ts
   - resource: ../../src/core/csv/import-check.ts
   - resource: ../../src/ui/import-check-panel.ts
+  - resource: ../../src/core/csv/learn-check.ts
+  - resource: ../../src/ui/import-check-sheets.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -241,6 +243,21 @@ cell keeps its bytes in the file's own encoding. A pattern stops for its
 column after two seconds in total and says so. Counts are exact; at most
 1,000 cells per rule are kept and listed. The same large-file slicing and
 Check Again apply; read-only, and not in the CSV-only edition.
+
+The panel's check sheet list (`src/ui/import-check-sheets.ts`) offers the
+check sheets kept on this device (`src/app/saved-csv-checks.ts`, kept like
+saved steps: up to 50 by name, as check sheet file text read back through
+the file's own checks, in memory only from a `file://` URL) and the one
+opened from a file. **Make from This File…** reads the open file
+(`src/core/csv/learn-check.ts`, deterministic, row 1 read apart so one
+reading gives the draft with and without a header row) and proposes the
+file rules it meets and, per column, a format, the longest value in
+characters, width and bytes, the character kinds no value holds, and the
+values when at most 20 of them repeat. Limits read from the file start
+cleared (`proposalStartsChosen`); every proposal passes the file it came
+from. Bytes and unrepresentable characters are left out without the
+encoding. The dialog (`src/ui/dialogs/csv-check-learn.ts`) keeps the result
+on this device or saves it as a `.check.json` file.
 
 Rules are saved with the file (the worksheet's `validations`, see
 [../formats/rsf/json-document.md](../formats/rsf/json-document.md)), and

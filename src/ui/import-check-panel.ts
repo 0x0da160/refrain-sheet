@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { ClipboardCheck } from 'lucide';
-import { pickCsvCheckSheet, type PickedCheckSheet } from '../app/csv-check-file';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
-import { lookUpCheckColumns, type CheckFormat, type CsvCheckSheet } from '../core/csv-check';
+import { lookUpCheckColumns, type CsvCheckSheet } from '../core/csv-check';
 import type { ColumnLookup, StepColumn } from '../core/csv-steps';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import {
@@ -25,8 +24,9 @@ import {
   showDockedPanel,
   type SidePanelChrome,
 } from './dialogs/side-panel';
+import { formatText } from './dialogs/csv-check-learn';
 import { formField, formSection } from './dialogs/form-layout';
-import { helpDetails } from './dialogs/shared';
+import { CheckSheetChooser, type CheckSheetIo } from './import-check-sheets';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
 
@@ -77,25 +77,19 @@ interface ColumnChoice {
  */
 export class ImportCheckPanel {
   readonly element: HTMLElement;
-  readonly openButton: HTMLButtonElement;
-  readonly sheetName: HTMLElement;
+  /** Which check sheet, and the actions on it. */
+  readonly sheets: CheckSheetChooser;
   readonly ruleSelect: HTMLSelectElement;
   readonly message: HTMLElement;
   readonly findings: HTMLElement;
   readonly list: HTMLElement;
   readonly recheckButton: HTMLButtonElement;
   private readonly chrome: SidePanelChrome;
-  private readonly sheetSection: HTMLElement;
-  private sheetHelp: HTMLDetailsElement;
   private readonly columnsSection: HTMLElement;
   private readonly ruleField: HTMLElement;
   private readonly truncatedNote: HTMLElement;
   private readonly staleBox: HTMLElement;
   private readonly staleNote: HTMLElement;
-  private sheet: CsvCheckSheet | null = null;
-  private fileName = '';
-  /** A file that was picked but not read, and why. */
-  private openError = '';
   private choices: ColumnChoice[] = [];
   /** The tab and check sheet the column choices belong to. */
   private choicesFor: { tab: Tab; sheet: CsvCheckSheet } | null = null;
@@ -106,17 +100,19 @@ export class ImportCheckPanel {
   constructor(
     private readonly state: AppState,
     private readonly grid: Grid,
-    private readonly pick: () => Promise<PickedCheckSheet | null> = () => pickCsvCheckSheet(document),
+    io: Partial<CheckSheetIo> = {},
   ) {
-    this.openButton = button(t('panel.checkImport.open'), () => void this.openSheet());
-    this.sheetName = el('p', { className: 'dialog-note import-check-sheet' });
-    this.sheetHelp = helpDetails(t('panel.checkImport.sheetHint'));
-    this.sheetSection = formSection(t('panel.checkImport.sheet'), [
-      this.sheetName,
-      this.openButton,
-      this.sheetHelp,
-    ]);
+    this.sheets = new CheckSheetChooser(
+      state,
+      () => {
+        this.choicesFor = null;
+        this.ruleSelect.value = ALL_RULES;
+        this.render();
+      },
+      io,
+    );
     this.columnsSection = formSection(t('panel.checkImport.columns'), []);
+    this.columnsSection.classList.add('import-check-columns');
     this.columnsSection.hidden = true;
     this.ruleSelect = el('select', { className: 'import-check-rule' }) as HTMLSelectElement;
     this.ruleSelect.addEventListener('change', () => this.render());
@@ -142,7 +138,7 @@ export class ImportCheckPanel {
       onClose: () => this.close(),
     });
     const controls = el('div', { className: 'form-layout comments-controls' }, [
-      this.sheetSection,
+      this.sheets.element,
       this.columnsSection,
       this.message,
       this.findings,
@@ -162,6 +158,7 @@ export class ImportCheckPanel {
   open(): void {
     if (!this.isOpen) {
       showDockedPanel(this.element);
+      this.sheets.reload();
     }
     this.render();
   }
@@ -175,12 +172,7 @@ export class ImportCheckPanel {
   refresh(): void {
     this.chrome.relabel(t('panel.checkImport.title'), t('panel.checkImport.close'));
     this.element.setAttribute('aria-label', t('panel.checkImport.title'));
-    this.openButton.textContent = t('panel.checkImport.open');
-    this.sheetSection.querySelector('.form-section-title')!.textContent = t('panel.checkImport.sheet');
-    const sheetHelp = helpDetails(t('panel.checkImport.sheetHint'));
-    sheetHelp.open = this.sheetHelp.open;
-    this.sheetHelp.replaceWith(sheetHelp);
-    this.sheetHelp = sheetHelp;
+    this.sheets.refresh();
     this.columnsSection.querySelector('.form-section-title')!.textContent = t('panel.checkImport.columns');
     this.ruleField.querySelector('label')!.textContent = t('panel.checkImport.rule');
     this.staleNote.textContent = t('panel.checkImport.stale');
@@ -194,9 +186,8 @@ export class ImportCheckPanel {
     if (!this.isOpen) {
       return;
     }
-    this.sheetName.textContent = this.sheet
-      ? t('panel.checkImport.sheetName', { name: this.sheet.name, file: this.fileName })
-      : t('panel.checkImport.noSheet');
+    this.sheets.render();
+    const sheet = this.sheets.sheet;
     const tab = this.state.activeTab;
     const doc = tab && isCsv(tab.doc) ? tab.doc : null;
     if (!tab || !doc) {
@@ -205,59 +196,29 @@ export class ImportCheckPanel {
       this.showMessage(t('panel.checkImport.csvOnly'));
       return;
     }
-    if (!this.sheet) {
-      this.showMessage(this.openError || t('panel.checkImport.chooseSheet'));
+    if (!sheet) {
+      this.showMessage(t('panel.checkImport.chooseSheet'));
       return;
     }
-    this.renderChoices(tab, doc, this.sheet);
+    this.renderChoices(tab, doc, sheet);
     const columnAt = this.columnAt();
     const columnsKey = [...columnAt].join(';');
     const shown = this.shown;
     const same =
-      shown !== null && shown.doc === doc && shown.sheet === this.sheet && shown.columnsKey === columnsKey;
+      shown !== null && shown.doc === doc && shown.sheet === sheet && shown.columnsKey === columnsKey;
     if (same && shown.revision === doc.revisionCounter) {
       this.showResult(shown.result, false);
       return;
     }
     const running = this.running;
-    if (running && running.doc === doc && running.sheet === this.sheet && running.columnsKey === columnsKey) {
+    if (running && running.doc === doc && running.sheet === sheet && running.columnsKey === columnsKey) {
       return;
     }
     if (same && isLarge(doc)) {
       this.showResult(shown.result, true);
       return;
     }
-    void this.check(doc, this.sheet, columnAt, columnsKey);
-  }
-
-  /** Open Check Sheet…: read a check sheet file and check the open file against it. */
-  private async openSheet(): Promise<void> {
-    let picked: PickedCheckSheet | null;
-    try {
-      picked = await this.pick();
-    } catch (err) {
-      picked = {
-        error: t('panel.checkImport.openFailed', { error: err instanceof Error ? err.message : String(err) }),
-      };
-    }
-    if (!picked) {
-      return;
-    }
-    if ('error' in picked) {
-      this.openError = picked.error;
-      if (!this.sheet) {
-        this.render();
-      } else {
-        this.message.textContent = picked.error;
-      }
-      return;
-    }
-    this.openError = '';
-    this.sheet = picked.sheet;
-    this.fileName = picked.fileName;
-    this.choicesFor = null;
-    this.ruleSelect.value = ALL_RULES;
-    this.render();
+    void this.check(doc, sheet, columnAt, columnsKey);
   }
 
   /** The fields for the columns the lookup did not find, kept while the tab and check sheet stay the same. */
@@ -310,9 +271,10 @@ export class ImportCheckPanel {
   /** Check Again: the large file's result is out of date. */
   private recheck(): void {
     const tab = this.state.activeTab;
-    if (tab && isCsv(tab.doc) && this.sheet) {
+    const sheet = this.sheets.sheet;
+    if (tab && isCsv(tab.doc) && sheet) {
       const columnAt = this.columnAt();
-      void this.check(tab.doc, this.sheet, columnAt, [...columnAt].join(';'));
+      void this.check(tab.doc, sheet, columnAt, [...columnAt].join(';'));
     }
   }
 
@@ -369,13 +331,13 @@ export class ImportCheckPanel {
     this.ruleField.hidden = true;
     this.truncatedNote.hidden = true;
     this.staleBox.hidden = true;
-    if (!this.sheet) {
+    if (!this.sheets.sheet) {
       this.columnsSection.hidden = true;
     }
   }
 
   private showResult(result: ImportCheckResult, stale: boolean): void {
-    const sheet = this.sheet!;
+    const sheet = this.sheets.sheet!;
     const cellCount = result.failures.reduce((n, failure) => n + failure.count, 0);
     const ruleCount = result.file.length + result.failures.length;
     this.message.textContent =
@@ -526,29 +488,6 @@ function ruleLabel(failure: ImportCheckFailure, sheet: CsvCheckSheet): string {
   }
   const column = columnName(sheet.columns[failure.columnRule].column);
   return t('panel.checkImport.columnRule', { column, rule: t(`panel.checkImport.ruleKind.${failure.kind}`) });
-}
-
-/** A format in words. */
-function formatText(format: CheckFormat): string {
-  switch (format.kind) {
-    case 'digits':
-      return format.length !== undefined
-        ? t('panel.checkImport.format.digitsLength', { n: format.length })
-        : format.maxLength !== undefined
-          ? t('panel.checkImport.format.digitsMax', { n: format.maxLength })
-          : t('panel.checkImport.format.digits');
-    case 'number':
-      return format.decimals === 0
-        ? t(format.negative ? 'panel.checkImport.format.integer' : 'panel.checkImport.format.wholeNumber')
-        : t(
-            format.negative ? 'panel.checkImport.format.decimal' : 'panel.checkImport.format.positiveDecimal',
-            {
-              n: format.decimals,
-            },
-          );
-    case 'date':
-      return t('panel.checkImport.format.date', { pattern: format.pattern });
-  }
 }
 
 /** Why one cell fails its rule, in a sentence. */

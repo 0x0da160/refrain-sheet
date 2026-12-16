@@ -4,14 +4,16 @@
 requests listed under "Pull requests after approval"; the first adds only the check-sheet format in
 `src/core/csv-check.ts`. Revised on 2026-12-16 after the requester's research: the maintainer approved three
 rules added to the first version (see "What the research changed"). The second adds the checks and the Check
-Import panel; with it the format of version 1 is frozen, and a later change to it is a new version. It builds on
-Check Characters (#908) and Export List as CSV (#909).**
+Import panel; with it the format of version 1 is frozen, and a later change to it is a new version. The third
+makes a check sheet from the open file and keeps check sheets on this device. It builds on Check Characters (#908)
+and Export List as CSV (#909).**
 
 **状態：2026-12-15 にメンテナーが承認（下の「承認してほしいこと」はすべておすすめどおり）。「承認後の PR の
 分け方」の PR で作ります。1 本目は `src/core/csv-check.ts` の検品表の形式だけを足します。2026-12-16 に
 依頼者の調査を受けて、最初の版に 3 つの決まりを足すことをメンテナーが承認しました（「調査の結果と変えたこと」）。
 2 本目で検品の処理と「取り込み前の検品」パネルを足し、ここで版 1 の形式を固めます。この後に形式を変えるときは、
-新しい版にします。土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
+新しい版にします。3 本目で、開いているファイルから検品表を作る機能と、検品表をこの端末に残す機能を足します。
+土台は、文字のチェック（#908）と変更一覧の書き出し（#909）です。**
 
 ## English
 
@@ -74,6 +76,10 @@ Each has the recommended choice first.
    AI: per column it proposes the format (all digits, number, date pattern, or text), the longest value in
    characters and in bytes, which of the four character kinds never occur, and the allowed values when a
    column has at most 20 distinct values. The result is a draft the user reads and edits before saving.
+   _As built (3):_ the longest value in width too, digits only when a value keeps a leading zero (other
+   digits are a number), allowed values only when some value repeats, and the limits (lengths and allowed
+   values) start cleared, since this month's longest value is rarely the target's own limit. Editing a value
+   waits for the form (4); until then the user keeps or clears each proposal.
 7. **Kept like steps.** On this device under a name (up to 50), and as a file (`<name>.check.json`) to give to
    a colleague. A check sheet file is untrusted data, read with the steps file's rules: an unknown key, a wrong
    type or a value over a limit refuses the whole file; limits on size (64 KB), columns (256), key columns
@@ -264,6 +270,10 @@ not named here. What it showed, and what changed in the format:
    仕様書の項目表を貼り付ける、です。学ぶ処理は決まった規則で行い、AI は使いません。列ごとに、書式（数字だけ、
    数値、日付の形、文字）、文字数とバイト数の最大、4 種類の文字のうち一度も出てこないもの、異なる値が 20 個以下
    の列ではその一覧を提案します。結果は下書きで、保存の前に人が読んで直します。
+   _作ったもの（3）:_ 半角換算の桁数の最大も提案します。数字だけの列は、先頭が 0 の値があるときだけ「数字」とし、
+   それ以外は数値とします。使える値は、同じ値がくり返し出てくるときだけ提案します。上限（長さと使える値）は、今月
+   いちばん長い値が取り込み先の上限とは限らないため、最初は外してあります。値を直すのはフォーム（4）からで、
+   それまでは提案ごとに残すか外すかを選びます。
 7. **手順と同じように残す。** 端末の中に名前を付けて 50 件まで、同僚に渡すときはファイル（`<名前>.check.json`）
    にします。検品表のファイルは信頼できないデータとして、手順ファイルと同じ決まりで読みます。知らないキー、違う
    型、上限を超える値があれば、ファイル全体を読みません。上限は、大きさ（64 KB）、列（256）、キーの列（16）、

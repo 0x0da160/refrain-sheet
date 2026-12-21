@@ -271,7 +271,9 @@ that changes layout without touching desktop-width behavior:
   an icon over a short name, in thumb reach: **Undo**, **Type** (opens the
   editor on the selected cell, or focuses a text sheet's editor), **Format**
   and **Insert** (open All Actions at that menu), and **All Actions**. Undo
-  and Type are disabled when they cannot run. A press does not take focus
+  and Type are disabled when they cannot run, and Format and Insert when no
+  file is open (the home screen), so there only All Actions can be pressed.
+  A press does not take focus
   from the grid (`mousedown` is prevented), so the selection stays put.
 - **All Actions** (`src/ui/menu-bar/all-actions.ts`) is a whole-screen
   native `<dialog>`: a header with Back (hidden on the first page), the page

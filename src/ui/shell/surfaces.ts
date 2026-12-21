@@ -305,6 +305,7 @@ function createActionBar(
 ): ActionBar {
   return new ActionBar(commands, {
     canStartTyping: () => state.activeTab !== null,
+    hasDocument: () => state.activeTab !== null,
     startTyping: () => {
       const tab = state.activeTab;
       const view = sourceSheetViews.find((v) => v.active);

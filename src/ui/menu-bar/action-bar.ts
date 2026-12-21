@@ -4,7 +4,8 @@
  * reaches when the phone is held in one hand: Undo, Type (start typing in
  * the selected cell, or in the text of a text sheet), Format and Insert (All
  * Actions opened on that menu), and All Actions. Desktop-width CSS hides it;
- * the menu bar is there instead.
+ * the menu bar is there instead. With no file open (the home screen), only
+ * All Actions can be pressed: Format and Insert have nothing to act on.
  */
 import { LayoutGrid, Paintbrush, PencilLine, SquarePlus, Undo2, type IconNode } from 'lucide';
 import type { Commands } from '../../app/commands';
@@ -19,6 +20,8 @@ export interface ActionBarHost {
   startTyping: () => void;
   /** Whether there is a sheet to type in. */
   canStartTyping: () => boolean;
+  /** Whether a file is open, so Format and Insert have something to act on. */
+  hasDocument: () => boolean;
   /** Open All Actions. */
   openAllActions: (options?: AllActionsOpenOptions) => void;
 }
@@ -57,12 +60,14 @@ export class ActionBar {
         labelKey: 'actionBar.format',
         icon: Paintbrush,
         run: () => host.openAllActions({ menu: 'menu.format' }),
+        enabled: host.hasDocument,
       },
       {
         id: 'insert',
         labelKey: 'actionBar.insert',
         icon: SquarePlus,
         run: () => host.openAllActions({ menu: 'menu.insert' }),
+        enabled: host.hasDocument,
       },
       { id: 'all', labelKey: 'actionBar.all', icon: LayoutGrid, run: () => host.openAllActions() },
     ];

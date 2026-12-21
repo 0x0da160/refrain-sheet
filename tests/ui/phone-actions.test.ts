@@ -174,6 +174,7 @@ describe('the bottom action bar', () => {
     const host = {
       startTyping: vi.fn(),
       canStartTyping: () => state.activeTab !== null,
+      hasDocument: () => state.activeTab !== null,
       openAllActions: vi.fn(),
     };
     const actionBar = new ActionBar(commands, host);
@@ -193,7 +194,9 @@ describe('the bottom action bar', () => {
   });
 
   it('opens All Actions on the Format or Insert menu, or on every menu', () => {
-    const { host, button } = barWith(new AppState());
+    const state = new AppState();
+    state.addTab('a.csv', doc('a,b\n'), null);
+    const { host, button } = barWith(state);
     button('format').click();
     button('insert').click();
     button('all').click();
@@ -202,6 +205,20 @@ describe('the bottom action bar', () => {
       [{ menu: 'menu.insert' }],
       [],
     ]);
+  });
+
+  it('leaves only All Actions to press on the home screen, where no file is open', () => {
+    const state = new AppState();
+    const { actionBar, host, button } = barWith(state);
+    const enabled = () => ['undo', 'type', 'format', 'insert', 'all'].filter((id) => !button(id).disabled);
+    expect(enabled()).toEqual(['all']);
+    button('format').click();
+    button('insert').click();
+    expect(host.openAllActions).not.toHaveBeenCalled();
+
+    state.addTab('a.csv', doc('a,b\n'), null);
+    actionBar.render();
+    expect(enabled()).toEqual(['type', 'format', 'insert', 'all']);
   });
 
   it('starts typing only when a sheet is open, and undoes only what can be undone', () => {

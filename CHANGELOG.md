@@ -42,6 +42,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".
 - Right-clicking a column header now offers Clean Up Values, with the same tools as Data > Clean Up Values for that column: Trim Spaces, Full-width and Half-width, Uppercase or Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros and Replace in Column. On a CSV file these change the column's values and keep the file a CSV file, unlike inserting or deleting a column, which needs a spreadsheet. The tools for the whole file stay in the Data menu.
+- On a phone, texts that told you to press Ctrl+Z or Ctrl+S now name the button to tap instead, such as "Undo in the bar at the bottom" after Clean Up Values, a check's fixes, a saved step run, a sort or a delete, and the toolbar's Save button. Help > Getting Started on a phone explains how to type with the bottom bar's Type and the Apply button above the keyboard, and how to find a command in All Actions. Wider screens, which show the menu bar, keep the key names.
 
 ### Fixed
 

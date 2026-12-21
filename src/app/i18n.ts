@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import en from '../locales/en.json';
 import ja from '../locales/ja.json';
+import { isPhoneWidth } from './phone-layout';
 import { safeStorageGet, safeStorageSet } from './storage';
 
 export type LocaleId = 'en' | 'ja';
@@ -72,12 +73,30 @@ export function stripMarks(text: string): string {
 }
 
 /**
+ * The suffix of a key's phone variant. A text that tells the reader to press
+ * a key combination (`Ctrl+Z`) has a `<key>.phone` variant that names the
+ * on-screen button instead (下のバーの「元に戻す」), since a phone has no
+ * such keys; at a phone's width, where the bottom action bar is (design
+ * system D-56), it is used in place of the key.
+ */
+const PHONE_VARIANT = '.phone';
+
+/** `key`, or its phone variant at a phone's width when it has one. */
+function keyForScreen(key: string): string {
+  const variant = `${key}${PHONE_VARIANT}`;
+  return variant in CATALOGS.en && isPhoneWidth() ? variant : key;
+}
+
+/**
  * A key's catalog value as written, formatting marks and `{param}`
  * placeholders included: the source `tFormatted` (`src/ui/formatted-text.ts`) formats.
+ * At a phone's width a key's phone variant is read instead, here and so in
+ * {@link t} too, so what is drawn and what is read stay the same text.
  * Falls back like {@link t}.
  */
 export function markedTemplate(key: string): string {
-  return CATALOGS[current][key] ?? CATALOGS.en[key] ?? key;
+  const shown = keyForScreen(key);
+  return CATALOGS[current][shown] ?? CATALOGS.en[shown] ?? key;
 }
 
 /**

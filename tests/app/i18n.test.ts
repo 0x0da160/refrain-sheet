@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { afterEach, describe, expect, it } from 'vitest';
-import { CATALOGS, getLocale, markedTemplate, setLocale, stripMarks, t } from '../../src/app/i18n';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CATALOGS, getLocale, LOCALES, markedTemplate, setLocale, stripMarks, t } from '../../src/app/i18n';
 
 function placeholders(template: string): string[] {
   return [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -139,5 +139,66 @@ describe('t()', () => {
 
   it('leaves unknown placeholders intact', () => {
     expect(t('status.cell', { row: 1 })).toBe('Row 1, Column {col}');
+  });
+});
+
+// A text that tells the reader to press a key has a `<key>.phone` variant that
+// names the on-screen button, read at a phone's width (ui-writing-and-wording.md).
+describe('phone variants', () => {
+  const PHONE = '.phone';
+  const phoneKeys = Object.keys(CATALOGS.en).filter((key) => key.endsWith(PHONE));
+  const atPhoneWidth = (phone: boolean): void => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query === '(max-width: 43.75em)',
+      media: query,
+    }));
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setLocale('en');
+  });
+
+  it('each stand in for a key that exists, name no key combination, and add no parameter', () => {
+    expect(phoneKeys.length).toBeGreaterThan(0);
+    for (const key of phoneKeys) {
+      const base = key.slice(0, -PHONE.length);
+      expect(CATALOGS.en[base], `no key for ${key}`).toBeDefined();
+      for (const lang of LOCALES) {
+        const value = CATALOGS[lang][key];
+        expect(value, `${lang} ${key}`).not.toMatch(/\b(?:Ctrl|Cmd|Alt)\+/);
+        // It may leave out a key a phone has no key for ({undo}), never ask for a new one.
+        const known = placeholders(CATALOGS[lang][base]);
+        expect(
+          placeholders(value).filter((name) => !known.includes(name)),
+          `${lang} ${key}`,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it('cover every text that tells the reader to press Ctrl+Z or Ctrl+S', () => {
+    const uncovered = Object.keys(CATALOGS.en).filter(
+      (key) =>
+        !key.endsWith(PHONE) &&
+        !(`${key}${PHONE}` in CATALOGS.en) &&
+        LOCALES.some((lang) => /\b(?:Ctrl|Cmd)\+[SZ]\b|\{(?:save|undo)\}/.test(CATALOGS[lang][key])),
+    );
+    expect(uncovered).toEqual([]);
+  });
+
+  it('are read at a phone’s width, and the text as written at any other', () => {
+    setLocale('ja');
+    atPhoneWidth(false);
+    expect(t('notify.cleanedUp', { n: 3 })).toBe('3 セルを変更しました。Ctrl+Z でまとめて元に戻せます。');
+    atPhoneWidth(true);
+    expect(t('notify.cleanedUp', { n: 3 })).toBe(
+      '3 セルを変更しました。下のバーの「元に戻す」でまとめて元に戻せます。',
+    );
+    expect(markedTemplate('dialog.sort.note')).toBe(CATALOGS.ja['dialog.sort.note.phone']);
+    expect(t('menu.file')).toBe('ファイル');
+    setLocale('en');
+    expect(t('cleanUp.undoNote')).toBe(
+      'You can undo all of the changes at once with Undo in the bar at the bottom.',
+    );
   });
 });

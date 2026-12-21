@@ -140,6 +140,20 @@ describe('Getting Started panel', () => {
     expect(text).not.toMatch(/\{\w+\}/);
   });
 
+  it('on a phone, names the buttons of the bottom bar instead of keys a phone does not have', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('43.75em'), media: query }));
+    try {
+      const panel = guide();
+      const text = panel.textContent ?? '';
+      expect(text).toContain(t('actionBar.undo'));
+      expect(text).toContain(t('actionBar.all'));
+      expect(text).not.toMatch(/Ctrl\+|Alt\+|\{\w+\}/);
+      expect(panel.querySelector('.fmt-keys')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('opens only once at a time', async () => {
     const dialogs = new Dialogs();
     void dialogs.showAbout('gettingStarted');

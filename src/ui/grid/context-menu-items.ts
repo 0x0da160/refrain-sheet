@@ -4,6 +4,7 @@
 // them. The grid opens the menu (see Grid).
 import {
   ArrowDownToLine,
+  BrushCleaning,
   ClipboardCopy,
   ClipboardList,
   ClipboardPaste,
@@ -19,7 +20,7 @@ import { t } from '../../app/i18n';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
-import { copyAsItems, type MenuItemDef } from '../menu-bar/menus';
+import { cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
 import type { ContextMenuEntry, ContextMenuToolbarItem } from '../context-menu';
 
 interface ContextMenuCommandDef {
@@ -149,9 +150,12 @@ function headerClipboard(copied: CommandId, copiedKey: string): ContextMenuDef[]
 
 /**
  * A column header's right-click menu: what is done to whole columns comes
- * first (insert, delete, fit the width, sort and filter by them), then the
- * clipboard. The cell menu keeps these in its Rows & Columns and Filter &
- * Sort submenus.
+ * first (insert, delete, fit the width, sort and filter by them, clean up
+ * their values), then the clipboard. The cell menu keeps the first two
+ * groups in its Rows & Columns and Filter & Sort submenus. Clean Up Values
+ * holds the value tools of Data > Clean Up Values, which change a CSV
+ * file's cells without turning it into a spreadsheet, where inserting and
+ * deleting columns would.
  */
 const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.insertColLeft', labelKey: 'menu.sheet.insertColLeft' },
@@ -166,6 +170,8 @@ const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
     labelKey: 'menu.sheet.headerFilter',
     checked: (commands, tab) => commands.hasFilter(tab),
   },
+  'separator',
+  { labelKey: 'menu.data.cleanUp', icon: BrushCleaning, submenu: fromMenuItems(cleanUpValueItems()) },
   'separator',
   ...headerClipboard('edit.insertCopiedCols', 'menu.edit.insertCopiedCols'),
 ];

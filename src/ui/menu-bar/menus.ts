@@ -433,13 +433,7 @@ function helpMenu(): MenuDef {
  */
 function cleanUpItems(): Array<MenuItemDef | 'separator'> {
   return [
-    { labelKey: 'menu.data.trimSpaces', command: 'data.trimSpaces' },
-    { labelKey: 'menu.data.convertWidth', command: 'data.convertWidth' },
-    { labelKey: 'menu.data.changeCase', command: 'data.changeCase' },
-    { labelKey: 'menu.data.removeLineBreaks', command: 'data.removeLineBreaks' },
-    { labelKey: 'menu.data.zeroPad', command: 'data.zeroPad' },
-    'separator',
-    { labelKey: 'menu.data.replaceInColumn', command: 'data.replaceInColumn' },
+    ...cleanUpValueItems(),
     'separator',
     // Whole rows rather than values, but the same kind of tidying; a CSV file only:
     // repeated rows, and the notes above a table (lines starting with #).
@@ -451,6 +445,23 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.data.runSteps', command: 'data.runSteps' },
     // The same steps on several files picked from disk, each result a new file.
     { labelKey: 'menu.data.runStepsOnFiles', command: 'data.runStepsOnFiles' },
+  ];
+}
+
+/**
+ * The tools of Clean Up Values that rewrite the values of a column: the
+ * first part of Data > Clean Up Values, and the whole of the submenu of the
+ * same name on a column header's right-click menu.
+ */
+export function cleanUpValueItems(): Array<MenuItemDef | 'separator'> {
+  return [
+    { labelKey: 'menu.data.trimSpaces', command: 'data.trimSpaces' },
+    { labelKey: 'menu.data.convertWidth', command: 'data.convertWidth' },
+    { labelKey: 'menu.data.changeCase', command: 'data.changeCase' },
+    { labelKey: 'menu.data.removeLineBreaks', command: 'data.removeLineBreaks' },
+    { labelKey: 'menu.data.zeroPad', command: 'data.zeroPad' },
+    'separator',
+    { labelKey: 'menu.data.replaceInColumn', command: 'data.replaceInColumn' },
   ];
 }
 

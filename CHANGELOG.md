@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- Right-clicking a column header now offers Clean Up Values, with the same tools as Data > Clean Up Values for that column: Trim Spaces, Full-width and Half-width, Uppercase or Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros and Replace in Column. On a CSV file these change the column's values and keep the file a CSV file, unlike inserting or deleting a column, which needs a spreadsheet. The tools for the whole file stay in the Data menu.
+
 ## [0.10.21] - 2026-12-16
 
 ### Added

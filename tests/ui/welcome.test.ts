@@ -95,6 +95,19 @@ describe('welcome screen (initial screen)', () => {
     expect(kinds).toHaveLength(6);
   });
 
+  it('says under the logotype that a CSV file is not broken and files stay on the device', () => {
+    const { commands, welcome } = setup();
+    const subtitle = () => welcome.element.querySelector('.welcome-header p')!.textContent;
+    expect(subtitle()).toBe(t('app.subtitle'));
+    // Where Google Drive is offered, the line names it as the only way out, as Getting Started does.
+    vi.spyOn(commands, 'driveAvailable').mockReturnValue(true);
+    welcome.refresh(true);
+    expect(subtitle()).toBe(t('app.subtitleHosted'));
+    expect(welcome.element.querySelector('.welcome-open-group')!.textContent).toContain(
+      t('welcome.openDrive'),
+    );
+  });
+
   it('offers the Getting Started guide under New here?, and opens it in Help', () => {
     const { ui, welcome } = setup();
     const block = welcome.element.querySelector<HTMLElement>('.welcome-open-group .welcome-new-here')!;

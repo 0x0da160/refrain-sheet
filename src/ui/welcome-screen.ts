@@ -34,7 +34,9 @@ const RECENT_SHOWN = 5;
  * or a blank grid. Two groups of entry points side by side — Open (a file,
  * Google Drive, a JSON table, and under New here? the Getting Started guide
  * and the samples) and New (every kind File > New makes) — then the recent
- * files and the drag & drop hint. The fuller app description lives in
+ * files and the drag & drop hint. Under the logotype, one line says what the
+ * app is in the two promises a first-time user needs (a CSV file is not
+ * broken, and files stay on the device); the fuller app description lives in
  * Help ▸ About, not here. Application-level preferences live
  * outside the tab lifecycle and are unaffected; the screen simply re-renders
  * in the active locale.
@@ -64,6 +66,7 @@ export class WelcomeScreen {
       attrs: { 'aria-labelledby': 'welcome-recent-heading' },
     });
     recent.hidden = true;
+    const drive = this.driveShown();
     this.element.append(
       el('div', { className: 'welcome-inner' }, [
         // The design system's fixed icon+wordmark logotype, not the icon and
@@ -74,9 +77,9 @@ export class WelcomeScreen {
         // it never shifts layout, and it follows the light/dark theme.
         el('header', { className: 'welcome-header' }, [
           el('h1', {}, [createAppLogotype('welcome-logotype', 44)]),
-          el('p', { text: t(isMinimalEdition() ? 'app.subtitleMinimal' : 'app.subtitle') }),
+          el('p', { text: t(this.subtitleKey(drive)) }),
         ]),
-        el('div', { className: 'welcome-groups' }, [this.openGroup(), this.newGroup()]),
+        el('div', { className: 'welcome-groups' }, [this.openGroup(drive), this.newGroup()]),
         recent,
         el('p', { className: 'welcome-drop', text: t('welcome.drop') }),
       ]),
@@ -116,12 +119,28 @@ export class WelcomeScreen {
     return button;
   }
 
+  /** Whether this build offers Google Drive here: the Open group then has its button. */
+  private driveShown(): boolean {
+    return isCommandAvailable('drive.open') && this.commands.driveAvailable();
+  }
+
+  /**
+   * The line under the logotype. Where Google Drive is offered, it says that
+   * a file leaves the device only through Drive, as Getting Started does.
+   */
+  private subtitleKey(drive: boolean): string {
+    if (isMinimalEdition()) {
+      return 'app.subtitleMinimal';
+    }
+    return drive ? 'app.subtitleHosted' : 'app.subtitle';
+  }
+
   /** Open: the file picker first, then Google Drive and the JSON-table import where this build has them. */
-  private openGroup(): HTMLElement {
+  private openGroup(drive: boolean): HTMLElement {
     const items = [
       this.button('welcome-action welcome-open primary', 'file.open', 'welcome.open', FolderOpen, 18),
     ];
-    if (isCommandAvailable('drive.open') && this.commands.driveAvailable()) {
+    if (drive) {
       items.push(this.button('welcome-open', 'drive.open', 'welcome.openDrive', Cloud, 18));
     }
     if (isCommandAvailable('file.importJsonTable')) {

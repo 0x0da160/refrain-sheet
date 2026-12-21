@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".
+
 ## [0.10.21] - 2026-12-16
 
 ### Added

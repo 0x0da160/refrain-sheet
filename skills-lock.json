@@ -9,8 +9,8 @@
       "sourceType": "github"
     },
     "yomiyasu": {
-      "commit": "f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b",
-      "computedHash": "6f545c1c221977e15f6286cb2c229aa80179bdf09b075255af9385960e93cb3a",
+      "commit": "d0cb703cbca12320bbd800bd7a3ec3fd35a03288",
+      "computedHash": "8338b4d0aba21388872aeac0a32a01652b8910fafb9c52d78579a076e160221e",
       "installMode": "copy",
       "skillPath": "skills/yomiyasu/SKILL.md",
       "source": "nanaism/yomiyasu",

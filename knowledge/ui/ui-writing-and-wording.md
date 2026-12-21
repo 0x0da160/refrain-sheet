@@ -10,6 +10,7 @@ sources:
   - resource: ../../src/ui/dialogs/help-panels.ts
   - resource: ../../src/ui/dialogs/index.ts
   - resource: ../../src/ui/formatted-text.ts
+  - resource: ../../src/app/i18n.ts
   - resource: ../../src/ui/callout.ts
   - resource: ../../src/styles/formatted-text.css
   - resource: ../../.claude/skills/yomiyasu/SKILL.md
@@ -22,7 +23,7 @@ sources:
 status: stable
 generated:
   by: claude-code
-  at: 2026-09-26T00:00:00Z
+  at: 2026-12-21T15:30:00Z
 ---
 
 # UI writing and wording rules
@@ -63,6 +64,11 @@ encoding changes, preventing a wrong decision beats brevity.
   closed; others stay 7 to 15 seconds by length. Do not say that Ctrl+Z
   undoes an ordinary edit; say when it cannot, and when one Ctrl+Z undoes
   a bulk change.
+- **On a phone, name the button, not the key** (§3.3). A text that tells the
+  reader to press Ctrl+Z or Ctrl+S has a `<key>.phone` variant that names
+  the on-screen button instead (下のバーの「元に戻す」, Undo in the bar at
+  the bottom; the toolbar's Save button). `t()` reads it at a phone's
+  width, where the bottom action bar replaces the menus.
 - **Format to be scanned, not to decorate** (§3.2). A catalog value may mark
   the one point not to miss with `**…**` and a literal or a lone key with
   `` `…` ``; key combinations (Ctrl+S) and menu locations
@@ -256,6 +262,24 @@ Refrain Sheet は、書式とバイト列を保持する CSV 編集、RSF への
 - 「オプションを指定して保存」の「保存したときの変化」は、変わらない項目と
   変わる項目をアイコンと色で分ける（文字でも「変わりません」と書く）。
 
+### 3.3 スマホの幅での言い換え
+
+スマホにはショートカットのキーがない。「Ctrl+Z でまとめて元に戻せます」の
+ようにキーを押すよう書いた文は、スマホの幅では画面のボタンの名前で示す。
+
+- キーの組み合わせ（Ctrl+Z、Ctrl+S）か、キーを差し込む `{undo}`・`{save}` を
+  含む値には、キーの末尾に `.phone` を付けた言い換え（`cleanUp.undoNote.phone`
+  など）を置く。元に戻す操作は「下のバーの「元に戻す」」（英語は Undo in the
+  bar at the bottom）、保存は「ツールバーの保存ボタン」か「「すべての操作」の
+  「保存」」と書く。「戻せません」のように打ち消す文でも同じ名前を使う。
+- 言い換えは、スマホの幅（`isPhoneWidth`、下の操作バーがメニューの代わりに
+  なる幅。デザインシステム D-56）で `t()` と `markedTemplate`
+  （`src/app/i18n.ts`）が元の値の代わりに読む。表示と読み上げは同じ言い換えに
+  なる。
+- 言い換えにはキーの組み合わせを書かず、元の値にない差し込みを使わない。
+  Ctrl+Z か Ctrl+S を示す値には、必ず言い換えを置く。どちらも
+  `tests/app/i18n.test.ts` が検査する。
+
 ## 4. 推奨用語
 
 | 概念                   | 推奨表記                               | 注意点                                                                           |
@@ -429,6 +453,12 @@ python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --
   番号付きの手順を、「保存したときの変化」に状態のアイコンを付けた。
 - 印を外した読み上げと検索の文字列は、すべてのキーで見直し前の `t()` と
   一致することを確かめた（`tests/ui/formatted-text.test.ts`）。
+
+2026年12月21日、初めて使う人の体験の点検で、スマホの幅でも「Ctrl+Z で
+まとめて元に戻せます」などのキーの案内が出ていたため、オーナーの選択で §3.3 を
+加えた。値を整える、チェック、保存した手順、並べ替え、行・列・シート・フォルダ
+の削除、フラッシュフィル、版に戻す、ヘルプ（「はじめに」の5つの手順と「用語と
+仕組み」）など29件の文に言い換えを置いた。
 
 ## 8. 参考資料
 

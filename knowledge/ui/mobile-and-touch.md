@@ -6,6 +6,7 @@ sources:
   - resource: ../../tests/ui/grid-touch.test.ts
   - resource: ../../tests/ui/mobile-input-focus.test.ts
   - resource: ../../tests/ui/phone-actions.test.ts
+  - resource: ../../src/app/i18n.ts
   - resource: ../../tests/ui/formula-bar.test.ts
   - resource: ../../src/ui/formula-bar.ts
   - resource: ../../tests/ui/status-bar.test.ts
@@ -30,7 +31,7 @@ sources:
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
-  at: 2026-09-22T16:27:14Z
+  at: 2026-12-21T15:30:00Z
 ---
 
 # Mobile and touch
@@ -292,6 +293,12 @@ that changes layout without touching desktop-width behavior:
   a list one tap away, in which every command and submenu is a full
   row, works the same in every menu and needs no horizontal scroll, which
   iOS Safari had turned into taps on the wrong menu.
+- **Texts name the bar's buttons, not keys.** A phone has no Ctrl+Z or
+  Ctrl+S, so a notification, dialog note or Help step that would tell the
+  reader to press one names the button instead: Undo in the bar at the
+  bottom, the toolbar's Save button, All Actions. These are the catalog's
+  `<key>.phone` variants, which `t()` reads at this width
+  (`src/app/i18n.ts`; the rule is in `ui-writing-and-wording.md` §3.3).
 - **Bottom rows.** The app shell becomes a one-column grid at this width:
   the sheet area, then the status bar, then the action bar. The status bar
   no longer shares its row with an app icon or a menu toggle. A

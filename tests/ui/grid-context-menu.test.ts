@@ -190,12 +190,37 @@ describe('the header right-click menus', () => {
       t('menu.sheet.sort'),
       t('menu.sheet.filter'),
       t('menu.sheet.headerFilter'),
+      t('menu.data.cleanUp'),
       t('menu.edit.cut'),
       t('menu.edit.copy'),
       t('menu.edit.paste'),
       t('menu.edit.pasteSpecial'),
       t('menu.edit.insertCopiedCols'),
     ]);
+  });
+
+  it("offers Clean Up Values' value tools on a column header, enabled on a CSV file", () => {
+    const { grid, commands } = grid3x3();
+    const run = vi.spyOn(commands, 'run');
+    openHeaderContextMenu(grid, 'colhead', 2);
+    openSubmenu(t('menu.data.cleanUp'));
+
+    // The tools that change a CSV file's values in place; the file-wide ones stay in the Data menu.
+    expect(submenuLabels()).toEqual([
+      t('menu.data.trimSpaces'),
+      t('menu.data.convertWidth'),
+      t('menu.data.changeCase'),
+      t('menu.data.removeLineBreaks'),
+      t('menu.data.zeroPad'),
+      t('menu.data.replaceInColumn'),
+    ]);
+    const trim = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.context-menu.submenu > .menu-item'),
+    ).find((b) => b.querySelector('.label')?.textContent === t('menu.data.trimSpaces'))!;
+    expect(trim.disabled).toBe(false);
+    trim.click();
+
+    expect(run).toHaveBeenCalledWith('data.trimSpaces');
   });
 
   it('puts whole-row work first on a row header, then the clipboard', () => {

@@ -23,7 +23,7 @@ sources:
 status: stable
 generated:
   by: claude-code
-  at: 2026-12-21T15:30:00Z
+  at: 2026-12-21T16:00:00Z
 ---
 
 # UI writing and wording rules
@@ -78,7 +78,7 @@ encoding changes, preventing a wrong decision beats brevity.
   changes: `t()` drops the marks, and a `{param}` value is never formatted.
 
 These rules apply to every new or changed string. The owner-requested
-reviews of 2026-09-26, 2026-12-14 and 2026-12-15 brought the existing strings in line
+reviews of 2026-09-26, 2026-12-14, 2026-12-15 and 2026-12-21 brought the existing strings in line
 (§7). Japanese wording can be checked with the `yomiyasu` skill (§6).
 Explanations a user does not need in order to act go behind a folded
 "More details" disclosure (§3), never impact on risky operations. Because the primary audience is Japanese office users, the
@@ -459,6 +459,23 @@ python3 -I .claude/skills/yomiyasu/scripts/yomiyasu_lint.py --doc-type manual --
 加えた。値を整える、チェック、保存した手順、並べ替え、行・列・シート・フォルダ
 の削除、フラッシュフィル、版に戻す、ヘルプ（「はじめに」の5つの手順と「用語と
 仕組み」）など29件の文に言い換えを置いた。
+
+同じ日、オーナーの依頼で、アプリの日本語の文言（見本ファイル `sample.*` を
+除く）、紹介ページ（`site/i18n.js`。プライバシーポリシーと利用規約を除く）、
+使い方ガイドを `yomiyasu` スキル（v3.6.0）で推敲した。言っていることと強さは
+変えず、英語の文言も変えていない。主な変更は次のとおり。
+
+- 短い主題・主語・目的語のすぐあとで間を作るだけの読点を外した（アプリ78件、
+  紹介ページ11件、ガイド1件）。条件（「〜ときは、」）、目的（「〜するには、」）、
+  差し込み（`{name}` など）や長い主語のあと、別の主語や場面の枠が続く所の読点は
+  残した。
+- 進行状況の表示のダッシュ（—）を、ラベルと値のコロンにした（8件）。検索の
+  位置の表示（「— 2 / 5」）は、件数と位置の区切りなので残した。
+- 誰が何をするかが読み取りにくい文（取り込み前の検品の案内、ツールバーの紹介、
+  FAQ の「仕様を…ご確認ください」と上書き保存の説明など）と、「書式保持」の
+  ような詰まった漢語を直した。
+- 紹介ページの導入審査の資料で、アプリの新しさを指す「版」を §4 のとおり
+  「バージョン」にした。バージョン履歴に記録した状態を指す「版」は残した。
 
 ## 8. 参考資料
 

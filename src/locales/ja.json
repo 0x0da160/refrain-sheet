@@ -1,6 +1,7 @@
 {
   "app.title": "Refrain Sheet",
-  "app.subtitle": "ローカルで動く、書式保持CSV・スプレッドシートエディタです。",
+  "app.subtitle": "CSVを壊さず編集できる表計算ソフトです。ファイルはこの端末から出ません。",
+  "app.subtitleHosted": "CSVを壊さず編集できる表計算ソフトです。Google ドライブで開くか保存しない限り、ファイルはこの端末から出ません。",
   "app.subtitleMinimal": "CSV専用版です。CSVファイルを開いて、編集・検索・並べ替え・フィルター・保存ができます。編集していない部分は元のまま保存します。",
   "menu.file": "ファイル",
   "menu.edit": "編集",

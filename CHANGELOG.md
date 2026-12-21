@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".
+
 ### Fixed
 
 - On a phone, the bottom bar's Format and Insert can no longer be pressed on the home screen, where no file is open. They used to open lists of commands with nothing to act on. All Actions stays available there, and Format and Insert come back as soon as a file is open.

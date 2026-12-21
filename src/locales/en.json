@@ -1,6 +1,7 @@
 {
   "app.title": "Refrain Sheet",
-  "app.subtitle": "A local-first, format-preserving CSV and spreadsheet editor.",
+  "app.subtitle": "A spreadsheet that edits CSV files without breaking them. Your files stay on this device.",
+  "app.subtitleHosted": "A spreadsheet that edits CSV files without breaking them. Your files stay on this device unless you open or save them in Google Drive.",
   "app.subtitleMinimal": "The CSV-only edition: open, edit, find, sort, filter and save CSV files. Everything you do not edit is saved as it was.",
   "menu.file": "File",
   "menu.edit": "Edit",

@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, the bottom bar's Format and Insert can no longer be pressed on the home screen, where no file is open. They used to open lists of commands with nothing to act on. All Actions stays available there, and Format and Insert come back as soon as a file is open.
+
 ## [0.10.21] - 2026-12-16
 
 ### Added

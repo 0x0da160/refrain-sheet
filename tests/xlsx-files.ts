@@ -173,6 +173,14 @@ function contents(result: XlsxImportResult): unknown {
 /** What a step of the Rust readers says when a part is not one for them (`wasm/src/xlsx_read.rs`). */
 const LEAVE = 3;
 
+/** Leave the cells of `.xlsx` files to the TypeScript readers until the returned function is called. */
+export function readCellsInScript(): () => void {
+  const refusals = [XlsxSheetReader, XlsxStringsReader].map((reader) =>
+    vi.spyOn(reader.prototype, 'step').mockReturnValue(LEAVE),
+  );
+  return () => refusals.forEach((spy) => spy.mockRestore());
+}
+
 /**
  * Import a file with the Rust core reading its cells and again with
  * TypeScript doing it, which have to come to the same.
@@ -186,11 +194,9 @@ export async function importBothWays(
   await initCsvEngine();
   setCsvEngineForTesting('wasm');
   const byCore = await importXlsx(bytes, name, language);
-  const refusals = [XlsxSheetReader, XlsxStringsReader].map((reader) =>
-    vi.spyOn(reader.prototype, 'step').mockReturnValue(LEAVE),
-  );
+  const restore = readCellsInScript();
   const byScript = await importXlsx(bytes, name, language);
-  refusals.forEach((spy) => spy.mockRestore());
+  restore();
   setCsvEngineForTesting(before);
   expect(contents(byCore)).toEqual(contents(byScript));
   return byCore;

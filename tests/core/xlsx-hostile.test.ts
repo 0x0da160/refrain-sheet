@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** Files that are damaged, or made to harm: none may throw, hang, or reach outside itself. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SheetBuilder } from '../../src/core/interchange/xlsx/sheet-build';
 import { decodeXString, escapeXString, parseXml, XmlScanner } from '../../src/core/interchange/xlsx/xml';
 import { buildZip, ZipArchive } from '../../src/core/interchange/xlsx/zip';
 import { importBothWays, readBook, rowsXml, type TestBook, xlsxFile } from '../xlsx-files';
@@ -25,6 +26,26 @@ describe('the container', () => {
     expect(archive.has('XL/b.XML')).toBe(true);
     expect(archive.read('nope')).toEqual({ ok: false, error: 'missing' });
     expect([...archive.names()].sort()).toEqual(['a.txt', 'xl/b.xml']);
+  });
+
+  it('decompresses no more than 2 GB of one file in all, whoever does it', async () => {
+    const zip = await buildZip([{ name: 'a.xml', data: encode('a') }]);
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.length);
+    const directory = view.getUint32(zip.length - 22 + 16, true);
+    view.setUint32(directory + 24, 512 * 1024 * 1024, true); // the length the entry says it has
+    const archive = ZipArchive.open(zip)!;
+    for (let i = 0; i < 4; i++) {
+      expect(archive.data('a.xml')).not.toBeNull();
+    }
+    expect(archive.data('a.xml')).toBeNull();
+    expect(archive.read('a.xml')).toEqual({ ok: false, error: 'too-large' });
+  });
+
+  it('stops at the cell where the file holds more than can be kept', async () => {
+    const full = vi.spyOn(SheetBuilder.prototype, 'full', 'get').mockReturnValue(true);
+    const result = await importBothWays(await xlsxFile({ sheets: [{ name: 'S', xml: ONE }] }));
+    full.mockRestore();
+    expect(result).toEqual({ ok: false, error: 'too-large' });
   });
 
   it('never throws on a file cut short or changed at any place', async () => {

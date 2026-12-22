@@ -42,6 +42,11 @@ function problemMessage(problem: SourceProblem): string {
   }
 }
 
+/** The error with its line and column, as the line under the editor says it. */
+export function problemText(problem: SourceProblem): string {
+  return t('sourceCheck.error', { line: problem.line, col: problem.col, message: problemMessage(problem) });
+}
+
 export class SourceProblemBar {
   readonly element: HTMLElement;
   private readonly icon: HTMLElement;
@@ -110,8 +115,7 @@ export class SourceProblemBar {
       this.text.removeAttribute('title');
       return;
     }
-    const message = problemMessage(problem);
-    const where = t('sourceCheck.error', { line: problem.line, col: problem.col, message });
+    const where = problemText(problem);
     this.text.textContent =
       problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
     this.text.title = this.text.textContent;

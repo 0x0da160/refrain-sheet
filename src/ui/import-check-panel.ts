@@ -317,7 +317,8 @@ export class ImportCheckPanel {
     const token = this.token;
     const revision = doc.revisionCounter;
     const scan = new ImportCheckScan(doc, sheet, columnAt);
-    if (!isLarge(doc)) {
+    // A pattern can take long on a few cells: only a check in slices lets the browser go on.
+    if (!isLarge(doc) && !sheet.columns.some((rule) => rule.regex !== undefined)) {
       for (let row = 0; row < doc.rowCount; row++) {
         scan.scanRow(row);
       }

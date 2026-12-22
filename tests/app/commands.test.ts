@@ -1501,6 +1501,17 @@ describe('replace all', () => {
     expect(state.activeTab!.doc.getValue(0, 0)).toBe('16/07/2026');
     expect(state.activeTab!.doc.getValue(0, 1)).toBe('02/01/2025');
   });
+
+  it('replaces nothing when the pattern takes too long to match one of the cells', async () => {
+    const { state, commands } = setup();
+    await commands.openFiles([opened('a.csv', utf8(`aab,${'a'.repeat(3000)}\n`))]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    const query = compileQuery({ text: '(a+)+\\1?b', matchCase: true, regex: true });
+    expect(await commands.replaceAll(query, 'x')).toMatchObject({ count: 0, tooSlow: true });
+    expect(tab.doc.getValue(0, 0)).toBe('aab');
+    expect(tab.doc.isDirty).toBe(false);
+  });
 });
 
 describe('Help menu commands', () => {

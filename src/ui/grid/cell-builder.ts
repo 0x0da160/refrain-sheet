@@ -479,7 +479,7 @@ export class CellBuilder {
    */
   private findMarks(tab: Tab, row: number, col: number, shown: string): Node[] | null {
     const highlight = this.core.findHighlight;
-    if (!highlight || tab.doc.getValue(row, col) !== shown) {
+    if (!highlight || highlight.found?.(row, col) === false || tab.doc.getValue(row, col) !== shown) {
       return null;
     }
     const matches = matchesInValue(shown, highlight.query);

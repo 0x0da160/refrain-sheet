@@ -2,7 +2,7 @@
 
 Hovercards provide an interactive preview of content when a user expresses interest in a link (via hover or focus). This is shown to users before they navigate, and either provides the user with the content they need or helps verify that the link will contain the content they are looking for.
 
-If you need plain-text, non-interactive tooltips rather than structured link previews, see `tooltip` (via `npx -y modern-web-guidance@latest retrieve "tooltip"`).
+If you need plain-text, non-interactive tooltips rather than structured link previews, see `tooltip` (via `npx -y modern-web-guidance@1.0.5 retrieve "tooltip"`).
 
 ## 1. Triggering the hovercard
 
@@ -129,7 +129,7 @@ Use `@starting-style` to define the entry animation and `transition-behavior: al
 
 ## 4. OPTIONAL: Seamlessly morphing to the next page
 
-You can optionally use **Cross-Document View Transitions** to create a seamless "morph" animation between the hovercard and the destination page. See `consistent-cross-document-transitions` (via `npx -y modern-web-guidance@latest retrieve "consistent-cross-document-transitions"`) for guidance on implementation.
+You can optionally use **Cross-Document View Transitions** to create a seamless "morph" animation between the hovercard and the destination page. See `consistent-cross-document-transitions` (via `npx -y modern-web-guidance@1.0.5 retrieve "consistent-cross-document-transitions"`) for guidance on implementation.
 
 By assigning matching `view-transition-name` values to elements in the hovercard and their counterparts on the next page, the browser will animate them across the navigation. You can name multiple elements (e.g. titles, images, bylines) to create a complex, multi-element morphing effect. Assign the `view-transition-name` to elements on the open popover using `:popover-open`, to avoid creating duplicate `view-transition-name`s or requiring link-specific `view-transition-name`s.
 
@@ -408,3 +408,5 @@ Supported by: Chrome 126 (Jun 2024), Edge 126 (Jun 2024), and Safari 18.2 (Dec 2
 Unsupported in: Firefox.
 
 Cross-document view transitions are a progressive enhancement. In browsers that do not support `@view-transition { navigation: auto; }`, the rule (along with `blocking="render"` and `<link rel="expect">` on the destination page) degrades gracefully and clicking the link performs a standard page navigation without the morph animation.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

@@ -450,7 +450,7 @@ function toggleWidgetState() {
 
 ### CSS generated content
 
-- **Alt text for CSS generated content:** Use the alternative text argument of `content` (e.g. `content: url(icon.svg) / "Save";`) and keep meaningful text in the DOM. See `accessible-generated-content` (via `npx -y modern-web-guidance@latest retrieve "accessible-generated-content"`) for more details. (1.1.1 Non-text Content (Level A))
+- **Alt text for CSS generated content:** Use the alternative text argument of `content` (e.g. `content: url(icon.svg) / "Save";`) and keep meaningful text in the DOM. See `accessible-generated-content` (via `npx -y modern-web-guidance@1.0.5 retrieve "accessible-generated-content"`) for more details. (1.1.1 Non-text Content (Level A))
 
 ### Content Visibility Decision Matrix
 
@@ -527,15 +527,15 @@ Live regions let assistive tech announce content updates that aren't tied to nav
 
 ## 9. Color
 
-See `color` (via `npx -y modern-web-guidance@latest retrieve "color"`) for accessible color (contrast requirements, light and dark color schemes, Forced Colors Mode, etc).
+See `color` (via `npx -y modern-web-guidance@1.0.5 retrieve "color"`) for accessible color (contrast requirements, light and dark color schemes, Forced Colors Mode, etc).
 
 ## 10. Typography
 
-See `typography` (via `npx -y modern-web-guidance@latest retrieve "typography"`) for readable typography.
+See `typography` (via `npx -y modern-web-guidance@1.0.5 retrieve "typography"`) for readable typography.
 
 ## 11. Motion and Preferences
 
-See `motion` (via `npx -y modern-web-guidance@latest retrieve "motion"`).
+See `motion` (via `npx -y modern-web-guidance@1.0.5 retrieve "motion"`).
 
 ## 12. Modals and Native Dialogs
 
@@ -583,3 +583,5 @@ Modern browsers provide native solutions for creating modal dialogs which avoid 
 
 - **Validate Sequential Navigations using keyboards alone:** Using only keyboard shortcuts, such as <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd>, arrow keys, <kbd>Enter</kbd>, <kbd>Space</kbd>, and <kbd>Esc</kbd>, confirm every interactive element is reachable and operable, and that focus never gets stuck.
 - **Test on Screen Readers with calibrated browsers:** Rely on standard bindings (e.g., JAWS with Chrome, NVDA with Firefox, Narrator with Edge, VoiceOver with Safari on macOS and iOS, TalkBack with Chrome for Android).
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

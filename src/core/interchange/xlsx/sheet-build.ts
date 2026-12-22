@@ -9,6 +9,7 @@
  * until the finished workbook has shown that the app computes the same one
  * (`result-check.ts`).
  */
+import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../formula/spill';
 import type { FormulaValue } from '../../formula/value';
 import { isFormula } from '../../formula';
 import { CellMemo } from '../../workbook/cell-memo';
@@ -18,8 +19,11 @@ import { FormulaRunBuilder } from '../../workbook/formula-runs';
 import { MAX_TEXT_RUNS, type RunFormat, type TextRun } from '../../workbook/rich-text';
 import { clampRowHeight, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../workbook/row-heights';
 import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../workbook/rsf-codec';
+import type { SheetImage } from '../../workbook/sheet-images';
 import type { Worksheet } from '../../workbook/worksheet';
+import { MAX_IMPORTED_CELLS } from '../import-limits';
 import { type Area, readArea } from './area';
+import { Axis } from './axis';
 import { inputOf, needsQuoting } from './cell-input';
 import { FormulaReader } from './formula-fill';
 import type { FormulaScope, FormulaTranslation } from './formula-read';
@@ -27,6 +31,7 @@ import type { LossLog } from './losses';
 import { flagElement } from './package';
 import {
   MAX_COL_INDEX,
+  MAX_ROW_INDEX,
   type RawCell,
   type RawFormula,
   type RawRow,
@@ -51,9 +56,24 @@ export interface BookContext {
    */
   staleResults: boolean;
   losses: LossLog;
-  /** Text cells that look like numbers, stored as text so far (all worksheets together). */
-  quoted: number;
+  /** The pictures read so far, by part (null: not one the app shows). */
+  pictures: Map<string, SheetImage | null>;
+  /** What all worksheets together have taken so far, against the limits below. */
+  totals: ImportTotals;
 }
+
+export interface ImportTotals {
+  /** Text cells that look like numbers, stored as text. */
+  quoted: number;
+  /** Cells the file lists, blank ones included. */
+  cells: number;
+  /** The length of every formula, written out for its cell. */
+  formulaChars: number;
+  /** Cells that formulas filling a block cover. */
+  arrayCells: number;
+}
+
+export const noTotals = (): ImportTotals => ({ quoted: 0, cells: 0, formulaChars: 0, arrayCells: 0 });
 
 /** A formula that fills a block of cells: the anchor's formula and the block. */
 export interface ArrayBlock extends Area {
@@ -72,6 +92,10 @@ const MAX_FILLED_BLANKS = 2_000_000;
  * differently (`00123`) stays text.
  */
 const MAX_QUOTED = 200_000;
+/** Most cells one file may list. Blank ones a style makes count too, so this is above what the workbook may hold. */
+const MAX_LISTED_CELLS = 2 * MAX_IMPORTED_CELLS;
+/** Longest all formulas of one file may be together: a few bytes in the file can stand for a long one. */
+const MAX_FORMULA_CHARS = 1_000_000_000;
 /** A row this tall (px) shows whether its text is at the bottom or in the middle. */
 const TALL_ROW = 36;
 
@@ -82,6 +106,14 @@ interface ColumnSetting {
   width: number | null;
   hidden: boolean;
   format: CellFormat | null;
+}
+
+/** What a text's own fonts come to, worked out once for all the cells that hold it. */
+interface PartsInfo {
+  strike: boolean;
+  script: boolean;
+  /** The runs, by the style of the cell they are in. */
+  runs: Map<CellStyle | null, TextRun[] | null>;
 }
 
 /** A row's inputs are kept without holes unless a cell stands further than this from the one before it. */
@@ -117,6 +149,8 @@ export class SheetBuilder implements SheetHandler {
   private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
   private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
+  private readonly partsInfo = new WeakMap<readonly RichPart[], PartsInfo>();
+  private laidOut: SheetGeometry | null = null;
   private columns: ColumnSetting[] = [];
   private columnFills = false;
   private rowFill = false;
@@ -147,7 +181,7 @@ export class SheetBuilder implements SheetHandler {
   // ----- Reading -----
 
   start(parts: RawSheet['parts']): void {
-    this.columns = childrenOf(parts.get('cols')?.[0], 'col').flatMap((node) => {
+    const columns = childrenOf(parts.get('cols')?.[0], 'col').flatMap((node): ColumnSetting[] => {
       const from = (numAttr(node.attrs.min) ?? 0) - 1;
       const to = Math.min((numAttr(node.attrs.max) ?? 0) - 1, MAX_COL_INDEX);
       if (from < 0 || to < from) {
@@ -164,6 +198,15 @@ export class SheetBuilder implements SheetHandler {
         },
       ];
     });
+    // Columns are set once each and in order; where a file says otherwise, the first setting counts.
+    let next = 0;
+    this.columns = [];
+    for (const column of columns.sort((a, b) => a.from - b.from)) {
+      if (column.to >= next) {
+        this.columns.push({ ...column, from: Math.max(column.from, next) });
+        next = column.to + 1;
+      }
+    }
     this.columnFills = this.columns.some((column) => column.format?.visibleBlank);
   }
 
@@ -184,6 +227,12 @@ export class SheetBuilder implements SheetHandler {
     if (row.outline) {
       this.book.losses.add('outline', this.name);
     }
+  }
+
+  /** Whether the file holds more than can be kept, so that reading it stops. */
+  get full(): boolean {
+    const { cells, formulaChars } = this.book.totals;
+    return cells > MAX_LISTED_CELLS || formulaChars > MAX_FORMULA_CHARS;
   }
 
   /** An ordinary formula and its stored result; `filled`: see {@link FormulaReader.readFilled}. */
@@ -210,6 +259,7 @@ export class SheetBuilder implements SheetHandler {
       });
       return;
     }
+    this.book.totals.cells += 1;
     this.place(row, col, input, format, false);
     this.addStyle(
       row,
@@ -227,6 +277,7 @@ export class SheetBuilder implements SheetHandler {
 
   /** `translated` is the cell's formula as the app writes it; null when the cell has none of its own. */
   cell(cell: RawCell, translated: FormulaTranslation | null = this.translate(cell)): void {
+    this.book.totals.cells += 1;
     const { row, col } = cell;
     const format = this.book.styles.formats[cell.format] ?? this.book.styles.plain;
     const block = cell.formula ? undefined : this.blockAt(row, col);
@@ -287,8 +338,8 @@ export class SheetBuilder implements SheetHandler {
 
   private valueInput(value: FormulaValue, row: number, col: number): string {
     if (value.type === 'string' && needsQuoting(value.value)) {
-      this.book.quoted += 1;
-      if (this.book.quoted > MAX_QUOTED && String(Number(value.value)) === value.value) {
+      this.book.totals.quoted += 1;
+      if (this.book.totals.quoted > MAX_QUOTED && String(Number(value.value)) === value.value) {
         this.book.losses.add('textNumber', this.name, row, col);
         return value.value;
       }
@@ -314,12 +365,19 @@ export class SheetBuilder implements SheetHandler {
       return inputOf(value);
     }
     if (translated.ok) {
+      const block = formula.kind === 'array' ? readArea(formula.ref ?? '') : null;
+      const fills = block !== null && (block.bottom > block.top || block.right > block.left);
+      if (fills && hasResult && !this.canPlace(block)) {
+        this.book.losses.add('formulaDifferent', this.name, row, col);
+        return inputOf(value);
+      }
+      this.book.totals.formulaChars += translated.src.length;
       if (hasResult) {
         // A formula's empty result is an empty text, never a blank cell.
         this.stored.set(row, col, value.type === 'empty' ? { type: 'string', value: '' } : value);
       }
-      const block = formula.kind === 'array' ? readArea(formula.ref ?? '') : null;
-      if (block && (block.bottom > block.top || block.right > block.left)) {
+      if (fills && this.canPlace(block)) {
+        this.book.totals.arrayCells += areaCells(block);
         this.blocks.push({ ...block, stored: new CellMemo() });
       }
       return translated.src;
@@ -335,6 +393,18 @@ export class SheetBuilder implements SheetHandler {
       col,
     );
     return inputOf(value);
+  }
+
+  /**
+   * Whether the app could show an array of this size beside those before it.
+   * One that it could not keeps the file's values from the start: its block
+   * may name every cell of the format's grid.
+   */
+  private canPlace(block: Area): boolean {
+    return (
+      this.blocks.length < MAX_SPILL_ANCHORS &&
+      this.book.totals.arrayCells + areaCells(block) <= MAX_SPILL_CELLS
+    );
   }
 
   // ----- Styles -----
@@ -399,8 +469,26 @@ export class SheetBuilder implements SheetHandler {
     if (!cell.parts || cell.value.type !== 'string' || input !== cell.value.value) {
       return style;
     }
-    const runs = this.runsOf(cell.parts, style ?? {});
+    const known = this.infoOf(cell.parts).runs;
+    let runs = known.get(style);
+    if (runs === undefined) {
+      runs = this.runsOf(cell.parts, style ?? {});
+      known.set(style, runs);
+    }
     return runs ? { ...style, runs } : style;
+  }
+
+  private infoOf(parts: readonly RichPart[]): PartsInfo {
+    let info = this.partsInfo.get(parts);
+    if (!info) {
+      info = {
+        strike: parts.some(({ props }) => flagElement(child(props, 'strike'))),
+        script: parts.some(({ props }) => /script$/.test(child(props, 'vertAlign')?.attrs.val ?? '')),
+        runs: new Map(),
+      };
+      this.partsInfo.set(parts, info);
+    }
+    return info;
   }
 
   private runsOf(parts: readonly RichPart[], cell: CellStyle): TextRun[] | null {
@@ -446,11 +534,11 @@ export class SheetBuilder implements SheetHandler {
         losses.add(lost, this.name, row, col);
       }
     }
-    const runs = cell.parts ?? [];
-    if (runs.some(({ props }) => flagElement(child(props, 'strike')))) {
+    const info = cell.parts && this.infoOf(cell.parts);
+    if (info?.strike) {
       losses.add('strike', this.name, row, col);
     }
-    if (runs.some(({ props }) => /script$/.test(child(props, 'vertAlign')?.attrs.val ?? ''))) {
+    if (info?.script) {
       losses.add('textLayout', this.name, row, col);
     }
   }
@@ -596,17 +684,26 @@ export class SheetBuilder implements SheetHandler {
     return digitWidth(family, size);
   }
 
-  /** The left edge of column `col` in the file's own pixels (`-1`: hidden columns take no room). */
+  /** The rows and columns in the file's own pixels, once the worksheet is read (hidden columns take no room). */
   get geometry(): SheetGeometry {
-    const usualWidth = numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultColWidth) ?? DEFAULT_WIDTH;
-    const usualHeight =
-      (numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultRowHeight) ?? 15) * PX_PER_POINT;
+    return (this.laidOut ??= this.layOut());
+  }
+
+  private layOut(): SheetGeometry {
+    const usual = this.parts.get('sheetFormatPr')?.[0]?.attrs;
+    const pixels = (width: number): number => Math.max(0, widthToPixels(width, this.digitWidth));
+    const usualWidth = pixels(numAttr(usual?.defaultColWidth) ?? DEFAULT_WIDTH);
+    const widths = new Map<number, number>();
+    for (const { from, to, width, hidden } of this.columns) {
+      const own = hidden ? 0 : width === null ? usualWidth : pixels(width);
+      for (let col = from; col <= to; col++) widths.set(col, own);
+    }
+    const heights = new Map<number, number>();
+    for (const [row, px] of this.heights) heights.set(row, Math.abs(px));
+    const usualHeight = (numAttr(usual?.defaultRowHeight) ?? 15) * PX_PER_POINT;
     return {
-      colWidth: (col) => {
-        const own = this.columns.find((column) => col >= column.from && col <= column.to);
-        return own?.hidden ? 0 : widthToPixels(own?.width ?? usualWidth, this.digitWidth);
-      },
-      rowHeight: (row) => Math.abs(this.heights.get(row) ?? usualHeight),
+      cols: new Axis(usualWidth, widths, MAX_COL_INDEX),
+      rows: new Axis(Math.abs(usualHeight), heights, MAX_ROW_INDEX),
     };
   }
 
@@ -630,9 +727,11 @@ export class SheetBuilder implements SheetHandler {
 
 /** The sizes of a worksheet's rows and columns as the file lays them out, for placing its drawings. */
 export interface SheetGeometry {
-  colWidth(col: number): number;
-  rowHeight(row: number): number;
+  readonly cols: Axis;
+  readonly rows: Axis;
 }
+
+const areaCells = ({ top, left, bottom, right }: Area): number => (bottom - top + 1) * (right - left + 1);
 
 /** A column's width when the file does not say, in characters. */
 const DEFAULT_WIDTH = 8.43 + 5 / 7;

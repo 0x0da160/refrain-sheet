@@ -20,6 +20,11 @@ export interface TextRange {
 export interface FindHighlight {
   readonly query: CompiledQuery;
   readonly current: { readonly row: number; readonly col: number } | null;
+  /**
+   * After a search that took too long to finish: the cells it found, which are
+   * the only ones to mark. Looking for matches in the others can take as long.
+   */
+  readonly found: ((row: number, col: number) => boolean) | null;
 }
 
 /**

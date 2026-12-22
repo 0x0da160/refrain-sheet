@@ -18,6 +18,7 @@ import {
   type SheetObjectKind,
 } from '../../workbook/sheet-objects';
 import { normalizeFontSize } from '../../workbook/text-font';
+import type { Axis } from './axis';
 import { drawingColor, type Palette } from './color';
 import type { LossLog } from './losses';
 import { alternateBranch, type XlsxPackage } from './package';
@@ -43,6 +44,8 @@ export interface DrawingContext {
   /** The worksheet's name in the app. */
   sheet: string;
   geometry: SheetGeometry;
+  /** The pictures of the file read so far, by part (null: not one the app shows). */
+  pictures: Map<string, SheetImage | null>;
   losses: LossLog;
 }
 
@@ -74,17 +77,32 @@ export function readDrawing(ctx: DrawingContext): ReadObject[] {
         groups += 1;
         readGroup(node, box, `g${groups}`, ctx, out);
       } else {
-        const read = readObject(node, box, ctx);
-        if (read) {
-          out.push(read);
-        }
+        addObject(node, box, null, ctx, out);
       }
     }
   }
-  if (out.length > MAX_SHEET_OBJECTS) {
-    ctx.losses.add('shape', ctx.sheet, -1, -1, out.length - MAX_SHEET_OBJECTS);
+  return out;
+}
+
+/** The elements that are objects, for counting those past the limit without reading them. */
+const OBJECT_ELEMENTS = new Set(['pic', 'sp', 'cxnSp', 'graphicFrame']);
+
+/** Read the object at `node` into `out`, or count it when the worksheet has all it can hold. */
+function addObject(
+  node: XmlNode,
+  box: Box,
+  group: string | null,
+  ctx: DrawingContext,
+  out: ReadObject[],
+): void {
+  if (out.length >= MAX_SHEET_OBJECTS) {
+    ctx.losses.add('shape', ctx.sheet, -1, -1, OBJECT_ELEMENTS.has(node.name) ? 1 : 0);
+    return;
   }
-  return out.slice(0, MAX_SHEET_OBJECTS);
+  const read = readObject(node, box, ctx);
+  if (read) {
+    out.push(group === null ? read : { ...read, object: { ...read.object, group } });
+  }
 }
 
 // ----- Placement -----
@@ -110,10 +128,9 @@ function boxOf(anchor: XmlNode, geometry: SheetGeometry): Box | null {
   if (anchor.name !== 'twoCellAnchor' || !to) {
     return null;
   }
-  let width = to.dx - from.dx;
-  let height = to.dy - from.dy;
-  for (let c = from.col; c < to.col; c++) width += geometry.colWidth(c);
-  for (let r = from.row; r < to.row; r++) height += geometry.rowHeight(r);
+  const between = (axis: Axis, a: number, b: number): number => (a < b ? axis.start(b) - axis.start(a) : 0);
+  const width = to.dx - from.dx + between(geometry.cols, from.col, to.col);
+  const height = to.dy - from.dy + between(geometry.rows, from.row, to.row);
   return { ...from, width: clampExtent(width), height: clampExtent(height) };
 }
 
@@ -132,8 +149,8 @@ function corner(
     return null;
   }
   // An offset past the cell's edge stops at the edge.
-  const dx = Math.min(px(child(node, 'colOff')?.text), geometry.colWidth(col));
-  const dy = Math.min(px(child(node, 'rowOff')?.text), geometry.rowHeight(row));
+  const dx = Math.min(px(child(node, 'colOff')?.text), geometry.cols.size(col));
+  const dy = Math.min(px(child(node, 'rowOff')?.text), geometry.rows.size(row));
   return { row, col, dx: clampExtent(dx), dy: clampExtent(dy) };
 }
 
@@ -141,18 +158,8 @@ const validIndex = (n: number, limit: number): boolean => Number.isInteger(n) &&
 
 /** The cell a point is in, and how far into it. */
 function cellAt(x: number, y: number, geometry: SheetGeometry): Omit<Box, 'width' | 'height'> {
-  let col = 0;
-  let row = 0;
-  let dx = clampExtent(x);
-  let dy = clampExtent(y);
-  for (let w = geometry.colWidth(0); dx >= w && col < 16_383; w = geometry.colWidth(col)) {
-    dx -= w;
-    col += 1;
-  }
-  for (let h = geometry.rowHeight(0); dy >= h && row < 1_048_575; h = geometry.rowHeight(row)) {
-    dy -= h;
-    row += 1;
-  }
+  const { index: col, offset: dx } = geometry.cols.at(clampExtent(x));
+  const { index: row, offset: dy } = geometry.rows.at(clampExtent(y));
   return { row, col, dx, dy };
 }
 
@@ -165,10 +172,8 @@ function readGroup(node: XmlNode, box: Box, group: string, ctx: DrawingContext, 
   const scaleX = box.width / (px(extent?.attrs.cx) || box.width || 1);
   const scaleY = box.height / (px(extent?.attrs.cy) || box.height || 1);
   const { geometry } = ctx;
-  let left = box.dx;
-  let top = box.dy;
-  for (let c = 0; c < box.col; c++) left += geometry.colWidth(c);
-  for (let r = 0; r < box.row; r++) top += geometry.rowHeight(r);
+  const left = box.dx + geometry.cols.start(box.col);
+  const top = box.dy + geometry.rows.start(box.row);
   for (const member of node.children) {
     const own =
       descend(member, 'spPr', 'xfrm') ?? child(member, 'xfrm') ?? descend(member, 'grpSpPr', 'xfrm');
@@ -190,10 +195,7 @@ function readGroup(node: XmlNode, box: Box, group: string, ctx: DrawingContext, 
       readGroup(member, place, group, ctx, out);
       continue;
     }
-    const read = readObject(member, place, ctx);
-    if (read) {
-      out.push({ ...read, object: { ...read.object, group } });
-    }
+    addObject(member, place, group, ctx, out);
   }
 }
 
@@ -274,13 +276,9 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject |
     .map((own) => own.attrs.embed)[0];
   for (const id of [svg, blip?.attrs.embed]) {
     const part = ctx.pack.partOf(ctx.path, id);
-    const read = part === null ? null : ctx.pack.read(part);
-    if (!read?.ok || read.bytes.length > MAX_IMAGE_BYTES) {
+    const picture = part === null ? null : pictureOf(part, ctx);
+    if (!picture) {
       continue;
-    }
-    const type = sniffImageType(read.bytes);
-    if (type === null) {
-      continue; // a metafile, a TIFF or another type a browser does not show
     }
     const crop = child(fill, 'srcRect')?.attrs;
     const side = (value: string | undefined): number =>
@@ -290,10 +288,23 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject |
       Object.values(cut).some((v) => v > 0) && cut.top + cut.bottom < 100 && cut.left + cut.right < 100;
     return {
       object: { ...common(node, 'image', box), ...(cropped ? { crop: cut } : {}) },
-      picture: { type, bytes: read.bytes },
+      picture,
     };
   }
   return lost();
+}
+
+/** The picture in `part`, read once however many objects show it; null when the app cannot show it. */
+function pictureOf(part: string, { pack, pictures }: DrawingContext): SheetImage | null {
+  let picture = pictures.get(part);
+  if (picture === undefined) {
+    const read = pack.read(part, MAX_IMAGE_BYTES);
+    // No type: a metafile, a TIFF or another type a browser does not show.
+    const type = read.ok ? sniffImageType(read.bytes) : null;
+    picture = read.ok && type !== null ? { type, bytes: read.bytes } : null;
+    pictures.set(part, picture);
+  }
+  return picture;
 }
 
 /** The preset shapes that look the same as one of the app's; any other is drawn as the nearest one. */

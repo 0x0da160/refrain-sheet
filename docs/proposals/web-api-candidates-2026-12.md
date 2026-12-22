@@ -221,8 +221,8 @@ from opting in for the project:
   `export-html-media-from-canvas` (HTML-in-Canvas);
 - origin trials: `webmcp`, `agentic-forms`, `agentic-javascript-tools`.
 
-The maintainer opts in from a terminal, with `npx modern-web-guidance@latest set-allow-volatile-features` or
-`npx modern-web-guidance@latest set-allow-origin-trials`. Only Web Install (Consider) needs one now.
+The maintainer opts in from a terminal, with `npx modern-web-guidance@1.0.5 set-allow-volatile-features` or
+`npx modern-web-guidance@1.0.5 set-allow-origin-trials`. Only Web Install (Consider) needs one now.
 
 ### Before adopting any of these
 
@@ -384,7 +384,7 @@ Modern Web Guidance は、プロジェクトが許可するまで次のガイド
 - 1 つのエンジンだけの機能（volatile）：`install-web-app`（`<install>`、`navigator.install()`）、`translator`、`language-detection`、`summarizer`、`language-model`、`expose-canvas-content-to-browser-features` と `export-html-media-from-canvas`（HTML-in-Canvas）。
 - オリジントライアル：`webmcp`、`agentic-forms`、`agentic-javascript-tools`。
 
-許可はメンテナーが端末で `npx modern-web-guidance@latest set-allow-volatile-features` または `npx modern-web-guidance@latest set-allow-origin-trials` を実行して行います。今必要なのは、「検討」の Web Install のための前者だけです。
+許可はメンテナーが端末で `npx modern-web-guidance@1.0.5 set-allow-volatile-features` または `npx modern-web-guidance@1.0.5 set-allow-origin-trials` を実行して行います。今必要なのは、「検討」の Web Install のための前者だけです。
 
 ### 採用する前の確認
 

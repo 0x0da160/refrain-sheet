@@ -548,6 +548,7 @@ export class FindBar {
       source: active ? this.activeSource() : null,
       matches: this.matches,
       current: this.current,
+      aborted: this.aborted,
       activeSheetId: tab && isWorkbook(tab.doc) ? tab.doc.activeSheetId : '',
     });
     this.strip.show(
@@ -769,6 +770,10 @@ export class FindBar {
     const report = await this.commands.replaceAll(query, this.replaceInput.value, scope);
     if (!report.confirmed) {
       this.countEl.textContent = t('find.replaceCancelled');
+      return;
+    }
+    if (report.tooSlow) {
+      this.errorEl.textContent = t('find.replaceTooSlow');
       return;
     }
     this.clearResult();

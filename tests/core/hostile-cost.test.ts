@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: MIT
+// Small texts and files made to cost far more to read than their size: long
+// runs that a pattern tries in every split, nesting without end, and a few
+// bytes that name a million cells or the same part thousands of times. Each
+// one here once held the page for seconds to minutes. The limit is far above
+// what reading one takes now and far below what it took, so a slow machine
+// does not fail the test and the old behaviour does.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { removeLineBreaks } from '../../src/core/clean-up';
+import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
+import { yamlTree } from '../../src/core/data-tree';
+import { parseJsonWorkbook } from '../../src/core/interchange/json-import';
+import { importXlsx, type XlsxImportResult } from '../../src/core/interchange/xlsx-import';
+import { MAX_QUOTE_DEPTH, parseMarkdown } from '../../src/core/markdown';
+import { validateJson, validateYaml } from '../../src/core/source-validation';
+import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet-objects';
+import { imageSize, sniffImageType } from '../../src/core/workbook/sheet-images';
+import {
+  opened,
+  readCellsInScript,
+  relsXml,
+  rowsXml,
+  type TestBook,
+  type TestSheet,
+  xlsxFile,
+} from '../xlsx-files';
+
+const LIMIT_MS = 4000;
+
+async function inTime<T>(work: () => T | Promise<T>): Promise<T> {
+  const start = performance.now();
+  const result = await work();
+  expect(performance.now() - start).toBeLessThan(LIMIT_MS);
+  return result;
+}
+
+const RUN = 80_000;
+const spaces = ' '.repeat(RUN);
+
+describe('Markdown', () => {
+  const TEXTS: Record<string, string> = {
+    'brackets that open no link': '['.repeat(RUN),
+    'brackets before one bracket that closes': `${'['.repeat(RUN)}](`,
+    'brackets between emphasis': '[*a*'.repeat(RUN / 4),
+    'a table row of spaces': `a|b\n---${spaces}x`,
+    'a table row of cells': `a|b\n|${'-|'.repeat(RUN)}x`,
+    'a heading of spaces': `# a${spaces}\u2028x`,
+    'a list item of spaces': `-${spaces}\u2028x`,
+    'a fence of backticks': `${'`'.repeat(RUN)} a b`,
+    'a fence and spaces': `\`\`\`${spaces}a b`,
+  };
+  it.each(Object.keys(TEXTS))('reads %s', async (name) => {
+    expect((await inTime(() => parseMarkdown(TEXTS[name]))).length).toBeGreaterThan(0);
+  });
+
+  it('nests quotes as deep as a person would, and shows deeper ones as text', async () => {
+    const [block] = await inTime(() => parseMarkdown('>'.repeat(RUN)));
+    let depth = 0;
+    let at = block;
+    while (at.type === 'blockquote') {
+      depth += 1;
+      at = at.children[0];
+    }
+    expect(depth).toBe(MAX_QUOTE_DEPTH);
+    expect(at).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'text', text: '>'.repeat(RUN - MAX_QUOTE_DEPTH) }],
+    });
+  });
+});
+
+describe('YAML and JSON', () => {
+  it.each(['[', '{', '- ', '? ', '[? '])('gives up on "%s" nested without end', async (opening) => {
+    const text = opening.repeat(20_000);
+    const problem = await inTime(() => validateYaml(text));
+    expect(problem?.detail).toEqual({ kind: 'reason', reason: 'yamlTooDeep' });
+    expect(await inTime(() => yamlTree(text))).toBeNull();
+  });
+
+  it('checks lists nested deeper than any real file', () => {
+    expect(validateYaml(`${'['.repeat(400)}${']'.repeat(400)}`)).toBeNull();
+  });
+
+  it('checks a line with thousands of errors, and thousands of aliases', async () => {
+    expect((await inTime(() => validateYaml('"a" '.repeat(RUN))))?.count).toBeGreaterThan(1);
+    expect(await inTime(() => validateYaml(`- &a 1\n${'- *a\n'.repeat(RUN / 4)}`))).toBeNull();
+    const unknown = await inTime(() => validateYaml('- *a\n- &a 1\n'));
+    expect(unknown?.detail).toEqual({ kind: 'unknownAlias', name: 'a' });
+  });
+
+  it('checks JSON nested without end', async () => {
+    expect((await inTime(() => validateJson('['.repeat(RUN))))?.detail).toMatchObject({
+      reason: 'jsonUnexpectedEnd',
+    });
+  });
+
+  it('refuses a table whose objects each have keys of their own', async () => {
+    const objects = Array.from({ length: 20_000 }, (_, i) => ({ [`k${i}`]: 1 }));
+    const bytes = new TextEncoder().encode(JSON.stringify(objects));
+    expect(await inTime(() => parseJsonWorkbook(bytes))).toEqual({ ok: false, error: 'too-large' });
+  });
+});
+
+describe('cell text and pictures', () => {
+  it('removes a run of line breaks inside a text', async () => {
+    expect(await inTime(() => removeLineBreaks(`a${'\r\n'.repeat(RUN)}b\r\n`, ' '))).toBe('a b');
+  });
+
+  it('reads the size of an SVG file of opening tags', async () => {
+    const image = { type: 'image/svg+xml', bytes: new TextEncoder().encode('<svg '.repeat(RUN)) } as const;
+    expect(sniffImageType(image.bytes)).toBe('image/svg+xml');
+    expect(await inTime(() => imageSize(image))).toBeNull();
+  });
+});
+
+describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (reader) => {
+  let restore = (): void => {};
+  beforeEach(async () => {
+    await initCsvEngine(); // the parts here are large enough to be compressed
+    setCsvEngineForTesting('wasm');
+    if (reader === 'TypeScript') {
+      restore = readCellsInScript();
+    }
+  });
+  afterEach(() => restore());
+
+  const ONE = rowsXml([['<c><v>1</v></c>']]);
+  const times = (n: number, write: (i: number) => string): string =>
+    Array.from({ length: n }, (_, i) => write(i)).join('');
+  const read = async (sheet: string | Partial<TestSheet>, book: Partial<TestBook> = {}) => {
+    const own = typeof sheet === 'string' ? { xml: sheet } : sheet;
+    const bytes = await xlsxFile({ sheets: [{ name: 'S', xml: ONE, ...own }], ...book });
+    return inTime((): Promise<XlsxImportResult> => importXlsx(bytes, 'x.rsf'));
+  };
+  /** A drawing of `n` copies of `anchor` on the worksheet. */
+  const drawn = (anchor: string, n: number, more: Record<string, string | Uint8Array> = {}) =>
+    read(
+      { xml: `${ONE}<drawing r:id="d"/>`, rels: [['d', 'drawing', '../drawings/d.xml']] },
+      { parts: { 'xl/drawings/d.xml': `<wsDr>${anchor.repeat(n)}</wsDr>`, ...more } },
+    );
+  const FROM = '<from><col>0</col><row>0</row></from>';
+  const TO_THE_END = '<to><col>16383</col><row>1048575</row></to>';
+
+  it('steps over declarations without looking through the rest each time', async () => {
+    const strings = `<sst>${'<!>'.repeat(400_000)}</sst>`;
+    const { shown } = opened(await read(ONE, { parts: { 'xl/sharedStrings.xml': strings } }));
+    expect(shown('A1')).toBe('1');
+  });
+
+  it('places thousands of shapes that span the whole worksheet, and keeps what it can hold', async () => {
+    const { first, losses } = opened(
+      await drawn(`<twoCellAnchor>${FROM}${TO_THE_END}<sp/></twoCellAnchor>`, 3000),
+    );
+    expect(first.objects).toHaveLength(MAX_SHEET_OBJECTS);
+    expect(losses).toContainEqual(expect.stringMatching(/^shape: 3000 /));
+  });
+
+  it('places thousands of shapes in groups and by pixels far down', async () => {
+    const shape = '<sp><spPr><xfrm><off x="0" y="900000000"/><ext cx="9525" cy="9525"/></xfrm></spPr></sp>';
+    const group = `<twoCellAnchor>${FROM}${TO_THE_END}<grpSp>${shape.repeat(20)}</grpSp></twoCellAnchor>`;
+    expect(opened(await drawn(group, 200)).first.objects).toHaveLength(MAX_SHEET_OBJECTS);
+    const absolute =
+      '<absoluteAnchor><pos x="0" y="900000000"/><ext cx="9525" cy="9525"/><sp/></absoluteAnchor>';
+    expect(opened(await drawn(absolute, 3000)).first.objects).toHaveLength(MAX_SHEET_OBJECTS);
+  });
+
+  it('reads a picture once however often it is shown', async () => {
+    const png = new Uint8Array(8_000_000);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const picture = `<oneCellAnchor>${FROM}<ext cx="9525" cy="9525"/><pic><blipFill><blip r:embed="p"/></blipFill></pic></oneCellAnchor>`;
+    const { doc, first } = opened(
+      await drawn(picture, 900, {
+        'xl/drawings/_rels/d.xml.rels': relsXml([['p', 'image', 'p.png']]),
+        'xl/drawings/p.png': png,
+      }),
+    );
+    expect(first.objects).toHaveLength(900);
+    const ids = new Set(first.objects.map((object) => object.image!));
+    expect(doc.images.entries(ids)).toHaveLength(1);
+  });
+
+  it('keeps the values of an array formula over more cells than the app can fill', async () => {
+    const { first, shown, losses } = opened(
+      await read(
+        '<sheetData><row r="1"><c r="A1"><f t="array" ref="A1:S1048576">B1</f><v>7</v></c></row>' +
+          '<row r="2"><c r="A2"><v>8</v></c></row></sheetData>',
+      ),
+    );
+    expect([shown('A1'), shown('A2'), first.getValue(0, 0)]).toEqual(['7', '8', '7']);
+    expect(losses).toEqual(['formulaDifferent: 1 at S!A1']);
+  });
+
+  it('finds the parts and links of thousands of relationships', async () => {
+    const N = 30_000;
+    const rels = Array.from({ length: N }, (_, i): [string, string, string, boolean] => [
+      `r${i}`,
+      'hyperlink',
+      'https://example.com/',
+      true,
+    ]);
+    const links = times(N, (i) => `<hyperlink ref="A1" r:id="r${N - 1 - i}"/>`);
+    const { losses } = opened(await read({ xml: `${ONE}<hyperlinks>${links}</hyperlinks>`, rels }));
+    expect(losses).toEqual([`hyperlink: ${N} at S!A1`]);
+
+    const sheets = times(N, (i) => `<sheet name="S${i}" r:id="r${N - 1 - i}"/>`);
+    const parts = times(
+      N,
+      (i) => `<Relationship Id="r${i}" Type="x/worksheet" Target="worksheets/s${i}.xml"/>`,
+    );
+    const missing = await read(ONE, {
+      parts: {
+        'xl/workbook.xml': `<workbook><sheets>${sheets}</sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': `<Relationships>${parts}</Relationships>`,
+      },
+    });
+    expect(missing).toEqual({ ok: false, error: 'corrupt-entry' });
+  });
+
+  it('refuses a file whose worksheets are all one part', async () => {
+    const sheet = '<Relationship Id="r" Type="x/worksheet" Target="worksheets/sheet1.xml"/>';
+    const result = await read(
+      rowsXml(Array.from({ length: 5000 }, () => Array<string>(10).fill('<c><v>1</v></c>'))),
+      {
+        parts: {
+          'xl/workbook.xml': `<workbook><sheets>${'<sheet name="S" r:id="r"/>'.repeat(255)}</sheets></workbook>`,
+          'xl/_rels/workbook.xml.rels': `<Relationships>${sheet}</Relationships>`,
+        },
+      },
+    );
+    expect(result).toEqual({ ok: false, error: 'corrupt-entry' });
+  });
+
+  it('does not go through a million blank cells for each of many rules', async () => {
+    const far = `<sheetData><row r="1000000"><c r="A1000000"><v>1</v></c></row></sheetData>`;
+    const lists = times(
+      5000,
+      () => '<dataValidation type="list" sqref="A1"><formula1>$B$1:$B$999999</formula1></dataValidation>',
+    );
+    const rules = times(
+      3000,
+      () =>
+        '<conditionalFormatting sqref="A1:A999999"><cfRule type="cellIs" dxfId="0" operator="lessThan">' +
+        '<formula>-1</formula></cfRule></conditionalFormatting>',
+    );
+    const styles =
+      '<dxfs><dxf><fill><patternFill><bgColor rgb="FFFF0000"/></patternFill></fill></dxf></dxfs>';
+    const { losses } = opened(
+      await read(`${far}${rules}<dataValidations>${lists}</dataValidations>`, { styles }),
+    );
+    expect(losses).toEqual(['conditionalFormat: 2936 at S!A1', 'validation: 5000 at S!A1']);
+  });
+
+  it('writes out names that stand for names once, and not without end', async () => {
+    const names = times(
+      8,
+      (i) => `<definedName name="n${i}">${`n${i + 1}+`.repeat(300)}n${i + 1}</definedName>`,
+    );
+    const after = `<definedNames>${names}<definedName name="n8">1</definedName></definedNames>`;
+    const cells = rowsXml(
+      Array.from({ length: 300 }, () => ['<c><f>n0</f><v>5</v></c>', '<c><f>n7</f><v>301</v></c>']),
+    );
+    const { shown, losses } = opened(await read(cells, { after }));
+    expect([shown('A1'), shown('B1')]).toEqual(['5', '301']);
+    expect(losses).toContainEqual(expect.stringMatching(/^formulaUnsupported: 300 /));
+  });
+
+  it('works out the fonts inside one long text once for all the cells that hold it', async () => {
+    const run = '<r><rPr><b/></rPr><t>a</t></r>';
+    const strings = `<si>${run.repeat(9000)}</si>`;
+    const cells = rowsXml(Array.from({ length: 5000 }, () => ['<c t="s"><v>0</v></c>']));
+    const { first } = opened(await read(cells, { strings }));
+    expect(first.getStyle(4999, 0)?.runs).toHaveLength(9000);
+  });
+});

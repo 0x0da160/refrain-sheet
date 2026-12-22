@@ -90,9 +90,9 @@ hiddenPanel.addEventListener('beforematch', () => {
 
 With mutually exclusive disclosures there's no way to semantically convey which control relates to which piece of hidden/expanded content, in a way that's announced by screen readers. As a result, this may cause WCAG 1.3.2 Meaningful Order issues, as the order in which content should be announced, may no longer be correct, and may affect the meaning of the content.
 
-See `accordion` (via `npx -y modern-web-guidance@latest retrieve "accordion"`) for accordion patterns, in which multiple disclosures are used in a way that is accessible.
+See `accordion` (via `npx -y modern-web-guidance@1.0.5 retrieve "accordion"`) for accordion patterns, in which multiple disclosures are used in a way that is accessible.
 
-See `tabs` (via `npx -y modern-web-guidance@latest retrieve "tabs"`) for tab patterns which hides content until a specific tab is selected, keeping the information displayed minimal, helping to reduce the amount of visual noise.
+See `tabs` (via `npx -y modern-web-guidance@1.0.5 retrieve "tabs"`) for tab patterns which hides content until a specific tab is selected, keeping the information displayed minimal, helping to reduce the amount of visual noise.
 
 ## Best practices for `hidden="until-found"`
 
@@ -127,3 +127,5 @@ if (!('onbeforematch' in HTMLElement.prototype)) {
 ```
 
 For mutually exclusive UI paradigms (like custom exclusive panels where content shares the same visual region), the fallback should extract and display all content linearly below the main interactive area, using URL anchor fragments to allow users to navigate directly to the respective sections.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

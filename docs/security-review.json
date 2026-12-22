@@ -57,6 +57,8 @@
         "src/core/json-format.ts",
         "src/core/source-validation.ts",
         "src/core/syntax-highlight.ts",
+        "src/core/yaml-documents.ts",
+        "src/core/pattern/",
         "src/ui/markdown-render.ts",
         "src/ui/markdown-popovers.ts",
         "src/ui/markdown-visual*"

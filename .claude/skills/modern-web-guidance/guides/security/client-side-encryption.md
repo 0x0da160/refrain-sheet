@@ -1,6 +1,6 @@
 # Encrypt data client-side with WebCrypto
 
-Use the Web Cryptography API (`crypto.subtle`) for client-side or end-to-end encryption (E2EE)—establishing shared secrets over untrusted networks using quantum-resistant Key Encapsulation Mechanisms (KEMs) or classical key agreement, and encrypting payloads with Authenticated Encryption with Associated Data (AEAD). Transport-layer post-quantum key exchange is handled by TLS 1.3 between browsers, CDNs, and origin servers rather than WebCrypto; existing symmetric encryption (`'AES-GCM'`, `'ChaCha20-Poly1305'`, `'SHA-256'`)—including the symmetric cipher layer of password-based encryption—is already quantum-resistant and does not require a KEM. For signing and verifying messages or artifacts without encrypting them, see `digital-signatures` (via `npx -y modern-web-guidance@latest retrieve "digital-signatures"`).
+Use the Web Cryptography API (`crypto.subtle`) for client-side or end-to-end encryption (E2EE)—establishing shared secrets over untrusted networks using quantum-resistant Key Encapsulation Mechanisms (KEMs) or classical key agreement, and encrypting payloads with Authenticated Encryption with Associated Data (AEAD). Transport-layer post-quantum key exchange is handled by TLS 1.3 between browsers, CDNs, and origin servers rather than WebCrypto; existing symmetric encryption (`'AES-GCM'`, `'ChaCha20-Poly1305'`, `'SHA-256'`)—including the symmetric cipher layer of password-based encryption—is already quantum-resistant and does not require a KEM. For signing and verifying messages or artifacts without encrypting them, see `digital-signatures` (via `npx -y modern-web-guidance@1.0.5 retrieve "digital-signatures"`).
 
 An end-to-end envelope encryption flow splits into two phases:
 
@@ -346,3 +346,5 @@ export async function decapsulateEnvelopeKey(
   };
 }
 ```
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

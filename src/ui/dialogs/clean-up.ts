@@ -174,6 +174,8 @@ function errorText(preview: Extract<CleanUpPreview, { ok: false }>): string {
       return t('find.tooLong', { max: preview.detail });
     case 'invalidPattern':
       return t('find.invalidRegex', { error: preview.detail });
+    case 'patternTooSlow':
+      return t('find.replaceTooSlow');
     case 'digitsOutOfRange':
       return t('cleanUp.error.digitsOutOfRange', { min: MIN_PAD_DIGITS, max: MAX_PAD_DIGITS });
   }

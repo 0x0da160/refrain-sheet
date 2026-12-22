@@ -7,6 +7,7 @@ import type { CellChange, Operation } from '../../core/workbook/history';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
+import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
@@ -25,7 +26,11 @@ export interface ReplaceAllReport {
   skipped: number;
   /** False when a workbook-wide replace was declined at the confirmation. */
   confirmed: boolean;
+  /** The pattern takes too long to match some cell, so nothing was replaced. */
+  tooSlow?: boolean;
 }
+
+const NOTHING_REPLACED: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
 
 /**
  * Moving a selected range (RSF worksheets only) and Find/Replace All (single
@@ -225,11 +230,21 @@ export class RangeOpsCommands {
   ): Promise<ReplaceAllReport> {
     const tab = this.state.activeTab;
     if (!tab || !query.ok) {
-      return { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
+      return NOTHING_REPLACED;
     }
-    if (scope === 'workbook' && isWorkbook(tab.doc)) {
-      return this.replaceAllInWorkbook(tab, tab.doc, query, replacement);
+    try {
+      return scope === 'workbook' && isWorkbook(tab.doc)
+        ? await this.replaceAllInWorkbook(tab, tab.doc, query, replacement)
+        : await this.replaceAllInTab(tab, query, replacement);
+    } catch (err) {
+      if (err instanceof PatternTooSlow) {
+        return { ...NOTHING_REPLACED, tooSlow: true };
+      }
+      throw err;
     }
+  }
+
+  private replaceAllInTab(tab: Tab, query: CompiledQuery, replacement: string): Promise<ReplaceAllReport> {
     const doc = tab.doc;
     const label = t('loading.replacing');
     return withBusy(this.ui, label, async () => {
@@ -253,7 +268,7 @@ export class RangeOpsCommands {
         },
       );
       if (!completed || tab.doc !== doc) {
-        return { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
+        return NOTHING_REPLACED;
       }
       // Phase 2 (synchronous, atomic): rebuild each change from the current
       // value and apply them as one undoable entry.
@@ -303,9 +318,8 @@ export class RangeOpsCommands {
     query: CompiledQuery,
     replacement: string,
   ): Promise<ReplaceAllReport> {
-    const empty: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
     if (!query.ok) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const label = t('loading.replacingWorkbook');
     // Snapshot the worksheet identities the scan runs against: a rename,
@@ -342,10 +356,10 @@ export class RangeOpsCommands {
       return completed && tab.doc === doc && sheetsUnchanged(doc, sheetIds) ? found : null;
     });
     if (!hits) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     if (hits.length === 0) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const affected = new Set(hits.map((h) => h.sheetId));
     let previewCount = 0;
@@ -362,13 +376,13 @@ export class RangeOpsCommands {
       totalSheets: doc.sheetCount,
     });
     if (!confirmed) {
-      return { ...empty, confirmed: false };
+      return { ...NOTHING_REPLACED, confirmed: false };
     }
     // The confirmation dialog yielded to the event loop: re-verify before
     // mutating, so a document/worksheet change during it cannot be replaced
     // into blindly.
     if (tab.doc !== doc || !sheetsUnchanged(doc, sheetIds)) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const perSheet = new Map<string, CellChange[]>();
     let count = 0;

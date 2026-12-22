@@ -522,3 +522,13 @@ section on what moved to the Rust core, why, and the measurements before and
 after; the entry that called XLSX parsing a candidate not adopted is gone.
 `architecture/system-overview.md` and `domains/import-export-and-conversion.md`
 name the new modules and the TypeScript ones used without WebAssembly.
+
+**Limits against slow input, and response headers in `operations/`.**
+`security-threat-model.md` gains three sections: how a regular expression
+that a user or a file supplies is kept from freezing the window
+(`src/core/pattern/`), the limits that keep reading time in proportion to the
+file, and the response headers of the hosted sites
+(`scripts/lib/site-headers.mjs`); its table adds the exported `.xlsx` files
+and the opened text files. `security-supply-chain.md` describes the release
+workflow's three jobs, and `domains/import-export-and-conversion.md` says
+which formulas an export writes as values.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { getCsvEngine } from './csv/csv-engine';
+import { PatternTooSlow, SafePattern, type PatternMatch } from './pattern';
 
 /** The document surface search needs; satisfied by CSV and RSF documents. */
 export interface SearchableDocument {
@@ -15,17 +16,18 @@ export interface SearchQuery {
 }
 
 /**
- * JavaScript's RegExp engine can backtrack catastrophically, so searches are
- * guarded by a pattern-length limit and a wall-clock budget checked while
- * scanning cells. When the budget is exceeded the search stops and reports
- * partial results instead of freezing the application.
+ * A regular expression can take unreasonably long, so searches are guarded
+ * by a pattern-length limit, by `SafePattern` for the time one cell may take,
+ * and by a wall-clock budget checked while scanning cells. When a limit is
+ * exceeded the search stops and reports partial results instead of freezing
+ * the application.
  */
 export const MAX_PATTERN_LENGTH = 1024;
 const SEARCH_TIME_BUDGET_MS = 2000;
 
 export type CompiledQuery =
   | { ok: true; kind: 'text'; needle: string; matchCase: boolean; needleBytes: Uint8Array }
-  | { ok: true; kind: 'regex'; pattern: RegExp }
+  | { ok: true; kind: 'regex'; pattern: SafePattern }
   | { ok: false; error: string };
 
 /**
@@ -53,13 +55,17 @@ export function compileQuery(query: SearchQuery): CompiledQuery {
     };
   }
   try {
-    return { ok: true, kind: 'regex', pattern: new RegExp(query.text, query.matchCase ? 'g' : 'gi') };
+    return {
+      ok: true,
+      kind: 'regex',
+      pattern: new SafePattern(query.text, { ignoreCase: !query.matchCase }),
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
-/** Count matches of a compiled query inside one cell value. */
+/** Count matches of a compiled query inside one cell value. Throws `PatternTooSlow` when that takes too long. */
 export function countMatchesInValue(value: string, query: CompiledQuery): number {
   if (!query.ok) {
     return 0;
@@ -83,18 +89,10 @@ export function countMatchesInValue(value: string, query: CompiledQuery): number
     }
     return count;
   }
-  const pattern = query.pattern;
-  pattern.lastIndex = 0;
   let count = 0;
-  for (;;) {
-    const m = pattern.exec(value);
-    if (!m) break;
+  query.pattern.eachMatch(value, () => {
     count += 1;
-    if (m[0].length === 0) {
-      pattern.lastIndex += 1;
-      if (pattern.lastIndex > value.length) break;
-    }
-  }
+  });
   return count;
 }
 
@@ -108,13 +106,14 @@ export interface ValueMatch {
   end: number;
   /** The matched text, exactly as it appears in the value. */
   text: string;
-  exec: RegExpExecArray | null;
+  exec: PatternMatch | null;
 }
 
 /**
  * Every occurrence of a compiled query inside one cell value, in order. It
  * finds exactly what {@link countMatchesInValue} counts (empty regex matches
- * included), so `matchesInValue(v, q).length === countMatchesInValue(v, q)`.
+ * included), so `matchesInValue(v, q).length === countMatchesInValue(v, q)`,
+ * and throws when that does.
  */
 export function matchesInValue(value: string, query: CompiledQuery): ValueMatch[] {
   const found: ValueMatch[] = [];
@@ -138,17 +137,9 @@ export function matchesInValue(value: string, query: CompiledQuery): ValueMatch[
     }
     return found;
   }
-  const pattern = query.pattern;
-  pattern.lastIndex = 0;
-  for (;;) {
-    const m = pattern.exec(value);
-    if (!m) break;
+  query.pattern.eachMatch(value, (m) => {
     found.push({ start: m.index, end: m.index + m[0].length, text: m[0], exec: m });
-    if (m[0].length === 0) {
-      pattern.lastIndex += 1;
-      if (pattern.lastIndex > value.length) break;
-    }
-  }
+  });
   return found;
 }
 
@@ -179,7 +170,44 @@ export interface SearchResult {
   cells: CellMatch[];
   matchCount: number;
   cellCount: number;
+  /** The search took too long, so it stopped before the last cell. */
   aborted: boolean;
+}
+
+/**
+ * Counts the matches of cell after cell until the time is over: from then on,
+ * and from a cell that alone takes too long, there is no count.
+ */
+class CellCounter {
+  private readonly started = Date.now();
+  /** Cells between two looks at the clock: a text search is over in no time, whatever the cell. */
+  private readonly every: number;
+  private sinceCheck = 0;
+
+  constructor(
+    private readonly query: CompiledQuery,
+    private readonly timeBudgetMs: number,
+  ) {
+    this.every = query.ok && query.kind === 'regex' ? 1 : 256;
+  }
+
+  count(value: string): number | null {
+    if (this.sinceCheck >= this.every) {
+      this.sinceCheck = 0;
+      if (Date.now() - this.started > this.timeBudgetMs) {
+        return null;
+      }
+    }
+    this.sinceCheck += 1;
+    try {
+      return countMatchesInValue(value, this.query);
+    } catch (err) {
+      if (err instanceof PatternTooSlow) {
+        return null;
+      }
+      throw err;
+    }
+  }
 }
 
 /** Search the current (edited or original) values of every cell. */
@@ -194,23 +222,18 @@ export function searchDocument(
   if (!query.ok) {
     return { cells, matchCount: 0, cellCount: 0, aborted: false };
   }
-  const started = Date.now();
-  let sinceCheck = 0;
+  const counter = new CellCounter(query, timeBudgetMs);
   outer: for (let r = 0; r < doc.rowCount; r++) {
     const fieldCount = doc.fieldCount(r);
     for (let c = 0; c < fieldCount; c++) {
-      const count = countMatchesInValue(doc.getValue(r, c), query);
+      const count = counter.count(doc.getValue(r, c));
+      if (count === null) {
+        aborted = true;
+        break outer;
+      }
       if (count > 0) {
         cells.push({ row: r, col: c, count });
         matchCount += count;
-      }
-      sinceCheck += 1;
-      if (sinceCheck >= 256) {
-        sinceCheck = 0;
-        if (Date.now() - started > timeBudgetMs) {
-          aborted = true;
-          break outer;
-        }
       }
     }
   }
@@ -244,6 +267,7 @@ export interface WorkbookSearchResult {
   cellCount: number;
   /** Number of worksheets containing at least one match. */
   sheetCount: number;
+  /** The search took too long, so it stopped before the last cell. */
   aborted: boolean;
 }
 
@@ -269,25 +293,20 @@ export function searchWorkbook(
   if (!query.ok) {
     return { cells, matchCount: 0, cellCount: 0, sheetCount: 0, aborted: false };
   }
-  const started = Date.now();
-  let sinceCheck = 0;
+  const counter = new CellCounter(query, timeBudgetMs);
   outer: for (const sheet of sheets) {
     for (let r = 0; r < sheet.rowCount; r++) {
       const fieldCount = sheet.fieldCount(r);
       for (let c = 0; c < fieldCount; c++) {
-        const count = countMatchesInValue(sheet.getValue(r, c), query);
+        const count = counter.count(sheet.getValue(r, c));
+        if (count === null) {
+          aborted = true;
+          break outer;
+        }
         if (count > 0) {
           cells.push({ row: r, col: c, count, sheetId: sheet.id, sheetName: sheet.name });
           matchCount += count;
           sheetIds.add(sheet.id);
-        }
-        sinceCheck += 1;
-        if (sinceCheck >= 256) {
-          sinceCheck = 0;
-          if (Date.now() - started > timeBudgetMs) {
-            aborted = true;
-            break outer;
-          }
         }
       }
     }
@@ -300,7 +319,7 @@ export function searchWorkbook(
  * Supports `$$` (literal `$`), `$&` (whole match), `$1`–`$9`, and `${name}`.
  * References to groups that do not exist are kept literally.
  */
-export function expandTemplate(template: string, match: RegExpExecArray): string {
+export function expandTemplate(template: string, match: PatternMatch): string {
   let out = '';
   for (let i = 0; i < template.length; i++) {
     const ch = template[i];
@@ -344,7 +363,7 @@ export interface ReplaceValueResult {
   count: number;
 }
 
-/** Replace every match inside one cell value. */
+/** Replace every match inside one cell value. Throws `PatternTooSlow` when finding them takes too long. */
 export function replaceAllInValue(
   value: string,
   query: CompiledQuery,
@@ -369,22 +388,14 @@ export function replaceAllInValue(
     out += value.slice(from);
     return { value: out, count };
   }
-  const pattern = query.pattern;
-  pattern.lastIndex = 0;
   let out = '';
   let last = 0;
   let count = 0;
-  for (;;) {
-    const m = pattern.exec(value);
-    if (!m) break;
+  query.pattern.eachMatch(value, (m) => {
     out += value.slice(last, m.index) + expandTemplate(replacement, m);
     last = m.index + m[0].length;
     count += 1;
-    if (m[0].length === 0) {
-      pattern.lastIndex += 1;
-      if (pattern.lastIndex > value.length) break;
-    }
-  }
+  });
   out += value.slice(last);
   return { value: out, count };
 }

@@ -17,6 +17,7 @@ import type { Worksheet } from '../../workbook/worksheet';
 import { readArea } from './area';
 import type { StoredCells } from './cell-reader';
 import type { LossLog } from './losses';
+import type { ScanBudget } from './scan-budget';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from './xml';
 
 export interface FilterContext {
@@ -25,11 +26,12 @@ export interface FilterContext {
   /** The rows the file hides. */
   hidden: ReadonlySet<number>;
   losses: LossLog;
+  budget: ScanBudget;
 }
 
 /** The app's filter for an `<autoFilter>` element, or null when there is no range to filter. */
 export function readFilter(node: XmlNode | undefined, ctx: FilterContext): SheetFilter | null {
-  const { sheet, cells, hidden, losses } = ctx;
+  const { sheet, cells, hidden, losses, budget } = ctx;
   const area = readArea(node?.attrs.ref);
   if (!node || !area) {
     return null;
@@ -43,7 +45,13 @@ export function readFilter(node: XmlNode | undefined, ctx: FilterContext): Sheet
   const range = { top: area.top, left: area.left, bottom, right, headerRow: true };
   const columns: ColumnFilter[] = [];
   let complete = true;
-  for (const column of childrenOf(node, 'filterColumn')) {
+  const filtered = childrenOf(node, 'filterColumn');
+  // Each column is read over all the rows, to list its values and to see which rows it hides.
+  if (!budget.take(filtered.length * (bottom - area.top + 1))) {
+    lost();
+    return validateFilter({ ...range, columns: [] }, sheet.rowCount, sheet.columnCount);
+  }
+  for (const column of filtered) {
     const col = area.left + (numAttr(column.attrs.colId) ?? 0);
     const criteria = col <= right ? readColumn(column, col, range, ctx) : null;
     if (criteria) {

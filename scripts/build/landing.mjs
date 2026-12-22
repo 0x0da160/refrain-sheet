@@ -12,7 +12,8 @@
 //   landing/guides/…, landing/en/guides/…   How-to guides (see GUIDES)
 //
 // Also writes landing/robots.txt, sitemap.xml, llms.txt and llms-full.txt,
-// and landing/_headers (noindex on *.pages.dev hosts and on the llms files),
+// and landing/_headers (the security headers of scripts/lib/site-headers.mjs,
+// and noindex on *.pages.dev hosts and on the llms files),
 // and copies the static assets alongside the generated pages. Each page gets
 // its canonical URL, hreflang alternates and absolute OG URLs on the public
 // site, https://refrain-sheet.com/ unless another site URL is passed. Every
@@ -35,6 +36,7 @@ import { URL, fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { I18N } from '../../site/i18n.js';
 import { GUIDES, SAMPLES, sampleBytes } from '../../site/guides/catalog.js';
+import { HEADERS_FILE, headersFile, landingHeaders } from '../lib/site-headers.mjs';
 import { pageToMarkdown } from './landing-markdown.mjs';
 import { minifyCss } from './minify-css.mjs';
 
@@ -892,6 +894,22 @@ function llmsFullTxt() {
   ].join('\n');
 }
 
+/** The code the built pages hold inline, for their policy to name: script elements and style attributes. */
+function inlineCode() {
+  const scripts = new Set();
+  const styles = new Set();
+  for (const page of Object.values(PAGE_FILES)) {
+    for (const lang of ['ja', 'en']) {
+      const { document } = new JSDOM(readFileSync(join(landingDir, page[lang]), 'utf8')).window;
+      for (const script of document.querySelectorAll('script:not([src]):not([type="application/ld+json"])')) {
+        scripts.add(script.textContent);
+      }
+      for (const el of document.querySelectorAll('[style]')) styles.add(el.getAttribute('style'));
+    }
+  }
+  return { scripts, styles };
+}
+
 function main() {
   copyStaticAssets();
   writeSamples();
@@ -914,21 +932,25 @@ function main() {
   writeFileSync(join(landingDir, 'llms-full.txt'), llmsFullTxt(), 'utf8');
   console.warn('built llms.txt, llms-full.txt');
 
-  // Cloudflare Pages `_headers`: keep every *.pages.dev host (the project's
-  // pages.dev alias and each branch/PR preview) out of search indexes, so only
-  // the custom domain is indexed. The custom domain matches neither pattern.
-  // The llms files repeat the page for language models; they stay readable
-  // but out of search results, where they would compete with the page.
-  const headers =
-    'https://:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
-    'https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
-    '/llms.txt\n  X-Robots-Tag: noindex\n\n' +
-    '/llms-full.txt\n  X-Robots-Tag: noindex\n' +
-    // The guides' sample files: saved, not shown, and not search results.
-    ['/guides/samples/*', '/en/guides/samples/*']
-      .map((path) => `\n${path}\n  Content-Disposition: attachment\n  X-Robots-Tag: noindex\n`)
-      .join('');
-  writeFileSync(join(landingDir, '_headers'), headers, 'utf8');
+  // Cloudflare Pages `_headers`: the security headers on every address, and
+  // every *.pages.dev host (the project's pages.dev alias and each branch/PR
+  // preview) kept out of search indexes, so only the custom domain is indexed.
+  // The custom domain matches neither pattern. The llms files repeat the page
+  // for language models; they stay readable but out of search results, where
+  // they would compete with the page.
+  const noindex = { 'X-Robots-Tag': 'noindex' };
+  // The guides' sample files: saved, not shown, and not search results.
+  const sample = { 'Content-Disposition': 'attachment', ...noindex };
+  const headers = headersFile([
+    ['/*', landingHeaders(inlineCode())],
+    ['https://:project.pages.dev/*', noindex],
+    ['https://:version.:project.pages.dev/*', noindex],
+    ['/llms.txt', noindex],
+    ['/llms-full.txt', noindex],
+    ['/guides/samples/*', sample],
+    ['/en/guides/samples/*', sample],
+  ]);
+  writeFileSync(join(landingDir, HEADERS_FILE), headers, 'utf8');
 
   const urls = Object.keys(PAGE_FILES)
     .filter((pageId) => !PAGE_FILES[pageId].notFound)

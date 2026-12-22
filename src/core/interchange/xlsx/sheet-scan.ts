@@ -15,7 +15,15 @@ import { ERROR_CODES, type ErrorCode, type FormulaValue } from '../../formula/va
 import { sliceTimer } from '../../scheduler';
 import { needsQuoting } from './cell-input';
 import type { SheetBuilder } from './sheet-build';
-import { type RawFormula, type RawSheet, readCell, readElements, readRoot, readRow } from './sheet-read';
+import {
+  type RawFormula,
+  type RawSheet,
+  readCell,
+  readElements,
+  readRoot,
+  readRow,
+  type SheetPartError,
+} from './sheet-read';
 import { readRichString, type SharedString } from './strings-read';
 import { type XmlNode, XmlScanner } from './xml';
 
@@ -255,14 +263,14 @@ function storedValue(stored: Stored, length: number, number: number, texts: Text
 
 /**
  * Read a worksheet part into `builder`. `leave` when this is a part for
- * {@link readSheetPart}, with a new builder; null when the file is damaged.
+ * {@link readSheetPart}, with a new builder.
  */
 export async function scanSheetPart(
   data: ZipData,
   strings: readonly SharedString[],
   date1904: boolean,
   builder: SheetBuilder,
-): Promise<RawSheet | 'leave' | null> {
+): Promise<RawSheet | 'leave' | SheetPartError> {
   const reader = openXlsxSheet(data);
   if (!reader) {
     return 'leave';
@@ -278,7 +286,7 @@ export async function scanSheetPart(
       }
       if (status === Status.Start) {
         const scan = new XmlScanner(reader.takeAround());
-        if (!readRoot(scan) || readElements(scan, parts) || scan.truncated) {
+        if (!readRoot(scan) || (await readElements(scan, parts, pause)) || scan.truncated) {
           return 'leave';
         }
         builder.start(parts);
@@ -286,11 +294,14 @@ export async function scanSheetPart(
       }
       const texts = new Texts(reader.takeAscii(), reader.takeWide());
       if (!cells.read(reader.rows(), reader.cells(), reader.numbers(), texts)) {
-        return null;
+        return 'corrupt-entry';
+      }
+      if (builder.full) {
+        return 'too-large';
       }
       if (status === Status.Done) {
         const scan = new XmlScanner(reader.takeAround());
-        return readElements(scan, parts) || scan.truncated ? 'leave' : { parts };
+        return (await readElements(scan, parts, pause)) || scan.truncated ? 'leave' : { parts };
       }
       await pause();
     }

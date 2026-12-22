@@ -198,8 +198,9 @@ output. Their licenses (MIT, Apache-2.0, ISC, BSD) are recorded in
 
 Coding-agent skills under `.claude/skills/` that were installed from upstream
 with the `skills` CLI are pinned in [`skills-lock.json`](skills-lock.json) and
-kept byte-for-byte as upstream. They are read only by coding agents during
-development and are **not** included in the distributed build output.
+kept byte-for-byte as upstream, except for the changes named below. They are
+read only by coding agents during development and are **not** included in the
+distributed build output.
 
 ### modern-web-guidance
 
@@ -207,7 +208,10 @@ development and are **not** included in the distributed build output.
   (`skills/modern-web-guidance/`)
 - Copyright: Google LLC
 - Installed with `npx modern-web-guidance install`, in
-  `.claude/skills/modern-web-guidance/` (unmodified)
+  `.claude/skills/modern-web-guidance/`. Changed in one way: the commands name
+  version 1.0.5 of the npm package, the release the folder comes from, instead
+  of `latest`, so a later release never runs unreviewed. Each changed file
+  says so at its end.
 - Purpose: modern web platform guidance (HTML, CSS, client-side JavaScript)
   for coding agents. Its usage telemetry to Google is turned off for this
   repository in [`.mwgrc`](.mwgrc).

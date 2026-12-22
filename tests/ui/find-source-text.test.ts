@@ -5,6 +5,7 @@
  * the worksheet's editor, marked there, and replaced one at a time or all at once.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/app/i18n';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -276,6 +277,35 @@ describe('FindBar highlights on a grid sheet', () => {
     const last = vi.mocked(grid.setFindHighlight).mock.lastCall?.[0];
     expect(last?.query).toMatchObject({ ok: true, kind: 'text' });
     expect(last?.current).toEqual({ row: 0, col: 0 });
+    expect(last?.found).toBeNull();
+  });
+
+  it('gives the grid only the cells found when the search took too long to finish', () => {
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const grid = { reveal: vi.fn(), setFindHighlight: vi.fn(), refresh: vi.fn() } as unknown as Grid;
+    state.addTab('data.csv', doc(`x,aab\naab,${'a'.repeat(3000)}\naab,x\n`), null);
+    const findBar = new FindBar(state, commands, grid);
+    document.body.append(findBar.element);
+    findBar.open(false);
+    const [regex] = [...findBar.element.querySelectorAll('label')].filter((label) =>
+      label.textContent?.includes(t('find.regex')),
+    );
+    regex.querySelector('input')!.checked = true;
+    const findInput = findBar.element.querySelector<HTMLInputElement>('input[type="text"]')!;
+    findInput.value = '(a+)+\\1?b';
+    findInput.dispatchEvent(new Event('input'));
+    vi.advanceTimersByTime(200);
+
+    expect(findBar.element.textContent).toContain(t('find.aborted'));
+    const found = vi.mocked(grid.setFindHighlight).mock.lastCall?.[0]?.found;
+    const cells = [0, 1, 2].flatMap((row) =>
+      [0, 1].filter((col) => found?.(row, col)).map((col) => [row, col]),
+    );
+    expect(cells).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
   });
 
   it('marks a match past the first 120 characters of its cell in the Find All row', () => {

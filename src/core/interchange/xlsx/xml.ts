@@ -275,10 +275,15 @@ function normalText(raw: string): string {
 /** The offset after `<!DOCTYPE … [ … ]>`, or -1. */
 function endOfDoctype(src: string, open: number): number {
   const gt = src.indexOf('>', open);
-  const bracket = src.indexOf('[', open);
-  if (bracket < 0 || (gt >= 0 && gt < bracket)) {
-    return gt < 0 ? -1 : gt + 1;
+  if (gt < 0) {
+    return -1;
   }
+  // Looked for up to the `>` only, not in the rest of the document each time.
+  const inside = src.slice(open, gt).indexOf('[');
+  if (inside < 0) {
+    return gt + 1;
+  }
+  const bracket = open + inside;
   const close = src.indexOf(']', bracket);
   const end = close < 0 ? -1 : src.indexOf('>', close);
   return end < 0 ? -1 : end + 1;

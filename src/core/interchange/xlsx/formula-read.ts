@@ -29,8 +29,20 @@ export interface TableInfo {
   right: number;
   headerRows: number;
   totalRows: number;
-  /** Column names in order, in lower case. */
-  columns: readonly string[];
+  /** Each column's place in the table, by its name in lower case. */
+  columns: ReadonlyMap<string, number>;
+}
+
+/** The {@link TableInfo.columns} of a table whose columns have these names, in order. */
+export function columnIndexes(names: readonly string[]): Map<string, number> {
+  const indexes = new Map<string, number>();
+  names.forEach((name, i) => {
+    const key = name.toLowerCase();
+    if (!indexes.has(key)) {
+      indexes.set(key, i);
+    }
+  });
+  return indexes;
 }
 
 /** What formulas in one worksheet may refer to. */
@@ -84,6 +96,12 @@ const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DA
 const MAX_NAME_DEPTH = 8;
 
 /**
+ * What the defined names stand for in formulas of one worksheet, worked out
+ * once: names can stand for names, and a million cells can use the same one.
+ */
+const nameValues = new WeakMap<FormulaScope, Map<string, string | FormulaFailure>>();
+
+/**
  * Translate the formula `src` (as in `<f>`, without the leading `=`) of the
  * cell at `row`.
  */
@@ -116,6 +134,9 @@ class Translator {
       return m ? m[0] : null;
     };
     while (i < src.length) {
+      if (out.length > MAX_FORMULA_LENGTH) {
+        throw new Untranslatable('unsupported'); // names inside names can grow without end
+      }
       const ch = src[i];
       if (ch === '"') {
         const end = closingQuote(src, i);
@@ -212,6 +233,37 @@ class Translator {
     if (table) {
       return this.tableReference(word, '');
     }
+    return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
+  }
+
+  /** {@link definedName} for a name written in a cell's own formula, worked out once for each worksheet. */
+  private knownName(word: string): string {
+    let known = nameValues.get(this.scope);
+    if (!known) {
+      known = new Map();
+      nameValues.set(this.scope, known);
+    }
+    const key = word.toLowerCase();
+    let value = known.get(key);
+    if (value === undefined) {
+      try {
+        // Kept with a mark in front, which tells it from a failure.
+        value = `=${this.definedName(word, 0)}`;
+      } catch (err) {
+        if (!(err instanceof Untranslatable)) {
+          throw err;
+        }
+        value = err.reason;
+      }
+      known.set(key, value);
+    }
+    if (value === 'external' || value === 'unsupported') {
+      throw new Untranslatable(value);
+    }
+    return value.slice(1);
+  }
+
+  private definedName(word: string, depth: number): string {
     const value = depth < MAX_NAME_DEPTH ? this.scope.definedName(word) : null;
     if (value === null) {
       throw new Untranslatable('unsupported');
@@ -244,8 +296,8 @@ class Translator {
       if (label === null) {
         return fallback;
       }
-      const index = table.columns.indexOf(label.toLowerCase());
-      if (index < 0) {
+      const index = table.columns.get(label.toLowerCase());
+      if (index === undefined) {
         throw new Untranslatable('unsupported');
       }
       return table.left + index;

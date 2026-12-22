@@ -38,8 +38,7 @@ export interface CheckOptions {
 
 /** Long enough for hundreds of thousands of ordinary formulas. */
 const DEFAULT_BUDGET_MS = 6000;
-/** Work done between two looks at the clock, and before the browser gets a turn (ms). */
-const CLOCK_EVERY = 64;
+/** Work done before the browser gets a turn (ms). */
 const SLICE_MS = 12;
 
 const now = (): number => performance.now();
@@ -57,7 +56,6 @@ export async function checkResults(
 class ResultCheck {
   private readonly deadline: number;
   private sliceStart = now();
-  private steps = 0;
   /** Cells to replace, by worksheet, as `row,col` keys. */
   private readonly wrong = new Map<Worksheet, Array<[number, number]>>();
   private readonly blocks = new Map<Worksheet, Map<string, ArrayBlock>>();
@@ -88,7 +86,7 @@ class ResultCheck {
       }
       this.replaceWrong();
       this.doc.recalculate();
-      this.checkBlocks();
+      await this.checkBlocks();
       if (this.options.iterative) {
         // Circular references the file resolves by iterating; the app shows an error for them.
         await this.replaceErrors((value) => value.type === 'error' && value.code === '#CYCLE!');
@@ -96,19 +94,19 @@ class ResultCheck {
     }
   }
 
-  /** True when it is time to look at the clock (asked per formula, so it only counts). */
+  /**
+   * True when the browser has waited long enough for a turn. Asked for each
+   * formula: one alone can read millions of cells.
+   */
   private get due(): boolean {
-    this.steps += 1;
-    return this.steps % CLOCK_EVERY === 0;
+    return now() - this.sliceStart > SLICE_MS;
   }
 
-  /** Give the browser a turn when it has waited long enough; false when the time for checking is up. */
+  /** Give the browser a turn; false when the time for checking is up. */
   private async pause(): Promise<boolean> {
-    if (now() - this.sliceStart > SLICE_MS) {
-      await yieldToBrowser();
-      this.sliceStart = now();
-    }
-    return now() <= this.deadline;
+    await yieldToBrowser();
+    this.sliceStart = now();
+    return this.sliceStart <= this.deadline;
   }
 
   // ----- Formulas the app cannot read -----
@@ -258,9 +256,14 @@ class ResultCheck {
    * cells and only so many are placed, which comparing one formula at a time
    * does not show.
    */
-  private checkBlocks(): void {
+  private async checkBlocks(): Promise<void> {
+    let inTime = true;
+    let changed = false;
     for (const { sheet, builder } of this.sheets) {
       for (const [, block] of [...(this.blocks.get(sheet) ?? [])]) {
+        if (inTime && this.due) {
+          inTime = await this.pause();
+        }
         const { top, left } = block;
         const stored = builder.stored.get(top, left);
         if (stored === undefined || sheet.formulas.runAt(top, left)?.template.volatile) {
@@ -270,9 +273,16 @@ class ResultCheck {
         if (!placed || !sameBlock(block, placed.grid, stored)) {
           this.options.losses.add('formulaDifferent', sheet.name, top, left);
           this.replace(sheet, builder, top, left);
-          this.doc.recalculate();
+          // An array that gives way can make room for the next one; once the time is up, they are only replaced.
+          changed ||= !inTime;
+          if (inTime) {
+            this.doc.recalculate();
+          }
         }
       }
+    }
+    if (changed) {
+      this.doc.recalculate();
     }
   }
 

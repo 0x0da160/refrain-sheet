@@ -66,7 +66,7 @@ import type { ValueGrid } from './value';
 export const MAX_SPILL_ANCHORS = 512;
 
 /** Maximum cells all spills on one worksheet may occupy together. */
-const MAX_SPILL_CELLS = 1_000_000;
+export const MAX_SPILL_CELLS = 1_000_000;
 
 /** A placed spill: the anchor cell, its rectangle, and the values it holds. */
 export interface SpillAnchor {

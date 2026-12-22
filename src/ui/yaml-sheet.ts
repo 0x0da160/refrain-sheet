@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
-import { parseAllDocuments, visit } from 'yaml';
+import { visit } from 'yaml';
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { yamlTree } from '../core/data-tree';
 import { validateYaml } from '../core/source-validation';
+import { duplicateYamlKey, readYaml } from '../core/yaml-documents';
 import { DataSheetView, type DataSheetFormat } from './data-sheet-view';
+import { problemText } from './source-problem-bar';
 
 const YAML_FORMAT: DataSheetFormat = {
   kind: 'yaml',
@@ -39,15 +41,13 @@ const YAML_FORMAT: DataSheetFormat = {
     // Re-print the parsed documents rather than their values, so comments,
     // an empty value (`aaa:`), `~`, quoting and number spellings stay as
     // written; only indentation and spacing are normalized.
-    const documents = parseAllDocuments(text);
-    if (!Array.isArray(documents)) {
-      // Only comments or directives: nothing to format.
-      return { ok: true, text };
+    const read = readYaml(text);
+    if ('tooDeepAt' in read || read.errors.length > 0 || read.documents.some(duplicateYamlKey)) {
+      // Said as the line under the editor says it: the check there reports all of these.
+      const problem = validateYaml(text);
+      return { ok: false, error: problem ? problemText(problem) : '' };
     }
-    const error = documents.flatMap((doc) => doc.errors)[0];
-    if (error) {
-      return { ok: false, error: error.message };
-    }
+    const { documents } = read;
     for (const doc of documents) {
       // Lay non-empty flow collections (`[1, 2]`, `{a: 1}`) out as blocks,
       // one item per line, as Format always has.

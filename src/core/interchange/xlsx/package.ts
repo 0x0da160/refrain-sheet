@@ -37,8 +37,22 @@ function resolvePart(from: string, target: string): string {
   return base.join('/');
 }
 
+/**
+ * Most text of one package read into trees (UTF-16 code units). Everything
+ * but the cells is read this way and is small in real files, while a part
+ * named by thousands of relationships would be read thousands of times.
+ */
+const MAX_TREE_TEXT = 128 * 1024 * 1024;
+
+/** The relationships of one part, in order and by id (the first one of an id counts). */
+interface Relationships {
+  readonly list: readonly Relationship[];
+  readonly byId: ReadonlyMap<string, Relationship>;
+}
+
 export class XlsxPackage {
-  private readonly relationships = new Map<string, Relationship[]>();
+  private readonly relationships = new Map<string, Relationships>();
+  private treeText = 0;
 
   constructor(private readonly zip: ZipArchive) {}
 
@@ -62,8 +76,9 @@ export class XlsxPackage {
     return false;
   }
 
-  read(path: string): ZipPart {
-    return this.zip.read(path);
+  /** A part's bytes; one of more than `most` bytes is too large, and is not decompressed to find out. */
+  read(path: string, most?: number): ZipPart {
+    return this.zip.read(path, most);
   }
 
   /** A part as the file holds it, or null when it is missing or cannot be read. */
@@ -77,14 +92,27 @@ export class XlsxPackage {
     return part.ok ? decodeText(part.bytes) : null;
   }
 
-  /** A part as a tree, or null when it is missing or is not XML. */
+  /** A part as a tree, or null when it is missing, is not XML, or is past what one package may hold. */
   xml(path: string): XmlNode | null {
-    const text = this.text(path);
-    return text === null ? null : parseXml(text);
+    const text = this.treeText > MAX_TREE_TEXT ? null : this.text(path);
+    if (text === null) {
+      return null;
+    }
+    this.treeText += text.length;
+    return parseXml(text);
   }
 
   /** The relationships of the part at `path` (`''`: of the package itself). */
   rels(path: string): readonly Relationship[] {
+    return this.relationshipsOf(path).list;
+  }
+
+  /** The relationship of the part at `from` with this id, or undefined. */
+  rel(from: string, id: string | null | undefined): Relationship | undefined {
+    return id === null || id === undefined ? undefined : this.relationshipsOf(from).byId.get(id);
+  }
+
+  private relationshipsOf(path: string): Relationships {
     const known = this.relationships.get(path);
     if (known) {
       return known;
@@ -106,19 +134,32 @@ export class XlsxPackage {
         },
       ];
     });
-    this.relationships.set(path, list);
-    return list;
+    const byId = new Map<string, Relationship>();
+    for (const rel of list) {
+      if (!byId.has(rel.id)) {
+        byId.set(rel.id, rel);
+      }
+    }
+    const read = { list, byId };
+    this.relationships.set(path, read);
+    return read;
   }
 
   /** The part a relationship id of the part at `from` names, or null. */
   partOf(from: string, id: string | null | undefined): string | null {
-    const rel = id === null || id === undefined ? undefined : this.rels(from).find((r) => r.id === id);
+    const rel = this.rel(from, id);
     return rel && !rel.external ? rel.target : null;
   }
 
   /** The first part related to `from` by a relationship of this type, or null. */
   partOfType(from: string, type: string): string | null {
-    return this.rels(from).find((r) => r.type === type && !r.external)?.target ?? null;
+    return this.partsOfType(from, type)[0] ?? null;
+  }
+
+  /** Every part related to `from` by a relationship of this type, each once. */
+  partsOfType(from: string, type: string): string[] {
+    const found = this.rels(from).filter((r) => r.type === type && !r.external);
+    return [...new Set(found.map((r) => r.target))];
   }
 }
 

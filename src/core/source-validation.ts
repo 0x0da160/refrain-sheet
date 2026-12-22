@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { isMap, isScalar, parseAllDocuments, Scalar, visit, type Document } from 'yaml';
+import { isCollection, Scalar, visit, type Document } from 'yaml';
+import { duplicateYamlKey, readYaml } from './yaml-documents';
 
 /**
  * Syntax checking for the JSON and YAML worksheets' source text: the first
@@ -62,6 +63,7 @@ export type SourceReason =
   | 'yamlMultilineKey'
   | 'yamlBlockInFlow'
   | 'yamlBadEscape'
+  | 'yamlTooDeep'
   | 'duplicateKey';
 
 /** 1-based line and column of `offset` in `text`. */
@@ -105,9 +107,9 @@ export function validateJson(text: string): SourceProblem | null {
         : firstJsonErrorOffset(text);
     const message = raw
       .replace(/^JSON\.parse: /, '')
-      .replace(/\s*in JSON at position \d+.*$/s, '')
-      .replace(/\s*\(line \d+ column \d+\)$/, '')
-      .replace(/\s*at line \d+ column \d+ of the JSON data$/, '');
+      .replace(/(?<!\s)\s*in JSON at position \d+.*$/s, '')
+      .replace(/(?<!\s)\s*\(line \d+ column \d+\)$/, '')
+      .replace(/(?<!\s)\s*at line \d+ column \d+ of the JSON data$/, '');
     let reason = jsonReason(message);
     if (text.slice(offset).trim() === '' && reason !== 'jsonUnterminatedString') {
       // Nothing but space after the error: the text stops before its end.
@@ -361,37 +363,6 @@ function yamlReason(
 }
 
 /**
- * The first duplicate scalar key in any mapping of `doc`, as an error. The
- * `yaml` package's own `uniqueKeys` check compares every key with every
- * earlier one, which takes seconds on a sheet of tens of thousands of lines;
- * a set per mapping gives the same answer for plain keys in linear time.
- */
-function firstDuplicateKey(doc: Document): { offset: number; name: string } | null {
-  let found: { offset: number; name: string } | null = null;
-  visit(doc, {
-    Map(_, map) {
-      if (!isMap(map)) {
-        return undefined;
-      }
-      const seen = new Set<string>();
-      for (const pair of map.items) {
-        if (!isScalar(pair.key)) {
-          continue;
-        }
-        const key = `${typeof pair.key.value}:${String(pair.key.value)}`;
-        if (seen.has(key)) {
-          found = { offset: pair.key.range?.[0] ?? 0, name: String(pair.key.value) };
-          return visit.BREAK;
-        }
-        seen.add(key);
-      }
-      return undefined;
-    },
-  });
-  return found;
-}
-
-/**
  * Does a continuation line of a multi-line plain value look like it was
  * meant to be its own entry? YAML folds a more-indented line into the value
  * above it, so `- item` or `key: value` indented one step too far, or a stray
@@ -411,8 +382,18 @@ function looksLikeMisplacedEntry(line: string): boolean {
 /** Problems the parser accepts but a person almost never means (see {@link validateYaml}). */
 function firstLikelyMistake(text: string, doc: Document): SourceProblem | null {
   let found: SourceProblem | null = null;
+  // The anchors met so far: an alias may only refer to one written before it.
+  const anchors = new Set<string>();
   visit(doc, {
+    Collection(_, node) {
+      if (isCollection(node) && node.anchor) {
+        anchors.add(node.anchor);
+      }
+    },
     Scalar(_, node) {
+      if (node.anchor) {
+        anchors.add(node.anchor);
+      }
       if (node.type !== Scalar.PLAIN || !node.range) {
         return undefined;
       }
@@ -441,7 +422,7 @@ function firstLikelyMistake(text: string, doc: Document): SourceProblem | null {
       return undefined;
     },
     Alias(_, alias) {
-      if (alias.resolve(doc) !== undefined) {
+      if (anchors.has(alias.source)) {
         return undefined;
       }
       const offset = alias.range?.[0] ?? 0;
@@ -471,14 +452,21 @@ export function validateYaml(text: string): SourceProblem | null {
   if (text.trim() === '') {
     return null;
   }
-  const docs = parseAllDocuments(text, { uniqueKeys: false });
-  const errors = docs.flatMap((doc) => doc.errors);
+  const read = readYaml(text);
+  if ('tooDeepAt' in read) {
+    return {
+      message: 'The data is nested too deeply here to be checked',
+      offset: read.tooDeepAt,
+      count: 1,
+      detail: { kind: 'reason', reason: 'yamlTooDeep' },
+      ...lineColOf(text, read.tooDeepAt),
+    };
+  }
+  const { documents, errors } = read;
   const first = errors[0];
   if (first) {
-    const offset = first.pos[0];
-    // The package appends " at line L, column C:" and a code frame; the
-    // editor shows the position itself.
-    const message = first.message.split('\n')[0].replace(/\s*at line \d+, column \d+:?$/, '');
+    const { offset } = first;
+    const message = first.message.split('\n')[0];
     const known = yamlReason(first.code, message, text[offset] ?? '');
     return {
       message,
@@ -488,8 +476,8 @@ export function validateYaml(text: string): SourceProblem | null {
       ...lineColOf(text, offset),
     };
   }
-  for (const doc of docs) {
-    const duplicate = firstDuplicateKey(doc);
+  for (const doc of documents) {
+    const duplicate = duplicateYamlKey(doc);
     if (duplicate) {
       return {
         message: 'Map keys must be unique',

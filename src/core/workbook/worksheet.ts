@@ -13,7 +13,7 @@ import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
 import { isFormula } from '../formula';
-import { FormulaRunIndex } from './formula-runs';
+import { type FormulaRunBuilder, FormulaRunIndex } from './formula-runs';
 import type { GridLookLayer } from '../grid-look';
 import type { SheetSort } from './sort';
 import { SparseCellMap } from './sparse-cell-map';
@@ -448,6 +448,17 @@ export class Worksheet {
     }
     this.styles.put(row, col, style);
     return true;
+  }
+
+  /** Give a new worksheet all its styles at once, by row and column; every cell has to be inside it. */
+  adoptStyles(rows: Map<number, Map<number, CellStyle>>): void {
+    this.styles.adopt(rows);
+  }
+
+  /** Take what a reader of this new worksheet's cells found out about its formulas (`FormulaRunBuilder`). */
+  adoptFormulas({ runs, counts }: NonNullable<ReturnType<FormulaRunBuilder['finish']>>): void {
+    this.formulas.adopt(runs);
+    this.formulaPerRow = counts;
   }
 
   /** Every styled cell as [row, col, style] triples (sparse). */

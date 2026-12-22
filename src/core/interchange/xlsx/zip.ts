@@ -10,7 +10,7 @@
  * an entry is decompressed only when it is asked for, never past the size it
  * declares, and its CRC-32 must match.
  */
-import { crc32Next, deflateRaw, getRsfCodec, inflateRaw } from '../../csv/csv-engine';
+import { crc32Next, deflateRaw, getRsfCodec, inflateRaw, type ZipData } from '../../csv/csv-engine';
 import { sliceTimer } from '../../scheduler';
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -88,6 +88,25 @@ export class ZipArchive {
     return data && getRsfCodec().crc32(data) === entry.crc32
       ? { ok: true, bytes: data }
       : { ok: false, error: 'corrupt' };
+  }
+
+  /** The part as the archive holds it, to be decompressed elsewhere; null when {@link read} would not read it. */
+  data(path: string): ZipData | null {
+    const entry = this.entries.get(path.toLowerCase());
+    if (
+      !entry ||
+      entry.encrypted ||
+      entry.uncompressedSize > MAX_INFLATED_ENTRY_BYTES ||
+      (entry.method !== METHOD_STORE && entry.method !== METHOD_DEFLATE)
+    ) {
+      return null;
+    }
+    return {
+      payload: this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize),
+      deflated: entry.method === METHOD_DEFLATE,
+      size: entry.uncompressedSize,
+      crc32: entry.crc32,
+    };
   }
 
   private decompress(entry: RawZipEntry): Uint8Array | null {

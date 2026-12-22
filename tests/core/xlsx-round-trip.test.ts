@@ -7,13 +7,12 @@ import {
   type XlsxExport,
   type XlsxExportOptions,
 } from '../../src/core/interchange/xlsx-export';
-import { importXlsx } from '../../src/core/interchange/xlsx-import';
 import { descendants, parseXml, type XmlNode } from '../../src/core/interchange/xlsx/xml';
 import { ZipArchive } from '../../src/core/interchange/xlsx/zip';
 import type { CellStyle } from '../../src/core/workbook/cell-style';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { Worksheet } from '../../src/core/workbook/worksheet';
-import { opened, type ReadBook } from '../xlsx-files';
+import { importBothWays, opened, type ReadBook } from '../xlsx-files';
 
 beforeAll(async () => {
   await initCsvEngine();
@@ -57,7 +56,7 @@ async function trip(doc: RsfDocument, options: Partial<XlsxExportOptions> = {}):
   const made = (await write(doc, options))!;
   const archive = ZipArchive.open(made.bytes)!;
   return {
-    back: opened(await importXlsx(made.bytes, 'back.rsf', doc.displayLanguage)),
+    back: opened(await importBothWays(made.bytes, 'back.rsf', doc.displayLanguage)),
     losses: made.losses.map(
       ({ kind, count, sheet, cell }) => `${kind}: ${count} at ${sheet}${cell === null ? '' : `!${cell}`}`,
     ),

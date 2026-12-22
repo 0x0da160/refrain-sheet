@@ -9,7 +9,11 @@
 pub mod compress;
 pub mod crypto;
 pub mod csv;
+pub mod number;
 pub mod ops;
+pub mod part;
+pub mod xlsx_read;
+pub mod xml;
 
 use wasm_bindgen::prelude::*;
 
@@ -150,6 +154,97 @@ pub fn rsf_unlz4(bytes: &[u8], max_len: u32) -> Option<Vec<u8>> {
 #[wasm_bindgen(js_name = rsfCrc32)]
 pub fn rsf_crc32(bytes: &[u8]) -> u32 {
     compress::crc32(bytes)
+}
+
+/// [`rsf_crc32`] of data read piece by piece: `before` is the value for what
+/// came before `bytes`, 0 at the start.
+#[wasm_bindgen(js_name = crc32Next)]
+pub fn crc32_next(before: u32, bytes: &[u8]) -> u32 {
+    compress::crc32_next(before, bytes)
+}
+
+// ----- Reading an `.xlsx` file (see xlsx_read.rs) -----
+
+/// The cells of a worksheet part, read chunk by chunk from its ZIP entry.
+#[wasm_bindgen]
+pub struct XlsxSheetReader {
+    inner: xlsx_read::SheetReader,
+}
+
+#[wasm_bindgen]
+impl XlsxSheetReader {
+    /// `size` and `crc` are what the archive says of the entry once decompressed.
+    #[wasm_bindgen(constructor)]
+    pub fn new(entry: Vec<u8>, deflated: bool, size: u32, crc: u32) -> XlsxSheetReader {
+        let part = part::Part::new(entry, deflated, size as usize, crc);
+        XlsxSheetReader { inner: xlsx_read::SheetReader::new(part) }
+    }
+
+    /// Read the next chunk; returns an `xlsx_read::Status`.
+    pub fn step(&mut self) -> u32 {
+        self.inner.step() as u32
+    }
+
+    pub fn rows(&self) -> Vec<u32> {
+        self.inner.rows().to_vec()
+    }
+
+    pub fn cells(&self) -> Vec<u32> {
+        self.inner.cells().to_vec()
+    }
+
+    pub fn numbers(&self) -> Vec<f64> {
+        self.inner.numbers().to_vec()
+    }
+
+    #[wasm_bindgen(js_name = takeAscii)]
+    pub fn take_ascii(&mut self) -> String {
+        self.inner.take_ascii()
+    }
+
+    #[wasm_bindgen(js_name = takeWide)]
+    pub fn take_wide(&mut self) -> String {
+        self.inner.take_wide()
+    }
+
+    #[wasm_bindgen(js_name = takeAround)]
+    pub fn take_around(&mut self) -> String {
+        self.inner.take_around()
+    }
+}
+
+/// The shared strings part, read chunk by chunk from its ZIP entry.
+#[wasm_bindgen]
+pub struct XlsxStringsReader {
+    inner: xlsx_read::StringsReader,
+}
+
+#[wasm_bindgen]
+impl XlsxStringsReader {
+    #[wasm_bindgen(constructor)]
+    pub fn new(entry: Vec<u8>, deflated: bool, size: u32, crc: u32) -> XlsxStringsReader {
+        let part = part::Part::new(entry, deflated, size as usize, crc);
+        XlsxStringsReader { inner: xlsx_read::StringsReader::new(part) }
+    }
+
+    /// Read the next chunk; returns an `xlsx_read::Status`.
+    pub fn step(&mut self) -> u32 {
+        self.inner.step() as u32
+    }
+
+    pub fn lengths(&self) -> Vec<u32> {
+        self.inner.lengths().to_vec()
+    }
+
+    #[wasm_bindgen(js_name = takeAscii)]
+    pub fn take_ascii(&mut self) -> String {
+        self.inner.take_ascii()
+    }
+
+    #[wasm_bindgen(js_name = takeWide)]
+    pub fn take_wide(&mut self) -> String {
+        self.inner.take_wide()
+    }
 }
 
 // ----- Password key derivation for the encrypted container (see crypto.rs) -----

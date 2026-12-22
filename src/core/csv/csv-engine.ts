@@ -13,6 +13,8 @@ import initWasm, {
   rsfZstd as wasmZstd,
   sniffDelimiter as wasmSniffDelimiter,
   statsAggregate as wasmStatsAggregate,
+  XlsxSheetReader,
+  XlsxStringsReader,
 } from '../../generated/refrain_csv_core';
 import { WASM_BASE64 } from '../../generated/wasm-payload';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../workbook/zstd-frame';
@@ -149,6 +151,24 @@ export function inflateRaw(payload: Uint8Array, expectedLen: number): Uint8Array
  */
 export function deflateRaw(bytes: Uint8Array): Uint8Array | null {
   return activeEngine.name === 'wasm' ? wasmDeflate(bytes) : null;
+}
+
+/** An entry of a ZIP archive as the archive holds it, and what it says of the decompressed bytes. */
+export interface ZipData {
+  payload: Uint8Array;
+  deflated: boolean;
+  size: number;
+  crc32: number;
+}
+
+/** A reader of a worksheet part's cells (`wasm/src/xlsx_read.rs`), or null without the WASM engine. The caller frees it. */
+export function openXlsxSheet({ payload, deflated, size, crc32 }: ZipData): XlsxSheetReader | null {
+  return activeEngine.name === 'wasm' ? new XlsxSheetReader(payload, deflated, size, crc32) : null;
+}
+
+/** A reader of the shared strings part, or null without the WASM engine. The caller frees it. */
+export function openXlsxStrings({ payload, deflated, size, crc32 }: ZipData): XlsxStringsReader | null {
+  return activeEngine.name === 'wasm' ? new XlsxStringsReader(payload, deflated, size, crc32) : null;
 }
 
 /**

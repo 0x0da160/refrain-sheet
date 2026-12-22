@@ -88,6 +88,202 @@ export class ParseIndex {
 if (Symbol.dispose) ParseIndex.prototype[Symbol.dispose] = ParseIndex.prototype.free;
 
 /**
+ * The cells of a worksheet part, read chunk by chunk from its ZIP entry.
+ */
+export class XlsxSheetReader {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        XlsxSheetReaderFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_xlsxsheetreader_free(ptr, 0);
+    }
+    /**
+     * @returns {Uint32Array}
+     */
+    cells() {
+        const ret = wasm.xlsxsheetreader_cells(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * `size` and `crc` are what the archive says of the entry once decompressed.
+     * @param {Uint8Array | number[]} entry
+     * @param {boolean} deflated
+     * @param {number} size
+     * @param {number} crc
+     */
+    constructor(entry, deflated, size, crc) {
+        const val2 = +deflated;
+        const val3 = +size;
+        const val4 = +crc;
+        const ptr0 = passArray8ToWasm0(entry, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.xlsxsheetreader_new(ptr0, len0, val2, val3, val4);
+        this.__wbg_ptr = ret;
+        XlsxSheetReaderFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    numbers() {
+        const ret = wasm.xlsxsheetreader_numbers(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Uint32Array}
+     */
+    rows() {
+        const ret = wasm.xlsxsheetreader_rows(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * Read the next chunk; returns an `xlsx_read::Status`.
+     * @returns {number}
+     */
+    step() {
+        const ret = wasm.xlsxsheetreader_step(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {string}
+     */
+    takeAround() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.xlsxsheetreader_takeAround(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    takeAscii() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.xlsxsheetreader_takeAscii(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    takeWide() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.xlsxsheetreader_takeWide(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) XlsxSheetReader.prototype[Symbol.dispose] = XlsxSheetReader.prototype.free;
+
+/**
+ * The shared strings part, read chunk by chunk from its ZIP entry.
+ */
+export class XlsxStringsReader {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        XlsxStringsReaderFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_xlsxstringsreader_free(ptr, 0);
+    }
+    /**
+     * @returns {Uint32Array}
+     */
+    lengths() {
+        const ret = wasm.xlsxstringsreader_lengths(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @param {Uint8Array | number[]} entry
+     * @param {boolean} deflated
+     * @param {number} size
+     * @param {number} crc
+     */
+    constructor(entry, deflated, size, crc) {
+        const val2 = +deflated;
+        const val3 = +size;
+        const val4 = +crc;
+        const ptr0 = passArray8ToWasm0(entry, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.xlsxstringsreader_new(ptr0, len0, val2, val3, val4);
+        this.__wbg_ptr = ret;
+        XlsxStringsReaderFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Read the next chunk; returns an `xlsx_read::Status`.
+     * @returns {number}
+     */
+    step() {
+        const ret = wasm.xlsxstringsreader_step(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {string}
+     */
+    takeAscii() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.xlsxstringsreader_takeAscii(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    takeWide() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.xlsxstringsreader_takeWide(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) XlsxStringsReader.prototype[Symbol.dispose] = XlsxStringsReader.prototype.free;
+
+/**
  * Apply byte-range replacements to the original bytes. Bytes outside the
  * replaced ranges are copied verbatim. Rejects (throws a JS error for)
  * mismatched-length or out-of-bounds inputs instead of panicking; see
@@ -144,6 +340,21 @@ export function countLiteral(haystack, needle) {
         throw e;
     }
     const ret = wasm.countLiteral(ptr0, len0, ptr1, len1);
+    return ret >>> 0;
+}
+
+/**
+ * [`rsf_crc32`] of data read piece by piece: `before` is the value for what
+ * came before `bytes`, 0 at the start.
+ * @param {number} before
+ * @param {Uint8Array | number[]} bytes
+ * @returns {number}
+ */
+export function crc32Next(before, bytes) {
+    const val2 = +before;
+    const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.crc32Next(val2, ptr0, len0);
     return ret >>> 0;
 }
 
@@ -398,6 +609,12 @@ function __wbg_get_imports() {
 const ParseIndexFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_parseindex_free(ptr, 1));
+const XlsxSheetReaderFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_xlsxsheetreader_free(ptr, 1));
+const XlsxStringsReaderFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_xlsxstringsreader_free(ptr, 1));
 
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;

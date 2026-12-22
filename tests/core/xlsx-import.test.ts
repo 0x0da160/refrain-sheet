@@ -2,8 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
 import { rsfDeflate } from '../../src/generated/refrain_csv_core';
-import { importXlsx } from '../../src/core/interchange/xlsx-import';
 import { buildXlsxExport, type XlsxSheetInput } from '../../src/core/interchange/xlsx-export';
+import { importBothWays } from '../xlsx-files';
 
 // ----- Minimal ZIP writer, independent of the reader under test -----
 // (STORE and DEFLATE methods, with hooks to inject corruption for negative tests.)
@@ -203,7 +203,7 @@ function inlineCell(ref: string, text: string): string {
 async function readShown(
   bytes: Uint8Array,
 ): Promise<{ ok: true; sheets: Array<{ name: string; rows: string[][] }> } | { ok: false; error: string }> {
-  const result = await importXlsx(bytes, 'book.rsf');
+  const result = await importBothWays(bytes, 'book.rsf');
   if (!result.ok) return result;
   const { doc } = result;
   return {

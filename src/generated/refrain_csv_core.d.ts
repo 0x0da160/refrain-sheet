@@ -21,6 +21,44 @@ export class ParseIndex {
 }
 
 /**
+ * The cells of a worksheet part, read chunk by chunk from its ZIP entry.
+ */
+export class XlsxSheetReader {
+    free(): void;
+    [Symbol.dispose](): void;
+    cells(): Uint32Array;
+    /**
+     * `size` and `crc` are what the archive says of the entry once decompressed.
+     */
+    constructor(entry: Uint8Array | number[], deflated: boolean, size: number, crc: number);
+    numbers(): Float64Array;
+    rows(): Uint32Array;
+    /**
+     * Read the next chunk; returns an `xlsx_read::Status`.
+     */
+    step(): number;
+    takeAround(): string;
+    takeAscii(): string;
+    takeWide(): string;
+}
+
+/**
+ * The shared strings part, read chunk by chunk from its ZIP entry.
+ */
+export class XlsxStringsReader {
+    free(): void;
+    [Symbol.dispose](): void;
+    lengths(): Uint32Array;
+    constructor(entry: Uint8Array | number[], deflated: boolean, size: number, crc: number);
+    /**
+     * Read the next chunk; returns an `xlsx_read::Status`.
+     */
+    step(): number;
+    takeAscii(): string;
+    takeWide(): string;
+}
+
+/**
  * Apply byte-range replacements to the original bytes. Bytes outside the
  * replaced ranges are copied verbatim. Rejects (throws a JS error for)
  * mismatched-length or out-of-bounds inputs instead of panicking; see
@@ -32,6 +70,12 @@ export function applyReplacements(bytes: Uint8Array | number[], ranges: Uint32Ar
  * Count non-overlapping occurrences of `needle` in `haystack` (literal search).
  */
 export function countLiteral(haystack: Uint8Array | number[], needle: Uint8Array | number[]): number;
+
+/**
+ * [`rsf_crc32`] of data read piece by piece: `before` is the value for what
+ * came before `bytes`, 0 at the start.
+ */
+export function crc32Next(before: number, bytes: Uint8Array | number[]): number;
 
 /**
  * Parse CSV structure at the byte level. Never modifies or normalizes the
@@ -106,8 +150,11 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_parseindex_free: (a: number, b: number) => void;
+    readonly __wbg_xlsxsheetreader_free: (a: number, b: number) => void;
+    readonly __wbg_xlsxstringsreader_free: (a: number, b: number) => void;
     readonly applyReplacements: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly countLiteral: (a: number, b: number, c: number, d: number) => number;
+    readonly crc32Next: (a: number, b: number, c: number) => number;
     readonly parseCsv: (a: number, b: number, c: number, d: number) => number;
     readonly parseindex_bomLength: (a: number) => number;
     readonly parseindex_cr: (a: number) => number;
@@ -128,6 +175,19 @@ export interface InitOutput {
     readonly rsfZstd: (a: number, b: number) => [number, number];
     readonly sniffDelimiter: (a: number, b: number) => number;
     readonly statsAggregate: (a: number, b: number) => [number, number];
+    readonly xlsxsheetreader_cells: (a: number) => [number, number];
+    readonly xlsxsheetreader_new: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly xlsxsheetreader_numbers: (a: number) => [number, number];
+    readonly xlsxsheetreader_rows: (a: number) => [number, number];
+    readonly xlsxsheetreader_step: (a: number) => number;
+    readonly xlsxsheetreader_takeAround: (a: number) => [number, number];
+    readonly xlsxsheetreader_takeAscii: (a: number) => [number, number];
+    readonly xlsxsheetreader_takeWide: (a: number) => [number, number];
+    readonly xlsxstringsreader_lengths: (a: number) => [number, number];
+    readonly xlsxstringsreader_new: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly xlsxstringsreader_step: (a: number) => number;
+    readonly xlsxstringsreader_takeAscii: (a: number) => [number, number];
+    readonly xlsxstringsreader_takeWide: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

@@ -5,6 +5,7 @@
  * content as text or as an XML tree. Relationships to anything outside the
  * file are reported as external and never followed.
  */
+import type { ZipData } from '../../csv/csv-engine';
 import { boolAttr, childrenOf, parseXml, type XmlNode } from './xml';
 import { ZipArchive, type ZipPart } from './zip';
 
@@ -63,6 +64,11 @@ export class XlsxPackage {
 
   read(path: string): ZipPart {
     return this.zip.read(path);
+  }
+
+  /** A part as the file holds it, or null when it is missing or cannot be read. */
+  data(path: string): ZipData | null {
+    return this.zip.data(path);
   }
 
   /** A part as text, or null when it is missing or cannot be read. */

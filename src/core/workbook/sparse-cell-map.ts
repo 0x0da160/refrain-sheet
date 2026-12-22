@@ -30,6 +30,11 @@ export class SparseCellMap<T> {
     cells.set(col, value);
   }
 
+  /** Hold `rows` (row, then column) and nothing else; the maps are this one's from now on. */
+  adopt(rows: Map<number, Map<number, T>>): void {
+    this.rows = rows;
+  }
+
   /** Every annotated cell as [row, col, value] triples, row-major. */
   collect(): Array<[number, number, T]> {
     const out: Array<[number, number, T]> = [];

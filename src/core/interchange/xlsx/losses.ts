@@ -73,7 +73,7 @@ export interface XlsxLoss<K extends string = XlsxImportLossKind> {
 }
 
 export class LossLog<K extends string = XlsxImportLossKind> {
-  private readonly found = new Map<K, { count: number; sheet: string | null; row: number; col: number }>();
+  private found = new Map<K, { count: number; sheet: string | null; row: number; col: number }>();
 
   constructor(private readonly order: readonly K[]) {}
 
@@ -92,6 +92,14 @@ export class LossLog<K extends string = XlsxImportLossKind> {
       known.row = row;
       known.col = col;
     }
+  }
+
+  /** Remember what was counted so far; the returned function forgets everything counted since. */
+  mark(): () => void {
+    const before = [...this.found].map(([kind, known]) => [kind, { ...known }] as const);
+    return () => {
+      this.found = new Map(before);
+    };
   }
 
   /** What was lost, in the order the kinds are listed. */

@@ -75,12 +75,14 @@ their own row at the top.
 - Closing a modified tab asks **Save / Discard / Cancel**. When leaving the
   page with modified tabs, browsers do not allow custom dialogs, so the
   browser's own standard leave-page confirmation appears instead.
-- Closing the **last** tab returns the app to its home screen: an **Open**
+- Closing the **last** tab returns the app to its home screen: the recent
+  files first, when there are any (design system D-67; the rest waits up to
+  300ms for them instead of moving down), then an **Open**
   group (Open File…, Open from Google Drive… in the hosted build, Import
   JSON as Table…, then under **New here?** the Getting Started guide and
   Try a sample (the budget spreadsheet or the Markdown notes), left out of
   the minimal edition), a **New** group (Spreadsheet, CSV, Markdown, JSON, YAML,
-  Plain Text — the same kinds as File > New), the recent files, and the
+  Plain Text — the same kinds as File > New), and the
   drop hint (`src/ui/welcome-screen.ts`); see
   `README.md`'s "The initial screen" section for what state is cleared
   versus what application-level preference persists across that boundary.

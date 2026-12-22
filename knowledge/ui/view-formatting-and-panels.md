@@ -563,7 +563,11 @@ groups (design system D-55), left to right:
   colours, "Editing" with a pencil on the success colours; a click runs
   `file.toggleProtect`), unsaved changes, the spreadsheet zoom (− , the
   View > Spreadsheet Zoom levels, +), the **Details** chip, and Full
-  Screen.
+  Screen. For five seconds after a CSV save that changed nothing but the
+  edited cells, the place of the unsaved note says how many were rewritten,
+  while their colour fades in the grid (`src/app/state/saved-edits.ts`,
+  design system D-68). A save that also changes the encoding, the BOM, the
+  line endings or the rows says nothing there.
 
 What can be pressed is a chip; what only informs is plain text. The bar
 never wraps: after each render, and whenever its width changes
@@ -650,8 +654,11 @@ instead of separate popup layouts:
   Esc clears it before it closes the dialog. Display (`settings-display.ts`)
   shows one level at a time behind a This browser / This file / This sheet
   switch (the file and the sheet for an RSF file, the sheet for a grid
-  sheet; it opens on the most specific one), and every picker says which
-  value is used now and which level decides it. A sheet value is written
+  sheet; it opens on the most specific one). Each setting is a row, its name
+  on the left and its picker on the right; one that is not chosen shows the
+  value in effect and which level decides it ("100% (last used)") on a plain
+  fill, and only a chosen one has an outline (design system D-65). A sheet
+  value is written
   only when changed, after the file level, so one chosen with a file value
   wins and one the file value cleared stays cleared.
 - **Settings panel (objects).** The objects panel (`src/ui/objects-panel.ts`)

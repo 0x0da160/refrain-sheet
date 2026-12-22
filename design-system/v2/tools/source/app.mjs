@@ -71,6 +71,130 @@ export const canvas = {
 };
 
 /* ---------------------------------------------------------------------------
+   Surfaces of the shell (D-63): [light, dark, description]. They name what a
+   surface is for, so a look can move them without touching a component.
+   ------------------------------------------------------------------------- */
+export const shell = {
+  'bg-shell': ['paper.0', 'ink.800', 'The bars round the sheet: menus, tabs, toolbar, formula bar, status'],
+  'bg-shell-hover': ['green.50', 'green.900', 'Hover and open state of a control on a bar'],
+  'bg-item-hover': ['green.50', 'green.900', 'Hover and open state of an item in a menu or list'],
+  'bg-fill': ['paper.100', 'ink.900', 'A control with no outline: an unchanged setting, a selected category'],
+  'border-bar': ['paper.200', 'ink.600', 'Between two bars'],
+  'border-shell': ['paper.200', 'ink.600', 'Between the bars and the sheet'],
+  'border-float': ['paper.200', 'ink.600', 'Outline of a menu, a small window or a dialog'],
+  edge: ['paper.200', 'ink.600', 'Hairline round a raised part (a tab in front, a card, a segment)'],
+};
+
+// The shadow a floating part takes, by what it is: [the shared shadow of the
+// current look, role]. The paper look gives them its own layers.
+export const shellShadows = {
+  'shadow-raise': [null, 'A part on the shell: the tab in front, a card, a button'],
+  'shadow-float': ['shadow-md', 'Menus, lists and small windows'],
+  'shadow-modal': ['shadow-lg', 'Dialogs'],
+  'shadow-frozen-below': [null, 'Below the frozen rows'],
+  'shadow-frozen-after': [null, 'After the frozen columns'],
+};
+
+/* ---------------------------------------------------------------------------
+   The "paper" look (D-63), chosen with data-look="paper": quiet paper-coloured
+   bars, the sheet in white in front of them, floating parts set off by a
+   three-layer shadow instead of a rule, and green only for the selection, the
+   primary button and the brand. Only the values that differ from the current
+   look are listed: [light, dark]. A hybrid theme takes the dark shell and the
+   light canvas, as the current look does. The literals move into the palette
+   when this look becomes the only one.
+   ------------------------------------------------------------------------- */
+export const paperLook = {
+  shell: {
+    'bg-page': ['#F7F7F3', 'ink.900'],
+    'bg-shell': ['#F7F7F3', 'ink.900'],
+    'bg-shell-hover': ['#ECECE6', 'ink.700'],
+    'bg-item-hover': ['#F2F2ED', { ref: 'paper.50', alpha: 0.07 }],
+    'bg-fill': ['#F2F2ED', { ref: 'paper.50', alpha: 0.07 }],
+    // No rule between two bars, and none round a floating part: its shadow has the edge.
+    'border-bar': [
+      { ref: 'ink.900', alpha: 0 },
+      { ref: 'paper.50', alpha: 0 },
+    ],
+    'border-float': [
+      { ref: 'ink.900', alpha: 0 },
+      { ref: 'paper.50', alpha: 0 },
+    ],
+    'border-shell': [
+      { ref: 'ink.900', alpha: 0.09 },
+      { ref: 'paper.50', alpha: 0.09 },
+    ],
+    edge: [
+      { ref: 'ink.900', alpha: 0.1 },
+      { ref: 'paper.50', alpha: 0.13 },
+    ],
+    'bg-surface': ['paper.0', '#171D26'],
+    'bg-raised': ['paper.0', '#1E252E'],
+    'bg-hover': ['paper.100', '#2A313B'],
+    'border-control': ['ink.300', '#747A83'],
+    overlay: [
+      { ref: 'ink.900', alpha: 0.28 },
+      { ref: 'ink.1000', alpha: 0.55 },
+    ],
+  },
+  canvas: {
+    'canvas-bg': ['paper.0', '#10161D'],
+    'canvas-outside': ['#ECECE6', '#0A0F15'],
+    'canvas-header-bg': ['#F7F7F3', '#171D26'],
+    'canvas-header-text': ['ink.400', 'ink.150'],
+    'canvas-header-selected-bg': ['#E6EDE1', '#1D2B25'],
+    'canvas-grid': ['#E8E8E2', '#1F2630'],
+    'canvas-grid-strong': ['#E0E0D9', '#28303A'],
+    'canvas-selection': ['#F3F9F1', '#12221B'],
+    'canvas-range-fill': ['#E8F4E5', '#16281E'],
+    'canvas-formula-text': ['ink.900', 'paper.50'],
+  },
+  // [x, y, blur, spread, colour, alpha]: the edge, the contact shadow, the
+  // ambient shadow. The dark theme's edge is light: a dark one would not show.
+  shadows: {
+    'shadow-raise': [
+      [
+        [0, 0, 0, 1, 'ink.900', 0.1],
+        [0, 1, 2, 0, 'ink.900', 0.06],
+      ],
+      [
+        [0, 0, 0, 1, 'paper.50', 0.13],
+        [0, 1, 2, 0, '#000000', 0.2],
+      ],
+    ],
+    'shadow-float': [
+      [
+        [0, 0, 0, 1, 'ink.900', 0.09],
+        [0, 1, 2, 0, 'ink.900', 0.05],
+        [0, 8, 24, -6, 'ink.900', 0.16],
+      ],
+      [
+        [0, 0, 0, 1, 'paper.50', 0.12],
+        [0, 1, 2, 0, '#000000', 0.3],
+        [0, 10, 28, -6, '#000000', 0.6],
+      ],
+    ],
+    'shadow-modal': [
+      [
+        [0, 0, 0, 1, 'ink.900', 0.08],
+        [0, 2, 6, 0, 'ink.900', 0.06],
+        [0, 24, 56, -12, 'ink.900', 0.28],
+      ],
+      [
+        [0, 0, 0, 1, 'paper.50', 0.12],
+        [0, 2, 6, 0, '#000000', 0.3],
+        [0, 24, 56, -12, '#000000', 0.75],
+      ],
+    ],
+  },
+  // Cast on the sheet, so they follow the canvas: light in the hybrid theme.
+  canvasShadows: {
+    'shadow-frozen-below': [[[0, 3, 6, -2, 'ink.900', 0.2]], [[0, 3, 6, -2, '#000000', 0.6]]],
+    'shadow-frozen-after': [[[2, 0, 6, 0, 'ink.900', 0.14]], [[2, 0, 6, 0, '#000000', 0.5]]],
+  },
+};
+
+/* ---------------------------------------------------------------------------
    Document colours — theme-independent. Colours a user puts into a document
    are data: 9 hues x 7 steps in OKLCH (steps share lightness), plus white
    and black, and the defaults for new conditional formats.
@@ -203,8 +327,15 @@ export const layers = [
   ['z-tooltip', 400, 'Tooltips'],
 ];
 
-// Canvas pairs, checked in light, dark and hybrid.
+// Canvas and shell-surface pairs, checked in light, dark and hybrid, in the
+// current look and in the paper look.
 export const contrastPairs = [
+  ['fg-default', 'bg-shell', 4.5, 'Text on a bar'],
+  ['fg-muted', 'bg-shell', 4.5, 'Secondary text on a bar'],
+  ['fg-muted', 'bg-shell-hover', 4.5, 'Secondary text on a hovered bar control'],
+  ['accent-text', 'bg-shell', 4.5, 'Accent text on a bar'],
+  ['danger-text', 'bg-shell', 4.5, 'Error text on a bar'],
+  ['fg-muted', 'bg-fill over bg-raised', 4.5, 'An unchanged setting'],
   ['canvas-text', 'canvas-bg', 4.5, 'Cell text'],
   ['canvas-text', 'canvas-row-alt-light over canvas-bg', 4.5, 'Cell text on a light banded row'],
   ['canvas-text', 'canvas-row-alt', 4.5, 'Cell text on a banded row'],

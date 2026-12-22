@@ -7,8 +7,8 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-4);
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-bar);
   padding: var(--space-0-5) var(--space-2);
   font-size: var(--text-caption);
   color: var(--fg-muted);
@@ -63,6 +63,19 @@
 
 .status-bar button.status-chip:hover {
   background: var(--bg-hover);
+}
+
+/* What a save has just rewritten, in the place of "Unsaved changes". */
+.status-bar .status-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-default);
+}
+
+.status-saved-icon {
+  flex: none;
+  color: var(--accent-text);
 }
 
 .status-bar .warn {

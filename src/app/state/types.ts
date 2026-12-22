@@ -2,6 +2,7 @@
 /** The application state's data shapes: tabs, selections, and change events. */
 import type { EditorDocument } from '../../core/editor-document';
 import type { History } from '../../core/workbook/history';
+import type { SavedEdits } from './saved-edits';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { FileStamp } from '../file-access';
 import type { TextFileFormat } from '../../core/interchange/text-file';
@@ -158,6 +159,8 @@ export interface Tab {
    * keeps each worksheet's in the file instead.
    */
   printArea?: PrintArea | null;
+  /** What the last CSV save rewrote, shown for a moment after it (`state/saved-edits.ts`). */
+  savedEdits?: SavedEdits | null;
 }
 
 /**

@@ -28,6 +28,7 @@
 @import './dialogs.css';
 @import './settings-dialog.css';
 @import './form-layout.css';
+@import './select.css';
 @import './version-preview.css';
 @import './formula-help.css';
 @import './formatted-text.css';
@@ -55,4 +56,6 @@
 @import './welcome-screen.css';
 @import './tab-bar-reorder.css';
 @import './viewport-debug.css';
+@import './motion.css';
+@import './paper-look.css';
 @import './print.css';

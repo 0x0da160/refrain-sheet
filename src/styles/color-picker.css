@@ -15,13 +15,13 @@
   gap: var(--space-2);
   box-sizing: border-box;
   max-width: calc(100vw - 8px);
-  padding: var(--space-2);
+  padding: var(--space-3);
   overflow-y: auto;
   background: var(--bg-raised);
   color: var(--fg-default);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
 }
 
 .anchored-popover-title {
@@ -106,13 +106,13 @@
 
 .color-picker-swatches {
   display: grid;
-  grid-template-columns: repeat(9, 22px);
+  grid-template-columns: repeat(9, 24px);
   gap: var(--space-0-5);
 }
 
 .color-swatch {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
@@ -233,7 +233,7 @@
 }
 
 .format-borders-preset:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .format-borders-preset-icon line {

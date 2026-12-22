@@ -475,3 +475,17 @@ design system records the components as D-61.
 now yields with `scheduler.yield()` where the browser has it, falling back
 to `setTimeout(0)`; the principle records why (the 4 ms clamp on nested
 timers) and the 2026-12-15 measurement.
+
+## 2026-12-22
+
+**The new look, motion and saving in `ui/`.** `theming-and-visual-system.md`
+gains two sections: the "paper" look behind a setting (which tokens a
+component uses so it fits both looks, where the shapes that differ live, and
+when each goes), and motion (what may move, for how long, and what never
+does). Its corner radii, the place of toasts, and the design system's version
+(2.10.0) are brought up to date, and so are the toasts in
+`mobile-and-touch.md` and `ui-writing-and-wording.md`, the settings list and
+the save note in `view-formatting-and-panels.md`, the grouped results in
+`menus-and-action-search.md`, and the home screen in
+`tabs-and-worksheet-strip.md`. The design system records the decisions as
+D-62 to D-68.

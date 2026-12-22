@@ -3,10 +3,11 @@
  * The pickers for one level of File > Settings…'s layered display settings
  * (this browser, the RSF file, or its sheet; `settings-display.ts` puts them
  * together): zoom, wrap, font, and the grid look. Each picker's first option
- * is "not specified", labelled with the value that then applies, so the
- * choice is never a mystery: for this browser, the default (or, for zoom and
- * wrap, the value last used); for the file, this browser's; for the sheet,
- * the file's or this browser's.
+ * is "not chosen here", and reads as the value that then applies and where
+ * it comes from ("100% (default)"): for this browser, the default (or, for
+ * zoom and wrap, the value last used); for the file, this browser's; for the
+ * sheet, the file's or this browser's. Only a picker with a value of its own
+ * is outlined, so what was changed stands out (design system D-65).
  */
 import { t } from '../../app/i18n';
 import { getSheetZoom, getWrapCells, SHEET_ZOOM_LEVELS, type DisplayLevelSettings } from '../../app/settings';
@@ -21,7 +22,7 @@ import {
 import { el } from '../dom';
 import { formField } from './form-layout';
 
-/** Option values and labels of each grid-look picker; `''` (not specified) comes first. */
+/** Option values and labels of each grid-look picker; `''` (not chosen here) comes first. */
 const LOOK_OPTIONS: Array<{
   key: keyof GridLook;
   labelKey: string;
@@ -90,7 +91,7 @@ function picker(
   return { row: formField(label, select), select };
 }
 
-/** Build one level's pickers. Call {@link labelUnset} afterwards to name what "not specified" means. */
+/** Build one level's pickers. Call {@link labelUnset} afterwards to name what "not chosen here" gives. */
 export function displayLevelFields(idPrefix: string, current: DisplayLevelSettings): LevelFields {
   const levels: number[] = [...SHEET_ZOOM_LEVELS];
   if (current.zoom !== undefined && !levels.includes(current.zoom)) {
@@ -178,9 +179,10 @@ export function optionText(select: HTMLSelectElement, value: string): string {
 }
 
 /**
- * Label each picker's "not specified" option with the value that then
+ * Label each picker's "not chosen here" option with the value that then
  * applies: `inherited(key)` gives it as an option value, and `templateKey(key)`
- * the message that wraps it (`{value}`).
+ * the message that wraps it (`{value}`). A picker on that option is marked
+ * (`data-unset`), so it shows as a value rather than as a choice made.
  */
 export function labelUnset(
   fields: LevelFields,
@@ -189,5 +191,6 @@ export function labelUnset(
 ): void {
   for (const [key, select] of fields.selects) {
     select.options[0].textContent = t(templateKey(key), { value: optionText(select, inherited(key)) });
+    select.toggleAttribute('data-unset', select.value === '');
   }
 }

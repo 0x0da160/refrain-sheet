@@ -5,8 +5,8 @@
 .menu-bar {
   display: flex;
   align-items: center;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
   padding: 0 var(--space-1);
   min-height: var(--bar-h);
   user-select: none;
@@ -68,7 +68,7 @@
 
 .menu > button:hover,
 .menu > button[aria-expanded='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-shell-hover);
 }
 
 /* Fixed positioning: the exact left/top (and a max-height when the viewport is
@@ -81,10 +81,10 @@
   left: 0;
   min-width: 230px;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-1);
   /* Above every docked/floating surface it can open over (the dockable side
      panels and the filter popover are 100; context menus share this layer) so a
      menu-bar drop-down is never clipped by a panel docked at the edge it
@@ -112,7 +112,7 @@
 }
 
 .menu-item.has-submenu[aria-expanded='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .menu-item {
@@ -124,14 +124,15 @@
   gap: var(--space-2);
   border: none;
   background: none;
-  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
   text-align: left;
   cursor: default;
 }
 
 .menu-item:hover:not(:disabled),
 .menu-item:focus-visible {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 /* Keyboard focus keeps a visible ring inside the item, as the other controls do. */
@@ -184,11 +185,11 @@
 .menu-separator {
   border: none;
   border-top: 1px solid var(--border-default);
-  margin: var(--space-1) 0;
+  margin: var(--space-1) var(--space-2);
 }
 
 .menu-heading {
-  padding: var(--space-1) var(--space-3) var(--space-0-5);
+  padding: var(--space-1) var(--space-2) var(--space-0-5);
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   text-transform: uppercase;
@@ -211,8 +212,8 @@
   padding: 0 var(--space-2);
   width: 13rem;
   min-height: var(--control-h);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
   color: var(--fg-muted);
   cursor: text;
@@ -278,22 +279,31 @@
   max-height: min(24rem, var(--action-search-room, 24rem));
   overflow-y: auto;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-1);
   z-index: var(--z-menu);
 }
 
 .action-search-heading {
-  padding: var(--space-1) var(--space-3) var(--space-0-5);
+  padding: var(--space-1) var(--space-2) var(--space-0-5);
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   color: var(--fg-muted);
 }
 
+.action-search-group + .action-search-group {
+  margin-top: var(--space-1-5);
+}
+
+/* The letters that were typed. */
+.action-search-match {
+  font-weight: var(--weight-bold);
+}
+
 .action-search-note {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   color: var(--fg-muted);
 }
 
@@ -302,16 +312,17 @@
   align-items: center;
   gap: var(--space-2);
   min-height: calc(var(--control-h) + 4px);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   cursor: default;
 }
 
 .action-search-option[aria-selected='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .action-search-option .check {
-  width: 1em;
+  width: 16px;
   display: flex;
   flex: none;
 }

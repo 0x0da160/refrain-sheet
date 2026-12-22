@@ -145,7 +145,7 @@ export class SheetFolderCommands {
       t('dialog.deleteFolder.cancel'),
     );
     if (ok && tab.doc === doc && this.state.folders.deleteFolder(tab, folderId)) {
-      this.ui.notify(t('notify.folderDeleted', { name }), 'info');
+      this.ui.notify(t('notify.folderDeleted', { name }), 'info', tab);
     }
   }
 }

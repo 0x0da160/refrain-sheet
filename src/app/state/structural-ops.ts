@@ -568,11 +568,12 @@ export class StructuralOpsState {
    * After a successful save, the saved byte sequence becomes the new
    * baseline document and the history is cleared.
    */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView = false): void {
+  setBaseline(tab: Tab, doc: EditorDocument, keepView: boolean, savedEdits: Tab['savedEdits']): void {
     if (keepView && isCsv(tab.doc) && isCsv(doc)) {
       keepSortFilter(tab.doc, doc);
     }
     tab.doc = doc;
+    tab.savedEdits = savedEdits;
     tab.history.clear();
     this.state.clampSelection(tab);
     this.state.emit('doc');

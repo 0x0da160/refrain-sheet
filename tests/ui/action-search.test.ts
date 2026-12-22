@@ -18,6 +18,8 @@ import {
   actionEntries,
   entryPlace,
   foldForSearch,
+  groupByMenu,
+  matchedParts,
   searchActions,
   type ActionEntry,
 } from '../../src/ui/menu-bar/action-index';
@@ -54,6 +56,28 @@ describe('what the action search finds', () => {
     );
     const front = entries().find((e) => e.command === 'object.bringToFront')!;
     expect(entryPlace(front)).toBe(t('actionSearch.place.object'));
+  });
+
+  it('gathers the matches under their menus, the best match first', () => {
+    const found = searchActions(entries(), 'sort');
+    const groups = groupByMenu(found);
+    expect(groups[0].menuKey).toBe('menu.data');
+    expect(groups[0].entries[0]).toBe(found[0]);
+    expect(groups.flatMap((g) => g.entries)).toHaveLength(found.length);
+    expect(new Set(groups.map((g) => g.menuKey)).size).toBe(groups.length);
+  });
+
+  it('marks the letters that match, whatever their width, case or kana', () => {
+    const marked = (label: string, query: string): string =>
+      matchedParts(label, query)
+        .map((part) => (part.matched ? `[${part.text}]` : part.text))
+        .join('');
+    expect(marked('Number Format…', 'form')).toBe('Number [Form]at…');
+    expect(marked('Copy As Markdown', 'mark copy')).toBe('[Copy] As [Mark]down');
+    expect(marked('ＣＳＶとして書き出す', 'csv')).toBe('[ＣＳＶ]として書き出す');
+    expect(marked('フィルター…', 'ふぃる')).toBe('[フィル]ター…');
+    // Found by another name: nothing in this one matched.
+    expect(marked('Sort…', '並べ替え')).toBe('Sort…');
   });
 
   it('puts a name that starts with the query first', () => {
@@ -170,7 +194,12 @@ describe('the action search field', () => {
     type('undo');
     const first = options()[0];
     expect(first.dataset.command).toBe('edit.undo');
-    expect(first.querySelector('.action-search-place')?.textContent).toBe(t('menu.edit'));
+    // The menu that holds it is the heading above, so its place is not said again.
+    expect(first.querySelector('.action-search-place')).toBeNull();
+    const group = first.closest('[role="group"]')!;
+    expect(group.firstElementChild?.textContent).toBe(t('menu.edit'));
+    expect(group.getAttribute('aria-labelledby')).toBe(group.firstElementChild?.id);
+    expect(first.querySelector('.action-search-match')?.textContent).toBe('Undo');
     expect(first.querySelector('.shortcut')?.textContent).toBe('Ctrl+Z');
     expect(input.getAttribute('aria-activedescendant')).toBe(first.id);
     type('copy');

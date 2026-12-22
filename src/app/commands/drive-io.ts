@@ -15,9 +15,11 @@
 import type { NotifyPort, FileDialogsPort } from '../ui-port';
 import { isCsv } from '../../core/editor-document';
 import type { AppState, Tab } from '../state';
+import { editsToSave } from '../state/saved-edits';
 import { getMaxFileSize } from '../settings';
 import { t } from '../i18n';
 import { LosslessDocument } from '../../core/csv/lossless-document';
+import { KEEP_SAVE_OPTIONS } from '../../core/csv/serializer';
 import { DriveAuthCancelled, DriveAuthError, forgetToken, getAccessToken, signOut } from '../drive/auth';
 import {
   DriveApiError,
@@ -214,6 +216,7 @@ export class DriveIoCommands {
       // would, so the tab stops reporting unsaved changes. Also ends the
       // "brand-new, never-saved CSV" structural-edit exception (#479), same
       // as a local save.
+      const isNew = tab.neverSaved;
       tab.neverSaved = false;
       tab.fileSize = encoded.bytes.length;
       if (isCsv(tab.doc)) {
@@ -221,7 +224,7 @@ export class DriveIoCommands {
           encoding: tab.doc.encoding,
           delimiter: tab.doc.delimiter,
         });
-        this.state.setBaseline(tab, baseline, true);
+        this.state.setBaseline(tab, baseline, true, isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS));
       } else {
         this.state.markTabSaved(tab);
       }

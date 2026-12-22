@@ -9,8 +9,8 @@
   display: flex;
   align-items: center;
   flex: none;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-shell);
   min-height: var(--bar-h);
 }
 

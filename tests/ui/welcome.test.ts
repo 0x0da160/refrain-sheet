@@ -160,6 +160,11 @@ describe('welcome screen (initial screen)', () => {
     );
     const names = [...welcome.element.querySelectorAll('.welcome-recent-name')].map((n) => n.textContent);
     expect(names).toEqual(['file6.csv', 'file5.csv', 'file4.csv', 'file3.csv', 'file2.csv']);
+    // Above the Open and New groups (design system D-67), and the screen no longer waits for them.
+    const groups = welcome.element.querySelector('.welcome-groups')!;
+    const recent = welcome.element.querySelector('.welcome-recent-section')!;
+    expect(recent.compareDocumentPosition(groups)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await vi.waitFor(() => expect(welcome.element.classList.contains('welcome-waiting')).toBe(false));
     welcome.element.querySelector<HTMLButtonElement>('.welcome-recent-file')!.click();
     expect(open).toHaveBeenCalledWith('f6');
   });

@@ -9,8 +9,8 @@
 // Colour references are 'hue.step' strings into `palette`; translucent
 // values are { ref, alpha }. Rationale: docs/decisions.md.
 
-export const VERSION = '2.9.0';
-export const RELEASED = '2026-12-15';
+export const VERSION = '2.10.0';
+export const RELEASED = '2026-12-22';
 
 /* ---------------------------------------------------------------------------
    Colour primitives. v1.0.0 hues are kept byte-for-byte (they are the
@@ -287,7 +287,8 @@ export const motion = {
   durations: [
     ['duration-instant', 80, 'Press feedback'],
     ['duration-fast', 120, 'Hover, colour changes'],
-    ['duration-base', 200, 'Open/close of menus, popovers, panels'],
+    ['duration-open', 140, 'A menu, a small window, a dialog or a toast appearing (D-64)'],
+    ['duration-base', 200, 'A part that changes place or size'],
     ['duration-slow', 320, 'Drawers and bottom sheets'],
   ],
   easings: [

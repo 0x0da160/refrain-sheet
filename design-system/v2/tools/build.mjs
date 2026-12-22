@@ -152,18 +152,38 @@ for (const [name, [l, d, desc]] of Object.entries(F.semantic)) {
   shared.light[name] = { ...resolveValue(l), description: desc };
   shared.dark[name] = { ...resolveValue(d), description: desc };
 }
-const canvas = { light: {}, dark: {} };
-for (const [name, [l, d, desc]] of Object.entries(A.canvas)) {
-  canvas.light[name] = { ...resolveValue(l), description: desc };
-  canvas.dark[name] = { ...resolveValue(d), description: desc };
+const byMode = (source) => {
+  const out = { light: {}, dark: {} };
+  for (const [name, [l, d, desc]] of Object.entries(source)) {
+    out.light[name] = { ...resolveValue(l), description: desc };
+    out.dark[name] = { ...resolveValue(d), description: desc };
+  }
+  return out;
+};
+const canvas = byMode(A.canvas);
+const appShell = byMode(A.shell);
+const paper = { shell: byMode(A.paperLook.shell), canvas: byMode(A.paperLook.canvas) };
+for (const [part, base] of [
+  ['shell', { ...F.semantic, ...A.shell }],
+  ['canvas', A.canvas],
+]) {
+  for (const name of Object.keys(A.paperLook[part])) {
+    if (!base[name]) errors.push(`paper look overrides an unknown ${part} token: ${name}`);
+  }
 }
 // App themes: light, dark, hybrid (shared dark + canvas light).
 const APP_THEMES = ['light', 'dark', 'hybrid'];
 const appTheme = {
-  light: { ...shared.light, ...canvas.light },
-  dark: { ...shared.dark, ...canvas.dark },
-  hybrid: { ...shared.dark, ...canvas.light },
+  light: { ...shared.light, ...appShell.light, ...canvas.light },
+  dark: { ...shared.dark, ...appShell.dark, ...canvas.dark },
+  hybrid: { ...shared.dark, ...appShell.dark, ...canvas.light },
 };
+const paperTheme = Object.fromEntries(
+  APP_THEMES.map((theme) => {
+    const [shellMode, canvasMode] = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['dark', 'light'] }[theme];
+    return [`paper-${theme}`, { ...appTheme[theme], ...paper.shell[shellMode], ...paper.canvas[canvasMode] }];
+  }),
+);
 const SHARED_MODES = ['light', 'dark'];
 
 const cssShadow = (layers) =>
@@ -211,7 +231,9 @@ function runAudit(layer, pairs, themes) {
 }
 const audits = {
   foundations: runAudit('foundations', F.contrastPairs, shared),
-  app: runAudit('app', A.contrastPairs, appTheme),
+  app: runAudit('app', A.contrastPairs, { ...appTheme, ...paperTheme }),
+  // The shared pairs again on the paper look, whose shell surfaces differ.
+  paper: runAudit('paper look', F.contrastPairs, paperTheme),
   brand: runAudit('brand', B.contrastPairs, shared),
 };
 
@@ -337,8 +359,23 @@ function buildAppCss() {
   for (const [name, v, note] of A.layers) L.push(decl(name, v, note));
   L.push('}');
   L.push('');
-  L.push('/* ---------- canvas colours ----------');
+  L.push('/* ---------- shell shadows: the current look takes the shared ones ---------- */');
+  L.push(':root {');
+  for (const [name, [ref, note]] of Object.entries(A.shellShadows)) L.push(decl(name, ref ? `var(--${ref})` : 'none', note));
+  L.push('}');
+  L.push('');
+  L.push('/* ---------- shell surfaces and canvas colours ----------');
   L.push('   hybrid = the shared dark theme for the shell + light canvas. */');
+  L.push(':root,');
+  L.push('[data-theme="light"] {');
+  L.push(...tokenBlock(appShell.light));
+  L.push('}');
+  L.push('');
+  L.push('[data-theme="dark"],');
+  L.push('[data-theme="hybrid"] {');
+  L.push(...tokenBlock(appShell.dark));
+  L.push('}');
+  L.push('');
   L.push(':root,');
   L.push('[data-theme="light"],');
   L.push('[data-theme="hybrid"] {');
@@ -359,6 +396,24 @@ function buildAppCss() {
   L.push(sharedModeBlock('dark'));
   L.push('}');
   L.push('');
+  L.push('/* ---------- the paper look (D-63) ----------');
+  L.push('   data-look="paper" on the root, beside data-theme. */');
+  for (const mode of SHARED_MODES) {
+    const themes = mode === 'dark' ? ['dark', 'hybrid'] : ['light'];
+    L.push(themes.map((t) => `[data-look="paper"][data-theme="${t}"]`).join(',\n') + ' {');
+    L.push(...tokenBlock(paper.shell[mode]));
+    for (const [name, [light, dark]] of Object.entries(A.paperLook.shadows)) L.push(decl(name, cssShadow(mode === 'dark' ? dark : light)));
+    L.push('}');
+    L.push('');
+  }
+  for (const mode of SHARED_MODES) {
+    const themes = mode === 'dark' ? ['dark'] : ['light', 'hybrid'];
+    L.push(themes.map((t) => `[data-look="paper"][data-theme="${t}"]`).join(',\n') + ' {');
+    L.push(...tokenBlock(paper.canvas[mode]));
+    for (const [name, [light, dark]] of Object.entries(A.paperLook.canvasShadows)) L.push(decl(name, cssShadow(mode === 'dark' ? dark : light)));
+    L.push('}');
+    L.push('');
+  }
   L.push('/* ---------- density ----------');
   L.push(`   Each mode moves every block-axis size by ${A.density.step}px from ${A.density.default}`);
   L.push(`   (${A.density.coarseStep}px on a coarse pointer); heights never go below ${A.density.floor}px`);
@@ -519,6 +574,26 @@ function dtcgCanvas(theme) {
   const src = theme === 'dark' ? canvas.dark : canvas.light;
   return { $description: `Canvas colours for the "${theme}" app theme${theme === 'hybrid' ? ' (shell uses foundations dark)' : ''}.`, canvas: dtcgColors(src) };
 }
+function dtcgShell(mode) {
+  return { $description: `App shell surfaces, ${mode}. Resolve against foundations.tokens.json.`, shell: dtcgColors(appShell[mode]) };
+}
+function dtcgPaperLook(theme) {
+  const mode = theme === 'light' ? 'light' : 'dark';
+  const canvasMode = theme === 'dark' ? 'dark' : 'light';
+  const shadow = { $type: 'shadow' };
+  for (const [set, m] of [
+    [A.paperLook.shadows, mode],
+    [A.paperLook.canvasShadows, canvasMode],
+  ])
+    for (const [name, [light, dark]] of Object.entries(set))
+      shadow[name.replace('shadow-', '')] = { $value: dtcgShadow(m === 'dark' ? dark : light), $description: A.shellShadows[name][1] };
+  return {
+    $description: `The paper look (data-look="paper") in the "${theme}" app theme: only what differs from the current look.`,
+    shell: dtcgColors(paper.shell[mode]),
+    canvas: dtcgColors(paper.canvas[canvasMode]),
+    shadow,
+  };
+}
 function dtcgDensity(i) {
   const size = { $type: 'dimension' };
   for (const [name, v] of Object.entries(density)) size[name] = { $value: dim(v[i] / 16, 'rem'), $description: v[3] };
@@ -577,6 +652,20 @@ function docColorTable(modes, sets) {
     return `<tr><th><code>--${name}</code></th>${cells.join('')}<td>${esc(sets[modes[0]][name].description)}</td></tr>`;
   });
   return table(['トークン', ...modes, '用途'], rows);
+}
+function docPaperLook() {
+  const now = { ...shared.light, ...appShell.light, ...canvas.light };
+  const nowDark = { ...shared.dark, ...appShell.dark, ...canvas.dark };
+  const cell = (v) => `<td>${chip(cssColor(v))}<code>${esc(v.ref)}${v.alpha === 1 ? '' : ` / ${v.alpha}`}</code></td>`;
+  const rows = [paper.shell, paper.canvas].flatMap((part) =>
+    Object.keys(part.light).map(
+      (name) => `<tr><th><code>--${name}</code></th>${[now[name], part.light[name], nowDark[name], part.dark[name]].map(cell).join('')}</tr>`,
+    ),
+  );
+  const shadows = Object.entries({ ...A.paperLook.shadows, ...A.paperLook.canvasShadows }).map(
+    ([name, [light]]) => `<tr><th><code>--${name}</code></th><td><code>${esc(cssShadow(light))}</code></td><td>${esc(A.shellShadows[name][1])}</td></tr>`,
+  );
+  return table(['トークン', 'light いま', 'light 紙', 'dark いま', 'dark 紙'], rows) + table(['トークン', 'light の値', '用途'], shadows);
 }
 function docSwatches() {
   const byHue = {};
@@ -641,6 +730,8 @@ const DOCS = {
   'app/docs/design-system.html': {
     version,
     canvas: docColorTable(APP_THEMES, { light: canvas.light, dark: canvas.dark, hybrid: canvas.light }),
+    shell: docColorTable(APP_THEMES, { light: appShell.light, dark: appShell.dark, hybrid: appShell.dark }),
+    look: docPaperLook(),
     swatches: docSwatches(),
     type: docAppType(),
     density: docDensity(),
@@ -682,6 +773,8 @@ outputs.set('foundations/tokens/foundations.tokens.json', json(dtcgFoundations()
 for (const m of SHARED_MODES) outputs.set(`foundations/tokens/theme-${m}.tokens.json`, json(dtcgSharedMode(m)));
 outputs.set('app/tokens/app.tokens.json', json(dtcgApp()));
 for (const t of APP_THEMES) outputs.set(`app/tokens/canvas-${t}.tokens.json`, json(dtcgCanvas(t)));
+for (const m of SHARED_MODES) outputs.set(`app/tokens/shell-${m}.tokens.json`, json(dtcgShell(m)));
+for (const t of APP_THEMES) outputs.set(`app/tokens/look-paper-${t}.tokens.json`, json(dtcgPaperLook(t)));
 A.density.modes.forEach((m, i) => outputs.set(`app/tokens/density-${m}.tokens.json`, json(dtcgDensity(i))));
 outputs.set('brand/tokens/brand.tokens.json', json(dtcgBrand()));
 for (const [path, regions] of Object.entries(DOCS)) outputs.set(path, fillDoc(path, regions));

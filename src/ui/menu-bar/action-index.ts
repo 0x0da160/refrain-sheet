@@ -105,9 +105,12 @@ export function entryLabel(entry: ActionEntry): string {
   return textOf(keyOf(entry.labelKey), getLocale());
 }
 
-/** Where `entry` is, in the current language: "Format > Number Format". */
-export function entryPlace(entry: ActionEntry): string {
-  return entry.place.map((key) => t(key)).join(' > ');
+/** Where `entry` is, in the current language: "Format > Number Format"; `from` 1 leaves the menu out. */
+export function entryPlace(entry: ActionEntry, from = 0): string {
+  return entry.place
+    .slice(from)
+    .map((key) => t(key))
+    .join(' > ');
 }
 
 /**
@@ -123,6 +126,38 @@ export function foldForSearch(text: string): string {
     .replace(/[()[\]「」『』【】・、。,:;/>›&+"'“”‘’]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * `label` cut where words of `query` match it, folded as the search folds
+ * them, so the matched letters can be set in bold. A match by another name
+ * (an alias, the other language) marks nothing.
+ */
+export function matchedParts(label: string, query: string): Array<{ text: string; matched: boolean }> {
+  const chars = [...label];
+  let folded = '';
+  const origin: number[] = []; // the character of `label` each folded character came from
+  chars.forEach((char, i) => {
+    const text = foldForSearch(char) || ' ';
+    folded += text;
+    for (let k = 0; k < text.length; k++) origin.push(i);
+  });
+  const marks = new Array<boolean>(chars.length).fill(false);
+  for (const token of foldForSearch(query).split(' ')) {
+    if (token === '') continue;
+    const word = ` ${folded}`.indexOf(` ${token}`);
+    const at = word >= 0 ? word : folded.indexOf(token);
+    if (at >= 0) {
+      for (let k = at; k < at + token.length; k++) marks[origin[k]] = true;
+    }
+  }
+  const parts: Array<{ text: string; matched: boolean }> = [];
+  chars.forEach((char, i) => {
+    const last = parts[parts.length - 1];
+    if (last && last.matched === marks[i]) last.text += char;
+    else parts.push({ text: char, matched: marks[i] });
+  });
+  return parts;
 }
 
 interface Field {
@@ -180,4 +215,21 @@ export function searchActions(entries: readonly ActionEntry[], query: string): A
     .filter((hit): hit is { entry: ActionEntry; order: number; score: number } => hit.score !== null)
     .sort((a, b) => a.score - b.score || a.order - b.order)
     .map((hit) => hit.entry);
+}
+
+/**
+ * `found` gathered by the menu each entry is in (or its right-click menu),
+ * the menu of the best match first and the order of the matches kept within
+ * each.
+ */
+export function groupByMenu(
+  found: readonly ActionEntry[],
+): Array<{ menuKey: string; entries: ActionEntry[] }> {
+  const groups = new Map<string, ActionEntry[]>();
+  for (const entry of found) {
+    const group = groups.get(entry.place[0]);
+    if (group) group.push(entry);
+    else groups.set(entry.place[0], [entry]);
+  }
+  return Array.from(groups, ([menuKey, entries]) => ({ menuKey, entries }));
 }

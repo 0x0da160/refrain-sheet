@@ -17,6 +17,7 @@
  */
 import { el, focusWithoutKeyboard } from './dom';
 import { isComposingKey } from './ime';
+import { playOpening } from './opening-motion';
 import { keepInViewport, positionPopup, type PopupPlacement } from './popup';
 
 /** How long a recorded invoker stays valid for the command it started. */
@@ -165,6 +166,7 @@ export function openAnchoredPopover(options: {
     } else {
       positionPopup(root, options.placement);
     }
+    playOpening(root);
     const first =
       root.querySelector<HTMLElement>('[data-autofocus]') ??
       root.querySelector<HTMLElement>('button, input, select');

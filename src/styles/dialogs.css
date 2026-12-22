@@ -3,9 +3,9 @@
 /* ---------- Dialogs ---------- */
 
 dialog {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
   padding: 0;
   /* Three widths (design system D-50); a person may still drag it wider. */
   width: min(var(--dialog-w-md), calc(100vw - 32px));
@@ -59,9 +59,9 @@ dialog::backdrop {
   left: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
   max-width: min(420px, calc(100vw - 8px));
   max-height: 86vh;
   overflow: hidden;
@@ -211,7 +211,7 @@ dialog::backdrop {
   border: 1px solid var(--border-default);
   background: var(--bg-raised);
   color: var(--fg-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: var(--space-1-5) var(--space-4);
 }
 
@@ -389,7 +389,7 @@ dialog::backdrop {
   height: var(--field-h);
   padding: 0 var(--space-3);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
   color: var(--fg-default);
   font: inherit;
@@ -538,6 +538,7 @@ table.diag-table th {
   display: grid;
   gap: var(--space-2);
   margin: 0;
+  line-height: var(--leading-body);
 }
 
 .csv-save-effect dt {
@@ -625,7 +626,7 @@ table.diag-table th {
 }
 
 .csv-steps-title {
-  font-weight: 600;
+  font-weight: var(--weight-bold);
 }
 
 .csv-steps-settings {
@@ -666,7 +667,7 @@ table.diag-table th {
 .check-learn-column {
   display: block;
   margin-block-end: var(--space-1);
-  font-weight: 600;
+  font-weight: var(--weight-bold);
 }
 
 .check-learn-proposals {
@@ -697,7 +698,7 @@ table.diag-table th {
 .check-form-column {
   padding: var(--space-3);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .check-form-column > .panel-button {
@@ -813,7 +814,7 @@ table.diag-table th {
   gap: var(--space-0-5);
   padding: var(--space-1-5) var(--space-2);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   color: inherit;
   font: inherit;
@@ -850,7 +851,7 @@ table.diag-table th {
   gap: var(--space-0-5);
   padding: var(--space-1-5) var(--space-2);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   color: inherit;
   font: inherit;
@@ -888,7 +889,7 @@ table.diag-table th {
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .cf-rule.current {
@@ -911,6 +912,7 @@ table.diag-table th {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 

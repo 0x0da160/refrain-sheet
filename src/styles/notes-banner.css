@@ -38,7 +38,7 @@
 }
 
 .notes-banner-title {
-  font-weight: 600;
+  font-weight: var(--weight-bold);
 }
 
 .notes-banner-remove {

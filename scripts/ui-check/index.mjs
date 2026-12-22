@@ -21,7 +21,8 @@
 // on a Markdown sheet act on its selected text, not the whole sheet. A fifth
 // runs the scene check (scripts/ui-check/scenes.mjs): each kind of document
 // shows its own toolbar, and the formula bar and worksheet tabs only where
-// they mean something.
+// they mean something. A last page runs the opening check
+// (scripts/ui-check/opening.mjs): a menu can be used while it is appearing.
 //
 //   npm run build   # dist/ must already exist
 //   npm run ui:check
@@ -35,6 +36,7 @@ import { checkSheetAddDialog } from './sheet-add.mjs';
 import { checkTypeAfterUnlock } from './type-after-unlock.mjs';
 import { checkTextSheetClipboard } from './text-sheet-clipboard.mjs';
 import { checkScenes } from './scenes.mjs';
+import { checkOpening } from './opening.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = join(root, 'dist', 'index.html');
@@ -77,6 +79,11 @@ try {
     await unlockPage.goto(pathToFileURL(indexHtml).href);
     await unlockPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
     errors.push(...(await checkTypeAfterUnlock(unlockPage)));
+    const openingPage = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    openingPage.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+    await openingPage.goto(pathToFileURL(indexHtml).href);
+    await openingPage.waitForSelector('.menu-bar', { state: 'attached', timeout: 10_000 });
+    errors.push(...(await checkOpening(openingPage)));
     const clipboardContext = await browser.newContext({
       viewport: { width: 1400, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],

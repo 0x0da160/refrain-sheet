@@ -348,8 +348,9 @@ portrait) and (any-pointer: coarse)`, design system D-56) — there is
   pointer that is 32 / 40 / 48px for bars and 28 / 36 / 44px for controls
   (Compact / Standard / Comfortable); Standard is below the 44px touch
   size on purpose so more rows fit.
-- Toasts sit at the top-right on every screen size, away from where a
-  phone's thumb rests and where the on-screen keyboard first appears.
+- Toasts sit just above the bars at the bottom, so they cover none of the
+  buttons there, and at the top while the on-screen keyboard is open
+  (`Toasts.place` in `src/ui/toasts.ts` measures where the sheet ends).
 - Narrow dialog rows (label + select, the Filter condition row, the Sort
   key row) wrap onto their own lines instead of forcing horizontal dialog
   scroll, and the standalone Markdown editor's fixed side-by-side

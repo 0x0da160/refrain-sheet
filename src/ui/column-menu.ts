@@ -26,6 +26,7 @@ import { valueCount } from './dialogs/filter-dialog';
 import { el, focusWithoutKeyboard } from './dom';
 import { isComposingKey } from './ime';
 import { createIcon } from './icon';
+import { playOpening } from './opening-motion';
 import { positionPopup } from './popup';
 
 /** Values beyond this many are not rendered (mirrors the Filter panel's list cap). */
@@ -152,6 +153,7 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
     } else {
       positionPopup(root, { kind: 'point', x: 16, y: 16 });
     }
+    playOpening(root);
     focusWithoutKeyboard(search);
   });
 }

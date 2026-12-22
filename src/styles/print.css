@@ -185,7 +185,7 @@
 
 .print-preview-count {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--weight-bold);
 }
 
 .print-preview-pages {

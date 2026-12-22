@@ -42,7 +42,7 @@ import type {
   VersionHistoryChoice,
   WorkbookReplaceConfirmInput,
 } from '../../app/commands';
-import { CircleAlert, Info, TriangleAlert, Undo2, X, type IconNode } from 'lucide';
+import { Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell-style';
@@ -58,8 +58,7 @@ import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { callout } from '../callout';
 import { el } from '../dom';
-import { createIcon } from '../icon';
-import { formattedParagraph, formattedText, tFormatted, tFormattedParagraph } from '../formatted-text';
+import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatted-text';
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
@@ -633,139 +632,5 @@ export class Dialogs {
   /** See `PivotDialogs.showPivot` for the full behavior contract. */
   showPivot(input: PivotDialogInput): Promise<void> {
     return this.pivot.showPivot(input);
-  }
-}
-
-/** The shortest time an info or warning toast stays up after it (or its latest repeat) was shown. */
-const TOAST_DURATION_MS = 7000;
-/** The longest time a long info or warning toast stays up. */
-const TOAST_MAX_DURATION_MS = 15000;
-/** Reading time added per character, on top of a fixed lead time. */
-const TOAST_MS_PER_CHAR = 100;
-const TOAST_LEAD_MS = 2000;
-
-/**
- * How long a toast stays up, or null when it stays until closed. An error
- * says what failed and what to do next, so it waits for the user to close
- * it; a 7-second timer would take it away before a long one is read. Other
- * toasts stay at least 7 seconds, longer for a longer message (about ten
- * characters a second), up to 15 seconds.
- */
-export function toastDuration(text: string, kind: 'info' | 'warn' | 'error'): number | null {
-  if (kind === 'error') {
-    return null;
-  }
-  const reading = TOAST_LEAD_MS + [...text].length * TOAST_MS_PER_CHAR;
-  return Math.min(TOAST_MAX_DURATION_MS, Math.max(TOAST_DURATION_MS, reading));
-}
-
-/** Each toast's kind, told by its icon as well as by its colours and its words (D-61). */
-const TOAST_ICONS: Record<'info' | 'warn' | 'error', IconNode> = {
-  info: Info,
-  warn: TriangleAlert,
-  error: CircleAlert,
-};
-
-/** Where a message's first sentence ends (after "。", or after ".", "?" or "!" and a space), or -1. */
-function firstSentenceEnd(text: string): number {
-  const match = /。|[.?!](?=\s)/.exec(text);
-  return match ? match.index + match[0].length : -1;
-}
-
-/**
- * A toast's message: the first sentence, which says what happened (§3.1 of
- * `knowledge/ui/ui-writing-and-wording.md`), in bold when more follows, and
- * key combinations and menu locations drawn as such.
- */
-function toastMessage(text: string): HTMLElement {
-  const message = el('span', { className: 'toast-message' });
-  const end = firstSentenceEnd(text);
-  if (end > 0 && text.slice(end).trim() !== '') {
-    const lead = el('strong', { className: 'toast-lead' });
-    lead.append(formattedText(text.slice(0, end)));
-    message.append(lead, formattedText(text.slice(end)));
-  } else {
-    message.append(formattedText(text));
-  }
-  return message;
-}
-
-interface ShownToast {
-  element: HTMLElement;
-  count: HTMLElement;
-  repeats: number;
-  timer: ReturnType<typeof setTimeout> | null;
-  duration: number | null;
-}
-
-/**
- * Non-blocking toast notifications. The same message of the same kind shown
- * again while its toast is still up does not stack a second toast: the one
- * toast counts the repeats (×2, ×3, …) and its dismiss timer starts over
- * from the latest repeat.
- */
-export class Toasts {
-  readonly element: HTMLElement;
-  private readonly shown = new Map<string, ShownToast>();
-
-  constructor() {
-    this.element = el('div', { className: 'toasts', attrs: { 'aria-live': 'polite' } });
-  }
-
-  notify(text: string, kind: 'info' | 'warn' | 'error'): void {
-    const key = `${kind}\u0000${text}`;
-    const existing = this.shown.get(key);
-    if (existing) {
-      existing.repeats += 1;
-      existing.count.textContent = t('toast.count', { count: existing.repeats });
-      existing.count.hidden = false;
-      this.restartTimer(key, existing);
-      return;
-    }
-    const toast = el('div', {
-      className: kind === 'info' ? 'toast' : `toast ${kind}`,
-      attrs: { role: kind === 'error' ? 'alert' : 'status' },
-    });
-    const icon = createIcon(TOAST_ICONS[kind], 'toast-icon', 16);
-    const message = toastMessage(text);
-    const count = el('span', { className: 'toast-count' });
-    count.hidden = true;
-    const closeBtn = el('button', {
-      className: 'toast-close',
-      attrs: { type: 'button', 'aria-label': t('toast.close') },
-    });
-    closeBtn.append(createIcon(X, 'toast-close-icon', 14));
-    closeBtn.addEventListener('click', () => this.dismiss(key));
-    toast.append(icon, message, count, closeBtn);
-    this.element.append(toast);
-    const shown: ShownToast = {
-      element: toast,
-      count,
-      repeats: 1,
-      timer: null,
-      duration: toastDuration(text, kind),
-    };
-    this.shown.set(key, shown);
-    this.restartTimer(key, shown);
-  }
-
-  /** Starts (or starts over) a toast's dismiss timer; an error toast has none. */
-  private restartTimer(key: string, shown: ShownToast): void {
-    if (shown.timer !== null) {
-      clearTimeout(shown.timer);
-    }
-    shown.timer = shown.duration === null ? null : setTimeout(() => this.dismiss(key), shown.duration);
-  }
-
-  private dismiss(key: string): void {
-    const shown = this.shown.get(key);
-    if (!shown) {
-      return;
-    }
-    if (shown.timer !== null) {
-      clearTimeout(shown.timer);
-    }
-    shown.element.remove();
-    this.shown.delete(key);
   }
 }

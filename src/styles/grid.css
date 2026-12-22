@@ -951,6 +951,19 @@
   box-shadow: inset 2px 0 0 var(--canvas-edited-mark);
 }
 
+/* The first moment after a save: the colour of what it rewrote fades away
+   (600ms, SAVED_FADE_MS in src/app/state/saved-edits.ts). */
+.vcell.just-saved {
+  animation: edited-fade 600ms var(--ease-out);
+}
+
+@keyframes edited-fade {
+  from {
+    background-color: var(--state-modified);
+    box-shadow: inset 2px 0 0 var(--canvas-edited-mark);
+  }
+}
+
 .vcell.malformed {
   text-decoration: underline wavy var(--canvas-error-text);
   text-underline-offset: 3px;
@@ -1130,12 +1143,12 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  padding: var(--space-1);
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-lg);
   background: var(--bg-raised);
   color: var(--fg-default);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 .rich-text-toolbar[hidden] {
@@ -1146,18 +1159,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
 
 .rich-toolbar-button:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .rich-toolbar-button[aria-pressed='true'] {
@@ -1178,8 +1191,8 @@
 }
 
 .rich-toolbar-custom {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 1px;
   border: none;
   background: transparent;
@@ -1192,11 +1205,11 @@
 }
 
 .rich-toolbar-select {
-  height: 26px;
+  height: 28px;
   max-width: 150px;
   padding: 0 4px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
   background: var(--bg-raised);
   color: inherit;
   font: inherit;

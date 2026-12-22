@@ -30,7 +30,7 @@
      body behind them, so on a phone the body takes the bars' surface colour
      instead of the page colour, and the strip under the bottom bar matches it. */
   body {
-    background: var(--bg-surface);
+    background: var(--bg-shell);
   }
 
   #app {
@@ -56,8 +56,8 @@
     display: grid;
     grid-row: 3;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-top: 1px solid var(--border-default);
-    background: var(--bg-surface);
+    border-top: 1px solid var(--border-bar);
+    background: var(--bg-shell);
   }
 
   /* On a narrow viewport the formula bar (cell reference + edit field) moves
@@ -76,7 +76,7 @@
   .formula-bar {
     order: 1;
     border-bottom: none;
-    border-top: 1px solid var(--border-default);
+    border-top: 1px solid var(--border-shell);
   }
 
   /* Typing into a cell with the on-screen keyboard up (design system D-56).
@@ -249,7 +249,7 @@
   }
 
   .context-menu {
-    padding: var(--space-0-5) 0;
+    padding: var(--space-0-5);
   }
 
   .context-menu-toolbar {
@@ -295,7 +295,7 @@
      ~130% doesn't reintroduce the focus-zoom, without changing their size at
      higher zoom levels. */
   .formula-bar textarea {
-    font-size: max(16px, calc(13px * var(--sheet-zoom, 1)));
+    font-size: max(16px, calc(var(--grid-font-size) * var(--sheet-zoom, 1)));
   }
 
   .vgrid-canvas .grid-sink.cell-editor {

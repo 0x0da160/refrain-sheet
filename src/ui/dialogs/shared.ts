@@ -5,6 +5,7 @@ import { makeDraggable, makeResizable } from '../drag-resize';
 import { createIcon } from '../icon';
 import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
+import { playOpening } from '../opening-motion';
 import { t } from '../../app/i18n';
 
 /**
@@ -92,6 +93,7 @@ export function showModal(dialog: HTMLDialogElement): void {
     document.activeElement.blur();
   }
   dialog.showModal();
+  playOpening(dialog, 'fade');
 }
 
 /** Close and remove a dialog opened with {@link showModal}, then give focus back to `restoreFocus`. */
@@ -205,7 +207,7 @@ export function dialogButton(
   return button;
 }
 
-/** A button in a form popover's row (`openFormPopover`), the side panels' size; the committing one filled. */
+/** A button in a form popover's row or in a panel's body, the side panels' size; the committing one filled. */
 export function popoverButton(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
   const button = dialogButton(label, primary, false, onClick);
   button.classList.add('panel-button');

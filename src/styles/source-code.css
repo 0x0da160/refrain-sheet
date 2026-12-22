@@ -159,15 +159,20 @@
   content: '\200b';
 }
 
-/* The focus ring goes round the scrolling box, which stays in view, rather
-   than the textarea, which is as tall as the text. */
+/* No ring while typing (design system D-62): the caret and its line's band
+   say where the keyboard is, and a frame round the whole sheet area was the
+   largest green on the screen. A high-contrast setting gets the ring back,
+   round the scrolling box, which stays in view, rather than the textarea,
+   which is as tall as the text. */
 .source-code-stack > .source-code-input:focus-visible {
   outline: none;
 }
 
-.source-code-scroller:has(> .source-code-stack > .source-code-input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+@media (prefers-contrast: more), (forced-colors: active) {
+  .source-code-scroller:has(> .source-code-stack > .source-code-input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
 }
 
 /* The caret's line, while the editor has the caret: a quiet band, and its

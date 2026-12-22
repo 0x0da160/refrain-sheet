@@ -9,6 +9,7 @@ import { el } from '../dom';
 import { ICON_BY_COMMAND } from '../command-icons';
 import { createIcon } from '../icon';
 import { menuItemsUnavailable } from '../menu-availability';
+import { playOpening } from '../opening-motion';
 import { onViewportResize, positionPopup, rectOf } from '../popup';
 
 import { ActionSearch } from './action-search';
@@ -465,9 +466,14 @@ export class MenuBar {
 
   private openMenu(index: number): void {
     const wrapped = (index + this.menus.length) % this.menus.length;
+    const wasOpen = this.openIndex !== null;
     this.openIndex = wrapped;
     this.openPath = [];
     this.render();
+    const list = this.element.querySelector<HTMLElement>('.menu > .menu-list');
+    if (list && !wasOpen) {
+      playOpening(list);
+    }
     const first = this.element.querySelector<HTMLButtonElement>('.menu-item:not(:disabled)');
     first?.focus();
   }

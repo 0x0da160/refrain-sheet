@@ -348,7 +348,11 @@ export interface NotifyPort {
    */
   requestEditing(tab: Tab): Promise<boolean>;
   showMessage(title: string, message: string): Promise<void>;
-  notify(text: string, kind: 'info' | 'warn' | 'error'): void;
+  /**
+   * Show a notice. With `undoable`, the change it reports (that tab's latest) can be undone from the
+   * notice itself until something else changes.
+   */
+  notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab): void;
   /**
    * Show or hide the busy/loading indicator. `label` is already-localized
    * text describing the current operation; `null` hides the indicator.

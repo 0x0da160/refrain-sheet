@@ -5,19 +5,23 @@
  * imports the UI; it only ever sees this object.
  */
 import type { UiPort } from '../../app/commands';
+import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
-import type { Dialogs, Toasts } from '../dialogs';
+import type { Dialogs } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
 import type { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
+import type { ToastAction, Toasts } from '../toasts';
 import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
 
 export interface UiPortParts {
   dialogs: Dialogs;
   toasts: Toasts;
+  /** The toast button that undoes `tab`'s latest change. */
+  undoAction: (tab: Tab) => ToastAction;
   loadingOverlay: LoadingOverlay;
   /**
    * Late-bound: the find bar itself needs the command layer (for Replace
@@ -35,6 +39,7 @@ export interface UiPortParts {
 export function createUiPort({
   dialogs,
   toasts,
+  undoAction,
   loadingOverlay,
   findBar,
   grid,
@@ -92,7 +97,7 @@ export function createUiPort({
     chooseExportSheet: (sheets, currentId) => dialogs.chooseExportSheet(sheets, currentId),
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
     showMessage: (title, message) => dialogs.showMessage(title, message),
-    notify: (text, kind) => toasts.notify(text, kind),
+    notify: (text, kind, undoable) => toasts.notify(text, kind, undoable ? undoAction(undoable) : null),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),
     findNext: (direction) => findBar().next(direction),
     confirmReplaceAllWorkbook: (input) => dialogs.confirmReplaceAllWorkbook(input),

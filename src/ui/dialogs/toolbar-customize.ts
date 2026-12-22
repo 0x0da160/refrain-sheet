@@ -7,7 +7,7 @@ import { chosenToolbarCommands, sceneName, toolbarLabel, type ToolbarCommand } f
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { installTooltips } from '../tooltip';
-import { dialogButton } from './shared';
+import { dialogButton, popoverButton } from './shared';
 import { openSidePanel } from './side-panel';
 import { formField, formSection } from './form-layout';
 
@@ -32,7 +32,7 @@ export function customizeToolbar(
       });
       installTooltips(list);
       const addSelect = el('select', { attrs: { id: 'toolbar-customize-add' } }) as HTMLSelectElement;
-      const addButton = dialogButton(t('dialog.toolbar.add'), false, false, () => {
+      const addButton = popoverButton(t('dialog.toolbar.add'), false, () => {
         const id = addSelect.value;
         if (id !== '') {
           save([...current().map((command) => command.id), id], id);

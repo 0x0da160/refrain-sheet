@@ -449,11 +449,11 @@ export class AppState {
 
   /**
    * After a successful save, the saved byte sequence becomes the new
-   * baseline document and the history is cleared. `keepView` (a save)
-   * keeps a CSV table's sort and filter on the saved table.
+   * baseline document and the history is cleared. A save keeps a CSV table's
+   * sort and filter (`keepView`) and says what it rewrote (`saved`).
    */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView = false): void {
-    this.structuralOps.setBaseline(tab, doc, keepView);
+  setBaseline(tab: Tab, doc: EditorDocument, keepView = false, saved: Tab['savedEdits'] = null): void {
+    this.structuralOps.setBaseline(tab, doc, keepView, saved);
   }
 
   /** Mark an RSF tab saved (its in-memory document is the baseline). */

@@ -31,10 +31,11 @@ const RECENT_SHOWN = 5;
 /**
  * The home screen: shown on first launch and restored whenever the last
  * document tab is closed, so the application never sits on an empty tab strip
- * or a blank grid. Two groups of entry points side by side — Open (a file,
- * Google Drive, a JSON table, and under New here? the Getting Started guide
- * and the samples) and New (every kind File > New makes) — then the recent
- * files and the drag & drop hint. Under the logotype, one line says what the
+ * or a blank grid. The recent files first, for someone coming back to one
+ * (design system D-67); then two groups of entry points side by side — Open
+ * (a file, Google Drive, a JSON table, and under New here? the Getting
+ * Started guide and the samples) and New (every kind File > New makes) — and
+ * the drag & drop hint. Under the logotype, one line says what the
  * app is in the two promises a first-time user needs (a CSV file is not
  * broken, and files stay on the device); the fuller app description lives in
  * Help ▸ About, not here. Application-level preferences live
@@ -79,13 +80,20 @@ export class WelcomeScreen {
           el('h1', {}, [createAppLogotype('welcome-logotype', 44)]),
           el('p', { text: t(this.subtitleKey(drive)) }),
         ]),
-        el('div', { className: 'welcome-groups' }, [this.openGroup(drive), this.newGroup()]),
         recent,
+        el('div', { className: 'welcome-groups' }, [this.openGroup(drive), this.newGroup()]),
         el('p', { className: 'welcome-drop', text: t('welcome.drop') }),
       ]),
     );
-    if (visible && this.commands.isEnabled('file.openRecent')) {
-      void this.fillRecent(recent, this.renderId);
+    // The recent files go above the rest, so the screen waits a moment for
+    // them rather than moving under the pointer when they arrive.
+    const waits = visible && this.commands.isEnabled('file.openRecent');
+    this.element.classList.toggle('welcome-waiting', waits);
+    if (waits) {
+      const renderId = this.renderId;
+      void this.fillRecent(recent, renderId).finally(() => {
+        if (renderId === this.renderId) this.element.classList.remove('welcome-waiting');
+      });
     }
   }
 

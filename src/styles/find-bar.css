@@ -23,8 +23,9 @@
   border: 1px solid var(--border-default);
   background: var(--bg-raised);
   color: var(--fg-default);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
   font: inherit;
 }
 
@@ -151,8 +152,8 @@ mark.find-hit-current {
   gap: var(--space-1);
   min-height: var(--bar-h);
   padding: var(--space-0-5) var(--space-2);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
 }
 
 /* `display: flex` above would otherwise beat the UA `[hidden]` rule. */
@@ -171,8 +172,8 @@ mark.find-hit-current {
   height: var(--control-h);
   box-sizing: border-box;
   padding: 0 var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
   color: var(--fg-default);
   font: inherit;

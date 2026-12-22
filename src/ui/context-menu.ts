@@ -31,6 +31,7 @@ import { displayShortcut, isMacPlatform } from '../app/shortcuts';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { allUnavailable } from './menu-availability';
+import { playOpening } from './opening-motion';
 import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
 
 export interface ContextMenuItem {
@@ -191,8 +192,13 @@ export class ContextMenu {
     y: number,
     options: ContextMenuOptions = {},
   ): ContextMenu {
+    // Only a menu that was not reached from another one shows its opening.
+    const first = openMenus.size === 0;
     closeAllContextMenus();
     const menu = new ContextMenu(entries, x, y, options);
+    if (first) {
+      playOpening(menu.element);
+    }
     menu.focusFirst();
     return menu;
   }

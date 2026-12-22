@@ -148,7 +148,6 @@ dialog .form-grid {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--accent);
 }
 
 /* :where() keeps these at single-class specificity so a panel's own rule
@@ -159,9 +158,9 @@ dialog .form-grid {
   width: 100%;
   min-width: 0;
   height: var(--field-h);
-  padding: 0 var(--space-1-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--fg-default);
   font: inherit;
@@ -173,8 +172,8 @@ dialog .form-grid {
   min-width: 0;
   min-height: 96px;
   padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: var(--fg-default);
   font: inherit;
@@ -217,8 +216,8 @@ dialog .form-grid {
   width: 48px;
   height: 28px;
   padding: var(--space-0-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
   cursor: pointer;
 }

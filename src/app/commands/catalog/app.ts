@@ -18,6 +18,7 @@ import {
   setMaxFileSize,
   setShiftPasteMode,
 } from '../../settings';
+import { getPaperLook, setPaperLook } from '../../appearance';
 import { getDensity, setDensity } from '../../density';
 import { getTheme, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
@@ -44,6 +45,7 @@ async function settings(ctx: CommandContext): Promise<void> {
     locale: getLocale(),
     theme: getTheme(),
     density: getDensity(),
+    paperLook: getPaperLook(),
     editHints: getEditHints(),
     autoFitOnOpen: getAutoFitOnOpen(),
     maxFileSize: getMaxFileSize(),
@@ -72,6 +74,7 @@ async function settings(ctx: CommandContext): Promise<void> {
   }
   setTheme(chosen.theme);
   setDensity(chosen.density);
+  setPaperLook(chosen.paperLook);
   setEditHints(chosen.editHints);
   setAutoFitOnOpen(chosen.autoFitOnOpen);
   const applied = setMaxFileSize(chosen.maxFileSize);

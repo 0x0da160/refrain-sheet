@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything applied before the first paint: the UI language, the persisted
- * display preferences (sheet font, theme, density, grid look), storage
+ * display preferences (sheet font, theme, density, look, grid look), storage
  * hygiene, icons and viewport workarounds, and the background start of the
  * embedded WASM engines.
  */
+import { applyPaperLook } from '../../app/appearance';
 import { applyDensity, getDensity } from '../../app/density';
 import { applyGridLook } from '../../app/grid-look';
 import { getLocale, initLocale } from '../../app/i18n';
@@ -17,6 +18,7 @@ import { applyTheme, getTheme } from '../../app/theme';
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import { initSqlEngine } from '../../core/sql-engine';
 import { initAppIcons } from '../app-icon';
+import { installOpeningMotion } from '../opening-motion';
 import { installKeyboardViewportFix } from '../popup';
 import { installViewportDebug } from '../viewport-debug';
 
@@ -30,6 +32,8 @@ export function applyInitialPreferences(): void {
   applyTheme(getTheme());
   // UI density (bar and control heights), also a pure CSS attribute.
   applyDensity(getDensity());
+  // The current look or the new one, beside the theme and the density.
+  applyPaperLook();
   // The grid look (bands, gridlines, highlights): this browser's, until a
   // document is open and its own levels apply.
   applyGridLook(resolveGridLook(null));
@@ -47,6 +51,7 @@ export function applyInitialPreferences(): void {
   // upward after the on-screen keyboard closes (#402) — see
   // `installKeyboardViewportFix` for why.
   installKeyboardViewportFix();
+  installOpeningMotion();
   // Opt-in on-device diagnostics for the keyboard/viewport behavior above,
   // only with the URL hash `#debug-viewport` (#582).
   installViewportDebug();

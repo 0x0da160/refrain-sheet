@@ -38,6 +38,27 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- A new look to try: turn on File > Settings… > General > Try the new look. The menus, tabs and toolbar take a quiet paper colour and the sheet stands out in white in front of them; lines between the bars give way to space, menus and dialogs are set off by a soft shadow, and green is left to the selection and the main button. A selected range has an outline, frozen rows and columns cast a shadow instead of a thick line, and formula results are in the text colour with the green corner mark. It works with every theme and density, and on a phone. It is off for now; a later version will turn it on for everyone. Nothing in your files changes.
+
+### Changed
+
+- Menus, dialogs, small windows, buttons and fields now share one set of rounded corners, and the outline of a text field or a list is dark enough to see where you can type or choose. The formula bar's text is the same size as the cells', and headings use one bold weight throughout.
+- The Markdown, JSON, YAML and text editors no longer draw a green frame around the whole sheet area while you type. The caret and the line it is on show where the keyboard is. The frame comes back when your system asks for more contrast.
+- Messages now appear at the bottom centre of the sheet, clear of the toolbar, the formula bar and a side panel; on a phone they sit just above the bars at the bottom, and at the top while the on-screen keyboard is open. A newer information message takes the place of the one before it. After a large change (deleting a sheet or a folder of sheets, Clean Up Values, Flash Fill, Remove Duplicate Rows, a check's fixes, deleting the notes above a table), the message has an Undo button until you change something else.
+- File > Settings… > Display reads as a list of what is in effect: each setting's name on the left and its value on the right, such as "100% (last used)" or "Light (default)", instead of "Not specified (default: …)". Only the settings you chose yourself have an outline, so you can see what you changed.
+- The action search groups its results under the menu that holds them and sets the letters you typed in bold.
+- Menus and small windows opened with the mouse or a finger grow into place from where you pressed, and buttons change colour smoothly. It takes about a seventh of a second and never makes you wait: a menu can be used while it appears, and nothing moves when you use the keyboard, move between menus or move around the cells. If your system asks for less motion, nothing changes size.
+- Lists to choose from have the app's own arrow and, with a mouse, the app's own list, in browsers that support it (Chrome and Edge 135, Safari 27). Other browsers and touch screens keep theirs.
+- After you save a CSV file, the amber of the cells you edited fades away instead of vanishing, and the status bar says for a few seconds that only those cells were rewritten, and how many. It says so only when nothing else in the file changed; a save that also changes the encoding or the line endings, or leaves out deleted rows, does not show it.
+- The home screen lists the files you used recently first, above Open and New.
+
+### Fixed
+
+- The checkboxes in a column's filter list are the app's green, as everywhere else, instead of the browser's blue.
+- Four buttons inside side panels had the browser's plain look: Add to Toolbar in Customize Toolbar, Preview and Restore in Version History, and Go to Next Change in a compared version. They now look like the app's other buttons, and the lines under What saving changes are no longer squeezed together.
+
 ## [0.10.22] - 2026-12-22
 
 ### Changed

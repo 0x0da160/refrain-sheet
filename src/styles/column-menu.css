@@ -34,7 +34,7 @@
 
 .header-filter-button:hover {
   color: var(--accent-text);
-  background: var(--accent-subtle);
+  background: var(--bg-shell-hover);
 }
 
 .header-filter-button.filtered,
@@ -61,12 +61,12 @@
   gap: var(--space-1-5);
   box-sizing: border-box;
   width: min(280px, calc(100vw - 8px));
-  padding: var(--space-2);
+  padding: var(--space-3);
   background: var(--bg-raised);
   color: var(--fg-default);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-float);
 }
 
 .column-menu-title {
@@ -111,13 +111,20 @@
 .column-menu-search {
   box-sizing: border-box;
   width: 100%;
+  height: var(--field-h);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  font: inherit;
 }
 
 .column-menu-values {
   max-height: min(240px, 40vh);
   overflow-y: auto;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: var(--space-1) var(--space-1-5);
 }
 

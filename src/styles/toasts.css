@@ -1,31 +1,49 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Toasts ---------- */
+/* ---------- Toasts (design system D-66) ---------- */
 
-/* Top-right on every screen size, just below the menu bar: clear of the
-   status bar, the worksheet strip, and (on a phone) the thumb and the
-   on-screen keyboard (#534). */
+/* The bottom centre of the sheet: over nothing a person presses or types in
+   but the last rows, and never over a docked panel or the formula bar.
+   `Toasts.place` (src/ui/toasts.ts) measures where the sheet is, so on a
+   phone they sit just above the bars at the bottom. */
 .toasts {
   position: fixed;
-  top: 38px;
-  right: 14px;
+  inset: auto auto calc(var(--toasts-below, var(--statusbar-h)) + var(--space-3)) var(--toasts-center, 50vw);
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
   z-index: var(--z-toast);
-  max-width: 380px;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 2 * var(--space-3)));
+  /* In the top layer while a dialog is open: none of the browser's popover box. */
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The on-screen keyboard covers the bottom of the page. */
+:root[data-keyboard-open] .toasts {
+  inset-block: calc(var(--visual-viewport-top, 0px) + var(--space-2)) auto;
 }
 
 .toast {
+  pointer-events: auto;
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   background: var(--inverse-bg);
   color: var(--inverse-text);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xl);
   padding: var(--space-2) var(--space-3);
   box-shadow: var(--shadow-lg);
   line-height: 1.45;
+  animation: surface-fade var(--duration-open) var(--ease-out);
 }
 
 .toast-message {
@@ -53,7 +71,26 @@
   background: color-mix(in srgb, currentColor 18%, transparent);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: var(--weight-bold);
+}
+
+/* Undo, on a toast about a large change. */
+.toast-action {
+  flex: none;
+  align-self: center;
+  min-height: 24px;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-2);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.toast-action:hover {
+  background: color-mix(in srgb, currentColor 26%, transparent);
 }
 
 .toast-close {

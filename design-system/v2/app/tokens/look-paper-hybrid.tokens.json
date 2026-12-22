@@ -1,0 +1,541 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "The paper look (data-look=\"paper\") in the \"hybrid\" app theme: only what differs from the current look.",
+  "shell": {
+    "$type": "color",
+    "bg-page": {
+      "$value": "{color.ink.900}"
+    },
+    "bg-shell": {
+      "$value": "{color.ink.900}"
+    },
+    "bg-shell-hover": {
+      "$value": "{color.ink.700}"
+    },
+    "bg-item-hover": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.07,
+        "hex": "#f4f4eb"
+      }
+    },
+    "bg-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.07,
+        "hex": "#f4f4eb"
+      }
+    },
+    "border-bar": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0,
+        "hex": "#f4f4eb"
+      }
+    },
+    "border-float": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0,
+        "hex": "#f4f4eb"
+      }
+    },
+    "border-shell": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.09,
+        "hex": "#f4f4eb"
+      }
+    },
+    "edge": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.13,
+        "hex": "#f4f4eb"
+      }
+    },
+    "bg-surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0902,
+          0.1137,
+          0.149
+        ],
+        "hex": "#171d26"
+      }
+    },
+    "bg-raised": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1176,
+          0.1451,
+          0.1804
+        ],
+        "hex": "#1e252e"
+      }
+    },
+    "bg-hover": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1647,
+          0.1922,
+          0.2314
+        ],
+        "hex": "#2a313b"
+      }
+    },
+    "border-control": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4549,
+          0.4784,
+          0.5137
+        ],
+        "hex": "#747a83"
+      }
+    },
+    "overlay": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0157,
+          0.0314,
+          0.0549
+        ],
+        "alpha": 0.55,
+        "hex": "#04080e"
+      }
+    }
+  },
+  "canvas": {
+    "$type": "color",
+    "canvas-bg": {
+      "$value": "{color.paper.0}"
+    },
+    "canvas-outside": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9255,
+          0.9255,
+          0.902
+        ],
+        "hex": "#ecece6"
+      }
+    },
+    "canvas-header-bg": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9686,
+          0.9686,
+          0.9529
+        ],
+        "hex": "#f7f7f3"
+      }
+    },
+    "canvas-header-text": {
+      "$value": "{color.ink.400}"
+    },
+    "canvas-header-selected-bg": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.902,
+          0.9294,
+          0.8824
+        ],
+        "hex": "#e6ede1"
+      }
+    },
+    "canvas-grid": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9098,
+          0.9098,
+          0.8863
+        ],
+        "hex": "#e8e8e2"
+      }
+    },
+    "canvas-grid-strong": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8784,
+          0.8784,
+          0.851
+        ],
+        "hex": "#e0e0d9"
+      }
+    },
+    "canvas-selection": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9529,
+          0.9765,
+          0.9451
+        ],
+        "hex": "#f3f9f1"
+      }
+    },
+    "canvas-range-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9098,
+          0.9569,
+          0.898
+        ],
+        "hex": "#e8f4e5"
+      }
+    },
+    "canvas-formula-text": {
+      "$value": "{color.ink.900}"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "raise": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.13,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.2,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "A part on the shell: the tab in front, a card, a button"
+    },
+    "float": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.12,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.3,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.6,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 10,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 28,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -6,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Menus, lists and small windows"
+    },
+    "modal": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.12,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.3,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 2,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.75,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 24,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 56,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -12,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Dialogs"
+    },
+    "frozen-below": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0784,
+              0.102,
+              0.1333
+            ],
+            "alpha": 0.2,
+            "hex": "#141a22"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 3,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -2,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Below the frozen rows"
+    },
+    "frozen-after": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0784,
+              0.102,
+              0.1333
+            ],
+            "alpha": 0.14,
+            "hex": "#141a22"
+          },
+          "offsetX": {
+            "value": 2,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "After the frozen columns"
+    }
+  }
+}

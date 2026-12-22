@@ -5,8 +5,8 @@
 .tab-bar {
   display: flex;
   align-items: flex-end;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
   /* The tabs are the control height less 2px and sit on the bottom rule;
      the space above them fills the rest of the bar (5px at the standard
      32px bar, whose 1px rule is included). */

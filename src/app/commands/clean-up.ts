@@ -149,7 +149,7 @@ export class CleanUpCommands {
           unsavable: !target.wholeColumns ? 'range' : hiddenRows > 0 ? 'filtered' : null,
         });
       }
-      this.ui.notify(t('notify.cleanedUp', { n: number(changes.length) }), 'info');
+      this.ui.notify(t('notify.cleanedUp', { n: number(changes.length) }), 'info', tab);
     }
     return applied;
   }

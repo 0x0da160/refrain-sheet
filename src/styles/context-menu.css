@@ -9,10 +9,10 @@
   top: 0;
   left: 0;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  border: 1px solid var(--border-float);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-1);
   /* The same layer as the menu-bar drop-downs (see menu-bar.css): above the
      dockable side panels (100), so a context menu opened next to a docked
      panel is never drawn underneath it. */
@@ -38,7 +38,9 @@
 
 /* Back, at the top of a submenu opened in place: the menu's name after a ‹. */
 .context-menu .context-menu-back {
+  margin-bottom: var(--space-1);
   border-bottom: 1px solid var(--border-default);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   font-weight: var(--weight-bold);
 }
 
@@ -75,7 +77,7 @@
 
 .toolbar-item:hover:not(:disabled),
 .toolbar-item:focus-visible {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 /* Keyboard focus keeps a visible ring inside the item, as the other controls do. */

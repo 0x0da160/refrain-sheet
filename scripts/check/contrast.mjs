@@ -131,11 +131,48 @@ const SHELL_HYBRID = '[data-theme="hybrid"]';
 const CANVAS_LIGHT = ':root, [data-theme="light"], [data-theme="hybrid"]';
 const CANVAS_DARK = '[data-theme="dark"]';
 
-/** Each theme's shell block (foundations, or app for hybrid) and canvas block (app). */
+const BARS_DARK = '[data-theme="dark"], [data-theme="hybrid"]';
+const PAPER_LIGHT = '[data-look="paper"][data-theme="light"]';
+const PAPER_DARK = '[data-look="paper"][data-theme="dark"], [data-look="paper"][data-theme="hybrid"]';
+const PAPER_CANVAS_LIGHT =
+  '[data-look="paper"][data-theme="light"], [data-look="paper"][data-theme="hybrid"]';
+const PAPER_CANVAS_DARK = '[data-look="paper"][data-theme="dark"]';
+
+/**
+ * Each theme's blocks, a later one winning: the shell (foundations, or app for
+ * hybrid), the bars and the canvas (app), then the new look's own (D-63).
+ */
+const CURRENT_THEMES = {
+  light: [
+    [FOUNDATIONS, SHELL_LIGHT],
+    [APP_TOKENS, SHELL_LIGHT],
+    [APP_TOKENS, CANVAS_LIGHT],
+  ],
+  dark: [
+    [FOUNDATIONS, SHELL_DARK],
+    [APP_TOKENS, BARS_DARK],
+    [APP_TOKENS, CANVAS_DARK],
+  ],
+  hybrid: [
+    [APP_TOKENS, SHELL_HYBRID],
+    [APP_TOKENS, BARS_DARK],
+    [APP_TOKENS, CANVAS_LIGHT],
+  ],
+};
 const THEMES = [
-  { name: 'light', shell: [FOUNDATIONS, SHELL_LIGHT], canvas: CANVAS_LIGHT },
-  { name: 'dark', shell: [FOUNDATIONS, SHELL_DARK], canvas: CANVAS_DARK },
-  { name: 'hybrid', shell: [APP_TOKENS, SHELL_HYBRID], canvas: CANVAS_LIGHT },
+  ...Object.entries(CURRENT_THEMES).map(([name, blocks]) => ({ name, blocks })),
+  {
+    name: 'paper light',
+    blocks: [...CURRENT_THEMES.light, [APP_TOKENS, PAPER_LIGHT], [APP_TOKENS, PAPER_CANVAS_LIGHT]],
+  },
+  {
+    name: 'paper dark',
+    blocks: [...CURRENT_THEMES.dark, [APP_TOKENS, PAPER_DARK], [APP_TOKENS, PAPER_CANVAS_DARK]],
+  },
+  {
+    name: 'paper hybrid',
+    blocks: [...CURRENT_THEMES.hybrid, [APP_TOKENS, PAPER_DARK], [APP_TOKENS, PAPER_CANVAS_LIGHT]],
+  },
 ];
 
 /**
@@ -145,6 +182,9 @@ const THEMES = [
  *    bars and docked panels, and menus and dialogs.
  *  - fg-muted on bg-surface / bg-raised: secondary labels, hints, row counts.
  *  - fg-subtle on bg-surface: shortcut hints and inactive tab text.
+ *  - fg-default / fg-muted / fg-subtle on bg-shell and bg-shell-hover: the
+ *    bars' text, at rest and under the pointer; accent-text and warning-text
+ *    on bg-shell: a pressed tool, the unsaved and protected marks.
  *  - accent-contrast on accent: the primary button (welcome screen, dialogs).
  *  - accent-subtle-text on accent-subtle: that button's hover state and
  *    selected items (sort buttons, toolbar toggles, the sheet-kind picker).
@@ -199,6 +239,13 @@ const PAIRS = [
   ['danger-text', 'bg-surface', 4.5],
   ['danger-contrast', 'danger', 4.5],
   ['inverse-text', 'inverse-bg', 4.5],
+  ['fg-default', 'bg-shell', 4.5],
+  ['fg-default', 'bg-shell-hover', 4.5],
+  ['fg-muted', 'bg-shell', 4.5],
+  ['fg-muted', 'bg-shell-hover', 4.5],
+  ['fg-subtle', 'bg-shell', 4.5],
+  ['accent-text', 'bg-shell', 4.5],
+  ['warning-text', 'bg-shell', 4.5],
   ['success-text', 'bg-raised', 4.5],
   ['success-text', 'bg-surface', 4.5],
   ['success-text', 'success-subtle', 4.5],
@@ -218,6 +265,12 @@ const PAIRS = [
   ),
 ];
 
+/** Pairs only the new look paints: a selected range is an opaque fill there. */
+const PAPER_PAIRS = [
+  ['canvas-text', 'canvas-range-fill', 4.5],
+  ['canvas-formula-text', 'canvas-range-fill', 4.5],
+];
+
 // ---------- Run ----------
 
 let failures = 0;
@@ -235,17 +288,17 @@ function main() {
   const primitives = extractBlockTokens(css[FOUNDATIONS], ':root');
   const hybridSyntax = hybridEditorSyntax(readFileSync(join(root, CODE_EDITOR), 'utf8'));
   for (const theme of THEMES) {
-    const [shellFile, shellSelector] = theme.shell;
-    const tokens = new Map([
-      ...extractBlockTokens(css[shellFile], shellSelector),
-      ...extractBlockTokens(css[APP_TOKENS], theme.canvas),
-    ]);
-    if (theme.name === 'hybrid') {
+    const tokens = new Map(
+      theme.blocks.flatMap(([file, selector]) => [...extractBlockTokens(css[file], selector)]),
+    );
+    if (theme.name.endsWith('hybrid')) {
       for (const [syntax, primitive] of hybridSyntax) {
         tokens.set(syntax, primitives.get(primitive));
       }
     }
-    for (const [nameA, nameB, minRatio] of PAIRS) {
+    for (const [nameA, nameB, minRatio] of theme.name.startsWith('paper')
+      ? [...PAIRS, ...PAPER_PAIRS]
+      : PAIRS) {
       const hexA = tokens.get(nameA);
       const hexB = tokens.get(nameB);
       if (!hexA || !hexB) {

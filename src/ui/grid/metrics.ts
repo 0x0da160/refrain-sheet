@@ -287,9 +287,12 @@ export class GridMetrics {
   /** Columns `[0, n)` that stay pinned right of the row numbers. */
   frozenColCount(tab: Tab): number {
     const n = this.state.frozenPanes(tab).cols;
+    if (n <= 1) {
+      return n; // asked for every row drawn: do not make the browser lay the page out for it
+    }
     // Like rows: pin only as many columns as leave one scrollable column.
     const viewW = this.element.clientWidth - this.headW(tab);
-    if (n <= 1 || viewW <= 0) {
+    if (viewW <= 0) {
       return n;
     }
     let fit = 1;

@@ -12,6 +12,11 @@ export class SparseCellMap<T> {
     return this.rows.get(row)?.get(col) ?? null;
   }
 
+  /** One row's values by column, or undefined when it has none. */
+  row(row: number): ReadonlyMap<number, T> | undefined {
+    return this.rows.get(row);
+  }
+
   /** Set (or clear, with `null`) one cell's value. */
   put(row: number, col: number, value: T | null): void {
     if (value === null) {
@@ -28,6 +33,11 @@ export class SparseCellMap<T> {
       this.rows.set(row, cells);
     }
     cells.set(col, value);
+  }
+
+  /** Hold `rows` (row, then column) and nothing else; the maps are this one's from now on. */
+  adopt(rows: Map<number, Map<number, T>>): void {
+    this.rows = rows;
   }
 
   /** Every annotated cell as [row, col, value] triples, row-major. */

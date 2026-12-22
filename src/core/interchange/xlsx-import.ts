@@ -23,8 +23,9 @@ import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './xlsx/losses';
 import { decodeText, XlsxPackage } from './xlsx/package';
 import { checkResults } from './xlsx/result-check';
 import { type BookContext, SheetBuilder } from './xlsx/sheet-build';
-import { readSheetPart } from './xlsx/sheet-read';
-import { readSharedStrings, type RichString } from './xlsx/strings-read';
+import { type RawSheet, readSheetPart } from './xlsx/sheet-read';
+import { scanSharedStrings, scanSheetPart } from './xlsx/sheet-scan';
+import { readSharedStrings, type SharedString } from './xlsx/strings-read';
 import { readStyles } from './xlsx/styles-read';
 import { type Book, type BookSheet, readBook } from './xlsx/workbook-read';
 
@@ -81,7 +82,7 @@ export async function importXlsx(
   if (typeof book === 'string') {
     return fail(book);
   }
-  const strings = sharedStrings(pack, book);
+  const strings = await sharedStrings(pack, book);
   if (!strings) {
     return fail('corrupt-entry');
   }
@@ -123,10 +124,15 @@ export async function importXlsx(
 }
 
 /** The strings part, empty when the file has none; null when it cannot be read. */
-function sharedStrings(pack: XlsxPackage, book: Book): RichString[] | null {
+async function sharedStrings(pack: XlsxPackage, book: Book): Promise<SharedString[] | null> {
   const path = pack.partOfType(book.path, 'sharedstrings') ?? 'xl/sharedStrings.xml';
   if (!pack.has(path)) {
     return [];
+  }
+  const data = pack.data(path);
+  const scanned = data && (await scanSharedStrings(data));
+  if (scanned) {
+    return scanned;
   }
   const xml = pack.text(path);
   return xml === null ? null : readSharedStrings(xml);
@@ -138,12 +144,26 @@ function relatedXml(pack: XlsxPackage, book: Book, type: 'styles' | 'theme'): Re
   return pack.xml(path);
 }
 
-async function readSheet(
+/** A worksheet's cells and everything beside them, by the Rust core where it can and in TypeScript otherwise. */
+async function readCells(
   pack: XlsxPackage,
   source: BookSheet,
   context: BookContext,
-  strings: readonly RichString[],
-): Promise<ReadSheet | XlsxImportError> {
+  strings: readonly SharedString[],
+): Promise<{ builder: SheetBuilder; raw: RawSheet } | XlsxImportError> {
+  const newBuilder = (): SheetBuilder => new SheetBuilder(context, source.scope, source.name);
+  const data = pack.data(source.path);
+  if (data) {
+    const builder = newBuilder();
+    const forget = context.losses.mark();
+    const { quoted } = context;
+    const raw = await scanSheetPart(data, strings, context.date1904, builder);
+    if (raw !== 'leave') {
+      return raw ? { builder, raw } : 'corrupt-entry';
+    }
+    forget();
+    context.quoted = quoted;
+  }
   const part = pack.read(source.path);
   if (!part.ok) {
     return part.error === 'too-large' ? 'too-large' : 'corrupt-entry';
@@ -152,12 +172,23 @@ async function readSheet(
   if (xml === null) {
     return 'too-large'; // longer than a string can be
   }
-  const { losses, styles } = context;
-  const builder = new SheetBuilder(context, source.scope, source.name);
+  const builder = newBuilder();
   const raw = await readSheetPart(xml, strings, context.date1904, builder);
-  if (!raw) {
-    return 'corrupt-entry';
+  return raw ? { builder, raw } : 'corrupt-entry';
+}
+
+async function readSheet(
+  pack: XlsxPackage,
+  source: BookSheet,
+  context: BookContext,
+  strings: readonly SharedString[],
+): Promise<ReadSheet | XlsxImportError> {
+  const { losses, styles } = context;
+  const cells = await readCells(pack, source, context, strings);
+  if (typeof cells === 'string') {
+    return cells;
   }
+  const { builder, raw } = cells;
   builder.parts = raw.parts;
   const drawing = pack.partOf(source.path, raw.parts.get('drawing')?.[0]?.attrs.id);
   return {

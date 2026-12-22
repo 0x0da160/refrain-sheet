@@ -3,7 +3,7 @@
 import { dateStamp } from '../../date-stamp';
 import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../formula';
 import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
-import { dateTextSerial, formatCellText, formatCellValue } from '../../workbook/cell-number-format';
+import { dateTextSerial, formatCellText } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
 import { computeHiddenRows, parseFilterNumber } from '../../workbook/filter';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
@@ -19,11 +19,11 @@ import { chartXml } from './chart-write';
 import { commentShapes, commentsXml, type SheetComment } from './comments-write';
 import { drawingXml, type ObjectParts } from './drawing-write';
 import { autoFilter, filterArea } from './filter-write';
-import { storedFormula } from './formula-write';
+import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
-import { areaLabel, MAX_CELL_TEXT, type SheetLook, sheetViews, type SheetWriter } from './sheet-write';
+import { areaLabel, MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
 import { argb } from './styles-write';
 import type { WorkbookWriter } from './workbook-write';
 import { tag } from './xml';
@@ -64,10 +64,10 @@ export async function writeGrid(
 class GridWriter {
   readonly rowCount: number;
   private readonly columnCount: number;
-  private readonly out: SheetWriter;
+  private readonly out: SheetOutput;
   private readonly hidden: ReadonlySet<number>;
   private readonly spills: boolean;
-  private readonly sheetNames: ReadonlyMap<string, string>;
+  private readonly formulas: StoredFormulas;
 
   constructor(
     private readonly ctx: GridWriteContext,
@@ -86,16 +86,18 @@ class GridWriter {
     }
     this.out = book.sheet({ font: look.font, wrap: look.wrap }, look.colWidths ?? []);
     this.spills = doc.hasSpills(sheet.id);
-    this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
+    const names = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
+    this.formulas = new StoredFormulas(sheet, (name) => names.get(name.trim().toLowerCase()) ?? null);
     this.hidden = this.hiddenRows();
   }
 
   row(row: number): void {
     const { sheet, out } = this;
     out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.hidden.has(row) });
+    const styles = sheet.rowStyles(row);
     for (let col = 0; col < this.columnCount; col++) {
       const input = sheet.getValue(row, col);
-      const style = sheet.getStyle(row, col);
+      const style = styles?.get(col) ?? null;
       if (input !== '') {
         this.cell(row, col, input, style);
         continue;
@@ -145,39 +147,47 @@ class GridWriter {
 
   private cell(row: number, col: number, input: string, style: CellStyle | null): void {
     const { ctx, sheet, out } = this;
-    const literal = literalFormulaValue(input);
+    const typed = !isFormula(input);
+    if (
+      typed &&
+      input.length <= MAX_CELL_TEXT &&
+      (style === null || (style.runs === undefined && style.numberFormat?.dateFormat === undefined))
+    ) {
+      out.input(col, input, style);
+      return;
+    }
+    const literal = typed ? null : literalFormulaValue(input);
     if (literal) {
       this.plain(row, col, literal, style);
       return;
     }
     const value = ctx.doc.evaluateInSheet(sheet, row, col);
-    if (!isFormula(input) || ctx.values) {
+    if (typed || ctx.values) {
       this.plain(row, col, value, style, input);
       return;
     }
-    const formula = storedFormula(input, (name) => this.sheetNames.get(name.trim().toLowerCase()) ?? null);
+    const formula = this.formulas.at(row, col, input);
     if (formula === null) {
       ctx.losses.add('formula', sheet.name, row, col);
       this.plain(row, col, value, style);
       return;
     }
-    const shown = this.shown(value, style);
     const result =
       value.type === 'string' && value.value.length > MAX_CELL_TEXT
         ? { ...value, value: value.value.slice(0, MAX_CELL_TEXT) }
         : value;
-    out.formula(col, formula, result, style, { shown, block: this.block(row, col, formula) });
+    out.formula(col, formula, result, style, this.block(row, col, formula));
   }
 
   /** The range the result of an array formula fills, or undefined for any other formula. */
-  private block(row: number, col: number, formula: string): string | undefined {
+  private block(row: number, col: number, formula: StoredFormula): string | undefined {
     const { doc, book } = this.ctx;
     if (!this.sheet.formulas.runAt(row, col)?.template.canSpill) {
       return undefined;
     }
     const spill = doc.spillAnchorAt(this.sheet.id, row, col);
     const fills = spill?.row === row && spill.col === col;
-    if (!fills && !GIVES_ARRAY.test(formula)) {
+    if (!fills && !GIVES_ARRAY.test(formulaAt(formula, row))) {
       return undefined;
     }
     book.hasSpills = true;
@@ -195,7 +205,7 @@ class GridWriter {
   ): void {
     const { ctx, out, sheet } = this;
     if (value.type !== 'string') {
-      out.value(col, value, style, this.shown(value, style));
+      out.value(col, value, style);
       return;
     }
     const text = value.value;
@@ -204,25 +214,15 @@ class GridWriter {
     const serial =
       format && formatCellText(text, format, ctx.doc.displayLanguage) !== null ? dateTextSerial(text) : null;
     if (serial !== null) {
-      out.value(col, { type: 'number', value: serial }, style, this.shown(value, style));
+      out.value(col, { type: 'number', value: serial }, style);
       return;
     }
     if (text.length > MAX_CELL_TEXT) {
       ctx.losses.add('longText', sheet.name, row, col);
-      out.text(col, text.slice(0, MAX_CELL_TEXT), style, needsQuoting(text));
+      out.text(col, text.slice(0, MAX_CELL_TEXT), style, { quoted: needsQuoting(text) });
       return;
     }
-    out.text(
-      col,
-      text,
-      style,
-      needsQuoting(text),
-      input === undefined ? null : runsForText(style?.runs, input),
-    );
-  }
-
-  private shown(value: FormulaValue, style: CellStyle | null): string {
-    return formatCellValue(value, style?.numberFormat, this.ctx.doc.displayLanguage);
+    out.text(col, text, style, { runs: input === undefined ? null : runsForText(style?.runs, input) });
   }
 
   // ----- Around the cells -----

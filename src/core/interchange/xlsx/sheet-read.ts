@@ -81,26 +81,45 @@ export async function readSheetPart(
 ): Promise<RawSheet | null> {
   const scan = new XmlScanner(xml);
   const parts = new Map<string, XmlNode[]>();
-  let sawRoot = false;
+  if (!readRoot(scan)) {
+    return null;
+  }
+  while (readElements(scan, parts)) {
+    handler.start(parts);
+    if (!scan.empty && !(await readSheetData(scan, strings, date1904, handler))) {
+      return null;
+    }
+  }
+  return scan.truncated ? null : { parts };
+}
+
+/** Step past the opening tag of `<worksheet>`; false when there is none. */
+export function readRoot(scan: XmlScanner): boolean {
+  while (scan.next()) {
+    if (!scan.closing) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Gather the elements beside the cells into `parts`. True when the scanner
+ * has come to the cells (`<sheetData>`), false at the end of the document or
+ * where it stops being XML.
+ */
+export function readElements(scan: XmlScanner, parts: Map<string, XmlNode[]>): boolean {
   while (scan.next()) {
     if (scan.closing) {
       continue;
     }
-    if (!sawRoot) {
-      sawRoot = true; // `<worksheet>` itself
-      continue;
-    }
     if (scan.name === 'sheetData') {
-      handler.start(parts);
-      if (!scan.empty && !(await readSheetData(scan, strings, date1904, handler))) {
-        return null;
-      }
-      continue;
+      return true;
     }
     const { name } = scan;
     const node = readNode(scan);
     if (!node) {
-      return scan.truncated ? null : { parts };
+      return false;
     }
     const list = parts.get(name) ?? [];
     if (list.length < MAX_REPEATED) {
@@ -108,7 +127,7 @@ export async function readSheetPart(
     }
     parts.set(name, list);
   }
-  return scan.truncated || !sawRoot ? null : { parts };
+  return false;
 }
 
 async function readSheetData(
@@ -154,7 +173,8 @@ async function readSheetData(
   return false; // the part ends inside its cells
 }
 
-function readRow(scan: XmlScanner, row: number): RawRow {
+/** The row whose tag `scan` is at. */
+export function readRow(scan: XmlScanner, row: number): RawRow {
   return {
     row,
     height: numAttr(scan.attr('ht')),
@@ -190,7 +210,8 @@ function columnOfRef(ref: string): number {
 
 const EMPTY: FormulaValue = { type: 'empty' };
 
-function readCell(
+/** The cell whose tag `scan` is at, or null when it is damaged. */
+export function readCell(
   scan: XmlScanner,
   row: number,
   col: number,

@@ -4,7 +4,7 @@
  * content type, and the relationships that connect them.
  */
 import { attrs, tag, XML_DECLARATION } from './xml';
-import { buildZip, type ZipEntry } from './zip';
+import { buildZip, type PackedPart, type ZipEntry } from './zip';
 
 const OFFICE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
@@ -42,7 +42,7 @@ export class XmlSink {
   private pending: string[] = [];
   private pendingLength = 0;
 
-  constructor(start: string = XML_DECLARATION) {
+  constructor(start: string) {
     this.push(start);
   }
 
@@ -91,7 +91,7 @@ function relativePath(from: string, to: string): string {
 
 interface Part {
   path: string;
-  data: Uint8Array;
+  data: Uint8Array | PackedPart;
   type: PartType;
 }
 
@@ -101,7 +101,7 @@ export class PackageWriter {
   private readonly rels = new Map<string, string[]>();
 
   /** Add the part at `path` (`xl/styles.xml`); a string gets the XML declaration. */
-  add(path: string, type: PartType, content: string | Uint8Array): void {
+  add(path: string, type: PartType, content: string | Uint8Array | PackedPart): void {
     const data =
       typeof content === 'string' ? new TextEncoder().encode(`${XML_DECLARATION}${content}`) : content;
     this.parts.push({ path, data, type });

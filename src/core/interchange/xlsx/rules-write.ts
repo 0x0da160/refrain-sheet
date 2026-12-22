@@ -6,7 +6,7 @@ import type { CellConditionalFormat, CellValueRule } from '../../workbook/condit
 import type { CellValidation, ValidationRule } from '../../workbook/data-validation';
 import { type Area, LAST_ROW } from './area';
 import { NO_BOUND } from './rules-read';
-import { areaLabel } from './sheet-write';
+import { areaLabel } from './sheet-frame';
 import { argb, type StyleTable } from './styles-write';
 import { attrs, escapeXml, tag } from './xml';
 

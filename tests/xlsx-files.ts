@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** Small `.xlsx` files written part by part, for tests of what the app reads from other producers' files. */
-import { cellLabel } from '../src/core/formula';
+import { expect, vi } from 'vitest';
+import { getCsvEngine, initCsvEngine, setCsvEngineForTesting } from '../src/core/csv/csv-engine';
+import { cellLabel, isFormula } from '../src/core/formula';
+import { templateSource } from '../src/core/formula/template';
+import type { XlsxExport } from '../src/core/interchange/xlsx-export';
 import { importXlsx, type XlsxImportResult } from '../src/core/interchange/xlsx-import';
-import { buildZip } from '../src/core/interchange/xlsx/zip';
+import { buildZip, ZipArchive } from '../src/core/interchange/xlsx/zip';
 import type { DisplayLanguageId } from '../src/core/workbook/display-language';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
 import type { Worksheet } from '../src/core/workbook/worksheet';
+import { XlsxSheetReader, XlsxStringsReader } from '../src/generated/refrain_csv_core';
 
 export const SHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 export const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -128,7 +133,100 @@ export function opened(result: XlsxImportResult): ReadBook {
   };
 }
 
+/** Everything an import gives, to compare it with another. */
+function contents(result: XlsxImportResult): unknown {
+  if (!result.ok) {
+    return result;
+  }
+  const { doc, losses, font } = result;
+  const sheets = doc.sheets.map((sheet) => {
+    // What the reader said of the formulas is what the cells hold.
+    const cells = sheet.formulas
+      .runs()
+      .flatMap((runs) =>
+        runs.flatMap(({ col, start, end, baseRow, template }) =>
+          Array.from({ length: end - start + 1 }, (_, i) => [
+            templateSource(template, start + i - baseRow),
+            sheet.getValue(start + i, col),
+          ]),
+        ),
+      );
+    expect(cells.map(([formula]) => formula)).toEqual(cells.map(([, input]) => input));
+    const counts = Array.from(
+      { length: sheet.rowCount },
+      (_, r) =>
+        Array.from({ length: sheet.columnCount }, (_, c) => sheet.getValue(r, c)).filter(isFormula).length,
+    );
+    expect(sheet.formulaRowCounts()).toEqual(counts);
+    expect(cells).toHaveLength(sheet.countFormulaCells());
+    return {
+      ...sheet,
+      id: null,
+      formulas: null,
+      styles: sheet.collectStyles(),
+      comments: sheet.collectComments(),
+    };
+  });
+  return { sheets, active: doc.sheets.findIndex(({ id }) => id === doc.activeSheet.id), losses, font };
+}
+
+/** What a step of the Rust readers says when a part is not one for them (`wasm/src/xlsx_read.rs`). */
+const LEAVE = 3;
+
+/**
+ * Import a file with the Rust core reading its cells and again with
+ * TypeScript doing it, which have to come to the same.
+ */
+export async function importBothWays(
+  bytes: Uint8Array,
+  name = 'book.rsf',
+  language?: DisplayLanguageId,
+): Promise<XlsxImportResult> {
+  const before = getCsvEngine().name;
+  await initCsvEngine();
+  setCsvEngineForTesting('wasm');
+  const byCore = await importXlsx(bytes, name, language);
+  const refusals = [XlsxSheetReader, XlsxStringsReader].map((reader) =>
+    vi.spyOn(reader.prototype, 'step').mockReturnValue(LEAVE),
+  );
+  const byScript = await importXlsx(bytes, name, language);
+  refusals.forEach((spy) => spy.mockRestore());
+  setCsvEngineForTesting(before);
+  expect(contents(byCore)).toEqual(contents(byScript));
+  return byCore;
+}
+
+/** The parts of a file as text, by path. */
+function partsOf(bytes: Uint8Array): Record<string, string> {
+  const archive = ZipArchive.open(bytes)!;
+  return Object.fromEntries(
+    [...archive.names()].map((name) => {
+      const part = archive.read(name);
+      return [name, part.ok ? new TextDecoder().decode(part.bytes) : part.error];
+    }),
+  );
+}
+
+/**
+ * Write a file with the Rust core and again with TypeScript alone, which
+ * have to give the same parts, and report the same.
+ */
+export async function exportBothWays(write: () => Promise<XlsxExport | null>): Promise<XlsxExport | null> {
+  const before = getCsvEngine().name;
+  await initCsvEngine();
+  setCsvEngineForTesting('js');
+  const byScript = await write();
+  setCsvEngineForTesting('wasm');
+  const byCore = await write();
+  if (byCore && byScript) {
+    expect(partsOf(byCore.bytes)).toEqual(partsOf(byScript.bytes));
+  }
+  setCsvEngineForTesting(before);
+  expect(byCore?.losses).toEqual(byScript?.losses);
+  return byCore;
+}
+
 /** Import a file made of `book`, in Japanese unless told otherwise. */
 export async function readBook(book: TestBook, language: DisplayLanguageId = 'ja'): Promise<ReadBook> {
-  return opened(await importXlsx(await xlsxFile(book), 'book.rsf', language));
+  return opened(await importBothWays(await xlsxFile(book), 'book.rsf', language));
 }

@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: MIT
-//! WebAssembly bindings for Refrain Sheet's byte-level CSV core.
+//! WebAssembly bindings for Refrain Sheet's byte-level core.
 //!
 //! The exported surface mirrors `src/core/csv/csv-engine.ts` on the JavaScript
-//! side: parsing returns flat `u32` index arrays (copied out of WASM memory
+//! side. For CSV, parsing returns flat `u32` index arrays (copied out of WASM memory
 //! once per parse), and serialization is expressed as byte-range replacement
 //! plans over the original bytes so unmodified regions stay byte-identical.
+//! The cells of an `.xlsx` file are read and written in chunks.
 
 pub mod compress;
 pub mod crypto;
 pub mod csv;
+pub mod deflate;
+pub mod number;
 pub mod ops;
+pub mod packed;
+pub mod part;
+pub mod shared_strings;
+pub mod text;
+pub mod xlsx_read;
+pub mod xlsx_write;
+pub mod xml;
 
 use wasm_bindgen::prelude::*;
 
@@ -152,6 +162,97 @@ pub fn rsf_crc32(bytes: &[u8]) -> u32 {
     compress::crc32(bytes)
 }
 
+/// [`rsf_crc32`] of data read piece by piece: `before` is the value for what
+/// came before `bytes`, 0 at the start.
+#[wasm_bindgen(js_name = crc32Next)]
+pub fn crc32_next(before: u32, bytes: &[u8]) -> u32 {
+    compress::crc32_next(before, bytes)
+}
+
+// ----- Reading an `.xlsx` file (see xlsx_read.rs) -----
+
+/// The cells of a worksheet part, read chunk by chunk from its ZIP entry.
+#[wasm_bindgen]
+pub struct XlsxSheetReader {
+    inner: xlsx_read::SheetReader,
+}
+
+#[wasm_bindgen]
+impl XlsxSheetReader {
+    /// `size` and `crc` are what the archive says of the entry once decompressed.
+    #[wasm_bindgen(constructor)]
+    pub fn new(entry: Vec<u8>, deflated: bool, size: u32, crc: u32) -> XlsxSheetReader {
+        let part = part::Part::new(entry, deflated, size as usize, crc);
+        XlsxSheetReader { inner: xlsx_read::SheetReader::new(part) }
+    }
+
+    /// Read the next chunk; returns an `xlsx_read::Status`.
+    pub fn step(&mut self) -> u32 {
+        self.inner.step() as u32
+    }
+
+    pub fn rows(&self) -> Vec<u32> {
+        self.inner.rows().to_vec()
+    }
+
+    pub fn cells(&self) -> Vec<u32> {
+        self.inner.cells().to_vec()
+    }
+
+    pub fn numbers(&self) -> Vec<f64> {
+        self.inner.numbers().to_vec()
+    }
+
+    #[wasm_bindgen(js_name = takeAscii)]
+    pub fn take_ascii(&mut self) -> String {
+        self.inner.take_ascii()
+    }
+
+    #[wasm_bindgen(js_name = takeWide)]
+    pub fn take_wide(&mut self) -> String {
+        self.inner.take_wide()
+    }
+
+    #[wasm_bindgen(js_name = takeAround)]
+    pub fn take_around(&mut self) -> String {
+        self.inner.take_around()
+    }
+}
+
+/// The shared strings part, read chunk by chunk from its ZIP entry.
+#[wasm_bindgen]
+pub struct XlsxStringsReader {
+    inner: xlsx_read::StringsReader,
+}
+
+#[wasm_bindgen]
+impl XlsxStringsReader {
+    #[wasm_bindgen(constructor)]
+    pub fn new(entry: Vec<u8>, deflated: bool, size: u32, crc: u32) -> XlsxStringsReader {
+        let part = part::Part::new(entry, deflated, size as usize, crc);
+        XlsxStringsReader { inner: xlsx_read::StringsReader::new(part) }
+    }
+
+    /// Read the next chunk; returns an `xlsx_read::Status`.
+    pub fn step(&mut self) -> u32 {
+        self.inner.step() as u32
+    }
+
+    pub fn lengths(&self) -> Vec<u32> {
+        self.inner.lengths().to_vec()
+    }
+
+    #[wasm_bindgen(js_name = takeAscii)]
+    pub fn take_ascii(&mut self) -> String {
+        self.inner.take_ascii()
+    }
+
+    #[wasm_bindgen(js_name = takeWide)]
+    pub fn take_wide(&mut self) -> String {
+        self.inner.take_wide()
+    }
+}
+
 // ----- Password key derivation for the encrypted container (see crypto.rs) -----
 
 /// Argon2id (RFC 9106, version 0x13): a 32-byte key-encryption key from a
@@ -174,4 +275,147 @@ pub fn stats_aggregate(values: &[f64]) -> Vec<f64> {
 #[wasm_bindgen(js_name = countLiteral)]
 pub fn count_literal(haystack: &[u8], needle: &[u8]) -> u32 {
     ops::count_literal(haystack, needle)
+}
+
+/// The text of a workbook being written to `.xlsx`, shared by its worksheets.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct XlsxStringsWriter {
+    inner: shared_strings::SharedStrings,
+}
+
+#[wasm_bindgen]
+impl XlsxStringsWriter {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> XlsxStringsWriter {
+        XlsxStringsWriter::default()
+    }
+
+    #[wasm_bindgen(js_name = isEmpty)]
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    /// Write some of the strings to the part; false once it is finished.
+    pub fn write(&mut self) -> bool {
+        self.inner.write()
+    }
+
+    /// The compressed start of the part, from `start`: all up to the counts of its root element.
+    pub fn head(&mut self, start: &str) -> Vec<u8> {
+        self.inner.head(start)
+    }
+
+    /// What was compressed since the last call.
+    pub fn take(&mut self) -> Vec<u8> {
+        self.inner.part.take()
+    }
+
+    pub fn crc(&self) -> u32 {
+        self.inner.part.crc()
+    }
+
+    pub fn size(&self) -> f64 {
+        self.inner.part.size() as f64
+    }
+}
+
+/// The rows of a worksheet being written to `.xlsx`; see `xlsx_write.rs`.
+#[wasm_bindgen]
+pub struct XlsxSheetWriter {
+    inner: xlsx_write::SheetWriter,
+}
+
+#[wasm_bindgen]
+impl XlsxSheetWriter {
+    /// `rooms`: the room for text in each of the first columns, px; `room`: in the others.
+    #[wasm_bindgen(constructor)]
+    pub fn new(wrap: bool, rooms: Vec<f64>, room: f64) -> XlsxSheetWriter {
+        XlsxSheetWriter { inner: xlsx_write::SheetWriter::new(wrap, rooms, room) }
+    }
+
+    /// Add the next look: its font size (points), the width of a half-width character (px), and whether it formats numbers.
+    #[wasm_bindgen(js_name = addLook)]
+    pub fn add_look(&mut self, size: f64, half: f64, formatted: bool) {
+        self.inner.add_look(size, half, formatted);
+    }
+
+    #[wasm_bindgen(js_name = setStyle)]
+    pub fn set_style(&mut self, look: u32, variant: u32, index: u32) {
+        self.inner.set_style(look as usize, variant as usize, index);
+    }
+
+    /// Add the next formula, written for `row`: its XML, with a NUL where each of the row numbers `rows` stands.
+    #[wasm_bindgen(js_name = addFormula)]
+    pub fn add_formula(&mut self, row: u32, text: &str, rows: &[u32]) {
+        self.inner.add_formula(row, text, rows);
+    }
+
+    /// Write a chunk of operations; `text` is UTF-8. Gives -1 when all of it is written, or
+    /// the style to {@link setStyle} before {@link resume}: look × 4 + variant.
+    pub fn write(&mut self, words: Vec<u32>, numbers: Vec<f64>, text: Vec<u8>, strings: &mut XlsxStringsWriter) -> i32 {
+        self.inner.give(words, numbers, String::from_utf8(text).unwrap_or_default());
+        self.resume(strings)
+    }
+
+    pub fn resume(&mut self, strings: &mut XlsxStringsWriter) -> i32 {
+        self.inner.run(&mut strings.inner).map_or(-1, |(look, variant)| (look * 4 + variant) as i32)
+    }
+
+    /// Write the last row. What the columns need is known from here on.
+    #[wasm_bindgen(js_name = endRows)]
+    pub fn end_rows(&mut self) {
+        self.inner.end_row();
+    }
+
+    /// The last row and column with a cell, or nothing.
+    pub fn used(&self) -> Vec<u32> {
+        self.inner.used.map_or_else(Vec::new, |(row, col)| vec![row, col])
+    }
+
+    /// Top, left, bottom and right of the text that looks like numbers, or nothing.
+    pub fn quoted(&self) -> Vec<u32> {
+        self.inner.quoted.map_or_else(Vec::new, |area| vec![area.top, area.left, area.bottom, area.right])
+    }
+
+    /// By column and look: column, look, and one more than the width of the widest number and text (0: none).
+    pub fn fits(&self) -> Vec<u32> {
+        self.inner.fits().iter().flat_map(|fit| [fit.col, fit.look, fit.number, fit.text]).collect()
+    }
+
+    /// Of the same: the greatest number from zero up and the least below it, NaN for none.
+    pub fn extremes(&self) -> Vec<f64> {
+        self.inner.fits().iter().flat_map(|fit| [fit.most, fit.least]).map(|end| end.unwrap_or(f64::NAN)).collect()
+    }
+
+    /// Numbers to measure besides: the place of their column and look in {@link fits}, and the number.
+    #[wasm_bindgen(js_name = longNumbers)]
+    pub fn long_numbers(&self) -> Vec<f64> {
+        self.inner.long.iter().flat_map(|&(place, value)| [f64::from(place), value]).collect()
+    }
+
+    /// How many bytes {@link take} would give.
+    pub fn ready(&self) -> u32 {
+        self.inner.part.ready() as u32
+    }
+
+    /// What was compressed since the last call.
+    pub fn take(&mut self) -> Vec<u8> {
+        self.inner.part.take()
+    }
+
+    /// End the part with `tail`, and give its compressed start, `head`.
+    pub fn finish(&mut self, head: &str, tail: &str) -> Vec<u8> {
+        self.inner.part.plain().extend_from_slice(tail.as_bytes());
+        self.inner.part.finish();
+        self.inner.part.head(head.as_bytes())
+    }
+
+    pub fn crc(&self) -> u32 {
+        self.inner.part.crc()
+    }
+
+    pub fn size(&self) -> f64 {
+        self.inner.part.size() as f64
+    }
 }

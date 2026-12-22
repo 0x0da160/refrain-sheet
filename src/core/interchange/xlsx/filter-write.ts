@@ -9,7 +9,7 @@ import {
   type SheetFilter,
 } from '../../workbook/filter';
 import type { Area } from './area';
-import { areaLabel } from './sheet-write';
+import { areaLabel } from './sheet-frame';
 import { tag } from './xml';
 
 /**

@@ -18,6 +18,12 @@ export interface RichString {
   parts: readonly RichPart[] | null;
 }
 
+/** A string that cells refer to. */
+export interface SharedString extends RichString {
+  /** Whether a cell keeps nothing but the text (`sheet-scan.ts`); null until one asks. */
+  plain: boolean | null;
+}
+
 /**
  * The text of the element `scan` has just opened (`<si>`, `<is>`, or a
  * comment's `<text>`); the scanner is left at its closing tag.
@@ -55,12 +61,12 @@ export function readRichString(scan: XmlScanner): RichString {
 }
 
 /** Every string of the shared strings part, in order. */
-export function readSharedStrings(xml: string): RichString[] {
+export function readSharedStrings(xml: string): SharedString[] {
   const scan = new XmlScanner(xml);
-  const strings: RichString[] = [];
+  const strings: SharedString[] = [];
   while (scan.next()) {
     if (!scan.closing && scan.name === 'si') {
-      strings.push(readRichString(scan));
+      strings.push({ ...readRichString(scan), plain: null });
     }
   }
   return strings;

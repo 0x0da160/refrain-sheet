@@ -63,6 +63,10 @@ const LITERAL_START = /^=\s*(?:"|TRUE\b|FALSE\b|#)/i;
 
 /** The value of a formula that is only a text, boolean or error literal, or null for any other input. */
 export function literalFormulaValue(input: string): FormulaValue | null {
+  // Text made of digits is most of what is quoted, and needs no parser.
+  if (input.startsWith('="') && input.indexOf('"', 2) === input.length - 1) {
+    return input.length <= MAX_FORMULA_LENGTH ? { type: 'string', value: input.slice(2, -1) } : null;
+  }
   if (!LITERAL_START.test(input)) {
     return null;
   }
@@ -81,4 +85,16 @@ export function literalFormulaValue(input: string): FormulaValue | null {
     default:
       return null;
   }
+}
+
+/**
+ * A cell counts as a plain number only when its text is the exact canonical
+ * decimal form it would be shown in again (no leading zeros, no plus sign, no
+ * exponent). Anything else (formatted numbers, leading zeros, dates) is kept
+ * as text so the visible characters never change on export.
+ */
+const CANONICAL_NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
+
+export function isCanonicalNumber(text: string): boolean {
+  return CANONICAL_NUMBER.test(text) && Number.isFinite(Number(text)) && String(Number(text)) === text;
 }

@@ -6,10 +6,9 @@
    foundations.css (palette, shell colours bg-* / fg-* / border-*, spacing,
    radii, shadows) and app-tokens.css (canvas colours for the grid and source
    editors, the hybrid theme, layers). The theme is chosen by `data-theme` on
-   the document root (light / dark / hybrid — see src/app/theme.ts), and bar,
-   control and field heights by `data-density` (compact / standard /
-   comfortable — see src/app/density.ts). This file keeps only what the
-   design system does not define: the spreadsheet fonts a user can pick. */
+   the document root (light / dark / hybrid — see src/app/theme.ts), and the
+   look by `data-look` (see src/app/appearance.ts). This file keeps only what
+   the design system does not define: the spreadsheet fonts a user can pick. */
 
 /* ---------- Tailwind token bridge ----------
    Maps a subset of the design-system tokens to Tailwind color utilities
@@ -45,15 +44,20 @@
      sans-serif so macOS/iOS/Android never land on a Latin-only generic
      monospace face. The UI-condensed families (Meiryo UI / Yu Gothic UI /
      MS UI Gothic) are left out of it because their kana are narrowed. MS
-     Gothic / MS UI Gothic keep their original monospace fallback. Noto Sans
-     JP / Meiryo UI / Yu Gothic UI (#396) are proportional UI fonts, so they
-     fall back through their own family and a generic sans-serif instead. */
+     Gothic / MS UI Gothic keep their original monospace fallback. The other
+     proportional fonts fall back through their own family and a generic
+     sans-serif instead. -mono and -system are the device's own fonts. */
   --sheet-font-biz-ud: var(--font-data);
   --sheet-font-ms: 'ＭＳ ゴシック', 'MS Gothic', monospace;
+  --sheet-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Roboto Mono', monospace;
+  --sheet-font-biz-udp: 'BIZ UDPGothic', 'BIZ UDPゴシック', sans-serif;
+  --sheet-font-ms-p: 'ＭＳ Ｐゴシック', 'MS PGothic', sans-serif;
   --sheet-font-ms-ui: 'MS UI Gothic', 'ＭＳ ゴシック', 'MS Gothic', monospace;
-  --sheet-font-noto-sans-jp: 'Noto Sans JP', sans-serif;
+  --sheet-font-noto-sans-jp: 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
   --sheet-font-meiryo-ui: 'Meiryo UI', 'Meiryo', sans-serif;
   --sheet-font-yu-gothic-ui: 'Yu Gothic UI', 'Yu Gothic', sans-serif;
+  --sheet-font-hiragino: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+  --sheet-font-system: system-ui, sans-serif;
 
   /* Spreadsheet: cells, column headers, numbers, formulas, editing controls.
      The active choice is applied by overriding this on the document root

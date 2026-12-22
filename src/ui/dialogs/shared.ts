@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { ChevronRight } from 'lucide';
-import { el, focusWithoutKeyboard } from '../dom';
+import { claimModalFocus, el, focusOnOpen } from '../dom';
 import { makeDraggable, makeResizable } from '../drag-resize';
+import { easeHeightChanges } from '../height-motion';
 import { createIcon } from '../icon';
 import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
@@ -92,6 +93,7 @@ export function showModal(dialog: HTMLDialogElement): void {
   if (document.activeElement instanceof HTMLElement) {
     document.activeElement.blur();
   }
+  claimModalFocus(dialog.querySelector<HTMLElement>('.dialog-title') ?? dialog);
   dialog.showModal();
   playOpening(dialog, 'fade');
 }
@@ -158,9 +160,16 @@ export function openDialog<T>(
     build(body, buttons, finish);
     document.body.append(dialog);
     showModal(dialog);
+    easeHeightChanges(dialog, true);
     const autofocusTarget = dialog.querySelector<HTMLElement>('[data-autofocus]');
-    if (autofocusTarget) {
-      focusWithoutKeyboard(autofocusTarget);
+    if (autofocusTarget && !focusOnOpen(heading, autofocusTarget)) {
+      // The title has the focus instead of the field: Enter on a tablet's keyboard still accepts.
+      heading.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          buttons.querySelector<HTMLButtonElement>('button.primary')?.click();
+        }
+      });
     }
   });
 }

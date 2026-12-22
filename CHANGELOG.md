@@ -38,6 +38,33 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- A vivid palette for the colors you give to cells, text, borders, sheet tabs, shapes and charts. Switch between Standard and Vivid beside Palette where you choose a color; the choice is remembered. The ready-made colors for text selected inside a cell follow it. Colors already in your files stay as they are.
+- Long lists to choose from have a search box: type to narrow the list. A time zone is found by its city, its name in your language, its country or its offset ("Tokyo", "Japan", "+9"). The lists of fonts and columns work the same way once they are long.
+
+### Changed
+
+- The look you could try in 0.11.0 is now the default for everyone, including those who left it off. To go back for now, turn on File > Settings… > General > Use the previous look; a later version will remove it.
+- The new look now reaches every part: folders of sheets and side panels when they are folded, buttons that are pressed in, the function suggestions, the JSON and YAML tree, the Markdown preview, notes and help. Everything that folds has the same arrow, and side panels that share a side show which one is open.
+- The swatches in the color picker are as wide as the picker, so they are easier to hit.
+- The text of the menus, tabs, panels and dialogs is one step smaller with a mouse (13px). Text on a touch screen and in the cells keeps its size.
+- Fonts are chosen from one list in two groups, Monospace and Proportional, in place of the separate Proportional Font switch. The list holds only the fonts your device has, and the menu writes each name in its own font. A file that names a font you do not have keeps the name and says that another font is shown.
+- Details in the status bar is a table of names and values under the headings File, Format and Contents.
+- Settings keeps one height when you move between its categories. Other dialogs ease to a new height instead of jumping, with their top edge in place.
+
+### Removed
+
+- The Density setting. Bars and buttons have one size with a mouse and one for touch, the same as Standard before.
+- The pixel-art pets.
+
+### Fixed
+
+- On an iPhone, an iPad or another touch screen, opening a panel, a dialog or a small window no longer brings up the keyboard or a list by itself. They open when you tap a field.
+- With more files open than the tab row can show, the tab of the file in front is scrolled into view, and the row no longer jumps back to its start while you type.
+- In the hybrid theme (dark bars around a light sheet), the filter buttons in a header row, the marks on found text, the outline of the print area and the frame of the cell you are typing formatted text in take the sheet's light colors instead of the bars' dark ones.
+- In the Markdown editor, the buttons of the next block no longer cover the text you are typing.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

@@ -14,6 +14,7 @@ import { onViewportResize, positionPopup, rectOf } from '../popup';
 
 import { ActionSearch } from './action-search';
 import { AllActions } from './all-actions';
+import { itemLabel, offeredItems } from './menu-items';
 import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuItemDef } from './menus';
 
 /**
@@ -218,7 +219,7 @@ export class MenuBar {
       className: nested ? 'menu-list submenu' : 'menu-list',
       attrs: { role: 'menu' },
     });
-    for (const item of items) {
+    for (const item of offeredItems(items)) {
       if (item === 'separator') {
         list.append(el('hr', { className: 'menu-separator' }));
         continue;
@@ -266,7 +267,7 @@ export class MenuBar {
             { className: 'check', attrs: { 'aria-hidden': 'true' } },
             checked ? [createIcon(Check, 'check-icon', 14)] : icon ? [createIcon(icon, 'item-icon', 14)] : [],
           ),
-          el('span', { className: 'label', text: label }),
+          itemLabel(label, item.labelFont),
           el('span', {
             className: 'shortcut',
             text: shortcutLabel(item.shortcut),

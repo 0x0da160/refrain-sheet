@@ -30,25 +30,6 @@ const errors = [];
 
 /* ------------------------- rules that derive values ---------------------- */
 
-// Density: standard ± one step per mode on every block-axis size, heights
-// clamped to the floor; inset and gaps are not targets. The fine and the
-// coarse pointer each have their own standard, step and floor.
-const HEIGHTS = new Set(['bar-h', 'statusbar-h', 'control-h', 'field-h']);
-const densityStd = A.density.modes.indexOf(A.density.default);
-const stepValues = (px, name, step, floor) =>
-  A.density.modes.map((_, i) => {
-    const v = px + (i - densityStd) * step;
-    return HEIGHTS.has(name) ? Math.max(v, floor) : v;
-  });
-const density = Object.fromEntries(
-  Object.entries(A.density.standard).map(([name, [px, , note]]) => [name, [...stepValues(px, name, A.density.step, A.density.floor), note]]),
-);
-const coarseDensity = Object.fromEntries(
-  Object.entries(A.density.standard)
-    .filter(([, [, coarse]]) => coarse !== null)
-    .map(([name, [, coarse]]) => [name, stepValues(coarse, name, A.density.coarseStep, A.density.coarseFloor)]),
-);
-const coarseType = (size, lh) => [size + A.typeCoarse.size, lh + A.typeCoarse.leading];
 const leading = (key) => F.typeShared[`leading-${key}`][0];
 
 /* ----------------------------- colour maths ----------------------------- */
@@ -168,7 +149,7 @@ for (const [part, base] of [
   ['canvas', A.canvas],
 ]) {
   for (const name of Object.keys(A.paperLook[part])) {
-    if (!base[name]) errors.push(`paper look overrides an unknown ${part} token: ${name}`);
+    if (!base[name]) errors.push(`the paper look: unknown ${part} token overridden: ${name}`);
   }
 }
 // App themes: light, dark, hybrid (shared dark + canvas light).
@@ -178,9 +159,11 @@ const appTheme = {
   dark: { ...shared.dark, ...appShell.dark, ...canvas.dark },
   hybrid: { ...shared.dark, ...appShell.dark, ...canvas.light },
 };
+// A theme's modes: [shell, canvas].
+const THEME_MODES = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['dark', 'light'] };
 const paperTheme = Object.fromEntries(
   APP_THEMES.map((theme) => {
-    const [shellMode, canvasMode] = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['dark', 'light'] }[theme];
+    const [shellMode, canvasMode] = THEME_MODES[theme];
     return [`paper-${theme}`, { ...appTheme[theme], ...paper.shell[shellMode], ...paper.canvas[canvasMode] }];
   }),
 );
@@ -201,6 +184,15 @@ for (const [hue, [H, fixedC]] of Object.entries(A.swatches.hues)) {
   for (const [step, L, cap] of A.swatches.steps) {
     swatches.push({ name: `swatch-${hue}-${step}`, hue, hex: oklchToHex([L, fixedC ?? cap, H]) });
   }
+}
+for (const [hue, steps] of Object.entries(A.swatches.vivid)) {
+  steps.forEach((lch, i) => {
+    const hex = oklchToHex(lch);
+    swatches.push({ name: `swatch-vivid-${hue}-${i + 1}`, hue: `vivid-${hue}`, hex });
+    // Black text reads on steps 1-4; steps 6-7 read as text on white.
+    const against = i < 4 ? '#000000' : i > 4 ? '#FFFFFF' : null;
+    if (against && contrast(hexToRgb(against), hexToRgb(hex)) < 4.5) errors.push(`swatch-vivid-${hue}-${i + 1} does not read against ${against}`);
+  });
 }
 swatches.push({ name: 'swatch-white', hue: 'base', hex: '#FFFFFF' });
 swatches.push({ name: 'swatch-black', hue: 'base', hex: '#000000' });
@@ -330,7 +322,7 @@ function buildFoundationsCss() {
 function buildAppCss() {
   const L = header('app tokens', 'tools/source/app.mjs');
   L.push('/* Requires foundations.css. Adds the canvas, the hybrid theme, document');
-  L.push('   colours, the app type scale, density, grid geometry and layers. */');
+  L.push('   colours, the app type scale, sizes, grid geometry and layers. */');
   L.push(':root {');
   L.push('  /* ---------- type ---------- */');
   for (const [name, size, lh, weight, role] of A.typeScale) {
@@ -339,10 +331,10 @@ function buildAppCss() {
     L.push(decl(`weight-${name}`, weight));
   }
   L.push('');
-  L.push('  /* ---------- inline padding (the same in every density) ---------- */');
+  L.push('  /* ---------- inline padding (the same for every pointer) ---------- */');
   for (const [name, px, note] of A.inline) L.push(decl(name, rem(px), `${px}px — ${note}`));
   L.push('');
-  L.push('  /* ---------- layout of dialogs and panels (the same in every density) ---------- */');
+  L.push('  /* ---------- layout of dialogs and panels (the same for every pointer) ---------- */');
   for (const [name, px, note] of A.layout) L.push(decl(name, rem(px), `${px}px — ${note}`));
   L.push('');
   L.push('  /* ---------- document colours: fixed in every theme ---------- */');
@@ -359,7 +351,7 @@ function buildAppCss() {
   for (const [name, v, note] of A.layers) L.push(decl(name, v, note));
   L.push('}');
   L.push('');
-  L.push('/* ---------- shell shadows: the current look takes the shared ones ---------- */');
+  L.push('/* ---------- shell shadows: the previous look takes the shared ones ---------- */');
   L.push(':root {');
   for (const [name, [ref, note]] of Object.entries(A.shellShadows)) L.push(decl(name, ref ? `var(--${ref})` : 'none', note));
   L.push('}');
@@ -414,44 +406,16 @@ function buildAppCss() {
     L.push('}');
     L.push('');
   }
-  L.push('/* ---------- density ----------');
-  L.push(`   Each mode moves every block-axis size by ${A.density.step}px from ${A.density.default}`);
-  L.push(`   (${A.density.coarseStep}px on a coarse pointer); heights never go below ${A.density.floor}px`);
-  L.push(`   (${A.density.coarseFloor}px on touch). Inline sizes, type and the grid never change. */`);
-  const modeBlock = (i) =>
-    Object.entries(density)
-      .map(([name, v]) => decl(name, rem(v[i]), `${v[i]}px${i === densityStd ? ` — ${v[3]}` : ''}`))
-      .join('\n');
-  const coarseBlock = (i) =>
-    Object.entries(coarseDensity)
-      .map(([name, v]) => decl(name, rem(v[i]), `${v[i]}px`, '    '))
-      .join('\n');
-  L.push(':root,');
-  L.push(`[data-density="${A.density.default}"] {`);
-  L.push(modeBlock(densityStd));
+  L.push('/* ---------- sizes (D-70) ----------');
+  L.push('   Bars, controls and fields: one set for a mouse, a larger one for touch. */');
+  L.push(':root {');
+  for (const [name, [px, , note]] of Object.entries(A.sizes)) L.push(decl(name, rem(px), `${px}px — ${note}`));
   L.push('}');
-  A.density.modes.forEach((m, i) => {
-    if (i === densityStd) return;
-    L.push(`[data-density="${m}"] {`);
-    L.push(modeBlock(i));
-    L.push('}');
-  });
   L.push('');
   L.push('@media (pointer: coarse) {');
-  L.push('  :root,');
-  L.push(`  [data-density="${A.density.default}"] {`);
-  L.push(coarseBlock(densityStd));
-  L.push('  }');
-  A.density.modes.forEach((m, i) => {
-    if (i === densityStd) return;
-    L.push(`  [data-density="${m}"] {`);
-    L.push(coarseBlock(i));
-    L.push('  }');
-  });
-  L.push('  :root,');
-  L.push('  [data-density] {');
-  for (const [name, size0, lh0] of A.typeScale) {
-    const [size, lh] = coarseType(size0, lh0);
+  L.push('  :root {');
+  for (const [name, [, coarse]] of Object.entries(A.sizes)) if (coarse !== null) L.push(decl(name, rem(coarse), `${coarse}px`, '    '));
+  for (const [name, , , , , size, lh] of A.typeScale) {
     L.push(decl(`text-${name}`, rem(size), `${size}px`, '    '));
     L.push(decl(`leading-${name}`, rem(lh), `${lh}px`, '    '));
   }
@@ -588,16 +552,17 @@ function dtcgPaperLook(theme) {
     for (const [name, [light, dark]] of Object.entries(set))
       shadow[name.replace('shadow-', '')] = { $value: dtcgShadow(m === 'dark' ? dark : light), $description: A.shellShadows[name][1] };
   return {
-    $description: `The paper look (data-look="paper") in the "${theme}" app theme: only what differs from the current look.`,
+    $description: `The paper look (data-look="paper") in the "${theme}" app theme: only what differs from the previous look.`,
     shell: dtcgColors(paper.shell[mode]),
     canvas: dtcgColors(paper.canvas[canvasMode]),
     shadow,
   };
 }
-function dtcgDensity(i) {
+function dtcgSizes(pointer) {
   const size = { $type: 'dimension' };
-  for (const [name, v] of Object.entries(density)) size[name] = { $value: dim(v[i] / 16, 'rem'), $description: v[3] };
-  return { $description: `Density "${A.density.modes[i]}".`, size };
+  for (const [name, [fine, coarse, note]] of Object.entries(A.sizes))
+    size[name] = { $value: dim(((pointer === 'touch' ? coarse : null) ?? fine) / 16, 'rem'), $description: note };
+  return { $description: `Sizes of bars, controls and fields for ${pointer === 'touch' ? 'touch' : 'a mouse'}.`, size };
 }
 function dtcgBrand() {
   const typography = { $type: 'typography' };
@@ -665,7 +630,7 @@ function docPaperLook() {
   const shadows = Object.entries({ ...A.paperLook.shadows, ...A.paperLook.canvasShadows }).map(
     ([name, [light]]) => `<tr><th><code>--${name}</code></th><td><code>${esc(cssShadow(light))}</code></td><td>${esc(A.shellShadows[name][1])}</td></tr>`,
   );
-  return table(['トークン', 'light いま', 'light 紙', 'dark いま', 'dark 紙'], rows) + table(['トークン', 'light の値', '用途'], shadows);
+  return table(['トークン', 'light 以前', 'light 紙', 'dark 以前', 'dark 紙'], rows) + table(['トークン', 'light の値', '用途'], shadows);
 }
 function docSwatches() {
   const byHue = {};
@@ -693,12 +658,12 @@ function docFonts() {
   return table(['トークン', '用途', 'スタック'], Object.entries(F.fonts).map(([name, list]) => `<tr><th><code>--${name}</code></th><td>${esc(roles[name] ?? '')}</td><td><code>${esc(family(list))}</code></td></tr>`));
 }
 function docAppType() {
-  return table(['トークン', 'num:サイズ / 行送り', 'num:タッチ', 'num:ウェイト', '見本', '用途'], A.typeScale.map(([name, size, lh, weight, role]) => `<tr><th><code>--text-${name}</code></th><td class="num">${size}px / ${lh}px</td><td class="num">${coarseType(size, lh).join('px / ')}px</td><td class="num">${weight}</td><td><span style="font-size:var(--text-${name});line-height:var(--leading-${name});font-weight:${weight}">保持する構造 Refrain 123</span></td><td>${esc(role)}</td></tr>`));
+  return table(['トークン', 'num:サイズ / 行送り', 'num:タッチ', 'num:ウェイト', '見本', '用途'], A.typeScale.map(([name, size, lh, weight, role, touch, touchLh]) => `<tr><th><code>--text-${name}</code></th><td class="num">${size}px / ${lh}px</td><td class="num">${touch}px / ${touchLh}px</td><td class="num">${weight}</td><td><span style="font-size:var(--text-${name});line-height:var(--leading-${name});font-weight:${weight}">保持する構造 Refrain 123</span></td><td>${esc(role)}</td></tr>`));
 }
-function docDensity() {
-  const rows = Object.entries(density).map(([name, v]) => `<tr><th><code>--${name}</code></th>${v.slice(0, 3).map((px) => `<td class="num">${px}px</td>`).join('')}<td class="num">${coarseDensity[name] ? coarseDensity[name].join(' / ') + 'px' : '—'}</td><td>${esc(v[3])}</td></tr>`);
-  const fixed = A.inline.map(([name, px, note]) => `<tr><th><code>--${name}</code></th>${A.density.modes.map(() => `<td class="num">${px}px</td>`).join('')}<td class="num">—</td><td>${esc(note)}</td></tr>`);
-  return table(['トークン', ...A.density.modes.map((m) => `num:${m}${m === A.density.default ? '（既定）' : ''}`), 'num:タッチ', '用途'], [...rows, ...fixed]);
+function docSizes() {
+  const rows = Object.entries(A.sizes).map(([name, [fine, coarse, note]]) => `<tr><th><code>--${name}</code></th><td class="num">${fine}px</td><td class="num">${coarse ?? fine}px</td><td>${esc(note)}</td></tr>`);
+  const fixed = A.inline.map(([name, px, note]) => `<tr><th><code>--${name}</code></th><td class="num">${px}px</td><td class="num">${px}px</td><td>${esc(note)}</td></tr>`);
+  return table(['トークン', 'num:マウス', 'num:タッチ', '用途'], [...rows, ...fixed]);
 }
 function docLayout() {
   return table(['トークン', 'num:値', '用途'], A.layout.map(([name, px, note]) => `<tr><th><code>--${name}</code></th><td class="num">${px}px</td><td>${esc(note)}</td></tr>`));
@@ -734,7 +699,7 @@ const DOCS = {
     look: docPaperLook(),
     swatches: docSwatches(),
     type: docAppType(),
-    density: docDensity(),
+    sizes: docSizes(),
     layout: docLayout(),
     scales: docAppScales(),
     contrast: docContrast(audits.app),
@@ -775,7 +740,7 @@ outputs.set('app/tokens/app.tokens.json', json(dtcgApp()));
 for (const t of APP_THEMES) outputs.set(`app/tokens/canvas-${t}.tokens.json`, json(dtcgCanvas(t)));
 for (const m of SHARED_MODES) outputs.set(`app/tokens/shell-${m}.tokens.json`, json(dtcgShell(m)));
 for (const t of APP_THEMES) outputs.set(`app/tokens/look-paper-${t}.tokens.json`, json(dtcgPaperLook(t)));
-A.density.modes.forEach((m, i) => outputs.set(`app/tokens/density-${m}.tokens.json`, json(dtcgDensity(i))));
+for (const pointer of ['mouse', 'touch']) outputs.set(`app/tokens/sizes-${pointer}.tokens.json`, json(dtcgSizes(pointer)));
 outputs.set('brand/tokens/brand.tokens.json', json(dtcgBrand()));
 for (const [path, regions] of Object.entries(DOCS)) outputs.set(path, fillDoc(path, regions));
 
@@ -786,7 +751,7 @@ const manifest = {
   supersedes: '1.0.0',
   layers: {
     foundations: { purpose: 'Shared by brand and app', css: 'foundations/css/foundations.css', docs: 'foundations/docs/foundations.html', themes: SHARED_MODES },
-    app: { purpose: 'Application UI', requires: 'foundations', css: 'app/css/refrain-sheet.css', docs: 'app/docs/design-system.html', themes: APP_THEMES, density: A.density.modes, density_default: A.density.default },
+    app: { purpose: 'Application UI', requires: 'foundations', css: 'app/css/refrain-sheet.css', docs: 'app/docs/design-system.html', themes: APP_THEMES, look_default: 'paper' },
     brand: { purpose: 'Landing site, documentation, store listings', requires: 'foundations', css: 'brand/css/refrain-brand.css', docs: 'brand/docs/brand-guidelines.html' },
   },
   source: 'tools/source/*.mjs',

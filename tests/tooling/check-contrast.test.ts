@@ -10,6 +10,7 @@ import {
   extractBlockTokens,
   hexToLinearSrgb,
   hybridEditorSyntax,
+  paintedOn,
   relativeLuminance,
 } from '../../scripts/check/contrast.mjs';
 
@@ -53,6 +54,17 @@ describe('contrastRatio', () => {
 
   it('matches a known WCAG value (#777777 on white is 4.48:1, just under AA)', () => {
     expect(contrastRatio('#777777', '#FFFFFF')).toBeCloseTo(4.48, 2);
+  });
+});
+
+describe('paintedOn', () => {
+  it('leaves an opaque colour as it is', () => {
+    expect(paintedOn('#EDEDE4', '#FFFFFF')).toBe('#EDEDE4');
+  });
+
+  it('mixes a tint into the surface under it', () => {
+    expect(paintedOn('rgb(0 0 0 / 0.5)', '#FFFFFF')).toBe('#808080');
+    expect(paintedOn('rgb(255 255 255 / 0)', '#1F2630')).toBe('#1f2630');
   });
 });
 

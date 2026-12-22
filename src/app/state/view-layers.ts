@@ -12,13 +12,7 @@ import {
   getSheetZoom,
   getWrapCells,
 } from '../settings';
-import {
-  DEFAULT_SHEET_FONT,
-  getBrowserSheetFont,
-  isMonospaceSheetFont,
-  isSheetFontId,
-  type SheetFontId,
-} from '../sheet-font';
+import { DEFAULT_SHEET_FONT, getBrowserSheetFont, isSheetFontId, type SheetFontId } from '../sheet-font';
 
 /**
  * A document's effective zoom and wrap, resolved **worksheet > file > browser**
@@ -91,20 +85,6 @@ export function displayedSheetFont(doc: EditorDocument | null): SheetFontId | nu
     return isSheetFontId(id) ? id : null;
   }
   return resolveSheetFont(doc).value;
-}
-
-/**
- * Whether the active worksheet shows a proportional font (View >
- * Proportional Font). With no font chosen, a JSON or YAML worksheet shows a
- * fixed-pitch code face and a Markdown or text worksheet the interface font.
- */
-export function showsProportionalFont(doc: EditorDocument | null): boolean {
-  const font = displayedSheetFont(doc);
-  if (font === null) {
-    const kind = workbookOf(doc)?.activeSheet.kind;
-    return kind === 'markdown' || kind === 'text';
-  }
-  return !isMonospaceSheetFont(font);
 }
 
 /**

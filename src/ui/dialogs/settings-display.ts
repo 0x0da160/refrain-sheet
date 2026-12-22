@@ -22,7 +22,7 @@ import {
   optionText,
   type LevelFields,
 } from './display-level-fields';
-import { formCheck, formGrid } from './form-layout';
+import { formGrid, formSegments } from './form-layout';
 import { helpDetails } from './shared';
 
 type Level = 'browser' | 'file' | 'sheet';
@@ -72,7 +72,7 @@ export function displaySettings(current: DisplayLevels): {
   for (const level of levels) {
     for (const [key, select] of fields[level]!.selects) {
       const note = el('p', { className: 'dialog-note form-field-hint settings-effective' });
-      select.after(note);
+      (select.closest('.searchable-select') ?? select).after(note);
       effective.set(key, [...(effective.get(key) ?? []), note]);
     }
   }
@@ -106,7 +106,6 @@ export function displaySettings(current: DisplayLevels): {
 
   // The level switch, and one block of pickers per level.
   const blocks = new Map<Level, HTMLElement>();
-  const radios: HTMLInputElement[] = [];
   for (const level of levels) {
     const block = el('div', { className: 'settings-level-block' }, [
       el('p', { className: 'dialog-note settings-level-scope', text: t(`dialog.settings.${level}Level`) }),
@@ -116,30 +115,21 @@ export function displaySettings(current: DisplayLevels): {
       block.append(el('p', { className: 'dialog-note', text: t('dialog.settings.fileLevelNote') }));
     }
     blocks.set(level, block);
-    const radio = el('input', {
-      attrs: { type: 'radio', name: 'settings-level', value: level, id: `settings-level-${level}` },
-    }) as HTMLInputElement;
-    radio.addEventListener('change', () => show(level));
-    radios.push(radio);
   }
   const show = (level: Level): void => {
     for (const [key, block] of blocks) block.hidden = key !== level;
-    for (const radio of radios) radio.checked = radio.value === level;
   };
   // Open where the sheet is decided, the most specific level there is.
-  show(levels[levels.length - 1]);
-  const switcher = el(
-    'div',
-    {
-      className: 'settings-levels settings-keep',
-      attrs: { role: 'radiogroup', 'aria-label': t('dialog.settings.level') },
-    },
-    radios.map((radio) => {
-      const check = formCheck(radio, t(`dialog.settings.level.${radio.value}`));
-      check.classList.add('settings-level');
-      return check;
-    }),
+  const opened = levels[levels.length - 1]!;
+  show(opened);
+  const switcher = formSegments(
+    t('dialog.settings.level'),
+    'settings-level',
+    levels.map((level) => [level, t(`dialog.settings.level.${level}`)] as const),
+    opened,
+    show,
   );
+  switcher.classList.add('settings-keep');
   const content: Node[] = [
     el('p', { className: 'dialog-note', text: t('dialog.settings.displayOrder') }),
     switcher,

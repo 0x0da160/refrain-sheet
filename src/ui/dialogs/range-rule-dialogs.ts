@@ -19,6 +19,7 @@ import { el } from '../dom';
 import { callout } from '../callout';
 import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';
+import { searchWhenLong } from '../searchable-select';
 import { ArrowDownAZ, Trash2 } from 'lucide';
 import { chooseDataValidation } from './data-validation-dialog';
 import { atStart, dialogButton, helpDetails, openDialog } from './shared';
@@ -119,6 +120,7 @@ export class RangeRuleDialogs {
             addBtn.disabled = rows.length >= MAX_SHEET_SORT_KEYS;
           });
           keysHost.append(wrap);
+          searchWhenLong(colSelect);
           rows.push({ col: colSelect, dir: dirSelect, wrap });
         };
 

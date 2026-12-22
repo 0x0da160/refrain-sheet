@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 import { Bold, Eraser, Italic, Underline, type IconNode } from 'lucide';
 import { t } from '../app/i18n';
-import { getRecentColors, rememberColor } from '../app/color-prefs';
-import { ensureSwatchList, SWATCH_COLORS } from './document-colors';
+import { getRecentColors, getSwatchPalette, rememberColor } from '../app/color-prefs';
+import { ensureSwatchList } from './document-colors';
 import { el } from './dom';
 import { fontFamilySelect, fontSizeSelect } from './font-choices';
 import { createIcon } from './icon';
+import { swatchColor } from './swatch-palettes';
 
 /** What a toolbar button asks the cell editor to do to the selected text. */
 export type RichTextAction =
@@ -27,16 +28,10 @@ export interface RichTextToolbarState {
   fontSize: number | null;
 }
 
-/**
- * The ready-made text colors: step 6 of six of the palette's hues (the shared
- * color picker's palette, dark enough for text), by hue.
- */
-const PALETTE_HUES = ['red', 'orange', 'green', 'blue', 'violet', 'gray'] as const;
-const HUE_ORDER = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'pink'];
-const PALETTE: ReadonlyArray<[string, string]> = PALETTE_HUES.map((hue) => [
-  hue,
-  SWATCH_COLORS[HUE_ORDER.indexOf(hue) * 7 + 5],
-]);
+/** The hues of the ready-made text colors. */
+const TEXT_HUES = ['red', 'orange', 'green', 'blue', 'violet', 'gray'] as const;
+/** Their step in the palette chosen in the color picker: dark enough for text. */
+const TEXT_STEP = 6;
 /** How many recently chosen colors lead the ready-made ones. */
 const RECENT_SHOWN = 3;
 
@@ -54,7 +49,9 @@ export class RichTextToolbar {
   private readonly fonts: HTMLElement;
   /** The recently chosen colors (shared with the color picker), refreshed on each show. */
   private recent!: HTMLElement;
-  private readonly recentSwatch: (color: string) => HTMLButtonElement;
+  /** The ready-made colors, from the palette chosen in the color picker, refreshed on each show. */
+  private ready!: HTMLElement;
+  private readonly swatch: (color: string, name: string) => HTMLButtonElement;
 
   constructor(
     private readonly onAction: (action: RichTextAction) => void,
@@ -93,7 +90,7 @@ export class RichTextToolbar {
       }
       return node;
     };
-    this.recentSwatch = (color) => swatch(color, t('richText.color.named', { name: color }));
+    this.swatch = (color, name) => swatch(color, t('richText.color.named', { name }));
     const custom = el('input', {
       className: 'rich-toolbar-custom',
       attrs: {
@@ -124,9 +121,7 @@ export class RichTextToolbar {
         el('span', { className: 'rich-toolbar-divider', attrs: { 'aria-hidden': 'true' } }),
         swatch(null, t('richText.color.auto')),
         (this.recent = el('span', { className: 'rich-toolbar-recent' })),
-        ...PALETTE.map(([hue, color]) =>
-          swatch(color, t('richText.color.named', { name: t(`colorPicker.hue.${hue}`) })),
-        ),
+        (this.ready = el('span', { className: 'rich-toolbar-ready' })),
         custom,
         el('span', { className: 'rich-toolbar-divider', attrs: { 'aria-hidden': 'true' } }),
         button(t('richText.clear'), icon(Eraser), { kind: 'clear' }),
@@ -146,13 +141,7 @@ export class RichTextToolbar {
       this.toggles[key].setAttribute('aria-pressed', String(state[key]));
     }
     this.showFonts(state);
-    const palette = new Set(PALETTE.map(([, color]) => color));
-    this.recent.replaceChildren(
-      ...getRecentColors()
-        .filter((color) => !palette.has(color))
-        .slice(0, RECENT_SHOWN)
-        .map((color) => this.recentSwatch(color)),
-    );
+    this.showColors();
     this.element.hidden = false;
     const height = this.element.offsetHeight || 34;
     const width = this.element.offsetWidth || 320;
@@ -160,6 +149,22 @@ export class RichTextToolbar {
     const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
     this.element.style.top = `${top}px`;
     this.element.style.left = `${left}px`;
+  }
+
+  /** Rebuild the recent colors and the ready-made ones. */
+  private showColors(): void {
+    ensureSwatchList();
+    const palette = getSwatchPalette();
+    const ready = TEXT_HUES.map((hue) => [swatchColor(palette, hue, TEXT_STEP), hue] as const);
+    this.ready.replaceChildren(
+      ...ready.map(([color, hue]) => this.swatch(color, t(`colorPicker.hue.${hue}`))),
+    );
+    this.recent.replaceChildren(
+      ...getRecentColors()
+        .filter((color) => !ready.some(([own]) => own === color))
+        .slice(0, RECENT_SHOWN)
+        .map((color) => this.swatch(color, color)),
+    );
   }
 
   /** Rebuild the font and size lists for the selection's current values. */

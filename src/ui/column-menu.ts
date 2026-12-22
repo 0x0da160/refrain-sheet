@@ -23,7 +23,7 @@ import type { ColumnMenuInput, ColumnMenuResult } from '../app/commands';
 import { t } from '../app/i18n';
 import { foldFilterText } from '../core/workbook/filter';
 import { valueCount } from './dialogs/filter-dialog';
-import { el, focusWithoutKeyboard } from './dom';
+import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
 import { createIcon } from './icon';
 import { playOpening } from './opening-motion';
@@ -154,7 +154,7 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
       positionPopup(root, { kind: 'point', x: 16, y: 16 });
     }
     playOpening(root);
-    focusWithoutKeyboard(search);
+    focusOnOpen(root, search);
   });
 }
 

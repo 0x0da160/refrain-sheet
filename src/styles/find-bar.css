@@ -141,6 +141,17 @@ mark.find-hit-current {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* In the sheet they take the sheet's own colours, which stay light under the
+   hybrid theme: the match shown is the outlined one. */
+.vgrid-canvas mark.find-hit {
+  background: var(--canvas-find-match);
+  color: var(--canvas-text);
+}
+
+.vgrid-canvas mark.find-hit-current {
+  box-shadow: 0 0 0 1.5px var(--canvas-find-current);
+}
+
 /* ---------- The small find bar (src/ui/find-strip.ts) ----------
    What Ctrl+F opens (design system D-53): one row above the table, like
    the protection banner, so it narrows nothing and covers no cell. A

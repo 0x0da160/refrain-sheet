@@ -17,13 +17,12 @@ import { MenuBar } from '../../src/ui/menu-bar';
 import {
   actionEntries,
   entryPlace,
-  foldForSearch,
   groupByMenu,
-  matchedParts,
   searchActions,
   type ActionEntry,
 } from '../../src/ui/menu-bar/action-index';
 import { defaultMenus } from '../../src/ui/menu-bar/menus';
+import { foldForSearch, matchedParts } from '../../src/ui/search-text';
 import { doc as csvDoc } from '../helpers';
 import { stubMenuChecks } from '../stub-menu-checks';
 
@@ -199,7 +198,7 @@ describe('the action search field', () => {
     const group = first.closest('[role="group"]')!;
     expect(group.firstElementChild?.textContent).toBe(t('menu.edit'));
     expect(group.getAttribute('aria-labelledby')).toBe(group.firstElementChild?.id);
-    expect(first.querySelector('.action-search-match')?.textContent).toBe('Undo');
+    expect(first.querySelector('.search-match')?.textContent).toBe('Undo');
     expect(first.querySelector('.shortcut')?.textContent).toBe('Ctrl+Z');
     expect(input.getAttribute('aria-activedescendant')).toBe(first.id);
     type('copy');

@@ -22,6 +22,7 @@ import {
 } from '../../core/sql-builder';
 import { el } from '../dom';
 import { createIcon } from '../icon';
+import { searchWhenLong } from '../searchable-select';
 import { formCheck, formField } from './form-layout';
 
 /** The most conditions, and the most totals, one builder holds. */
@@ -39,6 +40,7 @@ function select(label: string, options: Array<[string, string]>, value: string):
     box.append(el('option', { text, attrs: { value: optionValue } }));
   }
   box.value = value;
+  searchWhenLong(box);
   return box;
 }
 

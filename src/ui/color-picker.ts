@@ -8,7 +8,9 @@
  * - the colors chosen recently and the favorites (kept in this browser, see
  *   `app/color-prefs.ts`);
  * - the colors already used in this file, to keep a file consistent;
- * - the design system's palette (nine hues in seven steps, white and black);
+ * - a palette of nine hues in seven steps, white and black: the standard one
+ *   or a vivid one, switched beside its heading and remembered in this browser
+ *   (`swatch-palettes.ts`);
  * - "More colors": a `#rrggbb` code or a CSS color name, the browser's own
  *   free color chooser, and a star to keep the current color as a favorite.
  *
@@ -16,18 +18,28 @@
  * Arrow keys move between swatches.
  */
 import { Star } from 'lucide';
-import { getFavoriteColors, getRecentColors, rememberColor, toggleFavoriteColor } from '../app/color-prefs';
+import {
+  getFavoriteColors,
+  getRecentColors,
+  getSwatchPalette,
+  rememberColor,
+  setSwatchPalette,
+  SWATCH_PALETTES,
+  toggleFavoriteColor,
+  type SwatchPaletteId,
+} from '../app/color-prefs';
 import { t } from '../app/i18n';
 import { normalizeHexColor } from '../core/workbook/cell-style';
 import { openAnchoredPopover } from './anchored-popover';
 import { CSS_NAMED_COLORS } from './css-named-colors';
-import { SWATCH_COLORS } from './document-colors';
+import { formSegments } from './dialogs/form-layout';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { isComposingKey } from './ime';
+import { SWATCH_COLORS, SWATCH_HUES, SWATCH_STEPS, swatchColor } from './swatch-palettes';
 
-/** Swatches per row in every section, the palette's nine hues. */
-const COLUMNS = 9;
+/** Swatches per row in every section, one for each of a palette's hues. */
+const COLUMNS = SWATCH_HUES.length;
 
 const NAMED_LIST_ID = 'css-named-colors';
 
@@ -66,18 +78,16 @@ function colorName(hex: string): string | undefined {
   return CSS_NAMED_COLORS.find(([, value]) => value === hex)?.[0];
 }
 
-const HUES = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'pink'] as const;
-
 /** A palette color's name ("Blue 5", "White"), if it is one. */
 function paletteName(color: string): string | undefined {
-  const index = SWATCH_COLORS.indexOf(color);
-  if (index < 0) {
-    return undefined;
+  for (const palette of SWATCH_PALETTES) {
+    const index = SWATCH_COLORS[palette].indexOf(color);
+    const hue = SWATCH_HUES[Math.floor(index / SWATCH_STEPS)];
+    if (index >= 0 && hue) {
+      return `${t(`colorPicker.hue.${hue}`)} ${(index % SWATCH_STEPS) + 1}`;
+    }
   }
-  if (index >= HUES.length * 7) {
-    return t(index === HUES.length * 7 ? 'colorPicker.white' : 'colorPicker.black');
-  }
-  return `${t(`colorPicker.hue.${HUES[Math.floor(index / 7)]}`)} ${(index % 7) + 1}`;
+  return { '#ffffff': t('colorPicker.white'), '#000000': t('colorPicker.black') }[color];
 }
 
 function swatch(color: string, current: string | null, pick: (color: string) => void): HTMLButtonElement {
@@ -114,15 +124,38 @@ function section(
   ]);
 }
 
-/** The palette laid out with one hue per column, light to dark down the rows. */
-function paletteOrder(): string[] {
+/** A palette laid out with one hue per column, light to dark down the rows. */
+function paletteOrder(palette: SwatchPaletteId): string[] {
   const out: string[] = [];
-  for (let step = 0; step < 7; step++) {
-    for (let hue = 0; hue < COLUMNS; hue++) {
-      out.push(SWATCH_COLORS[hue * 7 + step]);
-    }
+  for (let step = 1; step <= SWATCH_STEPS; step++) {
+    out.push(...SWATCH_HUES.map((hue) => swatchColor(palette, hue, step)));
   }
-  return [...out, ...SWATCH_COLORS.slice(COLUMNS * 7)];
+  return [...out, ...SWATCH_COLORS[palette].slice(out.length)];
+}
+
+let pickerSeq = 0;
+
+/** The palette, with the switch between the standard and the vivid one beside its heading. */
+function paletteSection(current: string | null, pick: (color: string) => void): HTMLElement {
+  const title = t('colorPicker.palette');
+  const shown = getSwatchPalette();
+  const block = section(title, paletteOrder(shown), current, pick);
+  const swatches = block.querySelector('.color-picker-swatches')!;
+  const switcher = formSegments(
+    title,
+    `color-picker-palette-${++pickerSeq}`,
+    SWATCH_PALETTES.map((id) => [id, t(`colorPicker.palette.${id}`)] as const),
+    shown,
+    (id) => {
+      setSwatchPalette(id);
+      swatches.replaceChildren(...paletteOrder(id).map((color) => swatch(color, current, pick)));
+    },
+  );
+  const heading = block.querySelector('.color-picker-heading')!;
+  const row = el('div', { className: 'color-picker-heading-row' });
+  heading.replaceWith(row);
+  row.append(heading, switcher);
+  return block;
 }
 
 function ensureNamedList(): string {
@@ -258,9 +291,11 @@ export function buildColorPicker(options: ColorPickerOptions): HTMLElement {
     if (used.length > 0) {
       parts.push(section(t('colorPicker.inFile'), used, current, pick));
     }
-    parts.push(section(t('colorPicker.palette'), paletteOrder(), current, pick));
+    parts.push(paletteSection(current, pick));
     parts.push(moreColors(current, pick));
     root.replaceChildren(...parts);
+    // The colors come first, not the switch of the palette above them.
+    root.querySelector<HTMLElement>('button')!.dataset.autofocus = 'true';
   };
   root.addEventListener('favorites-changed', () => {
     draw();

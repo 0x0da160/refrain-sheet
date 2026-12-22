@@ -10,8 +10,9 @@
 
 /* A real <button> (outside the Tab order: the grid owns Tab; Alt+Down on
    the cell is the keyboard route). A small square, borderless tile at rest
-   so it sits quietly in the header; tinted with the accent once the column
-   narrows the rows or orders them. */
+   so it sits quietly in the header; tinted like a selected header once the
+   column narrows the rows or orders them. It is in the sheet, so it takes the
+   sheet's colours: they stay light under the hybrid theme. */
 .header-filter-button {
   position: absolute;
   top: 50%;
@@ -25,27 +26,27 @@
   min-width: calc(18px * var(--sheet-zoom, 1));
   height: calc(18px * var(--sheet-zoom, 1));
   padding: 0 1px;
-  color: var(--fg-muted);
-  background: var(--bg-hover);
+  color: var(--canvas-text-muted);
+  background: var(--canvas-header-bg);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .header-filter-button:hover {
-  color: var(--accent-text);
-  background: var(--bg-shell-hover);
+  color: var(--canvas-header-selected-text);
+  background: var(--canvas-header-selected-bg);
 }
 
 .header-filter-button.filtered,
 .header-filter-button.sorted {
-  color: var(--accent-subtle-text);
-  background: var(--accent-subtle);
-  border-color: var(--accent);
+  color: var(--canvas-header-selected-text);
+  background: var(--canvas-header-selected-bg);
+  border-color: var(--canvas-selection-border);
 }
 
 .header-filter-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--canvas-focus-ring);
   outline-offset: 1px;
 }
 

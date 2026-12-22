@@ -1,6 +1,6 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "2.10.0",
+  "version": "3.0.0",
   "released": "2026-12-22",
   "supersedes": "1.0.0",
   "layers": {
@@ -23,12 +23,7 @@
         "dark",
         "hybrid"
       ],
-      "density": [
-        "compact",
-        "standard",
-        "comfortable"
-      ],
-      "density_default": "standard"
+      "look_default": "paper"
     },
     "brand": {
       "purpose": "Landing site, documentation, store listings",
@@ -62,7 +57,7 @@
   "color": {
     "space": "OKLCH",
     "delivery": "sRGB hex",
-    "document_swatches": 65
+    "document_swatches": 128
   },
   "tokens_format": "Design Tokens Format Module 2025.10",
   "accessibility": {

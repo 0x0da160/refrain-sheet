@@ -2,7 +2,8 @@
 //
 // App layer — tokens only the Refrain Sheet application uses, on top of
 // foundations.mjs: the canvas (grid and source editors), the hybrid theme,
-// document colours, the app type scale, density, grid geometry and layers.
+// the paper look, document colours, the app type
+// scale, sizes, grid geometry and layers.
 
 /* ---------------------------------------------------------------------------
    Canvas colours: [light, dark, description]. The hybrid theme is the
@@ -86,7 +87,7 @@ export const shell = {
 };
 
 // The shadow a floating part takes, by what it is: [the shared shadow of the
-// current look, role]. The paper look gives them its own layers.
+// previous look, role]. The paper look gives them its own layers.
 export const shellShadows = {
   'shadow-raise': [null, 'A part on the shell: the tab in front, a card, a button'],
   'shadow-float': ['shadow-md', 'Menus, lists and small windows'],
@@ -96,13 +97,13 @@ export const shellShadows = {
 };
 
 /* ---------------------------------------------------------------------------
-   The "paper" look (D-63), chosen with data-look="paper": quiet paper-coloured
-   bars, the sheet in white in front of them, floating parts set off by a
-   three-layer shadow instead of a rule, and green only for the selection, the
-   primary button and the brand. Only the values that differ from the current
-   look are listed: [light, dark]. A hybrid theme takes the dark shell and the
-   light canvas, as the current look does. The literals move into the palette
-   when this look becomes the only one.
+   The "paper" look (D-63), the default since 3.0.0 (D-69), set with
+   data-look="paper": quiet paper-coloured bars, the sheet in white in front of
+   them, floating parts set off by a three-layer shadow instead of a rule, and
+   the accent only for the selection, the primary button and the brand. Only
+   the values that differ from the previous look are listed: [light, dark]. A
+   hybrid theme takes the dark shell and the light canvas, as the previous look
+   does. The literals move into the palette when this look is the only one.
    ------------------------------------------------------------------------- */
 export const paperLook = {
   shell: {
@@ -196,8 +197,15 @@ export const paperLook = {
 
 /* ---------------------------------------------------------------------------
    Document colours — theme-independent. Colours a user puts into a document
-   are data: 9 hues x 7 steps in OKLCH (steps share lightness), plus white
-   and black, and the defaults for new conditional formats.
+   are data, offered in two palettes of 9 hues x 7 steps, plus white and black
+   (D-13, D-71), beside the defaults for new conditional formats.
+
+   standard: the steps share lightness and chroma, so any two hues of a step
+   weigh the same on a sheet.
+   vivid: each hue is as bright and as saturated as a screen can show it, so
+   each has its own [lightness, chroma, hue] per step: 1-3 are bright fills,
+   4 is the hue at its purest, 5-7 go deeper. Black text reads on steps 1-4;
+   steps 6-7 read as text on white, and under white text (the build checks).
    ------------------------------------------------------------------------- */
 export const swatches = {
   steps: [
@@ -220,6 +228,17 @@ export const swatches = {
     violet: [300, null],
     pink: [350, null],
   },
+  vivid: {
+    gray: [[0.977, 0, 0], [0.915, 0, 0], [0.83, 0, 0], [0.715, 0, 0], [0.56, 0, 0], [0.4, 0, 0], [0.24, 0, 0]],
+    red: [[0.93, 0.045, 18], [0.85, 0.1, 18], [0.74, 0.16, 20], [0.635, 0.25, 27], [0.57, 0.23, 28], [0.47, 0.2, 28], [0.34, 0.14, 28]],
+    orange: [[0.95, 0.045, 70], [0.89, 0.09, 70], [0.82, 0.14, 65], [0.745, 0.18, 55], [0.64, 0.17, 48], [0.5, 0.14, 45], [0.36, 0.1, 45]],
+    yellow: [[0.985, 0.055, 107], [0.965, 0.12, 106], [0.94, 0.165, 103], [0.89, 0.18, 96], [0.79, 0.165, 82], [0.55, 0.12, 72], [0.39, 0.09, 65]],
+    green: [[0.965, 0.055, 150], [0.92, 0.12, 150], [0.86, 0.19, 149], [0.77, 0.22, 147], [0.64, 0.2, 146], [0.49, 0.16, 146], [0.35, 0.11, 148]],
+    teal: [[0.965, 0.045, 200], [0.925, 0.09, 198], [0.87, 0.13, 196], [0.785, 0.135, 200], [0.65, 0.12, 210], [0.5, 0.09, 215], [0.36, 0.065, 215]],
+    blue: [[0.94, 0.035, 240], [0.87, 0.075, 238], [0.77, 0.135, 238], [0.66, 0.185, 248], [0.55, 0.21, 258], [0.45, 0.23, 263], [0.33, 0.19, 264]],
+    violet: [[0.93, 0.045, 305], [0.85, 0.095, 305], [0.74, 0.17, 304], [0.62, 0.25, 302], [0.53, 0.29, 298], [0.43, 0.25, 295], [0.32, 0.18, 292]],
+    pink: [[0.94, 0.045, 345], [0.87, 0.095, 345], [0.77, 0.17, 346], [0.67, 0.26, 350], [0.57, 0.23, 356], [0.46, 0.19, 0], [0.34, 0.14, 0]],
+  },
   conditional: {
     'cf-highlight-bg': 'red.100',
     'cf-highlight-text': 'red.900',
@@ -230,60 +249,44 @@ export const swatches = {
 };
 
 /* ---------------------------------------------------------------------------
-   App type scale: [name, px, line-height px, weight, role]. 12px is the
-   floor for every script (foundations --text-min); cells stay at the
-   app's established 12px x zoom (see grid below).
+   App type scale: [name, px, line-height px, weight, role, touch px, touch
+   line-height px]. 12px is the floor for every script (foundations
+   --text-min); cells stay at the app's established 12px x zoom (see grid
+   below), so the body text of a menu or a panel is one step above them (D-72).
+   Touch: larger for arm's-length reading, and 16px in a field (iOS Safari
+   zooms on focus below that).
    ------------------------------------------------------------------------- */
 export const typeScale = [
-  ['caption', 12, 16, 400, 'Status bar, helper text, tooltips, shortcut hints, counters'],
-  ['body', 14, 20, 400, 'Default UI text: menus, buttons, inputs, tabs, dialog and panel content'],
-  ['title', 16, 24, 700, 'Dialog, panel and section titles'],
-  ['heading', 20, 28, 700, 'Welcome screen and empty-state headings'],
+  ['caption', 12, 16, 400, 'Status bar, helper text, tooltips, shortcut hints, counters', 14, 20],
+  ['body', 13, 20, 400, 'Default UI text: menus, buttons, inputs, tabs, dialog and panel content', 16, 24],
+  ['title', 15, 22, 700, 'Dialog, panel and section titles', 18, 28],
+  ['heading', 20, 28, 700, 'Welcome screen and empty-state headings', 22, 32],
 ];
-// Coarse pointer: every step grows by the same amount (+2px text, +4px
-// line), so the hierarchy survives arm's-length reading and fields reach
-// 16px (iOS Safari zooms on focus below that).
-export const typeCoarse = { size: 2, leading: 4 };
 
 /* ---------------------------------------------------------------------------
-   Density: three modes that must look clearly different (D-36, D-37).
-   Each mode moves the block-axis (vertical) sizes by 8px from standard,
-   heights clamped to the floor (one per pointer type); inset and gaps are
-   not targets and are not clamped. Inline (horizontal) sizes, type and the
-   grid never change.
-   standard: [fine px, coarse px, description]. A bar is its control plus 4px.
+   Sizes of bars, controls and fields: [fine px, coarse px, description].
+   One set for each pointer (D-70). A bar is its control plus 4px. A mouse
+   needs at least --target-min (24px, WCAG 2.5.8); touch sits below the 44px
+   touch size so a phone shows more rows.
    ------------------------------------------------------------------------- */
-export const density = {
-  modes: ['compact', 'standard', 'comfortable'],
-  default: 'standard',
-  // Fine pointer (mouse, trackpad): 8px a step, heights at least
-  // --target-min (24px, WCAG 2.5.8).
-  step: 8,
-  floor: 24,
-  // Coarse pointer (touch): the same step from its own standard, which sits
-  // below the 44px touch size so a phone shows more rows; comfortable
-  // reaches it and compact stays at least 28px.
-  coarseStep: 8,
-  coarseFloor: 28,
-  standard: {
-    'bar-h': [32, 40, 'Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)'],
-    'statusbar-h': [24, 36, 'Status bar'],
-    'control-h': [28, 36, 'Inline controls in bars and menus, menu items, tabs, list rows'],
-    'field-h': [32, 40, 'Buttons and fields in dialogs and panels'],
-    inset: [12, null, 'Block (top and bottom) padding of panels, dialogs, popovers'],
-    'stack-gap': [12, null, 'Vertical gap between fields in a form (D-48)'],
-    'section-gap': [16, null, 'Vertical gap between form sections; a rule sits in it (D-48)'],
-  },
+export const sizes = {
+  'bar-h': [32, 40, 'Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)'],
+  'statusbar-h': [24, 36, 'Status bar'],
+  'control-h': [28, 36, 'Inline controls in bars and menus, menu items, tabs, list rows'],
+  'field-h': [32, 40, 'Buttons and fields in dialogs and panels'],
+  inset: [12, null, 'Block (top and bottom) padding of panels, dialogs, popovers'],
+  'stack-gap': [12, null, 'Vertical gap between fields in a form (D-48)'],
+  'section-gap': [16, null, 'Vertical gap between form sections; a rule sits in it (D-48)'],
 };
 
-// Inline padding does not follow density: [name, px, description].
+// Inline padding, the same for every pointer: [name, px, description].
 export const inline = [
   ['control-px', 8, 'Horizontal padding of controls and menu items'],
   ['inset-inline', 16, 'Side padding of dialogs and panels'],
 ];
 
 /* ---------------------------------------------------------------------------
-   Layout of dialogs and panels (D-47 to D-50): the same in every density.
+   Layout of dialogs and panels (D-47 to D-50): the same for every pointer.
    [name, px, description].
    ------------------------------------------------------------------------- */
 export const layout = [
@@ -328,7 +331,7 @@ export const layers = [
 ];
 
 // Canvas and shell-surface pairs, checked in light, dark and hybrid, in the
-// current look and in the paper look.
+// previous look and in the paper look.
 export const contrastPairs = [
   ['fg-default', 'bg-shell', 4.5, 'Text on a bar'],
   ['fg-muted', 'bg-shell', 4.5, 'Secondary text on a bar'],

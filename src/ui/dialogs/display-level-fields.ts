@@ -11,7 +11,7 @@
  */
 import { t } from '../../app/i18n';
 import { getSheetZoom, getWrapCells, SHEET_ZOOM_LEVELS, type DisplayLevelSettings } from '../../app/settings';
-import { DEFAULT_SHEET_FONT, isSheetFontId, SHEET_FONTS, sheetFontLabelKey } from '../../app/sheet-font';
+import { DEFAULT_SHEET_FONT, isSheetFontId } from '../../app/sheet-font';
 import {
   BAND_LEVELS,
   DEFAULT_GRID_LOOK,
@@ -19,6 +19,7 @@ import {
   type GridLook,
   type GridLookLayer,
 } from '../../core/grid-look';
+import { offeredSheetFonts, sheetFontName } from '../device-fonts';
 import { el } from '../dom';
 import { formField } from './form-layout';
 
@@ -76,16 +77,25 @@ export interface LevelFields {
 
 const onOff = (value: boolean | undefined): string => (value === undefined ? '' : value ? 'on' : 'off');
 
+/** A picker's options: value and text, or a named group of them. */
+type PickerOption = [string, string] | { group: string; options: Array<[string, string]> };
+
 function picker(
   id: string,
   label: string,
-  options: Array<[string, string]>,
+  options: PickerOption[],
   value: string,
 ): { row: HTMLElement; select: HTMLSelectElement } {
   const select = el('select', { attrs: { id } }) as HTMLSelectElement;
   select.append(el('option', { attrs: { value: '' } }));
-  for (const [optionValue, text] of options) {
-    select.append(el('option', { text, attrs: { value: optionValue } }));
+  const option = ([optionValue, text]: [string, string]): HTMLElement =>
+    el('option', { text, attrs: { value: optionValue } });
+  for (const entry of options) {
+    select.append(
+      Array.isArray(entry)
+        ? option(entry)
+        : el('optgroup', { attrs: { label: entry.group } }, entry.options.map(option)),
+    );
   }
   select.value = value;
   return { row: formField(label, select), select };
@@ -98,7 +108,7 @@ export function displayLevelFields(idPrefix: string, current: DisplayLevelSettin
     levels.push(current.zoom);
     levels.sort((a, b) => a - b);
   }
-  const specs: Array<[string, string, Array<[string, string]>, string]> = [
+  const specs: Array<[string, string, PickerOption[], string]> = [
     [
       'zoom',
       t('dialog.settings.zoom'),
@@ -117,15 +127,18 @@ export function displayLevelFields(idPrefix: string, current: DisplayLevelSettin
     [
       'font',
       t('dialog.settings.font'),
-      SHEET_FONTS.map((font) => [font, t(sheetFontLabelKey(font))]),
+      offeredSheetFonts([current.font]).map(({ labelKey, fonts }) => ({
+        group: t(labelKey),
+        options: fonts.map((font): [string, string] => [font, sheetFontName(font)]),
+      })),
       current.font ?? '',
     ],
-    ...LOOK_OPTIONS.map(({ key, labelKey, options }): [string, string, Array<[string, string]>, string] => {
+    ...LOOK_OPTIONS.map(({ key, labelKey, options }): [string, string, PickerOption[], string] => {
       const value = current.look[key];
       return [
         key,
         t(labelKey),
-        options.map(([optionValue, textKey]) => [optionValue, t(textKey)]),
+        options.map(([optionValue, textKey]): [string, string] => [optionValue, t(textKey)]),
         typeof value === 'boolean' ? onOff(value) : value === undefined ? '' : String(value),
       ];
     }),
@@ -172,10 +185,13 @@ export function browserFallback(key: string): string {
   return typeof value === 'boolean' ? onOff(value) : String(value);
 }
 
-/** The text an option value shows in `select` (a zoom that is not a preset reads `N%`). */
+/**
+ * The text an option value shows in `select`. Another level may use a value
+ * this one does not list: a zoom that is not a preset, or a font this device lacks.
+ */
 export function optionText(select: HTMLSelectElement, value: string): string {
   const option = [...select.options].find((o) => o.value === value && value !== '');
-  return option?.textContent ?? `${value}%`;
+  return option?.textContent ?? (isSheetFontId(value) ? sheetFontName(value) : `${value}%`);
 }
 
 /**

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme="light" data-density="standard">
+<html lang="ja" data-look="paper" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -37,12 +37,12 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v2.10.0 · 2026-12-22<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v3.0.0 · 2026-12-22<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
       色・書体・余白・形は <a href="../../foundations/docs/foundations.html">共通基盤</a> を LP と共有し、
-      ここではアプリだけの規定（キャンバス・hybrid テーマ・密度・グリッド・部品）を定めます。
+      ここではアプリだけの規定（キャンバス・hybrid テーマ・外観・寸法・グリッド・部品）を定めます。
       判断の根拠は <a href="../../docs/decisions.md">decisions.md</a>、調査は <a href="../../docs/research.md">research.md</a>、
       アプリへの適用計画は <a href="../../docs/migration.md">migration.md</a> にあります。</p>
     <nav class="doc-layers" aria-label="層">
@@ -57,16 +57,10 @@
         <button type="button" aria-pressed="false" data-value="dark">dark</button>
         <button type="button" aria-pressed="false" data-value="hybrid">hybrid</button>
       </div>
-      <span>密度</span>
-      <div role="group" data-switch="density" aria-label="密度">
-        <button type="button" aria-pressed="false" data-value="compact">compact</button>
-        <button type="button" aria-pressed="true" data-value="standard">standard</button>
-        <button type="button" aria-pressed="false" data-value="comfortable">comfortable</button>
-      </div>
     </div>
     <nav class="toc" aria-label="目次">
       <a href="#changes">v2 の変更点</a><a href="#principles">原則</a><a href="#color">色</a>
-      <a href="#type">文字</a><a href="#space">密度と寸法</a><a href="#layout">レイアウト</a>
+      <a href="#type">文字</a><a href="#space">寸法</a><a href="#layout">レイアウト</a>
       <a href="#grid">グリッド</a><a href="#components">部品</a><a href="#interaction">操作と文言</a>
       <a href="#a11y">アクセシビリティ</a><a href="#contrast">コントラスト監査</a><a href="#ops">実装と運用</a>
     </nav>
@@ -87,7 +81,7 @@
       <tr><th>UI の文字</th><td>本文 16px（最小 14px）</td><td>本文 14px、補助 12px（日本語も 12px まで）</td><td>主要な業務系デザインシステムがそろって 14 / 12px</td></tr>
       <tr><th>セルの文字</th><td>16px</td><td>12px × 表示倍率（アプリの現行値を維持）</td><td>既定の行高・列幅・保存済みの列幅がこの値を前提にしている</td></tr>
       <tr><th>コントロール高</th><td>32 / 36（既定） / 44</td><td>バー内 24 / 28（既定） / 36、フォーム 24 / 32（既定） / 40（1 段 8px の規則、2.2.0）</td><td>バー 4 本分の縦幅がグリッドの行数に直結する</td></tr>
-      <tr><th>密度</th><td>compact / comfortable（既定） / spacious</td><td>compact / standard（既定） / comfortable。「表示」メニューから切り替える</td><td>値が変わったため名前を再利用しない</td></tr>
+      <tr><th>密度</th><td>compact / comfortable（既定） / spacious</td><td>なし。マウスとタッチに 1 組ずつ（3.0.0、D-70）</td><td>選べる段を持たない</td></tr>
       <tr><th>トークン名</th><td><code>--chrome-*</code>、線の太さ <code>--border-thin</code></td><td>共通の <code>--bg-*</code> <code>--fg-*</code> <code>--border-*</code>、線の太さ <code>--stroke-*</code></td><td>LP にも同じ名前で使えるように。色と太さの名前の衝突を解消</td></tr>
       <tr><th>角丸</th><td>lg 10px、xl 14px</td><td>lg 8px、xl 12px</td><td>メニュー 8 = 項目 4 + 内側余白 4 の同心</td></tr>
       <tr><th>重なり順</th><td>sticky 100 〜 tooltip 600</td><td>アプリの実際の層構造に合わせて再定義</td><td>パネルの隣に開くメニューが下に潜らない順序</td></tr>
@@ -108,7 +102,7 @@
     <li class="principle"><b>表が主役。</b>周りの枠（バー・パネル）は最小限の高さと色にし、1画面に見えるセルの数を最大にする。装飾は表の外に置かない。</li>
     <li class="principle"><b>慣れた操作、独自の表現。</b>矢印キー・範囲選択・右寄せの数値など表計算の約束事は守る。画面の構成・アイコン・色・文言は特定製品をなぞらず、自分たちで設計する（<code>knowledge/decisions/ip-risk-policy.md</code>）。</li>
     <li class="principle"><b>状態は常に見え、色だけに頼らない。</b>編集済み・数式・コメント・エラー・選択は、色と形（線・印・太さ）の両方で示す。文字コードや改行コードは常に状態バーに出す。</li>
-    <li class="principle"><b>密度は選べる。文字は削らない。</b>密度が変えるのは縦の寸法だけ。文字は日本語も英数字も 12px 未満にしない。</li>
+    <li class="principle"><b>寸法は 1 組。文字は削らない。</b>マウスとタッチに 1 組ずつ持つ。文字は日本語も英数字も 12px 未満にしない。</li>
     <li class="principle"><b>静かで、即座に応える。</b>セルの移動と選択にアニメーションを付けない。動きは開閉とフィードバックだけ。色は異常時と選択時にだけ強く使う。</li>
     <li class="principle"><b>データは直角、外側はやわらかく。</b>セル・ヘッダは角 0。シェルの部品は 4〜12px の穏やかな丸み。</li>
     <li class="principle"><b>オフラインで同じ見た目。</b>Web フォントも外部アセットも使わない。OS 標準フォントだけで成立させる。</li>
@@ -140,10 +134,10 @@
 <tr><th><code>--border-shell</code></th><td><span class="doc-chip" style="background:#DDDDD4"></span><code>paper.200</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td>Between the bars and the sheet</td></tr>
 <tr><th><code>--border-float</code></th><td><span class="doc-chip" style="background:#DDDDD4"></span><code>paper.200</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td>Outline of a menu, a small window or a dialog</td></tr>
 <tr><th><code>--edge</code></th><td><span class="doc-chip" style="background:#DDDDD4"></span><code>paper.200</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td><span class="doc-chip" style="background:#323941"></span><code>ink.600</code></td><td>Hairline round a raised part (a tab in front, a card, a segment)</td></tr></tbody></table></div><!-- /gen:shell -->
-  <h3>新しい外観「紙」（<code>data-look="paper"</code>）</h3>
+  <h3>外観「紙」（<code>data-look="paper"</code>、既定）</h3>
   <p>帯を淡い紙色にして表を白く前に出し、浮く面を 3 枚 1 組の影で示し、緑を選択・主ボタン・ブランドだけに使う外観です（D-63）。
-    設定の［新しい外観を試す］で選べます。既定は今の外観で、下の表は今の外観と違う値だけです。hybrid は、枠を dark、キャンバスを light の列から取ります。</p>
-  <!-- gen:look --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th>light いま</th><th>light 紙</th><th>dark いま</th><th>dark 紙</th></tr></thead><tbody><tr><th><code>--bg-page</code></th><td><span class="doc-chip" style="background:#F4F4EB"></span><code>paper.50</code></td><td><span class="doc-chip" style="background:#F7F7F3"></span><code>#F7F7F3</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td></tr>
+    3.0.0 から既定です（D-69）。以前の外観は、設定の［以前の外観を使う］で当面選べます。下の表は以前の外観と違う値だけです。hybrid は、枠を dark、キャンバスを light の列から取ります。</p>
+  <!-- gen:look --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th>light 以前</th><th>light 紙</th><th>dark 以前</th><th>dark 紙</th></tr></thead><tbody><tr><th><code>--bg-page</code></th><td><span class="doc-chip" style="background:#F4F4EB"></span><code>paper.50</code></td><td><span class="doc-chip" style="background:#F7F7F3"></span><code>#F7F7F3</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td></tr>
 <tr><th><code>--bg-shell</code></th><td><span class="doc-chip" style="background:#FFFFFF"></span><code>paper.0</code></td><td><span class="doc-chip" style="background:#F7F7F3"></span><code>#F7F7F3</code></td><td><span class="doc-chip" style="background:#1B2129"></span><code>ink.800</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td></tr>
 <tr><th><code>--bg-shell-hover</code></th><td><span class="doc-chip" style="background:#EEF9EC"></span><code>green.50</code></td><td><span class="doc-chip" style="background:#ECECE6"></span><code>#ECECE6</code></td><td><span class="doc-chip" style="background:#002F1B"></span><code>green.900</code></td><td><span class="doc-chip" style="background:#232932"></span><code>ink.700</code></td></tr>
 <tr><th><code>--bg-item-hover</code></th><td><span class="doc-chip" style="background:#EEF9EC"></span><code>green.50</code></td><td><span class="doc-chip" style="background:#F2F2ED"></span><code>#F2F2ED</code></td><td><span class="doc-chip" style="background:#002F1B"></span><code>green.900</code></td><td><span class="doc-chip" style="background:rgb(244 244 235 / 0.07)"></span><code>paper.50 / 0.07</code></td></tr>
@@ -225,7 +219,7 @@
     数式セルの緑の文字は「計算結果」を示し、状態（追加・正常）は示しません。</div>
   <h3>文書の色（テーマ非依存）</h3>
   <p>利用者がセルに付けた文字色・塗り色・条件付き書式は <b>データ</b> です。どのテーマでもそのまま描画し、テーマに合わせて変えません。
-    色の選択ダイアログには下の見本を出します。9 色相 × 7 段階と白・黒で、段階ごとに色相をまたいで明度が揃っています。
+    色を選ぶ画面には下の見本を出します。どちらの組も 9 色相 × 7 段階と白・黒です。標準は段階ごとに色相をまたいで明度が揃い、ビビッド（<code>--swatch-vivid-*</code>）は色相ごとにいちばん鮮やかな明度に寄せてあります（D-71）。
     既定の文字色と塗りは「指定なし」であり、その場合だけテーマの <code>canvas-text</code>・<code>canvas-bg</code> を使います。</p>
   <!-- gen:swatches --><div class="doc-picker-row"><span class="doc-picker-label">gray</span><span class="doc-picker-cell" style="background:#EEF4FC" title="--swatch-gray-1 #EEF4FC"></span><span class="doc-picker-cell" style="background:#DBE0E8" title="--swatch-gray-2 #DBE0E8"></span><span class="doc-picker-cell" style="background:#B9BEC6" title="--swatch-gray-3 #B9BEC6"></span><span class="doc-picker-cell" style="background:#979CA3" title="--swatch-gray-4 #979CA3"></span><span class="doc-picker-cell" style="background:#767B82" title="--swatch-gray-5 #767B82"></span><span class="doc-picker-cell" style="background:#54585F" title="--swatch-gray-6 #54585F"></span><span class="doc-picker-cell" style="background:#31363C" title="--swatch-gray-7 #31363C"></span></div>
 <div class="doc-picker-row"><span class="doc-picker-label">red</span><span class="doc-picker-cell" style="background:#FFEFED" title="--swatch-red-1 #FFEFED"></span><span class="doc-picker-cell" style="background:#FFD4CE" title="--swatch-red-2 #FFD4CE"></span><span class="doc-picker-cell" style="background:#F8A59B" title="--swatch-red-3 #F8A59B"></span><span class="doc-picker-cell" style="background:#E0796F" title="--swatch-red-4 #E0796F"></span><span class="doc-picker-cell" style="background:#C35047" title="--swatch-red-5 #C35047"></span><span class="doc-picker-cell" style="background:#93332D" title="--swatch-red-6 #93332D"></span><span class="doc-picker-cell" style="background:#5B1F1A" title="--swatch-red-7 #5B1F1A"></span></div>
@@ -236,6 +230,15 @@
 <div class="doc-picker-row"><span class="doc-picker-label">blue</span><span class="doc-picker-cell" style="background:#EBF5FF" title="--swatch-blue-1 #EBF5FF"></span><span class="doc-picker-cell" style="background:#CAE2FF" title="--swatch-blue-2 #CAE2FF"></span><span class="doc-picker-cell" style="background:#8EC2FD" title="--swatch-blue-3 #8EC2FD"></span><span class="doc-picker-cell" style="background:#5B9FE9" title="--swatch-blue-4 #5B9FE9"></span><span class="doc-picker-cell" style="background:#287CCF" title="--swatch-blue-5 #287CCF"></span><span class="doc-picker-cell" style="background:#0E599D" title="--swatch-blue-6 #0E599D"></span><span class="doc-picker-cell" style="background:#083662" title="--swatch-blue-7 #083662"></span></div>
 <div class="doc-picker-row"><span class="doc-picker-label">violet</span><span class="doc-picker-cell" style="background:#F5F1FF" title="--swatch-violet-1 #F5F1FF"></span><span class="doc-picker-cell" style="background:#E5D8FF" title="--swatch-violet-2 #E5D8FF"></span><span class="doc-picker-cell" style="background:#C7AFF5" title="--swatch-violet-3 #C7AFF5"></span><span class="doc-picker-cell" style="background:#A888E0" title="--swatch-violet-4 #A888E0"></span><span class="doc-picker-cell" style="background:#8962C5" title="--swatch-violet-5 #8962C5"></span><span class="doc-picker-cell" style="background:#644395" title="--swatch-violet-6 #644395"></span><span class="doc-picker-cell" style="background:#3D285C" title="--swatch-violet-7 #3D285C"></span></div>
 <div class="doc-picker-row"><span class="doc-picker-label">pink</span><span class="doc-picker-cell" style="background:#FFEEF5" title="--swatch-pink-1 #FFEEF5"></span><span class="doc-picker-cell" style="background:#FFD1E5" title="--swatch-pink-2 #FFD1E5"></span><span class="doc-picker-cell" style="background:#EFA3C7" title="--swatch-pink-3 #EFA3C7"></span><span class="doc-picker-cell" style="background:#D678A7" title="--swatch-pink-4 #D678A7"></span><span class="doc-picker-cell" style="background:#B94F87" title="--swatch-pink-5 #B94F87"></span><span class="doc-picker-cell" style="background:#8A3362" title="--swatch-pink-6 #8A3362"></span><span class="doc-picker-cell" style="background:#561E3C" title="--swatch-pink-7 #561E3C"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-gray</span><span class="doc-picker-cell" style="background:#F7F7F7" title="--swatch-vivid-gray-1 #F7F7F7"></span><span class="doc-picker-cell" style="background:#E3E3E3" title="--swatch-vivid-gray-2 #E3E3E3"></span><span class="doc-picker-cell" style="background:#C7C7C7" title="--swatch-vivid-gray-3 #C7C7C7"></span><span class="doc-picker-cell" style="background:#A3A3A3" title="--swatch-vivid-gray-4 #A3A3A3"></span><span class="doc-picker-cell" style="background:#747474" title="--swatch-vivid-gray-5 #747474"></span><span class="doc-picker-cell" style="background:#484848" title="--swatch-vivid-gray-6 #484848"></span><span class="doc-picker-cell" style="background:#1F1F1F" title="--swatch-vivid-gray-7 #1F1F1F"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-red</span><span class="doc-picker-cell" style="background:#FFDFDF" title="--swatch-vivid-red-1 #FFDFDF"></span><span class="doc-picker-cell" style="background:#FFB9BA" title="--swatch-vivid-red-2 #FFB9BA"></span><span class="doc-picker-cell" style="background:#FF7D80" title="--swatch-vivid-red-3 #FF7D80"></span><span class="doc-picker-cell" style="background:#FF1A25" title="--swatch-vivid-red-4 #FF1A25"></span><span class="doc-picker-cell" style="background:#DF0913" title="--swatch-vivid-red-5 #DF0913"></span><span class="doc-picker-cell" style="background:#AD0009" title="--swatch-vivid-red-6 #AD0009"></span><span class="doc-picker-cell" style="background:#6F0003" title="--swatch-vivid-red-7 #6F0003"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-orange</span><span class="doc-picker-cell" style="background:#FFEBD5" title="--swatch-vivid-orange-1 #FFEBD5"></span><span class="doc-picker-cell" style="background:#FFD29E" title="--swatch-vivid-orange-2 #FFD29E"></span><span class="doc-picker-cell" style="background:#FFB160" title="--swatch-vivid-orange-3 #FFB160"></span><span class="doc-picker-cell" style="background:#FF881A" title="--swatch-vivid-orange-4 #FF881A"></span><span class="doc-picker-cell" style="background:#DB640E" title="--swatch-vivid-orange-5 #DB640E"></span><span class="doc-picker-cell" style="background:#A14206" title="--swatch-vivid-orange-6 #A14206"></span><span class="doc-picker-cell" style="background:#662703" title="--swatch-vivid-orange-7 #662703"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-yellow</span><span class="doc-picker-cell" style="background:#FEFDD3" title="--swatch-vivid-yellow-1 #FEFDD3"></span><span class="doc-picker-cell" style="background:#FEF997" title="--swatch-vivid-yellow-2 #FEF997"></span><span class="doc-picker-cell" style="background:#FFEF62" title="--swatch-vivid-yellow-3 #FFEF62"></span><span class="doc-picker-cell" style="background:#FED917" title="--swatch-vivid-yellow-4 #FED917"></span><span class="doc-picker-cell" style="background:#EEAE00" title="--swatch-vivid-yellow-5 #EEAE00"></span><span class="doc-picker-cell" style="background:#9B6400" title="--swatch-vivid-yellow-6 #9B6400"></span><span class="doc-picker-cell" style="background:#643900" title="--swatch-vivid-yellow-7 #643900"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-green</span><span class="doc-picker-cell" style="background:#DAFFE0" title="--swatch-vivid-green-1 #DAFFE0"></span><span class="doc-picker-cell" style="background:#A9FCBA" title="--swatch-vivid-green-2 #A9FCBA"></span><span class="doc-picker-cell" style="background:#65F289" title="--swatch-vivid-green-3 #65F289"></span><span class="doc-picker-cell" style="background:#23D756" title="--swatch-vivid-green-4 #23D756"></span><span class="doc-picker-cell" style="background:#00A936" title="--swatch-vivid-green-5 #00A936"></span><span class="doc-picker-cell" style="background:#007523" title="--swatch-vivid-green-6 #007523"></span><span class="doc-picker-cell" style="background:#004818" title="--swatch-vivid-green-7 #004818"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-teal</span><span class="doc-picker-cell" style="background:#D3FDFF" title="--swatch-vivid-teal-1 #D3FDFF"></span><span class="doc-picker-cell" style="background:#9BF9FC" title="--swatch-vivid-teal-2 #9BF9FC"></span><span class="doc-picker-cell" style="background:#4EEEF0" title="--swatch-vivid-teal-3 #4EEEF0"></span><span class="doc-picker-cell" style="background:#00D2DA" title="--swatch-vivid-teal-4 #00D2DA"></span><span class="doc-picker-cell" style="background:#00A1B5" title="--swatch-vivid-teal-5 #00A1B5"></span><span class="doc-picker-cell" style="background:#006F83" title="--swatch-vivid-teal-6 #006F83"></span><span class="doc-picker-cell" style="background:#004552" title="--swatch-vivid-teal-7 #004552"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-blue</span><span class="doc-picker-cell" style="background:#D9EFFF" title="--swatch-vivid-blue-1 #D9EFFF"></span><span class="doc-picker-cell" style="background:#A8DCFF" title="--swatch-vivid-blue-2 #A8DCFF"></span><span class="doc-picker-cell" style="background:#54C0FF" title="--swatch-vivid-blue-3 #54C0FF"></span><span class="doc-picker-cell" style="background:#0097F8" title="--swatch-vivid-blue-4 #0097F8"></span><span class="doc-picker-cell" style="background:#006AE5" title="--swatch-vivid-blue-5 #006AE5"></span><span class="doc-picker-cell" style="background:#003FD0" title="--swatch-vivid-blue-6 #003FD0"></span><span class="doc-picker-cell" style="background:#001E94" title="--swatch-vivid-blue-7 #001E94"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-violet</span><span class="doc-picker-cell" style="background:#EEE1FF" title="--swatch-vivid-violet-1 #EEE1FF"></span><span class="doc-picker-cell" style="background:#DCBFFF" title="--swatch-vivid-violet-2 #DCBFFF"></span><span class="doc-picker-cell" style="background:#C28DFF" title="--swatch-vivid-violet-3 #C28DFF"></span><span class="doc-picker-cell" style="background:#A54DFF" title="--swatch-vivid-violet-4 #A54DFF"></span><span class="doc-picker-cell" style="background:#8700F6" title="--swatch-vivid-violet-5 #8700F6"></span><span class="doc-picker-cell" style="background:#6100BF" title="--swatch-vivid-violet-6 #6100BF"></span><span class="doc-picker-cell" style="background:#3B0083" title="--swatch-vivid-violet-7 #3B0083"></span></div>
+<div class="doc-picker-row"><span class="doc-picker-label">vivid-pink</span><span class="doc-picker-cell" style="background:#FFE2F1" title="--swatch-vivid-pink-1 #FFE2F1"></span><span class="doc-picker-cell" style="background:#FFBEE1" title="--swatch-vivid-pink-2 #FFBEE1"></span><span class="doc-picker-cell" style="background:#FF83CB" title="--swatch-vivid-pink-3 #FF83CB"></span><span class="doc-picker-cell" style="background:#FE29AB" title="--swatch-vivid-pink-4 #FE29AB"></span><span class="doc-picker-cell" style="background:#D40A7C" title="--swatch-vivid-pink-5 #D40A7C"></span><span class="doc-picker-cell" style="background:#A10054" title="--swatch-vivid-pink-6 #A10054"></span><span class="doc-picker-cell" style="background:#6A0035" title="--swatch-vivid-pink-7 #6A0035"></span></div>
 <div class="doc-picker-row"><span class="doc-picker-label">base</span><span class="doc-picker-cell" style="background:#FFFFFF" title="--swatch-white #FFFFFF"></span><span class="doc-picker-cell" style="background:#000000" title="--swatch-black #000000"></span></div><!-- /gen:swatches -->
   <p class="doc-meta">条件付き書式の既定値：強調 <code>--cf-highlight-bg</code> / <code>--cf-highlight-text</code>、
     カラースケール <code>--cf-scale-min</code> → <code>--cf-scale-mid</code> → <code>--cf-scale-max</code>。</p>
@@ -246,14 +249,14 @@
   <p>書体（<code>--font-ui</code>・<code>--font-data</code>・<code>--font-code</code>）、太さ（400 / 700）、最小 12px は
     <a href="../../foundations/docs/foundations.html#type">共通基盤</a> の規定です。アプリの文字サイズは次の 4 段です。</p>
   <!-- gen:type --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th class="num">サイズ / 行送り</th><th class="num">タッチ</th><th class="num">ウェイト</th><th>見本</th><th>用途</th></tr></thead><tbody><tr><th><code>--text-caption</code></th><td class="num">12px / 16px</td><td class="num">14px / 20px</td><td class="num">400</td><td><span style="font-size:var(--text-caption);line-height:var(--leading-caption);font-weight:400">保持する構造 Refrain 123</span></td><td>Status bar, helper text, tooltips, shortcut hints, counters</td></tr>
-<tr><th><code>--text-body</code></th><td class="num">14px / 20px</td><td class="num">16px / 24px</td><td class="num">400</td><td><span style="font-size:var(--text-body);line-height:var(--leading-body);font-weight:400">保持する構造 Refrain 123</span></td><td>Default UI text: menus, buttons, inputs, tabs, dialog and panel content</td></tr>
-<tr><th><code>--text-title</code></th><td class="num">16px / 24px</td><td class="num">18px / 28px</td><td class="num">700</td><td><span style="font-size:var(--text-title);line-height:var(--leading-title);font-weight:700">保持する構造 Refrain 123</span></td><td>Dialog, panel and section titles</td></tr>
+<tr><th><code>--text-body</code></th><td class="num">13px / 20px</td><td class="num">16px / 24px</td><td class="num">400</td><td><span style="font-size:var(--text-body);line-height:var(--leading-body);font-weight:400">保持する構造 Refrain 123</span></td><td>Default UI text: menus, buttons, inputs, tabs, dialog and panel content</td></tr>
+<tr><th><code>--text-title</code></th><td class="num">15px / 22px</td><td class="num">18px / 28px</td><td class="num">700</td><td><span style="font-size:var(--text-title);line-height:var(--leading-title);font-weight:700">保持する構造 Refrain 123</span></td><td>Dialog, panel and section titles</td></tr>
 <tr><th><code>--text-heading</code></th><td class="num">20px / 28px</td><td class="num">22px / 32px</td><td class="num">700</td><td><span style="font-size:var(--text-heading);line-height:var(--leading-heading);font-weight:700">保持する構造 Refrain 123</span></td><td>Welcome screen and empty-state headings</td></tr></tbody></table></div><!-- /gen:type -->
   <ul>
     <li><b>セルは 12px × 表示倍率</b>（<code>--grid-font-size</code>）。既定の行高 24px・列幅 104px・保存済みの列幅がこの値を前提にしているため変えません。表計算ソフトの既定は 10〜11pt（約 13〜15px）とばらつきがあり、12px は小さめですが、BIZ UDGothic は小さいサイズでも読めるよう設計された書体で、表示倍率で拡大できます。</li>
     <li>状態バー・ヘルパー・ツールチップ・ショートカット表記は 12px（caption）。日本語にも使えます。</li>
     <li>1 画面で使うサイズは 4 段まで。</li>
-    <li>タッチ操作の端末（<code>pointer: coarse</code>）では、<b>すべての段が同じだけ大きくなります</b>（文字 +2px、行送り +4px：caption 14・body 16・title 18・heading 22px）。段の間の差が保たれ、入力欄は 16px になります（16px 未満だと iOS Safari がフォーカス時に拡大するため）。</li>
+    <li>タッチ操作の端末（<code>pointer: coarse</code>）では、<b>すべての段が大きくなります</b>（caption 14・body 16・title 18・heading 22px）。入力欄は 16px になります（16px 未満だと iOS Safari がフォーカス時に拡大するため）。</li>
     <li>サイズはすべて rem です（セルを除く）。ブラウザの既定文字サイズを大きくしている人には、UI 全体が比例して大きく表示されます。</li>
     <li>斜体は日本語の可読性を落とすため、UI では使いません（利用者が書式として付けた斜体は別）。</li>
     <li>和文フォントは U+005C を ¥ の字形で描きます。表示だけの違いで、保存されるバイトは変わりません。</li>
@@ -261,28 +264,26 @@
 </div></section>
 
 <section id="space"><div class="wrap">
-  <h2>密度と寸法</h2>
+  <h2>寸法</h2>
   <p>余白・角丸・線・アイコン・動きの段階は <a href="../../foundations/docs/foundations.html#space">共通基盤</a> にあります。
-    アプリが足すのは、密度・グリッドの寸法・重なり順・セルの角（<code>--radius-cell: 0</code>）です。</p>
-  <h3>密度</h3>
-  <p>密度の規則は 1 つです：<b>standard から 1 段ごとに、縦方向（ブロック方向）の寸法をすべて 8px ずつ変える。高さは 24px（<code>--target-min</code>）を下回らない。</b>
-    横方向の余白・文字サイズ・グリッドの寸法は変えません（グリッドは表示倍率で調整します）。バーは中のコントロール ＋ 4px です（compact は下限のため同じ高さ）。
-    既定は standard です。粗いポインタには密度ごとに別の値があり（表の「タッチ」の列、compact / standard / comfortable）、同じ 8px の刻みで 28px を下回りません。comfortable が共通基盤のタッチの大きさ（<code>--target-touch</code> 44px）になります。
-    compact でも操作対象は 24px 以上で、WCAG 2.2 の 2.5.8（最小ターゲット 24×24px）を満たします。</p>
-  <!-- gen:density --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th class="num">compact</th><th class="num">standard（既定）</th><th class="num">comfortable</th><th class="num">タッチ</th><th>用途</th></tr></thead><tbody><tr><th><code>--bar-h</code></th><td class="num">24px</td><td class="num">32px</td><td class="num">40px</td><td class="num">32 / 40 / 48px</td><td>Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)</td></tr>
-<tr><th><code>--statusbar-h</code></th><td class="num">24px</td><td class="num">24px</td><td class="num">32px</td><td class="num">28 / 36 / 44px</td><td>Status bar</td></tr>
-<tr><th><code>--control-h</code></th><td class="num">24px</td><td class="num">28px</td><td class="num">36px</td><td class="num">28 / 36 / 44px</td><td>Inline controls in bars and menus, menu items, tabs, list rows</td></tr>
-<tr><th><code>--field-h</code></th><td class="num">24px</td><td class="num">32px</td><td class="num">40px</td><td class="num">32 / 40 / 48px</td><td>Buttons and fields in dialogs and panels</td></tr>
-<tr><th><code>--inset</code></th><td class="num">4px</td><td class="num">12px</td><td class="num">20px</td><td class="num">—</td><td>Block (top and bottom) padding of panels, dialogs, popovers</td></tr>
-<tr><th><code>--stack-gap</code></th><td class="num">4px</td><td class="num">12px</td><td class="num">20px</td><td class="num">—</td><td>Vertical gap between fields in a form (D-48)</td></tr>
-<tr><th><code>--section-gap</code></th><td class="num">8px</td><td class="num">16px</td><td class="num">24px</td><td class="num">—</td><td>Vertical gap between form sections; a rule sits in it (D-48)</td></tr>
-<tr><th><code>--control-px</code></th><td class="num">8px</td><td class="num">8px</td><td class="num">8px</td><td class="num">—</td><td>Horizontal padding of controls and menu items</td></tr>
-<tr><th><code>--inset-inline</code></th><td class="num">16px</td><td class="num">16px</td><td class="num">16px</td><td class="num">—</td><td>Side padding of dialogs and panels</td></tr></tbody></table></div><!-- /gen:density -->
+    アプリが足すのは、バーと欄の高さ・グリッドの寸法・重なり順・セルの角（<code>--radius-cell: 0</code>）です。</p>
+  <h3>バーと欄の高さ</h3>
+  <p>マウスとタッチに 1 組ずつ持ちます（D-70）。バーは中のコントロール ＋ 4px です。
+    マウスの操作対象は 24px 以上で、WCAG 2.2 の 2.5.8（最小ターゲット 24×24px）を満たします。
+    タッチは、行を多く見せるために共通基盤の <code>--target-touch</code>（44px）より小さい 36px と 40px にし、主な操作には 44px を使います。</p>
+  <!-- gen:sizes --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th class="num">マウス</th><th class="num">タッチ</th><th>用途</th></tr></thead><tbody><tr><th><code>--bar-h</code></th><td class="num">32px</td><td class="num">40px</td><td>Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)</td></tr>
+<tr><th><code>--statusbar-h</code></th><td class="num">24px</td><td class="num">36px</td><td>Status bar</td></tr>
+<tr><th><code>--control-h</code></th><td class="num">28px</td><td class="num">36px</td><td>Inline controls in bars and menus, menu items, tabs, list rows</td></tr>
+<tr><th><code>--field-h</code></th><td class="num">32px</td><td class="num">40px</td><td>Buttons and fields in dialogs and panels</td></tr>
+<tr><th><code>--inset</code></th><td class="num">12px</td><td class="num">12px</td><td>Block (top and bottom) padding of panels, dialogs, popovers</td></tr>
+<tr><th><code>--stack-gap</code></th><td class="num">12px</td><td class="num">12px</td><td>Vertical gap between fields in a form (D-48)</td></tr>
+<tr><th><code>--section-gap</code></th><td class="num">16px</td><td class="num">16px</td><td>Vertical gap between form sections; a rule sits in it (D-48)</td></tr>
+<tr><th><code>--control-px</code></th><td class="num">8px</td><td class="num">8px</td><td>Horizontal padding of controls and menu items</td></tr>
+<tr><th><code>--inset-inline</code></th><td class="num">16px</td><td class="num">16px</td><td>Side padding of dialogs and panels</td></tr></tbody></table></div><!-- /gen:sizes -->
   <ul>
-    <li><b>密度は「表示」メニューから切り替えます。</b>設定は端末ごとに保存し、文書には保存しません（表示状態であってデータではないため）。</li>
     <li><b>高さは明示する。</b><code>min-block-size</code> で決め、余白の積み上げで作りません。</li>
     <li><b>同心の角。</b>メニュー（8px）＝項目（4px）＋内側余白（4px）。</li>
-    <li><b>余白は縦と横で役割が違う。</b>上下は <code>--inset</code>（密度で変わる）、左右はダイアログと docked パネルが <code>--inset-inline</code>（16px）、ポップオーバーなどの小さな面が <code>--space-3</code>（12px）で、どちらも密度では変えません。</li>
+    <li><b>余白は縦と横で役割が違う。</b>上下は <code>--inset</code>（12px）、左右はダイアログと docked パネルが <code>--inset-inline</code>（16px）、ポップオーバーなどの小さな面が <code>--space-3</code>（12px）です。</li>
     <li><b>線は 3 段だけ。</b>1px（既定）・2px（アクティブセル・選択中タブ・フォーカス）・4px（バナーの帯）。</li>
     <li>アイコンは 16px を既定に、粗いポインタでは 20px。アイコンだけのボタンには必ずラベル（<code>aria-label</code>）とツールチップを付けます。</li>
   </ul>
@@ -645,7 +646,7 @@
       <tr><td>1.4.1 色の使用</td><td>すべての状態に形の手がかりがある（上のセル状態の表）</td></tr>
       <tr><td>1.4.4 / 1.4.12 文字サイズ・間隔</td><td>UI は rem。200% 拡大と文字間隔の上書きで、ラベルが切れない（<code>min-block-size</code> を使い、固定の高さにしない）</td></tr>
       <tr><td>2.4.7 / 2.4.11 フォーカス</td><td>2px のアウトラインを 1 つの定義で全要素に適用。パネルがフォーカス中のセルを隠さない</td></tr>
-      <tr><td>2.5.8 ターゲットサイズ</td><td>compact でも 24px 以上。タッチ（粗いポインタとスマートフォン配置）では密度に応じて操作 28 / 36 / 44px、多数が並ぶタブ・状態バーの項目 28 / 32 / 40px。小さな印（フィルハンドル・フィルタボタン）は当たり判定を 24px に拡大</td></tr>
+      <tr><td>2.5.8 ターゲットサイズ</td><td>24px 以上。タッチ（粗いポインタとスマートフォン配置）では操作 36px、多数が並ぶタブ・状態バーの項目 28 / 32 / 40px。小さな印（フィルハンドル・フィルタボタン）は当たり判定を 24px に拡大</td></tr>
       <tr><td>4.1.2 名前・役割・値</td><td>ネイティブ要素を優先し、足りないところだけ ARIA。アイコンだけのボタンにはラベル</td></tr>
       <tr><td>4.1.3 状態メッセージ</td><td>トーストは <code>role="status"</code>、エラーは <code>role="alert"</code>。セル移動のたびには読み上げない</td></tr>
       <tr><td>Windows ハイコントラスト</td><td><code>forced-colors</code> で枠を明示し、フォーカスに <code>Highlight</code> を使う。差分・検索・選択の色は情報なので保持する</td></tr>
@@ -709,21 +710,21 @@
     <tbody>
       <tr><td><code>tools/source/app.mjs</code></td><td>アプリ層の値の唯一の出典（共通の値は <code>foundations.mjs</code>）</td><td>手で編集する</td></tr>
       <tr><td><code>tools/build.mjs</code></td><td>3 層の生成・コントラスト監査・色リテラル検出</td><td>手で編集する</td></tr>
-      <tr><td><code>app/css/app-tokens.css</code></td><td>キャンバス・hybrid・文書の色・文字・密度・グリッド・重なり順</td><td>生成物</td></tr>
+      <tr><td><code>app/css/app-tokens.css</code></td><td>キャンバス・hybrid・文書の色・外観と配色・文字・寸法・グリッド・重なり順</td><td>生成物</td></tr>
       <tr><td><code>app/css/base.css</code></td><td>リセット・文字・フォーカス・アイコン・ハイコントラスト</td><td>手で編集する</td></tr>
       <tr><td><code>app/css/components.css</code></td><td>ボタン・フォーム・メニュー・タブ・バー・ダイアログ・パネル・通知</td><td>手で編集する</td></tr>
       <tr><td><code>app/css/grid.css</code></td><td>グリッドとソースエディタ</td><td>手で編集する</td></tr>
       <tr><td><code>app/css/refrain-sheet.css</code></td><td>共通基盤 ＋ 上の 4 つの結合</td><td>生成物</td></tr>
-      <tr><td><code>app/tokens/*.tokens.json</code></td><td>DTCG 2025.10 形式（文字・文書の色・グリッド・キャンバス 3 テーマ・密度 3 段）</td><td>生成物</td></tr>
+      <tr><td><code>app/tokens/*.tokens.json</code></td><td>DTCG 2025.10 形式（文字・文書の色・グリッド・キャンバス 3 テーマ・外観・寸法）</td><td>生成物</td></tr>
       <tr><td><code>app/docs/design-system.html</code></td><td>この文書。<code>gen:</code> の区間は生成物</td><td>区間の外だけ手で編集する</td></tr>
     </tbody>
   </table></div>
 <pre class="doc-code"><code>node design-system/v2/tools/build.mjs          # 生成
 node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査・リテラル検出</code></pre>
   <h3>使い方</h3>
-<pre class="doc-code"><code>&lt;html lang="ja" data-theme="hybrid" data-density="standard"&gt;
+<pre class="doc-code"><code>&lt;html lang="ja" data-look="paper" data-theme="hybrid"&gt;
 &lt;!-- data-theme: light | dark | hybrid。省略すると OS の設定に従う --&gt;
-&lt;!-- data-density: compact | standard | comfortable（アプリは「表示 &gt; 表示密度」、端末ごとに保存） --&gt;
+&lt;!-- data-look: paper（既定の外観）。省略すると以前の外観 --&gt;
 &lt;button type="button" class="rs-btn rs-btn--primary"&gt;保存&lt;/button&gt;
 &lt;div class="rs-cell" data-type="number" data-edited&gt;1,200&lt;/div&gt;</code></pre>
   <h3>運用の決まり</h3>
@@ -739,7 +740,7 @@ node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査�
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v2.10.0 · 2026-12-22<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v3.0.0 · 2026-12-22<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

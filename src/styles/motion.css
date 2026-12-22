@@ -2,7 +2,8 @@
 
 /* ---------- Motion (design system D-64) ----------
    Colours answer the pointer over 120ms; a surface opened with the pointer
-   appears over 140ms (src/ui/opening-motion.ts sets data-opening). Nothing
+   appears over 140ms (src/ui/opening-motion.ts sets data-opening), and an
+   open dialog eases to a new height (src/ui/height-motion.ts). Nothing
    else moves: not a cell, not scrolling, not what the keyboard opens. */
 
 /* Every control. Zero specificity, so a component that moves something else
@@ -18,7 +19,7 @@
   [role='option'],
   .chip,
   .form-choice,
-  .settings-level
+  .segment
 ) {
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -63,6 +64,12 @@ dialog[data-opening]::backdrop {
     opacity: 0;
     scale: 0.97;
   }
+}
+
+/* Its content is already at its new size: no scroll bar while the window catches up. */
+[data-easing],
+[data-easing] > .dialog-body {
+  overflow: hidden !important;
 }
 
 /* Asked for less motion: it still fades, but nothing changes size. */

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything applied before the first paint: the UI language, the persisted
- * display preferences (sheet font, theme, density, look, grid look), storage
+ * display preferences (sheet font, theme, look, grid look), storage
  * hygiene, icons and viewport workarounds, and the background start of the
  * embedded WASM engines.
  */
-import { applyPaperLook } from '../../app/appearance';
-import { applyDensity, getDensity } from '../../app/density';
+import { applyAppearance } from '../../app/appearance';
 import { applyGridLook } from '../../app/grid-look';
 import { getLocale, initLocale } from '../../app/i18n';
 import { listRecentFiles } from '../../app/recent-files';
+import { forgetRetiredPreferences } from '../../app/retired-prefs';
 import { applySheetFont, getSheetFont } from '../../app/sheet-font';
 import { getSqlHistory } from '../../app/sql-queries';
 import { resolveGridLook } from '../../app/state/view-layers';
@@ -23,6 +23,7 @@ import { installKeyboardViewportFix } from '../popup';
 import { installViewportDebug } from '../viewport-debug';
 
 export function applyInitialPreferences(): void {
+  forgetRetiredPreferences();
   initLocale();
   document.documentElement.lang = getLocale();
   // Apply the persisted spreadsheet font before first paint (pure CSS var).
@@ -30,10 +31,8 @@ export function applyInitialPreferences(): void {
   // Resolve and apply the color theme before first paint (no flash of the
   // wrong theme); a "system" choice tracks OS changes live via matchMedia.
   applyTheme(getTheme());
-  // UI density (bar and control heights), also a pure CSS attribute.
-  applyDensity(getDensity());
-  // The current look or the new one, beside the theme and the density.
-  applyPaperLook();
+  // The look, beside the theme: an attribute on the root too.
+  applyAppearance();
   // The grid look (bands, gridlines, highlights): this browser's, until a
   // document is open and its own levels apply.
   applyGridLook(resolveGridLook(null));

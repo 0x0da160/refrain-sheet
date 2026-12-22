@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
-  "$description": "Density \"standard\".",
+  "$description": "Sizes of bars, controls and fields for a mouse.",
   "size": {
     "$type": "dimension",
     "bar-h": {

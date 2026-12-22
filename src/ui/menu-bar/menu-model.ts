@@ -25,6 +25,10 @@ export interface MenuItemDef {
   /** Written the Windows/Linux way; a getter when it depends on a setting. */
   shortcut?: string | (() => string | undefined);
   checked?: () => boolean;
+  /** Whether it is listed now; a font this device lacks is not. Listed when absent. */
+  offered?: () => boolean;
+  /** The CSS font its label is in: a font's own name. The menu's font when absent. */
+  labelFont?: string;
   /** Render as a non-interactive group heading instead of a command item. */
   heading?: boolean;
   /**
@@ -57,8 +61,6 @@ export interface MenuChecks {
   sheetFont: () => SheetFontId | null;
   /** Whether the active worksheet is a Markdown/JSON/YAML/text sheet (its source shows instead of the grid). */
   textSheet?: () => boolean;
-  /** Whether the active worksheet shows a proportional font (View > Proportional Font). */
-  proportionalFont?: () => boolean;
   /** The active tab's spreadsheet zoom percent (app default when no tab). */
   zoom: () => number;
   /** Whether the toolbar is shown (View menu). */

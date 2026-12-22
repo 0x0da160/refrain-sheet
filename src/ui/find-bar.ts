@@ -23,7 +23,7 @@ import {
   hideDockedPanel,
   showDockedPanel,
 } from './dialogs/side-panel';
-import { clearChildren, el, focusWithoutKeyboard } from './dom';
+import { clearChildren, el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
 import type { Grid } from './grid';
 import {
@@ -248,8 +248,9 @@ export class FindBar {
       showDockedPanel(this.element);
     }
     const target = replaceMode && this.findInput.value !== '' ? this.replaceInput : this.findInput;
-    focusWithoutKeyboard(target);
-    target.select();
+    if (focusOnOpen(this.element, target)) {
+      target.select();
+    }
     this.activeSourceForFind();
     this.scheduleRecompute();
   }

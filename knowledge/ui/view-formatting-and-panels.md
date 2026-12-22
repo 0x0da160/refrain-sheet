@@ -391,6 +391,17 @@ Preview of today's date). It is saved as `numberFormat.dateFormat`
 **Ctrl+Shift+5** (Percent). The presets keep the Control key on macOS,
 where Cmd+Shift+4 / 5 take screenshots.
 
+Every color choice (cells, borders, conditional formats, sheet tabs, shapes,
+charts) uses one picker, `src/ui/color-picker.ts`. Its **palette** is
+Standard (muted, every hue of a row equally light) or Vivid (each hue as
+bright and saturated as a screen can show it), switched beside the heading
+and remembered in this browser (`refrain-csv-html.swatchPalette`; design
+system D-71). The palette only decides what is offered: the document stores
+the `#rrggbb` that was picked, drawn the same in every theme. The ready-made
+text colors of the toolbar over text selected in a cell come from the same
+palette. The values are made in `design-system/v2/tools/source/app.mjs` and
+copied to `src/ui/swatch-palettes.ts`; a test keeps the two equal.
+
 **Format > Font…** sets the selection's own font family and size. Sizes are
 shown and drawn in px; the file stores points (1pt = 4/3 px, so every size
 the px list offers is a whole or half point; RSF keys in [the JSON document](../formats/rsf/json-document.md)); the
@@ -575,9 +586,12 @@ never wraps: after each render, and whenever its width changes
 fits — Full Screen and the zoom first, then the selected cell, then the
 file's items from the right end, then a text sheet's counts and the
 unsaved note. The figure, protection, Details and the warnings always stay.
-Details is a popover with the file's name and where it is saved, every
-file detail (wherever each is set to show), the version, the zoom and Full
-Screen when they made way, and a link to Customize Status Bar…. The
+Details is a popover with a table of names and values (design system D-75,
+`src/ui/status-details.ts`) under the headings File (name, where it is saved,
+kind, size, unsaved changes), Format and Contents, wherever each item is set
+to show; then the version, the zoom and Full Screen when they made way, and a
+link to Customize Status Bar…. An action on a value (reviewing the edited cells) is in
+that value's row. The
 version is otherwise only in Help > About, and alone in the bar when no
 file is open.
 
@@ -625,6 +639,14 @@ instead of separate popup layouts:
   action marked `atStart` (far left), and a dialog width passed to
   `openDialog` as `sm` / `md` (default) / `lg` (360 / 480 / 640px). Build
   new controls from these helpers rather than ad-hoc rows.
+- **Long lists.** `formField` gives a list of more than 12 choices a search
+  field (`searchWhenLong` in `src/ui/searchable-select.ts`, design system
+  D-73): the `<select>` keeps the value and its events, and a button over it
+  opens the list. Typing narrows it with no regard to case, width or kana
+  (`src/ui/search-text.ts`). A row outside `formField` calls
+  `searchWhenLong` itself, and a list of numbers opts out with
+  `data-numbers`. Time zones are also found by offset, name, country and city
+  (`src/ui/dialogs/timezone-choices.ts`).
 - **Dialog or panel.** Design system D-46: a modal dialog only for what
   must be answered before going on (a confirmation, a short input that
   starts an action, a pick-and-close choice, the OK/Cancel Settings);
@@ -647,11 +669,13 @@ instead of separate popup layouts:
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General
-  (language, theme, density, toolbar, pets), Display, Editing (tips,
+  (language, theme, colors, toolbar, the previous look), Display, Editing (tips,
   Ctrl+Shift+V, growing rows while typing) and Files (fitting columns on
   open, the maximum size). The search leaves only the settings whose label,
   choices or category contain every typed word, from all categories at once;
-  Esc clears it before it closes the dialog. Display (`settings-display.ts`)
+  Esc clears it before it closes the dialog. The window keeps one height
+  whatever the category or the search shows (design system D-76); only the
+  settings scroll. Display (`settings-display.ts`)
   shows one level at a time behind a This browser / This file / This sheet
   switch (the file and the sheet for an RSF file, the sheet for a grid
   sheet; it opens on the most specific one). Each setting is a row, its name

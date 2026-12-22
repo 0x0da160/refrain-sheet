@@ -38,13 +38,36 @@ export function lineEndingLabel(doc: LosslessDocument, full: boolean): string {
   return label;
 }
 
-/** The CSV format in full, one line each: encoding and BOM, delimiter, line endings. */
-export function csvFormatLines(doc: LosslessDocument): string[] {
-  const bom =
-    doc.encoding === 'utf-8' ? `, ${doc.bomLength > 0 ? t('status.bom.yes') : t('status.bom.no')}` : '';
+/** How a file is written, as far as {@link csvFormatRows} tells: a CSV file has a delimiter too. */
+interface WrittenFormat {
+  encoding: LosslessDocument['encoding'];
+  bom: boolean;
+  lineEnding: string;
+}
+
+/** The format in full, as names and values: encoding and BOM, a CSV file's delimiter, line endings. */
+export function csvFormatRows(file: LosslessDocument | WrittenFormat): Array<readonly [string, string]> {
+  const csv = 'bytes' in file ? file : null;
+  const encoding = t(`encoding.${file.encoding}`);
+  const bom = 'bytes' in file ? file.bomLength > 0 : file.bom;
   return [
-    `${t('status.encoding')}: ${t(`encoding.${doc.encoding}`)}${bom}`,
-    `${t('status.delimiter')}: ${t(delimiterKey(doc.delimiter))}`,
-    `${t('status.lineEndings')}: ${lineEndingLabel(doc, true)}`,
+    [
+      t('status.encoding'),
+      file.encoding === 'utf-8'
+        ? t('status.detail.encodingValue', { encoding, bom: t(bom ? 'status.bom.yes' : 'status.bom.no') })
+        : encoding,
+    ],
+    ...(csv ? [[t('status.delimiter'), t(delimiterKey(csv.delimiter))] as const] : []),
+    [t('status.lineEndings'), 'bytes' in file ? lineEndingLabel(file, true) : file.lineEnding],
   ];
+}
+
+/** A file size: the exact byte count, and a rounded KB/MB figure once it is 1 KB or more. */
+export function formatFileSize(bytes: number): string {
+  const exact = t('status.size', { size: bytes.toLocaleString('en-US') });
+  if (bytes < 1024) {
+    return exact;
+  }
+  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'KB'] : [bytes / (1024 * 1024), 'MB'];
+  return t('status.sizeRounded', { exact, rounded: `${value.toFixed(1)} ${unit}` });
 }

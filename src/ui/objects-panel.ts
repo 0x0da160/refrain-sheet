@@ -25,7 +25,7 @@ import {
   showDockedPanel,
 } from './dialogs/side-panel';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
-import { clearChildren, el, focusWithoutKeyboard } from './dom';
+import { clearChildren, el, focusOnOpen } from './dom';
 import { fontSizeSelect } from './font-choices';
 import type { Grid } from './grid';
 import { createIcon } from './icon';
@@ -142,7 +142,7 @@ export class ObjectsPanel {
       ? this.body.querySelector<HTMLElement>(':is(input, select, textarea, button):not(:disabled)')
       : null;
     if (first) {
-      focusWithoutKeyboard(first);
+      focusOnOpen(this.element, first);
     }
   }
 

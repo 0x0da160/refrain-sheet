@@ -5,7 +5,7 @@ import { Commands, type UiPort } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { decodeRsfHistorySnapshot, type RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
 import { RsfDocument } from '../../core/workbook/rsf-document';
-import { el, focusWithoutKeyboard } from '../dom';
+import { el } from '../dom';
 import { Grid } from '../grid';
 import { createIcon } from '../icon';
 import { SheetBar } from '../sheet-bar';
@@ -217,5 +217,5 @@ export function openVersionHistoryPreview(
   document.body.append(dialog);
   showModal(dialog);
   grid.refresh();
-  focusWithoutKeyboard(grid.element);
+  grid.element.focus();
 }

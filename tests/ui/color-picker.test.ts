@@ -46,6 +46,30 @@ describe('color picker', () => {
     expect(withNone.querySelector('.color-picker-none')?.textContent).toBe('No Color');
   });
 
+  it('switches to the vivid palette in place and remembers it', () => {
+    const onPick = vi.fn();
+    const colors = (root: ParentNode): Array<string | undefined> =>
+      [...root.querySelectorAll<HTMLElement>('.color-swatch')].map((s) => s.dataset.color);
+    const picker = buildColorPicker({ current: '#ff1a25', onPick });
+    document.body.append(picker);
+    const choices = [...picker.querySelectorAll<HTMLInputElement>('.segments input')];
+    expect(choices.map((c) => c.parentElement?.textContent)).toEqual(['Standard', 'Vivid']);
+    expect(choices.map((c) => c.checked)).toEqual([true, false]);
+    expect(colors(picker)).not.toContain('#ff1a25');
+    choices[1].click();
+    expect(onPick).not.toHaveBeenCalled();
+    expect(colors(picker)).toHaveLength(65);
+    const red = picker.querySelector<HTMLButtonElement>('.color-swatch[data-color="#ff1a25"]')!;
+    expect(red.getAttribute('aria-label')).toBe('Red 4 (#ff1a25)');
+    expect(red.getAttribute('aria-pressed')).toBe('true');
+    red.click();
+    expect(onPick).toHaveBeenCalledWith('#ff1a25');
+    // The next picker opens with it, and the colors, not the switch, are where it starts.
+    const next = buildColorPicker({ current: null, onPick });
+    expect(next.querySelector<HTMLInputElement>('.segments input:checked')?.value).toBe('vivid');
+    expect(next.querySelector('[data-autofocus]')?.classList).toContain('color-swatch');
+  });
+
   it('picks at once and remembers the color as recent', () => {
     const onPick = vi.fn();
     const picker = buildColorPicker({ current: null, noneLabel: 'None', onPick });

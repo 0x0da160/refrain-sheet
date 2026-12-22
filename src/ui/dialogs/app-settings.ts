@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { t, LOCALES, type LocaleId } from '../../app/i18n';
-import { DENSITIES, densityLabelKey, type DensityChoice } from '../../app/density';
-import { THEMES, themeLabelKey, type ThemeChoice } from '../../app/theme';
+import { t, type LocaleId } from '../../app/i18n';
 import {
   bytesToMiB,
   miBToBytes,
@@ -11,12 +9,15 @@ import {
   type LocalSettings,
 } from '../../app/settings';
 import { listTimeZones } from '../../core/workbook/timezone';
+import { describeChoices } from '../searchable-select';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formField } from './form-layout';
 import { displaySettings } from './settings-display';
+import { endGeneralPreview, generalSettings } from './settings-general';
 import { settingsPages } from './settings-pages';
 import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { timeZoneDetails } from './timezone-choices';
 
 /**
  * App-level settings dialogs: the local settings (max file size), timezone,
@@ -30,17 +31,17 @@ import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 export class AppSettingsDialogs {
   /**
    * Edit local settings, in four categories with a search on top
-   * (`settings-pages.ts`): General (the app's language, theme, density and
-   * look, whether the toolbar and the pixel pets show), Display (zoom, wrap, font
-   * and the grid look for this browser, the RSF file and its sheet:
+   * (`settings-pages.ts`): General (the app's language, theme and colours,
+   * whether the toolbar shows: `settings-general.ts`), Display (zoom, wrap,
+   * font and the grid look for this browser, the RSF file and its sheet:
    * `settings-display.ts`), Editing (tips, what Ctrl+Shift+V pastes,
    * growing rows while typing) and Files (fitting columns on open, the
    * maximum file size in MiB). Returns the chosen settings, or null when
    * cancelled. The size is clamped into the supported range before being
    * returned.
    */
-  chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
-    return openDialog<LocalSettings | null>(
+  async chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
+    const chosen = await openDialog<LocalSettings | null>(
       t('dialog.settings.title'),
       null,
       (body, buttons, close) => {
@@ -78,14 +79,14 @@ export class AppSettingsDialogs {
         const autoFit = check('settings-auto-fit', current.autoFitOnOpen);
         const growCheck = check('settings-auto-grow', current.autoGrowCells);
 
-        const app = appSection(current);
+        const general = generalSettings(current);
         const display = displaySettings({
           browser: current.browserDisplay,
           file: current.fileDisplay,
           sheet: current.sheetDisplay ?? null,
         });
         const frame = settingsPages([
-          { id: 'general', label: t('dialog.settings.cat.general'), content: app.items },
+          { id: 'general', label: t('dialog.settings.cat.general'), content: general.items.map(item) },
           { id: 'display', label: t('dialog.settings.cat.display'), content: display.content },
           {
             id: 'editing',
@@ -128,7 +129,7 @@ export class AppSettingsDialogs {
           }
           const levels = display.read();
           close({
-            ...app.read(),
+            ...general.read(),
             maxFileSize: clampMaxFileSize(miBToBytes(mib)),
             shiftPaste: pasteSelect.value === 'formats' ? 'formats' : 'values',
             editHints: hints.checked,
@@ -148,11 +149,15 @@ export class AppSettingsDialogs {
       },
       'lg',
     );
+    if (chosen === null) {
+      endGeneralPreview();
+    }
+    return chosen;
   }
 
   /**
-   * The workbook Timezone… dialog: a searchable-by-typing native `<select>`
-   * listing every IANA zone the runtime knows (see `listTimeZones`), with
+   * The workbook Timezone… dialog: every IANA zone the runtime knows (see
+   * `listTimeZones`) in a list with a search field (`searchable-select.ts`),
    * `current` preselected. Resolves with the chosen zone, or null when
    * cancelled — the caller treats "unchanged" and "cancelled" the same way.
    */
@@ -172,6 +177,7 @@ export class AppSettingsDialogs {
           }
           select.append(option);
         }
+        describeChoices(select, timeZoneDetails);
         body.append(
           formField(t('dialog.timezone.label'), select, t('dialog.timezone.note')),
           helpDetails(tFormatted('dialog.timezone.help')),
@@ -218,79 +224,6 @@ export class AppSettingsDialogs {
       'sm',
     );
   }
-}
-
-/** A `<select>` of `values`, each shown as `label(value)`, with `current` chosen. */
-function choiceSelect<T extends string>(
-  id: string,
-  values: readonly T[],
-  current: T,
-  label: (value: T) => string,
-): HTMLSelectElement {
-  const select = el('select', { attrs: { id } }) as HTMLSelectElement;
-  for (const value of values) {
-    const option = el('option', { text: label(value), attrs: { value } }) as HTMLOptionElement;
-    option.selected = value === current;
-    select.append(option);
-  }
-  return select;
-}
-
-/** The names each language is shown by: its own, so it can be found in any language. */
-const LANGUAGE_NAMES: Record<LocaleId, string> = { en: 'English', ja: '日本語' };
-
-/**
- * Settings' General category, how the app looks and speaks: its language,
- * theme and density, which were in the View menu until the menus were
- * reorganized (design system D-54), whether it uses the new look, and
- * whether the toolbar and the pets show.
- */
-function appSection(current: LocalSettings): {
-  items: HTMLElement[];
-  read: () => Pick<LocalSettings, 'locale' | 'theme' | 'density' | 'paperLook' | 'showToolbar' | 'showPets'>;
-} {
-  const language = choiceSelect('settings-language', LOCALES, current.locale, (id) => LANGUAGE_NAMES[id]);
-  // First to have the keyboard, so a language chosen by mistake is quick to undo.
-  language.dataset.autofocus = 'true';
-  const theme = choiceSelect('settings-theme', THEMES, current.theme, (id) => t(themeLabelKey(id)));
-  const density = choiceSelect('settings-density', DENSITIES, current.density, (id) =>
-    t(densityLabelKey(id)),
-  );
-  const look = el('input', { attrs: { type: 'checkbox', id: 'settings-paper-look' } }) as HTMLInputElement;
-  look.checked = current.paperLook;
-  look.setAttribute('aria-describedby', 'settings-paper-look-note');
-  const toolbar = el('input', {
-    attrs: { type: 'checkbox', id: 'settings-show-toolbar' },
-  }) as HTMLInputElement;
-  toolbar.checked = current.showToolbar;
-  const pets = el('input', { attrs: { type: 'checkbox', id: 'settings-show-pets' } }) as HTMLInputElement;
-  pets.checked = current.showPets;
-  const items = [
-    labelledField(t('dialog.settings.language'), language.id, [language]),
-    labelledField(t('dialog.settings.theme'), theme.id, [theme]),
-    labelledField(t('dialog.settings.density'), density.id, [density]),
-    el('div', { className: 'settings-check-with-note' }, [
-      formCheck(look, t('dialog.settings.paperLook')),
-      el('p', {
-        className: 'dialog-note',
-        text: t('dialog.settings.paperLookNote'),
-        attrs: { id: 'settings-paper-look-note' },
-      }),
-    ]),
-    formCheck(toolbar, t('dialog.settings.showToolbar')),
-    formCheck(pets, t('dialog.settings.showPets')),
-  ].map(item);
-  return {
-    items,
-    read: () => ({
-      locale: language.value as LocaleId,
-      theme: theme.value as ThemeChoice,
-      density: density.value as DensityChoice,
-      paperLook: look.checked,
-      showToolbar: toolbar.checked,
-      showPets: pets.checked,
-    }),
-  };
 }
 
 /** Mark `node` as one setting, which the search shows or leaves out (`settings-pages.ts`). */

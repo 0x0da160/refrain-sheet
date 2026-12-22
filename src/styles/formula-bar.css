@@ -42,7 +42,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  /* 26px at the standard 32px bar (x zoom); the density moves it with the
+  /* 26px at the standard 32px bar (x zoom); touch moves it with the
      bar. Never under 20px, so the compact 24px bar still shows a whole line. */
   min-height: calc(max(var(--bar-h) - 6px, 20px) * var(--sheet-zoom, 1));
   border: 1px solid var(--border-default);

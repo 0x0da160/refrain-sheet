@@ -8,26 +8,31 @@
  */
 import { el } from '../dom';
 import { formattedParagraph } from '../formatted-text';
+import { searchWhenLong } from '../searchable-select';
 
 let fieldSeq = 0;
 
 /**
  * One labelled control: the label on its own line above a full-width
  * control, so every field lines up on the same left edge whatever the
- * length of its label, and the hint (if any) below it.
+ * length of its label, and the hint (if any) below it. A long list of
+ * choices gets a search field (`searchWhenLong`), but not one of plain
+ * numbers in order (`data-numbers`: font sizes), which is read faster.
  */
 export function formField(label: string, control: HTMLElement, hint?: string): HTMLElement {
   if (!control.id) {
     control.id = `form-field-${++fieldSeq}`;
   }
-  const children: Node[] = [
-    el('label', { className: 'form-field-label', text: label, attrs: { for: control.id } }),
-    control,
-  ];
+  const name = el('label', { className: 'form-field-label', text: label, attrs: { for: control.id } });
+  const children: Node[] = [name, control];
   if (hint) {
     children.push(formattedParagraph(hint, 'dialog-note form-field-hint'));
   }
-  return el('div', { className: 'form-field' }, children);
+  const field = el('div', { className: 'form-field' }, children);
+  if (control instanceof HTMLSelectElement && !control.dataset.numbers) {
+    searchWhenLong(control, name);
+  }
+  return field;
 }
 
 /**
@@ -41,13 +46,41 @@ export function formFieldWithStatus(
   hint?: string,
 ): HTMLElement {
   const field = formField(label, control, hint);
-  control.after(status);
+  (control.closest('.searchable-select') ?? control).after(status);
   return field;
 }
 
 /** A checkbox or radio button with its label beside it, aligned on one row. */
 export function formCheck(input: HTMLInputElement, label: string): HTMLLabelElement {
   return el('label', { className: 'form-check' }, [input, el('span', { text: label })]);
+}
+
+/**
+ * A choice of a few short names, side by side as the segments of one
+ * control: radio buttons, so the arrow keys move between them. `onChoose`
+ * runs at once. `name` keeps the group apart from another one in the page.
+ */
+export function formSegments<T extends string>(
+  label: string,
+  name: string,
+  choices: ReadonlyArray<readonly [value: T, text: string]>,
+  current: T,
+  onChoose: (value: T) => void,
+): HTMLElement {
+  return el(
+    'div',
+    { className: 'segments', attrs: { role: 'radiogroup', 'aria-label': label } },
+    choices.map(([value, text]) => {
+      const radio = el('input', {
+        attrs: { type: 'radio', name, value, id: `${name}-${value}` },
+      }) as HTMLInputElement;
+      radio.checked = value === current;
+      radio.addEventListener('change', () => onChoose(value));
+      const segment = formCheck(radio, text);
+      segment.classList.add('segment');
+      return segment;
+    }),
+  );
 }
 
 /**

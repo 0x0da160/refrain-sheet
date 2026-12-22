@@ -64,18 +64,23 @@ export function aggregateText(stats: SelectionStats, kind: StatusAggregate): str
   }
 }
 
-/** Every figure for the range, one line each: the cells, those not blank, the numbers, and their sum, average, minimum and maximum. */
-export function allFigures(stats: SelectionStats): string[] {
-  const lines = [
-    t('status.sel.count', { n: stats.count }),
-    t('status.sel.nonEmpty', { n: stats.nonEmpty }),
-    t('status.sel.numeric', { n: stats.numeric }),
+/** Every figure for the range, by name: the cells, those not blank, the numbers, and their sum, average, minimum and maximum. */
+export function allFigures(stats: SelectionStats): Array<readonly [string, string]> {
+  const { sum, average, min, max } = stats;
+  const rows: Array<readonly [string, string]> = [
+    [t('status.figure.count'), formatStat(stats.count)],
+    [t('status.figure.nonEmpty'), formatStat(stats.nonEmpty)],
+    [t('status.figure.numeric'), formatStat(stats.numeric)],
   ];
   if (stats.numeric > 0) {
-    lines.push(aggregateText(stats, 'sum'));
+    rows.push([t('status.figure.sum'), formatStat(sum)]);
   }
-  if (stats.numeric > 0 && stats.average !== null && stats.min !== null && stats.max !== null) {
-    lines.push(aggregateText(stats, 'average'), aggregateText(stats, 'min'), aggregateText(stats, 'max'));
+  if (stats.numeric > 0 && average !== null && min !== null && max !== null) {
+    rows.push(
+      [t('status.figure.average'), formatAverage(average, min, max, sum)],
+      [t('status.figure.min'), formatStat(min)],
+      [t('status.figure.max'), formatStat(max)],
+    );
   }
-  return lines;
+  return rows;
 }

@@ -30,16 +30,9 @@ import { openAnchoredPopover } from './anchored-popover';
 import { ContextMenu } from './context-menu';
 import { LongPress } from './grid/touch-gestures';
 import { aggregatesFor, aggregateText, allFigures } from './status-figures';
-import { csvFormatLines, editorSizeText } from './status-format';
-import {
-  csvFormatItem,
-  detailLine,
-  editsItem,
-  reviewEditsAction,
-  savedEditsItem,
-  type DetailAction,
-  type StatusBarCommands,
-} from './status-items';
+import { detailTable, fileDetails, filteredRows } from './status-details';
+import { editorSizeText, formatFileSize } from './status-format';
+import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './status-items';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -52,16 +45,6 @@ export const SYNC_STATS_CELL_LIMIT = 20_000;
 
 /** Debounce before a background stats scan starts (drags cancel and restart it). */
 export const STATS_DEBOUNCE_MS = 60;
-
-/** A file size: the exact byte count, and a rounded KB/MB figure once it is 1 KB or more. */
-export function formatFileSize(bytes: number): string {
-  const exact = t('status.size', { size: bytes.toLocaleString('en-US') });
-  if (bytes < 1024) {
-    return exact;
-  }
-  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'KB'] : [bytes / (1024 * 1024), 'MB'];
-  return t('status.sizeRounded', { exact, rounded: `${value.toFixed(1)} ${unit}` });
-}
 
 /** The bar's three groups, left to right (design system D-55). */
 interface Groups {
@@ -77,20 +60,6 @@ interface Groups {
 interface Placed {
   id: StatusItemId;
   node: HTMLElement;
-}
-
-/** One line of the Details popover, and what pressing it runs, if anything. */
-interface DetailLine {
-  text: string;
-  action?: DetailAction;
-}
-
-/** One status item as the Details popover lists it. */
-interface Detail {
-  id: StatusItemId;
-  lines: readonly string[];
-  /** What pressing it there runs, when it can be pressed. */
-  action?: DetailAction;
 }
 
 /**
@@ -117,8 +86,6 @@ export class StatusBar {
    */
   private editorPosition: HTMLElement | null = null;
   private editorSize: HTMLElement | null = null;
-  /** Every file detail as last drawn, wherever it is set to show: Details lists them all. */
-  private details: Detail[] = [];
   /** The items that make way when the bar is too narrow, in the order they do. */
   private yielding: HTMLElement[] = [];
   /** The zoom and full-screen controls as last drawn, which Details offers once they make way. */
@@ -160,7 +127,6 @@ export class StatusBar {
     this.editorSize = null;
     this.unsavedNode = null;
     clearTimeout(this.savedTimer);
-    this.details = [];
     this.yielding = [];
     this.zoomNode = null;
     this.fullscreenNode = null;
@@ -227,17 +193,8 @@ export class StatusBar {
     }
   }
 
-  /** Record item `id` for Details and, when it is set to show in the bar, add it to `into`. */
-  private place(
-    id: StatusItemId,
-    node: HTMLElement,
-    into: Placed[],
-    lines?: readonly string[],
-    action?: DetailAction,
-  ): void {
-    if (id !== 'selection' && id !== 'cell') {
-      this.details.push({ id, lines: lines ?? [node.textContent ?? ''], action });
-    }
+  /** Add item `id` to `into` when it is set to show in the bar. */
+  private place(id: StatusItemId, node: HTMLElement, into: Placed[]): void {
     if (getStatusItemPlace(id) === 'bar') {
       into.push({ id, node });
     }
@@ -267,8 +224,6 @@ export class StatusBar {
       // Opened from a text file: Save writes back in this encoding and these line endings.
       const encoding = `${t(`encoding.${textFile.encoding}`)}${textFile.encoding === 'utf-8' && textFile.bom ? ` ${t('status.bom.yes')}` : ''}`;
       const lineEnding = textFile.lineEnding.toUpperCase();
-      const bom =
-        textFile.encoding === 'utf-8' ? `, ${textFile.bom ? t('status.bom.yes') : t('status.bom.no')}` : '';
       this.place(
         'format',
         el('span', {
@@ -276,10 +231,6 @@ export class StatusBar {
           text: t('status.formatText', { encoding, lineEndings: lineEnding }),
         }),
         placed,
-        [
-          `${t('status.encoding')}: ${t(`encoding.${textFile.encoding}`)}${bom}`,
-          `${t('status.lineEndings')}: ${lineEnding}`,
-        ],
       );
     }
     if (tab.fileSize !== null) {
@@ -323,16 +274,13 @@ export class StatusBar {
   private placeSortFilter(tab: Tab, placed: Placed[]): void {
     const doc = tab.doc;
     // Active filter: visible-row / total-row count over the filtered range.
-    if (doc.filter !== null) {
-      const hidden = this.state.hiddenRows(tab);
-      const dataTop = doc.filter.headerRow ? doc.filter.top + 1 : doc.filter.top;
-      const total = Math.max(0, doc.filter.bottom - dataTop + 1);
-      const shown = total - (hidden ? hidden.size : 0);
+    const filtered = filteredRows(this.state, tab);
+    if (filtered) {
       this.place(
         'filter',
         el('span', {
           className: 'status-filter',
-          text: t('status.filtered', { shown, total }),
+          text: t('status.filtered', filtered),
           attrs: { title: t('status.filteredTitle') },
         }),
         placed,
@@ -356,10 +304,10 @@ export class StatusBar {
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
     this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
-    this.place('format', csvFormatItem(doc, this.commands), placed, csvFormatLines(doc));
+    this.place('format', csvFormatItem(doc, this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0 || doc.deletedRowCount > 0) {
-      this.place('edits', editsItem(doc, this.commands), placed, undefined, reviewEditsAction());
+      this.place('edits', editsItem(doc, this.commands), placed);
     }
     this.placeSortFilter(tab, placed);
     this.place(
@@ -531,10 +479,9 @@ export class StatusBar {
   }
 
   /**
-   * The Details chip: the file's name and where it is saved, every status
-   * item about the file (wherever each is set to show), the app version, the
-   * zoom and full screen when they made way, and a way to change what the
-   * bar shows.
+   * The Details chip: everything about the file in a table (wherever each
+   * item is set to show), the zoom and full screen when they made way, and a
+   * way to change what the bar shows.
    */
   private detailsButton(tab: Tab): HTMLElement {
     const button = el('button', {
@@ -542,45 +489,18 @@ export class StatusBar {
       text: t('status.details'),
       attrs: { type: 'button', 'aria-haspopup': 'dialog' },
     });
-    const doc = tab.doc;
-    const location = tab.drive
-      ? t('status.location.drive')
-      : tab.handle
-        ? t('status.location.local')
-        : tab.fileSize !== null
-          ? t('status.location.opened')
-          : t('status.location.none');
-    const rank = rankOf(getStatusItemOrder());
-    const line = (text: string, action?: DetailAction): DetailLine => ({ text, action });
-    const lines: DetailLine[] = [
-      line(t('status.fileName', { name: tab.name })),
-      line(t('status.location', { place: location })),
-      ...(isWorkbook(doc) && !tab.textFile ? [line(t('status.sheetCount', { n: doc.sheetCount }))] : []),
-      ...[...this.details]
-        .sort((a, b) => rank(a.id) - rank(b.id))
-        .flatMap((item) => item.lines.map((text) => line(text, item.action))),
-      line(t('dialog.about.version', { version: APP_VERSION_DISPLAY })),
-    ];
     button.addEventListener('click', () => {
       const madeWay = (node: HTMLElement | null): boolean =>
         node?.classList.contains('status-made-way') ?? false;
-      const caret = this.editorPosition ? (this.editorCaret?.() ?? null) : null;
-      const shown = [
-        ...lines,
-        ...(caret ? [line(editorSizeText(caret))] : []),
-        ...(madeWay(this.unsavedNode) ? [line(t('status.unsaved'))] : []),
-      ];
       void openAnchoredPopover({
         placement: { kind: 'below', rect: button.getBoundingClientRect(), anchor: button },
         label: t('status.details'),
         className: 'status-details-popover',
         build: (root, close) => {
+          const isGrid = !isWorkbook(tab.doc) || tab.doc.activeSheet.kind === 'grid';
+          const caret = isGrid ? null : (this.editorCaret?.() ?? null);
           root.append(
-            el(
-              'ul',
-              { className: 'status-details-list' },
-              shown.map(({ text, action }) => detailLine(text, action, this.commands, close)),
-            ),
+            detailTable(t('status.details'), fileDetails(this.state, tab, caret), this.commands, close),
           );
           // The controls that made way for the rest of the bar.
           const controls = [
@@ -730,13 +650,7 @@ export class StatusBar {
       label: t('status.figures'),
       className: 'status-details-popover status-figures-popover',
       build: (root) => {
-        root.append(
-          el(
-            'ul',
-            { className: 'status-details-list' },
-            allFigures(stats).map((line) => el('li', { text: line })),
-          ),
-        );
+        root.append(detailTable(t('status.figures'), [{ title: null, rows: allFigures(stats) }]));
       },
     });
   }

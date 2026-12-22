@@ -15,8 +15,9 @@
  * window resize. Window blur does not close it, so the browser's own color
  * chooser can be used from inside it.
  */
-import { el, focusWithoutKeyboard } from './dom';
+import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
+import { easeHeightChanges } from './height-motion';
 import { playOpening } from './opening-motion';
 import { keepInViewport, positionPopup, type PopupPlacement } from './popup';
 
@@ -167,11 +168,12 @@ export function openAnchoredPopover(options: {
       positionPopup(root, options.placement);
     }
     playOpening(root);
+    easeHeightChanges(root, false);
     const first =
       root.querySelector<HTMLElement>('[data-autofocus]') ??
       root.querySelector<HTMLElement>('button, input, select');
     if (first) {
-      focusWithoutKeyboard(first);
+      focusOnOpen(root, first);
     }
   });
 }

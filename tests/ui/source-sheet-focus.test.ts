@@ -4,7 +4,7 @@
  * A text worksheet that has just appeared (a new Markdown document, a JSON
  * sheet) takes the keyboard when nothing else holds it, so typing goes into
  * the text, as it goes into a new grid's selected cell. On a touch screen
- * the Markdown editor is left alone, so the on-screen keyboard stays down,
+ * the text is left alone, so the on-screen keyboard stays down,
  * and a sheet tab tapped to another sheet never raises it either.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,12 +78,14 @@ describe('a new text worksheet takes the keyboard', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('does not focus the Markdown editor on a touch screen', () => {
+  it('leaves the text alone on a touch screen', () => {
     coarse = true;
     const { commands, surfaces } = setup();
     const focusEditor = vi.spyOn(surfaces.markdownSheetView, 'focusEditor');
     commands.newTextDocument('markdown');
     expect(focusEditor).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+    commands.newTextDocument('json');
     expect(document.activeElement).toBe(document.body);
   });
 });
@@ -115,17 +117,10 @@ describe('a tapped sheet tab leaves the on-screen keyboard down', () => {
   it('does not put the keyboard in a text sheet tapped to', () => {
     coarse = true;
     const { surfaces, sheetTab } = workbook();
-    // The text field may take focus only read-only, which keeps the on-screen keyboard down.
-    const textarea = surfaces.jsonSheetView.editor.textarea;
-    const focusedWritable: boolean[] = [];
-    const focus = textarea.focus.bind(textarea);
-    vi.spyOn(textarea, 'focus').mockImplementation((options) => {
-      focusedWritable.push(!textarea.readOnly);
-      focus(options);
-    });
+    const focus = vi.spyOn(surfaces.jsonSheetView.editor.textarea, 'focus');
     tap(sheetTab('Data'));
     expect(surfaces.jsonSheetView.active).toBe(true);
-    expect(focusedWritable).not.toContain(true);
+    expect(focus).not.toHaveBeenCalled();
   });
 
   it('gives a tapped grid sheet the keyboard without the on-screen one', () => {

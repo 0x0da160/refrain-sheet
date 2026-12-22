@@ -12,6 +12,7 @@
 }
 
 .settings-search {
+  flex: none;
   width: 100%;
 }
 
@@ -23,8 +24,6 @@
 }
 
 .settings-nav {
-  position: sticky;
-  top: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
@@ -102,49 +101,6 @@
   gap: var(--space-1);
 }
 
-/* The level switch: three segments of one control. */
-.settings-levels {
-  display: inline-flex;
-  align-self: start;
-  max-width: 100%;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.settings-levels .settings-level {
-  position: relative;
-  min-height: var(--control-h);
-  padding: 0 var(--space-3);
-  gap: 0;
-  white-space: nowrap;
-}
-
-.settings-levels .settings-level + .settings-level {
-  border-inline-start: 1px solid var(--border-default);
-}
-
-/* The radio stays for the keyboard and screen readers; the segment shows its state. */
-.settings-levels .settings-level input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.settings-levels .settings-level:has(input:checked) {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.settings-levels .settings-level:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -4px;
-}
-
-.settings-levels .settings-level:has(input:checked:focus-visible) {
-  outline-color: var(--accent-contrast);
-}
-
 .settings-level-block {
   display: flex;
   flex-direction: column;
@@ -166,7 +122,6 @@
   }
 
   .settings-nav {
-    position: static;
     flex-direction: row;
     overflow-x: auto;
   }
@@ -192,29 +147,34 @@
     white-space: normal;
     text-align: center;
   }
+
+  /* The three levels stay on one line in English too. */
+  .settings-pages .segments .segment {
+    padding-inline: var(--space-1);
+  }
 }
 
 /* A setting's name on the left, its value on the right: the page reads as a
    list of what is in effect (design system D-65). What a setting adds, such
    as the line that says which value is used now, goes under its name. */
 @media (width > 43.75em) {
-  .settings-page :is(.form-field, .form-grid > .form-field):has(> select) {
+  .settings-page :is(.form-field, .form-grid > .form-field):has(> :is(select, .searchable-select)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
     align-items: center;
     column-gap: var(--space-4);
   }
 
-  .settings-page .form-field:has(> select) > * {
+  .settings-page .form-field:has(> :is(select, .searchable-select)) > * {
     grid-column: 1;
   }
 
-  .settings-page .form-field:has(> select) > select {
+  .settings-page .form-field:has(> :is(select, .searchable-select)) > :is(select, .searchable-select) {
     grid-column: 2;
     grid-row: 1;
   }
 
-  .settings-page .form-field:has(> select) > .form-field-label {
+  .settings-page .form-field:has(> :is(select, .searchable-select)) > .form-field-label {
     color: var(--fg-default);
     font-size: var(--text-body);
     font-weight: var(--weight-regular);
@@ -234,9 +194,46 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A steady height, so the dialog does not jump as the categories change. */
-@media (min-width: 43.76em) {
+/* One height for every category, level and search, so nothing jumps as they
+   change (design system D-76): the settings scroll, with the search field, the
+   categories and the buttons in place around them. */
+dialog:has(.settings-frame) {
+  height: min(40rem, 86vh);
+}
+
+@media (max-width: 43.75em) {
+  dialog:has(.settings-frame) {
+    height: 86vh;
+  }
+}
+
+dialog:has(.settings-frame) > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.settings-frame,
+.settings-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.settings-layout {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.settings-pages {
+  /* Room for the focus ring of a control at the edge, inside the scrolled box. */
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 43.75em) {
   .settings-layout {
-    min-height: min(26rem, 55vh);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 }

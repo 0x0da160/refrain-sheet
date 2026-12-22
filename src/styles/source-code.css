@@ -177,7 +177,7 @@
 
 /* The caret's line, while the editor has the caret: a quiet band, and its
    number in the text colour. */
-.source-code-stack:focus-within .source-code-line.is-current {
+.source-code-stack:is(:focus-within, .is-pointed) .source-code-line.is-current {
   --code-band: color-mix(in srgb, var(--fg-default) 5%, transparent);
 
   background: var(--code-band);
@@ -186,7 +186,7 @@
   box-shadow: var(--code-pad-end) 0 0 var(--code-band);
 }
 
-.source-code-stack:focus-within .source-code-line.is-current::before {
+.source-code-stack:is(:focus-within, .is-pointed) .source-code-line.is-current::before {
   background: color-mix(in srgb, var(--fg-default) 5%, var(--bg-surface));
   color: var(--fg-default);
   font-weight: var(--weight-bold);

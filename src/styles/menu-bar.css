@@ -58,7 +58,7 @@
 .menu > button {
   border: none;
   background: none;
-  /* Height from the density, not from padding, so the bar's own
+  /* Height from the size tokens, not from padding, so the bar's own
      --bar-h (which includes its 1px rule) is what sets the row height. */
   min-height: var(--control-h);
   padding: 0 var(--space-2);
@@ -118,7 +118,7 @@
 .menu-item {
   display: flex;
   width: 100%;
-  /* Height from the density (32px at standard), not from padding. */
+  /* Height from the size tokens (32px), not from padding. */
   min-height: calc(var(--control-h) + 4px);
   align-items: center;
   gap: var(--space-2);
@@ -297,8 +297,8 @@
   margin-top: var(--space-1-5);
 }
 
-/* The letters that were typed. */
-.action-search-match {
+/* The letters that were typed (src/ui/search-text.ts). */
+.search-match {
   font-weight: var(--weight-bold);
 }
 

@@ -55,19 +55,13 @@ export function updateShellLayout(): void {
   const end = menuBar.querySelector<HTMLElement>(':scope > .action-search') ?? menuRow;
   const trail =
     end.getBoundingClientRect().right - menuRow.getBoundingClientRect().left + px(barStyle.paddingRight);
-  // The pixel pets keep the row's right end for themselves in either layout.
-  const pets = app.querySelector<HTMLElement>(':scope > .pixel-pets');
-  const petsWidth = pets && !pets.hidden ? pets.getBoundingClientRect().width : 0;
-  app.classList.toggle(
-    TABS_IN_MENU_ROW_CLASS,
-    available - lead - trail - petsWidth >= MIN_SHARED_TAB_STRIP_PX,
-  );
+  app.classList.toggle(TABS_IN_MENU_ROW_CLASS, available - lead - trail >= MIN_SHARED_TAB_STRIP_PX);
 }
 
 /**
  * Keeps `updateShellLayout` current as the window resizes, as the menu
- * names change width (a language switch), as the pixel pets are shown or
- * hidden, and as a column of sheet tabs is shown, hidden or resized.
+ * names change width (a language switch), and as a column of sheet tabs is
+ * shown, hidden or resized.
  * Side-panel docking calls `updateShellLayout` itself, synchronously.
  */
 export function installShellLayout(): void {
@@ -80,11 +74,6 @@ export function installShellLayout(): void {
   const observer = new ResizeObserver(() => updateShellLayout());
   observer.observe(app);
   observer.observe(menuRow);
-  // Shown or hidden from File > Settings…: resizes to or from nothing.
-  const pets = app.querySelector<HTMLElement>(':scope > .pixel-pets');
-  if (pets) {
-    observer.observe(pets);
-  }
   const sheetBar = app.querySelector<HTMLElement>(':scope > .app-body > .sheet-bar');
   if (sheetBar) {
     observer.observe(sheetBar);

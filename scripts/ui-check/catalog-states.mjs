@@ -17,6 +17,9 @@
 //   app.toolbar(id)            click a toolbar button by its command id
 //   app.page, app.size         the Playwright page and the size name
 //
+// `typing: true` marks a state in the middle of typing, where the on-screen
+// keyboard of a phone is meant to be up (see `keyboard-up` in ./catalog.mjs).
+//
 // Commands are found by id (`data-command`), and menus by their label keys, so
 // the states keep working when the menus are reorganized. Only made-up data is
 // used. Keep ids kebab-case and stable: a before/after comparison pairs images
@@ -123,6 +126,23 @@ async function addPaperSheet(app) {
   await app.press('Enter');
 }
 
+/** Two folders of sheets: one of two sheets, closed, and an open one with the sheet shown. */
+async function sheetFolders(app) {
+  const newFolder = async () => {
+    await app.command('worksheet.newFolder');
+    await app.press('Enter');
+  };
+  await addPaperSheet(app);
+  await newFolder();
+  await addPaperSheet(app);
+  await app.click(app.page.locator('.sheet-tab').first(), 'the first sheet');
+  await newFolder();
+  await app.click(app.page.locator('.sheet-folder-header').last(), 'the second folder');
+  // The last message stays, so the picture has one toast in it.
+  const closes = app.page.locator('.toast .toast-close');
+  while ((await closes.count()) > 1) await app.click(closes.first(), 'a message’s ×');
+}
+
 const menuState = (key, id, title) => ({
   id,
   group: 'menus',
@@ -180,6 +200,7 @@ export const STATES = [
     group: 'documents',
     title: 'Editing a cell with long text',
     doc: 'csv',
+    typing: true,
     act: async (app) => {
       await app.command('file.toggleProtect');
       await app.select(3, 6);
@@ -193,6 +214,7 @@ export const STATES = [
     group: 'documents',
     title: 'Typing into a cell with the keyboard up: the input bar',
     doc: 'csv',
+    typing: true,
     sizes: ['phone'],
     act: async (app) => {
       await app.command('file.toggleProtect');
@@ -227,6 +249,7 @@ export const STATES = [
     group: 'documents',
     title: 'Editing a formula: references are coloured',
     doc: 'rsf',
+    typing: true,
     act: async (app) => {
       await app.select(7, 4);
       await app.press('F2');
@@ -237,6 +260,7 @@ export const STATES = [
     group: 'documents',
     title: 'Typing a function name: suggestions',
     doc: 'rsf',
+    typing: true,
     act: async (app) => {
       await app.select(9, 4);
       await app.type('=SU');
@@ -247,6 +271,7 @@ export const STATES = [
     group: 'documents',
     title: 'Typing a function argument: the signature with the current one',
     doc: 'rsf',
+    typing: true,
     act: async (app) => {
       await app.select(9, 4);
       await app.type('=VLOOKUP(A2, A2:E7, ');
@@ -260,23 +285,41 @@ export const STATES = [
     act: addPaperSheet,
   },
   {
+    id: 'rsf-sheet-folders',
+    group: 'documents',
+    title: 'Sheet folders, one closed and one open',
+    doc: 'rsf',
+    act: sheetFolders,
+  },
+  {
+    id: 'rsf-sheet-folders-vertical',
+    group: 'documents',
+    title: 'Sheet folders in the vertical list',
+    doc: 'rsf',
+    act: async (app) => {
+      await sheetFolders(app);
+      await app.command('view.sheetTabsVertical');
+      // The folder of the sheet in front, closed: its header stands for the sheet.
+      await app.click(app.page.locator('.sheet-folder-header').first(), 'the first folder');
+    },
+  },
+  {
+    id: 'panels-stacked',
+    group: 'dialogs',
+    title: 'Three side panels docked together, two folded to their title bars',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('sheet.filter');
+      await app.command('insert.chart');
+      await app.command('view.commentsPanel');
+    },
+  },
+  {
     id: 'rsf-sheet-tabs-vertical',
     group: 'documents',
     title: 'Sheet tabs in a vertical list',
     doc: 'rsf',
     act: command('view.sheetTabsVertical'),
-  },
-  {
-    id: 'rsf-density-compact',
-    group: 'documents',
-    title: 'Compact density',
-    doc: 'rsf',
-    // Chosen in File > Settings (design system D-54).
-    act: async (app) => {
-      await app.command('app.settings');
-      await app.choose('#settings-density', 'compact', 'Density');
-      await app.click('dialog[open] button.primary', 'Save');
-    },
   },
   { id: 'markdown', group: 'documents', title: 'New Markdown document', doc: 'markdown' },
   {
@@ -284,6 +327,7 @@ export const STATES = [
     group: 'documents',
     title: 'Markdown text with its preview',
     doc: 'markdown',
+    typing: true,
     act: (app) => app.click('.app-toolbar [data-command="markdown.source"]', 'Markdown Text'),
   },
   {
@@ -306,19 +350,20 @@ export const STATES = [
       await app.click('.app-toolbar [data-command="markdown.link"]', 'Link');
     },
   },
-  { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json' },
+  { id: 'json', group: 'documents', title: 'New JSON document', doc: 'json', typing: true },
   {
     id: 'json-syntax-error',
     group: 'documents',
     title: 'JSON: Check Syntax finds an error',
     doc: 'json',
+    typing: true,
     act: async (app) => {
       await app.page.locator('#json-sheet-source').fill('{\n  "region": "North",\n  "units" 12\n}\n');
       await app.toolbar('source.checkSyntax');
     },
   },
-  { id: 'yaml', group: 'documents', title: 'New YAML document', doc: 'yaml' },
-  { id: 'text', group: 'documents', title: 'New text document', doc: 'text' },
+  { id: 'yaml', group: 'documents', title: 'New YAML document', doc: 'yaml', typing: true },
+  { id: 'text', group: 'documents', title: 'New text document', doc: 'text', typing: true },
   {
     id: 'file-tabs-many',
     group: 'documents',
@@ -362,6 +407,7 @@ export const STATES = [
     group: 'menus',
     title: 'Searching All Actions',
     doc: 'csv',
+    typing: true,
     sizes: ['phone'],
     act: async (app) => {
       await app.openAllActions();
@@ -383,6 +429,7 @@ export const STATES = [
     group: 'menus',
     title: 'Action search: matches for "sort"',
     doc: 'rsf',
+    typing: true,
     act: async (app) => {
       await app.command('app.findAction');
       await app.type('sort');
@@ -393,6 +440,7 @@ export const STATES = [
     group: 'menus',
     title: 'Action search: a greyed match says why',
     doc: 'csv',
+    typing: true,
     act: async (app) => {
       await app.command('app.findAction');
       await app.type('bold');
@@ -403,6 +451,7 @@ export const STATES = [
     group: 'menus',
     title: 'Action search: recently used, with the field empty',
     doc: 'rsf',
+    typing: true,
     act: async (app) => {
       await app.command('view.wrap');
       await app.command('edit.selectAll');
@@ -499,6 +548,16 @@ export const STATES = [
     act: (app) => app.toolbar('format.backgroundColor'),
   },
   {
+    id: 'toolbar-fill-color-vivid',
+    group: 'toolbar',
+    title: 'Toolbar: fill colour, the vivid palette',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.toolbar('format.backgroundColor');
+      await app.page.locator('.color-popover .segment').nth(1).click();
+    },
+  },
+  {
     id: 'toolbar-borders',
     group: 'toolbar',
     title: 'Toolbar: borders',
@@ -564,6 +623,7 @@ export const STATES = [
     group: 'dialogs',
     title: 'Settings, searching every category ("Ctrl")',
     doc: 'csv',
+    typing: true,
     act: async (app) => {
       await app.command('app.settings');
       await app.click('#settings-search');
@@ -578,6 +638,7 @@ export const STATES = [
     group: 'dialogs',
     title: 'Print a CSV file of several pages (preview at 200%)',
     doc: 'csv',
+    typing: true,
     act: async (app) => {
       await app.command('file.print');
       // Shrink to Fit off, then 200%: the sheet runs over several pages.

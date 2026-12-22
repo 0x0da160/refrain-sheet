@@ -6,7 +6,9 @@
 // fg-*, border-*, accent-*, …) for light and dark, and app-tokens.css adds the
 // canvas colours (the grid) and the hybrid theme — a dark
 // shell around a light canvas. src/styles/index.css loads both, and src/app/theme.ts
-// picks the theme with `data-theme` on the document root.
+// picks the theme with `data-theme` on the document root. On top of a theme, the
+// app's look (`data-look="paper"`, the default) sets its own colours
+// (src/app/appearance.ts).
 //
 // This script reads the *generated* token CSS (never a hand-copied snapshot,
 // which would silently drift), takes the sRGB hex each token is delivered as —
@@ -57,6 +59,21 @@ export function contrastRatio(a, b) {
   const l2 = relativeLuminance(b);
   const [hi, lo] = l1 > l2 ? [l1, l2] : [l2, l1];
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * What `color` looks like on `base`: an opaque hex colour is itself, and a
+ * tint (`rgb(244 244 235 / 0.07)`) is mixed into the opaque hex below it.
+ */
+export function paintedOn(color, base) {
+  const tint = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(color.trim());
+  if (!tint) {
+    return color;
+  }
+  const alpha = Number(tint[4]);
+  const below = [1, 3, 5].map((i) => parseInt(base.trim().slice(i, i + 2), 16));
+  const mixed = below.map((channel, i) => Math.round(Number(tint[i + 1]) * alpha + channel * (1 - alpha)));
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
 // ---------- Extracting the declared tokens ----------
@@ -140,9 +157,11 @@ const PAPER_CANVAS_DARK = '[data-look="paper"][data-theme="dark"]';
 
 /**
  * Each theme's blocks, a later one winning: the shell (foundations, or app for
- * hybrid), the bars and the canvas (app), then the new look's own (D-63).
+ * hybrid), the bars and the canvas (app), then the default look's own (D-63,
+ * D-69). The previous look, which stays in Settings for now, is the theme
+ * without the last.
  */
-const CURRENT_THEMES = {
+const PREVIOUS_THEMES = {
   light: [
     [FOUNDATIONS, SHELL_LIGHT],
     [APP_TOKENS, SHELL_LIGHT],
@@ -159,24 +178,15 @@ const CURRENT_THEMES = {
     [APP_TOKENS, CANVAS_LIGHT],
   ],
 };
-const THEMES = [
-  ...Object.entries(CURRENT_THEMES).map(([name, blocks]) => ({ name, blocks })),
-  {
-    name: 'paper light',
-    blocks: [...CURRENT_THEMES.light, [APP_TOKENS, PAPER_LIGHT], [APP_TOKENS, PAPER_CANVAS_LIGHT]],
-  },
-  {
-    name: 'paper dark',
-    blocks: [...CURRENT_THEMES.dark, [APP_TOKENS, PAPER_DARK], [APP_TOKENS, PAPER_CANVAS_DARK]],
-  },
-  {
-    name: 'paper hybrid',
-    blocks: [...CURRENT_THEMES.hybrid, [APP_TOKENS, PAPER_DARK], [APP_TOKENS, PAPER_CANVAS_LIGHT]],
-  },
-];
+const PAPER_BLOCKS = {
+  light: [PAPER_LIGHT, PAPER_CANVAS_LIGHT],
+  dark: [PAPER_DARK, PAPER_CANVAS_DARK],
+  hybrid: [PAPER_DARK, PAPER_CANVAS_LIGHT],
+};
 
 /**
- * [foreground, background, minRatio] — every pair is real rendered text on a
+ * [foreground, background, minRatio, under] — `under` is the surface below a
+ * background that is a tint (default: bg-raised). Every pair is real rendered text on a
  * real background in the app (src/styles/), not a hypothetical combination:
  *  - fg-default on bg-page / bg-surface / bg-raised: body text on the page,
  *    bars and docked panels, and menus and dialogs.
@@ -209,7 +219,8 @@ const THEMES = [
  *  - success-text on bg-raised / bg-surface: success text in dialogs and
  *    strings in the Markdown preview.
  *  - canvas-*: cell text on a plain, banded, selected and edited cell; header
- *    labels, plain and selected; muted, formula and error text in the grid.
+ *    labels, plain and selected; muted, formula and error text in the grid;
+ *    text the search found, whose mark is a tint of the cell.
  *  - syntax-* on bg-surface / accent-subtle / bg-hover: the JSON and YAML
  *    editor's coloured text (on the shell surface; the caret line's band is
  *    a 5% tint of it), and the preview tree's keys and values on a plain,
@@ -260,16 +271,34 @@ const PAIRS = [
   ['canvas-text-muted', 'canvas-bg', 4.5],
   ['canvas-formula-text', 'canvas-bg', 4.5],
   ['canvas-error-text', 'canvas-bg', 4.5],
+  ['canvas-text', 'canvas-find-match', 4.5, 'canvas-bg'],
   ...['syntax-key', 'syntax-string', 'syntax-number', 'syntax-literal', 'syntax-punct'].flatMap((syntax) =>
     ['bg-surface', 'accent-subtle', 'bg-hover'].map((bg) => [syntax, bg, 4.5]),
   ),
 ];
 
-/** Pairs only the new look paints: a selected range is an opaque fill there. */
+/**
+ * Pairs only the default look paints: a selected range is an opaque fill
+ * there; and a chip, a chosen category, the line of a list that Enter would
+ * take, and a line under the pointer are neutral fills, in the dark themes a
+ * tint of the menu or the dialog they stand on.
+ */
 const PAPER_PAIRS = [
   ['canvas-text', 'canvas-range-fill', 4.5],
   ['canvas-formula-text', 'canvas-range-fill', 4.5],
+  ['fg-default', 'bg-fill', 4.5],
+  ['fg-muted', 'bg-fill', 4.5],
+  ['fg-default', 'bg-item-hover', 4.5],
+  ['fg-muted', 'bg-item-hover', 4.5],
 ];
+
+const THEMES = Object.entries(PREVIOUS_THEMES).flatMap(([name, previous]) => {
+  const paper = [...previous, ...PAPER_BLOCKS[name].map((selector) => [APP_TOKENS, selector])];
+  return [
+    { name: `previous ${name}`, theme: name, blocks: previous, pairs: PAIRS },
+    { name, theme: name, blocks: paper, pairs: [...PAIRS, ...PAPER_PAIRS] },
+  ];
+});
 
 // ---------- Run ----------
 
@@ -291,16 +320,14 @@ function main() {
     const tokens = new Map(
       theme.blocks.flatMap(([file, selector]) => [...extractBlockTokens(css[file], selector)]),
     );
-    if (theme.name.endsWith('hybrid')) {
+    if (theme.theme === 'hybrid') {
       for (const [syntax, primitive] of hybridSyntax) {
         tokens.set(syntax, primitives.get(primitive));
       }
     }
-    for (const [nameA, nameB, minRatio] of theme.name.startsWith('paper')
-      ? [...PAIRS, ...PAPER_PAIRS]
-      : PAIRS) {
+    for (const [nameA, nameB, minRatio, under = 'bg-raised'] of theme.pairs) {
       const hexA = tokens.get(nameA);
-      const hexB = tokens.get(nameB);
+      const hexB = tokens.get(nameB) && paintedOn(tokens.get(nameB), tokens.get(under));
       if (!hexA || !hexB) {
         fail(`${theme.name}: token --${!hexA ? nameA : nameB} not found`);
         continue;

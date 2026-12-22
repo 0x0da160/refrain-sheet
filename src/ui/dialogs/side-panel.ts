@@ -10,7 +10,7 @@ import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNo
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import { bottomChromeInset, topChromeInset } from './dock-chrome';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
-import { clearChildren, el, focusWithoutKeyboard } from '../dom';
+import { clearChildren, el, focusOnOpen } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
 import { createIcon } from '../icon';
 import { visualViewportRect } from '../popup';
@@ -323,7 +323,7 @@ function expandSidePanel(panel: HTMLElement): void {
   layoutSidePanels(dockedPosition, dockedSize);
   const target = panel.querySelector<HTMLElement>('[data-autofocus]');
   if (target) {
-    target.focus();
+    focusOnOpen(panel, target);
   } else if (panel.tabIndex === -1) {
     panel.focus();
   }
@@ -690,7 +690,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
     : null;
   if (open) {
     applySidePanelPosition(open, dockedPosition, dockedSize);
-    focusWithoutKeyboard(open.querySelector<HTMLElement>('[data-autofocus]') ?? open);
+    focusOnOpen(open, open.querySelector<HTMLElement>('[data-autofocus]') ?? open);
     return Promise.resolve(options.fallback);
   }
   return new Promise((resolve) => {
@@ -761,7 +761,7 @@ export function openSidePanel<T>(options: SidePanelOptions<T>, build: SidePanelB
     // Docked once built, so a stack of open panels can measure its title bar.
     const initialPlacement = currentSidePanelPlacement();
     applySidePanelPosition(panel, initialPlacement.position, initialPlacement.size);
-    focusWithoutKeyboard(panel.querySelector<HTMLElement>('[data-autofocus]') ?? panel);
+    focusOnOpen(panel, panel.querySelector<HTMLElement>('[data-autofocus]') ?? panel);
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {

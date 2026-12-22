@@ -170,7 +170,7 @@ text editing F4 does nothing (File > New has no shortcut).
   file to differ from, so nothing is tinted until its first save; from
   then on, edits since the last save are tinted as usual.
 - A formula cell has a small green mark in its bottom-left corner (its result
-  is green too, but in the text colour in the new look), and a comment puts a mark in the top-right corner. The
+  is green too, but in the text colour unless the previous look is on), and a comment puts a mark in the top-right corner. The
   meaning is in each cell's tooltip, which names the mark before its
   content ("Formula: =C2*D2", "Comment: …", one line each when a cell has
   both), and in Formula Help's second section, "Formula cells in the sheet",

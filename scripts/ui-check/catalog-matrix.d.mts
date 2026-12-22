@@ -15,6 +15,8 @@ export interface CatalogState {
   title: string;
   doc: string;
   sizes?: string[];
+  /** In the middle of typing: a phone's keyboard is meant to be up. */
+  typing?: true;
   act?: (app: unknown) => Promise<void> | void;
 }
 export interface CatalogOptions {

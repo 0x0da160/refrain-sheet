@@ -4,8 +4,8 @@
  * belongs to the cell above it or before it, so the range's edge is drawn by
  * colouring the lines of the cells on both sides of it: the marks go on the
  * range's last row and column, and on the row and column just before it (a
- * header, when the range starts at the sheet's edge). The new look's
- * stylesheet gives the marks their colour.
+ * header, when the range starts at the sheet's edge). The paper
+ * look's stylesheet gives the marks their colour.
  *
  * Nothing is marked for a single cell, which has its own outline, nor while
  * the sheet is sorted, when the range's rows are not next to each other. An

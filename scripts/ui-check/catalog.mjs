@@ -23,6 +23,8 @@
 //   - clipped         text cut off by its box with no ellipsis
 //   - raw-key         a translation key shown instead of its text
 //   - untranslated    a label of the other language shown (outside the cells and editors)
+//   - keyboard-up     on a touch screen, a field or list has the focus, so the on-screen keyboard
+//                     (or, in Safari, the list) is open; not for a state marked `typing`
 // and, as a note that does not count as a problem:
 //   - truncated       text shortened with an ellipsis and no tooltip that shows it whole
 //
@@ -31,7 +33,7 @@
 // mistaken for a clean screen.
 
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
-/* global document, getComputedStyle, innerHeight, innerWidth, MutationObserver, setTimeout, clearTimeout, NodeFilter, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
+/* global document, getComputedStyle, matchMedia, innerHeight, innerWidth, MutationObserver, setTimeout, clearTimeout, NodeFilter, window, DataTransfer, File, DragEvent, createImageBitmap, OffscreenCanvas, FileReader */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -61,7 +63,15 @@ const NATIVE_NAMES = new Set(['English', '日本語']);
 const say = (line) => process.stdout.write(`${line}\n`);
 /** At most this many changed pixels count as rendering noise when comparing runs. */
 const NOISE_PIXELS = 4;
-const PROBLEM_KINDS = ['console-error', 'page-overflow', 'off-screen', 'clipped', 'raw-key', 'untranslated'];
+const PROBLEM_KINDS = [
+  'console-error',
+  'page-overflow',
+  'off-screen',
+  'clipped',
+  'raw-key',
+  'untranslated',
+  'keyboard-up',
+];
 
 let options;
 try {
@@ -125,7 +135,7 @@ function foreignLabels(locale, locales) {
 }
 
 /** Runs in the page: finds the layout and text problems of what is on screen. */
-function inspectPage({ keys, foreign }) {
+function inspectPage({ keys, foreign, typing }) {
   const keySet = new Set(keys);
   const foreignSet = new Set(foreign);
   const vw = innerWidth;
@@ -147,6 +157,16 @@ function inspectPage({ keys, foreign }) {
     const style = getComputedStyle(el);
     return style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0;
   };
+  const focused = document.activeElement;
+  if (
+    !typing &&
+    matchMedia('(pointer: coarse)').matches &&
+    (focused.matches('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select') ||
+      focused.isContentEditable) &&
+    focused.getAttribute('inputmode') !== 'none'
+  ) {
+    problems.push({ kind: 'keyboard-up', where: describe(focused), detail: 'has the focus' });
+  }
   const scrollWidth = document.documentElement.scrollWidth;
   if (scrollWidth > vw + 1) {
     problems.push({
@@ -312,7 +332,7 @@ async function openDoc(app, doc) {
 
 async function capture(browser, item, texts) {
   const { state, size, locale, look, name } = item;
-  const [theme, colorScheme, paperLook] = LOOKS[look];
+  const [theme, colorScheme, stored] = LOOKS[look];
   const context = await browser.newContext({
     ...SIZES[size],
     locale: LOCALES[locale],
@@ -325,16 +345,18 @@ async function capture(browser, item, texts) {
   try {
     await context.clock.setFixedTime(FIXED_TIME);
     await context.addInitScript(
-      ([l, t, paper]) => {
+      ([l, t, other]) => {
         // Only on the first load: a state that reloads keeps what it changed.
         if (!window.sessionStorage.getItem('ui-catalog')) {
           window.localStorage.setItem('refrain-csv-html.locale', l);
           window.localStorage.setItem('refrain-csv-html.theme', t);
-          if (paper) window.localStorage.setItem('refrain-csv-html.paperLook', '1');
+          for (const [key, value] of Object.entries(other)) {
+            window.localStorage.setItem(`refrain-csv-html.${key}`, value);
+          }
           window.sessionStorage.setItem('ui-catalog', '1');
         }
       },
-      [locale, theme, paperLook],
+      [locale, theme, stored],
     );
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
@@ -359,7 +381,7 @@ async function capture(browser, item, texts) {
     }
     await settle(page, 250);
     await page.evaluate(quietDom);
-    problems.push(...(await page.evaluate(inspectPage, texts[locale])));
+    problems.push(...(await page.evaluate(inspectPage, { ...texts[locale], typing: state.typing === true })));
     await page.screenshot({ path: join(runDir, `${name}.png`), animations: 'disabled', caret: 'hide' });
     return { name, state: state.id, size, locale, look, ms: Date.now() - started, problems };
   } finally {

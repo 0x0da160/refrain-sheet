@@ -8,6 +8,7 @@ import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../app/settings';
 import { SAVED_NOTE_MS } from '../app/state/saved-edits';
+import { tableFormatOf } from '../app/table-format';
 import {
   getStatusAggregate,
   getStatusItemOrder,
@@ -303,7 +304,11 @@ export class StatusBar {
   /** CSV status: kind, the format chip, warnings, edits, filter and sort, engine, and the selection. */
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
-    this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
+    this.place(
+      'kind',
+      el('span', { className: 'doc-kind', text: t(`status.doc.${tableFormatOf(tab) ?? 'csv'}`) }),
+      placed,
+    );
     this.place('format', csvFormatItem(doc, this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0 || doc.deletedRowCount > 0) {

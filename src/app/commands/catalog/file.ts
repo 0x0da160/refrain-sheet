@@ -16,6 +16,7 @@ const driveAvailable = (ctx: CommandContext): boolean => ctx.commands.driveAvail
 export const FILE_COMMANDS = {
   'file.new': { run: (ctx) => ctx.commands.newDocument() },
   'file.newCsv': { run: (ctx) => ctx.commands.newCsvDocument() },
+  'file.newTsv': { run: (ctx) => ctx.commands.newTsvDocument() },
   'file.newMarkdown': { run: (ctx) => ctx.commands.newTextDocument('markdown') },
   'file.newJson': { run: (ctx) => ctx.commands.newTextDocument('json') },
   'file.newYaml': { run: (ctx) => ctx.commands.newTextDocument('yaml') },

@@ -21,6 +21,7 @@ import {
 } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
+import { tableFormatOf, tableMimeType } from '../table-format';
 import { editsToSave } from '../state/saved-edits';
 import {
   readFileStamp,
@@ -54,12 +55,12 @@ interface GridAutoFitPort {
  * exposes the same public methods, delegating to an instance of this class.
  */
 export class FileIoCommands {
-  /** File > New, New CSV and New Markdown / JSON / YAML. */
+  /** File > New, New CSV, New TSV and New Markdown / JSON / YAML. */
   readonly creating: NewDocuments;
   /** Opening files: picked, dropped, recent, reopened, and every supported format. */
   readonly opening: FileOpening;
 
-  /** The explicit, confirmed lossy exports: CSV, XLSX, JSON. */
+  /** The explicit, confirmed lossy exports: CSV, TSV, XLSX, JSON. */
   readonly exporting: FileExporting;
 
   constructor(
@@ -179,7 +180,7 @@ export class FileIoCommands {
     // A new CSV (File > New CSV) opens the Save dialog here on its first save, so this
     // stays before any await that is not the user's click.
     const acquired = tab.neverSaved
-      ? await this.acquireSaveHandle(tab, 'csv')
+      ? await this.acquireSaveHandle(tab, this.pickerKindFor(tab))
       : { ok: true as const, handle: tab.handle };
     if (!acquired.ok) {
       return false;
@@ -189,7 +190,7 @@ export class FileIoCommands {
       return false;
     }
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, result.bytes, target.handle),
+      saveBytes(this.dom, tab.name, result.bytes, target.handle, tableMimeType(tab)),
     );
     if (!written.ok) {
       return false;
@@ -272,7 +273,7 @@ export class FileIoCommands {
     if (tab.textFile) {
       return tab.textFile.kind;
     }
-    return isWorkbook(tab.doc) ? 'rsf' : 'csv';
+    return tableFormatOf(tab) ?? 'rsf';
   }
 
   /**
@@ -464,7 +465,7 @@ export class FileIoCommands {
         return null;
       }
     }
-    return { bytes: result.bytes, mimeType: 'text/csv' };
+    return { bytes: result.bytes, mimeType: tableMimeType(tab) ?? 'text/csv' };
   }
 
   /**

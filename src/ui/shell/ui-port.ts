@@ -70,6 +70,7 @@ export function createUiPort({
     confirmConvert: (reason, name) => dialogs.confirmConvert(reason, name),
     explainRsfSave: (name) => dialogs.explainRsfSave(name),
     chooseExportCsv: (name, currentDelimiter) => dialogs.chooseExportCsv(name, currentDelimiter),
+    chooseExportTsv: (name) => dialogs.chooseExportTsv(name),
     chooseExportXlsx: (name, workbook) => dialogs.chooseExportXlsx(name, workbook),
     confirmExportJson: (name) => dialogs.confirmExportJson(name),
     chooseInsertShift: (rows, cols) => dialogs.chooseInsertShift(rows, cols),

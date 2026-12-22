@@ -438,6 +438,8 @@ export interface FileDialogsPort {
    * *is* the explicit confirmation; null cancels the export.
    */
   chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null>;
+  /** The same dialog for a TSV export, whose delimiter is always a tab. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null>;
   /**
    * Choose which worksheet a multi-worksheet workbook exports to CSV. CSV holds
    * exactly one worksheet, so the choice is always explicit — the export never

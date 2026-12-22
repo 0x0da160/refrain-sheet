@@ -261,6 +261,12 @@ const SAVE_PICKER_TYPES = {
       accept: { 'text/csv': ['.csv'] },
     },
   ],
+  tsv: [
+    {
+      description: 'TSV',
+      accept: { 'text/tab-separated-values': ['.tsv'] },
+    },
+  ],
   xlsx: [
     {
       description: 'Excel Workbook',

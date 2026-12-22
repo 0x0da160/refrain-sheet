@@ -48,6 +48,7 @@ import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
 import { sheetFontNamed } from '../sheet-font';
 import {
   CSV_EXTENSION,
+  TSV_EXTENSION,
   isGridSurface,
   LARGE_OPEN_BYTES,
   warnProtectedAndOfferUnlock,
@@ -62,7 +63,6 @@ import type { RecentFileChoice } from '../ui-port';
 
 const XLSX_EXTENSION = '.xlsx';
 const JSON_EXTENSION = '.json';
-const TSV_EXTENSION = '.tsv';
 
 /** The kind a file opens as: the XLSX importer, or one of the kinds in {@link OpenAsKind}. */
 type OpenChoice = 'xlsx' | OpenAsKind;

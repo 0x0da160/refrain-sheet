@@ -47,6 +47,7 @@ function noOpUiPort(): UiPort {
     confirmConvert: async () => false,
     explainRsfSave: async () => false,
     chooseExportCsv: async () => null,
+    chooseExportTsv: async () => null,
     chooseInsertShift: async () => null,
     confirmFlashFill: async () => false,
     chooseFilter: async () => null,

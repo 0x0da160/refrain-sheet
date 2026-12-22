@@ -33,6 +33,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     confirmConvert: vi.fn(async () => true),
     explainRsfSave: vi.fn(async () => true),
     chooseExportCsv: vi.fn(async () => null),
+    chooseExportTsv: vi.fn(async () => null),
     chooseExportXlsx: vi.fn(async () => ({ values: false })),
     confirmExportJson: vi.fn(async () => true),
     chooseInsertShift: vi.fn(async () => null),

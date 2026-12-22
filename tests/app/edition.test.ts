@@ -111,6 +111,9 @@ describe('the CSV-only minimal edition', () => {
     expect(listed).not.toContain('sheet.convert');
     expect(menus.map((m) => m.labelKey)).not.toContain('menu.format');
     expect(menus.every((m) => m.items.length > 0 && tidy(m.items))).toBe(true);
+    // Both new tables sit in the File menu itself, with no submenu for one item.
+    const file = menus.find((m) => m.labelKey === 'menu.file')!.items;
+    expect(file.slice(0, 2)).toMatchObject([{ command: 'file.newCsv' }, { command: 'file.newTsv' }]);
     // The regular edition still has everything.
     setMinimalEditionForTests(false);
     expect(defaultMenus(checks).flatMap((m) => commandsIn(m.items))).toContain('data.runSqlQuery');

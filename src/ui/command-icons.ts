@@ -141,6 +141,7 @@ import type { CommandId } from '../app/commands';
 export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'file.new': FilePlus,
   'file.newCsv': FilePlus2,
+  'file.newTsv': FilePlus2,
   'file.newMarkdown': FilePenLine,
   'file.newJson': FileJson,
   'file.newYaml': FileCode,
@@ -158,6 +159,7 @@ export const ICON_BY_COMMAND: Partial<Record<CommandId, IconNode>> = {
   'file.save': Save,
   'file.saveOptions': Settings,
   'sheet.exportCsv': FileText,
+  'sheet.exportTsv': FileText,
   'sheet.exportXlsx': FileSpreadsheet,
   'sheet.exportJson': FileJson,
   'sheet.exportSheetText': FileDown,

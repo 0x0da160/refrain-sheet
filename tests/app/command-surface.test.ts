@@ -17,6 +17,7 @@ import type { RsfDocument } from '../../src/core/workbook/rsf-document';
 const COMMAND_IDS: readonly CommandId[] = [
   'file.new',
   'file.newCsv',
+  'file.newTsv',
   'file.newMarkdown',
   'file.newJson',
   'file.newYaml',
@@ -114,6 +115,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'sheet.versionHistory',
   'sheet.clearVersionHistory',
   'sheet.exportCsv',
+  'sheet.exportTsv',
   'sheet.exportXlsx',
   'sheet.exportJson',
   'sheet.exportSheetText',

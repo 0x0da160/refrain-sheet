@@ -73,6 +73,7 @@ const LEFT_OUT = new Set<CommandId>([
   'sheet.versionHistory',
   'sheet.clearVersionHistory',
   'sheet.exportCsv',
+  'sheet.exportTsv',
   'sheet.exportXlsx',
   'sheet.exportJson',
   'sheet.exportSheetText',

@@ -107,9 +107,17 @@ describe('menus by what they act on (design system D-54)', () => {
       'app.settings',
       'file.closeTab',
     ]);
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.newOther'))).toEqual([
+      'file.newTsv',
+      'file.newMarkdown',
+      'file.newJson',
+      'file.newYaml',
+      'file.newText',
+    ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
       'file.saveOptions',
       'sheet.exportCsv',
+      'sheet.exportTsv',
       'sheet.exportXlsx',
       'sheet.exportJson',
       'sheet.exportSheetText',

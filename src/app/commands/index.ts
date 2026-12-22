@@ -359,6 +359,11 @@ export class Commands {
     return this.parts.fileIo.exportCsv(tab);
   }
 
+  /** Explicit, confirmed lossy TSV export: the CSV export, always separated by tabs. */
+  async exportTsv(tab: Tab): Promise<boolean> {
+    return this.parts.fileIo.exporting.exportTsv(tab);
+  }
+
   /**
    * Explicit, confirmed XLSX export. See `FileExporting.exportXlsx` for the
    * full behavior contract.
@@ -417,6 +422,12 @@ export class Commands {
   newCsvDocument(): Tab {
     return this.parts.fileIo.creating.newCsvDocument();
   }
+
+  /** File > New TSV. See `NewDocuments.newTsvDocument`. */
+  newTsvDocument(): Tab {
+    return this.parts.fileIo.creating.newTsvDocument();
+  }
+
   /** File > New Markdown / JSON / YAML. See `NewDocuments.newTextDocument`. */
   newTextDocument(kind: NewTextFileKind): Tab {
     return this.parts.fileIo.creating.newTextDocument(kind);

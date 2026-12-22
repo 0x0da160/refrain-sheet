@@ -215,6 +215,7 @@ export class WelcomeScreen {
     const kinds: Array<{ command: CommandId; labelKey: string; icon: IconNode; text: boolean }> = [
       { command: 'file.new', labelKey: 'welcome.new', icon: FilePlus, text: false },
       { command: 'file.newCsv', labelKey: 'welcome.newCsv', icon: FilePlus2, text: false },
+      { command: 'file.newTsv', labelKey: 'welcome.newTsv', icon: FilePlus2, text: false },
       { command: 'file.newMarkdown', labelKey: 'welcome.newMarkdown', icon: FilePenLine, text: true },
       { command: 'file.newJson', labelKey: 'welcome.newJson', icon: FileJson, text: true },
       { command: 'file.newYaml', labelKey: 'welcome.newYaml', icon: FileCode, text: true },

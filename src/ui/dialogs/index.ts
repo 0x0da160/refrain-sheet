@@ -276,6 +276,11 @@ export class Dialogs {
     return this.fileIo.chooseExportCsv(name, currentDelimiter);
   }
 
+  /** See `FileIoDialogs.chooseExportTsv`. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null> {
+    return this.fileIo.chooseExportTsv(name);
+  }
+
   /** Explain the XLSX export and ask how to write it. See `FileIoDialogs.chooseExportXlsx`. */
   chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
     return this.fileIo.chooseExportXlsx(name, workbook);

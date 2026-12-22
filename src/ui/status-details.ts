@@ -8,6 +8,7 @@
  */
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
+import { tableFormatOf } from '../app/table-format';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../core/editor-document';
@@ -45,8 +46,8 @@ function locationText(tab: Tab): string {
   return t(tab.fileSize !== null ? 'status.location.opened' : 'status.location.none');
 }
 
-function kindText({ doc, textFile }: Tab): string {
-  return t(textFile ? `status.doc.${textFile.kind}` : isWorkbook(doc) ? 'status.doc.rsf' : 'status.doc.csv');
+function kindText(tab: Tab): string {
+  return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? 'rsf'}`);
 }
 
 /** How the file is written: nothing to say for a spreadsheet, which has one format. */

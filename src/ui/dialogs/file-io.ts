@@ -527,8 +527,23 @@ export class FileIoDialogs {
    * shown as the "keep" option's effective value.
    */
   chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null> {
-    return openDialog<CsvExportOptions | null>(t('dialog.exportCsv.title'), null, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportCsv.message', { name }) }));
+    return this.chooseExportSeparated('Csv', name, currentDelimiter);
+  }
+
+  /** The TSV export's options: those of {@link chooseExportCsv}, without the delimiter. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null> {
+    return this.chooseExportSeparated('Tsv', name, null);
+  }
+
+  /** `currentDelimiter` is null when the format has only one. */
+  private chooseExportSeparated(
+    format: 'Csv' | 'Tsv',
+    name: string,
+    currentDelimiter: DelimiterId | null,
+  ): Promise<CsvExportOptions | null> {
+    const title = t(`dialog.export${format}.title`);
+    return openDialog<CsvExportOptions | null>(title, null, (body, buttons, close) => {
+      body.append(el('p', { text: t(`dialog.export${format}.message`, { name }) }));
       body.append(callout('info', tFormatted('dialog.exportCsv.warning')));
       body.append(helpDetails(tFormatted('dialog.exportCsv.notPreserved')));
 
@@ -555,12 +570,18 @@ export class FileIoDialogs {
         ';': t('status.delimiter.semicolon'),
         '\t': t('status.delimiter.tab'),
       };
-      const delimiter = makeSelect(t('dialog.exportCsv.delimiter'), [
-        { value: 'keep', label: `${t('dialog.saveOptions.keep')} (${delimiterLabels[currentDelimiter]})` },
-        { value: ',', label: t('status.delimiter.comma') },
-        { value: ';', label: t('status.delimiter.semicolon') },
-        { value: '\t', label: t('status.delimiter.tab') },
-      ]);
+      const delimiter =
+        currentDelimiter === null
+          ? null
+          : makeSelect(t('dialog.exportCsv.delimiter'), [
+              {
+                value: 'keep',
+                label: `${t('dialog.saveOptions.keep')} (${delimiterLabels[currentDelimiter]})`,
+              },
+              { value: ',', label: t('status.delimiter.comma') },
+              { value: ';', label: t('status.delimiter.semicolon') },
+              { value: '\t', label: t('status.delimiter.tab') },
+            ]);
       const quoteStyle = makeSelect(t('dialog.exportCsv.quoteStyle'), [
         { value: 'minimal', label: t('dialog.exportCsv.quoteStyle.minimal') },
         { value: 'always', label: t('dialog.exportCsv.quoteStyle.always') },
@@ -584,20 +605,21 @@ export class FileIoDialogs {
         formSection(null, [
           formGrid([encoding.row, bom.row]),
           bomNote,
-          formGrid([delimiter.row, quoteStyle.row]),
-          formGrid([lineEnding.row]),
+          ...(delimiter
+            ? [formGrid([delimiter.row, quoteStyle.row]), formGrid([lineEnding.row])]
+            : [formGrid([quoteStyle.row, lineEnding.row])]),
         ]),
       );
       body.append(helpDetails(tFormatted('dialog.saveOptions.injectionWarning')));
 
       buttons.append(
         dialogButton(t('dialog.exportCsv.cancel'), false, true, () => close(null)),
-        dialogButton(t('dialog.exportCsv.ok'), true, false, () =>
+        dialogButton(t(`dialog.export${format}.ok`), true, false, () =>
           close({
             encoding: encoding.select.value as EncodingId,
             bom: !bom.select.disabled && bom.select.value === 'include',
             lineEnding: lineEnding.select.value as CsvLineEnding,
-            delimiter: delimiter.select.value as CsvExportOptions['delimiter'],
+            delimiter: delimiter ? (delimiter.select.value as CsvExportOptions['delimiter']) : '\t',
             quoteStyle: quoteStyle.select.value as CsvExportOptions['quoteStyle'],
           }),
         ),

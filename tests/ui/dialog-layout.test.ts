@@ -68,7 +68,6 @@ describe('dialog layout', () => {
     void new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,

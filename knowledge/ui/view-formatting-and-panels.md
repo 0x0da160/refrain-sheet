@@ -391,6 +391,17 @@ Preview of today's date). It is saved as `numberFormat.dateFormat`
 **Ctrl+Shift+5** (Percent). The presets keep the Control key on macOS,
 where Cmd+Shift+4 / 5 take screenshots.
 
+Every color choice (cells, borders, conditional formats, sheet tabs, shapes,
+charts) uses one picker, `src/ui/color-picker.ts`. Its **palette** is
+Standard (muted, every hue of a row equally light) or Vivid (each hue as
+bright and saturated as a screen can show it), switched beside the heading
+and remembered in this browser (`refrain-csv-html.swatchPalette`; design
+system D-71). The palette only decides what is offered: the document stores
+the `#rrggbb` that was picked, drawn the same in every theme. The ready-made
+text colors of the toolbar over text selected in a cell come from the same
+palette. The values are made in `design-system/v2/tools/source/app.mjs` and
+copied to `src/ui/swatch-palettes.ts`; a test keeps the two equal.
+
 **Format > Font…** sets the selection's own font family and size. Sizes are
 shown and drawn in px; the file stores points (1pt = 4/3 px, so every size
 the px list offers is a whole or half point; RSF keys in [the JSON document](../formats/rsf/json-document.md)); the

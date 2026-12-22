@@ -143,6 +143,51 @@ dialog .form-grid {
   cursor: pointer;
 }
 
+/* A choice of a few, side by side: the segments of one control
+   (`formSegments`). */
+.segments {
+  display: inline-flex;
+  align-self: start;
+  max-width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.segments .segment {
+  position: relative;
+  justify-content: center;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  gap: 0;
+  text-align: center;
+}
+
+.segments .segment + .segment {
+  border-inline-start: 1px solid var(--border-default);
+}
+
+/* The radio stays for the keyboard and screen readers; the segment shows its state. */
+.segments .segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segments .segment:has(input:checked) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.segments .segment:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.segments .segment:has(input:checked:focus-visible) {
+  outline-color: var(--accent-contrast);
+}
+
 .form-layout :where(input[type='checkbox'], input[type='radio']) {
   flex: none;
   width: 14px;

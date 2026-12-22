@@ -548,6 +548,16 @@ export const STATES = [
     act: (app) => app.toolbar('format.backgroundColor'),
   },
   {
+    id: 'toolbar-fill-color-vivid',
+    group: 'toolbar',
+    title: 'Toolbar: fill colour, the vivid palette',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.toolbar('format.backgroundColor');
+      await app.page.locator('.color-popover .segment').nth(1).click();
+    },
+  },
+  {
     id: 'toolbar-borders',
     group: 'toolbar',
     title: 'Toolbar: borders',

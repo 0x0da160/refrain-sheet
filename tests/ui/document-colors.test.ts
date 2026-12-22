@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
-// The document-colour constants in src/ui/document-colors.ts must match the
-// design system they come from (design-system/v2/app/css/app-tokens.css),
-// and the swatch <datalist> must offer exactly the resolvable swatches.
+// The document-colour constants in src/ui/swatch-palettes.ts and
+// src/ui/document-colors.ts must match the design system they come from
+// (design-system/v2/app/css/app-tokens.css), and the swatch <datalist> must
+// offer the palette chosen in the color picker.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { setSwatchPalette, SWATCH_PALETTES } from '../../src/app/color-prefs';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
   CF_DEFAULT_BACKGROUND,
@@ -14,10 +16,9 @@ import {
   CF_DEFAULT_TEXT,
   documentColorsOf,
   ensureSwatchList,
-  SWATCH_COLORS,
   SWATCH_LIST_ID,
-  SWATCH_TOKENS,
 } from '../../src/ui/document-colors';
+import { SWATCH_COLORS, SWATCH_HUES, swatchColor } from '../../src/ui/swatch-palettes';
 
 const appTokens = readFileSync(join(__dirname, '../../design-system/v2/app/css/app-tokens.css'), 'utf8');
 
@@ -27,16 +28,14 @@ function token(name: string): string | undefined {
 }
 
 describe('document colours (design system D-13)', () => {
-  it('lists the 65 swatches the design system defines, each exactly once', () => {
-    expect(SWATCH_TOKENS).toHaveLength(65);
-    expect(new Set(SWATCH_TOKENS).size).toBe(65);
-    for (const name of SWATCH_TOKENS) {
-      expect(token(name), `${name} in app-tokens.css`).toMatch(/^#[0-9a-f]{6}$/);
-    }
-  });
-
-  it('gives the palette the swatch values, in token order', () => {
-    expect(SWATCH_COLORS).toEqual(SWATCH_TOKENS.map((name) => token(name)));
+  it.each(SWATCH_PALETTES)('has the design system values in the %s palette, each exactly once', (id) => {
+    const prefix = id === 'standard' ? '--swatch' : `--swatch-${id}`;
+    const names = SWATCH_HUES.flatMap((hue) =>
+      [1, 2, 3, 4, 5, 6, 7].map((step) => `${prefix}-${hue}-${step}`),
+    );
+    expect(SWATCH_COLORS[id]).toEqual([...names, '--swatch-white', '--swatch-black'].map(token));
+    expect(new Set(SWATCH_COLORS[id]).size).toBe(65);
+    expect(swatchColor(id, 'red', 4)).toBe(token(`${prefix}-red-4`));
   });
 
   it('uses the design system conditional-format defaults', () => {
@@ -46,15 +45,17 @@ describe('document colours (design system D-13)', () => {
     expect(CF_DEFAULT_SCALE_MAX_COLOR).toBe(token('--cf-scale-max'));
   });
 
-  it('builds one shared datalist from the resolvable swatch values', () => {
-    document.body.innerHTML = '';
-    document.documentElement.style.setProperty('--swatch-red-1', '#FFEFED');
-    document.documentElement.style.setProperty('--swatch-black', '#000000');
-    expect(ensureSwatchList()).toBe(SWATCH_LIST_ID);
-    expect(ensureSwatchList()).toBe(SWATCH_LIST_ID);
-    const lists = document.querySelectorAll(`datalist#${SWATCH_LIST_ID}`);
-    expect(lists).toHaveLength(1);
-    expect([...lists[0].querySelectorAll('option')].map((o) => o.value)).toEqual(['#ffefed', '#000000']);
+  it('offers the chosen palette in one shared datalist', () => {
+    const offered = (): string[] => {
+      expect(ensureSwatchList()).toBe(SWATCH_LIST_ID);
+      const lists = document.querySelectorAll(`datalist#${SWATCH_LIST_ID}`);
+      expect(lists).toHaveLength(1);
+      return [...lists[0].querySelectorAll('option')].map((o) => o.value);
+    };
+    expect(offered()).toEqual(SWATCH_COLORS.standard);
+    setSwatchPalette('vivid');
+    expect(offered()).toEqual(SWATCH_COLORS.vivid);
+    setSwatchPalette('standard');
   });
 
   it('lists the colors a workbook uses, most used first', () => {

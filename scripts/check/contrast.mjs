@@ -7,8 +7,8 @@
 // canvas colours (the grid) and the hybrid theme — a dark
 // shell around a light canvas. src/styles/index.css loads both, and src/app/theme.ts
 // picks the theme with `data-theme` on the document root. On top of a theme, the
-// app's look (`data-look="paper"`, the default) and the colour palette chosen in
-// Settings (`data-palette`) set their own colours (src/app/appearance.ts).
+// app's look (`data-look="paper"`, the default) sets its own colours
+// (src/app/appearance.ts).
 //
 // This script reads the *generated* token CSS (never a hand-copied snapshot,
 // which would silently drift), takes the sRGB hex each token is delivered as —
@@ -154,13 +154,12 @@ const PAPER_DARK = '[data-look="paper"][data-theme="dark"], [data-look="paper"][
 const PAPER_CANVAS_LIGHT =
   '[data-look="paper"][data-theme="light"], [data-look="paper"][data-theme="hybrid"]';
 const PAPER_CANVAS_DARK = '[data-look="paper"][data-theme="dark"]';
-const PALETTES = ['leaf', 'sky', 'violet', 'azalea'];
 
 /**
  * Each theme's blocks, a later one winning: the shell (foundations, or app for
  * hybrid), the bars and the canvas (app), then the default look's own (D-63,
- * D-69), then the chosen palette's (D-71). The previous look, which stays in
- * Settings for now, is the theme without the last two.
+ * D-69). The previous look, which stays in Settings for now, is the theme
+ * without the last.
  */
 const PREVIOUS_THEMES = {
   light: [
@@ -184,8 +183,6 @@ const PAPER_BLOCKS = {
   dark: [PAPER_DARK, PAPER_CANVAS_DARK],
   hybrid: [PAPER_DARK, PAPER_CANVAS_LIGHT],
 };
-const inPalette = (selector, palette) =>
-  selector.replaceAll('[data-look="paper"]', `[data-look="paper"][data-palette="${palette}"]`);
 
 /**
  * [foreground, background, minRatio, under] — `under` is the surface below a
@@ -300,12 +297,6 @@ const THEMES = Object.entries(PREVIOUS_THEMES).flatMap(([name, previous]) => {
   return [
     { name: `previous ${name}`, theme: name, blocks: previous, pairs: PAIRS },
     { name, theme: name, blocks: paper, pairs: [...PAIRS, ...PAPER_PAIRS] },
-    ...PALETTES.map((palette) => ({
-      name: `${palette} ${name}`,
-      theme: name,
-      blocks: [...paper, ...PAPER_BLOCKS[name].map((selector) => [APP_TOKENS, inPalette(selector, palette)])],
-      pairs: [...PAIRS, ...PAPER_PAIRS],
-    })),
   ];
 });
 

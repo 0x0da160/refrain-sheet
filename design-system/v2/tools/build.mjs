@@ -115,14 +115,8 @@ function resolveRef(ref) {
   if (!c) throw new Error(`unknown colour reference: ${ref}`);
   return c.hex;
 }
-function resolveValue(v, hue) {
+function resolveValue(v) {
   if (typeof v === 'string') return { hex: resolveRef(v), alpha: 1, ref: v };
-  // A palette's value: lightness and chroma, with the palette's hue put in.
-  if (Array.isArray(v)) {
-    const [L, C, alpha = 1] = v;
-    const hex = oklchToHex([L, C, hue]);
-    return { hex, alpha, ref: hex };
-  }
   return { hex: resolveRef(v.ref), alpha: v.alpha, ref: v.ref };
 }
 function cssColor({ hex, alpha }) {
@@ -139,31 +133,23 @@ for (const [name, [l, d, desc]] of Object.entries(F.semantic)) {
   shared.light[name] = { ...resolveValue(l), description: desc };
   shared.dark[name] = { ...resolveValue(d), description: desc };
 }
-const byMode = (source, hue) => {
+const byMode = (source) => {
   const out = { light: {}, dark: {} };
   for (const [name, [l, d, desc]] of Object.entries(source)) {
-    out.light[name] = { ...resolveValue(l, hue), description: desc };
-    out.dark[name] = { ...resolveValue(d, hue), description: desc };
+    out.light[name] = { ...resolveValue(l), description: desc };
+    out.dark[name] = { ...resolveValue(d), description: desc };
   }
   return out;
 };
 const canvas = byMode(A.canvas);
 const appShell = byMode(A.shell);
 const paper = { shell: byMode(A.paperLook.shell), canvas: byMode(A.paperLook.canvas) };
-const palettes = Object.fromEntries(
-  Object.entries(A.palettes).map(([id, [hue]]) => [id, { shell: byMode(A.vivid.shell, hue), canvas: byMode(A.vivid.canvas, hue) }]),
-);
 for (const [part, base] of [
   ['shell', { ...F.semantic, ...A.shell }],
   ['canvas', A.canvas],
 ]) {
-  for (const [source, what] of [
-    [A.paperLook, 'the paper look'],
-    [A.vivid, 'the palettes'],
-  ]) {
-    for (const name of Object.keys(source[part])) {
-      if (!base[name]) errors.push(`${what}: unknown ${part} token overridden: ${name}`);
-    }
+  for (const name of Object.keys(A.paperLook[part])) {
+    if (!base[name]) errors.push(`the paper look: unknown ${part} token overridden: ${name}`);
   }
 }
 // App themes: light, dark, hybrid (shared dark + canvas light).
@@ -180,14 +166,6 @@ const paperTheme = Object.fromEntries(
     const [shellMode, canvasMode] = THEME_MODES[theme];
     return [`paper-${theme}`, { ...appTheme[theme], ...paper.shell[shellMode], ...paper.canvas[canvasMode] }];
   }),
-);
-const paletteTheme = Object.fromEntries(
-  Object.entries(palettes).flatMap(([id, colours]) =>
-    APP_THEMES.map((theme) => {
-      const [shellMode, canvasMode] = THEME_MODES[theme];
-      return [`${id}-${theme}`, { ...paperTheme[`paper-${theme}`], ...colours.shell[shellMode], ...colours.canvas[canvasMode] }];
-    }),
-  ),
 );
 const SHARED_MODES = ['light', 'dark'];
 
@@ -206,6 +184,15 @@ for (const [hue, [H, fixedC]] of Object.entries(A.swatches.hues)) {
   for (const [step, L, cap] of A.swatches.steps) {
     swatches.push({ name: `swatch-${hue}-${step}`, hue, hex: oklchToHex([L, fixedC ?? cap, H]) });
   }
+}
+for (const [hue, steps] of Object.entries(A.swatches.vivid)) {
+  steps.forEach((lch, i) => {
+    const hex = oklchToHex(lch);
+    swatches.push({ name: `swatch-vivid-${hue}-${i + 1}`, hue: `vivid-${hue}`, hex });
+    // Black text reads on steps 1-4; steps 6-7 read as text on white.
+    const against = i < 4 ? '#000000' : i > 4 ? '#FFFFFF' : null;
+    if (against && contrast(hexToRgb(against), hexToRgb(hex)) < 4.5) errors.push(`swatch-vivid-${hue}-${i + 1} does not read against ${against}`);
+  });
 }
 swatches.push({ name: 'swatch-white', hue: 'base', hex: '#FFFFFF' });
 swatches.push({ name: 'swatch-black', hue: 'base', hex: '#000000' });
@@ -239,8 +226,6 @@ const audits = {
   app: runAudit('app', A.contrastPairs, { ...appTheme, ...paperTheme }),
   // The shared pairs again on the paper look, whose shell surfaces differ.
   paper: runAudit('paper look', F.contrastPairs, paperTheme),
-  // Every pair again in each palette.
-  palettes: runAudit('palettes', [...F.contrastPairs, ...A.contrastPairs], paletteTheme),
   brand: runAudit('brand', B.contrastPairs, shared),
 };
 
@@ -421,22 +406,6 @@ function buildAppCss() {
     L.push('}');
     L.push('');
   }
-  L.push('/* ---------- colour palettes (D-71) ----------');
-  L.push('   data-palette on the root, on top of data-look="paper". No attribute: calm. */');
-  const paletteBlock = (id, themes, tokens) => {
-    L.push(themes.map((t) => `[data-look="paper"][data-palette="${id}"][data-theme="${t}"]`).join(',\n') + ' {');
-    // The value itself names the colour, so no reference beside it.
-    for (const [name, t] of Object.entries(tokens)) L.push(decl(name, cssColor(t), t.ref.startsWith('#') ? '' : t.ref));
-    L.push('}');
-    L.push('');
-  };
-  for (const [id, colours] of Object.entries(palettes)) {
-    L.push(`/* ${id}: ${A.palettes[id][1]} (hue ${A.palettes[id][0]}) */`);
-    paletteBlock(id, ['light'], colours.shell.light);
-    paletteBlock(id, ['dark', 'hybrid'], colours.shell.dark);
-    paletteBlock(id, ['light', 'hybrid'], colours.canvas.light);
-    paletteBlock(id, ['dark'], colours.canvas.dark);
-  }
   L.push('/* ---------- sizes (D-70) ----------');
   L.push('   Bars, controls and fields: one set for a mouse, a larger one for touch. */');
   L.push(':root {');
@@ -589,14 +558,6 @@ function dtcgPaperLook(theme) {
     shadow,
   };
 }
-function dtcgPalette(id, theme) {
-  const [shellMode, canvasMode] = THEME_MODES[theme];
-  return {
-    $description: `The "${id}" palette (data-palette="${id}") in the "${theme}" app theme: only what differs from the paper look.`,
-    shell: dtcgColors(palettes[id].shell[shellMode]),
-    canvas: dtcgColors(palettes[id].canvas[canvasMode]),
-  };
-}
 function dtcgSizes(pointer) {
   const size = { $type: 'dimension' };
   for (const [name, [fine, coarse, note]] of Object.entries(A.sizes))
@@ -704,19 +665,6 @@ function docSizes() {
   const fixed = A.inline.map(([name, px, note]) => `<tr><th><code>--${name}</code></th><td class="num">${px}px</td><td class="num">${px}px</td><td>${esc(note)}</td></tr>`);
   return table(['トークン', 'num:マウス', 'num:タッチ', '用途'], [...rows, ...fixed]);
 }
-function docPalettes() {
-  const cell = (v) => `<td>${chip(cssColor(v))}<code>${esc(v.hex)}${v.alpha === 1 ? '' : ` / ${v.alpha}`}</code></td>`;
-  const calm = { shell: paperTheme['paper-light'], canvas: paperTheme['paper-light'] };
-  return ['light', 'dark']
-    .map((mode) => {
-      const base = mode === 'light' ? calm : { shell: paperTheme['paper-dark'], canvas: paperTheme['paper-dark'] };
-      const rows = ['shell', 'canvas'].flatMap((part) =>
-        Object.keys(A.vivid[part]).map((name) => `<tr><th><code>--${name}</code></th>${cell(base[part][name])}${Object.values(palettes).map((p) => cell(p[part][mode][name])).join('')}</tr>`),
-      );
-      return `<h4>${mode}</h4>` + table(['トークン', 'calm（既定）', ...Object.keys(palettes)], rows);
-    })
-    .join('\n');
-}
 function docLayout() {
   return table(['トークン', 'num:値', '用途'], A.layout.map(([name, px, note]) => `<tr><th><code>--${name}</code></th><td class="num">${px}px</td><td>${esc(note)}</td></tr>`));
 }
@@ -752,7 +700,6 @@ const DOCS = {
     swatches: docSwatches(),
     type: docAppType(),
     sizes: docSizes(),
-    palettes: docPalettes(),
     layout: docLayout(),
     scales: docAppScales(),
     contrast: docContrast(audits.app),
@@ -793,7 +740,6 @@ outputs.set('app/tokens/app.tokens.json', json(dtcgApp()));
 for (const t of APP_THEMES) outputs.set(`app/tokens/canvas-${t}.tokens.json`, json(dtcgCanvas(t)));
 for (const m of SHARED_MODES) outputs.set(`app/tokens/shell-${m}.tokens.json`, json(dtcgShell(m)));
 for (const t of APP_THEMES) outputs.set(`app/tokens/look-paper-${t}.tokens.json`, json(dtcgPaperLook(t)));
-for (const id of Object.keys(palettes)) for (const t of APP_THEMES) outputs.set(`app/tokens/palette-${id}-${t}.tokens.json`, json(dtcgPalette(id, t)));
 for (const pointer of ['mouse', 'touch']) outputs.set(`app/tokens/sizes-${pointer}.tokens.json`, json(dtcgSizes(pointer)));
 outputs.set('brand/tokens/brand.tokens.json', json(dtcgBrand()));
 for (const [path, regions] of Object.entries(DOCS)) outputs.set(path, fillDoc(path, regions));
@@ -805,7 +751,7 @@ const manifest = {
   supersedes: '1.0.0',
   layers: {
     foundations: { purpose: 'Shared by brand and app', css: 'foundations/css/foundations.css', docs: 'foundations/docs/foundations.html', themes: SHARED_MODES },
-    app: { purpose: 'Application UI', requires: 'foundations', css: 'app/css/refrain-sheet.css', docs: 'app/docs/design-system.html', themes: APP_THEMES, look_default: 'paper', palettes: ['calm', ...Object.keys(palettes)] },
+    app: { purpose: 'Application UI', requires: 'foundations', css: 'app/css/refrain-sheet.css', docs: 'app/docs/design-system.html', themes: APP_THEMES, look_default: 'paper' },
     brand: { purpose: 'Landing site, documentation, store listings', requires: 'foundations', css: 'brand/css/refrain-brand.css', docs: 'brand/docs/brand-guidelines.html' },
   },
   source: 'tools/source/*.mjs',

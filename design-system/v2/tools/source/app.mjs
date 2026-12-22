@@ -2,7 +2,7 @@
 //
 // App layer — tokens only the Refrain Sheet application uses, on top of
 // foundations.mjs: the canvas (grid and source editors), the hybrid theme,
-// the paper look and its colour palettes, document colours, the app type
+// the paper look, document colours, the app type
 // scale, sizes, grid geometry and layers.
 
 /* ---------------------------------------------------------------------------
@@ -196,73 +196,16 @@ export const paperLook = {
 };
 
 /* ---------------------------------------------------------------------------
-   Colour palettes (D-71), chosen with data-palette on top of the paper look.
-   "calm" is the paper look as it is and has no attribute. A vivid palette is
-   one hue: every value below is [lightness, chroma, alpha?] in OKLCH, or a
-   colour reference, and the palette's hue is put in. So the palettes differ
-   only in hue and all keep the same contrast; the audit checks each of them.
-   Colours that carry a meaning (danger, warning, an edited cell, a comment,
-   a diff, syntax) never change with the palette.
-   ------------------------------------------------------------------------- */
-export const palettes = {
-  leaf: [148, 'Fresh green'],
-  sky: [238, 'Clear blue'],
-  violet: [298, 'Violet'],
-  azalea: [355, 'Bright pink'],
-};
-export const vivid = {
-  shell: {
-    'bg-page': [[0.925, 0.065], [0.27, 0.075]],
-    'bg-shell': [[0.925, 0.065], [0.27, 0.075]],
-    'bg-shell-hover': [[0.88, 0.095], [0.36, 0.1]],
-    'bg-surface': ['paper.0', [0.225, 0.05]],
-    'bg-raised': ['paper.0', [0.265, 0.055]],
-    'bg-hover': [[0.94, 0.05], [0.35, 0.075]],
-    'bg-pressed': [[0.89, 0.085], [0.42, 0.09]],
-    'bg-item-hover': [[0.955, 0.04], [0.35, 0.075]],
-    'bg-fill': [[0.96, 0.032], [0.325, 0.06]],
-    'bg-sunken': [[0.955, 0.032], [0.19, 0.04]],
-    'border-default': [[0.875, 0.06], [0.4, 0.07]],
-    'border-strong': [[0.79, 0.09], [0.5, 0.08]],
-    'border-shell': [[0.45, 0.14, 0.2], [0.85, 0.1, 0.16]],
-    'border-control': [[0.57, 0.08], [0.64, 0.08]],
-    edge: [[0.45, 0.14, 0.18], [0.85, 0.1, 0.2]],
-    'fg-muted': [[0.4, 0.045], [0.79, 0.045]],
-    'fg-subtle': [[0.47, 0.055], [0.73, 0.055]],
-    accent: [[0.52, 0.21], [0.8, 0.15]],
-    'accent-hover': [[0.45, 0.19], [0.87, 0.11]],
-    'accent-active': [[0.38, 0.16], [0.92, 0.07]],
-    'accent-contrast': ['paper.0', [0.19, 0.05]],
-    'accent-subtle': [[0.93, 0.06], [0.34, 0.095]],
-    'accent-subtle-text': [[0.35, 0.14], [0.91, 0.075]],
-    'accent-text': [[0.45, 0.19], [0.83, 0.13]],
-    'focus-ring': [[0.52, 0.21], [0.8, 0.15]],
-    link: [[0.45, 0.19], [0.83, 0.13]],
-    'link-visited': [[0.35, 0.13], [0.9, 0.08]],
-  },
-  canvas: {
-    'canvas-bg': ['paper.0', [0.17, 0.03]],
-    'canvas-row-alt-light': [[0.96, 0.03, 0.5], [0.24, 0.045, 0.5]],
-    'canvas-row-alt': [[0.965, 0.03], [0.22, 0.042]],
-    'canvas-row-alt-strong': [[0.94, 0.045], [0.26, 0.055]],
-    'canvas-outside': [[0.89, 0.085], [0.13, 0.025]],
-    'canvas-header-bg': [[0.95, 0.045], [0.235, 0.055]],
-    'canvas-header-text': [[0.42, 0.06], [0.79, 0.05]],
-    'canvas-header-selected-bg': [[0.86, 0.12], [0.38, 0.11]],
-    'canvas-header-selected-text': [[0.32, 0.13], [0.93, 0.07]],
-    'canvas-grid': [[0.92, 0.022], [0.27, 0.035]],
-    'canvas-grid-strong': [[0.86, 0.055], [0.33, 0.05]],
-    'canvas-selection': [[0.955, 0.045], [0.28, 0.07]],
-    'canvas-range-fill': [[0.935, 0.062], [0.3, 0.08]],
-    'canvas-selection-border': [[0.53, 0.22], [0.8, 0.16]],
-    'canvas-focus-ring': [[0.53, 0.22], [0.8, 0.16]],
-  },
-};
-
-/* ---------------------------------------------------------------------------
    Document colours — theme-independent. Colours a user puts into a document
-   are data: 9 hues x 7 steps in OKLCH (steps share lightness), plus white
-   and black, and the defaults for new conditional formats.
+   are data, offered in two palettes of 9 hues x 7 steps, plus white and black
+   (D-13, D-71), beside the defaults for new conditional formats.
+
+   standard: the steps share lightness and chroma, so any two hues of a step
+   weigh the same on a sheet.
+   vivid: each hue is as bright and as saturated as a screen can show it, so
+   each has its own [lightness, chroma, hue] per step: 1-3 are bright fills,
+   4 is the hue at its purest, 5-7 go deeper. Black text reads on steps 1-4;
+   steps 6-7 read as text on white, and under white text (the build checks).
    ------------------------------------------------------------------------- */
 export const swatches = {
   steps: [
@@ -284,6 +227,17 @@ export const swatches = {
     blue: [252, null],
     violet: [300, null],
     pink: [350, null],
+  },
+  vivid: {
+    gray: [[0.977, 0, 0], [0.915, 0, 0], [0.83, 0, 0], [0.715, 0, 0], [0.56, 0, 0], [0.4, 0, 0], [0.24, 0, 0]],
+    red: [[0.93, 0.045, 18], [0.85, 0.1, 18], [0.74, 0.16, 20], [0.635, 0.25, 27], [0.57, 0.23, 28], [0.47, 0.2, 28], [0.34, 0.14, 28]],
+    orange: [[0.95, 0.045, 70], [0.89, 0.09, 70], [0.82, 0.14, 65], [0.745, 0.18, 55], [0.64, 0.17, 48], [0.5, 0.14, 45], [0.36, 0.1, 45]],
+    yellow: [[0.985, 0.055, 107], [0.965, 0.12, 106], [0.94, 0.165, 103], [0.89, 0.18, 96], [0.79, 0.165, 82], [0.55, 0.12, 72], [0.39, 0.09, 65]],
+    green: [[0.965, 0.055, 150], [0.92, 0.12, 150], [0.86, 0.19, 149], [0.77, 0.22, 147], [0.64, 0.2, 146], [0.49, 0.16, 146], [0.35, 0.11, 148]],
+    teal: [[0.965, 0.045, 200], [0.925, 0.09, 198], [0.87, 0.13, 196], [0.785, 0.135, 200], [0.65, 0.12, 210], [0.5, 0.09, 215], [0.36, 0.065, 215]],
+    blue: [[0.94, 0.035, 240], [0.87, 0.075, 238], [0.77, 0.135, 238], [0.66, 0.185, 248], [0.55, 0.21, 258], [0.45, 0.23, 263], [0.33, 0.19, 264]],
+    violet: [[0.93, 0.045, 305], [0.85, 0.095, 305], [0.74, 0.17, 304], [0.62, 0.25, 302], [0.53, 0.29, 298], [0.43, 0.25, 295], [0.32, 0.18, 292]],
+    pink: [[0.94, 0.045, 345], [0.87, 0.095, 345], [0.77, 0.17, 346], [0.67, 0.26, 350], [0.57, 0.23, 356], [0.46, 0.19, 0], [0.34, 0.14, 0]],
   },
   conditional: {
     'cf-highlight-bg': 'red.100',
@@ -377,7 +331,7 @@ export const layers = [
 ];
 
 // Canvas and shell-surface pairs, checked in light, dark and hybrid, in the
-// previous look, in the paper look and in each of its palettes.
+// previous look and in the paper look.
 export const contrastPairs = [
   ['fg-default', 'bg-shell', 4.5, 'Text on a bar'],
   ['fg-muted', 'bg-shell', 4.5, 'Secondary text on a bar'],

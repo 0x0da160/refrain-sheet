@@ -27,17 +27,12 @@ const THEMES = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['hy
 const FAMILIES = {
   '': {},
   previous: { previousLook: '1' },
-  leaf: { palette: 'leaf' },
-  sky: { palette: 'sky' },
-  violet: { palette: 'violet' },
-  azalea: { palette: 'azalea' },
 };
 
 /**
  * Look → [stored theme choice, the browser's colour scheme, other stored
- * settings]: `light`, `dark` and `hybrid` in the default look, the same in
- * the look before it (`previous`, `previous-dark`, `previous-hybrid`) and in
- * each palette (`sky`, `sky-dark`, `sky-hybrid`, …).
+ * settings]: `light`, `dark` and `hybrid` in the default look, and the same in
+ * the look before it (`previous`, `previous-dark`, `previous-hybrid`).
  */
 export const LOOKS = Object.fromEntries(
   Object.entries(FAMILIES).flatMap(([family, stored]) =>

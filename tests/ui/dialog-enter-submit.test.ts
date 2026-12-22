@@ -170,7 +170,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -192,7 +191,6 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(result).toEqual({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -210,7 +208,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -236,7 +233,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -255,7 +251,6 @@ describe('Enter submits single-line dialog inputs', () => {
     expect(await promise).toEqual({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -273,7 +268,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -306,7 +300,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -345,7 +338,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
@@ -384,7 +376,6 @@ describe('Enter submits single-line dialog inputs', () => {
     const promise = new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      palette: 'calm',
       previousLook: false,
       editHints: true,
       autoFitOnOpen: true,

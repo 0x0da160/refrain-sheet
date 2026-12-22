@@ -78,12 +78,5 @@
      the tabs, and never under the floor. */
   .color-picker-swatches {
     --swatch-size: max(28px, calc(var(--control-h) - 4px));
-
-    grid-template-columns: repeat(9, var(--swatch-size));
-  }
-
-  .color-swatch {
-    width: var(--swatch-size);
-    height: var(--swatch-size);
   }
 }

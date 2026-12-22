@@ -22,7 +22,6 @@
  * they are only the fallback when no level specifies anything.
  */
 
-import type { PaletteId } from './appearance';
 import type { GridLookLayer } from '../core/grid-look';
 import { normalizePrintSettings, type PrintSettings } from '../core/print-layout';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/workbook/rsf-codec';
@@ -416,8 +415,6 @@ export interface LocalSettings {
   locale: LocaleId;
   /** The colour theme (pure CSS, never the document). */
   theme: ThemeChoice;
-  /** The colours the app is in (`appearance.ts`). */
-  palette: PaletteId;
   /** Whether the look from before the paper one is kept (`appearance.ts`). */
   previousLook: boolean;
   /** Whether editing tips show on hover (see {@link getEditHints}). */

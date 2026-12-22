@@ -56,6 +56,34 @@ export function formCheck(input: HTMLInputElement, label: string): HTMLLabelElem
 }
 
 /**
+ * A choice of a few short names, side by side as the segments of one
+ * control: radio buttons, so the arrow keys move between them. `onChoose`
+ * runs at once. `name` keeps the group apart from another one in the page.
+ */
+export function formSegments<T extends string>(
+  label: string,
+  name: string,
+  choices: ReadonlyArray<readonly [value: T, text: string]>,
+  current: T,
+  onChoose: (value: T) => void,
+): HTMLElement {
+  return el(
+    'div',
+    { className: 'segments', attrs: { role: 'radiogroup', 'aria-label': label } },
+    choices.map(([value, text]) => {
+      const radio = el('input', {
+        attrs: { type: 'radio', name, value, id: `${name}-${value}` },
+      }) as HTMLInputElement;
+      radio.checked = value === current;
+      radio.addEventListener('change', () => onChoose(value));
+      const segment = formCheck(radio, text);
+      segment.classList.add('segment');
+      return segment;
+    }),
+  );
+}
+
+/**
  * A group of fields, titled or not; a titled section after another is
  * separated from it by a rule.
  */

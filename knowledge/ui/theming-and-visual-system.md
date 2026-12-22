@@ -105,7 +105,7 @@ classes for non-grid surfaces, see
 styling-architecture paragraph — that mechanical detail is not repeated
 here.
 
-## The look, "paper", and its palettes
+## The look, "paper"
 
 The app opens in the "paper" look: `src/app/appearance.ts` sets
 `data-look="paper"` on the document root, beside the theme (design system
@@ -122,7 +122,7 @@ All of this is display state in `localStorage`: it never touches a document.
   `--shadow-frozen-below`, `--shadow-frozen-after`). `paperLook` in
   `design-system/v2/tools/source/app.mjs` lists what the look changes from
   the previous one's values. A new component uses these names, so it fits
-  every look, palette and theme.
+  every look and theme.
 - **Shapes that differ** are in `src/styles/paper-look.css` (the window, the
   home screen, the sheet) and `paper-look-panels.css` (menus, dialogs,
   panels, help), loaded after every component's file and nested under
@@ -143,15 +143,7 @@ All of this is display state in `localStorage`: it never touches a document.
 - **Parts that fold** share one chevron: right when closed, down when open.
   Side panels that share a side have it too; the closed ones take the bars'
   surface and muted text.
-- **Palettes** (D-71). General > Colors offers Calm (no attribute) and Leaf,
-  Sky, Violet and Azalea (`data-palette`, `refrain-csv-html.palette`), with
-  the current look only. A palette changes the bars, the floating surfaces,
-  the headers, the selection and the primary button; colours that carry a
-  meaning (an edited cell, an error, a diff, syntax) and the cells' own
-  background stay. Each vivid palette is one hue put into the same lightness
-  steps (`palettes` and `vivid` in `app.mjs`), so all keep the same contrast;
-  `npm run check:contrast` checks each of them in each theme.
-- **Checking it.** `npm run ui:catalog -- --look light,sky,previous` captures
+- **Checking it.** `npm run ui:catalog -- --look light,previous` captures
   looks side by side; `--help` lists the names.
 
 ## Motion

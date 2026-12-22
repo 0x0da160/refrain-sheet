@@ -23,14 +23,7 @@
         "dark",
         "hybrid"
       ],
-      "look_default": "paper",
-      "palettes": [
-        "calm",
-        "leaf",
-        "sky",
-        "violet",
-        "azalea"
-      ]
+      "look_default": "paper"
     },
     "brand": {
       "purpose": "Landing site, documentation, store listings",
@@ -64,7 +57,7 @@
   "color": {
     "space": "OKLCH",
     "delivery": "sRGB hex",
-    "document_swatches": 65
+    "document_swatches": 128
   },
   "tokens_format": "Design Tokens Format Module 2025.10",
   "accessibility": {
@@ -81,10 +74,6 @@
       "paper": {
         "checks": 141,
         "pass": 141
-      },
-      "palettes": {
-        "checks": 1056,
-        "pass": 1056
       },
       "brand": {
         "checks": 8,

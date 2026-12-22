@@ -1155,6 +1155,12 @@
   display: none;
 }
 
+/* The recent and the ready-made colors: buttons of the toolbar like the others. */
+.rich-toolbar-recent,
+.rich-toolbar-ready {
+  display: contents;
+}
+
 .rich-toolbar-button {
   display: inline-flex;
   align-items: center;

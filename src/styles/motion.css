@@ -19,7 +19,7 @@
   [role='option'],
   .chip,
   .form-choice,
-  .settings-level
+  .segment
 ) {
   transition:
     background-color var(--duration-fast) var(--ease-out),

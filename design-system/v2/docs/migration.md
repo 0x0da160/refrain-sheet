@@ -281,7 +281,7 @@ LP の余白トークンは、名前も値も共通基盤と同じです（`--sp
 | --- | --- |
 | `data-look` なしが既定、`data-look="paper"` は設定で入れる | アプリが `data-look="paper"` を付ける。設定「以前の外観を使う」で外す |
 | `data-density="compact"` / `"comfortable"` | 削除。`:root` の値（standard）と `pointer: coarse` の値だけ |
-| — | `data-palette="leaf"` / `"sky"` / `"violet"` / `"azalea"`（`data-look="paper"` と一緒に使う。なしは「静か」） |
+| `--swatch-*` の 65 色 | 同じ値で「標準」。鮮やかな `--swatch-vivid-*` を足す |
 | `--text-body` 14px（マウス） | 13px |
 
-新しい部品を足すときは、面の役割の名前（`--bg-shell`、`--bg-fill`、`--bg-item-hover`、`--border-shell`、`--shadow-raise` など）で色を付けます。色や密度を直書きしなければ、5 つの配色と 3 つのテーマにそのまま合います。
+新しい部品を足すときは、面の役割の名前（`--bg-shell`、`--bg-fill`、`--bg-item-hover`、`--border-shell`、`--shadow-raise` など）で色を付けます。色や密度を直書きしなければ、3 つのテーマにそのまま合います。

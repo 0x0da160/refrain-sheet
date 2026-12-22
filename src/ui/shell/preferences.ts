@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything applied before the first paint: the UI language, the persisted
- * display preferences (sheet font, theme, look, palette, grid look), storage
+ * display preferences (sheet font, theme, look, grid look), storage
  * hygiene, icons and viewport workarounds, and the background start of the
  * embedded WASM engines.
  */
@@ -31,7 +31,7 @@ export function applyInitialPreferences(): void {
   // Resolve and apply the color theme before first paint (no flash of the
   // wrong theme); a "system" choice tracks OS changes live via matchMedia.
   applyTheme(getTheme());
-  // The look and its palette, beside the theme: attributes on the root too.
+  // The look, beside the theme: an attribute on the root too.
   applyAppearance();
   // The grid look (bands, gridlines, highlights): this browser's, until a
   // document is open and its own levels apply.

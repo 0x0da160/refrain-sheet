@@ -22,7 +22,6 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
   return {
     locale: 'en',
     theme: 'system',
-    palette: 'calm',
     previousLook: false,
     editHints: true,
     autoFitOnOpen: true,

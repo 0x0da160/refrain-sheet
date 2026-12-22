@@ -40,13 +40,14 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Added
 
-- Four vivid color palettes, Leaf, Sky, Violet and Azalea, beside the quiet default. Choose one in File > Settings… > General > Colors; each works with the light, dark and hybrid themes. The colors that carry a meaning (an edited cell, an error, a warning) stay the same in every palette.
+- A vivid palette for the colors you give to cells, text, borders, sheet tabs, shapes and charts. Switch between Standard and Vivid beside Palette where you choose a color; the choice is remembered. The ready-made colors for text selected inside a cell follow it. Colors already in your files stay as they are.
 - Long lists to choose from have a search box: type to narrow the list. A time zone is found by its city, its name in your language, its country or its offset ("Tokyo", "Japan", "+9"). The lists of fonts and columns work the same way once they are long.
 
 ### Changed
 
 - The look you could try in 0.11.0 is now the default for everyone, including those who left it off. To go back for now, turn on File > Settings… > General > Use the previous look; a later version will remove it.
 - The new look now reaches every part: folders of sheets and side panels when they are folded, buttons that are pressed in, the function suggestions, the JSON and YAML tree, the Markdown preview, notes and help. Everything that folds has the same arrow, and side panels that share a side show which one is open.
+- The swatches in the color picker are as wide as the picker, so they are easier to hit.
 - The text of the menus, tabs, panels and dialogs is one step smaller with a mouse (13px). Text on a touch screen and in the cells keeps its size.
 - Fonts are chosen from one list in two groups, Monospace and Proportional, in place of the separate Proportional Font switch. The list holds only the fonts your device has, and the menu writes each name in its own font. A file that names a font you do not have keeps the name and says that another font is shown.
 - Details in the status bar is a table of names and values under the headings File, Format and Contents.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Documentation pages only: theme and density switches.
+// Documentation pages only: the theme switch.
 const doc = globalThis.document;
 for (const group of doc.querySelectorAll('[data-switch]')) {
   const attr = 'data-' + group.dataset.switch;

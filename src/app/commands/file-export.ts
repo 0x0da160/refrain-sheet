@@ -5,6 +5,8 @@
  * text of one Markdown, JSON, YAML or text sheet as a file of its own. The
  * source document is never modified.
  */
+import { initCsvEngine } from '../../core/csv/csv-engine';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -14,14 +16,21 @@ import {
   scanCsvExportRow,
   type CsvExportScan,
 } from '../../core/interchange/csv-export';
-import { forEachIndexSliced } from '../../core/scheduler';
+import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
 import type { NcrCellReport } from '../../core/csv/serializer';
-import { buildXlsxExport, type XlsxSheetInput } from '../../core/interchange/xlsx-export';
+import {
+  buildXlsxExport,
+  exportWorkbook,
+  type XlsxExport,
+  type XlsxExportOptions,
+} from '../../core/interchange/xlsx-export';
 import { buildJsonExport } from '../../core/interchange/json-export';
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { xlsxFont, xlsxSheetLook } from './xlsx-look';
+import { exportLossReport } from './xlsx-report';
 
 import type { FileIoCommands } from './file-io';
 
@@ -32,6 +41,33 @@ const TEXT_SHEET_FILES: Partial<Record<string, { ext: string; kind: SavePickerKi
   yaml: { ext: 'yaml', kind: 'yaml' },
   text: { ext: 'txt', kind: 'text' },
 };
+
+/** A CSV tab as a file of one worksheet; null when `slices` ended it early. */
+async function exportTable(
+  doc: LosslessDocument,
+  name: string,
+  tab: Tab,
+  slices: SliceOptions,
+): Promise<XlsxExport | null> {
+  const rows: string[][] = [];
+  /** Reading the rows is the first half of the work, and writing them the second. */
+  const half = (index: 0 | 1): SliceOptions => ({
+    ...slices,
+    onProgress: (done, total) => slices.onProgress?.(index * total + done, 2 * total),
+  });
+  const completed = await forEachIndexSliced(
+    doc.rowCount,
+    (r) => rows.push(Array.from({ length: doc.columnCount }, (_, c) => doc.getDisplayValue(r, c))),
+    half(0),
+  );
+  return completed
+    ? buildXlsxExport(
+        [{ name, rows, colWidths: tab.colWidths }],
+        { font: xlsxFont(doc), language: getLocale(), wrap: tab.wrapCells },
+        half(1),
+      )
+    : null;
+}
 
 export class FileExporting {
   constructor(private readonly core: FileIoCommands) {}
@@ -121,83 +157,57 @@ export class FileExporting {
   }
 
   /**
-   * Explicit, confirmed lossy XLSX export. Unlike CSV (which holds only one
-   * worksheet, forcing `chooseExportSheet`), XLSX natively holds several, so
-   * an RSF workbook exports every worksheet, in tab order; a CSV-kind tab —
-   * which always has exactly one sheet — exports as a single-sheet workbook.
-   * Cells carry only their calculated/display values, matching CSV export's
-   * documented conversion. Nothing in this flow ever mutates the source
-   * document or marks it saved.
+   * Explicit, confirmed XLSX export. XLSX holds several worksheets, so a
+   * workbook is written whole, in tab order, with its formulas, looks and
+   * objects as far as the format has them; what it cannot hold is listed
+   * once the file is saved. The dialog can ask for results instead of
+   * formulas. A CSV tab becomes a one-worksheet file of its text and
+   * numbers. `toPng` draws a picture of a type the format does not have.
+   * Nothing in this flow ever mutates the source document or marks it saved.
    */
-  async exportXlsx(tab: Tab): Promise<boolean> {
+  async exportXlsx(tab: Tab, toPng: XlsxExportOptions['toPng']): Promise<boolean> {
     const doc = tab.doc;
-    const confirmed = await this.core.ui.confirmExportXlsx(tab.name);
-    if (!confirmed || tab.doc !== doc) {
+    const choice = await this.core.ui.chooseExportXlsx(tab.name, isWorkbook(doc));
+    if (!choice || tab.doc !== doc) {
       return false;
     }
     const base = tab.name.replace(/\.(rsf|rcsv|csv|tsv|txt)$/i, '');
     const name = `${base}.xlsx`;
     const label = t('loading.exporting', { name });
-
-    const plans = isWorkbook(doc)
-      ? doc.sheets.map((s) => ({
-          name: s.name,
-          rowCount: s.rowCount,
-          columnCount: s.columnCount,
-          getValue: (r: number, c: number) => doc.getSheetDisplayValue(s.id, r, c),
-        }))
-      : [
-          {
-            name: base,
-            rowCount: doc.rowCount,
-            columnCount: doc.columnCount,
-            getValue: (r: number, c: number) => doc.getDisplayValue(r, c),
-          },
-        ];
-    const totalRows = plans.reduce((sum, p) => sum + p.rowCount, 0);
-    const large = plans.reduce((sum, p) => sum + p.rowCount * p.columnCount, 0) > LARGE_OP_CELLS;
-
-    // Sliced, read-only scan of every planned worksheet's displayed
-    // (calculated) values. Aborts — producing nothing — if the tab's
-    // document changes.
-    const scanSheets = async (): Promise<XlsxSheetInput[] | null> => {
-      const sheets: XlsxSheetInput[] = [];
-      let doneRows = 0;
-      for (const plan of plans) {
-        const rows: string[][] = [];
-        const completed = await forEachIndexSliced(
-          plan.rowCount,
-          (r) => {
-            const values: string[] = [];
-            for (let c = 0; c < plan.columnCount; c++) {
-              values.push(plan.getValue(r, c));
-            }
-            rows.push(values);
-          },
-          {
-            onProgress: (done) =>
-              this.core.ui.setBusy(
-                `${label} (${pct(doneRows + done, totalRows)}%)`,
-                pct(doneRows + done, totalRows),
-              ),
-            shouldStop: () => tab.doc !== doc,
-          },
-        );
-        if (!completed || tab.doc !== doc) {
-          return null;
-        }
-        doneRows += plan.rowCount;
-        sheets.push({ name: plan.name, rows });
-      }
-      return sheets;
+    const cells = isWorkbook(doc)
+      ? doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount * sheet.columnCount, 0)
+      : doc.rowCount * doc.columnCount;
+    const slices: SliceOptions = {
+      onProgress: (done, total) => this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+      shouldStop: () => tab.doc !== doc,
     };
-
-    const sheets = await withBusyIfLarge(large, this.core.ui, label, scanSheets);
-    if (!sheets) {
+    const made = await withBusyIfLarge(cells > LARGE_OP_CELLS, this.core.ui, label, async () => {
+      await initCsvEngine(); // compression runs in the WASM codec when available
+      return isWorkbook(doc)
+        ? exportWorkbook(doc, {
+            font: xlsxFont(doc),
+            values: choice.values,
+            look: (sheet) => xlsxSheetLook(tab, doc, sheet),
+            toPng,
+            ...slices,
+          })
+        : exportTable(doc, base, tab, slices);
+    });
+    if (!made || tab.doc !== doc) {
       return false;
     }
-    const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildXlsxExport(sheets));
-    return this.saveExport(name, bytes, 'xlsx', ['notify.exportedXlsx', 'notify.exportedXlsxDownload']);
+    if (
+      !(await this.saveExport(name, made.bytes, 'xlsx', [
+        'notify.exportedXlsx',
+        'notify.exportedXlsxDownload',
+      ]))
+    ) {
+      return false;
+    }
+    if (made.losses.length > 0) {
+      await this.core.ui.showLossReport(exportLossReport(name, made.losses));
+    }
+    return true;
   }
 
   /**

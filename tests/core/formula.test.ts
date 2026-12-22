@@ -336,6 +336,51 @@ describe('reference rewriting', () => {
   });
 });
 
+describe('powers, percentages and exponents', () => {
+  const value = (src: string) => formatValue(evalIn({ A1: '8', A2: '=A1%' }, src));
+
+  it('raises to a power from left to right, after signs and before products', () => {
+    expect(value('=2^3')).toBe('8');
+    expect(value('=2^3^2')).toBe('64');
+    expect(value('=-2^2')).toBe('4');
+    expect(value('=2^-1')).toBe('0.5');
+    expect(value('=3*2^2+1')).toBe('13');
+    expect(value('=A1^(1/3)')).toBe('2');
+  });
+
+  it('reports a power with no value as an error', () => {
+    expect(value('=0^0')).toBe('#NUM!');
+    expect(value('=0^-1')).toBe('#DIV/0!');
+    expect(value('=(-8)^(1/3)')).toBe('#NUM!');
+    expect(value('=10^400')).toBe('#NUM!');
+  });
+
+  it('reads % after a value as a hundredth', () => {
+    expect(value('=50%')).toBe('0.5');
+    expect(value('=A1*110%')).toBe('8.8');
+    expect(value('=200%^2')).toBe('4');
+    expect(value('=A1%%')).toBe('0.0008');
+    expect(value('=-5%')).toBe('-0.05');
+    expect(value('=A2')).toBe('0.08');
+  });
+
+  it('reads an exponent in a number, and still reads references and names', () => {
+    expect(value('=1.5E3')).toBe('1500');
+    expect(value('=2e-2')).toBe('0.02');
+    expect(value('=.5E+1')).toBe('5');
+    expect(value('=1E')).toBe('#ERROR!');
+    expect(value('=1E5A')).toBe('#ERROR!');
+    expect(shiftFormulaRefs('=E5*1E5', 1, 0)).toBe('=E6*1E5');
+  });
+
+  it('is an error when an operand is missing', () => {
+    for (const src of ['=%', '=^2', '=2^', '=2%3']) {
+      expect(parseFormula(src).ok).toBe(false);
+    }
+    expect(parseFormula(`=1${'%'.repeat(5000)}`).ok).toBe(false);
+  });
+});
+
 describe('literal coercion and formatting', () => {
   it('coerces literals like a spreadsheet', () => {
     expect(literalToValue('42')).toEqual({ type: 'number', value: 42 });

@@ -589,6 +589,22 @@ table.diag-table th {
   width: 6em;
 }
 
+/* What a conversion could not carry over (`loss-report.ts`): the counts line
+   up at the right, and a long place wraps. */
+.loss-report-table tbody th {
+  font-weight: var(--weight-regular);
+}
+
+.loss-report-table .loss-report-count {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.loss-report-where {
+  min-width: 6em;
+  overflow-wrap: anywhere;
+}
+
 /* A cell's position is a link button taller than a line of text: its label
    and the values before and after share one baseline, and a long value
    wraps below it. */

@@ -75,7 +75,7 @@ export class Workbook {
    * volatile-function clock, and conditional-format statistics. Every
    * mutation invalidates all of it (see {@link touch}).
    */
-  private readonly engine = new RecalcEngine(this);
+  protected readonly engine = new RecalcEngine(this);
 
   /**
    * `timezone` defaults to the browser's local zone, which is what every

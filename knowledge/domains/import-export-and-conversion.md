@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Import, export, and conversion
-description: What formats import (CSV, JSON array-of-flat-objects, XLSX) and export (CSV, JSON, XLSX), why every non-RSF export is a lossy "values only" conversion, and unrepresentable-character handling on export.
+description: What formats import (CSV, JSON array-of-flat-objects, XLSX) and export (CSV, JSON, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
 sources:
   - resource: ../../README.md
   - resource: ../../CHANGELOG.md
@@ -24,8 +24,8 @@ Refrain Sheet's native formats are plain CSV (byte-preserving, see
 [csv-preservation-guarantee.md](csv-preservation-guarantee.md)) and `.rsf`
 (the spreadsheet container, see
 [`../formats/rsf/overview.md`](../formats/rsf/overview.md)). JSON and XLSX
-are secondary formats: reachable, but explicitly lossy in one direction or
-the other.
+are secondary formats: reachable, but they do not hold everything an `.rsf`
+does, and the app says what a conversion leaves out.
 
 ## What imports
 
@@ -70,19 +70,47 @@ the other.
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being
   silently flattened or dropped.
-- **XLSX** (`src/core/interchange/xlsx-import.ts`): an arbitrary, untrusted `.xlsx` (a
-  ZIP archive of OOXML parts) is read for its calculated/display values
-  only — formulas, cell styles/number formats, merged cells, column
-  widths, and charts are not parsed. A numeric cell formatted as a date by
-  the workbook's `styles.xml` therefore imports as its raw serial-number
-  text.
+- **XLSX** (`src/core/interchange/xlsx-import.ts`): an arbitrary, untrusted
+  `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
+  the app's own model can hold; see [XLSX import](#xlsx-import) below.
 
 Both JSON and XLSX import follow the same **"import → new tab"** pattern:
 the source file is read into a **new** `.rsf` spreadsheet tab and never
-mutated itself, and the app's own XLSX/JSON writers reuse the same
-display-value scope so import and export stay symmetric. XLSX import is
-also strictly bounded against decompression bombs and oversized grids —
-see
+mutated itself.
+
+### XLSX import
+
+What is read: values, formulas, number and date formats, fonts, colors,
+borders, alignment, wrapping, text with parts of its own font, column widths
+and row heights, frozen panes, zoom, grid lines, tab colors, the print area,
+sheet protection, filters, conditional formatting, data validation, comments,
+pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
+part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
+into the app's cells.
+
+- **Nothing changes silently.** What the model cannot hold (merged cells,
+  hidden rows, hyperlinks, macros, …) is counted by kind with its first place
+  (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
+  gets a kind there and a line in both locale files, never a silent skip.
+- **A formula never shows another result than the file did.** The file stores
+  each formula's last result. After the load, `xlsx/result-check.ts` computes
+  every formula from the stored results of the others and compares. One that
+  differs, or that uses a function or syntax the app lacks, comes in as the
+  stored value and is reported. A file without stored results (written by a
+  program rather than a spreadsheet application) keeps its formulas. The check
+  has a time budget; formulas past it are kept and reported as unchecked.
+- **Types are kept.** The app reads text that looks like a number as one, so
+  text such as `00123`, booleans and error values come in as a formula that is
+  only that literal (`="00123"`, `=TRUE`, `=#N/A`; `xlsx/cell-input.ts`), and
+  the export writes the plain typed cell again. A date stays a serial number
+  with a date format.
+- **Defined names and shared formulas** are written out: a name becomes the
+  range it stands for, and a shared formula the formula of each cell.
+- **Looks are not repeated** when they equal the app's defaults, so an
+  ordinary file does not fill the workbook with styles.
+
+XLSX import is strictly bounded against decompression bombs and oversized
+grids; see
 [`../operations/security-threat-model.md`](../operations/security-threat-model.md)'s
 "Opened `.xlsx` files" row for the exact controls (512 MiB per-entry
 decompression ceiling, a bound on total materialized cells, any structural
@@ -129,14 +157,33 @@ a JSON number or boolean only for a canonical numeric form or exactly
 
 ### XLSX
 
-Export writes a `.xlsx` (Excel Open XML) ZIP archive
-(`src/core/interchange/xlsx-export.ts`), serializing only the displayed (calculated)
-values of one or more worksheets — no formulas, styles, column widths, or
-other spreadsheet-only data. Unlike CSV, XLSX natively holds multiple
-worksheets, so a whole workbook exports in one file with no per-sheet
-choice required. Every ZIP entry is written uncompressed (STORE method)
-with timestamps fixed to the DOS epoch, so the same input always produces
-byte-identical output.
+**File > Export > Export as XLSX…** writes a `.xlsx` (Office Open XML) ZIP
+archive (`src/core/interchange/xlsx-export.ts`; one `*-write.ts` module per
+part in `src/core/interchange/xlsx/`). XLSX natively holds multiple
+worksheets, so a whole workbook exports in one file with no per-sheet choice.
+
+- **A workbook** is written with its formulas and their results, number
+  formats, styles, sizes, frozen panes, filters, conditional formatting, data
+  validation, comments, pictures, shapes and charts. The dialog can write the
+  results instead of the formulas. A formula the format or other applications
+  do not have becomes its value. The file asks the application that opens it
+  to calculate once (`fullCalcOnLoad`).
+- **A CSV file** is written as one worksheet of values. A cell is a number
+  only when its text is the canonical form of one (`1.0` and `007` stay
+  text), so no visible character changes.
+- **Markdown, JSON, YAML and text worksheets** are written with one line in
+  each cell.
+- What the format cannot hold is counted (`XLSX_EXPORT_LOSSES`) and listed
+  after the file is written. Version history, folders, a sorted view and row
+  bands exist only in the app; the dialog says so beforehand.
+- Timestamps are fixed to the DOS epoch, so the same input always produces
+  the same bytes. Large parts are compressed in pieces with the browser's
+  `CompressionStream` where it has one, else in one go by the WASM codec.
+
+The export flow never mutates the source document and never marks it saved.
+Import and export share the meaning of a cell (`xlsx/cell-input.ts`), so a
+workbook written and read back is the same workbook apart from what the list
+names (`tests/core/xlsx-round-trip.test.ts`).
 
 ## Unrepresentable-character handling on export
 

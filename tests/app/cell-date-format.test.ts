@@ -21,6 +21,7 @@ import {
   type NumberFormat,
 } from '../../src/core/workbook/cell-style';
 import { parseDateOnlyText } from '../../src/core/date-text';
+import { partsToSerial } from '../../src/core/formula/date';
 import { formatValueAsText } from '../../src/core/formula/text-format';
 import { decodeRsf, encodeRsf, rsfFromTree, rsfTree, type RsfData } from '../rsf-single-sheet';
 import { editingUi, openRsfSheet } from '../command-sheet';
@@ -104,9 +105,52 @@ describe('drawing a number as a date', () => {
   });
 
   it('shows the number for a code this release cannot draw, numeric codes included', () => {
-    expect(formatCellNumber(DEC_16, date('yyyy年mm月dd日'))).toBe('46372');
+    expect(formatCellNumber(DEC_16, date('yyyy|mm|dd'))).toBe('46372');
     expect(formatCellNumber(DEC_16, date('0.00'))).toBe('46372');
-    expect(formatCellNumber(DEC_16, date('hh:mm'))).toBe('46372');
+    expect(formatCellNumber(DEC_16, date('mm/mm'))).toBe('46372');
+    expect(formatCellNumber(DEC_16, date('"年"'))).toBe('46372');
+  });
+
+  it.each([
+    ['yyyy/m/d', '2026/12/6'],
+    ['yyyy年mm月dd日', '2026年12月06日'],
+    ['yyyy"年"m"月"d"日"', '2026年12月6日'],
+    ['yyyy\\-mm', '2026-12'],
+    ['m/d(aaa)', '12/6(日)'],
+    ['aaaa', '日曜日'],
+    ['d-mmm-yy', '6-Dec-26'],
+    ['mmmm d, yyyy', 'December 6, 2026'],
+    ['ggge"年"m"月"d"日"', '令和8年12月6日'],
+    ['ge.m.d', 'R8.12.6'],
+    ['h:mm', '15:04'],
+    ['hh:mm:ss', '15:04:05'],
+    ['mm:ss', '04:05'],
+    ['h:mm AM/PM', '3:04 PM'],
+    ['yyyy/m/d h:mm', '2026/12/6 15:04'],
+    ['yyyy/mm/dd hh"時"mm"分"', '2026/12/06 15時04分'],
+  ])('draws the date and time code %s', (code, shown) => {
+    const serial = DEC_16 - 10 + (15 * 3600 + 4 * 60 + 5) / 86_400;
+    expect(formatCellNumber(serial, date(code))).toBe(shown);
+    expect(formatValueAsText(serial, code)).toBe(shown);
+  });
+
+  it('draws a duration without starting again at 24 hours', () => {
+    expect(formatCellNumber(1.5, date('[h]:mm'))).toBe('36:00');
+    expect(formatCellNumber(1.5, date('h:mm'))).toBe('12:00');
+    expect(formatCellNumber(0.0625, date('[mm]:ss'))).toBe('90:00');
+  });
+
+  it('names the era a date falls in', () => {
+    const era = (y: number, m: number, d: number) => formatCellNumber(partsToSerial(y, m, d)!, date('ggge'));
+    expect(era(2019, 5, 1)).toBe('令和1');
+    expect(era(2019, 4, 30)).toBe('平成31');
+    expect(era(1989, 1, 7)).toBe('昭和64');
+    expect(era(1926, 12, 24)).toBe('大正15');
+  });
+
+  it('rounds a time to the second it stands for', () => {
+    expect(formatCellNumber(0.1 + 0.2 + 0.2, date('h:mm:ss'))).toBe('12:00:00');
+    expect(formatCellNumber(1 / 3 - 1e-12, date('hh:mm'))).toBe('08:00');
   });
 });
 
@@ -139,7 +183,9 @@ describe('drawing text that is a date', () => {
   });
 
   it('keeps the text for a code this release cannot draw', () => {
-    expect(formatCellText('2026/12/16', date('yyyy年mm月dd日'))).toBeNull();
+    expect(formatCellText('2026/12/16', date('yyyy|mm|dd'))).toBeNull();
+    // A code for the time of day alone would hide the date.
+    expect(formatCellText('2026/12/16', date('h:mm'))).toBeNull();
   });
 });
 

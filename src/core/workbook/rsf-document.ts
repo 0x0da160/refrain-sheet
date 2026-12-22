@@ -23,6 +23,7 @@ import { VersionHistory } from './version-history';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
+import type { RecalcEngine } from './recalc-engine';
 import { Workbook } from './workbook';
 import { Worksheet, type WorksheetKind } from './worksheet';
 import { valuesToCsvText, worksheetFromData, worksheetToData } from './worksheet-data';
@@ -61,6 +62,24 @@ export const NEW_DOC_COLS = 26;
 export type RsfParseError = RsfDecodeError;
 
 export type RsfLoadResult = { ok: true; doc: RsfDocument } | { ok: false; error: RsfParseError };
+
+/**
+ * The names worksheets named `names` in another file get here: each kept
+ * when it is a valid worksheet name, and numbered (`Sales (2)`) when it is
+ * taken (see `Workbook.uniqueSheetName`).
+ */
+export function worksheetNames(names: readonly string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((name, i) => {
+    const base = isValidSheetName(name) ? name.trim() : `Sheet${i + 1}`;
+    let candidate = base;
+    for (let n = 2; taken.has(sheetNameKey(candidate)); n++) {
+      candidate = `${base} (${n})`;
+    }
+    taken.add(sheetNameKey(candidate));
+    return candidate;
+  });
+}
 
 /**
  * A workbook as a saved `.rsf` file: the {@link Workbook} plus its file
@@ -195,16 +214,11 @@ export class RsfDocument extends Workbook {
     sheets: { name: string; rows: string[][]; columnCount: number }[],
     displayLanguage: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
   ): RsfDocument {
-    const taken = new Set<string>();
-    const worksheets = sheets.slice(0, MAX_WORKSHEETS).map((sheet, i) => {
-      const base = isValidSheetName(sheet.name) ? sheet.name.trim() : `Sheet${i + 1}`;
-      let candidate = base;
-      for (let n = 2; taken.has(sheetNameKey(candidate)); n++) {
-        candidate = `${base} (${n})`;
-      }
-      taken.add(sheetNameKey(candidate));
-      return Worksheet.fromValues(`s${i + 1}`, candidate, sheet.rows, sheet.columnCount);
-    });
+    const kept = sheets.slice(0, MAX_WORKSHEETS);
+    const names = worksheetNames(kept.map((sheet) => sheet.name));
+    const worksheets = kept.map((sheet, i) =>
+      Worksheet.fromValues(`s${i + 1}`, names[i], sheet.rows, sheet.columnCount),
+    );
     return new RsfDocument(name, ',', worksheets, undefined, localTimeZone(), displayLanguage);
   }
 
@@ -614,6 +628,16 @@ export class RsfDocument extends Workbook {
     return valuesToCsvText(sheet.rowCount, sheet.columnCount, delimiter, (r, c) =>
       formatValue(this.evaluateInSheet(sheet, r, c)),
     );
+  }
+
+  /** See `RecalcEngine.assume` (used while a file is imported; {@link recalculate} ends it). */
+  assumeResults(...args: Parameters<RecalcEngine['assume']>): void {
+    this.engine.assume(...args);
+  }
+
+  /** See `RecalcEngine.computeAssuming`. */
+  computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
+    return this.engine.computeAssuming(sheet, row, col);
   }
 }
 

@@ -295,7 +295,7 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       if (n === null) {
         return scalar(errorValue('#VALUE!'));
       }
-      return scalar(numberValue(ast.op === '-' ? -n : n));
+      return scalar(numberValue(ast.op === '-' ? -n : ast.op === '%' ? n / 100 : n));
     }
     case 'binary':
       return evalBinary(ast.op, ast.left, ast.right, ctx, frame);
@@ -448,9 +448,19 @@ function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalR
         return errorValue('#DIV/0!');
       }
       return numberValue(a / b);
+    case '^':
+      return power(a, b);
     default:
       return errorValue('#ERROR!');
   }
+}
+
+/** `base ^ exponent`; `0^0` and a root of a negative number are `#NUM!`, `0^-1` is `#DIV/0!`. */
+function power(base: number, exponent: number): FormulaValue {
+  if (base === 0 && exponent <= 0) {
+    return errorValue(exponent === 0 ? '#NUM!' : '#DIV/0!');
+  }
+  return numberValue(base ** exponent);
 }
 
 /**

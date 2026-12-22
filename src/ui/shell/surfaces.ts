@@ -20,7 +20,7 @@ import { CharCheckPanel } from '../char-check-panel';
 import { ImportCheckPanel } from '../import-check-panel';
 import { ObjectsPanel } from '../objects-panel';
 import { openPrint } from '../print-view';
-import { objectImageBytes, textMeasure } from '../object-export';
+import { objectImageBytes, pictureToPng, textMeasure } from '../object-export';
 import type { Dialogs } from '../dialogs';
 import type { Toasts } from '../toasts';
 import { FindBar } from '../find-bar';
@@ -426,6 +426,7 @@ function wireCommandActions(
       const family = getComputedStyle(canvas).fontFamily || 'sans-serif';
       return objectImageBytes(document, book, items, format, { family, measure: textMeasure(document) });
     },
+    toPng: (image) => pictureToPng(document, image),
   };
   // Entering or leaving full screen (the View menu, or Escape) refreshes the
   // View menu's check mark.

@@ -31,8 +31,8 @@ anything not yet split into a concept here.
   per user-visible mutation from the user's perspective, what rides bundled
   into one entry, and what is deliberately not undoable.
 - [Import, export, and conversion](import-export-and-conversion.md) — what
-  formats import (CSV, JSON, XLSX) and export (CSV, JSON, XLSX), and why
-  every non-RSF export is lossy.
+  formats import (CSV, JSON, XLSX) and export (CSV, JSON, XLSX), what
+  each keeps, and how the user is told what it does not.
 - [Version history and snapshots](version-history-and-snapshots.md) —
   per-file snapshot recording on save, the retained-snapshot cap, Restore
   vs. Preview, and Clear Version History.

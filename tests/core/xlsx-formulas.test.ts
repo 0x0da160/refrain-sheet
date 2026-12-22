@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: MIT
+import { describe, expect, it } from 'vitest';
+import {
+  type FormulaScope,
+  type TableInfo,
+  translateFormula,
+} from '../../src/core/interchange/xlsx/formula-read';
+import { storedFormula } from '../../src/core/interchange/xlsx/formula-write';
+
+const TABLE: TableInfo = {
+  sheet: 'Data',
+  top: 0,
+  left: 0,
+  bottom: 5,
+  right: 2,
+  headerRows: 1,
+  totalRows: 1,
+  columns: ['item', 'qty', 'unit price'],
+};
+const NAMES: Record<string, string> = {
+  rate: "'Set up'!$B$1",
+  tax: '0.1',
+  loop: 'loop+1',
+  sales: 'Data!$B$2:$B$5',
+};
+const SCOPE: FormulaScope = {
+  sheet: 'Data',
+  sheetName: (name) => ['Data', 'Set up', '売上'].find((s) => s.toLowerCase() === name.toLowerCase()) ?? null,
+  definedName: (name) => NAMES[name.toLowerCase()] ?? null,
+  table: (name) => (name.toLowerCase() === 'orders' ? TABLE : null),
+};
+const read = (src: string, row = 2): string => {
+  const result = translateFormula(src, SCOPE, row);
+  return result.ok ? result.src : result.reason;
+};
+
+describe('formulas read from a file', () => {
+  it.each([
+    ['SUM(A1:B2)', '=SUM(A1:B2)'],
+    ['_xlfn.XLOOKUP(A1,B:B,C:C)', '=XLOOKUP(A1,B:B,C:C)'],
+    ['_xlfn._xlws.SORT(A1:A3)', '=SORT(A1:A3)'],
+    ['CONCATENATE(A1,"x")', '=CONCAT(A1,"x")'],
+    ['RANK(A1,A$1:A$9)', '=RANK.EQ(A1,A$1:A$9)'],
+    ["'Set up'!B1*2", "='Set up'!B1*2"],
+    ['売上!B1*2', "='売上'!B1*2"],
+    ['A1&"[Book2]x!"', '=A1&"[Book2]x!"'],
+    ['50%+2^3', '=50%+2^3'],
+    ['1.5E3+A1', '=1.5E3+A1'],
+    ['IF(A1="","",A1)', '=IF(A1="","",A1)'],
+  ])('%s', (src, expected) => {
+    expect(read(src)).toBe(expected);
+  });
+
+  it('puts cells and constants in place of defined names', () => {
+    expect(read('A1*Rate')).toBe("=A1*'Set up'!$B$1");
+    expect(read('A1*Tax')).toContain('0.1');
+    expect(read('SUM(Sales)')).toContain('$B$2:$B$5');
+    expect(read('A1*Missing')).toBe('unsupported');
+    expect(read('Loop')).toBe('unsupported');
+  });
+
+  it('puts cells in place of table references', () => {
+    expect(read('SUM(Orders[Qty])')).toContain('$B$2:$B$5');
+    expect(read('Orders[[#This Row],[Qty]]*2')).toContain('$B3');
+    expect(read('SUM(Orders[#All])')).toContain('$A$1:$C$6');
+    expect(read('SUM(Orders[Nope])')).toBe('unsupported');
+  });
+
+  it('says why it cannot take a formula over', () => {
+    expect(read('[1]Sheet1!A1')).toBe('external');
+    expect(read("'C:\\data\\[book.xlsx]S'!A1")).toBe('external');
+    expect(read('SUM({1,2;3,4})')).toBe('unsupported');
+  });
+
+  it('survives text that is not a formula', () => {
+    for (const src of [
+      '',
+      '"',
+      "'",
+      '(((((',
+      '#',
+      '[',
+      ']',
+      '{',
+      '!!',
+      '\u0000',
+      'A'.repeat(9000),
+      '('.repeat(9000),
+    ]) {
+      expect(() => read(src)).not.toThrow();
+    }
+  });
+});
+
+describe('formulas written to a file', () => {
+  const names: Record<string, string> = { data: 'Data', 売上: '売上 (2)', "it's": "it's" };
+  const write = (src: string): string | null =>
+    storedFormula(src, (name) => names[name.toLowerCase()] ?? null);
+
+  it.each([
+    ['=SUM(A1:B2)', 'SUM(A1:B2)'],
+    ['=xlookup(a1,b:b,c:c)', '_xlfn.XLOOKUP(A1,B:B,C:C)'],
+    ['=SORT(FILTER(A1:A3,B1:B3>0))', '_xlfn._xlws.SORT(_xlfn._xlws.FILTER(A1:A3,B1:B3>0))'],
+    ['=TEXTJOIN(",",TRUE,A1:A3)', '_xlfn.TEXTJOIN(",",TRUE,A1:A3)'],
+    ["='売上'!$A$1", "'売上 (2)'!$A$1"],
+    ["='it''s'!A1", "'it''s'!A1"],
+    ['=A1&"<b>"', 'A1&"<b>"'],
+    ['=#CYCLE!', '#NUM!'],
+    ['=1e5', '100000'],
+  ])('%s', (src, expected) => {
+    expect(write(src)).toBe(expected);
+  });
+
+  it('turns a reference to a worksheet that is gone into #REF!', () => {
+    expect(write('=Gone!A1+1')).toBe('#REF!+1');
+  });
+
+  it('refuses what the format does not allow, so the file still opens', () => {
+    expect(write('=COUNTIF(SORT(A1:A3),1)')).toBeNull();
+    expect(write(`=LEN("${'x'.repeat(256)}")`)).toBeNull();
+    expect(write(`=${'ABS('.repeat(65)}1${')'.repeat(65)}`)).toBeNull();
+    expect(write('=A1048577')).toBeNull();
+    expect(write('=SOMENAME+1')).toBeNull();
+    expect(write('=LET(x,1,x)')).toBeNull();
+    expect(write('=SUM(')).toBeNull();
+    expect(write(`=${'A1+'.repeat(3000)}1`)).toBeNull();
+  });
+
+  it('keeps a function the app does not have, for an application that has it', () => {
+    expect(write('=SUBTOTAL(9,A1:A3)')).toBe('SUBTOTAL(9,A1:A3)');
+  });
+
+  it('comes back as it was', () => {
+    for (const src of [
+      '=IF(AND(A1>0,B1<>""),TEXT(A1,"yyyy/mm/dd"),"なし")',
+      '=SUMIFS(C:C,A:A,"りんご",B:B,">="&E1)',
+      '=IFERROR(XLOOKUP(A1,Data!A1:A9,Data!B1:B9),0)',
+      '=-A1^2%',
+      '=Data!A1:B2',
+    ]) {
+      const stored = write(src)!;
+      const back = read(stored);
+      expect(back.replace(/'Data'/g, 'Data')).toBe(src);
+    }
+  });
+});

@@ -378,7 +378,8 @@ listed as the date each draws (`DATE_FORMAT_PRESETS` in
 `src/core/workbook/cell-number-format.ts`: `yyyy/mm/dd`, the Japanese
 display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
 two-digit year, US order, year and month, month and day, and the weekday
-alone). It draws a number as a date serial and text the app reads as a date
+alone). A cell opened from a file with another code `TEXT()` can draw
+(`yyyy/m/d`, `h:mm`) keeps it, listed after the eight. It draws a number as a date serial and text the app reads as a date
 with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
 `TEXT()`'s date codes and weekday names in the file's language; text with a
 time of day, other text, and a number that is no date keep their own

@@ -249,9 +249,10 @@ A line style or width without its border color is ignored. `numberFormat`'s
 0–10; `currencySymbol` (currency only) is cut to 4 characters. Any other
 value is `bad-shape`.
 
-`dateFormat` shows the cell as a date: a code in `TEXT()`'s date grammar
-(`yyyy`, `yy`, `mm`, `dd`, `dddd`, `ddd`, joined by `-`, `/`, `.` or a space;
-`src/core/formula/text-format.ts`), such as
+`dateFormat` shows the cell as a date, a time or both: a code in `TEXT()`'s
+date grammar (the header of `src/core/formula/text-format.ts` lists it;
+releases up to 0.11.1 draw only `yyyy`, `yy`, `mm`, `dd`, `dddd` and `ddd`,
+joined by `-`, `/`, `.` or a space, and show the number for the rest), such as
 `{ "kind": "number", "decimals": 0, "thousands": false, "dateFormat": "yyyy/mm/dd" }`.
 It draws a number as a date serial (0 is 1899-12-30) and text that is a date
 alone (`2026-12-08`, `2026/12/08`, `2026年12月8日`; `src/core/date-text.ts`), with

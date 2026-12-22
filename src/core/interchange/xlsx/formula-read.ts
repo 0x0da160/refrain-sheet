@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A formula as an `.xlsx` file writes it, rewritten the way the app writes
+ * the same formula: storage prefixes dropped (`_xlfn.XLOOKUP`), older
+ * function names replaced by the ones that took their place (`STDEV`),
+ * worksheet names quoted, and defined names and table references written out
+ * as the ranges they stand for, since the app has neither.
+ *
+ * This only rewrites text. Whether the app can compute the result, and
+ * computes the same value, is checked afterwards on the finished workbook.
+ */
+import {
+  columnLabel,
+  MAX_FORMULA_LENGTH,
+  parseFormula,
+  parseRefEx,
+  parseWholeColumnEx,
+  quoteSheetName,
+  shiftFormulaRefs,
+} from '../../formula';
+
+/** A table (`<table>` part): the rows and columns a structured reference names. */
+export interface TableInfo {
+  /** The worksheet it is on, by the name the app gives it. */
+  sheet: string;
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+  headerRows: number;
+  totalRows: number;
+  /** Column names in order, in lower case. */
+  columns: readonly string[];
+}
+
+/** What formulas in one worksheet may refer to. */
+export interface FormulaScope {
+  /** The worksheet the formula is on, by the name the app gives it. */
+  sheet: string;
+  /** The app's name for a worksheet of the file, or null when there is none. */
+  sheetName(name: string): string | null;
+  /** What a defined name stands for, as the file writes it, or null. */
+  definedName(name: string): string | null;
+  /** A table by name. */
+  table(name: string): TableInfo | null;
+}
+
+export type FormulaFailure =
+  /** It reads another file. */
+  | 'external'
+  /** It uses something the app's formulas do not have. */
+  | 'unsupported';
+
+export type FormulaTranslation = { ok: true; src: string } | { ok: false; reason: FormulaFailure };
+
+class Untranslatable extends Error {
+  constructor(readonly reason: FormulaFailure) {
+    super(reason);
+  }
+}
+
+/** Older names for functions the app has under the current one, with the same arguments and results. */
+const RENAMED: Readonly<Record<string, string>> = {
+  CONCATENATE: 'CONCAT',
+  DBCS: 'JIS',
+  MODE: 'MODE.SNGL',
+  RANK: 'RANK.EQ',
+  STDEV: 'STDEV.S',
+  STDEVP: 'STDEV.P',
+};
+
+const STORAGE_PREFIX = /^(?:_xlfn\.|_xlws\.|_xludf\.)+/i;
+const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
+const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
+const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
+/** Names inside names: enough for real workbooks, and a bound against a name that names itself. */
+const MAX_NAME_DEPTH = 8;
+
+/**
+ * Translate the formula `src` (as in `<f>`, without the leading `=`) of the
+ * cell at `row`.
+ */
+export function translateFormula(src: string, scope: FormulaScope, row: number): FormulaTranslation {
+  try {
+    const body = new Translator(scope, row).run(src, 0);
+    return body.length < MAX_FORMULA_LENGTH
+      ? { ok: true, src: `=${body}` }
+      : { ok: false, reason: 'unsupported' };
+  } catch (err) {
+    if (err instanceof Untranslatable) {
+      return { ok: false, reason: err.reason };
+    }
+    throw err;
+  }
+}
+
+class Translator {
+  constructor(
+    private readonly scope: FormulaScope,
+    private readonly row: number,
+  ) {}
+
+  run(src: string, depth: number): string {
+    let out = '';
+    let i = 0;
+    const match = (re: RegExp): string | null => {
+      re.lastIndex = i;
+      const m = re.exec(src);
+      return m ? m[0] : null;
+    };
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === '"') {
+        const end = closingQuote(src, i);
+        out += src.slice(i, end);
+        i = end;
+        continue;
+      }
+      if (ch === "'") {
+        const end = closingQuote(src, i);
+        if (src[end] !== '!') {
+          throw new Untranslatable('unsupported');
+        }
+        out += this.qualifier(src.slice(i + 1, end - 1).replace(/''/g, "'"));
+        i = end + 1;
+        continue;
+      }
+      if (ch === '#') {
+        const code = match(ERROR_LITERAL);
+        if (code === null) {
+          throw new Untranslatable('unsupported'); // the spill operator, `A1#`
+        }
+        out += code.toUpperCase();
+        i += code.length;
+        continue;
+      }
+      if (ch === '[') {
+        throw new Untranslatable(/^\[\d+\]/.test(src.slice(i, i + 12)) ? 'external' : 'unsupported');
+      }
+      if (ch === '{' || ch === '@') {
+        throw new Untranslatable('unsupported');
+      }
+      if (/[\d.]/.test(ch)) {
+        const number = match(NUMBER);
+        if (number !== null) {
+          out += number;
+          i += number.length;
+          continue;
+        }
+      }
+      const word = match(WORD);
+      if (word === null) {
+        out += ch === '\n' || ch === '\r' ? ' ' : ch;
+        i += 1;
+        continue;
+      }
+      i += word.length;
+      const next = src[i];
+      if (next === '!') {
+        i += 1;
+        if (src.startsWith('#REF!', i)) {
+          continue; // `Sheet1!#REF!`: the error alone says it
+        }
+        out += this.qualifier(word);
+      } else if (next === '(') {
+        const name = functionName(word);
+        if ((name === 'TRUE' || name === 'FALSE') && src[i + 1] === ')') {
+          out += name;
+          i += 2;
+        } else {
+          out += name;
+        }
+      } else if (next === '[') {
+        const end = closingBracket(src, i);
+        out += this.tableReference(word, src.slice(i + 1, end - 1));
+        i = end;
+      } else {
+        out += this.word(word, next === ':' || src[i - word.length - 1] === ':', depth);
+      }
+    }
+    return out;
+  }
+
+  /** `Sheet!` for a worksheet of this file, quoted as the app needs. */
+  private qualifier(name: string): string {
+    if (name.includes('[')) {
+      throw new Untranslatable('external');
+    }
+    const known = this.scope.sheetName(name);
+    if (known === null) {
+      throw new Untranslatable('unsupported'); // a worksheet range (`Jan:Mar!A1`), or one that is gone
+    }
+    return `${quoteSheetName(known)}!`;
+  }
+
+  /** A word that is neither a function nor a worksheet: a reference, a boolean, or a defined name. */
+  private word(word: string, inRange: boolean, depth: number): string {
+    if (parseRefEx(word) || /^(?:TRUE|FALSE)$/i.test(word)) {
+      return word;
+    }
+    if (inRange && (parseWholeColumnEx(word) || /^\$?\d+$/.test(word))) {
+      return word;
+    }
+    const table = this.scope.table(word);
+    if (table) {
+      return this.tableReference(word, '');
+    }
+    const value = depth < MAX_NAME_DEPTH ? this.scope.definedName(word) : null;
+    if (value === null) {
+      throw new Untranslatable('unsupported');
+    }
+    return this.nameValue(value.replace(/^=/, ''), depth);
+  }
+
+  /** What a defined name stands for, bracketed unless it is one reference or literal. */
+  private nameValue(value: string, depth: number): string {
+    const text = this.run(value, depth + 1).trim();
+    const src = `=${text}`;
+    const parsed = parseFormula(src);
+    // A relative reference in a name counts from the cell that uses it, which plain text cannot say.
+    if (!parsed.ok || shiftFormulaRefs(src, 1, 1) !== src) {
+      throw new Untranslatable('unsupported');
+    }
+    return ['ref', 'range', 'colrange', 'rowrange', 'number', 'string', 'boolean'].includes(parsed.ast.kind)
+      ? text
+      : `(${text})`;
+  }
+
+  /** The cells a structured reference names: `spec` is what stands between the outer brackets. */
+  private tableReference(name: string, spec: string): string {
+    const table = this.scope.table(name);
+    if (!table) {
+      throw new Untranslatable('unsupported');
+    }
+    const { items, from, to } = readTableSpec(spec);
+    const column = (label: string | null, fallback: number): number => {
+      if (label === null) {
+        return fallback;
+      }
+      const index = table.columns.indexOf(label.toLowerCase());
+      if (index < 0) {
+        throw new Untranslatable('unsupported');
+      }
+      return table.left + index;
+    };
+    const left = column(from, table.left);
+    const right = column(to ?? from, table.right);
+    const prefix = table.sheet === this.scope.sheet ? '' : `${quoteSheetName(table.sheet)}!`;
+    if (items.has('#this row')) {
+      if (this.row < table.top || this.row > table.bottom) {
+        throw new Untranslatable('unsupported');
+      }
+      const cell = (col: number): string => `$${columnLabel(col)}${this.row + 1}`;
+      return prefix + (left === right ? cell(left) : `${cell(left)}:${cell(right)}`);
+    }
+    const rows = tableRows(table, items);
+    if (!rows) {
+      throw new Untranslatable('unsupported');
+    }
+    const cell = (col: number, row: number): string => `$${columnLabel(col)}$${row + 1}`;
+    const start = cell(left, rows[0]);
+    const end = cell(right, rows[1]);
+    return prefix + (start === end ? start : `${start}:${end}`);
+  }
+}
+
+function functionName(word: string): string {
+  const name = word.replace(STORAGE_PREFIX, '').toUpperCase();
+  return RENAMED[name] ?? name;
+}
+
+/** The offset after the quote closing the one at `i` (a doubled quote is part of the text). */
+function closingQuote(src: string, i: number): number {
+  const quote = src[i];
+  for (let j = i + 1; j < src.length; j++) {
+    if (src[j] === quote) {
+      if (src[j + 1] !== quote) {
+        return j + 1;
+      }
+      j += 1;
+    }
+  }
+  throw new Untranslatable('unsupported');
+}
+
+/** The offset after the `]` closing the `[` at `i`; `'` escapes a bracket in a column name. */
+function closingBracket(src: string, i: number): number {
+  let depth = 0;
+  for (let j = i; j < src.length; j++) {
+    if (src[j] === "'") {
+      j += 1;
+    } else if (src[j] === '[') {
+      depth += 1;
+    } else if (src[j] === ']') {
+      depth -= 1;
+      if (depth === 0) {
+        return j + 1;
+      }
+    }
+  }
+  throw new Untranslatable('unsupported');
+}
+
+interface TableSpec {
+  /** `#all`, `#headers`, `#data`, `#totals`, `#this row`, in lower case. */
+  items: ReadonlySet<string>;
+  from: string | null;
+  to: string | null;
+}
+
+const unescapeColumn = (text: string): string => text.replace(/'(.)/gs, '$1');
+
+/** `Col`, `#Headers`, `@Col`, `[#This Row],[Col]`, `[A]:[B]`, … */
+function readTableSpec(spec: string): TableSpec {
+  const items = new Set<string>();
+  const columns: string[] = [];
+  let text = spec.trim();
+  if (text.startsWith('@')) {
+    items.add('#this row');
+    text = text.slice(1).trim();
+  }
+  if (text !== '' && !text.startsWith('[')) {
+    if (text.startsWith('#')) {
+      items.add(text.toLowerCase());
+    } else {
+      columns.push(unescapeColumn(text));
+    }
+    return { items, from: columns[0] ?? null, to: null };
+  }
+  for (let i = 0; i < text.length;) {
+    if (text[i] !== '[') {
+      i += 1; // `,`, `:` or a space between the parts
+      continue;
+    }
+    const end = closingBracket(text, i);
+    const part = text.slice(i + 1, end - 1);
+    if (part.startsWith('#')) {
+      items.add(part.toLowerCase());
+    } else {
+      columns.push(unescapeColumn(part));
+    }
+    i = end;
+  }
+  if (columns.length > 2) {
+    throw new Untranslatable('unsupported');
+  }
+  return { items, from: columns[0] ?? null, to: columns[1] ?? null };
+}
+
+/** The first and last row the items cover, or null when they name no rows or rows apart from each other. */
+function tableRows(table: TableInfo, items: ReadonlySet<string>): [number, number] | null {
+  const dataTop = table.top + table.headerRows;
+  const dataBottom = table.bottom - table.totalRows;
+  if (items.has('#all')) {
+    return [table.top, table.bottom];
+  }
+  const headers = items.has('#headers');
+  const totals = items.has('#totals');
+  const data = items.has('#data') || (!headers && !totals);
+  if (
+    (headers && table.headerRows === 0) ||
+    (totals && table.totalRows === 0) ||
+    (headers && totals && !data)
+  ) {
+    return null;
+  }
+  const top = headers ? table.top : data ? dataTop : dataBottom + 1;
+  const bottom = totals ? table.bottom : data ? dataBottom : dataTop - 1;
+  return top <= bottom ? [top, bottom] : null;
+}

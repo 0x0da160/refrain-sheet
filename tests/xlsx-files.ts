@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: MIT
+/** Small `.xlsx` files written part by part, for tests of what the app reads from other producers' files. */
+import { cellLabel } from '../src/core/formula';
+import { importXlsx, type XlsxImportResult } from '../src/core/interchange/xlsx-import';
+import { buildZip } from '../src/core/interchange/xlsx/zip';
+import type { DisplayLanguageId } from '../src/core/workbook/display-language';
+import type { RsfDocument } from '../src/core/workbook/rsf-document';
+import type { Worksheet } from '../src/core/workbook/worksheet';
+
+export const SHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+export const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PACKAGE_NS = 'http://schemas.openxmlformats.org/package/2006';
+
+export interface TestSheet {
+  name: string;
+  /** What is inside `<worksheet>`: `<sheetData>` and everything around it. */
+  xml: string;
+  state?: string;
+  /** Relationships of the worksheet: id, the end of the type, target. */
+  rels?: Array<[id: string, type: string, target: string, external?: boolean]>;
+}
+
+export interface TestBook {
+  sheets: TestSheet[];
+  /** What is inside `<styleSheet>`. */
+  styles?: string;
+  /** The `<si>` elements. */
+  strings?: string;
+  /** Elements of the workbook part before and after `<sheets>`. */
+  before?: string;
+  after?: string;
+  /** Any other parts, or those of the above to replace, by path. */
+  parts?: Record<string, string | Uint8Array>;
+}
+
+/** `<sheetData>` from rows of `<c>` elements without their references. */
+export function rowsXml(rows: ReadonlyArray<ReadonlyArray<string>>): string {
+  const body = rows.map((cells, r) => {
+    const list = cells.map((cell, c) => cell.replace('<c', `<c r="${cellLabel(r, c)}"`));
+    return `<row r="${r + 1}">${list.join('')}</row>`;
+  });
+  return `<sheetData>${body.join('')}</sheetData>`;
+}
+
+export function relsXml(rels: NonNullable<TestSheet['rels']>): string {
+  const list = rels.map(
+    ([id, type, target, external]) =>
+      `<Relationship Id="${id}" Type="${REL_NS}/${type}" Target="${target}"${external ? ' TargetMode="External"' : ''}/>`,
+  );
+  return `<Relationships xmlns="${PACKAGE_NS}/relationships">${list.join('')}</Relationships>`;
+}
+
+export function xlsxFile(book: TestBook): Promise<Uint8Array> {
+  const parts: Record<string, string | Uint8Array> = {
+    '_rels/.rels': relsXml([['rId1', 'officeDocument', 'xl/workbook.xml']]),
+    'xl/workbook.xml':
+      `<workbook xmlns="${SHEET_NS}" xmlns:r="${REL_NS}">${book.before ?? ''}<sheets>` +
+      book.sheets
+        .map(
+          (s, i) =>
+            `<sheet name="${s.name}" sheetId="${i + 1}"${s.state ? ` state="${s.state}"` : ''} r:id="rId${i + 1}"/>`,
+        )
+        .join('') +
+      `</sheets>${book.after ?? ''}</workbook>`,
+    'xl/_rels/workbook.xml.rels': relsXml([
+      ...book.sheets.map((_, i): [string, string, string] => [
+        `rId${i + 1}`,
+        'worksheet',
+        `worksheets/sheet${i + 1}.xml`,
+      ]),
+      ['rId98', 'sharedStrings', 'sharedStrings.xml'],
+      ['rId99', 'styles', 'styles.xml'],
+    ]),
+    'xl/styles.xml': `<styleSheet xmlns="${SHEET_NS}">${book.styles ?? ''}</styleSheet>`,
+    'xl/sharedStrings.xml': `<sst xmlns="${SHEET_NS}">${book.strings ?? ''}</sst>`,
+  };
+  book.sheets.forEach((sheet, i) => {
+    parts[`xl/worksheets/sheet${i + 1}.xml`] =
+      `<worksheet xmlns="${SHEET_NS}" xmlns:r="${REL_NS}">${sheet.xml}</worksheet>`;
+    if (sheet.rels) {
+      parts[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = relsXml(sheet.rels);
+    }
+  });
+  Object.assign(parts, book.parts);
+  const encoder = new TextEncoder();
+  return buildZip(
+    Object.entries(parts).map(([name, content]) => ({
+      name,
+      data: typeof content === 'string' ? encoder.encode(content) : content,
+    })),
+  );
+}
+
+export interface ReadBook {
+  doc: RsfDocument;
+  first: Worksheet;
+  /** What was reported, as `kind: count at place`. */
+  losses: string[];
+  font: string | null;
+  /** The text a cell of the first worksheet shows (`B2`). */
+  shown(cell: string): string;
+  /** The input of a cell of the first worksheet. */
+  input(cell: string): string;
+}
+
+const at = (cell: string): [row: number, col: number] => {
+  const [, letters, digits] = /^([A-Z]+)(\d+)$/.exec(cell)!;
+  const col = [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  return [Number(digits) - 1, col];
+};
+
+export function opened(result: XlsxImportResult): ReadBook {
+  if (!result.ok) {
+    throw new Error(`the file was refused: ${result.error}`);
+  }
+  const { doc, losses, font } = result;
+  const first = doc.sheets[0];
+  return {
+    doc,
+    first,
+    font,
+    losses: losses.map(
+      ({ kind, count, sheet, cell }) =>
+        `${kind}: ${count}${sheet === null ? '' : ` at ${sheet}${cell === null ? '' : `!${cell}`}`}`,
+    ),
+    shown: (cell) => doc.getSheetDisplayValue(first.id, ...at(cell)),
+    input: (cell) => first.getValue(...at(cell)),
+  };
+}
+
+/** Import a file made of `book`, in Japanese unless told otherwise. */
+export async function readBook(book: TestBook, language: DisplayLanguageId = 'ja'): Promise<ReadBook> {
+  return opened(await importXlsx(await xlsxFile(book), 'book.rsf', language));
+}

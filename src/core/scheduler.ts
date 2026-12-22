@@ -43,6 +43,21 @@ export function yieldToBrowser(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * Slices for work that is not a run over indices (a scan of a file whose
+ * rows are found on the way): call the returned function between steps, and
+ * await what it gives, which is null until a slice's time is up.
+ */
+export function sliceTimer(budgetMs = SLICE_BUDGET_MS): () => Promise<void> | null {
+  let start = now();
+  return () =>
+    now() - start < budgetMs
+      ? null
+      : yieldToBrowser().then(() => {
+          start = now();
+        });
+}
+
 export interface SliceOptions {
   /** Per-slice wall-clock budget in ms (default {@link SLICE_BUDGET_MS}). */
   budgetMs?: number;

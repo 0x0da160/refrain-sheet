@@ -291,6 +291,12 @@ describe('TEXT()', () => {
     expect(evaluateInLanguage('=TEXT(DATE(2026,7,26),"dddd")', 'ja')).toBe('日曜日');
   });
 
+  it('pads a number with zeros', () => {
+    expect(evaluate('=TEXT(7,"000")')).toBe('007');
+    expect(evaluate('=TEXT(-7,"000.0")')).toBe('-007.0');
+    expect(evaluate('=TEXT(12345,"000")')).toBe('12345');
+  });
+
   it('returns #VALUE! for an unsupported or malformed format code', () => {
     expect(evaluate('=TEXT(1234.5,"$0.00")')).toBe('#VALUE!'); // currency symbol not in the subset
     expect(evaluate('=TEXT(1234.5,"0.0.0")')).toBe('#VALUE!');

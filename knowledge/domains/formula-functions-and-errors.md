@@ -207,12 +207,17 @@ A date is a **number**, not a separate kind of value:
   behavior. `TODAY()`/`NOW()` are volatile: they change only when the
   workbook is edited or **Data > Recalculate** is chosen — there is
   deliberately no background recalculation timer.
-- **`TEXT()`'s date format codes** support `yyyy`, `yy`, `mm`, `dd`, `ddd`
-  (abbreviated weekday), and `dddd` (full weekday), each usable at most
-  once and joined by `-`, `/`, `.`, or a space (matching is
-  case-insensitive, like Excel's own format codes). Any other format code
-  is outside this documented subset and `TEXT()` returns `#VALUE!` rather
-  than guessing.
+- **`TEXT()`'s date format codes** support years (`yyyy`, `yy`), months
+  (`m`, `mm`, `mmm`, `mmmm`), days (`d`, `dd`), weekdays (`ddd`, `dddd`,
+  and the Japanese `aaa`, `aaaa`), the Japanese era (`g`–`ggg` with `e`),
+  hours, minutes and seconds (`h`, `mm`, `ss`, `AM/PM`) and durations
+  (`[h]:mm`), each usable at most once. Between them go `-`, `/`, `.`,
+  `:`, `,`, a space, `年月日時分秒`, brackets, and text in quotes (matching
+  is case-insensitive, like Excel's own format codes). The exact list is
+  the header of `src/core/formula/text-format.ts`. Any other format code is
+  outside this documented subset and `TEXT()` returns `#VALUE!` rather than
+  guessing. Number codes are `0` and `#,##0` with fixed decimals and `%`;
+  several `0`s pad with zeros (`000`).
 - **`ddd`/`dddd` render in the workbook's own stored display language**
   (**File > This File > Date and Weekday Language…**; a new workbook defaults to the
   application's current menu language), not the opening machine's UI

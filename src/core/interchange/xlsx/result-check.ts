@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Does the app compute what the file says? Every formula of an imported
+ * workbook is computed once from the results the file stores for the cells
+ * it reads, and its own result compared with the stored one. A formula whose
+ * result differs is replaced by the stored value, so opening a file never
+ * silently changes a number in it; every other formula stays live.
+ *
+ * Checking each formula against the stored inputs, rather than recalculating
+ * everything, blames only the formula that differs and not all that depend
+ * on it.
+ */
+import { makeGrid } from '../../formula/value';
+import type { FormulaValue, ValueGrid } from '../../formula/value';
+import { cellKey, EMPTY_SPILL_MAP, type SpillAnchor, type SpillMap } from '../../formula/spill';
+import { yieldToBrowser } from '../../scheduler';
+import type { FormulaRun } from '../../workbook/formula-runs';
+import type { RsfDocument } from '../../workbook/rsf-document';
+import type { Worksheet } from '../../workbook/worksheet';
+import { inputOf } from './cell-input';
+import type { LossLog } from './losses';
+import type { ArrayBlock, SheetBuilder } from './sheet-build';
+
+export interface CheckedSheet {
+  sheet: Worksheet;
+  builder: SheetBuilder;
+}
+
+export interface CheckOptions {
+  /** The stored results may be out of date: only a formula that comes to an error here takes its stored value. */
+  stale: boolean;
+  /** The file computes circular references step by step, which the app does not. */
+  iterative: boolean;
+  losses: LossLog;
+  /** Time to spend comparing (ms); formulas left when it runs out are kept and counted. */
+  budgetMs?: number;
+}
+
+/** Long enough for hundreds of thousands of ordinary formulas. */
+const DEFAULT_BUDGET_MS = 6000;
+/** Work done between two looks at the clock, and before the browser gets a turn (ms). */
+const CLOCK_EVERY = 64;
+const SLICE_MS = 12;
+
+const now = (): number => performance.now();
+
+/** Compare every formula of `sheets`, and store the file's value in place of those that differ. */
+export async function checkResults(
+  doc: RsfDocument,
+  sheets: readonly CheckedSheet[],
+  options: CheckOptions,
+): Promise<void> {
+  const check = new ResultCheck(doc, sheets, options);
+  await check.run();
+}
+
+class ResultCheck {
+  private readonly deadline: number;
+  private sliceStart = now();
+  private steps = 0;
+  /** Cells to replace, by worksheet, as `row,col` keys. */
+  private readonly wrong = new Map<Worksheet, Array<[number, number]>>();
+  private readonly blocks = new Map<Worksheet, Map<string, ArrayBlock>>();
+
+  constructor(
+    private readonly doc: RsfDocument,
+    private readonly sheets: readonly CheckedSheet[],
+    private readonly options: CheckOptions,
+  ) {
+    this.deadline = now() + (options.budgetMs ?? DEFAULT_BUDGET_MS);
+    for (const { sheet, builder } of sheets) {
+      this.blocks.set(sheet, new Map(builder.blocks.map((b) => [cellKey(b.top, b.left), b])));
+    }
+  }
+
+  async run(): Promise<void> {
+    this.replaceUnreadable();
+    if (this.options.stale) {
+      await this.replaceErrors((value) => value.type === 'error');
+    } else {
+      this.doc.assumeResults(
+        new Map(this.sheets.map(({ sheet, builder }) => [sheet, builder.stored])),
+        new Map(this.sheets.map(({ sheet, builder }) => [sheet.id, this.storedSpills(sheet, builder)])),
+      );
+      // A blank the file stores as 0 (`=A1` with A1 blank) can matter to what reads it: look once more with it.
+      if (!(await this.compareAll())) {
+        await this.compareAll();
+      }
+      this.replaceWrong();
+      this.doc.recalculate();
+      this.checkBlocks();
+      if (this.options.iterative) {
+        // Circular references the file resolves by iterating; the app shows an error for them.
+        await this.replaceErrors((value) => value.type === 'error' && value.code === '#CYCLE!');
+      }
+    }
+  }
+
+  /** True when it is time to look at the clock (asked per formula, so it only counts). */
+  private get due(): boolean {
+    this.steps += 1;
+    return this.steps % CLOCK_EVERY === 0;
+  }
+
+  /** Give the browser a turn when it has waited long enough; false when the time for checking is up. */
+  private async pause(): Promise<boolean> {
+    if (now() - this.sliceStart > SLICE_MS) {
+      await yieldToBrowser();
+      this.sliceStart = now();
+    }
+    return now() <= this.deadline;
+  }
+
+  // ----- Formulas the app cannot read -----
+
+  /** Formulas the parser refuses (a function the app does not have): the stored value, when there is one. */
+  private replaceUnreadable(): void {
+    for (const { sheet, builder } of this.sheets) {
+      const cells: Array<[number, number]> = [];
+      for (const run of sheet.formulas.runs().flat()) {
+        if (!run.template.parsed.ok) {
+          for (let row = run.start; row <= run.end; row++) cells.push([row, run.col]);
+        }
+      }
+      for (const [row, col] of cells) {
+        const stored = builder.stored.get(row, col);
+        this.options.losses.add(
+          stored === undefined ? 'formulaUncomputed' : 'formulaUnsupported',
+          sheet.name,
+          row,
+          col,
+        );
+        if (stored !== undefined) {
+          this.replace(sheet, builder, row, col);
+        }
+      }
+    }
+  }
+
+  // ----- Comparing -----
+
+  /** Compare every formula; false when a stored 0 or empty text turned out to be a blank here. */
+  private async compareAll(): Promise<boolean> {
+    let settled = true;
+    let stopped = false;
+    for (const { sheet, builder } of this.sheets) {
+      let unchecked = 0;
+      const wrong: Array<[number, number]> = [];
+      for (const run of sheet.formulas.runs().flat()) {
+        if (!run.template.parsed.ok || run.template.volatile) {
+          continue;
+        }
+        for (let row = run.start; row <= run.end; row++) {
+          if (!stopped && this.due) {
+            stopped = !(await this.pause());
+          }
+          if (stopped) {
+            unchecked += run.end - row + 1;
+            break;
+          }
+          const outcome = this.compare(sheet, builder, run, row);
+          if (outcome === 'different') {
+            wrong.push([row, run.col]);
+          } else if (outcome === 'blank') {
+            settled = false;
+          }
+        }
+      }
+      this.wrong.set(sheet, wrong);
+      this.options.losses.add('formulaUnchecked', sheet.name, -1, -1, unchecked);
+    }
+    return settled || stopped;
+  }
+
+  private compare(
+    sheet: Worksheet,
+    builder: SheetBuilder,
+    run: FormulaRun,
+    row: number,
+  ): 'same' | 'different' | 'blank' {
+    const { col } = run;
+    const stored = builder.stored.get(row, col);
+    const block = this.blocks.get(sheet)?.get(cellKey(row, col));
+    if (stored === undefined) {
+      return 'same'; // nothing to compare with
+    }
+    const result = this.doc.computeAssuming(sheet, row, col);
+    if (!result) {
+      return 'same';
+    }
+    if (block || result.grid) {
+      return block && result.grid && sameBlock(block, result.grid, stored) ? 'same' : 'different';
+    }
+    if (!sameValue(result.value, stored)) {
+      return 'different';
+    }
+    if (result.value.type !== stored.type) {
+      builder.stored.set(row, col, result.value);
+      return 'blank';
+    }
+    return 'same';
+  }
+
+  /** The arrays as the file fills them, so formulas read their cells. */
+  private storedSpills(sheet: Worksheet, builder: SheetBuilder): SpillMap {
+    if (builder.blocks.length === 0) {
+      return EMPTY_SPILL_MAP;
+    }
+    const anchors = new Map<string, SpillAnchor>();
+    const derived = new Map<string, string>();
+    for (const block of builder.blocks) {
+      const { top, left } = block;
+      const key = cellKey(top, left);
+      const bottom = Math.min(block.bottom, sheet.rowCount - 1);
+      const right = Math.min(block.right, sheet.columnCount - 1);
+      const cells: FormulaValue[][] = [];
+      for (let r = top; r <= bottom; r++) {
+        const line: FormulaValue[] = [];
+        for (let c = left; c <= right; c++) {
+          line.push((r === top && c === left ? builder.stored : block.stored).get(r, c) ?? { type: 'empty' });
+          if (r !== top || c !== left) derived.set(cellKey(r, c), key);
+        }
+        cells.push(line);
+      }
+      anchors.set(key, { row: top, col: left, bottom, right, grid: makeGrid(cells) });
+    }
+    return { anchors, derived, blocked: new Set() };
+  }
+
+  // ----- Replacing -----
+
+  private replaceWrong(): void {
+    for (const { sheet, builder } of this.sheets) {
+      for (const [row, col] of this.wrong.get(sheet) ?? []) {
+        this.options.losses.add('formulaDifferent', sheet.name, row, col);
+        this.replace(sheet, builder, row, col);
+      }
+    }
+  }
+
+  /** The stored value in place of a formula, and of the whole block when it fills one. */
+  private replace(sheet: Worksheet, builder: SheetBuilder, row: number, col: number): void {
+    const key = cellKey(row, col);
+    const block = this.blocks.get(sheet)?.get(key);
+    if (block) {
+      for (let r = block.top; r <= Math.min(block.bottom, sheet.rowCount - 1); r++) {
+        for (let c = block.left; c <= Math.min(block.right, sheet.columnCount - 1); c++) {
+          sheet.setCell(r, c, inputOf(block.stored.get(r, c) ?? { type: 'empty' }));
+        }
+      }
+      this.blocks.get(sheet)!.delete(key);
+    }
+    sheet.setCell(row, col, inputOf(builder.stored.get(row, col) ?? { type: 'empty' }));
+  }
+
+  /**
+   * Arrays as the app places them. An array here cannot read another one's
+   * cells and only so many are placed, which comparing one formula at a time
+   * does not show.
+   */
+  private checkBlocks(): void {
+    for (const { sheet, builder } of this.sheets) {
+      for (const [, block] of [...(this.blocks.get(sheet) ?? [])]) {
+        const { top, left } = block;
+        const stored = builder.stored.get(top, left);
+        if (stored === undefined || sheet.formulas.runAt(top, left)?.template.volatile) {
+          continue;
+        }
+        const placed = this.doc.spillAnchorAt(sheet.id, top, left);
+        if (!placed || !sameBlock(block, placed.grid, stored)) {
+          this.options.losses.add('formulaDifferent', sheet.name, top, left);
+          this.replace(sheet, builder, top, left);
+          this.doc.recalculate();
+        }
+      }
+    }
+  }
+
+  /** Recalculate, and store the file's value where the app comes to an error (`isWrong`) and the file did not. */
+  private async replaceErrors(isWrong: (value: FormulaValue) => boolean): Promise<void> {
+    for (const { sheet, builder } of this.sheets) {
+      const cells: Array<[number, number]> = [];
+      for (const run of sheet.formulas.runs().flat()) {
+        for (let row = run.start; row <= run.end; row++) {
+          if (this.due && !(await this.pause())) {
+            break;
+          }
+          const stored = builder.stored.get(row, run.col);
+          if (stored && stored.type !== 'error' && isWrong(this.doc.evaluateInSheet(sheet, row, run.col))) {
+            cells.push([row, run.col]);
+          }
+        }
+      }
+      for (const [row, col] of cells) {
+        this.options.losses.add('formulaDifferent', sheet.name, row, col);
+        this.replace(sheet, builder, row, col);
+      }
+    }
+    this.doc.recalculate();
+  }
+}
+
+/** Whether an array has the block's shape and values. */
+function sameBlock(block: ArrayBlock, grid: ValueGrid, first: FormulaValue): boolean {
+  if (grid.rows !== block.bottom - block.top + 1 || grid.cols !== block.right - block.left + 1) {
+    return false;
+  }
+  return grid.cells.every((line, r) =>
+    line.every((value, c) =>
+      sameValue(
+        value,
+        r === 0 && c === 0 ? first : (block.stored.get(block.top + r, block.left + c) ?? { type: 'empty' }),
+      ),
+    ),
+  );
+}
+
+/** Rounding differences between two calculations are far smaller than this. */
+const TOLERANCE = 1e-9;
+
+/**
+ * Whether a computed value is the stored one: numbers up to rounding, and a
+ * blank the same as the 0 or empty text a file stores for it.
+ */
+function sameValue(computed: FormulaValue, stored: FormulaValue): boolean {
+  if (computed.type === 'number' && stored.type === 'number') {
+    const [a, b] = [computed.value, stored.value];
+    return a === b || Math.abs(a - b) <= TOLERANCE * (b === 0 ? 1 : Math.max(Math.abs(a), Math.abs(b)));
+  }
+  if (computed.type === stored.type) {
+    switch (computed.type) {
+      case 'error':
+        return computed.code === (stored as typeof computed).code;
+      case 'empty':
+        return true;
+      default:
+        return computed.value === (stored as typeof computed).value;
+    }
+  }
+  return (
+    computed.type === 'empty' &&
+    ((stored.type === 'number' && stored.value === 0) || (stored.type === 'string' && stored.value === ''))
+  );
+}

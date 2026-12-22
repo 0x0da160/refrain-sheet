@@ -30,12 +30,14 @@ import type { PivotDialogInput } from './pivot-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
+import type { LossReport, XlsxExportChoice } from './xlsx-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
+export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -348,6 +350,8 @@ export interface NotifyPort {
    */
   requestEditing(tab: Tab): Promise<boolean>;
   showMessage(title: string, message: string): Promise<void>;
+  /** Show what a conversion between file formats changed or left out, until it is closed. */
+  showLossReport(report: LossReport): Promise<void>;
   /**
    * Show a notice. With `undoable`, the change it reports (that tab's latest) can be undone from the
    * notice itself until something else changes.
@@ -442,12 +446,13 @@ export interface FileDialogsPort {
    */
   chooseExportSheet(sheets: Array<{ id: string; name: string }>, currentId: string): Promise<string | null>;
   /**
-   * Explain and confirm the lossy XLSX export: calculated values only, no
-   * formulas or formatting. Unlike CSV, every worksheet is included, so there
-   * is no worksheet picker. Resolving true is the explicit confirmation to
-   * proceed; false cancels and leaves the document untouched.
+   * Explain the XLSX export and ask how to write it. Unlike CSV, every
+   * worksheet is included, so there is no worksheet picker. `workbook` is
+   * false for a CSV file, which has no formulas to choose about. Resolving
+   * with a choice *is* the explicit confirmation; null cancels the export and
+   * leaves the document untouched.
    */
-  confirmExportXlsx(name: string): Promise<boolean>;
+  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null>;
   /**
    * Explain and confirm the lossy JSON export: calculated values only, one
    * worksheet (see `chooseExportSheet`). Resolving true is the explicit

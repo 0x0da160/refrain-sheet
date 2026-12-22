@@ -498,3 +498,12 @@ technique with focusing what opened, and `view-formatting-and-panels.md`
 covers the color picker's two palettes, the Details table and the fixed
 height of Settings. The design system (3.0.0) records the decisions as D-69
 to D-77.
+
+**XLSX with formulas, looks and objects in `domains/`.**
+`import-export-and-conversion.md` describes what an `.xlsx` file keeps in each
+direction, the check of formulas against the results stored in the file, and
+the lists of what a conversion leaves out; it no longer calls the format
+"values only". `operations/security-threat-model.md` names the controls for
+the parts now read, `operations/performance-principles.md` has the
+measurement, and `ui/column-resize-and-autofit.md` says that a file's own
+column widths are kept.

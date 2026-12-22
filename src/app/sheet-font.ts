@@ -72,6 +72,13 @@ export function sheetFontFamilies(id: SheetFontId): readonly string[] | null {
   return FONTS[id].families;
 }
 
+/** The font a file calls `name` (in either language, whatever its width and case), or null when it is not one of these. */
+export function sheetFontNamed(name: string): SheetFontId | null {
+  const key = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+  const wanted = key(name);
+  return SHEET_FONTS.find((id) => FONTS[id].families?.some((family) => key(family) === wanted)) ?? null;
+}
+
 /**
  * BIZ UD Gothic is the default: bundled with Windows 10 (1809+) / 11, the
  * primary target, and fixed-pitch so kana/kanji and digits line up across

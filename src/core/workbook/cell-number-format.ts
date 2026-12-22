@@ -20,7 +20,7 @@ import type { NumberFormat } from './cell-style';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import { parseDateOnlyText } from '../date-text';
 import { partsToSerial } from '../formula/date';
-import { formatSerialAsDate, formatValueAsText } from '../formula/text-format';
+import { dateCodeParts, formatSerialAsDate, formatValueAsText } from '../formula/text-format';
 import { formatValue, numberToText, type FormulaValue } from '../formula/value';
 
 /**
@@ -109,7 +109,8 @@ export function formatCellText(
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
   const code = dateCode(format);
-  const serial = code === undefined ? null : dateTextSerial(text);
+  // A code for the time of day alone would hide the date the text names.
+  const serial = code === undefined || !dateCodeParts(code).date ? null : dateTextSerial(text);
   return serial === null || code === undefined ? null : formatSerialAsDate(serial, code, language);
 }
 

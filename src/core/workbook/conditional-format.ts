@@ -2,7 +2,7 @@
 /**
  * Conditional formatting: rules that change a cell's *display* background/text
  * color based on its computed value — never the value itself, formula
- * results, sort/filter order, or CSV/XLSX export (see Format > Cell styling,
+ * results, sort/filter order, or CSV export (see Format > Cell styling,
  * `cell-style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
  * (`Worksheet.conditionalFormats`) are saved in the RSF container (the
  * worksheet's `conditionalFormats` key, `rsf-conditional-formats.ts`),

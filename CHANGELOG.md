@@ -57,6 +57,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - The checkboxes in a column's filter list are the app's green, as everywhere else, instead of the browser's blue.
+- Four buttons inside side panels had the browser's plain look: Add to Toolbar in Customize Toolbar, Preview and Restore in Version History, and Go to Next Change in a compared version. They now look like the app's other buttons, and the lines under What saving changes are no longer squeezed together.
 
 ## [0.10.22] - 2026-12-22
 

@@ -5,20 +5,8 @@ import { LAST_ROW } from './area';
 import { needsQuoting } from './cell-input';
 import type { LossLog, XlsxExportLossKind } from './losses';
 import { MAX_COL_INDEX } from './sheet-read';
-import { MAX_CELL_TEXT, type SheetLook, sheetViews, type SheetWriter } from './sheet-write';
+import { MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
 import type { WorkbookWriter } from './workbook-write';
-
-/**
- * A cell counts as a plain number only when its text is the exact canonical
- * decimal form it would be shown in again (no leading zeros, no plus sign, no
- * exponent). Anything else (formatted numbers, leading zeros, dates) is kept
- * as text so the visible characters never change on export.
- */
-const CANONICAL_NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
-
-export function isCanonicalNumber(text: string): boolean {
-  return CANONICAL_NUMBER.test(text) && Number.isFinite(Number(text)) && String(Number(text)) === text;
-}
 
 export interface TableLook extends SheetLook {
   /** Keep every cell as text, numbers too. */
@@ -67,13 +55,15 @@ export async function writeTable(
   return true;
 }
 
-function writeCell(out: SheetWriter, col: number, text: string, asText: boolean): void {
+function writeCell(out: SheetOutput, col: number, text: string, asText: boolean): void {
   if (text === '') {
     return;
   }
-  if (!asText && isCanonicalNumber(text)) {
-    out.value(col, { type: 'number', value: Number(text) }, null, text);
+  if (text.length > MAX_CELL_TEXT) {
+    out.text(col, text.slice(0, MAX_CELL_TEXT), null, { quoted: needsQuoting(text) });
+  } else if (asText) {
+    out.text(col, text, null);
   } else {
-    out.text(col, text.slice(0, MAX_CELL_TEXT), null, needsQuoting(text));
+    out.input(col, text, null, true);
   }
 }

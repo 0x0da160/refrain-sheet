@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** How a tab shows its worksheets, as an `.xlsx` export writes it (see `core/interchange/xlsx-export.ts`). */
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
-import type { SheetLook } from '../../core/interchange/xlsx/sheet-write';
+import type { SheetLook } from '../../core/interchange/xlsx/sheet-frame';
 import type { DisplayLanguageId } from '../../core/workbook/display-language';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';

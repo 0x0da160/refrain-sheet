@@ -142,9 +142,47 @@ pub fn crc32_next(before: u32, bytes: &[u8]) -> u32 {
     !crc
 }
 
+/// The CRC-32 of two pieces of data one after the other, from the checksum of
+/// each and the length of the second.
+pub fn crc32_joined(first: u32, second: u32, second_len: u64) -> u32 {
+    // A checksum is a polynomial over GF(2); every byte after it multiplies it by x^8.
+    let mut shift = 1 << 31; // 1
+    let mut power = 1 << 23; // x^8
+    let mut left = second_len;
+    while left > 0 {
+        if left & 1 == 1 {
+            shift = crc_product(shift, power);
+        }
+        power = crc_product(power, power);
+        left >>= 1;
+    }
+    crc_product(shift, first) ^ second
+}
+
+/// The product of two polynomials modulo the checksum's, all bit-reversed.
+fn crc_product(a: u32, mut b: u32) -> u32 {
+    let mut product = 0;
+    for bit in (0..32).rev() {
+        if a >> bit & 1 == 1 {
+            product ^= b;
+        }
+        b = if b & 1 == 1 { CRC_POLYNOMIAL ^ (b >> 1) } else { b >> 1 };
+    }
+    product
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joins_checksums() {
+        let data = sample();
+        for at in [0, 1, 16, 1000, data.len() - 1, data.len()] {
+            let (first, second) = data.split_at(at);
+            assert_eq!(crc32_joined(crc32(first), crc32(second), second.len() as u64), crc32(&data));
+        }
+    }
 
     fn sample() -> Vec<u8> {
         b"hello, hello, hello, world; the quick brown fox jumps over 123456".repeat(64)

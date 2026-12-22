@@ -441,6 +441,11 @@ export class Worksheet {
     return this.styles.get(row, col);
   }
 
+  /** The styles of a row's cells by column, or undefined when none has one. */
+  rowStyles(row: number): ReadonlyMap<number, CellStyle> | undefined {
+    return this.styles.row(row);
+  }
+
   /** Set (or clear, with `null`) one cell's style. Returns true when it changed. */
   setStyle(row: number, col: number, style: CellStyle | null): boolean {
     if (!this.contains(row, col) || cellStylesEqual(this.getStyle(row, col), style)) {

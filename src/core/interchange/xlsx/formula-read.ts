@@ -45,7 +45,7 @@ export interface FormulaScope {
   table(name: string): TableInfo | null;
 }
 
-export type FormulaFailure =
+type FormulaFailure =
   /** It reads another file. */
   | 'external'
   /** It uses something the app's formulas do not have. */

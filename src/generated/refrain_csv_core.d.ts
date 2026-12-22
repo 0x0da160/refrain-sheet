@@ -43,6 +43,71 @@ export class XlsxSheetReader {
 }
 
 /**
+ * The rows of a worksheet being written to `.xlsx`; see `xlsx_write.rs`.
+ */
+export class XlsxSheetWriter {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Add the next formula, written for `row`: its XML, with a NUL where each of the row numbers `rows` stands.
+     */
+    addFormula(row: number, text: string, rows: Uint32Array | number[]): void;
+    /**
+     * Add the next look: its font size (points), the width of a half-width character (px), and whether it formats numbers.
+     */
+    addLook(size: number, half: number, formatted: boolean): void;
+    crc(): number;
+    /**
+     * Write the last row. What the columns need is known from here on.
+     */
+    endRows(): void;
+    /**
+     * Of the same: the greatest number from zero up and the least below it, NaN for none.
+     */
+    extremes(): Float64Array;
+    /**
+     * End the part with `tail`, and give its compressed start, `head`.
+     */
+    finish(head: string, tail: string): Uint8Array;
+    /**
+     * By column and look: column, look, and one more than the width of the widest number and text (0: none).
+     */
+    fits(): Uint32Array;
+    /**
+     * Numbers to measure besides: the place of their column and look in {@link fits}, and the number.
+     */
+    longNumbers(): Float64Array;
+    /**
+     * `rooms`: the room for text in each of the first columns, px; `room`: in the others.
+     */
+    constructor(wrap: boolean, rooms: Float64Array | number[], room: number);
+    /**
+     * Top, left, bottom and right of the text that looks like numbers, or nothing.
+     */
+    quoted(): Uint32Array;
+    /**
+     * How many bytes {@link take} would give.
+     */
+    ready(): number;
+    resume(strings: XlsxStringsWriter): number;
+    setStyle(look: number, variant: number, index: number): void;
+    size(): number;
+    /**
+     * What was compressed since the last call.
+     */
+    take(): Uint8Array;
+    /**
+     * The last row and column with a cell, or nothing.
+     */
+    used(): Uint32Array;
+    /**
+     * Write a chunk of operations; `text` is UTF-8. Gives -1 when all of it is written, or
+     * the style to {@link setStyle} before {@link resume}: look × 4 + variant.
+     */
+    write(words: Uint32Array | number[], numbers: Float64Array | number[], text: Uint8Array | number[], strings: XlsxStringsWriter): number;
+}
+
+/**
  * The shared strings part, read chunk by chunk from its ZIP entry.
  */
 export class XlsxStringsReader {
@@ -56,6 +121,30 @@ export class XlsxStringsReader {
     step(): number;
     takeAscii(): string;
     takeWide(): string;
+}
+
+/**
+ * The text of a workbook being written to `.xlsx`, shared by its worksheets.
+ */
+export class XlsxStringsWriter {
+    free(): void;
+    [Symbol.dispose](): void;
+    crc(): number;
+    /**
+     * The compressed start of the part, from `start`: all up to the counts of its root element.
+     */
+    head(start: string): Uint8Array;
+    isEmpty(): boolean;
+    constructor();
+    size(): number;
+    /**
+     * What was compressed since the last call.
+     */
+    take(): Uint8Array;
+    /**
+     * Write some of the strings to the part; false once it is finished.
+     */
+    write(): boolean;
 }
 
 /**
@@ -151,7 +240,9 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_parseindex_free: (a: number, b: number) => void;
     readonly __wbg_xlsxsheetreader_free: (a: number, b: number) => void;
+    readonly __wbg_xlsxsheetwriter_free: (a: number, b: number) => void;
     readonly __wbg_xlsxstringsreader_free: (a: number, b: number) => void;
+    readonly __wbg_xlsxstringswriter_free: (a: number, b: number) => void;
     readonly applyReplacements: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly countLiteral: (a: number, b: number, c: number, d: number) => number;
     readonly crc32Next: (a: number, b: number, c: number) => number;
@@ -183,15 +274,40 @@ export interface InitOutput {
     readonly xlsxsheetreader_takeAround: (a: number) => [number, number];
     readonly xlsxsheetreader_takeAscii: (a: number) => [number, number];
     readonly xlsxsheetreader_takeWide: (a: number) => [number, number];
+    readonly xlsxsheetwriter_addFormula: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly xlsxsheetwriter_addLook: (a: number, b: number, c: number, d: number) => void;
+    readonly xlsxsheetwriter_crc: (a: number) => number;
+    readonly xlsxsheetwriter_endRows: (a: number) => void;
+    readonly xlsxsheetwriter_extremes: (a: number) => [number, number];
+    readonly xlsxsheetwriter_finish: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly xlsxsheetwriter_fits: (a: number) => [number, number];
+    readonly xlsxsheetwriter_longNumbers: (a: number) => [number, number];
+    readonly xlsxsheetwriter_new: (a: number, b: number, c: number, d: number) => number;
+    readonly xlsxsheetwriter_quoted: (a: number) => [number, number];
+    readonly xlsxsheetwriter_ready: (a: number) => number;
+    readonly xlsxsheetwriter_resume: (a: number, b: number) => number;
+    readonly xlsxsheetwriter_setStyle: (a: number, b: number, c: number, d: number) => void;
+    readonly xlsxsheetwriter_size: (a: number) => number;
+    readonly xlsxsheetwriter_take: (a: number) => [number, number];
+    readonly xlsxsheetwriter_used: (a: number) => [number, number];
+    readonly xlsxsheetwriter_write: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly xlsxstringsreader_lengths: (a: number) => [number, number];
     readonly xlsxstringsreader_new: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly xlsxstringsreader_step: (a: number) => number;
     readonly xlsxstringsreader_takeAscii: (a: number) => [number, number];
     readonly xlsxstringsreader_takeWide: (a: number) => [number, number];
+    readonly xlsxstringswriter_crc: (a: number) => number;
+    readonly xlsxstringswriter_head: (a: number, b: number, c: number) => [number, number];
+    readonly xlsxstringswriter_isEmpty: (a: number) => number;
+    readonly xlsxstringswriter_new: () => number;
+    readonly xlsxstringswriter_size: (a: number) => number;
+    readonly xlsxstringswriter_take: (a: number) => [number, number];
+    readonly xlsxstringswriter_write: (a: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

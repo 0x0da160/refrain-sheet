@@ -4,8 +4,9 @@ import { expect, vi } from 'vitest';
 import { getCsvEngine, initCsvEngine, setCsvEngineForTesting } from '../src/core/csv/csv-engine';
 import { cellLabel, isFormula } from '../src/core/formula';
 import { templateSource } from '../src/core/formula/template';
+import type { XlsxExport } from '../src/core/interchange/xlsx-export';
 import { importXlsx, type XlsxImportResult } from '../src/core/interchange/xlsx-import';
-import { buildZip } from '../src/core/interchange/xlsx/zip';
+import { buildZip, ZipArchive } from '../src/core/interchange/xlsx/zip';
 import type { DisplayLanguageId } from '../src/core/workbook/display-language';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
 import type { Worksheet } from '../src/core/workbook/worksheet';
@@ -192,6 +193,36 @@ export async function importBothWays(
   refusals.forEach((spy) => spy.mockRestore());
   setCsvEngineForTesting(before);
   expect(contents(byCore)).toEqual(contents(byScript));
+  return byCore;
+}
+
+/** The parts of a file as text, by path. */
+function partsOf(bytes: Uint8Array): Record<string, string> {
+  const archive = ZipArchive.open(bytes)!;
+  return Object.fromEntries(
+    [...archive.names()].map((name) => {
+      const part = archive.read(name);
+      return [name, part.ok ? new TextDecoder().decode(part.bytes) : part.error];
+    }),
+  );
+}
+
+/**
+ * Write a file with the Rust core and again with TypeScript alone, which
+ * have to give the same parts, and report the same.
+ */
+export async function exportBothWays(write: () => Promise<XlsxExport | null>): Promise<XlsxExport | null> {
+  const before = getCsvEngine().name;
+  await initCsvEngine();
+  setCsvEngineForTesting('js');
+  const byScript = await write();
+  setCsvEngineForTesting('wasm');
+  const byCore = await write();
+  if (byCore && byScript) {
+    expect(partsOf(byCore.bytes)).toEqual(partsOf(byScript.bytes));
+  }
+  setCsvEngineForTesting(before);
+  expect(byCore?.losses).toEqual(byScript?.losses);
   return byCore;
 }
 

@@ -8,7 +8,7 @@ import {
   type ChartSpec,
 } from '../../workbook/sheet-charts';
 import type { Area } from './area';
-import { absoluteArea } from './sheet-write';
+import { absoluteArea } from './sheet-frame';
 import { DRAWING_NS, escapeXml, tag } from './xml';
 
 const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';

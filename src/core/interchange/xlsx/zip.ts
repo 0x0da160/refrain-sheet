@@ -239,9 +239,17 @@ function readEntry(view: DataView, pos: number, extraStart: number, extraLen: nu
 
 // ----- Writing -----
 
+/** A part compressed while it was written: one DEFLATE stream in pieces, and what it holds. */
+export interface PackedPart {
+  pieces: readonly Uint8Array[];
+  /** The length and CRC-32 of the part itself. */
+  size: number;
+  crc: number;
+}
+
 export interface ZipEntry {
   name: string;
-  data: Uint8Array;
+  data: Uint8Array | PackedPart;
 }
 
 /** 1980-01-01, the first DOS date. */
@@ -327,6 +335,16 @@ interface PlannedEntry {
 
 /** An entry as the archive holds it: compressed when that makes it smaller. */
 async function plan({ name, data }: ZipEntry): Promise<PlannedEntry> {
+  if ('pieces' in data) {
+    return {
+      name: new TextEncoder().encode(name),
+      pieces: data.pieces,
+      packedSize: lengthOf(data.pieces),
+      method: METHOD_DEFLATE,
+      size: data.size,
+      crc: data.crc,
+    };
+  }
   const packed = data.length === 0 || COMPRESSED_NAME.test(name) ? null : await compress(data);
   const smaller = packed !== null && lengthOf(packed) < data.length;
   return {

@@ -14,7 +14,9 @@ import initWasm, {
   sniffDelimiter as wasmSniffDelimiter,
   statsAggregate as wasmStatsAggregate,
   XlsxSheetReader,
+  XlsxSheetWriter,
   XlsxStringsReader,
+  XlsxStringsWriter,
 } from '../../generated/refrain_csv_core';
 import { WASM_BASE64 } from '../../generated/wasm-payload';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../workbook/zstd-frame';
@@ -169,6 +171,20 @@ export function openXlsxSheet({ payload, deflated, size, crc32 }: ZipData): Xlsx
 /** A reader of the shared strings part, or null without the WASM engine. The caller frees it. */
 export function openXlsxStrings({ payload, deflated, size, crc32 }: ZipData): XlsxStringsReader | null {
   return activeEngine.name === 'wasm' ? new XlsxStringsReader(payload, deflated, size, crc32) : null;
+}
+
+/**
+ * A writer of a worksheet part's rows (`wasm/src/xlsx_write.rs`), or null
+ * without the WASM engine. `rooms` is the room for text in the first columns
+ * and `room` that in the others, px. The caller frees it.
+ */
+export function newXlsxSheet(wrap: boolean, rooms: readonly number[], room: number): XlsxSheetWriter | null {
+  return activeEngine.name === 'wasm' ? new XlsxSheetWriter(wrap, Float64Array.from(rooms), room) : null;
+}
+
+/** A writer of the shared strings part, or null without the WASM engine. The caller frees it. */
+export function newXlsxStrings(): XlsxStringsWriter | null {
+  return activeEngine.name === 'wasm' ? new XlsxStringsWriter() : null;
 }
 
 /**

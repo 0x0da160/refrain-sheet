@@ -44,10 +44,6 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
-- The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".
-- Right-clicking a column header now offers Clean Up Values, with the same tools as Data > Clean Up Values for that column: Trim Spaces, Full-width and Half-width, Uppercase or Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros and Replace in Column. On a CSV file these change the column's values and keep the file a CSV file, unlike inserting or deleting a column, which needs a spreadsheet. The tools for the whole file stay in the Data menu.
-- On a phone, texts that told you to press Ctrl+Z or Ctrl+S now name the button to tap instead, such as "Undo in the bar at the bottom" after Clean Up Values, a check's fixes, a saved step run, a sort or a delete, and the toolbar's Save button. Help > Getting Started on a phone explains how to type with the bottom bar's Type and the Apply button above the keyboard, and how to find a command in All Actions. Wider screens, which show the menu bar, keep the key names.
-- Japanese text in the app, on the landing page and in the guides reads more easily, with the same meaning as before. Commas that only added a pause after a short subject are gone, progress messages such as 貼り付け中 use a colon instead of a dash, and a few sentences now say who does what (for example in Check Import's hint and in the landing page's FAQ). The page for IT reviewers calls a release of the app バージョン rather than 版, as the app does; 版 still means a state kept by version history. English text is unchanged.
 - Menus, dialogs, small windows, buttons and fields now share one set of rounded corners, and the outline of a text field or a list is dark enough to see where you can type or choose. The formula bar's text is the same size as the cells', and headings use one bold weight throughout.
 - The Markdown, JSON, YAML and text editors no longer draw a green frame around the whole sheet area while you type. The caret and the line it is on show where the keyboard is. The frame comes back when your system asks for more contrast.
 - Messages now appear at the bottom centre of the sheet, clear of the toolbar, the formula bar and a side panel; on a phone they sit just above the bars at the bottom, and at the top while the on-screen keyboard is open. A newer information message takes the place of the one before it. After a large change (deleting a sheet or a folder of sheets, Clean Up Values, Flash Fill, Remove Duplicate Rows, a check's fixes, deleting the notes above a table), the message has an Undo button until you change something else.
@@ -61,6 +57,18 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - The checkboxes in a column's filter list are the app's green, as everywhere else, instead of the browser's blue.
+
+## [0.10.22] - 2026-12-22
+
+### Changed
+
+- The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".
+- Right-clicking a column header now offers Clean Up Values, with the same tools as Data > Clean Up Values for that column: Trim Spaces, Full-width and Half-width, Uppercase or Lowercase, Remove Line Breaks in Cells, Pad Numbers with Zeros and Replace in Column. On a CSV file these change the column's values and keep the file a CSV file, unlike inserting or deleting a column, which needs a spreadsheet. The tools for the whole file stay in the Data menu.
+- On a phone, texts that told you to press Ctrl+Z or Ctrl+S now name the button to tap instead, such as "Undo in the bar at the bottom" after Clean Up Values, a check's fixes, a saved step run, a sort or a delete, and the toolbar's Save button. Help > Getting Started on a phone explains how to type with the bottom bar's Type and the Apply button above the keyboard, and how to find a command in All Actions. Wider screens, which show the menu bar, keep the key names.
+- Japanese text in the app, on the landing page and in the guides reads more easily, with the same meaning as before. Commas that only added a pause after a short subject are gone, progress messages such as 貼り付け中 use a colon instead of a dash, and a few sentences now say who does what (for example in Check Import's hint and in the landing page's FAQ). The page for IT reviewers calls a release of the app バージョン rather than 版, as the app does; 版 still means a state kept by version history. English text is unchanged.
+
+### Fixed
+
 - On a phone, the bottom bar's Format and Insert can no longer be pressed on the home screen, where no file is open. They used to open lists of commands with nothing to act on. All Actions stays available there, and Format and Insert come back as soon as a file is open.
 
 ## [0.10.21] - 2026-12-16

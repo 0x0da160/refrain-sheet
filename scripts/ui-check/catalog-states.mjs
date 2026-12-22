@@ -729,7 +729,7 @@ export const STATES = [
       await app.select(1, 6, 1, 6);
       await app.paste('=COUNTIF(SORT(A2:A6),"りんご")');
       // Without the browser's save dialog, the file is downloaded.
-      await app.page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined }));
+      await app.page.evaluate(() => Object.assign(globalThis, { showSaveFilePicker: undefined }));
       await app.command('sheet.exportXlsx');
       await app.click('dialog[open] .dialog-buttons button.primary');
       await app.page.waitForSelector('.loss-report-table');

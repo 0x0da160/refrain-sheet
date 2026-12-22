@@ -23,8 +23,9 @@ narrowing.
 ## Auto-fit on open
 
 With **Fit columns to their content when a file opens** on in File > Settings… (the default), opening a CSV
-file — or an `.xlsx`/`.json` file imported as a new workbook — fits every
-column to its content. An `.rsf` workbook is never auto-fitted on open: its
+file — or a `.json` file imported as a new workbook, or an `.xlsx` file that
+sets no column widths — fits every column to its content. An `.xlsx` file's own
+widths are kept. An `.rsf` workbook is never auto-fitted on open: its
 worksheets keep the widths they were saved with (or the default width),
 because fitting a designed sheet to its content gave unintended widths.
 

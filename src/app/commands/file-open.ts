@@ -420,9 +420,8 @@ export class FileOpening {
   /**
    * Import a `.xlsx` workbook: always a new `.rsf` tab, never a matching
    * handle, since an `.xlsx` file is never the save target for the resulting
-   * document (mirrors the legacy `.rcsv` migration above). Only calculated
-   * display values are read — no formulas, styles, or column widths —
-   * matching the documented lossy scope of `.xlsx` export.
+   * document (mirrors the legacy `.rcsv` migration above). What the
+   * workbook could not take over from the file is listed once it is open.
    */
   private async openXlsxFile(file: OpenedFile): Promise<void> {
     const base = file.name.replace(/\.xlsx$/i, '');

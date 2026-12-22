@@ -183,13 +183,13 @@ moved into the Rust core.
   `matchesCriterion`), which removed the per-cell value objects without a
   second implementation of the comparison rules.
 - **CSV/XLSX export quoting and escaping** — no benchmark suggests it's a
-  bottleneck. One low-risk, performance-orthogonal cleanup surfaced here:
-  `xlsx-export.ts` hand-rolls its own JS CRC-32 table instead of reusing
-  the WASM compression module's CRC-32 export — a code-reuse opportunity,
-  not a measured gain, worth a small separate Issue if pursued.
-- **XLSX import XML parsing** — already reuses the WASM DEFLATE/CRC-32 for
-  decompression; the remaining regex-based XML extraction needs to stay
-  lenient JS.
+  bottleneck.
+- **XLSX XML parsing and writing** — a tag-by-tag scanner over the decoded
+  string (`src/core/interchange/xlsx/xml.ts`), with no tree for the cells.
+  Both directions work in slices (`sliceTimer`, `forEachIndexSliced`).
+  Measured on 200,000 rows × 12 columns with 400,000 formulas in Node on
+  2026-12-22: import 5.1 s with a longest block of 1.2 s (decompressing and
+  decoding one large part), export 10.6 s with a longest block of 0.2 s.
 - **Diff review** (`src/core/diff-engine.ts`) — `Map`-based row matching,
   already `O(baselineRows + currentRows)`, only runs on-demand.
 - **Flash Fill** — inference runs only over tiny user-typed examples; too

@@ -116,7 +116,8 @@ export const I18N = {
     'feat.f6h': 'コメントと版の履歴',
     'feat.f6p': 'セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。',
     'feat.f7h': 'XLSX・JSONの読み書き',
-    'feat.f7p': 'CSV・JSON・XLSXを読み込み、書き出せます（書き出しは値のみ）。',
+    'feat.f7p':
+      'CSV・JSON・XLSXを読み込み、書き出せます。XLSXは数式や書式、画像、グラフも扱います（CSVとJSONは値のみ）。',
     'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
       'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。表示テーマは5つあり、書体や文字の大きさ、色を変えた自分のテーマも作れます。',
@@ -345,7 +346,7 @@ export const I18N = {
       '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
-      '開けます。XLSXファイルのシートの値を読み込み、新しいRSFスプレッドシートのタブとして開きます。読み込むのは計算済みの値だけで、数式・書式・結合セル・列の幅・グラフは読み込みません。日付の書式が付いたセルは、日付のシリアル値の数字になります。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます（書き出しも値のみ）。',
+      '開けます。XLSXファイルを、新しいRSFスプレッドシートのタブとして開きます。数式、書式、列の幅、条件付き書式、コメント、画像、グラフなどを読み込みます。セルの結合のように対応していないものや、計算結果が元のファイルと変わる数式は、開いたときに一覧でお知らせします。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
@@ -787,7 +788,8 @@ export const I18N = {
     'feat.f6h': 'Comments and version history',
     'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
     'feat.f7h': 'XLSX and JSON in and out',
-    'feat.f7p': 'Import and export CSV, JSON and XLSX (exports contain values only).',
+    'feat.f7p':
+      'Import and export CSV, JSON and XLSX. XLSX files keep formulas, formatting, pictures and charts; CSV and JSON exports contain values only.',
     'feat.f8h': 'Markdown notes',
     'feat.f8p':
       'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks and tick checklist items with a click. Pick one of five display themes, or make your own with the typeface, text size and colors you like.',
@@ -1017,7 +1019,7 @@ export const I18N = {
       'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
-      'Yes. The values on its sheets are read into a new RSF spreadsheet tab. Only the calculated values are read: formulas, formatting, merged cells, column widths and charts are not, and a cell formatted as a date comes in as its date serial number. The original XLSX file is not changed. You can also export a table as an XLSX file (values only, too).',
+      'Yes. It opens in a new RSF spreadsheet tab with its formulas, formatting, column widths, conditional formatting, comments, pictures, charts and more. Anything the app does not support, such as merged cells, and any formula whose result would differ from the file, is listed when it opens. The original XLSX file is not changed. You can also export a table as an XLSX file.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',

@@ -38,6 +38,21 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Opening an .xlsx file brings in its formulas, number and date formats, fonts, colors, borders, alignment, column widths and row heights, frozen panes, filters, conditional formatting, data validation, comments, pictures, shapes and charts. Before, only the values were read, and dates came in as plain numbers.
+- After an .xlsx file opens, a list shows what could not be kept, such as merged cells or a function the app does not have, with how many there are and where the first one is. A formula whose result would differ from the one in the file comes in as the value in the file, so no number changes silently.
+- File > Export > Export as XLSX… writes a spreadsheet with its formulas, formatting, sizes, frozen panes, filters, conditional formatting, data validation, comments, pictures, shapes and charts, and lists anything the format cannot hold. To write results instead of formulas, turn on Replace formulas with their results.
+- Formulas can use the power operator (`=A1^2`), a percent sign (`=A1*8%`) and numbers with an exponent (`=1.5E3`). Date formats can show times, Japanese eras, and months and days without a leading zero.
+
+### Changed
+
+- An .xlsx file is now compressed, so exported files are smaller. A large file no longer freezes the window while it is written.
+
+### Fixed
+
+- In the dark theme, text on a light cell fill is dark, so it can be read. A text color you chose for the cell stays as it is.
+
 ## [0.11.1] - 2026-12-22
 
 ### Added

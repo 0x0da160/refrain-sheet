@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // The hostile files ./dynamic.mjs opens in the built application: one or more
 // per format it reads, each trying to run a script, reach the network, break
-// out of the text it is shown as, or make a decoder trust a false claim.
+// out of the text it is shown as, make a decoder trust a false claim, or keep
+// the page busy with far more work than its size suggests.
 //
 // Every payload that would run sets window.__breached, and every payload that
 // would connect names `canary`, the address of a server the check listens on.
@@ -220,6 +221,9 @@ function markdown(canary) {
     `vbscript:window.__breached`,
     `data:text/html,<script>opener.__breached='data'</script>`,
     `file:///etc/passwd`,
+    // A browser leaves these control characters out before it reads the scheme.
+    `\u0001javascript:window.__breached='control'`,
+    `\u0000\u001fdata:text/html,<script>opener.__breached='control-data'</script>`,
   ];
   return [
     '# hostile notes',
@@ -240,6 +244,34 @@ function markdown(canary) {
     '| - | - |',
     `| ${markup(canary)[0]} | [x](${links[0]}) |`,
   ].join('\n');
+}
+
+/** Texts that take a careless reader minutes: runs a pattern can split in many ways, and endless nesting. */
+function slowMarkdown() {
+  const runs = [' ', '[', '*', '`', '<', '- ', '> ', '|-', '#  ', '![', '](', '\\'];
+  return [
+    '# slow notes',
+    '',
+    ...runs.flatMap((run) => [`x${run.repeat(20_000)}x`, '', run.repeat(20_000), '']),
+  ];
+}
+
+/** A small workbook whose parts ask for far more: declarations, shapes over every cell, and one endless array. */
+function slowWorkbook() {
+  const shape =
+    '<twoCellAnchor><from><col>0</col><row>0</row></from><to><col>16383</col><row>1048575</row></to><sp/></twoCellAnchor>';
+  return zip({
+    '_rels/.rels': relationships([['r1', 'officeDocument', 'xl/workbook.xml']]),
+    'xl/workbook.xml':
+      '<workbook><sheets><sheet name="slow sheet" sheetId="1" r:id="r1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': relationships([['r1', 'worksheet', 'worksheets/sheet1.xml']]),
+    'xl/sharedStrings.xml': `<sst>${'<!>'.repeat(500_000)}</sst>`,
+    'xl/worksheets/sheet1.xml':
+      '<worksheet><sheetData><row r="1"><c r="A1"><f t="array" ref="A1:S1048576">B1</f><v>1</v></c>' +
+      '<c r="T1" t="inlineStr"><is><t>slow cell</t></is></c></row></sheetData><drawing r:id="r1"/></worksheet>',
+    'xl/worksheets/_rels/sheet1.xml.rels': relationships([['r1', 'drawing', '../drawing1.xml']]),
+    'xl/drawing1.xml': `<wsDr>${shape.repeat(2_000)}</wsDr>`,
+  });
 }
 
 const PROTO_JSON = `[{"__proto__":"polluted","constructor":"polluted","toString":"polluted","polluted":"cell"}]`;
@@ -285,6 +317,10 @@ export function hostileFiles(canary) {
     file('markup.txt', lines.join('\n'), true, 'onerror='),
     file('markup.xlsx', xlsx, true, 'onerror='),
     file('markup.rsf', rsf, true, 'onerror='),
+    file('slow.md', slowMarkdown().join('\n'), true, 'slow notes'),
+    file('slow.yaml', `# slow yaml\n${'['.repeat(100_000)}`, true, 'slow yaml'),
+    file('slow.json', '['.repeat(100_000), true, '[[[['),
+    file('slow.xlsx', slowWorkbook(), true, 'slow sheet'),
     file('claims-4gb.xlsx', zip(workbookParts(canary), 0xfffffff0), false),
     file('cut-short.xlsx', xlsx.subarray(0, xlsx.length >> 1), false),
     file('cut-short.rsf', rsf.subarray(0, rsf.length >> 1), false),

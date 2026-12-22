@@ -225,6 +225,18 @@ describe('the count', () => {
     expect(preview).toMatchObject({ ok: false, error: 'invalidPattern' });
   });
 
+  it('reports a pattern that takes too long to match a value', async () => {
+    const { ui, seen } = cleanUpUi(null);
+    const { state, commands, tab } = await openCsv(`h\n${'a'.repeat(3000)}\n`, ui);
+    state.setSelection(tab, { row: 0, col: 0 });
+    await commands.run('data.replaceInColumn');
+    const preview = await seen.input!.preview(
+      { tool: 'replace', find: '(a+)+\\1?b', replacement: '', matchCase: true, regex: true },
+      true,
+    );
+    expect(preview).toMatchObject({ ok: false, error: 'patternTooSlow' });
+  });
+
   it('drops a count that a newer one replaced', async () => {
     const { ui, seen } = cleanUpUi(null);
     const rows = Array.from({ length: 30_000 }, (_, i) => ` ${i} `).join('\n');

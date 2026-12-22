@@ -10,7 +10,7 @@ Style queries let **both sides stay decoupled**: the featured surfaces never nam
 
 This guide covers *behavioral* changes: a component deciding **what to render, how to arrange itself, or which variant to present** in response to its context — hiding or showing a badge, switching layout direction, or swapping a button variant.
 
-If instead you need *token-level* changes — density modes, themes, or other higher-order tokens that uniformly shift values like padding and color across many components — see `design-token-reactivity` (via `npx -y modern-web-guidance@latest retrieve "design-token-reactivity"`).
+If instead you need *token-level* changes — density modes, themes, or other higher-order tokens that uniformly shift values like padding and color across many components — see `design-token-reactivity` (via `npx -y modern-web-guidance@1.0.5 retrieve "design-token-reactivity"`).
 
 ## Choosing the right tool
 
@@ -106,3 +106,5 @@ Until container style queries are widely available, layer them on as a progressi
 ```
 
 The selector fallback ties the contextual styling to a class name, which couples the component to its DOM placement. Once style queries are widely supported, the `:where()` rule can be removed.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

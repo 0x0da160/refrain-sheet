@@ -145,8 +145,28 @@ export interface FindPaint {
   readonly matches: readonly FoundMatch[];
   /** Index of the current match in `matches`, or -1. */
   readonly current: number;
+  /** The search took too long, so `matches` are only those found by then. */
+  readonly aborted: boolean;
   /** The active worksheet's stable id ('' for a CSV document). */
   readonly activeSheetId: string;
+}
+
+/** Whether a cell is one of `matches`, which are in reading order. */
+function cellFinder(matches: readonly FoundMatch[]): (row: number, col: number) => boolean {
+  return (row, col) => {
+    let low = 0;
+    let high = matches.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      const match = matches[middle];
+      if (match.row < row || (match.row === row && match.col < col)) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low < matches.length && matches[low].row === row && matches[low].col === col;
+  };
 }
 
 /**
@@ -159,7 +179,7 @@ export function paintFindHighlights(
   sources: readonly SourceFindView[],
   paint: FindPaint,
 ): void {
-  const { query, source, matches, current, activeSheetId } = paint;
+  const { query, source, matches, current, aborted, activeSheetId } = paint;
   for (const view of sources) {
     if (view !== source) {
       view.editor.setMatches([], -1);
@@ -173,7 +193,11 @@ export function paintFindHighlights(
   if (source === null) {
     const hit = current >= 0 ? matches[current] : undefined;
     const onCell = hit !== undefined && hit.range === undefined && onActive(hit);
-    grid.setFindHighlight({ query, current: onCell ? { row: hit.row, col: hit.col } : null });
+    grid.setFindHighlight({
+      query,
+      current: onCell ? { row: hit.row, col: hit.col } : null,
+      found: aborted ? cellFinder(matches.filter(onActive)) : null,
+    });
     return;
   }
   grid.setFindHighlight(null);

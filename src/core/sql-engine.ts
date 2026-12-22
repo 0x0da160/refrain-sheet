@@ -524,7 +524,7 @@ export function suggestSqlCompletions(
   columnNames: string[],
 ): SqlSuggestion[] {
   const before = query.slice(0, Math.max(0, Math.min(cursorOffset, query.length)));
-  const match = /[A-Za-z0-9_]+$/.exec(before);
+  const match = /(?<![A-Za-z0-9_])[A-Za-z0-9_]+$/.exec(before);
   if (!match) return [];
   try {
     tokenize(before);

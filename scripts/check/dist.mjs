@@ -18,7 +18,9 @@
 //      knowledge/decisions/ai-assistant-frozen.md), and the offline bundle
 //      names none of its runtimes or the model host,
 //   9. the service worker and manifest belong to the hosted build alone,
-//  10. only the hosted page carries the search title and description.
+//  10. only the hosted page carries the search title and description,
+//  11. only the hosted build carries response headers, those of
+//      scripts/lib/site-headers.mjs.
 //
 // Usage:
 //   node scripts/check/dist.mjs [--dir <path>] [--mode offline|hosted]
@@ -39,6 +41,7 @@ import { join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allowedKeywords, allowedOrigins, assertBuildMode, buildCsp } from '../lib/csp.mjs';
 import { HOSTED_DESCRIPTION, HOSTED_TITLE } from '../lib/hosted-page.mjs';
+import { APP_HEADERS, HEADERS_FILE, headersFile } from '../lib/site-headers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -366,13 +369,13 @@ if (mode === 'offline') {
     const precacheMatch = /const PRECACHE = (\[[^\n]*\]);/.exec(worker);
     const precache = precacheMatch ? JSON.parse(precacheMatch[1]) : [];
     const missing = precache.filter((path) => !existsSync(join(dist, path)));
-    const forbidden = precache.filter((path) => path === './sw.js');
+    const forbidden = precache.filter((path) => ['./sw.js', `./${HEADERS_FILE}`].includes(path));
     if (precache.length === 0) {
       fail('sw.js has no PRECACHE list');
     } else if (missing.length > 0) {
       fail(`sw.js precaches files missing from ${targetDir}: ${missing.join(', ')}`);
     } else if (forbidden.length > 0) {
-      fail(`sw.js precaches ${forbidden.join(', ')} — the worker never precaches itself`);
+      fail(`sw.js precaches ${forbidden.join(', ')} — never the worker itself, nor a file no address serves`);
     } else {
       ok(`sw.js precaches ${precache.length} files, all present (the worker excluded)`);
     }
@@ -439,6 +442,23 @@ if (mode === 'offline') {
   fail('the hosted index.html lacks the search title or description from scripts/lib/hosted-page.mjs');
 } else {
   ok('hosted index.html carries the search title and description');
+}
+
+// 11. The response headers are Cloudflare Pages' to send, so they exist for the
+//     hosted build alone. frame-ancestors works only as a header: without this
+//     file any site could show the app in a frame.
+const headerRules = join(dist, HEADERS_FILE);
+const headerText = existsSync(headerRules) ? readFileSync(headerRules, 'utf8') : null;
+if (mode === 'offline') {
+  if (headerText !== null) {
+    fail(`the offline build ships ${HEADERS_FILE}, which only a web host reads`);
+  } else {
+    ok(`offline build ships no ${HEADERS_FILE}`);
+  }
+} else if (headerText !== headersFile([['/*', APP_HEADERS]])) {
+  fail(`${HEADERS_FILE} is not the one scripts/lib/site-headers.mjs defines`);
+} else {
+  ok(`${HEADERS_FILE} holds the response headers of scripts/lib/site-headers.mjs`);
 }
 
 if (failures > 0) {

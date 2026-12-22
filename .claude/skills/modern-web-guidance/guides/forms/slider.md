@@ -9,11 +9,11 @@ Use a labeled `<input type="range">` rather than recreating a slider with `<div>
 <input type="range" id="range-slider" value="70"/>
 ```
 
-If the value requires a formatted label or unit, expose it in ordinary DOM content and update `aria-valuetext` when changed. Do not use `::before` or `::after` on slider pseudo-elements, as generated content on form controls is not interoperable. If a tooltip that follows the thumb is required, anchor it to the thumb with CSS anchor positioning; see `position-aware-tooltips` (via `npx -y modern-web-guidance@latest retrieve "position-aware-tooltips"`) for tooltips that stay correctly oriented when they flip.
+If the value requires a formatted label or unit, expose it in ordinary DOM content and update `aria-valuetext` when changed. Do not use `::before` or `::after` on slider pseudo-elements, as generated content on form controls is not interoperable. If a tooltip that follows the thumb is required, anchor it to the thumb with CSS anchor positioning; see `position-aware-tooltips` (via `npx -y modern-web-guidance@1.0.5 retrieve "position-aware-tooltips"`) for tooltips that stay correctly oriented when they flip.
 
 ## Choose the styling approach
 
-For simple color customization, use `brand-consistent-forms` (via `npx -y modern-web-guidance@latest retrieve "brand-consistent-forms"`) and retain the browser’s native rendering:
+For simple color customization, use `brand-consistent-forms` (via `npx -y modern-web-guidance@1.0.5 retrieve "brand-consistent-forms"`) and retain the browser’s native rendering:
 
 ```css
 input[type="range"] {
@@ -182,3 +182,4 @@ function syncSliderValue() {
 }
 ```
 
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

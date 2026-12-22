@@ -546,6 +546,7 @@ export class FileOpening {
         'not-an-array': 'dialog.jsonInvalid.notAnArray',
         'empty-array': 'dialog.jsonInvalid.emptyArray',
         'not-flat-object': 'dialog.jsonInvalid.notFlatObject',
+        'too-large': 'dialog.jsonInvalid.tooLarge',
       };
       await this.core.ui.showMessage(
         t('dialog.jsonInvalid.title'),

@@ -36,6 +36,12 @@ const FLAG_UTF8_NAME = 0x800;
  * the decompression itself (a decompression bomb) before any cell is parsed.
  */
 const MAX_INFLATED_ENTRY_BYTES = 512 * 1024 * 1024;
+/**
+ * Most bytes one archive may be decompressed to in all. Parts can be named
+ * many times over, and entries can share their compressed bytes, so a limit
+ * for each entry alone does not bound the work.
+ */
+const MAX_INFLATED_BYTES = 4 * MAX_INFLATED_ENTRY_BYTES;
 /** Most entries an archive may list (a workbook has a few per worksheet). */
 const MAX_ENTRIES = 100_000;
 
@@ -56,6 +62,8 @@ export type ZipPart = { ok: true; bytes: Uint8Array } | { ok: false; error: ZipP
 
 /** An opened archive. Part names are matched without regard to case, as OPC asks. */
 export class ZipArchive {
+  private inflated = 0;
+
   private constructor(
     private readonly bytes: Uint8Array,
     private readonly entries: ReadonlyMap<string, RawZipEntry>,
@@ -76,14 +84,16 @@ export class ZipArchive {
     return this.entries.keys();
   }
 
-  read(path: string): ZipPart {
+  /** Decompress an entry, unless it says it holds more than `most` bytes. */
+  read(path: string, most = MAX_INFLATED_ENTRY_BYTES): ZipPart {
     const entry = this.entries.get(path.toLowerCase());
     if (!entry) {
       return { ok: false, error: 'missing' };
     }
-    if (entry.uncompressedSize > MAX_INFLATED_ENTRY_BYTES) {
+    if (entry.uncompressedSize > most || this.inflated + entry.uncompressedSize > MAX_INFLATED_BYTES) {
       return { ok: false, error: 'too-large' };
     }
+    this.inflated += entry.uncompressedSize;
     const data = entry.encrypted ? null : this.decompress(entry);
     return data && getRsfCodec().crc32(data) === entry.crc32
       ? { ok: true, bytes: data }

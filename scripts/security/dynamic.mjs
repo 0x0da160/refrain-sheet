@@ -31,6 +31,7 @@ import { extname, join, dirname, normalize } from 'node:path';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { chromium } from 'playwright';
+import { HEADERS_FILE, headersForEveryAddress } from '../lib/site-headers.mjs';
 import { hostileFiles } from './hostile-files.mjs';
 import { PROBES, runProbes } from './probes.mjs';
 
@@ -71,6 +72,8 @@ async function startCanary() {
 
 /** Serves a build directory, as the hosting does, or a blank page without any policy. */
 async function serve(directory) {
+  const rules = directory && join(directory, HEADERS_FILE);
+  const headers = rules && existsSync(rules) ? headersForEveryAddress(readFileSync(rules, 'utf8')) : {};
   const server = createServer((request, response) => {
     if (!directory) {
       response.setHeader('Content-Type', MIME['.html']);
@@ -84,6 +87,7 @@ async function serve(directory) {
       response.end();
       return;
     }
+    for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
     response.setHeader('Content-Type', MIME[extname(file)] ?? 'application/octet-stream');
     response.end(readFileSync(file));
   });

@@ -23,6 +23,7 @@ import { stepColumnsOf } from '../../core/csv-steps';
 import type { CellRange } from '../../core/clipboard';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel, columnLabel, isFormula } from '../../core/formula';
+import { PatternTooSlow } from '../../core/pattern';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { CellChange } from '../../core/workbook/history';
 import { entryAddedSince, logStep } from '../csv-step-log';
@@ -120,7 +121,7 @@ export class CleanUpCommands {
       offerKeepFirstRow,
       hiddenRows,
       defaultDigits,
-      preview: (options, keepFirstRow) => this.count(scan, options, keepFirstRow),
+      preview: (options, keepFirstRow) => this.count(scan, options, keepFirstRow).catch(tooSlowPreview),
     });
     this.generation += 1; // a count still running for the closed dialog stops
     if (!choice || !unchanged()) {
@@ -287,6 +288,14 @@ export class CleanUpCommands {
     );
     return done ? changes : null;
   }
+}
+
+/** What the dialog shows when a pattern takes too long on some value. */
+function tooSlowPreview(err: unknown): CleanUpPreview {
+  if (err instanceof PatternTooSlow) {
+    return { ok: false, error: 'patternTooSlow', detail: '' };
+  }
+  throw err;
 }
 
 /** The target in words: "Column B (1,201 rows)", "Columns B–D (1,201 rows)", or "Range B2:D40". */

@@ -16,6 +16,7 @@ import {
   SERVICE_WORKER_FILE,
   selectPrecacheList,
 } from './scripts/lib/pwa.mjs';
+import { APP_HEADERS, HEADERS_FILE, headersFile } from './scripts/lib/site-headers.mjs';
 
 /**
  * The build must work when dist/index.html is opened directly via file://.
@@ -58,7 +59,8 @@ function listFiles(dir: string, sub = ''): string[] {
 
 /**
  * The hosted build's offline support (scripts/lib/pwa.mjs): the web app
- * manifest, its icons, and the versioned service worker. The worker is written
+ * manifest, its icons, the versioned service worker, and the response headers
+ * (scripts/lib/site-headers.mjs). The worker is written
  * once the bundle is on disk, so its precache list and version describe the
  * files exactly as they are served. Enabled only for `vite build --mode hosted`;
  * the offline build keeps its single-file output and gets none of this.
@@ -97,6 +99,7 @@ function hostedOfflinePlugin(enabled: boolean): Plugin {
         precache.map((path) => ({ path, bytes: readFileSync(join(out, path)) })),
       );
       writeFileSync(join(out, SERVICE_WORKER_FILE), buildServiceWorkerSource({ version, precache }));
+      writeFileSync(join(out, HEADERS_FILE), headersFile([['/*', APP_HEADERS]]));
     },
   };
 }

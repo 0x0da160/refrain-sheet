@@ -166,7 +166,10 @@ worksheets, so a whole workbook exports in one file with no per-sheet choice.
   formats, styles, sizes, frozen panes, filters, conditional formatting, data
   validation, comments, pictures, shapes and charts. The dialog can write the
   results instead of the formulas. A formula the format or other applications
-  do not have becomes its value. The file asks the application that opens it
+  do not have becomes its value, and so does one naming a function that
+  connects to a server or starts a program there (`xlsx/formula-write.ts`):
+  it is only text here, but would act when that application opens the file.
+  The file asks the application that opens it
   to calculate once (`fullCalcOnLoad`).
 - **A CSV file** is written as one worksheet of values. A cell is a number
   only when its text is the canonical form of one (`1.0` and `007` stay

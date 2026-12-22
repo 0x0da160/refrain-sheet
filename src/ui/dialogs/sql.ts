@@ -40,7 +40,7 @@ function insertSuggestion(textarea: HTMLTextAreaElement, text: string): void {
   const value = textarea.value;
   const caret = textarea.selectionStart ?? value.length;
   const before = value.slice(0, caret);
-  const match = /[A-Za-z0-9_]+$/.exec(before);
+  const match = /(?<![A-Za-z0-9_])[A-Za-z0-9_]+$/.exec(before);
   const start = match ? caret - match[0].length : caret;
   textarea.value = value.slice(0, start) + text + value.slice(caret);
   const nextCaret = start + text.length;

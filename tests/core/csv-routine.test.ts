@@ -289,6 +289,36 @@ describe('running steps on the bytes of a file', () => {
     expect(result.check).not.toBeNull();
   });
 
+  it('says so when a pattern takes too long to match a value', async () => {
+    const pattern = '(a+)+\\1?b';
+    const text = utf8(`v\n${'a'.repeat(3000)}\n`);
+    const column = { heading: 'v' };
+    const replacing: CsvSteps = {
+      name: 'x',
+      headerRow: true,
+      steps: [
+        { tool: 'trim', columns: [column] },
+        { tool: 'replace', find: pattern, replacement: '', matchCase: true, regex: true, columns: [column] },
+      ],
+    };
+    const stopped = await runStepsOnBytes(text, replacing);
+    expect(stopped.problem).toEqual({ kind: 'tooSlow', step: 1 });
+    expect(stopped.output).toBeNull();
+    // A rule that could not be tested has not been met.
+    const checking: CsvSteps = {
+      name: 'x',
+      headerRow: true,
+      steps: [{ tool: 'trim', columns: [column] }],
+      check: {
+        name: 'x',
+        headerRow: true,
+        file: {},
+        columns: [{ column, required: false, unique: false, regex: pattern }],
+      },
+    };
+    expect((await runStepsOnBytes(text, checking)).check).toEqual({ rules: 1, cells: 0 });
+  });
+
   it('reads a Shift_JIS file as opening it would', async () => {
     const result = await runStepsOnBytes(enc('ID,氏名,メール\r\n3,鈴木,c\r\n', 'shift_jis'), routine);
     expect(result.differences).toEqual([]);

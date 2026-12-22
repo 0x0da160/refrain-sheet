@@ -7,7 +7,7 @@
 import { worksheetNames } from '../../workbook/rsf-document';
 import { MAX_WORKSHEETS } from '../../workbook/sheet-registry';
 import { readArea } from './area';
-import type { FormulaScope, TableInfo } from './formula-read';
+import { columnIndexes, type FormulaScope, type TableInfo } from './formula-read';
 import type { LossLog } from './losses';
 import type { XlsxPackage } from './package';
 import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from './xml';
@@ -37,14 +37,10 @@ export interface Book {
   builtInName(name: string, sheet: BookSheet): string | null;
 }
 
-interface NamedFormula {
-  name: string;
-  /** The sheet it belongs to, or null for the whole workbook. */
-  sheet: number | null;
-  text: string;
-}
+/** Where a defined name is kept: by its name and the sheet it belongs to (null: the whole workbook). */
+const nameKey = (name: string, sheet: number | null): string => `${sheet ?? ''}!${name.toLowerCase()}`;
 
-export type BookError = 'missing-workbook' | 'no-sheets';
+export type BookError = 'missing-workbook' | 'no-sheets' | 'corrupt-entry';
 
 /** Read the workbook part, or say why the package is not a workbook. */
 export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
@@ -58,23 +54,26 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
     return 'no-sheets';
   }
   const kept = locateSheets(pack, path, found, losses);
+  if (new Set(kept.map((sheet) => sheet.path.toLowerCase())).size < kept.length) {
+    return 'corrupt-entry'; // a worksheet part is one worksheet; read again for each name, it is never done
+  }
   const names = worksheetNames(kept.map((sheet) => sheet.fileName));
   const byKey = new Map(kept.map((sheet, i) => [sheet.fileName.toLowerCase(), names[i]]));
-  const defined = childrenOf(child(root, 'definedNames'), 'definedName').map((node): NamedFormula => ({
-    name: (node.attrs.name ?? '').toLowerCase(),
-    sheet: numAttr(node.attrs.localSheetId),
-    text: node.text.trim(),
-  }));
+  // Every formula may look names up, so they are kept by key; the first of two alike counts.
+  const defined = new Map<string, string>();
+  for (const node of childrenOf(child(root, 'definedNames'), 'definedName')) {
+    const key = nameKey(node.attrs.name ?? '', numAttr(node.attrs.localSheetId));
+    if (!defined.has(key)) {
+      defined.set(key, node.text.trim());
+    }
+  }
   const own = childrenOf(child(root, 'definedNames'), 'definedName').filter(
     (node) => !/^_xlnm\./i.test(node.attrs.name ?? '') && !boolAttr(node.attrs.hidden),
   );
   losses.add('definedName', null, -1, -1, own.length);
   const tables = new Map<string, TableInfo>();
-  const nameOf = (name: string, sheet: number): string | null => {
-    const key = name.toLowerCase();
-    const local = defined.find((d) => d.name === key && d.sheet === sheet);
-    return (local ?? defined.find((d) => d.name === key && d.sheet === null))?.text ?? null;
-  };
+  const nameOf = (name: string, sheet: number): string | null =>
+    defined.get(nameKey(name, sheet)) ?? defined.get(nameKey(name, null)) ?? null;
   const sheets = kept.map(({ path: part, index, hidden }, i): BookSheet => {
     if (hidden) {
       losses.add('hiddenSheet', names[i]);
@@ -107,8 +106,7 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
       0,
       sheets.findIndex((sheet) => sheet.index === activeTab),
     ),
-    builtInName: (name, sheet) =>
-      defined.find((d) => d.name === name.toLowerCase() && d.sheet === sheet.index)?.text ?? null,
+    builtInName: (name, sheet) => defined.get(nameKey(name, sheet.index)) ?? null,
   };
 }
 
@@ -119,9 +117,9 @@ function locateSheets(
   nodes: readonly XmlNode[],
   losses: LossLog,
 ): Array<{ fileName: string; path: string; index: number; hidden: boolean }> {
-  const rels = pack.rels(path);
   const all = nodes.flatMap((node, index) => {
-    const rel = rels.find((r) => r.id === node.attrs.id && !r.external);
+    const found = pack.rel(path, node.attrs.id);
+    const rel = found?.external ? undefined : found;
     const fileName = node.attrs.name;
     if (rel && rel.type !== 'worksheet') {
       losses.add('sheetKind', null); // a chart sheet, a dialog or a macro sheet
@@ -138,8 +136,8 @@ function locateSheets(
 
 /** Add the tables of the worksheet part at `path`, by the names formulas use. */
 function readTables(pack: XlsxPackage, path: string, sheet: string, out: Map<string, TableInfo>): void {
-  for (const rel of pack.rels(path)) {
-    const node = rel.type === 'table' && !rel.external ? pack.xml(rel.target) : null;
+  for (const part of pack.partsOfType(path, 'table')) {
+    const node = pack.xml(part);
     const area = readArea(node?.attrs.ref);
     const name = node?.attrs.displayName ?? node?.attrs.name;
     if (!node || !area || name === undefined) {
@@ -150,8 +148,8 @@ function readTables(pack: XlsxPackage, path: string, sheet: string, out: Map<str
       ...area,
       headerRows: numAttr(node.attrs.headerRowCount) ?? 1,
       totalRows: numAttr(node.attrs.totalsRowCount) ?? 0,
-      columns: childrenOf(child(node, 'tableColumns'), 'tableColumn').map((c) =>
-        (c.attrs.name ?? '').toLowerCase(),
+      columns: columnIndexes(
+        childrenOf(child(node, 'tableColumns'), 'tableColumn').map((c) => c.attrs.name ?? ''),
       ),
     });
   }

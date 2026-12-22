@@ -4,8 +4,8 @@
 
 To fade out the end of a container's content (e.g., a teaser for payment-walled text), use CSS Masking with a linear gradient, NOT a semi-transparent overlay which imposes design constraints on the background and interaction.
 
-- This is for content that is truncated at the source, not just presentationally via CSS. To hint that a scroll container has more content to scroll to, see `scrollability-affordance-hints` (via `npx -y modern-web-guidance@latest retrieve "scrollability-affordance-hints"`) instead. For a few lines of plain text that only need an ellipsis, use `line-clamp` instead.
-- This is for block content. For handling single line overflow, see `single-line-overflow` (via `npx -y modern-web-guidance@latest retrieve "single-line-overflow"`).
+- This is for content that is truncated at the source, not just presentationally via CSS. To hint that a scroll container has more content to scroll to, see `scrollability-affordance-hints` (via `npx -y modern-web-guidance@1.0.5 retrieve "scrollability-affordance-hints"`) instead. For a few lines of plain text that only need an ellipsis, use `line-clamp` instead.
+- This is for block content. For handling single line overflow, see `single-line-overflow` (via `npx -y modern-web-guidance@1.0.5 retrieve "single-line-overflow"`).
 
 ## Choosing a treatment
 
@@ -107,3 +107,5 @@ Supported by: Chrome 76 (Jul 2019), Edge 79 (Jan 2020), Firefox 103 (Jul 2022), 
 The blur is progressive enhancement: without `backdrop-filter`, the text is not blurred but still fades out. No fallback is needed.
 
 `backdrop-filter` does not apply SVG filter references (`url(…)`) in Safari and Firefox, so an SVG-based blur renders no blur at all there.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

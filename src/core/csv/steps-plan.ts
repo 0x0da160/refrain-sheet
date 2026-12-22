@@ -20,6 +20,7 @@
  */
 import { makeCleaner } from '../clean-up';
 import type { ResolvedCsvStep } from '../csv-steps';
+import { PatternTooSlow } from '../pattern';
 import { forEachIndexSliced } from '../scheduler';
 import type { CellChange } from '../workbook/history';
 import type { LosslessDocument, RowDeletionCheck } from './lossless-document';
@@ -56,14 +57,15 @@ export interface PlanOptions {
 
 /**
  * Plan `steps` on `doc` in time slices. Resolves with the plan, with the
- * step whose rows the file cannot delete, or with null when `shouldStop`
+ * step whose rows the file cannot delete, with the index of a step whose
+ * pattern takes too long to match some value, or with null when `shouldStop`
  * ended it.
  */
 export async function planCsvSteps(
   doc: LosslessDocument,
   steps: readonly ResolvedCsvStep[],
   options: PlanOptions,
-): Promise<{ plan: CsvStepsPlan } | { refused: CsvStepsRefusal } | null> {
+): Promise<{ plan: CsvStepsPlan } | { refused: CsvStepsRefusal } | { tooSlow: number } | null> {
   // The notes are the rows above the table, so only a first step removes them.
   const notesStep = steps[0]?.kind === 'removeLeadingNotes' ? 1 : 0;
   if (steps.slice(notesStep).some((step) => step.kind === 'removeLeadingNotes')) {
@@ -110,33 +112,41 @@ export async function planCsvSteps(
       if (!cleaner.ok) {
         throw new Error(`steps were not checked: ${cleaner.error}`);
       }
-      finished = await forEachIndexSliced(
-        perStep,
-        (i) => {
-          const row = first + i;
-          if (deleted.has(row)) {
-            return;
+      const cleanRow = (row: number): void => {
+        const fields = doc.fieldCount(row);
+        for (const col of step.columns) {
+          if (col >= fields) {
+            break;
           }
-          const fields = doc.fieldCount(row);
-          for (const col of step.columns) {
-            if (col >= fields) {
-              break;
+          const value = valueAt(row, col);
+          const after = cleaner.clean(value);
+          if (after !== value) {
+            let cells = pending.get(row);
+            if (!cells) {
+              cells = new Map();
+              pending.set(row, cells);
             }
-            const value = valueAt(row, col);
-            const after = cleaner.clean(value);
-            if (after !== value) {
-              let cells = pending.get(row);
-              if (!cells) {
-                cells = new Map();
-                pending.set(row, cells);
-              }
-              cells.set(col, after);
-              count += 1;
-            }
+            cells.set(col, after);
+            count += 1;
           }
-        },
-        slices,
-      );
+        }
+      };
+      try {
+        finished = await forEachIndexSliced(
+          perStep,
+          (i) => {
+            if (!deleted.has(first + i)) {
+              cleanRow(first + i);
+            }
+          },
+          slices,
+        );
+      } catch (err) {
+        if (err instanceof PatternTooSlow) {
+          return { tooSlow: index };
+        }
+        throw err;
+      }
     } else {
       const finder = new DuplicateRowFinder(doc, step.columns, (row, col) => pending.get(row)?.get(col));
       finished = await forEachIndexSliced(

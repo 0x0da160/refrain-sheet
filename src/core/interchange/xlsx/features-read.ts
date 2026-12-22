@@ -7,7 +7,7 @@
 import { clipPrintArea } from '../../workbook/print-area';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../../workbook/rsf-view';
 import type { RsfDocument } from '../../workbook/rsf-document';
-import { MAX_FILE_IMAGES } from '../../workbook/sheet-images';
+import { MAX_FILE_IMAGES, type SheetImage } from '../../workbook/sheet-images';
 import { type SheetObject, validateObject } from '../../workbook/sheet-objects';
 import type { Worksheet } from '../../workbook/worksheet';
 import { LAST_ROW, readArea, readAreas } from './area';
@@ -20,6 +20,7 @@ import { readFilter } from './filter-read';
 import type { LossLog } from './losses';
 import type { XlsxPackage } from './package';
 import { readConditionalFormats, readValidations, type RuleContext, validationNodes } from './rules-read';
+import { ScanBudget } from './scan-budget';
 import type { SheetBuilder } from './sheet-build';
 import type { StyleSheet } from './styles-read';
 import type { Book, BookSheet } from './workbook-read';
@@ -59,24 +60,13 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
   for (const { row, col } of sheet.comments) {
     reach(row, col);
   }
-  const { colWidth, rowHeight } = sheet.builder.geometry;
   for (const { object } of sheet.objects) {
-    let [row, col] = [object.row, object.col];
-    for (
-      let left = object.dx + object.width - colWidth(col);
-      left > 0 && col < 16_383;
-      left -= colWidth(col)
-    ) {
-      col += 1;
-    }
-    for (
-      let left = object.dy + object.height - rowHeight(row);
-      left > 0 && row < LAST_ROW;
-      left -= rowHeight(row)
-    ) {
-      row += 1;
-    }
-    reach(row, col);
+    const { cols: across, rows: down } = sheet.builder.geometry;
+    const { row, col, dx, dy, width, height } = object;
+    reach(
+      Math.max(row, down.endingAt(down.start(row) + dy + height)),
+      Math.max(col, across.endingAt(across.start(col) + dx + width)),
+    );
   }
   for (const node of validationNodes(sheet.builder.parts)) {
     for (const area of readAreas(node.attrs.sqref ?? child(node, 'sqref')?.text)) {
@@ -92,7 +82,8 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
 
 /** Add every worksheet's features to `ctx.doc`. */
 export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[]): void {
-  const pictures = new Set<string>();
+  const pictures = new Map<SheetImage, string>();
+  const budget = new ScanBudget();
   const cells = new StoredCells(
     ctx.doc,
     new Map(sheets.map(({ sheet, builder }) => [sheet, builder.stored])),
@@ -115,10 +106,11 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
       scope: source.scope,
       styles: ctx.styles,
       losses: ctx.losses,
+      budget,
     };
     sheet.conditionalFormats = readConditionalFormats(parts, rules);
     sheet.validations = readValidations(parts, rules);
-    addFilter(ctx, loaded, cells);
+    addFilter(ctx, loaded, cells, budget);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     countRest(ctx, loaded, cells);
@@ -151,15 +143,18 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
 }
 
 /** The worksheet's filter, or its first table's; rows it does not account for are reported as hidden. */
-function addFilter(ctx: FeatureContext, { sheet, builder, source }: LoadedSheet, cells: StoredCells): void {
-  const tables = ctx.pack
-    .rels(source.path)
-    .filter((rel) => rel.type === 'table' && !rel.external)
-    .flatMap((rel) => ctx.pack.xml(rel.target) ?? []);
+function addFilter(
+  ctx: FeatureContext,
+  { sheet, builder, source }: LoadedSheet,
+  cells: StoredCells,
+  budget: ScanBudget,
+): void {
+  const tables = ctx.pack.partsOfType(source.path, 'table').flatMap((part) => ctx.pack.xml(part) ?? []);
   const node =
     builder.parts.get('autoFilter')?.[0] ??
     tables.map((table) => child(table, 'autoFilter')).find((filter) => filter !== undefined);
-  sheet.filter = readFilter(node, { sheet, cells, hidden: builder.hiddenRowSet, losses: ctx.losses });
+  const hidden = builder.hiddenRowSet;
+  sheet.filter = readFilter(node, { sheet, cells, hidden, losses: ctx.losses, budget });
   builder.reportHidden(sheet.filter && sheet.filter.columns.length > 0 ? sheet.filter : null);
   for (const table of tables) {
     const area = readArea(table.attrs.ref);
@@ -181,8 +176,8 @@ function buildObjects(
   ctx: FeatureContext,
   { sheet, source, objects }: LoadedSheet,
   cells: StoredCells,
-  /** The ids of the pictures used so far, on every worksheet. */
-  pictures: Set<string>,
+  /** The pictures used so far, on every worksheet, with their ids. */
+  pictures: Map<SheetImage, string>,
 ): SheetObject[] {
   const out: SheetObject[] = [];
   const { losses, doc, pack } = ctx;
@@ -191,8 +186,8 @@ function buildObjects(
     const { row, col } = object;
     const kind = object.kind === 'image' ? 'picture' : object.kind === 'chart' ? 'chart' : 'shape';
     if (read.picture) {
-      object.image = doc.images.add(read.picture);
-      pictures.add(object.image);
+      object.image = pictures.get(read.picture) ?? doc.images.add(read.picture);
+      pictures.set(read.picture, object.image);
     }
     if (read.chartPart !== undefined) {
       const chart = readChart(pack.xml(read.chartPart), {
@@ -230,7 +225,7 @@ function countRest(ctx: FeatureContext, { sheet, builder, source }: LoadedSheet,
   }
   for (const link of childrenOf(builder.parts.get('hyperlinks')?.[0], 'hyperlink')) {
     const area = readArea(link.attrs.ref);
-    const target = pack.rels(source.path).find((rel) => rel.id === link.attrs.id)?.target;
+    const target = pack.rel(source.path, link.attrs.id)?.target;
     const shown = area ? cells.display(sheet, area.top, area.left).trim() : '';
     const same = [target, target?.replace(/^mailto:/i, ''), target?.replace(/\/$/, '')].includes(shown);
     if (area && !same) {

@@ -172,6 +172,11 @@
       "support": "Current major (node24 runtime).",
       "plan": null
     },
+    "github:actions/download-artifact@8": {
+      "eol": null,
+      "support": "Current major (node24 runtime).",
+      "plan": null
+    },
     "github:actions/dependency-review-action@5": {
       "eol": null,
       "support": "Current major (node24 runtime).",

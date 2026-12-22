@@ -44,6 +44,16 @@ describe('planning steps', () => {
     expect(d.getValue(1, 0)).toBe(' 7');
   });
 
+  it('names the step whose pattern takes too long to match some value', async () => {
+    const replace: ResolvedCsvStep = {
+      kind: 'cleanUp',
+      options: { tool: 'replace', find: '(a+)+\\1?b', replacement: '', matchCase: true, regex: true },
+      columns: [0],
+    };
+    const d = doc(`v\n${'a'.repeat(3000)}\n`);
+    expect(await planCsvSteps(d, [trim(0), replace], { headerRow: true })).toEqual({ tooSlow: 1 });
+  });
+
   it('compares the values earlier steps leave when looking for duplicates', async () => {
     const d = doc('id,name\n1,Ann\n 1,Ann \n2,Bob\n');
     const { changes, deletion, counts } = await plan(d, [trim(0, 1), dedupe(0, 1)]);

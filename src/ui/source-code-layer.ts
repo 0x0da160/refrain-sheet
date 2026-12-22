@@ -28,6 +28,9 @@ import { el } from './dom';
 /** Past this many characters the text is not coloured: the layer shows it plain, with its line numbers. */
 export const MAX_COLORED_SOURCE = 256 * 1024;
 
+/** Past this many tokens a line is not coloured: a caret move draws the whole line again, a span for each. */
+export const MAX_COLORED_TOKENS = 20_000;
+
 /** A span of a line to mark, and the class that marks it. */
 interface LineMark {
   readonly from: number;
@@ -318,7 +321,7 @@ export class SourceCodeLayer {
   /** Lay line `index` out as coloured spans, with its marks. */
   private fillLine(element: HTMLElement, index: number): void {
     const line = this.lines[index];
-    const tokens = this.tokens[index];
+    const tokens = this.tokens[index].length > MAX_COLORED_TOKENS ? [] : this.tokens[index];
     const marks = this.marksOn(index);
     // Cut the line where any token or mark starts or ends, then give each piece its classes.
     const cuts = new Set<number>([0, line.length]);
@@ -328,10 +331,14 @@ export class SourceCodeLayer {
     }
     const points = [...cuts].filter((n) => n >= 0 && n <= line.length).sort((a, b) => a - b);
     const children: Node[] = [];
+    let next = 0; // the first token that ends after `from`: tokens and points are both in order
     for (let i = 0; i + 1 < points.length; i += 1) {
       const from = points[i];
       const to = points[i + 1];
-      const token = tokens.find((t) => t.from <= from && to <= t.to);
+      while (next < tokens.length && tokens[next].to <= from) {
+        next += 1;
+      }
+      const token = next < tokens.length && tokens[next].from <= from ? tokens[next] : undefined;
       const classes = [
         ...(token ? [TOKEN_CLASS[token.kind]] : []),
         ...marks.filter((m) => m.from <= from && to <= m.to).map((m) => m.className),

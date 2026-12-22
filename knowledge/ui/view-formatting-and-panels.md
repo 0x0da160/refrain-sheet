@@ -246,7 +246,9 @@ headings, field and row counts) are listed first, then the failing cells,
 filtered by rule; only `required` looks at an empty (all-space) value. Bytes
 and refused characters reuse Check Characters' round trip, so an unedited
 cell keeps its bytes in the file's own encoding. A pattern stops for its
-column after two seconds in total and says so. Counts are exact; at most
+column after ten seconds in total, or at a cell it takes too long to match
+([patterns a user or a file supplies](../operations/security-threat-model.md#patterns-a-user-or-a-file-supplies)),
+and says so. Counts are exact; at most
 1,000 cells per rule are kept and listed. The same large-file slicing and
 Check Again apply; read-only, and not in the CSV-only edition.
 

@@ -107,16 +107,18 @@ function webpSize(b: Uint8Array): { width: number; height: number } | null {
 }
 
 function svgLength(value: string | undefined): number | null {
-  const match = value ? /^\s*([0-9]*\.?[0-9]+)\s*(px)?\s*$/.exec(value) : null;
+  const match = value ? /^\s*([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(?:px\s*)?$/.exec(value) : null;
   return match ? Number(match[1]) : null;
 }
 
 function svgSize(bytes: Uint8Array): { width: number; height: number } | null {
-  const text = svgText(bytes);
-  const tag = text ? /<svg\b[^>]*>/i.exec(text)?.[0] : undefined;
-  if (!tag) {
+  const text = svgText(bytes) ?? '';
+  const open = text.search(/<svg\b/i);
+  const close = open < 0 ? -1 : text.indexOf('>', open);
+  if (close < 0) {
     return null;
   }
+  const tag = text.slice(open, close + 1);
   const attr = (name: string): string | undefined =>
     new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i')
       .exec(tag)

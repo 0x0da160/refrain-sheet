@@ -7,7 +7,10 @@
  *
  * An application may refuse a whole file over one formula it cannot read, so
  * anything the format does not allow gives null and the cell keeps its value
- * instead.
+ * instead. So does a function that would connect to a server or start a
+ * program there: the app does neither, so nobody has seen it happen here, and
+ * a formula that came in with a CSV file would first do it in the file's next
+ * reader.
  */
 import {
   type AstNode,
@@ -42,6 +45,20 @@ const FUTURE = new Set(
 const WORKSHEET_FUTURE = new Set(['FILTER', 'SORT']);
 /** Functions that name their own variables, which the format marks in a way of their own. */
 const NAMES_VARIABLES = /^(?:LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY)$/;
+
+/** What a stored function name can start with. */
+const STORAGE_PREFIX = /^(?:_XLFN\.|_XLWS\.|_XLUDF\.)+/;
+/**
+ * Functions that load from an address, or send to one, or run code outside
+ * the workbook, in Excel or in Google Sheets. `_XLL.` calls an add-in.
+ */
+const REACHES_OUT = new Set(
+  (
+    'AI CALL COPILOT DDE DETECTLANGUAGE EVALUATE EXEC GEMINI HYPERLINK IMAGE PY QUERY REGISTER REGISTER.ID RTD ' +
+    'SQL.REQUEST STOCKHISTORY TRANSLATE UNREGISTER WEBSERVICE'
+  ).split(' '),
+);
+const REACHES_OUT_FAMILY = /^(?:_XLL\.|CUBE|GOOGLE|IMPORT)/;
 
 /** The arguments (from 0) that must be cells, not a value worked out; a function is asked per position. */
 const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
@@ -150,11 +167,15 @@ function quotedName(name: string, sheetName: (name: string) => string | null): s
   return `'${(sheetName(name) ?? name).replace(/'/g, "''")}'`;
 }
 
+function reachesOut(name: string): boolean {
+  return REACHES_OUT.has(name) || REACHES_OUT_FAMILY.test(name);
+}
+
 /** A function name, a reference, TRUE or FALSE. */
 function writeWord(word: string, isCall: boolean, inSpan: boolean): string | null {
   const name = word.toUpperCase();
   if (isCall) {
-    return NAMES_VARIABLES.test(name)
+    return NAMES_VARIABLES.test(name) || reachesOut(name.replace(STORAGE_PREFIX, ''))
       ? null
       : WORKSHEET_FUTURE.has(name)
         ? `_xlfn._xlws.${name}`

@@ -28,5 +28,9 @@ still governs; this adds only what is specific to `src/core/`.
   (`formula/value` ← helpers ← `formula/functions/` ← `formula/index` ←
   `formula/spill` ← `workbook/`; `tests/tooling/architecture.test.ts`
   enforces the ranking). Every input is hostile: bounded work, no `eval`.
+- **Regular expressions from a user or a file** run through `SafePattern`
+  (`pattern/`), never a bare `RegExp`, and the caller reports
+  `PatternTooSlow`. A pattern written here must take time in proportion to
+  its text: no two neighbouring repeats that can match the same characters.
 - **Generated code.** `src/generated/` is output of `npm run build:wasm` /
   `build:sqljs`; never hand-edit it (see `wasm/CLAUDE.md`).

@@ -516,3 +516,13 @@ driven by a ledger of review units (`docs/security-review.json` and the
 (`npm run security:live`); with the severity scale and the rule that an open
 finding is reported privately. `security-supply-chain.md` points to it and
 describes the weekly scan job.
+
+**Limits against slow input, and response headers in `operations/`.**
+`security-threat-model.md` gains three sections: how a regular expression
+that a user or a file supplies is kept from freezing the window
+(`src/core/pattern/`), the limits that keep reading time in proportion to the
+file, and the response headers of the hosted sites
+(`scripts/lib/site-headers.mjs`); its table adds the exported `.xlsx` files
+and the opened text files. `security-supply-chain.md` describes the release
+workflow's three jobs, and `domains/import-export-and-conversion.md` says
+which formulas an export writes as values.

@@ -12,7 +12,7 @@ import { type RichPart, readRichString, type RichString } from './strings-read';
 import { boolAttr, decodeXString, numAttr, readNode, type XmlNode, XmlScanner } from './xml';
 
 /** The grid limits of the format: rows 1–1,048,576 and columns A–XFD. */
-const MAX_ROW_INDEX = 1_048_575;
+export const MAX_ROW_INDEX = 1_048_575;
 export const MAX_COL_INDEX = 16_383;
 
 /** A cell's `<f>`. */
@@ -62,14 +62,18 @@ export interface SheetHandler {
   /** Called before the first row, with the elements that come before the cells (`cols`, `sheetViews`, …). */
   start(parts: RawSheet['parts']): void;
   row(row: RawRow): void;
-  cell(cell: RawCell): void;
+  /** False when the file holds more than can be kept: reading stops. */
+  cell(cell: RawCell): boolean;
 }
+
+/** `corrupt-entry`: a cell cannot be placed, or the part is cut short. `too-large`: the handler had enough. */
+type SheetPartError = 'corrupt-entry' | 'too-large';
 
 /** Elements that can repeat (one per range or feature); any other is kept once. */
 const MAX_REPEATED = 100_000;
 
 /**
- * Read a worksheet part. Null when a cell cannot be placed or its shared
+ * Read a worksheet part. An error when a cell cannot be placed or its shared
  * string does not exist: the file is damaged, and guessing would put values
  * in the wrong cells.
  */
@@ -78,8 +82,9 @@ export async function readSheetPart(
   strings: readonly RichString[],
   date1904: boolean,
   handler: SheetHandler,
-): Promise<RawSheet | null> {
+): Promise<RawSheet | SheetPartError> {
   const scan = new XmlScanner(xml);
+  const pause = sliceTimer();
   const parts = new Map<string, XmlNode[]>();
   let sawRoot = false;
   while (scan.next()) {
@@ -92,15 +97,17 @@ export async function readSheetPart(
     }
     if (scan.name === 'sheetData') {
       handler.start(parts);
-      if (!scan.empty && !(await readSheetData(scan, strings, date1904, handler))) {
-        return null;
+      const error = scan.empty ? null : await readSheetData(scan, strings, date1904, handler);
+      if (error) {
+        return error;
       }
       continue;
     }
+    await pause();
     const { name } = scan;
     const node = readNode(scan);
     if (!node) {
-      return scan.truncated ? null : { parts };
+      return scan.truncated ? 'corrupt-entry' : { parts };
     }
     const list = parts.get(name) ?? [];
     if (list.length < MAX_REPEATED) {
@@ -108,7 +115,7 @@ export async function readSheetPart(
     }
     parts.set(name, list);
   }
-  return scan.truncated || !sawRoot ? null : { parts };
+  return scan.truncated || !sawRoot ? 'corrupt-entry' : { parts };
 }
 
 async function readSheetData(
@@ -116,14 +123,14 @@ async function readSheetData(
   strings: readonly RichString[],
   date1904: boolean,
   handler: SheetHandler,
-): Promise<boolean> {
+): Promise<SheetPartError | null> {
   const pause = sliceTimer();
   let row = -1;
   let col = -1;
   while (scan.next()) {
     if (scan.closing) {
       if (scan.name === 'sheetData') {
-        return true;
+        return null;
       }
       continue;
     }
@@ -133,25 +140,27 @@ async function readSheetData(
       row = at === null ? row + 1 : Number(at) - 1;
       col = -1;
       if (!Number.isInteger(row) || row < 0 || row > MAX_ROW_INDEX) {
-        return false;
+        return 'corrupt-entry';
       }
       handler.row(readRow(scan, row));
     } else if (scan.name === 'c') {
       const ref = scan.attr('r');
       col = ref === null ? col + 1 : columnOfRef(ref);
       if (row < 0 || col < 0 || col > MAX_COL_INDEX) {
-        return false;
+        return 'corrupt-entry';
       }
       const cell = readCell(scan, row, col, strings, date1904);
       if (!cell) {
-        return false;
+        return 'corrupt-entry';
       }
-      handler.cell(cell);
+      if (!handler.cell(cell)) {
+        return 'too-large';
+      }
     } else {
       scan.skipElement();
     }
   }
-  return false; // the part ends inside its cells
+  return 'corrupt-entry'; // the part ends inside its cells
 }
 
 function readRow(scan: XmlScanner, row: number): RawRow {

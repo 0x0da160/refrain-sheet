@@ -84,12 +84,10 @@ function readThreads(
 function authorNames(pack: XlsxPackage): Map<string, string> {
   const names = new Map<string, string>();
   const main = pack.partOfType('', 'officedocument') ?? 'xl/workbook.xml';
-  for (const rel of pack.rels(main)) {
-    if (rel.type === 'person' && !rel.external) {
-      for (const person of descendants(pack.xml(rel.target) ?? undefined, 'person')) {
-        if (person.attrs.id && person.attrs.displayName) {
-          names.set(person.attrs.id, person.attrs.displayName);
-        }
+  for (const part of pack.partsOfType(main, 'person')) {
+    for (const person of descendants(pack.xml(part) ?? undefined, 'person')) {
+      if (person.attrs.id && person.attrs.displayName) {
+        names.set(person.attrs.id, person.attrs.displayName);
       }
     }
   }

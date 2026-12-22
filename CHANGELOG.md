@@ -38,6 +38,20 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- When a sheet is exported as XLSX, a formula with a function that connects to a server or starts a program in other applications is written as its calculated value. The list shown after the export says so.
+
+### Fixed
+
+- Markdown, JSON, YAML and .xlsx files built to take very long to read no longer freeze the window. JSON or YAML with a very long line is shown without colors on that line, YAML nested more than 500 levels deep is shown but not checked, and a JSON file whose table would have too many cells is refused with the reason.
+- A regular expression that takes very long to match no longer freezes the window in Find and Replace, Replace in Column, Check Import and the steps for a CSV file. If one cell still takes too long, a message says so and nothing is changed.
+- A Markdown link whose address hides a script behind control characters is shown as plain text, as other script links already are.
+
+### Security
+
+- The web app and the landing site can no longer be shown inside another site's page, and browsers connect to them over HTTPS only.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added

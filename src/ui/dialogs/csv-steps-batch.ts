@@ -203,6 +203,8 @@ function problemLine(problem: NonNullable<CsvStepsBatchFile['problem']>, steps: 
         : t('csvSteps.batch.problem.columnsNone');
     case 'refused':
       return t('csvSteps.batch.problem.refused', { n: problem.step + 1, steps: steps.length });
+    case 'tooSlow':
+      return t('csvSteps.batch.problem.tooSlow', { n: problem.step + 1, steps: steps.length });
     case 'unrepresentable':
       return t('csvSteps.batch.problem.unrepresentable', { n: number(problem.cells) });
     case 'tooLarge':

@@ -6,7 +6,7 @@ Style the real semantic elements in place instead of inserting placeholder `<div
 
 `clip-path` with `shape()` draws the text bars. Each bar is one closed subpath of a single `shape()`, so bars can have rounded ends and variable lengths, which `text-decoration` and gradient tricks cannot do.
 
-For indeterminate activity when layout is unknown, see `spinner` (via `npx -y modern-web-guidance@latest retrieve "spinner"`). For determinate loading, see `progress` (via `npx -y modern-web-guidance@latest retrieve "progress"`).
+For indeterminate activity when layout is unknown, see `spinner` (via `npx -y modern-web-guidance@1.0.5 retrieve "spinner"`). For determinate loading, see `progress` (via `npx -y modern-web-guidance@1.0.5 retrieve "progress"`).
 
 ## 1. Loading state
 
@@ -322,3 +322,5 @@ If your Baseline target does not support `line-clamp`, cap the height instead. `
   }
 }
 ```
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

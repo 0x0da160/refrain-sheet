@@ -12,7 +12,15 @@
  * flattened or dropped.
  */
 
-export type JsonImportError = 'invalid-json' | 'not-an-array' | 'empty-array' | 'not-flat-object';
+import { MAX_IMPORTED_CELLS } from './import-limits';
+
+export type JsonImportError =
+  | 'invalid-json'
+  | 'not-an-array'
+  | 'empty-array'
+  | 'not-flat-object'
+  /** Rows times columns is more than a workbook holds (objects that share few keys make many blank cells). */
+  | 'too-large';
 
 export type JsonImportResult =
   { ok: true; rows: string[][]; columnCount: number } | { ok: false; error: JsonImportError };
@@ -52,29 +60,33 @@ export function parseJsonWorkbook(bytes: Uint8Array): JsonImportResult {
     return { ok: false, error: 'empty-array' };
   }
 
-  const columns: string[] = [];
   const columnIndex = new Map<string, number>();
   const rows: string[][] = [];
   for (const element of parsed) {
     if (typeof element !== 'object' || element === null || Array.isArray(element)) {
       return { ok: false, error: 'not-flat-object' };
     }
-    const row: string[] = new Array<string>(columns.length).fill('');
+    const row: string[] = new Array<string>(columnIndex.size).fill('');
     for (const [key, value] of Object.entries(element as Record<string, unknown>)) {
       if (!isFlatValue(value)) {
         return { ok: false, error: 'not-flat-object' };
       }
       let index = columnIndex.get(key);
       if (index === undefined) {
-        index = columns.length;
-        columns.push(key);
+        index = columnIndex.size;
         columnIndex.set(key, index);
-        for (const existing of rows) existing.push('');
-        row.push('');
+        if (parsed.length * columnIndex.size > MAX_IMPORTED_CELLS) {
+          return { ok: false, error: 'too-large' };
+        }
       }
       row[index] = displayValue(value);
     }
     rows.push(row);
   }
-  return { ok: true, rows, columnCount: columns.length };
+  // A row read before a later key was met is short of that column.
+  const columnCount = columnIndex.size;
+  for (const row of rows) {
+    while (row.length < columnCount) row.push('');
+  }
+  return { ok: true, rows, columnCount };
 }

@@ -8,7 +8,7 @@ This guide implements a spinner by:
 - Styling the component with `conic-gradient()` to create a visual "trail" and `background-clip: border-area` to hollow out the center into a ring.
 - Animating the spinner efficiently using CSS transforms and respecting `prefers-reduced-motion` to ensure a comfortable experience for all users.
 
-See `progress-ring` (via `npx -y modern-web-guidance@latest retrieve "progress-ring"`) for handling determinate tasks with a known duration.
+See `progress-ring` (via `npx -y modern-web-guidance@1.0.5 retrieve "progress-ring"`) for handling determinate tasks with a known duration.
 
 
 ## Implementation
@@ -177,3 +177,5 @@ For browsers that don't yet support `background-clip: border-area`, fall back to
   border: 0;
 }
 ```
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

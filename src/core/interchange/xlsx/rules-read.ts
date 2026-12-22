@@ -28,6 +28,7 @@ import { type Area, clipArea, readAreas } from './area';
 import { constantOf, readOperand, type StoredCells } from './cell-reader';
 import type { FormulaScope } from './formula-read';
 import type { LossLog } from './losses';
+import type { ScanBudget } from './scan-budget';
 import type { RawSheet } from './sheet-read';
 import type { StyleSheet } from './styles-read';
 import { sheetColor } from './color';
@@ -39,6 +40,7 @@ export interface RuleContext {
   scope: FormulaScope;
   styles: StyleSheet;
   losses: LossLog;
+  budget: ScanBudget;
 }
 
 /** Cells compared at most to decide whether a rule marks the same ones. */
@@ -113,7 +115,8 @@ export function readConditionalFormats(parts: RawSheet['parts'], ctx: RuleContex
 }
 
 /** Whether the app's rule marks the cells the file's rule does, by the values there now. */
-function marksSame(cf: CellConditionalFormat, read: ReadRule, { cells, sheet }: RuleContext): boolean {
+function marksSame(cf: CellConditionalFormat, read: ReadRule, ctx: RuleContext): boolean {
+  const { cells, sheet, budget } = ctx;
   const { rule } = cf;
   if (!read.marks || rule.kind !== 'cellValue') {
     return true;
@@ -121,6 +124,9 @@ function marksSame(cf: CellConditionalFormat, read: ReadRule, { cells, sheet }: 
   let left = MAX_COMPARED;
   for (let r = cf.top; r <= cf.bottom; r++) {
     for (let c = cf.left; c <= cf.right; c++) {
+      if (!budget.take(1)) {
+        return true;
+      }
       const value = cells.evaluateInSheet(sheet, r, c);
       if (read.marks(value) !== matchesCellValueRule(rule, value)) {
         return false;
@@ -351,7 +357,8 @@ export function readValidations(parts: RawSheet['parts'], ctx: RuleContext): Cel
       continue; // only an input message
     }
     const areas = readAreas(node.attrs.sqref ?? child(node, 'sqref')?.text);
-    const read = readValidationRule(node, type, ctx);
+    // A rule can list the values of a whole column: one that has no place here is not worked out.
+    const read = out.length < MAX_VALIDATION_RULES ? readValidationRule(node, type, ctx) : null;
     let kept = read !== null;
     for (const area of read ? areas : []) {
       const clipped = clipArea(area, sheet.rowCount, sheet.columnCount);
@@ -489,6 +496,9 @@ function listRule(
       cells && r <= cells.bottom && values.length <= MAX_VALIDATION_LIST_VALUES;
       r++
     ) {
+      if (!ctx.budget.take(cells.right - cells.left + 1)) {
+        return null; // a list cut short would refuse values the file allows
+      }
       for (let c = cells.left; c <= cells.right; c++) {
         add(ctx.cells.display(sheet, r, c));
       }

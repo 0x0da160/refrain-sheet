@@ -16,13 +16,14 @@
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../workbook/rsf-document';
 import { yieldToBrowser } from '../scheduler';
+import { MAX_IMPORTED_CELLS } from './import-limits';
 import { addFeatures, type LoadedSheet, reachOf } from './xlsx/features-read';
 import { type ReadComment, readComments } from './xlsx/comments-read';
 import { readDrawing, type ReadObject } from './xlsx/drawing-read';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './xlsx/losses';
 import { decodeText, XlsxPackage } from './xlsx/package';
 import { checkResults } from './xlsx/result-check';
-import { type BookContext, SheetBuilder } from './xlsx/sheet-build';
+import { type BookContext, noTotals, SheetBuilder } from './xlsx/sheet-build';
 import { readSheetPart } from './xlsx/sheet-read';
 import { readSharedStrings, type RichString } from './xlsx/strings-read';
 import { readStyles } from './xlsx/styles-read';
@@ -48,9 +49,6 @@ export type XlsxImportResult =
     }
   | { ok: false; error: XlsxImportError };
 
-/** Most cells the worksheets may cover together, blank ones included (what an RSF file may hold). */
-const MAX_IMPORTED_CELLS = 20_000_000;
-
 const COMPOUND_FILE = [0xd0, 0xcf, 0x11, 0xe0];
 
 /** A worksheet read from its parts, before the workbook exists. */
@@ -70,6 +68,22 @@ export async function importXlsx(
   bytes: Uint8Array,
   name: string,
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
+): Promise<XlsxImportResult> {
+  try {
+    return await readWorkbook(bytes, name, language);
+  } catch (err) {
+    // A text, a list or a map longer than the browser allows, or calls too deep: more than can be held.
+    if (err instanceof RangeError) {
+      return { ok: false, error: 'too-large' };
+    }
+    throw err;
+  }
+}
+
+async function readWorkbook(
+  bytes: Uint8Array,
+  name: string,
+  language: DisplayLanguageId,
 ): Promise<XlsxImportResult> {
   const fail = (error: XlsxImportError): XlsxImportResult => ({ ok: false, error });
   const pack = XlsxPackage.open(bytes);
@@ -91,7 +105,8 @@ export async function importXlsx(
     date1904: book.date1904,
     staleResults: book.staleResults,
     losses,
-    quoted: 0,
+    pictures: new Map(),
+    totals: noTotals(),
   };
   const read: ReadSheet[] = [];
   for (const source of book.sheets) {
@@ -155,8 +170,8 @@ async function readSheet(
   const { losses, styles } = context;
   const builder = new SheetBuilder(context, source.scope, source.name);
   const raw = await readSheetPart(xml, strings, context.date1904, builder);
-  if (!raw) {
-    return 'corrupt-entry';
+  if (typeof raw === 'string') {
+    return raw;
   }
   builder.parts = raw.parts;
   const drawing = pack.partOf(source.path, raw.parts.get('drawing')?.[0]?.attrs.id);
@@ -171,6 +186,7 @@ async function readSheet(
           palette: styles.palette,
           sheet: source.name,
           geometry: builder.geometry,
+          pictures: context.pictures,
           losses,
         })
       : [],

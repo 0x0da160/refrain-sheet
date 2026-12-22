@@ -328,6 +328,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "LosslessDocument",
   ],
   "markdown": [
+    "MAX_QUOTE_DEPTH",
     "isSafeMarkdownUrl",
     "parseMarkdown",
     "parseMarkdownRanges",
@@ -428,6 +429,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   "spill": [
     "EMPTY_SPILL_MAP",
     "MAX_SPILL_ANCHORS",
+    "MAX_SPILL_CELLS",
     "buildSpillMap",
     "canSpill",
     "cellKey",

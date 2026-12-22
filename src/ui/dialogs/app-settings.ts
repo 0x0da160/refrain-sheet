@@ -30,8 +30,8 @@ import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 export class AppSettingsDialogs {
   /**
    * Edit local settings, in four categories with a search on top
-   * (`settings-pages.ts`): General (the app's language, theme and density,
-   * whether the toolbar and the pixel pets show), Display (zoom, wrap, font
+   * (`settings-pages.ts`): General (the app's language, theme, density and
+   * look, whether the toolbar and the pixel pets show), Display (zoom, wrap, font
    * and the grid look for this browser, the RSF file and its sheet:
    * `settings-display.ts`), Editing (tips, what Ctrl+Shift+V pastes,
    * growing rows while typing) and Files (fitting columns on open, the
@@ -242,12 +242,12 @@ const LANGUAGE_NAMES: Record<LocaleId, string> = { en: 'English', ja: '日本語
 /**
  * Settings' General category, how the app looks and speaks: its language,
  * theme and density, which were in the View menu until the menus were
- * reorganized (design system D-54), and whether the toolbar and the pets
- * show.
+ * reorganized (design system D-54), whether it uses the new look, and
+ * whether the toolbar and the pets show.
  */
 function appSection(current: LocalSettings): {
   items: HTMLElement[];
-  read: () => Pick<LocalSettings, 'locale' | 'theme' | 'density' | 'showToolbar' | 'showPets'>;
+  read: () => Pick<LocalSettings, 'locale' | 'theme' | 'density' | 'paperLook' | 'showToolbar' | 'showPets'>;
 } {
   const language = choiceSelect('settings-language', LOCALES, current.locale, (id) => LANGUAGE_NAMES[id]);
   // First to have the keyboard, so a language chosen by mistake is quick to undo.
@@ -256,6 +256,9 @@ function appSection(current: LocalSettings): {
   const density = choiceSelect('settings-density', DENSITIES, current.density, (id) =>
     t(densityLabelKey(id)),
   );
+  const look = el('input', { attrs: { type: 'checkbox', id: 'settings-paper-look' } }) as HTMLInputElement;
+  look.checked = current.paperLook;
+  look.setAttribute('aria-describedby', 'settings-paper-look-note');
   const toolbar = el('input', {
     attrs: { type: 'checkbox', id: 'settings-show-toolbar' },
   }) as HTMLInputElement;
@@ -266,6 +269,14 @@ function appSection(current: LocalSettings): {
     labelledField(t('dialog.settings.language'), language.id, [language]),
     labelledField(t('dialog.settings.theme'), theme.id, [theme]),
     labelledField(t('dialog.settings.density'), density.id, [density]),
+    el('div', { className: 'settings-check-with-note' }, [
+      formCheck(look, t('dialog.settings.paperLook')),
+      el('p', {
+        className: 'dialog-note',
+        text: t('dialog.settings.paperLookNote'),
+        attrs: { id: 'settings-paper-look-note' },
+      }),
+    ]),
     formCheck(toolbar, t('dialog.settings.showToolbar')),
     formCheck(pets, t('dialog.settings.showPets')),
   ].map(item);
@@ -275,6 +286,7 @@ function appSection(current: LocalSettings): {
       locale: language.value as LocaleId,
       theme: theme.value as ThemeChoice,
       density: density.value as DensityChoice,
+      paperLook: look.checked,
       showToolbar: toolbar.checked,
       showPets: pets.checked,
     }),

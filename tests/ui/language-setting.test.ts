@@ -23,6 +23,7 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
     locale: 'en',
     theme: 'system',
     density: 'standard',
+    paperLook: false,
     editHints: true,
     autoFitOnOpen: true,
     maxFileSize: 64 * 1024 * 1024,

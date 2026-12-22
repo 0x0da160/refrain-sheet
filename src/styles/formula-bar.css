@@ -8,8 +8,8 @@
   gap: var(--space-1-5);
   padding: var(--space-0-5) var(--space-2);
   min-height: var(--bar-h);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
 }
 
 /* `.formula-bar`'s own `display: flex` above would otherwise win over the
@@ -136,9 +136,9 @@
   max-height: 240px;
   overflow-y: auto;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 /* The inline cell editor's popup floats over the grid (fixed to the viewport,
@@ -201,9 +201,9 @@
   margin: var(--space-0-5) 0 0;
   padding: var(--space-1) var(--space-2);
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
   color: var(--fg-muted);
   pointer-events: none;
 }

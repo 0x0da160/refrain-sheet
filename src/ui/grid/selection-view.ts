@@ -15,6 +15,7 @@ import { rangeContains, type CellRange } from '../../core/clipboard';
 import { el } from '../dom';
 import type { GridCore } from './core';
 import { placePrintAreaOutline } from './print-area-outline';
+import { markRangeOutline } from './range-outline';
 import { showsGrip } from './selection-grip';
 
 export class SelectionView {
@@ -44,6 +45,7 @@ export class SelectionView {
     this.core.element.classList.toggle('sel-all', whole);
     this.core.cells.syncCorner();
     this.markCells(range, active, anchor);
+    markRangeOutline(this.core.canvas, range, Boolean(tab.doc.sort));
     this.markColumn(range, active, kind);
     this.markRowsAndHeaders(range, active, kind);
     this.placeFillHandle(tab, range);

@@ -418,6 +418,8 @@ export interface LocalSettings {
   theme: ThemeChoice;
   /** How much room the bars, menus and dialogs take. */
   density: DensityChoice;
+  /** Whether the new look is on (`appearance.ts`). */
+  paperLook: boolean;
   /** Whether editing tips show on hover (see {@link getEditHints}). */
   editHints: boolean;
   /** Whether opening a file fits every column to its content (see {@link getAutoFitOnOpen}). */

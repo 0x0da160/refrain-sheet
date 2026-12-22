@@ -50,7 +50,7 @@ describe('screen catalog matrix', () => {
     const options = parseArgs([]);
     expect(options.sizes).toEqual(Object.keys(SIZES));
     expect(options.locales).toEqual(Object.keys(LOCALES));
-    expect(options.looks).toEqual(Object.keys(LOOKS));
+    expect(Object.keys(LOOKS)).toEqual(expect.arrayContaining(options.looks));
     expect(options.sizes).toEqual(['desktop', 'laptop', 'tablet', 'phone']);
     expect(options.looks).toEqual(['light', 'dark', 'hybrid']);
   });

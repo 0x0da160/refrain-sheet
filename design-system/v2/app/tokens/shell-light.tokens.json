@@ -1,0 +1,39 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "App shell surfaces, light. Resolve against foundations.tokens.json.",
+  "shell": {
+    "$type": "color",
+    "bg-shell": {
+      "$value": "{color.paper.0}",
+      "$description": "The bars round the sheet: menus, tabs, toolbar, formula bar, status"
+    },
+    "bg-shell-hover": {
+      "$value": "{color.green.50}",
+      "$description": "Hover and open state of a control on a bar"
+    },
+    "bg-item-hover": {
+      "$value": "{color.green.50}",
+      "$description": "Hover and open state of an item in a menu or list"
+    },
+    "bg-fill": {
+      "$value": "{color.paper.100}",
+      "$description": "A control with no outline: an unchanged setting, a selected category"
+    },
+    "border-bar": {
+      "$value": "{color.paper.200}",
+      "$description": "Between two bars"
+    },
+    "border-shell": {
+      "$value": "{color.paper.200}",
+      "$description": "Between the bars and the sheet"
+    },
+    "border-float": {
+      "$value": "{color.paper.200}",
+      "$description": "Outline of a menu, a small window or a dialog"
+    },
+    "edge": {
+      "$value": "{color.paper.200}",
+      "$description": "Hairline round a raised part (a tab in front, a card, a segment)"
+    }
+  }
+}

@@ -5,8 +5,8 @@
 .menu-bar {
   display: flex;
   align-items: center;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
   padding: 0 var(--space-1);
   min-height: var(--bar-h);
   user-select: none;
@@ -68,7 +68,7 @@
 
 .menu > button:hover,
 .menu > button[aria-expanded='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-shell-hover);
 }
 
 /* Fixed positioning: the exact left/top (and a max-height when the viewport is
@@ -81,9 +81,9 @@
   left: 0;
   min-width: 230px;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
   padding: var(--space-1);
   /* Above every docked/floating surface it can open over (the dockable side
      panels and the filter popover are 100; context menus share this layer) so a
@@ -112,7 +112,7 @@
 }
 
 .menu-item.has-submenu[aria-expanded='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .menu-item {
@@ -132,7 +132,7 @@
 
 .menu-item:hover:not(:disabled),
 .menu-item:focus-visible {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 /* Keyboard focus keeps a visible ring inside the item, as the other controls do. */
@@ -279,9 +279,9 @@
   max-height: min(24rem, var(--action-search-room, 24rem));
   overflow-y: auto;
   background: var(--bg-raised);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
   padding: var(--space-1);
   z-index: var(--z-menu);
 }
@@ -309,7 +309,7 @@
 }
 
 .action-search-option[aria-selected='true'] {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .action-search-option .check {

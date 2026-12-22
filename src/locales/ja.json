@@ -736,6 +736,8 @@
   "dialog.settings.language": "言語 / Language",
   "dialog.settings.theme": "テーマ",
   "dialog.settings.density": "表示密度",
+  "dialog.settings.paperLook": "新しい外観を試す",
+  "dialog.settings.paperLookNote": "メニューやツールバーを淡い紙色にして、表を手前に見せます。ここでいつでも元に戻せます。",
   "dialog.settings.editHints": "編集中にヒントを表示",
   "dialog.settings.autoFitOnOpen": "ファイルを開いたときに列幅を内容に合わせる",
   "dialog.sheetName.title.add": "シートの追加",

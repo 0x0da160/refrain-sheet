@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- A new look to try: turn on File > Settings… > General > Try the new look. The menus, tabs and toolbar take a quiet paper colour and the sheet stands out in white in front of them; lines between the bars give way to space, menus and dialogs are set off by a soft shadow, and green is left to the selection and the main button. A selected range has an outline, frozen rows and columns cast a shadow instead of a thick line, and formula results are in the text colour with the green corner mark. It works with every theme and density, and on a phone. It is off for now; a later version will turn it on for everyone. Nothing in your files changes.
+
 ### Changed
 
 - The home screen now says in plain words what the app promises under its name: it edits CSV files without breaking them, and your files stay on this device. Where Google Drive is offered, it adds that a file leaves the device only when you open or save it in Drive. It used to read "A local-first, format-preserving CSV and spreadsheet editor".

@@ -20,14 +20,21 @@ export const SIZES = {
 export const LOCALES = { en: 'en-US', ja: 'ja-JP' };
 
 /**
- * Look → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
- * shell around a light grid) follows the browser, so it is captured dark.
+ * Look → [stored theme choice, the browser's colour scheme, whether "Try the
+ * new look" is on]. Hybrid (a dark shell around a light grid) follows the
+ * browser, so it is captured dark.
  */
 export const LOOKS = {
-  light: ['light', 'light'],
-  dark: ['dark', 'dark'],
-  hybrid: ['hybrid', 'dark'],
+  light: ['light', 'light', false],
+  dark: ['dark', 'dark', false],
+  hybrid: ['hybrid', 'dark', false],
+  paper: ['light', 'light', true],
+  'paper-dark': ['dark', 'dark', true],
+  'paper-hybrid': ['hybrid', 'dark', true],
 };
+
+/** The looks a run captures unless --look says otherwise: what a new user can meet. */
+export const DEFAULT_LOOKS = ['light', 'dark', 'hybrid'];
 
 /** Where the images go when --out is not given, relative to the repository (ignored by git). */
 export const DEFAULT_OUT = 'ui-catalog';
@@ -42,7 +49,8 @@ the images, report.json and index.html to <out>/<label>/.
                      matches a prefix (e.g. menu-*, dialogs). Default: all
   --size <list>      ${Object.keys(SIZES).join(', ')} (default: all)
   --locale <list>    ${Object.keys(LOCALES).join(', ')} (default: all)
-  --look <list>      ${Object.keys(LOOKS).join(', ')} (default: all)
+  --look <list>      ${Object.keys(LOOKS).join(', ')}
+                     (default: ${DEFAULT_LOOKS.join(', ')})
   --label <name>     the run's folder name (default: current)
   --out <dir>        parent folder of the runs (default: ${DEFAULT_OUT}/)
   --dist <dir>       the build to open (default: dist)
@@ -82,7 +90,7 @@ export function parseArgs(argv) {
     states: [],
     sizes: Object.keys(SIZES),
     locales: Object.keys(LOCALES),
-    looks: Object.keys(LOOKS),
+    looks: [...DEFAULT_LOOKS],
     label: 'current',
     out: DEFAULT_OUT,
     dist: 'dist',

@@ -11,8 +11,8 @@
   padding: 1px var(--space-2);
   min-height: var(--bar-h);
   overflow-x: auto;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-shell);
+  border-bottom: 1px solid var(--border-bar);
 }
 
 .app-toolbar[hidden],
@@ -53,7 +53,7 @@
 }
 
 .app-toolbar-button:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-shell-hover);
 }
 
 .app-toolbar-button[aria-pressed='true'] {
@@ -178,7 +178,7 @@
 }
 
 .toolbar-customize-row:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .toolbar-customize-label {
@@ -260,7 +260,7 @@
   position: relative;
   z-index: 1;
   background: var(--bg-raised);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 .toolbar-customize-row.dragging .toolbar-customize-grip {

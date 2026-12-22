@@ -1131,11 +1131,11 @@
   align-items: center;
   gap: 2px;
   padding: var(--space-1);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-lg);
   background: var(--bg-raised);
   color: var(--fg-default);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 .rich-text-toolbar[hidden] {
@@ -1157,7 +1157,7 @@
 }
 
 .rich-toolbar-button:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .rich-toolbar-button[aria-pressed='true'] {

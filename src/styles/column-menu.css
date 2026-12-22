@@ -34,7 +34,7 @@
 
 .header-filter-button:hover {
   color: var(--accent-text);
-  background: var(--accent-subtle);
+  background: var(--bg-shell-hover);
 }
 
 .header-filter-button.filtered,
@@ -64,9 +64,9 @@
   padding: var(--space-3);
   background: var(--bg-raised);
   color: var(--fg-default);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 .column-menu-title {

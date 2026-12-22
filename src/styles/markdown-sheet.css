@@ -104,9 +104,9 @@
   gap: 2px;
   padding: 2px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-float);
 }
 
 /* Room above the first block for its buttons. */

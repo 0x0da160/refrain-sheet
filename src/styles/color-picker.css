@@ -19,9 +19,9 @@
   overflow-y: auto;
   background: var(--bg-raised);
   color: var(--fg-default);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-float);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-float);
 }
 
 .anchored-popover-title {
@@ -233,7 +233,7 @@
 }
 
 .format-borders-preset:hover {
-  background: var(--accent-subtle);
+  background: var(--bg-item-hover);
 }
 
 .format-borders-preset-icon line {

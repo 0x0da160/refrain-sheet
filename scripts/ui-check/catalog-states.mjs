@@ -210,6 +210,19 @@ export const STATES = [
     act: (app) => app.select(7, 4),
   },
   {
+    id: 'rsf-frozen-panes',
+    group: 'documents',
+    title: 'Frozen rows and columns, scrolled both ways',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(1, 1);
+      await app.command('view.freezeAtSelection');
+      await app.page.locator('.grid-container').evaluate((grid) => {
+        grid.scrollTo(150, 72);
+      });
+    },
+  },
+  {
     id: 'rsf-formula-edit',
     group: 'documents',
     title: 'Editing a formula: references are coloured',

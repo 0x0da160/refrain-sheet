@@ -1001,6 +1001,13 @@
   border-bottom-color: var(--canvas-error-text);
 }
 
+/* The dark theme's light text cannot be read on a light fill, so a cell with one
+   and no text colour of its own has dark text (`paintCellStyle` in
+   `ui/grid/cell-paint.ts`). */
+[data-theme='dark'] .vcell.light-fill {
+  color: var(--brand-ink);
+}
+
 /* Cell/range formatting (Format menu, RSF only). Placed after `.formula` and
    `.cell-error` above so a user's explicit Bold/Italic on a formula or error
    cell always wins over their built-in styling. Text/background color and

@@ -718,6 +718,23 @@ export const STATES = [
   dialog('rename-sheet', 'Rename the sheet', 'worksheet.rename'),
   dialog('tab-color', 'Sheet tab colour', 'worksheet.tabColor'),
   dialog('convert', 'Convert the file', 'sheet.convert', 'csv'),
+  dialog('export-xlsx', 'Export an XLSX file', 'sheet.exportXlsx'),
+  dialog('export-xlsx-csv', 'Export a CSV file as an XLSX file', 'sheet.exportXlsx', 'csv'),
+  {
+    id: 'loss-report',
+    group: 'dialogs',
+    title: 'What an exported XLSX file could not hold',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(1, 6, 1, 6);
+      await app.paste('=COUNTIF(SORT(A2:A6),"りんご")');
+      // Without the browser's save dialog, the file is downloaded.
+      await app.page.evaluate(() => Object.assign(window, { showSaveFilePicker: undefined }));
+      await app.command('sheet.exportXlsx');
+      await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
   {
     id: 'reopen-as',
     group: 'dialogs',

@@ -15,6 +15,7 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { contrastRatio } from '../../core/markdown-theme';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { paintFont } from '../font-choices';
 
@@ -22,6 +23,9 @@ import { paintFont } from '../font-choices';
 export function cssBorder(border: BorderSideValue | null): string {
   return border ? `${BORDER_WIDTH_PX[border.width]}px ${border.lineStyle} ${border.color}` : '';
 }
+
+/** Whether dark text reads better than light text on `fill`. */
+const isLight = (fill: string): boolean => contrastRatio(fill, '#000000') >= contrastRatio(fill, '#ffffff');
 
 /** Human-readable explanation of a malformed field's structural problem(s). */
 export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: number): string {
@@ -71,8 +75,10 @@ export function paintCellStyle(cell: HTMLElement, doc: RsfDocument, row: number,
   paintFont(cell, style);
   paintAlign(cell, style?.horizontalAlign ?? autoAlign(doc.evaluateCell(row, col)));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
+  const fill = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
   cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
-  cell.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
+  cell.style.backgroundColor = fill;
+  cell.classList.toggle('light-fill', fill !== '' && isLight(fill));
   const below = row + 1 < doc.rowCount ? doc.getStyle(row + 1, col) : null;
   const right = col + 1 < doc.columnCount ? doc.getStyle(row, col + 1) : null;
   const top = row === 0 ? borderSideValue(style, 'borderTop') : null;

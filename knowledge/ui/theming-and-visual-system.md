@@ -75,7 +75,7 @@ paints it.
 ## The semantic token system
 
 The theme is a **semantic CSS custom-property system** taken from the
-Refrain Sheet Design System v2 (`design-system/v2/`, currently 2.5.0), whose generated
+Refrain Sheet Design System v2 (`design-system/v2/`, currently 2.10.0), whose generated
 token CSS `src/styles/index.css` loads first: `foundations.css` holds the shell
 colours (`--bg-*`, `--fg-*`, `--border-*`, `--accent-*`, status colours,
 `--inverse-*`, `--overlay`, `--shadow-*`) for light and dark, and
@@ -86,7 +86,8 @@ dialogs, panels) and the Markdown/JSON/YAML/text source editors use only
 shell tokens, so in Hybrid the editors go dark with the OS and only the grid
 stays light — mixing the two sets is what would make text unreadable in
 Hybrid. `npm run check:contrast` checks
-the text/background pairs the app composes, in all three themes. Every
+the text/background pairs the app composes, in all three themes and in
+both looks (below). Every
 surface (app background, menus, dialogs, buttons, grid background,
 alternating rows, grid lines, headers, cell/muted text, active cell and
 selected range, formula-reference highlights, dirty/edited indicators,
@@ -104,6 +105,49 @@ classes for non-grid surfaces, see
 styling-architecture paragraph — that mechanical detail is not repeated
 here.
 
+## The new look, "paper"
+
+**File > Settings… > General > Try the new look** (`src/app/appearance.ts`)
+sets `data-look="paper"` on the document root, beside the theme and the
+density, which work with either look. It is off by default in the first
+release that has it, the default in the next, and the only look after that,
+when the setting goes (design system D-63). It is display state in
+`localStorage`: it never touches a document.
+
+- **Colours and shadows are tokens.** Components name what a surface is for
+  (`--bg-shell`, `--bg-shell-hover`, `--bg-item-hover`, `--bg-fill`,
+  `--border-bar`, `--border-shell`, `--border-float`, `--edge`,
+  `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
+  `--shadow-frozen-below`, `--shadow-frozen-after`). In the current look they
+  hold the values the app always had; `paperLook` in
+  `design-system/v2/tools/source/app.mjs` lists only what the new look
+  changes. A new component uses these names, so it fits both looks.
+- **Shapes that differ** are in `src/styles/paper-look.css`, loaded after
+  every component's file and nested under `[data-look='paper']`. When this
+  look is the only one, its rules move into the components' files.
+- **What it does.** The bars are one paper-coloured surface with two rules
+  across the window (above and below the sheet); menus and dialogs are set
+  off by a three-layer shadow instead of an outline; the frozen rows and
+  columns cast a shadow; a selected range has an outline
+  (`src/ui/grid/range-outline.ts`); green is left to the selection, the
+  primary button and the brand.
+- **Checking it.** `npm run ui:catalog -- --look paper,paper-dark,paper-hybrid`
+  captures it; the three names go with `light,dark,hybrid`.
+
+## Motion
+
+Motion only shows where something came from (design system D-64), in both
+looks. Colours change over `--duration-fast` (120ms). A menu or a small
+window opened with the pointer grows from where it was pressed, and a dialog
+fades in, over `--duration-open` (140ms); `playOpening` in
+`src/ui/opening-motion.ts` sets `data-opening` and `src/styles/motion.css`
+holds the keyframes. Nothing moves when the keyboard opened it, in a
+submenu, or on the way from one open menu to the next, and closing is
+immediate. A surface can be pressed while it appears
+(`scripts/ui-check/opening.mjs` checks that). With `prefers-reduced-motion`
+it fades and does not change size. In the grid nothing moves but the colour of
+the cells a CSV save rewrote, which fades over 600ms.
+
 ## Spacing, radius, and density tokens
 
 Layout sizes follow the same rule as colors: the design system's custom
@@ -116,8 +160,10 @@ properties, used everywhere outside the grid instead of scattered literals
   follow the browser's font size. Every non-grid `padding`, `margin`, and
   `gap` uses this scale; 1px hairline offsets are the only literals left.
   Tailwind classes read it too, e.g. `gap-(--space-2)`.
-- **Corner radius** — `--radius-sm` (4px: fields, buttons, menu items),
-  `--radius-md` (6px: tabs, cards, dialogs), `--radius-xl` (12px).
+- **Corner radius** goes by what the part is (design system D-62), not by its
+  size: `--radius-sm` (4px) an item in a menu or a list, `--radius-md` (6px)
+  a button or a field, `--radius-lg` (8px) a menu, a list or a card,
+  `--radius-xl` (12px) a dialog, a toast or a small window that holds fields.
 - **Bars and controls follow the density** — **Density** in File > Settings… offers
   Compact, Standard (default) and Comfortable (`src/app/density.ts`), stored
   on this device only and applied as `data-density` on the document root.
@@ -169,7 +215,8 @@ autocomplete (`--z-popover`, 120); menu-bar drop-downs and context menus
 (`--z-menu` 150, `--z-submenu` 160), so a menu opened next to a docked panel
 is never drawn under it; the drag-and-drop overlay (`--z-modal`, 200); the
 loading overlay (`--z-overlay`, 250); toasts (`--z-toast`, 300), shown at
-the top-right on every screen size.
+the bottom centre of the sheet, and in the browser's top layer while a
+dialog is open (`src/ui/toasts.ts`, design system D-66).
 
 ## Menu icons
 

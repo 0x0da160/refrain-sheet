@@ -116,7 +116,12 @@ a `listbox` in `document.body`, so the arrow keys move a highlight
   before one at the start of a word, before one inside a word. A label that
   starts with the whole query comes first; ties keep menu order. At most 20
   results are shown.
-- **What a result shows.** The name, its place, and its shortcut. A command
+- **How they are listed.** `groupByMenu` gathers the results under the menu
+  each is in, as `group`s with a heading: the menu of the best match comes
+  first, and the order of the matches is kept within each, so the first
+  result is always the best one.
+- **What a result shows.** The name with the letters that matched in bold,
+  its place below that heading, and its shortcut. A command
   that cannot run now is greyed (`aria-disabled`) with the reason from
   `Commands.disabledReason` written out in full under the name, since a phone
   shows no tooltip and the reason usually says where to go instead. Enter

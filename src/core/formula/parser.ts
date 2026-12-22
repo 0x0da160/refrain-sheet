@@ -259,6 +259,16 @@ export function parseFormula(src: string): ParseResult {
 }
 
 /**
+ * Whether `src` is a complete formula once names it uses are taken on trust:
+ * a function or a defined name this app does not have counts as one that
+ * another application may. It is how a formula that cannot be computed here
+ * is told from text that is no formula anywhere (the XLSX writer).
+ */
+export function isFormulaSyntax(src: string): boolean {
+  return parse(src, undefined, true).ok;
+}
+
+/**
  * {@link parseFormula}, also reporting every relative row number in source
  * order — what `./template.ts` needs to tell that two formulas in one column
  * are the same formula written for different rows.
@@ -269,7 +279,7 @@ export function parseFormulaSlots(src: string): { parsed: ParseResult; slots: Ro
   return { parsed, slots: parsed.ok ? slots : [] };
 }
 
-function parse(src: string, slots?: RowSlot[]): ParseResult {
+function parse(src: string, slots?: RowSlot[], anyName = false): ParseResult {
   if (!isFormula(src)) {
     return { ok: false, code: '#ERROR!' };
   }
@@ -285,7 +295,7 @@ function parse(src: string, slots?: RowSlot[]): ParseResult {
   if (tokens.length === 0) {
     return { ok: false, code: '#ERROR!' };
   }
-  const parser = new Parser(tokens, slots);
+  const parser = new Parser(tokens, slots, anyName);
   try {
     const ast = parser.parseExpr(0);
     if (!parser.atEnd()) {
@@ -303,6 +313,8 @@ class Parser {
   constructor(
     private readonly tokens: Token[],
     private readonly slots?: RowSlot[],
+    /** Accept a name this app does not know (see {@link isFormulaSyntax}). */
+    private readonly anyName = false,
   ) {}
 
   /** The node for a cell reference token, recording a relative row's place in the source. */
@@ -611,6 +623,9 @@ class Parser {
     if (row !== null && row.abs && followedByColon) {
       return this.parseRowRangeEnd(row);
     }
+    if (this.anyName && !followedByColon) {
+      return { kind: 'error', code: '#NAME?' };
+    }
     throw new FormulaError('#NAME?');
   }
 
@@ -648,6 +663,9 @@ class Parser {
       }
     }
     const fn = lookupFunction(name);
+    if (!fn && this.anyName) {
+      return { kind: 'error', code: '#NAME?' };
+    }
     if (!fn) {
       throw new FormulaError('#NAME?');
     }

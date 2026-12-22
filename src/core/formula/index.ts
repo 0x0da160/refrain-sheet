@@ -101,6 +101,7 @@ export {
   type AstNode,
   callAtCaret,
   functionCompletions,
+  isFormulaSyntax,
   parseFormula,
   type ParseResult,
   signatureParameter,

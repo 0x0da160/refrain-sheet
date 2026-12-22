@@ -96,6 +96,7 @@ export function createUiPort({
     confirmDeleteSheet: (name, references, charts) => dialogs.confirmDeleteSheet(name, references, charts),
     chooseExportSheet: (sheets, currentId) => dialogs.chooseExportSheet(sheets, currentId),
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
+    showLossReport: (report) => dialogs.showLossReport(report),
     showMessage: (title, message) => dialogs.showMessage(title, message),
     notify: (text, kind, undoable) => toasts.notify(text, kind, undoable ? undoAction(undoable) : null),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),

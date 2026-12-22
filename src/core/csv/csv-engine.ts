@@ -7,6 +7,7 @@ import initWasm, {
   planReplacements as wasmPlanReplacements,
   rsfArgon2id as wasmArgon2id,
   rsfCrc32 as wasmCrc32,
+  rsfDeflate as wasmDeflate,
   rsfInflate as wasmInflate,
   rsfUnzstd as wasmUnzstd,
   rsfZstd as wasmZstd,
@@ -139,6 +140,14 @@ export function inflateRaw(payload: Uint8Array, expectedLen: number): Uint8Array
   }
   const out = wasmInflate(payload, expectedLen);
   return out && out.length === expectedLen ? out : null;
+}
+
+/**
+ * Raw DEFLATE, as a ZIP entry holds it, or null without the WASM engine (the
+ * caller then stores the entry uncompressed).
+ */
+export function deflateRaw(bytes: Uint8Array): Uint8Array | null {
+  return activeEngine.name === 'wasm' ? wasmDeflate(bytes) : null;
 }
 
 /**

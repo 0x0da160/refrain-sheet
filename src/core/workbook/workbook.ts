@@ -760,6 +760,16 @@ export class Workbook {
     this.engine.recalculate();
   }
 
+  /** See `RecalcEngine.assume` (used while a file is imported; {@link recalculate} ends it). */
+  assumeResults(...args: Parameters<RecalcEngine['assume']>): void {
+    this.engine.assume(...args);
+  }
+
+  /** See `RecalcEngine.computeAssuming`. */
+  computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
+    return this.engine.computeAssuming(sheet, row, col);
+  }
+
   /** The revision counter (bumped by every change), for {@link RecalcEngine}'s caches. */
   get revisionCounter(): number {
     return this.revision;

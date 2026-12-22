@@ -53,7 +53,7 @@ import type { RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
-import type { CsvChangesChoice, FolderPickerInput, SheetNameResult } from '../../app/ui-port';
+import type { CsvChangesChoice, FolderPickerInput, LossReport, SheetNameResult } from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { callout } from '../callout';
@@ -69,6 +69,7 @@ import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv-steps-batch';
 import { confirmImportFix } from './import-fix';
+import { showLossReport } from './loss-report';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -601,6 +602,11 @@ export class Dialogs {
       },
       'sm',
     );
+  }
+
+  /** What a conversion between file formats changed or left out. See `loss-report.ts`. */
+  showLossReport(report: LossReport): Promise<void> {
+    return showLossReport(report);
   }
 
   /** Help ▸ About, Keyboard Shortcuts, Getting Started, or Terms and How It Works: each its own side panel (`help-panels.ts`). */

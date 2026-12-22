@@ -93,6 +93,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   "csv-engine": [
     "countLiteralJs",
     "decodeEmbeddedWasm",
+    "deflateRaw",
     "deriveRsfKey",
     "getCsvEngine",
     "getRsfCodec",
@@ -204,6 +205,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "functionCompletions",
     "invalidateSheetRefsInFormula",
     "isFormula",
+    "isFormulaSyntax",
     "isValidSheetName",
     "literalToValue",
     "moveFormulaAxis",
@@ -267,8 +269,10 @@ exports[`core export surface > keeps every core module exporting the same names 
     "trimText",
   ],
   "formula-text-format": [
+    "dateCodeParts",
     "formatSerialAsDate",
     "formatValueAsText",
+    "isDateFormatCode",
   ],
   "formula-value": [
     "EMPTY_VALUE",
@@ -373,6 +377,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "RSF_EXTENSION",
     "RSF_LEGACY_EXTENSION",
     "RsfDocument",
+    "worksheetNames",
   ],
   "scheduler": [
     "forEachIndexSliced",
@@ -483,7 +488,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "isCanonicalNumber",
   ],
   "xlsx-import": [
-    "parseXlsxWorkbook",
+    "importXlsx",
   ],
   "zstd-frame": [
     "ZSTD_MAGIC",

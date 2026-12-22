@@ -29,7 +29,7 @@ import {
   RSF_LEGACY_EXTENSION,
 } from '../../core/workbook/rsf-document';
 import { validateDocument } from '../../core/csv/validation';
-import { parseXlsxWorkbook, type XlsxImportError } from '../../core/interchange/xlsx-import';
+import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx-import';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -45,6 +45,7 @@ import {
 import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
+import { sheetFontNamed } from '../sheet-font';
 import {
   CSV_EXTENSION,
   isGridSurface,
@@ -53,6 +54,7 @@ import {
   withBusyIfLarge,
 } from './shared';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
+import { importLossReport } from './xlsx-report';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
@@ -423,18 +425,21 @@ export class FileOpening {
    * matching the documented lossy scope of `.xlsx` export.
    */
   private async openXlsxFile(file: OpenedFile): Promise<void> {
+    const base = file.name.replace(/\.xlsx$/i, '');
+    const name = `${base}${RSF_EXTENSION}`;
     const result = await withBusyIfLarge(
       file.size > LARGE_OPEN_BYTES,
       this.core.ui,
       t('loading.opening', { name: file.name }),
       async () => {
         await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
-        return parseXlsxWorkbook(file.bytes);
+        return importXlsx(file.bytes, name, getLocale());
       },
     );
     if (!result.ok) {
       const reasonKey: Record<XlsxImportError, string> = {
         'not-a-zip': 'dialog.xlsxInvalid.notAZip',
+        'compound-file': 'dialog.xlsxInvalid.compoundFile',
         'missing-workbook': 'dialog.xlsxInvalid.missingWorkbook',
         'no-sheets': 'dialog.xlsxInvalid.noSheets',
         'corrupt-entry': 'dialog.xlsxInvalid.corruptEntry',
@@ -446,13 +451,17 @@ export class FileOpening {
       );
       return;
     }
-    const name = `${file.name.slice(0, -XLSX_EXTENSION.length)}${RSF_EXTENSION}`;
-    const doc = RsfDocument.fromSheetValues(name, result.sheets, getLocale());
+    const { doc, losses, font } = result;
+    doc.fileFont = font === null ? undefined : (sheetFontNamed(font) ?? undefined);
     doc.markUnsaved();
     const tab = this.core.state.addTab(name, doc, null, true);
     tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
+    this.core.state.setTabFreeze(tab, doc.activeSheet.view.freeze);
     this.core.ui.notify(t('notify.xlsxImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
+    if (losses.length > 0) {
+      await this.core.ui.showLossReport(importLossReport(file.name, losses));
+    }
   }
 
   /**

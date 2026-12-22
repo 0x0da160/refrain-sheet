@@ -113,6 +113,20 @@ export type ConvertReason =
 export type CsvChangesChoice =
   { kind: 'save' } | { kind: 'record' } | { kind: 'goTo'; row: number; col: number };
 
+/** What a conversion between file formats changed or left out (see `showLossReport`). */
+export interface LossReport {
+  title: string;
+  /** The text above the list; `**…**` marks its point. */
+  message: string;
+  rows: Array<{
+    /** What it is and what became of it. */
+    what: string;
+    count: number;
+    /** Where the first one is: a cell, a worksheet, or the whole file. */
+    where: string;
+  }>;
+}
+
 /** One row of the File > Open Recent… list (see `chooseRecentFile`). */
 export interface RecentFileChoice {
   id: string;
@@ -348,6 +362,8 @@ export interface NotifyPort {
    */
   requestEditing(tab: Tab): Promise<boolean>;
   showMessage(title: string, message: string): Promise<void>;
+  /** Show what a conversion between file formats changed or left out, until it is closed. */
+  showLossReport(report: LossReport): Promise<void>;
   /**
    * Show a notice. With `undoable`, the change it reports (that tab's latest) can be undone from the
    * notice itself until something else changes.

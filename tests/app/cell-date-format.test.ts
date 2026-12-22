@@ -141,8 +141,7 @@ describe('drawing a number as a date', () => {
   });
 
   it('names the era a date falls in', () => {
-    const era = (y: number, m: number, d: number) =>
-      formatCellNumber(partsToSerial(y, m, d)!, date('ggge'));
+    const era = (y: number, m: number, d: number) => formatCellNumber(partsToSerial(y, m, d)!, date('ggge'));
     expect(era(2019, 5, 1)).toBe('令和1');
     expect(era(2019, 4, 30)).toBe('平成31');
     expect(era(1989, 1, 7)).toBe('昭和64');

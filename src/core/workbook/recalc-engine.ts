@@ -405,6 +405,37 @@ export class RecalcEngine {
     return result;
   }
 
+  // ----- Results known from elsewhere -----
+
+  /**
+   * Take `results` as what the formula cells they cover show, and `spills`
+   * as the arrays placed, instead of computing them. {@link computeAssuming}
+   * then says what one formula makes of them, which is how an imported
+   * file's formulas are checked one by one against the results stored in it.
+   * The maps are the engine's from then on; {@link recalculate} ends it.
+   */
+  assume(
+    results: ReadonlyMap<Worksheet, CellMemo<FormulaValue>>,
+    spills: ReadonlyMap<string, SpillMap>,
+  ): void {
+    this.dropAll(Date.now());
+    this.memo = new Map(results);
+    this.spillMaps = new Map(spills);
+  }
+
+  /** One formula computed from the assumed results of all the others, or null for a cell without one that parses. */
+  computeAssuming(
+    sheet: Worksheet,
+    row: number,
+    col: number,
+  ): { value: FormulaValue; grid: ValueGrid | null } | null {
+    const run = sheet.formulas.runAt(row, col);
+    if (!run?.template.parsed.ok) {
+      return null;
+    }
+    return evaluateAstArray(run.template.parsed.ast, this.contextFor(sheet), row - run.baseRow, { row, col });
+  }
+
   private memoFor(sheet: Worksheet): CellMemo<FormulaValue> {
     let memo = this.memo.get(sheet);
     if (!memo) {

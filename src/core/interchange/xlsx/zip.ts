@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The ZIP container an `.xlsx` file is: a reader for archives made by any
+ * application (STORE and DEFLATE entries, ZIP64 fields, sizes only in the
+ * central directory) and a writer whose output depends on nothing but its
+ * input (every timestamp is the DOS epoch), so exporting the same document
+ * twice gives identical bytes.
+ *
+ * An archive is untrusted input. Every offset is checked against the file,
+ * an entry is decompressed only when it is asked for, never past the size it
+ * declares, and its CRC-32 must match.
+ */
+import { deflateRaw, getRsfCodec, inflateRaw } from '../../csv/csv-engine';
+
+const EOCD_SIGNATURE = 0x06054b50;
+const ZIP64_EOCD_SIGNATURE = 0x06064b50;
+const ZIP64_LOCATOR_SIGNATURE = 0x07064b50;
+const CENTRAL_DIR_SIGNATURE = 0x02014b50;
+const LOCAL_FILE_SIGNATURE = 0x04034b50;
+const EOCD_SIZE = 22;
+const ZIP64_LOCATOR_SIZE = 20;
+const MAX_ZIP_COMMENT_LENGTH = 0xffff;
+const ZIP64_EXTRA_ID = 0x0001;
+const U32_MAX = 0xffffffff;
+
+const METHOD_STORE = 0;
+const METHOD_DEFLATE = 8;
+/** General purpose bit 0: the entry is encrypted. */
+const FLAG_ENCRYPTED = 0x1;
+/** General purpose bit 11: the name is UTF-8. */
+const FLAG_UTF8_NAME = 0x800;
+
+/**
+ * Largest decompressed entry, independent of the worksheet limits: it guards
+ * the decompression itself (a decompression bomb) before any cell is parsed.
+ */
+const MAX_INFLATED_ENTRY_BYTES = 512 * 1024 * 1024;
+/** Most entries an archive may list (a workbook has a few per worksheet). */
+const MAX_ENTRIES = 100_000;
+
+interface RawZipEntry {
+  method: number;
+  encrypted: boolean;
+  compressedSize: number;
+  uncompressedSize: number;
+  dataOffset: number;
+  crc32: number;
+}
+
+/** Why a part could not be read. */
+type ZipPartError = 'missing' | 'corrupt' | 'too-large';
+
+/** The part's bytes, or why there are none. */
+export type ZipPart = { ok: true; bytes: Uint8Array } | { ok: false; error: ZipPartError };
+
+/** An opened archive. Part names are matched without regard to case, as OPC asks. */
+export class ZipArchive {
+  private constructor(
+    private readonly bytes: Uint8Array,
+    private readonly entries: ReadonlyMap<string, RawZipEntry>,
+  ) {}
+
+  /** Open an archive, or null when `bytes` is not one or its directory is damaged. */
+  static open(bytes: Uint8Array): ZipArchive | null {
+    const entries = readCentralDirectory(bytes);
+    return entries ? new ZipArchive(bytes, entries) : null;
+  }
+
+  has(path: string): boolean {
+    return this.entries.has(path.toLowerCase());
+  }
+
+  /** Every part name, in lower case. */
+  names(): Iterable<string> {
+    return this.entries.keys();
+  }
+
+  read(path: string): ZipPart {
+    const entry = this.entries.get(path.toLowerCase());
+    if (!entry) {
+      return { ok: false, error: 'missing' };
+    }
+    if (entry.uncompressedSize > MAX_INFLATED_ENTRY_BYTES) {
+      return { ok: false, error: 'too-large' };
+    }
+    const data = entry.encrypted ? null : this.decompress(entry);
+    return data && getRsfCodec().crc32(data) === entry.crc32
+      ? { ok: true, bytes: data }
+      : { ok: false, error: 'corrupt' };
+  }
+
+  private decompress(entry: RawZipEntry): Uint8Array | null {
+    const payload = this.bytes.subarray(entry.dataOffset, entry.dataOffset + entry.compressedSize);
+    switch (entry.method) {
+      case METHOD_STORE:
+        return entry.compressedSize === entry.uncompressedSize ? payload.slice() : null;
+      case METHOD_DEFLATE:
+        return entry.uncompressedSize === 0 ? new Uint8Array(0) : inflateRaw(payload, entry.uncompressedSize);
+      default:
+        return null; // a method this reader does not implement
+    }
+  }
+}
+
+/** A 64-bit little-endian field as a number, or NaN when it is too large to address. */
+function readU64(view: DataView, pos: number): number {
+  const high = view.getUint32(pos + 4, true);
+  return high > 0x1fffff ? NaN : high * 0x1_0000_0000 + view.getUint32(pos, true);
+}
+
+/** Find the End Of Central Directory record, searching back past any archive comment. */
+function findEndOfCentralDirectory(view: DataView, length: number): number | null {
+  const searchStart = Math.max(0, length - EOCD_SIZE - MAX_ZIP_COMMENT_LENGTH);
+  for (let pos = length - EOCD_SIZE; pos >= searchStart; pos--) {
+    if (view.getUint32(pos, true) === EOCD_SIGNATURE) {
+      return pos;
+    }
+  }
+  return null;
+}
+
+/** Where the central directory starts and how many entries it lists. */
+function directoryAt(view: DataView, eocd: number): { offset: number; count: number } | null {
+  const count = view.getUint16(eocd + 10, true);
+  const offset = view.getUint32(eocd + 16, true);
+  if (count !== 0xffff && offset !== U32_MAX) {
+    return { offset, count };
+  }
+  const locator = eocd - ZIP64_LOCATOR_SIZE;
+  if (locator < 0 || view.getUint32(locator, true) !== ZIP64_LOCATOR_SIGNATURE) {
+    return { offset, count }; // an archive that really holds 65,535 entries
+  }
+  const record = readU64(view, locator + 8);
+  if (!(record + 56 <= view.byteLength) || view.getUint32(record, true) !== ZIP64_EOCD_SIGNATURE) {
+    return null;
+  }
+  return { offset: readU64(view, record + 48), count: readU64(view, record + 32) };
+}
+
+/** Walk the central directory, returning every entry keyed by its lower-cased path. */
+function readCentralDirectory(bytes: Uint8Array): Map<string, RawZipEntry> | null {
+  if (bytes.length < EOCD_SIZE) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const eocd = findEndOfCentralDirectory(view, bytes.length);
+  const directory = eocd === null ? null : directoryAt(view, eocd);
+  if (!directory || !(directory.offset <= bytes.length) || !(directory.count <= MAX_ENTRIES)) {
+    return null;
+  }
+  const entries = new Map<string, RawZipEntry>();
+  const decoder = new TextDecoder();
+  let pos = directory.offset;
+  for (let i = 0; i < directory.count; i++) {
+    if (pos + 46 > bytes.length || view.getUint32(pos, true) !== CENTRAL_DIR_SIGNATURE) {
+      return null;
+    }
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const nameStart = pos + 46;
+    const extraStart = nameStart + nameLen;
+    if (extraStart + extraLen > bytes.length) {
+      return null;
+    }
+    const entry = readEntry(view, pos, extraStart, extraLen);
+    if (!entry) {
+      return null;
+    }
+    const name = decoder
+      .decode(bytes.subarray(nameStart, extraStart))
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '');
+    entries.set(name.toLowerCase(), entry);
+    pos = extraStart + extraLen + commentLen;
+  }
+  return entries;
+}
+
+/** One central directory record at `pos`, with its data located through the local header. */
+function readEntry(view: DataView, pos: number, extraStart: number, extraLen: number): RawZipEntry | null {
+  const sizes = {
+    uncompressed: view.getUint32(pos + 24, true),
+    compressed: view.getUint32(pos + 20, true),
+    offset: view.getUint32(pos + 42, true),
+  };
+  // Fields too large for the record (or written so by a streaming writer) are in the ZIP64 extra field.
+  for (let at = extraStart; at + 4 <= extraStart + extraLen;) {
+    const size = view.getUint16(at + 2, true);
+    if (view.getUint16(at, true) === ZIP64_EXTRA_ID) {
+      const end = Math.min(at + 4 + size, extraStart + extraLen);
+      let field = at + 4;
+      for (const key of ['uncompressed', 'compressed', 'offset'] as const) {
+        if (sizes[key] === U32_MAX && field + 8 <= end) {
+          sizes[key] = readU64(view, field);
+          field += 8;
+        }
+      }
+    }
+    at += 4 + size;
+  }
+  const local = sizes.offset;
+  if (!(local + 30 <= view.byteLength) || view.getUint32(local, true) !== LOCAL_FILE_SIGNATURE) {
+    return null;
+  }
+  const dataOffset = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+  if (!(dataOffset + sizes.compressed <= view.byteLength) || Number.isNaN(sizes.uncompressed)) {
+    return null;
+  }
+  return {
+    method: view.getUint16(pos + 10, true),
+    encrypted: (view.getUint16(pos + 8, true) & FLAG_ENCRYPTED) !== 0,
+    compressedSize: sizes.compressed,
+    uncompressedSize: sizes.uncompressed,
+    dataOffset,
+    crc32: view.getUint32(pos + 16, true),
+  };
+}
+
+// ----- Writing -----
+
+export interface ZipEntry {
+  name: string;
+  data: Uint8Array;
+}
+
+/** 1980-01-01, the first DOS date. */
+const DOS_DATE = 0x21;
+const ZIP_VERSION = 20;
+
+/** Entries already compressed (pictures) gain nothing from DEFLATE. */
+const COMPRESSED_NAME = /\.(?:png|jpe?g|gif|webp)$/i;
+
+/** Build an archive, compressing each entry that gets smaller by it. */
+export function buildZip(entries: readonly ZipEntry[]): Uint8Array {
+  const encoder = new TextEncoder();
+  const codec = getRsfCodec();
+  const planned = entries.map(({ name, data }) => {
+    const packed = data.length === 0 || COMPRESSED_NAME.test(name) ? null : deflateRaw(data);
+    const smaller = packed !== null && packed.length < data.length;
+    return {
+      name: encoder.encode(name),
+      data: smaller ? packed : data,
+      method: smaller ? METHOD_DEFLATE : METHOD_STORE,
+      size: data.length,
+      crc: codec.crc32(data),
+    };
+  });
+  const total = planned.reduce((sum, e) => sum + 30 + 46 + 2 * e.name.length + e.data.length, EOCD_SIZE);
+  const out = new Uint8Array(total);
+  const view = new DataView(out.buffer);
+  let pos = 0;
+  const u16 = (n: number): void => {
+    view.setUint16(pos, n, true);
+    pos += 2;
+  };
+  const u32 = (n: number): void => {
+    view.setUint32(pos, n, true);
+    pos += 4;
+  };
+  const put = (bytes: Uint8Array): void => {
+    out.set(bytes, pos);
+    pos += bytes.length;
+  };
+  /** The fields a local header and a central directory record share. */
+  const common = (e: (typeof planned)[number]): void => {
+    u16(ZIP_VERSION);
+    u16(FLAG_UTF8_NAME);
+    u16(e.method);
+    u16(0); // time
+    u16(DOS_DATE);
+    u32(e.crc);
+    u32(e.data.length);
+    u32(e.size);
+    u16(e.name.length);
+    u16(0); // extra field length
+  };
+  const offsets = planned.map((e) => {
+    const offset = pos;
+    u32(LOCAL_FILE_SIGNATURE);
+    common(e);
+    put(e.name);
+    put(e.data);
+    return offset;
+  });
+  const directory = pos;
+  planned.forEach((e, i) => {
+    u32(CENTRAL_DIR_SIGNATURE);
+    u16(ZIP_VERSION); // version made by
+    common(e);
+    u16(0); // comment length
+    u16(0); // disk number
+    u16(0); // internal attributes
+    u32(0); // external attributes
+    u32(offsets[i]);
+    put(e.name);
+  });
+  const end = pos;
+  u32(EOCD_SIGNATURE);
+  u16(0);
+  u16(0);
+  u16(planned.length);
+  u16(planned.length);
+  u32(end - directory);
+  u32(directory);
+  u16(0);
+  return out;
+}

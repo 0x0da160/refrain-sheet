@@ -74,6 +74,7 @@ function noOpUiPort(): UiPort {
     confirm: async () => false,
     requestEditing: async () => false,
     showMessage: async () => undefined,
+    showLossReport: async () => undefined,
     notify: () => {},
     openFindBar: () => {},
     findNext: () => {},

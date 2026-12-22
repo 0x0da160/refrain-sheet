@@ -8,8 +8,10 @@ command table does not cover — read this before touching anything here.
 ## What this crate is
 
 `refrain-csv-core` (`wasm/Cargo.toml`): byte-level CSV parsing/validation/
-sniffing/indexing/serialization planning, plus the compression codecs
-(Zstandard for `.rsf`, DEFLATE for `.xlsx` import), compiled to `wasm32-unknown-unknown` and embedded into the app as
+sniffing/indexing/serialization planning, the cells and shared strings of
+`.xlsx` files in both directions (`xlsx_read.rs`, `xlsx_write.rs`), plus the
+compression codecs (Zstandard for `.rsf`, DEFLATE for `.xlsx`), compiled to
+`wasm32-unknown-unknown` and embedded into the app as
 Base64 (never fetched at runtime — see
 [`knowledge/operations/security-threat-model.md`](../knowledge/operations/security-threat-model.md)).
 The codec implementations and their container framing are documented in
@@ -34,13 +36,17 @@ in-app way to recover. Before changing anything under `wasm/src/`:
 - A change to compression output (even a byte-identical-content, different-
   encoding change) can shift file sizes across the whole benchmark suite —
   re-run `npm run bench` if `npm run test:rust` alone would not catch that.
+- The `.xlsx` modules have a TypeScript twin in `src/core/interchange/xlsx/`
+  (`sheet-read.ts`, `sheet-write.ts`), used without WebAssembly, and both have to
+  give the same result. Change them together; `tests/core/xlsx-rust-parity.test.ts`
+  and every test that goes through `tests/xlsx-files.ts` compare them.
 
 ## Toolchain notes specific to this crate
 
 - **No C/C++ toolchain.** `wasm32-unknown-unknown` cannot link `cc`-based
-  crates. This is why compression uses `ruzstd` (`.rsf`) and `miniz_oxide`
-  (DEFLATE, for `.xlsx` import) — pure Rust — instead of `zstd`/`flate2`'s C
-  bindings. `lz4_flex` is still compiled in but no longer used since `.rsf`
+  crates. This is why compression uses `ruzstd` (`.rsf`), `miniz_oxide`
+  (DEFLATE, to read `.xlsx`) and `src/deflate.rs` (DEFLATE, to write its cells) —
+  pure Rust — instead of `zstd`/`flate2`'s C bindings. `lz4_flex` is still compiled in but no longer used since `.rsf`
   became Zstandard-only (#602); removing it needs a `build:wasm` rebuild — do not reach for a
   C-backed crate here, even one that looks simpler.
 - **Dependency versions are pinned exactly** (`=x.y.z` in `Cargo.toml`), each

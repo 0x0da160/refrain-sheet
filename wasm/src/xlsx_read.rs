@@ -531,11 +531,13 @@ impl SheetReader {
 
     fn read_row(&mut self, open: usize, tag: &Tag) -> Result<(), Stop> {
         let b = self.part.bytes();
-        let mut row = self.row.map_or(0, |row| row + 1);
+        let mut row = None;
         let mut says_more = false;
         for attr in tag.attrs(b) {
             match attr.name {
-                b"r" => row = whole_number(attr.value).ok_or(Stop::Odd)?.checked_sub(1).ok_or(Stop::Odd)?,
+                b"r" if row.is_none() => {
+                    row = Some(whole_number(attr.value).ok_or(Stop::Odd)?.checked_sub(1).ok_or(Stop::Odd)?);
+                }
                 b"ht" | b"customHeight" | b"hidden" | b"customFormat" | b"outlineLevel" => says_more = true,
                 b"s" | b"spans" => {}
                 name => says_more |= ends_with_name(name, &[b"ht", b"customHeight", b"hidden", b"customFormat", b"s"]),
@@ -544,6 +546,7 @@ impl SheetReader {
                 return Err(Stop::Odd);
             }
         }
+        let row = row.unwrap_or_else(|| self.row.map_or(0, |row| row + 1));
         if row > MAX_ROW {
             return Err(Stop::Odd);
         }
@@ -558,23 +561,25 @@ impl SheetReader {
     fn read_cell(&mut self, open: usize, tag: &Tag) -> Result<(), Stop> {
         let b = self.part.bytes();
         let row = self.row.ok_or(Stop::Odd)?;
-        let mut col = self.col.map_or(0, |col| col + 1);
-        let mut format = 0;
-        let mut kind = &b"n"[..];
+        // The first counts of attributes with one name, which XML does not allow.
+        let (mut col, mut format, mut kind) = (None, None, None);
         let mut plain = true;
         for attr in tag.attrs(b) {
             match attr.name {
-                b"r" => col = column_of(attr.value).ok_or(Stop::Odd)?,
-                b"s" => match whole_number(attr.value) {
-                    Some(n) => format = n,
-                    None => plain = false,
-                },
-                b"t" => kind = attr.value,
+                b"r" if col.is_none() => col = Some(column_of(attr.value).ok_or(Stop::Odd)?),
+                b"s" if format.is_none() => {
+                    format = whole_number(attr.value);
+                    plain &= format.is_some();
+                }
+                b"t" if kind.is_none() => kind = Some(attr.value),
                 b"vm" => plain = false,
                 name if ends_with_name(name, &[b"r"]) => return Err(Stop::Odd),
                 name => plain &= !ends_with_name(name, &[b"s", b"t", b"vm"]),
             }
         }
+        let col = col.unwrap_or_else(|| self.col.map_or(0, |col| col + 1));
+        let format = format.unwrap_or(0);
+        let kind = kind.unwrap_or(b"n");
         if col > MAX_COL {
             return Err(Stop::Odd);
         }
@@ -696,21 +701,20 @@ impl<'a> Content<'a> {
 
 /// The formula in `<f>`, when it is an ordinary one or refers to a shared one.
 fn read_formula<'a>(b: &'a [u8], tag: &Tag) -> Result<Option<(Written<'a>, usize)>, Stop> {
-    let mut shared = false;
+    let mut kind = None;
     let mut index = None;
     for attr in tag.attrs(b) {
         match attr.name {
-            b"t" if attr.value == b"shared" => shared = true,
-            b"t" if attr.value == b"normal" => {}
-            b"si" => index = whole_number(attr.value),
-            name if name == b"t" || ends_with_name(name, &[b"t", b"si"]) => return Ok(None),
+            b"t" if kind.is_none() => kind = Some(attr.value),
+            b"si" if index.is_none() => index = Some(attr.value),
+            name if ends_with_name(name, &[b"t", b"si"]) => return Ok(None),
             _ => {}
         }
     }
     let (text, end) = element_text(b, tag)?;
-    Ok(match (shared, index) {
-        (false, _) if !text.is_empty() => Some((Written::Here(text), end)),
-        (true, Some(index)) if text.is_empty() => Some((Written::Shared(index), end)),
+    Ok(match (kind.unwrap_or(b"normal"), index.and_then(whole_number)) {
+        (b"normal", _) if !text.is_empty() => Some((Written::Here(text), end)),
+        (b"shared", Some(index)) if text.is_empty() => Some((Written::Shared(index), end)),
         _ => None,
     })
 }

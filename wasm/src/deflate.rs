@@ -3,9 +3,9 @@
 //!
 //! The XML of a worksheet is the same few tags over and over around short
 //! values, so one of the last two places where the next bytes stood is nearly
-//! always the best to copy from. Looking there only takes a third of the time
-//! of a search through all of them (`miniz_oxide`, level 4) for a file a few
-//! hundredths larger. The `.rsf` container does not use it.
+//! always the best to copy from. Looking there only takes half the time of a
+//! search through all of them (`miniz_oxide`, level 4) for a file about 6%
+//! larger. The `.rsf` container does not use it.
 
 /// How far back a copy can reach.
 pub const WINDOW: usize = 1 << 15;

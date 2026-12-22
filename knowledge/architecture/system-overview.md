@@ -143,13 +143,16 @@ menu names (Alt+/) indexes the same menu model; see
 ## The WASM boundary
 
 `src/core/csv/csv-engine.ts` is the only module that touches the generated
-bindings, exposing two narrow interfaces:
+bindings, exposing these narrow interfaces:
 
 - `CsvEngine` — parsing, delimiter sniffing, serialization planning/apply,
   stats reduction, literal counting;
 - `RsfCodec` — Zstandard compression for `.rsf` (Raw blocks under the
   JavaScript fallback), bounded decompression, CRC-32; `inflateRaw` —
-  bounded DEFLATE for `.xlsx` import.
+  bounded DEFLATE for `.xlsx` import;
+- `openXlsxSheet`, `openXlsxStrings`, `newXlsxSheet`, `newXlsxStrings` — the
+  cells and shared strings of an `.xlsx` file, read or written chunk by chunk;
+  null under the JavaScript fallback, where TypeScript does the same.
 
 The WASM binary is embedded as Base64 and instantiated locally (no fetch —
 this is what keeps `file://` working). A pure-TypeScript fallback with

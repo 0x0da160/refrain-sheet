@@ -38,6 +38,11 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- Large .xlsx files open in about half the time and use less than half the memory, and the window no longer freezes for a second while one opens.
+- Export as XLSX… takes about a third of the time for a large workbook or CSV file, and uses less than half the memory for a workbook. The files hold the same content and are up to about 13% larger.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-//! WebAssembly bindings for Refrain Sheet's byte-level CSV core.
+//! WebAssembly bindings for Refrain Sheet's byte-level core.
 //!
 //! The exported surface mirrors `src/core/csv/csv-engine.ts` on the JavaScript
-//! side: parsing returns flat `u32` index arrays (copied out of WASM memory
+//! side. For CSV, parsing returns flat `u32` index arrays (copied out of WASM memory
 //! once per parse), and serialization is expressed as byte-range replacement
 //! plans over the original bytes so unmodified regions stay byte-identical.
+//! The cells of an `.xlsx` file are read and written in chunks.
 
 pub mod compress;
 pub mod crypto;

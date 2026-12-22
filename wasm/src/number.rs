@@ -43,7 +43,45 @@ fn shortest(value: f64, digits: &mut [u8; 20]) -> (usize, i32) {
         _ => (false, exponent),
     };
     let size = exponent.iter().fold(0i32, |n, &b| n * 10 + i32::from(b - b'0'));
-    (count, if negative { 1 - size } else { size + 1 })
+    let point = if negative { 1 - size } else { size + 1 };
+    if let Some(even) = even_neighbour(value.abs(), count as i32 - point) {
+        // As many digits as before: the two differ by one in the last.
+        let mut n = even;
+        for digit in digits[..count].iter_mut().rev() {
+            *digit = b'0' + (n % 10) as u8;
+            n /= 10;
+        }
+    }
+    (count, point)
+}
+
+/// When `value` is exactly in the middle of two numbers of `decimals`
+/// decimals (negative: that many zeros before the point), the even one of
+/// them, without its point. JavaScript spells that one, and Rust the greater.
+fn even_neighbour(value: f64, decimals: i32) -> Option<u64> {
+    let bits = value.to_bits();
+    let exponent = (bits >> 52) as i32;
+    let fraction = bits & ((1 << 52) - 1);
+    // value = mantissa * 2^power, with an odd mantissa.
+    let (mantissa, power) = if exponent == 0 { (fraction, -1074) } else { (fraction | 1 << 52, exponent - 1075) };
+    let zeros = mantissa.trailing_zeros();
+    let (mantissa, power) = (mantissa >> zeros, power + zeros as i32);
+    if -power != decimals + 1 {
+        return None;
+    }
+    // Twice the value, counted in its last decimal: an odd number in the middle.
+    let fives = 5u64.checked_pow(decimals.unsigned_abs())?;
+    let twice = if decimals >= 0 {
+        mantissa.checked_mul(fives)?
+    } else if mantissa % fives == 0 {
+        mantissa / fives
+    } else {
+        return None;
+    };
+    let lower = twice / 2;
+    let even = lower + lower % 2;
+    // Below a power of two numbers are closer together, and the lower one may be another number's.
+    (format!("{even}e{}", -decimals).parse() == Ok(value)).then_some(even)
 }
 
 /// Write `value` as JavaScript's `String(value)` spells it.
@@ -207,14 +245,11 @@ pub fn write_input(value: f64, out: &mut Vec<u8>) {
     }
 }
 
-/// Whether rounding to 15 digits could leave clearly fewer of them: it has to
-/// end in three zeros, so the 13th to 15th digits are all 0 or all 9.
+/// Whether rounding to 15 digits could leave clearly fewer of them: they have
+/// to end in two zeros, so the last two are both 0 or both 9 before that.
 fn may_be_noise(text: &[u8]) -> bool {
-    let mut digits = text.iter().filter(|b| b.is_ascii_digit()).skip_while(|&&b| b == b'0').skip(12);
-    match (digits.next(), digits.next(), digits.next()) {
-        (Some(a), Some(b), Some(c)) => a == b && b == c && (*a == b'0' || *a == b'9'),
-        _ => false,
-    }
+    let mut digits = text.iter().filter(|b| b.is_ascii_digit()).skip_while(|&&b| b == b'0').skip(13);
+    matches!((digits.next(), digits.next()), (Some(b'0'), Some(b'0')) | (Some(b'9'), Some(b'9')))
 }
 
 #[cfg(test)]
@@ -255,6 +290,13 @@ mod tests {
             (f64::MAX, "1.7976931348623157e+308"),
             (0.30000000000000004, "0.30000000000000004"),
             (100.5, "100.5"),
+            // In the middle of two of the shortest spellings: the even one.
+            (1456981156952679.25, "1456981156952679.2"),
+            (1456981156952679.75, "1456981156952679.8"),
+            (-2084216997027397.25, "-2084216997027397.2"),
+            (1125899906842624.25, "1125899906842624.2"),
+            (5e-324, "5e-324"),
+            (9007199254740993e1, "90071992547409940"),
         ] {
             assert_eq!(number(value), text);
         }
@@ -289,6 +331,8 @@ mod tests {
         assert_eq!(input(0.1 + 0.2), "0.3");
         assert_eq!(input(1.1 * 3.0), "3.3");
         assert_eq!(input(99.99999999999999), "100");
+        assert_eq!(input(1008677237194.0032), "1008677237194");
+        assert_eq!(input(-1899258967458.9963), "-1899258967459");
         assert_eq!(input(1.0 / 3.0), "0.3333333333333333");
         assert_eq!(input(123456789012345680.0), "123456789012345680");
         assert_eq!(input(255.0690257394217), "255.0690257394217");

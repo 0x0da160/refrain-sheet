@@ -95,15 +95,14 @@ interface Look {
 
 const encoder = new TextEncoder();
 
-/**
- * Text for the core, with every half of a surrogate pair that stands alone
- * replaced by a character XML does not have either, so it is left out there
- * as it is here.
- */
+/** Stands for half a surrogate pair: XML has neither, so the core leaves it out as `escapeXml` does the other. */
+const NOT_A_CHARACTER = '\uffff';
+
+/** Text as the core takes it. */
 function encode(text: string): Uint8Array {
   // Not in every browser yet, and much quicker than looking for one.
   const { isWellFormed } = text as { isWellFormed?: () => boolean };
-  return encoder.encode(isWellFormed?.call(text) ? text : text.replace(/\p{Surrogate}/gu, '\uffff'));
+  return encoder.encode(isWellFormed?.call(text) ? text : text.replace(/\p{Surrogate}/gu, NOT_A_CHARACTER));
 }
 
 export class CoreSheetWriter implements SheetOutput {
@@ -153,7 +152,7 @@ export class CoreSheetWriter implements SheetOutput {
 
   input(col: number, input: string, style: CellStyle | null, exact = false): void {
     this.put(Kind.Input | (exact ? Flag.Exact : 0) | (col << 16), this.look(style).index, input.length);
-    this.texts += input;
+    this.add(input);
   }
 
   value(col: number, value: PlainValue, style: CellStyle | null): void {
@@ -162,7 +161,7 @@ export class CoreSheetWriter implements SheetOutput {
     const stored = value.type === 'error' ? storedError(value.code) : '';
     const result = stored === '' ? resultOf(value) : Result.Error;
     this.put(Kind.Value | result | flags | (col << 16), look.index, 0, stored.length);
-    this.texts += stored;
+    this.add(stored);
     if (value.type === 'number') {
       this.number(value.value);
     }
@@ -182,7 +181,8 @@ export class CoreSheetWriter implements SheetOutput {
       text.length,
       item.length,
     );
-    this.texts += text + item;
+    this.add(text);
+    this.add(item);
   }
 
   formula(
@@ -199,7 +199,8 @@ export class CoreSheetWriter implements SheetOutput {
       const shown = flags === 0 ? this.shown(result, style) : '';
       const made = formulaCell(formulaAt(formula, this.row), result, block);
       this.put(Kind.Made | flags | (col << 16), look.index, shown.length, made.length);
-      this.texts += shown + made;
+      this.add(shown);
+      this.add(made);
       return;
     }
     const flags = look.isDate ? this.fitted(col, result, style) : 0;
@@ -212,7 +213,7 @@ export class CoreSheetWriter implements SheetOutput {
       this.formulaIndex(formula),
       stored === '' ? text.length : stored.length | (error.length << SHOWN_SHIFT),
     );
-    this.texts += stored === '' ? text : stored + error;
+    this.add(stored === '' ? text : stored + error);
     if (result.type === 'number') {
       this.number(result.value);
     }
@@ -292,6 +293,13 @@ export class CoreSheetWriter implements SheetOutput {
     words[wordCount + 2] = b;
     words[wordCount + 3] = c;
     this.wordCount = wordCount + STRIDE;
+  }
+
+  /** A text of the operation just put. */
+  private add(text: string): void {
+    // Half a surrogate pair at its end would make a pair with the start of the next text.
+    const cut = (text.charCodeAt(text.length - 1) & 0xfc00) === 0xd800;
+    this.texts += cut ? `${text.slice(0, -1)}${NOT_A_CHARACTER}` : text;
   }
 
   /** The number of the operation just put. */

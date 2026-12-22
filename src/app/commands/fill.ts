@@ -250,7 +250,7 @@ export class FillCommands {
     }
     const applied = this.core.state.bulkEdit(tab, changes, 'history.flashFill');
     if (applied) {
-      this.core.ui.notify(t('notify.flashFilled', { n: changes.length }), 'info');
+      this.core.ui.notify(t('notify.flashFilled', { n: changes.length }), 'info', tab);
     }
     return applied;
   }

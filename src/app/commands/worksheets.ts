@@ -374,7 +374,7 @@ export class WorksheetCommands {
       }
     }
     if (this.state.deleteSheet(tab, sheet.id)) {
-      this.ui.notify(t('notify.sheetDeleted', { name: sheet.name }), 'info');
+      this.ui.notify(t('notify.sheetDeleted', { name: sheet.name }), 'info', tab);
     }
   }
 

@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { AppState } from '../../src/app/state';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import type { Dialogs, Toasts } from '../../src/ui/dialogs';
+import type { Dialogs } from '../../src/ui/dialogs';
+import type { Toasts } from '../../src/ui/toasts';
 import { createSurfaces } from '../../src/ui/shell/surfaces';
 
 function setup() {

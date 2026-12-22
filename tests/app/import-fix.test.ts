@@ -82,7 +82,7 @@ describe('Fix Cells', () => {
     });
     // Only the fixed fields are written again (a quoted one keeps its quotes); every other byte stays.
     expect(wouldSave(tab)).toBe('code,size\r\n00012,S\r\n"00034",M\r\n1x,\r\n00056, L\r\n');
-    expect(ui.notify).toHaveBeenCalledWith(t('notify.cellsFixed', { n: '2' }), 'info');
+    expect(ui.notify).toHaveBeenCalledWith(t('notify.cellsFixed', { n: '2' }), 'info', tab);
     expect(loggedSteps(tab)).toEqual([
       { step: input.steps[0], headerRow: true, unsavable: null },
       { step: input.steps[1], headerRow: true, unsavable: null },

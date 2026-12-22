@@ -12,12 +12,13 @@ import { t } from '../../app/i18n';
 import { AppState } from '../../app/state';
 import { installLaunchFiles, launchQueueOf } from '../../app/launch-files';
 import { installOpenFilesChannel } from '../../app/open-elsewhere';
-import { Dialogs, Toasts } from '../dialogs';
+import { Dialogs } from '../dialogs';
 import type { FindBar } from '../find-bar';
 import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
 import { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
+import { Toasts } from '../toasts';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
 import { installProtectedWarning } from './protected-warning';
@@ -26,6 +27,7 @@ import { subscribeSurfaces } from './refresh';
 import { createSurfaces } from './surfaces';
 import { installUpdateFlow } from './update-flow';
 import { createUiPort } from './ui-port';
+import { undoAction } from './undo-action';
 
 /** True only in the hosted production build (vite.config.ts); see scripts/lib/pwa.mjs. */
 declare const __HOSTED_PWA__: boolean;
@@ -49,6 +51,7 @@ export function startApp(): void {
   const ui = createUiPort({
     dialogs,
     toasts,
+    undoAction: (tab) => undoAction(state, tab, () => grid?.focusGridSilently()),
     loadingOverlay,
     findBar: () => findBar!,
     grid: () => grid!,
@@ -74,6 +77,7 @@ export function startApp(): void {
   }
   const drop = mountLayout(app, surfaces, loadingOverlay, toasts);
   const refreshAll = subscribeSurfaces(state, surfaces, app, drop.message);
+  state.subscribe(() => toasts.refresh());
   installClipboardEvents(surfaces);
   installShortcuts(commands, surfaces);
   installFileDrop(commands, drop);

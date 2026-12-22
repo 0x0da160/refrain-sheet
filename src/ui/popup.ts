@@ -20,6 +20,7 @@
  * zoom, or submenu visibility changes; positioning is idempotent because the
  * inline styles it writes are always reset before measuring.
  */
+import { endOpening } from './opening-motion';
 
 /** The smallest rectangle description this module needs from an anchor. */
 export interface AnchorRect {
@@ -328,6 +329,7 @@ function place(
  */
 export function positionPopup(node: HTMLElement, placement: PopupPlacement): PlacementResult {
   // Reset first: measuring must never see the previous call's constraints.
+  endOpening(node);
   node.style.maxHeight = '';
   node.style.overflowY = '';
   node.style.left = '0px';
@@ -381,6 +383,7 @@ export function positionPopup(node: HTMLElement, placement: PopupPlacement): Pla
  * CSS chose stays put and the surface keeps following its anchor.
  */
 export function keepInViewport(node: HTMLElement): void {
+  endOpening(node);
   node.style.maxHeight = '';
   node.style.overflowY = '';
   node.style.translate = '';

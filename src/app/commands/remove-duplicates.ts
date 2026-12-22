@@ -118,7 +118,7 @@ export class RemoveDuplicatesCommands {
         unsavable: hidden !== null && hidden.size > 0 ? 'filtered' : null,
       });
     }
-    this.ui.notify(t('notify.duplicateRowsRemoved', { n: number(found.duplicates.length) }), 'info');
+    this.ui.notify(t('notify.duplicateRowsRemoved', { n: number(found.duplicates.length) }), 'info', tab);
     if (filtered && tab.doc.filter === null) {
       this.ui.notify(t('notify.filterClearedByStructure'), 'info');
     }

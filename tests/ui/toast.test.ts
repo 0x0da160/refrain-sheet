@@ -3,14 +3,13 @@
  * Toasts previously only disappeared after a 7-second auto-dismiss timeout,
  * with no way to close one early. `Toasts.notify()` now appends a close
  * button that removes the toast immediately and cancels its pending
- * auto-dismiss timer. Toasts sit at the top-right of the viewport on every
- * screen size (#534). An error toast stays until it is closed, and a long
+ * auto-dismiss timer. Toasts sit at the bottom centre of the sheet. An error toast stays until it is closed, and a long
  * info or warning toast stays up longer than a short one.
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
-import { Toasts, toastDuration } from '../../src/ui/dialogs';
+import { Toasts, toastDuration } from '../../src/ui/toasts';
 
 describe('Toasts', () => {
   const locale = getLocale();
@@ -146,5 +145,41 @@ describe('Toasts', () => {
     // A one-sentence message has nothing to set apart.
     expect(saved.querySelector('.toast-lead')).toBeNull();
     expect(saved.querySelector('.toast-message')?.textContent).toBe('Saved.');
+  });
+
+  it('replaces an earlier information toast, but keeps the ones from the same step and warnings', () => {
+    const toasts = new Toasts();
+    const messages = () =>
+      Array.from(toasts.element.querySelectorAll('.toast-message'), (node) => node.textContent);
+    toasts.notify('Removed 3 rows.', 'info');
+    toasts.notify('The filter was cleared.', 'info');
+    toasts.notify('Some rows are hidden.', 'warn');
+    expect(messages()).toHaveLength(3);
+    vi.advanceTimersByTime(2000);
+    toasts.notify('Copied.', 'info');
+    expect(messages()).toEqual(['Some rows are hidden.', 'Copied.']);
+  });
+
+  it('offers a button that acts once, and goes when the button no longer applies', () => {
+    const toasts = new Toasts();
+    let applies = true;
+    const run = vi.fn();
+    const action = { label: 'Undo', title: 'Ctrl+Z', run, applies: () => applies };
+    toasts.notify('Deleted the sheet.', 'info', action);
+    const button = toasts.element.querySelector<HTMLButtonElement>('.toast-action');
+    expect(button?.textContent).toBe('Undo');
+    expect(button?.title).toBe('Ctrl+Z');
+    // There is time to reach the button.
+    vi.advanceTimersByTime(9000);
+    button?.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(toasts.element.querySelector('.toast')).toBeNull();
+
+    toasts.notify('Deleted the sheet.', 'info', action);
+    toasts.refresh();
+    expect(toasts.element.querySelectorAll('.toast')).toHaveLength(1);
+    applies = false;
+    toasts.refresh();
+    expect(toasts.element.querySelector('.toast')).toBeNull();
   });
 });

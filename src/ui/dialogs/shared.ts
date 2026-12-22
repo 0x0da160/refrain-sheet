@@ -5,6 +5,7 @@ import { makeDraggable, makeResizable } from '../drag-resize';
 import { createIcon } from '../icon';
 import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
+import { playOpening } from '../opening-motion';
 import { t } from '../../app/i18n';
 
 /**
@@ -92,6 +93,7 @@ export function showModal(dialog: HTMLDialogElement): void {
     document.activeElement.blur();
   }
   dialog.showModal();
+  playOpening(dialog, 'fade');
 }
 
 /** Close and remove a dialog opened with {@link showModal}, then give focus back to `restoreFocus`. */

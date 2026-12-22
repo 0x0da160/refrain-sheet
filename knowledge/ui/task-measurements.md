@@ -77,7 +77,10 @@ not show. That is how a phase's effect shows up in the numbers.
 - **Response**: for each click or key, the time from the input to the second
   frame after it. It includes Playwright's own overhead, so about 40 ms is
   the floor. Typed strings are left out, since the automation types them as a
-  whole.
+  whole. A menu that is still growing into place (140 ms, design system D-64)
+  is waited for before the clock starts: Playwright presses only what stands
+  still, while a person can press it at once, which
+  `scripts/ui-check/opening.mjs` checks with the bare mouse.
 
 The app opens from disk with the File System Access pickers removed, so Open
 uses its file input and Save a download; `window.print` is replaced by a

@@ -102,7 +102,7 @@ export async function fixImportCells(
       logStep(tab, entry, { step, headerRow, unsavable: plan.wholeColumn ? null : 'fixedCells' });
     }
   }
-  ui.notify(t('notify.cellsFixed', { n: number(changes.length) }), 'info');
+  ui.notify(t('notify.cellsFixed', { n: number(changes.length) }), 'info', tab);
   return true;
 }
 

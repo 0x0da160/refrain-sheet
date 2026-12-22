@@ -8,8 +8,8 @@
  *
  * Every picker says which value is used now and which level decides it
  * ("Used now: 150%, this sheet"), so a change at a level that something
- * above it overrides is never a mystery. Each "not specified" choice names
- * the value it falls back to, as before.
+ * above it overrides is never a mystery. A picker with nothing chosen at its
+ * level reads as the value it falls back to, and where that comes from.
  */
 import { t } from '../../app/i18n';
 import type { DisplayLevelSettings } from '../../app/settings';

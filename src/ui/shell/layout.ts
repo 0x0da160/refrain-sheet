@@ -2,7 +2,7 @@
 /** Assemble the application window's DOM from the surfaces. */
 import { el } from '../dom';
 import type { LoadingOverlay } from '../loading-overlay';
-import type { Toasts } from '../dialogs';
+import type { Toasts } from '../toasts';
 import type { Surfaces } from './surfaces';
 import { installShellLayout } from './tab-row-fit';
 

@@ -126,6 +126,9 @@ export function createDriver(page, size, { record } = {}) {
       if (wait !== null) await settle(page, wait);
       return;
     }
+    // Playwright's click waits, trying again ever later, until its target stops moving. A person
+    // presses a menu that is still appearing (./opening.mjs checks that it works), so let it finish.
+    await page.waitForFunction(() => !document.querySelector('[data-opening]'), null, { timeout: 2_000 });
     const started = performance.now();
     await run();
     await settle(page, 0);

@@ -72,7 +72,7 @@ describe('a CSV file with notes above its table', () => {
     expect(csv.leadingNoteRows).toBe(0);
     expect(csv.diagnostics).toEqual([]);
     expect(wouldSave(tab)).toBe(TABLE);
-    expect(ui.notify).toHaveBeenCalledWith(t('notify.leadingNotesRemoved', { n: 9 }), 'info');
+    expect(ui.notify).toHaveBeenCalledWith(t('notify.leadingNotesRemoved', { n: 9 }), 'info', tab);
     expect(commands.isEnabled('sheet.removeLeadingNotes')).toBe(false);
     expect(commands.disabledReason('sheet.removeLeadingNotes')).toBe(t('leadingNotes.none'));
 

@@ -194,7 +194,41 @@
   }
 }
 
-/* One picker per row: the "not specified" choices name a value, and the
+/* A setting's name on the left, its value on the right: the page reads as a
+   list of what is in effect (design system D-65). What a setting adds, such
+   as the line that says which value is used now, goes under its name. */
+@media (width > 43.75em) {
+  .settings-page :is(.form-field, .form-grid > .form-field):has(> select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .settings-page .form-field:has(> select) > * {
+    grid-column: 1;
+  }
+
+  .settings-page .form-field:has(> select) > select {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .settings-page .form-field:has(> select) > .form-field-label {
+    color: var(--fg-default);
+    font-size: var(--text-body);
+    font-weight: var(--weight-regular);
+  }
+}
+
+/* Nothing chosen here: the value in effect, with no outline of its own. */
+.settings-page select[data-unset]:not(:focus-visible) {
+  border-color: transparent;
+  background: var(--bg-fill);
+  color: var(--fg-muted);
+}
+
+/* One picker per row: a choice names where its value comes from, and the
    line under each says which is used now; two columns would cut both. */
 .settings-level-block .form-grid {
   grid-template-columns: minmax(0, 1fr);

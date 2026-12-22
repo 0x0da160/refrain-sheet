@@ -18,6 +18,7 @@ import { applyTheme, getTheme } from '../../app/theme';
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import { initSqlEngine } from '../../core/sql-engine';
 import { initAppIcons } from '../app-icon';
+import { installOpeningMotion } from '../opening-motion';
 import { installKeyboardViewportFix } from '../popup';
 import { installViewportDebug } from '../viewport-debug';
 
@@ -50,6 +51,7 @@ export function applyInitialPreferences(): void {
   // upward after the on-screen keyboard closes (#402) — see
   // `installKeyboardViewportFix` for why.
   installKeyboardViewportFix();
+  installOpeningMotion();
   // Opt-in on-device diagnostics for the keyboard/viewport behavior above,
   // only with the URL hash `#debug-viewport` (#582).
   installViewportDebug();

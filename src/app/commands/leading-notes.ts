@@ -55,7 +55,7 @@ export async function removeLeadingNotes(state: AppState, ui: NotifyPort, tab: T
     // The rows are the notes whatever a filter shows, so the step is saved as done.
     logStep(tab, entry, { step: { tool: 'removeLeadingNotes' }, headerRow: true, unsavable: null });
   }
-  ui.notify(t('notify.leadingNotesRemoved', { n: count }), 'info');
+  ui.notify(t('notify.leadingNotesRemoved', { n: count }), 'info', tab);
   if (filtered && tab.doc.filter === null) {
     ui.notify(t('notify.filterClearedByStructure'), 'info');
   }

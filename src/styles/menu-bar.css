@@ -293,6 +293,15 @@
   color: var(--fg-muted);
 }
 
+.action-search-group + .action-search-group {
+  margin-top: var(--space-1-5);
+}
+
+/* The letters that were typed. */
+.action-search-match {
+  font-weight: var(--weight-bold);
+}
+
 .action-search-note {
   padding: var(--space-2);
   color: var(--fg-muted);
@@ -313,7 +322,7 @@
 }
 
 .action-search-option .check {
-  width: 1em;
+  width: 16px;
   display: flex;
   flex: none;
 }

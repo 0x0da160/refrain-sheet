@@ -2,9 +2,10 @@
 /**
  * The action search beside the menu bar (design system D-54): a field that
  * finds a command by its name, in either language, or by another word for
- * it, and runs it. Each result shows where the command is in the menus and
- * its shortcut; one that cannot be used now is greyed and says why. While the
- * field is empty it lists the actions used most recently. Alt+/ (Option+/ on
+ * it, and runs it. The results are under the menu that holds them, with the
+ * matched letters in bold, the submenu and the shortcut; one that cannot be
+ * used now is greyed and says why. While the field is empty it lists the
+ * actions used most recently. Alt+/ (Option+/ on
  * a Mac, `app.findAction`) puts the keyboard here; Escape, or running a
  * result, gives the keyboard back to where it was.
  *
@@ -20,7 +21,15 @@ import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import { clearChildren, el } from '../dom';
 import { createIcon } from '../icon';
 import { onViewportResize, positionPopup, visualViewportRect } from '../popup';
-import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
+import {
+  actionEntries,
+  entryLabel,
+  entryPlace,
+  groupByMenu,
+  matchedParts,
+  searchActions,
+  type ActionEntry,
+} from './action-index';
 import type { MenuDef } from './menu-model';
 
 const LIST_ID = 'action-search-list';
@@ -29,6 +38,13 @@ const SHORTCUT = 'Alt+/';
 const MAX_RESULTS = 20;
 /** The gap kept between the list and the edge of the screen, in pixels. */
 const LIST_MARGIN = 4;
+
+/** A result's name with the letters that match `query` in bold. */
+export function matchedLabel(label: string, query: string): Node[] {
+  return matchedParts(label, query).map(({ text, matched }) =>
+    matched ? el('b', { className: 'action-search-match', text }) : document.createTextNode(text),
+  );
+}
 
 export class ActionSearch {
   /** The field and its icon, placed after the menu names. */
@@ -176,11 +192,15 @@ export class ActionSearch {
   private render(): void {
     if (this.list.hidden) return;
     clearChildren(this.list);
-    this.shown = this.results();
+    const found = this.results();
     const query = this.input.value.trim();
-    if (query === '' && this.shown.length > 0) {
-      this.list.append(el('div', { className: 'action-search-heading', text: t('actionSearch.recent') }));
-    } else if (this.shown.length === 0) {
+    // One group of recent actions while the field is empty, else one for each menu.
+    const groups =
+      query === ''
+        ? [{ menuKey: 'actionSearch.recent', entries: found }].filter((group) => group.entries.length > 0)
+        : groupByMenu(found);
+    this.shown = groups.flatMap((group) => group.entries);
+    if (this.shown.length === 0) {
       this.list.append(
         el('div', {
           className: 'action-search-note',
@@ -188,15 +208,33 @@ export class ActionSearch {
         }),
       );
     }
-    this.shown.forEach((entry, index) => this.list.append(this.option(entry, index)));
+    let index = 0;
+    groups.forEach((group, i) => {
+      const headingId = `${LIST_ID}-group-${i}`;
+      this.list.append(
+        el(
+          'div',
+          { className: 'action-search-group', attrs: { role: 'group', 'aria-labelledby': headingId } },
+          [
+            el('div', {
+              className: 'action-search-heading',
+              text: t(group.menuKey),
+              attrs: { id: headingId, role: 'presentation' },
+            }),
+            ...group.entries.map((entry) => this.option(entry, index++, query)),
+          ],
+        ),
+      );
+    });
     this.setActive(this.shown.length > 0 ? 0 : -1);
     this.place();
   }
 
-  private option(entry: ActionEntry, index: number): HTMLElement {
+  private option(entry: ActionEntry, index: number, query: string): HTMLElement {
     const enabled = this.commands.isEnabled(entry.command);
     const reason = enabled ? null : this.commands.disabledReason(entry.command);
     const checked = entry.checked ? entry.checked() : null;
+    const place = entryPlace(entry, query === '' ? 0 : 1); // the heading names the menu
     const option = el(
       'div',
       {
@@ -220,8 +258,8 @@ export class ActionSearch {
               : [],
         ),
         el('span', { className: 'action-search-text' }, [
-          el('span', { className: 'label', text: entryLabel(entry) }),
-          el('span', { className: 'action-search-place', text: entryPlace(entry) }),
+          el('span', { className: 'label' }, matchedLabel(entryLabel(entry), query)),
+          ...(place ? [el('span', { className: 'action-search-place', text: place })] : []),
           ...(reason ? [el('span', { className: 'action-search-reason', text: reason })] : []),
         ]),
         el('span', { className: 'shortcut', text: this.shortcutLabel(entry.shortcut) }),

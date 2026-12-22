@@ -20,7 +20,9 @@ import { ICON_BY_COMMAND } from '../command-icons';
 import { clearChildren, el, focusWithoutKeyboard } from '../dom';
 import { createIcon } from '../icon';
 import { menuItemsUnavailable } from '../menu-availability';
+import { playOpening } from '../opening-motion';
 import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
+import { matchedLabel } from './action-search';
 import type { MenuDef, MenuItemDef } from './menu-model';
 
 /** Enough to find what was meant without a long scroll (as the action search). */
@@ -167,6 +169,7 @@ export class AllActions {
     this.dialog = dialog;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     dialog.showModal();
+    playOpening(dialog, 'fade');
   }
 
   private goBack(): void {
@@ -299,7 +302,8 @@ export class AllActions {
 
   private entryRow(entry: ActionEntry): HTMLButtonElement {
     const checked = entry.checked ? entry.checked() : null;
-    return this.commandRow(entry.command, entryLabel(entry), checked, entry.icon, entryPlace(entry));
+    const query = this.input?.value ?? '';
+    return this.commandRow(entry.command, entryLabel(entry), checked, entry.icon, entryPlace(entry), query);
   }
 
   /** A command, greyed with the reason (in full: a phone has no tooltip) when it cannot run now. */
@@ -309,6 +313,7 @@ export class AllActions {
     checked: boolean | null,
     icon: IconNode | undefined,
     place?: string,
+    query = '',
   ): HTMLButtonElement {
     const enabled = this.commands.isEnabled(command);
     const reason = enabled ? null : this.commands.disabledReason(command);
@@ -331,7 +336,7 @@ export class AllActions {
       [
         this.lead(mark),
         el('span', { className: 'all-actions-text' }, [
-          el('span', { className: 'label', text: label }),
+          el('span', { className: 'label' }, matchedLabel(label, query)),
           ...(place ? [el('span', { className: 'all-actions-place', text: place })] : []),
           ...(reason ? [el('span', { className: 'all-actions-reason', text: reason })] : []),
         ]),

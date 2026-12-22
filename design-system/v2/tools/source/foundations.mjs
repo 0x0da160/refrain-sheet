@@ -287,7 +287,8 @@ export const motion = {
   durations: [
     ['duration-instant', 80, 'Press feedback'],
     ['duration-fast', 120, 'Hover, colour changes'],
-    ['duration-base', 200, 'Open/close of menus, popovers, panels'],
+    ['duration-open', 140, 'A menu, a small window, a dialog or a toast appearing (D-64)'],
+    ['duration-base', 200, 'A part that changes place or size'],
     ['duration-slow', 320, 'Drawers and bottom sheets'],
   ],
   easings: [

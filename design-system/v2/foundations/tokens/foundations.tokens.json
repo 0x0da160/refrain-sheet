@@ -1014,12 +1014,19 @@
       },
       "$description": "Hover, colour changes"
     },
+    "open": {
+      "$value": {
+        "value": 140,
+        "unit": "ms"
+      },
+      "$description": "A menu, a small window, a dialog or a toast appearing (D-64)"
+    },
     "base": {
       "$value": {
         "value": 200,
         "unit": "ms"
       },
-      "$description": "Open/close of menus, popovers, panels"
+      "$description": "A part that changes place or size"
     },
     "slow": {
       "$value": {

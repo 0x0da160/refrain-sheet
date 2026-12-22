@@ -307,6 +307,10 @@
     box-shadow: none;
   }
 
+  .settings-tab:not([aria-selected='true']):hover {
+    background: var(--bg-item-hover);
+  }
+
   .settings-levels {
     border: 0;
     border-radius: var(--radius-lg);

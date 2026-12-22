@@ -139,7 +139,8 @@
   /* ---------- motion ---------- */
   --duration-instant: 80ms;           /* Press feedback */
   --duration-fast: 120ms;             /* Hover, colour changes */
-  --duration-base: 200ms;             /* Open/close of menus, popovers, panels */
+  --duration-open: 140ms;             /* A menu, a small window, a dialog or a toast appearing (D-64) */
+  --duration-base: 200ms;             /* A part that changes place or size */
   --duration-slow: 320ms;             /* Drawers and bottom sheets */
   --ease-out: cubic-bezier(0.2, 0, 0, 1); /* Default: things entering */
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* Things moving between two places */

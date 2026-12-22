@@ -109,7 +109,7 @@ describe('applying', () => {
     await commands.run('data.removeLineBreaks');
     expect(doc.getValue(1, 0)).toBe('line 1line 2');
     expect(doc.getValue(2, 0)).toBe('xy');
-    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('2'), 'info');
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('2'), 'info', tab);
     await commands.run('edit.undo');
     expect(decode(saved(doc))).toBe(csv);
     expect(doc.isDirty).toBe(false);
@@ -133,7 +133,7 @@ describe('applying', () => {
     expect(tab.readOnly).toBe(false);
     expect(doc.getValue(1, 0)).toBe('1');
     // Applied there and then, not replayed by the write guard: announced, and kept as a step to save.
-    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('1'), 'info');
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('1'), 'info', tab);
     expect(loggedSteps(tab)).toHaveLength(1);
   });
 

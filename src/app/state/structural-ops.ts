@@ -8,7 +8,6 @@ import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
 import type { WorksheetsState } from './worksheets';
-import type { SavedEdits } from './saved-edits';
 import type { Selection, Tab } from './types';
 import { defaultSheetName, STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { getLocale, t } from '../i18n';
@@ -569,7 +568,7 @@ export class StructuralOpsState {
    * After a successful save, the saved byte sequence becomes the new
    * baseline document and the history is cleared.
    */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView: boolean, savedEdits: SavedEdits | null): void {
+  setBaseline(tab: Tab, doc: EditorDocument, keepView: boolean, savedEdits: Tab['savedEdits']): void {
     if (keepView && isCsv(tab.doc) && isCsv(doc)) {
       keepSortFilter(tab.doc, doc);
     }

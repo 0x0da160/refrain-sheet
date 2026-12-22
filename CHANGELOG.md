@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-22
+
 ### Added
 
 - A vivid palette for the colors you give to cells, text, borders, sheet tabs, shapes and charts. Switch between Standard and Vivid beside Palette where you choose a color; the choice is remembered. The ready-made colors for text selected inside a cell follow it. Colors already in your files stay as they are.

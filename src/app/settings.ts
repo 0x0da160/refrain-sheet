@@ -22,10 +22,10 @@
  * they are only the fallback when no level specifies anything.
  */
 
+import type { PaletteId } from './appearance';
 import type { GridLookLayer } from '../core/grid-look';
 import { normalizePrintSettings, type PrintSettings } from '../core/print-layout';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/workbook/rsf-codec';
-import type { DensityChoice } from './density';
 import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
@@ -416,10 +416,10 @@ export interface LocalSettings {
   locale: LocaleId;
   /** The colour theme (pure CSS, never the document). */
   theme: ThemeChoice;
-  /** How much room the bars, menus and dialogs take. */
-  density: DensityChoice;
-  /** Whether the new look is on (`appearance.ts`). */
-  paperLook: boolean;
+  /** The colours the app is in (`appearance.ts`). */
+  palette: PaletteId;
+  /** Whether the look from before the paper one is kept (`appearance.ts`). */
+  previousLook: boolean;
   /** Whether editing tips show on hover (see {@link getEditHints}). */
   editHints: boolean;
   /** Whether opening a file fits every column to its content (see {@link getAutoFitOnOpen}). */
@@ -429,8 +429,6 @@ export interface LocalSettings {
   shiftPaste: ShiftPasteMode;
   /** Whether the toolbar under the menu bar is shown (also View > Show Toolbar). */
   showToolbar: boolean;
-  /** Whether the pixel pets play at the top right of the window. */
-  showPets: boolean;
   /** Whether a cell's row grows while its text is being typed (see {@link getAutoGrowCells}). */
   autoGrowCells: boolean;
   /** This browser's default display settings (the file's outrank them). */

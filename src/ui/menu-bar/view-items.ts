@@ -6,7 +6,14 @@
  */
 import type { CommandId } from '../../app/commands';
 import { SHEET_ZOOM_LEVELS } from '../../app/settings';
-import { isMonospaceSheetFont, SHEET_FONTS, sheetFontLabelKey, type SheetFontId } from '../../app/sheet-font';
+import {
+  isMonospaceSheetFont,
+  SHEET_FONTS,
+  sheetFontCss,
+  sheetFontLabelKey,
+  type SheetFontId,
+} from '../../app/sheet-font';
+import { deviceHasSheetFont, sheetFontName } from '../device-fonts';
 import type { MenuChecks, MenuItemDef } from './menus';
 
 /** View > Sticky Rows & Columns: which rows and columns stay put while scrolling. */
@@ -70,26 +77,38 @@ export function zoomItems(checks: MenuChecks): MenuItemDef[] {
   ];
 }
 
-/** The three spreadsheet-font choices as checkable menu items (View > Spreadsheet Font). */
+/**
+ * The spreadsheet fonts as checkable menu items, grouped by whether they line
+ * characters up in columns, each in its own letters (View > Spreadsheet
+ * Font). Only those this device has, and the one in use.
+ */
 export function sheetFontItems(checks: MenuChecks): MenuItemDef[] {
   const font2command: Record<SheetFontId, CommandId> = {
     'biz-ud': 'view.sheetFont.bizUd',
     ms: 'view.sheetFont.ms',
+    mono: 'view.sheetFont.mono',
+    'biz-udp': 'view.sheetFont.bizUdp',
+    'ms-p': 'view.sheetFont.msP',
     'ms-ui': 'view.sheetFont.msUi',
-    'noto-sans-jp': 'view.sheetFont.notoSansJp',
     'meiryo-ui': 'view.sheetFont.meiryoUi',
     'yu-gothic-ui': 'view.sheetFont.yuGothicUi',
+    hiragino: 'view.sheetFont.hiragino',
+    'noto-sans-jp': 'view.sheetFont.notoSansJp',
+    system: 'view.sheetFont.system',
   };
   const item = (id: SheetFontId): MenuItemDef => ({
-    labelKey: sheetFontLabelKey(id),
+    // In use without the device having it: the name says that another font shows.
+    labelKey: () => (deviceHasSheetFont(id) ? sheetFontLabelKey(id) : sheetFontName(id)),
     command: font2command[id],
     checked: () => checks.sheetFont() === id,
+    offered: () => checks.sheetFont() === id || deviceHasSheetFont(id),
+    labelFont: sheetFontCss(id),
   });
   // Grouped so it is clear which fonts line characters up in columns.
   return [
-    { labelKey: 'menu.view.sheetFont.monospace', heading: true },
+    { labelKey: 'font.group.monospace', heading: true },
     ...SHEET_FONTS.filter(isMonospaceSheetFont).map(item),
-    { labelKey: 'menu.view.sheetFont.proportional', heading: true },
+    { labelKey: 'font.group.proportional', heading: true },
     ...SHEET_FONTS.filter((id) => !isMonospaceSheetFont(id)).map(item),
   ];
 }

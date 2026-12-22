@@ -14,6 +14,8 @@ import type { CommandId } from '../../app/commands';
 import { isCommandAvailable } from '../../app/edition';
 import { CATALOGS, LOCALES, getLocale, t } from '../../app/i18n';
 import { ICON_BY_COMMAND } from '../command-icons';
+import { foldForSearch } from '../search-text';
+import { isOffered } from './menu-items';
 import type { MenuDef, MenuItemDef } from './menu-model';
 
 export interface ActionEntry {
@@ -26,6 +28,8 @@ export interface ActionEntry {
   icon?: IconNode;
   /** For an item with a check mark in the menus: whether it is on now. */
   checked?: () => boolean;
+  /** Whether the menus list it now (see `MenuItemDef.offered`). */
+  offered?: () => boolean;
 }
 
 /** Arranging, saving and deleting shapes: on a shape's right-click menu only (D-54). */
@@ -75,6 +79,7 @@ export function actionEntries(menus: readonly MenuDef[]): ActionEntry[] {
           shortcut: item.shortcut,
           icon: item.checked ? undefined : (item.icon ?? ICON_BY_COMMAND[item.command]),
           checked: item.checked,
+          offered: item.offered,
         });
       }
     }
@@ -111,53 +116,6 @@ export function entryPlace(entry: ActionEntry, from = 0): string {
     .slice(from)
     .map((key) => t(key))
     .join(' > ');
-}
-
-/**
- * Text folded for matching: compatibility forms (full-width letters, the
- * ellipsis), case, and katakana to hiragana, with punctuation as spaces.
- */
-export function foldForSearch(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/\.{3}/g, '')
-    .replace(/[()[\]「」『』【】・、。,:;/>›&+"'“”‘’]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * `label` cut where words of `query` match it, folded as the search folds
- * them, so the matched letters can be set in bold. A match by another name
- * (an alias, the other language) marks nothing.
- */
-export function matchedParts(label: string, query: string): Array<{ text: string; matched: boolean }> {
-  const chars = [...label];
-  let folded = '';
-  const origin: number[] = []; // the character of `label` each folded character came from
-  chars.forEach((char, i) => {
-    const text = foldForSearch(char) || ' ';
-    folded += text;
-    for (let k = 0; k < text.length; k++) origin.push(i);
-  });
-  const marks = new Array<boolean>(chars.length).fill(false);
-  for (const token of foldForSearch(query).split(' ')) {
-    if (token === '') continue;
-    const word = ` ${folded}`.indexOf(` ${token}`);
-    const at = word >= 0 ? word : folded.indexOf(token);
-    if (at >= 0) {
-      for (let k = at; k < at + token.length; k++) marks[origin[k]] = true;
-    }
-  }
-  const parts: Array<{ text: string; matched: boolean }> = [];
-  chars.forEach((char, i) => {
-    const last = parts[parts.length - 1];
-    if (last && last.matched === marks[i]) last.text += char;
-    else parts.push({ text: char, matched: marks[i] });
-  });
-  return parts;
 }
 
 interface Field {
@@ -211,6 +169,7 @@ export function searchActions(entries: readonly ActionEntry[], query: string): A
   if (whole === '') return [];
   const tokens = whole.split(' ');
   return entries
+    .filter(isOffered)
     .map((entry, order) => ({ entry, order, score: scoreOf(entry, tokens, whole) }))
     .filter((hit): hit is { entry: ActionEntry; order: number; score: number } => hit.score !== null)
     .sort((a, b) => a.score - b.score || a.order - b.order)

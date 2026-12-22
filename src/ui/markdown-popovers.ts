@@ -20,7 +20,7 @@ import { t } from '../app/i18n';
 import { openAnchoredPopover, takeInvokerPlacement } from './anchored-popover';
 import { dialogButton, submitOnEnter } from './dialogs/shared';
 import { formField } from './dialogs/form-layout';
-import { el } from './dom';
+import { el, focusOnOpen } from './dom';
 import type { PopupPlacement } from './popup';
 
 /** Where a popover opens when no toolbar button asked: under the top of the Markdown sheet. */
@@ -133,8 +133,9 @@ export function chooseMarkdownLink(current: string): Promise<string | null> {
     ]);
     root.append(formField(t('menu.markdown.linkAddress'), input), status, buttons);
     queueMicrotask(() => {
-      input.focus();
-      input.select();
+      if (focusOnOpen(root, input)) {
+        input.select();
+      }
     });
   }).then(() => chosen);
 }

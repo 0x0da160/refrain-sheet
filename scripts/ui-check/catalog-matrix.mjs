@@ -19,19 +19,34 @@ export const SIZES = {
 /** App language → the browser's own locale, so number and date formats agree with it. */
 export const LOCALES = { en: 'en-US', ja: 'ja-JP' };
 
-/**
- * Look → [stored theme choice, the browser's colour scheme, whether "Try the
- * new look" is on]. Hybrid (a dark shell around a light grid) follows the
- * browser, so it is captured dark.
- */
-export const LOOKS = {
-  light: ['light', 'light', false],
-  dark: ['dark', 'dark', false],
-  hybrid: ['hybrid', 'dark', false],
-  paper: ['light', 'light', true],
-  'paper-dark': ['dark', 'dark', true],
-  'paper-hybrid': ['hybrid', 'dark', true],
+/** Theme → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
+ * shell around a light grid) follows the browser, so it is captured dark. */
+const THEMES = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['hybrid', 'dark'] };
+
+/** What Settings stores for each family of looks beside the theme (`src/app/appearance.ts`). */
+const FAMILIES = {
+  '': {},
+  previous: { previousLook: '1' },
+  leaf: { palette: 'leaf' },
+  sky: { palette: 'sky' },
+  violet: { palette: 'violet' },
+  azalea: { palette: 'azalea' },
 };
+
+/**
+ * Look → [stored theme choice, the browser's colour scheme, other stored
+ * settings]: `light`, `dark` and `hybrid` in the default look, the same in
+ * the look before it (`previous`, `previous-dark`, `previous-hybrid`) and in
+ * each palette (`sky`, `sky-dark`, `sky-hybrid`, …).
+ */
+export const LOOKS = Object.fromEntries(
+  Object.entries(FAMILIES).flatMap(([family, stored]) =>
+    Object.entries(THEMES).map(([theme, choice]) => [
+      family === '' ? theme : theme === 'light' ? family : `${family}-${theme}`,
+      [...choice, stored],
+    ]),
+  ),
+);
 
 /** The looks a run captures unless --look says otherwise: what a new user can meet. */
 export const DEFAULT_LOOKS = ['light', 'dark', 'hybrid'];
@@ -231,6 +246,7 @@ export function lintStates(states, { groups, docs }) {
     for (const size of state.sizes ?? []) {
       if (!(size in SIZES)) problems.push(`${state.id}: unknown size "${size}"`);
     }
+    if (state.typing !== undefined && state.typing !== true) problems.push(`${state.id}: typing is not true`);
     if (state.act !== undefined && typeof state.act !== 'function')
       problems.push(`${state.id}: act is not a function`);
   }

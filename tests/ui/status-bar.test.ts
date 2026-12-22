@@ -17,13 +17,21 @@ import {
 import { APP_VERSION_DISPLAY } from '../../src/app/version';
 import { LONG_PRESS_MS } from '../../src/ui/grid/touch-gestures';
 import { customizeStatusBar } from '../../src/ui/dialogs/status-bar-customize';
-import { formatFileSize, StatusBar } from '../../src/ui/status-bar';
+import { StatusBar } from '../../src/ui/status-bar';
+import { formatFileSize } from '../../src/ui/status-format';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { doc } from '../helpers';
 
 beforeEach(() => {
   document.body.textContent = '';
 });
+
+/** The rows of a popover's table, each as its cells' text. */
+function tableRows(popover: Element): string[][] {
+  return [...popover.querySelectorAll('tr')].map((row) =>
+    [...row.children].map((cell) => cell.textContent ?? ''),
+  );
+}
 
 describe('StatusBar selection figure (design system D-55)', () => {
   function select(csv: string, col = 0) {
@@ -71,10 +79,10 @@ describe('StatusBar selection figure (design system D-55)', () => {
     expect(figure().textContent).toBe('Not blank 3');
     figure().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     const popover = document.querySelector('.status-figures-popover')!;
-    expect([...popover.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Selected 3',
-      'Not blank 3',
-      'Numeric 0',
+    expect(tableRows(popover)).toEqual([
+      ['Cells selected', '3'],
+      ['Not blank', '3'],
+      ['Numbers', '0'],
     ]);
     // Not the bar's own right-click menu.
     expect(document.body.textContent).not.toContain(t('menu.view.customizeStatusBar'));
@@ -84,14 +92,14 @@ describe('StatusBar selection figure (design system D-55)', () => {
     const { figure } = select('1\n2\n2\n');
     figure().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     const popover = document.querySelector('.status-figures-popover')!;
-    expect([...popover.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Selected 3',
-      'Not blank 3',
-      'Numeric 3',
-      'Sum 5',
-      'Avg 1.67',
-      'Min 1',
-      'Max 2',
+    expect(tableRows(popover)).toEqual([
+      ['Cells selected', '3'],
+      ['Not blank', '3'],
+      ['Numbers', '3'],
+      ['Sum', '5'],
+      ['Average', '1.67'],
+      ['Minimum', '1'],
+      ['Maximum', '2'],
     ]);
   });
 
@@ -212,7 +220,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
       const popover = document.querySelector('.status-details-popover')!;
       expect(popover.querySelector('.status-details-controls .status-zoom')).not.toBeNull();
-      expect(popover.textContent).toContain('Delimiter: Comma');
+      expect(tableRows(popover)).toContainEqual(['Delimiter', 'Comma']);
       width = 1000;
       statusBar.render();
       expect(madeWay()).toEqual([]);
@@ -262,13 +270,23 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(more.classList.contains('status-chip')).toBe(true);
     more.click();
     const popover = document.querySelector('.status-details-popover')!;
-    // Every file detail, wherever it is set to show: the format in full.
-    expect(popover.textContent).toContain('Encoding: UTF-8, No BOM');
-    expect(popover.textContent).toContain('Delimiter: Comma');
-    expect(popover.textContent).toContain('Line endings: LF');
-    expect(popover.textContent).toContain('CSV');
-    expect(popover.textContent).toContain('File:');
-    expect(popover.textContent).toContain(t('dialog.about.version', { version: APP_VERSION_DISPLAY }));
+    // Every file detail in one table, wherever each is set to show: the format in full.
+    const engine = statusBar.element.querySelector('.engine-tag')!.textContent.replace('Engine: ', '');
+    expect(tableRows(popover)).toEqual([
+      ['File'],
+      ['Name', 'data.csv'],
+      ['Saved in', t('status.location.none')],
+      ['Type', 'CSV'],
+      ['Size', expect.stringMatching(/^\d+ bytes$/)],
+      ['Format'],
+      ['Encoding', 'UTF-8 (No BOM)'],
+      ['Delimiter', 'Comma'],
+      ['Line endings', 'LF'],
+      ['CSV engine', engine],
+      ['Contents'],
+      ['Rows × columns', expect.stringMatching(/^\d+ rows × \d+ columns$/)],
+      ['App version', APP_VERSION_DISPLAY],
+    ]);
     expect(popover.textContent).toContain(t('menu.view.customizeStatusBar'));
   });
 
@@ -290,10 +308,8 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.render();
     // Under Details by default (design system D-55): the line there opens the list.
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
-    const action = document.querySelector<HTMLButtonElement>(
-      '.status-details-popover .status-details-action',
-    )!;
-    expect(action.textContent).toBe('1 edited cells');
+    const action = document.querySelector<HTMLButtonElement>('.status-details-popover .status-table-action')!;
+    expect(action.closest('tr')!.textContent).toBe('Edited cells1');
     expect(action.title).toBe(t('status.edits.review'));
     action.click();
     expect(run).toHaveBeenCalledWith('file.reviewChanges');

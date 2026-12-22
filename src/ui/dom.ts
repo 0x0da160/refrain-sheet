@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { isCoarsePointer } from '../app/phone-layout';
 
 export interface ElOptions {
   className?: string;
@@ -62,32 +63,50 @@ export function clearChildren(node: Element): void {
   }
 }
 
+/** Input types a tap opens nothing for: no keyboard and no picker. */
+const PLAIN_INPUTS = new Set(['button', 'checkbox', 'radio', 'range', 'reset', 'submit']);
+
+/** Whether focus alone can open the on-screen keyboard, or an iPhone's picker, for `element`. */
+function opensOnFocus(element: HTMLElement): boolean {
+  return (
+    (element instanceof HTMLInputElement && !PLAIN_INPUTS.has(element.type)) ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement ||
+    element.isContentEditable
+  );
+}
+
 /**
- * Moves DOM focus to `element` without popping the on-screen keyboard on a
- * touch-primary device (`(pointer: coarse)`, the same media query the CSS
- * already uses for touch-specific rules) unless the user actually tapped it
- * themselves — e.g. a dialog/popover/panel autofocusing a text field the
- * instant it opens, or the find bar focusing its search field when opened
- * from the menu (#497). Mirrors the sink-focus technique in `ui/grid.ts`'s
- * `focusGrid()` (#469): briefly marking a text input/textarea `readOnly`
- * around the `.focus()` call is the standard way to move focus without a
- * mobile browser treating it as an editable-field tap; the keyboard still
- * appears normally once the user taps the field themselves, since that tap
- * calls the field's own native focus handling, not this function. A no-op
- * distinction on desktop and for non-text-field elements (buttons, selects,
- * checkboxes, …), which never trigger the on-screen keyboard anyway.
+ * Gives the focus to `target` in a dialog, panel or popover that has just
+ * opened. On a touch screen a text field or a list is left for the user to
+ * tap, and `surface` (the dialog's title, the panel, the popover) takes the
+ * focus instead: Safari opens the keyboard, or the list itself, for a field
+ * that is focused from script, and marking it read-only meanwhile does not
+ * stop it (see `knowledge/ui/mobile-and-touch.md`). Returns whether `target`
+ * has the focus; select its text only then, since Safari focuses a field
+ * whose text is selected.
  */
-export function focusWithoutKeyboard(element: HTMLElement): void {
-  const isTextField = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
-  const isTouch =
-    typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches;
-  if (!isTextField || !isTouch) {
-    element.focus();
-    return;
+export function focusOnOpen(surface: HTMLElement, target: HTMLElement): boolean {
+  if (!isCoarsePointer() || !opensOnFocus(target)) {
+    target.focus();
+    return true;
   }
-  element.readOnly = true;
-  element.focus();
-  element.readOnly = false;
+  if (!surface.hasAttribute('tabindex')) {
+    surface.tabIndex = -1;
+  }
+  surface.focus({ preventScroll: true });
+  return false;
+}
+
+/**
+ * Call before `showModal()`, which focuses the first control in the dialog:
+ * on a touch screen `surface` is focused instead (see {@link focusOnOpen}).
+ */
+export function claimModalFocus(surface: HTMLElement): void {
+  if (isCoarsePointer()) {
+    surface.tabIndex = -1;
+    surface.setAttribute('autofocus', '');
+  }
 }
 
 /** A tap that moved farther than this (px) is a scroll or drag, left native. */

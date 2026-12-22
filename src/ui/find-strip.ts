@@ -13,7 +13,7 @@
 import { ChevronDown, ChevronUp, Replace, Search, X, type IconNode } from 'lucide';
 import { t } from '../app/i18n';
 import type { CompiledQuery } from '../core/search';
-import { el, focusWithoutKeyboard } from './dom';
+import { el, focusOnOpen } from './dom';
 import { createIcon } from './icon';
 import { isComposingKey } from './ime';
 
@@ -129,8 +129,9 @@ export class FindStrip {
     }
     this.element.hidden = false;
     this.input.value = text;
-    focusWithoutKeyboard(this.input);
-    this.input.select();
+    if (focusOnOpen(this.element, this.input)) {
+      this.input.select();
+    }
   }
 
   /** Hide the bar. `restoreFocus` puts the keyboard back where it was when the bar opened. */

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * The app's language is chosen in File > Settings, with the theme and the
- * density (design system D-54): it is set once, not switched while working,
+ * colors (design system D-54): it is set once, not switched while working,
  * so it does not take a place in the menus. Each language is named in its
  * own language, so someone who cannot read the current one still finds
  * theirs. Runtime switching, persistence and the English fallback are
@@ -22,14 +22,13 @@ function settings(overrides: Partial<LocalSettings> = {}): LocalSettings {
   return {
     locale: 'en',
     theme: 'system',
-    density: 'standard',
-    paperLook: false,
+    palette: 'calm',
+    previousLook: false,
     editHints: true,
     autoFitOnOpen: true,
     maxFileSize: 64 * 1024 * 1024,
     shiftPaste: 'values',
     showToolbar: true,
-    showPets: true,
     autoGrowCells: true,
     browserDisplay: { zoom: undefined, wrap: undefined, font: undefined, look: {} },
     fileDisplay: null,

@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Opening a dialog/popover/docked panel, or the Find/Replace bar, autofocuses
- * a text field the instant it appears. On a touch-primary device that pops
- * the on-screen keyboard without the user ever tapping the field — the same
- * category of bug already fixed for the grid's tap-to-select (#469) — since
- * it reported reproducing on "入力欄全体" (every input field), not just the
- * grid (#497). `focusWithoutKeyboard` (`ui/dom.ts`) is the shared fix,
- * reusing the sink's own technique: briefly marking a text input/textarea
- * `readOnly` around the `.focus()` call suppresses the keyboard for that one
- * focus transition without preventing DOM focus itself.
+ * Opening a dialog, popover, docked panel or the Find panel puts the keyboard
+ * in its first field, so it can be used at once. On a touch screen that would
+ * open the on-screen keyboard, or (Safari) the list of a `<select>`, before
+ * anything was tapped, and cover what just opened (#497). There the opened
+ * surface takes the focus and the field waits for a tap: Safari opens the
+ * keyboard even for a field that was read-only while it was focused.
  */
+import { Funnel } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { getLocale, setLocale } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
-import { focusWithoutKeyboard } from '../../src/ui/dom';
+import { openSidePanel } from '../../src/ui/dialogs/side-panel';
+import { focusOnOpen } from '../../src/ui/dom';
 import { FindBar } from '../../src/ui/find-bar';
 import { Grid } from '../../src/ui/grid';
 import { doc } from '../helpers';
@@ -38,76 +37,52 @@ function stubMatchMedia(coarsePointer: boolean): void {
   );
 }
 
-/** Spies on `field`'s `.focus()`, recording whether it was marked `readOnly`
- * — the standard technique for moving DOM focus without triggering a mobile
- * on-screen keyboard — at the moment each call fired. */
-function spyOnFocus(field: HTMLInputElement | HTMLTextAreaElement): {
-  readOnlyAtEachFocus: boolean[];
-  restore: () => void;
-} {
-  const readOnlyAtEachFocus: boolean[] = [];
-  const proto =
-    field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const focusSpy = vi.spyOn(proto, 'focus').mockImplementation(function (
-    this: HTMLInputElement | HTMLTextAreaElement,
-  ) {
-    if (this === field) {
-      readOnlyAtEachFocus.push(this.readOnly);
-    }
-  });
-  return { readOnlyAtEachFocus, restore: () => focusSpy.mockRestore() };
+/** `inner` in a surface on the page, as an opened panel holds it. */
+function surfaceWith<T extends HTMLElement>(inner: T): { surface: HTMLElement; inner: T } {
+  const surface = document.createElement('div');
+  surface.append(inner);
+  document.body.append(surface);
+  return { surface, inner };
 }
 
-describe('focusWithoutKeyboard (#497)', () => {
+describe('focusOnOpen', () => {
+  beforeEach(() => {
+    document.body.textContent = '';
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('focuses a text input read-only, then restores it, on a coarse-pointer (touch) device', () => {
-    stubMatchMedia(true);
-    const input = document.createElement('input');
-    input.type = 'text';
-    document.body.append(input);
-    const { readOnlyAtEachFocus, restore } = spyOnFocus(input);
-    focusWithoutKeyboard(input);
-    expect(readOnlyAtEachFocus).toEqual([true]);
-    expect(input.readOnly).toBe(false);
-    restore();
-    input.remove();
-  });
+  it.each(['input', 'textarea', 'select'] as const)(
+    'gives the surface the focus instead of a %s on a touch screen',
+    (tag) => {
+      stubMatchMedia(true);
+      const { surface, inner } = surfaceWith(document.createElement(tag));
+      const focus = vi.spyOn(inner, 'focus');
+      expect(focusOnOpen(surface, inner)).toBe(false);
+      expect(focus).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(surface);
+    },
+  );
 
-  it('focuses a textarea read-only, then restores it, on a coarse-pointer (touch) device', () => {
-    stubMatchMedia(true);
-    const textarea = document.createElement('textarea');
-    document.body.append(textarea);
-    const { readOnlyAtEachFocus, restore } = spyOnFocus(textarea);
-    focusWithoutKeyboard(textarea);
-    expect(readOnlyAtEachFocus).toEqual([true]);
-    expect(textarea.readOnly).toBe(false);
-    restore();
-    textarea.remove();
-  });
-
-  it('focuses a text input normally on a fine-pointer (mouse) device', () => {
+  it.each(['input', 'textarea', 'select'] as const)('focuses a %s on a mouse device', (tag) => {
     stubMatchMedia(false);
-    const input = document.createElement('input');
-    input.type = 'text';
-    document.body.append(input);
-    const { readOnlyAtEachFocus, restore } = spyOnFocus(input);
-    focusWithoutKeyboard(input);
-    expect(readOnlyAtEachFocus).toEqual([false]);
-    restore();
-    input.remove();
+    const { surface, inner } = surfaceWith(document.createElement(tag));
+    expect(focusOnOpen(surface, inner)).toBe(true);
+    expect(document.activeElement).toBe(inner);
+    expect(surface.hasAttribute('tabindex')).toBe(false);
   });
 
-  it('never touches readOnly on a non-text-field element (no keyboard to suppress)', () => {
+  it('focuses a button or a check box on a touch screen: neither opens anything', () => {
     stubMatchMedia(true);
-    const button = document.createElement('button');
-    document.body.append(button);
-    const focusSpy = vi.spyOn(button, 'focus');
-    focusWithoutKeyboard(button);
-    expect(focusSpy).toHaveBeenCalledTimes(1);
-    button.remove();
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    for (const control of [document.createElement('button'), checkbox]) {
+      const { surface, inner } = surfaceWith(control);
+      expect(focusOnOpen(surface, inner)).toBe(true);
+      expect(document.activeElement).toBe(inner);
+    }
   });
 });
 
@@ -124,8 +99,7 @@ describe('the Find/Replace bar does not pop the on-screen keyboard when opened o
     vi.unstubAllGlobals();
   });
 
-  it('focuses the find field read-only on a coarse-pointer device, then still selects its text', () => {
-    stubMatchMedia(true);
+  function openedFindBar(): { findBar: FindBar; findInput: HTMLInputElement } {
     const state = new AppState();
     const commands = new Commands(state, noopUi, document);
     const grid = new Grid(state, commands);
@@ -135,29 +109,26 @@ describe('the Find/Replace bar does not pop the on-screen keyboard when opened o
     document.body.append(findBar.element);
     const findInput = findBar.element.querySelector<HTMLInputElement>('input[type="text"]')!;
     findInput.value = 'foo';
-    const { readOnlyAtEachFocus, restore } = spyOnFocus(findInput);
+    return { findBar, findInput };
+  }
+
+  it('leaves the find field alone on a touch screen, its text unselected', () => {
+    stubMatchMedia(true);
+    const { findBar, findInput } = openedFindBar();
     const selectSpy = vi.spyOn(findInput, 'select');
     findBar.open(false);
-    expect(readOnlyAtEachFocus).toEqual([true]);
-    expect(findInput.readOnly).toBe(false);
-    expect(selectSpy).toHaveBeenCalled();
-    restore();
+    expect(document.activeElement).toBe(findBar.element);
+    // Safari focuses a field whose text is selected from script.
+    expect(selectSpy).not.toHaveBeenCalled();
   });
 
-  it('focuses the find field normally on a mouse device', () => {
+  it('focuses the find field and selects its text on a mouse device', () => {
     stubMatchMedia(false);
-    const state = new AppState();
-    const commands = new Commands(state, noopUi, document);
-    const grid = new Grid(state, commands);
-    document.body.append(grid.element);
-    state.addTab('data.csv', doc('foo,x\n'), null);
-    const findBar = new FindBar(state, commands, grid);
-    document.body.append(findBar.element);
-    const findInput = findBar.element.querySelector<HTMLInputElement>('input[type="text"]')!;
-    const { readOnlyAtEachFocus, restore } = spyOnFocus(findInput);
+    const { findBar, findInput } = openedFindBar();
+    const selectSpy = vi.spyOn(findInput, 'select');
     findBar.open(false);
-    expect(readOnlyAtEachFocus).toEqual([false]);
-    restore();
+    expect(document.activeElement).toBe(findInput);
+    expect(selectSpy).toHaveBeenCalled();
   });
 });
 
@@ -176,33 +147,38 @@ describe('dialog autofocus does not pop the on-screen keyboard on a touch device
     document.querySelectorAll('dialog').forEach((d) => d.remove());
   });
 
-  it('autofocuses the move-target text input read-only on a coarse-pointer device', () => {
+  it('puts the focus on the dialog title, before and after it opens, on a touch screen', () => {
     stubMatchMedia(true);
-    const spy = vi.spyOn(HTMLInputElement.prototype, 'focus');
-    let readOnlyAtFocus: boolean | null = null;
-    spy.mockImplementation(function (this: HTMLInputElement) {
-      if (this.classList.contains('move-target-input')) {
-        readOnlyAtFocus = this.readOnly;
-      }
-    });
     void new Dialogs().promptMoveTarget('A1:B2', 'C1', () => null);
-    const input = document.querySelector<HTMLInputElement>('.move-target-input')!;
-    expect(readOnlyAtFocus).toBe(true);
-    expect(input.readOnly).toBe(false);
-    spy.mockRestore();
+    const title = document.querySelector<HTMLElement>('.dialog-title')!;
+    // `showModal()` focuses the first control unless something asks for the focus.
+    expect(title.hasAttribute('autofocus')).toBe(true);
+    expect(document.activeElement).toBe(title);
   });
 
-  it('autofocuses the move-target text input normally on a mouse device', () => {
+  it('accepts with Enter from the title, as from the field', async () => {
+    stubMatchMedia(true);
+    const answer = new Dialogs().promptMoveTarget('A1:B2', 'C1', () => null);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await expect(answer).resolves.toBe('C1');
+  });
+
+  it('focuses the first field on a mouse device', () => {
     stubMatchMedia(false);
-    const spy = vi.spyOn(HTMLInputElement.prototype, 'focus');
-    let readOnlyAtFocus: boolean | null = null;
-    spy.mockImplementation(function (this: HTMLInputElement) {
-      if (this.classList.contains('move-target-input')) {
-        readOnlyAtFocus = this.readOnly;
-      }
-    });
     void new Dialogs().promptMoveTarget('A1:B2', 'C1', () => null);
-    expect(readOnlyAtFocus).toBe(false);
-    spy.mockRestore();
+    expect(document.activeElement).toBe(document.querySelector('.move-target-input'));
+    expect(document.querySelector('.dialog-title')!.hasAttribute('autofocus')).toBe(false);
+  });
+
+  it('leaves the list of a docked panel alone on a touch screen', () => {
+    stubMatchMedia(true);
+    void openSidePanel({ title: 'Filter', icon: Funnel, fallback: null }, (body) => {
+      const select = document.createElement('select');
+      select.setAttribute('data-autofocus', 'true');
+      body.append(select);
+    });
+    const panel = document.querySelector<HTMLElement>('.side-panel')!;
+    expect(document.activeElement).toBe(panel);
+    panel.remove();
   });
 });

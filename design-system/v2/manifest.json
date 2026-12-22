@@ -1,6 +1,6 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "2.10.0",
+  "version": "3.0.0",
   "released": "2026-12-22",
   "supersedes": "1.0.0",
   "layers": {
@@ -23,12 +23,14 @@
         "dark",
         "hybrid"
       ],
-      "density": [
-        "compact",
-        "standard",
-        "comfortable"
-      ],
-      "density_default": "standard"
+      "look_default": "paper",
+      "palettes": [
+        "calm",
+        "leaf",
+        "sky",
+        "violet",
+        "azalea"
+      ]
     },
     "brand": {
       "purpose": "Landing site, documentation, store listings",
@@ -79,6 +81,10 @@
       "paper": {
         "checks": 141,
         "pass": 141
+      },
+      "palettes": {
+        "checks": 1056,
+        "pass": 1056
       },
       "brand": {
         "checks": 8,

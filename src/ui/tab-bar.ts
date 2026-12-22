@@ -43,6 +43,8 @@ export class TabBar {
   private readonly liveRegion: HTMLElement;
   private dragId: string | null = null;
   private contextMenu: ContextMenu | null = null;
+  /** The file whose tab was last brought into view. */
+  private shownTabId: string | null = null;
 
   constructor(
     private readonly state: AppState,
@@ -60,12 +62,31 @@ export class TabBar {
 
   render(): void {
     this.closeContextMenu();
+    // Emptying the strip resets its scroll position.
+    const scrolled = this.element.scrollLeft;
     clearChildren(this.element);
     this.element.append(this.liveRegion);
     this.element.setAttribute('aria-label', t('tabs.label'));
     for (const tab of this.state.tabs) {
       this.element.append(this.buildTab(tab));
     }
+    this.element.scrollLeft = scrolled;
+    if (this.state.activeTabId !== this.shownTabId) {
+      this.shownTabId = this.state.activeTabId;
+      this.scrollActiveIntoView();
+    }
+  }
+
+  /**
+   * Bring the tab of the file in front into view when there are more tabs than
+   * the strip holds. Only when another file comes to the front, so the strip
+   * stays where someone scrolled it while they type.
+   */
+  private scrollActiveIntoView(): void {
+    // Optional because scrollIntoView is not implemented in every environment.
+    this.element
+      .querySelector<HTMLElement>('.tab[aria-selected="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   private buildTab(tab: Tab): HTMLElement {

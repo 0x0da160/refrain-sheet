@@ -17,12 +17,13 @@ import type { CommandId, Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { RECENT_ACTIONS_MAX, getRecentActions, rememberAction } from '../../app/recent-actions';
 import { ICON_BY_COMMAND } from '../command-icons';
-import { clearChildren, el, focusWithoutKeyboard } from '../dom';
+import { claimModalFocus, clearChildren, el } from '../dom';
 import { createIcon } from '../icon';
 import { menuItemsUnavailable } from '../menu-availability';
 import { playOpening } from '../opening-motion';
+import { matchedLabel } from '../search-text';
 import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
-import { matchedLabel } from './action-search';
+import { offeredItems } from './menu-items';
 import type { MenuDef, MenuItemDef } from './menu-model';
 
 /** Enough to find what was meant without a long scroll (as the action search). */
@@ -89,7 +90,7 @@ export class AllActions {
     if (options.search && this.input) {
       this.input.focus();
     } else if (this.title) {
-      focusWithoutKeyboard(this.title);
+      this.title.focus();
     }
   }
 
@@ -168,6 +169,7 @@ export class AllActions {
     document.body.append(dialog);
     this.dialog = dialog;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    claimModalFocus(this.title);
     dialog.showModal();
     playOpening(dialog, 'fade');
   }
@@ -176,13 +178,13 @@ export class AllActions {
     if (this.pages.length <= 1) return;
     this.pages = this.pages.slice(0, -1);
     this.render('back');
-    if (this.title) focusWithoutKeyboard(this.title);
+    if (this.title) this.title.focus();
   }
 
   private goTo(page: Page): void {
     this.pages = [...this.pages, page];
     this.render('forward');
-    if (this.title) focusWithoutKeyboard(this.title);
+    if (this.title) this.title.focus();
   }
 
   /** Draws the current page; `motion` is the way it slides in. */
@@ -250,7 +252,7 @@ export class AllActions {
     items: ReadonlyArray<MenuItemDef | 'separator'>,
     menu: string | undefined,
   ): void {
-    for (const item of items) {
+    for (const item of offeredItems(items)) {
       if (item === 'separator') {
         container.append(el('hr', { className: 'all-actions-separator' }));
       } else if (item.submenu && item.submenu.length > 0) {

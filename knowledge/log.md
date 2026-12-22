@@ -489,3 +489,11 @@ the save note in `view-formatting-and-panels.md`, the grouped results in
 `menus-and-action-search.md`, and the home screen in
 `tabs-and-worksheet-strip.md`. The design system records the decisions as
 D-62 to D-68.
+
+**The paper look by default, palettes and touch focus in `ui/`.**
+`theming-and-visual-system.md` describes the look as the default, the three
+ways to show a state, the palettes and the grouped fonts, and no longer
+describes density. `mobile-and-touch.md` and `accessibility.md` replace the
+`readOnly` focus technique with focusing what opened, and
+`view-formatting-and-panels.md` covers the Details table and the fixed height
+of Settings. The design system (3.0.0) records the decisions as D-69 to D-77.

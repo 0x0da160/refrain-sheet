@@ -3,11 +3,11 @@ import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import type { SourceSheetPort } from '../app/commands/source-port';
 import { t } from '../app/i18n';
-import { isPhonePortrait } from '../app/phone-layout';
+import { isCoarsePointer, isPhonePortrait } from '../app/phone-layout';
 import { pathAt } from '../core/data-tree';
 import type { SourceProblem } from '../core/source-validation';
 import { setDockedPanelShown } from './dialogs/side-panel';
-import { el, focusWithoutKeyboard } from './dom';
+import { el } from './dom';
 import { DataPathBar } from './data-path-bar';
 import { SourceEditor } from './source-editor';
 import { SourceProblemBar } from './source-problem-bar';
@@ -282,11 +282,11 @@ export class DataSheetView implements SourceSheetPort {
       this.setPreviewShown(false);
       this.onToolsChange?.();
     }
-    if (ta.readOnly) {
-      ta.focus({ preventScroll: true });
-    } else {
-      focusWithoutKeyboard(ta);
+    if (isCoarsePointer()) {
+      this.editor.pointTo(from);
+      return;
     }
+    ta.focus({ preventScroll: true });
     ta.setSelectionRange(from, to);
     this.editor.revealOffset(from);
   }

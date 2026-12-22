@@ -47,7 +47,6 @@
 @import './loading-overlay.css';
 @import './toasts.css';
 @import './update-banner.css';
-@import './pixel-pets.css';
 @import './action-bar.css';
 @import './mobile-layout.css';
 @import './touch-targets.css';
@@ -58,4 +57,5 @@
 @import './viewport-debug.css';
 @import './motion.css';
 @import './paper-look.css';
+@import './paper-look-panels.css';
 @import './print.css';

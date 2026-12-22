@@ -8,26 +8,31 @@
  */
 import { el } from '../dom';
 import { formattedParagraph } from '../formatted-text';
+import { searchWhenLong } from '../searchable-select';
 
 let fieldSeq = 0;
 
 /**
  * One labelled control: the label on its own line above a full-width
  * control, so every field lines up on the same left edge whatever the
- * length of its label, and the hint (if any) below it.
+ * length of its label, and the hint (if any) below it. A long list of
+ * choices gets a search field (`searchWhenLong`), but not one of plain
+ * numbers in order (`data-numbers`: font sizes), which is read faster.
  */
 export function formField(label: string, control: HTMLElement, hint?: string): HTMLElement {
   if (!control.id) {
     control.id = `form-field-${++fieldSeq}`;
   }
-  const children: Node[] = [
-    el('label', { className: 'form-field-label', text: label, attrs: { for: control.id } }),
-    control,
-  ];
+  const name = el('label', { className: 'form-field-label', text: label, attrs: { for: control.id } });
+  const children: Node[] = [name, control];
   if (hint) {
     children.push(formattedParagraph(hint, 'dialog-note form-field-hint'));
   }
-  return el('div', { className: 'form-field' }, children);
+  const field = el('div', { className: 'form-field' }, children);
+  if (control instanceof HTMLSelectElement && !control.dataset.numbers) {
+    searchWhenLong(control, name);
+  }
+  return field;
 }
 
 /**
@@ -41,7 +46,7 @@ export function formFieldWithStatus(
   hint?: string,
 ): HTMLElement {
   const field = formField(label, control, hint);
-  control.after(status);
+  (control.closest('.searchable-select') ?? control).after(status);
   return field;
 }
 

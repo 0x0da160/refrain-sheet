@@ -127,16 +127,20 @@ press-and-hold (rather than two plain taps) does not.
 
 A single tap-to-select must not pop the on-screen keyboard; only an action
 that actually opens an editable field (double-tap, or explicitly focusing a
-text field) should. The mechanism, shared across the grid and every dialog/
-docked-panel text field (the Find and Replace panel included):
+text field) should:
 
-- **The technique** is to focus the field with `readOnly` set, then restore
-  `readOnly` to its normal value immediately after — a standard trick for
-  moving DOM focus without triggering a mobile browser's on-screen
-  keyboard. `focusWithoutKeyboard` (`src/ui/dom.ts`) is the shared
-  implementation, gated on `matchMedia('(pointer: coarse)')` so a
-  fine-pointer (mouse) device focuses fields normally.
-- **On the grid**, the same technique is applied to the grid's hidden
+- **What opens takes the focus, not its field** (design system D-74). With a
+  coarse pointer, `focusOnOpen` (`src/ui/dom.ts`) focuses the panel, dialog
+  or popover itself (a dialog's title) instead of its first field or list, so
+  neither the keyboard nor a list of choices opens until the person taps a
+  field; with a mouse the field is focused as usual. `claimModalFocus` does
+  the same for `showModal()`, which focuses the first control by itself.
+  Enter on a dialog's title presses the primary button. What opens in order
+  to type (a cell editor, the find strip opened from the keyboard) still
+  focuses its field. Until 0.11.0 the field was focused with `readOnly` set
+  for a moment; current WebKit reads the field's state too late for that
+  (below), and a focused `<select>` was never covered by it.
+- **On the grid**, a `readOnly` mark is applied to the grid's hidden
   keyboard-target "sink" textarea (see
   [editing-and-ime.md](editing-and-ime.md) for what the sink is normally
   for): a touch tap-to-select focuses the sink read-only, so no keyboard
@@ -169,10 +173,13 @@ docked-panel text field (the Find and Replace panel included):
   focus before any touch event has reached that `Grid` instance; the
   pointer-type tracking defaults safely so that first claim is still
   treated as keyboard-safe rather than assumed to be a mouse user.
-- **Elsewhere**, `focusWithoutKeyboard` covers dialog/popover/docked-panel
-  autofocus and the Find and Replace panel's input — opening any of these on a
-  touch device does not pop the keyboard, but the Find field's text is
-  still selected as usual once focus lands.
+- **Text sheets** open without the focus on a touch screen, and a tap on a
+  row of the JSON or YAML tree marks the place in the text
+  (`SourceEditor.pointTo`) without focusing the editor: selecting text in a
+  field can focus it in Safari.
+- **The catalog checks it.** `npm run ui:catalog` reports `keyboard-up` for a
+  touch capture whose focus is in a text field or a list, except in the
+  states marked `typing`.
 - **On-device keyboard diagnostics.** Emulation does not reproduce how
   iOS Safari moves the viewport when the keyboard opens, so
   `installViewportDebug` (`src/ui/viewport-debug.ts`) adds an opt-in panel
@@ -314,7 +321,7 @@ that changes layout without touching desktop-width behavior:
   stay, and their chips are tall enough to tap. Zoom and Full Screen stay
   in the View menu (a phone zooms with two fingers).
 - **A compact document tab row.** The close button's tap target
-  (`--control-h` − 4px: 32px at the touch Standard density) sets a tab's
+  (`--control-h` − 4px: 32px) sets a tab's
   height; the tab adds only a thin frame around it.
 - **Dockable side panels** (Filter/Sort/Format/SQL Query/Comments/Find and Replace/preview —
   see [view-formatting-and-panels.md](view-formatting-and-panels.md))
@@ -339,15 +346,12 @@ portrait) and (any-pointer: coarse)`, design system D-56) — there is
   height/width floors, so padding never decides a target's size. The
   action bar's buttons and All Actions' rows use the fixed touch size
   (`--target-touch`, 44px; the action bar adds 8px for its two-line
-  buttons). The rest take theirs from the density tokens, so
-  **Density** (File > Settings…) works on a phone: menu items
-  `--control-h` + 4px, dialog
-  buttons and welcome actions `--field-h`, and items in a strip of many —
-  document-tab close buttons, worksheet-strip tabs and the status bar's
-  Details button — `--control-h` − 4px (never under 28px). On a coarse
-  pointer that is 32 / 40 / 48px for bars and 28 / 36 / 44px for controls
-  (Compact / Standard / Comfortable); Standard is below the 44px touch
-  size on purpose so more rows fit.
+  buttons). The rest take theirs from the size tokens: menu items
+  `--control-h` + 4px, dialog buttons and welcome actions `--field-h`, and
+  items in a strip of many — document-tab close buttons, worksheet-strip
+  tabs and the status bar's Details button — `--control-h` − 4px (never
+  under 28px). On a coarse pointer that is 40px for bars and 36px for
+  controls, below the 44px touch size on purpose so more rows fit.
 - Toasts sit just above the bars at the bottom, so they cover none of the
   buttons there, and at the top while the on-screen keyboard is open
   (`Toasts.place` in `src/ui/toasts.ts` measures where the sheet ends).

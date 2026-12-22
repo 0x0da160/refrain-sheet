@@ -56,7 +56,7 @@ export function mountLayout(
   ]);
   // The phone hides the menu bar and shows the action bar at the bottom,
   // below the status bar (D-56); desktop-width CSS hides the action bar.
-  app.append(s.menuBar.element, appBody, s.statusBar.element, s.actionBar.element, s.pets.element);
+  app.append(s.menuBar.element, appBody, s.statusBar.element, s.actionBar.element);
   // Document tabs share the menu bar's row whenever they fit (#596).
   installShellLayout();
 

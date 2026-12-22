@@ -2,9 +2,8 @@
 
 /* ---------- Touch targets ----------
    A finger needs a bigger target than a mouse pointer. On a coarse pointer
-   (a phone or a tablet) the density tokens already rise to touch sizes:
-   `--control-h` is 36px at standard, 28px at compact and 44px at
-   comfortable, and `--field-h` 40, 32 and 48 (design system D-37). The small
+   (a phone or a tablet) the size tokens already rise to touch sizes:
+   `--control-h` is 36px and `--field-h` 40px (design system D-37). The small
    controls below take those sizes there; a fine pointer keeps the desktop
    sizes. The dense rows of the phone layout (tabs, status chips) already
    take theirs in mobile-layout.css, never under the 28px floor.
@@ -25,6 +24,10 @@
   .status-details-popover .status-customize {
     min-width: var(--control-h);
     min-height: var(--control-h);
+  }
+
+  .toast-close {
+    margin-block: calc((1.45em - var(--control-h)) / 2);
   }
 
   /* The JSON and YAML preview's tree: every row is a target (it goes to its

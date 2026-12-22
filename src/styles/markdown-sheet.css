@@ -141,6 +141,14 @@
   visibility: visible;
 }
 
+/* While the text of one block is being typed in, the pointer resting on the
+   next block shows only its grip: its buttons would cover that text. */
+.markdown-visual:not(.read-only):focus-within
+  .markdown-visual-row:not(:focus-within)
+  > .markdown-block-tools {
+  display: none;
+}
+
 /* The empty paragraph at the end is where new text goes: no tools. */
 .markdown-visual .markdown-visual-row:last-child > .markdown-block-tools,
 .markdown-visual-row:last-child .markdown-block-grip {

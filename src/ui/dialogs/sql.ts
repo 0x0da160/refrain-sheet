@@ -2,6 +2,7 @@
 import { CircleHelp, Database } from 'lucide';
 import type { SqlQueryDialogInput, SqlRunOutcome } from '../../app/commands';
 import { formatDateTime, t } from '../../app/i18n';
+import { isCoarsePointer } from '../../app/phone-layout';
 import {
   addSqlHistoryEntry,
   clearSqlHistory,
@@ -26,6 +27,13 @@ import { dialogButton, popoverButton } from './shared';
 import { sqlQueryBuilder } from './sql-builder';
 import { formField, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
+
+/** On a touch screen a loaded query is not focused: the keyboard would cover it. */
+function focusWithoutKeyboard(field: HTMLTextAreaElement): void {
+  if (!isCoarsePointer()) {
+    field.focus();
+  }
+}
 
 /** Replace the run of identifier characters immediately before the caret with `text`, then refocus. */
 function insertSuggestion(textarea: HTMLTextAreaElement, text: string): void {
@@ -161,7 +169,7 @@ export class SqlQueryDialogs {
           sourceSelect.value = sourceId;
           refreshSuggestions();
           refreshSyntaxStatus();
-          queryText.focus();
+          focusWithoutKeyboard(queryText);
         };
 
         const renderHistory = (): void => renderHistoryList(historyBody, loadEntry);

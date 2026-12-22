@@ -124,6 +124,7 @@ export class SourceEditor {
     this.textarea.addEventListener('blur', () => {
       this.tabLeaves = false;
     });
+    this.textarea.addEventListener('focus', () => this.stack?.classList.remove('is-pointed'));
     this.textarea.addEventListener('scroll', () => this.followScroll());
     // Typing moves the text under the marks, so they go until the find paints them again.
     this.textarea.addEventListener('input', () => this.clearMarks());
@@ -189,6 +190,17 @@ export class SourceEditor {
   /** The box that scrolls the text: the code editor's own, or the textarea. */
   private get scroller(): HTMLElement {
     return this.layered && this.element ? this.element : this.textarea;
+  }
+
+  /**
+   * Show the line holding `offset` as the current one, without the keyboard
+   * focus and so without the on-screen keyboard; the mark goes when the text
+   * is next focused.
+   */
+  pointTo(offset: number): void {
+    this.code?.setCaret(offset);
+    this.stack?.classList.add('is-pointed');
+    this.revealOffset(offset);
   }
 
   /**

@@ -19,11 +19,10 @@
    mis-tap after inertial scrolling, #267/#478, are gone with it.)
 
    Spacing/margins/font-sizes below are trimmed to the necessary minimum for
-   a narrow viewport (#462). Tap targets take their height from the density
+   a narrow viewport (#462). Tap targets take their height from the size
    tokens (`--bar-h`, `--control-h`, `--field-h`), which a coarse pointer
-   already raises to touch sizes — 36px controls at standard, 44px at
-   comfortable, 28px at compact — so File > Settings > Density works on a phone too
-   and the rows stay compact; padding here never adds to that height. The
+   already raises to touch sizes (36px controls), and the rows stay compact;
+   padding here never adds to that height. The
    16px input-zoom floor further below is left exactly as-is. */
 @media (max-width: 43.75em) {
   /* The safe-area insets around the bars (`#app` padding, base.css) show the
@@ -262,7 +261,7 @@
      font-size is under ~16px. Every real text/number/search input, select,
      and textarea (e.g. the SQL query editor, the data-validation list-values
      field) in a dialog or side panel (the Find and Replace panel included) gets the 16px floor
-     here; nothing outside this breakpoint changes, so desktop density is
+     here; nothing outside this breakpoint changes, so the desktop layout is
      untouched. The docked Markdown worksheet's source textarea
      (`.markdown-sheet-view`, #486) isn't inside a dialog, so it needs its own
      entry — the standalone Markdown editor's textarea is already covered via

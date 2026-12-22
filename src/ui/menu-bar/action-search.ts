@@ -21,12 +21,12 @@ import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import { clearChildren, el } from '../dom';
 import { createIcon } from '../icon';
 import { onViewportResize, positionPopup, visualViewportRect } from '../popup';
+import { matchedLabel } from '../search-text';
 import {
   actionEntries,
   entryLabel,
   entryPlace,
   groupByMenu,
-  matchedParts,
   searchActions,
   type ActionEntry,
 } from './action-index';
@@ -38,13 +38,6 @@ const SHORTCUT = 'Alt+/';
 const MAX_RESULTS = 20;
 /** The gap kept between the list and the edge of the screen, in pixels. */
 const LIST_MARGIN = 4;
-
-/** A result's name with the letters that match `query` in bold. */
-export function matchedLabel(label: string, query: string): Node[] {
-  return matchedParts(label, query).map(({ text, matched }) =>
-    matched ? el('b', { className: 'action-search-match', text }) : document.createTextNode(text),
-  );
-}
 
 export class ActionSearch {
   /** The field and its icon, placed after the menu names. */

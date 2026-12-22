@@ -20,6 +20,7 @@ import {
 import { ArrowDown, ArrowUp, Plus, Sigma, X, type IconNode } from 'lucide';
 import { el } from '../dom';
 import { createIcon } from '../icon';
+import { searchWhenLong } from '../searchable-select';
 import { formCheck, formField, formSection } from './form-layout';
 import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
@@ -57,11 +58,13 @@ function fieldSelect(
   none?: string,
 ): HTMLSelectElement {
   const options: Array<[string, string]> = columns.map((name, index) => [String(index), name]);
-  return choiceSelect(
+  const select = choiceSelect(
     none === undefined ? options : [['', none], ...options],
     selected === null ? '' : String(selected),
     label,
   );
+  searchWhenLong(select);
+  return select;
 }
 
 /** A select of the ways a field of dates is grouped, '' for not at all. */

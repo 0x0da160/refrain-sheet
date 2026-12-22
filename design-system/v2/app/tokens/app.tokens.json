@@ -23,7 +23,7 @@
       "$value": {
         "fontFamily": "{font.family.ui}",
         "fontSize": {
-          "value": 0.875,
+          "value": 0.8125,
           "unit": "rem"
         },
         "fontWeight": "{font.weight.regular}",
@@ -31,7 +31,7 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.4286
+        "lineHeight": 1.5385
       },
       "$description": "Default UI text: menus, buttons, inputs, tabs, dialog and panel content"
     },
@@ -39,7 +39,7 @@
       "$value": {
         "fontFamily": "{font.family.ui}",
         "fontSize": {
-          "value": 1,
+          "value": 0.9375,
           "unit": "rem"
         },
         "fontWeight": "{font.weight.bold}",
@@ -47,7 +47,7 @@
           "value": 0,
           "unit": "px"
         },
-        "lineHeight": 1.5
+        "lineHeight": 1.4667
       },
       "$description": "Dialog, panel and section titles"
     },

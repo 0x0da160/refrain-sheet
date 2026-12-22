@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
-  "$description": "The paper look (data-look=\"paper\") in the \"hybrid\" app theme: only what differs from the current look.",
+  "$description": "The paper look (data-look=\"paper\") in the \"hybrid\" app theme: only what differs from the previous look.",
   "shell": {
     "$type": "color",
     "bg-page": {

@@ -75,7 +75,7 @@ paints it.
 ## The semantic token system
 
 The theme is a **semantic CSS custom-property system** taken from the
-Refrain Sheet Design System v2 (`design-system/v2/`, currently 2.10.0), whose generated
+Refrain Sheet Design System v2 (`design-system/v2/`, currently 3.0.0), whose generated
 token CSS `src/styles/index.css` loads first: `foundations.css` holds the shell
 colours (`--bg-*`, `--fg-*`, `--border-*`, `--accent-*`, status colours,
 `--inverse-*`, `--overlay`, `--shadow-*`) for light and dark, and
@@ -105,34 +105,54 @@ classes for non-grid surfaces, see
 styling-architecture paragraph — that mechanical detail is not repeated
 here.
 
-## The new look, "paper"
+## The look, "paper", and its palettes
 
-**File > Settings… > General > Try the new look** (`src/app/appearance.ts`)
-sets `data-look="paper"` on the document root, beside the theme and the
-density, which work with either look. It is off by default in the first
-release that has it, the default in the next, and the only look after that,
-when the setting goes (design system D-63). It is display state in
-`localStorage`: it never touches a document.
+The app opens in the "paper" look: `src/app/appearance.ts` sets
+`data-look="paper"` on the document root, beside the theme (design system
+D-63, D-69). **File > Settings… > General > Use the previous look** takes it
+off again (`refrain-csv-html.previousLook`), until a later version removes
+the previous look. The 0.11.0 key `paperLook` is not read: it said "off" for
+everyone who had saved Settings once, whether they had tried the look or not.
+All of this is display state in `localStorage`: it never touches a document.
 
 - **Colours and shadows are tokens.** Components name what a surface is for
   (`--bg-shell`, `--bg-shell-hover`, `--bg-item-hover`, `--bg-fill`,
   `--border-bar`, `--border-shell`, `--border-float`, `--edge`,
   `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
-  `--shadow-frozen-below`, `--shadow-frozen-after`). In the current look they
-  hold the values the app always had; `paperLook` in
-  `design-system/v2/tools/source/app.mjs` lists only what the new look
-  changes. A new component uses these names, so it fits both looks.
-- **Shapes that differ** are in `src/styles/paper-look.css`, loaded after
-  every component's file and nested under `[data-look='paper']`. When this
-  look is the only one, its rules move into the components' files.
+  `--shadow-frozen-below`, `--shadow-frozen-after`). `paperLook` in
+  `design-system/v2/tools/source/app.mjs` lists what the look changes from
+  the previous one's values. A new component uses these names, so it fits
+  every look, palette and theme.
+- **Shapes that differ** are in `src/styles/paper-look.css` (the window, the
+  home screen, the sheet) and `paper-look-panels.css` (menus, dialogs,
+  panels, help), loaded after every component's file and nested under
+  `[data-look='paper']`. When this look is the only one, their rules move
+  into the components' files.
 - **What it does.** The bars are one paper-coloured surface with two rules
   across the window (above and below the sheet); menus and dialogs are set
   off by a three-layer shadow instead of an outline; the frozen rows and
   columns cast a shadow; a selected range has an outline
-  (`src/ui/grid/range-outline.ts`); green is left to the selection, the
-  primary button and the brand.
-- **Checking it.** `npm run ui:catalog -- --look paper,paper-dark,paper-hybrid`
-  captures it; the three names go with `light,dark,hybrid`.
+  (`src/ui/grid/range-outline.ts`); the accent colour is left to the
+  selection, the primary button and the brand.
+- **Three ways to show a state**, in every component. What is in front (a
+  tab, a closed folder that holds the sheet in front, a level in Settings) is
+  a white card: `--bg-raised` with `--shadow-raise`. What is chosen or would
+  be taken (a category, a line of a list, a chip) is a neutral fill:
+  `--bg-fill` or `--bg-item-hover`. A button that is pressed in is a tint
+  without a line: `--accent-subtle`. No thick line at the start of a row.
+- **Parts that fold** share one chevron: right when closed, down when open.
+  Side panels that share a side have it too; the closed ones take the bars'
+  surface and muted text.
+- **Palettes** (D-71). General > Colors offers Calm (no attribute) and Leaf,
+  Sky, Violet and Azalea (`data-palette`, `refrain-csv-html.palette`), with
+  the current look only. A palette changes the bars, the floating surfaces,
+  the headers, the selection and the primary button; colours that carry a
+  meaning (an edited cell, an error, a diff, syntax) and the cells' own
+  background stay. Each vivid palette is one hue put into the same lightness
+  steps (`palettes` and `vivid` in `app.mjs`), so all keep the same contrast;
+  `npm run check:contrast` checks each of them in each theme.
+- **Checking it.** `npm run ui:catalog -- --look light,sky,previous` captures
+  looks side by side; `--help` lists the names.
 
 ## Motion
 
@@ -148,7 +168,7 @@ immediate. A surface can be pressed while it appears
 it fades and does not change size. In the grid nothing moves but the colour of
 the cells a CSV save rewrote, which fades over 600ms.
 
-## Spacing, radius, and density tokens
+## Spacing, radius, and size tokens
 
 Layout sizes follow the same rule as colors: the design system's custom
 properties, used everywhere outside the grid instead of scattered literals
@@ -164,27 +184,21 @@ properties, used everywhere outside the grid instead of scattered literals
   size: `--radius-sm` (4px) an item in a menu or a list, `--radius-md` (6px)
   a button or a field, `--radius-lg` (8px) a menu, a list or a card,
   `--radius-xl` (12px) a dialog, a toast or a small window that holds fields.
-- **Bars and controls follow the density** — **Density** in File > Settings… offers
-  Compact, Standard (default) and Comfortable (`src/app/density.ts`), stored
-  on this device only and applied as `data-density` on the document root.
-  The menu bar, document tab row, formula bar, and worksheet strip share one
-  outer height, `--bar-h` (24 / 32 / 40px, border included — the app is
-  `box-sizing: border-box` throughout); the status bar uses
-  `--statusbar-h` (24 / 24 / 32px); inline controls `--control-h`
-  (24 / 28 / 36px), with menu items and document tabs derived from it
-  (control + 4px and control − 2px); fields and buttons in dialogs and
-  panels `--field-h` (24 / 32 / 40px); the top and bottom padding of dialogs
-  `--inset` (4 / 12 / 20px). The values follow one design-system rule: each
-  step moves every vertical size by 8px from Standard, never below 24px;
-  horizontal padding does not change.
+- **Bars and controls** have one set of sizes with a mouse and one for touch
+  (`pointer: coarse`), design system D-37 and D-70; there is no density to
+  choose. The menu bar, document tab row, formula bar, and worksheet strip
+  share one outer height, `--bar-h` (32px, touch 40px, border included — the
+  app is `box-sizing: border-box` throughout); the status bar uses
+  `--statusbar-h` (24px, touch 36px); inline controls `--control-h` (28px,
+  touch 36px), with menu items and document tabs derived from it (control +
+  4px and control − 2px); fields and buttons in dialogs and panels
+  `--field-h` (32px, touch 40px); the top and bottom padding of dialogs
+  `--inset` (12px).
   The formula bar's field (`.formula-field`) draws the frame around a text
   area exactly one line tall (two on the phone's input bar), never vertical
   padding inside the text area: that padding lies inside its scrolling box,
   where it showed the top of a wrapped value's next line.
-  A coarse pointer (touch) has its own Standard — bars 40px, status bar and
-  controls 36px, fields 40px — and the same 8px step, never below 28px
-  (Compact bars 32px, Comfortable 48px), so the choice also works on a
-  phone. Density never changes text size or the grid's geometry. On a wide window the document tabs
+  On a wide window the document tabs
   share the menu bar's row (see
   [tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)). Their left content edges line up at
   `--space-2` (8px).
@@ -192,7 +206,7 @@ properties, used everywhere outside the grid instead of scattered literals
 The grid's own cell geometry (`src/styles/grid.css`) is
 deliberately outside this scale: `src/ui/grid/index.ts` measures cell padding and keeps
 row height in sync with `--grid-row-height`. Tap-target floors in the
-mobile layout use the density tokens (`--bar-h`, `--control-h`,
+mobile layout use the size tokens (`--bar-h`, `--control-h`,
 `--field-h`) rather than the spacing scale, since they are target sizes
 rather than spacing; a coarse pointer already raises those tokens to touch
 sizes.
@@ -301,14 +315,19 @@ selection overlays — the **spreadsheet font**.
 
 **View > Spreadsheet Font** chooses one family for the whole spreadsheet UI
 by updating the single `--font-sheet` variable; the current choice is
-shown with a checkmark. Six local families are offered:
+shown with a checkmark. The list is in two groups (design system D-77), and
+every list of fonts in the app has the same ones (`src/ui/font-choices.ts`):
 
-- **BIZ UD Gothic** / BIZ UDゴシック — the default
-- **MS Gothic** / ＭＳ ゴシック
-- **MS UI Gothic**
-- **Noto Sans JP**
-- **Meiryo UI**
-- **Yu Gothic UI**
+- **Monospace**: BIZ UD Gothic (the default), MS Gothic, and the device's
+  own fixed-pitch font.
+- **Proportional**: BIZ UDP Gothic, MS PGothic, MS UI Gothic, Meiryo UI,
+  Yu Gothic UI, Hiragino Sans, Noto Sans JP, and the device's own font.
+
+Only the fonts the device has are offered: `src/ui/device-fonts.ts` compares
+the width of a sample drawn in the font with the same sample in the generic
+fallbacks. A file that names a font the device lacks keeps it, and the list
+then shows that one too, marked as shown in another font. The menu writes
+each name in its own font.
 
 Windows 11 Chrome/Edge is the primary target, so the defaults are the
 Windows-bundled BIZ UD pair: **BIZ UDGothic** (fixed-pitch — full-width
@@ -329,10 +348,9 @@ with canvas `measureText`, which cannot apply it. MS Gothic and MS UI Gothic
 keep a `monospace` fallback; the #396 proportional families fall back to
 `sans-serif`.
 
-There is **no per-cell font selection** in this version. The choice is an
-application-level preference stored in `localStorage`; RSF documents carry
-no per-document sheet-font override, so the application preference always
-applies with no document-vs-application precedence conflict to resolve.
+The font is a layered setting like zoom and wrap: worksheet > file > this
+browser (`resolveSheetFont` in `src/app/state/view-layers.ts`), and a cell can
+have its own font on top (Format > Font…).
 Changing the sheet font is pure display state — it never alters CSV bytes
 and never triggers a CSV → RSF conversion. No font is fetched from a CDN or
 bundled; when a preferred family is not installed, the declared local

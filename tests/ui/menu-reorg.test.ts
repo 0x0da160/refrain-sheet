@@ -6,7 +6,7 @@
  * checking), Sheet (the sheets themselves) and Help. A menu holds at most 12
  * items (separators excluded) and nests at most one submenu deep, so every
  * command is at most two steps from the menu bar. The app's own settings
- * (language, theme, density, editing tips, fitting columns on open) moved to
+ * (language, theme, colors, editing tips, fitting columns on open) moved to
  * File > Settings; arranging, deleting and saving shapes and pictures is on
  * their right-click menu; moving a file tab is on the tab's right-click menu.
  *
@@ -186,7 +186,6 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.view.gridLook',
       '▸ menu.view.freeze',
       'view.wrap',
-      'view.proportionalFont',
       '▸ menu.markdown',
       'view.preview',
       '▸ menu.view.bars',
@@ -391,14 +390,19 @@ describe('menu item labels that carry state', () => {
   it('checks the chosen sheet font, grouped into monospace and proportional', () => {
     const fonts = submenuOf(menu('menu.view').items, 'menu.view.sheetFont');
     expect(fonts.map((i) => (i.heading ? `# ${labelOf(i)}` : i.command))).toEqual([
-      '# menu.view.sheetFont.monospace',
+      '# font.group.monospace',
       'view.sheetFont.bizUd',
       'view.sheetFont.ms',
-      '# menu.view.sheetFont.proportional',
+      'view.sheetFont.mono',
+      '# font.group.proportional',
+      'view.sheetFont.bizUdp',
+      'view.sheetFont.msP',
       'view.sheetFont.msUi',
-      'view.sheetFont.notoSansJp',
       'view.sheetFont.meiryoUi',
       'view.sheetFont.yuGothicUi',
+      'view.sheetFont.hiragino',
+      'view.sheetFont.notoSansJp',
+      'view.sheetFont.system',
     ]);
     expect(fonts.filter((i) => i.checked?.()).map((i) => i.command)).toEqual(['view.sheetFont.bizUd']);
   });

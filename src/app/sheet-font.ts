@@ -16,35 +16,60 @@
  * `resolveSheetFont` in `state/view-layers.ts`). Choosing a font never touches
  * a CSV's bytes and never converts a CSV to RSF — it is pure display state.
  *
- * All six families are local fonts declared in
- * `styles/tailwind-token-bridge.css`: BIZ UD Gothic (the default) with a
- * cross-platform fallback chain (fixed-pitch Windows families first, then
- * Hiragino / Noto CJK, ending in sans-serif); MS Gothic and MS UI Gothic with
- * a monospace fallback chain; Noto Sans JP, Meiryo UI, and Yu Gothic UI,
- * added in #396, with a proportional sans-serif fallback chain matching their
- * own metrics. Nothing is fetched from a CDN or bundled, and an unavailable
- * preferred font degrades gracefully to its declared fallbacks.
+ * Every font is one the device has (nothing is fetched or bundled), in one of
+ * two groups: fixed-pitch, whose characters line up between rows, and
+ * proportional. Each group also has the device's own font, so there is one to
+ * choose on every system. The menus and Settings list the fonts this device
+ * has (`src/ui/device-fonts.ts`); a file may name another, which then shows
+ * in the fallbacks declared in `styles/tailwind-token-bridge.css`.
  */
 import { safeStorageGet, safeStorageSet } from './storage';
 
-export type SheetFontId = 'biz-ud' | 'ms' | 'ms-ui' | 'noto-sans-jp' | 'meiryo-ui' | 'yu-gothic-ui';
+export type SheetFontId =
+  | 'biz-ud'
+  | 'ms'
+  | 'mono'
+  | 'biz-udp'
+  | 'ms-p'
+  | 'ms-ui'
+  | 'meiryo-ui'
+  | 'yu-gothic-ui'
+  | 'hiragino'
+  | 'noto-sans-jp'
+  | 'system';
 
-/** All selectable fonts, in menu order. */
-export const SHEET_FONTS: readonly SheetFontId[] = [
-  'biz-ud',
-  'ms',
-  'ms-ui',
-  'noto-sans-jp',
-  'meiryo-ui',
-  'yu-gothic-ui',
-];
+interface SheetFont {
+  /** Every character the same width; the menus group the fonts by it. */
+  readonly monospace: boolean;
+  /** The names a device may have it under; null for the device's own font, which it always has. */
+  readonly families: readonly string[] | null;
+}
 
-/** The fixed-pitch fonts (every character the same width); the rest are proportional. */
-const MONOSPACE_SHEET_FONTS: readonly SheetFontId[] = ['biz-ud', 'ms'];
+const FONTS: Readonly<Record<SheetFontId, SheetFont>> = {
+  'biz-ud': { monospace: true, families: ['BIZ UDGothic', 'BIZ UDゴシック'] },
+  ms: { monospace: true, families: ['MS Gothic', 'ＭＳ ゴシック'] },
+  mono: { monospace: true, families: null },
+  'biz-udp': { monospace: false, families: ['BIZ UDPGothic', 'BIZ UDPゴシック'] },
+  'ms-p': { monospace: false, families: ['MS PGothic', 'ＭＳ Ｐゴシック'] },
+  'ms-ui': { monospace: false, families: ['MS UI Gothic'] },
+  'meiryo-ui': { monospace: false, families: ['Meiryo UI'] },
+  'yu-gothic-ui': { monospace: false, families: ['Yu Gothic UI'] },
+  hiragino: { monospace: false, families: ['Hiragino Sans', 'Hiragino Kaku Gothic ProN'] },
+  'noto-sans-jp': { monospace: false, families: ['Noto Sans JP', 'Noto Sans CJK JP'] },
+  system: { monospace: false, families: null },
+};
+
+/** All selectable fonts, in menu order: the fixed-pitch ones, then the proportional ones. */
+export const SHEET_FONTS = Object.keys(FONTS) as readonly SheetFontId[];
 
 /** True for a fixed-pitch font, so the menus can group it under "Monospace". */
 export function isMonospaceSheetFont(id: SheetFontId): boolean {
-  return MONOSPACE_SHEET_FONTS.includes(id);
+  return FONTS[id].monospace;
+}
+
+/** The names a device may have the font under; null when every device has it. */
+export function sheetFontFamilies(id: SheetFontId): readonly string[] | null {
+  return FONTS[id].families;
 }
 
 /**
@@ -57,19 +82,9 @@ export const DEFAULT_SHEET_FONT: SheetFontId = 'biz-ud';
 /** The CSS custom property overridden on the document root. */
 export const SHEET_FONT_PROPERTY = '--font-sheet';
 
-/** Each font id maps to the matching `--sheet-font-*` variable from styles.css. */
-const CSS_VALUE: Record<SheetFontId, string> = {
-  'biz-ud': 'var(--sheet-font-biz-ud)',
-  ms: 'var(--sheet-font-ms)',
-  'ms-ui': 'var(--sheet-font-ms-ui)',
-  'noto-sans-jp': 'var(--sheet-font-noto-sans-jp)',
-  'meiryo-ui': 'var(--sheet-font-meiryo-ui)',
-  'yu-gothic-ui': 'var(--sheet-font-yu-gothic-ui)',
-};
-
 /** The CSS `font-family` value for a font id (one of the `--sheet-font-*` variables). */
 export function sheetFontCss(id: SheetFontId): string {
-  return CSS_VALUE[id];
+  return `var(--sheet-font-${id})`;
 }
 
 /** The i18n label key for a font id (localized in en/ja catalogs). */
@@ -115,7 +130,7 @@ export function setBrowserSheetFont(id: SheetFontId | undefined): void {
  */
 export function applySheetFont(id: SheetFontId = getSheetFont()): void {
   const root = globalThis.document?.documentElement;
-  root?.style.setProperty(SHEET_FONT_PROPERTY, CSS_VALUE[id]);
+  root?.style.setProperty(SHEET_FONT_PROPERTY, sheetFontCss(id));
 }
 
 /** Persist and apply a new sheet font (invalid ids fall back to the default). */

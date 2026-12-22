@@ -8,7 +8,8 @@ import type { Commands } from '../../app/commands';
 import type { SourceSheetPort } from '../../app/commands/source-port';
 import { getSheetTabsVertical, getSheetZoom } from '../../app/settings';
 import type { AppState } from '../../app/state';
-import { displayedSheetFont, resolveGridLook, showsProportionalFont } from '../../app/state/view-layers';
+import { isCoarsePointer } from '../../app/phone-layout';
+import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers';
 import { getMarkdownThemeId } from '../../app/markdown-theme';
 import { isSheetFontId, sheetFontCss } from '../../app/sheet-font';
 import { isCsv, isWorkbook } from '../../core/editor-document';
@@ -29,7 +30,6 @@ import { JsonSheetView } from '../json-sheet';
 import { MarkdownSheetView } from '../markdown-sheet';
 import { MenuBar } from '../menu-bar';
 import { ActionBar } from '../menu-bar/action-bar';
-import { PixelPets } from '../pixel-pets';
 import { NotesBanner } from '../notes-banner';
 import { RoutineBanner } from '../routine-banner';
 import { ProtectionBanner } from '../protection-banner';
@@ -47,7 +47,6 @@ import { WelcomeScreen } from '../welcome-screen';
 import { YamlSheetView } from '../yaml-sheet';
 import { rememberTextEditors, textFieldClipboard } from '../text-field-clipboard';
 import { setDocumentColorSource } from '../color-picker';
-import { focusWithoutKeyboard } from '../dom';
 import { documentColorsOf } from '../document-colors';
 import { t } from '../../app/i18n';
 
@@ -82,8 +81,6 @@ export interface Surfaces {
   notesBanner: NotesBanner;
   routineBanner: RoutineBanner;
   statusBar: StatusBar;
-  /** The puppy and kitten at the top right (File > Settings… hides them). */
-  pets: PixelPets;
   /** Show the grid or the active worksheet's source view, and refresh the source views. */
   refreshSourceSheetViews: () => void;
   /** Apply the active text worksheet's zoom, wrap and font to its view (a `view` change). */
@@ -226,7 +223,6 @@ export function createSurfaces(
     formulaBar,
     ...createBanners(state, commands),
     statusBar,
-    pets: new PixelPets(),
     refreshSourceSheetViews,
     applySourceSheetDisplay,
   };
@@ -267,10 +263,9 @@ const shownSources = new WeakMap<AppState, object | null>();
  * else holds it, as a new grid's selected cell does (`grid/renderer.ts`): a
  * command run from Search Actions or a closed dialog leaves focus on the
  * page, and typing then went nowhere. A repaint of the worksheet already
- * shown leaves the keyboard alone. A touch screen keeps its on-screen
- * keyboard down: the Markdown editor is left alone there, and a plain text
- * field is focused without it (`focusWithoutKeyboard`). Called after every
- * refresh of the text views.
+ * shown leaves the keyboard alone. On a touch screen the text waits for a
+ * tap, so the on-screen keyboard stays down. Called after every refresh of
+ * the text views.
  */
 function claimKeyboardForNewSource(
   state: AppState,
@@ -279,18 +274,15 @@ function claimKeyboardForNewSource(
   const view = sourceSheetViews.find((v) => v.active);
   const tab = state.activeTab;
   const sheet = view && tab && isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
-  if (view && sheet !== (shownSources.get(state) ?? null) && document.activeElement === document.body) {
-    if (!(view instanceof MarkdownSheetView)) {
-      focusWithoutKeyboard(view.editor.textarea);
-    } else if (!coarsePointer()) {
+  const appeared = sheet !== (shownSources.get(state) ?? null);
+  if (view && appeared && document.activeElement === document.body && !isCoarsePointer()) {
+    if (view instanceof MarkdownSheetView) {
       view.focusEditor();
+    } else {
+      view.editor.textarea.focus();
     }
   }
   shownSources.set(state, sheet);
-}
-
-function coarsePointer(): boolean {
-  return typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches;
 }
 
 /**
@@ -470,7 +462,6 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     stickyFirstColumn: () => state.stickyFirstColumnShown,
     freezeAtSelection: () => state.activeTab?.freeze != null,
     sheetFont: () => displayedSheetFont(state.activeTab?.doc ?? null),
-    proportionalFont: () => showsProportionalFont(state.activeTab?.doc ?? null),
     textSheet: () => {
       const doc = state.activeTab?.doc;
       return isWorkbook(doc) && doc.activeSheet.kind !== 'grid';

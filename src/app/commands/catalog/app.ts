@@ -18,8 +18,7 @@ import {
   setMaxFileSize,
   setShiftPasteMode,
 } from '../../settings';
-import { getPaperLook, setPaperLook } from '../../appearance';
-import { getDensity, setDensity } from '../../density';
+import { getPalette, getPreviousLook, setAppearance } from '../../appearance';
 import { getTheme, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
@@ -27,12 +26,11 @@ import { getBrowserSheetFont, isSheetFontId, setBrowserSheetFont } from '../../s
 import type { Tab } from '../../state';
 import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
-import { getPetsShown, setPetsShown } from '../../pets-prefs';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
 import { withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
- * File > Settings…: the app's own settings (language, theme, density,
+ * File > Settings…: the app's own settings (language, theme, colours,
  * editing tips, fitting columns on open: design system D-54), the other
  * per-device preferences and, for a workbook, its file-level display settings.
  */
@@ -44,14 +42,13 @@ async function settings(ctx: CommandContext): Promise<void> {
   const chosen = await ctx.ui.chooseSettings({
     locale: getLocale(),
     theme: getTheme(),
-    density: getDensity(),
-    paperLook: getPaperLook(),
+    palette: getPalette(),
+    previousLook: getPreviousLook(),
     editHints: getEditHints(),
     autoFitOnOpen: getAutoFitOnOpen(),
     maxFileSize: getMaxFileSize(),
     shiftPaste: getShiftPasteMode(),
     showToolbar: getToolbarShown(),
-    showPets: getPetsShown(),
     autoGrowCells: getAutoGrowCells(),
     browserDisplay: {
       zoom: getBrowserZoom(),
@@ -73,14 +70,12 @@ async function settings(ctx: CommandContext): Promise<void> {
     return;
   }
   setTheme(chosen.theme);
-  setDensity(chosen.density);
-  setPaperLook(chosen.paperLook);
+  setAppearance(chosen.previousLook, chosen.palette);
   setEditHints(chosen.editHints);
   setAutoFitOnOpen(chosen.autoFitOnOpen);
   const applied = setMaxFileSize(chosen.maxFileSize);
   setShiftPasteMode(chosen.shiftPaste);
   setToolbarShown(chosen.showToolbar);
-  setPetsShown(chosen.showPets);
   setAutoGrowCells(chosen.autoGrowCells);
   setBrowserZoom(chosen.browserDisplay.zoom);
   setBrowserWrap(chosen.browserDisplay.wrap);

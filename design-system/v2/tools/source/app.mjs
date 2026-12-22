@@ -2,7 +2,8 @@
 //
 // App layer — tokens only the Refrain Sheet application uses, on top of
 // foundations.mjs: the canvas (grid and source editors), the hybrid theme,
-// document colours, the app type scale, density, grid geometry and layers.
+// the paper look and its colour palettes, document colours, the app type
+// scale, sizes, grid geometry and layers.
 
 /* ---------------------------------------------------------------------------
    Canvas colours: [light, dark, description]. The hybrid theme is the
@@ -86,7 +87,7 @@ export const shell = {
 };
 
 // The shadow a floating part takes, by what it is: [the shared shadow of the
-// current look, role]. The paper look gives them its own layers.
+// previous look, role]. The paper look gives them its own layers.
 export const shellShadows = {
   'shadow-raise': [null, 'A part on the shell: the tab in front, a card, a button'],
   'shadow-float': ['shadow-md', 'Menus, lists and small windows'],
@@ -96,13 +97,13 @@ export const shellShadows = {
 };
 
 /* ---------------------------------------------------------------------------
-   The "paper" look (D-63), chosen with data-look="paper": quiet paper-coloured
-   bars, the sheet in white in front of them, floating parts set off by a
-   three-layer shadow instead of a rule, and green only for the selection, the
-   primary button and the brand. Only the values that differ from the current
-   look are listed: [light, dark]. A hybrid theme takes the dark shell and the
-   light canvas, as the current look does. The literals move into the palette
-   when this look becomes the only one.
+   The "paper" look (D-63), the default since 3.0.0 (D-69), set with
+   data-look="paper": quiet paper-coloured bars, the sheet in white in front of
+   them, floating parts set off by a three-layer shadow instead of a rule, and
+   the accent only for the selection, the primary button and the brand. Only
+   the values that differ from the previous look are listed: [light, dark]. A
+   hybrid theme takes the dark shell and the light canvas, as the previous look
+   does. The literals move into the palette when this look is the only one.
    ------------------------------------------------------------------------- */
 export const paperLook = {
   shell: {
@@ -195,6 +196,70 @@ export const paperLook = {
 };
 
 /* ---------------------------------------------------------------------------
+   Colour palettes (D-71), chosen with data-palette on top of the paper look.
+   "calm" is the paper look as it is and has no attribute. A vivid palette is
+   one hue: every value below is [lightness, chroma, alpha?] in OKLCH, or a
+   colour reference, and the palette's hue is put in. So the palettes differ
+   only in hue and all keep the same contrast; the audit checks each of them.
+   Colours that carry a meaning (danger, warning, an edited cell, a comment,
+   a diff, syntax) never change with the palette.
+   ------------------------------------------------------------------------- */
+export const palettes = {
+  leaf: [148, 'Fresh green'],
+  sky: [238, 'Clear blue'],
+  violet: [298, 'Violet'],
+  azalea: [355, 'Bright pink'],
+};
+export const vivid = {
+  shell: {
+    'bg-page': [[0.925, 0.065], [0.27, 0.075]],
+    'bg-shell': [[0.925, 0.065], [0.27, 0.075]],
+    'bg-shell-hover': [[0.88, 0.095], [0.36, 0.1]],
+    'bg-surface': ['paper.0', [0.225, 0.05]],
+    'bg-raised': ['paper.0', [0.265, 0.055]],
+    'bg-hover': [[0.94, 0.05], [0.35, 0.075]],
+    'bg-pressed': [[0.89, 0.085], [0.42, 0.09]],
+    'bg-item-hover': [[0.955, 0.04], [0.35, 0.075]],
+    'bg-fill': [[0.96, 0.032], [0.325, 0.06]],
+    'bg-sunken': [[0.955, 0.032], [0.19, 0.04]],
+    'border-default': [[0.875, 0.06], [0.4, 0.07]],
+    'border-strong': [[0.79, 0.09], [0.5, 0.08]],
+    'border-shell': [[0.45, 0.14, 0.2], [0.85, 0.1, 0.16]],
+    'border-control': [[0.57, 0.08], [0.64, 0.08]],
+    edge: [[0.45, 0.14, 0.18], [0.85, 0.1, 0.2]],
+    'fg-muted': [[0.4, 0.045], [0.79, 0.045]],
+    'fg-subtle': [[0.47, 0.055], [0.73, 0.055]],
+    accent: [[0.52, 0.21], [0.8, 0.15]],
+    'accent-hover': [[0.45, 0.19], [0.87, 0.11]],
+    'accent-active': [[0.38, 0.16], [0.92, 0.07]],
+    'accent-contrast': ['paper.0', [0.19, 0.05]],
+    'accent-subtle': [[0.93, 0.06], [0.34, 0.095]],
+    'accent-subtle-text': [[0.35, 0.14], [0.91, 0.075]],
+    'accent-text': [[0.45, 0.19], [0.83, 0.13]],
+    'focus-ring': [[0.52, 0.21], [0.8, 0.15]],
+    link: [[0.45, 0.19], [0.83, 0.13]],
+    'link-visited': [[0.35, 0.13], [0.9, 0.08]],
+  },
+  canvas: {
+    'canvas-bg': ['paper.0', [0.17, 0.03]],
+    'canvas-row-alt-light': [[0.96, 0.03, 0.5], [0.24, 0.045, 0.5]],
+    'canvas-row-alt': [[0.965, 0.03], [0.22, 0.042]],
+    'canvas-row-alt-strong': [[0.94, 0.045], [0.26, 0.055]],
+    'canvas-outside': [[0.89, 0.085], [0.13, 0.025]],
+    'canvas-header-bg': [[0.95, 0.045], [0.235, 0.055]],
+    'canvas-header-text': [[0.42, 0.06], [0.79, 0.05]],
+    'canvas-header-selected-bg': [[0.86, 0.12], [0.38, 0.11]],
+    'canvas-header-selected-text': [[0.32, 0.13], [0.93, 0.07]],
+    'canvas-grid': [[0.92, 0.022], [0.27, 0.035]],
+    'canvas-grid-strong': [[0.86, 0.055], [0.33, 0.05]],
+    'canvas-selection': [[0.955, 0.045], [0.28, 0.07]],
+    'canvas-range-fill': [[0.935, 0.062], [0.3, 0.08]],
+    'canvas-selection-border': [[0.53, 0.22], [0.8, 0.16]],
+    'canvas-focus-ring': [[0.53, 0.22], [0.8, 0.16]],
+  },
+};
+
+/* ---------------------------------------------------------------------------
    Document colours — theme-independent. Colours a user puts into a document
    are data: 9 hues x 7 steps in OKLCH (steps share lightness), plus white
    and black, and the defaults for new conditional formats.
@@ -230,60 +295,44 @@ export const swatches = {
 };
 
 /* ---------------------------------------------------------------------------
-   App type scale: [name, px, line-height px, weight, role]. 12px is the
-   floor for every script (foundations --text-min); cells stay at the
-   app's established 12px x zoom (see grid below).
+   App type scale: [name, px, line-height px, weight, role, touch px, touch
+   line-height px]. 12px is the floor for every script (foundations
+   --text-min); cells stay at the app's established 12px x zoom (see grid
+   below), so the body text of a menu or a panel is one step above them (D-72).
+   Touch: larger for arm's-length reading, and 16px in a field (iOS Safari
+   zooms on focus below that).
    ------------------------------------------------------------------------- */
 export const typeScale = [
-  ['caption', 12, 16, 400, 'Status bar, helper text, tooltips, shortcut hints, counters'],
-  ['body', 14, 20, 400, 'Default UI text: menus, buttons, inputs, tabs, dialog and panel content'],
-  ['title', 16, 24, 700, 'Dialog, panel and section titles'],
-  ['heading', 20, 28, 700, 'Welcome screen and empty-state headings'],
+  ['caption', 12, 16, 400, 'Status bar, helper text, tooltips, shortcut hints, counters', 14, 20],
+  ['body', 13, 20, 400, 'Default UI text: menus, buttons, inputs, tabs, dialog and panel content', 16, 24],
+  ['title', 15, 22, 700, 'Dialog, panel and section titles', 18, 28],
+  ['heading', 20, 28, 700, 'Welcome screen and empty-state headings', 22, 32],
 ];
-// Coarse pointer: every step grows by the same amount (+2px text, +4px
-// line), so the hierarchy survives arm's-length reading and fields reach
-// 16px (iOS Safari zooms on focus below that).
-export const typeCoarse = { size: 2, leading: 4 };
 
 /* ---------------------------------------------------------------------------
-   Density: three modes that must look clearly different (D-36, D-37).
-   Each mode moves the block-axis (vertical) sizes by 8px from standard,
-   heights clamped to the floor (one per pointer type); inset and gaps are
-   not targets and are not clamped. Inline (horizontal) sizes, type and the
-   grid never change.
-   standard: [fine px, coarse px, description]. A bar is its control plus 4px.
+   Sizes of bars, controls and fields: [fine px, coarse px, description].
+   One set for each pointer (D-70). A bar is its control plus 4px. A mouse
+   needs at least --target-min (24px, WCAG 2.5.8); touch sits below the 44px
+   touch size so a phone shows more rows.
    ------------------------------------------------------------------------- */
-export const density = {
-  modes: ['compact', 'standard', 'comfortable'],
-  default: 'standard',
-  // Fine pointer (mouse, trackpad): 8px a step, heights at least
-  // --target-min (24px, WCAG 2.5.8).
-  step: 8,
-  floor: 24,
-  // Coarse pointer (touch): the same step from its own standard, which sits
-  // below the 44px touch size so a phone shows more rows; comfortable
-  // reaches it and compact stays at least 28px.
-  coarseStep: 8,
-  coarseFloor: 28,
-  standard: {
-    'bar-h': [32, 40, 'Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)'],
-    'statusbar-h': [24, 36, 'Status bar'],
-    'control-h': [28, 36, 'Inline controls in bars and menus, menu items, tabs, list rows'],
-    'field-h': [32, 40, 'Buttons and fields in dialogs and panels'],
-    inset: [12, null, 'Block (top and bottom) padding of panels, dialogs, popovers'],
-    'stack-gap': [12, null, 'Vertical gap between fields in a form (D-48)'],
-    'section-gap': [16, null, 'Vertical gap between form sections; a rule sits in it (D-48)'],
-  },
+export const sizes = {
+  'bar-h': [32, 40, 'Menu bar, tab row, formula bar, sheet strip (= control-h + 4px)'],
+  'statusbar-h': [24, 36, 'Status bar'],
+  'control-h': [28, 36, 'Inline controls in bars and menus, menu items, tabs, list rows'],
+  'field-h': [32, 40, 'Buttons and fields in dialogs and panels'],
+  inset: [12, null, 'Block (top and bottom) padding of panels, dialogs, popovers'],
+  'stack-gap': [12, null, 'Vertical gap between fields in a form (D-48)'],
+  'section-gap': [16, null, 'Vertical gap between form sections; a rule sits in it (D-48)'],
 };
 
-// Inline padding does not follow density: [name, px, description].
+// Inline padding, the same for every pointer: [name, px, description].
 export const inline = [
   ['control-px', 8, 'Horizontal padding of controls and menu items'],
   ['inset-inline', 16, 'Side padding of dialogs and panels'],
 ];
 
 /* ---------------------------------------------------------------------------
-   Layout of dialogs and panels (D-47 to D-50): the same in every density.
+   Layout of dialogs and panels (D-47 to D-50): the same for every pointer.
    [name, px, description].
    ------------------------------------------------------------------------- */
 export const layout = [
@@ -328,7 +377,7 @@ export const layers = [
 ];
 
 // Canvas and shell-surface pairs, checked in light, dark and hybrid, in the
-// current look and in the paper look.
+// previous look, in the paper look and in each of its palettes.
 export const contrastPairs = [
   ['fg-default', 'bg-shell', 4.5, 'Text on a bar'],
   ['fg-muted', 'bg-shell', 4.5, 'Secondary text on a bar'],

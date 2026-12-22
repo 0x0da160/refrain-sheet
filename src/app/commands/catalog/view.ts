@@ -3,13 +3,13 @@
  * View commands (`view.*`): wrapping, pinned rows/columns, freeze, panels,
  * full screen, spreadsheet zoom, and how the spreadsheet looks. None of them
  * touches document content or CSV bytes. The app's own settings (theme,
- * density, language, editing tips, fitting columns on open) are in File >
+ * colours, language, editing tips, fitting columns on open) are in File >
  * Settings… (`app.settings`, design system D-54).
  */
 import { workbookOf } from '../../../core/editor-document';
 import type { GridLook } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
-import { resolveGridLook, showsProportionalFont } from '../../state/view-layers';
+import { resolveGridLook } from '../../state/view-layers';
 import { t } from '../../i18n';
 import { DEFAULT_SHEET_ZOOM, getSheetTabsVertical, setSheetTabsVertical } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
@@ -61,17 +61,6 @@ function sheetFont(font: SheetFontId): CommandSpec {
     },
   };
 }
-
-/**
- * Switch between a fixed-pitch and a proportional font in one step (handy on
- * a Markdown or text worksheet): the default BIZ UD Gothic, or Yu Gothic UI.
- * Stored like any font choice, so a worksheet keeps its own.
- */
-const proportionalFont: CommandSpec = {
-  run: (ctx) => {
-    return sheetFont(showsProportionalFont(ctx.tab?.doc ?? null) ? 'biz-ud' : 'yu-gothic-ui').run(ctx);
-  },
-};
 
 /**
  * Toggle one key of the grid look. Like the font, an RSF worksheet remembers
@@ -172,9 +161,13 @@ export const VIEW_COMMANDS = {
   'view.highlightCol': gridLook('colHighlight'),
   'view.sheetFont.bizUd': sheetFont('biz-ud'),
   'view.sheetFont.ms': sheetFont('ms'),
+  'view.sheetFont.mono': sheetFont('mono'),
+  'view.sheetFont.bizUdp': sheetFont('biz-udp'),
+  'view.sheetFont.msP': sheetFont('ms-p'),
   'view.sheetFont.msUi': sheetFont('ms-ui'),
-  'view.sheetFont.notoSansJp': sheetFont('noto-sans-jp'),
   'view.sheetFont.meiryoUi': sheetFont('meiryo-ui'),
   'view.sheetFont.yuGothicUi': sheetFont('yu-gothic-ui'),
-  'view.proportionalFont': proportionalFont,
+  'view.sheetFont.hiragino': sheetFont('hiragino'),
+  'view.sheetFont.notoSansJp': sheetFont('noto-sans-jp'),
+  'view.sheetFont.system': sheetFont('system'),
 } satisfies Record<string, CommandSpec>;

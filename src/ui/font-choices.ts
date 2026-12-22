@@ -2,31 +2,52 @@
 /**
  * The font and size pickers a cell's own font is chosen with (Format >
  * Font…, and the toolbar over selected text in the cell editor). Fonts come
- * from a fixed list of common ones and, where the browser offers it and the
+ * from a fixed list, less those this device lacks, and, where the browser offers it and the
  * user allows it, the fonts installed on this device (`queryLocalFonts`);
  * nothing is typed in by hand. A font this device lacks still shows under
  * its own name and is kept in the file; only its display falls back to the
  * sheet font.
  */
 import { t } from '../app/i18n';
+import {
+  isMonospaceSheetFont,
+  SHEET_FONTS,
+  sheetFontCss,
+  sheetFontFamilies,
+  sheetFontLabelKey,
+} from '../app/sheet-font';
+import { deviceHasSheetFont } from './device-fonts';
 import { el } from './dom';
 
-/** The fonts always offered: the sheet fonts plus common Latin ones. */
-const PRESET_FONTS: ReadonlyArray<{ family: string; mono: boolean; labelKey?: string; css?: string }> = [
-  { family: 'BIZ UDGothic', mono: true, labelKey: 'font.biz-ud', css: 'var(--sheet-font-biz-ud)' },
-  { family: 'MS Gothic', mono: true, labelKey: 'font.ms', css: 'var(--sheet-font-ms)' },
-  { family: 'Courier New', mono: true },
-  { family: 'MS UI Gothic', mono: false, labelKey: 'font.ms-ui', css: 'var(--sheet-font-ms-ui)' },
-  { family: 'Noto Sans JP', mono: false, labelKey: 'font.noto-sans-jp' },
-  { family: 'Meiryo UI', mono: false, labelKey: 'font.meiryo-ui', css: 'var(--sheet-font-meiryo-ui)' },
-  {
-    family: 'Yu Gothic UI',
-    mono: false,
-    labelKey: 'font.yu-gothic-ui',
-    css: 'var(--sheet-font-yu-gothic-ui)',
-  },
-  { family: 'Arial', mono: false },
-  { family: 'Times New Roman', mono: false },
+interface PresetFont {
+  family: string;
+  mono: boolean;
+  labelKey?: string;
+  css?: string;
+  /** Whether this device has it; common Latin fonts are taken to be there. */
+  offered: () => boolean;
+}
+
+/** The fonts offered without asking: the sheet fonts (`src/app/sheet-font.ts`) plus common Latin ones. */
+const PRESET_FONTS: readonly PresetFont[] = [
+  ...SHEET_FONTS.flatMap((id): PresetFont[] => {
+    // The device's own fonts have no name that a file could keep.
+    const family = sheetFontFamilies(id)?.[0];
+    return family === undefined
+      ? []
+      : [
+          {
+            family,
+            mono: isMonospaceSheetFont(id),
+            labelKey: sheetFontLabelKey(id),
+            css: sheetFontCss(id),
+            offered: () => deviceHasSheetFont(id),
+          },
+        ];
+  }),
+  { family: 'Courier New', mono: true, offered: () => true },
+  { family: 'Arial', mono: false, offered: () => true },
+  { family: 'Times New Roman', mono: false, offered: () => true },
 ];
 
 /** The CSS `font-family` for a stored family name: the font, then the sheet font. */
@@ -110,10 +131,12 @@ export function fontFamilySelect(
       el(
         'optgroup',
         { attrs: { label: t(labelKey) } },
-        PRESET_FONTS.filter((font) => font.mono === mono).map((font) => {
-          families.add(font.family);
-          return option(font.family, font.labelKey ? t(font.labelKey) : font.family);
-        }),
+        PRESET_FONTS.filter((font) => font.mono === mono && (font.offered() || font.family === selected)).map(
+          (font) => {
+            families.add(font.family);
+            return option(font.family, font.labelKey ? t(font.labelKey) : font.family);
+          },
+        ),
       );
     // The fixed list is grouped so it is clear which fonts line characters up.
     const options: HTMLElement[] = [
@@ -166,7 +189,7 @@ export function fontSizeSelect(
   defaultLabel = t('font.sizeDefault'),
   wholeOnly = false,
 ): HTMLSelectElement {
-  const select = el('select', { attrs }) as HTMLSelectElement;
+  const select = el('select', { attrs: { ...attrs, 'data-numbers': 'true' } }) as HTMLSelectElement;
   // A shape's text takes whole points only (see `wholePixels`).
   const sizes = FONT_SIZES_PX.map((px) => (px * 3) / 4).filter((pt) => !wholeOnly || Number.isInteger(pt));
   if (current !== null && !sizes.includes(current)) {

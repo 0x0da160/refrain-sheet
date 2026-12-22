@@ -114,7 +114,7 @@
 
 /* WCAG 2.5.8: 24px at least, wherever Details shows it (a popover, or a sheet on a phone). */
 button.status-customize,
-button.status-details-action {
+button.status-table-action {
   min-height: 24px;
 }
 
@@ -194,33 +194,73 @@ button.status-details-action {
    instead of squeezing into the room beside the button. */
 .status-details-popover {
   width: max-content;
-  max-width: min(24rem, calc(100vw - 8px));
-  font-size: var(--text-caption);
+  max-width: min(26rem, calc(100vw - 8px));
 }
 
 .status-details-controls {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 var(--space-2);
 }
 
-.status-details-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-2);
-  padding: 0;
-  list-style: none;
+/* Names on the left, values on the right (src/ui/status-details.ts). */
+.status-table {
+  border-collapse: collapse;
+  line-height: var(--leading-body);
+  text-align: start;
 }
 
-/* A detail that opens something (the edited cells): a link-like button in the list. */
-.status-details-popover .status-details-action,
+.status-table :is(th, td) {
+  padding: 3px 0;
+  vertical-align: baseline;
+}
+
+.status-table th[scope='row'] {
+  padding-inline-end: var(--space-4);
+  color: var(--fg-muted);
+  font-weight: normal;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.status-table td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-table .status-table-heading {
+  padding-block: 0 var(--space-0-5);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heading);
+  text-align: start;
+}
+
+.status-table tbody + tbody > tr:first-child > * {
+  padding-block-start: var(--space-2);
+}
+
+/* A rule between the groups, with the same room on both sides of it. */
+.status-table tbody:not(:last-child) > tr:last-child > * {
+  padding-block-end: var(--space-2);
+}
+
+.status-table tbody + tbody {
+  border-block-start: 1px solid var(--border-default);
+}
+
+/* Figures are compared digit by digit. */
+.status-figures-popover .status-table td {
+  text-align: end;
+}
+
+/* A detail that opens something (the edited cells): a link-like button in the table. */
+.status-details-popover .status-table-action,
 .status-details-popover .status-customize {
   border: none;
   background: none;
   color: var(--accent-text);
   font: inherit;
+  text-align: start;
   text-decoration: underline;
   padding: 0;
   cursor: pointer;

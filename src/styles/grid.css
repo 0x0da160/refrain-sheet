@@ -435,7 +435,7 @@
   box-sizing: border-box;
   pointer-events: none;
   z-index: 2;
-  border: 1px dashed var(--fg-muted);
+  border: 1px dashed var(--canvas-text-muted);
 }
 
 .print-area-outline.open-top {
@@ -1122,7 +1122,7 @@
   z-index: 5;
   box-sizing: border-box;
   margin: 0;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--canvas-selection-border);
   padding: max(0px, calc(3px * var(--sheet-zoom, 1) - 2px)) max(0px, calc(6px * var(--sheet-zoom, 1) - 2px));
   background: var(--canvas-bg);
   color: var(--canvas-text);

@@ -113,9 +113,8 @@ sweep, not a finding.
 
 ### Touch target size (design system D-37)
 
-On a coarse pointer (a phone or a tablet) the density tokens rise to touch
-sizes: `--control-h` is 36 px at standard, 28 px at compact and 44 px at
-comfortable, and `--field-h` 40, 32 and 48. Every tap target is at least
+On a coarse pointer (a phone or a tablet) the size tokens rise to touch
+sizes: `--control-h` is 36 px and `--field-h` 40 px. Every tap target is at least
 the 28 px floor. `src/styles/touch-targets.css`, imported after the
 component styles, gives the small controls those sizes under
 `@media (pointer: coarse)`: icon buttons (a panel's ×, a message's ×, the
@@ -175,11 +174,11 @@ box under 28 px (and reading the toolbar's `::before` as its hit area).
 
 - Dialogs return focus and trap it while open (native `<dialog>` focus
   trapping, above).
-- On a touch device, opening a dialog, popover, docked panel, or the
-  Find and Replace panel autofocuses a field **without popping the on-screen
-  keyboard** (`focusWithoutKeyboard`) — a focus-management concern that is
-  also an accessibility concern: keyboard-driven focus should not have an
-  unwanted side effect on a different input modality. See
+- On a touch device, opening a dialog, popover or docked panel puts the
+  focus on the surface that opened, or its title, **not in a field**
+  (`focusOnOpen`), so the on-screen keyboard does not cover it. A screen
+  reader starts at the title, and Tab from an attached keyboard goes to the
+  first control. See
   [mobile-and-touch.md](mobile-and-touch.md) for the mechanism.
 - A side panel that closes while the keyboard is in it hands the keyboard
   back to where the work is (the shared side panel to what had it before;

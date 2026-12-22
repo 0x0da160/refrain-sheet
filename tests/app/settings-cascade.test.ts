@@ -26,7 +26,6 @@ import {
   resolveSheetFont,
   resolveWrap,
   resolveZoom,
-  showsProportionalFont,
 } from '../../src/app/state/view-layers';
 
 beforeEach(() => {
@@ -335,19 +334,14 @@ describe('text worksheets: their own wrap, zoom and font', () => {
     expect(resolveZoom(back)).toEqual({ value: 150, source: 'sheet' });
   });
 
-  it('switches between a fixed-pitch and a proportional font', async () => {
+  it('shows the interface font on a Markdown sheet until a font is chosen', async () => {
     const state = new AppState();
     const commands = new Commands(state, stubUi(), document);
     const doc = textDoc();
     state.addTab('a.rsf', doc, null);
-    // Markdown shows the (proportional) interface font until a font is chosen.
     expect(displayedSheetFont(doc)).toBeNull();
-    expect(showsProportionalFont(doc)).toBe(true);
-    await commands.run('view.proportionalFont');
-    expect(doc.activeSheet.displayFont).toBe('biz-ud');
-    expect(showsProportionalFont(doc)).toBe(false);
-    await commands.run('view.proportionalFont');
-    expect(doc.activeSheet.displayFont).toBe('yu-gothic-ui');
-    expect(showsProportionalFont(doc)).toBe(true);
+    await commands.run('view.sheetFont.bizUdp');
+    expect(doc.activeSheet.displayFont).toBe('biz-udp');
+    expect(displayedSheetFont(doc)).toBe('biz-udp');
   });
 });

@@ -72,7 +72,7 @@ export function displaySettings(current: DisplayLevels): {
   for (const level of levels) {
     for (const [key, select] of fields[level]!.selects) {
       const note = el('p', { className: 'dialog-note form-field-hint settings-effective' });
-      select.after(note);
+      (select.closest('.searchable-select') ?? select).after(note);
       effective.set(key, [...(effective.get(key) ?? []), note]);
     }
   }

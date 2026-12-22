@@ -201,11 +201,6 @@ function viewMenu(checks: MenuChecks): MenuDef {
         shortcut: 'Alt+Z',
         checked: checks.wrap,
       },
-      {
-        labelKey: 'menu.view.proportionalFont',
-        command: 'view.proportionalFont',
-        checked: () => checks.proportionalFont?.() ?? false,
-      },
       'separator',
       { labelKey: 'menu.markdown', submenu: markdownViewItems(checks) },
       { labelKey: 'menu.view.preview', command: 'view.preview', checked: () => checks.preview?.() ?? false },

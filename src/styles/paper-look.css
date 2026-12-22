@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- The new look, "paper" (design system D-63) ----------
-   File > Settings… > General > Try the new look sets data-look="paper" on the
-   root (src/app/appearance.ts). Its colours and shadows are the design
-   system's tokens (app-tokens.css): the bars take a quiet paper colour, the
-   sheet is white in front of them, and a menu or a dialog is set off by its
-   shadow. This file holds the rest: the shapes that differ from the current
-   look. It comes after every component's file, and goes into them when the
-   new look is the only one.
+/* ---------- The "paper" look (design system D-63) ----------
+   The look the app opens in (D-69): data-look="paper" on the root, set by
+   src/app/appearance.ts unless File > Settings… > General > Use the previous
+   look is on. Its colours and shadows are the design system's tokens
+   (app-tokens.css): the bars take a quiet paper colour, the sheet is white in
+   front of them, and a menu or a dialog is set off by its shadow. This file
+   holds the rest: the shapes that differ from the previous look. It comes
+   after every component's file, and goes into them when the previous look is
+   gone.
 
-   Green is left to the selection, the primary button and the brand; a hover,
-   an open menu and the tab in front use neutral surfaces. */
+   The accent colour is left to the selection, the primary button and the
+   brand, and a tint of it to a button that is pressed in. What is in front,
+   chosen or under the pointer (a tab, a category, a line of a list) uses a
+   neutral surface. The menus, the dialogs and the panels are in
+   paper-look-panels.css. */
 
 [data-look='paper'] {
   /* ----- The bars ----- */
@@ -21,7 +25,7 @@
     border-top: 1px solid var(--border-shell);
   }
 
-  /* 31px and the sheet's own rule: the grid starts where it does in the current look. */
+  /* 31px and the sheet's own rule: the grid starts where it does in the previous look. */
   .formula-bar {
     gap: 0;
     min-height: calc(var(--bar-h) - 1px);
@@ -65,8 +69,14 @@
     color: var(--fg-default);
   }
 
-  .app-toolbar-button[aria-pressed='true'] {
-    color: var(--accent-text);
+  /* Pressed in: a tint without a line, wherever such a button stands. */
+  .app-toolbar-button[aria-pressed='true'],
+  .rich-toolbar-button[aria-pressed='true'],
+  .column-menu-sort.active {
+    border-color: transparent;
+    background: var(--accent-subtle);
+    box-shadow: none;
+    color: var(--accent-subtle-text);
   }
 
   .app-toolbar-button[aria-disabled='true'] {
@@ -160,7 +170,24 @@
   }
 
   .sheet-folder-header {
+    min-height: calc(var(--control-h) - 2px);
     border-radius: var(--radius-md);
+    padding-block: 0;
+  }
+
+  .sheet-folder-header:hover {
+    color: var(--fg-default);
+  }
+
+  /* A closed folder with the sheet in front inside it stands for that sheet's
+     tab, so it is raised the same way: no accent line. */
+  .sheet-folder-header.active {
+    background: var(--bg-raised);
+    font-weight: var(--weight-regular);
+  }
+
+  .sheet-folder-header.active:not(.drop-into) {
+    box-shadow: var(--shadow-raise);
   }
 
   /* ----- The status bar ----- */
@@ -213,144 +240,6 @@
 
   :is(.protection-banner, .notes-banner) .panel-button {
     height: calc(var(--control-h) - 2px);
-  }
-
-  /* ----- Menus, small windows, dialogs ----- */
-
-  .submenu-arrow::after {
-    content: '';
-    display: block;
-    width: 5px;
-    height: 5px;
-    margin-inline-end: 3px;
-    border: solid var(--fg-subtle);
-    border-width: 1.5px 1.5px 0 0;
-    transform: rotate(45deg);
-  }
-
-  .menu-separator {
-    border-top-color: var(--border-shell);
-  }
-
-  .menu-heading,
-  .action-search-heading {
-    font-weight: var(--weight-regular);
-  }
-
-  .menu-item .shortcut,
-  .action-search-option .shortcut {
-    color: var(--fg-subtle);
-  }
-
-  /* The title and the buttons share the dialog's surface. A rule shows only
-     while the body is scrolled away from that edge. */
-  .dialog-title {
-    border-bottom: 0;
-    padding: var(--space-4) var(--space-5) var(--space-1);
-  }
-
-  .dialog-body {
-    border-block: 1px solid transparent;
-    padding-inline: var(--space-5);
-  }
-
-  .dialog-buttons {
-    border-top: 0;
-    padding: var(--space-2) var(--space-5) var(--space-4);
-  }
-
-  .side-panel > .side-panel-title {
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  }
-
-  .side-panel > .dialog-body {
-    padding-inline: var(--space-4);
-  }
-
-  .side-panel > .dialog-buttons {
-    padding: var(--space-3) var(--space-4);
-  }
-
-  .dialog-buttons button,
-  .panel-button,
-  .find-actions button {
-    border-color: transparent;
-    box-shadow: var(--shadow-raise);
-  }
-
-  .dialog-buttons button:not(.primary, :disabled):hover {
-    background: var(--bg-hover);
-  }
-
-  /* A docked panel is a page beside the sheet: one hairline, no accent icon. */
-  .side-panel {
-    border-color: var(--border-shell);
-  }
-
-  .side-panel-title-icon {
-    color: var(--fg-muted);
-  }
-
-  .form-section:has(> .form-section-title):not(:first-child) {
-    border-top-color: var(--border-shell);
-  }
-
-  .form-field-label {
-    color: var(--fg-default);
-    font-weight: var(--weight-regular);
-  }
-
-  /* The chosen category and the chosen level are places, not an action:
-     neutral surfaces, like the tab in front. */
-  .settings-tab[aria-selected='true'] {
-    background: var(--bg-fill);
-    box-shadow: none;
-  }
-
-  .settings-tab:not([aria-selected='true']):hover {
-    background: var(--bg-item-hover);
-  }
-
-  .settings-levels {
-    border: 0;
-    border-radius: var(--radius-lg);
-    background: var(--bg-fill);
-    padding: 2px;
-  }
-
-  .settings-levels .settings-level {
-    min-height: calc(var(--control-h) - 2px);
-    border-radius: var(--radius-md);
-  }
-
-  .settings-levels .settings-level + .settings-level {
-    border-inline-start: 0;
-  }
-
-  .settings-levels .settings-level:has(input:checked) {
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-raise);
-    color: var(--fg-default);
-  }
-
-  .settings-levels .settings-level:has(input:checked:focus-visible) {
-    outline-color: var(--accent);
-  }
-
-  .column-menu-values {
-    border: 0;
-    padding-inline: 0;
-  }
-
-  .cf-rule,
-  .recent-file,
-  .file-type-choice {
-    border-color: transparent;
-    background: var(--bg-fill);
-  }
-
-  .cf-rule.current {
-    background: var(--accent-subtle);
   }
 
   /* ----- The home screen ----- */
@@ -515,40 +404,6 @@
   }
 }
 
-/* The dialog's rules while its body is scrolled. A browser without scroll
-   timelines shows none; the cut-off line of text still says there is more. */
-@supports (animation-timeline: scroll()) {
-  [data-look='paper'] .dialog-body {
-    animation:
-      paper-scrolled-from-top linear both,
-      paper-scrolled-to-bottom linear both;
-    animation-timeline: scroll(self);
-    animation-range:
-      0 12px,
-      calc(100% - 12px) 100%;
-  }
-}
-
-@keyframes paper-scrolled-from-top {
-  from {
-    border-top-color: transparent;
-  }
-
-  to {
-    border-top-color: var(--border-shell);
-  }
-}
-
-@keyframes paper-scrolled-to-bottom {
-  from {
-    border-bottom-color: var(--border-shell);
-  }
-
-  to {
-    border-bottom-color: transparent;
-  }
-}
-
 /* ----- Sheet tabs on the left ----- */
 @media (width > 43.75em) {
   [data-look='paper'] #app.sheet-tabs-vertical {
@@ -575,6 +430,15 @@
     .sheet-folder {
       align-items: stretch;
       background: transparent;
+    }
+
+    /* The rule beside a folder's sheets, in line with the folder's chevron. */
+    .sheet-folder-items {
+      border-inline-start-color: var(--border-shell);
+    }
+
+    .sheet-folder-header.active:not(.drop-into) {
+      box-shadow: var(--shadow-raise);
     }
   }
 }

@@ -3,8 +3,7 @@
  * The status bar's file items that open something (design system D-55):
  * the CSV format chip, which opens File > Save with Options…, and the count
  * of edited cells, which lists them before and after. Each is a chip while
- * its command can run, and plain text otherwise. Also the Details popover's
- * line for such an item, which runs the same command.
+ * its command can run, and plain text otherwise.
  */
 import { Check } from 'lucide';
 import type { CommandId } from '../app/commands';
@@ -12,7 +11,7 @@ import { t } from '../app/i18n';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { el } from './dom';
 import { createIcon } from './icon';
-import { csvFormatLines, delimiterKey, lineEndingLabel } from './status-format';
+import { csvFormatRows, delimiterKey, lineEndingLabel } from './status-format';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
@@ -57,7 +56,9 @@ export function csvFormatItem(doc: LosslessDocument, commands: StatusBarCommands
     delimiter: t(delimiterKey(doc.delimiter)),
     lineEndings: lineEndingLabel(doc, false),
   });
-  const hint = `${csvFormatLines(doc).join('\n')}\n${t('status.format.change')}`;
+  const hint = `${csvFormatRows(doc)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n')}\n${t('status.format.change')}`;
   return commandItem(text, 'status-format', { command: 'file.saveOptions', hint }, commands);
 }
 
@@ -99,26 +100,4 @@ export function savedEditsItem(count: number): HTMLElement {
       el('span', { text: t('status.savedCells', { n: count.toLocaleString('en-US') }) }),
     ],
   );
-}
-
-/** One line of the Details popover: text, or a button that closes the popover and runs its action. */
-export function detailLine(
-  text: string,
-  action: DetailAction | undefined,
-  commands: StatusBarCommands | null,
-  close: () => void,
-): HTMLElement {
-  if (!action || !commands?.isEnabled(action.command)) {
-    return el('li', { text });
-  }
-  const button = el('button', {
-    className: 'status-details-action',
-    text,
-    attrs: { type: 'button', title: action.hint },
-  });
-  button.addEventListener('click', () => {
-    close();
-    void commands.run(action.command);
-  });
-  return el('li', {}, [button]);
 }

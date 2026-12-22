@@ -243,8 +243,8 @@
 /* ---------- Worksheet source editors (`ui/source-editor.ts`) ----------
    The Markdown/JSON/YAML/text worksheets are edited as documents, so their
    textarea is drawn as an editing surface filling the sheet area rather than
-   as a form field: no box or resize grip, a focus ring only while it has the
-   caret, tab stops of four columns, and roomier lines. */
+   as a form field: no box, resize grip or focus ring, tab stops of four
+   columns, and roomier lines. */
 .source-editor {
   border: none;
   border-radius: 0;
@@ -261,11 +261,19 @@
   tab-size: 4;
 }
 
-/* Text fields always match :focus-visible, so this ring shows whenever the
-   editor has the caret; the editor draws no ring at rest. */
+/* A text field always matches :focus-visible, so a ring here would frame the
+   whole sheet area for as long as the person types; the caret shows where
+   the keyboard is (design system D-62). A high-contrast setting gets the
+   ring back. */
 .source-editor:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: none;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .source-editor:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
 }
 
 /* JSON and YAML are code: indentation must line up, so they use the design

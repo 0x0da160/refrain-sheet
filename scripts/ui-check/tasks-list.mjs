@@ -107,7 +107,8 @@ export const TASKS = [
       await headerFilterOn(app);
       await app.click(app.page.locator('.header-filter-button').nth(1), 'filter button of region');
       await app.click(app.page.locator('.column-menu-all'), 'all values');
-      await app.click(app.page.locator('.column-menu-value', { hasText: /^East$/ }), 'East');
+      // The label ends with how many rows hold the value.
+      await app.click(app.page.locator('.column-menu-value', { hasText: /^East\d*$/ }), 'East');
       await app.click(
         app.page.locator('.column-menu .primary, [class*="column-menu"] button.primary').first(),
         'apply',

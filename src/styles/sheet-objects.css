@@ -311,7 +311,7 @@
   padding: var(--space-0-5);
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   pointer-events: auto;
 }

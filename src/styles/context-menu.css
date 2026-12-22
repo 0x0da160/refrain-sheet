@@ -10,9 +10,9 @@
   left: 0;
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  padding: var(--space-1);
   /* The same layer as the menu-bar drop-downs (see menu-bar.css): above the
      dockable side panels (100), so a context menu opened next to a docked
      panel is never drawn underneath it. */
@@ -38,7 +38,9 @@
 
 /* Back, at the top of a submenu opened in place: the menu's name after a ‹. */
 .context-menu .context-menu-back {
+  margin-bottom: var(--space-1);
   border-bottom: 1px solid var(--border-default);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   font-weight: var(--weight-bold);
 }
 

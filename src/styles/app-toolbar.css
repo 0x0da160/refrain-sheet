@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: var(--space-0-5) var(--space-2);
+  padding: 1px var(--space-2);
   min-height: var(--bar-h);
   overflow-x: auto;
   background: var(--bg-surface);
@@ -23,7 +23,7 @@
 /* Phone width: no wrap. The buttons stay on one row and the bar scrolls
    sideways (the base rule above), so the toolbar takes one row of the screen. */
 
-/* Touch: a larger tap area around each 28 × 26 px icon. It is drawn in the
+/* Touch: a larger tap area around each 28px icon. It is drawn in the
    toolbar's own padding, so the bar keeps its height at every width. */
 @media (pointer: coarse) {
   .app-toolbar-button {
@@ -43,7 +43,7 @@
   align-items: center;
   justify-content: center;
   width: 28px;
-  height: 26px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);

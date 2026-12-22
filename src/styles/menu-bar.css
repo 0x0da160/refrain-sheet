@@ -82,9 +82,9 @@
   min-width: 230px;
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  padding: var(--space-1);
   /* Above every docked/floating surface it can open over (the dockable side
      panels and the filter popover are 100; context menus share this layer) so a
      menu-bar drop-down is never clipped by a panel docked at the edge it
@@ -124,7 +124,8 @@
   gap: var(--space-2);
   border: none;
   background: none;
-  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2);
   text-align: left;
   cursor: default;
 }
@@ -184,11 +185,11 @@
 .menu-separator {
   border: none;
   border-top: 1px solid var(--border-default);
-  margin: var(--space-1) 0;
+  margin: var(--space-1) var(--space-2);
 }
 
 .menu-heading {
-  padding: var(--space-1) var(--space-3) var(--space-0-5);
+  padding: var(--space-1) var(--space-2) var(--space-0-5);
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   text-transform: uppercase;
@@ -211,8 +212,8 @@
   padding: 0 var(--space-2);
   width: 13rem;
   min-height: var(--control-h);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
   color: var(--fg-muted);
   cursor: text;
@@ -279,21 +280,21 @@
   overflow-y: auto;
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
-  padding: var(--space-1) 0;
+  padding: var(--space-1);
   z-index: var(--z-menu);
 }
 
 .action-search-heading {
-  padding: var(--space-1) var(--space-3) var(--space-0-5);
+  padding: var(--space-1) var(--space-2) var(--space-0-5);
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   color: var(--fg-muted);
 }
 
 .action-search-note {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   color: var(--fg-muted);
 }
 
@@ -302,7 +303,8 @@
   align-items: center;
   gap: var(--space-2);
   min-height: calc(var(--control-h) + 4px);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   cursor: default;
 }
 

@@ -15,6 +15,13 @@ body {
   margin: 0;
 }
 
+/* Inherited, so every checkbox, radio button and slider takes the app's
+   colour, wherever it is (a column's filter list, a panel, the page itself),
+   instead of the browser's blue. */
+html {
+  accent-color: var(--accent);
+}
+
 body {
   font-family: var(--font-ui);
   font-size: var(--text-body);

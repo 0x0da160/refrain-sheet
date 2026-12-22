@@ -21,7 +21,7 @@
 .drop-overlay .drop-message {
   background: var(--bg-raised);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-6);
   font-size: var(--text-title);
   color: var(--accent-text);

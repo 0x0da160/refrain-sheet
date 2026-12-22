@@ -63,7 +63,7 @@
   font: inherit;
   font-family: var(--font-sheet);
   /* The formula bar zooms with the spreadsheet (it displays cell content). */
-  font-size: calc(13px * var(--sheet-zoom, 1));
+  font-size: calc(var(--grid-font-size) * var(--sheet-zoom, 1));
   /* Formulas are shown upright everywhere, never italic. */
   font-style: normal;
   border: none;
@@ -130,14 +130,14 @@
   /* Above the dockable side panels (100), like the floating variant below. */
   z-index: var(--z-popover);
   margin: var(--space-0-5) 0 0;
-  padding: var(--space-0-5);
+  padding: var(--space-1);
   list-style: none;
   min-width: 260px;
   max-height: 240px;
   overflow-y: auto;
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
 
@@ -202,7 +202,7 @@
   padding: var(--space-1) var(--space-2);
   background: var(--bg-raised);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   color: var(--fg-muted);
   pointer-events: none;

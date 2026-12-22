@@ -125,8 +125,8 @@
   margin: var(--space-2) var(--space-3);
   padding: 0 var(--space-2);
   min-height: var(--target-touch);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
   background: var(--bg-raised);
   color: var(--fg-muted);
 }

@@ -51,7 +51,7 @@
 .settings-tab[aria-selected='true'] {
   background: var(--accent-subtle);
   color: var(--fg-default);
-  font-weight: 600;
+  font-weight: var(--weight-bold);
   box-shadow: inset var(--stroke-thick) 0 0 var(--accent);
 }
 

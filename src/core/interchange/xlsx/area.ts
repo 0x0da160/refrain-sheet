@@ -58,7 +58,3 @@ export function clipArea(area: Area, rows: number, cols: number): Area | null {
   const right = Math.min(area.right, cols - 1);
   return area.top <= bottom && area.left <= right ? { top: area.top, left: area.left, bottom, right } : null;
 }
-
-export function areaContains(area: Area, row: number, col: number): boolean {
-  return row >= area.top && row <= area.bottom && col >= area.left && col <= area.right;
-}

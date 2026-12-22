@@ -69,7 +69,7 @@ function noOpUiPort(): UiPort {
     chooseFolder: async () => null,
     confirmDeleteSheet: async () => false,
     chooseExportSheet: async () => null,
-    confirmExportXlsx: async () => false,
+    chooseExportXlsx: async () => null,
     confirmExportJson: async () => false,
     confirm: async () => false,
     requestEditing: async () => false,

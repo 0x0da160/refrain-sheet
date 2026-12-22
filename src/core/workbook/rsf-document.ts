@@ -23,6 +23,7 @@ import { VersionHistory } from './version-history';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
+import type { RecalcEngine } from './recalc-engine';
 import { Workbook } from './workbook';
 import { Worksheet, type WorksheetKind } from './worksheet';
 import { valuesToCsvText, worksheetFromData, worksheetToData } from './worksheet-data';
@@ -627,6 +628,16 @@ export class RsfDocument extends Workbook {
     return valuesToCsvText(sheet.rowCount, sheet.columnCount, delimiter, (r, c) =>
       formatValue(this.evaluateInSheet(sheet, r, c)),
     );
+  }
+
+  /** See `RecalcEngine.assume` (used while a file is imported; {@link recalculate} ends it). */
+  assumeResults(...args: Parameters<RecalcEngine['assume']>): void {
+    this.engine.assume(...args);
+  }
+
+  /** See `RecalcEngine.computeAssuming`. */
+  computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
+    return this.engine.computeAssuming(sheet, row, col);
   }
 }
 

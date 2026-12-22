@@ -25,7 +25,7 @@ import { flagElement } from './package';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from './xml';
 
 /** What a cell format carries that the app cannot show. */
-export type LostStyle = 'strike' | 'textLayout' | 'fillPattern' | 'diagonalBorder';
+type LostStyle = 'strike' | 'textLayout' | 'fillPattern' | 'diagonalBorder';
 
 export interface CellFormat {
   /**

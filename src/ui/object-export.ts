@@ -13,6 +13,7 @@
  * every node is built and the result serialized.
  */
 import type { RsfDocument } from '../core/workbook/rsf-document';
+import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet-images';
 import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet-objects';
 import { wrapVisualLines, type WrapMeasure } from '../core/text-wrap';
 import { chartSvg, imageDataUrl, shapeSvg } from './sheet-object-view';
@@ -182,13 +183,33 @@ export function svgFileText(svg: SVGElement): string {
 }
 
 /** The SVG drawn on a transparent canvas as PNG bytes, or null when the browser cannot draw it. */
-async function svgToPng(
+function svgToPng(doc: Document, markup: string, width: number, height: number): Promise<Uint8Array | null> {
+  const url = `data:image/svg+xml;base64,${bytesToBase64(new TextEncoder().encode(markup))}`;
+  return drawPng(doc, url, width, height, PNG_SCALE);
+}
+
+/** A picture as PNG bytes: a drawing at twice its size, any other at its own. Null when the browser cannot draw it. */
+export async function pictureToPng(doc: Document, image: SheetImage): Promise<Uint8Array | null> {
+  const size = imageSize(image);
+  return size
+    ? drawPng(
+        doc,
+        imageDataUrl(image),
+        size.width,
+        size.height,
+        image.type === 'image/svg+xml' ? PNG_SCALE : 1,
+      )
+    : null;
+}
+
+async function drawPng(
   doc: Document,
-  markup: string,
+  url: string,
   width: number,
   height: number,
+  atScale: number,
 ): Promise<Uint8Array | null> {
-  const scale = Math.min(PNG_SCALE, MAX_PNG_SIDE / Math.max(width, height));
+  const scale = Math.min(atScale, MAX_PNG_SIDE / Math.max(width, height));
   const canvas = doc.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
@@ -196,11 +217,8 @@ async function svgToPng(
   if (!ctx) {
     return null;
   }
-  const bytes = new TextEncoder().encode(markup);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
   const image = new Image();
-  image.src = `data:image/svg+xml;base64,${btoa(binary)}`;
+  image.src = url;
   try {
     await image.decode();
   } catch {

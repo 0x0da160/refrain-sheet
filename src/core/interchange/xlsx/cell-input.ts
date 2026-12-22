@@ -17,7 +17,7 @@ export function needsQuoting(text: string): boolean {
 }
 
 /** `="…"`: a formula whose result is `text` itself. */
-export function quotedText(text: string): string {
+function quotedText(text: string): string {
   return `="${text.replace(/"/g, '""')}"`;
 }
 
@@ -27,7 +27,7 @@ export function quotedText(text: string): string {
  * keeps is dropped (`0.30000000000000004`, the stored result of 0.1 + 0.2,
  * is 0.3).
  */
-export function numberInput(value: number): string {
+function numberInput(value: number): string {
   const exact = String(value);
   if (exact.length < 17) {
     return exact;

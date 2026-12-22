@@ -92,6 +92,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "csv-engine": [
     "countLiteralJs",
+    "crc32Next",
     "decodeEmbeddedWasm",
     "deflateRaw",
     "deriveRsfKey",
@@ -381,6 +382,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "scheduler": [
     "forEachIndexSliced",
+    "sliceTimer",
     "yieldToBrowser",
   ],
   "screenshot-layout": [
@@ -485,6 +487,7 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "xlsx-export": [
     "buildXlsxExport",
+    "exportWorkbook",
     "isCanonicalNumber",
   ],
   "xlsx-import": [

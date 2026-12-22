@@ -7,6 +7,7 @@
  */
 import { MAX_SERIAL, partsToSerial } from '../../formula/date';
 import { ERROR_CODES, type ErrorCode, type FormulaValue } from '../../formula/value';
+import { sliceTimer } from '../../scheduler';
 import { type RichPart, readRichString, type RichString } from './strings-read';
 import { boolAttr, decodeXString, numAttr, readNode, type XmlNode, XmlScanner } from './xml';
 
@@ -72,12 +73,12 @@ const MAX_REPEATED = 100_000;
  * string does not exist: the file is damaged, and guessing would put values
  * in the wrong cells.
  */
-export function readSheetPart(
+export async function readSheetPart(
   xml: string,
   strings: readonly RichString[],
   date1904: boolean,
   handler: SheetHandler,
-): RawSheet | null {
+): Promise<RawSheet | null> {
   const scan = new XmlScanner(xml);
   const parts = new Map<string, XmlNode[]>();
   let sawRoot = false;
@@ -91,7 +92,7 @@ export function readSheetPart(
     }
     if (scan.name === 'sheetData') {
       handler.start(parts);
-      if (!scan.empty && !readSheetData(scan, strings, date1904, handler)) {
+      if (!scan.empty && !(await readSheetData(scan, strings, date1904, handler))) {
         return null;
       }
       continue;
@@ -110,12 +111,13 @@ export function readSheetPart(
   return scan.truncated || !sawRoot ? null : { parts };
 }
 
-function readSheetData(
+async function readSheetData(
   scan: XmlScanner,
   strings: readonly RichString[],
   date1904: boolean,
   handler: SheetHandler,
-): boolean {
+): Promise<boolean> {
+  const pause = sliceTimer();
   let row = -1;
   let col = -1;
   while (scan.next()) {
@@ -126,6 +128,7 @@ function readSheetData(
       continue;
     }
     if (scan.name === 'row') {
+      await pause();
       const at = scan.attr('r');
       row = at === null ? row + 1 : Number(at) - 1;
       col = -1;
@@ -287,7 +290,7 @@ function scalarValue(type: string, raw: string, date1904: boolean): FormulaValue
 }
 
 /** Days between the two date systems a workbook can count in. */
-export const DAYS_1904 = 1462;
+const DAYS_1904 = 1462;
 
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)(?:T(.*))?$/;
 const ISO_TIME = /^(\d\d):(\d\d)(?::(\d\d(?:\.\d+)?))?Z?$/;

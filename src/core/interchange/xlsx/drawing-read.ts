@@ -319,12 +319,6 @@ function readShape(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | n
   } else if (isTextBox && known === 'rect' && paint.fill === 'none' && paint.stroke === 'none') {
     kind = 'text';
   }
-  const base = common(node, kind, box);
-  if (kind === 'arrow' && head && !tail) {
-    // The app's arrow points to its end: one pointing back starts from the other corner.
-    toggle(base, 'flipH');
-    toggle(base, 'flipV');
-  }
   const { text, format, exact } = readText(child(node, 'txBody'), ctx.palette);
   const patterned = child(props, 'gradFill') !== undefined || child(props, 'pattFill') !== undefined;
   const lineKind = isLineKind(kind);
@@ -332,16 +326,35 @@ function readShape(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | n
     ctx.losses.add('shape', ctx.sheet, box.row, box.col);
   }
   const width = numAttr(line?.attrs.w);
-  const object: Omit<SheetObject, 'id'> = { ...base, stroke: paint.stroke };
+  const object: Omit<SheetObject, 'id'> = { ...common(node, kind, box), stroke: paint.stroke };
+  if (kind === 'arrow' && head && !tail) {
+    // The app's arrow points to its end: one pointing back starts from the other corner.
+    toggle(object, 'flipH');
+    toggle(object, 'flipV');
+  }
   if (width !== null) {
     object.strokeWidth = Math.max(1, Math.min(MAX_OBJECT_LINE_WIDTH, Math.round(width / EMU)));
   }
   if (!lineKind) {
     delete object.flipH;
     delete object.flipV;
-    Object.assign(object, { fill: paint.fill }, format, text === undefined ? {} : { text });
+    object.fill = paint.fill;
+    if (text !== undefined) {
+      Object.assign(object, format, { text });
+      colorText(object, node, ctx.palette);
+    }
   }
   return { object };
+}
+
+/** The color of a shape's text: its own or that of the shape's style, unless that is only black on the bare worksheet. */
+function colorText(object: Pick<SheetObject, 'fill' | 'textColor'>, node: XmlNode, palette: Palette): void {
+  const color = object.textColor ?? drawingColor(descend(node, 'style', 'fontRef'), palette);
+  delete object.textColor;
+  // The app draws text without a color to suit its theme, light or dark.
+  if (color !== null && !(color === '#000000' && object.fill === 'none')) {
+    object.textColor = color;
+  }
 }
 
 const hasHead = (end: XmlNode | undefined): boolean =>

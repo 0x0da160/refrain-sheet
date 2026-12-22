@@ -228,7 +228,7 @@ describe('importXlsx: round trip with this app’s own export', () => {
         ],
       },
     ];
-    const result = await readShown(buildXlsxExport(sheets));
+    const result = await readShown((await buildXlsxExport(sheets))!.bytes);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets).toHaveLength(1);
@@ -244,7 +244,7 @@ describe('importXlsx: round trip with this app’s own export', () => {
       { name: 'Alpha', rows: [['x1', 'y1']] },
       { name: 'Beta', rows: [['x2']] },
     ];
-    const result = await readShown(buildXlsxExport(sheets));
+    const result = await readShown((await buildXlsxExport(sheets))!.bytes);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets.map((s) => s.name)).toEqual(['Alpha', 'Beta']);

@@ -423,7 +423,9 @@ function readValidationRule(
     return null;
   }
   const changed = bounds.changed || [first, second].some((o) => o !== null && 'area' in o);
-  const { min, max } = bounds;
+  // The export writes a rule that only asks for a number with a bound nothing reaches.
+  const min = bounds.min === -NO_BOUND ? null : bounds.min;
+  const { max } = bounds;
   if (type === 'textLength') {
     const length = (n: number | null): number | null =>
       n === null ? null : Math.max(0, Math.min(MAX_VALIDATION_TEXT_LENGTH, n));

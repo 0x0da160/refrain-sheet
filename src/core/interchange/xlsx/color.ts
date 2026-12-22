@@ -139,7 +139,7 @@ export function sheetColor(node: XmlNode | undefined, palette: Palette): string 
 }
 
 /** {@link sheetColor} from the element's attributes alone. */
-export function sheetColorOf(attrs: Readonly<Record<string, string>>, palette: Palette): string | null {
+function sheetColorOf(attrs: Readonly<Record<string, string>>, palette: Palette): string | null {
   const tint = numAttr(attrs.tint) ?? 0;
   if (attrs.rgb !== undefined) {
     const hex = attrs.rgb.slice(-6);

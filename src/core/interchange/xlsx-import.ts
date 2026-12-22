@@ -19,7 +19,7 @@ import { yieldToBrowser } from '../scheduler';
 import { addFeatures, type LoadedSheet, reachOf } from './xlsx/features-read';
 import { type ReadComment, readComments } from './xlsx/comments-read';
 import { readDrawing, type ReadObject } from './xlsx/drawing-read';
-import { LossLog, type XlsxLoss } from './xlsx/losses';
+import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './xlsx/losses';
 import { decodeText, XlsxPackage } from './xlsx/package';
 import { checkResults } from './xlsx/result-check';
 import { type BookContext, SheetBuilder } from './xlsx/sheet-build';
@@ -76,7 +76,7 @@ export async function importXlsx(
   if (!pack) {
     return fail(COMPOUND_FILE.every((byte, i) => bytes[i] === byte) ? 'compound-file' : 'not-a-zip');
   }
-  const losses = new LossLog();
+  const losses = new LossLog(XLSX_IMPORT_LOSSES);
   const book = readBook(pack, losses);
   if (typeof book === 'string') {
     return fail(book);
@@ -96,7 +96,7 @@ export async function importXlsx(
   const read: ReadSheet[] = [];
   for (const source of book.sheets) {
     await yieldToBrowser();
-    const sheet = readSheet(pack, source, context, strings);
+    const sheet = await readSheet(pack, source, context, strings);
     if (typeof sheet === 'string') {
       return fail(sheet);
     }
@@ -138,12 +138,12 @@ function relatedXml(pack: XlsxPackage, book: Book, type: 'styles' | 'theme'): Re
   return pack.xml(path);
 }
 
-function readSheet(
+async function readSheet(
   pack: XlsxPackage,
   source: BookSheet,
   context: BookContext,
   strings: readonly RichString[],
-): ReadSheet | XlsxImportError {
+): Promise<ReadSheet | XlsxImportError> {
   const part = pack.read(source.path);
   if (!part.ok) {
     return part.error === 'too-large' ? 'too-large' : 'corrupt-entry';
@@ -154,7 +154,7 @@ function readSheet(
   }
   const { losses, styles } = context;
   const builder = new SheetBuilder(context, source.scope, source.name);
-  const raw = readSheetPart(xml, strings, context.date1904, builder);
+  const raw = await readSheetPart(xml, strings, context.date1904, builder);
   if (!raw) {
     return 'corrupt-entry';
   }

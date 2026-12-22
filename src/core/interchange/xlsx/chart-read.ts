@@ -8,6 +8,7 @@
  */
 import type { FormulaValue } from '../../formula/value';
 import {
+  chartColor,
   chartData,
   type ChartData,
   type ChartSource,
@@ -82,11 +83,11 @@ export function readChart(
   const spec: ChartSpec = {
     type,
     ...(block ?? { data }),
-    ...decoration(chart, area, type),
+    ...decoration(chart, area, type, series.length),
     ...labelled(first, series),
   };
   const colors = seriesColors(type, series, data, ctx.palette);
-  if (colors) {
+  if (colors.some((color, i) => color !== chartColor(spec, i))) {
     spec.colors = colors;
   }
   const title = shownTitle(chart, data);
@@ -252,12 +253,20 @@ const looseNumber = (a: string, b: string): boolean => a !== '' && Number(a) ===
 
 // ----- Looks -----
 
-function decoration(chart: XmlNode, area: XmlNode | undefined, type: ChartSpec['type']): Partial<ChartSpec> {
+function decoration(
+  chart: XmlNode,
+  area: XmlNode | undefined,
+  type: ChartSpec['type'],
+  seriesCount: number,
+): Partial<ChartSpec> {
   const legend = child(chart, 'legend');
   const position = child(legend, 'legendPos')?.attrs.val ?? 'r';
   const out: Partial<ChartSpec> = {};
   if (!legend) {
-    out.legend = 'none';
+    // The app shows none for one series anyway.
+    if (type === 'pie' || seriesCount > 1) {
+      out.legend = 'none';
+    }
   } else if (position === 'b' || position === 't') {
     out.legend = 'bottom';
   }
@@ -299,7 +308,7 @@ function seriesColors(
   series: readonly Series[],
   data: ChartData,
   palette: Palette,
-): string[] | undefined {
+): string[] {
   const accent = (index: number): string => `#${palette.theme[4 + (index % 6)] ?? '4472c4'}`.toLowerCase();
   const own = (node: XmlNode | undefined): string | null => {
     const props = child(node, 'spPr');

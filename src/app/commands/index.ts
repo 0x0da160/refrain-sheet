@@ -360,11 +360,11 @@ export class Commands {
   }
 
   /**
-   * Explicit, confirmed lossy XLSX export. See `FileIoCommands.exportXlsx`
-   * for the full behavior contract.
+   * Explicit, confirmed XLSX export. See `FileExporting.exportXlsx` for the
+   * full behavior contract.
    */
   async exportXlsx(tab: Tab): Promise<boolean> {
-    return this.parts.fileIo.exportXlsx(tab);
+    return this.parts.fileIo.exportXlsx(tab, async (image) => this.objectImages?.toPng(image) ?? null);
   }
 
   /**

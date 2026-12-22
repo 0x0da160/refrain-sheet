@@ -1008,7 +1008,7 @@ describe('opening files by format', () => {
       { name: 'Alpha', rows: [['a', 'b']] },
       { name: 'Beta', rows: [['c']] },
     ];
-    const bytes = buildXlsxExport(sheets);
+    const { bytes } = (await buildXlsxExport(sheets))!;
     await commands.openFiles([opened('book.xlsx', bytes)]);
     const tab = state.activeTab!;
     expect(tab.doc.kind).toBe('rsf');

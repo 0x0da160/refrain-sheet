@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A formula of the app as an `.xlsx` file stores it: functions added after
+ * the format was published carry a storage prefix (`_xlfn.XLOOKUP`), every
+ * worksheet name is quoted, and worksheets go by the names they have in the
+ * file.
+ *
+ * An application may refuse a whole file over one formula it cannot read, so
+ * anything the format does not allow gives null and the cell keeps its value
+ * instead.
+ */
+import {
+  type AstNode,
+  invalidateSheetRefsInFormula,
+  isFormulaSyntax,
+  parseFormula,
+  parseRefEx,
+  parseWholeColumnEx,
+  parseWholeRowEx,
+} from '../../formula';
+import { type Token, tokenize } from '../../formula/tokenizer';
+import { LAST_ROW } from './area';
+
+/** Limits of the format: a formula's length without its `=`, a text in it, and calls inside calls. */
+const MAX_STORED_LENGTH = 8191;
+const MAX_LITERAL_LENGTH = 255;
+const MAX_NESTING = 64;
+
+/** Functions stored with `_xlfn.`, those the app does not compute included, since a formula may still name one. */
+const FUTURE = new Set(
+  (
+    'ACOT ACOTH AGGREGATE ARABIC ARRAYTOTEXT BASE BINOM.DIST BINOM.INV BITAND BITLSHIFT BITOR BITRSHIFT BITXOR ' +
+    'CEILING.MATH CHOOSECOLS CHOOSEROWS CONCAT COT COVARIANCE.P COVARIANCE.S DAYS DECIMAL DROP EXPAND ' +
+    'FLOOR.MATH FORMULATEXT HSTACK IFNA IFS ISFORMULA ISOWEEKNUM MAXIFS MINIFS MODE.MULT MODE.SNGL NORM.DIST ' +
+    'NORM.INV NORM.S.DIST NORM.S.INV NUMBERVALUE PERCENTILE.EXC PERCENTILE.INC PERCENTRANK.EXC ' +
+    'PERCENTRANK.INC QUARTILE.EXC QUARTILE.INC RANDARRAY RANK.AVG RANK.EQ SEQUENCE SHEET SHEETS SORTBY ' +
+    'STDEV.P STDEV.S SWITCH TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL TOROW UNICHAR UNICODE UNIQUE ' +
+    'VALUETOTEXT VAR.P VAR.S VSTACK WRAPCOLS WRAPROWS XLOOKUP XMATCH XOR'
+  ).split(' '),
+);
+/** Functions stored with two prefixes. */
+const WORKSHEET_FUTURE = new Set(['FILTER', 'SORT']);
+/** Functions that name their own variables, which the format marks in a way of their own. */
+const NAMES_VARIABLES = /^(?:LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY)$/;
+
+/** The arguments (from 0) that must be cells, not a value worked out; a function is asked per position. */
+const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
+  AVERAGEIF: (i) => i !== 1,
+  AVERAGEIFS: (i) => i === 0 || i % 2 === 1,
+  COLUMN: () => true,
+  COUNTBLANK: () => true,
+  COUNTIF: (i) => i === 0,
+  COUNTIFS: (i) => i % 2 === 0,
+  'RANK.EQ': (i) => i === 1,
+  ROW: () => true,
+  SUMIF: (i) => i !== 1,
+  SUMIFS: (i) => i === 0 || i % 2 === 1,
+};
+const CELLS = new Set(['ref', 'range', 'colrange', 'rowrange', 'error', 'blank']);
+/** Functions whose result can be cells. */
+const GIVES_CELLS = new Set(['IF', 'IFS', 'INDEX', 'SWITCH', 'XLOOKUP']);
+
+/**
+ * `src` (with its `=`) as the text of an `<f>` element, or null when the
+ * format cannot hold it. `sheetName` gives the name a worksheet has in the
+ * file, or null when the workbook has none by that name.
+ */
+export function storedFormula(src: string, sheetName: (name: string) => string | null): string | null {
+  const parsed = parseFormula(src);
+  if (parsed.ok ? !allowed(parsed.ast, 0) : !isFormulaSyntax(src)) {
+    return null;
+  }
+  let text = src;
+  for (const token of tokenize(src)) {
+    const name = token.type === 'sheetname' ? String(token.value) : token.text;
+    const isSheet = token.type === 'sheetname' || (token.type === 'ident' && src[token.end] === '!');
+    if (isSheet && sheetName(name) === null) {
+      text = invalidateSheetRefsInFormula(text, name);
+    }
+  }
+  const tokens = tokenize(text);
+  let out = '';
+  let at = 1; // after the `=`
+  for (let i = 1; i < tokens.length; i++) {
+    const written = writeToken(tokens, i, sheetName);
+    if (written === null) {
+      return null;
+    }
+    out += text.slice(at, tokens[i].start).replace(/\t/g, ' ') + written;
+    at = tokens[i].end;
+  }
+  return out === '' || out.length > MAX_STORED_LENGTH ? null : out;
+}
+
+/** Whether the format allows every part of a formula the app reads. */
+function allowed(ast: AstNode, depth: number): boolean {
+  switch (ast.kind) {
+    case 'string':
+      return ast.value.length <= MAX_LITERAL_LENGTH;
+    case 'unary':
+      return allowed(ast.operand, depth);
+    case 'binary':
+      return allowed(ast.left, depth) && allowed(ast.right, depth);
+    case 'call': {
+      const needsCells = CELL_ARGUMENTS[ast.name.toUpperCase()];
+      return (
+        depth < MAX_NESTING &&
+        ast.args.every((arg, i) => allowed(arg, depth + 1) && (!needsCells?.(i) || isCells(arg)))
+      );
+    }
+    default:
+      return true;
+  }
+}
+
+function isCells(ast: AstNode): boolean {
+  return CELLS.has(ast.kind) || (ast.kind === 'call' && GIVES_CELLS.has(ast.name.toUpperCase()));
+}
+
+function writeToken(
+  tokens: readonly Token[],
+  i: number,
+  sheetName: (name: string) => string | null,
+): string | null {
+  const token = tokens[i];
+  const next = tokens[i + 1]?.type;
+  const inSpan = next === 'colon' || tokens[i - 1]?.type === 'colon';
+  switch (token.type) {
+    case 'sheetname':
+      return quotedName(String(token.value), sheetName);
+    case 'ident':
+      return next === 'bang'
+        ? quotedName(token.text, sheetName)
+        : writeWord(token.text, next === 'lparen', inSpan);
+    case 'number':
+      // A row of a whole-row range stays as it is; `1.` and `1e5` are written the plain way.
+      return inSpan
+        ? Number(token.value) > LAST_ROW + 1
+          ? null
+          : token.text
+        : String(token.value).toUpperCase();
+    case 'error':
+      return STORED_ERRORS[token.text] ?? token.text;
+    default:
+      return token.text;
+  }
+}
+
+function quotedName(name: string, sheetName: (name: string) => string | null): string {
+  return `'${(sheetName(name) ?? name).replace(/'/g, "''")}'`;
+}
+
+/** A function name, a reference, TRUE or FALSE. */
+function writeWord(word: string, isCall: boolean, inSpan: boolean): string | null {
+  const name = word.toUpperCase();
+  if (isCall) {
+    return NAMES_VARIABLES.test(name)
+      ? null
+      : WORKSHEET_FUTURE.has(name)
+        ? `_xlfn._xlws.${name}`
+        : FUTURE.has(name)
+          ? `_xlfn.${name}`
+          : name;
+  }
+  const row = parseRefEx(word)?.row ?? (inSpan ? parseWholeRowEx(word)?.index : undefined);
+  if (row !== undefined) {
+    return row > LAST_ROW ? null : name;
+  }
+  // Any other word would be a defined name, which the app does not have.
+  return name === 'TRUE' || name === 'FALSE' || (inSpan && parseWholeColumnEx(word)) ? name : null;
+}
+
+/** The app's errors the format does not have, as the nearest it does. */
+export const STORED_ERRORS: Readonly<Record<string, string>> = {
+  '#ERROR!': '#VALUE!',
+  '#CYCLE!': '#NUM!',
+  // Known to newer versions only, which work them out again when the file opens.
+  '#SPILL!': '#VALUE!',
+  '#CALC!': '#VALUE!',
+};

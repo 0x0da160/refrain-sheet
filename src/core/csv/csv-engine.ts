@@ -81,7 +81,8 @@ export interface RsfCodec {
 }
 
 let crcTable: Uint32Array | null = null;
-function crc32Js(bytes: Uint8Array): number {
+/** CRC-32 of data read piece by piece: `before` is the value for what came before `bytes`, 0 at the start. */
+export function crc32Next(before: number, bytes: Uint8Array): number {
   if (!crcTable) {
     crcTable = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -92,7 +93,7 @@ function crc32Js(bytes: Uint8Array): number {
       crcTable[n] = c >>> 0;
     }
   }
-  let crc = 0xffffffff;
+  let crc = ~before;
   for (let i = 0; i < bytes.length; i++) {
     crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
   }
@@ -108,7 +109,7 @@ const jsCodec: RsfCodec = {
     const out = readSimpleZstdFrame(frame, expectedLen);
     return out === 'compressed' ? 'needs-wasm' : out;
   },
-  crc32: crc32Js,
+  crc32: (bytes) => crc32Next(0, bytes),
 };
 
 const wasmCodec: RsfCodec = {

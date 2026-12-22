@@ -7,7 +7,7 @@
  *
  * A formula's stored result is kept beside it ({@link SheetBuilder.stored})
  * until the finished workbook has shown that the app computes the same one
- * (`workbook/stored-results.ts`).
+ * (`result-check.ts`).
  */
 import { shiftFormulaRefs } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
@@ -32,6 +32,7 @@ import {
   serialFrom1904,
   type SheetHandler,
 } from './sheet-read';
+import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from './sizes';
 import type { RichPart } from './strings-read';
 import type { CellFormat, StyleSheet } from './styles-read';
 import { boolAttr, child, childrenOf, numAttr } from './xml';
@@ -69,8 +70,6 @@ const MAX_FILLED_BLANKS = 2_000_000;
  * differently (`00123`) stays text.
  */
 const MAX_QUOTED = 200_000;
-/** Pixels per point. */
-const PX = 4 / 3;
 /** A row this tall (px) shows whether its text is at the bottom or in the middle. */
 const TALL_ROW = 36;
 
@@ -98,6 +97,7 @@ export class SheetBuilder implements SheetHandler {
   private readonly rowFormats = new Map<number, CellFormat>();
   private readonly shared = new Map<string, Shared>();
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
+  private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
   private columns: ColumnSetting[] = [];
   private columnFills = false;
   private rowFill = false;
@@ -147,7 +147,7 @@ export class SheetBuilder implements SheetHandler {
   }
 
   row(row: RawRow): void {
-    const px = row.height === null ? null : row.height * PX;
+    const px = row.height === null ? null : row.height * PX_PER_POINT;
     this.tallRow = px !== null && px >= TALL_ROW;
     if (px !== null && px > 0 && (row.custom || this.tallRow)) {
       this.heights.set(row.row, row.custom ? px : -px);
@@ -414,7 +414,7 @@ export class SheetBuilder implements SheetHandler {
     this.fillBlanks(sheet);
     for (let i = 0; i < this.styleRows.length; i++) {
       if (sheet.contains(this.styleRows[i], this.styleCols[i])) {
-        sheet.setStyle(this.styleRows[i], this.styleCols[i], this.styleValues[i]);
+        sheet.setStyle(this.styleRows[i], this.styleCols[i], this.placed(this.styleValues[i]));
       }
     }
     const heights = new Map<number, number>();
@@ -424,7 +424,7 @@ export class SheetBuilder implements SheetHandler {
       }
     }
     const format = this.parts.get('sheetFormatPr')?.[0];
-    const usual = (numAttr(format?.attrs.defaultRowHeight) ?? 0) * PX;
+    const usual = (numAttr(format?.attrs.defaultRowHeight) ?? 0) * PX_PER_POINT;
     // Rows are 18 to 26 px tall by default, depending on the font; the app's own height stands for those.
     if (boolAttr(format?.attrs.customHeight) && usual >= MIN_ROW_HEIGHT && (usual < 18 || usual > 26)) {
       for (let r = 0; r < Math.min(sheet.rowCount, MAX_BLANK_ROWS); r++) {
@@ -437,6 +437,22 @@ export class SheetBuilder implements SheetHandler {
     }
     sheet.displayColWidths = this.columnWidths(sheet.columnCount);
     sheet.view.colWidths = sheet.displayColWidths.slice();
+  }
+
+  /** `style` without a vertical placement that is the app's own for this worksheet. */
+  private placed(style: CellStyle | null): CellStyle | null {
+    // Text is in the middle of its row, and at the top where rows wrap.
+    if (style?.verticalAlign !== (this.wraps ? 'top' : 'middle')) {
+      return style;
+    }
+    let out = this.placedStyles.get(style);
+    if (out === undefined) {
+      const rest = { ...style };
+      delete rest.verticalAlign;
+      out = Object.keys(rest).length === 0 ? null : rest;
+      this.placedStyles.set(style, out);
+    }
+    return out;
   }
 
   /** The fill and borders of blank cells the file does not list: their row's, else their column's. */
@@ -457,7 +473,7 @@ export class SheetBuilder implements SheetHandler {
       for (let c = 0; c < count; c++) {
         const style = own ? (own.visibleBlank ? own.style : null) : (byColumn[c] ?? null);
         if (style) {
-          sheet.setStyle(r, c, style);
+          sheet.setStyle(r, c, this.placed(style));
           left -= 1;
         }
       }
@@ -480,24 +496,26 @@ export class SheetBuilder implements SheetHandler {
 
   private columnPixels(width: number): number {
     // The app's cells have 7 px more padding than the format counts in a width.
-    return Math.max(RSF_COL_WIDTH_MIN, Math.min(RSF_COL_WIDTH_MAX, filePixels(width, this.digitWidth) + 7));
+    return Math.max(
+      RSF_COL_WIDTH_MIN,
+      Math.min(RSF_COL_WIDTH_MAX, widthToPixels(width, this.digitWidth) + EXTRA_PADDING),
+    );
   }
 
-  /** The width of a digit in the workbook's default font, px: what a column width counts. */
   private get digitWidth(): number {
     const { family, size } = this.book.styles.defaultFont;
-    const wide = /[\u0250-\uffff]|gothic|mincho|meiryo|gulim|simsun/i.test(family ?? '');
-    return Math.max(1, Math.round(((wide ? 8 : 7) * size) / 11));
+    return digitWidth(family, size);
   }
 
   /** The left edge of column `col` in the file's own pixels (`-1`: hidden columns take no room). */
   get geometry(): SheetGeometry {
     const usualWidth = numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultColWidth) ?? DEFAULT_WIDTH;
-    const usualHeight = (numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultRowHeight) ?? 15) * PX;
+    const usualHeight =
+      (numAttr(this.parts.get('sheetFormatPr')?.[0]?.attrs.defaultRowHeight) ?? 15) * PX_PER_POINT;
     return {
       colWidth: (col) => {
         const own = this.columns.find((column) => col >= column.from && col <= column.to);
-        return own?.hidden ? 0 : filePixels(own?.width ?? usualWidth, this.digitWidth);
+        return own?.hidden ? 0 : widthToPixels(own?.width ?? usualWidth, this.digitWidth);
       },
       rowHeight: (row) => Math.abs(this.heights.get(row) ?? usualHeight),
     };
@@ -531,10 +549,6 @@ export interface SheetGeometry {
 const DEFAULT_WIDTH = 8.43 + 5 / 7;
 
 /** A column width in characters as pixels, as the format defines it. */
-function filePixels(width: number, digit: number): number {
-  return Math.trunc(((256 * Math.max(0, width) + Math.trunc(128 / digit)) / 256) * digit);
-}
-
 function isError(value: FormulaValue): boolean {
   return value.type === 'error';
 }

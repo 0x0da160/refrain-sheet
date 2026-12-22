@@ -75,7 +75,7 @@ export class Workbook {
    * volatile-function clock, and conditional-format statistics. Every
    * mutation invalidates all of it (see {@link touch}).
    */
-  private readonly engine = new RecalcEngine(this);
+  protected readonly engine = new RecalcEngine(this);
 
   /**
    * `timezone` defaults to the browser's local zone, which is what every
@@ -758,16 +758,6 @@ export class Workbook {
    */
   recalculate(): void {
     this.engine.recalculate();
-  }
-
-  /** See `RecalcEngine.assume` (used while a file is imported; {@link recalculate} ends it). */
-  assumeResults(...args: Parameters<RecalcEngine['assume']>): void {
-    this.engine.assume(...args);
-  }
-
-  /** See `RecalcEngine.computeAssuming`. */
-  computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
-    return this.engine.computeAssuming(sheet, row, col);
   }
 
   /** The revision counter (bumped by every change), for {@link RecalcEngine}'s caches. */

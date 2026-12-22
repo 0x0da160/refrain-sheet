@@ -112,7 +112,7 @@ describe('Save Objects as SVG Image…', () => {
     });
     const commands = new Commands(state, ui, document);
     const render = vi.fn(async () => new Uint8Array([1, 2, 3]));
-    commands.objectImages = { render };
+    commands.objectImages = { render, toPng: vi.fn(async () => null) };
     return { state, doc, tab, commands, render, notify };
   }
 

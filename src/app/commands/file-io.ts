@@ -36,6 +36,7 @@ import { recordRecentFile } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusy } from './shared';
+import type { XlsxExportOptions } from '../../core/interchange/xlsx-export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
@@ -510,8 +511,8 @@ export class FileIoCommands {
    * documented conversion. Nothing in this flow ever mutates the source
    * document or marks it saved.
    */
-  exportXlsx(tab: Tab): Promise<boolean> {
-    return this.exporting.exportXlsx(tab);
+  exportXlsx(tab: Tab, toPng: XlsxExportOptions['toPng']): Promise<boolean> {
+    return this.exporting.exportXlsx(tab, toPng);
   }
 
   /**

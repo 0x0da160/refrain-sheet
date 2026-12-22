@@ -3,7 +3,7 @@ import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
 import { formatShortDateTime, t } from '../../app/i18n';
-import type { RecentFileChoice } from '../../app/ui-port';
+import type { RecentFileChoice, XlsxExportChoice } from '../../app/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
 import type { EncodingId } from '../../core/csv/encoding';
@@ -609,15 +609,20 @@ export class FileIoDialogs {
     });
   }
 
-  /** Explain and confirm the lossy XLSX export: calculated values only, every worksheet included. */
-  confirmExportXlsx(name: string): Promise<boolean> {
-    return openDialog(t('dialog.exportXlsx.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportXlsx.message', { name }) }));
-      body.append(callout('info', tFormatted('dialog.exportXlsx.warning')));
-      body.append(helpDetails(tFormatted('dialog.exportXlsx.notPreserved')));
+  /** Explain the XLSX export and ask whether formulas become their results; a CSV file (`workbook` false) has none. */
+  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
+    return openDialog<XlsxExportChoice | null>(t('dialog.exportXlsx.title'), null, (body, buttons, close) => {
+      const values = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
+      const kind = workbook ? 'workbook' : 'table';
+      body.append(el('p', { text: t(`dialog.exportXlsx.${kind}`, { name }) }));
+      if (workbook) {
+        body.append(formSection(null, [formCheck(values, t('dialog.exportXlsx.values'))]));
+      }
+      body.append(callout('info', tFormatted('dialog.exportXlsx.unchanged')));
+      body.append(helpDetails(tFormatted(`dialog.exportXlsx.${kind}Help`)));
       buttons.append(
-        dialogButton(t('dialog.exportXlsx.cancel'), false, false, () => close(false)),
-        dialogButton(t('dialog.exportXlsx.ok'), true, true, () => close(true)),
+        dialogButton(t('dialog.exportXlsx.cancel'), false, false, () => close(null)),
+        dialogButton(t('dialog.exportXlsx.ok'), true, true, () => close({ values: values.checked })),
       );
     });
   }

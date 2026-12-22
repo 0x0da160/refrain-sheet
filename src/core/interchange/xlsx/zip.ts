@@ -10,7 +10,8 @@
  * an entry is decompressed only when it is asked for, never past the size it
  * declares, and its CRC-32 must match.
  */
-import { deflateRaw, getRsfCodec, inflateRaw } from '../../csv/csv-engine';
+import { crc32Next, deflateRaw, getRsfCodec, inflateRaw } from '../../csv/csv-engine';
+import { sliceTimer } from '../../scheduler';
 
 const EOCD_SIGNATURE = 0x06054b50;
 const ZIP64_EOCD_SIGNATURE = 0x06064b50;
@@ -231,22 +232,101 @@ const ZIP_VERSION = 20;
 /** Entries already compressed (pictures) gain nothing from DEFLATE. */
 const COMPRESSED_NAME = /\.(?:png|jpe?g|gif|webp)$/i;
 
-/** Build an archive, compressing each entry that gets smaller by it. */
-export function buildZip(entries: readonly ZipEntry[]): Uint8Array {
-  const encoder = new TextEncoder();
-  const codec = getRsfCodec();
-  const planned = entries.map(({ name, data }) => {
-    const packed = data.length === 0 || COMPRESSED_NAME.test(name) ? null : deflateRaw(data);
-    const smaller = packed !== null && packed.length < data.length;
-    return {
-      name: encoder.encode(name),
-      data: smaller ? packed : data,
-      method: smaller ? METHOD_DEFLATE : METHOD_STORE,
-      size: data.length,
-      crc: codec.crc32(data),
-    };
-  });
-  const total = planned.reduce((sum, e) => sum + 30 + 46 + 2 * e.name.length + e.data.length, EOCD_SIZE);
+/** An entry from this size on is compressed in pieces, so the page stays live meanwhile. */
+const PIECE = 1 << 18;
+
+/** The browser's own compression as raw DEFLATE, or null where it has none. */
+function deflateStream(): CompressionStream | null {
+  try {
+    return new CompressionStream('deflate-raw');
+  } catch {
+    return null;
+  }
+}
+
+/** `data` as raw DEFLATE made piece by piece, or null where the browser cannot. */
+async function deflateInPieces(data: Uint8Array): Promise<Uint8Array[] | null> {
+  const stream = deflateStream();
+  if (!stream) {
+    return null;
+  }
+  const out: Uint8Array[] = [];
+  const read = async (): Promise<void> => {
+    const reader = stream.readable.getReader();
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      out.push(next.value);
+    }
+  };
+  const write = async (): Promise<void> => {
+    const writer = stream.writable.getWriter();
+    const pause = sliceTimer();
+    for (let at = 0; at < data.length; at += PIECE) {
+      await writer.write(data.subarray(at, at + PIECE) as Uint8Array<ArrayBuffer>);
+      await pause();
+    }
+    await writer.close();
+  };
+  await Promise.all([read(), write()]);
+  return out;
+}
+
+async function crc32(data: Uint8Array): Promise<number> {
+  if (data.length < PIECE) {
+    return getRsfCodec().crc32(data);
+  }
+  const pause = sliceTimer();
+  let crc = 0;
+  for (let at = 0; at < data.length; at += PIECE) {
+    crc = crc32Next(crc, data.subarray(at, at + PIECE));
+    await pause();
+  }
+  return crc;
+}
+
+/** `data` compressed, in one piece or several, or null when it cannot be. */
+async function compress(data: Uint8Array): Promise<Uint8Array[] | null> {
+  const pieces = data.length < PIECE ? null : await deflateInPieces(data);
+  if (pieces) {
+    return pieces;
+  }
+  const whole = deflateRaw(data);
+  return whole && [whole];
+}
+
+const lengthOf = (pieces: readonly Uint8Array[]): number =>
+  pieces.reduce((sum, piece) => sum + piece.length, 0);
+
+interface PlannedEntry {
+  name: Uint8Array;
+  /** What the archive holds of it, in pieces. */
+  pieces: readonly Uint8Array[];
+  packedSize: number;
+  method: number;
+  size: number;
+  crc: number;
+}
+
+/** An entry as the archive holds it: compressed when that makes it smaller. */
+async function plan({ name, data }: ZipEntry): Promise<PlannedEntry> {
+  const packed = data.length === 0 || COMPRESSED_NAME.test(name) ? null : await compress(data);
+  const smaller = packed !== null && lengthOf(packed) < data.length;
+  return {
+    name: new TextEncoder().encode(name),
+    pieces: smaller ? packed : [data],
+    packedSize: smaller ? lengthOf(packed) : data.length,
+    method: smaller ? METHOD_DEFLATE : METHOD_STORE,
+    size: data.length,
+    crc: await crc32(data),
+  };
+}
+
+/** Build an archive of `entries`. */
+export async function buildZip(entries: readonly ZipEntry[]): Promise<Uint8Array> {
+  const planned: PlannedEntry[] = [];
+  for (const entry of entries) {
+    planned.push(await plan(entry));
+  }
+  const total = planned.reduce((sum, e) => sum + 30 + 46 + 2 * e.name.length + e.packedSize, EOCD_SIZE);
   const out = new Uint8Array(total);
   const view = new DataView(out.buffer);
   let pos = 0;
@@ -263,14 +343,14 @@ export function buildZip(entries: readonly ZipEntry[]): Uint8Array {
     pos += bytes.length;
   };
   /** The fields a local header and a central directory record share. */
-  const common = (e: (typeof planned)[number]): void => {
+  const common = (e: PlannedEntry): void => {
     u16(ZIP_VERSION);
     u16(FLAG_UTF8_NAME);
     u16(e.method);
     u16(0); // time
     u16(DOS_DATE);
     u32(e.crc);
-    u32(e.data.length);
+    u32(e.packedSize);
     u32(e.size);
     u16(e.name.length);
     u16(0); // extra field length
@@ -280,7 +360,7 @@ export function buildZip(entries: readonly ZipEntry[]): Uint8Array {
     u32(LOCAL_FILE_SIGNATURE);
     common(e);
     put(e.name);
-    put(e.data);
+    e.pieces.forEach(put);
     return offset;
   });
   const directory = pos;

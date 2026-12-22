@@ -414,10 +414,18 @@ export function decodeXString(text: string): string {
 
 export const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
+/** The namespaces of the parts written. */
+export const SPREADSHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+export const RELATIONSHIP_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+export const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+
 /** Characters XML 1.0 forbids outright: most controls, lone surrogates, U+FFFE and U+FFFF. */
 const ILLEGAL_CHARS =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+/** The controls among them, which a string value can name (`_x000B_`). */
+// eslint-disable-next-line no-control-regex
+const ILLEGAL_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 const NEEDS_ESCAPE = /[&<>"\r]/;
 
 /** Text for element content or a double-quoted attribute; characters XML forbids are dropped. */
@@ -435,13 +443,22 @@ export function escapeXml(text: string): string {
 }
 
 /** {@link escapeXml} for an attribute, where a line break would otherwise be read back as a space. */
-export function escapeAttr(text: string): string {
+function escapeAttr(text: string): string {
   return escapeXml(text).replace(/\n/g, '&#10;').replace(/\t/g, '&#9;');
 }
 
-/** {@link escapeXml} for a string value, with text that looks like `_x000D_` protected from being decoded. */
+/**
+ * {@link escapeXml} for a string value: a control character is written as
+ * `_x000B_`, and text that already looks like that is kept from being decoded.
+ */
 export function escapeXString(text: string): string {
-  return escapeXml(text.includes('_x') ? text.replace(/_(?=x[0-9a-fA-F]{4}_)/g, '_x005F_') : text);
+  const safe = text.includes('_x') ? text.replace(/_(?=x[0-9a-fA-F]{4}_)/g, '_x005F_') : text;
+  return escapeXml(
+    safe.replace(
+      ILLEGAL_CONTROLS,
+      (ch) => `_x${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`,
+    ),
+  );
 }
 
 /** Attributes as ` name="value"`; undefined, null and false are left out, true is `1`. */

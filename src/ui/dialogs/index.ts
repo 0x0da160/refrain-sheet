@@ -53,7 +53,13 @@ import type { RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
-import type { CsvChangesChoice, FolderPickerInput, LossReport, SheetNameResult } from '../../app/ui-port';
+import type {
+  CsvChangesChoice,
+  FolderPickerInput,
+  LossReport,
+  SheetNameResult,
+  XlsxExportChoice,
+} from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { callout } from '../callout';
@@ -270,9 +276,9 @@ export class Dialogs {
     return this.fileIo.chooseExportCsv(name, currentDelimiter);
   }
 
-  /** Explain and confirm the lossy XLSX export. See `FileIoDialogs.confirmExportXlsx`. */
-  confirmExportXlsx(name: string): Promise<boolean> {
-    return this.fileIo.confirmExportXlsx(name);
+  /** Explain the XLSX export and ask how to write it. See `FileIoDialogs.chooseExportXlsx`. */
+  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
+    return this.fileIo.chooseExportXlsx(name, workbook);
   }
 
   /** Explain and confirm the lossy JSON export. See `FileIoDialogs.confirmExportJson`. */

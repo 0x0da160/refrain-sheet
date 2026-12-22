@@ -22,9 +22,11 @@ A cell whose input begins with `=` is a formula. The grid shows the computed
 value; the formula bar shows the underlying expression. 65 functions are
 supported (see
 [formula-functions-and-errors.md](formula-functions-and-errors.md)), plus
-operators `+ - * /`, the text join `&` (binding between `+ -` and the
-comparisons), parentheses, the comparisons `= <> < > <= >=`, and
-numeric / string / boolean (`TRUE`, `FALSE`) literals. The engine
+operators `+ - * /`, the power `^` (from left to right, after a sign:
+`-2^2` is 4), `%` after a value (`110%` is 1.1), the text join `&` (binding
+between `+ -` and the comparisons), parentheses, the comparisons
+`= <> < > <= >=`, and numeric (`12`, `.5`, `1.5E3`) / string / boolean
+(`TRUE`, `FALSE`) literals. The engine
 (`src/core/formula/index.ts` and the `formula-*.ts` family) is a hand-written
 parser and evaluator — there is no `eval`, no `new Function`, no dynamic
 code generation, no macros, and loading a document never executes anything;

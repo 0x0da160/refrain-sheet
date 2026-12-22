@@ -49,7 +49,8 @@ export type AstNode =
   | { kind: 'colrange'; fromCol: number; toCol: number; sheet?: string }
   /** Whole-row range (e.g. 1:10); bounded to the used grid at evaluation. */
   | { kind: 'rowrange'; fromRow: number; toRow: number; sheet?: string; absFrom?: true; absTo?: true }
-  | { kind: 'unary'; op: '+' | '-'; operand: AstNode }
+  /** A sign before its operand, or `%` after it (`50%` is 0.5). */
+  | { kind: 'unary'; op: '+' | '-' | '%'; operand: AstNode }
   | { kind: 'binary'; op: string; left: AstNode; right: AstNode }
   | { kind: 'call'; name: string; args: AstNode[] }
   /**
@@ -423,16 +424,36 @@ class Parser {
 
   private parseTerm(depth: number): AstNode {
     this.checkDepth(depth);
-    let left = this.parseFactor(depth + 1);
+    let left = this.parsePower(depth + 1);
     for (;;) {
       const token = this.peek();
       if (!token || token.type !== 'op' || (token.text !== '*' && token.text !== '/')) {
         return left;
       }
       this.next();
-      const right = this.parseFactor(depth + 1);
+      const right = this.parsePower(depth + 1);
       left = { kind: 'binary', op: token.text, left, right };
     }
+  }
+
+  /**
+   * `^`, read from left to right (`2^3^2` is 64), with a sign binding more
+   * tightly than it does (`-2^2` is 4): both as conventional spreadsheets do.
+   * It passes its own depth on, so a formula may nest as deep as it could
+   * before this operator existed.
+   */
+  private parsePower(depth: number): AstNode {
+    let left = this.parseFactor(depth);
+    while (this.nextIsOp('^')) {
+      this.next();
+      left = { kind: 'binary', op: '^', left, right: this.parseFactor(depth) };
+    }
+    return left;
+  }
+
+  private nextIsOp(text: string): boolean {
+    const token = this.peek();
+    return token !== null && token.type === 'op' && token.text === text;
   }
 
   private parseFactor(depth: number): AstNode {
@@ -442,7 +463,14 @@ class Parser {
       this.next();
       return { kind: 'unary', op: token.text as '+' | '-', operand: this.parseFactor(depth + 1) };
     }
-    return this.parsePrimary(depth + 1);
+    let node = this.parsePrimary(depth + 1);
+    // Bounded like nesting, so a long run of `%` cannot build an unboundedly deep tree.
+    for (let count = depth + 1; this.nextIsOp('%'); count++) {
+      this.checkDepth(count);
+      this.next();
+      node = { kind: 'unary', op: '%', operand: node };
+    }
+    return node;
   }
 
   /**

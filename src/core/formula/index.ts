@@ -13,8 +13,9 @@
  *   expr        := comparison
  *   comparison  := additive (('=' | '<>' | '<=' | '>=' | '<' | '>') additive)*
  *   additive    := term (('+' | '-') term)*
- *   term        := factor (('*' | '/') factor)*
- *   factor      := ('+' | '-') factor | primary
+ *   term        := power (('*' | '/') power)*
+ *   power       := factor ('^' factor)*
+ *   factor      := ('+' | '-') factor | primary '%'*
  *   primary     := NUMBER | STRING | ERROR | reference
  *                | FUNC '(' [expr (',' expr)*] ')' | '(' expr ')'
  *   reference   := [sheet '!'] (ref | range | colrange | rowrange)

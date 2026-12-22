@@ -21,6 +21,7 @@ import {
 } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
+import { editsToSave } from '../state/saved-edits';
 import {
   readFileStamp,
   requestSaveHandle,
@@ -195,6 +196,8 @@ export class FileIoCommands {
     const outcome = written.value;
     tab.fileSize = result.bytes.length;
     await this.recordWrittenFile(tab, outcome);
+    // A new CSV has no file whose other bytes were kept.
+    const saved = tab.neverSaved ? null : editsToSave(tab.doc, options);
     // A real save (however it landed) ends the "brand-new, never-saved CSV"
     // exception (#479): the file now has bytes to keep, so rows are deleted
     // byte for byte from here on, and other structural edits go through the
@@ -217,7 +220,7 @@ export class FileIoCommands {
     // The saved byte sequence becomes the new baseline and history is cleared.
     const encoding = options.encoding === 'keep' ? tab.doc.encoding : options.encoding;
     const baseline = LosslessDocument.fromBytes(result.bytes, { encoding, delimiter: tab.doc.delimiter });
-    this.state.setBaseline(tab, baseline, true);
+    this.state.setBaseline(tab, baseline, true, saved);
     return true;
   }
 

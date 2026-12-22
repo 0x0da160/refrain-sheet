@@ -511,6 +511,8 @@
   "status.sel.max": "最大 {v}",
   "status.figure.title": "押すと、合計・平均・空白以外の数・最小・最大を順に表示します。右クリックか長押しで、すべてを表示します。",
   "status.figures": "選択範囲の集計",
+  "status.savedCells": "{n}か所だけを書き換えました",
+  "status.savedCells.title": "ほかの部分は、保存する前と1バイトも変わっていません。",
   "status.edits": "編集済みセル: {n}",
   "status.edits.review": "押すと、編集したセルの変更前と変更後の値と、保存で変わることを確認できます。",
   "status.deletedRows": "削除した行: {n}",

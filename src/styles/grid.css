@@ -951,6 +951,19 @@
   box-shadow: inset 2px 0 0 var(--canvas-edited-mark);
 }
 
+/* The first moment after a save: the colour of what it rewrote fades away
+   (600ms, SAVED_FADE_MS in src/app/state/saved-edits.ts). */
+.vcell.just-saved {
+  animation: edited-fade 600ms var(--ease-out);
+}
+
+@keyframes edited-fade {
+  from {
+    background-color: var(--state-modified);
+    box-shadow: inset 2px 0 0 var(--canvas-edited-mark);
+  }
+}
+
 .vcell.malformed {
   text-decoration: underline wavy var(--canvas-error-text);
   text-underline-offset: 3px;

@@ -353,6 +353,92 @@
     background: var(--accent-subtle);
   }
 
+  /* ----- The home screen ----- */
+
+  /* White cards on paper; the groups around them have no box of their own. */
+  .welcome-screen {
+    background: var(--bg-shell);
+  }
+
+  .welcome-inner {
+    gap: var(--space-8);
+  }
+
+  .welcome-groups {
+    gap: var(--space-8);
+  }
+
+  .welcome-group {
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+
+  .welcome-group-title,
+  .welcome-new-here-title {
+    font-size: var(--text-caption);
+    font-weight: var(--weight-regular);
+  }
+
+  .welcome-open:not(.primary),
+  .welcome-new,
+  .welcome-recent-list {
+    border-color: transparent;
+    border-radius: var(--radius-lg);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-raise);
+  }
+
+  .welcome-open.primary {
+    border-radius: var(--radius-lg);
+  }
+
+  .welcome-open:not(.primary):hover,
+  .welcome-new:hover {
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-float);
+    color: var(--fg-default);
+  }
+
+  .welcome-new .welcome-icon {
+    color: var(--fg-muted);
+  }
+
+  .welcome-new-here {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: var(--space-1);
+  }
+
+  .welcome-samples {
+    column-gap: var(--space-1);
+  }
+
+  .welcome-sample {
+    border-color: transparent;
+    background: transparent;
+    padding-inline: var(--space-2);
+    color: var(--accent-text);
+  }
+
+  .welcome-sample:hover {
+    background: var(--bg-shell-hover);
+  }
+
+  .welcome-recent-list li + li {
+    border-top-color: var(--border-shell);
+  }
+
+  .welcome-recent-file:hover {
+    background: var(--bg-item-hover);
+  }
+
+  .welcome-drop {
+    border: 0;
+    padding: 0;
+    font-size: var(--text-caption);
+  }
+
   /* ----- The grid ----- */
 
   .vgrid-canvas {

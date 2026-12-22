@@ -14,6 +14,7 @@ import { STICKY_COL_KEY, STICKY_KEY } from './defaults';
 import { StructuralOpsState } from './structural-ops';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { EditingState } from './editing';
+import type { SavedEdits } from './saved-edits';
 import type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
 import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
@@ -450,10 +451,11 @@ export class AppState {
   /**
    * After a successful save, the saved byte sequence becomes the new
    * baseline document and the history is cleared. `keepView` (a save)
-   * keeps a CSV table's sort and filter on the saved table.
+   * keeps a CSV table's sort and filter on the saved table, and `savedEdits`
+   * is what it rewrote, for the grid and the status bar to show.
    */
-  setBaseline(tab: Tab, doc: EditorDocument, keepView = false): void {
-    this.structuralOps.setBaseline(tab, doc, keepView);
+  setBaseline(tab: Tab, doc: EditorDocument, keepView = false, savedEdits: SavedEdits | null = null): void {
+    this.structuralOps.setBaseline(tab, doc, keepView, savedEdits);
   }
 
   /** Mark an RSF tab saved (its in-memory document is the baseline). */

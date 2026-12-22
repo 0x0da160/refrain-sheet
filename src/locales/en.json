@@ -511,6 +511,8 @@
   "status.sel.max": "Max {v}",
   "status.figure.title": "Click to show the next figure: sum, average, not blank, minimum or maximum. Right-click or press and hold to see them all.",
   "status.figures": "Selection figures",
+  "status.savedCells": "Only the edited cells were rewritten ({n})",
+  "status.savedCells.title": "Every other byte of the file is the same as before you saved.",
   "status.edits": "{n} edited cells",
   "status.edits.review": "Click to see each edited cell's value before and after, and what saving keeps.",
   "status.deletedRows": "{n} deleted rows",

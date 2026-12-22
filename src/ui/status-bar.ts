@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { isWorkbook } from '../core/editor-document';
+import { isCsv, isWorkbook } from '../core/editor-document';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
@@ -7,6 +7,7 @@ import type { AppState, Tab } from '../app/state';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../app/settings';
+import { SAVED_NOTE_MS } from '../app/state/saved-edits';
 import {
   getStatusAggregate,
   getStatusItemOrder,
@@ -35,6 +36,7 @@ import {
   detailLine,
   editsItem,
   reviewEditsAction,
+  savedEditsItem,
   type DetailAction,
   type StatusBarCommands,
 } from './status-items';
@@ -124,8 +126,9 @@ export class StatusBar {
   private fullscreenNode: HTMLElement | null = null;
   /** The selected cell, when it is set to show in the bar. */
   private cellNodes: HTMLElement[] = [];
-  /** Unsaved changes, while there are some. */
+  /** Unsaved changes while there are some, or for a moment what a save rewrote. */
   private unsavedNode: HTMLElement | null = null;
+  private savedTimer: ReturnType<typeof setTimeout> | undefined;
   /** A long press on the figure opened all of them: the click that follows it is not a step. */
   private readonly figurePress = new LongPress();
   private figureHeld = false;
@@ -156,6 +159,7 @@ export class StatusBar {
     this.editorPosition = null;
     this.editorSize = null;
     this.unsavedNode = null;
+    clearTimeout(this.savedTimer);
     this.details = [];
     this.yielding = [];
     this.zoomNode = null;
@@ -403,6 +407,8 @@ export class StatusBar {
     if (tab.doc.isDirty) {
       this.unsavedNode = el('span', { className: 'status-unsaved', text: t('status.unsaved') });
       group.append(this.unsavedNode);
+    } else {
+      this.placeSavedEdits(tab, group);
     }
     if (this.commands?.isEnabled('view.zoom.in')) {
       this.zoomNode = this.zoomControl(tab);
@@ -413,6 +419,22 @@ export class StatusBar {
       this.fullscreenNode = this.fullscreenButton();
       group.append(this.fullscreenNode);
     }
+  }
+
+  /** For a few seconds after a CSV save, how many places of the file it rewrote. */
+  private placeSavedEdits(tab: Tab, group: HTMLElement): void {
+    const saved = tab.savedEdits;
+    const left = saved && isCsv(tab.doc) ? saved.at + SAVED_NOTE_MS - performance.now() : 0;
+    if (!saved || left <= 0) {
+      return;
+    }
+    const node = savedEditsItem(saved.count);
+    this.unsavedNode = node;
+    group.append(node);
+    this.savedTimer = setTimeout(() => {
+      node.remove();
+      this.fit();
+    }, left);
   }
 
   /**

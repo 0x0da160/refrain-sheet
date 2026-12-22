@@ -108,6 +108,19 @@ export function paintAlign(cell: HTMLElement, align: HorizontalAlign): void {
 }
 
 /**
+ * The colour a save has just made out of date fades away (`just-saved` in
+ * `styles/grid.css`). `age` is the time since that save, or null for a cell it
+ * did not rewrite; a cell drawn again meanwhile goes on from where it was.
+ */
+export function paintJustSaved(cell: HTMLElement, age: number | null): void {
+  if (cell.classList.toggle('just-saved', age !== null)) {
+    cell.style.animationDelay ||= `${-Math.round(age ?? 0)}ms`;
+  } else if (cell.style.animationDelay !== '') {
+    cell.style.animationDelay = '';
+  }
+}
+
+/**
  * Character offset within a rendered cell's text nearest a viewport point,
  * for seeding the editor's caret at the double-clicked position. Uses
  * whichever caret-hit-testing API the document exposes (the standards-track

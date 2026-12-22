@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 /** A surface moves in only when the pointer opened it, and can be ended early. */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { closeAllContextMenus, ContextMenu } from '../../src/ui/context-menu';
 import { endOpening, installOpeningMotion, playOpening } from '../../src/ui/opening-motion';
 import { positionPopup } from '../../src/ui/popup';
 
@@ -45,5 +46,15 @@ describe('the opening of a menu or a window', () => {
     positionPopup(node, { kind: 'point', x: 10, y: 10 });
     expect(node.dataset.opening).toBeUndefined();
     endOpening(node);
+  });
+
+  it('shows for a right-click menu, but not for one opened while another is open', () => {
+    const items = [{ label: 'Copy', onSelect: () => undefined }];
+    press(130, 40);
+    const first = ContextMenu.open(items, 130, 40);
+    expect(first.element.dataset.opening).toBe('grow');
+    press(200, 90);
+    expect(ContextMenu.open(items, 200, 90).element.dataset.opening).toBeUndefined();
+    closeAllContextMenus();
   });
 });

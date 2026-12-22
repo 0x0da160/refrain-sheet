@@ -55,6 +55,8 @@ really is internal, rather than inventing an entry to satisfy it.
 - The action search groups its results under the menu that holds them and sets the letters you typed in bold.
 - Menus and small windows opened with the mouse or a finger grow into place from where you pressed, and buttons change colour smoothly. It takes about a seventh of a second and never makes you wait: a menu can be used while it appears, and nothing moves when you use the keyboard, move between menus or move around the cells. If your system asks for less motion, nothing changes size.
 - Lists to choose from have the app's own arrow and, with a mouse, the app's own list, in browsers that support it (Chrome and Edge 135, Safari 27). Other browsers and touch screens keep theirs.
+- After you save a CSV file, the amber of the cells you edited fades away instead of vanishing, and the status bar says for a few seconds that only those cells were rewritten, and how many. It says so only when nothing else in the file changed; a save that also changes the encoding or the line endings, or leaves out deleted rows, does not show it.
+- The home screen lists the files you used recently first, above Open and New.
 
 ### Fixed
 

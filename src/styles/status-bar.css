@@ -65,6 +65,19 @@
   background: var(--bg-hover);
 }
 
+/* What a save has just rewritten, in the place of "Unsaved changes". */
+.status-bar .status-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-default);
+}
+
+.status-saved-icon {
+  flex: none;
+  color: var(--accent-text);
+}
+
 .status-bar .warn {
   color: var(--danger-text);
   font-weight: var(--weight-bold);

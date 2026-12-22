@@ -21,6 +21,7 @@ import {
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
+import { savedCellAge } from '../../app/state/saved-edits';
 import { t } from '../../app/i18n';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
@@ -33,7 +34,7 @@ import {
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
-import { malformedFieldTooltip, paintAlign, paintCellStyle } from './cell-paint';
+import { malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
@@ -405,6 +406,7 @@ export class CellBuilder {
       // are not highlighted until the first save sets a baseline.
       const edited = !tab.neverSaved && doc.isEdited(row, col);
       cell.classList.toggle('edited', edited);
+      paintJustSaved(cell, edited ? null : savedCellAge(tab.savedEdits, row, col));
       cell.classList.toggle('malformed', field?.malformed ?? false);
       if (edited) {
         // Safe text-only tooltip showing the original value.

@@ -6,10 +6,12 @@
  * its command can run, and plain text otherwise. Also the Details popover's
  * line for such an item, which runs the same command.
  */
+import { Check } from 'lucide';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { el } from './dom';
+import { createIcon } from './icon';
 import { csvFormatLines, delimiterKey, lineEndingLabel } from './status-format';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
@@ -82,6 +84,21 @@ function editsText(doc: LosslessDocument): string {
  */
 export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {
   return commandItem(editsText(doc), 'status-edits', reviewEditsAction(), commands);
+}
+
+/**
+ * After a CSV save, how many places of the file it rewrote. It takes the
+ * place of "Unsaved changes" for a moment (design system D-68).
+ */
+export function savedEditsItem(count: number): HTMLElement {
+  return el(
+    'span',
+    { className: 'status-saved', attrs: { role: 'status', title: t('status.savedCells.title') } },
+    [
+      createIcon(Check, 'status-saved-icon', 12),
+      el('span', { text: t('status.savedCells', { n: count.toLocaleString('en-US') }) }),
+    ],
+  );
 }
 
 /** One line of the Details popover: text, or a button that closes the popover and runs its action. */

@@ -5,8 +5,8 @@
    is visible the document-specific surfaces (tab strip, formula bar, find
    bar, grid) are hidden entirely, so no empty tab strip or stale document
    state remains on screen. Built by src/ui/welcome-screen.ts: a centered
-   column of the header, the Open and New groups (side by side above the
-   phone width), the recent files, and the drop hint. `.welcome-action` and
+   column of the header, the recent files, the Open and New groups (side by
+   side above the phone width), and the drop hint. `.welcome-action` and
    `.welcome-text-action` are also hooks for tests, scripts/ui-check/ and
    scripts/build/capture-landing-screenshots.mjs. */
 .welcome-screen {
@@ -21,6 +21,18 @@
 
 .welcome-screen[hidden] {
   display: none;
+}
+
+/* Until the recent files are read, and 300ms at most. */
+.welcome-waiting .welcome-inner {
+  animation: welcome-wait 300ms steps(1, end);
+}
+
+@keyframes welcome-wait {
+  from,
+  to {
+    visibility: hidden;
+  }
 }
 
 .welcome-inner {

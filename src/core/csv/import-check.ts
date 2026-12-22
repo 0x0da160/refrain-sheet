@@ -22,7 +22,7 @@ import { PatternTooSlow, SafePattern } from '../pattern';
 import { MAX_PATTERN_LENGTH } from '../search';
 import type { DelimiterId } from './byte-csv-parser';
 import { CharKindFinder, type CharIssueGroup } from './char-check';
-import { encodeText, type EncodingId } from './encoding';
+import { encodeText, isUtf16, type EncodingId } from './encoding';
 
 /** The most cells listed for one rule, and the most rows listed for a field count; the counts cover all. */
 export const MAX_IMPORT_CHECK_CELLS = 1000;
@@ -166,14 +166,19 @@ export function halfWidthCount(value: string): number {
  */
 export class ByteCounter {
   private readonly lengths = new Map<number, number>();
+  private readonly utf16: boolean;
 
-  constructor(private readonly encoding: EncodingId) {}
+  constructor(private readonly encoding: EncodingId) {
+    this.utf16 = isUtf16(encoding);
+  }
 
   count(value: string): number {
     let count = 0;
     for (const ch of value) {
       const cp = ch.codePointAt(0)!;
-      if (cp < 0x80) {
+      if (this.utf16) {
+        count += ch.length * 2;
+      } else if (cp < 0x80) {
         count += 1;
       } else if (this.encoding === 'utf-8') {
         count += cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;

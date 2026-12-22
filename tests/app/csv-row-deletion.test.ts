@@ -12,6 +12,7 @@ import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { setMinimalEditionForTests } from '../../src/app/edition';
+import { encodeText } from '../../src/core/csv/encoding';
 import { serializeDocument, KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
 import type { SheetFilter } from '../../src/core/workbook/filter';
 import { asCsv, utf8 } from '../helpers';
@@ -232,10 +233,12 @@ describe('Delete Rows on a saved CSV file', () => {
     it('when the file may be in an encoding where a line-break byte is part of a character', async () => {
       const utf16 = new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0x0a, 0x00, 0x62, 0x00, 0x0a, 0x00]);
       const { state, commands, tab, ui } = await open(utf16);
+      // Opened as Shift_JIS by hand (File > Reopen with Encoding).
+      state.setBaseline(tab, asCsv(tab.doc).reinterpret({ encoding: 'shift_jis' }));
       const rows = tab.doc.rowCount;
       selectRows(state, tab, 0);
       await commands.run('sheet.deleteRows');
-      expect(notified(ui, 'warn')).toContainEqual(expect.stringContaining('it may be in UTF-16LE'));
+      expect(notified(ui, 'warn')).toContainEqual(expect.stringContaining('it may be in UTF-16'));
       expect(tab.doc.rowCount).toBe(rows);
     });
 
@@ -246,6 +249,16 @@ describe('Delete Rows on a saved CSV file', () => {
       await commands.run('sheet.deleteRows');
       expect(notified(ui, 'warn')[0]).toContain('open the file in the regular edition');
     });
+  });
+
+  it('deletes from a UTF-16 file, and saves the rest as it was', async () => {
+    const utf16 = (body: string) => encodeText(`\ufeff${body}`, 'utf-16le');
+    const { state, commands, tab, ui, disk } = await open(utf16('名前\tb\r\n1\t2\r\n3\t4\r\n'));
+    selectRows(state, tab, 1);
+    await commands.run('sheet.deleteRows');
+    expect(notified(ui, 'warn')).toEqual([]);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(disk.written()).toEqual(utf16('名前\tb\r\n3\t4\r\n'));
   });
 
   it('works in the CSV-only edition, which has no workbooks', async () => {

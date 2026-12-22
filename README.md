@@ -62,7 +62,7 @@ bundle:
 - **Byte-identical CSV preservation.** An unedited save writes the loaded
   bytes verbatim; edits reserialize only the changed field ranges, and
   deleting whole rows removes only those rows' bytes.
-  Supports UTF-8, Shift_JIS/CP932, and EUC-JP.
+  Supports UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP.
 - **Spreadsheet mode via RSF.** Formulas (65 functions, cross-sheet
   references, dynamic arrays), multiple worksheets (including Markdown/
   JSON/YAML/plain-text worksheets), filtering, sorting, data validation,
@@ -353,7 +353,7 @@ controls are documented in
 - The whole file is kept in memory, with a configurable safety limit
   (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
   larger files are refused with an explanation.
-- UTF-16 and ISO-2022-JP are not supported.
+- UTF-32 and ISO-2022-JP are not supported.
 - Full byte preservation applies to normal saves; explicit encoding/
   line-ending/BOM conversions and edited fields are transformed as
   documented in

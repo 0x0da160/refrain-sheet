@@ -6,7 +6,7 @@ import { formatShortDateTime, t } from '../../app/i18n';
 import type { RecentFileChoice, XlsxExportChoice } from '../../app/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
-import type { EncodingId } from '../../core/csv/encoding';
+import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/workbook/rsf-encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
@@ -127,9 +127,7 @@ export class FileIoDialogs {
       const keep = t('dialog.saveOptions.keep');
       const encoding = makeSelect(t('dialog.saveOptions.encoding'), [
         { value: 'keep', label: `${keep} (${t(`encoding.${doc.encoding}`)})` },
-        { value: 'utf-8', label: t('encoding.utf-8') },
-        { value: 'shift_jis', label: t('encoding.shift_jis') },
-        { value: 'euc-jp', label: t('encoding.euc-jp') },
+        ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
       ]);
       const bom = makeSelect(t('dialog.saveOptions.bom'), [
         {
@@ -254,7 +252,7 @@ export class FileIoDialogs {
       null,
       (body, buttons, close) => {
         const encodingSelect = el('select');
-        for (const enc of ['utf-8', 'shift_jis', 'euc-jp'] as EncodingId[]) {
+        for (const enc of ENCODING_IDS) {
           encodingSelect.append(el('option', { text: t(`encoding.${enc}`), attrs: { value: enc } }));
         }
         encodingSelect.value = doc.encoding;
@@ -546,9 +544,7 @@ export class FileIoDialogs {
       };
 
       const encoding = makeSelect(t('dialog.exportCsv.encoding'), [
-        { value: 'utf-8', label: t('encoding.utf-8') },
-        { value: 'shift_jis', label: t('encoding.shift_jis') },
-        { value: 'euc-jp', label: t('encoding.euc-jp') },
+        ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
       ]);
       const bom = makeSelect(t('dialog.exportCsv.bom'), [
         { value: 'omit', label: t('dialog.saveOptions.bom.remove') },
@@ -577,8 +573,8 @@ export class FileIoDialogs {
 
       const bomNote = el('p', { className: 'dialog-note', text: t('dialog.exportCsv.bomNote') });
       const updateBom = () => {
-        // A BOM applies only to UTF-8; the control is disabled (and ignored)
-        // for the other encodings.
+        // The BOM is a choice only in UTF-8 (UTF-16 always gets one); the
+        // control is disabled (and ignored) for the other encodings.
         bom.select.disabled = encoding.select.value !== 'utf-8';
       };
       encoding.select.addEventListener('change', updateBom);

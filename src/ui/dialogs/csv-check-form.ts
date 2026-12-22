@@ -23,6 +23,7 @@ import {
 } from '../../core/csv-check';
 import { cleanStepsName, CSV_STEPS_NAME_MAX, stepColumnKey, type StepColumn } from '../../core/csv-steps';
 import { CHAR_ISSUE_KINDS, type CharIssueKind } from '../../core/csv/char-check';
+import { ENCODING_IDS } from '../../core/csv/encoding';
 import { columnIndex, columnLabel } from '../../core/formula';
 import { compileQuery } from '../../core/search';
 import { callout } from '../callout';
@@ -371,10 +372,7 @@ class FileFields {
   constructor(file: CsvCheckSheet['file']) {
     const any: [string, string] = ['', t('checkForm.any')];
     this.encoding = select(
-      [
-        any,
-        ...(['utf-8', 'shift_jis', 'euc-jp'] as const).map((e): [string, string] => [e, t(`encoding.${e}`)]),
-      ],
+      [any, ...ENCODING_IDS.map((e): [string, string] => [e, t(`encoding.${e}`)])],
       file.encoding ?? '',
     );
     this.bom = select(

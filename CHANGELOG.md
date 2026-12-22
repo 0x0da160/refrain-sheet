@@ -38,6 +38,10 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- UTF-16 files (little- and big-endian, with or without a BOM) open without garbled text, as CSV and TSV tables and as text, Markdown, JSON and YAML. Saving keeps every byte you did not edit, as with the other encodings, and Save with Options, Export as CSV, routines and check sheets offer UTF-16 too.
+
 ## [0.12.1] - 2026-12-22
 
 ### Changed

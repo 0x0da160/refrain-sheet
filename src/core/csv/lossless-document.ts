@@ -12,8 +12,16 @@ import {
   type ParsedIndex,
 } from './byte-csv-parser';
 import { getCsvEngine } from './csv-engine';
-import { decodeBytes, decodesCleanly, detectEncoding, type EncodingId } from './encoding';
+import {
+  decodeBytes,
+  decodesCleanly,
+  detectEncoding,
+  isUtf16,
+  startsWithBom,
+  type EncodingId,
+} from './encoding';
 import { countLeadingNoteRows } from './leading-notes';
+import { utf16ToTableBytes } from './utf16';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
 
@@ -21,6 +29,11 @@ export interface DocumentInterpretation {
   encoding: EncodingId;
   hasBom: boolean;
   delimiter: DelimiterId;
+}
+
+/** The bytes the engine reads for a file in `encoding`: the file's own, except for UTF-16 (see `utf16.ts`). */
+function tableBytesOf(bytes: Uint8Array, encoding: EncodingId): Uint8Array {
+  return isUtf16(encoding) ? utf16ToTableBytes(bytes, encoding) : bytes;
 }
 
 export interface RecordSpan {
@@ -91,11 +104,22 @@ export type RowDeletionCheck =
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with
  * hundreds of thousands of rows do not materialize millions of strings.
+ *
+ * The engine reads the *table bytes*: the file's own bytes, except that a
+ * UTF-16 file is read through a one-to-one UTF-8 form of it (`utf16.ts`).
+ * Every offset in this class is one into the table bytes; `serializer.ts`
+ * edits them and turns the result back into the file's encoding.
  */
 export class LosslessDocument {
   readonly kind = 'csv' as const;
+  /** The file, exactly as read. */
   readonly bytes: Uint8Array;
+  /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form. */
+  readonly tableBytes: Uint8Array;
+  /** The encoding of the file. */
   readonly encoding: EncodingId;
+  /** The encoding of {@link tableBytes}: the file's own, or UTF-8 for a UTF-16 file. */
+  readonly tableEncoding: EncodingId;
   readonly hasBom: boolean;
   readonly delimiter: DelimiterId;
   readonly lineEndings: ParsedIndex['lineEndings'];
@@ -135,14 +159,21 @@ export class LosslessDocument {
    */
   private readonly noteRecords: number;
 
-  constructor(bytes: Uint8Array, interpretation: DocumentInterpretation) {
+  /** `tableBytes` saves working them out again for a caller that already has. */
+  constructor(
+    bytes: Uint8Array,
+    interpretation: DocumentInterpretation,
+    tableBytes = tableBytesOf(bytes, interpretation.encoding),
+  ) {
     this.bytes = bytes;
+    this.tableBytes = tableBytes;
     this.encoding = interpretation.encoding;
+    this.tableEncoding = isUtf16(this.encoding) ? 'utf-8' : this.encoding;
     this.hasBom = interpretation.hasBom;
     this.delimiter = interpretation.delimiter;
     const engine = getCsvEngine();
     this.engineName = engine.name;
-    this.index = engine.parseIndex(bytes, this.delimiter, this.encoding === 'utf-8');
+    this.index = engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
     this.lineEndings = this.index.lineEndings;
     this.hasFinalNewline = this.index.hasFinalNewline;
     this.bomLength = this.index.bomLength;
@@ -152,25 +183,29 @@ export class LosslessDocument {
       if (records[i] > maxFields) maxFields = records[i];
     }
     this.allColumnCount = maxFields;
-    this.noteRecords = countLeadingNoteRows(bytes, this.index);
+    this.noteRecords = countLeadingNoteRows(tableBytes, this.index);
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
     const detected = detectEncoding(bytes);
-    return new LosslessDocument(bytes, {
-      encoding: interpretation?.encoding ?? detected.encoding,
-      hasBom: interpretation?.encoding ? (interpretation.hasBom ?? detected.hasBom) : detected.hasBom,
-      delimiter: interpretation?.delimiter ?? getCsvEngine().sniffDelimiter(bytes),
-    });
+    const encoding = interpretation?.encoding ?? detected.encoding;
+    const tableBytes = tableBytesOf(bytes, encoding);
+    return new LosslessDocument(
+      bytes,
+      {
+        encoding,
+        hasBom: interpretation?.hasBom ?? startsWithBom(bytes, encoding),
+        delimiter: interpretation?.delimiter ?? getCsvEngine().sniffDelimiter(tableBytes),
+      },
+      tableBytes,
+    );
   }
 
   /** Reinterpret the same original bytes with a different encoding or delimiter. Edits and deleted rows are not carried over. */
   reinterpret(interpretation: Partial<DocumentInterpretation>): LosslessDocument {
     return new LosslessDocument(this.bytes, {
       encoding: interpretation.encoding ?? this.encoding,
-      hasBom: interpretation.encoding
-        ? interpretation.encoding === 'utf-8' && this.bomLength > 0
-        : this.hasBom,
+      hasBom: interpretation.encoding ? startsWithBom(this.bytes, interpretation.encoding) : this.hasBom,
       delimiter: interpretation.delimiter ?? this.delimiter,
     });
   }
@@ -227,7 +262,7 @@ export class LosslessDocument {
     return this.index.records[record * RECORD_STRIDE + 5];
   }
 
-  /** Byte spans of one row's record in the original bytes, including its terminator. */
+  /** Byte spans of one row's record in the table bytes, including its terminator. */
   recordSpan(row: number): RecordSpan | null {
     const record = this.recordOf(row);
     if (record < 0 || record >= this.recordCount) {
@@ -363,12 +398,12 @@ export class LosslessDocument {
     let hasUndecodable = false;
     if (this.hasUndecodableAnywhere()) {
       const raw = quoted
-        ? unescapeQuotedBytes(this.bytes.subarray(contentStart, contentEnd))
-        : this.bytes.subarray(contentStart, contentEnd);
-      hasUndecodable = !decodesCleanly(raw, this.encoding);
+        ? unescapeQuotedBytes(this.tableBytes.subarray(contentStart, contentEnd))
+        : this.tableBytes.subarray(contentStart, contentEnd);
+      hasUndecodable = !decodesCleanly(raw, this.tableEncoding);
       if (quoted && malformed && suffixStart < end) {
         hasUndecodable =
-          hasUndecodable || !decodesCleanly(this.bytes.subarray(suffixStart, end), this.encoding);
+          hasUndecodable || !decodesCleanly(this.tableBytes.subarray(suffixStart, end), this.tableEncoding);
       }
     }
 
@@ -468,23 +503,23 @@ export class LosslessDocument {
     const contentStart = fields[f + 2];
     const contentEnd = fields[f + 3];
     const flags = fields[f + 6];
-    const bytes = this.bytes;
+    const bytes = this.tableBytes;
     if ((flags & FLAG_QUOTED) === 0) {
       return (
         asciiString(bytes, contentStart, contentEnd, false) ??
-        decodeBytes(bytes.subarray(contentStart, contentEnd), this.encoding)
+        decodeBytes(bytes.subarray(contentStart, contentEnd), this.tableEncoding)
       );
     }
     let value =
       asciiString(bytes, contentStart, contentEnd, true) ??
-      decodeBytes(unescapeQuotedBytes(bytes.subarray(contentStart, contentEnd)), this.encoding);
+      decodeBytes(unescapeQuotedBytes(bytes.subarray(contentStart, contentEnd)), this.tableEncoding);
     const end = fields[f + 1];
     const suffixStart = fields[f + 5];
     if ((flags & FLAG_MALFORMED) !== 0 && suffixStart < end) {
       // Junk after the closing quote is part of the displayed value.
       value +=
         asciiString(bytes, suffixStart, end, false) ??
-        decodeBytes(bytes.subarray(suffixStart, end), this.encoding);
+        decodeBytes(bytes.subarray(suffixStart, end), this.tableEncoding);
     }
     return value;
   }
@@ -648,7 +683,7 @@ export class LosslessDocument {
     if (this.deletedTotal + picked.length >= total) {
       return { ok: false, reason: 'all-rows' };
     }
-    const bytes = this.bytes;
+    const bytes = this.tableBytes;
     let first = -1;
     let prev = -1;
     for (let record = 0; record < total; record++) {
@@ -725,7 +760,7 @@ export class LosslessDocument {
   }
 
   /**
-   * Byte ranges of the deleted records in the original bytes, each run of
+   * Byte ranges of the deleted records in the table bytes, each run of
    * neighbouring records merged into one range (record start to the end of
    * its line ending), in file order.
    */
@@ -775,7 +810,7 @@ export class LosslessDocument {
    * checking every field, without materializing any of them.
    */
   hasUndecodableAnywhere(): boolean {
-    this.undecodableCache ??= !decodesCleanly(this.bytes, this.encoding);
+    this.undecodableCache ??= !decodesCleanly(this.tableBytes, this.tableEncoding);
     return this.undecodableCache;
   }
 }

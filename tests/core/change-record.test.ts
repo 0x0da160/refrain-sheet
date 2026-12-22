@@ -252,7 +252,7 @@ describe('the record JSON', () => {
       (json) => (json.note = 'x'.repeat(CHANGE_RECORD_NOTE_MAX + 1)),
       (json) => ((json.before as Record<string, unknown>).sha256 = 'A'.repeat(64)),
       (json) => ((json.before as Record<string, unknown>).sha256 = 'a'.repeat(63)),
-      (json) => ((json.after as Record<string, unknown>).encoding = 'utf-16le'),
+      (json) => ((json.after as Record<string, unknown>).encoding = 'utf-16'),
       (json) => ((json.after as Record<string, unknown>).lineEndings = 'crlf\n'),
       (json) => ((json.after as Record<string, unknown>).bytes = -1),
       (json) => ((json.after as Record<string, unknown>).rows = 1.5),

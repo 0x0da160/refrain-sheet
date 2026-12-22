@@ -20,7 +20,7 @@ import {
   type StepColumn,
 } from '../csv-steps';
 import { forEachIndexSliced } from '../scheduler';
-import { detectEncoding } from './encoding';
+import { encodingWithUnsafeRowEnds } from './encoding';
 import { ImportCheckScan } from './import-check';
 import { LosslessDocument } from './lossless-document';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from './serializer';
@@ -104,7 +104,7 @@ export async function runStepsOnBytes(bytes: Uint8Array, steps: CsvSteps): Promi
     return failed({ kind: 'columns', columns: [] }, differences);
   }
   const firstDeletion = resolved.findIndex((step) => step.kind !== 'cleanUp');
-  if (firstDeletion >= 0 && detectEncoding(bytes).unsupportedCandidate !== null) {
+  if (firstDeletion >= 0 && encodingWithUnsafeRowEnds(bytes, doc.encoding) !== null) {
     // As `refusesCsvRowDeletion`: a row boundary may not be a character boundary there.
     return failed({ kind: 'refused', step: firstDeletion }, differences);
   }

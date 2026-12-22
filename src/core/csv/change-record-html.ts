@@ -78,6 +78,8 @@ export const CHANGE_RECORD_TEXT_KEYS = [
   'encoding.utf-8',
   'encoding.shift_jis',
   'encoding.euc-jp',
+  'encoding.utf-16le',
+  'encoding.utf-16be',
 ] as const;
 
 type ChangeRecordTextKey = (typeof CHANGE_RECORD_TEXT_KEYS)[number];

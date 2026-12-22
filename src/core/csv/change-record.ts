@@ -16,7 +16,7 @@
  * A record may come from someone else, so reading one treats it as
  * untrusted data: anything unknown, malformed or over a limit refuses it.
  */
-import type { EncodingId } from './encoding';
+import { ENCODING_IDS, type EncodingId } from './encoding';
 import type { LosslessDocument } from './lossless-document';
 
 /** What a record's `type` says, so any other JSON is turned away. */
@@ -32,7 +32,6 @@ export const CHANGE_RECORD_NOTE_MAX = 2000;
 /** The most steps a record lists: as many as a tab keeps (`src/app/csv-step-log.ts`). */
 const CHANGE_RECORD_MAX_STEPS = 200;
 
-const ENCODINGS: readonly EncodingId[] = ['utf-8', 'shift_jis', 'euc-jp'];
 const LINE_ENDINGS: readonly ChangeRecordLineEndings[] = ['crlf', 'lf', 'cr', 'mixed', 'none'];
 
 /** How a file's rows end: one kind throughout, a mix, or no row end at all (a single row without one). */
@@ -298,7 +297,7 @@ function readFile(value: unknown): ChangeRecordFile {
   need(typeof sha256 === 'string' && /^[0-9a-f]{64}$/.test(sha256));
   need(isCount(bytes) && isCount(rows) && typeof bom === 'boolean');
   need(
-    ENCODINGS.includes(encoding as EncodingId) &&
+    ENCODING_IDS.includes(encoding as EncodingId) &&
       LINE_ENDINGS.includes(lineEndings as ChangeRecordLineEndings),
   );
   return {

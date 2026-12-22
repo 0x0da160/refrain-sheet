@@ -129,9 +129,9 @@ anything else — the export never silently takes the active worksheet. The
 export options dialog doubles as the explicit confirmation; nothing is
 written until **Export CSV** is pressed:
 
-- **Encoding:** UTF-8, Shift_JIS / CP932, or EUC-JP.
+- **Encoding:** UTF-8, Shift_JIS / CP932, EUC-JP, or UTF-16 (little-endian).
 - **BOM:** include or omit (UTF-8 only; disabled, with an explanation, for
-  the other encodings).
+  the other encodings, of which UTF-16 always gets one).
 - **Delimiter:** keep the workbook's own delimiter (default), or override
   with comma, semicolon, or tab.
 - **Quoting:** quote a field only when required (default), or always quote

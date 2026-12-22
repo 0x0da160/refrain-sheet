@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-22
+
 ### Changed
 
 - Large .xlsx files open in about half the time and use less than half the memory, and the window no longer freezes for a second while one opens.

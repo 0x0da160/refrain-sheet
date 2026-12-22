@@ -6,8 +6,8 @@
 // attaches: the runtime npm dependencies that reach the bundle. It cannot see
 // the Rust crates linked into the embedded WASM, the toolchains that produce
 // the build (Node.js, Rust, wasm-pack, wasm-bindgen-cli, the Debian base image
-// of the Docker toolchain), or the GitHub Actions the workflows run — and those
-// are exactly what reaches end of life on a schedule. This script reads every
+// of the Docker toolchain), the security scanners, or the GitHub Actions the
+// workflows run — and those are exactly what reaches end of life on a schedule. This script reads every
 // one of them from the files that pin them and emits one CycloneDX 1.5 JSON:
 //
 //   npm run sbom:full                  → refrain-sheet.full.sbom.json
@@ -180,6 +180,18 @@ export function collectInventory(root = defaultRoot) {
         scope: 'toolchain',
         sources: ['Dockerfile'],
       });
+  }
+
+  // ----- Security scanners npm run security:scan downloads -----
+  for (const [name, tool] of Object.entries(JSON.parse(readText(root, 'scripts/security/tools.json')))) {
+    if (typeof tool !== 'object') continue; // the file's $comment
+    add({
+      name,
+      version: tool.version,
+      ecosystem: 'generic',
+      scope: 'toolchain',
+      sources: ['scripts/security/tools.json'],
+    });
   }
 
   // ----- GitHub Actions and the Node.js versions workflows run on -----

@@ -1,0 +1,89 @@
+{
+  "$comment": "Findings npm run security:scan may report without failing: false positives and choices a written policy covers, each with its reason and the date to look at it again. Public file: never list an open vulnerability here. Rules: knowledge/operations/security-assessment.md.",
+  "accepted": [
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "67c7b8afc3844da68561f7e61cb7aab5fd1e73e9:.claude/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:255",
+      "reason": "Example value in third-party documentation, not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "21b05f8fffa9114c4d3748cc8c3f43dd1c356c09:package.json:generic-api-key:14",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "21b05f8fffa9114c4d3748cc8c3f43dd1c356c09:scripts/model-catalog.mjs:generic-api-key:96",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "21b05f8fffa9114c4d3748cc8c3f43dd1c356c09:src/app/llm/model-catalog.ts:generic-api-key:52",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "08f3bbc9954483220a5cfc4f417a9673b57ceabb:package.json:generic-api-key:14",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:package.json:generic-api-key:14",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:scripts/model-catalog.mjs:generic-api-key:43",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:src/app/llm/engine-entry.smollm2-135m-instruct.ts:generic-api-key:25",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:src/app/llm/model-catalog.ts:generic-api-key:35",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:tests/llm-model-source.test.ts:generic-api-key:39",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "where": "8cc14ad3b4901614ed271f349a2c5ab593ba12b0:tests/llm-cache-prepopulate.test.ts:generic-api-key:97",
+      "reason": "A model name or cache key of the removed AI assistant (LLM_MODEL_KEY and the model catalog), not a credential.",
+      "reviewBy": "2027-12-22"
+    },
+    {
+      "tool": "zizmor",
+      "rule": "self-repository",
+      "where": ".github/workflows/manual-release.yml",
+      "reason": "The reusable release workflow is called by a local ./ path, which always resolves to the calling commit.",
+      "reviewBy": "2027-06-30"
+    }
+  ]
+}

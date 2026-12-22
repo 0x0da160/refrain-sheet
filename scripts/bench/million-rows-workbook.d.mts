@@ -19,3 +19,5 @@ export declare function buildDemoWorkbook(
   rows: number,
   seed: number,
 ): { file: Uint8Array; manifest: DemoManifest };
+/** The `.rsf` container around a JSON body. */
+export declare function packRsf(body: Uint8Array): Uint8Array;

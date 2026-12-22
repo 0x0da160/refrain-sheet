@@ -231,6 +231,12 @@ jobs:
       - name: Validate hosted distribution
         run: npm run check:dist:hosted
 
+      # Attacks the three builds above in the same browser: script injected
+      # into the page must not run more script or connect anywhere, and hostile
+      # files of every format must stay inert (scripts/security/dynamic.mjs).
+      - name: Dynamic security check
+        run: npm run security:dynamic
+
       - name: Ensure the working tree is clean after install/build
         run: |
           if [ -n "$(git status --porcelain)" ]; then

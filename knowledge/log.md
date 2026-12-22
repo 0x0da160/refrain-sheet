@@ -507,3 +507,12 @@ the lists of what a conversion leaves out; it no longer calls the format
 the parts now read, `operations/performance-principles.md` has the
 measurement, and `ui/column-resize-and-autofit.md` says that a file's own
 column widths are kept.
+
+**`operations/security-assessment.md` added.** How the project looks for its
+own vulnerabilities: a static scan (`npm run security:scan`), attacks on the
+built application in a browser (`npm run security:dynamic`), an AI code review
+driven by a ledger of review units (`docs/security-review.json` and the
+`security-audit` skill), and a passive check of the live sites
+(`npm run security:live`); with the severity scale and the rule that an open
+finding is reported privately. `security-supply-chain.md` points to it and
+describes the weekly scan job.

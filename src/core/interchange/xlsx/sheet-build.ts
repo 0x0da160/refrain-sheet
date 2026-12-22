@@ -9,12 +9,13 @@
  * until the finished workbook has shown that the app computes the same one
  * (`result-check.ts`).
  */
-import { shiftFormulaRefs } from '../../formula';
 import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../formula/spill';
 import type { FormulaValue } from '../../formula/value';
+import { isFormula } from '../../formula';
 import { CellMemo } from '../../workbook/cell-memo';
 import type { CellStyle } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
+import { FormulaRunBuilder } from '../../workbook/formula-runs';
 import { MAX_TEXT_RUNS, type RunFormat, type TextRun } from '../../workbook/rich-text';
 import { clampRowHeight, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../workbook/row-heights';
 import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../workbook/rsf-codec';
@@ -24,7 +25,8 @@ import { MAX_IMPORTED_CELLS } from '../import-limits';
 import { type Area, readArea } from './area';
 import { Axis } from './axis';
 import { inputOf, needsQuoting } from './cell-input';
-import { type FormulaFailure, type FormulaScope, translateFormula } from './formula-read';
+import { FormulaReader } from './formula-fill';
+import type { FormulaScope, FormulaTranslation } from './formula-read';
 import type { LossLog } from './losses';
 import { flagElement } from './package';
 import {
@@ -114,20 +116,37 @@ interface PartsInfo {
   runs: Map<CellStyle | null, TextRun[] | null>;
 }
 
-type Shared = { row: number; col: number } & ReturnType<typeof translateFormula>;
+/** A row's inputs are kept without holes unless a cell stands further than this from the one before it. */
+const MAX_GAP = 64;
+
+const BLANK_CELL: Omit<RawCell, 'row' | 'col' | 'format'> = {
+  value: { type: 'empty' },
+  parts: null,
+  formula: null,
+  hasValue: false,
+  isoDate: false,
+  hasValueMetadata: false,
+};
 
 const isBlankText = (value: FormulaValue): boolean => value.type === 'empty';
 
 export class SheetBuilder implements SheetHandler {
   /** Row-major inputs; a row with none is a hole. */
   private readonly inputs: string[][] = [];
-  /** Styled cells in reading order (a null style clears the row's or column's). */
-  private readonly styleRows: number[] = [];
-  private readonly styleCols: number[] = [];
-  private readonly styleValues: Array<CellStyle | null> = [];
+  /** The cells' styles by row and column (null: a cell that does not take its row's or column's). */
+  private readonly styles = new Map<number, Map<number, CellStyle | null>>();
+  /** The styles of the row last given one. */
+  private rowStyles = new Map<number, CellStyle | null>();
+  private rowStyled = -1;
+  private maxStyledCol = -1;
+  private maxStyledRow = -1;
+  /** The styles cannot be handed over as they are: {@link decorate} goes through them. */
+  private revisit = false;
+  /** The formula cells as the worksheet groups them. */
+  private readonly runs = new FormulaRunBuilder();
   private readonly heights = new Map<number, number>();
   private readonly rowFormats = new Map<number, CellFormat>();
-  private readonly shared = new Map<string, Shared>();
+  private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
   private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
   private readonly partsInfo = new WeakMap<readonly RichPart[], PartsInfo>();
@@ -152,10 +171,12 @@ export class SheetBuilder implements SheetHandler {
 
   constructor(
     private readonly book: BookContext,
-    private readonly scope: FormulaScope,
+    scope: FormulaScope,
     /** The worksheet's name in the app. */
     readonly name: string,
-  ) {}
+  ) {
+    this.formulas = new FormulaReader(scope);
+  }
 
   // ----- Reading -----
 
@@ -208,14 +229,55 @@ export class SheetBuilder implements SheetHandler {
     }
   }
 
-  cell(cell: RawCell): boolean {
-    this.keep(cell);
-    const { totals } = this.book;
-    totals.cells += 1;
-    return totals.cells <= MAX_LISTED_CELLS && totals.formulaChars <= MAX_FORMULA_CHARS;
+  /** Whether the file holds more than can be kept, so that reading it stops. */
+  get full(): boolean {
+    const { cells, formulaChars } = this.book.totals;
+    return cells > MAX_LISTED_CELLS || formulaChars > MAX_FORMULA_CHARS;
   }
 
-  private keep(cell: RawCell): void {
+  /** An ordinary formula and its stored result; `filled`: see {@link FormulaReader.readFilled}. */
+  formulaCell(cell: RawCell, text: string, filled: boolean): void {
+    this.cell(cell, this.formulas.readFilled(text, filled, cell.row, cell.col));
+  }
+
+  /**
+   * {@link cell} for a value that is nothing but itself: a number, or (with
+   * `value` null) a text without parts that the app reads as that text.
+   * `input` is what the app keeps for it. Most cells of a large file are one.
+   */
+  literal(row: number, col: number, formatIndex: number, input: string, value: number | null): void {
+    const format = this.book.styles.formats[formatIndex] ?? this.book.styles.plain;
+    const isText = value === null;
+    if (this.blocks.length > 0 || (this.book.date1904 && !isText && format.number.isDate)) {
+      this.cell({
+        ...BLANK_CELL,
+        row,
+        col,
+        format: formatIndex,
+        value: isText ? { type: 'string', value: input } : { type: 'number', value },
+        hasValue: true,
+      });
+      return;
+    }
+    this.book.totals.cells += 1;
+    this.place(row, col, input, format, false);
+    this.addStyle(
+      row,
+      col,
+      this.sharedStyle(format, isText, format.bottom && this.tallRow),
+      format.visibleBlank,
+    );
+    if (isText ? !format.number.textExact : !format.number.exact(value)) {
+      this.book.losses.add('numberFormat', this.name, row, col);
+    }
+    for (const lost of format.lost) {
+      this.book.losses.add(lost, this.name, row, col);
+    }
+  }
+
+  /** `translated` is the cell's formula as the app writes it; null when the cell has none of its own. */
+  cell(cell: RawCell, translated: FormulaTranslation | null = this.translate(cell)): void {
+    this.book.totals.cells += 1;
     const { row, col } = cell;
     const format = this.book.styles.formats[cell.format] ?? this.book.styles.plain;
     const block = cell.formula ? undefined : this.blockAt(row, col);
@@ -229,22 +291,38 @@ export class SheetBuilder implements SheetHandler {
       return;
     }
     const input = cell.formula
-      ? this.formulaInput(cell, cell.formula)
+      ? this.formulaInput(cell, cell.formula, translated)
       : this.valueInput(cell.value, row, col);
     if (input !== '') {
-      (this.inputs[row] ??= [])[col] = input;
-      this.valueRows = Math.max(this.valueRows, row + 1);
-      this.valueCols = Math.max(this.valueCols, col + 1);
-      this.wraps ||= format.wrap;
-      if (format.wrap && (this.heights.get(row) ?? 0) < 0) {
-        this.heights.delete(row); // the app measures wrapped text itself
-      }
+      this.place(row, col, input, format, translated?.ok === true && translated.copied === true);
     }
     if (cell.hasValueMetadata && isError(cell.value)) {
       this.book.losses.add('picture', this.name, row, col);
     }
     this.addStyle(row, col, this.withRuns(this.styleFor(cell, format), cell, input), format.visibleBlank);
     this.countLosses(cell, format);
+  }
+
+  /** `copied`: `input` is known to be the formula right above it filled down. */
+  private place(row: number, col: number, input: string, format: CellFormat, copied: boolean): void {
+    const cells = (this.inputs[row] ??= []);
+    if (col - cells.length <= MAX_GAP) {
+      while (cells.length < col) cells.push('');
+    }
+    if (isFormula(input)) {
+      this.runs.add(row, col, input, copied);
+    } else if (cells[col]) {
+      this.runs.disorder(); // the file has the cell twice
+    }
+    cells[col] = input;
+    this.valueRows = Math.max(this.valueRows, row + 1);
+    this.valueCols = Math.max(this.valueCols, col + 1);
+    if (format.wrap) {
+      this.wraps = true;
+      if ((this.heights.get(row) ?? 0) < 0) {
+        this.heights.delete(row); // the app measures wrapped text itself
+      }
+    }
   }
 
   private blockAt(row: number, col: number): ArrayBlock | undefined {
@@ -269,18 +347,23 @@ export class SheetBuilder implements SheetHandler {
     return inputOf(value);
   }
 
+  private translate({ formula, row, col }: RawCell): FormulaTranslation | null {
+    return formula && formula.kind !== 'dataTable' && (formula.text !== '' || formula.kind === 'shared')
+      ? this.formulas.read(formula, row, col)
+      : null;
+  }
+
   /** The formula as the app writes it, or its stored result when the app has no such formula. */
-  private formulaInput(cell: RawCell, formula: RawFormula): string {
+  private formulaInput(cell: RawCell, formula: RawFormula, translated: FormulaTranslation | null): string {
     const { row, col, value } = cell;
     const hasResult =
       cell.hasValue && !(this.book.staleResults && value.type === 'number' && value.value === 0);
-    if (formula.kind === 'dataTable' || (formula.text === '' && formula.kind !== 'shared')) {
+    if (!translated) {
       if (formula.kind === 'dataTable') {
         this.book.losses.add('formulaUnsupported', this.name, row, col);
       }
       return inputOf(value);
     }
-    const translated = this.translate(formula, row, col);
     if (translated.ok) {
       const block = formula.kind === 'array' ? readArea(formula.ref ?? '') : null;
       const fills = block !== null && (block.bottom > block.top || block.right > block.left);
@@ -324,33 +407,21 @@ export class SheetBuilder implements SheetHandler {
     );
   }
 
-  private translate(formula: RawFormula, row: number, col: number): ReturnType<typeof translateFormula> {
-    const key = formula.kind === 'shared' ? formula.sharedIndex : null;
-    if (key === null || formula.text !== '') {
-      const own = translateFormula(formula.text, this.scope, row);
-      if (key !== null) {
-        this.shared.set(key, { ...own, row, col });
-      }
-      return own;
-    }
-    const first = this.shared.get(key);
-    if (!first) {
-      return { ok: false, reason: 'unsupported' satisfies FormulaFailure };
-    }
-    return first.ok
-      ? { ok: true, src: shiftFormulaRefs(first.src, row - first.row, col - first.col) }
-      : first;
-  }
-
   // ----- Styles -----
 
   private addStyle(row: number, col: number, style: CellStyle | null, visibleBlank: boolean): void {
     if (style === null && !this.rowFill && !this.columnFills) {
       return;
     }
-    this.styleRows.push(row);
-    this.styleCols.push(col);
-    this.styleValues.push(style);
+    if (row !== this.rowStyled) {
+      this.rowStyled = row;
+      this.rowStyles = this.styles.get(row) ?? new Map<number, CellStyle | null>();
+      this.styles.set(row, this.rowStyles);
+      this.maxStyledRow = Math.max(this.maxStyledRow, row);
+    }
+    this.rowStyles.set(col, style);
+    this.maxStyledCol = Math.max(this.maxStyledCol, col);
+    this.revisit ||= style?.verticalAlign === 'top' || style?.verticalAlign === 'middle';
     if (visibleBlank && style !== null) {
       this.styledRows = Math.max(this.styledRows, row + 1);
       this.styledCols = Math.max(this.styledCols, col + 1);
@@ -365,6 +436,11 @@ export class SheetBuilder implements SheetHandler {
       const dateFormat = Number.isInteger(cell.value.value) ? 'yyyy-mm-dd' : 'yyyy-mm-dd hh:mm:ss';
       return { ...format.style, numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat } };
     }
+    return this.sharedStyle(format, isText, bottom);
+  }
+
+  /** The style of every cell of `format` that holds text, or does not, and is drawn at the bottom of its row, or not. */
+  private sharedStyle(format: CellFormat, isText: boolean, bottom: boolean): CellStyle | null {
     const variant = (isText ? 1 : 0) + (bottom ? 2 : 0);
     let variants = this.styleCache.get(format);
     if (!variants) {
@@ -480,14 +556,14 @@ export class SheetBuilder implements SheetHandler {
     };
   }
 
-  /** The inputs as rows of one length. */
+  /** The inputs as rows of one length; they are the caller's from now on. */
   rows({ rows, cols }: { rows: number; cols: number }): string[][] {
     return Array.from({ length: rows }, (_, r) => {
-      const row = new Array<string>(cols).fill('');
-      this.inputs[r]?.forEach((input, c) => {
-        row[c] = input;
-      });
-      return row;
+      const inputs = this.inputs[r] ?? [];
+      for (let c = 0; c < cols; c++) {
+        inputs[c] ??= '';
+      }
+      return inputs;
     });
   }
 
@@ -498,12 +574,11 @@ export class SheetBuilder implements SheetHandler {
 
   /** Give `sheet` (made from {@link rows}) its styles, sizes and wrapping. */
   decorate(sheet: Worksheet): void {
-    this.fillBlanks(sheet);
-    for (let i = 0; i < this.styleRows.length; i++) {
-      if (sheet.contains(this.styleRows[i], this.styleCols[i])) {
-        sheet.setStyle(this.styleRows[i], this.styleCols[i], this.placed(this.styleValues[i]));
-      }
+    const formulas = this.runs.finish(sheet.rowCount, sheet.columnCount);
+    if (formulas) {
+      sheet.adoptFormulas(formulas);
     }
+    this.giveStyles(sheet);
     const heights = new Map<number, number>();
     for (const [row, px] of this.heights) {
       if (row < sheet.rowCount) {
@@ -524,6 +599,21 @@ export class SheetBuilder implements SheetHandler {
     }
     sheet.displayColWidths = this.columnWidths(sheet.columnCount);
     sheet.view.colWidths = sheet.displayColWidths.slice();
+  }
+
+  private giveStyles(sheet: Worksheet): void {
+    const fills = this.columnFills || this.rowFormats.size > 0;
+    if (!fills && !this.revisit && sheet.contains(this.maxStyledRow, this.maxStyledCol)) {
+      // Without a fill to keep off, no cell was noted as having no style.
+      sheet.adoptStyles(this.styles as Map<number, Map<number, CellStyle>>);
+      return;
+    }
+    this.fillBlanks(sheet);
+    for (const [row, styles] of this.styles) {
+      for (const [col, style] of styles) {
+        sheet.setStyle(row, col, this.placed(style)); // nothing outside the worksheet
+      }
+    }
   }
 
   /** `style` without a vertical placement that is the app's own for this worksheet. */

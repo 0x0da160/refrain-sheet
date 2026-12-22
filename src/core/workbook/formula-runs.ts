@@ -69,6 +69,51 @@ function continues(run: FormulaRun, row: number, src: string): boolean {
   return shift >= 0 && shift <= run.template.maxShift && templateSource(run.template, shift) === src;
 }
 
+/**
+ * Gathers the runs of a worksheet while a file's cells are being read, so
+ * they need not be looked for afterwards. Each formula cell comes once, and
+ * those of a column come from top to bottom; {@link finish} says when they
+ * did not.
+ */
+export class FormulaRunBuilder {
+  private readonly runs: FormulaRun[][] = [];
+  private readonly counts: number[] = [];
+  private ordered = true;
+
+  /** The formula `src` at `row`, `col`. `copied`: it is known to be the one right above it filled down. */
+  add(row: number, col: number, src: string, copied: boolean): void {
+    const runs = (this.runs[col] ??= []);
+    const open = runs[runs.length - 1];
+    if (open && open.end >= row) {
+      this.ordered = false;
+    } else if (
+      open &&
+      open.end === row - 1 &&
+      (copied ? row - open.baseRow <= open.template.maxShift : continues(open, row, src))
+    ) {
+      open.end = row;
+    } else {
+      runs.push(makeRun(col, row, src));
+    }
+    this.counts[row] = (this.counts[row] ?? 0) + 1;
+  }
+
+  /** A cell already added is not what it was. */
+  disorder(): void {
+    this.ordered = false;
+  }
+
+  /** The runs by column and the number of formulas by row, or null when the cells came in no such order. */
+  finish(rowCount: number, columnCount: number): { runs: FormulaRun[][]; counts: number[] } | null {
+    return this.ordered
+      ? {
+          runs: Array.from({ length: columnCount }, (_, col) => this.runs[col] ?? []),
+          counts: Array.from({ length: rowCount }, (_, row) => this.counts[row] ?? 0),
+        }
+      : null;
+  }
+}
+
 export class FormulaRunIndex {
   /** Per column, its runs in row order; null until first needed and after {@link reset}. */
   private columns: FormulaRun[][] | null = null;
@@ -87,6 +132,12 @@ export class FormulaRunIndex {
   /** Every run, per column in row order. */
   runs(): readonly (readonly FormulaRun[])[] {
     return (this.columns ??= this.build());
+  }
+
+  /** Take `runs`, by column, for what {@link runs} would find. */
+  adopt(runs: FormulaRun[][]): void {
+    this.reset();
+    this.columns = runs;
   }
 
   /** The run covering a formula cell, or null when no run does. */

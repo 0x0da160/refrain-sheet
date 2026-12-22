@@ -17,11 +17,11 @@ import type { Worksheet } from '../workbook/worksheet';
 import type { SliceOptions } from '../scheduler';
 import { type GridWriteContext, writeGrid } from './xlsx/grid-write';
 import { LossLog, XLSX_EXPORT_LOSSES, type XlsxExportLossKind, type XlsxLoss } from './xlsx/losses';
-import type { SheetLook } from './xlsx/sheet-write';
+import type { SheetLook } from './xlsx/sheet-frame';
 import { writeTable } from './xlsx/table-write';
 import { fileSheetNames, WorkbookWriter } from './xlsx/workbook-write';
 
-export { isCanonicalNumber } from './xlsx/table-write';
+export { isCanonicalNumber } from './xlsx/cell-input';
 
 export interface XlsxSheetInput {
   /** Display name for the worksheet tab; sanitized and de-duplicated on write. */
@@ -61,13 +61,17 @@ export async function buildXlsxExport(
   const { font = DEFAULT_FONT, language = DEFAULT_DISPLAY_LANGUAGE, wrap = false } = options;
   const book = new WorkbookWriter(fileSheetNames(sheets.map((sheet) => sheet.name)), font, language);
   const losses = new LossLog<XlsxExportLossKind>(XLSX_EXPORT_LOSSES);
-  for (const [i, { rows, colWidths }] of sheets.entries()) {
-    const look = { colWidths, wrap, gridlines: true, font: null };
-    if (!(await writeTable(book, i, rows, look, i === 0, losses, slices))) {
-      return null;
+  try {
+    for (const [i, { rows, colWidths }] of sheets.entries()) {
+      const look = { colWidths, wrap, gridlines: true, font: null };
+      if (!(await writeTable(book, i, rows, look, i === 0, losses, slices))) {
+        return null;
+      }
     }
+    return { bytes: await book.finish(0), losses: losses.list() };
+  } finally {
+    book.dispose();
   }
-  return { bytes: await book.finish(0), losses: losses.list() };
 }
 
 export interface XlsxExportOptions {
@@ -90,7 +94,6 @@ export async function exportWorkbook(
   doc: RsfDocument,
   options: XlsxExportOptions,
 ): Promise<XlsxExport | null> {
-  const { onProgress, shouldStop } = options;
   const losses = new LossLog<XlsxExportLossKind>(XLSX_EXPORT_LOSSES);
   const names = fileSheetNames(doc.sheets.map((sheet) => sheet.name));
   doc.sheets.forEach((sheet, i) => {
@@ -107,10 +110,25 @@ export async function exportWorkbook(
     pictures: new Map(),
     counts: { drawing: 0, chart: 0, comments: 0 },
   };
+  try {
+    return (await writeSheets(ctx, options))
+      ? { bytes: await ctx.book.finish(doc.sheetIndex(doc.activeSheetId)), losses: losses.list() }
+      : null;
+  } finally {
+    ctx.book.dispose();
+  }
+}
+
+/** Write every worksheet; false when `shouldStop` ended it early. */
+async function writeSheets(
+  ctx: GridWriteContext,
+  { look: lookOf, onProgress, shouldStop }: XlsxExportOptions,
+): Promise<boolean> {
+  const { doc, losses } = ctx;
   const total = doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount, 0);
   let done = 0;
   for (const [i, sheet] of doc.sheets.entries()) {
-    const look = options.look(sheet);
+    const look = lookOf(sheet);
     if (sheet.kind !== 'grid') {
       losses.add('textSheet', sheet.name);
       const lines = sheet.getValue(0, 0).split(/\r\n|\r|\n/);
@@ -129,11 +147,11 @@ export async function exportWorkbook(
     const before = done;
     const slices = { shouldStop, onProgress: (rows: number) => onProgress?.(before + rows, total) };
     if (!(await writeGrid(ctx, sheet, i, look, slices))) {
-      return null;
+      return false;
     }
     done += sheet.rowCount;
   }
-  return { bytes: await ctx.book.finish(doc.sheetIndex(doc.activeSheetId)), losses: losses.list() };
+  return true;
 }
 
 /** The width of the one column a worksheet of text is written in, px. */

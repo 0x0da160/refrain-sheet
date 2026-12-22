@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** Files that are damaged, or made to harm: none may throw, hang, or reach outside itself. */
-import { describe, expect, it } from 'vitest';
-import { importXlsx } from '../../src/core/interchange/xlsx-import';
+import { describe, expect, it, vi } from 'vitest';
+import { SheetBuilder } from '../../src/core/interchange/xlsx/sheet-build';
 import { decodeXString, escapeXString, parseXml, XmlScanner } from '../../src/core/interchange/xlsx/xml';
 import { buildZip, ZipArchive } from '../../src/core/interchange/xlsx/zip';
-import { readBook, rowsXml, type TestBook, xlsxFile } from '../xlsx-files';
+import { importBothWays, readBook, rowsXml, type TestBook, xlsxFile } from '../xlsx-files';
 
 const ONE = rowsXml([['<c><v>1</v></c>']]);
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -14,7 +14,7 @@ describe('the container', () => {
   it('names an older or encrypted file as what it is', async () => {
     const bytes = new Uint8Array(1024);
     bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-    expect(await importXlsx(bytes, 'x.rsf')).toEqual({ ok: false, error: 'compound-file' });
+    expect(await importBothWays(bytes, 'x.rsf')).toEqual({ ok: false, error: 'compound-file' });
   });
 
   it('finds its parts whatever their case', async () => {
@@ -28,6 +28,26 @@ describe('the container', () => {
     expect([...archive.names()].sort()).toEqual(['a.txt', 'xl/b.xml']);
   });
 
+  it('decompresses no more than 2 GB of one file in all, whoever does it', async () => {
+    const zip = await buildZip([{ name: 'a.xml', data: encode('a') }]);
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.length);
+    const directory = view.getUint32(zip.length - 22 + 16, true);
+    view.setUint32(directory + 24, 512 * 1024 * 1024, true); // the length the entry says it has
+    const archive = ZipArchive.open(zip)!;
+    for (let i = 0; i < 4; i++) {
+      expect(archive.data('a.xml')).not.toBeNull();
+    }
+    expect(archive.data('a.xml')).toBeNull();
+    expect(archive.read('a.xml')).toEqual({ ok: false, error: 'too-large' });
+  });
+
+  it('stops at the cell where the file holds more than can be kept', async () => {
+    const full = vi.spyOn(SheetBuilder.prototype, 'full', 'get').mockReturnValue(true);
+    const result = await importBothWays(await xlsxFile({ sheets: [{ name: 'S', xml: ONE }] }));
+    full.mockRestore();
+    expect(result).toEqual({ ok: false, error: 'too-large' });
+  });
+
   it('never throws on a file cut short or changed at any place', async () => {
     const good = await xlsxFile({ sheets: [{ name: 'S', xml: ONE }] });
     for (let i = 0; i < good.length; i += 41) {
@@ -35,7 +55,7 @@ describe('the container', () => {
       const changed = good.slice();
       changed[i] ^= 0xff;
       for (const bytes of [cut, changed]) {
-        const result = await importXlsx(bytes, 'x.rsf');
+        const result = await importBothWays(bytes, 'x.rsf');
         expect(typeof result.ok).toBe('boolean');
       }
     }
@@ -114,7 +134,9 @@ describe('the parts', () => {
 
   it('refuses a cell past the last row, and names that name each other come to nothing', async () => {
     const far = '<sheetData><row r="9999999"><c r="A9999999"><v>1</v></c></row></sheetData>';
-    expect((await importXlsx(await xlsxFile({ sheets: [{ name: 'S', xml: far }] }), 'x.rsf')).ok).toBe(false);
+    expect((await importBothWays(await xlsxFile({ sheets: [{ name: 'S', xml: far }] }), 'x.rsf')).ok).toBe(
+      false,
+    );
     const book = await read({
       sheets: [{ name: 'S', xml: rowsXml([['<c><f>Ping</f><v>8</v></c>']]) }],
       after:

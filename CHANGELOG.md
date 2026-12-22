@@ -40,6 +40,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Changed
 
+- Large .xlsx files open in about half the time and use less than half the memory, and the window no longer freezes for a second while one opens.
+- Export as XLSX… takes about a third of the time for a large workbook or CSV file, and uses less than half the memory for a workbook. The files hold the same content and are up to about 13% larger.
 - When a sheet is exported as XLSX, a formula with a function that connects to a server or starts a program in other applications is written as its calculated value. The list shown after the export says so.
 
 ### Fixed

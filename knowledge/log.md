@@ -517,6 +517,12 @@ driven by a ledger of review units (`docs/security-review.json` and the
 finding is reported privately. `security-supply-chain.md` points to it and
 describes the weekly scan job.
 
+**The cells of `.xlsx` files in Rust.** `operations/performance-principles.md` has a
+section on what moved to the Rust core, why, and the measurements before and
+after; the entry that called XLSX parsing a candidate not adopted is gone.
+`architecture/system-overview.md` and `domains/import-export-and-conversion.md`
+name the new modules and the TypeScript ones used without WebAssembly.
+
 **Limits against slow input, and response headers in `operations/`.**
 `security-threat-model.md` gains three sections: how a regular expression
 that a user or a file supplies is kept from freezing the window

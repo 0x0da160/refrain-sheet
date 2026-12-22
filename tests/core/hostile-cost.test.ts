@@ -5,9 +5,9 @@
 // one here once held the page for seconds to minutes. The limit is far above
 // what reading one takes now and far below what it took, so a slow machine
 // does not fail the test and the old behaviour does.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { removeLineBreaks } from '../../src/core/clean-up';
-import { initCsvEngine } from '../../src/core/csv/csv-engine';
+import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
 import { yamlTree } from '../../src/core/data-tree';
 import { parseJsonWorkbook } from '../../src/core/interchange/json-import';
 import { importXlsx, type XlsxImportResult } from '../../src/core/interchange/xlsx-import';
@@ -15,7 +15,15 @@ import { MAX_QUOTE_DEPTH, parseMarkdown } from '../../src/core/markdown';
 import { validateJson, validateYaml } from '../../src/core/source-validation';
 import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet-objects';
 import { imageSize, sniffImageType } from '../../src/core/workbook/sheet-images';
-import { opened, relsXml, rowsXml, type TestBook, type TestSheet, xlsxFile } from '../xlsx-files';
+import {
+  opened,
+  readCellsInScript,
+  relsXml,
+  rowsXml,
+  type TestBook,
+  type TestSheet,
+  xlsxFile,
+} from '../xlsx-files';
 
 const LIMIT_MS = 4000;
 
@@ -105,10 +113,16 @@ describe('cell text and pictures', () => {
   });
 });
 
-describe('XLSX', () => {
-  beforeAll(async () => {
+describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (reader) => {
+  let restore = (): void => {};
+  beforeEach(async () => {
     await initCsvEngine(); // the parts here are large enough to be compressed
+    setCsvEngineForTesting('wasm');
+    if (reader === 'TypeScript') {
+      restore = readCellsInScript();
+    }
   });
+  afterEach(() => restore());
 
   const ONE = rowsXml([['<c><v>1</v></c>']]);
   const times = (n: number, write: (i: number) => string): string =>

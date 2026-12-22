@@ -86,7 +86,9 @@ and row heights, frozen panes, zoom, grid lines, tab colors, the print area,
 sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
-into the app's cells.
+into the app's cells. The cells and shared strings are read by the Rust core
+(`wasm/src/xlsx_read.rs` through `xlsx/sheet-scan.ts`), which hands anything out of
+the ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold (merged cells,
   hidden rows, hyperlinks, macros, …) is counted by kind with its first place
@@ -161,6 +163,9 @@ a JSON number or boolean only for a canonical numeric form or exactly
 archive (`src/core/interchange/xlsx-export.ts`; one `*-write.ts` module per
 part in `src/core/interchange/xlsx/`). XLSX natively holds multiple
 worksheets, so a whole workbook exports in one file with no per-sheet choice.
+The rows are written and compressed by the Rust core (`wasm/src/xlsx_write.rs`
+through `xlsx/sheet-core-write.ts`), or by `xlsx/sheet-write.ts` without WebAssembly;
+the XML is the same from both.
 
 - **A workbook** is written with its formulas and their results, number
   formats, styles, sizes, frozen panes, filters, conditional formatting, data
@@ -180,7 +185,8 @@ worksheets, so a whole workbook exports in one file with no per-sheet choice.
   after the file is written. Version history, folders, a sorted view and row
   bands exist only in the app; the dialog says so beforehand.
 - Timestamps are fixed to the DOS epoch, so the same input always produces
-  the same bytes. Large parts are compressed in pieces with the browser's
+  the same bytes. The cells and shared strings are compressed as they are
+  written (`wasm/src/deflate.rs`); other large parts in pieces with the browser's
   `CompressionStream` where it has one, else in one go by the WASM codec.
 
 The export flow never mutates the source document and never marks it saved.

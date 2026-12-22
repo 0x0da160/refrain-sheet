@@ -3,6 +3,7 @@
 import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildXlsxExport, type XlsxSheetInput } from '../../src/core/interchange/xlsx-export';
+import { exportBothWays } from '../xlsx-files';
 
 // ----- Minimal ZIP reader (STORE and DEFLATE), independent of the writer under test -----
 
@@ -85,7 +86,7 @@ function expectWellFormedXml(xml: string): Document {
 }
 
 const unzip = async (sheets: XlsxSheetInput[]): Promise<Map<string, ZipEntry>> =>
-  parseZip((await buildXlsxExport(sheets))!.bytes);
+  parseZip((await exportBothWays(() => buildXlsxExport(sheets)))!.bytes);
 
 /** The text of a cell that names an entry of the shared strings part. */
 function sharedText(entries: Map<string, ZipEntry>, cell: Element | undefined): string | null {
@@ -210,8 +211,8 @@ describe('buildXlsxExport (pure)', () => {
 
   it('produces byte-identical output for the same input (deterministic export)', async () => {
     const sheets: XlsxSheetInput[] = [{ name: 'S', rows: [['a', '1']] }];
-    const first = (await buildXlsxExport(sheets))!.bytes;
-    const second = (await buildXlsxExport(sheets))!.bytes;
+    const first = (await exportBothWays(() => buildXlsxExport(sheets)))!.bytes;
+    const second = (await exportBothWays(() => buildXlsxExport(sheets)))!.bytes;
     expect([...first]).toEqual([...second]);
   });
 });

@@ -62,12 +62,13 @@ export interface SheetHandler {
   /** Called before the first row, with the elements that come before the cells (`cols`, `sheetViews`, …). */
   start(parts: RawSheet['parts']): void;
   row(row: RawRow): void;
-  /** False when the file holds more than can be kept: reading stops. */
-  cell(cell: RawCell): boolean;
+  cell(cell: RawCell): void;
+  /** The file holds more than can be kept: reading stops. */
+  readonly full: boolean;
 }
 
 /** `corrupt-entry`: a cell cannot be placed, or the part is cut short. `too-large`: the handler had enough. */
-type SheetPartError = 'corrupt-entry' | 'too-large';
+export type SheetPartError = 'corrupt-entry' | 'too-large';
 
 /** Elements that can repeat (one per range or feature); any other is kept once. */
 const MAX_REPEATED = 100_000;
@@ -86,28 +87,51 @@ export async function readSheetPart(
   const scan = new XmlScanner(xml);
   const pause = sliceTimer();
   const parts = new Map<string, XmlNode[]>();
-  let sawRoot = false;
+  if (!readRoot(scan)) {
+    return 'corrupt-entry';
+  }
+  while (await readElements(scan, parts, pause)) {
+    handler.start(parts);
+    const error = scan.empty ? null : await readSheetData(scan, strings, date1904, handler, pause);
+    if (error) {
+      return error;
+    }
+  }
+  return scan.truncated ? 'corrupt-entry' : { parts };
+}
+
+/** Step past the opening tag of `<worksheet>`; false when there is none. */
+export function readRoot(scan: XmlScanner): boolean {
+  while (scan.next()) {
+    if (!scan.closing) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Gather the elements beside the cells into `parts`. True when the scanner
+ * has come to the cells (`<sheetData>`), false at the end of the document or
+ * where it stops being XML.
+ */
+export async function readElements(
+  scan: XmlScanner,
+  parts: Map<string, XmlNode[]>,
+  pause: ReturnType<typeof sliceTimer>,
+): Promise<boolean> {
   while (scan.next()) {
     if (scan.closing) {
       continue;
     }
-    if (!sawRoot) {
-      sawRoot = true; // `<worksheet>` itself
-      continue;
-    }
     if (scan.name === 'sheetData') {
-      handler.start(parts);
-      const error = scan.empty ? null : await readSheetData(scan, strings, date1904, handler);
-      if (error) {
-        return error;
-      }
-      continue;
+      return true;
     }
     await pause();
     const { name } = scan;
     const node = readNode(scan);
     if (!node) {
-      return scan.truncated ? 'corrupt-entry' : { parts };
+      return false;
     }
     const list = parts.get(name) ?? [];
     if (list.length < MAX_REPEATED) {
@@ -115,7 +139,7 @@ export async function readSheetPart(
     }
     parts.set(name, list);
   }
-  return scan.truncated || !sawRoot ? 'corrupt-entry' : { parts };
+  return false;
 }
 
 async function readSheetData(
@@ -123,8 +147,8 @@ async function readSheetData(
   strings: readonly RichString[],
   date1904: boolean,
   handler: SheetHandler,
+  pause: ReturnType<typeof sliceTimer>,
 ): Promise<SheetPartError | null> {
-  const pause = sliceTimer();
   let row = -1;
   let col = -1;
   while (scan.next()) {
@@ -153,7 +177,8 @@ async function readSheetData(
       if (!cell) {
         return 'corrupt-entry';
       }
-      if (!handler.cell(cell)) {
+      handler.cell(cell);
+      if (handler.full) {
         return 'too-large';
       }
     } else {
@@ -163,7 +188,8 @@ async function readSheetData(
   return 'corrupt-entry'; // the part ends inside its cells
 }
 
-function readRow(scan: XmlScanner, row: number): RawRow {
+/** The row whose tag `scan` is at. */
+export function readRow(scan: XmlScanner, row: number): RawRow {
   return {
     row,
     height: numAttr(scan.attr('ht')),
@@ -199,7 +225,8 @@ function columnOfRef(ref: string): number {
 
 const EMPTY: FormulaValue = { type: 'empty' };
 
-function readCell(
+/** The cell whose tag `scan` is at, or null when it is damaged. */
+export function readCell(
   scan: XmlScanner,
   row: number,
   col: number,

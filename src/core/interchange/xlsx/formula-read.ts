@@ -57,13 +57,20 @@ export interface FormulaScope {
   table(name: string): TableInfo | null;
 }
 
-export type FormulaFailure =
+type FormulaFailure =
   /** It reads another file. */
   | 'external'
   /** It uses something the app's formulas do not have. */
   | 'unsupported';
 
-export type FormulaTranslation = { ok: true; src: string } | { ok: false; reason: FormulaFailure };
+export type FormulaTranslation =
+  | {
+      ok: true;
+      src: string;
+      /** It is the formula right above it filled down by one row (`formula-fill.ts`). */
+      copied?: boolean;
+    }
+  | { ok: false; reason: FormulaFailure };
 
 class Untranslatable extends Error {
   constructor(readonly reason: FormulaFailure) {

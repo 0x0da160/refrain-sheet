@@ -78,22 +78,111 @@ pub fn unlz4(bytes: &[u8], max_len: usize) -> Option<Vec<u8>> {
     read_bounded(Lz4FrameDecoder::new(bytes), max_len)
 }
 
+/// The CRC-32 polynomial (IEEE 802.3), bit-reversed.
+const CRC_POLYNOMIAL: u32 = 0xEDB8_8320;
+
+/// `CRC_TABLES[n][b]`: the checksum of byte `b` with `n` zero bytes after it.
+static CRC_TABLES: [[u32; 256]; 16] = crc_tables();
+
+const fn crc_tables() -> [[u32; 256]; 16] {
+    let mut tables = [[0u32; 256]; 16];
+    let mut b = 0;
+    while b < 256 {
+        let mut crc = b as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            crc = if crc & 1 == 1 { CRC_POLYNOMIAL ^ (crc >> 1) } else { crc >> 1 };
+            bit += 1;
+        }
+        tables[0][b] = crc;
+        b += 1;
+    }
+    let mut n = 1;
+    while n < 16 {
+        let mut b = 0;
+        while b < 256 {
+            let before = tables[n - 1][b];
+            tables[n][b] = (before >> 8) ^ tables[0][(before & 0xFF) as usize];
+            b += 1;
+        }
+        n += 1;
+    }
+    tables
+}
+
 /// CRC-32 (IEEE 802.3, polynomial 0xEDB88320), matching the JS fallback.
 pub fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc: u32 = 0xFFFF_FFFF;
-    for &b in bytes {
-        crc ^= b as u32;
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+    crc32_next(0, bytes)
+}
+
+/// CRC-32 of data read piece by piece: `before` is the value for what came
+/// before `bytes`, 0 at the start. Sixteen bytes are taken at a time.
+pub fn crc32_next(before: u32, bytes: &[u8]) -> u32 {
+    let t = &CRC_TABLES;
+    let mut crc = !before;
+    let mut blocks = bytes.chunks_exact(16);
+    for block in &mut blocks {
+        let mut next = 0;
+        for (i, word) in block.chunks_exact(4).enumerate() {
+            let mut w = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
+            if i == 0 {
+                w ^= crc;
+            }
+            let last = 15 - i * 4;
+            next ^= t[last][(w & 0xFF) as usize]
+                ^ t[last - 1][((w >> 8) & 0xFF) as usize]
+                ^ t[last - 2][((w >> 16) & 0xFF) as usize]
+                ^ t[last - 3][(w >> 24) as usize];
         }
+        crc = next;
+    }
+    for &b in blocks.remainder() {
+        crc = (crc >> 8) ^ t[0][((crc ^ u32::from(b)) & 0xFF) as usize];
     }
     !crc
+}
+
+/// The CRC-32 of two pieces of data one after the other, from the checksum of
+/// each and the length of the second.
+pub fn crc32_joined(first: u32, second: u32, second_len: u64) -> u32 {
+    // A checksum is a polynomial over GF(2); every byte after it multiplies it by x^8.
+    let mut shift = 1 << 31; // 1
+    let mut power = 1 << 23; // x^8
+    let mut left = second_len;
+    while left > 0 {
+        if left & 1 == 1 {
+            shift = crc_product(shift, power);
+        }
+        power = crc_product(power, power);
+        left >>= 1;
+    }
+    crc_product(shift, first) ^ second
+}
+
+/// The product of two polynomials modulo the checksum's, all bit-reversed.
+fn crc_product(a: u32, mut b: u32) -> u32 {
+    let mut product = 0;
+    for bit in (0..32).rev() {
+        if a >> bit & 1 == 1 {
+            product ^= b;
+        }
+        b = if b & 1 == 1 { CRC_POLYNOMIAL ^ (b >> 1) } else { b >> 1 };
+    }
+    product
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joins_checksums() {
+        let data = sample();
+        for at in [0, 1, 16, 1000, data.len() - 1, data.len()] {
+            let (first, second) = data.split_at(at);
+            assert_eq!(crc32_joined(crc32(first), crc32(second), second.len() as u64), crc32(&data));
+        }
+    }
 
     fn sample() -> Vec<u8> {
         b"hello, hello, hello, world; the quick brown fox jumps over 123456".repeat(64)
@@ -172,5 +261,22 @@ mod tests {
     #[test]
     fn crc32_known_vector() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(crc32(b""), 0);
+    }
+
+    #[test]
+    fn crc32_is_the_same_in_pieces_and_bit_by_bit() {
+        let data: Vec<u8> = (0..1000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+        let mut slow = !0u32;
+        for &b in &data {
+            slow ^= u32::from(b);
+            for _ in 0..8 {
+                slow = (slow >> 1) ^ (CRC_POLYNOMIAL & (slow & 1).wrapping_neg());
+            }
+        }
+        assert_eq!(crc32(&data), !slow);
+        for cut in [0, 1, 15, 16, 17, 500, 999, 1000] {
+            assert_eq!(crc32_next(crc32(&data[..cut]), &data[cut..]), !slow);
+        }
     }
 }

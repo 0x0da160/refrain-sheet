@@ -3,14 +3,19 @@
  * The workbook around the worksheets of an `.xlsx` file being written: their
  * names and order, the shared text and styles, and defined names.
  */
+import { newXlsxSheet, newXlsxStrings } from '../../csv/csv-engine';
+import { sliceTimer } from '../../scheduler';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { Area } from './area';
 import { PackageWriter } from './package-write';
-import { SharedStrings } from './shared-strings-write';
-import { absoluteArea, FONT_SIZE, SheetWriter } from './sheet-write';
+import { SharedStrings, STRINGS_HEAD } from './shared-strings-write';
+import { CoreSheetWriter } from './sheet-core-write';
+import { absoluteArea, ColumnWidths, FONT_SIZE, type SheetOutput } from './sheet-frame';
+import { SheetWriter } from './sheet-write';
 import { digitWidth } from './sizes';
 import { type SheetDefaults, StyleTable } from './styles-write';
 import { escapeXml, RELATIONSHIP_NS, SPREADSHEET_NS, tag } from './xml';
+import type { PackedPart } from './zip';
 
 const WORKBOOK = 'xl/workbook.xml';
 const FORBIDDEN_IN_NAMES = /[[\]:*?/\\]/g;
@@ -49,7 +54,11 @@ const METADATA =
 
 export class WorkbookWriter {
   readonly pack = new PackageWriter();
-  readonly strings = new SharedStrings();
+  /** The cells' text: in the Rust core, or here where it cannot run. */
+  private readonly coreStrings = newXlsxStrings();
+  private readonly strings = new SharedStrings();
+  /** What the core holds for this file. */
+  private readonly held: Array<{ free(): void }> = this.coreStrings ? [this.coreStrings] : [];
   readonly styles: StyleTable;
   /** The width of a digit in the default font, px. */
   readonly digit: number;
@@ -61,7 +70,7 @@ export class WorkbookWriter {
     /** The worksheets' names in the file, in order. */
     readonly names: readonly string[],
     font: string,
-    language: DisplayLanguageId,
+    private readonly language: DisplayLanguageId,
   ) {
     this.styles = new StyleTable({ name: font, size: FONT_SIZE }, language);
     this.digit = digitWidth(font, FONT_SIZE);
@@ -75,8 +84,20 @@ export class WorkbookWriter {
   }
 
   /** A writer for one worksheet; `colWidths` are the app's, px. */
-  sheet(defaults: SheetDefaults, colWidths: readonly number[]): SheetWriter {
-    return new SheetWriter(defaults, this.strings, this.styles, this.digit, colWidths);
+  sheet(defaults: SheetDefaults, colWidths: readonly number[]): SheetOutput {
+    const { coreStrings, styles, language } = this;
+    const widths = new ColumnWidths(colWidths, this.digit);
+    const core = newXlsxSheet(defaults.wrap, widths.rooms(), widths.room(colWidths.length));
+    if (!core || !coreStrings) {
+      return new SheetWriter(defaults, this.strings, styles, widths, language);
+    }
+    this.held.push(core);
+    return new CoreSheetWriter(core, coreStrings, defaults, styles, widths, language);
+  }
+
+  /** Give back the memory the Rust core holds for the file, finished or not. */
+  dispose(): void {
+    this.held.splice(0).forEach((part) => part.free());
   }
 
   /** Name an area of worksheet `index` (`_xlnm.Print_Area`) for that worksheet alone. */
@@ -91,7 +112,7 @@ export class WorkbookWriter {
   }
 
   /** The finished file, opening on worksheet `active`. */
-  finish(active: number): Promise<Uint8Array> {
+  async finish(active: number): Promise<Uint8Array> {
     const { pack, names, definedNames } = this;
     const sheets = names.map((name, i) => tag('sheet', { name, sheetId: i + 1, 'r:id': `rId${i + 1}` }));
     pack.relate('', 'officeDocument', WORKBOOK);
@@ -106,14 +127,34 @@ export class WorkbookWriter {
     );
     pack.relate(WORKBOOK, 'styles', 'xl/styles.xml');
     pack.add('xl/styles.xml', 'styles', this.styles.xml());
-    if (!this.strings.isEmpty) {
+    const strings = await this.stringsPart();
+    if (strings) {
       pack.relate(WORKBOOK, 'sharedStrings', 'xl/sharedStrings.xml');
-      pack.add('xl/sharedStrings.xml', 'sharedStrings', this.strings.bytes());
+      pack.add('xl/sharedStrings.xml', 'sharedStrings', strings);
     }
     if (this.hasSpills) {
       pack.relate(WORKBOOK, 'sheetMetadata', 'xl/metadata.xml');
       pack.add('xl/metadata.xml', 'sheetMetadata', METADATA);
     }
     return pack.zip();
+  }
+
+  /** The cells' text, or null when no cell has any. */
+  private async stringsPart(): Promise<Uint8Array | PackedPart | null> {
+    const { coreStrings: core, strings } = this;
+    if (!core) {
+      return strings.isEmpty ? null : strings.bytes();
+    }
+    if (core.isEmpty()) {
+      return null;
+    }
+    const pause = sliceTimer();
+    const pieces: Uint8Array[] = [];
+    for (let more = true; more;) {
+      more = core.write();
+      pieces.push(core.take());
+      await pause();
+    }
+    return { pieces: [core.head(STRINGS_HEAD), ...pieces], size: core.size(), crc: core.crc() >>> 0 };
   }
 }

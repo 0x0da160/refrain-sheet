@@ -16,7 +16,7 @@ import {
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
-import { dialogButton, helpDetails } from './shared';
+import { dialogButton, helpDetails, popoverButton } from './shared';
 import { openSidePanel } from './side-panel';
 import { openVersionHistoryPreview } from './version-preview';
 
@@ -138,14 +138,14 @@ function versionList(history: readonly RsfHistorySnapshot[], restore: (index: nu
       el('li', { className: 'version-history-entry' }, [
         el('span', { text: formatDateTime(snapshot.timestamp) }),
         el('div', { className: 'version-history-entry-actions' }, [
-          dialogButton(t('dialog.versionHistory.preview'), false, false, () =>
+          popoverButton(t('dialog.versionHistory.preview'), false, () =>
             openVersionHistoryPreview(
               snapshot,
               formatDateTime(snapshot.timestamp),
               previous ? { snapshot: previous, when: formatDateTime(previous.timestamp) } : null,
             ),
           ),
-          dialogButton(t('dialog.versionHistory.restore'), false, false, () => restore(index)),
+          popoverButton(t('dialog.versionHistory.restore'), false, () => restore(index)),
         ]),
       ]),
     );

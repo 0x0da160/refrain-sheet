@@ -207,7 +207,7 @@ export function dialogButton(
   return button;
 }
 
-/** A button in a form popover's row (`openFormPopover`), the side panels' size; the committing one filled. */
+/** A button in a form popover's row or in a panel's body, the side panels' size; the committing one filled. */
 export function popoverButton(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
   const button = dialogButton(label, primary, false, onClick);
   button.classList.add('panel-button');

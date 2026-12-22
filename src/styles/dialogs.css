@@ -538,6 +538,7 @@ table.diag-table th {
   display: grid;
   gap: var(--space-2);
   margin: 0;
+  line-height: var(--leading-body);
 }
 
 .csv-save-effect dt {

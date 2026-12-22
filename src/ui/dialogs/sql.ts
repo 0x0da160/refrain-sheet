@@ -22,7 +22,7 @@ import {
 } from '../../core/sql-engine';
 import { el } from '../dom';
 import { createIcon } from '../icon';
-import { dialogButton } from './shared';
+import { dialogButton, popoverButton } from './shared';
 import { sqlQueryBuilder } from './sql-builder';
 import { formField, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
@@ -247,7 +247,7 @@ function writeResultButton(
   setStatus: (text: string, isError: boolean) => void,
 ): { button: HTMLButtonElement; offer: (result: SqlQueryResult | null) => void } {
   let offered: SqlQueryResult | null = null;
-  const button = dialogButton(t('dialog.sqlQuery.writeResult'), false, false, () => {
+  const button = popoverButton(t('dialog.sqlQuery.writeResult'), false, () => {
     if (!offered) {
       return;
     }

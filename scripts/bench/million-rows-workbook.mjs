@@ -88,7 +88,7 @@ function buildBody(data) {
 }
 
 /** The `.rsf` container around a JSON body (see rsf-codec.ts's header comment). */
-function packRsf(body) {
+export function packRsf(body) {
   const header = Buffer.alloc(20);
   header.writeUInt32LE(0x184d2a5a, 0); // skippable-frame magic
   header.writeUInt32LE(12, 4);

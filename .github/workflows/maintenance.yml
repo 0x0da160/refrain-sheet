@@ -10,6 +10,11 @@ name: Dependency maintenance
 #   - Advisories in the whole npm tree (dev tooling included), which the
 #     pull-request gate (`audit:ci`) deliberately limits to production.
 #
+# A second job, security-scan, looks where no pull request does: secrets in the
+# whole git history, new advisories for npm packages and Rust crates already in
+# use, and mistakes in the workflows (npm run security:scan; see
+# knowledge/operations/security-assessment.md).
+#
 # It also publishes the full SBOM (npm, Rust crates, toolchains, actions) as
 # an artifact for the review. Read-only: it never writes to the repository.
 
@@ -71,3 +76,24 @@ jobs:
 
       - name: Audit all dependencies (including dev tooling)
         run: npm audit --audit-level=moderate
+
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The full history: a secret removed from the tree is still published.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The scanners are downloaded by version and SHA-256
+      # (scripts/security/tools.json), and need no npm packages. This log is
+      # public, so it shows counts per rule only; run the command locally for
+      # the details.
+      - name: Static security scan
+        run: npm run security:scan -- --summary-only

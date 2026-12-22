@@ -74,7 +74,8 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   `permissions: contents: read`; a job widens scope only when it must.
 - **`ci.yml`** (pull requests + pushes to `main`) is entirely read-only.
   Runs install (`--ignore-scripts`), version-consistency, format, lint,
-  test, build, `check:dist`, the `npm audit` gate, and a clean-tree
+  test, build, `check:dist`, the `npm audit` gate, the dynamic security
+  check ([security-assessment.md](security-assessment.md)), and a clean-tree
   assertion, split across parallel jobs that an aggregate `ci` job gates.
   Fork PRs run here with no secrets and no write access.
 - **`dependency-review.yml`** runs on `pull_request` and fails a PR that
@@ -83,7 +84,10 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   never runs with secrets or write access.
 - **`maintenance.yml`** (weekly schedule + `workflow_dispatch`) is
   read-only: the full `npm audit`, the date-driven EOL gate, and the full
-  SBOM as an artifact — see [dependency-lifecycle.md](dependency-lifecycle.md).
+  SBOM as an artifact — see [dependency-lifecycle.md](dependency-lifecycle.md);
+  and, in a job of its own, `npm run security:scan` over the git history,
+  both lockfiles and `.github/`. Its log is public, so it prints counts per
+  rule and never where a finding is.
   Dependabot (`.github/dependabot.yml`) proposes weekly update pull
   requests that go through the same CI and review as any other.
 - **`release-docs.yml`** (`workflow_dispatch` only) holds
@@ -156,4 +160,5 @@ upstream, and it never force-pushes or overwrites tags.
 - Run `npm run check:versions` and the full verification suite before
   proposing a release.
 - Report suspected vulnerabilities privately to the maintainer rather than
-  in a public issue.
+  in a public issue; [security-assessment.md](security-assessment.md) says
+  how they are looked for, rated and closed.

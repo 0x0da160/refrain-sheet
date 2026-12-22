@@ -1,0 +1,44 @@
+{
+  "$comment": "Pinned scanners for npm run security:scan (scripts/security/tools.mjs): one released binary per platform, checked against its SHA-256 before it runs. Update the version, both digests and docs/eol-register.json together, and only to a release at least three days old (the .npmrc rule).",
+  "gitleaks": {
+    "version": "8.30.1",
+    "member": "gitleaks",
+    "assets": {
+      "linux-x64": {
+        "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+        "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+      },
+      "linux-arm64": {
+        "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+        "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+      }
+    }
+  },
+  "osv-scanner": {
+    "version": "2.8.0",
+    "assets": {
+      "linux-x64": {
+        "url": "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64",
+        "sha256": "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
+      },
+      "linux-arm64": {
+        "url": "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64",
+        "sha256": "ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63"
+      }
+    }
+  },
+  "zizmor": {
+    "version": "1.33.1",
+    "member": "zizmor",
+    "assets": {
+      "linux-x64": {
+        "url": "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43"
+      },
+      "linux-arm64": {
+        "url": "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-aarch64-unknown-linux-gnu.tar.gz",
+        "sha256": "aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35"
+      }
+    }
+  }
+}

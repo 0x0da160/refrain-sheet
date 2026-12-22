@@ -14,7 +14,7 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
   (see `wasm.yml`), never `curl | sh`.
 - **Workflows in use:** `ci.yml` and `dependency-review.yml` (pull requests),
   `wasm.yml` (Rust/WASM changes), `maintenance.yml` (weekly: full audit,
-  EOL gate, full SBOM), `manual-release.yml` → `release.yml`
+  EOL gate, full SBOM, static security scan), `manual-release.yml` → `release.yml`
   (releases; the release commit also files the CHANGELOG.md section and the
   README code statistics), and the manual-only `release-docs.yml`. Don't add
   a workflow that runs on every push or merge unless it gates something; a

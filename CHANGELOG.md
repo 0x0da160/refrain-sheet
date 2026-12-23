@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-23
+
 ### Added
 
 - An .xlsx file can be edited and saved in place. Saving writes the values and formulas of the cells you changed, and the results that follow from them, into the file and keeps everything else in it as it was, including what Refrain Sheet does not show, such as merged cells, tables, pivot tables, hyperlinks and macros.

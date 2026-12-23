@@ -83,6 +83,10 @@ Two document kinds share one duck-typed editing surface (`EditorDocument`):
   Zstandard (`src/core/workbook/rsf-codec.ts`; spec in
   [formats/rsf/index.md](../formats/rsf/index.md)); the binary format of
   releases up to 0.8.x (and `.rcsv`) is refused with an explanation.
+  An opened `.xlsx` file is one too, with a link to its file (`Tab.xlsx`): a save
+  writes the changed cells into that file's bytes
+  (`src/core/interchange/xlsx-edit.ts`; see
+  [Saving into an `.xlsx` file](../domains/import-export-and-conversion.md#saving-into-an-xlsx-file)).
 
 ### Workbooks and worksheets
 

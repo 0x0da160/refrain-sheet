@@ -67,7 +67,6 @@ export class XmlScanner {
   /** The document ended inside a tag, a comment or a CDATA section. */
   truncated = false;
 
-  private pos = 0;
   /** Where the text before the current tag starts and ends. */
   private textFrom = 0;
   private textTo = 0;
@@ -77,7 +76,26 @@ export class XmlScanner {
   private readonly attrs: number[] = [];
   private attrCount = 0;
 
-  constructor(private readonly src: string) {}
+  /** Starts at `pos`, which must not be inside a tag. */
+  constructor(
+    private readonly src: string,
+    private pos = 0,
+  ) {}
+
+  /** The offset of the current tag's `<`. */
+  get from(): number {
+    return this.textTo;
+  }
+
+  /** The offset after the current tag's `>`. */
+  get to(): number {
+    return this.pos;
+  }
+
+  /** Go on from `pos`, which must not be inside a tag. */
+  seek(pos: number): void {
+    this.pos = pos;
+  }
 
   /** Move to the next tag; false at the end of the document. */
   next(): boolean {

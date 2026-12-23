@@ -14,6 +14,7 @@ import type { SheetObject } from '../../workbook/sheet-objects';
 import { timeZoneOffsetMs } from '../../workbook/timezone';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, LAST_ROW } from './area';
+import { arrayBlock } from './array-block';
 import { literalFormulaValue, needsQuoting } from './cell-input';
 import { chartXml } from './chart-write';
 import { commentShapes, commentsXml, type SheetComment } from './comments-write';
@@ -27,9 +28,6 @@ import { areaLabel, MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews 
 import { argb } from './styles-write';
 import type { WorkbookWriter } from './workbook-write';
 import { tag } from './xml';
-
-/** Functions whose result is an array even when it fills one cell. */
-const GIVES_ARRAY = /\b(?:FILTER|SEQUENCE|SORT|SORTBY|TEXTSPLIT|UNIQUE|XLOOKUP)\(/i;
 
 export interface GridWriteContext {
   doc: RsfDocument;
@@ -182,17 +180,12 @@ class GridWriter {
   /** The range the result of an array formula fills, or undefined for any other formula. */
   private block(row: number, col: number, formula: StoredFormula): string | undefined {
     const { doc, book } = this.ctx;
-    if (!this.sheet.formulas.runAt(row, col)?.template.canSpill) {
-      return undefined;
-    }
-    const spill = doc.spillAnchorAt(this.sheet.id, row, col);
-    const fills = spill?.row === row && spill.col === col;
-    if (!fills && !GIVES_ARRAY.test(formulaAt(formula, row))) {
+    const block = arrayBlock(doc, this.sheet, row, col, () => formulaAt(formula, row));
+    if (!block) {
       return undefined;
     }
     book.hasSpills = true;
-    const { bottom, right } = fills ? spill : { bottom: row, right: col };
-    return areaLabel({ top: row, left: col, bottom, right });
+    return areaLabel(block);
   }
 
   /** A cell without a formula. `input` is the text it was typed as, when it has parts with looks of their own. */

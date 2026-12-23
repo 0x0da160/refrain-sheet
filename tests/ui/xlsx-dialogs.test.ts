@@ -3,7 +3,11 @@
 /** The dialog before an XLSX export, and the list of what a conversion changed. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
-import { XLSX_EXPORT_LOSSES, XLSX_IMPORT_LOSSES } from '../../src/core/interchange/xlsx/losses';
+import {
+  XLSX_EDIT_LOSSES,
+  XLSX_EXPORT_LOSSES,
+  XLSX_IMPORT_LOSSES,
+} from '../../src/core/interchange/xlsx/losses';
 import { Dialogs } from '../../src/ui/dialogs';
 import { shimDialogElement } from '../dialog-shim';
 
@@ -59,12 +63,42 @@ describe('XLSX dialogs', () => {
     await closed;
   });
 
+  it('asks where changes go that the .xlsx file cannot take', async () => {
+    const rows = [{ what: 'Comments: not saved', count: 2, where: 'S!B2' }];
+    const question = { name: '<b>.xlsx', reason: 'part', rows } as const;
+    const buttons = (): Array<string | null> =>
+      [...dialog().querySelectorAll('.dialog-buttons button')].map((button) => button.textContent);
+
+    const part = new Dialogs().chooseXlsxSave(question);
+    expect(dialog().querySelector('tbody')?.textContent).toBe('Comments: not saved2S!B2');
+    expect(dialog().textContent).toContain('<b>.xlsx');
+    press(t('dialog.xlsxSave.xlsx'));
+    expect(await part).toBe('xlsx');
+
+    const cancelled = new Dialogs().chooseXlsxSave(question);
+    press(t('dialog.xlsxSave.cancel'));
+    expect(await cancelled).toBeNull();
+
+    // Nothing can go into the file: that choice is not offered.
+    const moved = new Dialogs().chooseXlsxSave({ ...question, reason: 'moved' });
+    expect(buttons()).toEqual([t('dialog.xlsxSave.cancel'), t('dialog.xlsxSave.rsf')]);
+    press(t('dialog.xlsxSave.rsf'));
+    expect(await moved).toBe('rsf');
+
+    const odd = new Dialogs().chooseXlsxSave({ ...question, reason: 'odd', rows: [] });
+    expect(dialog().querySelector('table')).toBeNull();
+    expect(buttons()).toHaveLength(2);
+    press(t('dialog.xlsxSave.rsf'));
+    expect(await odd).toBe('rsf');
+  });
+
   it('has words for everything that can be lost, in both languages', () => {
     for (const language of ['en', 'ja'] as const) {
       setLocale(language);
       for (const key of [
         ...XLSX_IMPORT_LOSSES.map((kind) => `xlsxLoss.${kind}`),
         ...XLSX_EXPORT_LOSSES.map((kind) => `xlsxExportLoss.${kind}`),
+        ...XLSX_EDIT_LOSSES.map((kind) => `xlsxEditLoss.${kind}`),
       ]) {
         expect(t(key), key).not.toBe(key);
       }

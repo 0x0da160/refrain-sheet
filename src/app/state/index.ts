@@ -21,7 +21,7 @@ import { WorksheetsState } from './worksheets';
 import * as conditionalFormats from './conditional-formats';
 import { WriteGuards } from './write-guards';
 
-export type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab } from './types';
+export type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab, XlsxLink } from './types';
 
 let nextTabId = 1;
 

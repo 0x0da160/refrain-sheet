@@ -28,6 +28,8 @@ export interface ReadNumberFormat {
   exact(value: number): boolean;
   /** Whether text shows as it is (a code such as `@"様"` adds to it). */
   textExact: boolean;
+  /** True for the text format (`@`): what is typed into the cell is text, digits included. */
+  isText?: boolean;
 }
 
 const always = (): boolean => true;
@@ -210,7 +212,7 @@ export function readNumberFormat(code: string, language: DisplayLanguageId): Rea
   const [first] = sections;
   const textExact = textShownPlainly(sections);
   if (first.bare.includes('@')) {
-    return { format: null, isDate: false, exact: always, textExact };
+    return { format: null, isDate: false, exact: always, textExact, isText: true };
   }
   if (isDateSection(first)) {
     return { ...readDateSection(first, language), textExact };

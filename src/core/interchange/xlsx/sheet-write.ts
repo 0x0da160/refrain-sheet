@@ -216,14 +216,18 @@ export function isPlain(value: FormulaValue, style: CellStyle | null, shown: str
   );
 }
 
-/** A cell with a formula, from its attributes after the style to its end. */
-export function formulaCell(formula: string, result: FormulaValue, block?: string): string {
+/**
+ * A cell with a formula, from its attributes after the style to its end.
+ * `block` is the range an array formula fills, which follows the size of its
+ * result unless `fixed`.
+ */
+export function formulaCell(formula: string, result: FormulaValue, block?: string, fixed = false): string {
   // A function this app does not have may be known to the application that opens the file: leave the result to it.
   const known = result.type !== 'error' || result.code !== '#NAME?';
-  const t = !known ? undefined : result.type === 'string' ? 'str' : typeOf(result);
+  const t = known ? typeOf(result) : undefined;
   // `cm` marks the one kind of cell metadata there is: an array that spills (`xl/metadata.xml`).
   return (
-    `${attrs({ t, cm: block ? 1 : undefined })}><f${block ? attrs({ t: 'array', ref: block }) : ''}>` +
+    `${attrs({ t, cm: block && !fixed ? 1 : undefined })}><f${block ? attrs({ t: 'array', ref: block }) : ''}>` +
     `${escapeXml(formula)}</f>${known ? cached(result) : ''}</c>`
   );
 }
@@ -239,17 +243,19 @@ function joined(area: Area | null, row: number, col: number): Area {
     : { top: row, left: col, bottom: row, right: col };
 }
 
-function typeOf(value: FormulaValue): string | undefined {
+/** The `t` of a cell whose `<v>` is {@link cached}; a text is `str`, which only a formula's result is. */
+export function typeOf(value: FormulaValue): string | undefined {
   return value.type === 'boolean'
     ? 'b'
     : value.type === 'error'
       ? 'e'
-      : value.type === 'empty'
-        ? 'str'
-        : undefined;
+      : value.type === 'number'
+        ? undefined
+        : 'str';
 }
 
-function cached(value: FormulaValue): string {
+/** A value as the `<v>` of its cell. */
+export function cached(value: FormulaValue): string {
   switch (value.type) {
     case 'number':
       return `<v>${value.value}</v>`;

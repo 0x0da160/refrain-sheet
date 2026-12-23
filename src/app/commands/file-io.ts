@@ -9,7 +9,6 @@ import {
   type TextFileFormat,
 } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
-import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
@@ -29,6 +28,7 @@ import {
 import { recordRecentFile } from '../recent-files';
 import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
+import { type Upload, xlsxMimeType, XlsxSaving } from './xlsx-save';
 import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusy } from './shared';
 import type { XlsxExportOptions } from '../../core/interchange/xlsx-export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
@@ -57,6 +57,9 @@ export class FileIoCommands {
   /** The explicit, confirmed lossy exports: CSV, TSV, XLSX, JSON, JSONL. */
   readonly exporting: FileExporting;
 
+  /** Saving a tab back into the `.xlsx` file it was opened from. */
+  readonly xlsx: XlsxSaving;
+
   constructor(
     readonly state: AppState,
     readonly ui: NotifyPort & FileDialogsPort,
@@ -66,6 +69,7 @@ export class FileIoCommands {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
     this.creating = new NewDocuments(state);
+    this.xlsx = new XlsxSaving(this);
   }
 
   /** Open picked or dropped files. Every entry point (menu, shortcut, drop) funnels through here. */
@@ -116,6 +120,9 @@ export class FileIoCommands {
    * Returns true when the file was actually saved.
    */
   async save(tab: Tab, options: SaveOptions): Promise<boolean> {
+    if (tab.xlsx) {
+      return this.xlsx.save(tab, tab.xlsx);
+    }
     if (tab.textFile) {
       const text = textFileSource(tab.doc, tab.textFile);
       if (text !== null) {
@@ -246,7 +253,7 @@ export class FileIoCommands {
     if (tab.textFile) {
       return tab.textFile.kind;
     }
-    return tableFormatOf(tab) ?? 'rsf';
+    return tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf');
   }
 
   /**
@@ -261,7 +268,7 @@ export class FileIoCommands {
    * new/Save-As document opens the picker; a build without the File System
    * Access API downloads the finished bytes.
    */
-  private async saveRsf(tab: Tab, encrypt = false): Promise<boolean> {
+  async saveRsf(tab: Tab, encrypt = false): Promise<boolean> {
     if (!isWorkbook(tab.doc)) {
       return false;
     }
@@ -363,17 +370,14 @@ export class FileIoCommands {
    * caller. False when the save stopped: the file changed on disk and the
    * user cancelled, or the write failed or was cancelled.
    */
-  private async writeTabBytes(
-    tab: Tab,
-    bytes: Uint8Array,
-    handle: FileSystemFileHandle | null,
-  ): Promise<boolean> {
+  async writeTabBytes(tab: Tab, bytes: Uint8Array, handle: FileSystemFileHandle | null): Promise<boolean> {
     const target = await this.confirmDiskUnchanged(tab, handle);
     if (!target.ok) {
       return false;
     }
+    const type = tab.xlsx ? xlsxMimeType(tab.name) : undefined;
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, bytes, target.handle),
+      saveBytes(this.dom, tab.name, bytes, target.handle, type),
     );
     if (!written.ok) {
       return false;
@@ -400,11 +404,13 @@ export class FileIoCommands {
    * document keeps its original encoding, delimiter, and quoting — so a
    * round-trip through Drive preserves the same bytes a local save would
    * produce. Returns null when the user declined an unrepresentable-character
-   * prompt or the encode was cancelled.
+   * prompt or the encode was cancelled, and `'rsf'` when they chose an `.rsf`
+   * file for the changes an `.xlsx` file cannot hold.
    */
-  async encodeForUpload(
-    tab: Tab,
-  ): Promise<{ bytes: Uint8Array; mimeType: string; reread?: () => LosslessDocument } | null> {
+  async encodeForUpload(tab: Tab): Promise<Upload | 'rsf' | null> {
+    if (tab.xlsx) {
+      return this.xlsx.encodeForUpload(tab, tab.xlsx);
+    }
     const text = tab.textFile ? textFileSource(tab.doc, tab.textFile) : null;
     if (tab.textFile && text !== null) {
       const encoding = tab.textFile.encoding;
@@ -589,6 +595,9 @@ export class FileIoCommands {
    * conversion runs behind the loading indicator.
    */
   async convertCommand(tab: Tab): Promise<void> {
+    if (tab.xlsx) {
+      return this.xlsx.copyAsRsf(tab);
+    }
     if (!isCsv(tab.doc)) {
       return;
     }

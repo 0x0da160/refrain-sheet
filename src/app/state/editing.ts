@@ -23,6 +23,27 @@ import { deleteColWidths, insertColWidths } from './col-widths';
 import { setPivotLinkOn } from './pivot-links';
 import type { WriteGuards } from './write-guards';
 
+/**
+ * `entry` with every change to a worksheet naming the one it is made to: the
+ * active one, when its command did not say. Without the name, undoing it
+ * after another worksheet was selected would change that one instead.
+ */
+function onActiveSheet({ doc }: Tab, entry: HistoryEntry): HistoryEntry {
+  if (!isWorkbook(doc)) {
+    return entry;
+  }
+  const sheetId = doc.activeSheetId;
+  const names = (op: Operation): boolean =>
+    op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows' || op.sheetId !== undefined;
+  return entry.ops.every(names)
+    ? entry
+    : {
+        ...entry,
+        sheetId: entry.sheetId ?? sheetId,
+        ops: entry.ops.map((op) => (names(op) ? op : { ...op, sheetId })),
+      };
+}
+
 export class EditingState {
   constructor(
     private readonly state: AppState,
@@ -114,7 +135,8 @@ export class EditingState {
   }
 
   /** Push and apply a prebuilt multi-op entry atomically. */
-  pushEntry(tab: Tab, entry: HistoryEntry): boolean {
+  pushEntry(tab: Tab, prebuilt: HistoryEntry): boolean {
+    const entry = onActiveSheet(tab, prebuilt);
     const nonEmpty = entry.ops.some((op) => {
       if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
         return op.changes.length > 0;
@@ -187,14 +209,17 @@ export class EditingState {
    * range, block by block). The steps undo and redo together; a step a guard
    * refuses rolls back the ones already applied and changes nothing.
    */
-  pushSteps(tab: Tab, label: string, sheetId: string | undefined, steps: Array<() => Operation[]>): boolean {
-    const retry = (): void => void this.pushSteps(tab, label, sheetId, steps);
+  pushSteps(tab: Tab, label: string, onSheet: string | undefined, steps: Array<() => Operation[]>): boolean {
+    const retry = (): void => void this.pushSteps(tab, label, onSheet, steps);
     if (this.guards.refuseReadOnlyWrite(tab, retry)) {
       return false;
     }
     const ops: Operation[] = [];
+    let sheetId = onSheet;
     for (const step of steps) {
-      const stepOps = step();
+      const entry = onActiveSheet(tab, { label, sheetId, ops: step() });
+      const stepOps = entry.ops;
+      sheetId = entry.sheetId;
       if (this.refusesOps(tab, stepOps, retry)) {
         this.applyEntry(tab, { label, sheetId, ops }, 'before');
         return false;

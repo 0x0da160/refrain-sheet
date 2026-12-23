@@ -47,7 +47,7 @@ function locationText(tab: Tab): string {
 }
 
 function kindText(tab: Tab): string {
-  return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? 'rsf'}`);
+  return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf')}`);
 }
 
 /** How the file is written: nothing to say for a spreadsheet, which has one format. */

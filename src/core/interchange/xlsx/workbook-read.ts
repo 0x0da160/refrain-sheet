@@ -13,8 +13,9 @@ import type { XlsxPackage } from './package';
 import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from './xml';
 
 export interface BookSheet {
-  /** The worksheet's name in the app. */
+  /** The worksheet's name in the app, and in the file. */
   name: string;
+  fileName: string;
   /** Its worksheet part. */
   path: string;
   /** Its place among all sheets of the file, chart sheets included. */
@@ -74,13 +75,14 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
   const tables = new Map<string, TableInfo>();
   const nameOf = (name: string, sheet: number): string | null =>
     defined.get(nameKey(name, sheet)) ?? defined.get(nameKey(name, null)) ?? null;
-  const sheets = kept.map(({ path: part, index, hidden }, i): BookSheet => {
+  const sheets = kept.map(({ fileName, path: part, index, hidden }, i): BookSheet => {
     if (hidden) {
       losses.add('hiddenSheet', names[i]);
     }
     readTables(pack, part, names[i], tables);
     return {
       name: names[i],
+      fileName,
       path: part,
       index,
       scope: {

@@ -9,6 +9,7 @@ sources:
   - resource: ../../src/core/interchange/json-import.ts
   - resource: ../../src/core/interchange/json-export.ts
   - resource: ../../src/core/interchange/xlsx-import.ts
+  - resource: ../../src/core/interchange/xlsx-edit.ts
   - resource: ../../src/core/interchange/xlsx-export.ts
   - resource: ../../src/core/interchange/text-file.ts
   - resource: ../../src/app/launch-files.ts
@@ -81,11 +82,12 @@ does, and the app says what a conversion leaves out.
   silently flattened or dropped.
 - **XLSX** (`src/core/interchange/xlsx-import.ts`): an arbitrary, untrusted
   `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
-  the app's own model can hold; see [XLSX import](#xlsx-import) below.
+  the app's own model can hold; see [XLSX import](#xlsx-import) below. The tab
+  stays linked to the file, and a save writes into it; see
+  [Saving into an `.xlsx` file](#saving-into-an-xlsx-file).
 
-Both JSON and XLSX import follow the same **"import → new tab"** pattern:
-the source file is read into a **new** `.rsf` spreadsheet tab and never
-mutated itself.
+JSON import follows the **"import → new tab"** pattern: the source file is
+read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 
 ### XLSX import
 
@@ -126,6 +128,45 @@ grids; see
 "Opened `.xlsx` files" row for the exact controls (512 MiB per-entry
 decompression ceiling, a bound on total materialized cells, any structural
 failure aborting the whole import).
+
+### Saving into an `.xlsx` file
+
+Unlike the export, which builds a new file from what the app knows, a save
+(`src/core/interchange/xlsx-edit.ts`) changes the bytes the file was opened
+with, so what the app does not show is still there: merged cells, tables,
+pivot tables, hyperlinks, macros, themes.
+
+- **Only the changed cells.** The undo history says which cells to compare
+  (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
+  workbook. Each worksheet part is copied with the `<c>` elements of those
+  cells replaced (`xlsx/sheet-patch.ts`), and a cell keeps its format (`s`). The
+  archive keeps every other entry byte for byte (`xlsx/zip-patch.ts`).
+- **Results follow.** Formulas that read a changed cell get their new stored
+  result; a formula the app does not have keeps its stored one. The workbook
+  asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of
+  formula cells (`calcChain.xml`) is taken out when a formula comes or goes,
+  since it has to be exact and is made again when missing. Shared formulas are
+  handed over or written out when their first cell changes; array formulas keep
+  the cells they fill.
+- **What is not written** is counted by kind (`XLSX_EDIT_LOSSES`) and listed in
+  a dialog before the file is written: formatting, comments, filters, rules,
+  objects, the print area, a worksheet's lock and tab color, and cells whose
+  meaning another part holds (a table's headings, a pivot table, a part of an
+  array). The dialog offers to save everything as a new `.rsf` file. A kind that
+  only affects looks is asked about once for each file. How the worksheet is shown
+  (column widths, row heights, frozen panes, zoom, wrapping, sort order) is not
+  written either, and is not listed.
+- **What stands in the way of any write:** worksheets, rows or columns of the file
+  that were inserted, deleted, moved or renamed, because its other parts name
+  them. The dialog says so, and only offers the `.rsf` file. Rows and columns
+  added past the end are new cells and no problem.
+- **A file that cannot be changed this way** opens as a new `.rsf` tab instead,
+  and is never written: one that counts dates from 1904, a signed one, and an
+  archive that is damaged, encrypted, or too large for the plain ZIP format.
+
+The tab has no version history and no encryption, which are kept in an `.rsf`
+file. **File > This File > Convert to RSF…** opens what it holds as a new `.rsf`
+tab.
 
 ## What exports
 
@@ -197,6 +238,9 @@ the XML is the same from both.
   do not have becomes its value, and so does one naming a function that
   connects to a server or starts a program there (`xlsx/formula-write.ts`):
   it is only text here, but would act when that application opens the file.
+  `SORT` says its order with `TRUE` and `FALSE` here and with `1` and `-1` in the
+  file, and by more than one column it is written as its value
+  (`xlsx/sort-order.ts`).
   The file asks the application that opens it
   to calculate once (`fullCalcOnLoad`).
 - **A CSV file** is written as one worksheet of values. A cell is a number

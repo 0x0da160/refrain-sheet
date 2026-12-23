@@ -40,6 +40,11 @@ describe('formulas read from a file', () => {
     ['SUM(A1:B2)', '=SUM(A1:B2)'],
     ['_xlfn.XLOOKUP(A1,B:B,C:C)', '=XLOOKUP(A1,B:B,C:C)'],
     ['_xlfn._xlws.SORT(A1:A3)', '=SORT(A1:A3)'],
+    ['_xlfn._xlws.SORT(A1:B3,2,-1)', '=SORT(A1:B3,2,FALSE)'],
+    ['SORT(A1:B3,2,1)&SORT(D1:D3)', '=SORT(A1:B3,2,TRUE)&SORT(D1:D3)'],
+    ['SORT(SORT(A1:B3,1,-1),2,IF(D1="SORT(",1,-1))', '=SORT(SORT(A1:B3,1,FALSE),2,D1="SORT(")'],
+    ['SORT(A1:B3,2,D1)', '=SORT(A1:B3,2,(D1)>0)'],
+    ['SORT(A1:B3,2,FALSE)', '=SORT(A1:B3,2,FALSE)'],
     ['CONCATENATE(A1,"x")', '=CONCAT(A1,"x")'],
     ['RANK(A1,A$1:A$9)', '=RANK.EQ(A1,A$1:A$9)'],
     ["'Set up'!B1*2", "='Set up'!B1*2"],
@@ -71,6 +76,7 @@ describe('formulas read from a file', () => {
     expect(read('[1]Sheet1!A1')).toBe('external');
     expect(read("'C:\\data\\[book.xlsx]S'!A1")).toBe('external');
     expect(read('SUM({1,2;3,4})')).toBe('unsupported');
+    expect(read('SORT(A1:C3,1,1,TRUE)')).toBe('unsupported'); // it puts the columns in order
   });
 
   it('survives text that is not a formula', () => {
@@ -102,6 +108,11 @@ describe('formulas written to a file', () => {
     ['=SUM(A1:B2)', 'SUM(A1:B2)'],
     ['=xlookup(a1,b:b,c:c)', '_xlfn.XLOOKUP(A1,B:B,C:C)'],
     ['=SORT(FILTER(A1:A3,B1:B3>0))', '_xlfn._xlws.SORT(_xlfn._xlws.FILTER(A1:A3,B1:B3>0))'],
+    ['=SORT(A1:B3, 2, false)', '_xlfn._xlws.SORT(A1:B3, 2, -1)'],
+    [
+      '=SORT(SORT(A1:B3,1,TRUE),,D1="SORT(")',
+      '_xlfn._xlws.SORT(_xlfn._xlws.SORT(A1:B3,1,1),,IF(D1="SORT(",1,-1))',
+    ],
     ['=TEXTJOIN(",",TRUE,A1:A3)', '_xlfn.TEXTJOIN(",",TRUE,A1:A3)'],
     ["='売上'!$A$1", "'売上 (2)'!$A$1"],
     ["='it''s'!A1", "'it''s'!A1"],
@@ -118,6 +129,7 @@ describe('formulas written to a file', () => {
 
   it('refuses what the format does not allow, so the file still opens', () => {
     expect(write('=COUNTIF(SORT(A1:A3),1)')).toBeNull();
+    expect(write('=SORT(A1:B3,1,TRUE,2,FALSE)')).toBeNull();
     expect(write(`=LEN("${'x'.repeat(256)}")`)).toBeNull();
     expect(write(`=${'ABS('.repeat(65)}1${')'.repeat(65)}`)).toBeNull();
     expect(write('=A1048577')).toBeNull();

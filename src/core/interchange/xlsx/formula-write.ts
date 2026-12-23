@@ -23,6 +23,7 @@ import {
 } from '../../formula';
 import { type Token, tokenize } from '../../formula/tokenizer';
 import { LAST_ROW } from './area';
+import { sortOrderToFile } from './sort-order';
 
 /** Limits of the format: a formula's length without its `=`, a text in it, and calls inside calls. */
 export const MAX_STORED_LENGTH = 8191;
@@ -87,7 +88,10 @@ export function storedFormula(src: string, sheetName: (name: string) => string |
   if (parsed.ok ? !allowed(parsed.ast, 0) : !isFormulaSyntax(src)) {
     return null;
   }
-  let text = src;
+  let text = sortOrderToFile(src);
+  if (text === null) {
+    return null;
+  }
   for (const token of tokenize(src)) {
     const name = token.type === 'sheetname' ? String(token.value) : token.text;
     const isSheet = token.type === 'sheetname' || (token.type === 'ident' && src[token.end] === '!');

@@ -28,7 +28,7 @@ describe('TabBar storage-source indicator', () => {
     bar.render();
     const source = bar.element.querySelector('.tab .tab-source');
     expect(source?.getAttribute('aria-label')).toBe('Local file');
-    expect(bar.element.querySelector('.tab')?.getAttribute('title')).toBe('local.csv — Local file');
+    expect(bar.element.querySelector('.tab')?.getAttribute('data-tooltip')).toBe('local.csv — Local file');
   });
 
   it('marks a Drive-linked tab as Drive', () => {
@@ -38,7 +38,9 @@ describe('TabBar storage-source indicator', () => {
     bar.render();
     const source = bar.element.querySelector('.tab .tab-source');
     expect(source?.getAttribute('aria-label')).toBe('Google Drive file');
-    expect(bar.element.querySelector('.tab')?.getAttribute('title')).toBe('drive.csv — Google Drive file');
+    expect(bar.element.querySelector('.tab')?.getAttribute('data-tooltip')).toBe(
+      'drive.csv — Google Drive file',
+    );
   });
 
   it('appends the dirty marker after the source in the tooltip', () => {
@@ -46,7 +48,7 @@ describe('TabBar storage-source indicator', () => {
     const tab = state.addTab('local.csv', doc('a\n'), null);
     state.editCell(tab, 0, 0, 'edited');
     bar.render();
-    expect(bar.element.querySelector('.tab')?.getAttribute('title')).toBe(
+    expect(bar.element.querySelector('.tab')?.getAttribute('data-tooltip')).toBe(
       'local.csv — Local file — Unsaved changes',
     );
   });
@@ -60,7 +62,7 @@ describe('TabBar protection indicator', () => {
     const lock = bar.element.querySelector('.tab .tab-lock');
     expect(lock?.getAttribute('aria-label')).toBe('Protected');
     expect(lock?.querySelector('svg')).not.toBeNull();
-    expect(bar.element.querySelector('.tab')?.getAttribute('title')).toBe(
+    expect(bar.element.querySelector('.tab')?.getAttribute('data-tooltip')).toBe(
       'opened.csv — Local file — Protected',
     );
   });

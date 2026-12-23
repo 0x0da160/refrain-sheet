@@ -10,6 +10,8 @@ import { t } from '../app/i18n';
 import { el } from './dom';
 import { formattedText } from './formatted-text';
 import { createIcon } from './icon';
+import { iconButton, textButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /** A button in a toast, for as long as it applies: Undo, until the next change. */
 export interface ToastAction {
@@ -144,18 +146,15 @@ export class Toasts {
     const message = toastMessage(text);
     const count = el('span', { className: 'toast-count' });
     count.hidden = true;
-    const closeBtn = el('button', {
-      className: 'toast-close',
-      attrs: { type: 'button', 'aria-label': t('toast.close') },
-    });
-    closeBtn.append(createIcon(X, 'toast-close-icon', 14));
+    const closeBtn = iconButton({ label: t('toast.close'), icon: X, small: true, className: 'toast-close' });
     closeBtn.addEventListener('click', () => this.dismiss(key));
     toast.append(icon, message, count);
     if (action) {
-      const button = el('button', {
+      const button = textButton({
+        label: action.label,
+        small: true,
         className: 'toast-action',
-        text: action.label,
-        attrs: { type: 'button', ...(action.title ? { title: action.title } : {}) },
+        attrs: tooltipAttrs(action.title ?? ''),
       });
       button.addEventListener('click', () => {
         this.dismiss(key);

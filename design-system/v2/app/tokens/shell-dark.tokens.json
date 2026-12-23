@@ -1,39 +1,391 @@
 {
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
   "$description": "App shell surfaces, dark. Resolve against foundations.tokens.json.",
+  "surface": {
+    "$type": "color",
+    "bg-page": {
+      "$value": "{color.ink.900}",
+      "$description": "Page / app background"
+    },
+    "bg-surface": {
+      "$value": "{color.ink.850}",
+      "$description": "Bars, cards, docked panels, fields"
+    },
+    "bg-raised": {
+      "$value": "{color.ink.750}",
+      "$description": "Menus, popovers, dialogs — anything floating"
+    },
+    "bg-hover": {
+      "$value": "{color.ink.650}",
+      "$description": "Hover fill of items and ghost buttons"
+    },
+    "border-control": {
+      "$value": "{color.ink.325}",
+      "$description": "Outline of an interactive control (3:1)"
+    },
+    "overlay": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.0157,
+          0.0314,
+          0.0549
+        ],
+        "alpha": 0.55,
+        "hex": "#04080e"
+      },
+      "$description": "Scrim behind a modal"
+    }
+  },
   "shell": {
     "$type": "color",
     "bg-shell": {
-      "$value": "{color.ink.800}",
+      "$value": "{color.ink.900}",
       "$description": "The bars round the sheet: menus, tabs, toolbar, formula bar, status"
     },
     "bg-shell-hover": {
-      "$value": "{color.green.900}",
+      "$value": "{color.ink.700}",
       "$description": "Hover and open state of a control on a bar"
     },
     "bg-item-hover": {
-      "$value": "{color.green.900}",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.07,
+        "hex": "#f4f4eb"
+      },
       "$description": "Hover and open state of an item in a menu or list"
     },
     "bg-fill": {
-      "$value": "{color.ink.900}",
-      "$description": "A control with no outline: an unchanged setting, a selected category"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.07,
+        "hex": "#f4f4eb"
+      },
+      "$description": "A part with no outline: a choice, a track, a selected category, a literal"
     },
     "border-bar": {
-      "$value": "{color.ink.600}",
-      "$description": "Between two bars"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0,
+        "hex": "#f4f4eb"
+      },
+      "$description": "Between two bars: none, they are one surface"
     },
     "border-shell": {
-      "$value": "{color.ink.600}",
-      "$description": "Between the bars and the sheet"
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0.09,
+        "hex": "#f4f4eb"
+      },
+      "$description": "The one hairline: between the bars and the sheet, two rows, two sections"
     },
     "border-float": {
-      "$value": "{color.ink.600}",
-      "$description": "Outline of a menu, a small window or a dialog"
-    },
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.9569,
+          0.9569,
+          0.9216
+        ],
+        "alpha": 0,
+        "hex": "#f4f4eb"
+      },
+      "$description": "Outline of a menu, a small window or a dialog: none, its shadow has the edge"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
     "edge": {
-      "$value": "{color.ink.600}",
-      "$description": "Hairline round a raised part (a tab in front, a card, a segment)"
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.13,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "A field that lies on the shell: an edge, not lifted"
+    },
+    "raise": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.13,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.2,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "A part on the shell: the tab in front, a card, a button"
+    },
+    "float": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.12,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.3,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.6,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 10,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 28,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -6,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Menus, lists and small windows"
+    },
+    "modal": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.9569,
+              0.9569,
+              0.9216
+            ],
+            "alpha": 0.12,
+            "hex": "#f4f4eb"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 1,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.3,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 2,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.75,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 24,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 56,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -12,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Dialogs"
     }
   }
 }

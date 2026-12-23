@@ -539,3 +539,16 @@ and which files open as a new `.rsf` instead; XLSX import no longer follows the
 "import to a new tab" pattern. `architecture/system-overview.md` names the link a
 tab keeps to its file, and `operations/security-threat-model.md` covers files that
 are saved into.
+
+## 2026-12-23
+
+**One set of parts and one look in `ui/`.** `theming-and-visual-system.md`
+no longer describes two looks: it says where a part's look is defined, the
+four kinds of button, the shared states, the one tooltip and the gate
+(`npm run check:design`). `architecture/module-boundaries.md` describes the
+split between the design system's parts and the screens that place them, now
+that Tailwind is gone, and `decisions/no-ui-framework.md` follows it.
+`accessibility.md` says how the parts reach touch sizes by their tokens, and
+`editing-and-ime.md`, `view-formatting-and-panels.md` and
+`ui-writing-and-wording.md` drop the previous look and the files that moved.
+The design system (4.0.0) records the decisions as D-78 to D-84.

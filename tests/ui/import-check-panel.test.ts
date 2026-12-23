@@ -91,9 +91,9 @@ async function openSheet(panel: ImportCheckPanel, sheet: CsvCheckSheet = PRODUCT
 const chosenText = (panel: ImportCheckPanel) => panel.sheets.select.selectedOptions[0]?.textContent;
 
 const items = (panel: ImportCheckPanel) =>
-  Array.from(panel.list.querySelectorAll('.comment-item')).map((li) => [
-    li.querySelector('.comment-item-ref')?.textContent,
-    li.querySelector('.comment-item-sheet')?.textContent,
+  Array.from(panel.list.querySelectorAll('.result-row')).map((li) => [
+    li.querySelector('.result-row-ref')?.textContent,
+    li.querySelector('.result-row-place')?.textContent,
   ]);
 
 const findings = (panel: ImportCheckPanel) =>
@@ -124,7 +124,7 @@ describe('ImportCheckPanel', () => {
       ['B4', ruleLabel('name', 'maxChars')],
       ['A5', ruleLabel('code', 'format')],
     ]);
-    const texts = Array.from(panel.list.querySelectorAll('.comment-item-text')).map((n) => n.textContent);
+    const texts = Array.from(panel.list.querySelectorAll('.result-row-text')).map((n) => n.textContent);
     expect(texts[1]).toBe(
       `${t('panel.checkImport.detail.unique', { row: 2 })}\n${t('panel.checkImport.value', { value: '001' })}`,
     );
@@ -231,7 +231,7 @@ describe('ImportCheckPanel', () => {
     const { state, tab, csv, panel } = setup(FILE);
     panel.open();
     await openSheet(panel);
-    panel.list.querySelector<HTMLElement>('.comment-item')!.click();
+    panel.list.querySelector<HTMLElement>('.result-row')!.click();
     expect(state.activeTab?.selection).toMatchObject({ row: 2, col: 1 });
     expect(tab.doc).toBe(csv);
     expect(csv.isDirty).toBe(false);

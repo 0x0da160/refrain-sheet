@@ -168,7 +168,7 @@ describe('Discard and Apply at the end of the formula bar (the phone input bar)'
     // also the accessible name, and the title says what a press does.
     expect(buttons.map((b) => b.textContent)).toEqual(['Discard', 'Apply']);
     expect(buttons.every((b) => !b.hasAttribute('aria-label'))).toBe(true);
-    expect(buttons.map((b) => b.title)).toEqual([
+    expect(buttons.map((b) => b.dataset.tooltip)).toEqual([
       "Throw away what you typed and put the cell's value back.",
       'Keep what you typed and stay on this cell.',
     ]);

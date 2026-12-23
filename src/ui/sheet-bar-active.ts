@@ -8,6 +8,7 @@
 import { t } from '../app/i18n';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { folderPath, type SheetFolder } from '../core/workbook/sheet-folders';
+import { setTooltip } from './tooltip';
 
 /** A folder header's tooltip: what a click does, and the active worksheet inside a closed folder. */
 export function folderHeaderTitle(
@@ -35,7 +36,7 @@ export function markActiveSheet(strip: HTMLElement, doc: RsfDocument): void {
     const holdsActive = folder !== undefined && !open && path.includes(folder);
     header.classList.toggle('active', holdsActive);
     if (folder) {
-      header.title = folderHeaderTitle(doc, folder, open, holdsActive);
+      setTooltip(header, folderHeaderTitle(doc, folder, open, holdsActive));
     }
     if (holdsActive) {
       header.setAttribute('aria-current', 'true');

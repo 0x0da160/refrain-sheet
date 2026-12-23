@@ -12,6 +12,8 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { csvFormatRows, delimiterKey, lineEndingLabel } from './status-format';
+import { barButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
@@ -35,10 +37,10 @@ function commandItem(
   if (!commands?.isEnabled(action.command)) {
     return el('span', { className, text });
   }
-  const chip = el('button', {
+  const chip = barButton({
+    label: text,
     className: `status-chip ${className}`,
-    text,
-    attrs: { type: 'button', title: action.hint },
+    attrs: { 'data-tooltip': action.hint },
   });
   chip.addEventListener('click', () => void commands.run(action.command));
   return chip;
@@ -104,7 +106,7 @@ export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | n
 export function savedEditsItem(count: number): HTMLElement {
   return el(
     'span',
-    { className: 'status-saved', attrs: { role: 'status', title: t('status.savedCells.title') } },
+    { className: 'status-saved', attrs: { role: 'status', ...tooltipAttrs(t('status.savedCells.title')) } },
     [
       createIcon(Check, 'status-saved-icon', 12),
       el('span', { text: t('status.savedCells', { n: count.toLocaleString('en-US') }) }),

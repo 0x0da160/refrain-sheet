@@ -49,6 +49,7 @@ import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
 import { ObjectLayer } from './object-layer';
+import { partButton } from '../components/button';
 
 export interface RenderWindow {
   /**
@@ -283,7 +284,7 @@ export class GridCore {
     this.objects = new ObjectLayer(this);
     this.element = el('div', {
       className: 'grid-container',
-      attrs: { tabindex: '0', role: 'grid' },
+      attrs: { tabindex: '0', role: 'grid', 'data-tooltip-slow': '' },
     });
     this.metrics = new GridMetrics(this.state, this.element, () => {
       this.wrapPassSig = null;
@@ -330,21 +331,21 @@ export class GridCore {
     this.stickyEl = el('div', { className: 'vgrid-sticky', attrs: { role: 'rowgroup' } });
     this.rowsLayer = el('div', { className: 'vgrid-rows' });
     this.emptyEl = el('div', { className: 'grid-empty' });
-    this.addRowButton = el(
-      'button',
+    this.addRowButton = partButton(
+      'sheet-grid-add',
       {
-        className: 'sheet-grid-add sheet-grid-add-row',
-        attrs: { type: 'button', 'aria-label': t('grid.addRow'), title: t('grid.addRow') },
+        className: 'sheet-grid-add-row',
+        attrs: { 'aria-label': t('grid.addRow'), 'data-tooltip': t('grid.addRow') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );
     this.addRowButton.addEventListener('click', () => void this.addAndFollow('row'));
     this.addRowAnchor = el('div', { className: 'vgrid-add-row-anchor' }, [this.addRowButton]);
-    this.addColButton = el(
-      'button',
+    this.addColButton = partButton(
+      'sheet-grid-add',
       {
-        className: 'sheet-grid-add sheet-grid-add-col',
-        attrs: { type: 'button', 'aria-label': t('grid.addColumn'), title: t('grid.addColumn') },
+        className: 'sheet-grid-add-col',
+        attrs: { 'aria-label': t('grid.addColumn'), 'data-tooltip': t('grid.addColumn') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );

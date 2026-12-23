@@ -62,7 +62,7 @@ async function openEditSave(app) {
   await app.select(3, 3);
   await app.type('15');
   await app.press('Enter');
-  await app.page.locator('.protection-banner-attention').waitFor({ timeout: 5_000 });
+  await app.page.locator('.banner-attention').waitFor({ timeout: 5_000 });
   await app.press('Enter');
   await app.toolbar('file.save');
 }
@@ -108,7 +108,7 @@ export const TASKS = [
       await app.click(app.page.locator('.header-filter-button').nth(1), 'filter button of region');
       await app.click(app.page.locator('.column-menu-all'), 'all values');
       // The label ends with how many rows hold the value.
-      await app.click(app.page.locator('.column-menu-value', { hasText: /^East\d*$/ }), 'East');
+      await app.click(app.page.locator('.column-menu .check-row', { hasText: /^East\d*$/ }), 'East');
       await app.click(
         app.page.locator('.column-menu .primary, [class*="column-menu"] button.primary').first(),
         'apply',

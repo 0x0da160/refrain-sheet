@@ -39,6 +39,8 @@ import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
 import type { GridCore, RenderWindow } from './core';
+import { partButton } from '../components/button';
+import { setTooltip, tooltipAttrs } from '../tooltip';
 
 /** The tooltip of each header boundary's + (see `CellBuilder.insertButton`). */
 const INSERT_BUTTON_LABELS = {
@@ -67,9 +69,11 @@ export class CellBuilder {
         role: 'columnheader',
         'data-colhead': String(c),
         'aria-colindex': String(c + 2),
-        title: pinned
-          ? t('grid.stickyColTitle', { letter: columnLabel(c) })
-          : t('grid.colTitle', { letter: columnLabel(c), n: c + 1 }),
+        ...tooltipAttrs(
+          pinned
+            ? t('grid.stickyColTitle', { letter: columnLabel(c) })
+            : t('grid.colTitle', { letter: columnLabel(c), n: c + 1 }),
+        ),
       },
     });
     head.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
@@ -82,14 +86,13 @@ export class CellBuilder {
     if (filter && !filter.headerRow && c >= filter.left && c <= filter.right) {
       const filtered = filter.columns.some((column) => column.col === c);
       const key = filtered ? 'grid.filterButtonActive' : 'grid.filterButton';
-      const filterButton = el('button', {
-        className: `filter-indicator${filtered ? ' active' : ''}`,
+      const filterButton = partButton('filter-indicator', {
+        className: `${filtered ? ' active' : ''}`,
         text: '▼',
         attrs: {
-          type: 'button',
           'data-colfilter': String(c),
           'aria-label': t(key, { letter: columnLabel(c) }),
-          title: t(key, { letter: columnLabel(c) }),
+          'data-tooltip': t(key, { letter: columnLabel(c) }),
         },
       });
       filterButton.addEventListener('mousedown', (event) => event.stopPropagation());
@@ -103,7 +106,7 @@ export class CellBuilder {
     // Draggable boundary to resize; double-click auto-fits to visible content.
     const handle = el('div', {
       className: 'col-resize-handle',
-      attrs: { 'data-colresize': String(c), 'aria-hidden': 'true', title: t('grid.resizeTitle') },
+      attrs: { 'data-colresize': String(c), 'aria-hidden': 'true', 'data-tooltip': t('grid.resizeTitle') },
     });
     head.append(handle);
     return head;
@@ -134,7 +137,7 @@ export class CellBuilder {
         attrs: {
           'data-axismove': axis,
           'aria-hidden': 'true',
-          title: t(axis === 'row' ? 'grid.moveRowGrip' : 'grid.moveColGrip'),
+          'data-tooltip': t(axis === 'row' ? 'grid.moveRowGrip' : 'grid.moveColGrip'),
         },
       });
       grip.append(createIcon(axis === 'row' ? EllipsisVertical : Ellipsis, '', 12));
@@ -154,9 +157,9 @@ export class CellBuilder {
           ? 'sheet.insertColLeft'
           : 'sheet.insertColRight';
     const label = t(INSERT_BUTTON_LABELS[command]);
-    const insert = el('button', {
-      className: `head-insert head-insert-${side}`,
-      attrs: { type: 'button', tabindex: '-1', 'aria-label': label, title: label },
+    const insert = partButton('head-insert', {
+      className: `head-insert-${side}`,
+      attrs: { tabindex: '-1', 'aria-label': label, 'data-tooltip': label },
     });
     insert.append(createIcon(Plus, '', 12));
     insert.addEventListener('mousedown', (event) => {
@@ -188,13 +191,9 @@ export class CellBuilder {
    * its pressed state mirrors the whole-sheet selection.
    */
   buildCorner(tab: Tab): HTMLElement {
-    const corner = el('button', {
-      className: 'vcell vhead vcorner',
-      attrs: {
-        type: 'button',
-        'aria-label': t('grid.selectAllCorner'),
-        title: t('grid.selectAllCorner'),
-      },
+    const corner = partButton('vcell', {
+      className: 'vhead vcorner',
+      attrs: { 'aria-label': t('grid.selectAllCorner'), 'data-tooltip': t('grid.selectAllCorner') },
     });
     corner.style.width = `${this.core.metrics.headW(tab)}px`;
     // Enter/Space activate natively; a pointer tap does the same. Focus the
@@ -314,7 +313,7 @@ export class CellBuilder {
       attrs: { role: 'rowheader', 'data-rowhead': String(row), 'aria-colindex': '1' },
     });
     if (pinned) {
-      head.setAttribute('title', t('grid.stickyRowTitle', { n: row + 1 }));
+      setTooltip(head, t('grid.stickyRowTitle', { n: row + 1 }));
     }
     head.style.width = `${this.core.metrics.headW(tab)}px`;
     this.appendHeaderTools(tab, head, 'row', row);
@@ -323,7 +322,11 @@ export class CellBuilder {
       head.append(
         el('div', {
           className: 'row-resize-handle',
-          attrs: { 'data-rowresize': String(row), 'aria-hidden': 'true', title: t('grid.rowResizeTitle') },
+          attrs: {
+            'data-rowresize': String(row),
+            'aria-hidden': 'true',
+            'data-tooltip': t('grid.rowResizeTitle'),
+          },
         }),
       );
     }
@@ -410,12 +413,12 @@ export class CellBuilder {
       cell.classList.toggle('malformed', field?.malformed ?? false);
       if (edited) {
         // Safe text-only tooltip showing the original value.
-        cell.title = t('grid.originalTitle', { value: doc.getOriginalValue(row, col) });
+        setTooltip(cell, t('grid.originalTitle', { value: doc.getOriginalValue(row, col) }));
       } else if (field?.malformed) {
         // Safe text-only tooltip explaining the structural parsing problem.
-        cell.title = malformedFieldTooltip(doc, row, col);
-      } else if (cell.title !== '') {
-        cell.removeAttribute('title');
+        setTooltip(cell, malformedFieldTooltip(doc, row, col));
+      } else {
+        setTooltip(cell, '');
       }
     } else {
       const formula = doc.isFormulaCell(row, col);
@@ -434,11 +437,7 @@ export class CellBuilder {
       if (comment !== null) {
         titleParts.push(t('grid.commentTitle', { comment }));
       }
-      if (titleParts.length > 0) {
-        cell.title = titleParts.join('\n');
-      } else if (cell.title !== '') {
-        cell.removeAttribute('title');
-      }
+      setTooltip(cell, titleParts.join('\n'));
       paintCellStyle(cell, doc, row, col);
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
@@ -534,15 +533,14 @@ export class CellBuilder {
       parts.push(t(key.ascending ? 'grid.headerFilterSortedAsc' : 'grid.headerFilterSortedDesc'));
     }
     const label = parts.join(' ');
-    const button = el('button', {
-      className: `header-filter-button${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
+    const button = partButton('header-filter-button', {
+      className: `${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
       attrs: {
-        type: 'button',
         tabindex: '-1',
         'data-headerfilter': String(col),
         'aria-label': label,
         'aria-haspopup': 'dialog',
-        title: label,
+        'data-tooltip': label,
       },
     });
     if (filtered) {

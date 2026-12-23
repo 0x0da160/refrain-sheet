@@ -21,7 +21,7 @@
  * proportional. Each group also has the device's own font, so there is one to
  * choose on every system. The menus and Settings list the fonts this device
  * has (`src/ui/device-fonts.ts`); a file may name another, which then shows
- * in the fallbacks declared in `styles/tailwind-token-bridge.css`.
+ * in the fallbacks declared in `styles/sheet-fonts.css`.
  */
 import { safeStorageGet, safeStorageSet } from './storage';
 

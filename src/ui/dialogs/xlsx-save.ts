@@ -7,7 +7,6 @@
 import type { XlsxSaveQuestion } from '../../app/ui-port';
 import { t } from '../../app/i18n';
 import { callout } from '../callout';
-import { el } from '../dom';
 import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { lossTable } from './loss-report';
 import { atStart, dialogButton, openDialog } from './shared';
@@ -26,13 +25,10 @@ export function chooseXlsxSave({ name, reason, rows }: XlsxSaveQuestion): Promis
       if (reason === 'part') {
         buttons.append(atStart(dialogButton(t('dialog.xlsxSave.xlsx'), false, false, () => close('xlsx'))));
       }
-      // Kept together: on a narrow screen the long label before them takes a row of its own.
-      const actions = el('div', { className: 'dialog-buttons-actions' });
-      actions.append(
+      buttons.append(
         dialogButton(t('dialog.xlsxSave.cancel'), false, true, () => close(null)),
         dialogButton(t('dialog.xlsxSave.rsf'), true, false, () => close('rsf')),
       );
-      buttons.append(actions);
     },
     rows.length > 0 ? 'lg' : 'md',
   );

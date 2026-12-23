@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Lists to choose from (design system D-65) ----------
+/* ---------- Lists to choose from (D-65) ----------
    A <select> whose arrow, and with a mouse whose list too, are the app's own
    (`appearance: base-select`): the list is drawn like a menu, with the check
    mark in front of the chosen entry. A browser without it keeps its own
    <select>, and a touch screen keeps the system's picker, which is made for
    a finger. */
 @supports (appearance: base-select) {
-  :is(.form-layout, .side-panel, .find-bar) select:not([multiple], [size]),
-  .status-zoom-select {
+  select:where(:not([multiple], [size])) {
     appearance: base-select;
     display: inline-flex;
     gap: var(--space-1);
@@ -17,17 +16,10 @@
     align-items: start;
     overflow: hidden;
     padding-block: 0;
-    line-height: calc(var(--field-h) - 2px);
+    line-height: calc(var(--select-h, var(--field-h)) - 2px);
   }
 
-  .status-zoom-select {
-    min-width: 5em;
-    align-items: center;
-    line-height: inherit;
-  }
-
-  :is(.form-layout, .side-panel, .find-bar) select:not([multiple], [size])::picker-icon,
-  .status-zoom-select::picker-icon {
+  select:where(:not([multiple], [size]))::picker-icon {
     content: '';
     flex: none;
     box-sizing: border-box;
@@ -41,50 +33,61 @@
     rotate: 45deg;
   }
 
-  /* Centred by the row, not from the top; the turned corner looks low without the 3px. */
-  .status-zoom-select::picker-icon {
-    margin-block: 0 3px;
-  }
-
   @media (pointer: fine) {
-    :is(.form-layout, .side-panel, .find-bar) select:not([multiple], [size])::picker(select),
-    .status-zoom-select::picker(select) {
+    select:where(:not([multiple], [size]))::picker(select) {
       appearance: base-select;
       box-sizing: border-box;
       min-width: anchor-size(self-inline);
       margin-block: 2px;
-      padding: var(--space-1);
-      border: 1px solid var(--border-float);
+      border: var(--stroke-thin) solid var(--border-float);
       border-radius: var(--radius-lg);
       background: var(--bg-raised);
       box-shadow: var(--shadow-float);
       color: var(--fg-default);
+      padding: var(--space-1);
       font-size: var(--text-body);
     }
 
-    :is(.form-layout, .side-panel, .find-bar) select:not([multiple], [size]) option,
-    .status-zoom-select option {
+    select:where(:not([multiple], [size])) option {
       display: flex;
       align-items: center;
       gap: var(--space-1-5);
-      min-height: var(--menu-item-h, 28px);
-      padding: 0 var(--space-2) 0 var(--space-1-5);
+      min-height: var(--control-h);
       border-radius: var(--radius-sm);
       outline: none;
+      padding: 0 var(--space-2) 0 var(--space-1-5);
       line-height: var(--leading-body);
     }
 
-    :is(.form-layout, .side-panel, .find-bar)
-      select:not([multiple], [size])
-      option:is(:hover, :focus-visible),
-    .status-zoom-select option:is(:hover, :focus-visible) {
+    select:where(:not([multiple], [size])) option:is(:hover, :focus-visible) {
       background: var(--bg-item-hover);
     }
 
-    :is(.form-layout, .side-panel, .find-bar) select:not([multiple], [size]) option::checkmark,
-    .status-zoom-select option::checkmark {
+    select:where(:not([multiple], [size])) option::checkmark {
       color: var(--accent-text);
     }
+  }
+}
+
+/* A list on a bar or a floating tool bar: quiet until the pointer is on it. */
+.select-bar {
+  --select-h: var(--control-h);
+
+  box-sizing: border-box;
+  height: var(--select-h);
+  border: var(--stroke-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: inherit;
+  padding: 0 var(--space-1-5);
+  font: inherit;
+  line-height: calc(var(--select-h) - 2px);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .select-bar:hover {
+    background-color: var(--control-hover, var(--bg-hover));
   }
 }
 
@@ -95,10 +98,6 @@
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-}
-
-.searchable-select[hidden] {
-  display: none;
 }
 
 .form-field > .searchable-select {
@@ -114,16 +113,12 @@
 .searchable-select-button {
   position: absolute;
   inset: 0;
-  padding: 0;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
+  padding: 0;
   cursor: default;
-}
-
-.searchable-select-button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
+  --focus-offset: -1px;
 }
 
 .select-list {
@@ -131,20 +126,14 @@
   inset: auto;
   top: 0;
   left: 0;
-  z-index: var(--z-menu);
   box-sizing: border-box;
   max-width: min(30rem, calc(100vw - 8px));
   margin: 2px 0;
-  padding: var(--space-1);
   overflow: hidden;
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
   outline: none;
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-float);
   color: var(--fg-default);
   font-size: var(--text-body);
-  font-weight: normal;
+  font-weight: var(--weight-regular);
 }
 
 .select-list,
@@ -153,31 +142,8 @@
   flex-direction: column;
 }
 
-.select-list-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1-5);
+.select-list > .search-field {
   margin-block-end: var(--space-1);
-  padding-inline: var(--space-2);
-  border-bottom: 1px solid var(--border-default);
-}
-
-.select-list-icon {
-  flex: none;
-  color: var(--fg-muted);
-}
-
-.select-list .select-list-input {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--field-h);
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: inherit;
-  font: inherit;
 }
 
 .select-list-options {
@@ -186,40 +152,6 @@
   max-height: min(21rem, 50vh);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.select-list-heading {
-  padding: var(--space-1-5) var(--space-2) var(--space-0-5);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-}
-
-.select-list-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  box-sizing: border-box;
-  min-height: 28px;
-  padding: 0 var(--space-2) 0 var(--space-1-5);
-  border-radius: var(--radius-sm);
-  cursor: default;
-}
-
-.select-list-option.is-active {
-  background: var(--bg-item-hover);
-}
-
-@media (pointer: coarse) {
-  .select-list-option {
-    min-height: 40px;
-  }
-}
-
-@media (hover: hover) {
-  .select-list-option:hover {
-    background: var(--bg-item-hover);
-  }
 }
 
 .select-list-check {
@@ -238,17 +170,11 @@
 .select-list-note {
   flex: 0 1 auto;
   min-width: 0;
-  padding-inline-start: var(--space-3);
   overflow: hidden;
   color: var(--fg-muted);
+  padding-inline-start: var(--space-3);
   font-size: var(--text-caption);
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.select-list-none {
-  margin: 0;
-  padding: var(--space-3) var(--space-2);
-  color: var(--fg-muted);
 }

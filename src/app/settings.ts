@@ -415,8 +415,6 @@ export interface LocalSettings {
   locale: LocaleId;
   /** The colour theme (pure CSS, never the document). */
   theme: ThemeChoice;
-  /** Whether the look from before the paper one is kept (`appearance.ts`). */
-  previousLook: boolean;
   /** Whether editing tips show on hover (see {@link getEditHints}). */
   editHints: boolean;
   /** Whether opening a file fits every column to its content (see {@link getAutoFitOnOpen}). */

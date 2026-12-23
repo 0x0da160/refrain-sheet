@@ -32,6 +32,8 @@ import { formField, formSection } from './dialogs/form-layout';
 import { CheckSheetChooser, type CheckSheetIo } from './import-check-sheets';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
+import { textButton } from './components/button';
+import { resultRow } from './components/result-row';
 
 /** The longest part of a value an entry shows before cutting off with "…". */
 const MAX_SHOWN_VALUE = 40;
@@ -133,7 +135,7 @@ export class ImportCheckPanel {
     this.fixButton.hidden = true;
     this.fixHint = el('p', { className: 'dialog-note', text: t('panel.checkImport.fixHint') });
     this.fixHint.hidden = true;
-    this.message = el('p', { className: 'comments-empty', attrs: { role: 'status' } });
+    this.message = el('p', { className: 'empty-state', attrs: { role: 'status' } });
     this.findings = el('ul', { className: 'import-check-findings' });
     this.truncatedNote = el('p', { className: 'dialog-note' });
     this.truncatedNote.hidden = true;
@@ -141,7 +143,7 @@ export class ImportCheckPanel {
     this.recheckButton = button(t('panel.checkImport.recheck'), () => this.recheck());
     this.staleBox = el('div', { className: 'form-section' }, [this.staleNote, this.recheckButton]);
     this.staleBox.hidden = true;
-    this.list = el('ul', { className: 'comments-list' });
+    this.list = el('ul', { className: 'result-list' });
     this.element = el('div', {
       className: 'side-panel comments-panel import-check-panel',
       attrs: { role: 'complementary', 'aria-label': t('panel.checkImport.title') },
@@ -152,7 +154,7 @@ export class ImportCheckPanel {
       closeLabel: t('panel.checkImport.close'),
       onClose: () => this.close(),
     });
-    const controls = el('div', { className: 'form-layout comments-controls' }, [
+    const controls = el('div', { className: 'form-layout' }, [
       this.sheets.element,
       this.columnsSection,
       this.message,
@@ -163,7 +165,7 @@ export class ImportCheckPanel {
       this.truncatedNote,
       this.staleBox,
     ]);
-    const body = el('div', { className: 'dialog-body' }, [controls, this.list]);
+    const body = el('div', { className: 'dialog-body dialog-body-flush' }, [controls, this.list]);
     this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
     this.element.hidden = true;
   }
@@ -474,46 +476,22 @@ export class ImportCheckPanel {
     if (value.trim() !== '') {
       lines.push(t('panel.checkImport.value', { value: shortened(value) }));
     }
-    const item = el(
-      'li',
-      {
-        className: 'comment-item',
-        attrs: {
-          role: 'button',
-          tabindex: '0',
-          'aria-label': t('panel.checkImport.jumpTo', { cell: ref, rule }),
-        },
+    return resultRow({
+      ref,
+      place: rule,
+      content: lines.join('\n'),
+      label: t('panel.checkImport.jumpTo', { cell: ref, rule }),
+      onOpen: () => {
+        if (this.state.activeTab?.doc === this.shown?.doc) {
+          this.grid.reveal(cell.row, cell.col);
+        }
       },
-      [
-        el('div', { className: 'comment-item-header' }, [
-          el('span', { className: 'comment-item-ref', text: ref }),
-          el('span', { className: 'comment-item-sheet', text: rule }),
-        ]),
-        el('div', { className: 'comment-item-text', text: lines.join('\n') }),
-      ],
-    );
-    const activate = () => {
-      if (this.state.activeTab?.doc === this.shown?.doc) {
-        this.grid.reveal(cell.row, cell.col);
-      }
-    };
-    item.addEventListener('click', activate);
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        activate();
-      }
     });
-    return item;
   }
 }
 
 function button(text: string, onClick: () => void): HTMLButtonElement {
-  const element = el('button', {
-    className: 'panel-button',
-    text,
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const element = textButton({ label: text });
   element.addEventListener('click', onClick);
   return element;
 }

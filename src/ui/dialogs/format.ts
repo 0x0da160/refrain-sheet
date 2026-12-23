@@ -37,7 +37,6 @@ import { Sparkles } from 'lucide';
 import { el } from '../dom';
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { buildColorPicker, colorField } from '../color-picker';
-import { installTooltips } from '../tooltip';
 import { BORDER_PRESETS, type BorderPreset } from '../../core/workbook/border-presets';
 import {
   CF_DEFAULT_BACKGROUND,
@@ -45,7 +44,7 @@ import {
   CF_DEFAULT_SCALE_MIN_COLOR,
   CF_DEFAULT_TEXT,
 } from '../document-colors';
-import { atStart, dialogButton, popoverButton, submitOnEnter } from './shared';
+import { atStart, dialogButton, submitOnEnter } from './shared';
 import { formCheck, formField, formSection, formGrid } from './form-layout';
 import { openSidePanel } from './side-panel';
 import { DATE_FORMAT_PRESETS, formatCellNumber } from '../../core/workbook/cell-number-format';
@@ -53,6 +52,7 @@ import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../core/wor
 import { partsToSerial } from '../../core/formula/date';
 import { ruleListSection } from './conditional-format-rules';
 import { svgNode } from '../svg';
+import { iconButton, textButton } from '../components/button';
 
 const DEFAULT_COLOR = '#000000';
 
@@ -360,16 +360,11 @@ export class FormatDialogs {
         },
         BORDER_PRESETS.map((preset) => {
           const label = t(BORDER_PRESET_LABEL_KEY[preset]);
-          const button = el('button', {
-            className: 'format-borders-preset',
-            attrs: {
-              type: 'button',
-              id: `format-borders-preset-${preset}`,
-              'aria-label': label,
-              'data-tooltip': label,
-            },
+          const button = iconButton({
+            label,
+            icon: borderPresetIcon(preset),
+            attrs: { id: `format-borders-preset-${preset}` },
           });
-          button.append(borderPresetIcon(preset));
           button.addEventListener('click', () =>
             apply({
               action: 'preset',
@@ -397,7 +392,6 @@ export class FormatDialogs {
       title: t('dialog.borders.title'),
       className: 'borders-popover',
       build: (body, _buttons, done) => {
-        installTooltips(body);
         // With an in-place handler each preset is drawn at once and the
         // popover stays open, so presets combine (outline, then inside lines).
         build(body, (result) => (onApply ? void onApply(result) : done(result)));
@@ -534,8 +528,10 @@ export class FormatDialogs {
         submitOnEnter(symbolInput, submit);
 
         buttons.append(
-          atStart(popoverButton(t('dialog.numberFormat.clear'), false, () => apply({ action: 'clear' }))),
-          popoverButton(t('dialog.numberFormat.apply'), true, submit),
+          atStart(
+            textButton({ label: t('dialog.numberFormat.clear'), onClick: () => apply({ action: 'clear' }) }),
+          ),
+          textButton({ label: t('dialog.numberFormat.apply'), primary: true, onClick: submit }),
         );
       },
     });

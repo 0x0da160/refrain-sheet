@@ -190,16 +190,16 @@ describe('FindBar on a source-text worksheet', () => {
     h.findInput.value = 'cat';
     h.findBar.findAll();
 
-    const rows = Array.from(h.findBar.element.querySelectorAll('.find-result'));
-    expect(rows.map((row) => row.querySelector('.find-result-ref')?.textContent)).toEqual([
+    const rows = Array.from(h.findBar.element.querySelectorAll('.result-row'));
+    expect(rows.map((row) => row.querySelector('.result-row-ref')?.textContent)).toEqual([
       '1:3',
       '2:1',
       '2:9',
     ]);
     // A row marks the occurrence it lists, so the two on line 2 mark one each.
-    expect(rows[0].querySelectorAll('.find-result-text mark.find-hit')).toHaveLength(1);
-    expect(rows[1].querySelectorAll('.find-result-text mark.find-hit')).toHaveLength(1);
-    expect(rows[2].querySelector('.find-result-text mark.find-hit')?.previousSibling?.textContent).toBe(
+    expect(rows[0].querySelectorAll('.result-row-text mark.find-hit')).toHaveLength(1);
+    expect(rows[1].querySelectorAll('.result-row-text mark.find-hit')).toHaveLength(1);
+    expect(rows[2].querySelector('.result-row-text mark.find-hit')?.previousSibling?.textContent).toBe(
       'cat dog ',
     );
   });
@@ -323,7 +323,7 @@ describe('FindBar highlights on a grid sheet', () => {
 
     findBar.findAll();
 
-    const mark = findBar.element.querySelector('.find-result .find-result-text mark.find-hit');
+    const mark = findBar.element.querySelector('.result-row .result-row-text mark.find-hit');
     expect(mark?.textContent).toBe('cat');
   });
 });

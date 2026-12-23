@@ -40,6 +40,7 @@ import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dia
 import { formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';
+import { textButton } from './components/button';
 
 /** What the check sheet part asks of the browser and the user; tests replace it. */
 export interface CheckSheetIo {
@@ -64,11 +65,7 @@ const FROM_FILE = 'file';
 const ON_DEVICE = 'device:';
 
 function button(text: string, onClick: () => void): HTMLButtonElement {
-  const element = el('button', {
-    className: 'panel-button',
-    text,
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const element = textButton({ label: text });
   element.addEventListener('click', onClick);
   return element;
 }
@@ -113,8 +110,12 @@ export class CheckSheetChooser {
     this.help = helpDetails(t('panel.checkImport.sheetHint'));
     this.element = formSection(t('panel.checkImport.sheet'), [
       this.selectField,
-      el('div', { className: 'import-check-actions' }, [this.openButton, this.learnButton, this.newButton]),
-      el('div', { className: 'import-check-actions' }, [
+      el('div', { className: 'button-row import-check-actions' }, [
+        this.openButton,
+        this.learnButton,
+        this.newButton,
+      ]),
+      el('div', { className: 'button-row import-check-actions' }, [
         this.editButton,
         this.keepButton,
         this.saveButton,

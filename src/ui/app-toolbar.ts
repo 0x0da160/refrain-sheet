@@ -10,60 +10,16 @@
  * words a command differently from the menus.
  */
 import { noteInvoker } from './anchored-popover';
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  AlignVerticalJustifyCenter,
-  AlignVerticalJustifyEnd,
-  AlignVerticalJustifyStart,
-  Bold,
-  Code,
-  Eye,
-  FileCode,
-  FileText,
-  Italic,
-  List,
-  Maximize,
-  Settings2,
-  Underline,
-  WandSparkles,
-  WrapText,
-  type IconNode,
-} from 'lucide';
+import { Settings2, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { DocumentScene, Scene } from '../app/scene';
 import { getToolbarItems, getToolbarShown, isNamedToolbarItem } from '../app/toolbar-prefs';
-import { ICON_BY_COMMAND } from './command-icons';
+import { CHECKABLE_ICONS, ICON_BY_COMMAND } from './command-icons';
 import { el } from './dom';
-import { createIcon } from './icon';
 import { shortcutLabel, type MenuDef, type MenuItemDef } from './menu-bar/menus';
-import { dropDetachedTooltip, hideTooltip, installTooltips } from './tooltip';
-
-/**
- * Icons for commands the menus show with a check mark instead of an icon,
- * so they can go on the toolbar too.
- */
-const CHECKABLE_ICONS: Partial<Record<CommandId, IconNode>> = {
-  'format.bold': Bold,
-  'format.italic': Italic,
-  'format.underline': Underline,
-  'format.alignLeft': AlignLeft,
-  'format.alignCenter': AlignCenter,
-  'format.alignRight': AlignRight,
-  'format.alignTop': AlignVerticalJustifyStart,
-  'format.alignMiddle': AlignVerticalJustifyCenter,
-  'format.alignBottom': AlignVerticalJustifyEnd,
-  'view.wrap': WrapText,
-  'view.fullscreen': Maximize,
-  'markdown.formatted': FileText,
-  'markdown.source': FileCode,
-  'markdown.bulletList': List,
-  'markdown.code': Code,
-  'source.autoFormat': WandSparkles,
-  'view.preview': Eye,
-};
+import { dropDetachedTooltip, hideTooltip } from './tooltip';
+import { barButton, iconButton, nameIconButton, setButtonLabel } from './components/button';
 
 /** A command the toolbar can hold. */
 export interface ToolbarCommand {
@@ -127,7 +83,6 @@ export class AppToolbar {
   private readonly spacer = el('span', { className: 'app-toolbar-spacer' });
   private readonly sceneText = el('span', { className: 'app-toolbar-scene-text' });
   private readonly sceneBox = el('span', { className: 'app-toolbar-scene' }, [this.sceneText]);
-  private readonly customizeLabel = el('span', { className: 'app-toolbar-customize-label' });
   private readonly customize = this.createCustomizeButton();
 
   constructor(
@@ -139,7 +94,6 @@ export class AppToolbar {
     this.available = toolbarCommands(menus);
     this.element = el('div', { className: 'app-toolbar', attrs: { role: 'toolbar' } });
     this.element.addEventListener('keydown', (event) => this.keyDown(event));
-    installTooltips(this.element);
     this.render();
   }
 
@@ -205,18 +159,14 @@ export class AppToolbar {
     // The app's quick tooltip (tooltip.ts) rather than a slow `title`; a
     // disabled command says why on its second line, and to screen readers.
     const tooltip = [shortcut ? `${label} (${shortcut})` : label, reason].filter(Boolean).join('\n');
-    button.setAttribute('data-tooltip', tooltip);
-    button.setAttribute('aria-label', label);
+    nameIconButton(button, label, tooltip);
     if (reason) {
       button.setAttribute('aria-description', reason);
     } else {
       button.removeAttribute('aria-description');
     }
-    const name = button.querySelector('.app-toolbar-name');
-    if (name) {
-      // The menu's "…" (more to choose) is left off the button's own name.
-      name.textContent = label.replace(/(…|\.\.\.)$/, '');
-    }
+    // The menu's "…" (more to choose) is left off the button's own name.
+    setButtonLabel(button, label.replace(/(…|\.\.\.)$/, ''));
     // aria-disabled rather than disabled, so the reason stays reachable.
     button.setAttribute('aria-disabled', String(!enabled));
     if (command.item.checked) {
@@ -226,15 +176,12 @@ export class AppToolbar {
   }
 
   private createButton(command: ToolbarCommand, named: boolean): HTMLButtonElement {
-    const button = el('button', {
-      className: 'app-toolbar-button',
-      attrs: { type: 'button', 'data-command': command.id },
-    }) as HTMLButtonElement;
-    button.append(createIcon(command.icon, 'app-toolbar-icon', 16));
-    if (named) {
-      button.classList.add('app-toolbar-named');
-      button.append(el('span', { className: 'app-toolbar-name' }));
-    }
+    const { icon, id } = command;
+    const attrs = { 'data-command': id };
+    // The name is set, with the rest of its state, by the caller.
+    const button = named
+      ? barButton({ label: '', icon, className: 'app-toolbar-button app-toolbar-named', attrs })
+      : iconButton({ label: '', icon, className: 'app-toolbar-button', attrs });
     this.keepFocus(button);
     button.addEventListener('click', () => {
       if (this.commands.isEnabled(command.id)) {
@@ -258,22 +205,20 @@ export class AppToolbar {
 
   private customizeButton(): HTMLButtonElement {
     const name = t('toolbar.rearrange');
-    this.customizeLabel.textContent = name;
     // At phone width the button is an icon only, as the named buttons are:
     // its name stays in the tooltip and the accessible name.
-    this.customize.setAttribute('aria-label', name);
-    this.customize.setAttribute('data-tooltip', name);
+    setButtonLabel(this.customize, name);
+    nameIconButton(this.customize, name);
     return this.customize;
   }
 
   private createCustomizeButton(): HTMLButtonElement {
-    const button = el('button', {
+    return barButton({
+      label: '',
+      icon: Settings2,
       className: 'app-toolbar-button app-toolbar-customize',
-      attrs: { type: 'button' },
-    }) as HTMLButtonElement;
-    button.append(createIcon(Settings2, 'app-toolbar-icon', 16), this.customizeLabel);
-    button.addEventListener('click', () => void this.commands.run('view.customizeToolbar'));
-    return button;
+      onClick: () => void this.commands.run('view.customizeToolbar'),
+    });
   }
 
   /** A pointer press leaves focus where it was (the grid), like a menu does. */

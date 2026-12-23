@@ -7,8 +7,6 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-4);
-  background: var(--bg-shell);
-  border-top: 1px solid var(--border-bar);
   padding: var(--space-0-5) var(--space-2);
   font-size: var(--text-caption);
   color: var(--fg-muted);
@@ -44,25 +42,14 @@
   display: none;
 }
 
-/* A chip: a small rounded button, so what can be pressed looks pressable
-   (the format, the selection's figure, protection, Details). What only
-   informs is plain text. */
-.status-bar button.status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 1.25rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--bg-surface);
+/* A chip: what can be pressed (the format, the selection's figure,
+   protection, Details). Quiet words, one step darker than what only informs;
+   the pointer shows which of them can be pressed. */
+.status-bar .status-chip {
+  /* 4px under the bar, so its fill never fills the bar; 28px for a finger. */
+  min-height: calc(var(--statusbar-h) - 4px);
   color: var(--fg-default);
-  font: inherit;
   padding: 0 var(--space-2);
-  cursor: pointer;
-}
-
-.status-bar button.status-chip:hover {
-  background: var(--bg-hover);
 }
 
 /* What a save has just rewritten, in the place of "Unsaved changes". */
@@ -99,52 +86,21 @@
   gap: var(--space-3);
 }
 
-.status-bar button.status-problems {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: none;
-  background: none;
+.status-bar .status-problems {
   color: var(--danger-text);
   font-weight: var(--weight-bold);
-  text-decoration: underline;
-  padding: 0;
-  cursor: pointer;
 }
 
-/* WCAG 2.5.8: 24px at least, wherever Details shows it (a popover, or a sheet on a phone). */
-button.status-customize,
-button.status-table-action {
-  min-height: 24px;
-}
-
-.status-problems-icon {
-  flex: none;
-  text-decoration: none;
-}
-
-/* Protection: "Protected" on the warning colours with a lock, "Editing" on
-   the success colours with a pencil — the icon and the word carry it, not
-   the colour alone (design system D-55). A click flips it. */
-.status-bar button.status-protect-on {
-  border-color: transparent;
-  background: var(--warning-subtle);
-  color: var(--warning-text);
+/* Some rows are hidden, or not in the file's order. */
+.status-bar :is(.status-filter, .status-sort) {
   font-weight: var(--weight-bold);
 }
 
-.status-bar button.status-protect-edit {
-  border-color: transparent;
-  background: var(--success-subtle);
-  color: var(--success-text);
-}
-
-.status-bar button.status-protect:hover {
-  border-color: var(--border-strong);
-}
-
-.status-protected-icon {
-  flex: none;
+/* Protection: "Protected" with an amber lock, "Editing" with a pencil. The
+   icon and the word carry it, not the colour alone (design system D-55). A
+   click flips it. */
+.status-bar .status-protect-on > .ui-icon {
+  color: var(--warning-text);
 }
 
 :is(.status-bar, .status-details-controls) .status-zoom {
@@ -153,41 +109,27 @@ button.status-table-action {
   gap: var(--space-0-5);
 }
 
-:is(.status-bar, .status-details-controls) .status-zoom-select {
-  font: inherit;
-  color: inherit;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-0-5);
-}
-
-:is(.status-bar, .status-details-controls) button.status-icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--fg-muted);
-  padding: var(--space-0-5);
-  /* WCAG 2.5.8: 24px at least, next to the zoom list. */
-  min-width: 24px;
-  min-height: 24px;
-  cursor: pointer;
+/* The bar is one line of small text; its controls take the small height. */
+.status-zoom-select {
+  --select-h: var(--control-h-sm);
 }
 
 /* In the bar the extra height reaches into its padding, so the bar keeps its height. */
-.status-bar button.status-icon-button {
+.status-bar :is(.icon-button, .status-zoom-select) {
   margin-block: calc(-1 * var(--space-0-5));
 }
 
-:is(.status-bar, .status-details-controls) button.status-icon-button:hover {
-  background: var(--bg-hover);
+/* No sheet tabs (a CSV file): the rule under the sheet goes on the status
+   bar. A phone has the action bar in between (mobile-layout.css). */
+.status-bar {
+  border-top: var(--stroke-thin) solid transparent;
 }
 
-.status-icon {
-  flex: none;
+@media (width > 43.75em) {
+  .app-content:has(+ .sheet-bar[hidden]) ~ .status-bar,
+  #app:not(.welcome-mode):has(.sheet-bar[hidden]) .status-bar {
+    border-top-color: var(--border-shell);
+  }
 }
 
 /* Sized by its lines, so at the right end of the bar it flips to the left
@@ -203,31 +145,7 @@ button.status-table-action {
   gap: var(--space-2);
 }
 
-/* Names on the left, values on the right (src/ui/status-details.ts). */
-.status-table {
-  border-collapse: collapse;
-  line-height: var(--leading-body);
-  text-align: start;
-}
-
-.status-table :is(th, td) {
-  padding: 3px 0;
-  vertical-align: baseline;
-}
-
-.status-table th[scope='row'] {
-  padding-inline-end: var(--space-4);
-  color: var(--fg-muted);
-  font-weight: normal;
-  text-align: start;
-  white-space: nowrap;
-}
-
-.status-table td {
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-
+/* The table's own look is the design system's `.value-table`; here, its groups (src/ui/status-details.ts). */
 .status-table .status-table-heading {
   padding-block: 0 var(--space-0-5);
   font-size: var(--text-caption);
@@ -245,25 +163,12 @@ button.status-table-action {
 }
 
 .status-table tbody + tbody {
-  border-block-start: 1px solid var(--border-default);
+  border-block-start: var(--stroke-thin) solid var(--border-shell);
 }
 
 /* Figures are compared digit by digit. */
 .status-figures-popover .status-table td {
   text-align: end;
-}
-
-/* A detail that opens something (the edited cells): a link-like button in the table. */
-.status-details-popover .status-table-action,
-.status-details-popover .status-customize {
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  text-align: start;
-  text-decoration: underline;
-  padding: 0;
-  cursor: pointer;
 }
 
 /* Below `@media (max-width: 43.75em)` this flips: only `.status-version-short`

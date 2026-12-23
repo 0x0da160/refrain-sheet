@@ -68,7 +68,7 @@ describe('sheet-font preference', () => {
   });
 
   it('has a --sheet-font-* variable for every font', () => {
-    const css = readFileSync('src/styles/tailwind-token-bridge.css', 'utf8');
+    const css = readFileSync('src/styles/sheet-fonts.css', 'utf8');
     for (const id of SHEET_FONTS) {
       expect(sheetFontCss(id)).toBe(`var(--sheet-font-${id})`);
       expect(css).toContain(`--sheet-font-${id}:`);

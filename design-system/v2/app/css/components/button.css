@@ -1,0 +1,183 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Buttons (D-79) ----------
+   Four kinds, by where a button stands; src/ui/components/button.ts makes
+   them. Nothing else in the app is a button's shape.
+
+   .button       an action in a dialog, a panel, a small window or a banner:
+                 a white card. `.primary` is the one that commits; at most one
+                 in a view. `.button-small` in a bar or a banner.
+   .icon-button  an icon alone. Quiet until the pointer is on it.
+                 `.icon-button-small` inside a row, a tab, a title or a message.
+   .bar-button   words on a bar round the sheet. Quiet until the pointer is on it.
+   .link-button  words in running text or a table that open something. */
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--field-h);
+  /* A clear edge where the system draws its own colours; the shadow is the edge otherwise. */
+  border: var(--stroke-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-raise);
+  color: var(--fg-default);
+  padding: 0 var(--space-3);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.button-small {
+  min-height: var(--control-h);
+  padding-inline: var(--space-2);
+}
+
+.button.primary {
+  background-color: var(--accent);
+  box-shadow: none;
+  color: var(--accent-contrast);
+}
+
+/* An on/off button with words (a sort direction): pressed in. */
+.button[aria-pressed='true'] {
+  background-color: var(--accent-subtle);
+  box-shadow: none;
+  color: var(--accent-subtle-text);
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--control-h);
+  height: var(--control-h);
+  border: var(--stroke-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--fg-muted);
+  padding: 0;
+  cursor: pointer;
+}
+
+.icon-button-small {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border-radius: var(--radius-sm);
+}
+
+.bar-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-height: var(--control-h);
+  border: var(--stroke-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: inherit;
+  padding: 0 var(--control-px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Pressed in: a tint of the accent, without a line (D-69). */
+:is(.icon-button, .bar-button)[aria-pressed='true'] {
+  background-color: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+}
+
+/* Its menu or its small window is open. --control-hover: a bar has its own (surface.css). */
+:is(.icon-button, .bar-button)[aria-expanded='true'] {
+  background-color: var(--control-hover, var(--bg-hover));
+  color: var(--fg-default);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--link);
+  padding: 0;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:not(.primary, [aria-pressed='true'], :disabled):hover {
+    background-color: var(--bg-hover);
+  }
+
+  .button.primary:not(:disabled):hover {
+    background-color: var(--accent-hover);
+  }
+
+  :is(.icon-button, .bar-button):not([aria-pressed='true'], :disabled, [aria-disabled='true']):hover {
+    background-color: var(--control-hover, var(--bg-hover));
+    color: var(--fg-default);
+  }
+
+  .link-button:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* A row of buttons that act on what is above it. The one that commits is
+   last; one that neither commits nor cancels stands apart at the far left
+   (D-49; atStart in src/ui/dialogs/shared.ts). */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--button-gap);
+}
+
+.button-row-end {
+  justify-content: flex-end;
+}
+
+:is(.button-row, .dialog-buttons, .dialog-buttons-actions) > .button-start {
+  margin-inline-end: auto;
+}
+
+/* On a phone three of them need two lines: the one apart keeps a line of its
+   own, so the pair that cancels and commits stays side by side. */
+@media (max-width: 43.75em) {
+  :is(.button-row, .dialog-buttons, .dialog-buttons-actions):has(> .button-start ~ .button ~ .button) {
+    &::before {
+      flex-basis: 100%;
+      margin-block-start: calc(var(--button-gap) * -1);
+      content: '';
+    }
+
+    > .button-start {
+      order: -1;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.button, .icon-button, .bar-button) {
+    border-color: ButtonBorder;
+  }
+
+  .button.primary,
+  :is(.button, .icon-button, .bar-button)[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+}

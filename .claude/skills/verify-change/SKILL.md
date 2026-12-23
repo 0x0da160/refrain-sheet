@@ -28,6 +28,7 @@ the other rows are what CI runs on top of that. Report nothing as passed unless 
 | Generated payloads    | `npm run check:generated`                             | always                                     |
 | Knowledge bundle      | `npm run check:knowledge`                             | always                                     |
 | Colour contrast       | `npm run check:contrast`                              | always                                     |
+| Design system         | `npm run check:design`                                | always                                     |
 | EOL register          | `npm run check:eol`                                   | always (date-driven findings too)          |
 | Production audit      | `npm run audit:ci`                                    | always (network-dependent)                 |
 | Changelog entry       | `npm run check:changelog`                             | pull requests only (see below)             |

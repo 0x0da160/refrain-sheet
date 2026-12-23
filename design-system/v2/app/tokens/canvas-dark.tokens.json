@@ -4,7 +4,7 @@
   "canvas": {
     "$type": "color",
     "canvas-bg": {
-      "$value": "{color.ink.950}",
+      "$value": "{color.ink.925}",
       "$description": "Cell background; also source-editor background"
     },
     "canvas-row-alt-light": {
@@ -29,29 +29,29 @@
       "$description": "Banded rows, dark strength"
     },
     "canvas-header-bg": {
-      "$value": "{color.ink.800}",
+      "$value": "{color.ink.850}",
       "$description": "Row and column headers"
     },
     "canvas-header-text": {
       "$value": "{color.ink.150}"
     },
     "canvas-header-selected-bg": {
-      "$value": "{color.green.900}",
+      "$value": "{color.moss.800}",
       "$description": "Header of a selected row/column"
     },
     "canvas-header-selected-text": {
       "$value": "{color.green.200}"
     },
     "canvas-grid": {
-      "$value": "{color.ink.700}",
+      "$value": "{color.ink.750}",
       "$description": "Grid lines"
     },
     "canvas-grid-strong": {
-      "$value": "{color.ink.600}",
+      "$value": "{color.ink.650}",
       "$description": "Header edge lines, and the lines between headers"
     },
     "canvas-outside": {
-      "$value": "{color.ink.600}",
+      "$value": "{color.ink.950}",
       "$description": "Area past the last row and column"
     },
     "canvas-frozen-divider": {
@@ -67,21 +67,12 @@
       "$description": "Placeholder and secondary text inside the canvas"
     },
     "canvas-selection": {
-      "$value": "{color.green.900}",
+      "$value": "{color.moss.900}",
       "$description": "Solid selection fill (single items)"
     },
     "canvas-range-fill": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [
-          0.5451,
-          0.7569,
-          0.5686
-        ],
-        "alpha": 0.16,
-        "hex": "#8bc191"
-      },
-      "$description": "Selected range: translucent, so user cell fills stay visible"
+      "$value": "{color.moss.850}",
+      "$description": "Selected range"
     },
     "canvas-selection-border": {
       "$value": "{color.green.300}",
@@ -113,8 +104,8 @@
       "$description": "Formula error values (#DIV/0! etc.), bold"
     },
     "canvas-formula-text": {
-      "$value": "{color.green.300}",
-      "$description": "Text of a cell whose value is computed"
+      "$value": "{color.paper.50}",
+      "$description": "Text of a cell whose value is computed: the mark says it, not the colour"
     },
     "canvas-formula-mark": {
       "$value": "{color.green.400}",
@@ -238,6 +229,75 @@
     "syntax-punct": {
       "$value": "{color.ink.150}",
       "$description": "Punctuation, comments, Markdown markers"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "frozen-below": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.6,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 3,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -2,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Below the frozen rows"
+    },
+    "frozen-after": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.5,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 2,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "After the frozen columns"
     }
   }
 }

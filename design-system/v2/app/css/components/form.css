@@ -1,0 +1,282 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Form layout (D-47, D-48) ----------
+   The one layout of every dialog's, side panel's and small window's body:
+   sections --section-gap apart with a rule above each titled one after the
+   first, fields --stack-gap apart, each a label above a full-width control
+   (--label-gap between). The builders are in src/ui/dialogs/form-layout.ts. */
+.form-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+/* The gaps below space everything; a part's own outer margin (a warning, a
+   list, a table) would only add to them. */
+.form-layout p,
+.form-layout > :where(*),
+.form-section > :where(*) {
+  margin-block: 0;
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+  min-width: 0;
+}
+
+/* A titled section starts a new group: a rule above it separates it from
+   whatever is shown before it. */
+:where(:not([hidden])) ~ .form-section:has(> .form-section-title) {
+  border-top: var(--stroke-thin) solid var(--border-shell);
+  padding-top: var(--section-gap);
+}
+
+.form-section-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-body);
+}
+
+/* A heading inside a section, above a group of its fields. */
+.form-subtitle {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-caption);
+}
+
+.form-lead {
+  font-weight: var(--weight-bold);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--label-gap);
+  min-width: 0;
+}
+
+.form-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.form-field-label {
+  color: var(--fg-default);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+/* Side-by-side fields (color, style and width) share the width evenly and
+   wrap onto another row when the panel is narrow. */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--stack-gap) var(--field-col-gap);
+  align-items: end;
+}
+
+/* In a dialog, side-by-side fields take two columns at most. */
+dialog .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* On a phone the pair stacks: two columns of about 170 px cut a select's
+   label short (for example 「指定しない（最後に…」). */
+@media (max-width: 43.75em) {
+  dialog .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Four that belong in two pairs (a place and a size). */
+.form-grid-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Fields that make one entry, on one line, with its tools at the end. */
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field-row > :is(select, input:not(.form-swatch, .field-short), .searchable-select) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+/* A group with a legend, without the browser's box. */
+:where(.form-layout) fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+/* Not a flex item of the fieldset, so the gap below it is its own. */
+.form-layout legend {
+  margin-block-end: var(--space-1-5);
+  padding: 0;
+}
+
+/* The button that adds an entry to the list above it. */
+.form-add {
+  align-self: flex-start;
+}
+
+/* An explanation shown beside a field on request. */
+.form-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-fill);
+  padding: var(--space-2) var(--space-3);
+}
+
+.form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--button-gap);
+}
+
+.form-inline-spread {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
+.form-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.form-choices-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* A checkbox or radio button with its label: the whole row is the target. */
+.form-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--control-h-sm);
+  cursor: pointer;
+}
+
+.form-check:has(> input:disabled) {
+  cursor: default;
+}
+
+/* A number keeps a short width, so its unit or its choice stays beside it. */
+.field-short {
+  flex: none;
+  width: 7em;
+}
+
+.form-unit {
+  color: var(--fg-muted);
+}
+
+/* A list of settings (D-65): the name on the left, the value in effect on the
+   right. What a setting adds, such as the line that says which value is used
+   now, goes under its name. */
+@media (width > 43.75em) {
+  .form-rows .form-field:has(> :is(select, .searchable-select)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .form-rows .form-field:has(> :is(select, .searchable-select)) > * {
+    grid-column: 1;
+  }
+
+  .form-rows .form-field:has(> :is(select, .searchable-select)) > :is(select, .searchable-select) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .form-rows .form-field:has(> :is(select, .searchable-select)) > .form-field-label {
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+}
+
+/* One of several alike in a form (a column and its rules): a card. */
+.form-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--stack-gap);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-edge);
+  padding: var(--space-3);
+}
+
+.form-card > .button {
+  align-self: flex-start;
+}
+
+.form-card-small {
+  gap: var(--space-1-5);
+  padding: var(--space-2);
+}
+
+/* What a panel's last action came to; an alert when it failed. */
+.form-status {
+  flex: none;
+  margin: 0;
+  line-height: var(--leading-body);
+}
+
+/* What is wrong with an entry, right under it. */
+.dialog-error,
+.form-status[role='alert'] {
+  margin: 0;
+  color: var(--danger-text);
+}
+
+/* An empty note or live region (a status/error line with nothing to say
+   yet) takes no room in the layout, so it never leaves a stray gap; a live
+   region stays in the accessibility tree (visually hidden, not display:
+   none) so what it later says is still announced. */
+.form-layout .dialog-note:empty:not([aria-live]) {
+  display: none;
+}
+
+.form-layout [aria-live]:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A part a dialog fills in later (the notes under a count, a sample table)
+   takes no gap while it is still empty, so no blank band opens up above the
+   parts below it. A live region is left to the rule above. */
+.form-layout > div:not([class], [aria-live], [role]):empty,
+.form-section > div:not([class], [aria-live], [role]):empty {
+  display: none;
+}

@@ -28,7 +28,7 @@
   padding: 0 1px;
   color: var(--canvas-text-muted);
   background: var(--canvas-header-bg);
-  border: 1px solid transparent;
+  border: var(--stroke-thin) solid transparent;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -46,8 +46,7 @@
 }
 
 .header-filter-button:focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
-  outline-offset: 1px;
+  outline-color: var(--canvas-focus-ring);
 }
 
 /* The popover itself — placed by src/ui/popup.ts (below the button, flipped
@@ -56,18 +55,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: var(--z-menu);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  box-sizing: border-box;
-  width: min(280px, calc(100vw - 8px));
-  padding: var(--space-3);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float);
+  width: min(300px, calc(100vw - 8px));
 }
 
 .column-menu-title {
@@ -75,16 +63,6 @@
   align-items: baseline;
   gap: var(--space-1-5);
   min-width: 0;
-  font-weight: var(--weight-bold);
-}
-
-.column-menu-letter {
-  flex: none;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--accent-subtle);
-  color: var(--accent-subtle-text);
-  font-size: var(--text-caption);
 }
 
 .column-menu-header {
@@ -99,95 +77,11 @@
   gap: var(--space-1);
 }
 
-.column-menu-sort {
-  gap: var(--space-1);
-}
-
-.column-menu-sort.active {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-  color: var(--accent-subtle-text);
-}
-
-.column-menu-search {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--field-h);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--fg-default);
-  font: inherit;
-}
-
-.column-menu-values {
-  max-height: min(240px, 40vh);
-  overflow-y: auto;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-1-5);
-}
-
-.column-menu-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 24px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.column-menu-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.column-menu-count {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
-  padding-inline-start: var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-}
-
 .column-menu-all {
   font-weight: var(--weight-bold);
-}
-
-.column-menu-blank {
-  color: var(--fg-muted);
-  font-style: italic;
-}
-
-.column-menu-note {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-.column-menu-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--button-gap);
-}
-
-.column-menu-foot-start {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--button-gap);
 }
 
 /* Apply stays at the right end of its line, whichever line it wraps onto. */
 .column-menu-foot > .primary {
   margin-inline-start: auto;
-}
-
-.column-menu-more {
-  gap: var(--space-1);
 }

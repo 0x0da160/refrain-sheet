@@ -18,26 +18,18 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
   min-height: calc(var(--target-touch) + 8px);
   padding: var(--space-1) 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: none;
   color: var(--fg-default);
-  font: inherit;
   /* The smallest text size, so a five-way split of a phone fits すべての操作 (six characters). */
   font-size: var(--text-min);
   line-height: 1.2;
-}
-
-.action-bar-button:disabled {
-  color: var(--fg-subtle);
-}
-
-.action-bar-icon {
-  flex: none;
+  --focus-offset: var(--focus-inset);
 }
 
 .action-bar-label {
@@ -47,11 +39,9 @@
   white-space: nowrap;
 }
 
-/* ----- All Actions ----- */
+/* ----- All Actions: a dialog that takes the whole screen ----- */
 
 .all-actions[open] {
-  display: flex;
-  flex-direction: column;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -61,12 +51,11 @@
   margin: 0;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   border: none;
-  background: var(--bg-surface);
-  color: var(--fg-default);
+  border-radius: 0;
 }
 
 .all-actions::backdrop {
-  background: var(--bg-surface);
+  background: var(--bg-raised);
 }
 
 .all-actions-header {
@@ -75,7 +64,6 @@
   align-items: center;
   min-height: calc(var(--target-touch) + 4px);
   padding: 0 var(--space-1);
-  border-bottom: 1px solid var(--border-default);
 }
 
 .all-actions-title {
@@ -87,19 +75,9 @@
   outline: none;
 }
 
-.all-actions-back,
-.all-actions-close {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
+:is(.all-actions-back, .all-actions-close) {
   min-width: var(--target-touch);
   min-height: var(--target-touch);
-  padding: 0 var(--space-1);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
 }
 
 .all-actions-back {
@@ -107,58 +85,16 @@
   justify-self: start;
 }
 
-.all-actions-back[hidden] {
-  display: none;
-}
-
 .all-actions-close {
   grid-column: 3;
   justify-self: end;
-  justify-content: center;
-  color: var(--fg-default);
 }
 
 .all-actions-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex: none;
+  width: auto;
+  height: var(--target-touch);
   margin: var(--space-2) var(--space-3);
-  padding: 0 var(--space-2);
-  min-height: var(--target-touch);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background: var(--bg-raised);
-  color: var(--fg-muted);
-}
-
-.all-actions-search[hidden] {
-  display: none;
-}
-
-.all-actions-search:focus-within {
-  border-color: var(--accent);
-}
-
-/* The text box fills the field's height, so the whole field is its target. */
-.all-actions-search-input {
-  flex: 1;
-  align-self: stretch;
-  min-width: 0;
-  border: none;
-  background: none;
-  color: var(--fg-default);
-  font: inherit;
-  /* 16px: a phone zooms the page into a smaller field it focuses. */
-  font-size: 16px;
-  padding: 0;
-}
-
-.all-actions-search-input:focus-visible {
-  outline: none;
-}
-
-.all-actions-search-input::placeholder {
-  color: var(--fg-muted);
 }
 
 .all-actions-body {
@@ -166,52 +102,21 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.all-actions-section + .all-actions-section {
-  border-top: 1px solid var(--border-default);
+  padding: 0 var(--space-1) env(safe-area-inset-bottom, 0px);
 }
 
 .all-actions-heading {
   margin: 0;
-  padding: var(--space-3) var(--space-3) var(--space-1);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-  color: var(--fg-muted);
+  padding: var(--space-3) var(--space-2) var(--space-1);
 }
 
 .all-actions-subheading {
-  padding: var(--space-2) var(--space-3) var(--space-0-5) calc(var(--space-3) + 28px + var(--space-2));
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-}
-
-.all-actions-separator {
-  margin: var(--space-1) var(--space-3);
-  border: none;
-  border-top: 1px solid var(--border-default);
+  padding-inline-start: calc(28px + 2 * var(--space-2));
 }
 
 .all-actions-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
   min-height: var(--target-touch);
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  background: none;
-  color: var(--fg-default);
-  font: inherit;
-  text-align: start;
-}
-
-/* A submenu row with nothing usable inside is greyed the same way, but it
-   still opens its page (src/ui/menu-availability.ts). */
-.all-actions-item:disabled .label,
-.all-actions-item[aria-disabled='true'] .label {
-  color: var(--fg-subtle);
+  padding-block: var(--space-1);
 }
 
 .all-actions-lead {
@@ -220,11 +125,6 @@
   align-items: center;
   justify-content: center;
   width: 28px;
-  color: var(--fg-muted);
-}
-
-.all-actions-lead .check-icon {
-  color: var(--accent);
 }
 
 .all-actions-text {
@@ -242,22 +142,15 @@
 }
 
 .all-actions-chevron {
-  flex: none;
-  color: var(--fg-muted);
-}
-
-.all-actions-note {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--fg-muted);
+  color: var(--fg-subtle);
 }
 
 .all-actions-body[data-motion='forward'] {
-  animation: all-actions-forward 180ms ease-out;
+  animation: all-actions-forward var(--duration-base) var(--ease-out);
 }
 
 .all-actions-body[data-motion='back'] {
-  animation: all-actions-back 180ms ease-out;
+  animation: all-actions-back var(--duration-base) var(--ease-out);
 }
 
 @keyframes all-actions-forward {
@@ -276,11 +169,5 @@
 @media (prefers-reduced-motion: reduce) {
   .all-actions-body[data-motion] {
     animation: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .all-actions-search:focus-within {
-    outline: 2px solid Highlight;
   }
 }

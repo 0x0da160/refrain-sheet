@@ -155,7 +155,7 @@ describe('Select All corner control (no visible label)', () => {
     const corner = grid.element.querySelector<HTMLButtonElement>('.vcorner')!;
     expect(corner.textContent).toBe('');
     expect(corner.getAttribute('aria-label')).toBe(t('grid.selectAllCorner'));
-    expect(corner.getAttribute('title')).toBe(t('grid.selectAllCorner'));
+    expect(corner.getAttribute('data-tooltip')).toBe(t('grid.selectAllCorner'));
     setLocale('ja');
     grid.refresh();
     const cornerJa = grid.element.querySelector<HTMLButtonElement>('.vcorner')!;
@@ -202,7 +202,7 @@ describe('editing-help tooltips (configurable)', () => {
     expect(hint.classList.contains('visually-hidden')).toBe(true);
     expect(hint.textContent).toBe(t('formulaBar.hint'));
     const textarea = bar.element.querySelector('textarea')!;
-    expect(textarea.getAttribute('title')).toBe(t('formulaBar.hint'));
+    expect(textarea.getAttribute('data-tooltip')).toBe(t('formulaBar.hint'));
     expect(textarea.getAttribute('aria-describedby')).toContain('formula-hint');
   });
 
@@ -223,7 +223,7 @@ describe('editing-help tooltips (configurable)', () => {
     const tab = state.addTab('t.rsf', rsfDoc(), null);
     grid.openEditor(tab, 0, 0, null);
     let editor = grid.element.querySelector<HTMLTextAreaElement>('.grid-sink.cell-editor')!;
-    expect(editor.getAttribute('title')).toBe(t('formulaBar.hint'));
+    expect(editor.getAttribute('data-tooltip')).toBe(t('formulaBar.hint'));
     expect(editor.getAttribute('aria-describedby')).toBe('grid-editor-hint');
     expect(document.getElementById('grid-editor-hint')?.textContent).toBe(t('formulaBar.hint'));
     grid.commitEditor();

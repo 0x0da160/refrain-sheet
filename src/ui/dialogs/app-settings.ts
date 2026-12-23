@@ -48,6 +48,7 @@ export class AppSettingsDialogs {
         const minMiB = bytesToMiB(MIN_MAX_FILE_SIZE);
         const maxMiB = bytesToMiB(MAX_MAX_FILE_SIZE);
         const input = el('input', {
+          className: 'field-short',
           attrs: {
             id: 'settings-maxsize',
             type: 'number',
@@ -100,7 +101,7 @@ export class AppSettingsDialogs {
                 ]),
               ),
               item(
-                el('div', { className: 'settings-check-with-note' }, [
+                el('div', { className: 'form-stack' }, [
                   formCheck(growCheck, t('dialog.settings.autoGrowCells')),
                   helpDetails(tFormatted('dialog.settings.autoGrowNote')),
                 ]),
@@ -243,7 +244,7 @@ function labelledField(label: string, controlId: string, children: Node[]): HTML
 /** Settings' maximum file size: the number with its unit beside it, the allowed range below. */
 function maxSizeField(input: HTMLElement, minMiB: number, maxMiB: number): HTMLElement {
   return labelledField(t('dialog.settings.maxFileSize'), input.id, [
-    el('div', { className: 'form-inline settings-size-row' }, [
+    el('div', { className: 'form-inline' }, [
       input,
       el('span', { className: 'form-unit', text: t('dialog.settings.mib') }),
     ]),

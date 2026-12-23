@@ -1,53 +1,19 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Markdown worksheet preview panel (#502) ----------
-   The docked worksheet's rendered preview, as a persistent dockable
-   `.side-panel` — same chrome/positioning as the comments panel
-   (`ui/comments-panel.ts`) — toggled open/closed by `MarkdownSheetView`'s
-   preview toggle button and its own close button, rather than the fixed
-   inline split view this replaced. */
-.markdown-preview-panel[hidden] {
-  display: none;
-}
-
-.markdown-preview-panel-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-1);
-  border: none;
-  background: transparent;
-  color: var(--fg-muted);
-  border-radius: var(--radius-sm);
-}
-
-.markdown-preview-panel-close:hover {
-  background: var(--bg-raised);
-  color: var(--fg-default);
-}
-
-.markdown-preview-panel-close:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* The preview itself is the scroller, not `.dialog-body` around it: the
-   Markdown source and preview scroll together (`syncScroll`), which needs
-   the element it was given to be the one that scrolls. The body only bounds
-   it; `min-height: 0` drops the preview's own 320px floor so a small
-   viewport does not force the panel past its docked size. The JSON and
-   YAML preview panels (a tree, which scrolls on its own) are laid out the
-   same way. */
-.markdown-preview-panel .dialog-body,
-.json-preview-panel .dialog-body {
+/* ---------- The text worksheets' previews (#502) ----------
+   A formatted Markdown document, or a JSON or YAML text's structure, in a
+   docked side panel that stays while the text is edited. */
+/* The preview is the panel's page, not a box in it: it fills the panel and
+   scrolls at its edge. It is itself the scroller, not `.dialog-body` around
+   it: the Markdown source and preview scroll together (`syncScroll`), which
+   needs the element it was given to be the one that scrolls. */
+:is(.markdown-preview-panel, .json-preview-panel) > .dialog-body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 0;
 }
 
-.markdown-preview-panel .markdown-editor-preview,
-.json-preview-panel .markdown-editor-preview {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+.markdown-preview-panel .markdown-editor-preview {
+  padding-block: var(--space-1) var(--inset);
 }

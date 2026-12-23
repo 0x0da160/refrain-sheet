@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { colorField } from './color-picker';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Lock, Pin, Shapes, type IconNode } from 'lucide';
+import { ArrowDown, ArrowUp, Eye, EyeOff, List, Lock, Pin, Shapes, type IconNode } from 'lucide';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
@@ -28,10 +28,11 @@ import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { clearChildren, el, focusOnOpen } from './dom';
 import { fontSizeSelect } from './font-choices';
 import type { Grid } from './grid';
-import { createIcon } from './icon';
 import { chartSection } from './objects-panel-chart';
 import { isPhonePortrait } from '../app/phone-layout';
 import { isComposingKey } from './ime';
+import { iconButton, partButton, textButton } from './components/button';
+import { emptyState } from './components/empty-state';
 
 /** The optional flags an object carries as `true` or not at all. */
 type Flag = 'hidden' | 'lockPosition' | 'lockEdit' | 'bold' | 'italic';
@@ -238,12 +239,12 @@ export class ObjectsPanel {
     const tab = this.state.activeTab;
     this.relabel(tab);
     if (!tab || !isWorkbook(tab.doc) || tab.doc.activeSheet.kind !== 'grid') {
-      this.body.append(el('p', { className: 'dialog-note', text: t('panel.objects.unavailable') }));
+      this.body.append(emptyState(t('panel.objects.unavailable')));
       return;
     }
     const objects = tab.doc.objects;
     if (objects.length === 0) {
-      this.body.append(el('p', { className: 'dialog-note', text: t('panel.objects.empty') }));
+      this.body.append(emptyState(t('panel.objects.empty')));
       return;
     }
     const selected = this.state.objectSelection.selected(tab);
@@ -262,11 +263,7 @@ export class ObjectsPanel {
     }
     this.body.append(el('p', { className: 'dialog-note', text: t('panel.objects.hint') }));
     if (this.mode === 'settings') {
-      const list = el('button', {
-        className: 'panel-button objects-show-list',
-        text: t('panel.objects.showList'),
-        attrs: { type: 'button' },
-      });
+      const list = textButton({ label: t('panel.objects.showList'), icon: List });
       list.addEventListener('click', () => this.open());
       this.body.append(list);
     }
@@ -307,7 +304,10 @@ export class ObjectsPanel {
   // ----- The list -----
 
   private list(tab: Tab, objects: readonly SheetObject[], selected: readonly string[]): HTMLElement {
-    const list = el('ol', { className: 'objects-list', attrs: { 'aria-label': t('panel.objects.list') } });
+    const list = el('ol', {
+      className: 'tool-list objects-list',
+      attrs: { 'aria-label': t('panel.objects.list') },
+    });
     // Top of the stack first, like the drawing order seen from above.
     const topFirst = [...objects].reverse();
     for (const [i, o] of topFirst.entries()) {
@@ -325,10 +325,10 @@ export class ObjectsPanel {
         button.setAttribute('aria-pressed', String(pressed));
         return button;
       };
-      const name = el('button', {
+      const name = partButton('tool-row-name', {
         className: 'objects-name',
         text: o.name,
-        attrs: { type: 'button', 'aria-pressed': String(isSelected), 'data-focus-key': `${o.id}:name` },
+        attrs: { 'aria-pressed': String(isSelected), 'data-focus-key': `${o.id}:name` },
       });
       name.addEventListener('click', (event) => {
         const ids =
@@ -356,7 +356,7 @@ export class ObjectsPanel {
       list.append(
         el(
           'li',
-          { className: `objects-row${isSelected ? ' selected' : ''}`, attrs: { 'data-object-id': o.id } },
+          { className: `tool-row${isSelected ? ' selected' : ''}`, attrs: { 'data-object-id': o.id } },
           [
             toggle(o.hidden ? EyeOff : Eye, 'panel.objects.shown', 'hidden', !o.hidden, !o.hidden),
             name,
@@ -378,11 +378,12 @@ export class ObjectsPanel {
   }
 
   private tool(icon: IconNode, label: string, focusKey: string, onClick: () => void): HTMLElement {
-    const button = el('button', {
-      className: 'objects-tool',
-      attrs: { type: 'button', title: label, 'aria-label': label, 'data-focus-key': focusKey },
+    const button = iconButton({
+      label: label,
+      icon: icon,
+      small: true,
+      attrs: { 'data-focus-key': focusKey },
     });
-    button.append(createIcon(icon, 'objects-tool-icon', 14));
     button.addEventListener('click', onClick);
     return button;
   }
@@ -463,7 +464,7 @@ export class ObjectsPanel {
     });
     rotation.step = '1';
     return formSection(t('panel.objects.placement'), [
-      el('div', { className: 'objects-grid' }, [
+      el('div', { className: 'form-grid form-grid-pair' }, [
         number('x', at.x, (x) => this.grid.objectMovedTo(tab, o, x, at.y)),
         number('y', at.y, (y) => this.grid.objectMovedTo(tab, o, at.x, y)),
         // A picture that keeps its shape follows one side with the other.
@@ -538,7 +539,12 @@ export class ObjectsPanel {
       check('flipH', o.flipH === true, positionLocked),
       check('flipV', o.flipV === true, positionLocked),
       el('p', { className: 'dialog-note', text: t('panel.objects.crop') }),
-      el('div', { className: 'objects-grid' }, [side('top'), side('bottom'), side('left'), side('right')]),
+      el('div', { className: 'form-grid form-grid-pair' }, [
+        side('top'),
+        side('bottom'),
+        side('left'),
+        side('right'),
+      ]),
     ]);
   }
 
@@ -574,7 +580,6 @@ export class ObjectsPanel {
   private textSection(tab: Tab, o: SheetObject, editLocked: boolean): HTMLElement {
     const d = objectDefaults(o.kind);
     const text = el('textarea', {
-      className: 'objects-text',
       attrs: { rows: '3', 'data-focus-key': 'text', maxlength: String(MAX_OBJECT_TEXT_LENGTH) },
     }) as HTMLTextAreaElement;
     text.value = o.text ?? '';
@@ -629,7 +634,7 @@ export class ObjectsPanel {
     };
     return formSection(t('panel.objects.text'), [
       formField(t('panel.objects.textContent'), text),
-      el('div', { className: 'objects-grid' }, [
+      el('div', { className: 'form-grid form-grid-pair' }, [
         formField(t('panel.objects.textColor'), color),
         formField(t('panel.objects.fontSize'), size),
         choice('align', OBJECT_TEXT_ALIGNS, o.align ?? d.align),

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 //
 // App layer — tokens only the Refrain Sheet application uses, on top of
-// foundations.mjs: the canvas (grid and source editors), the hybrid theme,
-// the paper look, document colours, the app type
-// scale, sizes, grid geometry and layers.
+// foundations.mjs: the canvas (grid and source editors), the hybrid theme, the
+// shell's surfaces and elevation, document colours, the app type scale, sizes,
+// states, grid geometry and layers.
 
 /* ---------------------------------------------------------------------------
    Canvas colours: [light, dark, description]. The hybrid theme is the
@@ -11,7 +11,7 @@
    light — the shell goes dark, the document stays on paper.
    ------------------------------------------------------------------------- */
 export const canvas = {
-  'canvas-bg': ['paper.0', 'ink.950', 'Cell background; also source-editor background'],
+  'canvas-bg': ['paper.0', 'ink.925', 'Cell background; also source-editor background'],
   'canvas-row-alt-light': [
     { ref: 'paper.50', alpha: 0.5 },
     { ref: 'ink.900', alpha: 0.5 },
@@ -19,22 +19,18 @@ export const canvas = {
   ],
   'canvas-row-alt': ['paper.50', 'ink.900', 'Banded rows, medium strength (bands are off by default)'],
   'canvas-row-alt-strong': ['paper.100', 'ink.800', 'Banded rows, dark strength'],
-  'canvas-header-bg': ['paper.100', 'ink.800', 'Row and column headers'],
-  'canvas-header-text': ['ink.500', 'ink.150', ''],
-  'canvas-header-selected-bg': ['green.200', 'green.900', 'Header of a selected row/column'],
+  'canvas-header-bg': ['paper.25', 'ink.850', 'Row and column headers'],
+  'canvas-header-text': ['ink.400', 'ink.150', ''],
+  'canvas-header-selected-bg': ['moss.100', 'moss.800', 'Header of a selected row/column'],
   'canvas-header-selected-text': ['green.800', 'green.200', ''],
-  'canvas-grid': ['paper.200', 'ink.700', 'Grid lines'],
-  'canvas-grid-strong': ['paper.200', 'ink.600', 'Header edge lines, and the lines between headers'],
-  'canvas-outside': ['paper.400', 'ink.600', 'Area past the last row and column'],
+  'canvas-grid': ['paper.150', 'ink.750', 'Grid lines'],
+  'canvas-grid-strong': ['paper.200', 'ink.650', 'Header edge lines, and the lines between headers'],
+  'canvas-outside': ['paper.100', 'ink.950', 'Area past the last row and column'],
   'canvas-frozen-divider': ['ink.300', 'ink.350', 'Line after frozen rows/columns'],
   'canvas-text': ['ink.900', 'paper.50', 'Cell text in the default style'],
   'canvas-text-muted': ['ink.500', 'ink.150', 'Placeholder and secondary text inside the canvas'],
-  'canvas-selection': ['green.50', 'green.900', 'Solid selection fill (single items)'],
-  'canvas-range-fill': [
-    { ref: 'green.600', alpha: 0.12 },
-    { ref: 'green.300', alpha: 0.16 },
-    'Selected range: translucent, so user cell fills stay visible',
-  ],
+  'canvas-selection': ['green.25', 'moss.900', 'Solid selection fill (single items)'],
+  'canvas-range-fill': ['green.75', 'moss.850', 'Selected range'],
   'canvas-selection-border': ['green.600', 'green.300', 'Active cell border, range edge, fill handle'],
   'canvas-focus-ring': ['green.600', 'green.300', 'Focus outline drawn on the canvas'],
   'canvas-find-match': [
@@ -44,7 +40,7 @@ export const canvas = {
   ],
   'canvas-find-current': ['amber.600', 'amber.300', 'Find: outline of the current match'],
   'canvas-error-text': ['red.700', 'red.300', 'Formula error values (#DIV/0! etc.), bold'],
-  'canvas-formula-text': ['green.700', 'green.300', 'Text of a cell whose value is computed'],
+  'canvas-formula-text': ['ink.900', 'paper.50', 'Text of a cell whose value is computed: the mark says it, not the colour'],
   'canvas-formula-mark': ['green.500', 'green.400', 'Formula corner mark (bottom-left)'],
   'canvas-edited-mark': ['amber.600', 'amber.500', 'Edited-cell change bar (inline-start edge)'],
   'canvas-comment-mark': ['blue.600', 'blue.300', 'Comment corner mark (top-right)'],
@@ -73,127 +69,104 @@ export const canvas = {
 
 /* ---------------------------------------------------------------------------
    Surfaces of the shell (D-63): [light, dark, description]. They name what a
-   surface is for, so a look can move them without touching a component.
+   surface is for, so a component never picks a palette step itself.
    ------------------------------------------------------------------------- */
+const NONE = [
+  { ref: 'ink.900', alpha: 0 },
+  { ref: 'paper.50', alpha: 0 },
+];
 export const shell = {
-  'bg-shell': ['paper.0', 'ink.800', 'The bars round the sheet: menus, tabs, toolbar, formula bar, status'],
-  'bg-shell-hover': ['green.50', 'green.900', 'Hover and open state of a control on a bar'],
-  'bg-item-hover': ['green.50', 'green.900', 'Hover and open state of an item in a menu or list'],
-  'bg-fill': ['paper.100', 'ink.900', 'A control with no outline: an unchanged setting, a selected category'],
-  'border-bar': ['paper.200', 'ink.600', 'Between two bars'],
-  'border-shell': ['paper.200', 'ink.600', 'Between the bars and the sheet'],
-  'border-float': ['paper.200', 'ink.600', 'Outline of a menu, a small window or a dialog'],
-  edge: ['paper.200', 'ink.600', 'Hairline round a raised part (a tab in front, a card, a segment)'],
-};
-
-// The shadow a floating part takes, by what it is: [the shared shadow of the
-// previous look, role]. The paper look gives them its own layers.
-export const shellShadows = {
-  'shadow-raise': [null, 'A part on the shell: the tab in front, a card, a button'],
-  'shadow-float': ['shadow-md', 'Menus, lists and small windows'],
-  'shadow-modal': ['shadow-lg', 'Dialogs'],
-  'shadow-frozen-below': [null, 'Below the frozen rows'],
-  'shadow-frozen-after': [null, 'After the frozen columns'],
+  'bg-shell': ['paper.25', 'ink.900', 'The bars round the sheet: menus, tabs, toolbar, formula bar, status'],
+  'bg-shell-hover': ['paper.100', 'ink.700', 'Hover and open state of a control on a bar'],
+  'bg-item-hover': ['paper.75', { ref: 'paper.50', alpha: 0.07 }, 'Hover and open state of an item in a menu or list'],
+  'bg-fill': ['paper.75', { ref: 'paper.50', alpha: 0.07 }, 'A part with no outline: a choice, a track, a selected category, a literal'],
+  'border-bar': [...NONE, 'Between two bars: none, they are one surface'],
+  'border-shell': [
+    { ref: 'ink.900', alpha: 0.09 },
+    { ref: 'paper.50', alpha: 0.09 },
+    'The one hairline: between the bars and the sheet, two rows, two sections',
+  ],
+  'border-float': [...NONE, 'Outline of a menu, a small window or a dialog: none, its shadow has the edge'],
 };
 
 /* ---------------------------------------------------------------------------
-   The "paper" look (D-63), the default since 3.0.0 (D-69), set with
-   data-look="paper": quiet paper-coloured bars, the sheet in white in front of
-   them, floating parts set off by a three-layer shadow instead of a rule, and
-   the accent only for the selection, the primary button and the brand. Only
-   the values that differ from the previous look are listed: [light, dark]. A
-   hybrid theme takes the dark shell and the light canvas, as the previous look
-   does. The literals move into the palette when this look is the only one.
+   Shared surfaces the app sets for itself: [light, dark]. The app's shell is
+   one step quieter than the landing site's, which keeps the values in
+   foundations.mjs and does not load these (app/css/app-surfaces.css).
    ------------------------------------------------------------------------- */
-export const paperLook = {
-  shell: {
-    'bg-page': ['#F7F7F3', 'ink.900'],
-    'bg-shell': ['#F7F7F3', 'ink.900'],
-    'bg-shell-hover': ['#ECECE6', 'ink.700'],
-    'bg-item-hover': ['#F2F2ED', { ref: 'paper.50', alpha: 0.07 }],
-    'bg-fill': ['#F2F2ED', { ref: 'paper.50', alpha: 0.07 }],
-    // No rule between two bars, and none round a floating part: its shadow has the edge.
-    'border-bar': [
-      { ref: 'ink.900', alpha: 0 },
-      { ref: 'paper.50', alpha: 0 },
-    ],
-    'border-float': [
-      { ref: 'ink.900', alpha: 0 },
-      { ref: 'paper.50', alpha: 0 },
-    ],
-    'border-shell': [
-      { ref: 'ink.900', alpha: 0.09 },
-      { ref: 'paper.50', alpha: 0.09 },
-    ],
-    edge: [
-      { ref: 'ink.900', alpha: 0.1 },
-      { ref: 'paper.50', alpha: 0.13 },
-    ],
-    'bg-surface': ['paper.0', '#171D26'],
-    'bg-raised': ['paper.0', '#1E252E'],
-    'bg-hover': ['paper.100', '#2A313B'],
-    'border-control': ['ink.300', '#747A83'],
-    overlay: [
-      { ref: 'ink.900', alpha: 0.28 },
-      { ref: 'ink.1000', alpha: 0.55 },
-    ],
-  },
-  canvas: {
-    'canvas-bg': ['paper.0', '#10161D'],
-    'canvas-outside': ['#ECECE6', '#0A0F15'],
-    'canvas-header-bg': ['#F7F7F3', '#171D26'],
-    'canvas-header-text': ['ink.400', 'ink.150'],
-    'canvas-header-selected-bg': ['#E6EDE1', '#1D2B25'],
-    'canvas-grid': ['#E8E8E2', '#1F2630'],
-    'canvas-grid-strong': ['#E0E0D9', '#28303A'],
-    'canvas-selection': ['#F3F9F1', '#12221B'],
-    'canvas-range-fill': ['#E8F4E5', '#16281E'],
-    'canvas-formula-text': ['ink.900', 'paper.50'],
-  },
-  // [x, y, blur, spread, colour, alpha]: the edge, the contact shadow, the
-  // ambient shadow. The dark theme's edge is light: a dark one would not show.
-  shadows: {
-    'shadow-raise': [
-      [
-        [0, 0, 0, 1, 'ink.900', 0.1],
-        [0, 1, 2, 0, 'ink.900', 0.06],
-      ],
-      [
-        [0, 0, 0, 1, 'paper.50', 0.13],
-        [0, 1, 2, 0, '#000000', 0.2],
-      ],
-    ],
-    'shadow-float': [
-      [
-        [0, 0, 0, 1, 'ink.900', 0.09],
-        [0, 1, 2, 0, 'ink.900', 0.05],
-        [0, 8, 24, -6, 'ink.900', 0.16],
-      ],
-      [
-        [0, 0, 0, 1, 'paper.50', 0.12],
-        [0, 1, 2, 0, '#000000', 0.3],
-        [0, 10, 28, -6, '#000000', 0.6],
-      ],
-    ],
-    'shadow-modal': [
-      [
-        [0, 0, 0, 1, 'ink.900', 0.08],
-        [0, 2, 6, 0, 'ink.900', 0.06],
-        [0, 24, 56, -12, 'ink.900', 0.28],
-      ],
-      [
-        [0, 0, 0, 1, 'paper.50', 0.12],
-        [0, 2, 6, 0, '#000000', 0.3],
-        [0, 24, 56, -12, '#000000', 0.75],
-      ],
-    ],
-  },
-  // Cast on the sheet, so they follow the canvas: light in the hybrid theme.
-  canvasShadows: {
-    'shadow-frozen-below': [[[0, 3, 6, -2, 'ink.900', 0.2]], [[0, 3, 6, -2, '#000000', 0.6]]],
-    'shadow-frozen-after': [[[2, 0, 6, 0, 'ink.900', 0.14]], [[2, 0, 6, 0, '#000000', 0.5]]],
-  },
+export const surfaces = {
+  'bg-page': ['paper.25', 'ink.900'],
+  'bg-surface': ['paper.0', 'ink.850'],
+  'bg-raised': ['paper.0', 'ink.750'],
+  'bg-hover': ['paper.100', 'ink.650'],
+  'border-control': ['ink.300', 'ink.325'],
+  overlay: [
+    { ref: 'ink.900', alpha: 0.28 },
+    { ref: 'ink.1000', alpha: 0.55 },
+  ],
 };
+
+/* ---------------------------------------------------------------------------
+   Elevation in the app (D-63): the shadow a part takes, by what it is. Each is
+   up to three layers [x, y, blur, spread, colour, alpha]: the edge, the
+   contact shadow, the ambient shadow. The dark theme's edge is light: a dark
+   one would not show. [light, dark, description].
+   ------------------------------------------------------------------------- */
+export const elevation = {
+  'shadow-edge': [[[0, 0, 0, 1, 'ink.900', 0.1]], [[0, 0, 0, 1, 'paper.50', 0.13]], 'A field that lies on the shell: an edge, not lifted'],
+  'shadow-raise': [
+    [
+      [0, 0, 0, 1, 'ink.900', 0.1],
+      [0, 1, 2, 0, 'ink.900', 0.06],
+    ],
+    [
+      [0, 0, 0, 1, 'paper.50', 0.13],
+      [0, 1, 2, 0, '#000000', 0.2],
+    ],
+    'A part on the shell: the tab in front, a card, a button',
+  ],
+  'shadow-float': [
+    [
+      [0, 0, 0, 1, 'ink.900', 0.09],
+      [0, 1, 2, 0, 'ink.900', 0.05],
+      [0, 8, 24, -6, 'ink.900', 0.16],
+    ],
+    [
+      [0, 0, 0, 1, 'paper.50', 0.12],
+      [0, 1, 2, 0, '#000000', 0.3],
+      [0, 10, 28, -6, '#000000', 0.6],
+    ],
+    'Menus, lists and small windows',
+  ],
+  'shadow-modal': [
+    [
+      [0, 0, 0, 1, 'ink.900', 0.08],
+      [0, 2, 6, 0, 'ink.900', 0.06],
+      [0, 24, 56, -12, 'ink.900', 0.28],
+    ],
+    [
+      [0, 0, 0, 1, 'paper.50', 0.12],
+      [0, 2, 6, 0, '#000000', 0.3],
+      [0, 24, 56, -12, '#000000', 0.75],
+    ],
+    'Dialogs',
+  ],
+};
+
+// Cast on the sheet, so they follow the canvas: light in the hybrid theme.
+export const canvasElevation = {
+  'shadow-frozen-below': [[[0, 3, 6, -2, 'ink.900', 0.2]], [[0, 3, 6, -2, '#000000', 0.6]], 'Below the frozen rows'],
+  'shadow-frozen-after': [[[2, 0, 6, 0, 'ink.900', 0.14]], [[2, 0, 6, 0, '#000000', 0.5]], 'After the frozen columns'],
+};
+
+/* ---------------------------------------------------------------------------
+   States every part shares (D-80): [name, value, description]. A component
+   takes them from here instead of choosing its own.
+   ------------------------------------------------------------------------- */
+export const states = [
+  ['disabled-opacity', 0.5, 'Anything that cannot be used now'],
+  ['press-tint', '12%', 'The tint of its own text colour a pressed control takes'],
+];
 
 /* ---------------------------------------------------------------------------
    Document colours — theme-independent. Colours a user puts into a document
@@ -274,6 +247,8 @@ export const sizes = {
   'statusbar-h': [24, 36, 'Status bar'],
   'control-h': [28, 36, 'Inline controls in bars and menus, menu items, tabs, list rows'],
   'field-h': [32, 40, 'Buttons and fields in dialogs and panels'],
+  'control-h-sm': [24, 32, 'A tool inside a row, a tab, a title or a message (never under --target-min)'],
+  'check-size': [14, 18, 'Checkbox and radio button'],
   inset: [12, null, 'Block (top and bottom) padding of panels, dialogs, popovers'],
   'stack-gap': [12, null, 'Vertical gap between fields in a form (D-48)'],
   'section-gap': [16, null, 'Vertical gap between form sections; a rule sits in it (D-48)'],
@@ -282,7 +257,8 @@ export const sizes = {
 // Inline padding, the same for every pointer: [name, px, description].
 export const inline = [
   ['control-px', 8, 'Horizontal padding of controls and menu items'],
-  ['inset-inline', 16, 'Side padding of dialogs and panels'],
+  ['inset-inline', 16, 'Side padding of panels, and of dialogs on a phone'],
+  ['dialog-inline', 20, 'Side padding of dialogs'],
 ];
 
 /* ---------------------------------------------------------------------------
@@ -330,21 +306,23 @@ export const layers = [
   ['z-tooltip', 400, 'Tooltips'],
 ];
 
-// Canvas and shell-surface pairs, checked in light, dark and hybrid, in the
-// previous look and in the paper look.
+// Canvas and shell-surface pairs, checked in light, dark and hybrid.
 export const contrastPairs = [
   ['fg-default', 'bg-shell', 4.5, 'Text on a bar'],
   ['fg-muted', 'bg-shell', 4.5, 'Secondary text on a bar'],
   ['fg-muted', 'bg-shell-hover', 4.5, 'Secondary text on a hovered bar control'],
   ['accent-text', 'bg-shell', 4.5, 'Accent text on a bar'],
   ['danger-text', 'bg-shell', 4.5, 'Error text on a bar'],
-  ['fg-muted', 'bg-fill over bg-raised', 4.5, 'An unchanged setting'],
+  ['fg-default', 'bg-fill over bg-raised', 4.5, 'A choice, a literal'],
+  ['fg-muted', 'bg-fill over bg-raised', 4.5, 'The note under a choice'],
+  ['fg-default', 'bg-item-hover over bg-raised', 4.5, 'An item under the pointer'],
+  ['fg-muted', 'bg-item-hover over bg-raised', 4.5, 'The shortcut of an item under the pointer'],
   ['canvas-text', 'canvas-bg', 4.5, 'Cell text'],
   ['canvas-text', 'canvas-row-alt-light over canvas-bg', 4.5, 'Cell text on a light banded row'],
   ['canvas-text', 'canvas-row-alt', 4.5, 'Cell text on a banded row'],
   ['canvas-text', 'canvas-row-alt-strong', 4.5, 'Cell text on a dark banded row'],
   ['canvas-text', 'canvas-selection', 4.5, 'Cell text on a solid selection'],
-  ['canvas-text', 'canvas-range-fill over canvas-bg', 4.5, 'Cell text inside a selection'],
+  ['canvas-text', 'canvas-range-fill', 4.5, 'Cell text inside a selection'],
   ['canvas-text', 'canvas-find-match over canvas-bg', 4.5, 'Cell text in a find match'],
   ['canvas-text', 'state-modified', 4.5, 'Default text on an edited cell'],
   ['canvas-text-muted', 'canvas-bg', 4.5, 'Muted text in the canvas'],
@@ -352,7 +330,7 @@ export const contrastPairs = [
   ['canvas-header-selected-text', 'canvas-header-selected-bg', 4.5, 'Selected header label'],
   ['canvas-error-text', 'canvas-bg', 4.5, 'Formula error value'],
   ['canvas-formula-text', 'canvas-bg', 4.5, 'Computed value'],
-  ['canvas-formula-text', 'canvas-range-fill over canvas-bg', 4.5, 'Computed value inside a selection'],
+  ['canvas-formula-text', 'canvas-range-fill', 4.5, 'Computed value inside a selection'],
   ['state-added-text', 'state-added', 4.5, 'Added cell'],
   ['state-modified-text', 'state-modified', 4.5, 'Modified cell'],
   ['state-removed-text', 'state-removed', 4.5, 'Removed cell'],

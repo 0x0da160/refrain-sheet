@@ -1,542 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Dialogs ---------- */
-
-dialog {
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-modal);
-  padding: 0;
-  /* Three widths (design system D-50); a person may still drag it wider. */
-  width: min(var(--dialog-w-md), calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  max-height: 86vh;
-  overflow: hidden;
-  font-size: var(--text-body);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-}
-
-/* A flex column so a resized dialog grows/shrinks its body only, keeping the
-   header and footer pinned in place instead of leaving dead space below a
-   viewport-capped body (#393): the body is the only flexible child
-   (flex: 1, min-height: 0), and overflowing content scrolls within it.
-   Only an open dialog gets it: a display on every dialog would override the
-   browser's display: none for a closed one and show it in the page. */
-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-dialog[data-size='sm'] {
-  width: min(var(--dialog-w-sm), calc(100vw - 32px));
-}
-
-dialog[data-size='lg'] {
-  width: min(var(--dialog-w-lg), calc(100vw - 32px));
-}
-
-/* Scroll gestures over a modal dialog or its backdrop must not chain to the
-   page behind it. ::backdrop is not a scroll container by default, so it needs
-   overflow: hidden before overscroll-behavior applies to it. */
-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog::backdrop {
-  background: var(--overlay);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* The column-filter popover (see openPopover in src/ui/dialogs/index.ts): the same
-   look as a modal dialog, but a plain positioned element placed by
-   src/ui/popup.ts next to the triggering column header instead of behind a
-   centered backdrop, so the sheet stays visible and usable behind it. */
-.filter-popover {
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-modal);
-  max-width: min(420px, calc(100vw - 8px));
-  max-height: 86vh;
-  overflow: hidden;
-  font-size: var(--text-body);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  z-index: var(--z-panel);
-}
-
-/* Every dialog/popover heading is also a drag handle for repositioning it
-   (see makeDraggable, src/ui/drag-resize.ts); user-select/touch-action keep
-   the drag gesture from selecting the title text or scrolling the page. */
-.dialog-title {
-  flex: none;
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-  margin: 0;
-  padding: var(--inset) var(--inset-inline);
-  font-size: var(--text-title);
-  /* No shaded band (D-51): the title sits on the dialog's own surface, set
-     off by a rule, the same as a side panel's. */
-  border-bottom: 1px solid var(--border-default);
-}
-
-.dialog-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: var(--inset) var(--inset-inline);
-  overflow: auto;
-}
-
-.dialog-body p {
-  margin: 0 0 var(--space-2);
-  line-height: 1.5;
-}
-
-.dialog-note {
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-/* External links in dialogs (e.g. About). Uses the theme accent so contrast
-   holds in both light and dark; the native anchor keeps it keyboard- and
-   screen-reader-accessible, and focus-visible draws the shared focus ring. */
-.about-links {
-  margin: 0;
-  padding-left: var(--space-4);
-  line-height: 1.6;
-}
-
-.dialog-link {
-  color: var(--link);
-  text-decoration: underline;
-}
-
-.dialog-link:hover {
-  text-decoration: none;
-}
-
-.dialog-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* Supplementary explanation folded behind a disclosure (`helpDetails`):
-   the summary reads as something to open (accent text and a chevron that
-   turns), and the open text hangs off a rule so it reads as one aside. */
-.dialog-help {
-  margin: 0 0 var(--space-2);
-}
-
-.dialog-help summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  cursor: pointer;
-  list-style: none;
-  border-radius: var(--radius-sm);
-  color: var(--accent-text);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-}
-
-.dialog-help summary::-webkit-details-marker {
-  display: none;
-}
-
-.dialog-help-chevron {
-  transition: transform var(--duration-fast) ease-out;
-}
-
-.dialog-help[open] .dialog-help-chevron {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog-help-chevron {
-    transition: none;
-  }
-}
-
-.dialog-help summary:hover span {
-  text-decoration: underline;
-}
-
-.dialog-help[open] summary {
-  margin-bottom: var(--space-1-5);
-}
-
-.dialog-help > p {
-  margin: 0;
-  padding-inline-start: var(--space-3);
-  border-inline-start: var(--stroke-medium) solid var(--border-default);
-  line-height: 1.6;
-}
-
-.dialog-help > p + p {
-  padding-top: var(--space-1-5);
-}
-
-.dialog-help summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.dialog-buttons {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--button-gap);
-  padding: var(--inset) var(--inset-inline);
-  border-top: 1px solid var(--border-default);
-}
-
-/* An action that neither commits nor cancels stands apart at the far left
-   (D-49; atStart in shared.ts). */
-.dialog-buttons > .dialog-button-start {
-  margin-inline-end: auto;
-}
-
-.dialog-buttons button {
-  min-height: var(--field-h);
-  min-width: var(--button-min-w);
-  border: 1px solid var(--border-default);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-4);
-}
-
-.dialog-buttons button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.dialog-buttons button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.dialog-buttons button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* Bottom-right corner grip for resizing a dialog/popover (see makeResizable,
-   src/ui/drag-resize.ts), styled after the grid's .col-resize-handle etc. */
-.dialog-resize-handle {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 16px;
-  height: 16px;
-  cursor: nwse-resize;
-  touch-action: none;
-  z-index: 1;
-}
-
-.dialog-resize-handle:hover {
-  background: var(--accent);
-  opacity: 0.45;
-}
-
-/* Enlarges the otherwise-tiny grip's hit area for touch/pen input without
-   changing its visual size, mirroring the coarse-pointer rule for
-   .col-resize-handle/.fill-handle/.move-handle below. */
-@media (pointer: coarse) {
-  .dialog-resize-handle::before {
-    content: '';
-    position: absolute;
-    inset: -14px;
-  }
-}
-
-/* Dockable, resizable side panel (openSidePanel, src/ui/dialogs/shared.ts):
-   filter/sort/format/SQL query dialogs anchored to a viewport edge instead
-   of floating (#393), and the persistent comments panel alongside them
-   (#399). Reuses .dialog-title/.dialog-body/.dialog-buttons for a
-   consistent look with the dialogs it replaces; the flex column +
-   .dialog-body's flex:1/min-height:0 (see above) are what let it grow/shrink
-   cleanly when resized. */
-.side-panel {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-default);
-  /* No box-shadow: unlike a floating dialog, a docked panel sits flush
-     against a viewport edge, so a shadow (which was always cast downward,
-     regardless of dock side) only ever looked right for a top dock and wrong
-     for the other three. The 1px border is enough to separate it from the
-     sheet. */
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  font-size: var(--text-body);
-  overflow: hidden;
-  z-index: var(--z-panel);
-}
-
-.side-panel-title {
-  cursor: default;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-}
-
-/* Icon + title: the same in every panel, the icon in the accent color. */
-.side-panel-title-text {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-weight: var(--weight-bold);
-}
-
-.side-panel-title-icon {
-  flex: none;
-  color: var(--accent);
-}
-
-/* The title is never cut short beside the buttons: it wraps, to two lines
-   at most (design system D-53). */
-.side-panel-title-label {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-/* Several open side panels share the dock as an accordion (#598): all but
-   one collapse to their title bar, which expands that panel when clicked. */
-.side-panel.collapsed > :not(.side-panel-title, .side-panel-resize-handle) {
-  display: none;
-}
-
-.side-panel.collapsed > .side-panel-title {
-  cursor: pointer;
-  border-bottom: none;
-  padding-block: var(--space-1);
-}
-
-.side-panel.collapsed > .side-panel-title:hover {
-  background: var(--bg-hover);
-}
-
-/* In a top/bottom dock a collapsed panel's edge is inside the stack; only
-   the expanded panel's handle sits on the dock's free edge. */
-.side-panel.collapsed[data-side-panel-position='top'] > .side-panel-resize-handle,
-.side-panel.collapsed[data-side-panel-position='bottom'] > .side-panel-resize-handle {
-  display: none;
-}
-
-/* The header's two buttons, identical in every panel: the panel position
-   menu (dock side and maximize), then close (×) at the far right. */
-.side-panel-title-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-0-5);
-}
-
-.side-panel-header-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-muted);
-}
-
-.side-panel-header-btn:hover {
-  background: var(--bg-hover);
-  color: var(--fg-default);
-}
-
-.side-panel-header-btn[aria-pressed='true'] {
-  border-color: var(--border-default);
-  background: var(--bg-raised);
-  color: var(--accent-text);
-}
-
-.side-panel-header-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* A secondary action inside a panel body (Add condition, Select all, Run
-   Query, …): the same height and shape as the footer buttons. */
-.panel-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  height: var(--field-h);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  font: inherit;
-  white-space: nowrap;
-}
-
-.panel-icon-button {
-  width: var(--field-h);
-  padding: 0;
-}
-
-.panel-button:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.panel-button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.panel-button.primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
-}
-
-.panel-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.panel-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* The footer: the panel's own actions, right-aligned. There is no Close
-   button: a side panel closes only from its header's ×. */
-.dialog-buttons-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--button-gap);
-}
-
-/* A dialog with long labels keeps them on one line each: the button at the
-   start takes a row of its own when all of them do not fit in one. */
-dialog > .dialog-buttons:has(> .dialog-buttons-actions) {
-  flex-wrap: wrap;
-}
-
-.dialog-buttons-actions:empty {
-  display: none;
-}
-
-/* A panel with no actions of its own (SQL Query) shows no footer at all. */
-.side-panel .dialog-buttons:has(> .dialog-buttons-actions:empty) {
-  display: none;
-}
-
-/* The panel itself takes focus when none of its controls asks for it. */
-.side-panel:focus {
-  outline: none;
-}
-
-.side-panel .dialog-buttons {
-  align-items: center;
-  padding: var(--inset) var(--inset-inline);
-}
-
-.side-panel .dialog-buttons button {
-  height: var(--field-h);
-  padding-block: 0;
-}
-
-/* One edge-anchored resize handle (not a corner grip like
-   .dialog-resize-handle): it sits on whichever edge is not docked to the
-   viewport — the opposite edge from the current `data-side-panel-position` —
-   and its cursor/axis follow that same attribute. */
-.side-panel-resize-handle {
-  position: absolute;
-  touch-action: none;
-  z-index: 1;
-}
-
-.side-panel[data-side-panel-position='left'] .side-panel-resize-handle {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: ew-resize;
-}
-
-.side-panel[data-side-panel-position='right'] .side-panel-resize-handle {
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: ew-resize;
-}
-
-.side-panel[data-side-panel-position='top'] .side-panel-resize-handle {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 6px;
-  cursor: ns-resize;
-}
-
-.side-panel[data-side-panel-position='bottom'] .side-panel-resize-handle {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 6px;
-  cursor: ns-resize;
-}
-
-.side-panel-resize-handle:hover {
-  background: var(--accent);
-  opacity: 0.45;
-}
-
-@media (pointer: coarse) {
-  .side-panel-resize-handle::before {
-    content: '';
-    position: absolute;
-    inset: -10px;
-  }
-}
-
-table.diag-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin-bottom: var(--space-2);
-}
-
-table.diag-table th,
-table.diag-table td {
-  border: 1px solid var(--border-default);
-  padding: var(--space-1) var(--space-2);
-  text-align: left;
-  vertical-align: top;
-}
-
-table.diag-table th {
-  background: var(--bg-surface);
-}
+/* ---------- What is laid out in one dialog only ----------
+   The dialogs, their forms, tables, choices and buttons are the design
+   system's (design-system/v2/app/css/components/). */
 
 /* What a CSV save changes (`csv-changes.ts`): one line per fact, its label
    above its value, as the form fields are laid out (D-47). */
@@ -548,9 +14,8 @@ table.diag-table th {
 }
 
 .csv-save-effect dt {
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
   color: var(--fg-muted);
+  font-size: var(--text-caption);
 }
 
 .csv-save-effect dd {
@@ -563,7 +28,6 @@ table.diag-table th {
 /* Kept as it was, or changed by this save: an icon and a colour beside the
    words that already say it (D-61). */
 .csv-save-effect-icon {
-  flex: none;
   align-self: center;
 }
 
@@ -575,47 +39,13 @@ table.diag-table th {
   color: var(--warning-text);
 }
 
-/* The edited cells, each before and after: the list scrolls, not the dialog. */
-.csv-changes-list {
-  max-height: 50vh;
-  overflow: auto;
-  margin-bottom: var(--space-2);
-}
-
-.csv-changes-list:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
+/* The edited cells, each before and after. */
 .csv-changes-table {
   table-layout: fixed;
 }
 
 .csv-changes-table th:first-child {
   width: 6em;
-}
-
-/* What a conversion could not carry over (`loss-report.ts`): the counts line
-   up at the right, and a long place wraps. */
-.loss-report-table tbody th {
-  font-weight: var(--weight-regular);
-}
-
-.loss-report-table .loss-report-count {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.loss-report-where {
-  min-width: 6em;
-  overflow-wrap: anywhere;
-}
-
-/* A cell's position is a link button taller than a line of text: its label
-   and the values before and after share one baseline, and a long value
-   wraps below it. */
-.csv-changes-table td {
-  vertical-align: baseline;
 }
 
 /* A value keeps its spaces and line breaks, and a long one wraps. */
@@ -626,15 +56,21 @@ table.diag-table th {
 
 .csv-changes-empty {
   color: var(--fg-muted);
-  font-style: italic;
+}
+
+/* What a conversion could not carry over (`loss-report.ts`): a place stays on
+   one line, unless a long sheet name needs more. */
+.loss-report-where {
+  min-width: 7.5em;
+  overflow-wrap: anywhere;
 }
 
 /* Clean Up Values (`clean-up.ts`): spaces before or after a value, which
    are otherwise invisible, are shaded so trimming them can be seen. */
 .clean-up-space {
-  background: var(--warning-subtle);
-  outline: 1px dashed var(--warning);
+  outline: var(--stroke-thin) dashed var(--warning);
   outline-offset: -1px;
+  background: var(--warning-subtle);
 }
 
 /* Saved steps (`csv-steps.ts`): each step's tool, then its settings. A
@@ -660,13 +96,7 @@ table.diag-table th {
 }
 
 .csv-steps-list .dialog-note {
-  margin: var(--space-1) 0 0;
-}
-
-/* The status line keeps its height when it wraps: as a flex item it would
-   otherwise shrink to its minimum and overlap the note below it. */
-.csv-steps-status {
-  flex: none;
+  margin-block-start: var(--space-1);
 }
 
 /* Make from This File (`csv-check-learn.ts`): each rule the file meets, with
@@ -689,260 +119,36 @@ table.diag-table th {
 .check-learn-column {
   display: block;
   margin-block-end: var(--space-1);
-  font-weight: var(--weight-bold);
 }
 
-.check-learn-proposals {
-  display: flex;
-  flex-direction: column;
-  gap: var(--stack-gap);
-}
-
-/* Edit a check sheet (`csv-check-form.ts`): one card per column, its
-   fields spaced as a section's are, and its checkboxes side by side. */
+/* Edit a check sheet (`csv-check-form.ts`): one card per column. */
 .check-form-columns {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.check-form-column,
-.check-form-format,
-.check-form-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--stack-gap);
-}
-
-.check-form-column {
-  padding: var(--space-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-}
-
-.check-form-column > .panel-button {
-  align-self: flex-start;
-}
-
-.check-form-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-}
-
-/* Run Steps: one field per column the steps use, spaced as a section's fields are. */
-.csv-steps-columns {
-  display: flex;
-  flex-direction: column;
-  gap: var(--stack-gap);
-}
-
-.csv-changes-goto {
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  text-decoration: underline;
-  padding: 0;
-  min-height: 24px;
-  cursor: pointer;
-}
-
-.csv-changes-goto:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* Save with Options: the same list, folded under what the save changes. */
-.csv-changes-details {
-  margin-top: var(--space-2);
-}
-
-.csv-changes-details summary {
-  cursor: pointer;
-}
-
-.csv-changes-details[open] summary {
-  margin-bottom: var(--space-2);
-}
-
-.csv-changes-details summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.form-unit {
-  color: var(--fg-muted);
-}
-
-/* The number keeps a short width so its unit stays beside it. */
-:is(.form-layout, dialog) .settings-size-row input {
-  flex: none;
-  width: 8em;
-}
-
-/* :is() lifts this over the panel's full-width field rule (form-layout.css). */
-:is(.form-layout, dialog) .version-history-max-input {
-  flex: none;
-  width: 6em;
-}
-
-.version-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.version-history-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--border-default);
-}
-
-.version-history-entry-actions {
-  display: flex;
-  gap: var(--space-1-5);
-}
-
-/* File > Open Recent…: one full-width button per file, name above time. */
+/* File > Open Recent… */
 .recent-files-list {
-  list-style: none;
-  margin: var(--space-2) 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-1);
   max-height: 50vh;
   overflow-y: auto;
 }
 
-.recent-files-heading {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-bold);
-  color: var(--fg-muted);
-}
-
-.recent-file {
-  display: grid;
-  width: 100%;
-  gap: var(--space-0-5);
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.recent-file:hover {
-  background: var(--bg-hover);
-}
-
-.recent-file-name {
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.recent-file-time {
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-/* File type choice (Open As / Reopen as…): one button per kind, with a line saying what it is. */
-.file-type-list {
-  list-style: none;
-  margin: var(--space-2) 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.file-type-choice {
-  display: grid;
-  width: 100%;
-  gap: var(--space-0-5);
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.file-type-choice:hover {
-  background: var(--bg-hover);
-}
-
-.file-type-choice-name {
-  font-weight: var(--weight-bold);
-}
-
-.file-type-choice-note {
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-/* Conditional Formatting: every rule on the sheet, under the one being
-   edited (src/ui/dialogs/conditional-format-rules.ts). */
-.cf-rule-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cf-rule {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-}
-
-.cf-rule.current {
-  border-color: var(--accent);
-}
-
+/* Conditional Formatting: what a rule paints (src/ui/dialogs/conditional-format-rules.ts). */
 .cf-rule-swatch {
   flex: none;
   width: 32px;
-  height: 20px;
-  border: 1px solid var(--border-default);
+  border: var(--stroke-thin) solid var(--border-default);
   border-radius: var(--radius-sm);
   font-size: var(--text-caption);
   line-height: 18px;
   text-align: center;
 }
 
-.cf-rule-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: var(--leading-body);
-  overflow-wrap: anywhere;
-}
-
-.cf-rule-range {
-  font-weight: var(--weight-bold);
-}
-
-.cf-rule-current {
-  color: var(--accent-text);
-  font-size: var(--text-caption);
+/* Move to Folder (src/ui/dialogs/sheet-folders.ts): the whole line is the choice. */
+.folder-picker {
+  max-height: 50vh;
+  overflow-y: auto;
 }

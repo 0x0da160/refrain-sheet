@@ -68,6 +68,7 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Knowledge bundle checks      | `npm run check:knowledge` (frontmatter, links, paths)                                |
 | Unused-code gate (Knip)      | `npm run check:knip`                                                                 |
 | Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`)        |
+| Design system gate           | `npm run check:design` (values from the tokens; screens never restyle a shared part) |
 | sql.js payload provenance    | `npm run check:generated`                                                            |
 | EOL register gate            | `npm run check:eol` (every direct/toolchain component has a current lifecycle entry) |
 | Full SBOM (all toolchains)   | `npm run sbom:full` (CycloneDX; npm, Rust crates, toolchains, Actions)               |

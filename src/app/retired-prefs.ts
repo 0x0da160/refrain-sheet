@@ -13,6 +13,8 @@ const RETIRED_KEYS = [
   // "Try the new look" of 0.11.0: that look is the default now, and saving
   // Settings stored "off" there for everyone who had not tried it.
   'refrain-csv-html.paperLook',
+  // "Use the previous look" of 0.12.0 to 0.12.2.
+  'refrain-csv-html.previousLook',
 ] as const;
 
 /** Forget every retired preference. Never throws. */

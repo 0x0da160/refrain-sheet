@@ -7,11 +7,11 @@ import { decodeRsfHistorySnapshot, type RsfHistorySnapshot } from '../../core/wo
 import { RsfDocument } from '../../core/workbook/rsf-document';
 import { el } from '../dom';
 import { Grid } from '../grid';
-import { createIcon } from '../icon';
 import { SheetBar } from '../sheet-bar';
 import { diffVersions } from '../../core/workbook/version-diff';
 import { versionChangesBar } from './version-changes';
 import { closeModal, dialogButton, openDialog, showModal } from './shared';
+import { iconButton } from '../components/button';
 
 /**
  * A `UiPort` that never shows anything and always resolves as if the user
@@ -178,11 +178,7 @@ export function openVersionHistoryPreview(
     attrs: { 'aria-labelledby': 'version-preview-title' },
   });
   const titleEl = el('span', { text: title, attrs: { id: 'version-preview-title' } });
-  const closeBtn = el('button', {
-    className: 'markdown-preview-panel-close',
-    attrs: { type: 'button', 'aria-label': t('dialog.close') },
-  });
-  closeBtn.append(createIcon(X, 'markdown-preview-panel-close-icon', 16));
+  const closeBtn = iconButton({ label: t('dialog.close'), icon: X, className: 'version-preview-close' });
   const heading = el('div', { className: 'dialog-title version-preview-title' }, [titleEl, closeBtn]);
   dialog.append(heading, body);
 

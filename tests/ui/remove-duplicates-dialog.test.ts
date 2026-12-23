@@ -56,7 +56,7 @@ describe('the Remove Duplicate Rows dialog', () => {
     const choice = new Dialogs().chooseRemoveDuplicates(dialogInput);
     const dialog = openDialog();
     await settle();
-    const labels = Array.from(dialog.querySelectorAll('.filter-value')).map((l) => l.textContent);
+    const labels = Array.from(dialog.querySelectorAll('.check-row')).map((l) => l.textContent);
     expect(labels).toEqual(['A: id', 'B: name']);
     expect(dialog.querySelector('[role="status"]')!.textContent).toBe(
       t('removeDuplicates.summary', { n: '2', rows: '10' }),
@@ -68,7 +68,7 @@ describe('the Remove Duplicate Rows dialog', () => {
     expect(apply.disabled).toBe(false);
 
     // Comparing fewer columns counts again.
-    const [, second] = Array.from(dialog.querySelectorAll<HTMLInputElement>('.filter-value input'));
+    const [, second] = Array.from(dialog.querySelectorAll<HTMLInputElement>('.check-row input'));
     second.checked = false;
     second.dispatchEvent(new Event('change'));
     await settle();
@@ -91,10 +91,7 @@ describe('the Remove Duplicate Rows dialog', () => {
     header.checked = false;
     header.dispatchEvent(new Event('change'));
     await settle();
-    expect(Array.from(dialog.querySelectorAll('.filter-value')).map((l) => l.textContent)).toEqual([
-      'A',
-      'B',
-    ]);
+    expect(Array.from(dialog.querySelectorAll('.check-row')).map((l) => l.textContent)).toEqual(['A', 'B']);
     button(dialog, /^Select all$/).click();
     await settle();
     expect(dialogInput.preview).toHaveBeenLastCalledWith({ columns: [0, 1], headerRow: false });

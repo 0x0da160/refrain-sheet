@@ -11,6 +11,8 @@ import { el, focusOnTapWithoutRevealScroll } from './dom';
 import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
+import { partButton } from './components/button';
+import { setTooltip } from './tooltip';
 
 /** The raw text currently being typed for a cell, before it is committed. */
 export interface FormulaLivePreview {
@@ -138,17 +140,10 @@ export class FormulaBar implements FormulaRefTarget {
    * focus where it is, so the text being typed is still there to act on.
    */
   private actionButton(kind: 'apply' | 'cancel', icon: IconNode, keep: boolean): HTMLButtonElement {
-    const button = el(
-      'button',
-      {
-        className: `formula-bar-action formula-bar-${kind}`,
-        attrs: { type: 'button' },
-      },
-      [
-        createIcon(icon, 'formula-bar-action-icon', 20),
-        el('span', { className: 'formula-bar-action-label' }),
-      ],
-    );
+    const button = partButton('formula-bar-action', { className: `formula-bar-${kind}` }, [
+      createIcon(icon, 'formula-bar-action-icon', 20),
+      el('span', { className: 'formula-bar-action-label' }),
+    ]);
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.finish(keep));
     return button;
@@ -318,15 +313,15 @@ export class FormulaBar implements FormulaRefTarget {
       [this.cancelButton, 'formulaBar.cancel', 'formulaBar.cancelTitle'],
     ] as const) {
       button.querySelector('.formula-bar-action-label')!.textContent = t(label);
-      button.title = t(title);
+      setTooltip(button, t(title));
     }
     // Tooltip + accessible description follow the editing-help preference.
     if (getEditHints()) {
       this.hintEl.textContent = t('formulaBar.hint');
-      this.textarea.setAttribute('title', t('formulaBar.hint'));
+      this.textarea.dataset.tooltip = t('formulaBar.hint');
     } else {
       this.hintEl.textContent = '';
-      this.textarea.removeAttribute('title');
+      delete this.textarea.dataset.tooltip;
     }
     const tab = this.state.activeTab;
     if (!tab || !tab.selection) {

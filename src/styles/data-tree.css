@@ -1,50 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- JSON worksheet (docked in the spreadsheet area) ----------
-   Reuses every shared source/preview-pane class above (#529) — same layout
-   and syntax-highlighting token colors as the Markdown worksheet, with the
-   text's structure as a tree (below) instead of a rendered document. See
-   `Worksheet.kind`, `ui/json-sheet.ts`. */
-
-.json-sheet-view {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0;
-  background: var(--bg-surface);
-}
-
-.json-sheet-view[hidden] {
-  display: none;
-}
-
-.json-sheet-view .markdown-editor-panes {
-  flex: 1;
-  min-height: 0;
-}
-
-.json-sheet-view .markdown-editor-source {
-  min-height: 0;
-}
-
-.json-preview-panel[hidden] {
-  display: none;
-}
-
 /* ---------- The JSON and YAML preview's tree (`ui/data-tree-view.ts`) ----------
    One row per key: an object or list has a chevron that opens and closes it,
    its key and how many items it holds; a plain value shows its key and the
    value as written, coloured like the text. Children sit under a thin guide
    line. A click on a row goes to where it is written; the row the editor's
-   caret is on is marked with a bar and a tint. The preview box itself has no
-   frame of its own inside the panel (design system D-60). */
+   caret is on is tinted. (design system D-60). */
 .json-preview-panel .markdown-editor-preview {
   padding: var(--space-1) var(--space-2) var(--space-3);
-  border: none;
-  border-radius: 0;
-  background: transparent;
 }
 
 .data-tree {
@@ -58,35 +21,10 @@
   padding-block: var(--space-1);
 }
 
-.data-tree-tools[hidden] {
-  display: none;
-}
-
-.data-tree-tool {
-  padding: var(--space-0-5) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: var(--text-caption);
-  cursor: pointer;
-}
-
-.data-tree-tool:hover {
-  background: var(--bg-hover);
-  color: var(--fg-default);
-}
-
-.data-tree-tool:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-
 /* The tree in the text's fixed-pitch face; the note above it in the UI's. */
 .data-tree-body {
   font-family: var(--font-code);
-  font-size: 0.9em;
+  font-size: max(var(--text-min), 0.9em);
 }
 
 .data-tree-body.data-tree-stale {
@@ -108,20 +46,20 @@
   cursor: pointer;
 }
 
-.data-tree-row:hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .data-tree-row:hover {
+    background: var(--bg-item-hover);
+  }
 }
 
 .data-tree-item:focus-visible > .data-tree-row {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-inset);
 }
 
-/* The row the editor's caret is on: a bar at its start as well as a tint,
-   so it never depends on colour alone. */
+/* The row the editor's caret is on: the place shown now, as in a list of results. */
 .data-tree-item[aria-selected='true'] > .data-tree-row {
   background: var(--accent-subtle);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .data-tree-twistie {
@@ -142,7 +80,7 @@
 }
 
 .data-tree-chevron {
-  transition: transform var(--duration-fast, 120ms) ease;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .data-tree-item[aria-expanded='true'] > .data-tree-row .data-tree-chevron {
@@ -158,11 +96,7 @@
 .data-tree-children {
   margin-inline-start: 0.75em;
   padding-inline-start: 0.5em;
-  border-inline-start: 1px solid var(--border-default);
-}
-
-.data-tree-children[hidden] {
-  display: none;
+  border-inline-start: var(--stroke-thin) solid var(--border-shell);
 }
 
 .data-tree-leaf > .data-tree-row {
@@ -179,13 +113,13 @@
 .data-tree-leaf .data-tree-key::after {
   content: ':';
   color: var(--fg-muted);
-  font-weight: normal;
+  font-weight: var(--weight-regular);
   margin-inline-end: 0.5em;
 }
 
 .data-tree-index {
   color: var(--fg-muted);
-  font-weight: normal;
+  font-weight: var(--weight-regular);
 }
 
 .data-tree-anchor {
@@ -205,21 +139,37 @@
   margin-inline-start: 0.6em;
   color: var(--fg-muted);
   font-family: var(--font-ui);
-  font-size: 0.9em;
+  font-size: max(var(--text-min), 0.9em);
 }
 
 .data-tree-more {
-  margin: var(--space-1) 0 var(--space-1) 1.5em;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  color: var(--accent-text);
-  font: inherit;
+  margin-inline-start: 1.5em;
   font-family: var(--font-ui);
-  cursor: pointer;
 }
 
-.data-tree-more:hover {
-  background: var(--bg-raised);
+/* A finger: every row is a target (it goes to its place in the text), and so
+   is the chevron that opens it. */
+@media (pointer: coarse) {
+  .data-tree-row {
+    align-items: center;
+    min-height: var(--control-h);
+  }
+
+  /* A plain value can wrap, so its key stays on the first line, which sits
+     in the middle of the touch height. */
+  .data-tree-leaf > .data-tree-row {
+    align-items: baseline;
+    padding-block: max(0.15em, calc((var(--control-h) - 1lh) / 2));
+  }
+
+  .data-tree-leaf > .data-tree-row > .data-tree-twistie {
+    height: auto;
+  }
+
+  /* The chevron takes the row's full height; its width stays narrower so
+     nested rows do not run off a phone's screen. */
+  .data-tree-twistie {
+    width: 28px;
+    height: var(--control-h);
+  }
 }

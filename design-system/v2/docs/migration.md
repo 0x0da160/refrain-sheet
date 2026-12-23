@@ -285,3 +285,42 @@ LP の余白トークンは、名前も値も共通基盤と同じです（`--sp
 | `--text-body` 14px（マウス） | 13px |
 
 新しい部品を足すときは、面の役割の名前（`--bg-shell`、`--bg-fill`、`--bg-item-hover`、`--border-shell`、`--shadow-raise` など）で色を付けます。色や密度を直書きしなければ、3 つのテーマにそのまま合います。
+
+## 12. 4.0.0 の適用（2026-12-23）
+
+部品の実装をデザインシステムに移し、アプリがそれを読み込む形にしました（decisions.md の D-78〜D-84）。LP の CSS とクラスは変えていません。
+
+### 削除したもの
+
+| 3.0.0 | 4.0.0 |
+| --- | --- |
+| `app/css/refrain-sheet.css`・`base.css`・`grid.css`、`rs-*` の部品 | `app/css/components/*.css` の実物。グリッドの図の分だけ `app/docs/illustrations.css` |
+| `data-look="paper"` と、なしのときの以前の外観 | 1 つの外観。属性は付けない。紙の外観の値が基本の値 |
+| 設定「以前の外観を使う」（`refrain-csv-html.previousLook`） | 削除。残った値は起動したときに消す（`src/app/retired-prefs.ts`） |
+| Tailwind CSS と `tailwind-token-bridge.css` の橋渡し | 削除。表のフォントの変数だけ `src/styles/sheet-fonts.css` に残す |
+| `src/styles/` の `paper-look*.css`・`form-layout.css`・`motion.css`・`touch-targets.css`・`formatted-text.css` など | 部品の CSS |
+
+### アプリのクラスの対応
+
+| 以前 | 4.0.0 |
+| --- | --- |
+| `.dialog-button`、`.panel-button`、`.banner-action` など、面の中のボタン | `.button`（帯の中は `.button-small`、確定する 1 つは `.primary`） |
+| 絵だけのボタン（画面ごとのクラス） | `.icon-button`、行・タブ・見出し・通知の中は `.icon-button-small` |
+| バーの上の言葉（メニュー名、状態バーの札、ツールバーの名前付きの操作） | `.bar-button` |
+| ブラウザの `title` | `data-tooltip`（名前より多くを伝えるときは `setTooltip`・`tooltipAttrs`） |
+| 部品ごとの `[hidden] { display: none }`、`:focus-visible`、`:disabled` | 書かない（`components/base.css`） |
+
+### 新しい部品や画面を足すとき
+
+1. 説明書の「部品」から、役割の合うものを選ぶ。要素は `src/ui/components/` の関数で作る。
+2. 置く場所と大きさだけを `src/styles/` に書く。
+3. 合う部品がなければ、`app/css/components/` に足し、説明書に見本と使う場所を書く。
+4. `npm run check:design` と `npm run ui:catalog -- --compare <前の版>` で確かめる。
+
+### 意図して残すもの
+
+| 項目 | 理由 |
+| --- | --- |
+| 方眼紙の列の文字（9px × 倍率） | 12px の 2 文字より狭い列なので、12px では隣と重なる |
+| 印刷（`print.css`）の色と文字 | 紙の見た目で、アプリの外観に従わない |
+| 表示診断（`viewport-debug.css`） | 開発用の表示で、利用者向けの UI ではない（§9 と同じ） |

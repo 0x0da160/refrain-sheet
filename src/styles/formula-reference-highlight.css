@@ -90,7 +90,3 @@
   box-shadow: var(--shadow-sm);
   pointer-events: none;
 }
-
-.ref-indicator[hidden] {
-  display: none;
-}

@@ -8,6 +8,8 @@ import { ContextMenu, type ContextMenuEntry } from './context-menu';
 import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
 import { setDraggedTabId } from './tab-drag';
+import { iconButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 interface TabMenuItem {
   command: CommandId;
@@ -110,7 +112,7 @@ export class TabBar {
           'data-tab-id': tab.id,
           tabindex: active ? '0' : '-1',
           'aria-selected': active ? 'true' : 'false',
-          title: titleParts.join(' — '),
+          ...tooltipAttrs(titleParts.join(' — ')),
         },
       },
       [
@@ -132,14 +134,12 @@ export class TabBar {
         el('span', { className: 'tab-label', text: tab.name }),
       ],
     );
-    const close = el(
-      'button',
-      {
-        className: 'tab-close',
-        attrs: { type: 'button', 'aria-label': `${t('tab.close')}: ${tab.name}` },
-      },
-      [createIcon(X, 'tab-close-icon', 14)],
-    );
+    const close = iconButton({
+      label: `${t('tab.close')}: ${tab.name}`,
+      icon: X,
+      small: true,
+      className: 'tab-close',
+    });
     close.addEventListener('click', (event) => {
       event.stopPropagation();
       this.state.activateTab(tab.id);

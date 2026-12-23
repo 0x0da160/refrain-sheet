@@ -99,12 +99,12 @@ export class FormulaAutocomplete {
   ) {
     this.idBase = `ac-${popupSeq++}`;
     this.popup = el('ul', {
-      className: 'formula-autocomplete',
+      className: 'floating-list formula-autocomplete',
       attrs: { role: 'listbox', id: this.idBase, hidden: 'hidden' },
     });
     // A polite live region: a screen reader hears the argument when it changes.
     this.hint = el('div', {
-      className: 'formula-arg-hint',
+      className: 'floating-list formula-arg-hint',
       attrs: { role: 'status', hidden: 'hidden' },
     });
     if (floating) {
@@ -264,7 +264,7 @@ export class FormulaAutocomplete {
     this.popup.replaceChildren();
     this.matches.forEach((info, i) => {
       const item = el('li', {
-        className: i === this.active ? 'ac-item active' : 'ac-item',
+        className: i === this.active ? 'item ac-item is-active' : 'item ac-item',
         attrs: {
           role: 'option',
           id: `${this.idBase}-opt-${i}`,

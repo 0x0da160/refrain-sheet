@@ -32,7 +32,9 @@ describe('welcome screen (initial screen)', () => {
   it('is shown on first launch with localized entry points', () => {
     const { welcome } = setup();
     expect(welcome.element.hidden).toBe(false);
-    const buttons = welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action');
+    const buttons = welcome.element.querySelectorAll<HTMLButtonElement>(
+      '.welcome-open.primary, .welcome-action',
+    );
     expect(buttons).toHaveLength(5);
     expect(buttons[0].textContent).toBe(t('welcome.open'));
     expect(buttons[1].textContent).toBe(t('welcome.new'));
@@ -46,7 +48,7 @@ describe('welcome screen (initial screen)', () => {
 
   it('the New Spreadsheet entry point creates a document and hides the screen', () => {
     const { state, welcome } = setup();
-    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action')[1].click();
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open.primary, .welcome-action')[1].click();
     expect(state.tabs).toHaveLength(1);
     expect(state.tabs[0].doc.kind).toBe('rsf');
     expect(welcome.element.hidden).toBe(true);
@@ -54,7 +56,7 @@ describe('welcome screen (initial screen)', () => {
 
   it('the New CSV entry point creates a blank, editable CSV document and hides the screen (#396)', () => {
     const { state, welcome } = setup();
-    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action')[2].click();
+    welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-open.primary, .welcome-action')[2].click();
     expect(state.tabs).toHaveLength(1);
     const tab = state.tabs[0];
     expect(tab.doc.kind).toBe('csv');
@@ -160,7 +162,9 @@ describe('welcome screen (initial screen)', () => {
     await vi.waitFor(() =>
       expect(welcome.element.querySelector('.welcome-recent-section')!.hasAttribute('hidden')).toBe(false),
     );
-    const names = [...welcome.element.querySelectorAll('.welcome-recent-name')].map((n) => n.textContent);
+    const names = [...welcome.element.querySelectorAll('.welcome-recent-file .choice-name')].map(
+      (n) => n.textContent,
+    );
     expect(names).toEqual(['file6.csv', 'file5.csv', 'file4.csv', 'file3.csv', 'file2.csv']);
     // Above the Open and New groups (design system D-67), and the screen no longer waits for them.
     const groups = welcome.element.querySelector('.welcome-groups')!;

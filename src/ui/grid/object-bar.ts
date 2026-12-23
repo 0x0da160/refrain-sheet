@@ -22,10 +22,10 @@ import { isLineKind, objectDefaults, type SheetObject } from '../../core/workboo
 import { openFormPopover } from '../anchored-popover';
 import { buildColorPicker } from '../color-picker';
 import { el } from '../dom';
-import { createIcon } from '../icon';
 import type { ObjectBox } from '../sheet-object-view';
 import type { GridCore } from './core';
 import { INLINE_TEXT_KINDS } from './object-text-editor';
+import { iconButton } from '../components/button';
 
 /** Gap (px) between the shape's box and the bar under it. */
 const BAR_GAP = 8;
@@ -50,7 +50,7 @@ export function objectBar(
     }
   };
   const bar = el('div', {
-    className: 'sheet-object-bar',
+    className: 'floating-bar sheet-object-bar',
     attrs: { role: 'toolbar', 'aria-label': t('objectBar.label') },
   });
   bar.style.left = `${box.x}px`;
@@ -60,11 +60,7 @@ export function objectBar(
     bar.addEventListener(type, (event) => event.stopPropagation());
   }
   const button = (icon: IconNode, label: string, onClick: (button: HTMLElement) => void): HTMLElement => {
-    const node = el('button', {
-      className: 'sheet-object-bar-button',
-      attrs: { type: 'button', title: label, 'aria-label': label },
-    });
-    node.append(createIcon(icon, 'sheet-object-bar-icon', 16));
+    const node = iconButton({ label, icon });
     node.addEventListener('click', () => onClick(node));
     return node;
   };

@@ -6,6 +6,7 @@ import { collectSheetComments, collectWorkbookComments } from '../core/workbook/
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { CellListPanel, type CellListScope } from './cell-list-panel';
 import type { Grid } from './grid';
+import { setTooltip } from './tooltip';
 
 /**
  * Cell comments list, with a scope toggle between the active worksheet and
@@ -63,7 +64,7 @@ export class CommentsPanel {
 
   private fill(doc: RsfDocument | null, scope: CellListScope): void {
     const { scopeSelect, message, list } = this.panel;
-    scopeSelect.title = doc === null ? t('find.scope.csvOnly') : '';
+    setTooltip(scopeSelect, doc === null ? t('find.scope.csvOnly') : '');
     if (doc === null) {
       message.textContent = t('panel.comments.csvOnly');
       message.hidden = false;

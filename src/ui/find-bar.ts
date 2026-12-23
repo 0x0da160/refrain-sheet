@@ -35,6 +35,8 @@ import {
 } from './find-occurrences';
 import { findResultRows } from './find-results';
 import { FindStrip, findStripStatus } from './find-strip';
+import { textButton } from './components/button';
+import { setTooltip } from './tooltip';
 
 export type { SourceFindView } from './find-occurrences';
 
@@ -103,7 +105,7 @@ export class FindBar {
   private readonly resultsEl: HTMLElement;
   private readonly resultsNoteEl: HTMLElement;
   /** Every translatable node: re-labelled on a locale change. */
-  private readonly labels: Array<{ node: HTMLElement; key: string; title?: boolean }> = [];
+  private readonly labels: Array<{ node: HTMLElement; key: string }> = [];
   /**
    * Matches of the last computed search, always in workbook order. Single-sheet
    * results are represented the same way (one worksheet), so navigation and
@@ -136,15 +138,19 @@ export class FindBar {
     );
     this.countEl = el('p', { className: 'find-count', attrs: { role: 'status', 'aria-live': 'polite' } });
     this.errorEl = el('p', { className: 'find-error', attrs: { role: 'alert' } });
-    this.resultsNoteEl = el('p', { className: 'find-results-note' });
-    this.resultsEl = el('ul', { className: 'find-results' });
+    this.resultsNoteEl = el('p', { className: 'dialog-note' });
+    this.resultsEl = el('ul', { className: 'result-list find-results' });
     this.resultsEl.hidden = true;
     this.resultsNoteEl.hidden = true;
 
-    const button = (key: string, onClick: () => void, className: string): HTMLButtonElement => {
-      const node = el('button', { className, attrs: { type: 'button' } });
-      this.labels.push({ node, key, title: false });
-      node.addEventListener('click', onClick);
+    const button = (
+      key: string,
+      onClick: () => void,
+      className: string,
+      primary = false,
+    ): HTMLButtonElement => {
+      const node = textButton({ label: '', className, primary, onClick });
+      this.labels.push({ node: node.querySelector<HTMLElement>('.button-label')!, key });
       return node;
     };
     const text = (key: string): HTMLElement => {
@@ -166,12 +172,12 @@ export class FindBar {
     caseCheck.lastElementChild!.replaceWith(text('find.matchCase'));
     regexCheck.lastElementChild!.replaceWith(text('find.regex'));
 
-    const findButtons = el('div', { className: 'form-inline find-actions' }, [
+    const findButtons = el('div', { className: 'button-row find-actions' }, [
       button('find.prev', () => this.next(-1), 'find-prev'),
-      button('find.next', () => this.next(1), 'find-next primary'),
+      button('find.next', () => this.next(1), 'find-next', true),
       button('find.findAll', () => this.findAll(), 'find-all'),
     ]);
-    const replaceButtons = el('div', { className: 'form-inline find-actions' }, [
+    const replaceButtons = el('div', { className: 'button-row find-actions' }, [
       button('find.replaceOne', () => this.replaceCurrent(), 'find-replace'),
       button('find.replaceAll', () => void this.replaceAll(), 'find-replace-all'),
     ]);
@@ -314,7 +320,7 @@ export class FindBar {
   private updateScopeAvailability(): void {
     const inWorkbook = isWorkbook(this.state.activeTab?.doc);
     this.scopeSelect.disabled = !inWorkbook;
-    this.scopeSelect.title = inWorkbook ? '' : t('find.scope.csvOnly');
+    setTooltip(this.scopeSelect, inWorkbook ? '' : t('find.scope.csvOnly'));
     if (!inWorkbook) {
       this.scopeSelect.value = 'sheet';
     }

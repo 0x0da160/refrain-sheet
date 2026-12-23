@@ -132,7 +132,7 @@ describe('the protection banner', () => {
     expect(banner.element.hidden).toBe(false);
     expect(banner.element.textContent).toContain(t('protection.opened'));
     expect(banner.element.querySelector('button')!.textContent).toBe(t('protection.startEditing'));
-    expect(banner.element.classList.contains('protection-banner-attention')).toBe(false);
+    expect(banner.element.classList.contains('banner-attention')).toBe(false);
   });
 
   it('hides once protection is off, and says protection is on when the person turns it on again', () => {
@@ -156,7 +156,7 @@ describe('the protection banner', () => {
   it('stands out for a refused edit, and Enter starts editing', async () => {
     const { banner, tab } = setupBanner();
     const answer = banner.request(tab);
-    expect(banner.element.classList.contains('protection-banner-attention')).toBe(true);
+    expect(banner.element.classList.contains('banner-attention')).toBe(true);
     expect(banner.element.querySelector('button')!.classList.contains('primary')).toBe(true);
     expect(banner.element.querySelector('[role="status"]')!.textContent).toBe(t('protection.hint'));
 
@@ -173,7 +173,7 @@ describe('the protection banner', () => {
     expect(escape.defaultPrevented).toBe(false);
     expect(await answer).toBe(false);
     expect(tab.readOnly).toBe(true);
-    expect(banner.element.classList.contains('protection-banner-attention')).toBe(false);
+    expect(banner.element.classList.contains('banner-attention')).toBe(false);
     expect(banner.element.querySelector('[role="status"]')!.textContent).toBe('');
   });
 

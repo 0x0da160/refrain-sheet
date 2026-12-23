@@ -1,29 +1,197 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Plain-text worksheet (docked in the spreadsheet area) ----------
-   Reuses the shared source-pane classes above (#557), but has no preview
-   panel or toolbar at all — unstructured text has nothing to render beyond
-   its own source. See `Worksheet.kind`, `ui/text-sheet.ts`. */
-
-.text-sheet-view {
+/* ---------- The worksheets that are a text: Markdown, JSON, YAML, plain text ----------
+   Each fills the `.main-row` the grid normally occupies with one source
+   editor (#433/#529/#557); Markdown has a formatted view in its place, and
+   the previews dock separately as side panels. See `Worksheet.kind`,
+   `ui/markdown-sheet.ts`, `ui/data-sheet-view.ts` and `ui/text-sheet.ts`. */
+:is(.markdown-sheet-view, .json-sheet-view, .yaml-sheet-view, .text-sheet-view) {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0;
   background: var(--bg-surface);
 }
 
-.text-sheet-view[hidden] {
-  display: none;
-}
-
-.text-sheet-view .markdown-editor-panes {
+.markdown-editor-panes {
+  display: flex;
   flex: 1;
   min-height: 0;
 }
 
-.text-sheet-view .markdown-editor-source {
+.markdown-editor-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  /* Without this, a flex column item defaults to `min-height: auto`, which
+     blocks it from shrinking below its content size — so a long preview
+     grows the whole pane (and past it, its `overflow: hidden` ancestor)
+     instead of letting `.markdown-editor-preview`'s own `overflow: auto`
+     scroll internally (#502). */
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Find highlights behind a source editor's text (`SourceEditor.setMatches`).
+   The overlay is a sibling under the textarea in the same pane; while it
+   shows, the textarea gives its background up to the overlay. */
+.source-editor-pane {
+  position: relative;
+  isolation: isolate;
+}
+
+.source-editor-pane > .markdown-editor-source {
+  position: relative;
+  z-index: 1;
+}
+
+.source-editor-marks {
+  position: absolute;
+  z-index: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+}
+
+.source-editor-marks mark.find-hit,
+.source-editor-marks mark.find-hit-current {
+  color: transparent;
+}
+
+.markdown-editor-source.find-matches {
+  background: transparent;
+}
+
+.markdown-editor-source {
+  flex: 1;
+  min-height: 0;
+  /* A worksheet's own font and zoom (View menu), set on the sheet view by
+     `applyTextSheetDisplay` in `shell/surfaces.ts`. */
+  font-family: var(--text-sheet-font, var(--font-ui));
+  font-size: calc(var(--text-body) * var(--sheet-zoom, 1));
+}
+
+/* ---------- Worksheet source editors (`ui/source-editor.ts`) ----------
+   The Markdown/JSON/YAML/text worksheets are edited as documents, so their
+   textarea is drawn as an editing surface filling the sheet area rather than
+   as a form field: no box, resize grip or focus ring, tab stops of four
+   columns, and roomier lines. */
+.source-editor {
+  border: none;
+  resize: none;
+  outline: none;
+  padding: var(--space-2) var(--space-3);
+  /* Unlike the grid, a text editor follows the shell colours, so under the
+     hybrid theme it goes dark with the OS instead of staying on paper (the
+     owner's choice: the hybrid theme keeps only the spreadsheet grid light). */
+  background: var(--bg-surface);
+  color: var(--fg-default);
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+/* A text field always matches :focus-visible, so a ring here would frame the
+   whole sheet area for as long as the person types; the caret shows where
+   the keyboard is (design system D-62). A high-contrast setting gets the
+   ring back. */
+.source-editor:focus-visible {
+  outline: none;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .source-editor:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+}
+
+/* JSON and YAML are code: indentation must line up, so they use the design
+   system's fixed-pitch code face (system fonts only — the app stays
+   offline). */
+.json-sheet-source.source-editor,
+.yaml-sheet-source.source-editor {
+  font-family: var(--text-sheet-font, var(--font-code));
+}
+
+/* Wrap off (Alt+Z): each line stays on one line and scrolls sideways. */
+.text-sheet-nowrap .source-editor {
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.text-sheet-nowrap .markdown-visual {
+  overflow-x: auto;
+}
+
+.text-sheet-nowrap .markdown-visual-block {
+  text-wrap-mode: nowrap;
+}
+
+/* The JSON/YAML line under the editor (`ui/source-problem-bar.ts`), drawn
+   like the status bar: where the caret is in the structure at the start
+   (`.data-path`, source-code.css), and the syntax check at the end — a quiet
+   "no errors" note, or the first error in the danger colours with a Go to
+   Error chip. While there is an error the line is only about it. Shell
+   tokens, like the editor. */
+.source-problem-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--statusbar-h);
+  padding: var(--space-0-5) var(--space-2);
+  border-top: var(--stroke-thin) solid var(--border-shell);
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: nowrap;
+}
+
+.source-problem-bar.has-problem {
+  background-color: var(--danger-subtle);
+  color: var(--danger-text);
+}
+
+.source-problem-bar.has-problem .data-path {
+  display: none;
+}
+
+.source-problem-status {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+/* Beside the caret's place, the "no errors" note sits at the end and is the
+   first to shorten (down to its icon on a phone). */
+.data-path:not([hidden]) ~ .source-problem-status {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.source-problem-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.source-problem-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An error is read whole: on a narrow screen it wraps instead of being cut. */
+.source-problem-bar.has-problem .source-problem-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* As tall as the status bar's chips, so the line keeps its height. */
+.source-problem-goto {
+  min-height: calc(var(--statusbar-h) - 4px);
+  font-size: var(--text-caption);
 }

@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, type IconNode } from 'l
 import { t } from '../app/i18n';
 import { el } from './dom';
 import { createIcon } from './icon';
+import { iconButton } from './components/button';
 
 /** What a block's tools do; the editor looks up which block from the row they sit in. */
 export type BlockAction = 'up' | 'down' | 'add' | 'delete';
@@ -21,28 +22,28 @@ export function buildBlockTools(
 ): HTMLElement[] {
   const grip = el('span', {
     className: 'markdown-block-grip',
-    attrs: { draggable: 'true', title: t('dialog.markdownEditor.dragBlock'), 'aria-hidden': 'true' },
+    attrs: { draggable: 'true', 'data-tooltip': t('dialog.markdownEditor.dragBlock'), 'aria-hidden': 'true' },
   });
   grip.append(createIcon(GripVertical, '', 14));
   grip.addEventListener('dragstart', drag);
   const button = (icon: IconNode, labelKey: string, action: BlockAction): HTMLButtonElement => {
     const label = t(labelKey);
-    const node = el('button', {
-      className: `markdown-block-tool markdown-block-${action}`,
-      attrs: { type: 'button', title: label, 'aria-label': label },
-    }) as HTMLButtonElement;
-    node.append(createIcon(icon, '', 14));
+    const node = iconButton({ label: label, icon: icon, small: true, className: `markdown-block-${action}` });
     // Pressing a tool must not move the caret out of the text first.
     node.addEventListener('mousedown', (event) => event.preventDefault());
     node.addEventListener('click', () => act(action));
     return node;
   };
-  const buttons = el('div', { className: 'markdown-block-tools', attrs: { contenteditable: 'false' } }, [
-    button(ArrowUp, 'dialog.markdownEditor.moveBlockUp', 'up'),
-    button(ArrowDown, 'dialog.markdownEditor.moveBlockDown', 'down'),
-    button(Plus, 'dialog.markdownEditor.addBlock', 'add'),
-    button(Trash2, 'dialog.markdownEditor.deleteBlock', 'delete'),
-  ]);
+  const buttons = el(
+    'div',
+    { className: 'floating-bar markdown-block-tools', attrs: { contenteditable: 'false' } },
+    [
+      button(ArrowUp, 'dialog.markdownEditor.moveBlockUp', 'up'),
+      button(ArrowDown, 'dialog.markdownEditor.moveBlockDown', 'down'),
+      button(Plus, 'dialog.markdownEditor.addBlock', 'add'),
+      button(Trash2, 'dialog.markdownEditor.deleteBlock', 'delete'),
+    ],
+  );
   const gutter = el('div', { className: 'markdown-block-gutter', attrs: { contenteditable: 'false' } }, [
     grip,
   ]);

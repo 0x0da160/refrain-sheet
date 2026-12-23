@@ -87,7 +87,7 @@ export function chooseFolder(input: FolderPickerInput): Promise<{ folderId: stri
             selected = option.id;
           }
         });
-        const label = el('label', { className: 'folder-picker-option', attrs: { for: radio.id } }, [
+        const label = el('label', { className: 'item folder-picker-option', attrs: { for: radio.id } }, [
           radio,
           el('span', { text: option.name }),
         ]);

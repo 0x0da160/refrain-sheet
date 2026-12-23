@@ -17,8 +17,7 @@
 import { Lock, PencilLine } from 'lucide';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
-import { el } from './dom';
-import { createIcon } from './icon';
+import { buildBanner, type Banner } from './components/banner';
 import { tFormatted } from './formatted-text';
 
 /** A refused edit waiting for the person to start editing or to move on. */
@@ -32,9 +31,7 @@ const QUIET_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn',
 
 export class ProtectionBanner {
   readonly element: HTMLElement;
-  private readonly title: HTMLElement;
-  private readonly hint: HTMLElement;
-  private readonly button: HTMLButtonElement;
+  private readonly banner: Banner;
   private pending: PendingRequest | null = null;
   /**
    * Tabs seen without protection. Protecting one of these again was the
@@ -47,30 +44,23 @@ export class ProtectionBanner {
     private readonly state: AppState,
     private readonly turnOff: () => void,
   ) {
-    this.title = el('span', { className: 'protection-banner-title' });
-    this.hint = el('span', { className: 'protection-banner-hint', attrs: { role: 'status' } });
-    this.button = el(
-      'button',
-      { className: 'panel-button protection-banner-start', attrs: { type: 'button' } },
-      [
-        createIcon(PencilLine, 'protection-banner-start-icon', 16),
-        el('span', { className: 'protection-banner-start-label' }),
-      ],
-    );
+    this.banner = buildBanner({
+      className: 'protection-banner',
+      icon: Lock,
+      actionIcon: PencilLine,
+      onAction: () => this.start(),
+    });
+    this.element = this.banner.element;
+    // Read out when a refused edit fills it.
+    this.banner.hint.setAttribute('role', 'status');
     // Pressing the button never takes the keyboard from a cell editor that
     // holds the refused text: the editor makes the edit itself once
     // protection is off.
-    this.button.addEventListener('mousedown', (event) => {
+    this.banner.action.addEventListener('mousedown', (event) => {
       if (this.pending) {
         event.preventDefault();
       }
     });
-    this.button.addEventListener('click', () => this.start());
-    this.element = el('div', { className: 'protection-banner', attrs: { hidden: '' } }, [
-      createIcon(Lock, 'protection-banner-icon', 16),
-      el('span', { className: 'protection-banner-text' }, [this.title, this.hint]),
-      this.button,
-    ]);
   }
 
   /**
@@ -120,18 +110,22 @@ export class ProtectionBanner {
       this.dismiss();
       return;
     }
-    const shown = tab !== null && tab.readOnly;
-    this.element.hidden = !shown;
-    if (!shown) {
+    if (tab === null || !tab.readOnly) {
+      this.banner.show(null);
       return;
     }
+    this.banner.show({
+      title: t(this.seenEditable.has(tab) ? 'protection.on' : 'protection.opened'),
+      hint: '',
+      action: t('protection.startEditing'),
+      actionTitle: t('protection.startEditingTitle'),
+    });
     const attention = pending !== null;
-    this.element.classList.toggle('protection-banner-attention', attention);
-    this.button.classList.toggle('primary', attention);
-    this.title.textContent = t(this.seenEditable.has(tab) ? 'protection.on' : 'protection.opened');
-    this.hint.replaceChildren(attention ? tFormatted('protection.hint') : '');
-    this.button.title = t('protection.startEditingTitle');
-    this.button.querySelector('.protection-banner-start-label')!.textContent = t('protection.startEditing');
+    this.element.classList.toggle('banner-attention', attention);
+    this.banner.action.classList.toggle('primary', attention);
+    if (attention) {
+      this.banner.hint.append(tFormatted('protection.hint'));
+    }
   }
 
   /** Start Editing: answer a waiting request, or turn protection off directly. */

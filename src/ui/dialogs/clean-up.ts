@@ -197,7 +197,7 @@ function valueCell(value: string): { cell: HTMLElement; marked: boolean } {
     chars.length > VALUE_PREVIEW_CHARS ? `${chars.slice(0, VALUE_PREVIEW_CHARS).join('')}…` : value;
   const cell = el('td', {
     className: 'csv-changes-value',
-    attrs: shown === value ? {} : { title: value },
+    attrs: shown === value ? {} : { 'data-tooltip': value },
   });
   const [, lead, middle, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(shown)!;
   const space = (text: string): HTMLElement => el('span', { className: 'clean-up-space', text });
@@ -229,9 +229,12 @@ export function sampleTable(
   const nodes: HTMLElement[] = [
     el(
       'div',
-      { className: 'csv-changes-list', attrs: { tabindex: '0', role: 'region', 'aria-label': caption } },
+      {
+        className: 'table-frame csv-changes-list',
+        attrs: { tabindex: '0', role: 'region', 'aria-label': caption },
+      },
       [
-        el('table', { className: 'diag-table csv-changes-table' }, [
+        el('table', { className: 'data-table csv-changes-table' }, [
           el('caption', { className: 'visually-hidden', text: caption }),
           el('thead', {}, [
             el('tr', {}, [

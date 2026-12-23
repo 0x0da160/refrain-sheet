@@ -2,42 +2,21 @@
 
 /* ---------- Tabs ---------- */
 
+/* A tab's own look, and the one in front's, is the design system's (tab.css). */
+
 .tab-bar {
   display: flex;
-  align-items: flex-end;
-  background: var(--bg-shell);
-  border-bottom: 1px solid var(--border-bar);
-  /* The tabs are the control height less 2px and sit on the bottom rule;
-     the space above them fills the rest of the bar (5px at the standard
-     32px bar, whose 1px rule is included). */
-  padding: max(0px, calc(var(--bar-h) - var(--control-h) + 1px)) var(--space-2) 0;
+  align-items: center;
   gap: var(--space-0-5);
-  overflow-x: auto;
   min-height: var(--bar-h);
+  overflow-x: auto;
+  padding: 0 var(--space-2);
 }
 
 .tab {
-  display: flex;
-  align-items: center;
   gap: var(--space-1-5);
-  border: 1px solid var(--border-default);
-  border-bottom: none;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--bg-hover);
-  /* Height from the size tokens (26px), not from padding. */
-  min-height: calc(var(--control-h) - 2px);
-  padding: 0 var(--space-1-5) 0 var(--space-3);
   max-width: 240px;
-  cursor: default;
-}
-
-.tab[aria-selected='true'] {
-  background: var(--bg-raised);
-  font-weight: var(--weight-bold);
-  /* The book tab strip sits above the grid (bottom-open, top-rounded — see
-     `.tab` above), so its active indicator belongs on the top edge, the
-     mirror image of `.sheet-tab.active`'s bottom edge below the grid. */
-  border-top: 2px solid var(--accent);
+  padding: 0 var(--space-0-5) 0 var(--space-3);
 }
 
 .tab .tab-label {
@@ -46,27 +25,16 @@
   white-space: nowrap;
 }
 
+/* Amber says "changed" on a cell, so it says it on the file too. */
 .tab .dirty-mark {
-  color: var(--accent);
+  color: var(--warning);
   font-weight: var(--weight-bold);
 }
 
-.tab .tab-source {
+/* Where the file is, and the lock of a protected one. */
+.tab :is(.tab-source, .tab-lock) {
   display: flex;
   flex: none;
-}
-
-.tab .tab-source-icon {
-  color: var(--fg-subtle);
-}
-
-/* Read-only protection (`Tab.readOnly`), mirroring the worksheet lock mark. */
-.tab .tab-lock {
-  display: flex;
-  flex: none;
-}
-
-.tab .tab-lock-icon {
   color: var(--fg-subtle);
 }
 
@@ -90,10 +58,6 @@
    is full width below. A top-docked side panel starts where `#app-content`
    does, so it follows either arrangement (`topChromeInset`,
    dialogs/dock-chrome.ts). Phones (mobile-layout.css) never use this. */
-.menu > button {
-  white-space: nowrap;
-}
-
 .menu-row {
   flex: none;
 }

@@ -1,0 +1,160 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Fields (D-79, D-81) ----------
+   Every text field, list and text area in a form, a small window or a panel
+   looks the same without a class. `.field` gives the same look to one that
+   stands elsewhere (on a bar). */
+:where(.form-layout, .floating-card, .floating-list)
+  :where(
+    input[type='text'],
+    input[type='number'],
+    input[type='search'],
+    input[type='password'],
+    input:not([type]),
+    select,
+    textarea
+  ),
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--field-h);
+  border: var(--stroke-thin) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  color: var(--fg-default);
+  padding: 0 var(--space-2);
+  font: inherit;
+  --focus-offset: -1px;
+}
+
+:where(.form-layout, .floating-card) :where(textarea) {
+  height: auto;
+  min-height: calc(var(--field-h) * 3);
+  padding-block: var(--space-1-5);
+  resize: vertical;
+}
+
+:is(input, textarea)::placeholder {
+  color: var(--fg-subtle);
+  opacity: 1;
+}
+
+:where(.form-layout, .floating-card) :where(input, select, textarea)[aria-invalid='true'],
+.field[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+/* Nothing chosen here: the value that applies all the same, with no outline of its own. */
+select[data-unset]:not(:focus-visible) {
+  border-color: transparent;
+  background-color: var(--bg-fill);
+  color: var(--fg-muted);
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+  width: var(--check-size);
+  height: var(--check-size);
+  margin: 0;
+}
+
+/* ---------- Search field (src/ui/components/search-field.ts) ----------
+   A field that narrows what is below it: the same shape as the others, with
+   the search icon at its start. The box draws the ring for the text in it. */
+.search-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--field-h);
+  border: var(--stroke-thin) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  color: var(--fg-muted);
+  padding: 0 var(--space-2);
+  cursor: text;
+}
+
+.search-field:focus-within {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* The text box fills the field's height, so the whole field is its target. */
+.search-field > input {
+  flex: 1;
+  align-self: stretch;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--fg-default);
+  padding: 0;
+  font: inherit;
+}
+
+/* The browser draws its own blue cross; this one is the app's, in the colour of the text. */
+.search-field > input::-webkit-search-cancel-button {
+  flex: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: var(--space-1);
+  background:
+    linear-gradient(45deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%);
+  cursor: pointer;
+}
+
+/* On a bar: the bar's own height, and a fill instead of a line until it is used. */
+.search-field-bar {
+  height: var(--control-h);
+  border-color: transparent;
+  background-color: var(--bg-shell-hover);
+}
+
+.search-field-bar:focus-within {
+  background-color: var(--bg-raised);
+}
+
+/* A query, a formula or data, typed in the font code is read in. */
+.field-code {
+  font-family: var(--font-code);
+  font-feature-settings: var(--font-feature-data);
+}
+
+/* A colour as one fixed-size swatch, not stretched. */
+.form-swatch {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: 48px;
+  height: var(--field-h);
+  border: var(--stroke-thin) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  padding: var(--space-0-5);
+  cursor: pointer;
+}
+
+/* A phone zooms the page into a field it focuses whose text is under 16px. */
+@media (max-width: 43.75em) {
+  :where(.form-layout, .floating-card, .floating-list, .dialog-body)
+    :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea),
+  .field,
+  .search-field > input {
+    font-size: max(16px, var(--text-body));
+  }
+}
+
+@media (forced-colors: active) {
+  .search-field:focus-within {
+    outline-color: Highlight;
+  }
+}

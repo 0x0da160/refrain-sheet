@@ -12,7 +12,7 @@
  * A native modal `<dialog>`: it keeps the keyboard inside and turns Escape
  * into Back, and into closing on the first page.
  */
-import { Check, ChevronLeft, ChevronRight, Search, X, type IconNode } from 'lucide';
+import { Check, ChevronLeft, ChevronRight, X, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { RECENT_ACTIONS_MAX, getRecentActions, rememberAction } from '../../app/recent-actions';
@@ -25,6 +25,8 @@ import { matchedLabel } from '../search-text';
 import { actionEntries, entryLabel, entryPlace, searchActions, type ActionEntry } from './action-index';
 import { offeredItems } from './menu-items';
 import type { MenuDef, MenuItemDef } from './menu-model';
+import { barButton, iconButton, partButton } from '../components/button';
+import { searchField } from '../components/search-field';
 
 /** Enough to find what was meant without a long scroll (as the action search). */
 const MAX_RESULTS = 20;
@@ -110,32 +112,19 @@ export class AllActions {
       className: 'all-actions-title',
       attrs: { id: 'all-actions-title', tabindex: '-1' },
     });
-    this.back = el('button', { className: 'all-actions-back', attrs: { type: 'button' } }, [
-      createIcon(ChevronLeft, 'all-actions-back-icon', 20),
-      el('span', { className: 'all-actions-back-label', text: t('allActions.back') }),
-    ]);
+    this.back = barButton({ label: t('allActions.back'), icon: ChevronLeft, className: 'all-actions-back' });
     this.back.addEventListener('click', () => this.goBack());
     const closeLabel = t('allActions.close');
-    const close = el(
-      'button',
-      {
-        className: 'all-actions-close',
-        attrs: { type: 'button', 'aria-label': closeLabel, title: closeLabel },
-      },
-      [createIcon(X, 'all-actions-close-icon', 20)],
-    );
+    const close = iconButton({ label: closeLabel, icon: X, className: 'all-actions-close' });
     close.addEventListener('click', () => this.close());
-    this.input = el('input', {
-      className: 'all-actions-search-input',
-      attrs: {
-        type: 'text',
-        enterkeyhint: 'go',
-        spellcheck: 'false',
-        autocomplete: 'off',
-        placeholder: t('actionSearch.placeholder'),
-        'aria-label': t('actionSearch.placeholder'),
-      },
+    const { element: searchBox, input } = searchField({
+      label: t('actionSearch.placeholder'),
+      className: 'all-actions-search',
+      attrs: { type: 'text', enterkeyhint: 'go' },
     });
+    input.classList.add('all-actions-search-input');
+    this.input = input;
+    this.searchRow = searchBox;
     this.input.addEventListener('input', () => this.render('none'));
     this.input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.isComposing) return;
@@ -143,10 +132,6 @@ export class AllActions {
       const first = this.body?.querySelector<HTMLButtonElement>('.all-actions-item:not(:disabled)');
       first?.click();
     });
-    this.searchRow = el('div', { className: 'all-actions-search' }, [
-      createIcon(Search, 'all-actions-search-icon', 16),
-      this.input,
-    ]);
     this.body = el('div', { className: 'all-actions-body' });
     const dialog = el(
       'dialog',
@@ -212,7 +197,9 @@ export class AllActions {
   private renderResults(body: HTMLElement, query: string): void {
     const found = searchActions(this.entries, query).slice(0, MAX_RESULTS);
     if (found.length === 0) {
-      body.append(el('p', { className: 'all-actions-note', text: t('actionSearch.none', { query }) }));
+      body.append(
+        el('p', { className: 'menu-note all-actions-note', text: t('actionSearch.none', { query }) }),
+      );
       return;
     }
     for (const entry of found) body.append(this.entryRow(entry));
@@ -242,7 +229,7 @@ export class AllActions {
 
   private section(title: string, children: HTMLElement[]): HTMLElement {
     return el('section', { className: 'all-actions-section' }, [
-      el('h3', { className: 'all-actions-heading', text: title }),
+      el('h3', { className: 'menu-heading all-actions-heading', text: title }),
       ...children,
     ]);
   }
@@ -254,11 +241,13 @@ export class AllActions {
   ): void {
     for (const item of offeredItems(items)) {
       if (item === 'separator') {
-        container.append(el('hr', { className: 'all-actions-separator' }));
+        container.append(el('hr', { className: 'menu-separator' }));
       } else if (item.submenu && item.submenu.length > 0) {
         container.append(this.submenuRow(item, item.submenu, menu));
       } else if (item.heading || !item.command) {
-        container.append(el('div', { className: 'all-actions-subheading', text: labelOf(item.labelKey) }));
+        container.append(
+          el('div', { className: 'menu-heading all-actions-subheading', text: labelOf(item.labelKey) }),
+        );
       } else {
         const checked = item.checked ? item.checked() : null;
         container.append(
@@ -282,15 +271,11 @@ export class AllActions {
     const label = labelOf(item.labelKey);
     // Greyed when nothing inside can be used now, but it still opens its page.
     const unavailable = menuItemsUnavailable(submenu, this.commands);
-    const row = el(
-      'button',
+    const row = partButton(
+      'item',
       {
         className: 'all-actions-item has-submenu',
-        attrs: {
-          type: 'button',
-          'data-submenu': key,
-          ...(unavailable ? { 'aria-disabled': 'true' } : {}),
-        },
+        attrs: { 'data-submenu': key, ...(unavailable ? { 'aria-disabled': 'true' } : {}) },
       },
       [
         this.lead(item.icon ? createIcon(item.icon, 'item-icon', 18) : null),
@@ -325,12 +310,11 @@ export class AllActions {
       : checked === null && icon
         ? createIcon(icon, 'item-icon', 18)
         : null;
-    const row = el(
-      'button',
+    const row = partButton(
+      'item',
       {
         className: 'all-actions-item',
         attrs: {
-          type: 'button',
           'data-command': command,
           ...(checked === null ? {} : { role: 'menuitemcheckbox', 'aria-checked': String(checked) }),
         },

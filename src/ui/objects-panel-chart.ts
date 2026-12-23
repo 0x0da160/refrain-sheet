@@ -23,6 +23,7 @@ import {
 } from '../core/workbook/sheet-charts';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { el } from './dom';
+import { textButton } from './components/button';
 
 interface ChartSheet {
   readonly id: string;
@@ -152,7 +153,7 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
 function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
   const rows = ctx.spec.data ? chartDataToRows(ctx.spec.data, (n) => t('chart.series', { n })) : [];
   const text = el('textarea', {
-    className: 'objects-text objects-chart-data',
+    className: 'objects-chart-data',
     attrs: { rows: '5', spellcheck: 'false', wrap: 'off', 'data-focus-key': 'chart:data' },
   }) as HTMLTextAreaElement;
   text.value = rows.map((row) => row.join('\t')).join('\n');
@@ -160,11 +161,10 @@ function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
   text.addEventListener('change', () =>
     ctx.editData(text.value.split(/\r?\n/).map((line) => line.split('\t'))),
   );
-  const toSheet = el('button', {
-    className: 'panel-button',
-    text: t('panel.objects.chart.dataToSheet'),
-    attrs: { type: 'button', 'data-focus-key': 'chart:dataToSheet' },
-  }) as HTMLButtonElement;
+  const toSheet = textButton({
+    label: t('panel.objects.chart.dataToSheet'),
+    attrs: { 'data-focus-key': 'chart:dataToSheet' },
+  });
   toSheet.disabled = ctx.disabled;
   toSheet.addEventListener('click', () => ctx.dataToSheet());
   return [
@@ -240,7 +240,7 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     formField(t('panel.objects.chart.type'), type),
     ...dataFields(ctx),
     textField(ctx, 'title', disabled),
-    el('div', { className: 'objects-grid' }, [
+    el('div', { className: 'form-grid form-grid-pair' }, [
       textField(ctx, 'xTitle', disabled || spec.type === 'pie'),
       textField(ctx, 'yTitle', disabled || spec.type === 'pie'),
     ]),
@@ -249,7 +249,7 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     ...(colors.length > 0
       ? [
           el('p', { className: 'dialog-note', text: t('panel.objects.chart.colors') }),
-          el('div', { className: 'objects-grid' }, colors),
+          el('div', { className: 'form-grid form-grid-pair' }, colors),
         ]
       : []),
   ]);

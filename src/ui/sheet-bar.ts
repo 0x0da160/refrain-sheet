@@ -4,18 +4,12 @@ import {
   ArrowLeftRight,
   ChevronDown,
   ChevronRight,
-  FileCode,
   FilePlus2,
-  FileJson,
-  FileText,
-  FileType,
   Folder,
   FolderPlus,
   Lock,
   LockOpen,
   Plus,
-  Grid3x3,
-  Table,
   type IconNode,
 } from 'lucide';
 import type { AppState } from '../app/state';
@@ -38,6 +32,9 @@ import { editNameInPlace } from './sheet-name-field';
 import { buildSheetListResizer } from './sheet-list-resizer';
 import { folderHeaderTitle, markActiveSheet } from './sheet-bar-active';
 import { attachTabDrop } from './sheet-bar-drop';
+import { iconButton, partButton } from './components/button';
+import { KIND_ICONS } from './kind-icons';
+import { tooltipAttrs } from './tooltip';
 
 /**
  * Context-menu actions for a worksheet. Every one is also a command in the
@@ -55,14 +52,6 @@ const SHEET_KIND_LABEL_KEY: Record<NewSheetKind, string> = {
 };
 
 /** Tab icon per worksheet kind. */
-const SHEET_KIND_ICON: Record<NewSheetKind, IconNode> = {
-  grid: Table,
-  paper: Grid3x3,
-  markdown: FileText,
-  json: FileJson,
-  yaml: FileCode,
-  text: FileType,
-};
 
 /** Two clicks on one tab or folder this close together (ms) are a double-click. */
 const DOUBLE_CLICK_MS = 500;
@@ -230,29 +219,20 @@ export class SheetBar {
       doc.folders,
     );
     this.appendNodes(this.strip, doc, tree);
-    const add = el(
-      'button',
-      {
-        className: 'sheet-add',
-        attrs: { type: 'button', 'aria-label': t('sheets.add'), title: t('sheets.add') },
-      },
-      [createIcon(Plus, 'sheet-add-icon', 14)],
-    );
+    const add = iconButton({ label: t('sheets.add'), icon: Plus, small: true, className: 'sheet-add' });
     add.disabled = !this.commands.isEnabled('worksheet.add');
     add.addEventListener('click', () => void this.commands.run('worksheet.add'));
-    const folder = el(
-      'button',
-      {
-        className: 'sheet-add sheet-add-folder',
-        attrs: { type: 'button', 'aria-label': t('sheets.newFolder'), title: t('sheets.newFolder') },
-      },
-      [createIcon(FolderPlus, 'sheet-add-icon', 14)],
-    );
+    const folder = iconButton({
+      label: t('sheets.newFolder'),
+      icon: FolderPlus,
+      small: true,
+      className: 'sheet-add sheet-add-folder',
+    });
     folder.disabled = !this.commands.isEnabled('worksheet.createFolder');
     folder.addEventListener('click', () => void this.commands.run('worksheet.createFolder'));
     this.strip.append(el('div', { className: 'sheet-add-buttons', attrs: { role: 'none' } }, [add, folder]));
     this.resizer.setAttribute('aria-label', t('sheets.resize'));
-    this.resizer.title = t('sheets.resize');
+    this.resizer.dataset.tooltip = t('sheets.resize');
     this.scrollActiveIntoView();
   }
 
@@ -327,15 +307,14 @@ export class SheetBar {
     open: boolean,
     holdsActive: boolean,
   ): HTMLElement {
-    const header = el(
-      'button',
+    const header = partButton(
+      'sheet-folder-header',
       {
-        className: `sheet-folder-header${holdsActive ? ' active' : ''}`,
+        className: `${holdsActive ? ' active' : ''}`,
         attrs: {
-          type: 'button',
           'data-folder-id': folder.id,
           'aria-expanded': open ? 'true' : 'false',
-          title: folderHeaderTitle(doc, folder, open, holdsActive),
+          ...tooltipAttrs(folderHeaderTitle(doc, folder, open, holdsActive)),
           ...(holdsActive ? { 'aria-current': 'true' } : {}),
         },
       },
@@ -440,12 +419,12 @@ export class SheetBar {
           'data-sheet-id': id,
           tabindex: active ? '0' : '-1',
           'aria-selected': active ? 'true' : 'false',
-          title: t('sheets.tabTitle', { name }),
+          ...tooltipAttrs(t('sheets.tabTitle', { name })),
         },
       },
       [
         el('span', { className: 'sheet-kind', attrs: { 'aria-label': kindLabel } }, [
-          createIcon(SHEET_KIND_ICON[kind], 'sheet-kind-icon', 14),
+          createIcon(KIND_ICONS[kind], 'sheet-kind-icon', 14),
         ]),
         ...(locked
           ? [

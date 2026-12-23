@@ -22,6 +22,7 @@ import { dialogButton, submitOnEnter } from './dialogs/shared';
 import { formField } from './dialogs/form-layout';
 import { el, focusOnOpen } from './dom';
 import type { PopupPlacement } from './popup';
+import { partButton } from './components/button';
 
 /** Where a popover opens when no toolbar button asked: under the top of the Markdown sheet. */
 function sheetPlacement(): PopupPlacement {
@@ -30,24 +31,19 @@ function sheetPlacement(): PopupPlacement {
   return { kind: 'below', rect: new DOMRect(rect.left + 16, rect.top, 0, 0) };
 }
 
-/** A button in the side panels' style (`.panel-button`), the primary one filled. */
-function panelButton(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
-  const button = dialogButton(label, primary, false, onClick);
-  button.classList.add('panel-button');
-  return button;
-}
-
 /** Open a Markdown popover and give the keyboard back to where it was once it closes. */
 function openMarkdownPopover(
   label: string,
   className: string,
   build: (root: HTMLElement, close: () => void) => void,
+  surface: 'card' | 'list' = 'card',
 ): Promise<void> {
   const before = document.activeElement;
   return openAnchoredPopover({
     placement: takeInvokerPlacement() ?? sheetPlacement(),
     label,
     className,
+    surface,
     build,
   }).then(() => {
     if (before instanceof HTMLElement && before.isConnected && before !== document.body) {
@@ -60,41 +56,49 @@ export function chooseMarkdownBlockKind(
   current: MarkdownBlockKind | null,
 ): Promise<MarkdownBlockKind | null> {
   let chosen: MarkdownBlockKind | null = null;
-  return openMarkdownPopover(t('menu.markdown.blockKind'), 'markdown-kind-popover', (root, close) => {
-    const options = MARKDOWN_BLOCK_KINDS.map((kind) => {
-      const option = el('button', {
-        className: `markdown-kind-option markdown-kind-${kind}`,
-        text: t(`dialog.markdownEditor.kind.${kind}`),
-        attrs: { type: 'button', role: 'menuitemradio', 'aria-checked': String(kind === current) },
-      }) as HTMLButtonElement;
-      option.addEventListener('click', () => {
-        chosen = kind;
-        close();
+  return openMarkdownPopover(
+    t('menu.markdown.blockKind'),
+    'markdown-kind-popover',
+    (root, close) => {
+      const options = MARKDOWN_BLOCK_KINDS.map((kind) => {
+        const option = partButton('item', {
+          className: `markdown-kind-${kind}`,
+          text: t(`dialog.markdownEditor.kind.${kind}`),
+          attrs: { role: 'menuitemradio', 'aria-checked': String(kind === current) },
+        });
+        option.addEventListener('click', () => {
+          chosen = kind;
+          close();
+        });
+        return option;
       });
-      return option;
-    });
-    const list = el('div', { attrs: { role: 'menu', 'aria-label': t('menu.markdown.blockKind') } }, options);
-    list.addEventListener('keydown', (event) => {
-      const at = options.indexOf(document.activeElement as HTMLButtonElement);
-      const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-      if (step !== 0 && at >= 0) {
-        event.preventDefault();
-        options[(at + step + options.length) % options.length].focus();
-      }
-    });
-    root.append(list);
-    // The keyboard goes to the current kind (or the first), so Up/Down and Enter work at once.
-    queueMicrotask(() =>
-      (options.find((o) => o.getAttribute('aria-checked') === 'true') ?? options[0]).focus(),
-    );
-  }).then(() => chosen);
+      const list = el(
+        'div',
+        { attrs: { role: 'menu', 'aria-label': t('menu.markdown.blockKind') } },
+        options,
+      );
+      list.addEventListener('keydown', (event) => {
+        const at = options.indexOf(document.activeElement as HTMLButtonElement);
+        const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+        if (step !== 0 && at >= 0) {
+          event.preventDefault();
+          options[(at + step + options.length) % options.length].focus();
+        }
+      });
+      root.append(list);
+      // The keyboard goes to the current kind (or the first), so Up/Down and Enter work at once.
+      queueMicrotask(() =>
+        (options.find((o) => o.getAttribute('aria-checked') === 'true') ?? options[0]).focus(),
+      );
+    },
+    'list',
+  ).then(() => chosen);
 }
 
 export function chooseMarkdownLink(current: string): Promise<string | null> {
   let chosen: string | null = null;
   return openMarkdownPopover(t('menu.markdown.link'), 'markdown-link-popover', (root, close) => {
     const input = el('input', {
-      className: 'markdown-link-address',
       attrs: {
         type: 'text',
         inputmode: 'url',
@@ -104,7 +108,7 @@ export function chooseMarkdownLink(current: string): Promise<string | null> {
       },
     }) as HTMLInputElement;
     input.value = current;
-    const status = el('p', { className: 'dialog-note markdown-link-status', attrs: { role: 'alert' } });
+    const status = el('p', { className: 'dialog-error markdown-link-status', attrs: { role: 'alert' } });
     status.hidden = true;
     const apply = (): void => {
       const href = input.value.trim();
@@ -127,9 +131,9 @@ export function chooseMarkdownLink(current: string): Promise<string | null> {
       chosen = '';
       close();
     };
-    const buttons = el('div', { className: 'markdown-link-buttons' }, [
-      ...(current === '' ? [] : [panelButton(t('menu.markdown.linkRemove'), false, remove)]),
-      panelButton(t('menu.markdown.linkApply'), true, apply),
+    const buttons = el('div', { className: 'button-row button-row-end' }, [
+      ...(current === '' ? [] : [dialogButton(t('menu.markdown.linkRemove'), false, false, remove)]),
+      dialogButton(t('menu.markdown.linkApply'), true, false, apply),
     ]);
     root.append(formField(t('menu.markdown.linkAddress'), input), status, buttons);
     queueMicrotask(() => {

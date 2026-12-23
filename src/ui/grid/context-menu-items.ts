@@ -8,16 +8,14 @@ import {
   ClipboardCopy,
   ClipboardList,
   ClipboardPaste,
-  Grid3x3,
   ListFilter,
-  PaintBucket,
   Table,
   type IconNode,
 } from 'lucide';
 import type { Tab } from '../../app/state';
 import type { CommandId, Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
-import { ICON_BY_COMMAND } from '../command-icons';
+import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
 import { cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
@@ -252,40 +250,24 @@ export function formatToolbarItems(commands: Commands, tab: Tab): ContextMenuToo
   if (!isCommandAvailable('format.bold')) {
     return [];
   }
+  const item = (command: CommandId, labelKey: string): ContextMenuToolbarItem => ({
+    icon: (ICON_BY_COMMAND[command] ?? CHECKABLE_ICONS[command])!,
+    label: t(labelKey),
+    disabled: !commands.isEnabled(command),
+    disabledReason: commands.disabledReason(command),
+    onSelect: () => void commands.run(command),
+  });
   const toggle = (
     command: CommandId,
-    icon: string,
-    className: string,
     labelKey: string,
     key: 'bold' | 'italic' | 'underline',
-  ): ContextMenuToolbarItem => ({
-    icon,
-    label: t(labelKey),
-    className,
-    checked: commands.isFormatActive(tab, key),
-    disabled: !commands.isEnabled(command),
-    disabledReason: commands.disabledReason(command),
-    onSelect: () => void commands.run(command),
-  });
-  const action = (
-    command: CommandId,
-    icon: ContextMenuToolbarItem['icon'],
-    labelKey: string,
-  ): ContextMenuToolbarItem => ({
-    icon,
-    label: t(labelKey),
-    disabled: !commands.isEnabled(command),
-    disabledReason: commands.disabledReason(command),
-    onSelect: () => void commands.run(command),
-  });
+  ): ContextMenuToolbarItem => ({ ...item(command, labelKey), checked: commands.isFormatActive(tab, key) });
   return [
-    toggle('format.bold', 'B', 'icon-bold', 'menu.format.bold', 'bold'),
-    toggle('format.italic', 'I', 'icon-italic', 'menu.format.italic', 'italic'),
-    toggle('format.underline', 'U', 'icon-underline', 'menu.format.underline', 'underline'),
-    action('format.textColor', 'A', 'menu.format.textColor'),
-    // Distinct Lucide icons (#294) — the previous `▨`/`▦` hatch glyphs were
-    // nearly indistinguishable at toolbar size.
-    action('format.backgroundColor', PaintBucket, 'menu.format.backgroundColor'),
-    action('format.borders', Grid3x3, 'menu.format.borders'),
+    toggle('format.bold', 'menu.format.bold', 'bold'),
+    toggle('format.italic', 'menu.format.italic', 'italic'),
+    toggle('format.underline', 'menu.format.underline', 'underline'),
+    item('format.textColor', 'menu.format.textColor'),
+    item('format.backgroundColor', 'menu.format.backgroundColor'),
+    item('format.borders', 'menu.format.borders'),
   ];
 }

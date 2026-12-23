@@ -42,15 +42,6 @@
     // directory, not site/) need no entry here: none of them match
     // the "project" globs above, so Knip already never looks inside them.
   ],
-  "ignoreDependencies": [
-    // Used only via CSS `@import 'tailwindcss/theme.css'` /
-    // 'tailwindcss/utilities.css' in src/styles/tokens.css (see
-    // knowledge/architecture/module-boundaries.md's "Styling stays
-    // hand-written CSS" section).
-    // Knip's project globs above don't include *.css, so it never sees
-    // this real usage and reports the package as unused.
-    "tailwindcss",
-  ],
   "ignoreBinaries": [
     // A system tool, not an npm package: scripts/release/code-stats.mjs (and
     // scripts/release/index.mjs, which calls it) run `cloc`, installed from the

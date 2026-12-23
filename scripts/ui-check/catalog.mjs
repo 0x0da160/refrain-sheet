@@ -332,7 +332,7 @@ async function openDoc(app, doc) {
 
 async function capture(browser, item, texts) {
   const { state, size, locale, look, name } = item;
-  const [theme, colorScheme, stored] = LOOKS[look];
+  const [theme, colorScheme] = LOOKS[look];
   const context = await browser.newContext({
     ...SIZES[size],
     locale: LOCALES[locale],
@@ -345,18 +345,15 @@ async function capture(browser, item, texts) {
   try {
     await context.clock.setFixedTime(FIXED_TIME);
     await context.addInitScript(
-      ([l, t, other]) => {
+      ([l, t]) => {
         // Only on the first load: a state that reloads keeps what it changed.
         if (!window.sessionStorage.getItem('ui-catalog')) {
           window.localStorage.setItem('refrain-csv-html.locale', l);
           window.localStorage.setItem('refrain-csv-html.theme', t);
-          for (const [key, value] of Object.entries(other)) {
-            window.localStorage.setItem(`refrain-csv-html.${key}`, value);
-          }
           window.sessionStorage.setItem('ui-catalog', '1');
         }
       },
-      [locale, theme, stored],
+      [locale, theme],
     );
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);

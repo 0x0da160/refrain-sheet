@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Messages over the page ----------
+   What an action just did, and one thing to do about it: [icon] [message]
+   [action] [×]. The opposite of the theme, so it is not taken for a part of
+   the page. A toast and the notice of a new version are one part. */
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-radius: var(--radius-xl);
+  background-color: var(--inverse-bg);
+  box-shadow: var(--shadow-modal);
+  color: var(--inverse-text);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  line-height: var(--toast-line);
+  pointer-events: auto;
+
+  /* One line of the message is as tall as its tools. */
+  --toast-line: var(--control-h-sm);
+  --control-hover: color-mix(in srgb, currentColor 15%, transparent);
+  --focus-ring: currentColor;
+}
+
+.toast.warn {
+  background-color: var(--warning-subtle);
+  color: var(--warning-text);
+}
+
+.toast.error {
+  background-color: var(--danger);
+  color: var(--danger-contrast);
+}
+
+.toast-icon {
+  flex: none;
+  margin-top: calc((var(--toast-line) - 16px) / 2);
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+  padding-block: calc((var(--toast-line) - var(--leading-body)) / 2);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.toast-lead {
+  font-weight: var(--weight-bold);
+}
+
+.toast-count {
+  flex: none;
+  align-self: center;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  padding: 0 var(--space-1-5);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-caption);
+}
+
+.toast .button {
+  min-height: var(--control-h-sm);
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: none;
+  color: inherit;
+  padding-inline: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.toast .icon-button {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .toast .button:hover {
+    background-color: color-mix(in srgb, currentColor 26%, transparent) !important;
+  }
+
+  .toast .icon-button:hover {
+    color: inherit !important;
+  }
+}

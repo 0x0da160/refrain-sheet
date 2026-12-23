@@ -4,6 +4,7 @@ import { t } from '../app/i18n';
 import type { SourceProblem } from '../core/source-validation';
 import { el } from './dom';
 import { createIcon } from './icon';
+import { textButton } from './components/button';
 
 /**
  * The syntax-check line under a JSON or YAML worksheet's editor: either "no
@@ -64,11 +65,7 @@ export class SourceProblemBar {
   ) {
     this.icon = el('span', { className: 'source-problem-icon' });
     this.text = el('span', { className: 'source-problem-text' });
-    this.goTo = el('button', {
-      className: 'source-problem-goto',
-      text: t('sourceCheck.goTo'),
-      attrs: { type: 'button' },
-    }) as HTMLButtonElement;
+    this.goTo = textButton({ label: t('sourceCheck.goTo'), small: true, className: 'source-problem-goto' });
     this.goTo.addEventListener('click', () => this.revealProblem());
     // Only the check's result is a live region: the owning view may put more
     // on this line (where the caret is), which must not be read out each time
@@ -112,13 +109,13 @@ export class SourceProblemBar {
     this.icon.replaceChildren(createIcon(problem ? CircleAlert : CircleCheck, 'source-problem-glyph', 14));
     if (!problem) {
       this.text.textContent = t(this.validKey);
-      this.text.removeAttribute('title');
+      delete this.text.dataset.tooltip;
       return;
     }
     const where = problemText(problem);
     this.text.textContent =
       problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
-    this.text.title = this.text.textContent;
+    this.text.dataset.tooltip = this.text.textContent;
   }
 
   /** Put the caret on the error and bring it into view (Go to Error, and Check Syntax). */

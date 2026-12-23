@@ -32,6 +32,7 @@ import {
 } from './csv-steps';
 import { formField, formSection } from './form-layout';
 import { dialogButton, helpDetails, openDialog } from './shared';
+import { emptyState } from '../components/empty-state';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -95,7 +96,7 @@ export function chooseCsvStepsForFiles(input: CsvStepsBatchDialogInput): Promise
               ],
             );
       const status = el('p', {
-        className: 'csv-steps-status',
+        className: 'form-status csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
       const run = dialogButton(t('csvSteps.batch.run'), true, false, () => {
@@ -107,7 +108,7 @@ export function chooseCsvStepsForFiles(input: CsvStepsBatchDialogInput): Promise
 
       body.append(el('p', { text: t('csvSteps.batch.intro') }));
       if (listed.length === 0) {
-        body.append(el('p', { className: 'dialog-note', text: t('csvSteps.run.empty') }));
+        body.append(emptyState(t('csvSteps.run.empty')));
       } else {
         body.append(formField(t('csvSteps.run.steps'), picker));
       }

@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The Help menu's panels (src/ui/dialogs/help-panels.ts) ---------- */
+
+/* About. */
+.about-links {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  line-height: var(--leading-body);
+}
+
+/* Keyboard Shortcuts: fixed columns, so every group's keys line up. */
+.shortcut-table {
+  table-layout: fixed;
+}
+
+.shortcut-table td:first-child {
+  width: 45%;
+  overflow-wrap: anywhere;
+}
+
+/* A topic's heading: its icon on a small tile, then its title. */
+.help-topic-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.help-topic-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border-radius: var(--radius-sm);
+  background: var(--bg-fill);
+  color: var(--fg-default);
+}
+
+/* Getting Started: numbered steps on a rail — a filled number, a line
+   down to the next step — each a heading (led by its command's icon) over
+   one paragraph. The <ol> still numbers them for screen readers, so the
+   drawn number is hidden from them. */
+.getting-started-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: getting-started;
+}
+
+.getting-started-steps > li {
+  position: relative;
+  padding: 0 0 var(--space-4) calc(28px + var(--space-3));
+  counter-increment: getting-started;
+}
+
+.getting-started-steps > li::before {
+  content: counter(getting-started) / '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--bg-fill);
+  color: var(--fg-default);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.getting-started-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(28px + var(--space-1));
+  bottom: var(--space-1);
+  left: 13.5px;
+  width: var(--stroke-thin);
+  background: var(--border-shell);
+}
+
+.getting-started-step {
+  min-height: 28px;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+}
+
+/* In a step, the icon sits in the heading's line without a tile: the
+   number beside it is already the step's mark. */
+.getting-started-step .help-topic-icon {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+/* Paragraphs set for reading beside the sheet: more open than a form's notes. */
+:is(.getting-started, .terms-help, .formula-help) p {
+  line-height: 1.7;
+}
+
+/* Formula and Function Help: one function per entry — what to type, what it
+   does, an example — stacked so it reads in a narrow panel. */
+.help-examples {
+  line-height: 1.8;
+}
+
+.help-fn-list {
+  margin: 0;
+}
+
+.help-fn {
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-1-5) 0;
+}
+
+.help-fn dd {
+  margin: var(--space-0-5) 0 0;
+}
+
+.help-errors {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}

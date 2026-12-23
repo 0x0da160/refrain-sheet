@@ -59,7 +59,7 @@ describe('loading overlay', () => {
   it('reveals itself only after a short delay, so a quick operation never flashes the scrim', () => {
     const css = readBundledCss();
     const rule = /\.loading-overlay \{[^}]*\}/.exec(css)?.[0] ?? '';
-    expect(rule).toMatch(/animation: loading-reveal [\d.]+s [\w-]+ 0\.3s both;/);
+    expect(rule).toMatch(/animation: loading-reveal var\(--duration-fast\) var\(--ease-out\) 0\.3s both;/);
     expect(css).toMatch(/@keyframes loading-reveal \{\s*from \{\s*opacity: 0;/);
   });
 });

@@ -140,7 +140,7 @@ export class SelectionView {
     }
     const handle = el('div', {
       className: 'move-handle',
-      attrs: { 'data-movehandle': 'true', 'aria-hidden': 'true', title: t('grid.moveHandleTitle') },
+      attrs: { 'data-movehandle': 'true', 'aria-hidden': 'true', 'data-tooltip': t('grid.moveHandleTitle') },
     });
     cell.append(handle);
   }
@@ -163,11 +163,15 @@ export class SelectionView {
     const handle = showsGrip(this.core, range)
       ? el('div', {
           className: 'selection-grip',
-          attrs: { 'data-selgrip': 'true', 'aria-hidden': 'true', title: t('grid.selectionGripTitle') },
+          attrs: {
+            'data-selgrip': 'true',
+            'aria-hidden': 'true',
+            'data-tooltip': t('grid.selectionGripTitle'),
+          },
         })
       : el('div', {
           className: 'fill-handle',
-          attrs: { 'data-fillhandle': 'true', 'aria-hidden': 'true', title: t('grid.fillTitle') },
+          attrs: { 'data-fillhandle': 'true', 'aria-hidden': 'true', 'data-tooltip': t('grid.fillTitle') },
         });
     cell.append(handle);
   }

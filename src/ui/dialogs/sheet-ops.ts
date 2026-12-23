@@ -10,90 +10,56 @@ import { buildColorPicker } from '../color-picker';
 import { el } from '../dom';
 import { callout } from '../callout';
 import { tFormatted } from '../formatted-text';
-import { createIcon } from '../icon';
-import {
-  FileCode,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
-  FileType,
-  Grid3x3,
-  Table,
-  Undo2,
-  type IconNode,
-} from 'lucide';
+import { FolderOpen, Undo2 } from 'lucide';
 import { formField, formFieldWithStatus } from './form-layout';
-import { atStart, dialogButton, helpDetails, openDialog, popoverButton, submitOnEnter } from './shared';
+import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { choiceButton, choiceRadio } from '../components/choice';
+import { KIND_ICONS } from '../kind-icons';
+import { textButton } from '../components/button';
+
+/** The kinds Add Sheet offers, in order; each has the name and icon of its worksheet tab. */
+const ADD_SHEET_KINDS: readonly AddSheetKind[] = ['grid', 'csv', 'paper', 'markdown', 'json', 'yaml', 'text'];
 
 /**
- * Worksheet-kind picker options for `promptSheetName`'s `mode === 'add'`
- * radio group — same icon set as the worksheet tab strip (`ui/sheet-bar.ts`)
- * so a worksheet's kind reads the same wherever it appears.
+ * The Add Sheet dialog's sheet kinds, as a radio group of cards; `choose`
+ * gets each new pick. The last card, set apart, fills new sheets from CSV
+ * files instead (`fromCsv`: the file chooser opens next).
  */
-const WORKSHEET_KIND_OPTIONS: ReadonlyArray<{ kind: AddSheetKind; labelKey: string; icon: IconNode }> = [
-  { kind: 'grid', labelKey: 'sheets.kind.grid', icon: Table },
-  { kind: 'csv', labelKey: 'sheets.kind.csv', icon: FileSpreadsheet },
-  { kind: 'paper', labelKey: 'sheets.kind.paper', icon: Grid3x3 },
-  { kind: 'markdown', labelKey: 'sheets.kind.markdown', icon: FileText },
-  { kind: 'json', labelKey: 'sheets.kind.json', icon: FileJson },
-  { kind: 'yaml', labelKey: 'sheets.kind.yaml', icon: FileCode },
-  { kind: 'text', labelKey: 'sheets.kind.text', icon: FileType },
-];
-
-/** The Add Sheet dialog's sheet kinds, as a radio group of pills; `choose` gets each new pick. */
-function kindPicker(initial: AddSheetKind, choose: (kind: AddSheetKind) => void): HTMLElement {
-  const groupName = 'sheet-kind-picker';
-  let selected = initial;
-  const labels: HTMLElement[] = [];
-  const updateSelectedClass = (): void => {
-    for (const label of labels) {
-      label.classList.toggle('selected', label.dataset.kind === selected);
-    }
-  };
-  const radios = WORKSHEET_KIND_OPTIONS.map(({ kind, labelKey, icon }) => {
-    const radioId = `${groupName}-${kind}`;
-    const radio = el('input', {
-      attrs: { type: 'radio', name: groupName, id: radioId, value: kind },
-    }) as HTMLInputElement;
-    radio.checked = kind === selected;
+function kindPicker(
+  initial: AddSheetKind,
+  choose: (kind: AddSheetKind) => void,
+  fromCsv: () => void,
+): HTMLElement {
+  const cards = ADD_SHEET_KINDS.map((kind) => {
+    const radio = el('input', { attrs: { type: 'radio', name: 'sheet-kind-picker', value: kind } });
+    radio.checked = kind === initial;
     radio.addEventListener('change', () => {
-      if (!radio.checked) {
-        return;
+      if (radio.checked) {
+        choose(kind);
       }
-      selected = kind;
-      updateSelectedClass();
-      choose(kind);
     });
-    const label = el(
-      'label',
-      {
-        className: 'sheet-kind-picker-option',
-        attrs: { for: radioId, 'data-kind': kind },
-      },
-      [radio, createIcon(icon, 'sheet-kind-picker-icon', 16), el('span', { text: t(labelKey) })],
-    );
-    labels.push(label);
-    return label;
+    return choiceRadio(radio, {
+      name: t(`sheets.kind.${kind}`),
+      icon: KIND_ICONS[kind],
+      className: 'sheet-kind-picker-option',
+    });
   });
-  updateSelectedClass();
-  return el(
-    'div',
-    {
-      className: 'sheet-kind-picker',
-      attrs: { role: 'radiogroup', 'aria-label': t('dialog.sheetName.kind') },
-    },
-    radios,
-  );
-}
-
-/** The Add Sheet dialog's way to fill new sheets from CSV files instead (the file chooser opens next). */
-function fromCsvButton(choose: () => void): HTMLElement {
-  const button = el('button', { className: 'sheet-kind-csv', attrs: { type: 'button' } }, [
-    createIcon(FileSpreadsheet, 'sheet-kind-picker-icon', 16),
-    el('span', { text: t('dialog.sheetName.fromCsv') }),
+  return el('div', { className: 'form-stack' }, [
+    el(
+      'div',
+      {
+        className: 'choice-grid sheet-kind-picker',
+        attrs: { role: 'radiogroup', 'aria-label': t('dialog.sheetName.kind') },
+      },
+      cards,
+    ),
+    choiceButton({
+      name: t('dialog.sheetName.fromCsv'),
+      icon: FolderOpen,
+      className: 'sheet-kind-csv',
+      onClick: fromCsv,
+    }),
   ]);
-  button.addEventListener('click', choose);
-  return el('div', { className: 'form-inline' }, [button]);
 }
 
 /**
@@ -207,17 +173,18 @@ export class SheetOpsDialogs {
         };
 
         if (mode === 'add' && kindOptions) {
-          const picker = kindPicker(selectedKind, (kind) => {
-            selectedKind = kind;
-            if (!nameTouchedByUser) {
-              input.value = kindOptions.suggestName(kind);
-              refresh();
-            }
-          });
-          body.append(
-            picker,
-            fromCsvButton(() => close({ name: '', kind: 'grid', fromCsv: true })),
+          const picker = kindPicker(
+            selectedKind,
+            (kind) => {
+              selectedKind = kind;
+              if (!nameTouchedByUser) {
+                input.value = kindOptions.suggestName(kind);
+                refresh();
+              }
+            },
+            () => close({ name: '', kind: 'grid', fromCsv: true }),
           );
+          body.append(picker);
         }
 
         body.append(
@@ -471,7 +438,7 @@ export class SheetOpsDialogs {
             close(n);
           }
         };
-        const ok = popoverButton(t('dialog.rowHeight.ok'), true, submit);
+        const ok = textButton({ label: t('dialog.rowHeight.ok'), primary: true, onClick: submit });
         input.addEventListener('input', () => {
           ok.disabled = value() === null;
           input.setAttribute('aria-invalid', ok.disabled ? 'true' : 'false');
@@ -484,7 +451,10 @@ export class SheetOpsDialogs {
             t('dialog.rowHeight.hint', { min: MIN_ROW_HEIGHT, max: MAX_ROW_HEIGHT }),
           ),
         );
-        buttons.append(atStart(popoverButton(t('dialog.rowHeight.auto'), false, () => close('auto'))), ok);
+        buttons.append(
+          atStart(textButton({ label: t('dialog.rowHeight.auto'), onClick: () => close('auto') })),
+          ok,
+        );
       },
     });
   }

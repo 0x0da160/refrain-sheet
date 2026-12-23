@@ -52,18 +52,18 @@ describe('CommentsPanel', () => {
     sheet1.setComment(0, 1, 'first');
     panel.open();
 
-    const items = panel.element.querySelectorAll('.comment-item');
+    const items = panel.element.querySelectorAll('.result-row');
     expect(items).toHaveLength(2);
-    expect(items[0].querySelector('.comment-item-ref')?.textContent).toBe('B1');
-    expect(items[0].querySelector('.comment-item-text')?.textContent).toBe('first');
-    expect(items[1].querySelector('.comment-item-ref')?.textContent).toBe('A3');
+    expect(items[0].querySelector('.result-row-ref')?.textContent).toBe('B1');
+    expect(items[0].querySelector('.result-row-text')?.textContent).toBe('first');
+    expect(items[1].querySelector('.result-row-ref')?.textContent).toBe('A3');
   });
 
   it('shows an empty message when the active sheet has no comments', () => {
     const { panel } = setupWorkbook();
     panel.open();
-    expect(panel.element.querySelector('.comments-list')?.children).toHaveLength(0);
-    expect((panel.element.querySelector('.comments-empty') as HTMLElement).hidden).toBe(false);
+    expect(panel.element.querySelector('.result-list')?.children).toHaveLength(0);
+    expect((panel.element.querySelector('.empty-state') as HTMLElement).hidden).toBe(false);
   });
 
   it('workbook scope lists comments from every worksheet, labeled by sheet', () => {
@@ -81,10 +81,10 @@ describe('CommentsPanel', () => {
     scopeSelect.value = 'workbook';
     scopeSelect.dispatchEvent(new Event('change'));
 
-    const items = panel.element.querySelectorAll('.comment-item');
+    const items = panel.element.querySelectorAll('.result-row');
     expect(items).toHaveLength(2);
-    expect(items[0].querySelector('.comment-item-sheet')?.textContent).toBe('Sheet1');
-    expect(items[1].querySelector('.comment-item-sheet')?.textContent).toBe('Sheet2');
+    expect(items[0].querySelector('.result-row-place')?.textContent).toBe('Sheet1');
+    expect(items[1].querySelector('.result-row-place')?.textContent).toBe('Sheet2');
   });
 
   it('clicking an item on the active sheet selects and reveals that cell', () => {
@@ -92,7 +92,7 @@ describe('CommentsPanel', () => {
     sheet1.setComment(1, 2, 'note');
     panel.open();
 
-    const item = panel.element.querySelector('.comment-item') as HTMLElement;
+    const item = panel.element.querySelector('.result-row') as HTMLElement;
     item.click();
 
     expect(state.activeTab).toBe(tab);
@@ -110,7 +110,7 @@ describe('CommentsPanel', () => {
     scopeSelect.value = 'workbook';
     scopeSelect.dispatchEvent(new Event('change'));
 
-    const item = panel.element.querySelector('.comment-item') as HTMLElement;
+    const item = panel.element.querySelector('.result-row') as HTMLElement;
     item.click();
 
     expect(tab.doc.kind === 'rsf' && tab.doc.activeSheetId).toBe(sheet2.id);
@@ -128,8 +128,8 @@ describe('CommentsPanel', () => {
 
     panel.open();
 
-    expect(panel.element.querySelectorAll('.comment-item')).toHaveLength(0);
-    expect((panel.element.querySelector('.comments-empty') as HTMLElement).hidden).toBe(false);
+    expect(panel.element.querySelectorAll('.result-row')).toHaveLength(0);
+    expect((panel.element.querySelector('.empty-state') as HTMLElement).hidden).toBe(false);
     const scopeSelect = panel.element.querySelector('.comments-scope') as HTMLSelectElement;
     expect(scopeSelect.disabled).toBe(true);
   });

@@ -24,12 +24,12 @@ export function showLossReport({ title, message, rows }: LossReport): Promise<vo
 
 /** The table of a loss report, in a region of its own that scrolls; `title` names both. */
 export function lossTable(title: string, rows: LossReport['rows']): HTMLElement {
-  const table = el('table', { className: 'diag-table loss-report-table' }, [
+  const table = el('table', { className: 'data-table loss-report-table' }, [
     el('caption', { className: 'visually-hidden', text: title }),
     el('thead', {}, [
       el('tr', {}, [
         el('th', { text: t('lossReport.what'), attrs: { scope: 'col' } }),
-        el('th', { className: 'loss-report-count', text: t('lossReport.count'), attrs: { scope: 'col' } }),
+        el('th', { className: 'number', text: t('lossReport.count'), attrs: { scope: 'col' } }),
         el('th', { text: t('lossReport.where'), attrs: { scope: 'col' } }),
       ]),
     ]),
@@ -39,12 +39,12 @@ export function lossTable(title: string, rows: LossReport['rows']): HTMLElement 
       rows.map(({ what, count, where }) =>
         el('tr', {}, [
           el('th', { text: what, attrs: { scope: 'row' } }),
-          el('td', { className: 'loss-report-count', text: count.toLocaleString('en-US') }),
+          el('td', { className: 'number', text: count.toLocaleString('en-US') }),
           el('td', { className: 'loss-report-where', text: where }),
         ]),
       ),
     ),
   ]);
   const attrs = { tabindex: '0', role: 'region', 'aria-label': title };
-  return el('div', { className: 'csv-changes-list', attrs }, [table]);
+  return el('div', { className: 'table-frame', attrs }, [table]);
 }

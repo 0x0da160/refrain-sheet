@@ -19,6 +19,7 @@ import type { ImportCheckPanel } from '../import-check-panel';
 import { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
 import { Toasts } from '../toasts';
+import { installTooltips } from '../tooltip';
 import { installClipboardEvents, installFileDrop, installLeaveConfirmation, installShortcuts } from './input';
 import { mountLayout } from './layout';
 import { installProtectedWarning } from './protected-warning';
@@ -35,6 +36,7 @@ declare const __HOSTED_PWA__: boolean;
 export function startApp(): void {
   applyInitialPreferences();
   startEngines();
+  installTooltips();
 
   const state = new AppState();
   const dialogs = new Dialogs();

@@ -6,7 +6,7 @@
  * keyboard navigation and dismissal, submenu open/flip, and the View-menu
  * Spreadsheet Zoom submenu wiring.
  */
-import { Grid3x3, PaintBucket } from 'lucide';
+import { Bold, Italic, Grid3x3, PaintBucket } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { positionPopup } from '../../src/ui/popup';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
@@ -320,15 +320,14 @@ describe('ContextMenu toolbar (#240)', () => {
   it('renders a toolbar row above the item list, reflecting checked/disabled state', () => {
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
       toolbar: [
-        { icon: 'B', label: 'Bold', checked: true, onSelect: vi.fn() },
-        { icon: 'I', label: 'Italic', disabled: true, onSelect: vi.fn() },
+        { icon: Bold, label: 'Bold', checked: true, onSelect: vi.fn() },
+        { icon: Italic, label: 'Italic', disabled: true, onSelect: vi.fn() },
       ],
     });
     const buttons = document.querySelectorAll<HTMLButtonElement>('.context-menu-toolbar .toolbar-item');
     expect(buttons.length).toBe(2);
     expect(buttons[0].getAttribute('aria-label')).toBe('Bold');
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons[0].classList.contains('active')).toBe(true);
     expect(buttons[1].disabled).toBe(true);
     // A separator sits between the toolbar and the item list below it.
     expect(document.querySelector('.context-menu > .menu-separator')).not.toBeNull();
@@ -345,7 +344,7 @@ describe('ContextMenu toolbar (#240)', () => {
     expect(buttons.length).toBe(2);
     for (const button of buttons) {
       expect(button.textContent).toBe('');
-      const svg = button.querySelector('svg.toolbar-item-icon');
+      const svg = button.querySelector('svg.ui-icon');
       expect(svg).not.toBeNull();
       expect(svg?.getAttribute('aria-hidden')).toBe('true');
     }
@@ -356,23 +355,24 @@ describe('ContextMenu toolbar (#240)', () => {
   it('shows disabledReason as the tooltip when disabled, falling back to label otherwise', () => {
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
       toolbar: [
-        { icon: 'B', label: 'Bold', disabled: true, disabledReason: 'Needs RSF', onSelect: vi.fn() },
-        { icon: 'I', label: 'Italic', onSelect: vi.fn() },
+        { icon: Bold, label: 'Bold', disabled: true, disabledReason: 'Needs RSF', onSelect: vi.fn() },
+        { icon: Italic, label: 'Italic', onSelect: vi.fn() },
       ],
     });
     const buttons = document.querySelectorAll<HTMLButtonElement>('.context-menu-toolbar .toolbar-item');
-    expect(buttons[0].title).toBe('Needs RSF');
-    expect(buttons[1].title).toBe('Italic');
+    expect(buttons[0].dataset.tooltip).toBe('Needs RSF');
+    expect(buttons[0].getAttribute('aria-description')).toBe('Needs RSF');
+    expect(buttons[1].dataset.tooltip).toBe('Italic');
   });
 
   it('omits the separator when the toolbar has no items below it', () => {
-    ContextMenu.open([], 10, 10, { toolbar: [{ icon: 'B', label: 'Bold', onSelect: vi.fn() }] });
+    ContextMenu.open([], 10, 10, { toolbar: [{ icon: Bold, label: 'Bold', onSelect: vi.fn() }] });
     expect(document.querySelector('.context-menu > .menu-separator')).toBeNull();
   });
 
   it('focuses the first enabled toolbar button on open, skipping the list', () => {
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
-      toolbar: [{ icon: 'B', label: 'Bold', onSelect: vi.fn() }],
+      toolbar: [{ icon: Bold, label: 'Bold', onSelect: vi.fn() }],
     });
     expect(document.activeElement).toBe(document.querySelector('.toolbar-item'));
   });
@@ -380,7 +380,7 @@ describe('ContextMenu toolbar (#240)', () => {
   it('runs onSelect and closes the menu when a toolbar button is clicked', () => {
     const onSelect = vi.fn();
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
-      toolbar: [{ icon: 'B', label: 'Bold', onSelect }],
+      toolbar: [{ icon: Bold, label: 'Bold', onSelect }],
     });
     (document.querySelector('.toolbar-item') as HTMLButtonElement).click();
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -390,8 +390,8 @@ describe('ContextMenu toolbar (#240)', () => {
   it('moves focus between toolbar buttons with ArrowRight/ArrowLeft and closes on Escape', () => {
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
       toolbar: [
-        { icon: 'B', label: 'Bold', onSelect: vi.fn() },
-        { icon: 'I', label: 'Italic', onSelect: vi.fn() },
+        { icon: Bold, label: 'Bold', onSelect: vi.fn() },
+        { icon: Italic, label: 'Italic', onSelect: vi.fn() },
       ],
     });
     const buttons = document.querySelectorAll<HTMLButtonElement>('.toolbar-item');
@@ -403,7 +403,7 @@ describe('ContextMenu toolbar (#240)', () => {
 
   it('moves focus from the toolbar into the item list on ArrowDown', () => {
     ContextMenu.open([{ label: 'Copy', onSelect: vi.fn() }], 10, 10, {
-      toolbar: [{ icon: 'B', label: 'Bold', onSelect: vi.fn() }],
+      toolbar: [{ icon: Bold, label: 'Bold', onSelect: vi.fn() }],
     });
     const toolbarButton = document.querySelector('.toolbar-item') as HTMLButtonElement;
     toolbarButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));

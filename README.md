@@ -71,10 +71,11 @@ bundle:
 - **JSON Lines as a table.** A `.jsonl` or `.ndjson` file opens with one row
   for each line, and a save rewrites only the values you edited.
 - **XLSX files edited in place.** A save writes what you changed (values,
-  formulas, formatting, column widths, row heights, frozen panes) into the
-  `.xlsx` file and keeps the rest of it, including what the app does not show
-  (merged cells, tables, macros). Other changes, such as comments or inserted
-  rows, are listed before saving and can be kept in a new `.rsf` file.
+  formulas, formatting, column widths, row heights, frozen panes, and rows,
+  columns, and sheets inserted, deleted, moved, or renamed) into the `.xlsx`
+  file and keeps the rest of it, including what the app does not show (merged
+  cells, tables, macros). Other changes, such as comments or filters, are
+  listed before saving and can be kept in a new `.rsf` file.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the

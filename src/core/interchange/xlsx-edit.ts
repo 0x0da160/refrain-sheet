@@ -10,23 +10,30 @@
  * read the changed cells change, and the workbook asks to be recalculated when
  * it is opened.
  *
+ * When rows, columns or worksheets were inserted, deleted, moved or renamed,
+ * everything in the file that names cells is first changed to name the same
+ * ones where they are now (`xlsx/rearrange.ts`).
+ *
  * Changes a file cannot be given this way are listed before anything is
  * written ({@link XlsxEdit.losses}).
  */
 import type { HistoryEntry } from '../workbook/history';
 import type { RsfDocument } from '../workbook/rsf-document';
 import type { Worksheet } from '../workbook/worksheet';
+import { formatValue, isFormula } from '../formula';
 import {
   type BaseSheet,
   type CellMap,
   collectEdits,
-  movesParts,
+  type Collected,
+  heldNow,
   setCell,
   type SheetEdit,
   type SheetShown,
 } from './xlsx/edit-collect';
-import { EditWriter, type HeldCells } from './xlsx/edit-write';
+import { EditWriter, type HeldCells, usualColumnWidth } from './xlsx/edit-write';
 import {
+  isXlsxEditBlock,
   LossLog,
   XLSX_EDIT_LOSSES,
   XLSX_IMPORT_LOSSES,
@@ -34,7 +41,10 @@ import {
   type XlsxLoss,
 } from './xlsx/losses';
 import { XlsxPackage } from './xlsx/package';
-import { readBook } from './xlsx/workbook-read';
+import { PackagePatch } from './xlsx/package-patch';
+import { type Rearranged, rearrange } from './xlsx/rearrange';
+import { type Book, readBook } from './xlsx/workbook-read';
+import { fileSheetNames } from './xlsx/workbook-write';
 import { canPatchZip } from './xlsx/zip-patch';
 
 /** The file a workbook was opened from or last saved into. */
@@ -51,20 +61,21 @@ export interface XlsxOriginal {
 export interface XlsxEdit {
   /** Changes that would not be written, or not as the app shows them. */
   losses: XlsxLoss<XlsxEditLossKind>[];
-  /** False when a change stands in the way of writing any (a row inserted, a worksheet added). */
+  /** False when a change stands in the way of writing any (a part of merged cells moved away from the rest). */
   possible: boolean;
   /** The file with the changes, to be saved and then changed again; null when it cannot be written. */
   write(): Promise<XlsxOriginal | null>;
 }
 
-const baseOf = (doc: RsfDocument, shown: readonly SheetShown[]): BaseSheet[] =>
-  doc.sheets.map(({ id, name, rowCount, columnCount, locked }, i) => ({
-    id,
-    name,
-    rows: rowCount,
-    cols: columnCount,
-    locked,
-    shown: shown[i],
+/** The worksheets a file has that `doc` is saved into; `shown` is how those of `doc` are shown. */
+const baseOf = (doc: RsfDocument, sheets: readonly Worksheet[], shown: readonly SheetShown[]): BaseSheet[] =>
+  sheets.map((sheet) => ({
+    id: sheet.id,
+    name: sheet.name,
+    rows: sheet.rowCount,
+    cols: sheet.columnCount,
+    locked: sheet.locked,
+    shown: shown[doc.sheets.indexOf(sheet)],
   }));
 
 /** `original` when its worksheets are shown as `shown` before the user has changed anything. */
@@ -101,12 +112,7 @@ export function editableXlsx(
     return null;
   }
   const formulas = hasFormulas(doc) || losses.some(({ kind }) => kind.startsWith('formula'));
-  return { bytes, sheets: baseOf(doc, shown), formulas, held: new Map() };
-}
-
-/** Whether nothing can be saved into `original` while the change `entry` stands. */
-export function blocksXlsxEdit(original: XlsxOriginal, entry: HistoryEntry): boolean {
-  return entry.ops.some((op) => movesParts(op, original.sheets));
+  return { bytes, sheets: baseOf(doc, doc.sheets, shown), formulas, held: new Map() };
 }
 
 /**
@@ -121,26 +127,39 @@ export async function planXlsxEdit(
   shown: readonly SheetShown[],
 ): Promise<XlsxEdit | null> {
   const log = new LossLog(XLSX_EDIT_LOSSES);
-  const edits = collectEdits(doc, original.sheets, entries, shown, log);
-  if (log.list().some(({ kind }) => kind === 'sheets' || kind === 'rows' || kind === 'columns')) {
-    return { losses: log.list(), possible: false, write: () => Promise.resolve(null) };
-  }
+  const collected = collectEdits(doc, original.sheets, entries, shown, log);
+  const { edits } = collected;
+  const sheets = collected.sheets.map(({ sheet }) => sheet);
   const formulas = original.formulas || hasFormulas(doc);
   const saved = (bytes: Uint8Array, held: HeldCells): XlsxOriginal => ({
     bytes,
-    sheets: baseOf(doc, shown),
+    sheets: baseOf(doc, sheets, shown),
     formulas,
     held,
   });
-  if (edits.size === 0) {
+  const moves = isMoved(collected, original.sheets);
+  if (edits.size === 0 && !moves) {
     const same = saved(original.bytes, original.held);
     return { losses: log.list(), possible: true, write: () => Promise.resolve(same) };
   }
-  const retyped = [...edits.values()].some(({ cells }) => cells.size > 0);
-  if (retyped) {
-    addHeld(edits, doc, original.held);
+  const pack = XlsxPackage.open(original.bytes);
+  if (!pack) {
+    return null;
   }
-  const writer = EditWriter.open(original.bytes, doc, log, formulas, original.held);
+  const patch = new PackagePatch(pack);
+  const moved = moves ? await moveParts(patch, doc, original.sheets, collected, log) : null;
+  if (log.list().some(({ kind }) => isXlsxEditBlock(kind))) {
+    return { losses: log.list(), possible: false, write: () => Promise.resolve(null) };
+  }
+  if (moves && !moved) {
+    return null;
+  }
+  const held = moves ? heldNow(original.held, collected) : original.held;
+  const retyped = moves || [...edits.values()].some(({ cells }) => cells.size > 0);
+  if (retyped) {
+    addHeld(edits, sheets, held);
+  }
+  const writer = EditWriter.open(original.bytes, patch, doc, sheets, log, formulas, held, moved);
   if (!writer || !(await writer.plan(edits))) {
     return null;
   }
@@ -149,14 +168,78 @@ export async function planXlsxEdit(
     possible: true,
     write: async () => {
       const bytes = await writer.write();
-      return bytes && saved(bytes, retyped ? writer.held : original.held);
+      return bytes && saved(bytes, retyped ? writer.held : held);
     },
   };
 }
 
+/** Whether the worksheets, or rows or columns on one, are not where the file has them. */
+const isMoved = ({ sheets }: Collected, base: readonly BaseSheet[]): boolean =>
+  sheets.length !== base.length ||
+  sheets.some(
+    ({ sheet, from, steps }, i) =>
+      from !== i || sheet.name !== base[i].name || steps.rows.length > 0 || steps.cols.length > 0,
+  );
+
+/** Have the parts of the file name the cells and worksheets where they are now; null when that cannot be done. */
+async function moveParts(
+  patch: PackagePatch,
+  doc: RsfDocument,
+  base: readonly BaseSheet[],
+  { sheets }: Collected,
+  log: LossLog<XlsxEditLossKind>,
+): Promise<Rearranged | null> {
+  const book = readBook(patch.base, new LossLog(XLSX_IMPORT_LOSSES));
+  if (typeof book === 'string' || book.sheets.length !== base.length) {
+    return null;
+  }
+  const names = namesInFile(sheets, base, book, patch.base);
+  sheets.forEach(({ sheet, from }, i) => {
+    if (names[i] !== sheet.name && (from === null || names[i] !== book.sheets[from].fileName)) {
+      log.add('sheetName', sheet.name);
+    }
+  });
+  const places = sheets.map(({ from, steps }, i) => ({ from, steps, name: names[i] }));
+  return rearrange(
+    patch,
+    book,
+    places,
+    {
+      textAt: (place, row, col) => {
+        const { sheet } = sheets[place];
+        const input = sheet.getValue(row, col);
+        return isFormula(input) ? formatValue(doc.evaluateInSheet(sheet, row, col)) : input;
+      },
+      columnName: doc.displayLanguage === 'ja' ? '列' : 'Column',
+      columnWidth: () => usualColumnWidth(patch.base, book, doc.displayLanguage),
+    },
+    (kind, place, row, col) =>
+      log.add(kind, typeof place === 'string' ? place : sheets[place].sheet.name, row, col),
+  );
+}
+
+/** The names of `sheets` in the file: the ones they have there, and for new and renamed ones the app's as far as it allows them. */
+function namesInFile(
+  sheets: Collected['sheets'],
+  base: readonly BaseSheet[],
+  book: Book,
+  pack: XlsxPackage,
+): string[] {
+  const kept = sheets.map(({ sheet, from }) =>
+    from !== null && base[from].name === sheet.name ? book.sheets[from].fileName : null,
+  );
+  const all = pack.xml(book.path)?.children.find(({ name }) => name === 'sheets')?.children ?? [];
+  const worksheets = new Set(book.sheets.map(({ index }) => index));
+  const others = all.flatMap(({ attrs }, i) => (worksheets.has(i) ? [] : (attrs.name ?? [])));
+  const taken = [...kept.filter((name) => name !== null), ...others];
+  const changed = sheets.filter((_, i) => kept[i] === null).map(({ sheet }) => sheet.name);
+  const made = fileSheetNames(changed, taken);
+  return kept.map((name) => name ?? made.shift()!);
+}
+
 /** Another value may give the formulas the file has only the results of another one: they are written again. */
-function addHeld(edits: Map<Worksheet, SheetEdit>, doc: RsfDocument, held: HeldCells): void {
-  for (const sheet of doc.sheets) {
+function addHeld(edits: Map<Worksheet, SheetEdit>, sheets: readonly Worksheet[], held: HeldCells): void {
+  for (const sheet of sheets) {
     const known = edits.get(sheet);
     const cells: CellMap<string> = known?.cells ?? new Map<number, Map<number, string>>();
     for (const [row, line] of held.get(sheet.id) ?? []) {

@@ -164,10 +164,25 @@ pivot tables, hyperlinks, macros, themes.
   holds (a table's headings, a pivot table, a part of an array). The dialog
   offers to save everything as a new `.rsf` file. A kind that changes no cell is
   asked about once for each file.
-- **What stands in the way of any write:** worksheets, rows or columns of the file
-  that were inserted, deleted, moved or renamed, because its other parts name
-  them. The dialog says so, and only offers the `.rsf` file. Rows and columns
-  added past the end are new cells and no problem.
+- **Rows, columns and worksheets that changed places come first.** The undo
+  history says how (`xlsx/history-places.ts`), as steps for each axis
+  (`xlsx/axis-steps.ts`). `xlsx/rearrange.ts` rewrites every part that names
+  cells or worksheets so that it names the same ones where they are now: the
+  worksheet itself (`xlsx/moved-sheet.ts`, `xlsx/moved-cells.ts`), formulas
+  everywhere (`xlsx/file-refs.ts`), names and the sheet list
+  (`xlsx/moved-book.ts`), tables, drawings, comments, charts, and pivot tables and
+  their sources. The result is a package that differs from the file only by the
+  move (`xlsx/package-patch.ts`), and the changed cells are written into that.
+  Rows and columns added past the end are only new cells.
+- **What follows a formula and what follows a range.** A formula's reference
+  behaves as it does in the app, since both use the same rules
+  (`src/core/formula/ref-scan.ts`). A range that belongs to a thing (merged
+  cells, a rule, a print area) stays with its cells instead, and is split
+  where they part.
+- **What stands in the way of any write** (`XLSX_EDIT_BLOCKS`): a change that
+  takes apart what the format keeps in one piece, such as merged cells, a fixed
+  array, a table and its header row, or a pivot table. The dialog names the
+  place, and only offers the `.rsf` file.
 - **A file that cannot be changed this way** opens as a new `.rsf` tab instead,
   and is never written: one that counts dates from 1904, a signed one, and an
   archive that is damaged, encrypted, or too large for the plain ZIP format.

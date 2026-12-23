@@ -23,15 +23,16 @@ const MAX_NAME_LENGTH = 31;
 
 /**
  * `names` as the format allows them: at most 31 characters, none of
- * `[ ] : * ? / \`, no apostrophe at either end, and no two the same.
+ * `[ ] : * ? / \`, no apostrophe at either end, and no two the same, nor
+ * one that is among `others`.
  */
-export function fileSheetNames(names: readonly string[]): string[] {
+export function fileSheetNames(names: readonly string[], others: readonly string[] = []): string[] {
   // A name kept as it is comes before a changed one that would take it.
   const cleaned = names.map((name, i) => {
     const cut = name.replace(FORBIDDEN_IN_NAMES, '_').replace(/^'|'$/g, '_').slice(0, MAX_NAME_LENGTH);
     return cut.trim() === '' || cut.toLowerCase() === 'history' ? `Sheet${i + 1}` : cut;
   });
-  const taken = new Set<string>();
+  const taken = new Set(others.map((name) => name.toLowerCase()));
   return cleaned.map((base) => {
     let candidate = base;
     for (let n = 2; taken.has(candidate.toLowerCase()); n++) {

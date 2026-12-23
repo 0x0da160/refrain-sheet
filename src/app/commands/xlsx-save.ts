@@ -7,12 +7,7 @@
 import { isWorkbook } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import {
-  blocksXlsxEdit,
-  planXlsxEdit,
-  type XlsxEdit,
-  type XlsxOriginal,
-} from '../../core/interchange/xlsx-edit';
+import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx-edit';
 import { workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
 import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
@@ -63,13 +58,7 @@ export interface Upload {
 }
 
 export class XlsxSaving {
-  constructor(private readonly core: FileIoCommands) {
-    core.state.subscribe((event) => {
-      if (event === 'doc') {
-        this.tellWhenBlocked(core.state.activeTab);
-      }
-    });
-  }
+  constructor(private readonly core: FileIoCommands) {}
 
   /** Save `tab` into its `.xlsx` file, or as an `.rsf` file when the user chooses that. True when it was saved. */
   async save(tab: Tab, link: XlsxLink): Promise<boolean> {
@@ -207,14 +196,5 @@ export class XlsxSaving {
     opened.rsfSaveExplained = true; // the conversion itself said so
     state.setTabFreeze(opened, freeze);
     ui.notify(t('notify.convertedNewTab', { name }), 'info');
-  }
-
-  /** Say once, when it happens, that a change will keep the whole file from being saved as `.xlsx`. */
-  private tellWhenBlocked(tab: Tab | null): void {
-    const latest = tab?.xlsx && !tab.xlsx.told ? tab.history.latest : null;
-    if (tab?.xlsx && latest && blocksXlsxEdit(tab.xlsx.original, latest)) {
-      tab.xlsx.told = true;
-      this.core.ui.notify(t('notify.xlsxBlocked', { name: tab.name }), 'warn', tab);
-    }
   }
 }

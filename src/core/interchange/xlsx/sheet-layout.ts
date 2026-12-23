@@ -84,11 +84,3 @@ function readTable(pack: XlsxPackage, part: string, { tables, tableHeads }: Shee
     tableHeads.push({ ...area, top: bottom - totals + 1 });
   }
 }
-
-export function contains({ top, left, bottom, right }: Area, row: number, col: number): boolean {
-  return row >= top && row <= bottom && col >= left && col <= right;
-}
-
-export function overlaps(a: Area, b: Area): boolean {
-  return a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
-}

@@ -8,8 +8,7 @@ import {
   type FilterNumberOp,
   type SheetFilter,
 } from '../../workbook/filter';
-import type { Area } from './area';
-import { areaLabel } from './sheet-frame';
+import { type Area, areaLabel } from './area';
 import { tag } from './xml';
 
 /**

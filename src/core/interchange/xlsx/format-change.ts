@@ -49,21 +49,34 @@ export class FormatChanges {
     before: CellStyle | null;
     after: CellStyle | null;
     wrap: boolean;
+    added: boolean;
     change: FormatChange | null;
   } | null = null;
 
   /**
    * What makes a cell look like `after` that looked like `before`; null when
    * that is nothing. `wrap`: the worksheet wraps its text, which then stands
-   * at the top of its row where a style does not say.
+   * at the top of its row where a style does not say. `added`: the file does
+   * not have the cell, which would stand where its usual format puts it.
    */
-  between(before: CellStyle | null, after: CellStyle | null, wrap: boolean): FormatChange | null {
+  between(
+    before: CellStyle | null,
+    after: CellStyle | null,
+    wrap: boolean,
+    added = false,
+  ): FormatChange | null {
     const { last } = this;
-    if (last && last.before === before && last.after === after && last.wrap === wrap) {
+    if (
+      last &&
+      last.before === before &&
+      last.after === after &&
+      last.wrap === wrap &&
+      last.added === added
+    ) {
       return last.change;
     }
-    const change = this.shared(differences(before ?? {}, after ?? {}, wrap));
-    this.last = { before, after, wrap, change };
+    const change = this.shared(differences(before ?? {}, after ?? {}, wrap, added));
+    this.last = { before, after, wrap, added, change };
     return change;
   }
 
@@ -85,7 +98,7 @@ export class FormatChanges {
   }
 }
 
-function differences(before: CellStyle, after: CellStyle, wrap: boolean): FormatChange {
+function differences(before: CellStyle, after: CellStyle, wrap: boolean, added: boolean): FormatChange {
   const out: FormatChange = {};
   const font: NonNullable<FormatChange['font']> = {};
   for (const key of ['bold', 'italic', 'underline'] as const) {
@@ -104,7 +117,7 @@ function differences(before: CellStyle, after: CellStyle, wrap: boolean): Format
   if (Object.keys(borders).length > 0) out.borders = borders;
   if (!numberFormatsEqual(before.numberFormat, after.numberFormat)) out.number = after.numberFormat ?? null;
   if (before.horizontalAlign !== after.horizontalAlign) out.horizontal = after.horizontalAlign ?? null;
-  if (before.verticalAlign !== after.verticalAlign) {
+  if (added || before.verticalAlign !== after.verticalAlign) {
     const vertical = after.verticalAlign ?? (wrap ? 'top' : 'middle');
     out.vertical = vertical === 'middle' ? 'center' : vertical === 'top' ? 'top' : null;
   }

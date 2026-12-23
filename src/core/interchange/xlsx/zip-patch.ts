@@ -6,6 +6,7 @@
  * offsets in the central directory are worked out again.
  */
 import {
+  buildZip,
   type Directory,
   DIRECTORY_RECORD_SIZE,
   type DirectoryRecord,
@@ -115,8 +116,8 @@ function directoryRecord(
 
 /**
  * `bytes` with the entries in `parts` (by name, in lower case) holding new
- * data, or gone where it is null. Null when the archive cannot be changed
- * this way.
+ * data, or gone where it is null; one it does not have is added at the end.
+ * Null when the archive cannot be changed this way.
  */
 export async function patchZip(
   bytes: Uint8Array,
@@ -153,6 +154,13 @@ export async function patchZip(
     }
   }
   push(bytes.subarray(copied, directory.from));
+  const known = new Set(directory.records.map((record) => record.name.toLowerCase()));
+  const added = [...parts].flatMap(([name, data]) => (data && !known.has(name) ? [{ name, data }] : []));
+  // The new entries as an archive of their own, whose entries and records go into this one.
+  const extra = added.length > 0 ? await buildZip(added) : null;
+  const others = extra && readDirectory(extra);
+  const start = length;
+  if (extra && others) push(extra.subarray(0, others.from));
   const from = length;
   let count = 0;
   for (const record of directory.records) {
@@ -161,6 +169,10 @@ export async function patchZip(
       push(directoryRecord(bytes, record, offset, changed.get(record)));
       count += 1;
     }
+  }
+  for (const record of extra && others ? others.records : []) {
+    push(directoryRecord(extra!, record, start + record.local, undefined));
+    count += 1;
   }
   const end = bytes.slice(directory.end);
   const fields = viewOf(end);

@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What the parts that name cells have in common once rows, columns and
+ * worksheets changed places (`axis-steps.ts`): lists of ranges, and formulas
+ * inside elements and attributes. Whatever else an element says stays as the
+ * file has it, and one that is about cells that are gone is taken out.
+ */
+import { type Area, areaLabel, readArea, readAreas } from './area';
+import { areaAfter, type SheetSteps } from './axis-steps';
+import { type FormulaMover, readFileFormula } from './file-refs';
+import { putTogether, takeApart, withAttr } from './raw-xml';
+import { escapeXml, XmlScanner } from './xml';
+
+/** What an element is to follow: the changes of the worksheet it belongs to, and of all that formulas name. */
+export interface Moves {
+  readonly steps: SheetSteps;
+  /** The name formulas of the file have for the worksheet. */
+  readonly home: string;
+  readonly formulas: FormulaMover;
+}
+
+/** An element's text after the change, or null when it goes. */
+export type Rewrite = (xml: string, moves: Moves) => string | null;
+
+export function attrOf(tag: string, name: string): string | null {
+  const scan = new XmlScanner(tag);
+  return scan.next() ? scan.attr(name) : null;
+}
+
+/** The text in an element that has no other elements in it. */
+export function innerText(xml: string | undefined): string {
+  const scan = new XmlScanner(xml ?? '');
+  if (!scan.next() || scan.empty) {
+    return '';
+  }
+  scan.next();
+  return scan.text();
+}
+
+/** An element with `text` in place of what is in it. */
+export function withText(xml: string, text: string): string {
+  const { tag } = takeApart(xml);
+  return `${tag}${escapeXml(text)}</${/^<([^\s/>]+)/.exec(tag)![1]}>`;
+}
+
+/** `xml` with every start tag as `change` gives it back. */
+export function mapTags(xml: string, change: (name: string, tag: string) => string): string {
+  const scan = new XmlScanner(xml);
+  let out = '';
+  let at = 0;
+  while (scan.next()) {
+    if (scan.closing) {
+      continue;
+    }
+    const tag = xml.slice(scan.from, scan.to);
+    const now = change(scan.name, tag);
+    if (now !== tag) {
+      out += xml.slice(at, scan.from) + now;
+      at = scan.to;
+    }
+  }
+  return out + xml.slice(at);
+}
+
+/** `xml` with every outermost element that `rewrites` has a function for as that gives it back, or without it. */
+export function mapElements(
+  xml: string,
+  rewrites: ReadonlyMap<string, (xml: string) => string | null>,
+): string {
+  const scan = new XmlScanner(xml);
+  let out = '';
+  let at = 0;
+  while (scan.next()) {
+    const rewrite = scan.closing ? undefined : rewrites.get(scan.name);
+    if (!rewrite) {
+      continue;
+    }
+    const { from } = scan;
+    scan.skipElement();
+    const element = xml.slice(from, scan.to);
+    const now = rewrite(element);
+    if (now !== element) {
+      out += xml.slice(at, from) + (now ?? '');
+      at = scan.to;
+    }
+  }
+  return out + xml.slice(at);
+}
+
+/** An element with the children `change` gives for each of its own, null for none. */
+export function mapChildren(xml: string, change: (name: string, xml: string) => string | null): string {
+  const { tag, children } = takeApart(xml);
+  const kept = children.flatMap(({ name, xml: own }) => {
+    const now = change(name, own);
+    return now === null ? [] : [{ name, xml: now }];
+  });
+  const same = kept.length === children.length && kept.every((now, i) => now.xml === children[i].xml);
+  return same ? xml : putTogether({ tag, children: kept });
+}
+
+// ----- Ranges -----
+
+export const listOf = (areas: readonly Area[]): string => areas.map(areaLabel).join(' ');
+
+const areasAfter = (steps: SheetSteps, text: string): Area[] =>
+  readAreas(text).flatMap((area) => areaAfter(steps, area) ?? []);
+
+/** A list of ranges after the change: as it is when it stays the same, null when nothing is left of it. */
+export function rangesAfter(steps: SheetSteps, text: string): string | null {
+  const before = readAreas(text);
+  const after = areasAfter(steps, text);
+  return listOf(after) === listOf(before) ? text : after.length === 0 ? null : listOf(after);
+}
+
+/** `tag` with the ranges in its attribute `name` after the change, or null when none is left of them. */
+export function withRanges(tag: string, name: string, steps: SheetSteps): string | null {
+  const text = attrOf(tag, name);
+  const now = text === null ? null : rangesAfter(steps, text);
+  return text === now ? tag : now === null ? null : withAttr(tag, name, now);
+}
+
+/** An element about the ranges in its attribute `name`. */
+export const about =
+  (name: string): Rewrite =>
+  (xml, { steps }) => {
+    const { to } = firstTag(xml);
+    const tag = withRanges(xml.slice(0, to), name, steps);
+    return tag === null ? null : tag + xml.slice(to);
+  };
+
+/** An element about the ranges in an element `name` inside it. */
+export const aboutInside =
+  (name: string): Rewrite =>
+  (xml, { steps }) => {
+    const place = takeApart(xml).children.find((child) => child.name === name);
+    const text = innerText(place?.xml);
+    const now = rangesAfter(steps, text);
+    if (now === text || !place) {
+      return xml;
+    }
+    return now === null ? null : mapElements(xml, new Map([[name, (own) => withText(own, now)]]));
+  };
+
+const firstTag = (xml: string): XmlScanner => {
+  const scan = new XmlScanner(xml);
+  scan.next();
+  return scan;
+};
+
+/** A list whose entries go when `entry` gives null for them, and which goes with the last of them. */
+export const list =
+  (child: string, entry: Rewrite): Rewrite =>
+  (xml, moves) => {
+    const now = mapChildren(xml, (name, own) => (name === child ? entry(own, moves) : own));
+    if (now === xml) {
+      return xml;
+    }
+    const { tag, children } = takeApart(now);
+    const left = children.filter(({ name }) => name === child).length;
+    const counted = attrOf(tag, 'count') === null ? tag : withAttr(tag, 'count', left);
+    return left === 0 ? null : putTogether({ tag: counted, children });
+  };
+
+// ----- Formulas -----
+
+/** How far the cell a formula is written for now is from the one it was written for, by their places in the file. */
+export type Shift = readonly [down: number, right: number];
+
+/** A formula after the change. */
+export const movedFormula = (
+  text: string,
+  { formulas, home }: Moves,
+  [down, right]: Shift = [0, 0],
+): string => formulas.move(readFileFormula(text), home, down, right);
+
+/** The formulas in the elements of `xml` with one of these names after the change. */
+export function formulasIn(xml: string, names: readonly string[], moves: Moves, shift?: Shift): string {
+  const rewrite = (element: string): string => {
+    const text = innerText(element);
+    const now = movedFormula(text, moves, shift);
+    return now === text ? element : withText(element, now);
+  };
+  return mapElements(xml, new Map(names.map((name) => [name, rewrite])));
+}
+
+/** `tag` with the formula in its attribute `name` after the change. */
+export function withFormula(tag: string, name: string, moves: Moves, shift?: Shift): string {
+  const text = attrOf(tag, name);
+  const now = text === null ? null : movedFormula(text, moves, shift);
+  return now === text || now === null ? tag : withAttr(tag, name, now);
+}
+
+/** The one range that the attribute `name` of an element names. */
+export const areaIn = (tag: string, name: string): Area | null => readArea(attrOf(tag, name) ?? undefined);

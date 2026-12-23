@@ -29,7 +29,7 @@ export interface XlsxSaveQuestion {
   name: string;
   /**
    * Why it is asked: `part` of the changes would not be written, or none could
-   * be, since rows, columns or worksheets `moved` or the file is an `odd` one.
+   * be, since what belongs together `moved` apart or the file is an `odd` one.
    */
   reason: 'part' | 'moved' | 'odd';
   rows: LossReport['rows'];

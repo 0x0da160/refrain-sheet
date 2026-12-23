@@ -468,7 +468,7 @@ export class FileOpening {
     const tab = this.core.state.addTab(name, doc, handle, true);
     tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
     if (original) {
-      tab.xlsx = { original, accepted: new Set(), told: false, zoomed: new Set() };
+      tab.xlsx = { original, accepted: new Set(), zoomed: new Set() };
       tab.diskStamp = handle ? (file.stamp ?? null) : null;
       tab.fileSize = file.bytes.length;
       // The tab was shown before it knew its kind: show it again (the status bar names the kind).

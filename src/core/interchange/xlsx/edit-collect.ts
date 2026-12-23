@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 /**
  * What changed in a workbook since its `.xlsx` file was read or last written:
- * the cells whose input or look is another one now, how the worksheets are
- * shown, and every change the file cannot be given in place, counted by kind.
+ * where its worksheets, rows and columns are now, the cells whose input or
+ * look is another one, how the worksheets are shown, and every change the
+ * file cannot be given in place, counted by kind.
  *
  * The undo history holds every change of the cells since then, so they are not
  * compared with a copy of the workbook. It only says where to look: a cell
  * counts when what it holds now differs from what it held first, so an edit
- * taken back is none.
+ * taken back is none. Cells are kept by their place in the file until then,
+ * and what they held is what the changes of places made of it since.
  */
+import { isFormula } from '../../formula';
 import { cellStylesEqual, type CellStyle } from '../../workbook/cell-style';
 import { conditionalFormatListsEqual } from '../../workbook/conditional-format';
 import { validationListsEqual } from '../../workbook/data-validation';
@@ -17,8 +20,20 @@ import type { HistoryEntry, Operation } from '../../workbook/history';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
+import type { SheetOrganization } from '../../workbook/sheet-folders';
 import { objectListsEqual } from '../../workbook/sheet-objects';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
+import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
+import {
+  type AxisOperation,
+  inputNow,
+  isAxisOperation,
+  moveStep,
+  objectsNow,
+  type PlaceChange,
+  printAreaNow,
+  rulesNow,
+} from './history-places';
 import type { LossLog, XlsxEditLossKind } from './losses';
 
 /** How the app shows a worksheet, as far as the file has a place for it. None of it is in the undo history. */
@@ -40,13 +55,30 @@ export interface SheetShown {
 export interface BaseSheet {
   readonly id: string;
   readonly name: string;
-  /** Its size in the app then. Cells added past it are new; none before it may have moved. */
+  /** Its size in the app then. Cells added past it are new. */
   readonly rows: number;
   readonly cols: number;
   readonly locked: boolean;
   /** How the app showed it then. */
   readonly shown: SheetShown;
 }
+
+/** What the file has of a worksheet it does not have yet. */
+const nothing = ({ id, name }: Worksheet): BaseSheet => ({
+  id,
+  name,
+  rows: 0,
+  cols: 0,
+  locked: false,
+  shown: {
+    colWidths: [],
+    rowHeights: new Map(),
+    freeze: null,
+    gridlines: true,
+    tabColor: undefined,
+    wrap: false,
+  },
+});
 
 /** How a worksheet is shown now, where that is not as before. */
 export interface ShownChange {
@@ -62,6 +94,8 @@ export interface ShownChange {
 export interface StyleEdit {
   before: CellStyle | null;
   after: CellStyle | null;
+  /** The file does not have the cell, so there is no look of it there to go by. */
+  added?: true;
 }
 
 /** What is to be written into one worksheet of the file. */
@@ -75,20 +109,22 @@ export interface SheetEdit {
   readonly shown: ShownChange | null;
 }
 
-/**
- * Whether `op` adds, removes, renames or moves worksheets, rows or columns the
- * file has. Its other parts name them, so nothing can be written into the
- * file while such a change stands.
- */
-export function movesParts(op: Operation, base: readonly BaseSheet[]): boolean {
-  if (op.type === 'sheets') {
-    return op.op.action !== 'tabColor' && op.op.action !== 'organize';
-  }
-  if (op.type !== 'rows' && op.type !== 'cols') {
-    return false;
-  }
-  const sheet = base.find(({ id }) => id === op.sheetId);
-  return sheet !== undefined && op.index < (op.type === 'rows' ? sheet.rows : sheet.cols);
+/** A worksheet of the workbook that the file is to have. */
+interface PlacedSheet {
+  readonly sheet: Worksheet;
+  /** Its place among the worksheets of the file, or null when it is new. */
+  readonly from: number | null;
+  /** Where its rows and columns went. */
+  readonly steps: SheetSteps;
+}
+
+/** What is to be done to the file. */
+export interface Collected {
+  /** The worksheets it is to have, in order. */
+  readonly sheets: readonly PlacedSheet[];
+  readonly edits: Map<Worksheet, SheetEdit>;
+  /** Every change of places since. */
+  readonly places: readonly PlaceChange[];
 }
 
 /** Cells by row and column. */
@@ -103,55 +139,126 @@ export function setCell<T>(cells: CellMap<T>, row: number, col: number, value: T
   }
 }
 
+/** What something was before its first change, and how many changes of places there had been by then. */
+interface First<T> {
+  value: T;
+  since: number;
+}
+
+type Ranged = Extract<
+  Operation,
+  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' }
+>;
+type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
+
 /** What a worksheet held before its first change, for everything a change was made to. */
 class SheetBefore {
-  readonly cells: CellMap<string> = new Map();
+  /** By the cells' places in the file. */
+  readonly cells: CellMap<First<string>> = new Map();
   readonly styles: CellMap<CellStyle | null> = new Map();
   readonly comments: CellMap<string | null> = new Map();
-  /** Rows or columns moved that the file has. */
-  rowsMoved = false;
-  colsMoved = false;
-  filter?: Extract<Operation, { type: 'filter' }>;
-  validations?: Extract<Operation, { type: 'validations' }>;
-  conditionalFormats?: Extract<Operation, { type: 'conditionalFormats' }>;
-  objects?: Extract<Operation, { type: 'objects' }>;
-  printArea?: Extract<Operation, { type: 'printArea' }>;
+  readonly steps: { rows: AxisStep[]; cols: AxisStep[] } = { rows: [], cols: [] };
+  private readonly rowMap = new AxisMap();
+  readonly colMap = new AxisMap();
+  filter?: RangedOf<'filter'>;
+  validations?: RangedOf<'validations'>;
+  conditionalFormats?: RangedOf<'conditionalFormats'>;
+  objects?: RangedOf<'objects'>;
+  printArea?: RangedOf<'printArea'>;
+  /** Its size at the time of the entry looked at. */
+  private readonly size: { rows: number; cols: number };
 
-  constructor(readonly base: BaseSheet) {}
+  constructor(
+    readonly base: BaseSheet,
+    isNew = false,
+  ) {
+    this.size = { rows: base.rows, cols: base.cols };
+    if (isNew) {
+      const none = { value: [], since: 0 };
+      Object.assign(this, {
+        filter: { value: null, since: 0 },
+        validations: none,
+        conditionalFormats: none,
+        objects: none,
+        printArea: { value: null, since: 0 },
+      });
+    }
+  }
 
-  note(op: Exclude<Operation, { type: 'sheets' }>): void {
+  /**
+   * Follow the size of the worksheet through `op`, and return the step it
+   * makes: rows or columns added behind the last one move nothing.
+   */
+  follow({ type: axis, action: kind, index: at, count }: AxisOperation): AxisStep | null {
+    const moves = at < this.size[axis];
+    this.size[axis] += kind === 'insert' ? count : -count;
+    return moves ? { kind, at, count } : null;
+  }
+
+  lengthOf(axis: Axis): number {
+    return this.size[axis];
+  }
+
+  take(axis: Axis, step: AxisStep): void {
+    this.steps[axis].push(step);
+    (axis === 'rows' ? this.rowMap : this.colMap).apply(step);
+  }
+
+  /**
+   * Note what `op` changes, unless it is known. `placed` tells that it is a
+   * part of a change of places, and `deletes` that this one deletes cells.
+   */
+  note(op: Exclude<Operation, { type: 'sheets' }>, since: number, placed: boolean, deletes: boolean): void {
     switch (op.type) {
-      case 'cells':
-        this.noteCells(this.cells, op.changes, (before) => before ?? '');
+      case 'cells': {
+        // The formulas a change of places rewrites are the same ones as before.
+        const own = placed
+          ? op.changes.filter(({ before, after }) => !isFormula(before ?? '') || !isFormula(after ?? ''))
+          : op.changes;
+        this.noteCells(this.cells, own, (before) => ({ value: before ?? '', since }));
         break;
+      }
       case 'styles':
         this.noteCells(this.styles, op.changes, (before) => before);
         break;
       case 'comments':
         this.noteCells(this.comments, op.changes, (before) => before);
         break;
-      case 'rows':
-        this.rowsMoved ||= op.index < this.base.rows;
-        break;
-      case 'cols':
-        this.colsMoved ||= op.index < this.base.cols;
-        break;
       case 'filter':
-        this.filter ??= op;
+        this.noteFilter(op, since, placed, deletes);
         break;
       case 'validations':
-        this.validations ??= op;
+        if (op.before !== op.after) this.validations ??= { value: op.before, since };
         break;
       case 'conditionalFormats':
-        this.conditionalFormats ??= op;
+        if (op.before !== op.after) this.conditionalFormats ??= { value: op.before, since };
         break;
       case 'objects':
-        this.objects ??= op;
+        if (op.before !== op.after) this.objects ??= { value: op.before, since };
         break;
       case 'printArea':
-        this.printArea ??= op;
+        if (op.before !== op.after) this.printArea ??= { value: op.before, since };
         break;
       default: // how the worksheet is shown, and what a file never held
+    }
+  }
+
+  /**
+   * A filter that went along with its rows or columns is the same one, and so
+   * is the file's, which goes with the row its buttons are in. The app also
+   * drops one when rows or columns move, which the file keeps: that shows
+   * where it hides rows.
+   */
+  private noteFilter(
+    { before, after }: Extract<Operation, { type: 'filter' }>,
+    since: number,
+    placed: boolean,
+    deletes: boolean,
+  ): void {
+    this.filter ??= { value: before, since };
+    const same = after !== null || deletes || before?.columns.length === 0;
+    if (placed && same && filtersEqual(this.filter.value, before)) {
+      this.filter = { value: after, since };
     }
   }
 
@@ -160,19 +267,47 @@ class SheetBefore {
     changes: ReadonlyArray<{ row: number; col: number; before: B }>,
     valueOf: (before: B) => T,
   ): void {
+    const { rows, cols } = this.base;
     for (const { row, col, before } of changes) {
-      // Past the file's cells everything is new, and its place may have changed since.
-      if (row < this.base.rows && col < this.base.cols && !into.get(row)?.has(col)) {
-        setCell(into, row, col, valueOf(before));
+      const [r, c] = [this.rowMap.at(row), this.colMap.at(col)];
+      // Whatever is in a new row or column is new.
+      if (r >= 0 && r < rows && c >= 0 && c < cols && !into.get(r)?.has(c)) {
+        setCell(into, r, c, valueOf(before));
+      }
+    }
+  }
+
+  /** Visit the cells of `cells` that are left, where they are now. */
+  forEachNow<T>(cells: CellMap<T>, visit: (row: number, col: number, value: T) => void): void {
+    const cols = new Map<number, number | null>();
+    for (const [r, line] of cells) {
+      const row = pointAfter(this.steps.rows, r, 'rows');
+      for (const [c, value] of row === null ? [] : line) {
+        const col = cols.get(c) ?? pointAfter(this.steps.cols, c, 'cols');
+        cols.set(c, col);
+        if (col !== null) visit(row!, col, value);
+      }
+    }
+  }
+
+  /** Visit every cell of `sheet` that the file does not have. */
+  forEachAdded(sheet: Worksheet, visit: (row: number, col: number) => void): void {
+    const { base, rowMap, colMap } = this;
+    const isNew = (at: number, size: number): boolean => at < 0 || at >= size;
+    const all = Array.from({ length: sheet.columnCount }, (_, col) => col);
+    const added = all.filter((col) => isNew(colMap.at(col), base.cols));
+    const still = this.steps.rows.length === 0;
+    for (let row = added.length > 0 || !still ? 0 : base.rows; row < sheet.rowCount; row++) {
+      for (const col of isNew(rowMap.at(row), base.rows) ? all : added) {
+        visit(row, col);
       }
     }
   }
 }
 
 /**
- * What to write, by worksheet; anything else that changed goes to `losses`.
- * A worksheet whose rows or columns moved is left out. `shown` has an entry
- * for each worksheet of `doc`.
+ * What to write into the file whose worksheets are `base`; anything else that
+ * changed goes to `losses`. `shown` has an entry for each worksheet of `doc`.
  */
 export function collectEdits(
   doc: RsfDocument,
@@ -180,53 +315,119 @@ export function collectEdits(
   entries: readonly HistoryEntry[],
   shown: readonly SheetShown[],
   losses: LossLog<XlsxEditLossKind>,
-): Map<Worksheet, SheetEdit> {
+): Collected {
   const known = new Map(base.map((sheet) => [sheet.id, new SheetBefore(sheet)]));
-  let folders = 0;
-  for (const op of entries.flatMap((entry) => entry.ops)) {
-    if (op.type === 'sheets') {
-      folders += op.op.action === 'organize' ? 1 : 0;
-    } else if ('sheetId' in op && op.sheetId !== undefined) {
-      known.get(op.sheetId)?.note(op);
-    }
-  }
-  const same =
-    doc.sheets.length === base.length &&
-    doc.sheets.every((sheet, i) => sheet.id === base[i].id && sheet.name === base[i].name);
-  if (!same) {
-    losses.add('sheets');
-  }
-  losses.add('folder', null, -1, -1, folders);
+  const places = followHistory(known, entries, losses);
+  const sheets: PlacedSheet[] = [];
   const edits = new Map<Worksheet, SheetEdit>();
   for (const [i, sheet] of doc.sheets.entries()) {
-    const before = known.get(sheet.id);
-    if (!before) {
+    if (sheet.kind !== 'grid') {
+      losses.add('textSheet', sheet.name);
       continue;
     }
-    countRest(sheet, before, losses);
-    if (!before.rowsMoved && !before.colsMoved) {
-      const cells = changedCells(sheet, before);
-      const styles = changedStyles(sheet, before, cells);
-      const change = shownChange(before.base.shown, shown[i]);
-      if (cells.size > 0 || styles.size > 0 || change) {
-        edits.set(sheet, { cells, styles, now: shown[i], shown: change });
+    const before = known.get(sheet.id) ?? new SheetBefore(nothing(sheet), true);
+    const from = base.indexOf(before.base);
+    sheets.push({ sheet, from: from < 0 ? null : from, steps: before.steps });
+    countRest(sheet, before, places, losses);
+    const cells = changedCells(sheet, before, places);
+    const styles = changedStyles(sheet, before, cells);
+    const change = shownChange(before, shown[i]);
+    if (cells.size > 0 || styles.size > 0 || change) {
+      edits.set(sheet, { cells, styles, now: shown[i], shown: change });
+    }
+  }
+  return { sheets, edits, places };
+}
+
+/** Note what each entry changed, and return the changes of places among them. */
+function followHistory(
+  known: ReadonlyMap<string, SheetBefore>,
+  entries: readonly HistoryEntry[],
+  losses: LossLog<XlsxEditLossKind>,
+): PlaceChange[] {
+  const places: PlaceChange[] = [];
+  const names = new Map([...known].map(([id, { base }]) => [id, base.name]));
+  for (const entry of entries) {
+    const steps = stepsOf(entry, known);
+    const isMove = moveStep(entry) !== null;
+    const deletes = !isMove && entry.ops.some((op) => isAxisOperation(op) && op.action === 'delete');
+    const since = places.length;
+    const placed = steps.size > 0 || entry.ops.some(({ type }) => type === 'sheets');
+    for (const op of entry.ops) {
+      if (op.type === 'sheets') {
+        const change = op.op;
+        if (change.action === 'organize') {
+          // One that only puts worksheets in another order has it written like any other.
+          if (!foldersEqual(change.before, change.after)) losses.add('folder');
+        } else if (change.action === 'rename') {
+          const { sheetId, before, after } = change;
+          places.push({ kind: 'rename', sheetId, before, after });
+          names.set(sheetId, after);
+        } else if (change.action === 'remove') {
+          const { id, name } = change.sheet;
+          places.push({ kind: 'remove', sheetId: id, sheet: names.get(id) ?? name });
+        }
+        continue;
+      }
+      const sheetId = 'sheetId' in op ? op.sheetId : undefined;
+      const sheet = sheetId === undefined ? undefined : known.get(sheetId);
+      if (!sheet || sheetId === undefined) {
+        continue;
+      }
+      if (isAxisOperation(op)) {
+        const step = steps.get(op);
+        if (step) {
+          sheet.take(op.type, step);
+          const length = sheet.lengthOf(op.type);
+          places.push({ kind: 'axis', sheetId, sheet: names.get(sheetId)!, axis: op.type, step, length });
+        }
+      } else if (!isMove || op.type === 'filter') {
+        // A move carries the looks, comments and rules along on its own.
+        sheet.note(op, since, placed, deletes);
       }
     }
   }
-  return edits;
+  return places;
+}
+
+/** Whether the folders are the same, with the same worksheets in them. */
+const foldersEqual = (a: SheetOrganization, b: SheetOrganization): boolean =>
+  JSON.stringify(a.folders) === JSON.stringify(b.folders) &&
+  Object.keys(b.folderOf).every((id) => a.folderOf[id] === b.folderOf[id]);
+
+/** The step each operation of `entry` makes: the first of a move makes all of it. */
+function stepsOf(
+  entry: HistoryEntry,
+  known: ReadonlyMap<string, SheetBefore>,
+): ReadonlyMap<Operation, AxisStep> {
+  const steps = new Map<Operation, AxisStep>();
+  const move = moveStep(entry);
+  for (const op of entry.ops.filter(isAxisOperation)) {
+    const step = op.sheetId === undefined ? null : (known.get(op.sheetId)?.follow(op) ?? null);
+    if (step && !(move && steps.size > 0)) {
+      steps.set(op, move ?? step);
+    }
+  }
+  return steps;
 }
 
 /** What is another way in `now`, or null. */
-function shownChange(before: SheetShown, now: SheetShown): ShownChange | null {
+function shownChange({ base, steps, colMap }: SheetBefore, now: SheetShown): ShownChange | null {
+  const before = base.shown;
   const out: ShownChange = { widths: new Map(), heights: new Map() };
-  for (let col = 0; col < Math.max(before.colWidths.length, now.colWidths.length); col++) {
+  const columns = Math.max(before.colWidths.length, now.colWidths.length);
+  for (let col = 0; col < columns; col++) {
     const width = now.colWidths[col] || null;
-    if (width !== (before.colWidths[col] || null)) out.widths.set(col, width);
+    if (width !== (before.colWidths[colMap.at(col)] || null)) out.widths.set(col, width);
   }
   if (now.rowHeights !== before.rowHeights) {
-    for (const row of new Set([...before.rowHeights.keys(), ...now.rowHeights.keys()])) {
-      const height = now.rowHeights.get(row) ?? null;
-      if (height !== (before.rowHeights.get(row) ?? null)) out.heights.set(row, height);
+    const heights = new Map(
+      [...before.rowHeights].map(([row, height]) => [pointAfter(steps.rows, row, 'rows'), height]),
+    );
+    heights.delete(null);
+    for (const row of new Set([...heights.keys(), ...now.rowHeights.keys()])) {
+      const height = now.rowHeights.get(row!) ?? null;
+      if (height !== (heights.get(row) ?? null)) out.heights.set(row!, height);
     }
   }
   if (now.freeze?.rows !== before.freeze?.rows || now.freeze?.cols !== before.freeze?.cols) {
@@ -240,17 +441,19 @@ function shownChange(before: SheetShown, now: SheetShown): ShownChange | null {
 }
 
 /** The cells of `sheet` whose input is not what it was, each with its input now. */
-function changedCells(sheet: Worksheet, { base, cells }: SheetBefore): CellMap<string> {
+function changedCells(
+  sheet: Worksheet,
+  before: SheetBefore,
+  places: readonly PlaceChange[],
+): CellMap<string> {
   const out: CellMap<string> = new Map();
-  for (const [row, line] of cells) {
-    for (const [col, before] of line) {
-      const now = sheet.getValue(row, col);
-      if (now !== before) {
-        setCell(out, row, col, now);
-      }
+  before.forEachNow(before.cells, (row, col, { value, since }) => {
+    const now = sheet.getValue(row, col);
+    if (now !== inputNow(value, sheet.id, places.slice(since))) {
+      setCell(out, row, col, now);
     }
-  }
-  forEachAdded(sheet, base, (row, col) => {
+  });
+  before.forEachAdded(sheet, (row, col) => {
     const input = sheet.getValue(row, col);
     if (input !== '') {
       setCell(out, row, col, input);
@@ -260,68 +463,90 @@ function changedCells(sheet: Worksheet, { base, cells }: SheetBefore): CellMap<s
 }
 
 /** The cells of `sheet` that do not look as they did. */
-function changedStyles(
-  sheet: Worksheet,
-  { base, styles }: SheetBefore,
-  cells: CellMap<string>,
-): CellMap<StyleEdit> {
+function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<string>): CellMap<StyleEdit> {
   const out: CellMap<StyleEdit> = new Map();
-  for (const [row, line] of styles) {
-    for (const [col, style] of line) {
-      const after = sheet.getStyle(row, col);
-      // Another text is not made of the same parts, so the looks of the old one's parts end with it.
-      const retyped = after?.runs === undefined && cells.get(row)?.has(col) === true;
-      const before = retyped && style?.runs ? { ...style, runs: undefined } : style;
-      if (!cellStylesEqual(before, after)) {
-        setCell(out, row, col, { before, after });
-      }
+  before.forEachNow(before.styles, (row, col, style) => {
+    const after = sheet.getStyle(row, col);
+    // Another text is not made of the same parts, so the looks of the old one's parts end with it.
+    const retyped = after?.runs === undefined && cells.get(row)?.has(col) === true;
+    const known = retyped && style?.runs ? { ...style, runs: undefined } : style;
+    if (!cellStylesEqual(known, after)) {
+      setCell(out, row, col, { before: known, after });
     }
-  }
-  forEachAdded(sheet, base, (row, col) => {
+  });
+  before.forEachAdded(sheet, (row, col) => {
     const after = sheet.getStyle(row, col);
     if (after !== null) {
-      setCell(out, row, col, { before: null, after });
+      setCell(out, row, col, { before: null, after, added: true });
     }
   });
   return out;
 }
 
-/** Every cell of `sheet` past the size it had in the file. */
-function forEachAdded(sheet: Worksheet, base: BaseSheet, visit: (row: number, col: number) => void): void {
-  for (let row = base.cols < sheet.columnCount ? 0 : base.rows; row < sheet.rowCount; row++) {
-    for (let col = row < base.rows ? base.cols : 0; col < sheet.columnCount; col++) {
-      visit(row, col);
-    }
-  }
-}
-
 /** Count what changed that the file is not given. */
-function countRest(sheet: Worksheet, before: SheetBefore, losses: LossLog<XlsxEditLossKind>): void {
-  const { name } = sheet;
+function countRest(
+  sheet: Worksheet,
+  before: SheetBefore,
+  places: readonly PlaceChange[],
+  losses: LossLog<XlsxEditLossKind>,
+): void {
+  const { name, id } = sheet;
   const count = (kind: XlsxEditLossKind, changed: boolean, row = -1, col = -1): void =>
     losses.add(kind, name, row, col, changed ? 1 : 0);
-  count('rows', before.rowsMoved);
-  count('columns', before.colsMoved);
-  for (const [row, line] of before.comments) {
-    for (const [col, comment] of line) {
-      count('comment', (sheet.getComment(row, col) ?? null) !== comment, row, col);
-    }
-  }
-  forEachAdded(sheet, before.base, (row, col) => {
+  before.forEachNow(before.comments, (row, col, comment) => {
+    count('comment', (sheet.getComment(row, col) ?? null) !== comment, row, col);
+  });
+  before.forEachAdded(sheet, (row, col) => {
     count('comment', (sheet.getComment(row, col) ?? null) !== null, row, col);
   });
   const { filter, validations, conditionalFormats, objects, printArea } = before;
-  count('filter', filter !== undefined && !filtersEqual(filter.before, sheet.filter));
+  count('filter', filter !== undefined && !filtersEqual(filter.value, sheet.filter));
+  /** Whether what was there first, as `now` has it after the later changes of places, is not the same. */
+  const differs = <T>(
+    first: First<T> | undefined,
+    now: (value: T, later: PlaceChange[]) => boolean,
+  ): boolean => first !== undefined && !now(first.value, places.slice(first.since));
   count(
     'validation',
-    validations !== undefined && !validationListsEqual(validations.before, sheet.validations),
+    differs(validations, (value, later) =>
+      validationListsEqual(rulesNow(value, id, later), sheet.validations),
+    ),
   );
   count(
     'conditionalFormat',
-    conditionalFormats !== undefined &&
-      !conditionalFormatListsEqual(conditionalFormats.before, sheet.conditionalFormats),
+    differs(conditionalFormats, (value, later) =>
+      conditionalFormatListsEqual(rulesNow(value, id, later), sheet.conditionalFormats),
+    ),
   );
-  count('object', objects !== undefined && !objectListsEqual(objects.before, sheet.objects));
+  count(
+    'object',
+    differs(objects, (value, later) => objectListsEqual(objectsNow(value, id, later), sheet.objects)),
+  );
   count('lock', sheet.locked && !before.base.locked);
-  count('printArea', printArea !== undefined && !printAreasEqual(printArea.before, sheet.printArea ?? null));
+  count(
+    'printArea',
+    differs(printArea, (value, later) =>
+      printAreasEqual(printAreaNow(value, id, later), sheet.printArea ?? null),
+    ),
+  );
+}
+
+/** Cells that hold what the file has only the results of, where they are now and as they would read there. */
+export function heldNow(
+  held: ReadonlyMap<string, CellMap<string>>,
+  { sheets, places }: Collected,
+): Map<string, CellMap<string>> {
+  const out = new Map<string, CellMap<string>>();
+  for (const { sheet, steps } of sheets) {
+    const cells: CellMap<string> = new Map();
+    for (const [r, line] of held.get(sheet.id) ?? []) {
+      const row = pointAfter(steps.rows, r, 'rows');
+      for (const [c, input] of row === null ? [] : line) {
+        const col = pointAfter(steps.cols, c, 'cols');
+        if (col !== null) setCell(cells, row!, col, inputNow(input, sheet.id, places));
+      }
+    }
+    if (cells.size > 0) out.set(sheet.id, cells);
+  }
+  return out;
 }

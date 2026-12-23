@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Cell ranges as an `.xlsx` file writes them (`A1:C5`, `$B$2`, `A:C`, `2:4`, `A1:A5 C1`). */
-import { MAX_REF_COLUMN, parseRefEx, parseWholeColumnEx, parseWholeRowEx } from '../../formula';
+import { cellLabel, MAX_REF_COLUMN, parseRefEx, parseWholeColumnEx, parseWholeRowEx } from '../../formula';
 
 /** A rectangle of cells (0-based, inclusive). */
 export interface Area {
@@ -57,4 +57,18 @@ export function clipArea(area: Area, rows: number, cols: number): Area | null {
   const bottom = Math.min(area.bottom, rows - 1);
   const right = Math.min(area.right, cols - 1);
   return area.top <= bottom && area.left <= right ? { top: area.top, left: area.left, bottom, right } : null;
+}
+
+/** `A1:C3`, or `A1` for a single cell. */
+export function areaLabel({ top, left, bottom, right }: Area): string {
+  const from = cellLabel(top, left);
+  return top === bottom && left === right ? from : `${from}:${cellLabel(bottom, right)}`;
+}
+
+export function contains({ top, left, bottom, right }: Area, row: number, col: number): boolean {
+  return row >= top && row <= bottom && col >= left && col <= right;
+}
+
+export function overlaps(a: Area, b: Area): boolean {
+  return a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
 }

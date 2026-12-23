@@ -50,26 +50,42 @@ interface Relationships {
   readonly byId: ReadonlyMap<string, Relationship>;
 }
 
+/** The path of the part with the relationships of the one at `path` (`''`: of the package itself). */
+export function relsPathOf(path: string): string {
+  const cut = path.lastIndexOf('/') + 1;
+  return `${path.slice(0, cut)}_rels/${path.slice(cut)}.rels`;
+}
+
 export class XlsxPackage {
   private readonly relationships = new Map<string, Relationships>();
   private treeText = 0;
 
-  constructor(private readonly zip: ZipArchive) {}
+  private constructor(
+    private readonly zip: ZipArchive,
+    /** Parts that hold something else than in the archive, or are gone, by their path in lower case. */
+    private readonly changed: ReadonlyMap<string, Uint8Array | null> = new Map(),
+  ) {}
 
   static open(bytes: Uint8Array): XlsxPackage | null {
     const zip = ZipArchive.open(bytes);
     return zip ? new XlsxPackage(zip) : null;
   }
 
+  /** The package with other content for some of its parts, null for one that is gone. */
+  with(changed: ReadonlyMap<string, Uint8Array | null>): XlsxPackage {
+    return new XlsxPackage(this.zip, new Map([...this.changed, ...changed]));
+  }
+
   has(path: string): boolean {
-    return this.zip.has(path);
+    const own = this.changed.get(path.toLowerCase());
+    return own === undefined ? this.zip.has(path) : own !== null;
   }
 
   /** Whether any part lies under `folder` (`xl/pivotTables/`). */
   hasUnder(folder: string): boolean {
     const prefix = folder.toLowerCase();
-    for (const name of this.zip.names()) {
-      if (name.startsWith(prefix)) {
+    for (const name of [...this.zip.names(), ...this.changed.keys()]) {
+      if (name.startsWith(prefix) && this.has(name)) {
         return true;
       }
     }
@@ -78,7 +94,11 @@ export class XlsxPackage {
 
   /** A part's bytes; one of more than `most` bytes is too large, and is not decompressed to find out. */
   read(path: string, most?: number): ZipPart {
-    return this.zip.read(path, most);
+    const own = this.changed.get(path.toLowerCase());
+    if (own === undefined) {
+      return this.zip.read(path, most);
+    }
+    return own ? { ok: true, bytes: own } : { ok: false, error: 'missing' };
   }
 
   /** A part as the file holds it, or null when it is missing or cannot be read. */
@@ -88,7 +108,7 @@ export class XlsxPackage {
 
   /** A part as text, or null when it is missing or cannot be read. */
   text(path: string): string | null {
-    const part = this.zip.read(path);
+    const part = this.read(path);
     return part.ok ? decodeText(part.bytes) : null;
   }
 
@@ -98,7 +118,7 @@ export class XlsxPackage {
    * or is not in UTF-8.
    */
   source(path: string): string | null {
-    const part = this.zip.read(path);
+    const part = this.read(path);
     if (!part.ok) {
       return null;
     }
@@ -136,8 +156,7 @@ export class XlsxPackage {
     if (known) {
       return known;
     }
-    const cut = path.lastIndexOf('/') + 1;
-    const root = this.xml(`${path.slice(0, cut)}_rels/${path.slice(cut)}.rels`);
+    const root = this.xml(relsPathOf(path));
     const list = childrenOf(root ?? undefined, 'Relationship').flatMap((node): Relationship[] => {
       const { Id: id, Target: target, Type: type = '', TargetMode: mode } = node.attrs;
       if (id === undefined || target === undefined) {

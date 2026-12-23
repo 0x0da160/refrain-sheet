@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Changes made to an opened `.xlsx` file and saved back into it, for tests of what becomes of the file. */
+import { xlsxShown } from '../src/app/commands/xlsx-look';
 import { AppState, type Tab } from '../src/app/state';
 import { initCsvEngine } from '../src/core/csv/csv-engine';
 import { editableXlsx, planXlsxEdit, type XlsxOriginal } from '../src/core/interchange/xlsx-edit';
@@ -41,12 +42,15 @@ export class OpenXlsx {
     await initCsvEngine();
     const read = await importXlsx(bytes, 'book.xlsx', 'ja');
     const { doc } = opened(read);
-    const original = read.ok ? editableXlsx(bytes, doc, read.losses) : null;
+    const original = read.ok ? editableXlsx(bytes, doc, read.losses, xlsxShown(doc, null)) : null;
     if (!original) {
       throw new Error('the file cannot be saved into');
     }
     const state = new AppState();
-    return new OpenXlsx(state, state.addTab('book.xlsx', doc, null), doc, original);
+    const tab = state.addTab('book.xlsx', doc, null);
+    tab.xlsx = { original, accepted: new Set(), told: false, zoomed: new Set() };
+    state.setTabFreeze(tab, doc.activeSheet.view.freeze);
+    return new OpenXlsx(state, tab, doc, original);
   }
 
   /** Type into cells of the worksheet shown, which grows to have them. */
@@ -67,9 +71,14 @@ export class OpenXlsx {
     return this;
   }
 
+  private plan(): ReturnType<typeof planXlsxEdit> {
+    const { original, doc, tab } = this;
+    return planXlsxEdit(original, doc, tab.history.entries, xlsxShown(doc, tab));
+  }
+
   /** What saving would lose, as `kind: count at place`; `blocked` first when nothing can be written. */
   async losses(): Promise<string[]> {
-    const edit = await planXlsxEdit(this.original, this.doc, this.tab.history.entries);
+    const edit = await this.plan();
     if (!edit) {
       return ['unwritable'];
     }
@@ -80,7 +89,7 @@ export class OpenXlsx {
   }
 
   async save(): Promise<SavedXlsx> {
-    const edit = await planXlsxEdit(this.original, this.doc, this.tab.history.entries);
+    const edit = await this.plan();
     const made = edit && (await edit.write());
     if (!made) {
       throw new Error('nothing was written');
@@ -94,7 +103,7 @@ export class OpenXlsx {
 
 export class SavedXlsx {
   constructor(
-    private readonly old: Uint8Array,
+    readonly old: Uint8Array,
     readonly bytes: Uint8Array,
   ) {}
 

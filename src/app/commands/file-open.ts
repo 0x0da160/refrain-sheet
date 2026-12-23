@@ -35,6 +35,7 @@ import {
 } from '../../core/workbook/rsf-document';
 import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
+import { shownAs } from '../../core/interchange/xlsx-edit';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { readFileObject, type OpenedFile } from '../file-access';
@@ -60,6 +61,7 @@ import {
 import { loadJsonl } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { importLossReport } from './xlsx-report';
+import { xlsxShown } from './xlsx-look';
 import { readXlsxFile } from './xlsx-open';
 import { rsfNameOf } from './xlsx-save';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
@@ -466,7 +468,7 @@ export class FileOpening {
     const tab = this.core.state.addTab(name, doc, handle, true);
     tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
     if (original) {
-      tab.xlsx = { original, accepted: new Set(), told: false };
+      tab.xlsx = { original, accepted: new Set(), told: false, zoomed: new Set() };
       tab.diskStamp = handle ? (file.stamp ?? null) : null;
       tab.fileSize = file.bytes.length;
       // The tab was shown before it knew its kind: show it again (the status bar names the kind).
@@ -475,6 +477,9 @@ export class FileOpening {
     this.core.state.setTabFreeze(tab, doc.activeSheet.view.freeze);
     this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
+    if (tab.xlsx) {
+      tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
+    }
     if (losses.length > 0) {
       await this.core.ui.showLossReport(importLossReport(file.name, losses, original !== null));
     }

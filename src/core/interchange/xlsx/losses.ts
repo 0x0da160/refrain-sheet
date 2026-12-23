@@ -90,7 +90,7 @@ export const XLSX_EDIT_LOSSES = [
   'object',
   'printArea',
   'lock',
-  'sheetTab',
+  'folder',
 ] as const;
 export type XlsxEditLossKind = (typeof XLSX_EDIT_LOSSES)[number];
 

@@ -136,11 +136,21 @@ Unlike the export, which builds a new file from what the app knows, a save
 with, so what the app does not show is still there: merged cells, tables,
 pivot tables, hyperlinks, macros, themes.
 
-- **Only the changed cells.** The undo history says which cells to compare
+- **Only what changed.** The undo history says which cells to compare
   (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
-  workbook. Each worksheet part is copied with the `<c>` elements of those
-  cells replaced (`xlsx/sheet-patch.ts`), and a cell keeps its format (`s`). The
-  archive keeps every other entry byte for byte (`xlsx/zip-patch.ts`).
+  workbook. Each worksheet part is copied with those `<c>` elements replaced
+  (`xlsx/sheet-patch.ts`). The archive keeps every other entry byte for byte
+  (`xlsx/zip-patch.ts`).
+- **A look is a difference.** What the user changed about a cell's look
+  (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
+  as a new format at the end of the list (`xlsx/style-patch.ts`). So the settings the
+  app does not have (strikethrough, theme fonts, diagonal lines, indents) stay,
+  and no format another cell uses ever changes.
+- **How a worksheet is shown** is compared with how it was when the file was
+  opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,
+  and the tab's color (`xlsx/sheet-head-patch.ts`). The zoom is written when the
+  user set it. The wrap button, the sort order and what only this browser is set to are
+  not written, and not listed.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of
@@ -149,13 +159,11 @@ pivot tables, hyperlinks, macros, themes.
   handed over or written out when their first cell changes; array formulas keep
   the cells they fill.
 - **What is not written** is counted by kind (`XLSX_EDIT_LOSSES`) and listed in
-  a dialog before the file is written: formatting, comments, filters, rules,
-  objects, the print area, a worksheet's lock and tab color, and cells whose
-  meaning another part holds (a table's headings, a pivot table, a part of an
-  array). The dialog offers to save everything as a new `.rsf` file. A kind that
-  only affects looks is asked about once for each file. How the worksheet is shown
-  (column widths, row heights, frozen panes, zoom, wrapping, sort order) is not
-  written either, and is not listed.
+  a dialog before the file is written: comments, filters, rules, objects, the
+  print area, a worksheet's lock and folder, and cells whose meaning another part
+  holds (a table's headings, a pivot table, a part of an array). The dialog
+  offers to save everything as a new `.rsf` file. A kind that changes no cell is
+  asked about once for each file.
 - **What stands in the way of any write:** worksheets, rows or columns of the file
   that were inserted, deleted, moved or renamed, because its other parts name
   them. The dialog says so, and only offers the `.rsf` file. Rows and columns

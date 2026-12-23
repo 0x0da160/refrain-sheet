@@ -3,6 +3,7 @@
 /** Saving an opened `.xlsx` file back into itself through the commands: what is asked, written, and told. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Commands } from '../../src/app/commands';
+import type { GridActionsPort } from '../../src/app/commands/grid-actions-port';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { AppState, type Tab } from '../../src/app/state';
 import type { UiPort } from '../../src/app/ui-port';
@@ -57,6 +58,9 @@ async function open(options: { book?: TestBook; ui?: UiPort; granted?: boolean; 
   const { book = BOOK, ui = stubUi(), granted, name = 'book.xlsx' } = options;
   const state = new AppState();
   const commands = new Commands(state, ui, document);
+  // The columns are fitted to their contents when a file without widths is opened.
+  const autoFitAllColumns = async (tab: Tab): Promise<void> => void (tab.colWidths = [120, 90]);
+  commands.gridActions = { autoFitAllColumns } as unknown as GridActionsPort;
   const disk = onDisk(await xlsxFile(book), granted);
   const open = async (): Promise<Tab> => {
     const { bytes, modified } = disk.file;
@@ -120,6 +124,31 @@ describe('an opened .xlsx file', () => {
     state.editCell(tab, 0, 0, '1');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)[SHEET]).toBe(before[SHEET]);
+  });
+
+  it('is given the sizes and view settings changed on any worksheet, and none the app made itself', async () => {
+    const { state, commands, disk, tab, doc } = await open();
+    const before = partsOf(disk.file.bytes);
+    expect(tab.colWidths).toEqual([120, 90]);
+    state.setActiveSheet(tab, doc.sheets[1].id);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)).toEqual(before);
+
+    tab.colWidths[0] = 187;
+    state.setTabZoom(tab, 150);
+    state.setActiveSheet(tab, doc.sheets[0].id);
+    state.setTabFreeze(tab, { rows: 1, cols: 0 });
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    const [first, second] = [1, 2].map((n) => partsOf(disk.file.bytes)[`xl/worksheets/sheet${n}.xml`]);
+    expect(first).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>');
+    expect(first).not.toMatch(/zoomScale|<cols>/);
+    expect(second).toMatch(
+      /zoomScale="150".*<cols><col min="1" max="1" width="[\d.]+" customWidth="1"\/><\/cols>/s,
+    );
+
+    const saved = disk.file.bytes;
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(disk.file.bytes).toEqual(saved);
   });
 
   it('writes a change made while the file was being written with the next save', async () => {
@@ -195,24 +224,24 @@ describe('an opened .xlsx file', () => {
 });
 
 describe('changes an .xlsx file cannot take', () => {
-  const bold = (state: AppState, tab: Tab, row: number): boolean =>
+  const printOnly = (state: AppState, tab: Tab, bottom: number): boolean =>
     state.pushEntry(tab, {
       label: 'x',
-      ops: [{ type: 'styles', changes: [{ row, col: 0, before: null, after: { bold: true } }] }],
+      ops: [{ type: 'printArea', before: null, after: { top: 0, left: 0, bottom, right: 0 } }],
     });
 
-  it('are listed first; a look agreed to is not asked about again', async () => {
+  it('are listed first; what does not change a cell is not asked about again once agreed to', async () => {
     const chooseXlsxSave = answer(null);
     const { state, ui, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave }) });
     const { bytes } = disk.file;
     state.editCell(tab, 0, 0, '4');
-    bold(state, tab, 0);
+    printOnly(state, tab, 0);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect(questions(ui)).toEqual([
       {
         name: 'book.xlsx',
         reason: 'part',
-        rows: [{ what: t('xlsxEditLoss.style'), count: 1, where: 'S!A1' }],
+        rows: [{ what: t('xlsxEditLoss.printArea'), count: 1, where: 'S' }],
       },
     ]);
     expect(disk.file.bytes).toBe(bytes);
@@ -220,7 +249,7 @@ describe('changes an .xlsx file cannot take', () => {
     chooseXlsxSave.mockResolvedValue('xlsx');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)[SHEET]).toContain('<v>4</v>');
-    bold(state, tab, 0);
+    printOnly(state, tab, 1);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(chooseXlsxSave).toHaveBeenCalledTimes(2);
     // What a cell holds is asked about each time.

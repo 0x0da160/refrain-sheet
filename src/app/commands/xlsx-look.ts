@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** How a tab shows its worksheets, as an `.xlsx` export writes it (see `core/interchange/xlsx-export.ts`). */
+/** How a tab shows its worksheets, as an `.xlsx` file is given it (`core/interchange/xlsx-export.ts`, `xlsx-edit.ts`). */
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
+import type { SheetShown } from '../../core/interchange/xlsx/edit-collect';
 import type { SheetLook } from '../../core/interchange/xlsx/sheet-frame';
 import type { DisplayLanguageId } from '../../core/workbook/display-language';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
@@ -54,4 +55,24 @@ export function xlsxSheetLook(tab: Tab, doc: RsfDocument, sheet: Worksheet): She
     colWidths: active ? tab.colWidths : sheet.displayColWidths,
     freeze: active ? tab.freeze : sheet.view.freeze,
   };
+}
+
+/**
+ * How each worksheet of `doc` is shown, to find out what the user changes about
+ * it. `tab` is the one it is open in, null before there is one. What only this
+ * browser is set to is left out: it says nothing about the file.
+ */
+export function xlsxShown(doc: RsfDocument, tab: Tab | null): SheetShown[] {
+  return doc.sheets.map((sheet) => {
+    const shownIn = sheet === doc.activeSheet ? tab : null;
+    return {
+      colWidths: (shownIn?.colWidths ?? sheet.displayColWidths).slice(),
+      rowHeights: sheet.rowHeights,
+      freeze: shownIn ? shownIn.freeze : sheet.view.freeze,
+      gridlines: sheet.displayLook.gridlines ?? doc.fileLook.gridlines ?? true,
+      tabColor: sheet.tabColor,
+      zoom: tab?.xlsx?.zoomed.has(sheet.id) ? sheet.displayZoom : undefined,
+      wrap: shownIn?.wrapCells ?? resolveWrap(doc, sheet).value,
+    };
+  });
 }

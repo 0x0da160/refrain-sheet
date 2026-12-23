@@ -71,3 +71,18 @@ export function readSharedStrings(xml: string): SharedString[] {
   }
   return strings;
 }
+
+/** The indexes of the strings with a part that has a font of its own. */
+export function richStrings(xml: string): Set<number> {
+  const scan = new XmlScanner(xml);
+  const rich = new Set<number>();
+  let index = -1;
+  while (scan.next()) {
+    if (!scan.closing && scan.name === 'si') {
+      index += 1;
+    } else if (!scan.closing && scan.name === 'rPr') {
+      rich.add(index);
+    }
+  }
+  return rich;
+}

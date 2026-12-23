@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The few changes beside the worksheets that writing cells into an `.xlsx`
- * file asks for: the workbook is to be recalculated when it is opened, and
- * its list of formula cells goes when it is no longer right. Every other
- * character of these parts stays.
+ * file asks for: the workbook is to be recalculated when it is opened, its
+ * list of formula cells goes when it is no longer right, and it has the window
+ * that how a worksheet is shown belongs to. Every other character of these
+ * parts stays.
  */
 import type { XlsxPackage } from './package';
+import { type ElementSpan, placeFor, prefixOf } from './raw-xml';
 import { attrs, XmlScanner } from './xml';
 
 const CONTENT_TYPES = '[Content_Types].xml';
@@ -41,6 +43,37 @@ export function recalculatedOnOpening(xml: string): string | null {
   }
   const prefix = /<([^\s/>:]+:)?workbook[\s>]/.exec(xml)?.[1] ?? '';
   return `${xml.slice(0, after)}<${prefix}calcPr${attrs({ fullCalcOnLoad: true })}/>${xml.slice(after)}`;
+}
+
+/** The elements of a workbook up to its windows, as the format orders them. */
+const UP_TO_WINDOWS = [
+  'fileVersion',
+  'fileSharing',
+  'workbookPr',
+  'AlternateContent',
+  'workbookProtection',
+  'bookViews',
+];
+
+/** The text of a workbook part that has a window for its worksheets to be shown in. */
+export function withWindow(xml: string): string | null {
+  const scan = new XmlScanner(xml);
+  if (!scan.next() || scan.closing || scan.empty) {
+    return null;
+  }
+  const [start, prefix] = [scan.to, prefixOf(xml.slice(scan.from, scan.to))];
+  const before: ElementSpan[] = [];
+  while (scan.next() && !scan.closing && scan.name !== 'sheets') {
+    const { name, from } = scan;
+    if (name === 'bookViews') {
+      return xml;
+    }
+    scan.skipElement();
+    before.push({ name, from, to: scan.to });
+  }
+  const at = placeFor('bookViews', UP_TO_WINDOWS, before, start);
+  const window = `<${prefix}bookViews><${prefix}workbookView/></${prefix}bookViews>`;
+  return `${xml.slice(0, at)}${window}${xml.slice(at)}`;
 }
 
 /** `xml` without the elements `matches` says yes to at their opening tag. */

@@ -40,7 +40,7 @@ export interface FormulaRefTarget {
   endRef(): void;
 }
 
-/** The `.xlsx` file a tab was opened from, which saving writes the changed cells back into. */
+/** The `.xlsx` file a tab was opened from, which saving writes the changes back into. */
 export interface XlsxLink {
   /** The file as it was opened or last saved. */
   original: XlsxOriginal;
@@ -48,6 +48,8 @@ export interface XlsxLink {
   accepted: Set<XlsxEditLossKind>;
   /** The user was told that a change made since cannot be saved into the file. */
   told: boolean;
+  /** The worksheets, by id, whose zoom the user has set since the file was opened. */
+  zoomed: Set<string>;
 }
 
 export interface Tab {
@@ -159,9 +161,9 @@ export interface Tab {
    */
   textFile: TextFileFormat | null;
   /**
-   * Set when the tab was opened from an `.xlsx` file: a save writes the values
-   * and formulas of the changed cells into that file and leaves the rest of it
-   * as it is (see `core/interchange/xlsx-edit.ts`).
+   * Set when the tab was opened from an `.xlsx` file: a save writes the changes
+   * into that file and leaves the rest of it as it is (see
+   * `core/interchange/xlsx-edit.ts`).
    */
   xlsx?: XlsxLink | null;
   /**

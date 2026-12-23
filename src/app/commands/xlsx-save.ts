@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Saving a tab back into the `.xlsx` file it was opened from. Only the values
- * and formulas of the changed cells are written; whatever else was changed is
- * listed first, with saving everything as a new `.rsf` file as the way out.
+ * Saving a tab back into the `.xlsx` file it was opened from. Only what was
+ * changed is written; changes the file cannot be given are listed first, with
+ * saving everything as a new `.rsf` file as the way out.
  */
 import { isWorkbook } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/csv-engine';
@@ -22,6 +22,7 @@ import type { Tab, XlsxLink } from '../state';
 import type { FileIoCommands } from './file-io';
 import { encodeRsfTabBytes, showRsfInvalid } from './rsf-io';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
+import { xlsxShown } from './xlsx-look';
 import { editLossRows, movedLossRows } from './xlsx-report';
 
 /**
@@ -36,7 +37,7 @@ const LOOKS: ReadonlySet<XlsxEditLossKind> = new Set([
   'object',
   'printArea',
   'lock',
-  'sheetTab',
+  'folder',
 ]);
 
 /** The name of the `.rsf` file made of the spreadsheet file `name`. */
@@ -118,7 +119,7 @@ export class XlsxSaving {
       );
     const edit = await busy(async () => {
       await initCsvEngine(); // reading and writing compressed ZIP entries needs the WASM codec
-      return planXlsxEdit(link.original, doc, tab.history.entries);
+      return planXlsxEdit(link.original, doc, tab.history.entries, xlsxShown(doc, tab));
     });
     const choice = await this.agree(tab.name, link, edit);
     if (choice !== 'xlsx' || !unchanged()) {

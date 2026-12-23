@@ -11,7 +11,7 @@ import type { CellStyle } from '../../workbook/cell-style';
 import type { TextRun } from '../../workbook/rich-text';
 import type { Area } from './area';
 import type { StoredFormula } from './formula-copies';
-import { CELL_CHROME, EXTRA_PADDING, pixelsToWidth, PX_PER_POINT, widthToPixels } from './sizes';
+import { CELL_CHROME, EXTRA_PADDING, halfWidths, pixelsToWidth, PX_PER_POINT, widthToPixels } from './sizes';
 import { RELATIONSHIP_NS, SPREADSHEET_NS, tag, XML_DECLARATION } from './xml';
 import type { PackedPart } from './zip';
 
@@ -25,7 +25,7 @@ export const MAX_ROW_POINTS = 409;
 const APP_HALF_WIDTH = 6.5;
 /** The app's cell padding and grid line, px. */
 const APP_CHROME = CELL_CHROME + EXTRA_PADDING + 1;
-const APP_COL_WIDTH = 104;
+export const APP_COL_WIDTH = 104;
 
 /** What stands around the rows, in the order the format wants it. */
 export interface SheetFrame {
@@ -125,6 +125,11 @@ export class ColumnWidths {
     return style?.fontSize === undefined ? APP_HALF_WIDTH : (style.fontSize * PX_PER_POINT) / 2;
   }
 
+  /** How many lines of its column text `units` half-width characters long takes when it wraps. */
+  lines(col: number, units: number, style: CellStyle | null): number {
+    return Math.max(1, Math.ceil((units * ColumnWidths.half(style)) / Math.max(1, this.room(col))));
+  }
+
   /** Make room for a number `units` digits long. */
   fitNumber(col: number, units: number, style: CellStyle | null): void {
     this.widen(col, (units * this.digit * (style?.fontSize ?? FONT_SIZE)) / FONT_SIZE + CELL_CHROME);
@@ -202,6 +207,20 @@ export function sheetTail(frame: SheetFrame, { quoted }: RowsSummary): string {
     : '';
   return `</sheetData>${frame.after}${pageFit}${ignored}${frame.last}</worksheet>`;
 }
+
+/** Text longer than this is not measured: it does not fit a column anyway. */
+const MAX_MEASURED = 180;
+
+/** How many half-width characters a line of text is as wide as. */
+export const lineUnits = (line: string): number =>
+  line.length > MAX_MEASURED ? line.length : halfWidths(line);
+
+/** The lines of a text whose heights are counted. */
+export const textLines = (text: string): string[] => text.split('\n', 30);
+
+/** The height a row needs for a cell with `lines` lines of text, in points. */
+export const textPoints = (lines: number, style: CellStyle | null): number =>
+  Math.round(lines * (style?.fontSize ?? FONT_SIZE) * 1.3 + 3.7);
 
 /** Pixels as a row height, in points. */
 export const points = (px: number): number =>

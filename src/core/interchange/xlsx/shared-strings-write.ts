@@ -3,7 +3,7 @@
 import type { CellStyle } from '../../workbook/cell-style';
 import type { TextRun } from '../../workbook/rich-text';
 import { XmlSink } from './package-write';
-import type { SheetDefaults, StyleTable } from './styles-write';
+import { type BaseFont, runProperties } from './styles-write';
 import { escapeXString, SPREADSHEET_NS, XML_DECLARATION } from './xml';
 
 /** Spaces at the ends, tabs and line breaks are dropped by a reader unless the text says to keep them. */
@@ -12,15 +12,13 @@ export function textElement(text: string): string {
   return `<t${keep}>${escapeXString(text)}</t>`;
 }
 
-/** A text whose parts have looks of their own, in a cell of `style`, as the content of its item. */
-export function richItem(
-  runs: readonly TextRun[],
-  style: CellStyle | null,
-  sheet: SheetDefaults,
-  styles: StyleTable,
-): string {
+/**
+ * A text whose parts have looks of their own, in a cell of `style`, as the
+ * content of its item. `font` is the one of cells that name none.
+ */
+export function richItem(runs: readonly TextRun[], style: CellStyle | null, font: BaseFont): string {
   return runs
-    .map((run) => `<r>${styles.runProperties(run, style ?? {}, sheet.font)}${textElement(run.text)}</r>`)
+    .map((run) => `<r>${runProperties(run, style ?? {}, font)}${textElement(run.text)}</r>`)
     .join('');
 }
 

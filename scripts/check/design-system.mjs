@@ -74,8 +74,10 @@ const TOKEN_ONLY = {
   'font-weight': /^(inherit|var\(--weight-[a-z]+\))$/,
   'z-index': /^(auto|-?\d|var\(--z-[a-z]+\))$/,
 };
-const RADIUS =
-  /^(0|50%|inherit|var\(--[a-z-]*radius[a-z-]*\)|calc\(var\(--radius-[a-z]+\) [+-] [^)]+\)|\s)+$/;
+/** One corner of a `border-radius` value; `isTokenRadius` reads the value corner by corner. */
+const CORNER = /calc\([^()]*\([^()]*\)[^()]*\)|\S+/g;
+const PLAIN_CORNER = /^(0|50%|inherit)$/;
+const RADIUS_CORNER = /^(var\(--[a-z-]+\)|calc\(var\(--radius-[a-z]+\) [+-] [^()]+\))$/;
 const FONT_SIZE = /^(inherit|var\(--text-[a-z]+\))$/;
 /** The person sets the size of the sheet and of a document, or it follows the text it is in. */
 const SCALED = /--sheet-zoom|--grid-font-size|--md-/;
@@ -110,6 +112,12 @@ export function partsOf(componentCss) {
   return parts;
 }
 
+function isTokenRadius(value) {
+  return (value.match(CORNER) ?? []).every(
+    (corner) => PLAIN_CORNER.test(corner) || (corner.includes('radius') && RADIUS_CORNER.test(corner)),
+  );
+}
+
 /** A blurred shadow is a height above the page (a token); a flat one is a mark the screen draws. */
 function blurs(shadow) {
   return splitSelectors(shadow).some((layer) => {
@@ -125,7 +133,7 @@ function checkValue({ property, value }) {
     return property === 'z-index'
       ? 'a layer that is neither a --z- token nor 0-9 inside one box'
       : 'not a token';
-  if (/^border(-[a-z]+)*-radius$/.test(property) && !RADIUS.test(value))
+  if (/^border(-[a-z]+)*-radius$/.test(property) && !isTokenRadius(value))
     return 'a corner that is not a --radius- token';
   if (property === 'box-shadow' && blurs(value)) return 'a shadow that is not a --shadow- token';
   if (/^(transition|animation)(-duration)?$/.test(property)) {

@@ -83,6 +83,18 @@ describe('values come from the tokens', () => {
     ).toEqual([]);
   });
 
+  it('reads a corner value one corner at a time', () => {
+    expect(problems('.x { border-radius: calc(var(--radius-lg) - 2px) 0 50% inherit; }')).toEqual([]);
+    expect(problems('.x { border-radius: var(--code-radius); }')).toEqual([]);
+    expect(problems('.x { border-radius: var(--space-2); }')).toEqual(['border-radius']);
+    expect(problems('.x { border-radius: var(--radius-md) 5px; }')).toEqual(['border-radius']);
+    // A long value that matches nothing is answered at once, not by trying every split.
+    const long = `var(--${'radiusradius)var(--'.repeat(5_000)}x)!`;
+    const start = performance.now();
+    expect(problems(`.x { border-radius: ${long}; }`)).toEqual(['border-radius']);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
   it('keeps text at 12px or more, and lets the zoom and a phone set the size', () => {
     expect(problems('.x { font-size: calc(9px * var(--sheet-zoom, 1)); }')).toEqual(['font-size']);
     expect(problems('.x { font-size: 0.9em; }')).toEqual(['font-size']);

@@ -25,6 +25,9 @@
 // used. Keep ids kebab-case and stable: a before/after comparison pairs images
 // by id.
 
+/* The page.evaluate() callbacks below run in the browser, not in Node. */
+/* global DataTransfer, DragEvent, File, URL */
+
 /** The groups, in the order the gallery shows them. */
 export const GROUPS = ['documents', 'menus', 'submenus', 'context-menus', 'toolbar', 'dialogs'];
 
@@ -126,6 +129,30 @@ async function addPaperSheet(app) {
   await app.press('Enter');
 }
 
+/** Exports the spreadsheet as an XLSX file, opens that file, and lets it be edited. */
+async function openXlsxFile(app) {
+  await app.page.evaluate(() => {
+    // Without the browser's save dialog the file is downloaded, and passes by here.
+    globalThis.showSaveFilePicker = undefined;
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      globalThis.exportedXlsx = blob;
+      return create(blob);
+    };
+  });
+  await app.command('sheet.exportXlsx');
+  await app.click('dialog[open] .dialog-buttons button.primary');
+  await app.page.waitForFunction(() => globalThis.exportedXlsx);
+  await app.page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([globalThis.exportedXlsx], 'price-list.xlsx'));
+    globalThis.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await app.page.locator('.tab-bar', { hasText: 'price-list.xlsx' }).waitFor();
+  await app.command('file.toggleProtect');
+  await app.select(1, 0, 1, 0);
+}
+
 /** Two folders of sheets: one of two sheets, closed, and an open one with the sheet shown. */
 async function sheetFolders(app) {
   const newFolder = async () => {
@@ -162,6 +189,13 @@ const dialog = (id, title, commandId, doc = 'rsf') => ({
 export const STATES = [
   // Documents and the grid.
   { id: 'home', group: 'documents', title: 'Home screen, nothing open', doc: 'home' },
+  {
+    id: 'xlsx',
+    group: 'documents',
+    title: 'An XLSX file, just opened',
+    doc: 'rsf',
+    act: openXlsxFile,
+  },
   {
     id: 'sample-budget',
     group: 'documents',
@@ -732,6 +766,30 @@ export const STATES = [
       await app.page.evaluate(() => Object.assign(globalThis, { showSaveFilePicker: undefined }));
       await app.command('sheet.exportXlsx');
       await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
+  {
+    id: 'xlsx-save',
+    group: 'dialogs',
+    title: 'Saving an XLSX file with a change it cannot be given',
+    doc: 'rsf',
+    act: async (app) => {
+      await openXlsxFile(app);
+      await app.command('format.bold');
+      await app.press('Control+s');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
+  {
+    id: 'xlsx-save-moved',
+    group: 'dialogs',
+    title: 'Saving an XLSX file after a row was inserted',
+    doc: 'rsf',
+    act: async (app) => {
+      await openXlsxFile(app);
+      await app.command('sheet.insertRowAbove');
+      await app.press('Control+s');
       await app.page.waitForSelector('.loss-report-table');
     },
   },

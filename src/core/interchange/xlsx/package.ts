@@ -92,6 +92,25 @@ export class XlsxPackage {
     return part.ok ? decodeText(part.bytes) : null;
   }
 
+  /**
+   * A part's text exactly as it is, to be changed and written again: encoding
+   * it gives the part's bytes back. Null when it is missing, cannot be read,
+   * or is not in UTF-8.
+   */
+  source(path: string): string | null {
+    const part = this.zip.read(path);
+    if (!part.ok) {
+      return null;
+    }
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(part.bytes);
+      const declared = /^\uFEFF?<\?xml\s[^>]*?encoding\s*=\s*["']([^"']*)/.exec(text.slice(0, 200));
+      return declared === null || /^utf-?8$/i.test(declared[1]) ? text : null;
+    } catch {
+      return null; // not UTF-8, or longer than a string can be
+    }
+  }
+
   /** A part as a tree, or null when it is missing, is not XML, or is past what one package may hold. */
   xml(path: string): XmlNode | null {
     const text = this.treeText > MAX_TREE_TEXT ? null : this.text(path);

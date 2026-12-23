@@ -57,8 +57,8 @@ export const FILE_COMMANDS = {
       tab.drive && ctx.parts.drive?.available()
         ? ctx.parts.drive.encryptAndSave(tab)
         : ctx.parts.fileIo.encryptAndSave(tab),
-    // A spreadsheet file that is not encrypted yet; an encrypted file stays encrypted.
-    (_, tab) => isWorkbook(tab.doc) && !tab.encryption,
+    // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
+    (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
   ),
   'file.save': withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
   'file.saveOptions': withTab(

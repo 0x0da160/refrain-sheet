@@ -63,6 +63,37 @@ export const XLSX_EXPORT_LOSSES = [
 ] as const;
 export type XlsxExportLossKind = (typeof XLSX_EXPORT_LOSSES)[number];
 
+/**
+ * Every kind of change made in the app that saving into the `.xlsx` file
+ * itself cannot write, or writes otherwise than the user sees it, in the
+ * order they are listed.
+ */
+export const XLSX_EDIT_LOSSES = [
+  // Changes that move cells the file's other parts name: nothing is written while there is one.
+  'sheets',
+  'rows',
+  'columns',
+  // What the changed cells hold
+  'formula',
+  'longText',
+  'arrayPart',
+  'tableHeader',
+  'pivotTable',
+  'outside',
+  'merged',
+  // Everything beside the cells' contents
+  'comment',
+  'style',
+  'conditionalFormat',
+  'validation',
+  'filter',
+  'object',
+  'printArea',
+  'lock',
+  'sheetTab',
+] as const;
+export type XlsxEditLossKind = (typeof XLSX_EDIT_LOSSES)[number];
+
 export interface XlsxLoss<K extends string = XlsxImportLossKind> {
   kind: K;
   count: number;

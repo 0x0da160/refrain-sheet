@@ -435,6 +435,12 @@ dialog::backdrop {
   gap: var(--button-gap);
 }
 
+/* A dialog with long labels keeps them on one line each: the button at the
+   start takes a row of its own when all of them do not fit in one. */
+dialog > .dialog-buttons:has(> .dialog-buttons-actions) {
+  flex-wrap: wrap;
+}
+
 .dialog-buttons-actions:empty {
   display: none;
 }

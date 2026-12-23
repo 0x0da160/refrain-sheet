@@ -38,6 +38,22 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- An .xlsx file can be edited and saved in place. Saving writes the values and formulas of the cells you changed, and the results that follow from them, into the file and keeps everything else in it as it was, including what Refrain Sheet does not show, such as merged cells, tables, pivot tables, hyperlinks and macros.
+- Before a save would leave a change out of an .xlsx file, such as formatting, comments or an inserted row, a list shows which ones, and you can save everything as a new .rsf file instead. While rows, columns or worksheets of the file are inserted, deleted, moved or renamed, nothing can be saved into the .xlsx file, and a message says so when it happens.
+
+### Changed
+
+- Opening an .xlsx file no longer makes a new .rsf spreadsheet of it: the tab keeps the file's name, and Save writes to that file. To get an .rsf spreadsheet, use File > This File > Convert to RSF…. A file that counts dates from 1904 or carries a digital signature still opens as a new .rsf spreadsheet.
+
+### Fixed
+
+- Undo and redo of a paste, a fill or another change to several cells no longer change the wrong worksheet after you switch to another one.
+- An array formula in an .xlsx file whose results reach past the other cells of its worksheet no longer loses the last of them.
+- SORT in descending order, and SORT by more than one column, are written to .xlsx files so that other applications can read them, and descending order is read from them.
+- A file from Google Drive that cannot be opened no longer makes the tab shown before it save over that file.
+
 ## [0.12.2] - 2026-12-23
 
 ### Added

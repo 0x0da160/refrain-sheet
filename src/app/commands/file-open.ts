@@ -34,7 +34,6 @@ import {
   RSF_LEGACY_EXTENSION,
 } from '../../core/workbook/rsf-document';
 import { validateDocument } from '../../core/csv/validation';
-import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx-import';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -50,7 +49,6 @@ import {
 import { clearRecentDriveFiles, listRecentDriveFiles } from '../recent-drive-files';
 import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
-import { sheetFontNamed } from '../sheet-font';
 import {
   CSV_EXTENSION,
   TSV_EXTENSION,
@@ -62,6 +60,8 @@ import {
 import { loadJsonl } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { importLossReport } from './xlsx-report';
+import { readXlsxFile } from './xlsx-open';
+import { rsfNameOf } from './xlsx-save';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
@@ -442,48 +442,41 @@ export class FileOpening {
   }
 
   /**
-   * Import a `.xlsx` workbook: always a new `.rsf` tab, never a matching
-   * handle, since an `.xlsx` file is never the save target for the resulting
-   * document (mirrors the legacy `.rcsv` migration above). What the
-   * workbook could not take over from the file is listed once it is open.
+   * Open a `.xlsx` workbook. The tab keeps the file's handle and name, and a
+   * save writes the changed cells into that file (see `XlsxSaving`). A file
+   * that cannot be changed that way becomes a new `.rsf` tab with no file
+   * behind it. What the workbook could not take over from the file is listed
+   * once it is open.
    */
   private async openXlsxFile(file: OpenedFile): Promise<void> {
-    const base = file.name.replace(/\.xlsx$/i, '');
-    const name = `${base}${RSF_EXTENSION}`;
-    const result = await withBusyIfLarge(
-      file.size > LARGE_OPEN_BYTES,
-      this.core.ui,
-      t('loading.opening', { name: file.name }),
-      async () => {
-        await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
-        return importXlsx(file.bytes, name, getLocale());
-      },
-    );
-    if (!result.ok) {
-      const reasonKey: Record<XlsxImportError, string> = {
-        'not-a-zip': 'dialog.xlsxInvalid.notAZip',
-        'compound-file': 'dialog.xlsxInvalid.compoundFile',
-        'missing-workbook': 'dialog.xlsxInvalid.missingWorkbook',
-        'no-sheets': 'dialog.xlsxInvalid.noSheets',
-        'corrupt-entry': 'dialog.xlsxInvalid.corruptEntry',
-        'too-large': 'dialog.xlsxInvalid.tooLarge',
-      };
-      await this.core.ui.showMessage(
-        t('dialog.xlsxInvalid.title'),
-        t('dialog.xlsxInvalid.message', { name: file.name, reason: t(reasonKey[result.error]) }),
-      );
+    if (await this.alreadyOpen(file)) {
       return;
     }
-    const { doc, losses, font } = result;
-    doc.fileFont = font === null ? undefined : (sheetFontNamed(font) ?? undefined);
-    doc.markUnsaved();
-    const tab = this.core.state.addTab(name, doc, null, true);
+    const read = await readXlsxFile(this.core.ui, file);
+    if (!read) {
+      return;
+    }
+    const { doc, losses, original } = read;
+    const name = original ? file.name : rsfNameOf(file.name);
+    doc.name = name;
+    const handle = original ? file.handle : null;
+    if (!original) {
+      doc.markUnsaved();
+    }
+    const tab = this.core.state.addTab(name, doc, handle, true);
     tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
+    if (original) {
+      tab.xlsx = { original, accepted: new Set(), told: false };
+      tab.diskStamp = handle ? (file.stamp ?? null) : null;
+      tab.fileSize = file.bytes.length;
+      // The tab was shown before it knew its kind: show it again (the status bar names the kind).
+      this.core.state.emit('tabs');
+    }
     this.core.state.setTabFreeze(tab, doc.activeSheet.view.freeze);
-    this.core.ui.notify(t('notify.xlsxImported', { name }), 'info');
+    this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
     if (losses.length > 0) {
-      await this.core.ui.showLossReport(importLossReport(file.name, losses));
+      await this.core.ui.showLossReport(importLossReport(file.name, losses, original !== null));
     }
   }
 
@@ -552,8 +545,8 @@ export class FileOpening {
 
   /**
    * Import a `.json` file as a table: always a new `.rsf` tab, never a
-   * matching handle, for the same reason as `.xlsx` above — a `.json` file is
-   * never the save target for the resulting document. Only a top-level array
+   * matching handle, since a `.json` file is never the save target for the
+   * resulting document. Only a top-level array
    * of flat (non-nested) objects is supported (see `parseJsonWorkbook`);
    * columns are the union of every object's keys, in first-seen order.
    */
@@ -651,8 +644,8 @@ export class FileOpening {
    * A file that is already open is never opened a second time, so two
    * copies cannot overwrite each other's saves. Open in this window: switch
    * to its tab. Open in another browser tab of the app: say so and stop.
-   * (`.xlsx` files and JSON tables are imported into new, unsaved files and
-   * never hold the original, so they are not checked.)
+   * (JSON tables are imported into new, unsaved files and never hold the
+   * original, so they are not checked.)
    */
   private async alreadyOpen(file: OpenedFile): Promise<boolean> {
     const existing = await this.findExistingTab(file);

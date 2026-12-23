@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/** Saving an opened `.xlsx` file back into itself through the commands: what is asked, written, and told. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Commands } from '../../src/app/commands';
+import { getLocale, setLocale, t } from '../../src/app/i18n';
+import { AppState, type Tab } from '../../src/app/state';
+import type { UiPort } from '../../src/app/ui-port';
+import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
+import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { stubUi } from '../stub-ui';
+import { partsOf } from '../xlsx-edits';
+import { rowsXml, type TestBook, xlsxFile } from '../xlsx-files';
+
+const SHEET = 'xl/worksheets/sheet1.xml';
+const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const BOOK: TestBook = {
+  sheets: [
+    { name: 'S', xml: rowsXml([['<c><v>1</v></c>', '<c><f>A1*2</f><v>2</v></c>']]) },
+    { name: 'T', xml: rowsXml([['<c><v>5</v></c>']]) },
+  ],
+};
+
+/** A file on the device: `granted` is what the browser answers when asked whether it may be written. */
+function onDisk(bytes: Uint8Array, granted = true) {
+  const file = { bytes, modified: 1000, whileWriting: null as (() => unknown) | null };
+  const asked: string[] = [];
+  const handle = {
+    kind: 'file',
+    name: 'book.xlsx',
+    isSameEntry: async (other: unknown) => other === handle,
+    queryPermission: async () => 'prompt',
+    requestPermission: async ({ mode }: { mode: string }) => {
+      asked.push(mode);
+      return granted ? 'granted' : 'denied';
+    },
+    getFile: async () => ({ lastModified: file.modified, size: file.bytes.length }),
+    createWritable: async () => {
+      if (!granted) {
+        throw new DOMException('denied', 'NotAllowedError');
+      }
+      return {
+        write: async (data: Uint8Array) => {
+          file.bytes = new Uint8Array(data);
+          file.whileWriting?.();
+        },
+        close: async () => {
+          file.modified += 1;
+        },
+      };
+    },
+  } as unknown as FileSystemFileHandle;
+  return { file, handle, asked };
+}
+
+async function open(options: { book?: TestBook; ui?: UiPort; granted?: boolean; name?: string } = {}) {
+  const { book = BOOK, ui = stubUi(), granted, name = 'book.xlsx' } = options;
+  const state = new AppState();
+  const commands = new Commands(state, ui, document);
+  const disk = onDisk(await xlsxFile(book), granted);
+  const open = async (): Promise<Tab> => {
+    const { bytes, modified } = disk.file;
+    const stamp = { lastModified: modified, size: bytes.length };
+    await commands.openFiles([{ name, bytes, handle: disk.handle, size: bytes.length, stamp }]);
+    state.setReadOnly(state.activeTab!, false); // an opened file starts protected
+    return state.activeTab!;
+  };
+  const tab = await open();
+  return { state, ui, commands, disk, tab, doc: tab.doc as RsfDocument, reopen: open };
+}
+
+const notices = (ui: UiPort): string[] => vi.mocked(ui.notify).mock.calls.map(([text]) => text);
+const questions = (ui: UiPort) => vi.mocked(ui.chooseXlsxSave).mock.calls.map(([question]) => question);
+const answer = (choice: 'xlsx' | 'rsf' | null) => vi.fn<UiPort['chooseXlsxSave']>(async () => choice);
+
+/** The last download: its name and content. */
+function downloads() {
+  const last: { name: string; blob: Blob | null } = { name: '', blob: null };
+  URL.createObjectURL = vi.fn((blob: Blob) => {
+    last.blob = blob;
+    return 'blob:fake';
+  }) as unknown as typeof URL.createObjectURL;
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    last.name = this.download;
+  });
+  return last;
+}
+
+const locale = getLocale();
+beforeEach(() => setLocale('ja'));
+afterEach(() => {
+  setLocale(locale);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('an opened .xlsx file', () => {
+  it('stays linked to its file, which a save changes only where cells changed', async () => {
+    const { state, ui, commands, disk, tab, doc } = await open();
+    const before = partsOf(disk.file.bytes);
+    expect([tab.name, tab.handle, doc.isDirty]).toEqual(['book.xlsx', disk.handle, false]);
+    expect(notices(ui)).toEqual([t('notify.xlsxOpened', { name: 'book.xlsx' })]);
+
+    state.editCell(tab, 0, 0, '4');
+    expect(doc.isDirty).toBe(true);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(doc.isDirty).toBe(false);
+    const after = partsOf(disk.file.bytes);
+    expect(after[SHEET]).toBe(before[SHEET].replace('<v>1</v>', '<v>4</v>').replace('<v>2</v>', '<v>8</v>'));
+    expect(
+      Object.keys(after)
+        .filter((path) => after[path] !== before[path])
+        .sort(),
+    ).toEqual(['xl/workbook.xml', SHEET]);
+    expect(disk.asked).toEqual(['readwrite']);
+    expect(questions(ui)).toEqual([]);
+
+    // The next save goes on from what the file holds now.
+    state.editCell(tab, 0, 0, '1');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)[SHEET]).toBe(before[SHEET]);
+  });
+
+  it('writes a change made while the file was being written with the next save', async () => {
+    const { state, commands, disk, tab, doc } = await open();
+    state.editCell(tab, 0, 0, '4');
+    disk.file.whileWriting = () => state.editCell(tab, 0, 1, '7');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect(doc.isDirty).toBe(true);
+    disk.file.whileWriting = null;
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)[SHEET]).toContain('<c r="A1"><v>4</v></c><c r="B1"><v>7</v></c>');
+  });
+
+  it('is shown again when it is opened twice, and not written over when it changed on the device', async () => {
+    const confirmChangedOnDisk = vi.fn<UiPort['confirmChangedOnDisk']>(async () => 'cancel');
+    const { state, commands, disk, tab, reopen } = await open({ ui: stubUi({ confirmChangedOnDisk }) });
+    expect(await reopen()).toBe(tab);
+    expect(state.tabs).toHaveLength(1);
+
+    disk.file.modified += 100;
+    const { bytes } = disk.file;
+    state.editCell(tab, 0, 0, '4');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect(confirmChangedOnDisk).toHaveBeenCalledOnce();
+    expect(disk.file.bytes).toBe(bytes);
+    expect(tab.doc.isDirty).toBe(true);
+  });
+
+  it('is downloaded under its own name where the browser cannot write files', async () => {
+    const ui = stubUi();
+    const last = downloads();
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const bytes = await xlsxFile(BOOK);
+    await commands.openFiles([{ name: 'macros.xlsm', bytes, handle: null, size: bytes.length }]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    state.editCell(tab, 0, 0, '4');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect([last.name, last.blob?.type]).toEqual(['macros.xlsm', 'application/octet-stream']);
+    tab.name = 'book.xlsx';
+    state.editCell(tab, 0, 0, '5');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect([last.name, last.blob?.type]).toEqual(['book.xlsx', MIME]);
+    expect(tab.doc.isDirty).toBe(false);
+  });
+
+  it('is a new .rsf file when its cells cannot be written into the file', async () => {
+    const { ui, tab, doc } = await open({ book: { ...BOOK, before: '<workbookPr date1904="1"/>' } });
+    expect([tab.name, tab.handle, doc.isDirty, tab.xlsx]).toEqual(['book.rsf', null, true, undefined]);
+    expect(notices(ui)).toEqual([t('notify.xlsxImported', { name: 'book.rsf' })]);
+  });
+
+  it('keeps the changes when the browser does not let the file be written', async () => {
+    const { state, commands, disk, tab } = await open({ granted: false });
+    const { bytes } = disk.file;
+    downloads();
+    state.editCell(tab, 0, 0, '4');
+    await commands.save(tab, KEEP_SAVE_OPTIONS);
+    expect(disk.file.bytes).toBe(bytes);
+    expect(tab.name).toBe('book.xlsx');
+  });
+
+  it('offers no encryption and no version history, which the file has no place for', async () => {
+    const { commands, state } = await open();
+    expect(commands.isEnabled('file.encrypt')).toBe(false);
+    expect(commands.isEnabled('sheet.versionHistory')).toBe(false);
+    expect(commands.isEnabled('sheet.convert')).toBe(true);
+    state.addTab('book.rsf', RsfDocument.fromValues('book.rsf', ',', [['1']], 1), null);
+    expect(commands.isEnabled('sheet.convert')).toBe(false);
+    expect(commands.isEnabled('file.encrypt')).toBe(true);
+  });
+});
+
+describe('changes an .xlsx file cannot take', () => {
+  const bold = (state: AppState, tab: Tab, row: number): boolean =>
+    state.pushEntry(tab, {
+      label: 'x',
+      ops: [{ type: 'styles', changes: [{ row, col: 0, before: null, after: { bold: true } }] }],
+    });
+
+  it('are listed first; a look agreed to is not asked about again', async () => {
+    const chooseXlsxSave = answer(null);
+    const { state, ui, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave }) });
+    const { bytes } = disk.file;
+    state.editCell(tab, 0, 0, '4');
+    bold(state, tab, 0);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect(questions(ui)).toEqual([
+      {
+        name: 'book.xlsx',
+        reason: 'part',
+        rows: [{ what: t('xlsxEditLoss.style'), count: 1, where: 'S!A1' }],
+      },
+    ]);
+    expect(disk.file.bytes).toBe(bytes);
+
+    chooseXlsxSave.mockResolvedValue('xlsx');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)[SHEET]).toContain('<v>4</v>');
+    bold(state, tab, 0);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(chooseXlsxSave).toHaveBeenCalledTimes(2);
+    // What a cell holds is asked about each time.
+    state.editCell(tab, 0, 0, '=COUNTIF(SORT(A2:A3),2)');
+    await commands.save(tab, KEEP_SAVE_OPTIONS);
+    state.editCell(tab, 0, 0, '=COUNTIF(SORT(A2:A4),2)');
+    await commands.save(tab, KEEP_SAVE_OPTIONS);
+    expect(chooseXlsxSave).toHaveBeenCalledTimes(4);
+  });
+
+  it('keep the whole file from being saved when rows moved, which is said once', async () => {
+    const { state, ui, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('xlsx') }) });
+    const { bytes } = disk.file;
+    state.insertRows(tab, 0, 1);
+    state.insertRows(tab, 0, 1);
+    expect(notices(ui).slice(1)).toEqual([t('notify.xlsxBlocked', { name: 'book.xlsx' })]);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect(questions(ui)[0]).toEqual({
+      name: 'book.xlsx',
+      reason: 'moved',
+      rows: [{ what: t('xlsxEditLoss.rows'), count: 1, where: 'S' }],
+    });
+    expect(disk.file.bytes).toBe(bytes);
+    state.undo(tab);
+    state.undo(tab);
+    state.editCell(tab, 0, 0, '4');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+  });
+
+  it('go into a new .rsf file, and the .xlsx file is left as it is', async () => {
+    const rsf = onDisk(new Uint8Array(0));
+    vi.stubGlobal('showSaveFilePicker', async () => Object.assign(rsf.handle, { name: 'book.rsf' }));
+    const { state, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('rsf') }) });
+    const { bytes } = disk.file;
+    state.insertRows(tab, 0, 1);
+    state.editCell(tab, 0, 0, 'new');
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(disk.file.bytes).toBe(bytes);
+    expect([tab.name, tab.handle, tab.xlsx, tab.doc.isDirty]).toEqual(['book.rsf', rsf.handle, null, false]);
+    const saved = RsfDocument.fromBytes(rsf.file.bytes, 'book.rsf');
+    expect(saved.ok && saved.doc.getValue(0, 0)).toBe('new');
+  });
+
+  it('leave the tab with its file when the .rsf file is not saved', async () => {
+    vi.stubGlobal('showSaveFilePicker', async () => {
+      throw new DOMException('cancelled', 'AbortError');
+    });
+    const { state, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('rsf') }) });
+    const link = tab.xlsx;
+    state.insertRows(tab, 0, 1);
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
+    expect([tab.name, tab.handle, tab.xlsx, tab.doc.isDirty]).toEqual(['book.xlsx', disk.handle, link, true]);
+  });
+
+  it('can be kept in a copy: Convert to RSF opens one and leaves the tab', async () => {
+    const { state, commands, tab } = await open();
+    state.editCell(tab, 0, 0, '4');
+    await commands.run('sheet.convert');
+    expect(state.tabs.map(({ name, handle, doc }) => [name, handle !== null, doc.isDirty])).toEqual([
+      ['book.xlsx', true, true],
+      ['book.rsf', false, true],
+    ]);
+    const copy = state.tabs[1].doc as RsfDocument;
+    expect(copy.getValue(0, 0)).toBe('4');
+    expect(copy.sheets.map(({ name }) => name)).toEqual(['S', 'T']);
+  });
+});
+
+describe('undoing after another worksheet was selected', () => {
+  it('changes the worksheet the change was made on', async () => {
+    const { state, tab, doc } = await open();
+    const [first, second] = doc.sheets;
+    state.bulkEdit(tab, [{ row: 0, col: 0, before: '1', after: '9' }], 'history.paste');
+    state.setActiveSheet(tab, second.id);
+    state.undo(tab);
+    expect([first.getValue(0, 0), second.getValue(0, 0)]).toEqual(['1', '5']);
+    state.setActiveSheet(tab, second.id);
+    state.redo(tab);
+    expect([first.getValue(0, 0), second.getValue(0, 0)]).toEqual(['9', '5']);
+  });
+});

@@ -201,7 +201,7 @@ export function readRow(scan: XmlScanner, row: number): RawRow {
 }
 
 /** The column of `AB12`, or -1 when `ref` is not a cell reference. */
-function columnOfRef(ref: string): number {
+export function columnOfRef(ref: string): number {
   let col = 0;
   let i = 0;
   for (; i < ref.length; i++) {
@@ -295,7 +295,7 @@ export function readCell(
 const textValueOf = (text: string): FormulaValue => (text === '' ? EMPTY : { type: 'string', value: text });
 
 /** `<v>`'s text by the cell's type, or null for a type the format does not define. */
-function scalarValue(type: string, raw: string, date1904: boolean): FormulaValue | null {
+export function scalarValue(type: string, raw: string, date1904: boolean): FormulaValue | null {
   const text = raw.trim();
   switch (type) {
     case 'n': {

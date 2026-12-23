@@ -11,7 +11,7 @@
  * DOM-free, so the Node tests run it directly.
  */
 
-/** Every kind a file can be opened as. An `.xlsx` file is imported as a new workbook, so it is not one of these. */
+/** Every kind a file can be opened as. An `.xlsx` file is only ever opened as a workbook, so it is not one of these. */
 export const OPEN_AS_KINDS = ['csv', 'jsonl', 'rsf', 'markdown', 'json', 'yaml', 'text'] as const;
 
 /** A kind a file can be opened as (see {@link OPEN_AS_KINDS}). */
@@ -25,6 +25,11 @@ export function isJsonlName(name: string): boolean {
 /** The name of a file that holds one plain table, without its extension. */
 export function tableFileBaseName(name: string): string {
   return name.replace(/\.(csv|tsv|txt|jsonl|ndjson)$/i, '');
+}
+
+/** The name of a workbook's file, without its extension. */
+export function workbookFileBaseName(name: string): string {
+  return name.replace(/\.(rsf|rcsv|xl[st][xm])$/i, '');
 }
 
 /** What a file's first bytes say it is, when they say it: an RSF file, an XLSX workbook, or a JSON document. */

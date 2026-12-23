@@ -294,6 +294,11 @@ export class History {
     return this.redoStack.length > 0;
   }
 
+  /** The entries done since the last {@link clear}, oldest first; one that was undone is not among them. */
+  get entries(): readonly HistoryEntry[] {
+    return this.undoStack;
+  }
+
   /** The entry the next Undo would undo, or null. */
   get latest(): HistoryEntry | null {
     return this.undoStack[this.undoStack.length - 1] ?? null;

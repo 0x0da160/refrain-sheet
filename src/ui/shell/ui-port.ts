@@ -73,6 +73,7 @@ export function createUiPort({
     chooseExportCsv: (name, currentDelimiter) => dialogs.chooseExportCsv(name, currentDelimiter),
     chooseExportTsv: (name) => dialogs.chooseExportTsv(name),
     chooseExportXlsx: (name, workbook) => dialogs.chooseExportXlsx(name, workbook),
+    chooseXlsxSave: (question) => dialogs.chooseXlsxSave(question),
     confirmExportJson: (name) => dialogs.confirmExportJson(name),
     confirmExportJsonl: (name) => dialogs.confirmExportJsonl(name),
     chooseInsertShift: (rows, cols) => dialogs.chooseInsertShift(rows, cols),

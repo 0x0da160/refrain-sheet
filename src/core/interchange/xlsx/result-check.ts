@@ -332,7 +332,7 @@ const TOLERANCE = 1e-9;
  * Whether a computed value is the stored one: numbers up to rounding, and a
  * blank the same as the 0 or empty text a file stores for it.
  */
-function sameValue(computed: FormulaValue, stored: FormulaValue): boolean {
+export function sameValue(computed: FormulaValue, stored: FormulaValue): boolean {
   if (computed.type === 'number' && stored.type === 'number') {
     const [a, b] = [computed.value, stored.value];
     return a === b || Math.abs(a - b) <= TOLERANCE * (b === 0 ? 1 : Math.max(Math.abs(a), Math.abs(b)));

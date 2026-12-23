@@ -130,11 +130,14 @@ export class DriveIoCommands {
       return;
     }
 
+    const before = this.state.activeTab;
     await this.fileIo.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
-    // Associate whichever tab the open produced, so a later save overwrites
-    // this same Drive file rather than creating a duplicate.
+    // Associate the tab the open produced, so a later save overwrites this
+    // same Drive file rather than creating a duplicate. Not the tab from
+    // before, when the file could not be opened, nor a new document made from
+    // the file, which has another name: neither may overwrite it.
     const tab = this.state.activeTab;
-    if (tab) tab.drive = { fileId, name };
+    if (tab && tab !== before && tab.name === name) tab.drive = { fileId, name };
     recordRecentDriveFile(fileId, name);
     this.state.emit('tabs');
   }
@@ -184,6 +187,7 @@ export class DriveIoCommands {
     try {
       const encoded = await this.fileIo.encodeForUpload(tab);
       if (!encoded) return false;
+      if (encoded === 'rsf') return await this.fileIo.xlsx.asRsf(tab, () => this.saveAs(tab));
 
       const meta: DriveFileMeta = await withBusy(
         this.ui,
@@ -218,6 +222,7 @@ export class DriveIoCommands {
       const isNew = tab.neverSaved;
       tab.neverSaved = false;
       tab.fileSize = encoded.bytes.length;
+      encoded.saved?.();
       if (isCsv(tab.doc) && encoded.reread) {
         const saved = isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS);
         this.state.setBaseline(tab, encoded.reread(), true, saved);

@@ -13,6 +13,9 @@ export interface Area {
 /** The last row a worksheet of the format can have (0-based). */
 export const LAST_ROW = 1_048_575;
 
+export const cellCount = ({ top, left, bottom, right }: Area): number =>
+  (bottom - top + 1) * (right - left + 1);
+
 /** One range, or null when `text` is not one. */
 export function readArea(text: string | undefined): Area | null {
   const ends = (text ?? '').trim().toUpperCase().split(':');

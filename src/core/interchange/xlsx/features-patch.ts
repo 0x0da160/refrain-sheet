@@ -2,7 +2,7 @@
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
  * the user changed it: comments, the filter, data validation, conditional
- * formats, the print area and the lock. Whatever did not change stays as the
+ * formats, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
 import type { CellConditionalFormat } from '../../workbook/conditional-format';
@@ -16,11 +16,15 @@ import { type FilterEffect, patchFilter } from './filter-patch';
 import type { FormulaScope } from './formula-read';
 import type { XlsxEditLossKind } from './losses';
 import { attrOf, onTag } from './moved-xml';
+import { patchObjects, type PictureParts } from './objects-patch';
+import type { ObjectEdit, ObjectPlaces } from './drawing-patch';
+import type { SheetSizes } from './drawing-write';
 import type { PackagePatch } from './package-patch';
 import { prefixed, prefixOf, withAttr } from './raw-xml';
 import { patchConditionalFormats, patchValidations, withPriorities } from './rules-patch';
 import { absoluteArea, SHEET_LOCK } from './sheet-frame';
 import { MAX_COL_INDEX, readRoot } from './sheet-read';
+import type { SheetGeometry } from './sheet-geometry';
 import { endOfCells, SheetTail } from './sheet-tail';
 import type { StylePatcher } from './style-patch';
 import type { StyleSheet } from './styles-read';
@@ -36,6 +40,7 @@ export interface FeatureEdit {
   /** The rules the file has, as the app has them. */
   validations?: readonly CellValidation[];
   conditionalFormats?: readonly CellConditionalFormat[];
+  objects?: ObjectEdit;
   printArea?: true;
   lock?: true;
 }
@@ -50,6 +55,12 @@ export interface FeatureContext {
   xml: string;
   read: StyleSheet;
   styles: StylePatcher | null;
+  /** What placing objects takes. */
+  geometry(): SheetGeometry;
+  shown: SheetSizes;
+  pictures: PictureParts;
+  /** The name in the file of a worksheet, by its id. */
+  sheetName(id: string): string | null;
   lose(kind: XlsxEditLossKind, row?: number, col?: number): void;
 }
 
@@ -58,10 +69,12 @@ export interface FeatureChange {
   tail: { from: number; text: string };
   filter: FilterEffect | null;
   names: SheetName[];
+  /** Where the objects are in the drawing now, when any of them changed. */
+  places: ObjectPlaces | null;
 }
 
 /** Make `edit` to the parts of `ctx.patch`, all but the worksheet's own and the workbook's. */
-export function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): FeatureChange {
+export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Promise<FeatureChange> {
   const { patch, doc, sheet, inFile, scope, xml, read, styles, lose } = ctx;
   const { path, index, fileName } = inFile;
   const tail = new SheetTail(xml, endOfCells(xml));
@@ -121,7 +134,15 @@ export function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): FeatureCh
       (row, col) => lose('threadedComment', row, col),
     );
   }
-  return { tail: { from: tail.from, text: tail.text() }, filter, names };
+  const places = edit.objects
+    ? await patchObjects(edit.objects, {
+        ...{ patch, tail, doc, path, root, shown: ctx.shown, pictures: ctx.pictures },
+        geometry: ctx.geometry(),
+        sheetName: ctx.sheetName,
+        lose: ({ row, col }) => lose('object', row, col),
+      })
+    : null;
+  return { tail: { from: tail.from, text: tail.text() }, filter, names, places };
 }
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */

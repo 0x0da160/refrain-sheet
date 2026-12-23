@@ -147,7 +147,8 @@ export class Commands {
     private readonly dom: Document,
   ) {
     const ensureRsf = (tab: Tab, reason: ConvertReason) => this.ensureRsf(tab, reason);
-    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions);
+    const objectImages = () => this.objectImages;
+    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions, objectImages);
     const sort = new SortCommands(state, ui);
     this.parts = {
       fileIo,
@@ -364,7 +365,7 @@ export class Commands {
    * full behavior contract.
    */
   async exportXlsx(tab: Tab): Promise<boolean> {
-    return this.parts.fileIo.exportXlsx(tab, async (image) => this.objectImages?.toPng(image) ?? null);
+    return this.parts.fileIo.exportXlsx(tab);
   }
 
   /**

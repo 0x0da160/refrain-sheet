@@ -6,6 +6,7 @@ import {
   chartData,
   type ChartData,
   type ChartSpec,
+  MAX_CHART_SERIES,
 } from '../../workbook/sheet-charts';
 import type { Area } from './area';
 import { absoluteArea } from './sheet-frame';
@@ -18,12 +19,14 @@ interface SeriesCells {
   name: Area | null;
   categories: Area | null;
   values: Area;
+  /** How many cells the values are, of which the app shows the first. */
+  count: number;
 }
 
-const val = (name: string, value: string | number | boolean): string =>
+export const val = (name: string, value: string | number | boolean): string =>
   tag(`c:${name}`, { val: value === false ? '0' : value });
 
-const solid = (color: string): string =>
+export const solid = (color: string): string =>
   `<a:solidFill>${tag('a:srgbClr', { val: color.slice(1).toUpperCase() })}</a:solidFill>`;
 
 /**
@@ -60,18 +63,20 @@ function seriesCells(spec: ChartSpec, data: ChartData): SeriesCells[] {
   const inRows = spec.seriesInRows === true;
   // Along a series: its name, then its values. Across: the categories, then each series.
   const across = (inRows ? bottom - top : right - left) + 1;
+  const along = inRows ? right - left : bottom - top;
   const named = data.series.some((s) => s.name !== null) ? 1 : 0;
   const labelled =
     across - data.series.length === 1 || (across > data.series.length && data.categories[0] !== '1');
-  const area = (along: readonly [number, number], at: number): Area =>
+  const area = ([from, to]: readonly [number, number], at: number): Area =>
     inRows
-      ? { top: top + at, bottom: top + at, left: left + along[0], right: left + along[1] }
-      : { top: top + along[0], bottom: top + along[1], left: left + at, right: left + at };
-  const points: readonly [number, number] = [named, named + Math.max(1, data.categories.length) - 1];
+      ? { top: top + at, bottom: top + at, left: left + from, right: left + to }
+      : { top: top + from, bottom: top + to, left: left + at, right: left + at };
+  const points: readonly [number, number] = [named, along];
   return data.series.map((_, i) => ({
     name: named ? area([0, 0], i + (labelled ? 1 : 0)) : null,
     categories: labelled ? area(points, 0) : null,
     values: area(points, i + (labelled ? 1 : 0)),
+    count: along - named + 1,
   }));
 }
 
@@ -84,11 +89,12 @@ function seriesXml(
 ): string {
   const { name, values } = data.series[i];
   const formula = (area: Area): string => `<c:f>${escapeXml(absoluteArea(sheet!, area))}</c:f>`;
-  const strings = (items: readonly string[]): string =>
-    val('ptCount', items.length) +
+  const count = cells?.count ?? values.length;
+  const strings = (items: readonly string[], all = items.length): string =>
+    val('ptCount', all) +
     items.map((item, n) => tag('c:pt', { idx: n }, `<c:v>${escapeXml(item)}</c:v>`)).join('');
   const numbers =
-    val('ptCount', values.length) +
+    val('ptCount', count) +
     values.map((v, n) => (v === null ? '' : tag('c:pt', { idx: n }, `<c:v>${v}</c:v>`))).join('');
   const tx =
     name === null
@@ -97,7 +103,7 @@ function seriesXml(
         ? `<c:tx><c:strRef>${formula(cells.name)}<c:strCache>${strings([name])}</c:strCache></c:strRef></c:tx>`
         : `<c:tx><c:v>${escapeXml(name)}</c:v></c:tx>`;
   const cat = cells?.categories
-    ? `<c:cat><c:strRef>${formula(cells.categories)}<c:strCache>${strings(data.categories)}</c:strCache></c:strRef></c:cat>`
+    ? `<c:cat><c:strRef>${formula(cells.categories)}<c:strCache>${strings(data.categories, count)}</c:strCache></c:strRef></c:cat>`
     : cells || data.categories.length === 0
       ? ''
       : `<c:cat><c:strLit>${strings(data.categories)}</c:strLit></c:cat>`;
@@ -105,19 +111,20 @@ function seriesXml(
     ? `<c:numRef>${formula(cells.values)}<c:numCache><c:formatCode>General</c:formatCode>${numbers}</c:numCache></c:numRef>`
     : `<c:numLit><c:formatCode>General</c:formatCode>${numbers}</c:numLit>`;
   const color = chartColor(spec, i);
+  // The colors of slices that are not there now are for those that come with more cells.
+  const slices = Math.max(data.categories.length, Math.min(spec.colors?.length ?? 0, MAX_CHART_SERIES));
   const look =
     spec.type === 'line'
       ? `<c:spPr><a:ln w="19050" cap="rnd">${solid(color)}<a:round/></a:ln></c:spPr><c:marker>${val('symbol', 'circle')}${val('size', 6)}` +
         `<c:spPr>${solid(color)}<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:marker>`
       : spec.type === 'bar'
         ? `<c:spPr>${solid(color)}</c:spPr>${val('invertIfNegative', false)}`
-        : data.categories
-            .map(
-              (_, n) =>
-                `<c:dPt>${val('idx', n)}${val('bubble3D', false)}<c:spPr>${solid(chartColor(spec, n))}` +
-                `<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:dPt>`,
-            )
-            .join('');
+        : Array.from(
+            { length: slices },
+            (_, n) =>
+              `<c:dPt>${val('idx', n)}${val('bubble3D', false)}<c:spPr>${solid(chartColor(spec, n))}` +
+              `<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:dPt>`,
+          ).join('');
   return (
     `<c:ser>${val('idx', i)}${val('order', i)}${tx}${look}${labels(spec)}` +
     `${cat}<c:val>${value}</c:val>${spec.type === 'line' ? val('smooth', false) : ''}</c:ser>`
@@ -132,7 +139,7 @@ function labels(spec: ChartSpec): string {
     : '';
 }
 
-function titleXml(text: string, size: number): string {
+export function titleXml(text: string, size: number): string {
   return (
     `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}" b="0"/></a:pPr><a:r>` +
     `<a:rPr sz="${size}" b="0"/><a:t>${escapeXml(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
@@ -140,7 +147,7 @@ function titleXml(text: string, size: number): string {
   );
 }
 
-const legendXml = (position: 'b' | 'r'): string =>
+export const legendXml = (position: 'b' | 'r'): string =>
   `<c:legend>${val('legendPos', position)}${val('overlay', false)}</c:legend>`;
 
 const pieXml = (series: string): string =>

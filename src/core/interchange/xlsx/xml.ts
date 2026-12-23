@@ -421,6 +421,13 @@ export function numAttr(value: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** A share of a drawing in percent: in thousandths, or in the strict variant of the format with a percent sign. */
+export function percentAttr(value: string | undefined): number | null {
+  const own = /^\s*(.*)%\s*$/.exec(value ?? '');
+  const n = numAttr(own ? own[1] : value);
+  return n === null || own ? n : n / 1000;
+}
+
 // ----- Excel's string escape -----
 
 const X_ESCAPE_RE = /_x([0-9a-fA-F]{4})_/g;

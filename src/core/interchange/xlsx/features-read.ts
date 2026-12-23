@@ -33,6 +33,8 @@ export interface LoadedSheet {
   builder: SheetBuilder;
   comments: readonly ReadComment[];
   objects: readonly ReadObject[];
+  /** Where each object the app has is in the drawing, once they are added. */
+  places: Map<string, string>;
 }
 
 export interface FeatureContext {
@@ -174,13 +176,28 @@ function printAreaOf(book: Book, source: BookSheet, sheet: Worksheet): Worksheet
 
 function buildObjects(
   ctx: FeatureContext,
-  { sheet, source, objects }: LoadedSheet,
+  { sheet, source, objects, places }: LoadedSheet,
   cells: StoredCells,
   /** The pictures used so far, on every worksheet, with their ids. */
   pictures: Map<SheetImage, string>,
 ): SheetObject[] {
   const out: SheetObject[] = [];
   const { losses, doc, pack } = ctx;
+  /** The charts by their parts: a file may show one in many places. */
+  const charts = new Map<string, ReturnType<typeof readChart>>();
+  const chartAt = (part: string): ReturnType<typeof readChart> => {
+    const known = charts.get(part);
+    if (known !== undefined) {
+      return known;
+    }
+    const chart = readChart(pack.xml(part), {
+      cells,
+      scope: source.scope,
+      palette: ctx.styles.palette,
+    });
+    charts.set(part, chart);
+    return chart;
+  };
   for (const read of objects) {
     const object: SheetObject = { id: `o${out.length + 1}`, ...read.object };
     const { row, col } = object;
@@ -190,11 +207,7 @@ function buildObjects(
       pictures.set(read.picture, object.image);
     }
     if (read.chartPart !== undefined) {
-      const chart = readChart(pack.xml(read.chartPart), {
-        cells,
-        scope: source.scope,
-        palette: ctx.styles.palette,
-      });
+      const chart = chartAt(read.chartPart);
       if (!chart) {
         losses.add('chart', sheet.name, row, col);
         continue;
@@ -207,6 +220,7 @@ function buildObjects(
     const valid = validateObject(object, sheet.rowCount, sheet.columnCount);
     if (valid && (!valid.image || pictures.size <= MAX_FILE_IMAGES)) {
       out.push(valid);
+      places.set(valid.id, read.path);
     } else {
       losses.add(kind, sheet.name, row, col);
     }

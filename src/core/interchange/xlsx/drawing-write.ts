@@ -3,14 +3,14 @@
  * The objects over a worksheet as a drawing part, as `drawing-read.ts` reads
  * them back: each hangs on its cell and keeps its own size.
  */
-import { isLineKind, objectDefaults, type SheetObject } from '../../workbook/sheet-objects';
-import { EMU } from './drawing-read';
+import { isLineKind, type ObjectCrop, objectDefaults, type SheetObject } from '../../workbook/sheet-objects';
+import { EMU, isOnSide } from './drawing-read';
 import { DRAWING_NS, escapeXml, RELATIONSHIP_NS, tag } from './xml';
 
-const SHEET_DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
-const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
+export const SHEET_DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+export const CHART_NS = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
 /** The size of an object's text when it sets none, points: the app's cells' 13 px. */
-const TEXT_POINTS = 10;
+export const TEXT_POINTS = 10;
 const MAX_ROWS = 1_048_576;
 const MAX_COLS = 16_384;
 
@@ -26,14 +26,22 @@ export interface SheetSizes {
   rowHeight(row: number): number;
 }
 
-interface Box {
+/** A point in a cell. */
+interface CellPoint {
+  row: number;
+  col: number;
+  dx: number;
+  dy: number;
+}
+
+export interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-const emu = (px: number): number => Math.round(px * EMU);
+export const emu = (px: number): number => Math.round(px * EMU);
 
 /** The drawing of `objects`, bottom first; `partsOf` null leaves an object out. */
 export function drawingXml(
@@ -42,7 +50,7 @@ export function drawingXml(
   partsOf: (object: SheetObject) => ObjectParts | null,
 ): string {
   const place = new Placement(sizes);
-  let id = 1;
+  let id = 1; // the drawing's own
   const element = (object: SheetObject, parts: ObjectParts): string =>
     objectXml(object, place.boxOf(object), (id += 1), parts);
   const written = objects.flatMap((object) => {
@@ -64,18 +72,37 @@ export function drawingXml(
       return place.anchor(place.frameOf(object), element(object, parts));
     }
     const frame = around(members.map((member) => place.frameOf(member.object)));
-    id += 1;
-    const head =
-      `<xdr:nvGrpSpPr>${tag('xdr:cNvPr', { id, name: `Group ${done.size}` })}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr>` +
-      `<xdr:grpSpPr><a:xfrm>${corners(frame)}${corners(frame, 'ch')}</a:xfrm></xdr:grpSpPr>`;
-    const body = members.map((member) => element(member.object, member.parts)).join('');
-    return place.anchor(frame, `<xdr:grpSp>${head}${body}</xdr:grpSp>`);
+    const own = (id += 1);
+    const body = members.map((member) => element(member.object, member.parts));
+    return place.anchor(frame, groupXml(frame, own, `Group ${done.size}`, body));
   });
-  return `<xdr:wsDr xmlns:xdr="${SHEET_DRAWING_NS}" xmlns:a="${DRAWING_NS}">${anchors.join('')}</xdr:wsDr>`;
+  return NO_DRAWING.replace('/>', `>${anchors.join('')}</xdr:wsDr>`);
+}
+
+/** A drawing with nothing in it. */
+export const NO_DRAWING = `<xdr:wsDr xmlns:xdr="${SHEET_DRAWING_NS}" xmlns:a="${DRAWING_NS}"/>`;
+
+/** A group of the elements `members`, which are placed by the worksheet's own pixels. */
+export const groupXml = (frame: Box, id: number, name: string, members: readonly string[]): string =>
+  `<xdr:grpSp><xdr:nvGrpSpPr>${tag('xdr:cNvPr', { id, name })}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr>` +
+  `<xdr:grpSpPr><a:xfrm>${corners(frame)}${corners(frame, 'ch')}</a:xfrm></xdr:grpSpPr>` +
+  `${members.join('')}</xdr:grpSp>`;
+
+/** The box an object fills after it is turned by `degrees`, as far as the format says: upright or on its side. */
+export function turnedBox(box: Box, degrees: number): Box {
+  const { x, y, width, height } = box;
+  return isOnSide(degrees)
+    ? {
+        x: x + (width - height) / 2,
+        y: y + (height - width) / 2,
+        width: height,
+        height: width,
+      }
+    : box;
 }
 
 /** Where objects are, in pixels from the worksheet's corner and in cells. */
-class Placement {
+export class Placement {
   /** The left edge of each column and the top edge of each row, as far as asked for. */
   private readonly lefts = [0];
   private readonly tops = [0];
@@ -83,7 +110,7 @@ class Placement {
   constructor(private readonly sizes: SheetSizes) {}
 
   /** The object's own box, before turning. An offset past its cell stops at the cell's edge. */
-  boxOf({ row, col, dx, dy, width, height }: SheetObject): Box {
+  boxOf({ row, col, dx, dy, width, height }: Omit<Box, 'x' | 'y'> & CellPoint): Box {
     return {
       x: this.left(col) + Math.min(dx, this.sizes.colWidth(col)),
       y: this.top(row) + Math.min(dy, this.sizes.rowHeight(row)),
@@ -94,27 +121,24 @@ class Placement {
 
   /** The box the format places an object by: one on its side by the box it fills after turning. */
   frameOf(object: SheetObject): Box {
-    const box = this.boxOf(object);
-    const turn = object.rotation ?? 0;
-    if (!((turn >= 45 && turn < 135) || (turn >= 225 && turn < 315))) {
-      return box;
-    }
-    const { x, y, width, height } = box;
-    return {
-      x: Math.max(0, x + (width - height) / 2),
-      y: Math.max(0, y + (height - width) / 2),
-      width: height,
-      height: width,
-    };
+    const { x, y, ...size } = turnedBox(this.boxOf(object), object.rotation ?? 0);
+    return { x: Math.max(0, x), y: Math.max(0, y), ...size };
   }
 
   anchor({ x, y, width, height }: Box, content: string): string {
+    return (
+      `<xdr:oneCellAnchor>${this.corner('from', x, y)}` +
+      `${tag('xdr:ext', { cx: emu(width), cy: emu(height) })}${content}<xdr:clientData/></xdr:oneCellAnchor>`
+    );
+  }
+
+  /** The corner `name` of an anchor at a point: the cell it is in, and how far into it. */
+  corner(name: 'from' | 'to', x: number, y: number): string {
     const [col, colOff] = locate(x, (c) => this.left(c), MAX_COLS);
     const [row, rowOff] = locate(y, (r) => this.top(r), MAX_ROWS);
     return (
-      `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${emu(colOff)}</xdr:colOff>` +
-      `<xdr:row>${row}</xdr:row><xdr:rowOff>${emu(rowOff)}</xdr:rowOff></xdr:from>` +
-      `${tag('xdr:ext', { cx: emu(width), cy: emu(height) })}${content}<xdr:clientData/></xdr:oneCellAnchor>`
+      `<xdr:${name}><xdr:col>${col}</xdr:col><xdr:colOff>${emu(colOff)}</xdr:colOff>` +
+      `<xdr:row>${row}</xdr:row><xdr:rowOff>${emu(rowOff)}</xdr:rowOff></xdr:${name}>`
     );
   }
 
@@ -142,10 +166,10 @@ function locate(
 ): [index: number, offset: number] {
   let index = 0;
   while (index + 1 < count && edgeOf(index + 1) <= at) index += 1;
-  return [index, at - edgeOf(index)];
+  return [index, Math.max(0, at - edgeOf(index))];
 }
 
-function around(boxes: readonly Box[]): Box {
+export function around(boxes: readonly Box[]): Box {
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return {
@@ -157,14 +181,14 @@ function around(boxes: readonly Box[]): Box {
 }
 
 /** `<a:off>` and `<a:ext>`; with `ch`, the same box as the space a group's members are placed in. */
-function corners({ x, y, width, height }: Box, space: '' | 'ch' = ''): string {
+export function corners({ x, y, width, height }: Box, space: '' | 'ch' = ''): string {
   const name = (own: 'off' | 'ext'): string => `a:${space === '' ? own : own === 'off' ? 'chOff' : 'chExt'}`;
   return tag(name('off'), { x: emu(x), y: emu(y) }) + tag(name('ext'), { cx: emu(width), cy: emu(height) });
 }
 
 // ----- Objects -----
 
-function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts): string {
+export function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts): string {
   const props = tag('xdr:cNvPr', { id, name: object.name, hidden: object.hidden });
   const xfrm = (element: string): string =>
     tag(
@@ -186,17 +210,9 @@ function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts
   }
   if (parts.picture) {
     const { crop, aspectFree } = object;
-    const cut = crop
-      ? tag('a:srcRect', {
-          l: share(crop.left),
-          t: share(crop.top),
-          r: share(crop.right),
-          b: share(crop.bottom),
-        })
-      : '';
     return (
       `<xdr:pic><xdr:nvPicPr>${props}<xdr:cNvPicPr>${tag('a:picLocks', { noChangeAspect: !aspectFree })}</xdr:cNvPicPr></xdr:nvPicPr>` +
-      `<xdr:blipFill>${blip(parts.picture)}${cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
+      `<xdr:blipFill>${blip(parts.picture)}${sourceRect(crop)}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>` +
       `<xdr:spPr>${xfrm('a:xfrm')}${geometry('rect')}</xdr:spPr></xdr:pic>`
     );
   }
@@ -204,10 +220,22 @@ function objectXml(object: SheetObject, box: Box, id: number, parts: ObjectParts
 }
 
 const share = (percent: number): number | undefined => (percent > 0 ? Math.round(percent * 1000) : undefined);
+
+/** The part of a picture that is shown, or nothing for all of it. */
+export const sourceRect = (crop: ObjectCrop | undefined): string =>
+  crop
+    ? tag('a:srcRect', {
+        l: share(crop.left),
+        t: share(crop.top),
+        r: share(crop.right),
+        b: share(crop.bottom),
+      })
+    : '';
+
 const geometry = (preset: string): string => `<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>`;
 
 /** A picture; a drawing kept as SVG names both itself and the bitmap for applications that cannot draw it. */
-function blip({ bitmap, svg }: { bitmap: string; svg?: string }): string {
+export function blip({ bitmap, svg }: { bitmap: string; svg?: string }): string {
   const own =
     svg === undefined
       ? ''
@@ -217,7 +245,7 @@ function blip({ bitmap, svg }: { bitmap: string; svg?: string }): string {
   return `<a:blip xmlns:r="${RELATIONSHIP_NS}" r:embed="${bitmap}">${own}</a:blip>`;
 }
 
-const paint = (color: string): string =>
+export const paint = (color: string): string =>
   color === 'none'
     ? '<a:noFill/>'
     : `<a:solidFill>${tag('a:srgbClr', { val: color.slice(1).toUpperCase() })}</a:solidFill>`;
@@ -239,14 +267,15 @@ function shapeXml(object: SheetObject, props: string, xfrm: string): string {
   }
   return (
     `<xdr:sp macro="" textlink=""><xdr:nvSpPr>${props}${tag('xdr:cNvSpPr', { txBox: kind === 'text' })}</xdr:nvSpPr>` +
-    `${look}${paint(object.fill ?? defaults.fill)}${outline}</xdr:spPr>${textXml(object, defaults)}</xdr:sp>`
+    `${look}${paint(object.fill ?? defaults.fill)}${outline}</xdr:spPr>${textXml(object)}</xdr:sp>`
   );
 }
 
-const ALIGN = { left: 'l', center: 'ctr', right: 'r' } as const;
-const VALIGN = { top: 't', middle: 'ctr', bottom: 'b' } as const;
+export const ALIGN = { left: 'l', center: 'ctr', right: 'r' } as const;
+export const VALIGN = { top: 't', middle: 'ctr', bottom: 'b' } as const;
 
-function textXml(object: SheetObject, defaults: ReturnType<typeof objectDefaults>): string {
+export function textXml(object: SheetObject): string {
+  const defaults = objectDefaults(object.kind);
   const look = (element: string): string =>
     tag(
       element,

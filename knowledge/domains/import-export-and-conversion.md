@@ -167,6 +167,19 @@ pivot tables, hyperlinks, macros, themes.
   - The print area is a name of the workbook (`xlsx/workbook-patch.ts`). A lock
     keeps what the file allows on a protected worksheet, and one with a password
     is not taken off.
+  - Pictures, shapes, and charts (`xlsx/objects-patch.ts`): the import notes where
+    each object is in the drawing part, and the element there is changed in
+    place (`xlsx/drawing-patch.ts` for what is where, `xlsx/object-patch.ts` for one
+    object), so shadows, gradients, and fonts stay. A group is taken apart and
+    made again only when other objects are in it. Something that stands in for
+    what the app cannot read can be moved, but its content is not changed.
+  - A chart (`xlsx/chart-patch.ts`) keeps its part: the settings that changed are
+    written into it, and its series are kept by their order. Only another type of
+    chart gets a new plot and new axes.
+- **Charts follow their cells.** A chart part stores the values of the cells it
+  shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
+  also in charts the app does not have. The import goes by the cells, not by
+  the stored values, unless some of the cells are hidden, which have none.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of
@@ -175,9 +188,9 @@ pivot tables, hyperlinks, macros, themes.
   handed over or written out when their first cell changes; array formulas keep
   the cells they fill.
 - **What is not written** is counted by kind (`XLSX_EDIT_LOSSES`) and listed in
-  a dialog before the file is written: objects, a worksheet's folder, what the
+  a dialog before the file is written: a worksheet's folder, what the
   format has no way to say (a filter over part of a table, a choice with a comma
-  in it), and cells whose meaning another part
+  in it, an object whose position is fixed), and cells whose meaning another part
   holds (a table's headings, a pivot table, a part of an array). The dialog
   offers to save everything as a new `.rsf` file. A kind that changes no cell is
   asked about once for each file.

@@ -9,7 +9,9 @@ import { AppState, type Tab } from '../../src/app/state';
 import type { UiPort } from '../../src/app/ui-port';
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import type { SheetObject } from '../../src/core/workbook/sheet-objects';
 import { stubUi } from '../stub-ui';
+import { png } from '../xlsx-drawings';
 import { partsOf } from '../xlsx-edits';
 import { rowsXml, type TestBook, xlsxFile } from '../xlsx-files';
 
@@ -149,6 +151,33 @@ describe('an opened .xlsx file', () => {
     const saved = disk.file.bytes;
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(disk.file.bytes).toEqual(saved);
+  });
+
+  it('is given a picture of a type the format does not have as the one the app draws', async () => {
+    const { state, ui, commands, disk, tab, doc } = await open({
+      ui: stubUi({ chooseXlsxSave: answer('xlsx') }),
+    });
+    const image = doc.images.add({ type: 'image/webp', bytes: new Uint8Array([1, 2, 3]) });
+    const place = { row: 1, col: 1, dx: 0, dy: 0, width: 40, height: 30 };
+    const object: SheetObject = { id: 'o1', name: 'P', kind: 'image', image, ...place };
+    const ops = [{ type: 'objects' as const, before: [], after: [object], sheetId: doc.activeSheetId }];
+    state.pushEntry(tab, { label: 'x', sheetId: doc.activeSheetId, ops });
+    const pictures = (): string[] =>
+      Object.keys(partsOf(disk.file.bytes)).filter((p) => p.includes('/media/'));
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect([questions(ui)[0].rows, pictures()]).toEqual([
+      [{ what: t('xlsxEditLoss.object'), count: 1, where: 'S!B2' }],
+      [],
+    ]);
+
+    commands.objectImages = { render: vi.fn(), toPng: async () => png(40) };
+    state.pushEntry(tab, {
+      label: 'x',
+      sheetId: doc.activeSheetId,
+      ops: [{ ...ops[0], before: [object], after: [{ ...object, name: 'Q' }] }],
+    });
+    expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect([questions(ui).length, pictures()]).toEqual([1, ['xl/media/image1.png']]);
   });
 
   it('writes a change made while the file was being written with the next save', async () => {

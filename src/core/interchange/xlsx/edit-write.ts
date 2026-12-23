@@ -10,14 +10,17 @@ import { dateTextSerial } from '../../workbook/cell-number-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
 import { runsEqual, runsForText } from '../../workbook/rich-text';
+import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, clipArea, contains, LAST_ROW, overlaps } from './area';
 import { arrayBlock } from './array-block';
 import { literalFormulaValue } from './cell-input';
+import { refreshCharts } from './chart-cache';
 import {
   type CellMap,
   cellsEdit,
+  changedRects,
   setCell,
   type SheetEdit,
   type SheetShown,
@@ -32,6 +35,8 @@ import { STORED_ERRORS } from './formula-write';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
 import type { ReadNumberFormat } from './number-format';
 import type { XlsxPackage } from './package';
+import type { ObjectPlaces } from './drawing-patch';
+import { type DrawPng, followCharts, PictureParts } from './objects-patch';
 import { PackagePatch } from './package-patch';
 import type { Rearranged } from './rearrange';
 import { richItem } from './shared-strings-write';
@@ -48,6 +53,7 @@ import {
 import type { HeadChange } from './sheet-head-patch';
 import { type ArrayRange, readLayout, type SheetLayout } from './sheet-layout';
 import { type CellEdit, type CellWrite, patchSheetPart, type SheetPatch } from './sheet-patch';
+import { readGeometry } from './sheet-geometry';
 import { MAX_COL_INDEX } from './sheet-read';
 import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
 import { richStrings } from './strings-read';
@@ -84,8 +90,7 @@ interface SheetPlan {
   formulas: StoredFormulas;
 }
 
-/** Changed ranges followed one by one; past this every formula is looked at instead. */
-const MAX_TRACED = 2000;
+/** How much is looked at to find the formulas that read changed cells. */
 const TRACE_BUDGET = 2_000_000;
 
 /** Every cell the format has. */
@@ -94,6 +99,9 @@ const WHOLE: Area = { top: 0, left: 0, bottom: LAST_ROW, right: MAX_COL_INDEX };
 export class EditWriter {
   /** The formulas the file only gets the results of. */
   readonly held: HeldCells = new Map();
+  /** Where the objects are in the drawings that change. */
+  readonly places = new Map<Worksheet, ObjectPlaces>();
+  private readonly pictures: PictureParts;
   private readonly plans = new Map<Worksheet, SheetPlan>();
   private readonly stylesPath: string;
   private readonly read: StyleSheet;
@@ -125,10 +133,13 @@ export class EditWriter {
     private readonly heldBefore: HeldCells,
     /** What new places of rows, columns and worksheets ask for, null when nothing moved. */
     private readonly moved: Rearranged | null,
+    toPng: DrawPng,
   ) {
     this.stylesPath = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
     this.read = readStyles(pack.xml(this.stylesPath), null, doc.displayLanguage);
     this.inFile = new Map(sheets.map((sheet, i) => [sheet, book.sheets[i]]));
+    const parts = book.sheets.map(({ path }) => path);
+    this.pictures = new PictureParts(doc.images, parts, toPng);
     this.fileNames = new Map(
       sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
     );
@@ -144,11 +155,12 @@ export class EditWriter {
     hasFormulas: boolean,
     held: HeldCells,
     moved: Rearranged | null,
+    toPng: DrawPng,
   ): EditWriter | null {
     const pack = patch.view();
     const book = readBook(pack, new LossLog(XLSX_IMPORT_LOSSES));
     return typeof book !== 'string' && book.sheets.length === sheets.length
-      ? new EditWriter(bytes, patch, pack, book, doc, sheets, losses, hasFormulas, held, moved)
+      ? new EditWriter(bytes, patch, pack, book, doc, sheets, losses, hasFormulas, held, moved, toPng)
       : null;
   }
 
@@ -179,7 +191,7 @@ export class EditWriter {
         this.planShown(plan, shown);
       }
       if (features) {
-        this.planFeatures(plan, features);
+        await this.planFeatures(plan, features);
       }
     }
     return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
@@ -317,9 +329,10 @@ export class EditWriter {
     };
   }
 
-  private planFeatures(plan: SheetPlan, edit: FeatureEdit): void {
-    const { sheet, xml } = plan;
-    const { tail, filter, names } = patchFeatures(edit, {
+  private async planFeatures(plan: SheetPlan, edit: FeatureEdit): Promise<void> {
+    const { sheet, xml, now } = plan;
+    const { family, size } = this.read.defaultFont;
+    const { tail, filter, names, places } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -328,6 +341,14 @@ export class EditWriter {
       xml,
       read: this.read,
       styles: edit.conditionalFormats ? this.patchedStyles() : null,
+      geometry: () =>
+        readGeometry(xml, digitWidth(family, size), { widths: plan.head.widths, heights: plan.heights }),
+      shown: {
+        colWidth: (col) => sheet.paper ?? (now?.colWidths[col] || APP_COL_WIDTH),
+        rowHeight: (row) => sheet.paper ?? now?.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT,
+      },
+      pictures: this.pictures,
+      sheetName: (id) => this.nameInFile(id),
       lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
     });
     plan.tail = tail;
@@ -336,6 +357,9 @@ export class EditWriter {
       plan.head = { ...plan.head, filtered: filter.filtered };
     }
     this.names.push(...names);
+    if (places) {
+      this.places.set(sheet, places);
+    }
   }
 
   private async planOf(sheet: Worksheet): Promise<SheetPlan | null> {
@@ -614,6 +638,25 @@ export class EditWriter {
     }
   }
 
+  /** Have the charts name the cells the app shows, where `places` says they are in the file. */
+  followCharts(places: ReadonlyArray<ObjectPlaces | undefined>): void {
+    for (const [i, sheet] of this.sheets.entries()) {
+      followCharts(sheet.objects, this.places.get(sheet) ?? places[i], {
+        patch: this.patch,
+        doc: this.doc,
+        path: this.inFile.get(sheet)!.path,
+        sheetName: (id) => this.nameInFile(id),
+        lose: ({ row, col }) => this.losses.add('object', sheet.name, row, col),
+      });
+    }
+  }
+
+  /** The name in the file of a worksheet, by its id. */
+  private nameInFile(id: string): string | null {
+    const sheet = this.doc.sheetById(id);
+    return (sheet && this.inFile.get(sheet)?.fileName) ?? null;
+  }
+
   // ----- Writing -----
 
   /** The file with everything planned written into it, or null when it is not the file it seemed. */
@@ -649,6 +692,9 @@ export class EditWriter {
       return null;
     }
     patch.edit(this.book.path, (xml) => this.changedBook(xml));
+    if (this.retyped) {
+      this.refreshCharts(patch);
+    }
     const styles = this.styles?.xml();
     if (styles) {
       patch.set(this.stylesPath, styles);
@@ -658,6 +704,23 @@ export class EditWriter {
       patch.removeRelated(this.book.path, 'calcchain');
     }
     return patch.failed ? null : patchZip(this.bytes, patch.parts, patch.names);
+  }
+
+  /** Give the charts of the file what their cells hold now. */
+  private refreshCharts(patch: PackagePatch): void {
+    refreshCharts(
+      patch,
+      this.book.sheets.map(({ path }) => path),
+      {
+        doc: this.doc,
+        scope: this.scopeOf(this.sheets[0]),
+        isChanged: (sheet, row, col) => {
+          const { writes, stale } = this.plans.get(sheet) ?? {};
+          return writes?.get(row)?.has(col) || stale?.some((area) => contains(area, row, col)) || false;
+        },
+        resultAt: (sheet, row, col) => this.resultAt(sheet, row, col),
+      },
+    );
   }
 
   /** The height the text of a row needs, in points. */
@@ -710,35 +773,6 @@ function giveContent(writes: CellMap<CellEdit>, row: number, col: number, make: 
   if (!edit?.content) {
     setCell(writes, row, col, { ...edit, content: make() });
   }
-}
-
-/** The changed cells as rectangles, or null when they are too many to follow one by one. */
-function changedRects(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] | null {
-  const rects: CellRect[] = [];
-  for (const [sheet, { cells }] of edits) {
-    /** The last rectangle over each span of columns, which the next row may go on. */
-    const open = new Map<string, CellRect>();
-    for (const [row, line] of [...cells].sort((a, b) => a[0] - b[0])) {
-      const cols = [...line.keys()].sort((a, b) => a - b);
-      for (let i = 0; i < cols.length; i++) {
-        const left = cols[i];
-        while (cols[i + 1] === cols[i] + 1) i += 1;
-        const key = `${left}:${cols[i]}`;
-        const above = open.get(key);
-        if (above?.bottom === row - 1) {
-          above.bottom = row;
-        } else {
-          const rect = { sheet, top: row, bottom: row, left, right: cols[i] };
-          open.set(key, rect);
-          rects.push(rect);
-        }
-      }
-      if (rects.length > MAX_TRACED) {
-        return null;
-      }
-    }
-  }
-  return rects;
 }
 
 /** The width of a column the app gives no width, in the unit of the file that `pack` is. */

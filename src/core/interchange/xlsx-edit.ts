@@ -21,6 +21,7 @@ import type { HistoryEntry } from '../workbook/history';
 import type { RsfDocument } from '../workbook/rsf-document';
 import type { Worksheet } from '../workbook/worksheet';
 import { formatValue, isFormula } from '../formula';
+import type { XlsxImportResult } from './xlsx-import';
 import {
   type BaseSheet,
   type CellMap,
@@ -41,6 +42,8 @@ import {
   type XlsxEditLossKind,
   type XlsxLoss,
 } from './xlsx/losses';
+import type { ObjectPlaces } from './xlsx/drawing-patch';
+import type { DrawPng } from './xlsx/objects-patch';
 import { XlsxPackage } from './xlsx/package';
 import { PackagePatch } from './xlsx/package-patch';
 import { type Rearranged, rearrange } from './xlsx/rearrange';
@@ -68,15 +71,24 @@ export interface XlsxEdit {
   write(): Promise<XlsxOriginal | null>;
 }
 
-/** The worksheets a file has that `doc` is saved into; `shown` is how those of `doc` are shown. */
-const baseOf = (doc: RsfDocument, sheets: readonly Worksheet[], shown: readonly SheetShown[]): BaseSheet[] =>
-  sheets.map((sheet) => ({
+/**
+ * The worksheets a file has that `doc` is saved into; `shown` is how those of
+ * `doc` are shown, and `places` where the objects of these are in the file.
+ */
+const baseOf = (
+  doc: RsfDocument,
+  sheets: readonly Worksheet[],
+  shown: readonly SheetShown[],
+  places: ReadonlyArray<ObjectPlaces | undefined>,
+): BaseSheet[] =>
+  sheets.map((sheet, i) => ({
     id: sheet.id,
     name: sheet.name,
     rows: sheet.rowCount,
     cols: sheet.columnCount,
     locked: sheet.locked,
     shown: shown[doc.sheets.indexOf(sheet)],
+    places: places[i] ?? new Map(),
   }));
 
 /** `original` when its worksheets are shown as `shown` before the user has changed anything. */
@@ -85,19 +97,20 @@ export const shownAs = (original: XlsxOriginal, shown: readonly SheetShown[]): X
   sheets: original.sheets.map((sheet, i) => ({ ...sheet, shown: shown[i] })),
 });
 
+type ReadXlsx = Pick<Extract<XlsxImportResult, { ok: true }>, 'doc' | 'losses' | 'places'>;
+
 const hasFormulas = (doc: RsfDocument): boolean => doc.countWorkbookFormulaCells() > 0;
 
 /**
- * `bytes` as the file `doc`, just read from it, can be saved back into, or
+ * `bytes` as the file that `read`, just read from it, can be saved back into, or
  * null when only a new file can be made of it: one that counts dates from
  * 1904 (the app does not), one with a digital signature (any change breaks
- * it), and an archive that cannot be changed in parts. `losses` are the ones
- * the import reported, and `shown` is how each worksheet is shown.
+ * it), and an archive that cannot be changed in parts. `shown` is how each
+ * worksheet is shown.
  */
 export function editableXlsx(
   bytes: Uint8Array,
-  doc: RsfDocument,
-  losses: readonly XlsxLoss[],
+  { doc, losses, places }: ReadXlsx,
   shown: readonly SheetShown[],
 ): XlsxOriginal | null {
   const pack = canPatchZip(bytes) ? XlsxPackage.open(bytes) : null;
@@ -113,28 +126,38 @@ export function editableXlsx(
     return null;
   }
   const formulas = hasFormulas(doc) || losses.some(({ kind }) => kind.startsWith('formula'));
-  return { bytes, sheets: baseOf(doc, doc.sheets, shown), formulas, held: new Map() };
+  return { bytes, sheets: baseOf(doc, doc.sheets, shown, places), formulas, held: new Map() };
 }
 
 /**
  * Work out how `doc` is saved into `original`. `entries` are the changes made
  * since, from the undo history, and `shown` is how each worksheet is shown
- * now. Null when the file cannot be written.
+ * now. `toPng` draws pictures of the types the format does not have. Null when
+ * the file cannot be written.
  */
 export async function planXlsxEdit(
   original: XlsxOriginal,
   doc: RsfDocument,
   entries: readonly HistoryEntry[],
   shown: readonly SheetShown[],
+  toPng: DrawPng = () => Promise.resolve(null),
 ): Promise<XlsxEdit | null> {
   const log = new LossLog(XLSX_EDIT_LOSSES);
   const collected = collectEdits(doc, original.sheets, entries, shown, log);
   const { edits } = collected;
   const sheets = collected.sheets.map(({ sheet }) => sheet);
   const formulas = original.formulas || hasFormulas(doc);
-  const saved = (bytes: Uint8Array, held: HeldCells): XlsxOriginal => ({
+  const places = collected.sheets.map(({ from }) =>
+    from === null ? undefined : original.sheets[from].places,
+  );
+  const saved = (bytes: Uint8Array, held: HeldCells, moved?: EditWriter['places']): XlsxOriginal => ({
     bytes,
-    sheets: baseOf(doc, sheets, shown),
+    sheets: baseOf(
+      doc,
+      sheets,
+      shown,
+      places.map((own, i) => moved?.get(sheets[i]) ?? own),
+    ),
     formulas,
     held,
   });
@@ -160,16 +183,19 @@ export async function planXlsxEdit(
   if (retyped) {
     addHeld(edits, sheets, held);
   }
-  const writer = EditWriter.open(original.bytes, patch, doc, sheets, log, formulas, held, moved);
+  const writer = EditWriter.open(original.bytes, patch, doc, sheets, log, formulas, held, moved, toPng);
   if (!writer || !(await writer.plan(edits))) {
     return null;
+  }
+  if (retyped) {
+    writer.followCharts(places);
   }
   return {
     losses: log.list(),
     possible: true,
     write: async () => {
       const bytes = await writer.write();
-      return bytes && saved(bytes, retyped ? writer.held : held);
+      return bytes && saved(bytes, retyped ? writer.held : held, writer.places);
     },
   };
 }

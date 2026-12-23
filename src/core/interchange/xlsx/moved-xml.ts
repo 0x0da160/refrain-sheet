@@ -37,6 +37,24 @@ export function innerText(xml: string | undefined): string {
   return scan.text();
 }
 
+/** The text of what `path` leads to inside `xml`, empty when there is none. Nothing after it is read. */
+export function textIn(xml: string, ...path: readonly string[]): string {
+  const scan = new XmlScanner(xml);
+  scan.next();
+  for (const name of path) {
+    if (scan.empty) {
+      return '';
+    }
+    while (scan.next() && !scan.closing && scan.name !== name) {
+      scan.skipElement();
+    }
+    if (scan.closing || scan.name !== name) {
+      return '';
+    }
+  }
+  return innerText(xml.slice(scan.from));
+}
+
 /** An element with `text` in place of what is in it. */
 export function withText(xml: string, text: string): string {
   const { tag } = takeApart(xml);

@@ -86,6 +86,12 @@ export class PackagePatch {
     this.names = new Map(patch?.names);
   }
 
+  /** Take over what was changed in `other`, which went on from this one. */
+  adopt(other: PackagePatch): void {
+    other.parts.forEach((content, path) => this.parts.set(path, content));
+    other.names.forEach((name, path) => this.names.set(path, name));
+  }
+
   /** The package as it is with the changes made so far. */
   view(): XlsxPackage {
     return this.base.with(this.parts);
@@ -113,10 +119,14 @@ export class PackagePatch {
     }
   }
 
+  /** Whether the file is of the strict variant of the format. */
+  get isStrict(): boolean {
+    return this.base.text(relsPathOf(''))?.includes(`${STRICT}officeDocument/`) === true;
+  }
+
   /** The namespace of relationships and of worksheets, as the file writes them. */
   get namespaces(): { relationships: string; spreadsheet: string } {
-    const strict = this.base.text(relsPathOf(''))?.includes(`${STRICT}officeDocument/`) === true;
-    return strict
+    return this.isStrict
       ? {
           relationships: `${STRICT}officeDocument/relationships`,
           spreadsheet: `${STRICT}spreadsheetml/main`,
@@ -137,12 +147,21 @@ export class PackagePatch {
    * of the format's own `type` (`comments`); returns the relationship's id.
    */
   add(path: string, text: string, contentType: string, owner: string, type: string): string {
-    this.set(path, text);
-    if (!this.view().has(relsPathOf(owner))) {
-      this.set(relsPathOf(owner), NO_RELATIONSHIPS);
-    }
+    this.addPart(path, text, contentType);
+    return this.relate(owner, path, type);
+  }
+
+  addPart(path: string, content: string | Uint8Array, contentType: string): void {
+    this.set(path, content);
     if (this.view().has(CONTENT_TYPES)) {
       this.edit(CONTENT_TYPES, (types) => withType(types, path, contentType));
+    }
+  }
+
+  /** Relate the part at `owner` to the one at `path`; returns the relationship's id. */
+  relate(owner: string, path: string, type: string): string {
+    if (!this.view().has(relsPathOf(owner))) {
+      this.set(relsPathOf(owner), NO_RELATIONSHIPS);
     }
     const taken = new Set(
       this.view()

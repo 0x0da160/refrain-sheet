@@ -18,12 +18,7 @@ import {
 } from '../../core/interchange/csv-export';
 import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
 import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer';
-import {
-  buildXlsxExport,
-  exportWorkbook,
-  type XlsxExport,
-  type XlsxExportOptions,
-} from '../../core/interchange/xlsx-export';
+import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx-export';
 import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
@@ -179,10 +174,10 @@ export class FileExporting {
    * objects as far as the format has them; what it cannot hold is listed
    * once the file is saved. The dialog can ask for results instead of
    * formulas. A CSV tab becomes a one-worksheet file of its text and
-   * numbers. `toPng` draws a picture of a type the format does not have.
-   * Nothing in this flow ever mutates the source document or marks it saved.
+   * numbers. Nothing in this flow ever mutates the source document or marks
+   * it saved.
    */
-  async exportXlsx(tab: Tab, toPng: XlsxExportOptions['toPng']): Promise<boolean> {
+  async exportXlsx(tab: Tab): Promise<boolean> {
     const doc = tab.doc;
     const choice = await this.core.ui.chooseExportXlsx(tab.name, isWorkbook(doc));
     if (!choice || tab.doc !== doc) {
@@ -205,7 +200,7 @@ export class FileExporting {
             font: xlsxFont(doc),
             values: choice.values,
             look: (sheet) => xlsxSheetLook(tab, doc, sheet),
-            toPng,
+            toPng: this.core.toPng,
             ...slices,
           })
         : exportTable(doc, base, tab, slices);

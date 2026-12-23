@@ -29,8 +29,22 @@ export const place = (cell: string): [row: number, col: number] => {
   return [Number(digits) - 1, [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1];
 };
 
+/** Numbers from 0 to `below`, the same ones for the same seed (mulberry32). */
+export function numbers(seed: number): (below: number) => number {
+  let state = seed;
+  return (below) => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) % below;
+  };
+}
+
 /** An `.xlsx` file open in the app. */
 export class OpenXlsx {
+  /** Draws the pictures the format has no type for. */
+  toPng: Parameters<typeof planXlsxEdit>[4];
+
   private constructor(
     readonly state: AppState,
     readonly tab: Tab,
@@ -42,7 +56,7 @@ export class OpenXlsx {
     await initCsvEngine();
     const read = await importXlsx(bytes, 'book.xlsx', 'ja');
     const { doc } = opened(read);
-    const original = read.ok ? editableXlsx(bytes, doc, read.losses, xlsxShown(doc, null)) : null;
+    const original = read.ok ? editableXlsx(bytes, read, xlsxShown(doc, null)) : null;
     if (!original) {
       throw new Error('the file cannot be saved into');
     }
@@ -73,7 +87,7 @@ export class OpenXlsx {
 
   private plan(): ReturnType<typeof planXlsxEdit> {
     const { original, doc, tab } = this;
-    return planXlsxEdit(original, doc, tab.history.entries, xlsxShown(doc, tab));
+    return planXlsxEdit(original, doc, tab.history.entries, xlsxShown(doc, tab), this.toPng);
   }
 
   /** What saving would lose, as `kind: count at place`; `blocked` first when nothing can be written. */

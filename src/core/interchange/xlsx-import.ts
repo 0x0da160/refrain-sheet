@@ -20,6 +20,7 @@ import { MAX_IMPORTED_CELLS } from './import-limits';
 import { addFeatures, type LoadedSheet, reachOf } from './xlsx/features-read';
 import { type ReadComment, readComments } from './xlsx/comments-read';
 import { readDrawing, type ReadObject } from './xlsx/drawing-read';
+import type { ObjectPlaces } from './xlsx/drawing-patch';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxLoss } from './xlsx/losses';
 import { decodeText, XlsxPackage } from './xlsx/package';
 import { checkResults } from './xlsx/result-check';
@@ -47,6 +48,8 @@ export type XlsxImportResult =
       losses: XlsxLoss[];
       /** The family of the file's default font, or null when it names none. */
       font: string | null;
+      /** Where the objects of each worksheet are in its drawing. */
+      places: ObjectPlaces[];
     }
   | { ok: false; error: XlsxImportError };
 
@@ -124,7 +127,7 @@ async function readWorkbook(
     return fail('too-large');
   }
   const doc = RsfDocument.fromSheetValues(name, values, language);
-  const sheets = read.map((sheet, i): LoadedSheet => ({ ...sheet, sheet: doc.sheets[i] }));
+  const sheets = read.map((sheet, i): LoadedSheet => ({ ...sheet, sheet: doc.sheets[i], places: new Map() }));
   for (const { sheet, builder } of sheets) {
     await yieldToBrowser();
     builder.decorate(sheet);
@@ -135,7 +138,13 @@ async function readWorkbook(
     losses.add('macro');
   }
   doc.setActiveSheetId(doc.sheets[book.active].id);
-  return { ok: true, doc, losses: losses.list(), font: context.styles.defaultFont.family };
+  return {
+    ok: true,
+    doc,
+    losses: losses.list(),
+    font: context.styles.defaultFont.family,
+    places: sheets.map(({ places }) => places),
+  };
 }
 
 /** The strings part, empty when the file has none; null when it cannot be read. */

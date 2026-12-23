@@ -22,16 +22,13 @@ import { RSF_COL_WIDTH_MAX, RSF_COL_WIDTH_MIN } from '../../workbook/rsf-codec';
 import type { SheetImage } from '../../workbook/sheet-images';
 import type { Worksheet } from '../../workbook/worksheet';
 import { MAX_IMPORTED_CELLS } from '../import-limits';
-import { type Area, readArea } from './area';
-import { Axis } from './axis';
+import { type Area, cellCount, readArea } from './area';
 import { inputOf, needsQuoting } from './cell-input';
 import { FormulaReader } from './formula-fill';
 import type { FormulaScope, FormulaTranslation } from './formula-read';
 import type { LossLog } from './losses';
 import { flagElement } from './package';
 import {
-  MAX_COL_INDEX,
-  MAX_ROW_INDEX,
   type RawCell,
   type RawFormula,
   type RawRow,
@@ -39,10 +36,19 @@ import {
   serialFrom1904,
   type SheetHandler,
 } from './sheet-read';
+import {
+  type ColumnSetting,
+  DEFAULT_WIDTH,
+  layOut,
+  ownHeight,
+  readColumns,
+  type SheetGeometry,
+  TALL_ROW,
+} from './sheet-geometry';
 import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from './sizes';
 import type { RichPart } from './strings-read';
 import type { CellFormat, StyleSheet } from './styles-read';
-import { boolAttr, child, childrenOf, numAttr } from './xml';
+import { boolAttr, child, numAttr } from './xml';
 
 /** What every worksheet of one file is read with. */
 export interface BookContext {
@@ -96,17 +102,9 @@ const MAX_QUOTED = 200_000;
 const MAX_LISTED_CELLS = 2 * MAX_IMPORTED_CELLS;
 /** Longest all formulas of one file may be together: a few bytes in the file can stand for a long one. */
 const MAX_FORMULA_CHARS = 1_000_000_000;
-/** A row this tall (px) shows whether its text is at the bottom or in the middle. */
-const TALL_ROW = 36;
 
-interface ColumnSetting {
-  from: number;
-  to: number;
-  /** In characters of the default font, or null when the column has no width of its own. */
-  width: number | null;
-  hidden: boolean;
-  format: CellFormat | null;
-}
+/** Columns with a setting of their own and the look of their blank cells. */
+type ColumnLook = Omit<ColumnSetting, 'format'> & { format: CellFormat | null };
 
 /** What a text's own fonts come to, worked out once for all the cells that hold it. */
 interface PartsInfo {
@@ -151,7 +149,7 @@ export class SheetBuilder implements SheetHandler {
   private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
   private readonly partsInfo = new WeakMap<readonly RichPart[], PartsInfo>();
   private laidOut: SheetGeometry | null = null;
-  private columns: ColumnSetting[] = [];
+  private columns: ColumnLook[] = [];
   private columnFills = false;
   private rowFill = false;
   private tallRow = false;
@@ -181,39 +179,17 @@ export class SheetBuilder implements SheetHandler {
   // ----- Reading -----
 
   start(parts: RawSheet['parts']): void {
-    const columns = childrenOf(parts.get('cols')?.[0], 'col').flatMap((node): ColumnSetting[] => {
-      const from = (numAttr(node.attrs.min) ?? 0) - 1;
-      const to = Math.min((numAttr(node.attrs.max) ?? 0) - 1, MAX_COL_INDEX);
-      if (from < 0 || to < from) {
-        return [];
-      }
-      const format = numAttr(node.attrs.style);
-      return [
-        {
-          from,
-          to,
-          width: numAttr(node.attrs.width),
-          hidden: boolAttr(node.attrs.hidden),
-          format: format === null ? null : (this.book.styles.formats[format] ?? null),
-        },
-      ];
-    });
-    // Columns are set once each and in order; where a file says otherwise, the first setting counts.
-    let next = 0;
-    this.columns = [];
-    for (const column of columns.sort((a, b) => a.from - b.from)) {
-      if (column.to >= next) {
-        this.columns.push({ ...column, from: Math.max(column.from, next) });
-        next = column.to + 1;
-      }
-    }
+    this.columns = readColumns(parts.get('cols')?.[0]).map(({ format, ...column }) => ({
+      ...column,
+      format: format === null ? null : (this.book.styles.formats[format] ?? null),
+    }));
     this.columnFills = this.columns.some((column) => column.format?.visibleBlank);
   }
 
   row(row: RawRow): void {
-    const px = row.height === null ? null : row.height * PX_PER_POINT;
+    const px = ownHeight(row);
     this.tallRow = px !== null && px >= TALL_ROW;
-    if (px !== null && px > 0 && (row.custom || this.tallRow)) {
+    if (px !== null) {
       this.heights.set(row.row, row.custom ? px : -px);
     }
     if (row.hidden) {
@@ -385,7 +361,7 @@ export class SheetBuilder implements SheetHandler {
         this.stored.set(row, col, value.type === 'empty' ? { type: 'string', value: '' } : value);
       }
       if (fills && this.canPlace(block)) {
-        this.book.totals.arrayCells += areaCells(block);
+        this.book.totals.arrayCells += cellCount(block);
         this.blocks.push({ ...block, stored: new CellMemo() });
       }
       return translated.src;
@@ -411,7 +387,7 @@ export class SheetBuilder implements SheetHandler {
   private canPlace(block: Area): boolean {
     return (
       this.blocks.length < MAX_SPILL_ANCHORS &&
-      this.book.totals.arrayCells + areaCells(block) <= MAX_SPILL_CELLS
+      this.book.totals.arrayCells + cellCount(block) <= MAX_SPILL_CELLS
     );
   }
 
@@ -694,25 +670,12 @@ export class SheetBuilder implements SheetHandler {
 
   /** The rows and columns in the file's own pixels, once the worksheet is read (hidden columns take no room). */
   get geometry(): SheetGeometry {
-    return (this.laidOut ??= this.layOut());
-  }
-
-  private layOut(): SheetGeometry {
-    const usual = this.parts.get('sheetFormatPr')?.[0]?.attrs;
-    const pixels = (width: number): number => Math.max(0, widthToPixels(width, this.digitWidth));
-    const usualWidth = pixels(numAttr(usual?.defaultColWidth) ?? DEFAULT_WIDTH);
-    const widths = new Map<number, number>();
-    for (const { from, to, width, hidden } of this.columns) {
-      const own = hidden ? 0 : width === null ? usualWidth : pixels(width);
-      for (let col = from; col <= to; col++) widths.set(col, own);
-    }
-    const heights = new Map<number, number>();
-    for (const [row, px] of this.heights) heights.set(row, Math.abs(px));
-    const usualHeight = (numAttr(usual?.defaultRowHeight) ?? 15) * PX_PER_POINT;
-    return {
-      cols: new Axis(usualWidth, widths, MAX_COL_INDEX),
-      rows: new Axis(Math.abs(usualHeight), heights, MAX_ROW_INDEX),
-    };
+    return (this.laidOut ??= layOut(
+      this.parts.get('sheetFormatPr')?.[0]?.attrs,
+      this.columns.map((column) => ({ ...column, format: null })),
+      new Map([...this.heights].map(([row, px]) => [row, Math.abs(px)])),
+      this.digitWidth,
+    ));
   }
 
   /** Report the rows and columns the file hides (the app shows them), leaving out rows a filter hides. */
@@ -732,17 +695,6 @@ export class SheetBuilder implements SheetHandler {
     }
   }
 }
-
-/** The sizes of a worksheet's rows and columns as the file lays them out, for placing its drawings. */
-export interface SheetGeometry {
-  readonly cols: Axis;
-  readonly rows: Axis;
-}
-
-const areaCells = ({ top, left, bottom, right }: Area): number => (bottom - top + 1) * (right - left + 1);
-
-/** A column's width when the file does not say, in characters. */
-const DEFAULT_WIDTH = 8.43 + 5 / 7;
 
 /** A column width in characters as pixels, as the format defines it. */
 function isError(value: FormulaValue): boolean {

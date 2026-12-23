@@ -37,6 +37,8 @@ import { FileExporting } from './file-export';
 import { encodeTable } from './table-encoding';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 
+type ToPng = NonNullable<XlsxExportOptions['toPng']>;
+
 /** The subset of `Commands.gridActions` file I/O needs to auto-fit a newly opened tab. */
 interface GridAutoFitPort {
   autoFitAllColumns(tab: Tab): Promise<void>;
@@ -60,11 +62,15 @@ export class FileIoCommands {
   /** Saving a tab back into the `.xlsx` file it was opened from. */
   readonly xlsx: XlsxSaving;
 
+  /** Draws a picture of a type that `.xlsx` files do not have as one they do. */
+  readonly toPng: ToPng = async (image) => this.objectImages()?.toPng(image) ?? null;
+
   constructor(
     readonly state: AppState,
     readonly ui: NotifyPort & FileDialogsPort,
     readonly dom: Document,
     readonly gridActions: () => GridAutoFitPort | null,
+    private readonly objectImages: () => { toPng: ToPng } | null,
   ) {
     this.opening = new FileOpening(this);
     this.exporting = new FileExporting(this);
@@ -462,8 +468,8 @@ export class FileIoCommands {
    * documented conversion. Nothing in this flow ever mutates the source
    * document or marks it saved.
    */
-  exportXlsx(tab: Tab, toPng: XlsxExportOptions['toPng']): Promise<boolean> {
-    return this.exporting.exportXlsx(tab, toPng);
+  exportXlsx(tab: Tab): Promise<boolean> {
+    return this.exporting.exportXlsx(tab);
   }
 
   /**

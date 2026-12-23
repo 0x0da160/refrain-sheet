@@ -107,7 +107,7 @@ export class XlsxSaving {
       );
     const edit = await busy(async () => {
       await initCsvEngine(); // reading and writing compressed ZIP entries needs the WASM codec
-      return planXlsxEdit(link.original, doc, tab.history.entries, xlsxShown(doc, tab));
+      return planXlsxEdit(link.original, doc, tab.history.entries, xlsxShown(doc, tab), this.core.toPng);
     });
     const choice = await this.agree(tab.name, link, edit);
     if (choice !== 'xlsx' || !unchanged()) {

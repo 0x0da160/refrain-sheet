@@ -6,7 +6,7 @@
  * so the chart keeps following its cells; otherwise the chart keeps the data
  * itself.
  */
-import type { FormulaValue } from '../../formula/value';
+import { type FormulaValue, formatValue } from '../../formula';
 import {
   chartColor,
   chartData,
@@ -18,6 +18,7 @@ import {
   MAX_CHART_TEXT,
 } from '../../workbook/sheet-charts';
 import type { Worksheet } from '../../workbook/worksheet';
+import { cellCount } from './area';
 import { readOperand, type SheetArea, type StoredCells } from './cell-reader';
 import { drawingColor, type Palette } from './color';
 import type { FormulaScope } from './formula-read';
@@ -30,7 +31,7 @@ export interface ChartContext {
 }
 
 /** The app's chart type for each plot of the format, and whether it looks the same. */
-const PLOTS: Readonly<Record<string, readonly [ChartSpec['type'], boolean]>> = {
+export const PLOTS: Readonly<Record<string, readonly [ChartSpec['type'], boolean]>> = {
   barChart: ['bar', true],
   bar3DChart: ['bar', false],
   lineChart: ['line', true],
@@ -50,6 +51,8 @@ interface Series {
   categoryArea: SheetArea | null;
   values: Array<number | null>;
   valueArea: SheetArea | null;
+  /** The name and the categories as the app's own charts have them, without a number format. */
+  plain: Pick<Series, 'name' | 'categories'>;
 }
 
 /**
@@ -71,13 +74,12 @@ export function readChart(
   const [type] = known;
   let exact = known[1] && plots.length === 1 && isPlain(first);
   const nodes = plots.filter((plot) => PLOTS[plot.name]).flatMap((plot) => childrenOf(plot, 'ser'));
-  const series = nodes.slice(0, MAX_CHART_SERIES).map((node) => readSeries(node, ctx));
-  if (series.length === 0 || (type === 'pie' && series.length > 1)) {
-    exact = false;
-    series.length = Math.min(series.length, 1);
-  }
+  const all = nodes.slice(0, MAX_CHART_SERIES).map((node) => readSeries(node, ctx));
+  // A pie shows the first series only, but may have the cells of more.
+  const series = type === 'pie' ? all.slice(0, 1) : all;
+  exact &&= all.length > 0 && series.length === all.length;
+  const block = blockOf(all, ctx) ?? (series === all ? null : blockOf(series, ctx));
   const data = dataOf(series);
-  const block = blockOf(series, data, ctx);
   // Data the chart keeps for itself no longer follows the cells it came from.
   exact &&= block !== null || series.every((s) => s.valueArea === null);
   const spec: ChartSpec = {
@@ -90,7 +92,7 @@ export function readChart(
   if (colors.some((color, i) => color !== chartColor(spec, i))) {
     spec.colors = colors;
   }
-  const title = shownTitle(chart, data);
+  const title = shownTitle(chart, all);
   if (title) {
     spec.title = title.slice(0, MAX_CHART_TEXT);
   }
@@ -104,38 +106,56 @@ function isPlain(plot: XmlNode): boolean {
 }
 
 /** The title the chart shows: its own, or the name of its only series. */
-function shownTitle(chart: XmlNode, data: ChartData): string | null {
+function shownTitle(chart: XmlNode, series: readonly Series[]): string | null {
   const title = child(chart, 'title');
   const automatic = title !== undefined || !boolAttr(child(chart, 'autoTitleDeleted')?.attrs.val);
-  return titleText(title) ?? (automatic && data.series.length === 1 ? data.series[0].name : null);
+  return titleText(title) ?? (automatic && series.length === 1 ? series[0].name : null);
 }
 
 // ----- Data -----
 
 function readSeries(node: XmlNode, ctx: ChartContext): Series {
   const tx = child(node, 'tx');
-  const nameArea = areaOf(child(tx, 'strRef'), ctx);
+  const nameRef = child(tx, 'strRef');
+  const nameArea = areaOf(nameRef, ctx);
   const cat = child(node, 'cat');
   const catRef = child(cat, 'strRef') ?? child(cat, 'numRef') ?? child(cat, 'multiLvlStrRef');
   const val = child(node, 'val');
   const valueArea = areaOf(child(val, 'numRef'), ctx);
   const categoryArea = areaOf(catRef, ctx);
-  const name = child(tx, 'v')?.text ?? cachedPoints(child(child(tx, 'strRef'), 'strCache'))?.[0];
-  const cachedValues = cachedPoints(child(child(val, 'numRef'), 'numCache') ?? child(val, 'numLit'));
+  const names = cachedPoints(child(nameRef, 'strCache'));
+  const labels = cachedPoints(
+    child(catRef, 'strCache') ?? child(catRef, 'numCache') ?? child(cat, 'strLit') ?? child(cat, 'numLit'),
+  );
+  const values = cachedPoints(child(child(val, 'numRef'), 'numCache') ?? child(val, 'numLit'));
+  const stored = {
+    name: child(tx, 'v')?.text ?? names?.[0] ?? null,
+    categories: labels?.map((label) => label ?? '') ?? null,
+  };
+  const texts = (read: (area: SheetArea, ctx: ChartContext) => string[]): Series['plain'] => ({
+    name: isStoreOf(names, nameArea) ? (read(nameArea, ctx)[0] ?? null) : stored.name,
+    categories: isStoreOf(labels, categoryArea) ? read(categoryArea, ctx) : stored.categories,
+  });
   return {
     node,
     nameArea,
-    name: name ?? (nameArea ? textAt(nameArea, ctx)[0] : undefined) ?? null,
     categoryArea,
-    categories:
-      cachedPoints(child(catRef, 'strCache') ?? child(cat, 'strLit'))?.map((v) => v ?? '') ??
-      (categoryArea ? textAt(categoryArea, ctx) : null) ??
-      cachedPoints(child(catRef, 'numCache') ?? child(cat, 'numLit'))?.map((v) => v ?? '') ??
-      null,
+    ...texts(textAt),
+    plain: texts((area) => cellsOf(area, ctx).map(formatValue)),
     valueArea,
-    values: cachedValues?.map((v) => numAttr(v)) ?? (valueArea ? cellsOf(valueArea, ctx).map(numberOf) : []),
+    values: isStoreOf(values, valueArea)
+      ? cellsOf(valueArea, ctx).map(numberOf)
+      : (values?.map((v) => numAttr(v)) ?? []),
   };
 }
+
+/**
+ * Whether the values stored with a chart are those of the cells of `area`,
+ * all of them, so that the cells tell what they are now. With hidden cells
+ * there are fewer.
+ */
+const isStoreOf = (stored: readonly unknown[] | null, area: SheetArea | null): area is SheetArea =>
+  area !== null && (stored === null || stored.length === Math.min(MAX_POINTS, cellCount(area)));
 
 function areaOf(ref: XmlNode | undefined, ctx: ChartContext): SheetArea | null {
   const operand = readOperand(child(ref, 'f')?.text, ctx.scope);
@@ -202,9 +222,9 @@ function dataOf(series: readonly Series[]): ChartData {
 /** The one block of cells holding every series, when the app reads the same data from it. */
 function blockOf(
   series: readonly Series[],
-  data: ChartData,
   ctx: ChartContext,
 ): Pick<ChartSpec, 'source' | 'seriesInRows'> | null {
+  const data = dataOf(series.map((own) => ({ ...own, ...own.plain })));
   const areas = series.flatMap((s) => [s.nameArea, s.categoryArea, s.valueArea]).filter((a) => a !== null);
   const values = series.map((s) => s.valueArea);
   const sheet = areas.length > 0 ? ctx.cells.sheetByName(areas[0].sheet) : null;
@@ -232,9 +252,14 @@ function blockOf(
   return null;
 }
 
-/** Whether the app reads the file's data from a block. Category names count only when the file has them. */
+/**
+ * Whether the app reads the file's data from a block. Category names count
+ * only when the file has them, and the name of a series that is in no cell
+ * not when it is the only one: it shows as the title.
+ */
 function sameData(read: ChartData, data: ChartData, series: readonly Series[]): boolean {
   const named = series.some((s) => s.categories !== null);
+  const isTitle = series.length === 1 && series[0].nameArea === null;
   return (
     read.categories.length === data.categories.length &&
     read.series.length === data.series.length &&
@@ -242,7 +267,7 @@ function sameData(read: ChartData, data: ChartData, series: readonly Series[]): 
       read.categories.every((c, i) => c === data.categories[i] || looseNumber(c, data.categories[i]))) &&
     read.series.every(
       (s, i) =>
-        (s.name ?? '') === (data.series[i].name ?? '') &&
+        (isTitle || (s.name ?? '') === (data.series[i].name ?? '')) &&
         s.values.every((v, j) => v === data.series[i].values[j]),
     )
   );

@@ -38,6 +38,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-23
+
 ### Added
 
 - JSONL files (`.jsonl` and `.ndjson`, one JSON object on each line) open as a table: the keys are in row 1, and each line is a row. Saving rewrites only the values you edited and keeps every other byte of the file. Numbers, true/false and nested JSON keep their type, and Refrain Sheet asks before it saves one of them as text. The keys cannot be edited, and a file with a line that is not one JSON object opens as text. File and the home screen have New JSONL, and File > Export has Export as JSONL.

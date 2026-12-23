@@ -219,6 +219,12 @@
   white-space: nowrap;
 }
 
+@media (pointer: coarse) {
+  .check-row {
+    min-height: var(--control-h);
+  }
+}
+
 .check-row-text {
   flex: 1 1 auto;
   min-width: 0;

@@ -78,7 +78,7 @@ export type DialogSize = 'sm' | 'md' | 'lg';
 function resizeGrip(): HTMLDivElement {
   return el('div', {
     className: 'dialog-resize-handle',
-    attrs: { 'aria-hidden': 'true', title: t('dialog.resizeHandle') },
+    attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.resizeHandle'), 'data-tooltip-slow': '' },
   });
 }
 
@@ -134,7 +134,7 @@ export function openDialog<T>(
     const heading = el('h2', {
       className: 'dialog-title',
       text: title,
-      attrs: { id: titleId, title: t('dialog.dragHandle') },
+      attrs: { id: titleId, 'data-tooltip': t('dialog.dragHandle'), 'data-tooltip-slow': '' },
     });
     const body = el('div', { className: 'dialog-body form-layout' });
     const buttons = el('div', { className: 'dialog-buttons' });

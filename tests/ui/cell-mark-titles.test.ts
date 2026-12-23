@@ -24,7 +24,7 @@ function setup(book: RsfDocument) {
   state.addTab('b.rsf', book, null);
   grid.refresh();
   return (row: number, col: number) =>
-    grid.element.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${col}"]`)!.title;
+    grid.element.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${col}"]`)!.dataset.tooltip ?? '';
 }
 
 describe('cell tooltips', () => {

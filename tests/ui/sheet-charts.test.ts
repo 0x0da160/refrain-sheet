@@ -343,7 +343,7 @@ describe('sheet charts: the grid and the object list', () => {
     expect(svg().querySelectorAll('path[fill="#2a78d6"]')).toHaveLength(3);
     expect(svg().querySelectorAll('path[fill="#eb6834"]')).toHaveLength(2);
     expect([...svg().querySelectorAll('text')].map((t) => t.textContent)).toContain('Sales');
-    expect(svg().querySelector('path title')?.textContent).toBe('East: Jan = 10');
+    expect(svg().querySelector('path')?.getAttribute('data-tooltip')).toBe('East: Jan = 10');
     doc.setCell(2, 2, '7');
     grid.refresh();
     expect(svg().querySelectorAll('path[fill="#eb6834"]')).toHaveLength(3);

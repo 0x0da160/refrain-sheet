@@ -232,23 +232,10 @@
 
 /* Portrait phones: every side panel is a full-height sheet docked to the
    bottom (`ui/dialogs/side-panel.ts`), so the panel position menu has
-   nothing to choose. A short grip bar marks the top edge of the sheet; its ×
-   closes it (there is no drag-to-close). */
+   nothing to choose. Its × closes it (there is no drag-to-close). */
 @media (max-width: 43.75em) and (orientation: portrait) {
   .side-panel-placement-btn,
   .side-panel > .side-panel-resize-handle {
     display: none;
-  }
-
-  .side-panel:not(.collapsed)[data-side-panel-position='bottom']::before {
-    content: '';
-    display: block;
-    flex: none;
-    align-self: center;
-    width: 36px;
-    height: 4px;
-    margin-block: var(--space-1-5) 0;
-    border-radius: var(--radius-xs);
-    background: var(--border-strong);
   }
 }

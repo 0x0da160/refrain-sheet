@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Refrain Sheet Design System v2.0.0</title>
+<title>Refrain Sheet Design System — アプリ</title>
 <meta name="description" content="Refrain Sheet のデザインシステム v2。表計算の操作感と、モダンで静かな道具のための、トークン・部品・グリッド・アクセシビリティ基準。">
 <link rel="icon" href="../../foundations/icons/favicon.svg">
 <link rel="stylesheet" href="../../foundations/css/foundations.css">
@@ -18,12 +18,18 @@
   .principles { list-style: none; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
   .principles li { max-inline-size: none; }
   .principles b::before { content: counter(p) ". "; color: var(--accent-text); }
-  .demo .rs-menu, .demo .rs-dialog, .demo .rs-toast, .demo .rs-tooltip, .demo .rs-dock { position: static; z-index: auto; }
-  .demo .rs-dialog { inline-size: 100%; max-inline-size: 30rem; }
-  .demo .rs-toast { inline-size: 100%; max-inline-size: 26rem; }
-  .demo .rs-dock { inline-size: 100%; max-inline-size: 22rem; block-size: 18rem; border: var(--stroke-thin) solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
-  .shell-demo { block-size: 26rem; border: var(--stroke-thin) solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; }
-  .shell-demo .rs-app { block-size: 100%; }
+  /* Parts that float in the app stand in the page here. */
+  .demo :is(.floating-list, .floating-card, .app-tooltip) { position: static; inline-size: max-content; max-inline-size: 100%; }
+  .demo .floating-list { min-inline-size: 16rem; }
+  .demo dialog { position: static; inline-size: 100%; max-inline-size: 30rem; margin: 0; }
+  .demo .side-panel { position: static; inline-size: 100%; max-inline-size: 22rem; block-size: 18rem; }
+  .demo .side-panel > .dialog-body { flex: 1; }
+  .demo .toast { inline-size: 100%; max-inline-size: 26rem; }
+  .demo .result-list, .demo .choice-list { max-inline-size: 24rem; }
+  .demo-bar { display: flex; align-items: center; gap: var(--space-0-5); min-block-size: var(--bar-h); padding-inline: var(--space-2); }
+  .shell-demo { display: flex; flex-direction: column; border: var(--stroke-thin) solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; }
+  .shell-demo .demo-sheet { overflow: auto; background: var(--canvas-bg); }
+  .shell-demo .demo-gap { flex: 1; }
   .grid-demo { display: grid; grid-template-columns: auto repeat(5, 7.5rem); inline-size: max-content; position: relative; }
   .grid-frame { max-inline-size: 44rem; border: var(--stroke-thin) solid var(--border-strong); border-radius: var(--radius-lg); }
   .grid-demo > * { background-color: var(--canvas-bg); }
@@ -46,7 +52,7 @@
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
       色・書体・余白・形は <a href="../../foundations/docs/foundations.html">共通基盤</a> を LP と共有し、
-      ここではアプリだけの規定（キャンバス・hybrid テーマ・外観・寸法・グリッド・部品）を定めます。
+      ここではアプリだけの規定（キャンバス・hybrid テーマ・面・寸法・グリッド・部品）を定めます。
       判断の根拠は <a href="../../docs/decisions.md">decisions.md</a>、調査は <a href="../../docs/research.md">research.md</a>、
       アプリへの適用計画は <a href="../../docs/migration.md">migration.md</a> にあります。</p>
     <nav class="doc-layers" aria-label="層">
@@ -63,7 +69,7 @@
       </div>
     </div>
     <nav class="toc" aria-label="目次">
-      <a href="#changes">v2 の変更点</a><a href="#principles">原則</a><a href="#color">色</a>
+      <a href="#changes">構成</a><a href="#principles">原則</a><a href="#color">色</a>
       <a href="#type">文字</a><a href="#space">寸法</a><a href="#layout">レイアウト</a>
       <a href="#grid">グリッド</a><a href="#components">部品</a><a href="#interaction">操作と文言</a>
       <a href="#a11y">アクセシビリティ</a><a href="#contrast">コントラスト監査</a><a href="#ops">実装と運用</a>
@@ -74,29 +80,21 @@
 <main id="main" class="doc">
 
 <section id="changes"><div class="wrap">
-  <h2>v2.0.0 で変わったこと</h2>
-  <p class="lead">v1 は汎用 Web アプリの寸法（本文 16px・コントロール 36px）で作られていたため、表計算の密度に合わず、
-    アプリには色とフォントファミリーしか適用されていませんでした。v2 は寸法を表計算向けに作り直し、
-    ブランド（LP）と共有する部分を共通基盤に分けました。</p>
+  <h2>構成（4.0.0）</h2>
+  <p class="lead">アプリの見た目は、ここにある 1 組のトークンと 1 組の部品だけで決まります。
+    この文書の見本は、アプリが読み込むものと同じ CSS で描いています（D-78）。</p>
   <div class="doc-scroll"><table class="doc-table">
-    <thead><tr><th>項目</th><th>v1.0.0</th><th>v2.0.0</th><th>理由</th></tr></thead>
+    <thead><tr><th>層</th><th>場所</th><th>決めること</th><th>決めないこと</th></tr></thead>
     <tbody>
-      <tr><th>構成</th><td>ブランドと UI が 1 つの文書</td><td>共通基盤・ブランド・アプリの 3 層</td><td>LP は読ませる、アプリは使わせる。目的の違う規定を分け、共通部分は 1 か所に</td></tr>
-      <tr><th>UI の文字</th><td>本文 16px（最小 14px）</td><td>本文 14px、補助 12px（日本語も 12px まで）</td><td>主要な業務系デザインシステムがそろって 14 / 12px</td></tr>
-      <tr><th>セルの文字</th><td>16px</td><td>12px × 表示倍率（アプリの現行値を維持）</td><td>既定の行高・列幅・保存済みの列幅がこの値を前提にしている</td></tr>
-      <tr><th>コントロール高</th><td>32 / 36（既定） / 44</td><td>バー内 24 / 28（既定） / 36、フォーム 24 / 32（既定） / 40（1 段 8px の規則、2.2.0）</td><td>バー 4 本分の縦幅がグリッドの行数に直結する</td></tr>
-      <tr><th>密度</th><td>compact / comfortable（既定） / spacious</td><td>なし。マウスとタッチに 1 組ずつ（3.0.0、D-70）</td><td>選べる段を持たない</td></tr>
-      <tr><th>トークン名</th><td><code>--chrome-*</code>、線の太さ <code>--border-thin</code></td><td>共通の <code>--bg-*</code> <code>--fg-*</code> <code>--border-*</code>、線の太さ <code>--stroke-*</code></td><td>LP にも同じ名前で使えるように。色と太さの名前の衝突を解消</td></tr>
-      <tr><th>角丸</th><td>lg 10px、xl 14px</td><td>lg 8px、xl 12px</td><td>メニュー 8 = 項目 4 + 内側余白 4 の同心</td></tr>
-      <tr><th>重なり順</th><td>sticky 100 〜 tooltip 600</td><td>アプリの実際の層構造に合わせて再定義</td><td>パネルの隣に開くメニューが下に潜らない順序</td></tr>
-      <tr><th>シート固有の色</th><td>選択・差分のみ</td><td>範囲選択（半透明）・検索・数式参照 4 色・数式・エラー・コメント・編集済み・構文色</td><td>表計算に必要な状態をすべてトークン化</td></tr>
-      <tr><th>文書の色</th><td>なし</td><td>テーマに依存しない 65 色の見本と条件付き書式の既定色</td><td>利用者が付けた色はデータ。テーマで変えない</td></tr>
-      <tr><th>バナーの色</th><td>キャンバス用の <code>state-*</code> を流用</td><td>共通の <code>*-subtle</code></td><td>hybrid で警告文が 1.53:1 まで落ちていた</td></tr>
-      <tr><th>補助テキスト</th><td>3:1 まで許容</td><td>4.5:1 必須</td><td>WCAG 2.2 の文字の基準</td></tr>
-      <tr><th>生成元</th><td>リポジトリにない Python ツール</td><td><code>tools/source/*.mjs</code> ＋ <code>tools/build.mjs</code>（Node のみ）</td><td>誰でも再生成・検証できる</td></tr>
-      <tr><th>トークン形式</th><td>CSS のみ</td><td>CSS ＋ DTCG 2025.10 の JSON</td><td>デザインツールとの受け渡し</td></tr>
+      <tr><th>トークン</th><td><code>foundations.css</code>・<code>app-tokens.css</code>・<code>app-surfaces.css</code></td><td>色・文字・寸法・影・時間・重なり順の値と、3 つのテーマ</td><td>どの部品がどれを使うか</td></tr>
+      <tr><th>部品</th><td><code>app/css/components/</code></td><td>部品の見た目のすべて：面・縁・角・影・文字・状態</td><td>部品を置く場所</td></tr>
+      <tr><th>部品を作る関数</th><td><code>src/ui/components/</code></td><td>要素・読み上げの名前・ツールチップ</td><td>押したときの働き</td></tr>
+      <tr><th>画面</th><td><code>src/styles/</code></td><td>部品を置く場所と、画面が割り当てる大きさ。グリッドと文書の見た目</td><td>部品の見た目</td></tr>
+      <tr><th>検査</th><td><code>npm run check:design</code>・ESLint</td><td>上の分担を外れた書き方を、CI で止める</td><td>—</td></tr>
     </tbody>
   </table></div>
+  <p>2.x と 3.x では、この文書の参考実装（<code>rs-*</code>）とアプリの CSS が別々にあり、同じ部品が画面ごとに少しずつ違っていました。
+    4.0.0 で参考実装と以前の外観（<code>data-look</code>）を削除しました。移し方は <a href="../../docs/migration.md">migration.md</a> の §12 です。</p>
 </div></section>
 
 <section id="principles"><div class="wrap">
@@ -129,7 +127,7 @@
   <p>アプリの「テーマ」メニューの「ハイブリッド」は OS・ブラウザの設定に従います。OS が暗いときにだけ <code>data-theme="hybrid"</code> を付け、
     OS が明るいときは全体を light で表示します（どちらでもキャンバスは light です）。</p>
   <h3>枠の面（アプリ層）</h3>
-  <p>表のまわりの帯と、その上の部品の面です。何の面かで名前を付けてあるので、外観を変えても部品の CSS は変わりません（D-63）。</p>
+  <p>表のまわりの帯と、その上の部品の面です。何の面かで名前を付けてあるので、テーマが変わっても部品の CSS は変わりません（D-63）。</p>
   <!-- gen:shell --><div class="doc-scroll"><table class="doc-table"><thead><tr><th>トークン</th><th>light</th><th>dark</th><th>hybrid</th><th>用途</th></tr></thead><tbody><tr><th><code>--bg-shell</code></th><td><span class="doc-chip" style="background:#F7F7F3"></span><code>paper.25</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td><span class="doc-chip" style="background:#141A22"></span><code>ink.900</code></td><td>The bars round the sheet: menus, tabs, toolbar, formula bar, status</td></tr>
 <tr><th><code>--bg-shell-hover</code></th><td><span class="doc-chip" style="background:#EDEDE4"></span><code>paper.100</code></td><td><span class="doc-chip" style="background:#232932"></span><code>ink.700</code></td><td><span class="doc-chip" style="background:#232932"></span><code>ink.700</code></td><td>Hover and open state of a control on a bar</td></tr>
 <tr><th><code>--bg-item-hover</code></th><td><span class="doc-chip" style="background:#F2F2ED"></span><code>paper.75</code></td><td><span class="doc-chip" style="background:rgb(244 244 235 / 0.07)"></span><code>paper.50 / 0.07</code></td><td><span class="doc-chip" style="background:rgb(244 244 235 / 0.07)"></span><code>paper.50 / 0.07</code></td><td>Hover and open state of an item in a menu or list</td></tr>
@@ -304,29 +302,22 @@
     数式バー・シート（右に docked パネル）・シートタブ・状態バー。すべてのバーは <code>--bar-h</code> を共有し、
     左端の内容位置を揃えます。ツールバー・数式バー・シートタブ・状態バーの出し方は、開いている文書の「場面」で決まります（<a href="#shell">画面の骨格</a>、D-52）。</p>
   <div class="shell-demo">
-    <div class="rs-app">
-      <div class="rs-bar">
-        <img src="../../foundations/icons/favicon.svg" alt="" width="18" height="18">
-        <nav class="rs-menubar" aria-label="メニュー"><button type="button">ファイル</button><button type="button">編集</button><button type="button">表示</button><button type="button">書式</button><button type="button">データ</button></nav>
-        <div class="rs-separator"></div>
-        <div class="rs-tabs" role="tablist"><button type="button" class="rs-tab" role="tab" aria-selected="true"><span class="rs-tab__label">売上_2026Q3.csv</span><span class="rs-tab__dirty" aria-label="未保存"></span></button><button type="button" class="rs-tab" role="tab" aria-selected="false"><span class="rs-tab__label">仕入先.csv</span></button></div>
-      </div>
-      <div class="rs-bar">
-        <div class="rs-formula-bar"><input class="rs-formula-bar__name" value="D2" aria-label="セル位置"><span class="rs-formula-bar__fx">fx</span><input class="rs-formula-bar__input" value="=B2*C2" aria-label="セルの内容"></div>
-      </div>
-      <div class="rs-main">
-        <div class="rs-grid">
-          <div class="grid-demo" role="presentation">
-            <div class="rs-corner rs-colhead"></div><div class="rs-colhead">A</div><div class="rs-colhead">B</div><div class="rs-colhead">C</div><div class="rs-colhead" aria-selected="true">D</div><div class="rs-colhead">E</div>
-            <div class="rs-rowhead">1</div><div class="rs-cell">品名</div><div class="rs-cell">数量</div><div class="rs-cell">単価</div><div class="rs-cell">金額</div><div class="rs-cell">備考</div>
-            <div class="rs-rowhead" aria-selected="true">2</div><div class="rs-cell">保存用インク</div><div class="rs-cell" data-type="number">120</div><div class="rs-cell" data-type="number">1,080</div><div class="rs-cell" data-type="number" data-formula style="box-shadow: inset 0 0 0 2px var(--canvas-selection-border)">129,600</div><div class="rs-cell"></div>
-            <div class="rs-rowhead">3</div><div class="rs-cell">再生紙 A4</div><div class="rs-cell" data-type="number" data-edited>1,200</div><div class="rs-cell" data-type="number">990</div><div class="rs-cell" data-type="number" data-formula>1,188,000</div><div class="rs-cell" data-comment>単価改定</div>
-          </div>
-        </div>
-      </div>
-      <div class="rs-bar rs-bar--bottom"><div class="rs-tabs rs-tabs--bottom" role="tablist"><button type="button" class="rs-tab" role="tab" aria-selected="true">Sheet1</button><button type="button" class="rs-tab" role="tab" aria-selected="false">集計</button></div></div>
-      <div class="rs-statusbar"><span class="rs-statusbar__item">UTF-8</span><span class="rs-statusbar__item">CRLF</span><span class="rs-statusbar__item">カンマ区切り</span><span class="rs-statusbar__item" data-tone="warning">編集 1 セル</span><span class="rs-bar__spacer"></span><span class="rs-statusbar__item">合計 <span class="rs-statusbar__value">129,600</span></span></div>
+    <div class="menu-bar demo-bar">
+      <img src="../../foundations/icons/favicon.svg" alt="" width="18" height="18">
+      <button type="button" class="tab" role="tab" aria-selected="true" style="padding-inline: var(--space-2)">売上_2026Q3.csv</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" style="padding-inline: var(--space-2)">仕入先.csv</button>
+      <span class="demo-gap"></span>
+      <button type="button" class="bar-button">ファイル</button><button type="button" class="bar-button" aria-expanded="true">編集</button><button type="button" class="bar-button">表示</button>
     </div>
+    <div class="demo-sheet rs-grid">
+      <div class="grid-demo" role="presentation">
+        <div class="rs-corner rs-colhead"></div><div class="rs-colhead">A</div><div class="rs-colhead">B</div><div class="rs-colhead">C</div><div class="rs-colhead" aria-selected="true">D</div><div class="rs-colhead">E</div>
+        <div class="rs-rowhead">1</div><div class="rs-cell">品名</div><div class="rs-cell">数量</div><div class="rs-cell">単価</div><div class="rs-cell">金額</div><div class="rs-cell">備考</div>
+        <div class="rs-rowhead" aria-selected="true">2</div><div class="rs-cell">保存用インク</div><div class="rs-cell" data-type="number">120</div><div class="rs-cell" data-type="number">1,080</div><div class="rs-cell" data-type="number" data-formula style="box-shadow: inset 0 0 0 2px var(--canvas-selection-border)">129,600</div><div class="rs-cell"></div>
+        <div class="rs-rowhead">3</div><div class="rs-cell">再生紙 A4</div><div class="rs-cell" data-type="number" data-edited>1,200</div><div class="rs-cell" data-type="number">990</div><div class="rs-cell" data-type="number" data-formula>1,188,000</div><div class="rs-cell" data-comment>単価改定</div>
+      </div>
+    </div>
+    <div class="status-bar demo-bar"><button type="button" class="bar-button">UTF-8・カンマ・CRLF</button><span class="demo-gap"></span><button type="button" class="bar-button">合計 129,600</button><button type="button" class="bar-button">詳細</button></div>
   </div>
   <h3>ブレークポイント</h3>
   <div class="doc-scroll"><table class="doc-table">
@@ -387,7 +378,6 @@
     <li><b>スマートフォン</b>は下に 5 つの操作（元に戻す・入力・書式・挿入・すべての操作）。「すべての操作」は全画面の一覧で、上に検索、階層は右へ進む形。キーボードの上に入力バー（D-56）。</li>
     <li><b>アイコンは同じ操作に同じ絵。</b>ツールバーには必ず付け、メニューでは区切り線で分けたまとまりの中で揃えます。チェックの付く項目には付けません（D-58）。</li>
   </ul>
-  <p>この版では規則を決めました。札・小窓・操作の検索・下の操作バーの部品は、アプリの作り直し（段階 2〜4）と合わせて足します。</p>
 
   <h3 id="form-layout">ダイアログとパネルの中の並べ方</h3>
   <p>ダイアログもパネルも同じ「フォームの器」です。中の並べ方は同じにし、違うのは開き方（浮くか、シートの横に付くか）だけです（D-47〜D-51）。</p>
@@ -453,151 +443,169 @@
     <li>固定した行・列の境界は 2px の <code>canvas-frozen-divider</code>。</li>
     <li>セル内のエディタはセルと同じ位置・同じ行送りに文字を置き、2px の枠と影で「浮いている」ことを示します。</li>
     <li>ソースエディタ（JSON・YAML・Markdown・テキスト）もキャンバス側です。構文色は <code>syntax-*</code> で、色がなくても構造が読めることを前提にします。</li>
-    <li>ソースエディタの文字は <code>--text-body</code>（14px）です。グリッドと違い、表示倍率では拡大しません。JSON と YAML は字下げをそろえるため <code>--font-code</code>、Markdown とテキストは文章なので利用者が選んだスプレッドシートのフォントで表示します。</li>
+    <li>ソースエディタの文字は <code>--text-body</code> × 表示倍率です。JSON と YAML は字下げをそろえるため <code>--font-code</code>、Markdown とテキストは文章なので利用者が選んだスプレッドシートのフォントで表示します。</li>
   </ul>
 </div></section>
 
 <section id="components"><div class="wrap">
   <h2>部品</h2>
-  <p>クラス名は参考実装です。アプリが独自のクラス名を使うのは構いませんが、寸法・状態・色の対応はこの仕様に合わせます。</p>
+  <p>同じ役割のものは、どの画面でも同じ部品です。新しい画面は、ここにある部品を置くだけで作ります。
+    足りないときは、画面の CSS で直さず、部品のほうを直すか足します。</p>
+
+  <h3 id="states">状態の見せ方</h3>
+  <p>状態は 4 つの見せ方だけで表します。部品ごとに決めません（D-69、D-80）。</p>
+  <div class="doc-scroll"><table class="doc-table">
+    <thead><tr><th>状態</th><th>見え方</th><th>当てるもの</th></tr></thead>
+    <tbody>
+      <tr><th>前にある</th><td>白い札（<code>--bg-raised</code> と <code>--shadow-raise</code>）</td><td>開いているタブ、選んだ区切り、バーの上のボタン</td></tr>
+      <tr><th>指している・選んでいる</th><td>中立の塗り（<code>--bg-item-hover</code>。バーの上は <code>--bg-shell-hover</code>）</td><td>メニューの項目、候補の行、分類</td></tr>
+      <tr><th>押し込んでいる</th><td>線のない選択色の薄い塗り（<code>--accent-subtle</code>）</td><td>太字、表示の切り替え、選んだカード</td></tr>
+      <tr><th>確定する</th><td>緑の塗り（<code>--accent</code>）</td><td>1 つの面に 1 つの主ボタン</td></tr>
+      <tr><th>焦点</th><td>2px の線（<code>--focus-ring</code>）。塗りは変えない</td><td>すべて。<code>base.css</code> の 1 か所だけで決める</td></tr>
+      <tr><th>押した瞬間</th><td>その部品の文字色を重ねる（<code>--press-tint</code>）</td><td>すべてのボタン</td></tr>
+      <tr><th>使えない</th><td>不透明度 <code>--disabled-opacity</code>。理由はツールチップか補足で伝える</td><td>すべて</td></tr>
+    </tbody>
+  </table></div>
 
   <h3>ボタン</h3>
-  <p>2 つの高さと 1 つの構造。バー・メニュー内は <code>.rs-control</code>（<code>--control-h</code>）、ダイアログとパネル内は <code>.rs-btn</code>（<code>--field-h</code>）。派生クラスが変えてよいのは色だけです。</p>
+  <p>置く場所で 4 種類です（D-79）。見た目を足したいときは、まずこの 4 つのどれかを選びます。</p>
   <div class="cols">
-    <div class="demo"><h4>ダイアログ・パネル</h4><div class="demo-row">
-      <button type="button" class="rs-btn rs-btn--primary">保存</button>
-      <button type="button" class="rs-btn rs-btn--secondary">キャンセル</button>
-      <button type="button" class="rs-btn rs-btn--ghost">詳細</button>
-      <button type="button" class="rs-btn rs-btn--danger">削除</button>
-      <button type="button" class="rs-btn rs-btn--secondary" disabled>無効</button>
-      <button type="button" class="rs-btn rs-btn--primary" aria-busy="true">保存中…</button>
+    <div class="demo"><h4><code>.button</code>：面の中の操作</h4><div class="demo-row">
+      <button type="button" class="button primary">保存</button>
+      <button type="button" class="button">キャンセル</button>
+      <button type="button" class="button" aria-pressed="true">昇順</button>
+      <button type="button" class="button" disabled>無効</button>
+      <button type="button" class="button button-small">編集を始める</button>
     </div></div>
-    <div class="demo"><h4>バー・ツールバー</h4><div class="demo-row">
-      <button type="button" class="rs-control rs-control--icon" aria-label="太字" aria-pressed="true"><b>B</b></button>
-      <button type="button" class="rs-control rs-control--icon" aria-label="斜体" aria-pressed="false"><i>I</i></button>
-      <span class="rs-separator"></span>
-      <button type="button" class="rs-control">表示倍率 100%</button>
-      <div class="rs-group"><button type="button" class="rs-btn" aria-pressed="true">表</button><button type="button" class="rs-btn" aria-pressed="false">ソース</button><button type="button" class="rs-btn" aria-pressed="false">プレビュー</button></div>
+    <div class="demo"><h4><code>.icon-button</code>・<code>.bar-button</code>・<code>.link-button</code></h4><div class="demo-row">
+      <button type="button" class="icon-button" aria-label="太字" aria-pressed="true"><b>B</b></button>
+      <button type="button" class="icon-button" aria-label="斜体" aria-pressed="false"><i>I</i></button>
+      <button type="button" class="icon-button icon-button-small" aria-label="閉じる">×</button>
+      <button type="button" class="bar-button">表示</button>
+      <button type="button" class="link-button">B4 に移動</button>
     </div></div>
   </div>
   <div class="doc-scroll"><table class="doc-table">
-    <thead><tr><th>状態</th><th>きっかけ</th><th>見え方</th></tr></thead>
+    <thead><tr><th>クラス</th><th>使う場所</th><th>高さ</th></tr></thead>
     <tbody>
-      <tr><td>rest</td><td>既定</td><td>基準色。カーソルは矢印（デスクトップアプリの慣習。リンクだけが指）</td></tr>
-      <tr><td>hover</td><td>マウスオーバー</td><td><code>bg-hover</code> または 1 段濃い色。<code>@media (hover: hover)</code> の中だけ</td></tr>
-      <tr><td>active</td><td>押下</td><td><code>bg-pressed</code>。80ms</td></tr>
-      <tr><td>pressed</td><td>オン／オフの切替がオン</td><td><code>accent-subtle</code> の塗り ＋ <code>aria-pressed="true"</code></td></tr>
-      <tr><td>focus</td><td>キーボード</td><td><code>:focus-visible</code> の 2px のアウトライン。塗りは変えない</td></tr>
-      <tr><td>disabled</td><td>使えない</td><td>不透明度 0.4。理由はツールチップかヘルパーで伝える</td></tr>
-      <tr><td>busy</td><td>非同期処理中</td><td>不透明度 0.7、操作不可、ラベルは変えずに進捗を横に出す</td></tr>
+      <tr><td><code>.button</code></td><td>ダイアログ・パネル・小窓の操作。<code>.primary</code> は確定する 1 つだけ</td><td><code>--field-h</code>。帯の中は <code>.button-small</code> で <code>--control-h</code></td></tr>
+      <tr><td><code>.icon-button</code></td><td>アイコンだけの操作。必ず名前とツールチップを付ける</td><td><code>--control-h</code>。行・タブ・見出し・通知の中は <code>.icon-button-small</code> で <code>--control-h-sm</code></td></tr>
+      <tr><td><code>.bar-button</code></td><td>バーの上の、言葉のある操作</td><td><code>--control-h</code></td></tr>
+      <tr><td><code>.link-button</code></td><td>文や表の中で、場所や説明を開くもの</td><td>文の高さ（押せる範囲は 24px 以上）</td></tr>
     </tbody>
   </table></div>
+  <p>ボタンの並びは <code>.button-row</code>。確定する操作が右端、確定でも取り消しでもない操作は <code>.button-start</code> で左端です。
+    スマートフォンで 3 つが 1 行に入らないときは、左端の操作だけを上の行に分けます。</p>
 
-  <h3>フォーム</h3>
+  <h3>入力欄と選択</h3>
   <div class="cols">
-    <div class="demo">
-      <div class="rs-field"><label class="rs-label" for="d-enc">文字コード</label><select id="d-enc" class="rs-select"><option>UTF-8</option><option>Shift_JIS</option></select><p class="rs-helper">読み込み時に検出した値です。変更すると再解析します。</p></div>
-      <div class="rs-field"><label class="rs-label" for="d-name">出力ファイル名<span class="rs-label__optional">任意</span></label><input id="d-name" class="rs-input" placeholder="例：売上_2026Q3.csv" aria-invalid="true" aria-describedby="d-err"><p id="d-err" class="rs-error">同じ名前のファイルがすでにあります。</p></div>
+    <div class="demo form-layout">
+      <div class="form-field"><label class="form-field-label" for="d-enc">文字コード</label><select id="d-enc"><option>UTF-8</option><option>Shift_JIS</option></select><p class="dialog-note form-field-hint">読み込み時に検出した値です。</p></div>
+      <div class="form-field"><label class="form-field-label" for="d-name">ファイル名</label><input id="d-name" type="text" value="売上_2026Q3.csv" aria-invalid="true" aria-describedby="d-err"><p id="d-err" class="dialog-error">同じ名前のファイルがすでにあります。</p></div>
     </div>
-    <div class="demo">
-      <fieldset class="rs-fieldset"><legend>改行コード</legend>
-        <label class="rs-check"><input type="radio" name="d-eol" checked> 元のまま（CRLF）</label><br>
-        <label class="rs-check"><input type="radio" name="d-eol"> LF に統一</label></fieldset>
-      <div class="rs-field" style="margin-block-start: var(--stack-gap)"><label class="rs-label" for="d-sep">区切り文字</label><input id="d-sep" class="rs-input rs-input--data" value=","></div>
-      <label class="rs-check"><input type="checkbox" checked> 先頭行を見出しとして固定</label>
-    </div>
-  </div>
-  <p>ラベル（何を）・ヘルパー（どう入れるか）・プレースホルダ（例）・検証（正しいか）の 4 層。プレースホルダをラベルの代わりにしません。
-    エラーは <code>aria-describedby</code> で入力欄と結び、理由と直し方を文章で書きます。
-    ラベルはダイアログでもパネルでも入力欄の上に置きます（<a href="#form-layout">並べ方</a>）。2.5.0 で <code>.rs-field--inline</code> は廃止しました。</p>
-
-  <h3>メニュー</h3>
-  <div class="cols">
-    <div class="demo">
-      <div class="rs-menu" role="menu">
-        <div class="rs-menu__item" role="menuitem" data-highlighted><span class="rs-menu__icon">⎘</span><span class="rs-menu__label">コピー</span><span class="rs-menu__shortcut">Ctrl+C</span><span></span></div>
-        <div class="rs-menu__item" role="menuitem"><span class="rs-menu__icon">⎗</span><span class="rs-menu__label">貼り付け</span><span class="rs-menu__shortcut">Ctrl+V</span><span></span></div>
-        <div class="rs-menu__item" role="menuitem" aria-disabled="true"><span class="rs-menu__icon"></span><span class="rs-menu__label">書式のみ貼り付け</span><span class="rs-menu__shortcut"></span><span></span></div>
-        <hr class="rs-menu__separator">
-        <div class="rs-menu__group">表示</div>
-        <div class="rs-menu__item" role="menuitemcheckbox" aria-checked="true"><span class="rs-menu__icon">✓</span><span class="rs-menu__label">長い文字列を折り返す</span><span class="rs-menu__shortcut"></span><span></span></div>
-        <div class="rs-menu__item" role="menuitem" aria-haspopup="menu"><span class="rs-menu__icon"></span><span class="rs-menu__label">テーマ</span><span class="rs-menu__shortcut"></span><span class="rs-menu__chevron">›</span></div>
-      </div>
-    </div>
-    <div class="demo"><ul>
-      <li>項目の構造：アイコンまたはチェック（16px）・ラベル・ショートカット・サブメニューの矢印。列は揃えます。</li>
-      <li>ハイライトはポインタとキーボードで同じ見た目。</li>
-      <li>ショートカットは英数字の 12px、<code>--font-code</code>。macOS では Cmd 表記。</li>
-      <li>同じコマンドはどのメニューでも同じアイコン・同じ名前・同じショートカット。</li>
-      <li>使えない項目は隠さず無効にする（場所を覚えてもらうため）。文脈上まったく意味のないものだけ隠す。</li>
-      <li>項目名は動詞か名詞で短く。ダイアログを開く項目には末尾に「…」。</li>
-    </ul></div>
-  </div>
-
-  <h3>タブ</h3>
-  <div class="cols">
-    <div class="demo"><h4>文書タブ（上）</h4><div class="rs-tabs" role="tablist"><button type="button" class="rs-tab" role="tab" aria-selected="true"><span class="rs-tab__label">売上_2026Q3.csv</span><span class="rs-tab__dirty" aria-label="未保存"></span></button><button type="button" class="rs-tab" role="tab" aria-selected="false"><span class="rs-tab__label">仕入先.csv</span></button><button type="button" class="rs-tab" role="tab" aria-selected="false"><span class="rs-tab__label">README.md</span></button></div></div>
-    <div class="demo"><h4>シートタブ（下）</h4><div class="rs-tabs rs-tabs--bottom" role="tablist"><button type="button" class="rs-tab" role="tab" aria-selected="true">Sheet1</button><button type="button" class="rs-tab" role="tab" aria-selected="false">集計</button><button type="button" class="rs-tab" role="tab" aria-selected="false">メモ</button></div></div>
-  </div>
-  <p>選択中のタブは、塗り・太字・2px の帯の 3 つで示します。未保存の文書は、閉じるボタンの手前に塗りつぶした丸を表示します。</p>
-
-  <h3>浮く部品と docked パネル</h3>
-  <div class="cols">
-    <div class="demo">
-      <div class="rs-dialog rs-dialog--sm" role="dialog" aria-labelledby="d-dt">
-        <div class="rs-dialog__head"><h2 class="rs-dialog__title" id="d-dt">3 行を削除しますか？</h2></div>
-        <div class="rs-dialog__body"><p>「Sheet1」の 12〜14 行目を削除します。元に戻すには Ctrl+Z を使います。</p></div>
-        <div class="rs-dialog__foot rs-actions"><button type="button" class="rs-btn rs-btn--secondary">キャンセル</button><button type="button" class="rs-btn rs-btn--danger">3 行を削除</button></div>
-      </div>
-    </div>
-    <div class="demo">
-      <aside class="rs-dock" aria-label="並べ替え">
-        <div class="rs-dock__head"><h2 class="rs-dock__title">並べ替え</h2><button type="button" class="rs-control rs-control--icon" aria-label="閉じる">×</button></div>
-        <div class="rs-dock__body"><div class="rs-field"><label class="rs-label" for="d-sort">列</label><select id="d-sort" class="rs-select"><option>B：数量</option></select></div><div class="rs-field"><span class="rs-label">順序</span><div class="rs-group"><button type="button" class="rs-btn" aria-pressed="true">昇順</button><button type="button" class="rs-btn" aria-pressed="false">降順</button></div></div></div>
-        <div class="rs-dock__foot rs-actions"><button type="button" class="rs-btn rs-btn--primary">並べ替え</button></div>
-      </aside>
-    </div>
-  </div>
-  <div class="doc-scroll"><table class="doc-table">
-    <thead><tr><th>種類</th><th>背後を止める</th><th>用途</th><th>Esc で閉じる</th><th>層</th></tr></thead>
-    <tbody>
-      <tr><td>ツールチップ</td><td>しない</td><td>名前とショートカット。1〜2 行</td><td>—</td><td><code>--z-tooltip</code></td></tr>
-      <tr><td>ポップオーバー</td><td>しない</td><td>フィルタ条件・色の選択・候補</td><td>する</td><td><code>--z-popover</code></td></tr>
-      <tr><td>メニュー</td><td>しない</td><td>コマンド</td><td>する</td><td><code>--z-menu</code></td></tr>
-      <tr><td>docked パネル</td><td>しない</td><td>シートを見ながら使うもの：読みながら作業する説明・結果を見ながら調整する設定・行き来する一覧（<a href="#dialog-or-panel">基準</a>）</td><td>する（ほかは × だけ）</td><td><code>--z-panel</code></td></tr>
-      <tr><td>モーダルダイアログ</td><td>止める</td><td>答えるまで進めないもの：確認・操作を始める短い入力・選ぶとすぐ閉じる選択</td><td>する（安全な側の答え）</td><td><code>--z-modal</code></td></tr>
-    </tbody>
-  </table></div>
-  <p>パネルやダイアログがアクティブセルを隠さないようにします。隠れる場合はグリッドを自動でスクロールします。</p>
-
-  <h3>通知</h3>
-  <div class="cols">
-    <div class="demo">
-      <div class="rs-toast" role="status"><span class="rs-toast__message">「売上_2026Q3.csv」を保存しました</span><button type="button" class="rs-control" style="color: inherit">元に戻す</button></div>
-      <p></p>
-      <div class="rs-toast rs-toast--danger" role="alert"><span class="rs-toast__message">保存できませんでした。書き込み権限を確認してください。</span><button type="button" class="rs-control" style="color: inherit">再試行</button></div>
-    </div>
-    <div class="demo">
-      <div class="rs-banner"><span class="rs-banner__title">読み込み時の書式を保持しています</span><span>引用符・改行コード・末尾の改行はそのまま保存されます。</span></div><p></p>
-      <div class="rs-banner rs-banner--warning"><span class="rs-banner__title">3 列で型が混在しています</span><button type="button" class="rs-btn rs-btn--secondary">確認</button></div><p></p>
-      <div class="rs-banner rs-banner--danger"><span class="rs-banner__title">この行は区切り文字の数が合いません</span></div>
+    <div class="demo form-layout">
+      <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" placeholder="値を検索…" aria-label="値を検索"></label>
+      <div class="segments" role="radiogroup" aria-label="設定の対象"><label class="form-check segment"><input type="radio" name="d-seg"> このブラウザ</label><label class="form-check segment"><input type="radio" name="d-seg" checked> このシート</label></div>
+      <label class="form-check"><input type="checkbox" checked> 先頭行を見出しとして固定</label>
     </div>
   </div>
   <ul>
-    <li>トーストは同時に 1 つだけ、右上に出します。成功は 4〜6 秒で消えます。エラーは消えず、必ず次の一手（再試行・元に戻す・別の場所に保存）を添えます。</li>
-    <li>バナーは文書全体に関わる状態を、画面の流れの中で知らせます。閉じても状態バーに要約を残します。</li>
-    <li>長い処理は進捗バーと割合で示し、見積もれないときだけ不定の表示にします。</li>
+    <li>フォームの中の入力欄・選択欄・複数行の欄は、クラスを付けなくても同じ形になります。バーの上に置くときだけ <code>.field</code> を付けます。</li>
+    <li>絞り込みの欄は、どこでも <code>.search-field</code>（先頭に虫眼鏡）です（D-81）。バーの上は、使うまで線を出さない <code>.search-field-bar</code>。</li>
+    <li>選び方で部品を決めます（D-82）：短い名前 2〜4 個は <code>.segments</code>、絵や説明が要るものは <code>.choice</code>、名前だけの長い一覧は <code>&lt;select&gt;</code>。</li>
+    <li>自分で選んでいない設定は、いま効いている値を <code>data-unset</code> の薄い欄で見せます（D-65）。</li>
+    <li>ラベル（何を）・補足（どう入れるか）・プレースホルダ（例）・検証（正しいか）の 4 層。プレースホルダをラベルの代わりにしません。エラーは <code>aria-describedby</code> で欄と結び、理由と直し方を文で書きます。</li>
   </ul>
 
-  <h3>チップ・ツールチップ・空の状態</h3>
+  <h3>メニューと一覧</h3>
   <div class="cols">
-    <div class="demo"><div class="demo-row">
-      <span class="rs-tag">UTF-8</span><span class="rs-tag rs-tag--added">追加 12</span><span class="rs-tag rs-tag--modified">変更 3</span><span class="rs-tag rs-tag--removed">削除 1</span>
-      <span class="rs-kbd">Ctrl</span><span class="rs-kbd">S</span><span class="rs-code">C:\data\sales.csv</span><span class="rs-metric">1,240 行</span>
-    </div><p></p><span class="rs-tooltip" role="tooltip" style="display:inline-block">上書き保存<span class="rs-tooltip__shortcut">Ctrl+S</span></span></div>
-    <div class="demo"><div class="rs-empty"><p class="rs-empty__title">コメントはまだありません</p><p>セルを右クリックして「コメントを追加」を選ぶと、ここに一覧で表示されます。</p><button type="button" class="rs-btn rs-btn--secondary">コメントを追加</button></div></div>
+    <div class="demo">
+      <div class="floating-list" role="menu" aria-label="見本">
+        <button type="button" class="menu-item" role="menuitem"><span class="check"></span><span class="label">コピー</span><span class="shortcut">Ctrl+C</span></button>
+        <button type="button" class="menu-item" role="menuitem" disabled><span class="check"></span><span class="label">書式のみ貼り付け</span></button>
+        <hr class="menu-separator">
+        <div class="menu-heading">表示</div>
+        <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="true"><span class="check"><span class="check-icon">✓</span></span><span class="label">長いセルを折り返す</span></button>
+        <button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="true"><span class="check"></span><span class="label">表示倍率</span><span class="submenu-arrow" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <div class="demo"><ul class="result-list">
+      <li class="result-row" role="button" tabindex="0"><div class="result-row-header"><span class="result-row-ref">B4</span><span class="result-row-place">Sheet1</span></div><div class="result-row-text">みかん</div></li>
+      <li class="result-row" role="button" tabindex="0"><div class="result-row-header"><span class="result-row-ref">B9</span><span class="result-row-place">Sheet1</span></div><div class="result-row-text">みかん（箱）</div></li>
+    </ul></div>
   </div>
-  <p>チップは読み取り専用で、ホバーもポインタも持ちません。これがボタンとの決定的な違いです。汎用のバッジは作らず、意味ごとにクラスを分けます。</p>
+  <ul>
+    <li><code>.menu-item</code> はメニューの操作、<code>.item</code> はそのほかの、1 つ選ぶ一覧の行です。ポインタとキーボードで同じ見た目にします。</li>
+    <li>項目の並びは、アイコンかチェック・名前・ショートカット・サブメニューの矢印。使えない項目は隠さず、薄くして理由を添えます。</li>
+    <li>同じ操作と同じ種類のファイルは、どこでも同じ絵と同じ名前です（D-58、D-83）。ファイルとシートの種類の絵は <code>src/ui/kind-icons.ts</code> の 1 か所で決めます。</li>
+    <li>見つかった場所の一覧は <code>.result-row</code>、並べ替えや削除のできる一覧は <code>.tool-row</code>、保存したものの一覧は <code>.entry-row</code>。何もないときは <code>.empty-state</code> の 1 文で、次にすることを書きます。</li>
+  </ul>
+
+  <h3>タブと選択のカード</h3>
+  <div class="cols">
+    <div class="demo status-bar"><div class="demo-row" role="tablist"><button type="button" class="tab" role="tab" aria-selected="true" style="padding-inline: var(--space-2)">売上_2026Q3.csv</button><button type="button" class="tab" role="tab" aria-selected="false" style="padding-inline: var(--space-2)">仕入先.csv</button><button type="button" class="tab" role="tab" aria-selected="false" style="padding-inline: var(--space-2)">README.md</button></div></div>
+    <div class="demo"><div class="choice-list">
+      <label class="choice"><input type="radio" name="d-kind" checked><span class="choice-text"><span class="choice-name">RSF スプレッドシート</span><span class="choice-note">数式や書式を持つワークシートです。</span></span></label>
+      <label class="choice"><input type="radio" name="d-kind"><span class="choice-text"><span class="choice-name">CSV・TSV</span><span class="choice-note">編集したセル以外のバイト列は保持されます。</span></span></label>
+    </div></div>
+  </div>
+
+  <h3>浮く部品とパネル</h3>
+  <div class="cols">
+    <div class="demo">
+      <dialog open aria-labelledby="d-dt">
+        <div class="dialog-title" id="d-dt">3 行を削除しますか？</div>
+        <div class="dialog-body form-layout"><p>「Sheet1」の 12〜14 行目を削除します。</p></div>
+        <div class="dialog-buttons"><button type="button" class="button">キャンセル</button><button type="button" class="button primary">3 行を削除</button></div>
+      </dialog>
+    </div>
+    <div class="demo">
+      <section class="side-panel" aria-label="並べ替え">
+        <div class="dialog-title side-panel-title"><span class="side-panel-title-text"><span class="side-panel-title-label">並べ替え</span></span><button type="button" class="icon-button icon-button-small" aria-label="閉じる">×</button></div>
+        <div class="dialog-body form-layout"><div class="form-field"><label class="form-field-label" for="d-sort">列</label><select id="d-sort"><option>B：数量</option></select></div></div>
+        <div class="dialog-buttons"><button type="button" class="button primary">並べ替えを適用</button></div>
+      </section>
+    </div>
+  </div>
+  <div class="doc-scroll"><table class="doc-table">
+    <thead><tr><th>種類</th><th>クラス</th><th>背後を止める</th><th>用途</th><th>Esc で閉じる</th><th>層</th></tr></thead>
+    <tbody>
+      <tr><td>ツールチップ</td><td><code>.app-tooltip</code></td><td>しない</td><td>名前とショートカット、使えない理由。ブラウザの <code>title</code> は使わない</td><td>する</td><td><code>--z-tooltip</code></td></tr>
+      <tr><td>一覧</td><td><code>.floating-list</code></td><td>しない</td><td>メニュー、欄の下の候補</td><td>する</td><td><code>--z-menu</code></td></tr>
+      <tr><td>小窓</td><td><code>.floating-card</code></td><td>しない</td><td>1 回選べば終わるもの：色、罫線、列のフィルター、詳細</td><td>する</td><td><code>--z-menu</code></td></tr>
+      <tr><td>道具の札</td><td><code>.floating-bar</code></td><td>しない</td><td>選んだ図や段落に対する操作</td><td>—</td><td><code>--z-menu</code></td></tr>
+      <tr><td>パネル</td><td><code>.side-panel</code></td><td>しない</td><td>シートを見ながら使うもの（<a href="#dialog-or-panel">基準</a>）</td><td>する（ほかは × だけ）</td><td><code>--z-panel</code></td></tr>
+      <tr><td>ダイアログ</td><td><code>&lt;dialog&gt;</code></td><td>止める</td><td>答えるまで進めないもの</td><td>する（安全な側の答え）</td><td><code>--z-modal</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>面を分けるものは 1 つだけです：バーは紙の色、パネルは 1 本の線、浮くものは影。線と影を重ねません。</p>
+
+  <h3>表と折りたたみ</h3>
+  <div class="cols">
+    <div class="demo"><table class="data-table"><thead><tr><th scope="col">項目</th><th scope="col" class="number">件数</th><th scope="col">最初の場所</th></tr></thead><tbody><tr><th scope="row">書式</th><td class="number">12</td><td>Sheet1!B2</td></tr><tr><th scope="row">コメント</th><td class="number">3</td><td>Sheet1!D8</td></tr></tbody></table></div>
+    <div class="demo form-layout"><details open><summary>詳しい説明</summary><div class="disclosure-body"><p>並べ替えは行の表示順だけを変えます。</p></div></details></div>
+  </div>
+  <p>名前と値の組は <code>.value-table</code>、行の一覧は <code>.data-table</code>。折りたたむものの印は、どこでも同じ山形です。</p>
+
+  <h3>知らせる部品</h3>
+  <div class="cols">
+    <div class="demo">
+      <div class="toast" role="status"><span class="toast-message">「売上_2026Q3.csv」を保存しました。</span></div>
+      <p></p>
+      <span class="app-tooltip" role="tooltip">上書き保存 (Ctrl+S)</span>
+    </div>
+    <div class="demo form-layout">
+      <div class="banner"><span class="banner-text"><span class="banner-title">保護した状態で開いています</span></span><button type="button" class="button button-small">編集を始める</button></div>
+      <div class="callout callout-info"><div class="callout-body">開いているファイルは変更しません。</div></div>
+      <div class="demo-row"><span class="badge">CSV</span><span class="badge badge-success">追加 12</span><span class="badge badge-warning">変更 3</span><span class="badge badge-danger">削除 1</span><kbd class="fmt-key">Ctrl</kbd><code class="fmt-code">C:\data\sales.csv</code></div>
+    </div>
+  </div>
+  <ul>
+    <li><b>帯（<code>.banner</code>）</b>は、文書がどういう状態にあるか。シートの上に置き、操作は右端に 1 つか 2 つ。</li>
+    <li><b>枠（<code>.callout</code>）</b>は、その操作で何が起きるか。ダイアログとパネルの中だけに置きます（D-61）。</li>
+    <li><b>通知（<code>.toast</code>）</b>は、いま終わったこと。表の下の中央に出し、大きな操作には［元に戻す］を付けます（D-66）。</li>
+    <li><b>札（<code>.badge</code>）</b>は読むだけのもので、押せません。押せるものには必ずボタンの部品を使います。</li>
+  </ul>
 </div></section>
 
 <section id="interaction"><div class="wrap">
@@ -605,7 +613,7 @@
   <h3>動き</h3>
   <ul>
     <li><b>グリッドの移動・選択・スクロールは 0ms。</b>表計算で最も頻繁な操作に遅れを入れません。</li>
-    <li>メニュー・ポップオーバー・パネルの開閉は <code>--duration-base</code>（200ms）以内。閉じるときは開くときより速く。</li>
+    <li>ポインタで開いた面は、押した場所から <code>--duration-open</code>（140ms）で現れます。閉じるときと、キーボードで開いたときは動かしません（D-64）。</li>
     <li>アニメーションするのは <code>opacity</code> と <code>transform</code> だけ（レイアウトを動かさない）。</li>
     <li>コピー元の点滅は、動きを減らす設定では止めます。</li>
   </ul>
@@ -751,26 +759,29 @@
     <tbody>
       <tr><td><code>tools/source/app.mjs</code></td><td>アプリ層の値の唯一の出典（共通の値は <code>foundations.mjs</code>）</td><td>手で編集する</td></tr>
       <tr><td><code>tools/build.mjs</code></td><td>3 層の生成・コントラスト監査・色リテラル検出</td><td>手で編集する</td></tr>
-      <tr><td><code>app/css/app-tokens.css</code></td><td>キャンバス・hybrid・文書の色・外観と配色・文字・寸法・グリッド・重なり順</td><td>生成物</td></tr>
-      <tr><td><code>app/css/base.css</code></td><td>リセット・文字・フォーカス・アイコン・ハイコントラスト</td><td>手で編集する</td></tr>
-      <tr><td><code>app/css/components.css</code></td><td>ボタン・フォーム・メニュー・タブ・バー・ダイアログ・パネル・通知</td><td>手で編集する</td></tr>
-      <tr><td><code>app/css/grid.css</code></td><td>グリッドとソースエディタ</td><td>手で編集する</td></tr>
-      <tr><td><code>app/css/refrain-sheet.css</code></td><td>共通基盤 ＋ 上の 4 つの結合</td><td>生成物</td></tr>
-      <tr><td><code>app/tokens/*.tokens.json</code></td><td>DTCG 2025.10 形式（文字・文書の色・グリッド・キャンバス 3 テーマ・外観・寸法）</td><td>生成物</td></tr>
+      <tr><td><code>app/css/app-tokens.css</code></td><td>キャンバス・hybrid・文書の色・文字・寸法・グリッド・重なり順</td><td>生成物</td></tr>
+      <tr><td><code>app/css/app-surfaces.css</code></td><td>面の役割の色と影（紙色の帯・白い札・中立の塗り）</td><td>生成物</td></tr>
+      <tr><td><code>app/css/components/*.css</code></td><td>部品。1 種類に 1 ファイル。アプリが読み込む実物</td><td>手で編集する</td></tr>
+      <tr><td><code>app/css/components.css</code></td><td>部品を読み込む順番（層 <code>components</code>）</td><td>手で編集する</td></tr>
+      <tr><td><code>app/docs/illustrations.css</code></td><td>この文書のグリッドの図だけに使う <code>rs-*</code></td><td>手で編集する</td></tr>
+      <tr><td><code>app/tokens/*.tokens.json</code></td><td>DTCG 2025.10 形式（文字・文書の色・グリッド・キャンバス 3 テーマ・面・寸法）</td><td>生成物</td></tr>
       <tr><td><code>app/docs/design-system.html</code></td><td>この文書。<code>gen:</code> の区間は生成物</td><td>区間の外だけ手で編集する</td></tr>
     </tbody>
   </table></div>
 <pre class="doc-code"><code>node design-system/v2/tools/build.mjs          # 生成
 node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査・リテラル検出</code></pre>
   <h3>使い方</h3>
-<pre class="doc-code"><code>&lt;html lang="ja" data-look="paper" data-theme="hybrid"&gt;
+<pre class="doc-code"><code>&lt;html lang="ja" data-theme="hybrid"&gt;
 &lt;!-- data-theme: light | dark | hybrid。省略すると OS の設定に従う --&gt;
-&lt;!-- data-look: paper（既定の外観）。省略すると以前の外観 --&gt;
-&lt;button type="button" class="rs-btn rs-btn--primary"&gt;保存&lt;/button&gt;
-&lt;div class="rs-cell" data-type="number" data-edited&gt;1,200&lt;/div&gt;</code></pre>
+&lt;button type="button" class="button primary"&gt;保存&lt;/button&gt;
+
+// アプリでは src/ui/components/ の関数で作る
+textButton({ label: t('dialog.save'), primary: true });</code></pre>
   <h3>運用の決まり</h3>
   <ul>
-    <li><b>色のリテラルを書かない。</b>トークンと同じ値の生の色は、テーマに追随できない形で書かれたそのトークンです。<code>base.css</code>・<code>components.css</code>・<code>grid.css</code> （と LP の <code>brand.css</code>）に色の値や色関数があるとビルドが失敗します。</li>
+    <li><b>値はトークンで書く。</b>色・文字の大きさと太さ・角丸・影・時間・重なり順に、生の値を書きません。<code>npm run check:design</code> と <code>tools/build.mjs</code> が止めます。</li>
+    <li><b>画面は部品を作り替えない。</b><code>src/styles/</code> に書けるのは、部品の場所と大きさだけです。見た目を変えたいときは部品を直し、すべての画面に効かせます（D-84）。</li>
+    <li><b>例外は理由と一緒に。</b>規則に合わないものは <code>scripts/check/design-system.mjs</code> の一覧に理由を書きます。要らなくなった例外が残っていても、検査は失敗します。</li>
     <li><b>バージョン。</b>利用側に必要な作業で決めます。<b>メジャー</b>：利用側のコードを直さないと壊れる変更（トークン・クラスの削除と改名、意味の変更）。<b>マイナー</b>：利用側はそのままで見た目が変わる変更（値の調整、トークン・部品の追加）。<b>パッチ</b>：見た目が変わらない変更（文書・生成ツールの修正）。
       ディレクトリはメジャーごとに 1 つ（<code>design-system/v2/</code>）で、移行中に新旧を並べるためにあります。マイナーとパッチは同じディレクトリを更新し、<code>VERSION</code> と <code>CHANGELOG.md</code> に記録します。
       不要になったトークンは次のメジャーでまとめて削ります（それまでは説明に「予約」と書く）。</li>

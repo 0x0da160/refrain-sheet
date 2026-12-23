@@ -41,6 +41,28 @@ const RESTRICTED_SYNTAX = [
   },
 ];
 
+/**
+ * One way to make a button and one tooltip (design-system/v2/docs/decisions.md
+ * D-79, D-80), so every one of them looks and behaves alike. What they look
+ * like is checked by `npm run check:design`.
+ */
+const SHARED_PARTS = [
+  {
+    selector: "CallExpression[callee.name='el'][arguments.0.value='button']",
+    message:
+      'Make buttons with src/ui/components/button.ts (textButton, iconButton, barButton, partButton, …).',
+  },
+  {
+    selector:
+      "CallExpression[callee.name='el'] > ObjectExpression > Property[key.name='attrs'] > ObjectExpression > Property[key.name='title']",
+    message: 'Use the app’s tooltip (tooltipAttrs / setTooltip in src/ui/tooltip.ts), not the browser’s.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value='title']",
+    message: 'Use the app’s tooltip (setTooltip in src/ui/tooltip.ts), not the browser’s.',
+  },
+];
+
 /** Everything that can open a connection. Only the opt-in Drive client (src/app/drive/) may. */
 const NETWORK_APIS = [
   'fetch',
@@ -52,6 +74,10 @@ const NETWORK_APIS = [
 ];
 const OFFLINE = 'The application is offline; only src/app/drive/ may use the network.';
 const NETWORK_GLOBALS = NETWORK_APIS.map((name) => ({ name, message: OFFLINE }));
+const KIND_COMPARISON = {
+  selector: "BinaryExpression[operator=/^[!=]==$/][left.property.name='kind'][right.value=/^(rsf|csv)$/]",
+  message: 'Use isWorkbook()/isCsv()/workbookOf() from src/core/editor-document.ts.',
+};
 const NETWORK_MEMBERS = [
   {
     selector: `MemberExpression[object.name=/^(window|globalThis|self)$/][property.name=/^(${NETWORK_APIS.join('|')})$/]`,
@@ -129,15 +155,19 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     ignores: ['src/core/editor-document.ts'],
     rules: {
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...NETWORK_MEMBERS, KIND_COMPARISON],
+    },
+  },
+  {
+    files: ['src/ui/**/*.ts'],
+    ignores: ['src/ui/components/**'],
+    rules: {
       'no-restricted-syntax': [
         'error',
         ...RESTRICTED_SYNTAX,
         ...NETWORK_MEMBERS,
-        {
-          selector:
-            "BinaryExpression[operator=/^[!=]==$/][left.property.name='kind'][right.value=/^(rsf|csv)$/]",
-          message: 'Use isWorkbook()/isCsv()/workbookOf() from src/core/editor-document.ts.',
-        },
+        KIND_COMPARISON,
+        ...SHARED_PARTS,
       ],
     },
   },

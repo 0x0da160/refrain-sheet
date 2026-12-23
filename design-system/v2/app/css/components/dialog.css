@@ -50,27 +50,6 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-/* A dialog's look without the backdrop (openPopover in src/ui/dialogs/
-   index.ts), placed by src/ui/popup.ts next to what opened it, so the sheet
-   stays visible and usable behind it. */
-.filter-popover {
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  max-width: min(420px, calc(100vw - 8px));
-  max-height: 86vh;
-  overflow: hidden;
-  border: var(--stroke-thin) solid var(--border-float);
-  border-radius: var(--radius-xl);
-  background-color: var(--bg-raised);
-  box-shadow: var(--shadow-modal);
-  color: var(--fg-default);
-  font-size: var(--text-body);
-  z-index: var(--z-panel);
-}
-
 /* Every heading is also the handle the dialog is moved by (makeDraggable,
    src/ui/drag-resize.ts); user-select/touch-action keep the drag from
    selecting the title or scrolling the page. */

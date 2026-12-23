@@ -155,10 +155,6 @@ dialog .form-grid {
   gap: var(--button-gap);
 }
 
-.form-inline-end {
-  justify-content: flex-end;
-}
-
 .form-inline-spread {
   flex-wrap: nowrap;
   justify-content: space-between;

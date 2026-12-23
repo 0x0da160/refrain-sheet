@@ -11,7 +11,9 @@
   gap: var(--space-0-5);
   min-height: var(--bar-h);
   overflow-x: auto;
+  color: var(--fg-muted);
   padding: 0 var(--space-2);
+  font-size: var(--text-caption);
 }
 
 #app.welcome-mode .app-toolbar {
@@ -45,8 +47,6 @@
    (D-52). An icon is one step quieter than the text on the other bars. */
 .app-toolbar .bar-button {
   padding-inline: var(--space-1-5) var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
 }
 
 /* A phone keeps every button an icon, so more of them fit before the bar
@@ -76,8 +76,6 @@
   height: var(--leading-caption);
   overflow: hidden;
   margin-inline: var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
   line-height: var(--leading-caption);
   white-space: nowrap;
 }
@@ -97,7 +95,14 @@
 
 .status-customize-list select {
   flex: none;
-  width: auto;
-  max-width: 9em;
+  /* The longest place in either language, so the arrows line up in every row. */
+  width: 9.5em;
   height: var(--control-h);
+}
+
+/* A phone has no room to spare: the item's name comes first. */
+@media (max-width: 43.75em) {
+  .status-customize-list select {
+    width: auto;
+  }
 }

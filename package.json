@@ -42,6 +42,7 @@
     "check:versions": "node scripts/check/versions.mjs",
     "check:changelog": "node scripts/check/changelog.mjs",
     "check:contrast": "node scripts/check/contrast.mjs",
+    "check:design": "node scripts/check/design-system.mjs",
     "check:knowledge": "node scripts/check/knowledge.mjs",
     "check:knip": "node scripts/check/knip.mjs",
     "check:layout": "node scripts/check/layout.mjs",

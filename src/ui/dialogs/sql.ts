@@ -348,7 +348,7 @@ function queryListItem(
   const item = el('li', { className: 'entry-row' }, [
     el('div', { className: 'entry-row-text' }, [
       el('span', { className: 'entry-row-note', text: meta }),
-      el('code', { className: 'entry-row-code', text: query, attrs: { title: query } }),
+      el('code', { className: 'entry-row-code', text: query, attrs: { 'data-tooltip': query } }),
     ]),
   ]);
   const loadButton = textButton({ label: labels.load, small: true });

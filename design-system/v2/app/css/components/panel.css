@@ -172,6 +172,22 @@
   display: none;
 }
 
+/* On a phone held upright a panel is a sheet over the lower part of the
+   window: a short grip marks its top edge. */
+@media (max-width: 43.75em) and (orientation: portrait) {
+  .side-panel:not(.collapsed)[data-side-panel-position='bottom']::before {
+    content: '';
+    display: block;
+    flex: none;
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    margin-block: var(--space-1-5) 0;
+    border-radius: var(--radius-xs);
+    background: var(--border-strong);
+  }
+}
+
 /* ----- The edge that sets the panel's size -----
    On the edge that is not docked: the opposite of `data-side-panel-position`. */
 .side-panel-resize-handle {

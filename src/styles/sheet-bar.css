@@ -30,12 +30,6 @@
 /* The sheet's own colour, along the edge away from the grid. */
 .sheet-tab.has-color {
   --tab-mark: inset 0 -3px 0 var(--sheet-tab-color);
-
-  box-shadow: var(--tab-mark);
-}
-
-.sheet-tab.active.has-color {
-  box-shadow: var(--tab-mark), var(--shadow-raise);
 }
 
 .sheet-tab :is(.sheet-kind, .sheet-lock) {

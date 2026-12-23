@@ -30,26 +30,21 @@ The rules that diagram implies:
   rendered text metrics, so `Commands` exposes a narrow `gridActions` port
   that the grid implements. The command still owns the flow; the grid only
   supplies DOM-dependent measurement.
-- **Styling stays hand-written CSS, split by section under `src/styles/`**
-  and loaded through `src/styles/index.css` — an ordered list of `@import`
-  statements: first the Refrain Sheet Design System's generated token CSS
-  (`design-system/v2/foundations/css/foundations.css` and
-  `app/css/app-tokens.css`, the single source of every colour, spacing,
-  radius, shadow and layer value), then one `./styles/*.css` per section; order matters,
-  since a later section can still override an earlier one at equal
-  specificity, exactly as when this was one file — plus Tailwind utility
-  classes for non-grid surfaces (menus, dialogs, panels, the welcome
-  screen). Tailwind scans only the app's own sources (`src/**/*.ts` and
-  `index.html`, via `source(none)` + `@source` in `tokens.css`), so editing
-  docs or other prose can never change the shipped CSS. The `tokens.css`
-  section imports only `tailwindcss/theme.css` and
-  `tailwindcss/utilities.css` — never the Preflight base layer — so Tailwind
-  contributes utility classes without resetting any element's default
-  styling. The `@theme` block bridges a subset of the design-system colour
-  tokens (e.g. `--accent`, `--bg-raised`) so Tailwind classes such as
-  `bg-accent` keep following the theme. The grid (`src/ui/grid/index.ts`) is intentionally left out of this
-  migration to keep its rendering path unaffected; no framework (React,
-  Vue, etc.) is used anywhere.
+- **Styling is the design system's parts plus where they stand.** What a
+  part looks like is written once, in the Refrain Sheet Design System
+  (`design-system/v2/`): the generated tokens
+  (`foundations/css/foundations.css`, `app/css/app-tokens.css` and
+  `app/css/app-surfaces.css`, the single source of every colour, spacing,
+  radius, shadow, time and layer value) and one hand-written file per kind of
+  part under `app/css/components/`. `src/styles/` holds one file per screen
+  and says only where a part stands and how much room it has, besides the
+  look of the grid and of documents. `src/styles/index.css` loads all of it
+  in order. The parts are in the cascade layer `components` and the screens
+  in none, so a screen can place a part without a fight over specificity; it
+  does not restyle one, which `npm run check:design` checks. The elements of
+  a part come from `src/ui/components/` (a button from `button.ts`, never
+  from `el('button')`: lint-enforced). There is no utility-class library and
+  no component framework.
 
 ## Enforcement
 

@@ -21,7 +21,7 @@ export interface BannerOptions {
   onClose?: () => void;
 }
 
-export interface BannerText {
+interface BannerText {
   title: string;
   hint: string;
   action: string;

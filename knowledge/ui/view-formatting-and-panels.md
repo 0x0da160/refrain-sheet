@@ -628,12 +628,13 @@ instead of separate popup layouts:
   cut short: it wraps to two lines at most, and a longer one shows in
   full on hover. No panel builds its own header.
 - **One form layout.** Both `openSidePanel`'s and `openDialog`'s body
-  (`.form-layout`, styled in `src/styles/form-layout.css`) stack
+  (`.form-layout`, styled in
+  `design-system/v2/app/css/components/form.css`) stack
   `formSection`s; each `formField` puts its label above a full-width
   control (`formFieldWithStatus` adds a live error line under it),
   side-by-side fields share a `formGrid` (two columns at most in a
   dialog), checkboxes/radios use `formCheck`, and every text field,
-  select, and in-body button (`.panel-button`) is the same height. The
+  select, and in-body button (`.button`) is the same height. The
   builders live in `src/ui/dialogs/form-layout.ts`. Design system 2.5.0
   (D-47 to D-51 in `design-system/v2/docs/decisions.md`) sets the rules:
   label above the control, gaps from `--label-gap`, `--stack-gap` and
@@ -672,7 +673,7 @@ instead of separate popup layouts:
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General
-  (language, theme, colors, toolbar, the previous look), Display, Editing (tips,
+  (language, theme, toolbar), Display, Editing (tips,
   Ctrl+Shift+V, growing rows while typing) and Files (fitting columns on
   open, the maximum size). The search leaves only the settings whose label,
   choices or category contain every typed word, from all categories at once;

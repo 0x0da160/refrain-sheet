@@ -38,6 +38,23 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Changed
+
+- Every screen is now built from one set of parts, so buttons, fields, search boxes, lists, tabs, cards and messages have the same size, shape and states in every menu, dialog, panel and small window, in light and dark, with a mouse and by touch.
+- Hints look and behave the same everywhere. The ones on cells, panels and dialogs used to be the browser's own; now they appear in the app's style, are read by screen readers, and close with any key.
+- Each kind of file has one icon in every place: the menus for new files, exports and conversions, the file and sheet tabs, the home screen, Add Sheet and Reopen As.
+- On a phone, a dialog with three buttons keeps the two that cancel and confirm side by side, instead of squeezing all three into two-line labels.
+- In English, the words on buttons and choices follow one capitalization (Add Condition, Add Sort Level, CSV sheet).
+
+### Removed
+
+- **Use the previous look** in File > Settings… > General. The app has one look.
+
+### Fixed
+
+- Customize Status Bar no longer cuts off where an item is shown ("Show in the").
+- In high-contrast mode and in dark themes, the focus ring, disabled controls and pressed buttons look the same on every control.
+
 ## [0.12.2] - 2026-12-23
 
 ### Added

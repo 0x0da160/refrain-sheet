@@ -20,6 +20,7 @@ import { detachLostCharts } from './sheet-charts';
 import type { SheetImageEntry } from './sheet-images';
 import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
+import { mergesEqual, tidyMerges, type MergedRange } from './merged-cells';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
@@ -352,6 +353,18 @@ export class RsfDocument extends Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!printAreasEqual(sheet.printArea, area))) {
       sheet.printArea = area ? { ...area } : null;
+    }
+  }
+
+  /** Replace a worksheet's merged cells (persisted, so this marks the file changed). */
+  setMergesOn(sheetId: string | undefined, merges: readonly MergedRange[]): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!mergesEqual(sheet.merges, merges))) {
+      sheet.merges = tidyMerges(merges, sheet.rowCount, sheet.columnCount);
+      // A dynamic array does not fill cells that are hidden, so where one fits may have changed.
+      if (this.hasSpills(sheet.id)) {
+        this.recalculate();
+      }
     }
   }
 

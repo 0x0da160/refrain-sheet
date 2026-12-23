@@ -9,6 +9,7 @@
  * `this.core`.
  */
 import type { Tab } from '../../app/state';
+import { mergesOf } from '../../app/state/merged-cells';
 import { t } from '../../app/i18n';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import { forEachIndexSliced } from '../../core/scheduler';
@@ -76,7 +77,9 @@ export class WrapLayout {
    * cell contributes its displayed result). Only rows whose content genuinely
    * needs more than one visual line exceed the single-line height. Pinned
    * rows wrap like any other row, so the first row looks the same whether or
-   * not it currently follows the scroll.
+   * not it currently follows the scroll. Merged cells are measured against all
+   * their columns; over several rows they have the room of those, and make no
+   * row taller.
    */
   private computeRowHeight(tab: Tab, row: number, measure: WrapMeasure, chrome: number): number {
     if (this.core.metrics.hiddenOf(tab)?.has(row)) {
@@ -92,9 +95,14 @@ export class WrapLayout {
     }
     const doc = tab.doc;
     const fields = doc.fieldCount(row);
+    const merges = mergesOf(tab);
     let maxLines = 1;
     for (let c = 0; c < fields; c++) {
-      const contentWidth = this.core.metrics.colWidth(tab, c) - chrome;
+      const block = merges.at(row, c);
+      if (block && (block.left !== c || block.bottom > block.top)) {
+        continue;
+      }
+      const contentWidth = this.core.metrics.cellWidth(tab, row, c) - chrome;
       const lines = countVisualLines(doc.getDisplayValue(row, c), measure, contentWidth, MAX_WRAP_LINES);
       if (lines > maxLines) {
         maxLines = lines;
@@ -184,7 +192,7 @@ export class WrapLayout {
   private layoutToken(tab: Tab): string {
     const s = this.core.renderer.layoutSignature(tab);
     const hiddenToken = s.hidden ? this.docToken(s.hidden) : 0;
-    return `${this.docToken(tab.doc)}|${s.rows}x${s.cols}|${s.wrap}|${s.font}|${s.sticky}|${s.locale}|${s.zoom}|${hiddenToken}`;
+    return `${this.docToken(tab.doc)}|${s.rows}x${s.cols}|${s.wrap}|${s.font}|${s.sticky}|${s.locale}|${s.zoom}|${hiddenToken}|${this.docToken(s.merges)}`;
   }
 
   /**

@@ -8,6 +8,7 @@
  * - `renderer` — `GridRenderer` (./renderer.ts)
  * - `wrap` — `WrapLayout` (./wrap-layout.ts)
  * - `cells` — `CellBuilder` (./cell-builder.ts)
+ * - `merges` — `MergeLayer` (./merge-layer.ts)
  * - `selectionView` — `SelectionView` (./selection-view.ts)
  * - `pointer` — `PointerInput` (./pointer-input.ts)
  * - `drags` — `DragOperations` (./drag-operations.ts)
@@ -43,6 +44,7 @@ import { EditSession } from './edit-session';
 import { GridRenderer } from './renderer';
 import { WrapLayout } from './wrap-layout';
 import { CellBuilder } from './cell-builder';
+import { MergeLayer } from './merge-layer';
 import { SelectionView } from './selection-view';
 import { PointerInput } from './pointer-input';
 import { DragOperations } from './drag-operations';
@@ -88,6 +90,8 @@ export interface LayoutSignature {
   zoom: number;
   /** Hidden-row snapshot identity — a filter change rebuilds the window. */
   hidden: unknown;
+  /** The sheet's merged cells; a change replaces the list. */
+  merges: unknown;
 }
 
 export class GridCore {
@@ -95,6 +99,7 @@ export class GridCore {
   readonly renderer: GridRenderer;
   readonly wrap: WrapLayout;
   readonly cells: CellBuilder;
+  readonly merges: MergeLayer;
   readonly selectionView: SelectionView;
   readonly pointer: PointerInput;
   readonly drags: DragOperations;
@@ -276,6 +281,7 @@ export class GridCore {
     this.renderer = new GridRenderer(this);
     this.wrap = new WrapLayout(this);
     this.cells = new CellBuilder(this);
+    this.merges = new MergeLayer(this);
     this.selectionView = new SelectionView(this);
     this.pointer = new PointerInput(this);
     this.drags = new DragOperations(this);

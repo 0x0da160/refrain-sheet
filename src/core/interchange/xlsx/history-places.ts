@@ -21,6 +21,12 @@ import {
   shiftValidationsForInsert,
 } from '../../workbook/data-validation';
 import type { HistoryEntry, Operation } from '../../workbook/history';
+import {
+  type MergedRange,
+  moveMerges,
+  shiftMergesForDelete,
+  shiftMergesForInsert,
+} from '../../workbook/merged-cells';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../../workbook/print-area';
 import { followCharts } from '../../workbook/sheet-charts';
 import {
@@ -111,6 +117,19 @@ export const rulesNow = <T extends RangedRule>(
           count,
         );
   }, rules);
+
+export const mergesNow = (
+  merges: readonly MergedRange[],
+  sheetId: string,
+  changes: readonly PlaceChange[],
+): readonly MergedRange[] =>
+  axisChanges(sheetId, changes).reduce((now, { axis, step }) => {
+    const side = axis === 'rows' ? 'row' : 'col';
+    const { at, count } = step;
+    return step.kind === 'move'
+      ? moveMerges(now, side, at, count, step.to)
+      : (step.kind === 'insert' ? shiftMergesForInsert : shiftMergesForDelete)(now, side, at, count);
+  }, merges);
 
 export const printAreaNow = (
   area: PrintArea | null,

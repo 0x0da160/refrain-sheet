@@ -607,7 +607,7 @@ function revertItems(): MenuItemDef[] {
   ];
 }
 
-/** Format > Text Alignment: across, then up and down. */
+/** Format > Alignment & Merging: across, up and down, then cells shown as one. */
 function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     {
@@ -631,6 +631,9 @@ function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
       command: `format.align${align[0]!.toUpperCase()}${align.slice(1)}` as CommandId,
       checked: () => checks.verticalAlignActive?.(align) ?? false,
     })),
+    'separator',
+    { labelKey: 'menu.format.mergeCells', command: 'format.mergeCells' },
+    { labelKey: 'menu.format.unmergeCells', command: 'format.unmergeCells' },
   ];
 }
 

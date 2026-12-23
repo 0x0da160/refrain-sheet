@@ -23,6 +23,7 @@ import {
   shiftObjectsForInsert,
   type SheetObject,
 } from '../../core/workbook/sheet-objects';
+import { moveMerges, shiftMergesForDelete, shiftMergesForInsert } from '../../core/workbook/merged-cells';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import {
   movePrintArea,
@@ -60,8 +61,8 @@ function chartedSnapshots(doc: RsfDocument, sheetId: string): Operation[] {
  * formula rewrites in the pre-move layout, then clearing the source's
  * styles/comments (so undoing the delete gets them back), deleting the
  * source span, inserting it at the destination, and restoring its styles
- * and comments there. Data-validation rules, conditional formats, objects
- * and the print area move with their rows or columns the same way. `leading` (e.g. the filter-clear operations) goes
+ * and comments there. Data-validation rules, conditional formats, objects,
+ * the print area and merged cells move with their rows or columns the same way. `leading` (e.g. the filter-clear operations) goes
  * first.
  */
 export function planAxisMove(
@@ -164,8 +165,8 @@ export function planAxisMove(
 }
 
 /**
- * The moved worksheet's data-validation rules, conditional formats, objects
- * and print area: as they stand, restored first on undo (`snapshot`), and,
+ * The moved worksheet's data-validation rules, conditional formats, objects,
+ * print area and merged cells: as they stand, restored first on undo (`snapshot`), and,
  * after the insert, put where their rows or columns went (`placed`; its
  * `before` is where the delete and insert alone leave them).
  */
@@ -176,7 +177,8 @@ function rangedOps(
   count: number,
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
-  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, printArea: area } = sheet;
+  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges } = sheet;
+  const area = sheet.printArea;
   const dest = to > from ? to - count : to;
   return {
     snapshot: [
@@ -184,6 +186,7 @@ function rangedOps(
       { type: 'conditionalFormats', before: formats, after: formats, sheetId },
       { type: 'objects', before: objects, after: objects, sheetId },
       { type: 'printArea', before: area, after: area, sheetId },
+      { type: 'merges', before: merges, after: merges, sheetId },
     ],
     placed: [
       {
@@ -208,6 +211,12 @@ function rangedOps(
         type: 'printArea',
         before: shiftPrintAreaForInsert(shiftPrintAreaForDelete(area, axis, from, count), axis, dest, count),
         after: movePrintArea(area, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'merges',
+        before: shiftMergesForInsert(shiftMergesForDelete(merges, axis, from, count), axis, dest, count),
+        after: moveMerges(merges, axis, from, count, to),
         sheetId,
       },
     ],

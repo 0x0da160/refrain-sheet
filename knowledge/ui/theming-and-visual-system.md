@@ -394,7 +394,7 @@ conventions say: a **number or a date on the right**, so the digits of a
 column line up; **TRUE/FALSE and error values in the middle**; any other text
 on the left. It applies to spreadsheets and CSV files alike and is display
 only: no CSV byte or RSF key changes, and an alignment the person chooses
-(Format > Text Alignment, or the toolbar) always wins.
+(Format > Alignment & Merging, or the toolbar) always wins.
 
 - **A number** is what the rest of the app counts as one (`literalToValue`:
   the status bar's sum, sorting, filters and formulas), so a value on the

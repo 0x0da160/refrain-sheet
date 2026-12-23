@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
 import type { AppState, Tab } from '../../app/state';
+import { mergesOf } from '../../app/state/merged-cells';
 import { ColOffsetIndex } from '../../core/col-offset-index';
 import { RowHeightIndex } from '../../core/row-height-index';
 import type { RowHeights } from '../../core/workbook/row-heights';
@@ -209,7 +210,7 @@ export class GridMetrics {
    */
   frozenRowCount(tab: Tab): number {
     const frozen = this.state.frozenPanes(tab).rows;
-    if (frozen === 0 && !this.firstRowHasValues(tab)) {
+    if (frozen === 0 && (!this.firstRowHasValues(tab) || this.firstRowIsJoined(tab))) {
       return 0; // an empty first row has nothing worth following the scroll
     }
     let n = Math.max(1, frozen);
@@ -236,6 +237,12 @@ export class GridMetrics {
       }
     }
     return false;
+  }
+
+  /** Whether merged cells join the first displayed row to the next: on its own it would show only their top. */
+  private firstRowIsJoined(tab: Tab): boolean {
+    const row = this.docRowOf(tab, 0);
+    return mergesOf(tab).ranges.some(({ top, bottom }) => top <= row && bottom > row);
   }
 
   /**
@@ -325,6 +332,14 @@ export class GridMetrics {
     const paper = this.paperOf(tab);
     const w = paper ?? tab.colWidths[col];
     return Math.round((w && w > 0 ? w : COL_WIDTH) * this.zoomOf(tab));
+  }
+
+  /** Rendered pixel width of a cell: its column's, or all the columns of the merged cells it shows. */
+  cellWidth(tab: Tab, row: number, col: number): number {
+    const block = mergesOf(tab).at(row, col);
+    return block
+      ? this.colOffset(tab, block.right + 1) - this.colOffset(tab, block.left)
+      : this.colWidth(tab, col);
   }
 
   /**

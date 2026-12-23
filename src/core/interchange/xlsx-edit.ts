@@ -213,7 +213,7 @@ async function moveParts(
   patch: PackagePatch,
   doc: RsfDocument,
   base: readonly BaseSheet[],
-  { sheets }: Collected,
+  { sheets, edits }: Collected,
   log: LossLog<XlsxEditLossKind>,
 ): Promise<Rearranged | null> {
   const book = readBook(patch.base, new LossLog(XLSX_IMPORT_LOSSES));
@@ -226,7 +226,10 @@ async function moveParts(
       log.add('sheetName', sheet.name);
     }
   });
-  const places = sheets.map(({ from, steps }, i) => ({ from, steps, name: names[i] }));
+  const places = sheets.map(({ sheet, from, steps }, i) => ({
+    ...{ from, steps, name: names[i] },
+    remerged: edits.get(sheet)?.features?.merges && from !== null ? base[from] : undefined,
+  }));
   return rearrange(
     patch,
     book,

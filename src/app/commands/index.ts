@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { CellStyle, HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
+import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
 import { setRowHeights } from './row-height';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { CellValidation } from '../../core/workbook/data-validation';
@@ -25,7 +25,7 @@ import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
 import type { GridActionsPort } from './grid-actions-port';
-import { FormatCommands } from './format';
+import { FormatCommands, type CopiedFormats } from './format';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
 import { ObjectCommands, type ObjectGeometry } from './objects';
@@ -459,8 +459,8 @@ export class Commands {
   }
 
   /** Paste Formatting. See `FormatCommands.pasteStyles` for the full behavior contract. */
-  pasteStyles(tab: Tab, styles: ReadonlyArray<ReadonlyArray<CellStyle | null>>): boolean {
-    return this.parts.format.pasteStyles(tab, styles);
+  pasteStyles(tab: Tab, copied: CopiedFormats): boolean {
+    return this.parts.format.pasteStyles(tab, copied);
   }
 
   /**

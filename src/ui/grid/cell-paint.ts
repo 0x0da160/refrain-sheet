@@ -65,8 +65,17 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * background/text color — the same "computed appearance wins" precedence
  * every mainstream spreadsheet uses — but never its bold/italic/underline
  * or borders, which conditional formatting cannot set.
+ *
+ * `to` ends the block a merged cell covers: its bottom and right edges are
+ * those of the block's last row and column.
  */
-export function paintCellStyle(cell: HTMLElement, doc: RsfDocument, row: number, col: number): void {
+export function paintCellStyle(
+  cell: HTMLElement,
+  doc: RsfDocument,
+  row: number,
+  col: number,
+  to: { bottom: number; right: number } = { bottom: row, right: col },
+): void {
   const style = doc.getStyle(row, col);
   const conditional = doc.getConditionalFormatStyle(row, col);
   cell.classList.toggle('cell-bold', !!style?.bold);
@@ -79,16 +88,18 @@ export function paintCellStyle(cell: HTMLElement, doc: RsfDocument, row: number,
   cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
   cell.style.backgroundColor = fill;
   cell.classList.toggle('light-fill', fill !== '' && isLight(fill));
-  const below = row + 1 < doc.rowCount ? doc.getStyle(row + 1, col) : null;
-  const right = col + 1 < doc.columnCount ? doc.getStyle(row, col + 1) : null;
+  const lastRow = to.bottom === row ? style : doc.getStyle(to.bottom, col);
+  const lastCol = to.right === col ? style : doc.getStyle(row, to.right);
+  const below = to.bottom + 1 < doc.rowCount ? doc.getStyle(to.bottom + 1, col) : null;
+  const right = to.right + 1 < doc.columnCount ? doc.getStyle(row, to.right + 1) : null;
   const top = row === 0 ? borderSideValue(style, 'borderTop') : null;
   const left = col === 0 ? borderSideValue(style, 'borderLeft') : null;
   const bottom = resolveSharedBorder(
-    borderSideValue(style, 'borderBottom'),
+    borderSideValue(lastRow, 'borderBottom'),
     borderSideValue(below, 'borderTop'),
   );
   const rightSide = resolveSharedBorder(
-    borderSideValue(style, 'borderRight'),
+    borderSideValue(lastCol, 'borderRight'),
     borderSideValue(right, 'borderLeft'),
   );
   cell.style.borderTop = cssBorder(top);

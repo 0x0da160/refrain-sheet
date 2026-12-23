@@ -29,6 +29,7 @@ import type { CellChange } from '../../core/workbook/history';
 import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
+import { isOneCell } from '../state/merged-cells';
 import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ui-port';
 import { headingsOf, LARGE_OP_CELLS, offerEditAccess, pct, withBusyIfLarge } from './shared';
 
@@ -165,7 +166,7 @@ export class CleanUpCommands {
     if (!selected) {
       return null;
     }
-    const single = selected.top === selected.bottom && selected.left === selected.right;
+    const single = isOneCell(tab, selected);
     if (!single && tab.selectionKind !== 'col') {
       return { range: selected, wholeColumns: false };
     }

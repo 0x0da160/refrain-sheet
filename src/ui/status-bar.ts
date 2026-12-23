@@ -4,6 +4,7 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
 import type { AppState, Tab } from '../app/state';
+import { isOneCell } from '../app/state/merged-cells';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../app/settings';
@@ -565,7 +566,7 @@ export class StatusBar {
       return;
     }
     const area = (range.bottom - range.top + 1) * (range.right - range.left + 1);
-    if (area <= 1) {
+    if (isOneCell(tab, range)) {
       return;
     }
     const doc = tab.doc;

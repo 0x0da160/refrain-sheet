@@ -49,27 +49,35 @@ export interface FormulaRefCellMatch {
 }
 
 /**
- * Find the first clamped range containing (row, col) and report its edges.
- * Pure so per-cell highlight state is unit-testable without a DOM.
+ * Find the first clamped range a rendered cell is in, `cell` being all the
+ * cells it stands for, and report its edges. Pure so per-cell highlight state
+ * is unit-testable without a DOM.
  */
-export function matchFormulaRefCell(
-  row: number,
-  col: number,
+export function matchFormulaRefSpan(
+  cell: Pick<ClampedFormulaRef, 'top' | 'left' | 'bottom' | 'right'>,
   ranges: ClampedFormulaRef[],
 ): FormulaRefCellMatch | null {
   for (const r of ranges) {
-    if (row >= r.top && row <= r.bottom && col >= r.left && col <= r.right) {
+    if (cell.bottom >= r.top && cell.top <= r.bottom && cell.right >= r.left && cell.left <= r.right) {
       return {
         idx: r.idx,
-        top: row === r.top,
-        bottom: row === r.bottom,
-        left: col === r.left,
-        right: col === r.right,
+        top: cell.top <= r.top,
+        bottom: cell.bottom >= r.bottom,
+        left: cell.left <= r.left,
+        right: cell.right >= r.right,
       };
     }
   }
   return null;
 }
+
+/** {@link matchFormulaRefSpan} for a single cell. */
+export const matchFormulaRefCell = (
+  row: number,
+  col: number,
+  ranges: ClampedFormulaRef[],
+): FormulaRefCellMatch | null =>
+  matchFormulaRefSpan({ top: row, left: col, bottom: row, right: col }, ranges);
 
 /**
  * True when at least one clamped range extends beyond the given rendered

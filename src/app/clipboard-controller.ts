@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../core/editor-document';
-import type { CellStyle } from '../core/workbook/cell-style';
+import { mergesWithin } from '../core/workbook/merged-cells';
 import type { CellRange, TableCopyFormat } from '../core/clipboard';
 import {
   copyRows,
@@ -11,8 +11,10 @@ import {
   rangeToTsv,
   rangeToValueMatrix,
 } from '../core/clipboard';
-import type { AppState, Selection, SelectionKind } from './state';
+import type { AppState, Selection, SelectionKind, Tab } from './state';
+import { isOneCell } from './state/merged-cells';
 import type { Commands } from './commands';
+import type { CopiedFormats } from './commands/format';
 import { t } from './i18n';
 import { MAX_IMAGE_BYTES, SHEET_IMAGE_TYPES } from '../core/workbook/sheet-images';
 import type { ObjectClip } from '../core/workbook/object-clipboard';
@@ -38,8 +40,8 @@ export class ClipboardController {
     matrix: string[][];
     /** Calculated, unformatted values, for Paste Values. */
     values: string[][];
-    /** Cell styles (null for a CSV document, which has none), for Paste Formatting. */
-    styles: Array<Array<CellStyle | null>> | null;
+    /** Cell styles and merged cells (null for a CSV document, which has none), for Paste Formatting. */
+    formats: CopiedFormats | null;
     origin: Selection;
     kind: SelectionKind;
   } | null = null;
@@ -92,18 +94,30 @@ export class ClipboardController {
       return null;
     }
     this.copiedObjects = false;
-    const text = rangeToTsv(tab.doc, range, rows);
+    const [cells, cellRows] = this.copiedCells(tab, range, rows);
+    const text = rangeToTsv(tab.doc, cells, cellRows);
     this.internal = {
       text,
-      matrix: rangeToMatrix(tab.doc, range, rows),
-      values: rangeToValueMatrix(tab.doc, range, rows),
-      styles: isWorkbook(tab.doc) ? rangeToStyleMatrix(tab.doc, range, rows) : null,
+      matrix: rangeToMatrix(tab.doc, cells, cellRows),
+      values: rangeToValueMatrix(tab.doc, cells, cellRows),
+      formats: isWorkbook(tab.doc)
+        ? {
+            styles: rangeToStyleMatrix(tab.doc, range, rows),
+            merges: mergesWithin(tab.doc.activeSheet.merges, range, rows),
+          }
+        : null,
       origin: { row: range.top, col: range.left },
       kind: tab.selectionKind,
     };
     this.copySourceRange = range;
     this.onCopySourceChange(range);
     return text;
+  }
+
+  /** The cells whose values a copy of `range` takes: one merged cell is copied as the one value it shows. */
+  private copiedCells(tab: Tab, range: CellRange, rows: number[]): [CellRange, number[]] {
+    const { top, left } = range;
+    return isOneCell(tab, range) ? [{ top, left, bottom: top, right: left }, [top]] : [range, rows];
   }
 
   /**
@@ -335,7 +349,7 @@ export class ClipboardController {
     if (rows.length === 0) {
       return;
     }
-    const text = rangeToTextTable(tab.doc, range, rows, format);
+    const text = rangeToTextTable(tab.doc, ...this.copiedCells(tab, range, rows), format);
     try {
       await navigator.clipboard.writeText(text);
       this.notify(t(format.startsWith('backlog') ? 'notify.copiedBacklog' : 'notify.copiedMarkdown'), 'info');
@@ -449,12 +463,12 @@ export class ClipboardController {
       return;
     }
     const current = await this.internalIsCurrent();
-    const styles = current === true ? this.internal?.styles : null;
-    if (!styles) {
+    const formats = current === true ? this.internal?.formats : null;
+    if (!formats) {
       this.notify(t('notify.noFormatsToPaste'), 'info');
       return;
     }
-    this.commands.pasteStyles(tab, styles);
+    this.commands.pasteStyles(tab, formats);
     this.clearCopySource();
   }
 

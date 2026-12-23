@@ -615,6 +615,52 @@
   color: var(--canvas-header-selected-text);
 }
 
+/* Merged cells (src/ui/grid/merge-layer.ts): a row keeps an invisible box for
+   each cell of a block, and the block is drawn once over them, in a row of
+   its own that lets everything around the block through. */
+.vcell.under-merge {
+  visibility: hidden;
+}
+
+.merge-row {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+
+.merge-row .vcell.merged {
+  position: absolute;
+  z-index: 1;
+  height: 100%;
+  pointer-events: auto;
+}
+
+/* Text over several rows sits in the middle, or starts at the top when it does
+   not fit there. Where rows wrap it starts at the top, as in any wrapped row. */
+.merge-row.sized .vcell.merged {
+  align-items: safe center;
+}
+
+/* A block that reaches across the frozen edge is drawn on each side of it, cut there. */
+.merge-cut {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+}
+
+.merge-row > .vcell.colpin,
+.merge-row > .merge-cut.colpin {
+  position: sticky;
+  flex: none;
+  z-index: 2;
+}
+
+.merge-cut.colpin-edge {
+  border-right: 1px solid var(--canvas-grid-strong);
+}
+
 /* Row/column header hover tools (see `CellBuilder.appendHeaderTools`): a
    grip to drag the row/column elsewhere, and a + on each boundary that
    inserts a row or column there. Shown only while a mouse hovers the

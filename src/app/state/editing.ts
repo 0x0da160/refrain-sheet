@@ -11,6 +11,7 @@ import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
 import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
 import { objectListsEqual } from '../../core/workbook/sheet-objects';
+import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { pivotLinksEqual } from '../../core/pivot';
 import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
@@ -88,6 +89,7 @@ export class EditingState {
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, [{ row, col }]) ||
       this.guards.refuseSortedWrite(tab, [{ row, col }]) ||
+      this.guards.refuseMergedWrite(tab, [{ row, col, before, after: value }]) ||
       this.guards.refuseInvalidWrite(tab, [{ row, col, after: value }])
     ) {
       return false;
@@ -114,6 +116,7 @@ export class EditingState {
       this.guards.refuseLockedSheetWrite(tab, retry) ||
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, effective) ||
+      this.guards.refuseMergedWrite(tab, effective) ||
       this.guards.refuseSortedWrite(tab, effective) ||
       this.guards.refuseInvalidWrite(tab, effective)
     ) {
@@ -158,6 +161,9 @@ export class EditingState {
       }
       if (op.type === 'printArea') {
         return !printAreasEqual(op.before, op.after);
+      }
+      if (op.type === 'merges') {
+        return !mergesEqual(op.before, op.after);
       }
       if (op.type === 'pivot') {
         return !pivotLinksEqual(op.before, op.after);
@@ -259,7 +265,11 @@ export class EditingState {
     }
     // Structural operations (row/column insert and delete) move a spill's
     // anchor rather than writing into it, so only the cell writes are checked.
+    // Nor are merged cells looked up for the writes after one, or after a change
+    // of the merged cells: what makes such an entry has looked at them itself.
+    let placed = false;
     for (const op of ops) {
+      placed ||= op.type === 'merges' || ((op.type === 'rows' || op.type === 'cols') && !growsAtEnd(tab, op));
       if (
         (op.type === 'cells' || op.type === 'styles') &&
         op.changes.length > 0 &&
@@ -270,6 +280,7 @@ export class EditingState {
       if (
         op.type === 'cells' &&
         (this.guards.refuseSpillWrite(tab, op.changes) ||
+          (!placed && this.guards.refuseMergedWrite(tab, op.changes, op.sheetId)) ||
           this.guards.refuseSortedWrite(tab, op.changes) ||
           this.guards.refuseInvalidWrite(tab, op.changes))
       ) {
@@ -575,14 +586,21 @@ export class EditingState {
   }
 }
 
+/** Whether the operation only adds rows or columns past the last ones of the active sheet, moving nothing. */
+const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>): boolean =>
+  op.action === 'insert' && op.index >= (op.type === 'rows' ? tab.doc.rowCount : tab.doc.columnCount);
+
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
- * its filter, data-validation rules, conditional formats, objects or print
- * area — to its `before` or `after` value.
+ * its filter, data-validation rules, conditional formats, objects, print
+ * area or merged cells — to its `before` or `after` value.
  */
 function applySwapOp(
   doc: RsfDocument,
-  op: Extract<Operation, { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' }>,
+  op: Extract<
+    Operation,
+    { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' }
+  >,
   direction: 'before' | 'after',
 ): void {
   const pick = <T>(swap: { before: T; after: T }): T => (direction === 'after' ? swap.after : swap.before);
@@ -602,5 +620,14 @@ function applySwapOp(
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
       return;
+    case 'merges': {
+      doc.setMergesOn(op.sheetId, pick(op));
+      // A sorted sheet shows its rows in another order, which would take these blocks apart.
+      const sheet = op.sheetId === undefined ? doc.activeSheet : doc.sheetById(op.sheetId);
+      if (sheet?.sort && mergeSplitBySort(sheet.merges, sheet.sort)) {
+        sheet.sort = null;
+      }
+      return;
+    }
   }
 }

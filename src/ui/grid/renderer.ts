@@ -9,6 +9,7 @@
  * `this.core`.
  */
 import type { Tab } from '../../app/state';
+import { mergesOf } from '../../app/state/merged-cells';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
 import { el, clearChildren } from '../dom';
@@ -111,6 +112,7 @@ export class GridRenderer {
       locale: getLocale(),
       zoom: tab.zoom,
       hidden: this.core.metrics.hiddenOf(tab),
+      merges: mergesOf(tab).ranges,
     };
   }
 
@@ -130,7 +132,8 @@ export class GridRenderer {
       a.stickyCol === b.stickyCol &&
       a.locale === b.locale &&
       a.zoom === b.zoom &&
-      a.hidden === b.hidden
+      a.hidden === b.hidden &&
+      a.merges === b.merges
     );
   }
 
@@ -418,6 +421,7 @@ export class GridRenderer {
     this.buildHeaderRow(tab, win, geometry.totalW, geometry.originX);
     this.buildPinnedRows(tab, win, idx, geometry.totalW);
     this.buildDataRows(tab, win, idx, geometry);
+    this.core.merges.build(tab, win, idx);
     this.keepEditorPlaced();
     this.core.selectionView.refreshSelection();
     this.core.cells.refreshFormulaRefs();
@@ -552,7 +556,7 @@ export class GridRenderer {
    * text wraps onto several lines (wrapping on), `sized` when the person set
    * its height. Both lay the cells out to place the text up and down.
    */
-  private markRowHeight(tab: Tab, rowEl: HTMLElement, row: number, height: number): void {
+  markRowHeight(tab: Tab, rowEl: HTMLElement, row: number, height: number): void {
     const sized = this.core.metrics.sizedRowH(tab, row) !== null;
     rowEl.classList.toggle('sized', sized);
     rowEl.classList.toggle(

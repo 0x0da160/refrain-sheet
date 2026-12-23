@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** Cell formatting commands (`format.*`). */
 import { t } from '../../i18n';
+import { mergeBlocked, mergeCells, unmergeBlocked, unmergeCells } from '../merged-cells';
 import { promptRowHeight } from '../row-height';
+import type { AppState, Tab } from '../../state';
 import { sceneOfDocument } from '../../scene';
 import { markdownMark } from './markdown';
 import { hasCellSelection, hasSelection, sceneOf, type CommandContext, type CommandSpec } from './types';
@@ -36,6 +38,20 @@ export function workbookFormatting(run: CommandSpec['run']): CommandSpec {
   return {
     enabled: (ctx) => sceneOf(ctx.tab) === 'grid' && hasSelection(ctx) && formattingBlocked(ctx) === null,
     disabledReason: formattingBlocked,
+    run,
+  };
+}
+
+/** A cell-formatting command that the selection itself can rule out: `blocked` says why. */
+function onCells(
+  blocked: (state: AppState, tab: Tab) => string | null,
+  run: CommandSpec['run'],
+): CommandSpec {
+  const cells = workbookFormatting(run);
+  const reason = ({ state, tab }: CommandContext): string | null => tab && blocked(state, tab);
+  return {
+    enabled: (ctx) => cells.enabled?.(ctx) === true && reason(ctx) === null,
+    disabledReason: (ctx) => formattingBlocked(ctx) ?? reason(ctx),
     run,
   };
 }
@@ -83,6 +99,8 @@ export const FORMAT_COMMANDS = {
     ({ tab, commands }) => tab && commands.setVerticalAlign(tab, 'bottom'),
   ),
   'format.rowHeight': workbookFormatting(({ tab, state, ui }) => tab && promptRowHeight(state, ui, tab)),
+  'format.mergeCells': onCells(mergeBlocked, ({ tab, state, ui }) => tab && mergeCells(state, ui, tab)),
+  'format.unmergeCells': onCells(unmergeBlocked, ({ tab, state, ui }) => tab && unmergeCells(state, ui, tab)),
   'format.textColor': workbookFormatting(({ tab, commands }) => tab && commands.promptTextColor(tab)),
   'format.backgroundColor': workbookFormatting(
     ({ tab, commands }) => tab && commands.promptBackgroundColor(tab),

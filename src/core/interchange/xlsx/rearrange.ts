@@ -9,6 +9,7 @@
  * piece (merged cells, an array, a table's header, a pivot table), nothing is
  * changed and the places are reported.
  */
+import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
 import { type Area, readArea } from './area';
 import { areaAfter, edgeAfter, NO_STEPS, type SheetSteps } from './axis-steps';
 import { movedCaches } from './chart-cache';
@@ -48,6 +49,8 @@ export interface SheetPlace {
   /** Its name in the file now. */
   readonly name: string;
   readonly steps: SheetSteps;
+  /** The size it had in the app when the file was read, if the user has changed its merged cells since. */
+  readonly remerged?: { readonly rows: number; readonly cols: number };
 }
 
 /** What the workbook shows now, as far as the file needs to know. */
@@ -171,8 +174,14 @@ class Rearranging implements Rearranged {
 
   private check(place: number, path: string, xml: string, steps: SheetSteps): void {
     const pack = this.patch.base;
-    const broken = brokenRanges(steps, readLayout(pack, path, xml));
-    broken.merged.forEach((area) => this.report('mergedMoved', place, area));
+    const layout = readLayout(pack, path, xml);
+    const broken = brokenRanges(steps, layout);
+    const { remerged } = this.places[place];
+    // The ones the app had are written as it has them now, whatever has become of them here.
+    const known = remerged && mergeIndex(tidyMerges(layout.merged, remerged.rows, remerged.cols));
+    broken.merged
+      .filter(({ top, left }) => !known?.at(top, left))
+      .forEach((area) => this.report('mergedMoved', place, area));
     broken.arrays.forEach((area) => this.report('arrayMoved', place, area));
     broken.pivots.forEach((area) => this.report('pivotMoved', place, area));
     this.spilled.set(place, broken.spilled);

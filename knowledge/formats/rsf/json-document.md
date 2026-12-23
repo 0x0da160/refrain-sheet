@@ -80,6 +80,7 @@ the same content is the same document.
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
+| `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
 | `pivotTable`         | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
 | `pivot`              | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
 
@@ -117,6 +118,21 @@ or `cols` is cut to the worksheet, and one wholly outside it is dropped.
 Inserting, deleting and moving rows and columns move the area with them.
 A reader that does not know the key ignores it and prints the whole sheet,
 so the key keeps `"version": 1`.
+
+### Merged cells
+
+`mergedCells` lists the blocks of cells shown as one, set with Format >
+Alignment & Merging > Merge Cells (`src/core/workbook/merged-cells.ts`). Each
+is an A1 range spelled as `printArea` is, and the writer puts them in order of
+their first row, then their first column. The top-left cell of a block holds
+what it shows. A covered cell may still have an input and a style in `cells`
+and `styles`; they are kept and not shown. A value that is not a list, an
+entry that is not a string or is spelled any other way, or the key on a
+non-grid worksheet is `bad-shape`, and more than 200,000 entries are
+`too-large`. A block reaching past `rows` or `cols` is cut to the worksheet.
+A single cell, and a block that overlaps one before it, is dropped. A reader
+that does not know the key ignores it and shows every cell on its own, with
+the covered cells' values, so the key keeps `"version": 1`.
 
 ### Pivot table
 

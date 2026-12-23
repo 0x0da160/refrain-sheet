@@ -62,13 +62,13 @@ async function sameAgain(book: OpenXlsx, file: SavedXlsx): Promise<void> {
 describe('the elements after the cells', () => {
   it('are found when a formula after them names a worksheet like the one for the cells', async () => {
     const link = '<hyperlinks><hyperlink ref="A1" location="sheetData!A1"/></hyperlinks>';
-    const merged = '<mergeCells count="1"><mergeCell ref="A7:B7"/></mergeCells>';
+    const merged = '<mergeCells count="1"><mergeCell ref="B5:C5"/></mergeCells>';
     const rule =
       '<dataValidations count="1"><dataValidation type="custom" sqref="A2"><formula1>sheetData!row&gt;1</formula1></dataValidation></dataValidations>';
     const book = await openSheet(merged + rule + link);
-    book.type({ B7: 'x' });
-    expect(await book.losses()).toEqual(['merged: 1 at S!B7']);
-    book.type({ B7: '' });
+    book.type({ C5: 'x' });
+    expect(await book.losses()).toEqual(['merged: 1 at S!C5']);
+    book.type({ C5: '40' });
     book.state.setSheetLocked(book.tab, book.doc.activeSheetId, true);
     expect(beside(await saved(book))).toBe(
       `<sheetProtection sheet="1" objects="1" scenarios="1"/>${merged}${rule}${link}`,

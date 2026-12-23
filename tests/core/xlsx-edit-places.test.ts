@@ -267,7 +267,7 @@ describe('what lies over the cells, when their rows and columns move', () => {
     const book = await openSheet(
       `${grid}<mergeCells count="3"><mergeCell ref="A1:B1"/><mergeCell ref="A3:A4"/><mergeCell ref="C5:D6"/></mergeCells>`,
     );
-    expect(await blocked(book, (now) => moveRows(now, 2, 1, 0))).toEqual(['mergedMoved: 1 at S!A1']);
+    expect(moveRows(book, 2, 1, 0)).toBe(false);
     const file = await saved(
       book,
       (now) => insertRows(now, 3),
@@ -279,6 +279,15 @@ describe('what lies over the cells, when their rows and columns move', () => {
     expect(beside(file)).toBe(
       '<mergeCells count="2"><mergeCell ref="B5:B7"/><mergeCell ref="C1:D2"/></mergeCells>',
     );
+  });
+
+  it('writes nothing while merged cells the app does not show come apart', async () => {
+    // The format does not allow blocks that overlap, so only the first is one in the app.
+    const book = await openSheet(
+      `${grid}<mergeCells count="2"><mergeCell ref="A1:B2"/><mergeCell ref="B2:C3"/></mergeCells>`,
+    );
+    expect(book.doc.activeSheet.merges).toHaveLength(1);
+    expect(await blocked(book, (now) => moveRows(now, 2, 1, 5))).toEqual(['mergedMoved: 1 at S!B2']);
   });
 
   it('keeps rules over their cells, with the formulas for the first of them', async () => {

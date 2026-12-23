@@ -119,7 +119,7 @@ describe('XLSX commands', () => {
       sheets: [
         {
           name: '集計',
-          xml: `${rowsXml([['<c><f>SUBTOTAL(9,B1:B2)</f><v>5</v></c>', '<c><v>5</v></c>']])}<mergeCells><mergeCell ref="A2:B2"/></mergeCells>`,
+          xml: `${rowsXml([['<c><f>SUBTOTAL(9,B1:B2)</f><v>5</v></c>', '<c><v>5</v></c>']])}<mergeCells><mergeCell ref="A1:B2"/><mergeCell ref="A2:B2"/></mergeCells>`,
         },
       ],
       styles:

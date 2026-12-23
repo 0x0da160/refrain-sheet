@@ -37,7 +37,8 @@
  *
  * 1. the rectangle would extend past the worksheet's last row or column
  *    (spilling never silently grows the grid), or
- * 2. any cell it covers other than the anchor itself holds a value, or
+ * 2. any cell it covers other than the anchor itself holds a value, or is one
+ *    that merged cells hide, or
  * 3. any cell it covers is already an anchor or a derived cell of an earlier
  *    spill.
  *
@@ -155,6 +156,8 @@ export interface SpillSource {
   readonly columnCount: number;
   /** The raw input of a cell (empty string for an empty cell). */
   getValue(row: number, col: number): string;
+  /** Whether merged cells hide the cell. */
+  isCovered(row: number, col: number): boolean;
   /**
    * Every formula cell that {@link canSpill} accepts, in row-major order,
    * already evaluated to its array result — or null when this evaluation did
@@ -205,7 +208,12 @@ export function buildSpillMap(source: SpillSource): SpillMap {
         if (r === entry.row && c === entry.col) {
           continue; // the anchor holds the formula itself
         }
-        if (source.getValue(r, c) !== '' || derived.has(target) || anchors.has(target)) {
+        if (
+          source.getValue(r, c) !== '' ||
+          source.isCovered(r, c) ||
+          derived.has(target) ||
+          anchors.has(target)
+        ) {
           clear = false;
           break;
         }

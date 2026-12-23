@@ -99,6 +99,8 @@ const COMMAND_IDS: readonly CommandId[] = [
   'format.alignTop',
   'format.alignMiddle',
   'format.alignBottom',
+  'format.mergeCells',
+  'format.unmergeCells',
   'format.rowHeight',
   'format.textColor',
   'format.backgroundColor',

@@ -183,6 +183,33 @@ describe('values and formulas', () => {
   });
 });
 
+describe('merged cells', () => {
+  it('come back with the look of the first cell and the edges of the last ones', async () => {
+    const doc = book([
+      ['Title', '', ''],
+      ['a', '1', '2'],
+      ['', '3', '4'],
+    ]);
+    const merges = [
+      { top: 0, left: 0, bottom: 0, right: 2 },
+      { top: 1, left: 0, bottom: 2, right: 0 },
+    ];
+    doc.setMergesOn(undefined, merges);
+    doc.setCellStyleOn(undefined, 0, 0, { bold: true, horizontalAlign: 'center' });
+    doc.setCellStyleOn(undefined, 0, 2, { borderRight: '#c00000' });
+    const { back, losses, part } = await trip(doc);
+    expect([losses, back.losses]).toEqual([[], []]);
+    const [list] = descendants(part('xl/worksheets/sheet1.xml'), 'mergeCells');
+    expect(list.attrs.count).toBe('2');
+    expect(list.children.map(({ attrs }) => attrs.ref)).toEqual(['A1:C1', 'A2:A3']);
+    expect(back.first.merges).toEqual(merges);
+    expect(back.first.getStyle(0, 0)).toMatchObject({ bold: true, horizontalAlign: 'center' });
+    expect(back.first.getStyle(0, 2)?.borderRight).toBe('#c00000');
+    // Where the text of a tall one sits is the app's own, before and after.
+    expect(back.first.getStyle(1, 0)?.verticalAlign ?? 'middle').toBe('middle');
+  });
+});
+
 describe('looks', () => {
   const number = { kind: 'number', decimals: 0, thousands: false } as const;
   const STYLES: CellStyle[] = [

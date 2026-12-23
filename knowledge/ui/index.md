@@ -26,6 +26,9 @@ it.
   menus and their limits, and the Alt+/ search that finds a command by name
   in either language, shows its place, explains a greyed one, and lists
   recent actions.
+- [Merged cells](merged-cells.md) — several cells shown as one: what
+  selecting, writing, copying, moving, sorting, printing and saving do with
+  them, and what is refused so that no value is hidden without a word.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual

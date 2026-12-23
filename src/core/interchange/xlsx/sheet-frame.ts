@@ -27,6 +27,9 @@ const APP_HALF_WIDTH = 6.5;
 const APP_CHROME = CELL_CHROME + EXTRA_PADDING + 1;
 export const APP_COL_WIDTH = 104;
 
+/** A worksheet that is locked, without a password. */
+export const SHEET_LOCK = '<sheetProtection sheet="1" objects="1" scenarios="1"/>';
+
 /** What stands around the rows, in the order the format wants it. */
 export interface SheetFrame {
   tabColor?: string;

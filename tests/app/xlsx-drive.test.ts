@@ -34,15 +34,14 @@ import { MemoryRecentFilesStore, setRecentFilesStore } from '../../src/app/recen
 import { AppState, type Tab } from '../../src/app/state';
 import type { UiPort } from '../../src/app/ui-port';
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
-import type { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { stubUi } from '../stub-ui';
 import { partsOf } from '../xlsx-edits';
 import { rowsXml, xlsxFile } from '../xlsx-files';
 
 const XML = rowsXml([['<c><v>1</v></c>']]);
 
-const lockSheet = (state: AppState, tab: Tab): unknown =>
-  state.setSheetLocked(tab, (tab.doc as RsfDocument).activeSheetId, true);
+/** A change the file is not given. */
+const addFolder = (state: AppState, tab: Tab): unknown => state.folders.createEmptyFolder(tab, 'F');
 
 async function openFromDrive(name: string, overrides: Partial<UiPort> = {}) {
   const state = new AppState();
@@ -90,7 +89,7 @@ describe('an .xlsx file from Google Drive', () => {
       promptDriveName,
     });
     const tab = state.activeTab!;
-    lockSheet(state, tab); // which the file is not given
+    addFolder(state, tab);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(promptDriveName).toHaveBeenCalledWith('book.rsf');
     expect(uploads.map(({ name, fileId }) => [name, fileId])).toEqual([['book.rsf', undefined]]);
@@ -102,7 +101,7 @@ describe('an .xlsx file from Google Drive', () => {
       chooseXlsxSave: vi.fn(async () => 'rsf' as const),
     });
     const tab = state.activeTab!;
-    lockSheet(state, tab); // which the file is not given
+    addFolder(state, tab);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect([tab.name, tab.drive?.fileId, tab.doc.isDirty]).toEqual(['book.xlsx', 'd1', true]);
   });

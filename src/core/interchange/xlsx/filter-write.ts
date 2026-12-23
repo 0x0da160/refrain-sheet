@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MIT
 /** A worksheet's filter, as `filter-read.ts` reads it back. */
+import { dateStamp } from '../../date-stamp';
 import {
   type ColumnFilter,
+  computeHiddenRows,
   type FilterCondition,
   type FilterDateOp,
   filterDataTop,
   type FilterNumberOp,
+  parseFilterNumber,
   type SheetFilter,
 } from '../../workbook/filter';
+import type { RsfDocument } from '../../workbook/rsf-document';
+import { timeZoneOffsetMs } from '../../workbook/timezone';
+import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, areaLabel } from './area';
 import { tag } from './xml';
 
@@ -31,11 +37,40 @@ export function autoFilter(
   display: (row: number, col: number) => string,
   hidden: ReadonlySet<number>,
 ): string {
-  const columns = filter.columns.map((column) => {
-    const criteria = columnCriteria(column) ?? visibleValues(filter, column.col, display, hidden);
-    return tag('filterColumn', { colId: column.col - area.left }, criteria);
-  });
+  const columns = filter.columns.map((column) => filterColumn(filter, column, area, display, hidden));
   return tag('autoFilter', { ref: areaLabel(area) }, columns.join(''));
+}
+
+/** One column of {@link autoFilter} with its criteria. */
+export function filterColumn(
+  filter: SheetFilter,
+  column: ColumnFilter,
+  area: Area,
+  display: (row: number, col: number) => string,
+  hidden: ReadonlySet<number>,
+): string {
+  const criteria = columnCriteria(column) ?? visibleValues(filter, column.col, display, hidden);
+  return tag('filterColumn', { colId: column.col - area.left }, criteria);
+}
+
+/** The rows the filter of `sheet`, a worksheet of `doc`, hides by the values there now. */
+export function filteredRows(doc: RsfDocument, sheet: Worksheet): ReadonlySet<number> {
+  if (!sheet.filter || sheet.filter.columns.length === 0) {
+    return new Set();
+  }
+  const now = Date.now();
+  return computeHiddenRows(sheet.filter, {
+    display: (row, col) => doc.getSheetDisplayValue(sheet.id, row, col),
+    number: (row, col) => {
+      const value = doc.evaluateInSheet(sheet, row, col);
+      return value.type === 'number'
+        ? value.value
+        : value.type === 'string'
+          ? parseFilterNumber(value.value)
+          : null;
+    },
+    today: dateStamp('date', now, timeZoneOffsetMs(now, doc.timezone)),
+  });
 }
 
 function columnCriteria({ conditions, values, join }: ColumnFilter): string | null {

@@ -97,13 +97,12 @@ export const XLSX_EDIT_LOSSES = [
   'outside',
   'merged',
   // Everything beside the cells' contents
-  'comment',
+  'threadedComment',
   'style',
   'conditionalFormat',
   'validation',
   'filter',
   'object',
-  'printArea',
   'lock',
   'folder',
 ] as const;

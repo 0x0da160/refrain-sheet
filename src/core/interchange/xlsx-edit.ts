@@ -3,10 +3,10 @@
  * Saving a workbook back into the `.xlsx` file it was opened from.
  *
  * Unlike the export, which builds a new file from what the app knows, this
- * writes the changed cells, their looks and how the worksheets are shown into
- * the file itself and keeps every other byte of it: merged cells, tables,
- * pivot tables, macros, hyperlinks and whatever else the app does not show
- * stay as they were. Beside that, only the stored results of formulas that
+ * writes the changed cells, their looks, comments, rules and filters, and how
+ * the worksheets are shown into the file itself and keeps every other byte of
+ * it: merged cells, tables, pivot tables, macros, hyperlinks and whatever else
+ * the app does not show stay as they were. Beside that, only the stored results of formulas that
  * read the changed cells change, and the workbook asks to be recalculated when
  * it is opened.
  *
@@ -24,6 +24,7 @@ import { formatValue, isFormula } from '../formula';
 import {
   type BaseSheet,
   type CellMap,
+  cellsEdit,
   collectEdits,
   type Collected,
   heldNow,
@@ -250,7 +251,7 @@ function addHeld(edits: Map<Worksheet, SheetEdit>, sheets: readonly Worksheet[],
       }
     }
     if (!known && cells.size > 0) {
-      edits.set(sheet, { cells, styles: new Map(), now: null, shown: null });
+      edits.set(sheet, cellsEdit(cells));
     }
   }
 }

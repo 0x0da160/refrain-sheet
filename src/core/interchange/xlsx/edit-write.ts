@@ -17,12 +17,14 @@ import { arrayBlock } from './array-block';
 import { literalFormulaValue } from './cell-input';
 import {
   type CellMap,
+  cellsEdit,
   setCell,
   type SheetEdit,
   type SheetShown,
   type ShownChange,
   type StyleEdit,
 } from './edit-collect';
+import { type FeatureEdit, patchFeatures } from './features-patch';
 import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
 import { type FormulaScope, translateFormula } from './formula-read';
@@ -45,13 +47,13 @@ import {
 } from './sheet-frame';
 import type { HeadChange } from './sheet-head-patch';
 import { type ArrayRange, readLayout, type SheetLayout } from './sheet-layout';
-import { type CellEdit, type CellWrite, patchSheetPart } from './sheet-patch';
+import { type CellEdit, type CellWrite, patchSheetPart, type SheetPatch } from './sheet-patch';
 import { MAX_COL_INDEX } from './sheet-read';
 import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
 import { richStrings } from './strings-read';
 import { StylePatcher } from './style-patch';
 import { readStyles, type StyleSheet } from './styles-read';
-import { recalculatedOnOpening, withWindow } from './workbook-patch';
+import { recalculatedOnOpening, type SheetName, withSheetNames, withWindow } from './workbook-patch';
 import { type Book, type BookSheet, readBook } from './workbook-read';
 import { patchZip } from './zip-patch';
 
@@ -72,6 +74,9 @@ interface SheetPlan {
   writes: CellMap<CellEdit>;
   heights: Map<number, number | null>;
   head: HeadChange;
+  /** What a filter hides and what stands after the cells, when the user changed something beside them. */
+  filtered: SheetPatch['filtered'];
+  tail: SheetPatch['tail'];
   /** How the app shows it, when the user changed something on it. */
   now: SheetShown | null;
   /** Where formulas may come to something else now. */
@@ -97,6 +102,8 @@ export class EditWriter {
   private readonly changes = new FormatChanges();
   /** The shared strings made of parts, once a cell with one gets another font. */
   private rich: ReadonlySet<number> | null = null;
+  /** What the names that the format reserves stand for now. */
+  private readonly names: SheetName[] = [];
   /** Whether a cell gets another content, which formulas may read. */
   private retyped = false;
   private readonly pause = sliceTimer();
@@ -151,7 +158,7 @@ export class EditWriter {
   async plan(edits: Map<Worksheet, SheetEdit>): Promise<boolean> {
     this.addIndirect(edits);
     this.retyped = this.moved !== null || [...edits.values()].some(({ cells }) => cells.size > 0);
-    for (const [sheet, { cells, styles, now, shown }] of edits) {
+    for (const [sheet, { cells, styles, now, shown, features }] of edits) {
       const plan = await this.planOf(sheet);
       if (!plan) {
         return false;
@@ -171,8 +178,11 @@ export class EditWriter {
       if (shown) {
         this.planShown(plan, shown);
       }
+      if (features) {
+        this.planFeatures(plan, features);
+      }
     }
-    return (await this.planHeaders()) && this.planResults(edits);
+    return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
   }
 
   /**
@@ -195,7 +205,7 @@ export class EditWriter {
         }
       }
       if (!known && cells.size > 0) {
-        edits.set(sheet, { cells, styles: new Map(), now: null, shown: null });
+        edits.set(sheet, cellsEdit(cells));
       }
     }
   }
@@ -307,6 +317,27 @@ export class EditWriter {
     };
   }
 
+  private planFeatures(plan: SheetPlan, edit: FeatureEdit): void {
+    const { sheet, xml } = plan;
+    const { tail, filter, names } = patchFeatures(edit, {
+      patch: this.patch,
+      doc: this.doc,
+      sheet,
+      inFile: this.inFile.get(sheet)!,
+      scope: this.scopeOf(sheet),
+      xml,
+      read: this.read,
+      styles: edit.conditionalFormats ? this.patchedStyles() : null,
+      lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
+    });
+    plan.tail = tail;
+    if (filter) {
+      plan.filtered = filter.rows;
+      plan.head = { ...plan.head, filtered: filter.filtered };
+    }
+    this.names.push(...names);
+  }
+
   private async planOf(sheet: Worksheet): Promise<SheetPlan | null> {
     const known = this.plans.get(sheet);
     if (known) {
@@ -326,6 +357,8 @@ export class EditWriter {
       writes: new Map(),
       heights: new Map(),
       head: {},
+      filtered: null,
+      tail: null,
       now: null,
       stale: [],
       formulas: new StoredFormulas(sheet, (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null),
@@ -585,15 +618,17 @@ export class EditWriter {
 
   /** The file with everything planned written into it, or null when it is not the file it seemed. */
   async write(): Promise<Uint8Array | null> {
-    const patch = new PackagePatch(this.patch.base, new Map(this.patch.parts));
+    const patch = new PackagePatch(this.patch.base, this.patch);
     let formulasMoved = this.moved !== null;
     for (const plan of this.plans.values()) {
-      const { sheet, path, xml, writes, heights, head, stale } = plan;
+      const { sheet, path, xml, writes, heights, head, filtered, tail, stale } = plan;
       const patched = await patchSheetPart(xml, {
         cells: writes,
         heights,
         heightNeeded: (row) => this.heightNeeded(plan, row),
         head,
+        filtered,
+        tail,
         stale,
         formatWith: (format, change) => this.styles?.format(format, change) ?? format,
         isRich: (index) => this.richStrings().has(index),
@@ -622,7 +657,7 @@ export class EditWriter {
     if (formulasMoved) {
       patch.removeRelated(this.book.path, 'calcchain');
     }
-    return patch.failed ? null : patchZip(this.bytes, patch.parts);
+    return patch.failed ? null : patchZip(this.bytes, patch.parts, patch.names);
   }
 
   /** The height the text of a row needs, in points. */
@@ -658,7 +693,8 @@ export class EditWriter {
       ({ head: { freeze, gridlines, zoom } }) =>
         freeze !== undefined || gridlines !== undefined || zoom !== undefined,
     );
-    const shown = viewed ? withWindow(xml) : xml;
+    const named = this.names.length > 0 ? withSheetNames(xml, this.names) : xml;
+    const shown = viewed && named !== null ? withWindow(named) : named;
     return shown !== null && this.hasFormulas && this.retyped ? recalculatedOnOpening(shown) : shown;
   }
 

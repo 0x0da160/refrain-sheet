@@ -151,6 +151,22 @@ pivot tables, hyperlinks, macros, themes.
   and the tab's color (`xlsx/sheet-head-patch.ts`). The zoom is written when the
   user set it. The wrap button, the sort order and what only this browser is set to are
   not written, and not listed.
+- **What a worksheet has beside its cells** is changed the same way
+  (`xlsx/features-patch.ts`): a rule, a comment or a filter column the user did
+  not touch keeps its own words, which can say more than the app knows.
+  - Rules (`xlsx/rules-patch.ts`): each rule of the app is matched with the one
+    of the file it was read from. New conditional formats get the priority the
+    app shows them with, and the later ones make room. Where validations
+    overlap, the later one keeps the cells, as in the app.
+  - Comments (`xlsx/comments-patch.ts`): an edited note keeps the runs its text
+    still starts with, such as the author's name in bold. An edited thread
+    becomes a note, and is listed.
+  - The filter (`xlsx/filter-patch.ts`) goes to the worksheet, or to a table when
+    it covers one, with the rows it hides and the name the format reserves for
+    its range.
+  - The print area is a name of the workbook (`xlsx/workbook-patch.ts`). A lock
+    keeps what the file allows on a protected worksheet, and one with a password
+    is not taken off.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of
@@ -159,8 +175,9 @@ pivot tables, hyperlinks, macros, themes.
   handed over or written out when their first cell changes; array formulas keep
   the cells they fill.
 - **What is not written** is counted by kind (`XLSX_EDIT_LOSSES`) and listed in
-  a dialog before the file is written: comments, filters, rules, objects, the
-  print area, a worksheet's lock and folder, and cells whose meaning another part
+  a dialog before the file is written: objects, a worksheet's folder, what the
+  format has no way to say (a filter over part of a table, a choice with a comma
+  in it), and cells whose meaning another part
   holds (a table's headings, a pivot table, a part of an array). The dialog
   offers to save everything as a new `.rsf` file. A kind that changes no cell is
   asked about once for each file.

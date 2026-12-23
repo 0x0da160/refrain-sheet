@@ -32,16 +32,13 @@ import {
   type Rewrite,
   withText,
 } from './moved-xml';
-import { relsPathOf } from './package';
 import type { PackagePatch } from './package-patch';
 import { takeApart, withAttr } from './raw-xml';
 import { readLayout } from './sheet-layout';
 import type { Book } from './workbook-read';
-import { SPREADSHEET_NS, XML_DECLARATION } from './xml';
+import { XML_DECLARATION } from './xml';
 
 const WORKSHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
-const RELATION = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet';
-const STRICT = 'http://purl.oclc.org/ooxml/';
 
 /** A worksheet of the file as it is to be, in their new order. */
 export interface SheetPlace {
@@ -380,22 +377,17 @@ class Rearranging implements Rearranged {
   /** Add the part of a new worksheet, and return the relationship to it. */
   private addSheet(): string {
     const { patch, book, shown } = this;
-    const pack = patch.view();
-    let n = 1;
-    while (pack.has(`xl/worksheets/sheet${n}.xml`)) n += 1;
-    // The strict variant of the format has names of its own for the same things.
-    const type = relationType(patch, book.path) ?? RELATION;
-    const space = type.startsWith(STRICT) ? `${STRICT}spreadsheetml/main` : SPREADSHEET_NS;
     const format = `<sheetFormatPr defaultColWidth="${shown.columnWidth()}" defaultRowHeight="15"/>`;
+    const space = patch.namespaces.spreadsheet;
     const xml = `${XML_DECLARATION}<worksheet xmlns="${space}"><dimension ref="A1"/>${format}<sheetData/></worksheet>`;
-    return patch.add(`xl/worksheets/sheet${n}.xml`, xml, WORKSHEET_TYPE, book.path, type);
+    return patch.add(
+      patch.freePath('xl/worksheets/sheet', '.xml'),
+      xml,
+      WORKSHEET_TYPE,
+      book.path,
+      'worksheet',
+    );
   }
-}
-
-/** The type the file gives the relationships to its worksheets. */
-function relationType(patch: PackagePatch, book: string): string | null {
-  const rels = patch.base.text(relsPathOf(book)) ?? '';
-  return /\sType\s*=\s*["']([^"']*\/worksheet)["']/.exec(rels)?.[1] ?? null;
 }
 
 const isMoved = ({ rows, cols }: SheetSteps): boolean => rows.length > 0 || cols.length > 0;

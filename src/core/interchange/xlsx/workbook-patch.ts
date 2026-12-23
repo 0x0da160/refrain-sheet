@@ -5,8 +5,9 @@
  * has the window that how a worksheet is shown belongs to. Every other
  * character of the part stays.
  */
-import { type ElementSpan, placeFor, prefixOf } from './raw-xml';
-import { attrs, XmlScanner } from './xml';
+import { attrOf } from './moved-xml';
+import { type ElementSpan, placeFor, prefixed, prefixOf, putTogether, takeApart } from './raw-xml';
+import { attrs, escapeXml, tag, XmlScanner } from './xml';
 
 /** The elements of a workbook that come before its calculation settings, as the format orders them. */
 const BEFORE_CALCULATION = new Set(['sheets', 'functionGroups', 'externalReferences', 'definedNames']);
@@ -71,4 +72,48 @@ export function withWindow(xml: string): string | null {
   const at = placeFor('bookViews', UP_TO_WINDOWS, before, start);
   const window = `<${prefix}bookViews><${prefix}workbookView/></${prefix}bookViews>`;
   return `${xml.slice(0, at)}${window}${xml.slice(at)}`;
+}
+
+/** The elements of a workbook up to its names, as the format orders them. */
+const UP_TO_NAMES = [...UP_TO_WINDOWS, 'sheets', 'functionGroups', 'externalReferences', 'definedNames'];
+
+/** A name the format reserves (`_xlnm.Print_Area`) for one sheet. */
+export interface SheetName {
+  name: string;
+  /** The sheet's place among all sheets of the file. */
+  sheet: number;
+  /** What it names now, or null when the sheet is not to have it. */
+  formula: string | null;
+  hidden?: boolean;
+}
+
+/** The text of a workbook part in which each of `names` stands for what it names now. */
+export function withSheetNames(xml: string, names: readonly SheetName[]): string | null {
+  const scan = new XmlScanner(xml);
+  if (!scan.next() || scan.closing || scan.empty) {
+    return null;
+  }
+  const [start, prefix] = [scan.to, prefixOf(xml.slice(scan.from, scan.to))];
+  const elements: ElementSpan[] = [];
+  while (scan.next() && !scan.closing) {
+    const { name, from } = scan;
+    scan.skipElement();
+    elements.push({ name, from, to: scan.to });
+  }
+  const known = elements.find(({ name }) => name === 'definedNames');
+  const list = takeApart(known ? xml.slice(known.from, known.to) : `<${prefix}definedNames/>`);
+  for (const { name, sheet, formula, hidden } of names) {
+    const at = list.children.findIndex(
+      ({ xml: own }) =>
+        attrOf(own, 'name')?.toLowerCase() === name.toLowerCase() &&
+        attrOf(own, 'localSheetId') === String(sheet),
+    );
+    const now = tag('definedName', { name, localSheetId: sheet, hidden }, escapeXml(formula ?? ''));
+    const made = formula === null ? [] : [{ name: 'definedName', xml: prefixed(now, prefix) }];
+    list.children.splice(at < 0 ? list.children.length : at, at < 0 ? 0 : 1, ...made);
+  }
+  const before = elements.filter((element) => UP_TO_NAMES.includes(element.name));
+  const at = known?.from ?? placeFor('definedNames', UP_TO_NAMES, before, start);
+  const text = list.children.length === 0 ? '' : putTogether(list);
+  return `${xml.slice(0, at)}${text}${xml.slice(known?.to ?? at)}`;
 }

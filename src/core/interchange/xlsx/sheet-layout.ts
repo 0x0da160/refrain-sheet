@@ -6,6 +6,7 @@
  */
 import { type Area, readArea } from './area';
 import type { XlsxPackage } from './package';
+import { endOfCells } from './sheet-tail';
 import { numAttr, XmlScanner } from './xml';
 
 /** A formula whose result fills a range of cells. */
@@ -48,7 +49,7 @@ export function readLayout(pack: XlsxPackage, path: string, xml: string): SheetL
       layout.arrays.push({ area, kind: kind as ArrayRange['kind'], dynamic });
     }
   }
-  for (const [tag] of xml.slice(xml.lastIndexOf('sheetData')).matchAll(MERGED_TAG)) {
+  for (const [tag] of xml.slice(endOfCells(xml)).matchAll(MERGED_TAG)) {
     const area = readArea(attrOf(tag, 'ref') ?? '');
     if (area) {
       layout.merged.push(area);

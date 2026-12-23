@@ -228,24 +228,19 @@ describe('changes an .xlsx file cannot take', () => {
   const ARRAYS: TestBook = {
     sheets: [{ name: 'S', xml: rowsXml([[ARRAY, '<c><v>5</v></c>'], ['<c><v>2</v></c>']]) }],
   };
-  const printOnly = (state: AppState, tab: Tab, bottom: number): boolean =>
-    state.pushEntry(tab, {
-      label: 'x',
-      ops: [{ type: 'printArea', before: null, after: { top: 0, left: 0, bottom, right: 0 } }],
-    });
 
   it('are listed first; what does not change a cell is not asked about again once agreed to', async () => {
     const chooseXlsxSave = answer(null);
     const { state, ui, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave }) });
     const { bytes } = disk.file;
     state.editCell(tab, 0, 0, '4');
-    printOnly(state, tab, 0);
+    state.folders.createEmptyFolder(tab, 'F');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect(questions(ui)).toEqual([
       {
         name: 'book.xlsx',
         reason: 'part',
-        rows: [{ what: t('xlsxEditLoss.printArea'), count: 1, where: 'S' }],
+        rows: [{ what: t('xlsxEditLoss.folder'), count: 1, where: 'ファイル全体' }],
       },
     ]);
     expect(disk.file.bytes).toBe(bytes);
@@ -253,7 +248,7 @@ describe('changes an .xlsx file cannot take', () => {
     chooseXlsxSave.mockResolvedValue('xlsx');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(partsOf(disk.file.bytes)[SHEET]).toContain('<v>4</v>');
-    printOnly(state, tab, 1);
+    state.folders.createEmptyFolder(tab, 'G');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(chooseXlsxSave).toHaveBeenCalledTimes(2);
     // What a cell holds is asked about each time.

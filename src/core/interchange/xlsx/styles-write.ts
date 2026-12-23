@@ -135,15 +135,7 @@ export class StyleTable {
 
   /** The differential format (`dxfId`) of a conditional format. */
   differentialIndex(style: ConditionalFormatStyle): number {
-    const { textColor, backgroundColor } = style;
-    const font = textColor === undefined ? '' : `<font>${tag('color', { rgb: argb(textColor) })}</font>`;
-    // Unlike a cell's, a differential solid fill keeps its color in bgColor.
-    const color = backgroundColor === undefined ? '' : attrs({ rgb: argb(backgroundColor) });
-    const fill =
-      color === ''
-        ? ''
-        : `<fill><patternFill patternType="solid"><fgColor${color}/><bgColor${color}/></patternFill></fill>`;
-    return this.differential.add(`<dxf>${font}${fill}</dxf>`);
+    return this.differential.add(differentialFormat(style));
   }
 
   /** The font of cells that name none on a worksheet. */
@@ -273,4 +265,16 @@ function borderElement(style: CellStyle): string {
     side('bottom', 'borderBottom') +
     '<diagonal/></border>'
   );
+}
+
+/** The looks of a conditional format, as a `<dxf>`. */
+export function differentialFormat({ textColor, backgroundColor }: ConditionalFormatStyle): string {
+  const font = textColor === undefined ? '' : `<font>${tag('color', { rgb: argb(textColor) })}</font>`;
+  // Unlike a cell's, a differential solid fill keeps its color in bgColor.
+  const color = backgroundColor === undefined ? '' : attrs({ rgb: argb(backgroundColor) });
+  const fill =
+    color === ''
+      ? ''
+      : `<fill><patternFill patternType="solid"><fgColor${color}/><bgColor${color}/></patternFill></fill>`;
+  return `<dxf>${font}${fill}</dxf>`;
 }

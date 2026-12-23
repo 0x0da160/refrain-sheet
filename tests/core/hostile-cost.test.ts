@@ -15,6 +15,7 @@ import { MAX_QUOTE_DEPTH, parseMarkdown } from '../../src/core/markdown';
 import { validateJson, validateYaml } from '../../src/core/source-validation';
 import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet-objects';
 import { imageSize, sniffImageType } from '../../src/core/workbook/sheet-images';
+import { OpenXlsx } from '../xlsx-edits';
 import {
   opened,
   readCellsInScript,
@@ -270,5 +271,53 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     const cells = rowsXml(Array.from({ length: 5000 }, () => ['<c t="s"><v>0</v></c>']));
     const { first } = opened(await read(cells, { strings }));
     expect(first.getStyle(4999, 0)?.runs).toHaveLength(9000);
+  });
+
+  it('saves a rule and a comment into a worksheet with tens of thousands of them', async () => {
+    const COUNT = 30_000;
+    const list = (make: (n: number) => string): string =>
+      Array.from({ length: COUNT }, (_, i) => make(i + 1)).join('');
+    const xml =
+      rowsXml([['<c><v>1</v></c>', '<c><v>2</v></c>']]) +
+      list(
+        (n) =>
+          `<conditionalFormatting sqref="A1"><cfRule type="cellIs" dxfId="0" priority="${n}" operator="equal"><formula>${n}</formula></cfRule></conditionalFormatting>`,
+      ) +
+      `<dataValidations count="${COUNT}">${list((n) => `<dataValidation type="whole" sqref="B${n}"><formula1>1</formula1><formula2>2</formula2></dataValidation>`)}</dataValidations>` +
+      '<legacyDrawing r:id="rId2"/>';
+    const notes = list((n) => `<comment ref="C${n}" authorId="0"><text><t>n</t></text></comment>`);
+    const book = await inTime(async () =>
+      OpenXlsx.open(
+        await xlsxFile({
+          sheets: [
+            {
+              name: 'S',
+              xml,
+              rels: [
+                ['rId1', 'comments', '../comments1.xml'],
+                ['rId2', 'vmlDrawing', '../drawings/vmlDrawing1.vml'],
+              ],
+            },
+          ],
+          styles: '<dxfs count="1"><dxf><font><color rgb="FF9C0006"/></font></dxf></dxfs>',
+          parts: {
+            'xl/comments1.xml': `<comments><authors><author>x</author></authors><commentList>${notes}</commentList></comments>`,
+            'xl/drawings/vmlDrawing1.vml': `<xml>${'<o:idmap '.repeat(COUNT)}${'<v:shape >'.repeat(3 * COUNT)}</xml>`,
+          },
+        }),
+      ),
+    );
+    const { state, tab, doc } = book;
+    const area = { top: 0, left: 0, bottom: 0, right: 0 };
+    state.setValidation(tab, { ...area, rule: { kind: 'number', min: 1, max: null } });
+    state.setConditionalFormat(tab, {
+      ...area,
+      rule: { kind: 'duplicate', style: { textColor: '#ff0000' } },
+    });
+    const changes = [{ row: 0, col: 0, before: doc.getComment(0, 0), after: 'new' }];
+    state.pushEntry(tab, { label: 'x', ops: [{ type: 'comments', changes }] });
+    const file = await inTime(() => book.save());
+    expect(file.sheet()).toContain('type="duplicateValues"');
+    expect(file.part('xl/comments1.xml')).toContain('new');
   });
 });

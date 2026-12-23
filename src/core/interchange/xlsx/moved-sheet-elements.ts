@@ -17,7 +17,7 @@ import {
   list,
   listOf,
   mapChildren,
-  mapElements,
+  mapExtensions,
   mapTags,
   type Moves,
   rangesAfter,
@@ -280,11 +280,7 @@ const LATER: ReadonlyMap<string, Rewrite> = new Map([
 
 const extensions: Rewrite = (xml, moves) => {
   const rewrites = new Map([...LATER].map(([name, rewrite]) => [name, (own: string) => rewrite(own, moves)]));
-  const now = mapChildren(xml, (_, ext) => {
-    const changed = mapElements(ext, rewrites);
-    return changed !== ext && takeApart(changed).children.length === 0 ? null : changed;
-  });
-  return takeApart(now).children.length === 0 ? null : now;
+  return mapExtensions(xml, rewrites);
 };
 
 /** What becomes of the elements beside the cells when rows or columns of the worksheet changed places. */

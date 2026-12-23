@@ -34,7 +34,8 @@ There is no keyboard shortcut: Ctrl+P stays the browser's (see
   formula results and number formats — cell formatting, rich text,
   conditional formatting, and column widths. The active sheet prints as
   shown: in its sort order and without the rows its filter hides. Other
-  sheets print in document order.
+  sheets print in document order. [Merged cells](merged-cells.md) print as
+  one cell, and reach to their end even past the last cell with a value.
 - Shapes, pictures and charts print over the cells, each drawn from the
   corner of the cell it is anchored to at its offset and size, in the
   sheet's stacking order; the grid reaches every shown object's anchor cell,

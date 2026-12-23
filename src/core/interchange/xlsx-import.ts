@@ -17,7 +17,7 @@ import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/di
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../workbook/rsf-document';
 import { yieldToBrowser } from '../scheduler';
 import { MAX_IMPORTED_CELLS } from './import-limits';
-import { addFeatures, type LoadedSheet, reachOf } from './xlsx/features-read';
+import { addFeatures, addMerges, type LoadedSheet, reachOf } from './xlsx/features-read';
 import { type ReadComment, readComments } from './xlsx/comments-read';
 import { readDrawing, type ReadObject } from './xlsx/drawing-read';
 import type { ObjectPlaces } from './xlsx/drawing-patch';
@@ -128,9 +128,10 @@ async function readWorkbook(
   }
   const doc = RsfDocument.fromSheetValues(name, values, language);
   const sheets = read.map((sheet, i): LoadedSheet => ({ ...sheet, sheet: doc.sheets[i], places: new Map() }));
-  for (const { sheet, builder } of sheets) {
+  for (const loaded of sheets) {
     await yieldToBrowser();
-    builder.decorate(sheet);
+    addMerges(loaded, losses);
+    loaded.builder.decorate(loaded.sheet);
   }
   await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
   addFeatures({ pack, book, doc, styles: context.styles, losses }, sheets);

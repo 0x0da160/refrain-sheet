@@ -93,7 +93,7 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 
 What is read: values, formulas, number and date formats, fonts, colors,
 borders, alignment, wrapping, text with parts of its own font, column widths
-and row heights, frozen panes, zoom, grid lines, tab colors, the print area,
+and row heights, merged cells, frozen panes, zoom, grid lines, tab colors, the print area,
 sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
@@ -101,8 +101,8 @@ into the app's cells. The cells and shared strings are read by the Rust core
 (`wasm/src/xlsx_read.rs` through `xlsx/sheet-scan.ts`), which hands anything out of
 the ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
-- **Nothing changes silently.** What the model cannot hold (merged cells,
-  hidden rows, hyperlinks, macros, …) is counted by kind with its first place
+- **Nothing changes silently.** What the model cannot hold (hidden
+  rows, hyperlinks, tables, macros, …) is counted by kind with its first place
   (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
   gets a kind there and a line in both locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
@@ -133,8 +133,8 @@ failure aborting the whole import).
 
 Unlike the export, which builds a new file from what the app knows, a save
 (`src/core/interchange/xlsx-edit.ts`) changes the bytes the file was opened
-with, so what the app does not show is still there: merged cells, tables,
-pivot tables, hyperlinks, macros, themes.
+with, so what the app does not show is still there: tables, pivot tables,
+hyperlinks, macros, themes.
 
 - **Only what changed.** The undo history says which cells to compare
   (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
@@ -209,6 +209,10 @@ pivot tables, hyperlinks, macros, themes.
   (`src/core/formula/ref-scan.ts`). A range that belongs to a thing (merged
   cells, a rule, a print area) stays with its cells instead, and is split
   where they part.
+- **Merged cells** are written as a difference too (`xlsx/merges-write.ts`):
+  the file's `<mergeCells>` keeps the blocks nobody touched, in their order and
+  spelling, also ones the app does not show (whole columns, or an overlap).
+  See [../ui/merged-cells.md](../ui/merged-cells.md).
 - **What stands in the way of any write** (`XLSX_EDIT_BLOCKS`): a change that
   takes apart what the format keeps in one piece, such as merged cells, a fixed
   array, a table and its header row, or a pivot table. The dialog names the

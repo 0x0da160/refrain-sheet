@@ -4,12 +4,14 @@ import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
+import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
 import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
 import type { AppState, Tab } from '../state';
+import { announceSplit } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
@@ -148,7 +150,8 @@ export class RangeOpsCommands {
    * an explicit confirmation that states the range and how many cells it would
    * replace. Large moves plan in cooperative time slices behind honest progress
    * and abandon the plan (touching nothing) if the document, worksheet, or
-   * selection moves underneath them.
+   * selection moves underneath them. Merged cells go along, replacing the ones
+   * they land on; a move that would take some apart is refused.
    */
   async moveRange(tab: Tab, source: CellRange, deltaRow: number, deltaCol: number): Promise<boolean> {
     const doc = tab.doc;
@@ -165,6 +168,11 @@ export class RangeOpsCommands {
     }
     if (rejection === 'out-of-bounds') {
       this.ui.notify(t('move.outOfBounds'), 'warn');
+      return false;
+    }
+    const merged = mergesAfterRangeMove(sheet.merges, source, target.range);
+    if ('split' in merged) {
+      announceSplit(this.state, merged.split);
       return false;
     }
     const cells = (source.bottom - source.top + 1) * (source.right - source.left + 1);
@@ -197,6 +205,7 @@ export class RangeOpsCommands {
     }
     const ops: Operation[] = [
       ...this.state.filterClearOpsFor(doc),
+      { type: 'merges', before: sheet.merges, after: merged.merges, sheetId },
       { type: 'cells', changes: plan.changes, sheetId },
     ];
     for (const [otherId, changes] of plan.otherSheetChanges) {

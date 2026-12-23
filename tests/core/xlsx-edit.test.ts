@@ -349,12 +349,12 @@ describe('saving into an .xlsx file: what is not written', () => {
               ['<c><f t="array" ref="A3:A4">{1;2}</f><v>1</v></c>'],
               ['<c><v>2</v></c>'],
               ['<c><v>3</v></c>'],
-            ]) + '<mergeCells count="1"><mergeCell ref="A1:A2"/></mergeCells>',
+            ]) + '<mergeCells count="2"><mergeCell ref="A1:A2"/><mergeCell ref="A2:B2"/></mergeCells>',
         },
       ],
     });
     const changes: Array<[string, (book: OpenXlsx) => unknown]> = [
-      ['mergedMoved: 1 at S!A1', ({ state, tab }) => state.moveAxis(tab, 'row', 1, 1, 4)],
+      ['mergedMoved: 1 at S!B2', ({ state, tab }) => state.moveAxis(tab, 'col', 1, 1, 0)],
       ['arrayMoved: 1 at S!A3', ({ state, tab }) => state.insertRows(tab, 3, 1)],
       ['arrayMoved: 1 at S!A3', ({ state, tab }) => state.deleteRows(tab, 2, 1)],
     ];
@@ -401,7 +401,7 @@ describe('saving into an .xlsx file: what is not written', () => {
         {
           name: 'S',
           xml:
-            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c></row>' +
+            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1"><v>5</v></c></row>' +
             '<row r="2"><c r="A2"><v>1</v></c><c r="C2"><v>2</v></c><c r="E2"><v>1</v></c></row></sheetData>' +
             '<mergeCells count="1"><mergeCell ref="E1:F2"/></mergeCells><tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
           rels: [

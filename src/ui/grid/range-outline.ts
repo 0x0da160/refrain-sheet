@@ -12,6 +12,7 @@
  * edge outside the rendered window is not drawn.
  */
 import type { CellRange } from '../../core/clipboard';
+import { spanOf } from './cell-span';
 
 const BELOW = 'range-edge-below';
 const AFTER = 'range-edge-after';
@@ -25,15 +26,14 @@ export function markRangeOutline(canvas: HTMLElement, range: CellRange | null, s
   }
   const within = (index: number, first: number, last: number): boolean => index >= first && index <= last;
   for (const cell of canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-    const row = Number(cell.dataset.row);
-    const col = Number(cell.dataset.col);
+    const { top, left, bottom, right } = spanOf(cell);
     cell.classList.toggle(
       BELOW,
-      (row === range.bottom || row === range.top - 1) && within(col, range.left, range.right),
+      (bottom === range.bottom || bottom === range.top - 1) && left <= range.right && right >= range.left,
     );
     cell.classList.toggle(
       AFTER,
-      (col === range.right || col === range.left - 1) && within(row, range.top, range.bottom),
+      (right === range.right || right === range.left - 1) && top <= range.bottom && bottom >= range.top,
     );
   }
   if (range.top === 0) {

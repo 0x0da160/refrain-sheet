@@ -268,6 +268,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.alignTop',
       'format.alignMiddle',
       'format.alignBottom',
+      'format.mergeCells',
+      'format.unmergeCells',
     ]);
     expect(commandsIn(submenuOf(format, 'menu.format.numbers'))).toEqual([
       'format.numberFormat',

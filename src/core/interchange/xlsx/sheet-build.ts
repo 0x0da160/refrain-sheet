@@ -556,12 +556,13 @@ export class SheetBuilder implements SheetHandler {
     return this.valueRows === 0 && this.styledRows === 0;
   }
 
-  /** Give `sheet` (made from {@link rows}) its styles, sizes and wrapping. */
+  /** Give `sheet` (made from {@link rows}, with its merged cells) its styles, sizes and wrapping. */
   decorate(sheet: Worksheet): void {
     const formulas = this.runs.finish(sheet.rowCount, sheet.columnCount);
     if (formulas) {
       sheet.adoptFormulas(formulas);
     }
+    this.placeMerged(sheet);
     this.giveStyles(sheet);
     const heights = new Map<number, number>();
     for (const [row, px] of this.heights) {
@@ -583,6 +584,24 @@ export class SheetBuilder implements SheetHandler {
     }
     sheet.displayColWidths = this.columnWidths(sheet.columnCount);
     sheet.view.colWidths = sheet.displayColWidths.slice();
+  }
+
+  /**
+   * Text goes at the bottom of its cell unless the file says otherwise, which
+   * shows in merged cells of several rows as it does in tall ones. The styles
+   * read so far say so of every other place.
+   */
+  private placeMerged(sheet: Worksheet): void {
+    const placed = new Map<CellStyle | null, CellStyle>();
+    for (const { top, left, bottom } of sheet.merges) {
+      const style = this.styles.get(top)?.get(left) ?? null;
+      if (bottom === top || style?.verticalAlign !== undefined) {
+        continue;
+      }
+      const low = placed.get(style) ?? { ...style, verticalAlign: 'bottom' };
+      placed.set(style, low);
+      this.addStyle(top, left, low, false);
+    }
   }
 
   private giveStyles(sheet: Worksheet): void {

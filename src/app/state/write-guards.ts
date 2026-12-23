@@ -9,6 +9,8 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel } from '../../core/formula';
 import { findValidation, validationProblem } from '../../core/workbook/data-validation';
+import { mergeIndex } from '../../core/workbook/merged-cells';
+import { printAreaToText } from '../../core/workbook/print-area';
 import { sortDataTop } from '../../core/workbook/sort';
 import { t } from '../i18n';
 import type { AppState } from './index';
@@ -55,6 +57,35 @@ export class WriteGuards {
       return false;
     }
     this.state.announce?.(t('notify.spillProtected', { cell: cellLabel(anchor.row, anchor.col) }));
+    return true;
+  }
+
+  /**
+   * Refuse a write that would put a value where merged cells hide it,
+   * announcing which ones. A cell they already hide a value in may change, so
+   * replacing text across a sheet works as anywhere else. `sheetId` defaults
+   * to the active worksheet. Returns true when the caller must stop.
+   */
+  refuseMergedWrite(
+    tab: Tab,
+    changes: ReadonlyArray<{ row: number; col: number; before: string | null; after: string | null }>,
+    sheetId?: string,
+  ): boolean {
+    const doc = tab.doc;
+    const merges = isWorkbook(doc) ? doc.sheetById(sheetId ?? doc.activeSheetId)?.merges : undefined;
+    if (!merges || merges.length === 0) {
+      return false;
+    }
+    const index = mergeIndex(merges);
+    const hidden = changes.find(
+      ({ row, col, before, after }) =>
+        (after ?? '') !== '' && (before ?? '') === '' && index.covers(row, col),
+    );
+    const block = hidden && index.at(hidden.row, hidden.col);
+    if (!block) {
+      return false;
+    }
+    this.state.announce?.(t('notify.mergedProtected', { range: printAreaToText(block) }));
     return true;
   }
 

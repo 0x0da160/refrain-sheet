@@ -175,6 +175,13 @@ export class EditWriter {
       if (!plan) {
         return false;
       }
+      plan.now = now;
+      if (shown) {
+        this.planShown(plan, shown);
+      }
+      if (features) {
+        await this.planFeatures(plan, features); // first, since it says which cells are merged now
+      }
       for (const [row, line] of cells) {
         await this.pause();
         this.planRow(plan, row, line, cells);
@@ -185,13 +192,6 @@ export class EditWriter {
         for (const [col, style] of line) {
           this.planLook(plan, row, col, style, now?.wrap ?? false);
         }
-      }
-      plan.now = now;
-      if (shown) {
-        this.planShown(plan, shown);
-      }
-      if (features) {
-        await this.planFeatures(plan, features);
       }
     }
     return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
@@ -332,7 +332,7 @@ export class EditWriter {
   private async planFeatures(plan: SheetPlan, edit: FeatureEdit): Promise<void> {
     const { sheet, xml, now } = plan;
     const { family, size } = this.read.defaultFont;
-    const { tail, filter, names, places } = await patchFeatures(edit, {
+    const { tail, filter, names, merged, places } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -357,6 +357,9 @@ export class EditWriter {
       plan.head = { ...plan.head, filtered: filter.filtered };
     }
     this.names.push(...names);
+    if (merged) {
+      plan.layout.merged = merged;
+    }
     if (places) {
       this.places.set(sheet, places);
     }

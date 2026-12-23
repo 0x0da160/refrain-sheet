@@ -4,13 +4,14 @@
  * comments, rules, filter, print area and objects, added once the workbook
  * exists and its formulas are settled.
  */
+import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
 import { clipPrintArea } from '../../workbook/print-area';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../../workbook/rsf-view';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { MAX_FILE_IMAGES, type SheetImage } from '../../workbook/sheet-images';
 import { type SheetObject, validateObject } from '../../workbook/sheet-objects';
 import type { Worksheet } from '../../workbook/worksheet';
-import { LAST_ROW, readArea, readAreas } from './area';
+import { type Area, cellCount, clipArea, LAST_ROW, readArea, readAreas } from './area';
 import { readOperand, StoredCells } from './cell-reader';
 import { readChart } from './chart-read';
 import { sheetColor } from './color';
@@ -22,6 +23,7 @@ import type { XlsxPackage } from './package';
 import { readConditionalFormats, readValidations, type RuleContext, validationNodes } from './rules-read';
 import { ScanBudget } from './scan-budget';
 import type { SheetBuilder } from './sheet-build';
+import { MAX_COL_INDEX } from './sheet-read';
 import type { StyleSheet } from './styles-read';
 import type { Book, BookSheet } from './workbook-read';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from './xml';
@@ -70,6 +72,10 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
       Math.max(col, across.endingAt(across.start(col) + dx + width)),
     );
   }
+  for (const { top, left, bottom, right } of mergedAreas(sheet.builder.parts)) {
+    // A block of whole rows or columns goes as far as the rest does.
+    reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
+  }
   for (const node of validationNodes(sheet.builder.parts)) {
     for (const area of readAreas(node.attrs.sqref ?? child(node, 'sqref')?.text)) {
       if (area.bottom < LAST_ROW && area.right - area.left < 256) {
@@ -80,6 +86,29 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
     }
   }
   return { rows, cols };
+}
+
+/** The ranges a worksheet of the file merges. */
+const mergedAreas = (parts: SheetBuilder['parts']): Area[] =>
+  (parts.get('mergeCells') ?? [])
+    .flatMap((list) => childrenOf(list, 'mergeCell'))
+    .flatMap((merge) => readArea(merge.attrs.ref) ?? []);
+
+/**
+ * Merge the cells the file merges, as far as the worksheet goes. Of ranges
+ * that overlap, which the format does not allow, only the first is one.
+ */
+export function addMerges({ sheet, builder }: Omit<LoadedSheet, 'places'>, losses: LossLog): void {
+  const { rowCount, columnCount } = sheet;
+  const areas = mergedAreas(builder.parts);
+  sheet.merges = tidyMerges(areas, rowCount, columnCount);
+  const merges = mergeIndex(sheet.merges);
+  for (const area of areas) {
+    const shown = clipArea(area, rowCount, columnCount);
+    if (shown && cellCount(shown) > 1 && !merges.exactly(shown)) {
+      losses.add('mergedCells', sheet.name, area.top, area.left);
+    }
+  }
 }
 
 /** Add every worksheet's features to `ctx.doc`. */
@@ -228,15 +257,9 @@ function buildObjects(
   return out;
 }
 
-/** Count what is only on the file's worksheet: merged cells, links, pivot tables. */
+/** Count what is only on the file's worksheet: links, pivot tables. */
 function countRest(ctx: FeatureContext, { sheet, builder, source }: LoadedSheet, cells: StoredCells): void {
   const { losses, pack } = ctx;
-  for (const merge of childrenOf(builder.parts.get('mergeCells')?.[0], 'mergeCell')) {
-    const area = readArea(merge.attrs.ref);
-    if (area && (area.bottom > area.top || area.right > area.left)) {
-      losses.add('mergedCells', sheet.name, area.top, area.left);
-    }
-  }
   for (const link of childrenOf(builder.parts.get('hyperlinks')?.[0], 'hyperlink')) {
     const area = readArea(link.attrs.ref);
     const target = pack.rel(source.path, link.attrs.id)?.target;

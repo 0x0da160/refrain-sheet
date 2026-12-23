@@ -21,8 +21,10 @@ import {
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
+import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
 import { t } from '../../app/i18n';
+import type { MergedRange } from '../../core/workbook/merged-cells';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
 import { el } from '../dom';
@@ -30,11 +32,12 @@ import type { FormulaLivePreview } from '../formula-bar';
 import { createIcon } from '../icon';
 import {
   clampFormulaRefs,
-  matchFormulaRefCell,
+  matchFormulaRefSpan,
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
 import { malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
+import { spanOf } from './cell-span';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
@@ -252,7 +255,7 @@ export class CellBuilder {
     for (const p of [prev, preview]) {
       if (!p) continue;
       if (this.core.editor && this.core.editor.row === p.row && this.core.editor.col === p.col) continue;
-      const cell = this.core.canvas.querySelector<HTMLElement>(`[data-row="${p.row}"][data-col="${p.col}"]`);
+      const cell = this.core.pointer.cellAt(p.row, p.col);
       if (cell) this.paintCell(tab, cell, p.row, p.col);
     }
   }
@@ -264,9 +267,7 @@ export class CellBuilder {
     const cols = usable ? tab.doc.columnCount : 0;
     const ranges = clampFormulaRefs(usable ? this.core.formulaRefs : [], rows, cols);
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      const match = matchFormulaRefCell(row, col, ranges);
+      const match = matchFormulaRefSpan(spanOf(cell), ranges);
       cell.classList.toggle('fref', match !== null);
       for (let k = 0; k < 4; k++) {
         cell.classList.toggle(`fref-${k}`, match !== null && match.idx === k);
@@ -333,8 +334,11 @@ export class CellBuilder {
     rowEl.append(head);
     const fieldCount = doc.fieldCount(row);
     const frozenCols = this.core.metrics.frozenColCount(tab);
+    const merges = mergesOf(tab);
+    const build = (c: number): HTMLElement =>
+      merges.at(row, c) ? this.buildUnderMerge(tab, c) : this.buildDataCell(tab, row, c, fieldCount);
     for (let c = 0; c < frozenCols; c++) {
-      const pinCell = this.buildDataCell(tab, row, c, fieldCount);
+      const pinCell = build(c);
       this.pinColumnCell(tab, pinCell, c, frozenCols);
       rowEl.append(pinCell);
     }
@@ -343,7 +347,7 @@ export class CellBuilder {
     spacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     rowEl.append(spacer);
     for (let c = win.colStart; c < win.colEnd; c++) {
-      rowEl.append(this.buildDataCell(tab, row, c, fieldCount));
+      rowEl.append(build(c));
     }
   }
 
@@ -352,6 +356,32 @@ export class CellBuilder {
     cell.classList.add('colpin');
     cell.classList.toggle('colpin-edge', c === frozenCols - 1);
     cell.style.left = `${this.core.metrics.headW(tab) + this.core.metrics.colOffset(tab, c)}px`;
+  }
+
+  /** The place a merged block takes in one row and column: invisible, under the block's own cell (`merge-layer.ts`). */
+  private buildUnderMerge(tab: Tab, c: number): HTMLElement {
+    const place = el('div', { className: 'vcell under-merge', attrs: { 'aria-hidden': 'true' } });
+    place.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+    return place;
+  }
+
+  /** The cell of a merged block, painted as its first cell; `merge-layer.ts` places it. */
+  buildMergedCell(tab: Tab, { top, left, bottom, right }: MergedRange): HTMLElement {
+    const cell = el('div', {
+      className: 'vcell merged',
+      attrs: {
+        role: 'gridcell',
+        'data-row': String(top),
+        'data-col': String(left),
+        'data-bottom': String(bottom),
+        'data-right': String(right),
+        'aria-colindex': String(left + 2),
+        'aria-rowspan': String(bottom - top + 1),
+        'aria-colspan': String(right - left + 1),
+      },
+    });
+    this.paintCell(tab, cell, top, left);
+    return cell;
   }
 
   /** Build one data cell (or a void placeholder past the row's field count). */
@@ -438,7 +468,7 @@ export class CellBuilder {
         titleParts.push(t('grid.commentTitle', { comment }));
       }
       setTooltip(cell, titleParts.join('\n'));
-      paintCellStyle(cell, doc, row, col);
+      paintCellStyle(cell, doc, row, col, spanOf(cell));
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
         // switched off for a plain part.

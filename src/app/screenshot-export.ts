@@ -25,7 +25,7 @@
 import { isWorkbook, type EditorDocument } from '../core/editor-document';
 import type { CellRange } from '../core/clipboard';
 import { literalToValue } from '../core/formula/value';
-import { BORDER_WIDTH_PX, type BorderSideValue } from '../core/workbook/cell-style';
+import { BORDER_WIDTH_PX, type BorderSideValue, type VerticalAlign } from '../core/workbook/cell-style';
 import {
   layoutStyledRangeForImage,
   type CellVisualStyle,
@@ -68,10 +68,18 @@ export function onScreenGeometry(
   return { colWidths, rowHeight: Math.round(DEFAULT_ROW_HEIGHT * zoom) };
 }
 
-/** Adapts a plain CSV document (which carries no per-cell styling) to `VisualDisplaySource`. */
+/** What the active sheet of `doc` shows; a plain CSV document carries no per-cell styling. */
 export function asVisualDisplaySource(doc: EditorDocument): VisualDisplaySource {
   if (isWorkbook(doc)) {
-    return doc;
+    return {
+      getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
+      getStyle: (row, col) => doc.getStyle(row, col),
+      getConditionalFormatStyle: (row, col) => doc.getConditionalFormatStyle(row, col),
+      evaluateCell: (row, col) => doc.evaluateCell(row, col),
+      rowCount: doc.rowCount,
+      columnCount: doc.columnCount,
+      merges: doc.activeSheet.merges,
+    };
   }
   return {
     getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
@@ -182,6 +190,7 @@ function paintCellText(
   y: number,
   w: number,
   h: number,
+  rowHeight: number,
   wrapLineHeight: number | null,
 ): void {
   if (text === '') {
@@ -201,10 +210,16 @@ function paintCellText(
     const offset = style.align === 'center' ? free / 2 : style.align === 'right' ? free : 0;
     return x + CELL_PADDING_X + offset;
   };
+  // How far down a text `height` tall starts, for the cell's alignment.
+  const startY = (height: number, usual: VerticalAlign): number => {
+    const free = Math.max(0, h - height);
+    const align = style.verticalAlign ?? usual;
+    return y + (align === 'middle' ? free / 2 : align === 'bottom' ? free : 0);
+  };
   if (wrapLineHeight === null) {
     // Wrapping is off: single line, ellipsis-truncated exactly like the live
     // grid clips an overflowing cell.
-    const textY = y + h / 2 + 1;
+    const textY = startY(rowHeight, 'middle') + rowHeight / 2 + 1;
     const fitted = fitText(ctx, text, contentWidth);
     const textX = startX(ctx.measureText(fitted).width);
     ctx.fillText(fitted, textX, textY);
@@ -215,10 +230,11 @@ function paintCellText(
     return;
   }
   // Wrapping is on: paint every visual line the live grid's `white-space:
-  // pre-wrap` would render, top-aligned within the (already grown) row.
+  // pre-wrap` would render, from the top of the (already grown) row unless the cell says otherwise.
   const measure = (t: string): number => ctx.measureText(t).width;
   const lines = wrapVisualLines(text, measure, contentWidth, MAX_WRAP_LINES);
-  let lineY = y + WRAP_VERTICAL_PAD / 2 + wrapLineHeight / 2 + 1;
+  const top = startY(lines.length * wrapLineHeight + WRAP_VERTICAL_PAD, 'top');
+  let lineY = top + WRAP_VERTICAL_PAD / 2 + wrapLineHeight / 2 + 1;
   for (const line of lines) {
     const textX = startX(ctx.measureText(line).width);
     ctx.fillText(line, textX, lineY);
@@ -276,8 +292,9 @@ function paintCellBorders(
  * Per-row pixel heights for `layout`, growing exactly like
  * `Grid.computeRowHeight` when `wrapCells` is on: the tallest of a row's
  * cells' wrapped line counts (measured under each cell's own font, via
- * `ctx`), capped at `MAX_WRAP_LINES`. Returns the uniform base height for
- * every row when wrapping is off.
+ * `ctx`), capped at `MAX_WRAP_LINES`. Merged cells count by their whole
+ * width, and not at all when they are several rows tall. Returns the uniform
+ * base height for every row when wrapping is off.
  */
 function computeRowHeights(
   ctx: CanvasRenderingContext2D,
@@ -294,8 +311,13 @@ function computeRowHeights(
   return layout.matrix.map((row, r) => {
     let maxLines = 1;
     for (let c = 0; c < row.length; c++) {
+      const cell = layout.joined.get(r * row.length + c);
+      if (cell === null || (cell && cell.rowSpan > 1)) {
+        continue; // shown elsewhere, or over rows that have the height of their other cells
+      }
       ctx.font = cellFont(appearance, layout.styles[r][c]);
-      const contentWidth = layout.colWidths[c] - CELL_PADDING_X * 2;
+      const width = sum(layout.colWidths.slice(c, c + (cell?.colSpan ?? 1)));
+      const contentWidth = width - CELL_PADDING_X * 2;
       const lines = countVisualLines(row[c], (t) => ctx.measureText(t).width, contentWidth, MAX_WRAP_LINES);
       if (lines > maxLines) {
         maxLines = lines;
@@ -307,6 +329,8 @@ function computeRowHeights(
     return rowHeightForLines(maxLines, layout.rowHeight, lineHeight, verticalChrome);
   });
 }
+
+const sum = (sizes: readonly number[]): number => sizes.reduce((total, size) => total + size, 0);
 
 /** Cumulative pixel offset of each entry in `sizes` (offsets[0] === 0). */
 function offsetsOf(sizes: number[]): number[] {
@@ -349,8 +373,8 @@ export async function renderStyledRangeToPng(
     ? Math.round(WRAP_LINE_HEIGHT * (layout.rowHeight / DEFAULT_ROW_HEIGHT))
     : null;
 
-  const width = layout.colWidths.reduce((sum, w) => sum + w, 0);
-  const height = rowHeights.reduce((sum, h) => sum + h, 0);
+  const width = sum(layout.colWidths);
+  const height = sum(rowHeights);
   const scale = doc.defaultView?.devicePixelRatio ?? 1;
 
   const canvas = doc.createElement('canvas');
@@ -368,44 +392,30 @@ export async function renderStyledRangeToPng(
   const xOffsets = offsetsOf(layout.colWidths);
   const yOffsets = offsetsOf(rowHeights);
 
+  /** Every cell with its place and its size: merged cells once, over all of their places. */
+  const cells = layout.matrix.flatMap((row, r) =>
+    row.flatMap((text, c) => {
+      const cell = layout.joined.get(r * row.length + c);
+      const w = sum(layout.colWidths.slice(c, c + (cell?.colSpan ?? 1)));
+      const h = sum(rowHeights.slice(r, r + (cell?.rowSpan ?? 1)));
+      return cell === null
+        ? []
+        : [{ text, style: layout.styles[r][c], x: xOffsets[c], y: yOffsets[r], w, h }];
+    }),
+  );
   // Three passes (background, text, borders) so a later cell's background
   // fill never overwrites an earlier cell's shared-edge border stroke.
-  for (let r = 0; r < layout.matrix.length; r++) {
-    for (let c = 0; c < layout.colWidths.length; c++) {
-      const bg = layout.styles[r][c].backgroundColor;
-      if (bg) {
-        ctx.fillStyle = bg;
-        ctx.fillRect(xOffsets[c], yOffsets[r], layout.colWidths[c], rowHeights[r]);
-      }
+  for (const { style, x, y, w, h } of cells) {
+    if (style.backgroundColor) {
+      ctx.fillStyle = style.backgroundColor;
+      ctx.fillRect(x, y, w, h);
     }
   }
-  for (let r = 0; r < layout.matrix.length; r++) {
-    for (let c = 0; c < layout.colWidths.length; c++) {
-      paintCellText(
-        ctx,
-        layout.matrix[r][c],
-        layout.styles[r][c],
-        appearance,
-        xOffsets[c],
-        yOffsets[r],
-        layout.colWidths[c],
-        rowHeights[r],
-        wrapLineHeight,
-      );
-    }
+  for (const { text, style, x, y, w, h } of cells) {
+    paintCellText(ctx, text, style, appearance, x, y, w, h, layout.rowHeight, wrapLineHeight);
   }
-  for (let r = 0; r < layout.matrix.length; r++) {
-    for (let c = 0; c < layout.colWidths.length; c++) {
-      paintCellBorders(
-        ctx,
-        layout.styles[r][c],
-        appearance.gridLine,
-        xOffsets[c],
-        yOffsets[r],
-        layout.colWidths[c],
-        rowHeights[r],
-      );
-    }
+  for (const { style, x, y, w, h } of cells) {
+    paintCellBorders(ctx, style, appearance.gridLine, x, y, w, h);
   }
 
   return new Promise((resolve) => {

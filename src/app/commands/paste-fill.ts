@@ -4,9 +4,11 @@ import { isCsv } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
+import { mergeIndex } from '../../core/workbook/merged-cells';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Selection, Tab } from '../state';
+import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
@@ -50,6 +52,8 @@ export class PasteFillCommands {
    * row/column structure require the explicit RSF conversion. `origin` is
    * set for app-internal pastes so relative formula references adjust like a
    * conventional spreadsheet (per tiled offset when the pattern repeats).
+   * One merged cell is a destination like any single cell, and one copied
+   * value repeated over merged cells goes only where it shows.
    */
   async applyPaste(tab: Tab, matrix: string[][], origin: Selection | null): Promise<boolean> {
     if (!tab.selection || matrix.length === 0 || matrix[0].length === 0) {
@@ -69,6 +73,7 @@ export class PasteFillCommands {
       const destRows = dest.bottom - dest.top + 1;
       const destCols = dest.right - dest.left + 1;
       if (
+        !isOneCell(tab, dest) &&
         (destRows > srcH || destCols > srcW) &&
         destRows % srcH === 0 &&
         destCols % srcW === 0 &&
@@ -187,8 +192,12 @@ export class PasteFillCommands {
       }
       return;
     }
+    const merges = mergeIndex(srcH === 1 && srcW === 1 ? doc.activeSheet.merges : []);
     for (let j = 0; j < width; j++) {
       const col = at.col + j;
+      if (merges.covers(row, col)) {
+        continue;
+      }
       let value = matrix[i % srcH][j % srcW];
       if (origin && isFormula(value)) {
         // Each cell shifts by its offset from its own tiled source cell.

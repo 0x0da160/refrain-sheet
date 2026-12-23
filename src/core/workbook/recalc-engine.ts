@@ -46,6 +46,7 @@ import {
 } from './conditional-format';
 import type { DisplayLanguageId } from './display-language';
 import type { FormulaRun } from './formula-runs';
+import { mergeIndex } from './merged-cells';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
 import { timeZoneOffsetMs } from './timezone';
 import type { Worksheet } from './worksheet';
@@ -555,12 +556,14 @@ export class RecalcEngine {
     const maps = new Map<string, SpillMap>();
     try {
       for (const sheet of this.host.sheets) {
+        const merges = mergeIndex(sheet.merges);
         maps.set(
           sheet.id,
           buildSpillMap({
             rowCount: sheet.rowCount,
             columnCount: sheet.columnCount,
             getValue: (r, c) => sheet.getValue(r, c),
+            isCovered: (r, c) => merges.covers(r, c),
             listArrayResults: () => this.evaluateArrayFormulas(sheet),
           }),
         );

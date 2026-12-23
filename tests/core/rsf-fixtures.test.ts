@@ -722,6 +722,48 @@ const legacyCases: FixtureCase[] = [
       ],
     },
   },
+  {
+    // Merged cells (`mergedCells`: A1 text, top to bottom and left to right). A
+    // covered cell keeps a value and a style of its own.
+    file: 'merged-cells.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '2026年度 売上報告'],
+            [1, 0, '地区'],
+            [1, 1, '上期'],
+            [2, 1, '計画'],
+            [2, 2, '実績'],
+            [3, 0, '東日本'],
+            [3, 1, '120'],
+            [3, 2, '=B4*2'],
+            [4, 0, 'covered'],
+            [4, 1, '90'],
+          ],
+          styles: [
+            [0, 0, { bold: true, horizontalAlign: 'center' }],
+            [0, 3, { borderRight: '#444444' }],
+            [3, 0, { verticalAlign: 'middle' }],
+          ],
+          mergedCells: [
+            { top: 0, left: 0, bottom: 0, right: 3 },
+            { top: 1, left: 0, bottom: 2, right: 0 },
+            { top: 1, left: 1, bottom: 1, right: 2 },
+            { top: 3, left: 0, bottom: 5, right: 0 },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 /**

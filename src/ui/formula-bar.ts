@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { AppState, FormulaRefTarget } from '../app/state';
+import { isOneCell } from '../app/state/merged-cells';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { getEditHints } from '../app/settings';
@@ -336,7 +337,10 @@ export class FormulaBar implements FormulaRefTarget {
     // The reference box shows the whole selection (A1, A1:B2, 1:3, A:C, or the
     // used range for Select All) — never only the active cell. Selection
     // semantics are unchanged; this is display only.
-    const range = this.state.selectedRange(tab);
+    // One merged cell goes by the address of the cell it shows.
+    const selected = this.state.selectedRange(tab);
+    const range =
+      selected && isOneCell(tab, selected) ? { top: row, left: col, bottom: row, right: col } : selected;
     this.refEl.textContent = range
       ? selectionRefLabel({
           range,

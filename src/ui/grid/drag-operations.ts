@@ -13,6 +13,7 @@ import { isWorkbook } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import { normalizeRange, type CellRange } from '../../core/clipboard';
 import { cellLabel } from '../../core/formula';
+import { spanOf, spansMeet } from './cell-span';
 import { MOVE_EDGE_PX, onRangeEdge } from './range-edge';
 import { MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
 import { frameCoalesced } from './dom-support';
@@ -204,11 +205,8 @@ export class DragOperations {
     }
     const { source } = this.core.filling;
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      const inDest = row >= dest.top && row <= dest.bottom && col >= dest.left && col <= dest.right;
-      const inSource = row >= source.top && row <= source.bottom && col >= source.left && col <= source.right;
-      if (inDest && !inSource) {
+      const span = spanOf(cell);
+      if (spansMeet(span, dest) && !spansMeet(span, source)) {
         cell.classList.add('fill-target');
       }
     }
@@ -247,15 +245,15 @@ export class DragOperations {
     if (!(rect.width > 0 && rect.height > 0)) {
       return null; // not laid out (no geometry to measure the border against)
     }
-    const row = Number(cellEl.dataset.row);
-    const col = Number(cellEl.dataset.col);
+    const span = spanOf(cellEl);
+    const { top: row, left: col } = span;
     const point = {
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
       width: rect.width,
       height: rect.height,
     };
-    return onRangeEdge(range, row, col, point, MOVE_EDGE_PX * this.core.metrics.zoomOf(tab))
+    return onRangeEdge(range, row, col, point, MOVE_EDGE_PX * this.core.metrics.zoomOf(tab), span)
       ? { row, col }
       : null;
   }
@@ -298,12 +296,11 @@ export class DragOperations {
     this.core.element.classList.toggle('move-invalid', !moving.valid);
     const source = moving.source;
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      if (row >= source.top && row <= source.bottom && col >= source.left && col <= source.right) {
+      const span = spanOf(cell);
+      if (spansMeet(span, source)) {
         cell.classList.add('move-source');
       }
-      if (moved && row >= dest.top && row <= dest.bottom && col >= dest.left && col <= dest.right) {
+      if (moved && spansMeet(span, dest)) {
         cell.classList.add(moving.valid ? 'move-target' : 'move-target-invalid');
       }
     }

@@ -17,6 +17,7 @@ import { safeStorageSet } from '../storage';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
+import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
 import { planAxisMove } from './axis-move';
 import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
@@ -344,7 +345,7 @@ export class StructuralOpsState {
    */
   moveAxis(tab: Tab, axis: 'row' | 'col', from: number, count: number, to: number): boolean {
     const doc = tab.doc;
-    if (!isWorkbook(doc)) {
+    if (!isWorkbook(doc) || refusesAxisMove(this.state, tab, axis, from, count, to)) {
       return false;
     }
     const entry = planAxisMove(doc, tab.colWidths, this.state.filterClearOpsFor(doc), axis, from, count, to);
@@ -368,7 +369,7 @@ export class StructuralOpsState {
     origin: Selection | null,
   ): boolean {
     const doc = tab.doc;
-    if (!isWorkbook(doc) || matrix.length === 0 || matrix[0].length === 0) {
+    if (!isWorkbook(doc) || !matrix.length || refusesInsertedCells(this.state, tab, at, matrix, direction)) {
       return false;
     }
     const height = matrix.length;

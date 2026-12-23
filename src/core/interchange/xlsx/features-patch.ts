@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
- * the user changed it: comments, the filter, data validation, conditional
- * formats, objects, the print area and the lock. Whatever did not change stays as the
+ * the user changed it: comments, the filter, merged cells, data validation,
+ * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
 import type { CellConditionalFormat } from '../../workbook/conditional-format';
@@ -15,6 +15,7 @@ import { type CommentChange, patchComments } from './comments-patch';
 import { type FilterEffect, patchFilter } from './filter-patch';
 import type { FormulaScope } from './formula-read';
 import type { XlsxEditLossKind } from './losses';
+import { patchMerges } from './merges-write';
 import { attrOf, onTag } from './moved-xml';
 import { patchObjects, type PictureParts } from './objects-patch';
 import type { ObjectEdit, ObjectPlaces } from './drawing-patch';
@@ -42,6 +43,7 @@ export interface FeatureEdit {
   conditionalFormats?: readonly CellConditionalFormat[];
   objects?: ObjectEdit;
   printArea?: true;
+  merges?: true;
   lock?: true;
 }
 
@@ -69,6 +71,8 @@ export interface FeatureChange {
   tail: { from: number; text: string };
   filter: FilterEffect | null;
   names: SheetName[];
+  /** The merged cells there are now, when any of them changed. */
+  merged: Area[] | null;
   /** Where the objects are in the drawing now, when any of them changed. */
   places: ObjectPlaces | null;
 }
@@ -100,6 +104,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     const formula = filter.own && absoluteArea(fileName, filter.own);
     names.push({ name: '_xlnm._FilterDatabase', sheet: index, formula, hidden: true });
   }
+  const merged = edit.merges ? patchMerges(tail, prefix, sheet) : null;
   if (edit.conditionalFormats) {
     const sheetByName = (name: string): Worksheet | null => doc.sheetByName(name);
     const formats = { prefix, scope, read, styles, sheetByName };
@@ -142,7 +147,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         lose: ({ row, col }) => lose('object', row, col),
       })
     : null;
-  return { tail: { from: tail.from, text: tail.text() }, filter, names, places };
+  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places };
 }
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */

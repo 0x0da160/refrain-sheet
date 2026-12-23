@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
 import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heights';
 import { cellStylesEqual, type CellStyle } from './cell-style';
-import {
-  shiftConditionalFormatsForDelete,
-  shiftConditionalFormatsForInsert,
-  type CellConditionalFormat,
-} from './conditional-format';
-import { shiftValidationsForDelete, shiftValidationsForInsert, type CellValidation } from './data-validation';
-import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './sheet-objects';
-import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
+import type { CellConditionalFormat } from './conditional-format';
+import type { CellValidation } from './data-validation';
+import type { MergedRange } from './merged-cells';
+import type { SheetObject } from './sheet-objects';
+import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
@@ -142,6 +139,15 @@ export class Worksheet {
    * entries, and moved with row/column insertion and deletion.
    */
   printArea: PrintArea | null = null;
+
+  /**
+   * Blocks of cells shown as one, none overlapping another (see
+   * `merged-cells.ts`). Persisted in the RSF container (`mergedCells`),
+   * changed only through undoable history entries, and moved with
+   * row/column insertion and deletion. Treat the list as immutable: a
+   * change replaces it.
+   */
+  merges: readonly MergedRange[] = [];
 
   /**
    * Conditional-formatting rules that color a cell's background/text from its
@@ -596,10 +602,7 @@ export class Worksheet {
     }
     this.rowHeights = insertRowHeights(this.rowHeights, at, count, heights);
     this.shiftAnnotationRows((row) => (row >= at ? row + count : row));
-    this.validations = shiftValidationsForInsert(this.validations, 'row', at, count);
-    this.conditionalFormats = shiftConditionalFormatsForInsert(this.conditionalFormats, 'row', at, count);
-    this.printArea = shiftPrintAreaForInsert(this.printArea, 'row', at, count);
-    this.objects = shiftObjectsForInsert(this.objects, 'row', at, count);
+    shiftRangesForInsert(this, 'row', at, count);
     this.revision += 1;
     // The sort's stored range would otherwise silently drift against the
     // shifted rows; since sort is session-only view state (not undo-tracked),
@@ -618,10 +621,7 @@ export class Worksheet {
     }
     this.shiftAnnotationRows((row) => (row < index ? row : row < index + count ? null : row - count));
     this.rowHeights = deleteRowHeights(this.rowHeights, index, count);
-    this.validations = shiftValidationsForDelete(this.validations, 'row', index, count);
-    this.conditionalFormats = shiftConditionalFormatsForDelete(this.conditionalFormats, 'row', index, count);
-    this.printArea = shiftPrintAreaForDelete(this.printArea, 'row', index, count);
-    this.objects = shiftObjectsForDelete(this.objects, 'row', index, count, this.data.length);
+    shiftRangesForDelete(this, 'row', index, count, this.data.length);
     this.revision += 1;
     this.sort = null;
     return removed;
@@ -639,10 +639,7 @@ export class Worksheet {
       }
     }
     this.shiftAnnotationCols((col) => (col >= at ? col + count : col));
-    this.validations = shiftValidationsForInsert(this.validations, 'col', at, count);
-    this.conditionalFormats = shiftConditionalFormatsForInsert(this.conditionalFormats, 'col', at, count);
-    this.printArea = shiftPrintAreaForInsert(this.printArea, 'col', at, count);
-    this.objects = shiftObjectsForInsert(this.objects, 'col', at, count);
+    shiftRangesForInsert(this, 'col', at, count);
     this.cols += count;
     this.revision += 1;
     this.sort = null;
@@ -662,9 +659,6 @@ export class Worksheet {
       }
     }
     this.shiftAnnotationCols((col) => (col < index ? col : col < index + count ? null : col - count));
-    this.validations = shiftValidationsForDelete(this.validations, 'col', index, count);
-    this.conditionalFormats = shiftConditionalFormatsForDelete(this.conditionalFormats, 'col', index, count);
-    this.printArea = shiftPrintAreaForDelete(this.printArea, 'col', index, count);
     this.cols -= count;
     if (this.cols === 0) {
       this.cols = 1;
@@ -672,7 +666,7 @@ export class Worksheet {
         row.push('');
       }
     }
-    this.objects = shiftObjectsForDelete(this.objects, 'col', index, count, this.cols);
+    shiftRangesForDelete(this, 'col', index, count, this.cols);
     this.revision += 1;
     this.sort = null;
     return removed;
@@ -762,7 +756,7 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area and objects. One list for
+   * folder, paper, pivot, validations, conditional formats, print area, merges and objects. One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -781,6 +775,7 @@ export class Worksheet {
     copy.validations = this.validations.slice();
     copy.conditionalFormats = this.conditionalFormats.slice();
     copy.printArea = this.printArea;
+    copy.merges = this.merges;
     copy.objects = this.objects.slice();
   }
 

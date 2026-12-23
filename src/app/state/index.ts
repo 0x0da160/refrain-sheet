@@ -19,6 +19,7 @@ import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
 import { WorksheetsState } from './worksheets';
 import * as conditionalFormats from './conditional-formats';
+import { shownCell, wholeBlocks } from './merged-cells';
 import { WriteGuards } from './write-guards';
 
 export type { FormulaRefTarget, Selection, SelectionKind, StateEventType, Tab, XlsxLink } from './types';
@@ -234,10 +235,9 @@ export class AppState {
   }
 
   /**
-   * Set the active cell. `anchor` extends/keeps a rectangular selection:
-   * null collapses the range to the active cell. `kind` records whether the
-   * selection is a cell/range, a whole-row, or a whole-column selection (for
-   * rendering only); it defaults to a cell/range selection. `preserveTabEntryCol`
+   * Set the active cell (inside merged cells, the one shown there). `anchor` extends/keeps
+   * a rectangular selection: null collapses the range to the active cell. `kind` is a
+   * cell/range (the default), whole-row, or whole-column selection. `preserveTabEntryCol`
    * keeps the tab's remembered Tab-then-Enter start column intact — set only by
    * the grid's Tab/Enter handling itself; every other caller (a click, an arrow
    * key, opening a menu, and so on) leaves it at the default `false`, which
@@ -250,8 +250,10 @@ export class AppState {
     kind: SelectionKind = 'cell',
     preserveTabEntryCol = false,
   ): void {
-    tab.selection = selection;
-    tab.anchor = selection ? anchor : null;
+    const shown = (at: Selection | null): Selection | null =>
+      at && kind === 'cell' ? shownCell(tab, at) : at;
+    tab.selection = shown(selection);
+    tab.anchor = selection ? shown(anchor) : null;
     tab.selectionKind = selection ? kind : 'cell';
     if (!preserveTabEntryCol) {
       tab.tabEntryCol = null;
@@ -259,12 +261,13 @@ export class AppState {
     this.emit('selection');
   }
 
-  /** The selected rectangle (1x1 when no anchor is set), or null. */
+  /** The selected rectangle (1x1 when no anchor is set; cells take in whole merged cells), or null. */
   selectedRange(tab: Tab): CellRange | null {
     if (!tab.selection) {
       return null;
     }
-    return normalizeRange(tab.anchor ?? tab.selection, tab.selection);
+    const range = normalizeRange(tab.anchor ?? tab.selection, tab.selection);
+    return tab.selectionKind === 'cell' ? wholeBlocks(tab, range) : range;
   }
 
   /** Clamp the selection into the document bounds (after structural changes). */
@@ -281,7 +284,7 @@ export class AppState {
     const clamp = (sel: Selection): Selection => {
       const row = Math.max(0, Math.min(rows - 1, sel.row));
       const cols = tab.doc.fieldCount(row);
-      return { row, col: Math.max(0, Math.min(Math.max(0, cols - 1), sel.col)) };
+      return shownCell(tab, { row, col: Math.max(0, Math.min(Math.max(0, cols - 1), sel.col)) });
     };
     tab.selection = clamp(tab.selection);
     tab.anchor = tab.anchor ? clamp(tab.anchor) : null;
@@ -366,9 +369,8 @@ export class AppState {
   // `src/app/state/structural-ops.ts` for the implementations.
 
   /**
-   * Insert empty rows. Formula references in the whole sheet are adjusted
-   * consistently; the structural change plus every formula rewrite form one
-   * atomic history entry.
+   * Insert empty rows. Formula references in the whole sheet are adjusted; the
+   * change plus every formula rewrite form one atomic history entry.
    */
   insertRows(tab: Tab, index: number, count: number): boolean {
     return this.structuralOps.insertRows(tab, index, count);
@@ -672,10 +674,7 @@ export class AppState {
     return this.worksheetsState.commentAt(tab, row, col);
   }
 
-  // ----- Worksheets (RSF workbooks only) -----
-  //
-  // These are thin delegating wrappers over `WorksheetsState` — see
-  // `src/app/state/worksheets.ts` for the implementations.
+  // ----- Worksheets (RSF workbooks only) — see `WorksheetsState` -----
 
   /** The active tab's workbook, or null when it is not an RSF document. */
   activeWorkbook(): RsfDocument | null {

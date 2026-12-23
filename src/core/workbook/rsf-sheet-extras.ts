@@ -6,8 +6,8 @@
  * (`rsf-folders.ts`), a worksheet's `validations`, its
  * `conditionalFormats` (`rsf-conditional-formats.ts`), its `objects`
  * (`rsf-sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
- * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its pivot table link
- * (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
+ * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
+ * `mergedCells` (`merged-cells.ts`), its pivot table link (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
  * the codec, a known key with the wrong shape fails the whole file.
  */
 import { cellLabel, parseRef } from '../formula';
@@ -34,6 +34,7 @@ import { checkChartSources } from './rsf-sheet-charts';
 import { objectsFromJson, objectsToJson } from './rsf-sheet-objects';
 import type { SheetObject } from './sheet-objects';
 import { isPaperSquare } from './grid-paper';
+import { MAX_MERGED_RANGES, tidyMerges, type MergedRange } from './merged-cells';
 import { clampRowHeight } from './row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from './print-area';
 import type { PrintArea } from '../print-layout';
@@ -89,6 +90,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   rowHeights?: Array<[number, number]>;
   /** The block File > Print… prints for "Print area". */
   printArea?: PrintArea;
+  /** Blocks of cells shown as one, top to bottom and left to right; none overlaps another. */
+  mergedCells?: readonly MergedRange[];
   /** A pivot table sheet's link: the worksheet it reads, and how it was built (`rsf-pivot.ts`; the `pivotTable` key). */
   pivot?: PivotRecord;
 }
@@ -116,6 +119,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.printArea) {
     out.printArea = printAreaToText(sheet.printArea);
+  }
+  if (sheet.mergedCells && sheet.mergedCells.length > 0) {
+    out.mergedCells = sheet.mergedCells.map(printAreaToText);
   }
   if (sheet.pivot) {
     out.pivotTable = pivotToJson(sheet.pivot);
@@ -177,6 +183,10 @@ export function sheetExtrasFromJson(
       out.printArea = clipped;
     }
   }
+  const merges = gridList(value.mergedCells, sheet, fail, mergedCellsFromJson);
+  if (merges) {
+    out.mergedCells = merges;
+  }
   // `pivotTable` holds every setting; the first release's `pivot` is still read, and the newer key wins.
   if (value.pivot !== undefined || value.pivotTable !== undefined) {
     if ((sheet.kind ?? 'grid') !== 'grid') {
@@ -207,6 +217,25 @@ function gridList<T>(
   }
   const list = read(value, sheet.rowCount, sheet.columnCount, fail);
   return list.length > 0 ? list : undefined;
+}
+
+/**
+ * `["A1:C1", "B3:B5"]`, each spelled as the writer does. A block reaching
+ * past the worksheet is cut to it; a single cell, and a block over an
+ * earlier one, is dropped.
+ */
+function mergedCellsFromJson(value: unknown, rows: number, cols: number, fail: Fail): MergedRange[] {
+  if (!Array.isArray(value)) {
+    return fail();
+  }
+  if (value.length > MAX_MERGED_RANGES) {
+    return fail('too-large');
+  }
+  const ranges = value.map((text: unknown) => {
+    const range = typeof text === 'string' ? parsePrintArea(text) : null;
+    return range && printAreaToText(range) === text ? range : fail();
+  });
+  return tidyMerges(ranges, rows, cols);
 }
 
 /**

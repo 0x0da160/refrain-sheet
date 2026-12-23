@@ -23,6 +23,7 @@ import {
 } from '../../core/workbook/object-arrange';
 import { toSquares } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
+import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import { isPhonePortrait } from '../phone-layout';
 import type { ConvertReason, GridViewPort, NotifyPort } from '../ui-port';
@@ -135,7 +136,7 @@ export class ObjectCommands {
       return false;
     }
     let range = this.state.selectedRange(tab) ?? { top: 0, left: 0, bottom: 0, right: 0 };
-    if (range.top === range.bottom && range.left === range.right) {
+    if (isOneCell(tab, range)) {
       range = dataRegionAround(
         (r, c) => doc.getValue(r, c) !== '',
         range.top,

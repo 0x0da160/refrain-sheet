@@ -19,6 +19,7 @@ import { drawingXml, type ObjectParts } from './drawing-write';
 import { autoFilter, filterArea, filteredRows } from './filter-write';
 import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
+import { mergeCells } from './merges-write';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
 import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
@@ -123,6 +124,7 @@ class GridWriter {
     const after = [
       sheet.locked ? SHEET_LOCK : '',
       this.filter(),
+      mergeCells(sheet.merges),
       conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
       dataValidations(sheet.validations, lost('validation')),
     ];

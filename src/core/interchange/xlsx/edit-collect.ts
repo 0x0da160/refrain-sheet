@@ -20,6 +20,7 @@ import { validationListsEqual } from '../../workbook/data-validation';
 import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './comments-patch';
 import type { HistoryEntry, Operation } from '../../workbook/history';
+import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
@@ -32,6 +33,7 @@ import {
   type AxisOperation,
   inputNow,
   isAxisOperation,
+  mergesNow,
   moveStep,
   objectsNow,
   type PlaceChange,
@@ -103,7 +105,7 @@ export interface ShownChange {
 export interface StyleEdit {
   before: CellStyle | null;
   after: CellStyle | null;
-  /** The file does not have the cell, so there is no look of it there to go by. */
+  /** The file does not have the cell, or has it for one row alone, so where its text goes has to be said. */
   added?: true;
 }
 
@@ -167,7 +169,7 @@ interface First<T> {
 
 type Ranged = Extract<
   Operation,
-  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' }
+  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' }
 >;
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
 
@@ -187,6 +189,7 @@ class SheetBefore {
   /** The ids of objects that were gone or something else at some time, which may be given to new ones. */
   readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
+  merges?: RangedOf<'merges'>;
   /** Its size at the time of the entry looked at. */
   private readonly size: { rows: number; cols: number };
 
@@ -203,6 +206,7 @@ class SheetBefore {
         conditionalFormats: none,
         objects: none,
         printArea: { value: null, since: 0 },
+        merges: none,
       });
     }
   }
@@ -266,6 +270,9 @@ class SheetBefore {
         break;
       case 'printArea':
         if (op.before !== op.after) this.printArea ??= { value: op.before, since };
+        break;
+      case 'merges':
+        if (op.before !== op.after) this.merges ??= { value: op.before, since };
         break;
       default: // how the worksheet is shown, and what a file never held
     }
@@ -359,6 +366,7 @@ export function collectEdits(
     const cells = changedCells(sheet, before, places);
     const styles = changedStyles(sheet, before, cells);
     const change = shownChange(before, shown[i]);
+    placeInMerged(sheet, before, places, styles);
     const features = changedFeatures(sheet, before, places);
     if (cells.size > 0 || styles.size > 0 || change || features) {
       edits.set(sheet, { cells, styles, now: shown[i], shown: change, features });
@@ -511,6 +519,31 @@ function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<str
   return out;
 }
 
+/**
+ * Have the text of cells merged over several rows since the file was read
+ * placed as the app shows it: in any other application it would go to the
+ * bottom, which an ordinary row does not show.
+ */
+function placeInMerged(
+  sheet: Worksheet,
+  { merges }: SheetBefore,
+  places: readonly PlaceChange[],
+  styles: CellMap<StyleEdit>,
+): void {
+  if (!merges) {
+    return;
+  }
+  const known = mergeIndex(mergesNow(merges.value, sheet.id, places.slice(merges.since)));
+  for (const block of sheet.merges) {
+    const { top, left, bottom } = block;
+    const after = sheet.getStyle(top, left);
+    if (bottom > top && after?.verticalAlign === undefined && !known.exactly(block)) {
+      const { before } = styles.get(top)?.get(left) ?? { before: after };
+      setCell(styles, top, left, { before, after, added: true });
+    }
+  }
+}
+
 /** What `sheet` has beside its cells that is not what the file has, or null. */
 function changedFeatures(
   sheet: Worksheet,
@@ -546,6 +579,9 @@ function changedFeatures(
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
   if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {
     edit.printArea = true;
+  }
+  if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
+    edit.merges = true;
   }
   if (sheet.locked !== before.base.locked) {
     edit.lock = true;

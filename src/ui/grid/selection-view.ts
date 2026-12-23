@@ -9,10 +9,12 @@
  * `this.core`.
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { Selection, SelectionKind, Tab } from '../../app/state';
+import type { Selection, Tab } from '../../app/state';
+import { isOneCell } from '../../app/state/merged-cells';
 import { t } from '../../app/i18n';
 import { rangeContains, type CellRange } from '../../core/clipboard';
 import { el } from '../dom';
+import { spanOf, spansMeet } from './cell-span';
 import type { GridCore } from './core';
 import { placePrintAreaOutline } from './print-area-outline';
 import { markRangeOutline } from './range-outline';
@@ -44,10 +46,12 @@ export class SelectionView {
     this.core.element.classList.toggle('sel-cols', kind === 'col');
     this.core.element.classList.toggle('sel-all', whole);
     this.core.cells.syncCorner();
+    // One merged cell reads as a single cell, however many it covers.
+    const one = range !== null && isOneCell(tab, range);
     this.markCells(range, active, anchor);
-    markRangeOutline(this.core.canvas, range, Boolean(tab.doc.sort));
-    this.markColumn(range, active, kind);
-    this.markRowsAndHeaders(range, active, kind);
+    markRangeOutline(this.core.canvas, one ? null : range, Boolean(tab.doc.sort));
+    this.markColumn(range, one || kind === 'col');
+    this.markRowsAndHeaders(range, one || kind === 'row');
     this.placeFillHandle(tab, range);
     this.placeMoveHandle(tab, range);
     this.placeCopySourceOutline();
@@ -60,7 +64,7 @@ export class SelectionView {
     for (const cell of cells) {
       const row = Number(cell.dataset.row);
       const col = Number(cell.dataset.col);
-      const inRange = range !== null && rangeContains(range, row, col);
+      const inRange = range !== null && spansMeet(range, spanOf(cell));
       const isActive = active !== null && active.row === row && active.col === col;
       // The anchor is the opposite corner of a multi-cell range; mark it
       // distinctly from the active cell (but only when they differ).
@@ -78,34 +82,33 @@ export class SelectionView {
   }
 
   /**
-   * Mark the cells of the selected column: the active cell's column while a
-   * single cell is selected, or every column of a whole-column selection.
+   * Mark the cells of the selected columns (`marked`): the active cell's while
+   * a single cell is selected, or every column of a whole-column selection.
    * CSS tints them only when View > Highlight Selected Column is on.
    */
-  private markColumn(range: CellRange | null, active: Selection | null, kind: SelectionKind): void {
-    const multiCell = range !== null && (range.top !== range.bottom || range.left !== range.right);
+  private markColumn(range: CellRange | null, marked: boolean): void {
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const col = Number(cell.dataset.col);
-      const inSelCols = range !== null && kind === 'col' && col >= range.left && col <= range.right;
+      const { left, right } = spanOf(cell);
       cell.classList.toggle(
         'selected-col',
-        inSelCols || (!multiCell && active !== null && active.col === col),
+        marked && range !== null && left <= range.right && right >= range.left,
       );
     }
   }
 
-  /** Highlight the selected rows and the row/column headers intersecting the selection. */
-  private markRowsAndHeaders(range: CellRange | null, active: Selection | null, kind: SelectionKind): void {
-    // The active cell's row is highlighted only while a single cell is
-    // selected; a multi-cell range already shows where the selection is.
-    const multiCell = range !== null && (range.top !== range.bottom || range.left !== range.right);
+  /**
+   * Highlight the selected rows (`marked`) and the row/column headers
+   * intersecting the selection. The active cell's row is highlighted only
+   * while a single cell is selected; a multi-cell range already shows where
+   * the selection is.
+   */
+  private markRowsAndHeaders(range: CellRange | null, marked: boolean): void {
     const rows = this.core.canvas.querySelectorAll<HTMLElement>('.vgrid-row, .vgrid-stickyrow');
     for (const rowEl of rows) {
       const row = Number(rowEl.dataset.row);
-      const inSelRows = range !== null && kind === 'row' && row >= range.top && row <= range.bottom;
       rowEl.classList.toggle(
         'selected-row',
-        inSelRows || (!multiCell && active !== null && active.row === row),
+        marked && range !== null && row >= range.top && row <= range.bottom,
       );
     }
     // Highlight the row/column headers intersecting the selection so whole-row

@@ -8,6 +8,7 @@ import { t } from '../../app/i18n';
 import { LARGE_OP_CELLS } from '../../app/commands';
 import { columnLabel } from '../../core/formula';
 import type { Tab } from '../../app/state';
+import { mergesOf } from '../../app/state/merged-cells';
 import {
   autoFitWidth,
   planAutoFitColumns,
@@ -67,6 +68,12 @@ export function measureAutoFitColumns({
       px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 2;
     const filter = doc.filter?.headerRow ? doc.filter : null;
     const headingChrome = filter ? cellChrome - px(cs.paddingRight) + filterButtonRoom(canvas, cs) : 0;
+    // Text in cells merged over several columns says nothing about the width of one.
+    const merges = mergesOf({ doc });
+    const isWide = (row: number, col: number): boolean => {
+      const block = merges.at(row, col);
+      return block !== null && block.right > block.left;
+    };
     const makeInput = (col: number): AutoFitInput => {
       const visibleRows: number[] = [];
       for (const cell of canvas.querySelectorAll<HTMLElement>(`.vcell[data-row][data-col="${col}"]`)) {
@@ -75,7 +82,7 @@ export function measureAutoFitColumns({
       return {
         rowCount: doc.rowCount,
         header: columnLabel(col),
-        getDisplayValue: (r) => doc.getDisplayValue(r, col),
+        getDisplayValue: (r) => (isWide(r, col) ? '' : doc.getDisplayValue(r, col)),
         visibleRows,
         measure,
         cellChrome,
@@ -110,7 +117,7 @@ export function measureAutoFitColumns({
     for (const col of cols) {
       const widths: number[] = [];
       let measuredRows = 0;
-      for (const cell of canvas.querySelectorAll<HTMLElement>(`.vcell[data-col="${col}"]`)) {
+      for (const cell of canvas.querySelectorAll<HTMLElement>(`.vcell[data-col="${col}"]:not(.merged)`)) {
         widths.push(cell.scrollWidth + 2);
         measuredRows += 1;
       }

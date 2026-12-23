@@ -63,6 +63,11 @@
   break-inside: avoid;
 }
 
+/* A row that merged cells reach over is one line tall even if nothing else is in it. */
+.print-table tr.print-joined {
+  height: calc(1lh + 2pt);
+}
+
 /* A sheet that does not wrap text: one line per row, cut at the cell's
    edge (src/ui/print-view.ts). */
 .print-table.print-nowrap .print-line {

@@ -5,6 +5,7 @@ import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
+import type { MergedRange } from './merged-cells';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet-folders';
 import type { SheetObject } from './sheet-objects';
@@ -173,6 +174,12 @@ export type Operation =
    */
   | { type: 'printArea'; before: PrintArea | null; after: PrintArea | null; sheetId?: string }
   /**
+   * Swap a worksheet's whole list of merged cells. Like `validations`, a
+   * structural entry carries a snapshot ahead of a deletion or move, so undo
+   * puts back blocks the deletion shrank or removed.
+   */
+  | { type: 'merges'; before: readonly MergedRange[]; after: readonly MergedRange[]; sheetId?: string }
+  /**
    * Delete or restore whole rows of a plain CSV document, keeping every
    * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
    * are record numbers in the file as opened, ascending, so the operation
@@ -244,7 +251,8 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'validations' ||
       op.type === 'conditionalFormats' ||
       op.type === 'objects' ||
-      op.type === 'printArea'
+      op.type === 'printArea' ||
+      op.type === 'merges'
     ) {
       return op.before === op.after;
     }

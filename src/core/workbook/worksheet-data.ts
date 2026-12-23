@@ -11,6 +11,7 @@ import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
 import { MAX_CONDITIONAL_FORMAT_RULES, validateConditionalFormat } from './conditional-format';
 import type { RsfWorksheetData } from './rsf-codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
+import { tidyMerges } from './merged-cells';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
 
@@ -46,6 +47,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
     sheet.rowHeights = new Map(entry.rowHeights);
   }
   sheet.printArea = entry.printArea ?? null;
+  sheet.merges = entry.mergedCells ?? [];
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
@@ -123,6 +125,10 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   const printArea = sheet.printArea && clipPrintArea(sheet.printArea, sheet.rowCount, sheet.columnCount);
   if (printArea && sheet.kind === 'grid') {
     entry.printArea = printArea;
+  }
+  const merges = tidyMerges(sheet.merges, sheet.rowCount, sheet.columnCount);
+  if (merges.length > 0 && sheet.kind === 'grid') {
+    entry.mergedCells = merges;
   }
   if (sheet.paper !== undefined && sheet.kind === 'grid') {
     entry.paper = sheet.paper;

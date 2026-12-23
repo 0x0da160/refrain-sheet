@@ -104,6 +104,11 @@ file there drops them. A rule of a kind or operator a reader does not know
 is skipped, not refused, so a later release can add kinds of rule without a
 new version.
 
+A worksheet's merged cells, `mergedCells`, are a new optional key as well (see
+[json-document.md](json-document.md#merged-cells)). A release before it shows
+the same cells side by side, each with its own value and look, and saving the
+file there drops the merging and nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

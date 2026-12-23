@@ -10,7 +10,8 @@
  * `this.core`.
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { Tab } from '../../app/state';
+import type { Selection, Tab } from '../../app/state';
+import { isOneRowTall, mergesOf, shownCell } from '../../app/state/merged-cells';
 import { t } from '../../app/i18n';
 import { getAutoGrowCells, getEditHints } from '../../app/settings';
 import { dateStampKeyOf, localDateStamp } from '../../app/shortcuts';
@@ -225,6 +226,7 @@ export class EditSession {
       this.core.state.announce?.(t('notify.paperCells'));
       return;
     }
+    ({ row, col } = shownCell(tab, { row, col }));
     // Not for `initial === ''`, the type-to-edit path, where the sink is
     // deliberately already focused and mid-keystroke/IME-composition (#487).
     if (initial !== '') {
@@ -316,7 +318,8 @@ export class EditSession {
       picker,
       pickerValues,
       rich,
-      grow: getAutoGrowCells(),
+      // Merged cells over several rows have room of their own.
+      grow: getAutoGrowCells() && isOneRowTall(tab, row, col),
     };
     if (initial !== '') {
       // Editing starts: let the on-screen keyboard up (see `focusSinkSilently`).
@@ -517,7 +520,7 @@ export class EditSession {
     if (!editor || !tab || this.core.composing) {
       return;
     }
-    const lines = editor.grow ? this.liveEditLines(tab, editor.col, editor.input.value) : 1;
+    const lines = editor.grow ? this.liveEditLines(tab, editor, editor.input.value) : 1;
     const current = this.core.editGrowth;
     if (lines <= 1 && current === null) {
       return; // single-line, as it has always been
@@ -547,12 +550,12 @@ export class EditSession {
    * shows. With wrapping off, only the text's own line breaks count: a long
    * line is shown clipped, as a non-wrapping cell shows it.
    */
-  private liveEditLines(tab: Tab, col: number, value: string): number {
+  private liveEditLines(tab: Tab, { row, col }: Selection, value: string): number {
     const measurer = this.core.state.wrapCells ? this.core.wrap.buildWrapMeasurer() : null;
     if (measurer === null) {
       return countExplicitLines(value, MAX_WRAP_LINES);
     }
-    const contentWidth = this.core.metrics.colWidth(tab, col) - measurer.chrome;
+    const contentWidth = this.core.metrics.cellWidth(tab, row, col) - measurer.chrome;
     return countVisualLines(value, measurer.measure, contentWidth, MAX_WRAP_LINES);
   }
 
@@ -595,7 +598,8 @@ export class EditSession {
     // The editor's 2px border on each side, and room for the caret after the last character.
     const needed = longest + measurer.chrome + EDITOR_CARET_ROOM;
     let width = rect.width;
-    for (let col = editor.col + 1; width < needed && col < tab.doc.columnCount; col++) {
+    const last = mergesOf(tab).at(editor.row, editor.col)?.right ?? editor.col;
+    for (let col = last + 1; width < needed && col < tab.doc.columnCount; col++) {
       width += this.core.metrics.colWidth(tab, col);
     }
     // Past the last column there is no boundary to stop at.

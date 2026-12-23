@@ -176,8 +176,8 @@ describe('cells read from an .xlsx file', () => {
     });
     expect(['A1', 'B1', 'A2'].map(book.input)).toEqual(['1', '2', '3']);
     expect(book.doc.sheets.map((s) => s.name)).toEqual(['Data', 'Secret']);
+    expect(book.doc.sheets[0].merges).toEqual([{ top: 0, left: 0, bottom: 0, right: 1 }]);
     expect(book.losses).toEqual([
-      'mergedCells: 1 at Data!A1',
       'hiddenSheet: 1 at Secret',
       'hiddenRow: 1 at Data!A2',
       'hiddenColumn: 1 at Data!B1',

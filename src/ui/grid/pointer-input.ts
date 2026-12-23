@@ -10,6 +10,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
+import { shownCell } from '../../app/state/merged-cells';
 import { isGridSurface } from '../../app/commands';
 import { rangeContains } from '../../core/clipboard';
 import { cellLabel } from '../../core/formula';
@@ -55,8 +56,11 @@ export class PointerInput {
     return target;
   }
 
+  /** The rendered cell that shows (row, col): inside merged cells, theirs. */
   cellAt(row: number, col: number): HTMLElement | null {
-    return this.core.canvas.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${col}"]`);
+    const tab = this.core.state.activeTab;
+    const at = tab ? shownCell(tab, { row, col }) : { row, col };
+    return this.core.canvas.querySelector<HTMLElement>(`[data-row="${at.row}"][data-col="${at.col}"]`);
   }
 
   /**
@@ -162,7 +166,7 @@ export class PointerInput {
 
   /**
    * The row/column boundary under the pointer for a row/column move: before
-   * the row/column under it, or after it past its middle.
+   * the row/column under it (or the merged cells), or after it past its middle.
    */
   private axisBoundaryFromEvent(event: MouseEvent, axis: 'row' | 'col'): number | null {
     const target = this.hitTarget(event);
@@ -181,7 +185,8 @@ export class PointerInput {
       axis === 'row'
         ? event.clientY > rect.top + rect.height / 2
         : event.clientX > rect.left + rect.width / 2;
-    return past ? index + 1 : index;
+    const last = axis === 'row' ? hit.dataset.bottom : hit.dataset.right;
+    return past ? Number(last ?? index) + 1 : index;
   }
 
   /**

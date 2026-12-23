@@ -18,8 +18,17 @@ import { borderPresetPatch } from '../../core/workbook/border-presets';
 import { dateTextSerial } from '../../core/workbook/cell-number-format';
 import type { CellRange } from '../../core/clipboard';
 import type { Operation, StyleChange } from '../../core/workbook/history';
+import {
+  mergesAfterRangeMove,
+  tidyMerges,
+  withoutMerges,
+  type MergedRange,
+} from '../../core/workbook/merged-cells';
+import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
 import type { AppState, Tab } from '../state';
+import { announceSplit, isOneCell, mergesOf } from '../state/merged-cells';
+import { t } from '../i18n';
 import { localCurrency } from '../currency';
 import type {
   BordersDialogResult,
@@ -44,6 +53,12 @@ function rangeCells(
     }
   }
   return cells;
+}
+
+/** What a copy keeps for Paste Formatting: each cell's style, and the merged cells counted from the first cell. */
+export interface CopiedFormats {
+  styles: ReadonlyArray<ReadonlyArray<CellStyle | null>>;
+  merges: readonly MergedRange[];
 }
 
 /** A patch that clears every style property, for "Clear formatting". */
@@ -260,13 +275,13 @@ export class FormatCommands {
   }
 
   /**
-   * Paste Formatting: give the selection the copied cells' styles (values
-   * untouched), as one undoable entry. Like a paste, it starts at the
-   * selection's top-left cell and repeats the copied pattern over a larger
-   * selection whose size is an exact multiple of it. Cells past the sheet's
-   * current edge and rows hidden by a filter are skipped.
+   * Paste Formatting: give the selection the copied cells' styles and merged
+   * cells (values untouched), as one undoable entry. Like a paste, it starts
+   * at the selection's top-left cell and repeats the copied pattern over a
+   * larger selection whose size is an exact multiple of it. Cells past the
+   * sheet's current edge and rows hidden by a filter are skipped.
    */
-  pasteStyles(tab: Tab, styles: ReadonlyArray<ReadonlyArray<CellStyle | null>>): boolean {
+  pasteStyles(tab: Tab, { styles, merges }: CopiedFormats): boolean {
     const doc = tab.doc;
     const dest = this.state.selectedRange(tab);
     if (!isWorkbook(doc) || !dest || styles.length === 0 || styles[0].length === 0) {
@@ -276,41 +291,90 @@ export class FormatCommands {
     const srcW = styles[0].length;
     const destH = dest.bottom - dest.top + 1;
     const destW = dest.right - dest.left + 1;
-    const tile = (destH > srcH || destW > srcW) && destH % srcH === 0 && destW % srcW === 0;
-    const height = Math.min(tile ? destH : srcH, doc.rowCount - dest.top);
-    const width = Math.min(tile ? destW : srcW, doc.columnCount - dest.left);
+    const tile =
+      !isOneCell(tab, dest) && (destH > srcH || destW > srcW) && destH % srcH === 0 && destW % srcW === 0;
+    const area = {
+      top: dest.top,
+      left: dest.left,
+      bottom: Math.min(dest.top + (tile ? destH : srcH), doc.rowCount) - 1,
+      right: Math.min(dest.left + (tile ? destW : srcW), doc.columnCount) - 1,
+    };
+    if (area.bottom < area.top || area.right < area.left) {
+      return false;
+    }
+    const merged = this.pastedMerges(tab, doc, area, { merges, height: srcH, width: srcW });
+    if ('split' in merged) {
+      announceSplit(this.state, merged.split);
+      return false;
+    }
     const hidden = this.state.hiddenRows(tab);
     const sheetId = doc.activeSheetId;
     const changes: StyleChange[] = [];
-    for (let i = 0; i < height; i++) {
-      const row = dest.top + i;
-      if (hidden?.has(row)) {
-        continue;
+    for (const { row, col } of rangeCells(area, hidden)) {
+      const before = doc.getStyle(row, col);
+      const after = styles[(row - area.top) % srcH][(col - area.left) % srcW];
+      if (!cellStylesEqual(before, after)) {
+        changes.push({ row, col, before, after });
       }
-      for (let j = 0; j < width; j++) {
-        const col = dest.left + j;
-        const before = doc.getStyle(row, col);
-        const after = styles[i % srcH][j % srcW];
-        if (!cellStylesEqual(before, after)) {
-          changes.push({ row, col, before, after });
+    }
+    const applied = this.state.pushEntry(tab, {
+      label: 'history.pasteFormats',
+      sheetId,
+      ops: [
+        { type: 'merges', before: doc.activeSheet.merges, after: merged.merges, sheetId },
+        { type: 'styles', changes, sheetId },
+      ],
+    });
+    this.state.setSelection(tab, { row: area.top, col: area.left }, { row: area.bottom, col: area.right });
+    if (applied && merged.hiding) {
+      this.ui.notify(t('notify.mergeWouldHide'), 'info');
+    }
+    return applied;
+  }
+
+  /**
+   * The sheet's merged cells after the copied ones are repeated over `area`,
+   * in place of those there: `split` names one that would be taken apart.
+   * Copied ones that would hide a value are left out (`hiding`), and rows that
+   * a filter hides or a sort shows elsewhere keep the merged cells they have.
+   */
+  private pastedMerges(
+    tab: Tab,
+    doc: RsfDocument,
+    area: CellRange,
+    copied: { merges: readonly MergedRange[]; height: number; width: number },
+  ): { merges: readonly MergedRange[]; hiding: boolean } | { split: MergedRange } {
+    const { merges } = doc.activeSheet;
+    if ((merges.length === 0 && copied.merges.length === 0) || doc.sort || this.state.hiddenRows(tab)) {
+      return { merges, hiding: false };
+    }
+    const there = mergesAfterRangeMove(merges, area, area);
+    if ('split' in there) {
+      return there;
+    }
+    const added: MergedRange[] = [];
+    let hiding = false;
+    for (let top = area.top; top <= area.bottom; top += copied.height) {
+      for (let left = area.left; left <= area.right; left += copied.width) {
+        for (const block of copied.merges) {
+          const at = {
+            top: top + block.top,
+            left: left + block.left,
+            bottom: Math.min(top + block.bottom, area.bottom),
+            right: Math.min(left + block.right, area.right),
+          };
+          const hides = rangeCells(at, null).some(
+            ({ row, col }) => (row !== at.top || col !== at.left) && doc.getValue(row, col) !== '',
+          );
+          hiding ||= hides;
+          if (!hides) {
+            added.push(at);
+          }
         }
       }
     }
-    if (height > 0 && width > 0) {
-      this.state.setSelection(
-        tab,
-        { row: dest.top, col: dest.left },
-        { row: dest.top + height - 1, col: dest.left + width - 1 },
-      );
-    }
-    if (changes.length === 0) {
-      return false;
-    }
-    return this.state.pushEntry(tab, {
-      label: 'history.pasteFormats',
-      sheetId,
-      ops: [{ type: 'styles', changes, sheetId }],
-    });
+    const all = tidyMerges([...withoutMerges(merges, area), ...added], doc.rowCount, doc.columnCount);
+    return { merges: all, hiding };
   }
 
   /**
@@ -398,8 +462,13 @@ export class FormatCommands {
     if (!range) {
       return false;
     }
-    const hidden = this.state.hiddenRows(tab);
-    return rangeCells(range, hidden).every(({ row, col }) => doc.getStyle(row, col)?.[key]);
+    return this.shownCells(tab, range).every(({ row, col }) => doc.getStyle(row, col)?.[key]);
+  }
+
+  /** The cells of `range` a person sees: not in a hidden row, nor under a merged cell. */
+  private shownCells(tab: Tab, range: CellRange): Array<{ row: number; col: number }> {
+    const merges = mergesOf(tab);
+    return rangeCells(range, this.state.hiddenRows(tab)).filter(({ row, col }) => !merges.covers(row, col));
   }
 
   /**
@@ -424,8 +493,7 @@ export class FormatCommands {
     if (!isWorkbook(doc) || !range) {
       return false;
     }
-    const hidden = this.state.hiddenRows(tab);
-    return rangeCells(range, hidden).every(
+    return this.shownCells(tab, range).every(
       ({ row, col }) => doc.getStyle(row, col)?.horizontalAlign === align,
     );
   }
@@ -447,8 +515,7 @@ export class FormatCommands {
     if (!isWorkbook(doc) || !range) {
       return false;
     }
-    const hidden = this.state.hiddenRows(tab);
-    return rangeCells(range, hidden).every(
+    return this.shownCells(tab, range).every(
       ({ row, col }) => (doc.getStyle(row, col)?.verticalAlign ?? 'middle') === align,
     );
   }

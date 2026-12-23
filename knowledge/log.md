@@ -557,3 +557,8 @@ The design system (4.0.0) records the decisions as D-78 to D-84.
 `domains/import-export-and-conversion.md`, the section on saving into the opened
 file says how a change of places is written before the cells are, what follows a
 formula's rules and what stays with its cells, and what still stands in the way.
+
+**Merged cells.** `ui/merged-cells.md` is new: the rule that no value is hidden
+or deleted without a word, and what follows from it for selecting, writing,
+copying, moving, sorting, printing and saving. `formats/rsf/json-document.md` and
+`compatibility.md` describe the optional key `mergedCells`.

@@ -50,6 +50,12 @@ export const opened = (tag: string): string => tag.replace(/\s*\/>$/, '>');
 /** The namespace prefix of a tag's name with its colon, or nothing. */
 export const prefixOf = (tag: string): string => /^<([^\s/>:]+:)/.exec(tag)?.[1] ?? '';
 
+/** The prefix `tag` declares for `namespace`, without a colon; undefined when it declares none. */
+export const prefixFor = (tag: string, namespace: string): string | undefined =>
+  [...tag.matchAll(/\sxmlns:([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].find(
+    ([, , double, single]) => (double ?? single) === namespace,
+  )?.[1];
+
 /** XML of this app's own making with `prefix` on its elements. */
 export const prefixed = (xml: string, prefix: string): string =>
   prefix === '' ? xml : xml.replace(/<(\/?)/g, `<$1${prefix}`);

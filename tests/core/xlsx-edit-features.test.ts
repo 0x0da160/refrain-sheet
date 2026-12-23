@@ -592,6 +592,19 @@ describe('comments saved into an .xlsx file', () => {
     await sameAgain(book, again);
   });
 
+  it('names the boxes by the prefix the worksheet has for relationships, not by one much like it', async () => {
+    const space = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const names = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${space.replace('.', '-')}" xmlns:rel='${space}'`;
+    const book = await open({
+      sheets: [{ name: 'S', xml: '' }],
+      parts: { 'xl/worksheets/sheet1.xml': `<worksheet ${names}>${TABLE}</worksheet>` },
+    });
+    comment(book, 'B2', 'here');
+    const file = await saved(book);
+    expect(beside(file)).toMatch(/^<legacyDrawing rel:id="rId\d+"\/>$/);
+    await sameAgain(book, file);
+  });
+
   it('makes a note of a thread that is changed, and says so', async () => {
     const thread = (ref: string, id: number, value: string, more = ''): string =>
       `<threadedComment ref="${ref}" dT="2026-01-01T00:00:00.00" personId="{P}" id="{${id}}"${more}><text>${value}</text></threadedComment>`;

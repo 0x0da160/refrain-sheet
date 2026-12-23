@@ -18,7 +18,7 @@ import {
 import { hasShapes, withoutNotes } from './moved-drawing';
 import { attrOf, innerText, mapElements, onTag } from './moved-xml';
 import type { PackagePatch } from './package-patch';
-import { prefixed, prefixOf, putTogether, takeApart, withAttr } from './raw-xml';
+import { prefixed, prefixFor, prefixOf, putTogether, takeApart, withAttr } from './raw-xml';
 import { textElement } from './shared-strings-write';
 import type { SheetTail } from './sheet-tail';
 import { readRichString } from './strings-read';
@@ -100,7 +100,7 @@ export function patchComments(
     const part = patch.freePath('xl/drawings/vmldrawing', '.vml');
     const id = patch.add(part, commentShapes(added, sheet), SHAPES_TYPE, path, 'vmlDrawing');
     const space = patch.namespaces.relationships;
-    const known = new RegExp(`\\sxmlns:([\\w.-]+)\\s*=\\s*["']${space}["']`).exec(root)?.[1];
+    const known = prefixFor(root, space);
     const element = `<${prefixOf(root)}legacyDrawing${known ? '' : ` xmlns:r="${space}"`} ${known ?? 'r'}:id="${id}"/>`;
     tail.set('legacyDrawing', [element]);
   }

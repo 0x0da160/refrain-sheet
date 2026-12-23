@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Import, export, and conversion
-description: What formats import (CSV, JSON array-of-flat-objects, XLSX) and export (CSV, JSON, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
+description: What formats import (CSV, JSON Lines, JSON array-of-flat-objects, XLSX) and export (CSV, TSV, JSON, JSON Lines, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
 sources:
   - resource: ../../README.md
   - resource: ../../CHANGELOG.md
@@ -33,6 +33,12 @@ does, and the app says what a conversion leaves out.
   an `.rsf` in the binary format of releases up to 0.8.x) is refused with
   an explanation — see
   [`../formats/rsf/compatibility.md`](../formats/rsf/compatibility.md).
+- **JSON Lines** (`.jsonl`, `.ndjson`) opens directly as a table too, and a save
+  rewrites only the edited values in their lines; see
+  [JSON Lines files](csv-preservation-guarantee.md#json-lines-files). A file
+  with a line that is not one object opens as text, and a message says which
+  line. **File > This File > Reopen as…** reads a `.json` file written this way
+  as a table.
 - **Markdown, JSON, YAML, and text files** (`src/core/interchange/text-file.ts`):
   **File > Open** opens a `.md`/`.markdown`, `.json`, `.yaml`/`.yml`, or
   `.txt` file directly in its editor — a workbook with one worksheet of that
@@ -41,11 +47,14 @@ does, and the app says what a conversion leaves out.
   (unchanged text is written back byte for byte). Once the workbook no
   longer fits the file (a second worksheet, or a different kind), Save
   writes a new `.rsf` file instead and leaves the original untouched.
-  **File > New Text File** (and the start screen) opens the same editor with
+  **File > New TSV, JSONL or Text File** (and the start screen) opens the same editor with
   no file behind it: its first Save opens the browser's Save dialog, where the
   file is named, and the tab keeps the file picked so later saves overwrite
   it. A browser without the File System Access API downloads it instead.
-  **File > New CSV** works the same way for a blank CSV. **Help ▸ Open a
+  **File > New CSV**, **New TSV** and **New JSONL** work the same way for a blank
+  table. A new JSONL file is written as lines on its first save, by the rules
+  of [Export as JSONL](#json-lines), and not before it has a row with values:
+  a file without a line could not hold the keys. **Help ▸ Open a
   Sample** (and the home screen's Try a sample) does too, with something in
   it: a budget workbook with formulas, or Markdown notes with a checklist and
   a table, written in the display language from the locale text
@@ -53,8 +62,8 @@ does, and the app says what a conversion leaves out.
   An untouched sample closes without asking. The minimal edition has neither.
 - **From the operating system** (hosted build, installed from Chromium on a
   computer): the web app manifest lists the app as an opener for `.csv`,
-  `.tsv`, `.rsf`, `.md`/`.markdown`, `.json` and `.yaml`/`.yml` files, so
-  Open With, or a double-click once it is the default app, opens the file.
+  `.tsv`, `.jsonl`/`.ndjson`, `.rsf`, `.md`/`.markdown`, `.json` and
+  `.yaml`/`.yml` files, so Open With, or a double-click once it is the default app, opens the file.
   The browser hands the files to `window.launchQueue`
   (`src/app/launch-files.ts`), and each opens through the same path as
   **File > Open**, keeping its handle and joining **File > Open Recent**.
@@ -120,7 +129,11 @@ failure aborting the whole import).
 
 ## What exports
 
-### CSV
+### CSV and TSV
+
+**File > Export > Export as TSV…** is the same export with the delimiter fixed
+to a tab and the file named `.tsv`; a TSV file can be exported as CSV and the
+other way round.
 
 **File > Export > Export as CSV…** writes the computed values back out to plain
 CSV. A CSV file holds exactly one sheet, so when the workbook has more
@@ -129,9 +142,9 @@ anything else — the export never silently takes the active worksheet. The
 export options dialog doubles as the explicit confirmation; nothing is
 written until **Export CSV** is pressed:
 
-- **Encoding:** UTF-8, Shift_JIS / CP932, or EUC-JP.
+- **Encoding:** UTF-8, Shift_JIS / CP932, EUC-JP, or UTF-16 (little-endian).
 - **BOM:** include or omit (UTF-8 only; disabled, with an explanation, for
-  the other encodings).
+  the other encodings, of which UTF-16 always gets one).
 - **Delimiter:** keep the workbook's own delimiter (default), or override
   with comma, semicolon, or tab.
 - **Quoting:** quote a field only when required (default), or always quote
@@ -155,7 +168,17 @@ worksheet to export, exactly like Export as CSV. Like CSV export, this is
 a single-table, values-only export — no formulas, and (unlike XLSX) no
 native way to hold more than one worksheet in one file. Cell text becomes
 a JSON number or boolean only for a canonical numeric form or exactly
-`"TRUE"`/`"FALSE"`; every other value round-trips as a JSON string.
+`"TRUE"`/`"FALSE"`; every other value round-trips as a JSON string. From a
+JSONL file, the records are its lines as they are, so every value keeps its
+type and notation.
+
+### JSON Lines
+
+**File > Export > Export as JSONL…** (`src/core/interchange/jsonl-export.ts`)
+writes the same records one to a line. It differs from the JSON export in what
+a JSONL file opened as a table shows: a cell holding a JSON object or array is
+written as one, and `true`/`false` in small letters are booleans too. Rows
+with no value, and columns with neither a name nor a value, are left out.
 
 ### XLSX
 

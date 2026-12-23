@@ -44,6 +44,7 @@ const LEFT_OUT_GROUPS = [
 /** Single commands the minimal edition leaves out: each needs a workbook or is not about a CSV. */
 const LEFT_OUT = new Set<CommandId>([
   'file.new',
+  'file.newJsonl',
   'file.newMarkdown',
   'file.newJson',
   'file.newYaml',
@@ -73,6 +74,8 @@ const LEFT_OUT = new Set<CommandId>([
   'sheet.versionHistory',
   'sheet.clearVersionHistory',
   'sheet.exportCsv',
+  'sheet.exportTsv',
+  'sheet.exportJsonl',
   'sheet.exportXlsx',
   'sheet.exportJson',
   'sheet.exportSheetText',

@@ -54,8 +54,12 @@ function cellName(row: number, col: number): string {
   return `R${row + 1}C${col + 1}`;
 }
 
-export function cellList(cells: Array<{ row: number; col: number }>, extra?: (i: number) => string): string {
-  const shown = cells.slice(0, 10).map((c, i) => cellName(c.row, c.col) + (extra ? extra(i) : ''));
+export function cellList(
+  cells: Array<{ row: number; col: number }>,
+  extra?: (i: number) => string,
+  name: (row: number, col: number) => string = cellName,
+): string {
+  const shown = cells.slice(0, 10).map((c, i) => name(c.row, c.col) + (extra ? extra(i) : ''));
   return shown.join(', ') + (cells.length > 10 ? ` … (+${cells.length - 10})` : '');
 }
 

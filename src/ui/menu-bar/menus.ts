@@ -41,7 +41,7 @@ import {
   ZoomIn,
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
-import { isCommandAvailable } from '../../app/edition';
+import { isCommandAvailable, isMinimalEdition } from '../../app/edition';
 import { pruneItems } from './prune';
 import { getShiftPasteMode, type ShiftPasteMode } from '../../app/settings';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
@@ -113,10 +113,16 @@ function fileMenu(checks: MenuChecks): MenuDef {
     items: [
       { labelKey: 'menu.file.new', command: 'file.new' },
       { labelKey: 'menu.file.newCsv', command: 'file.newCsv' },
+      // The CSV-only edition has no other new file, so its New TSV needs no submenu.
+      ...(isMinimalEdition() ? [{ labelKey: 'menu.file.newTsv', command: 'file.newTsv' } as const] : []),
       {
         labelKey: 'menu.file.newOther',
         icon: FileText,
         submenu: [
+          ...(isMinimalEdition()
+            ? []
+            : [{ labelKey: 'menu.file.newOther.tsv', command: 'file.newTsv' } as const]),
+          { labelKey: 'menu.file.newJsonl', command: 'file.newJsonl' },
           { labelKey: 'menu.file.newMarkdown', command: 'file.newMarkdown' },
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
           { labelKey: 'menu.file.newYaml', command: 'file.newYaml' },
@@ -500,8 +506,10 @@ function exportItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.file.saveOptions', command: 'file.saveOptions', shortcut: 'Ctrl+Shift+S' },
     { labelKey: 'menu.sheet.exportCsv', command: 'sheet.exportCsv' },
+    { labelKey: 'menu.sheet.exportTsv', command: 'sheet.exportTsv' },
     { labelKey: 'menu.sheet.exportXlsx', command: 'sheet.exportXlsx' },
     { labelKey: 'menu.sheet.exportJson', command: 'sheet.exportJson' },
+    { labelKey: 'menu.sheet.exportJsonl', command: 'sheet.exportJsonl' },
     'separator',
     { labelKey: 'menu.sheet.exportSheetText', command: 'sheet.exportSheetText' },
   ];

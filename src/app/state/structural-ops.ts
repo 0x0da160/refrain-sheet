@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { encodeCsvExport } from '../../core/interchange/csv-export';
+import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
@@ -525,7 +526,7 @@ export class StructuralOpsState {
     if (!isCsv(tab.doc)) {
       return isWorkbook(tab.doc) ? (tab.doc as RsfDocument) : null;
     }
-    const base = tab.name.replace(/\.(csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(tab.name);
     const name = `${base}${RSF_EXTENSION}`;
     // `prebuilt` comes from the time-sliced conversion of large documents
     // (identical content, collected with progress instead of one long loop).
@@ -554,7 +555,7 @@ export class StructuralOpsState {
     if (!isCsv(tab.doc)) {
       return null;
     }
-    const base = tab.name.replace(/\.(csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(tab.name);
     const name = `${base}${RSF_EXTENSION}`;
     const doc = prebuilt ?? RsfDocument.fromLossless(tab.doc, name, defaultSheetName(), getLocale());
     keepSortFilter(tab.doc, doc);

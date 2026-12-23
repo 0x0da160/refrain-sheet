@@ -38,6 +38,12 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- JSONL files (`.jsonl` and `.ndjson`, one JSON object on each line) open as a table: the keys are in row 1, and each line is a row. Saving rewrites only the values you edited and keeps every other byte of the file. Numbers, true/false and nested JSON keep their type, and Refrain Sheet asks before it saves one of them as text. The keys cannot be edited, and a file with a line that is not one JSON object opens as text. File and the home screen have New JSONL, and File > Export has Export as JSONL.
+- TSV is now in the menus: File and the home screen have New TSV, and File > Export has Export as TSV. A CSV file can be exported as TSV, and a TSV file as CSV. A new TSV file is separated by tabs and saved as `.tsv`, and the status bar says TSV for a tab-separated file.
+- UTF-16 files (little- and big-endian, with or without a BOM) open without garbled text, as CSV and TSV tables and as text, Markdown, JSON and YAML. Saving keeps every byte you did not edit, as with the other encodings, and Save with Options, Export as CSV, routines and check sheets offer UTF-16 too.
+
 ## [0.12.1] - 2026-12-22
 
 ### Changed

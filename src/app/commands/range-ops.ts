@@ -246,17 +246,20 @@ export class RangeOpsCommands {
 
   private replaceAllInTab(tab: Tab, query: CompiledQuery, replacement: string): Promise<ReplaceAllReport> {
     const doc = tab.doc;
+    // The keys of a JSONL file stay as they are (`withoutJsonlKeys`), so they are not counted.
+    const top = isCsv(doc) && doc.jsonl !== null ? 1 : 0;
     const label = t('loading.replacing');
     return withBusy(this.ui, label, async () => {
       // Phase 1 (sliced, read-only): find the cells containing matches.
       const hits: Array<{ row: number; col: number }> = [];
       const completed = await forEachIndexSliced(
-        doc.rowCount,
+        doc.rowCount - top,
         (r) => {
-          const fieldCount = doc.fieldCount(r);
+          const row = r + top;
+          const fieldCount = doc.fieldCount(row);
           for (let c = 0; c < fieldCount; c++) {
-            if (replaceAllInValue(doc.getValue(r, c), query, replacement).count > 0) {
-              hits.push({ row: r, col: c });
+            if (replaceAllInValue(doc.getValue(row, c), query, replacement).count > 0) {
+              hits.push({ row, col: c });
             }
           }
         },

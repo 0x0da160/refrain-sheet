@@ -1329,6 +1329,24 @@ describe('saving a new CSV file', () => {
     expect(downloads).not.toHaveBeenCalled();
   });
 
+  it('a new TSV is separated by tabs and offered as a .tsv file, also after a column is added', async () => {
+    const { disk, dialog } = withSaveDialog('sales.tsv');
+    const { state, commands } = setup(stubUi());
+    await commands.run('file.newTsv');
+    const tab = state.activeTab!;
+    expect(tab.name).toBe('untitled.tsv');
+    state.editCell(tab, 0, 0, 'item');
+    await commands.run('sheet.addColumn');
+    state.editCell(tab, 0, 1, 'a,b');
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(dialog.mock.calls[0][0]).toMatchObject({
+      suggestedName: 'untitled.tsv',
+      types: [{ description: 'TSV', accept: { 'text/tab-separated-values': ['.tsv'] } }],
+    });
+    expect(decodeBytes(disk.bytes(), 'utf-8')).toBe('item\ta,b\n');
+    expect(asCsv(tab.doc).delimiter).toBe('\t');
+  });
+
   it('cancelling the Save dialog saves nothing and leaves the new file unsaved', async () => {
     const dialog = vi.fn(async () => {
       throw new DOMException('The user aborted a request.', 'AbortError');

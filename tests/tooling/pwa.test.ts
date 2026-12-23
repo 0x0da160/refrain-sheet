@@ -456,7 +456,18 @@ describe('web app manifest and icons', () => {
     expect(handlers[0].action).toBe('./');
     expect(Object.keys(handlers[0]).sort()).toEqual(['accept', 'action']);
     const extensions = Object.values(handlers[0].accept).flat().sort();
-    expect(extensions).toEqual(['.csv', '.json', '.markdown', '.md', '.rsf', '.tsv', '.yaml', '.yml']);
+    expect(extensions).toEqual([
+      '.csv',
+      '.json',
+      '.jsonl',
+      '.markdown',
+      '.md',
+      '.ndjson',
+      '.rsf',
+      '.tsv',
+      '.yaml',
+      '.yml',
+    ]);
     for (const [type, exts] of Object.entries(handlers[0].accept)) {
       expect(type).toMatch(/^[a-z]+\/[a-z0-9.+-]+$/);
       // A catch-all type would make the app the opener for every file of it.

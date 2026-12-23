@@ -44,7 +44,7 @@ export class EditingState {
       }
       const before = tab.doc.isEdited(row, col) ? tab.doc.getValue(row, col) : null;
       const after = value === field.value ? null : value;
-      if (before === after) {
+      if (before === after || this.guards.withoutJsonlKeys(tab, [{ row }]).length === 0) {
         return false;
       }
       const changes = [{ row, col, before, after }];
@@ -83,7 +83,7 @@ export class EditingState {
 
   /** Apply several cell changes as one atomic, singly-undoable operation. */
   bulkEdit(tab: Tab, changes: CellChange[], label: string): boolean {
-    const effective = changes.filter((c) => c.before !== c.after);
+    let effective = changes.filter((c) => c.before !== c.after);
     if (effective.length === 0) {
       return false;
     }
@@ -96,6 +96,10 @@ export class EditingState {
       this.guards.refuseSortedWrite(tab, effective) ||
       this.guards.refuseInvalidWrite(tab, effective)
     ) {
+      return false;
+    }
+    effective = this.guards.withoutJsonlKeys(tab, effective);
+    if (effective.length === 0) {
       return false;
     }
     const sheetId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : undefined;
@@ -149,6 +153,14 @@ export class EditingState {
     }
     const retry = (): void => void this.pushEntry(tab, entry);
     if (this.guards.refuseReadOnlyWrite(tab, retry) || this.refusesOps(tab, entry.ops, retry)) {
+      return false;
+    }
+    for (const op of entry.ops) {
+      if (op.type === 'cells') {
+        op.changes = this.guards.withoutJsonlKeys(tab, op.changes);
+      }
+    }
+    if (entry.ops.every((op) => op.type === 'cells' && op.changes.length === 0)) {
       return false;
     }
     // Applied before the entry is recorded so the automatic wrap enable — which

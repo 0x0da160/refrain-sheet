@@ -5,27 +5,27 @@
  * notice that says why a deletion is refused. The deletion itself is the
  * `csvRows` history operation (`StructuralOpsState.deleteRowBlocks`).
  */
-import { detectEncoding } from '../../core/csv/encoding';
+import { encodingWithUnsafeRowEnds } from '../../core/csv/encoding';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isMinimalEdition } from '../edition';
 import { t } from '../i18n';
 import type { NotifyPort } from '../ui-port';
 
-/** The unsupported encoding the open-time detector suspects for each CSV's bytes (null: none). */
-const unsupportedEncodings = new WeakMap<Uint8Array, string | null>();
+/** Per CSV, the encoding that keeps its rows from being deleted (null: none). */
+const unsafeEncodings = new WeakMap<LosslessDocument, string | null>();
 
 /**
- * The encoding the open-time detector flags as unsupported for `doc`'s
- * bytes (UTF-16, ISO-2022-JP), or null. Rows are not deleted from such a
- * file: there a line-break byte can sit inside a character or a shift
- * state, so a row boundary is not a character boundary. Worked out once per
- * file, since the bytes never change.
+ * The encoding `doc`'s bytes seem to be in when its rows cannot be deleted:
+ * one the app does not read (ISO-2022-JP, UTF-32), or UTF-16 opened as
+ * something else. There a line-break byte can sit inside a character or a
+ * shift state, so a row boundary is not a character boundary. Worked out
+ * once per document, since its bytes and encoding never change.
  */
-function unsupportedEncodingOf(doc: LosslessDocument): string | null {
-  let found = unsupportedEncodings.get(doc.bytes);
+function unsafeEncodingOf(doc: LosslessDocument): string | null {
+  let found = unsafeEncodings.get(doc);
   if (found === undefined) {
-    found = detectEncoding(doc.bytes).unsupportedCandidate;
-    unsupportedEncodings.set(doc.bytes, found);
+    found = encodingWithUnsafeRowEnds(doc.bytes, doc.encoding);
+    unsafeEncodings.set(doc, found);
   }
   return found;
 }
@@ -44,8 +44,9 @@ export function rowsOfBlocks(blocks: ReadonlyArray<{ index: number; count: numbe
 /**
  * Whether deleting `rows` of a CSV file must be refused, after telling the
  * user why: the file may be in an encoding whose characters can hold a
- * line-break byte (UTF-16, ISO-2022-JP), or the bytes that remain would
- * read as different rows (`checkRowDeletion`). Pass no rows to check only
+ * line-break byte (`unsafeEncodingOf`), or the bytes that remain would
+ * read as different rows (`checkRowDeletion`), or the first of them holds the
+ * keys of a JSONL file. Pass no rows to check only
  * the encoding. The next step offered is converting to an RSF spreadsheet,
  * which the CSV-only edition has not.
  */
@@ -54,10 +55,14 @@ export function refusesCsvRowDeletion(
   doc: LosslessDocument,
   rows: readonly number[],
 ): boolean {
+  if (doc.jsonl !== null && rows.includes(0)) {
+    ui.notify(t('notify.jsonlKeysNotDeleted'), 'warn');
+    return true;
+  }
   const next = t(
     isMinimalEdition() ? 'notify.csvRowsNotDeleted.nextMinimal' : 'notify.csvRowsNotDeleted.next',
   );
-  const encoding = unsupportedEncodingOf(doc);
+  const encoding = unsafeEncodingOf(doc);
   if (encoding !== null) {
     ui.notify(t('notify.csvRowsNotDeleted.encoding', { encoding, next }), 'warn');
     return true;

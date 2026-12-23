@@ -33,10 +33,12 @@ describe('welcome screen (initial screen)', () => {
     const { welcome } = setup();
     expect(welcome.element.hidden).toBe(false);
     const buttons = welcome.element.querySelectorAll<HTMLButtonElement>('.welcome-action');
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(5);
     expect(buttons[0].textContent).toBe(t('welcome.open'));
     expect(buttons[1].textContent).toBe(t('welcome.new'));
     expect(buttons[2].textContent).toBe(t('welcome.newCsv'));
+    expect(buttons[3].textContent).toBe(t('welcome.newTsv'));
+    expect(buttons[4].textContent).toBe(t('welcome.newJsonl'));
     expect(welcome.element.querySelector('.welcome-drop')!.textContent).toBe(t('welcome.drop'));
     // The offline/network-behavior description moved to Help ▸ About (#520).
     expect(welcome.element.querySelector('.welcome-note')).toBeNull();
@@ -92,7 +94,7 @@ describe('welcome screen (initial screen)', () => {
       t('welcome.importJsonTable'),
     ]);
     const kinds = welcome.element.querySelectorAll('.welcome-new-group button');
-    expect(kinds).toHaveLength(6);
+    expect(kinds).toHaveLength(8);
   });
 
   it('says under the logotype that a CSV file is not broken and files stay on the device', () => {

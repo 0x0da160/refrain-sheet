@@ -219,7 +219,8 @@ not named here. What it showed, and what changed in the format:
   flag); another named a range of 100 rows; another the header row. → The panel lists failing cells and moves
   to them, so the rows around stay in view. Rules between rows stay out of the first version.
 - **One target recommends UTF-16 for Japanese text.** Refrain Sheet reads and writes UTF-8, Shift_JIS and
-  EUC-JP only, so a check sheet cannot ask for UTF-16. Supporting it is a separate decision.
+  EUC-JP only, so a check sheet cannot ask for UTF-16. Supporting it is a separate decision. (Since then UTF-16 is
+  supported, and a check sheet can ask for it.)
 - **Specs are mostly official web pages, with CSV templates beside them;** some people keep only the last
   file that passed. → The order of making check sheets stays: learn from a file, a form, then pasting a spec.
 - **Monthly volumes and who checks after the import are mostly assumptions** in the research. The value of
@@ -368,7 +369,8 @@ not named here. What it showed, and what changed in the format:
   開始の印）、100 行の範囲を指した例、見出し行を指した例があります。→ パネルは外れたセルを並べてそこへ移動する
   ので、前後の行も見えます。行どうしの決まりは最初の版に入れません。
 - **日本語には UTF-16 を勧める取り込み先がある。** Refrain Sheet が読み書きできるのは UTF-8、Shift_JIS、EUC-JP
-  だけなので、検品表で UTF-16 は指定できません。対応するかは別に決めます。
+  だけなので、検品表で UTF-16 は指定できません。対応するかは別に決めます。（その後 UTF-16 に対応し、検品表でも
+  指定できるようになりました。）
 - **仕様はほとんどが公式の Web ページで、CSV のひな形が別にある。** 前回通ったファイルしか持っていない人もいます。
   → 検品表の作り方の順番は変えません（ファイルから学ぶ、フォーム、先々は仕様の貼り付け）。
 - **月の本数と、取り込みの後に誰が確かめるかは、調査でも想定が中心。** 型（段階 3）と変更票（段階 4）の価値は、

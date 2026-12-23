@@ -37,7 +37,7 @@ When a file is opened and saved normally (Ctrl+S / Cmd+S) without any edits,
 the saved output is byte-for-byte identical to the original input: the app
 saves the originally loaded bytes directly and never reserializes an unedited
 document. This covers every encoding Refrain Sheet supports (UTF-8, UTF-8
-with BOM, Shift_JIS / CP932, EUC-JP), CRLF/LF/CR and mixed line endings,
+with BOM, UTF-16, Shift_JIS / CP932, EUC-JP), CRLF/LF/CR and mixed line endings,
 files with no final newline, whitespace around delimiters and inside/outside
 quoted fields, escaped quotes (`""`), empty fields, header-only and empty
 files, unclosed quotes, bare quotes, invalid text after a closing quote,
@@ -88,9 +88,10 @@ says why and suggests converting to an RSF spreadsheet, when the rows
 that remain would read differently: a row whose line ending is a lone CR
 would meet a blank row ending in LF (the two would read as one CRLF), or
 the new first row starts with the bytes of a UTF-8 BOM in a file without
-one. It is also refused while the open-time detector flags an
-unsupported encoding (UTF-16, ISO-2022-JP), where a line-break byte can
-sit inside a character. As a safety net, a save with deleted rows parses
+one. It is also refused where a line-break byte can sit inside a
+character: while the open-time detector flags an unsupported encoding
+(ISO-2022-JP, UTF-32), or in a UTF-16 file opened as something else
+(`encodingWithUnsafeRowEnds` in `encoding.ts`). As a safety net, a save with deleted rows parses
 its own output and writes nothing if the rows would not read back as the
 rows that remain (`checkSurvivors` in `serializer.ts`).
 
@@ -165,14 +166,25 @@ follows the same rules as `serializer.ts`; the dialogs are
 
 ## Encodings
 
-Supported: UTF-8 (with or without BOM), Shift_JIS / CP932, and EUC-JP. UTF-16
-and ISO-2022-JP are **not** supported in this release — `src/core/csv/encoding.ts`
-only ever detects and decodes as `'utf-8' | 'shift_jis' | 'euc-jp'`. If a file
-looks like an unsupported encoding, a warning explains the supported range;
-the file still opens with a best-effort interpretation and its bytes remain
-untouched.
+Supported: UTF-8 (with or without BOM), UTF-16 (little- and big-endian),
+Shift_JIS / CP932, and EUC-JP (`ENCODING_IDS` in `src/core/csv/encoding.ts`).
+UTF-32 and ISO-2022-JP are **not** supported. If a file looks like an
+unsupported encoding, a warning explains the supported range; the file still
+opens with a best-effort interpretation and its bytes remain untouched.
 
-Encoding is detected automatically: strict UTF-8 validation (`TextDecoder`
+The CSV engine finds delimiters, quotes and line breaks as single ASCII
+bytes, which UTF-16 does not have. A UTF-16 file is therefore turned into
+**table bytes** when it opens (`src/core/csv/utf16.ts`): UTF-8 that stands for
+the file one to one, broken surrogates and a cut-off last byte included.
+Offsets, edits and row deletions are positions in those bytes
+(`LosslessDocument.tableBytes`), and a save turns the result back, so the
+guarantee above holds for UTF-16 as it does for the others. For every other
+encoding the table bytes are the file's own bytes. A UTF-16 file keeps its BOM,
+or its lack of one; a file newly written in UTF-16 (Save with Options, Export
+as CSV) gets one, and is little-endian.
+
+Encoding is detected automatically: a BOM first, then UTF-16 without a BOM (by
+where its zero bytes are), then strict UTF-8 validation (`TextDecoder`
 with `fatal: true`) plus Japanese-encoding heuristics via the locally bundled
 `encoding-japanese` library. When detection is uncertain, CP932 is presented
 as the candidate. **File > This File > Reopen with Encoding…** changes the encoding or
@@ -184,6 +196,34 @@ The status bar shows the current encoding interpretation, delimiter and
 line-ending style as one chip (with the BOM state and a missing final
 newline in its tooltip), and the undecodable-byte warning; its Details
 popover lists them in full with the file size.
+
+## JSON Lines files
+
+A `.jsonl` or `.ndjson` file (one JSON object on each line) opens as the same
+kind of document (`src/core/csv/jsonl.ts`). Its table bytes are a CSV made
+from the lines: row 1 holds the keys, in the order they first appear, and each
+line that is not blank is a row. A key a line does not have, and `null`, show
+as an empty cell; an object or an array shows as its JSON text. The file has to
+be UTF-8, and every line one object. When one is not, the file opens as text
+and a message names the line.
+
+A save goes through the lines, not the table bytes:
+
+- An edited value is written in its place in its line. Every other byte stays:
+  the spacing, the order of the keys, the way other numbers and strings are
+  written, blank lines, the BOM and the line endings.
+- A value keeps its type while the text fits it: a number stays a number,
+  `true`/`false` a boolean, an object or array JSON. When it no longer fits,
+  the value becomes a string, and the save asks first, naming the cells
+  (`listJsonlTypeChanges`). An emptied string is `""`; any other emptied value
+  is `null`.
+- A value typed where the line has no such key is added at the end of the line,
+  spaced as the line is, with the type its column has in the other lines.
+- Deleted rows leave with their line. The keys in row 1 can be neither edited
+  nor deleted (`WriteGuards.withoutJsonlKeys`, `refusesCsvRowDeletion`).
+
+What is about a CSV file's own format is off for such a file: Reopen with
+Encoding, Save with Options, Check Import and saved steps (`isDelimitedFile`).
 
 ## Opening structurally invalid CSV
 

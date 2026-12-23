@@ -47,10 +47,20 @@ function commandItem(
 /**
  * The CSV format as one chip, such as "UTF-8 · Comma · CRLF": a click opens
  * File > Save with Options…, where the encoding, delimiter and line endings
- * for saving are chosen.
+ * for saving are chosen. A JSONL file has no such choice, and no delimiter.
  */
-export function csvFormatItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {
+export function csvFormatItem(
+  doc: LosslessDocument,
+  jsonl: boolean,
+  commands: StatusBarCommands | null,
+): HTMLElement {
   const encoding = `${t(`encoding.${doc.encoding}`)}${doc.encoding === 'utf-8' && doc.bomLength > 0 ? ` ${t('status.bom.yes')}` : ''}`;
+  if (jsonl) {
+    return el('span', {
+      className: 'status-format',
+      text: t('status.formatText', { encoding, lineEndings: lineEndingLabel(doc, false) }),
+    });
+  }
   const text = t('status.format', {
     encoding,
     delimiter: t(delimiterKey(doc.delimiter)),

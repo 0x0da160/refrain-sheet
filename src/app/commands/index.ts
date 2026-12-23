@@ -417,6 +417,7 @@ export class Commands {
   newCsvDocument(): Tab {
     return this.parts.fileIo.creating.newCsvDocument();
   }
+
   /** File > New Markdown / JSON / YAML. See `NewDocuments.newTextDocument`. */
   newTextDocument(kind: NewTextFileKind): Tab {
     return this.parts.fileIo.creating.newTextDocument(kind);

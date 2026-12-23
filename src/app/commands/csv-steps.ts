@@ -54,7 +54,7 @@ import {
   type CsvStepsFileProblem,
 } from '../../core/csv-steps-file';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import { isCsv } from '../../core/editor-document';
+import { isDelimitedFile } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
 import type { Operation } from '../../core/workbook/history';
 import { loggedSteps, logStep } from '../csv-step-log';
@@ -251,7 +251,7 @@ export class CsvStepsCommands {
    * they were kept or written.
    */
   async save(tab: Tab): Promise<boolean> {
-    if (!isCsv(tab.doc)) {
+    if (!isDelimitedFile(tab.doc)) {
       return false;
     }
     const logged = loggedSteps(tab);
@@ -348,7 +348,7 @@ export class CsvStepsCommands {
    */
   async open(tab: Tab): Promise<CsvStepsRunOutcome | null> {
     const doc = tab.doc;
-    if (!isCsv(doc)) {
+    if (!isDelimitedFile(doc)) {
       return null;
     }
     // Asked before the dialog, so no one matches columns for a run that cannot happen.
@@ -559,7 +559,7 @@ export class CsvStepsCommands {
       throw new Error('every step needs its columns');
     }
     const doc = tab.doc;
-    if (!isCsv(doc)) {
+    if (!isDelimitedFile(doc)) {
       return { ok: false, reason: 'not-csv' };
     }
     if (doc.filter !== null) {

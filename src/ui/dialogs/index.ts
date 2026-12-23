@@ -251,6 +251,11 @@ export class Dialogs {
     return this.fileIo.confirmUndecodableEdit(cells);
   }
 
+  /** See `FileIoDialogs.confirmJsonlTypeChange`. */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean> {
+    return this.fileIo.confirmJsonlTypeChange(cells);
+  }
+
   /** See `FileIoDialogs.chooseReopen` for the full behavior contract. */
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null> {
     return this.fileIo.chooseReopen(tab);
@@ -276,6 +281,11 @@ export class Dialogs {
     return this.fileIo.chooseExportCsv(name, currentDelimiter);
   }
 
+  /** See `FileIoDialogs.chooseExportTsv`. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null> {
+    return this.fileIo.chooseExportTsv(name);
+  }
+
   /** Explain the XLSX export and ask how to write it. See `FileIoDialogs.chooseExportXlsx`. */
   chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
     return this.fileIo.chooseExportXlsx(name, workbook);
@@ -284,6 +294,11 @@ export class Dialogs {
   /** Explain and confirm the lossy JSON export. See `FileIoDialogs.confirmExportJson`. */
   confirmExportJson(name: string): Promise<boolean> {
     return this.fileIo.confirmExportJson(name);
+  }
+
+  /** The same for a JSONL export. See `FileIoDialogs.confirmExportJsonl`. */
+  confirmExportJsonl(name: string): Promise<boolean> {
+    return this.fileIo.confirmExportJsonl(name);
   }
 
   /**

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * File > New, New CSV and New Markdown / JSON / YAML: blank documents in a
+ * File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML: blank documents in a
  * new active tab; and Help ▸ Open a Sample, the same with something in it.
  * A part of `FileIoCommands` (`fileIo.creating`).
  */
+import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isValidSheetName } from '../../core/formula';
 import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../core/workbook/rsf-document';
@@ -11,7 +12,8 @@ import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { getLocale, t } from '../i18n';
 import { sampleBudgetRows, sampleNotesText, type SampleKind } from './samples';
-import { CSV_EXTENSION } from './shared';
+import type { TableFormat } from '../table-format';
+import { CSV_EXTENSION, JSONL_EXTENSION, TSV_EXTENSION } from './shared';
 
 /** The kinds of document File > New can create besides RSF and CSV. */
 export type NewTextFileKind = 'markdown' | 'json' | 'yaml' | 'text';
@@ -23,11 +25,17 @@ const NEW_TEXT_EXTENSIONS: Record<NewTextFileKind, string> = {
   text: '.txt',
 };
 
+const NEW_TABLES: Record<TableFormat, { extension: string; delimiter: DelimiterId }> = {
+  csv: { extension: CSV_EXTENSION, delimiter: ',' },
+  tsv: { extension: TSV_EXTENSION, delimiter: '\t' },
+  jsonl: { extension: JSONL_EXTENSION, delimiter: ',' },
+};
+
 export class NewDocuments {
   /** Blank-document counter so each File > New tab gets a distinct default name. */
   private newDocCount = 0;
-  /** Blank-document counter so each File > New CSV tab gets a distinct default name. */
-  private newCsvDocCount = 0;
+  /** Blank-document counters for File > New CSV, New TSV and New JSONL, so each tab gets a distinct default name. */
+  private readonly newTableCounts: Record<TableFormat, number> = { csv: 0, tsv: 0, jsonl: 0 };
   /** Blank-document counters for File > New Markdown / JSON / YAML, one per kind. */
   private readonly newTextDocCounts: Partial<Record<NewTextFileKind, number>> = {};
   /** Counters for Help ▸ Open a Sample, one per sample, so each copy gets a distinct name. */
@@ -68,10 +76,28 @@ export class NewDocuments {
    * Creating it never mutates any other open document.
    */
   newCsvDocument(): Tab {
-    this.newCsvDocCount += 1;
-    const suffix = this.newCsvDocCount > 1 ? `-${this.newCsvDocCount}` : '';
-    const name = `${t('untitled.new')}${suffix}${CSV_EXTENSION}`;
-    const doc = LosslessDocument.fromBytes(new TextEncoder().encode('\n'));
+    return this.newTable('csv');
+  }
+
+  /** File > New TSV: as {@link newCsvDocument}, separated by tabs and saved as `.tsv`. */
+  newTsvDocument(): Tab {
+    return this.newTable('tsv');
+  }
+
+  /**
+   * File > New JSONL: the same blank table, whose first save writes it as
+   * JSON Lines (`buildJsonlExport`), with the keys from row 1. From then on
+   * the tab holds that file, as one that was opened (`jsonl.ts`).
+   */
+  newJsonlDocument(): Tab {
+    return this.newTable('jsonl');
+  }
+
+  private newTable(format: TableFormat): Tab {
+    const count = (this.newTableCounts[format] += 1);
+    const { extension, delimiter } = NEW_TABLES[format];
+    const name = `${t('untitled.new')}${count > 1 ? `-${count}` : ''}${extension}`;
+    const doc = LosslessDocument.fromBytes(new TextEncoder().encode('\n'), { delimiter });
     const tab = this.state.addTab(name, doc, null);
     // Until the first save there is no on-disk byte layout to protect, so
     // row/column structural edits are allowed directly on this CSV document
@@ -81,7 +107,7 @@ export class NewDocuments {
   }
 
   /**
-   * File > New Text File > Markdown / JSON / YAML / Plain Text (and the
+   * File > New TSV, JSONL or Text File > Markdown / JSON / YAML / Plain Text (and the
    * home screen's buttons):
    * create an empty document of that kind in a new active tab — the same
    * one-worksheet editor a `.md` / `.json` / `.yaml` file opens in. It has

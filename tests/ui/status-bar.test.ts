@@ -19,8 +19,9 @@ import { LONG_PRESS_MS } from '../../src/ui/grid/touch-gestures';
 import { customizeStatusBar } from '../../src/ui/dialogs/status-bar-customize';
 import { StatusBar } from '../../src/ui/status-bar';
 import { formatFileSize } from '../../src/ui/status-format';
+import { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import { doc } from '../helpers';
+import { doc, utf8 } from '../helpers';
 
 beforeEach(() => {
   document.body.textContent = '';
@@ -288,6 +289,23 @@ describe('StatusBar items, zoom, full screen and protection', () => {
       ['App version', APP_VERSION_DISPLAY],
     ]);
     expect(popover.textContent).toContain(t('menu.view.customizeStatusBar'));
+  });
+
+  it('says JSONL, with no delimiter, engine or save options to show', () => {
+    const { state, statusBar } = withCommands();
+    const read = LosslessDocument.fromJsonl(utf8('{"a":1}\n{"a":2}'));
+    if (!read.ok) throw new Error(read.problem.kind);
+    state.addTab('log.jsonl', read.doc, null);
+    setStatusItemPlace('engine', 'bar');
+    statusBar.render();
+    const documentGroup = statusBar.element.querySelector('.status-group-document')!;
+    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['JSONL', 'UTF-8 · LF']);
+    expect(documentGroup.querySelector('button.status-format')).toBeNull();
+    statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+    const names = tableRows(document.querySelector('.status-details-popover')!).map(([name]) => name);
+    expect(names).toContain('Line endings');
+    expect(names).not.toContain('Delimiter');
+    expect(names).not.toContain('CSV engine');
   });
 
   it('opens Save with Options from the CSV format chip', async () => {

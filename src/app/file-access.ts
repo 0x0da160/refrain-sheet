@@ -95,14 +95,15 @@ export async function readFileObject(
 /**
  * The file types the open chooser offers by default. `.rsf` is the current
  * spreadsheet format; `.rcsv` is the legacy name, still accepted so existing
- * files open (then re-save as `.rsf`). `.xlsx` imports as a new `.rsf` tab;
+ * files open (then re-save as `.rsf`). `.jsonl` and `.ndjson` open as a table,
+ * as `.csv` and `.tsv` do. `.xlsx` imports as a new `.rsf` tab;
  * Markdown, JSON, YAML, and text files open in their editors (see
  * `FileOpening.openFile`).
  */
 function openableAccept(): string {
   return isMinimalEdition()
     ? '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain'
-    : '.csv,.tsv,.txt,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    : '.csv,.tsv,.txt,.jsonl,.ndjson,.rsf,.rcsv,.xlsx,.json,.md,.markdown,.yaml,.yml,text/csv,text/tab-separated-values,text/plain,text/markdown,application/json,application/jsonl,application/x-ndjson,application/yaml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 }
 
 /**
@@ -259,6 +260,18 @@ const SAVE_PICKER_TYPES = {
     {
       description: 'CSV',
       accept: { 'text/csv': ['.csv'] },
+    },
+  ],
+  tsv: [
+    {
+      description: 'TSV',
+      accept: { 'text/tab-separated-values': ['.tsv'] },
+    },
+  ],
+  jsonl: [
+    {
+      description: 'JSON Lines',
+      accept: { 'application/jsonl': ['.jsonl', '.ndjson'] },
     },
   ],
   xlsx: [

@@ -11,6 +11,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "FLAG_MALFORMED",
     "FLAG_QUOTED",
     "RECORD_STRIDE",
+    "asciiString",
     "detectDelimiterJs",
     "materializeDiagnostics",
     "parseCsvIndexJs",
@@ -147,14 +148,19 @@ exports[`core export surface > keeps every core module exporting the same names 
     "isValidDisplayLanguage",
   ],
   "encoding": [
+    "ENCODING_IDS",
     "UTF8_BOM",
+    "WRITTEN_ENCODING_IDS",
     "decodeBytes",
     "decodesCleanly",
     "detectEncoding",
     "encodeText",
+    "encodingWithUnsafeRowEnds",
     "findUnrepresentableChars",
     "hasUtf8Bom",
+    "isUtf16",
     "replaceUnrepresentableChars",
+    "startsWithBom",
   ],
   "fill-series": [
     "inferLinearSeries",
@@ -324,6 +330,8 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "json-export": [
     "buildJsonExport",
+    "cellToJsonValue",
+    "sanitizeFieldNames",
   ],
   "json-import": [
     "parseJsonWorkbook",

@@ -62,17 +62,19 @@ bundle:
 - **Byte-identical CSV preservation.** An unedited save writes the loaded
   bytes verbatim; edits reserialize only the changed field ranges, and
   deleting whole rows removes only those rows' bytes.
-  Supports UTF-8, Shift_JIS/CP932, and EUC-JP.
+  Supports UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP.
 - **Spreadsheet mode via RSF.** Formulas (65 functions, cross-sheet
   references, dynamic arrays), multiple worksheets (including Markdown/
   JSON/YAML/plain-text worksheets), filtering, sorting, data validation,
   conditional formatting, cell formatting, a local read-only SQL query
   view, and in-file version history with restore/preview.
-- **Import and export.** CSV, JSON, and XLSX import and export. XLSX files
-  keep formulas, formatting, comments, pictures, and charts in both
-  directions, and a list says what could not be kept; CSV and JSON exports
-  hold values only. Markdown, JSON, YAML, and text files also open directly
-  in their editors and save back to the same file.
+- **JSON Lines as a table.** A `.jsonl` or `.ndjson` file opens with one row
+  for each line, and a save rewrites only the values you edited.
+- **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
+  export. XLSX files keep formulas, formatting, comments, pictures, and
+  charts in both directions, and a list says what could not be kept; the
+  other exports hold values only. Markdown, JSON, YAML, and text files also
+  open directly in their editors and save back to the same file.
 - **Keyboard, mobile/touch, and accessibility support.** IME-safe editing
   from the first keystroke, full keyboard operability, ARIA labeling
   throughout, and a touch-adapted mobile layout.
@@ -353,7 +355,7 @@ controls are documented in
 - The whole file is kept in memory, with a configurable safety limit
   (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
   larger files are refused with an explanation.
-- UTF-16 and ISO-2022-JP are not supported.
+- UTF-32 and ISO-2022-JP are not supported.
 - Full byte preservation applies to normal saves; explicit encoding/
   line-ending/BOM conversions and edited fields are transformed as
   documented in

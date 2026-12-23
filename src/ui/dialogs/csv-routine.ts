@@ -20,12 +20,14 @@ const HEADINGS_SHOWN = 8;
 
 const LINE_ENDINGS: ReadonlyArray<CsvStepsSaveSettings['lineEndings']> = ['crlf', 'lf', 'cr'];
 
-/** Each encoding a routine saves in, UTF-8 with and without a BOM apart, as one choice. */
+/** Each encoding a routine saves in, UTF-8 with and without a BOM apart, as one choice (`bom` is UTF-8's; UTF-16 always has one). */
 const ENCODING_CHOICES: ReadonlyArray<{ value: string; encoding: EncodingId; bom: boolean }> = [
   { value: 'utf-8', encoding: 'utf-8', bom: false },
   { value: 'utf-8-bom', encoding: 'utf-8', bom: true },
   { value: 'shift_jis', encoding: 'shift_jis', bom: false },
   { value: 'euc-jp', encoding: 'euc-jp', bom: false },
+  { value: 'utf-16le', encoding: 'utf-16le', bom: false },
+  { value: 'utf-16be', encoding: 'utf-16be', bom: false },
 ];
 
 const list = (items: readonly string[]): string => items.join(t('csvSteps.listSeparator'));

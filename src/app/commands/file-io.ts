@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, FileDialogsPort } from '../ui-port';
-import { isCsv, isWorkbook } from '../../core/editor-document';
+import { isCsv, isDelimitedFile, isWorkbook } from '../../core/editor-document';
 import { findUnrepresentableChars, replaceUnrepresentableChars } from '../../core/csv/encoding';
 import {
   encodeTextFile,
@@ -9,18 +9,12 @@ import {
   type TextFileFormat,
 } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
-import { LosslessDocument } from '../../core/csv/lossless-document';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
-import {
-  serializeDocument,
-  KEEP_SAVE_OPTIONS,
-  ReadBackError,
-  type NcrCellReport,
-  type SaveOptions,
-  type SerializeResult,
-} from '../../core/csv/serializer';
+import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
+import { tableFormatOf } from '../table-format';
 import { editsToSave } from '../state/saved-edits';
 import {
   readFileStamp,
@@ -40,6 +34,7 @@ import type { XlsxExportOptions } from '../../core/interchange/xlsx-export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';
+import { encodeTable } from './table-encoding';
 import { encodeRsfTabBytes, promptAndStartEncryption } from './rsf-io';
 
 /** The subset of `Commands.gridActions` file I/O needs to auto-fit a newly opened tab. */
@@ -54,12 +49,12 @@ interface GridAutoFitPort {
  * exposes the same public methods, delegating to an instance of this class.
  */
 export class FileIoCommands {
-  /** File > New, New CSV and New Markdown / JSON / YAML. */
+  /** File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML. */
   readonly creating: NewDocuments;
   /** Opening files: picked, dropped, recent, reopened, and every supported format. */
   readonly opening: FileOpening;
 
-  /** The explicit, confirmed lossy exports: CSV, XLSX, JSON. */
+  /** The explicit, confirmed lossy exports: CSV, TSV, XLSX, JSON, JSONL. */
   readonly exporting: FileExporting;
 
   constructor(
@@ -97,9 +92,9 @@ export class FileIoCommands {
     return this.opening.reopen(tab);
   }
 
-  /** File > Save with Options…: CSV only (an `.rsf` file has no options to choose). */
+  /** File > Save with Options…: CSV and TSV only (an `.rsf` or `.jsonl` file has no options to choose). */
   async saveWithOptions(tab: Tab): Promise<void> {
-    if (!isCsv(tab.doc)) {
+    if (!isDelimitedFile(tab.doc) || tableFormatOf(tab) === 'jsonl') {
       return;
     }
     // Only a new CSV is named in the Save dialog; any other tab without a file downloads.
@@ -115,8 +110,8 @@ export class FileIoCommands {
   /**
    * Save a tab. CSV: a normal save (all options "keep") with no edits writes
    * the originally loaded bytes verbatim; with edits, only edited field
-   * ranges are reserialized. A new CSV names its file in the Save dialog on its
-   * first save. RSF: the document is saved in the versioned .rsf JSON format
+   * ranges are reserialized, and in a JSONL file only the edited values. A new
+   * CSV, TSV or JSONL file names its file in the Save dialog on its first save. RSF: the document is saved in the versioned .rsf JSON format
    * (never silently into the original .csv).
    * Returns true when the file was actually saved.
    */
@@ -151,35 +146,16 @@ export class FileIoCommands {
       }
     }
 
-    let result = this.serializeCsv(tab, tab.doc, options, false);
-    if (result === null) {
+    const encoding = encodeTable(this.ui, tab, tab.doc, options);
+    const encoded = encoding instanceof Promise ? await encoding : encoding;
+    if (encoded === null) {
       return false;
-    }
-    let ncrReports: NcrCellReport[] = [];
-    if (!result.ok) {
-      const targetEncoding = options.encoding === 'keep' ? tab.doc.encoding : options.encoding;
-      const proceed = await this.ui.confirmUnrepresentable(
-        t(`encoding.${targetEncoding}`),
-        result.unrepresentable,
-      );
-      if (!proceed) {
-        return false;
-      }
-      result = this.serializeCsv(tab, tab.doc, options, true);
-      if (result === null) {
-        return false;
-      }
-      if (!result.ok) {
-        this.ui.notify(t('notify.saveFailedUnrepresentable', { name: tab.name }), 'error');
-        return false;
-      }
-      ncrReports = result.ncrReplacements;
     }
 
     // A new CSV (File > New CSV) opens the Save dialog here on its first save, so this
     // stays before any await that is not the user's click.
     const acquired = tab.neverSaved
-      ? await this.acquireSaveHandle(tab, 'csv')
+      ? await this.acquireSaveHandle(tab, this.pickerKindFor(tab))
       : { ok: true as const, handle: tab.handle };
     if (!acquired.ok) {
       return false;
@@ -189,13 +165,13 @@ export class FileIoCommands {
       return false;
     }
     const written = await this.runSaveStep(tab.name, () =>
-      saveBytes(this.dom, tab.name, result.bytes, target.handle),
+      saveBytes(this.dom, tab.name, encoded.bytes, target.handle, encoded.mimeType),
     );
     if (!written.ok) {
       return false;
     }
     const outcome = written.value;
-    tab.fileSize = result.bytes.length;
+    tab.fileSize = encoded.bytes.length;
     await this.recordWrittenFile(tab, outcome);
     // A new CSV has no file whose other bytes were kept.
     const saved = tab.neverSaved ? null : editsToSave(tab.doc, options);
@@ -214,14 +190,12 @@ export class FileIoCommands {
       this.ui.notify(t('notify.savedDownload', { name: outcome.downloadName ?? tab.name }), 'info');
     }
 
-    if (ncrReports.length > 0) {
-      await this.ui.notifyNcr(ncrReports);
+    if (encoded.ncrReports.length > 0) {
+      await this.ui.notifyNcr(encoded.ncrReports);
     }
 
     // The saved byte sequence becomes the new baseline and history is cleared.
-    const encoding = options.encoding === 'keep' ? tab.doc.encoding : options.encoding;
-    const baseline = LosslessDocument.fromBytes(result.bytes, { encoding, delimiter: tab.doc.delimiter });
-    this.state.setBaseline(tab, baseline, true, saved);
+    this.state.setBaseline(tab, encoded.reread(), true, saved);
     return true;
   }
 
@@ -272,7 +246,7 @@ export class FileIoCommands {
     if (tab.textFile) {
       return tab.textFile.kind;
     }
-    return isWorkbook(tab.doc) ? 'rsf' : 'csv';
+    return tableFormatOf(tab) ?? 'rsf';
   }
 
   /**
@@ -420,14 +394,17 @@ export class FileIoCommands {
 
   /**
    * Encode the tab for upload to an external destination (Google Drive),
-   * returning the bytes and the MIME type to send. Uses exactly the same
+   * returning the bytes and the MIME type to send, and for a CSV-kind tab how
+   * they are read back. Uses exactly the same
    * encoders as a local save — an RSF document keeps its container, a CSV
    * document keeps its original encoding, delimiter, and quoting — so a
    * round-trip through Drive preserves the same bytes a local save would
    * produce. Returns null when the user declined an unrepresentable-character
    * prompt or the encode was cancelled.
    */
-  async encodeForUpload(tab: Tab): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
+  async encodeForUpload(
+    tab: Tab,
+  ): Promise<{ bytes: Uint8Array; mimeType: string; reread?: () => LosslessDocument } | null> {
     const text = tab.textFile ? textFileSource(tab.doc, tab.textFile) : null;
     if (tab.textFile && text !== null) {
       const encoding = tab.textFile.encoding;
@@ -447,46 +424,14 @@ export class FileIoCommands {
       const bytes = await encodeRsfTabBytes(this.ui, tab);
       return bytes === null ? null : { bytes, mimeType: 'application/octet-stream' };
     }
-    let result = this.serializeCsv(tab, tab.doc, KEEP_SAVE_OPTIONS, false);
-    if (result === null) {
-      return null;
-    }
-    if (!result.ok) {
-      const proceed = await this.ui.confirmUnrepresentable(
-        t(`encoding.${tab.doc.encoding}`),
-        result.unrepresentable,
-      );
-      if (!proceed) {
-        return null;
+    const encoded = await encodeTable(this.ui, tab, tab.doc, KEEP_SAVE_OPTIONS);
+    return (
+      encoded && {
+        bytes: encoded.bytes,
+        mimeType: encoded.mimeType ?? 'text/csv',
+        reread: encoded.reread,
       }
-      result = this.serializeCsv(tab, tab.doc, KEEP_SAVE_OPTIONS, true);
-      if (result === null || !result.ok) {
-        return null;
-      }
-    }
-    return { bytes: result.bytes, mimeType: 'text/csv' };
-  }
-
-  /**
-   * `serializeDocument`, or null after telling the user when a save with
-   * deleted rows would not read back as the rows that remain (the safety
-   * net behind `checkRowDeletion`): nothing is written then.
-   */
-  private serializeCsv(
-    tab: Tab,
-    doc: LosslessDocument,
-    options: SaveOptions,
-    allowNcr: boolean,
-  ): SerializeResult | null {
-    try {
-      return serializeDocument(doc, options, allowNcr);
-    } catch (error) {
-      if (error instanceof ReadBackError) {
-        this.ui.notify(t('notify.saveFailedReadBack', { name: tab.name }), 'error');
-        return null;
-      }
-      throw error;
-    }
+    );
   }
 
   /**

@@ -162,6 +162,51 @@ describe('encodeCsvExport (pure)', () => {
   });
 });
 
+describe('exporting between CSV and TSV', () => {
+  /** `text` opened as a file, with what an export of it asked and wrote. */
+  async function open(name: string, text: string, ui: UiPort) {
+    const state = new AppState();
+    const commands = new Commands(state, ui, document);
+    const bytes = new TextEncoder().encode(text);
+    await commands.openFiles([{ name, bytes, handle: null, size: bytes.length }]);
+    return { commands, tab: state.activeTab! };
+  }
+
+  it('writes a workbook sheet as TSV, separated by tabs whatever its own delimiter is', async () => {
+    const ui = stubUi({ chooseExportTsv: vi.fn(async () => ({ ...UTF8_LF, delimiter: '\t' }) as const) });
+    const dl = interceptDownload();
+    const { commands } = rcsvSetup([['a,b', '=1+2']], ui);
+    await commands.run('sheet.exportTsv');
+    expect(await dl.text()).toBe('a,b\t3\n');
+    expect(ui.chooseExportCsv).not.toHaveBeenCalled();
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('data.tsv'), 'info');
+  });
+
+  it('writes a CSV file as TSV and a TSV file as CSV, edits included, and neither as itself', async () => {
+    const ui = stubUi({
+      chooseExportTsv: vi.fn(async () => ({ ...UTF8_LF, delimiter: '\t' }) as const),
+      chooseExportCsv: vi.fn(async () => ({ ...UTF8_LF, delimiter: ',' }) as const),
+    });
+    const dl = interceptDownload();
+    const csv = await open('list.csv', 'id,note\n1,"a\tb"\n', ui);
+    csv.tab.readOnly = false;
+    await csv.commands.commitCellEdit(csv.tab, 1, 0, '007');
+    expect(csv.commands.isEnabled('sheet.exportTsv')).toBe(true);
+    expect(csv.commands.isEnabled('sheet.exportCsv')).toBe(false);
+    await csv.commands.run('sheet.exportTsv');
+    expect(await dl.text()).toBe('id\tnote\n007\t"a\tb"\n');
+    // The file itself keeps its commas and its unsaved edit.
+    expect(csv.tab.doc.delimiter).toBe(',');
+    expect(csv.tab.doc.isDirty).toBe(true);
+
+    const tsv = await open('list.tsv', 'id\tnote\n1\tx,y\n', ui);
+    expect(tsv.commands.isEnabled('sheet.exportCsv')).toBe(true);
+    expect(tsv.commands.isEnabled('sheet.exportTsv')).toBe(false);
+    expect(await tsv.commands.exportCsv(tsv.tab)).toBe(true);
+    expect(await dl.text()).toBe('id,note\n1,"x,y"\n');
+  });
+});
+
 describe('exportCsv command flow', () => {
   it('cancelling the options dialog exports nothing and touches nothing', async () => {
     const ui = stubUi({ chooseExportCsv: vi.fn(async () => null) });

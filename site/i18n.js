@@ -162,7 +162,7 @@ export const I18N = {
       'Shift_JISの売上台帳を開いたところ。編集したセルだけが色づき、ステータスバーには文字コード・区切り文字・改行コードが表示されます。',
     'csv.f1h': '文字コードを判定して、開き直せる',
     'csv.f1p':
-      'UTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
+      'UTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
     'csv.f2h': '保存するときに、形式を選べる',
     'csv.f2p':
       '「オプションを指定して保存」で、文字コード・BOM・改行コードを選べます。選んだ文字コードで保存できない文字があるときは、保存する前に止めて、対象のセルを知らせます。',
@@ -340,10 +340,10 @@ export const I18N = {
       'はい。値を型推論で変換しないため、「0123」や16桁以上の番号は書かれたとおりの文字列として扱われ、保存時もそのまま書き戻されます。ただし、取り込み先のシステムがその値を受け付けるかどうかは、取り込み先の仕様で事前にご確認ください。',
     'faq.q4': 'Shift_JISのCSVが文字化けしませんか？',
     'faq.a4':
-      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPです。UTF-16とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
+      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPです。UTF-32とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
     'faq.q19': 'タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？',
     'faq.a19':
-      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。',
+      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
       '開けます。XLSXファイルを、新しいRSFスプレッドシートのタブとして開きます。数式、書式、列の幅、条件付き書式、コメント、画像、グラフなどを読み込みます。セルの結合のように対応していないものや、計算結果が元のファイルと変わる数式は、開いたときに一覧でお知らせします。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます。',
@@ -834,7 +834,7 @@ export const I18N = {
       'A Shift_JIS sales ledger open in Refrain Sheet. Only the edited cell is highlighted, and the status bar shows the encoding, delimiter and line endings.',
     'csv.f1h': 'Encoding detection, and reopen with another',
     'csv.f1p':
-      'UTF-8 (with or without BOM), Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. The original bytes do not change.',
+      'UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. The original bytes do not change.',
     'csv.f2h': 'Choose the format when you save',
     'csv.f2p':
       'Save with Options lets you pick the encoding, BOM and line endings. If the chosen encoding cannot represent a character, the save stops first and tells you which cells.',
@@ -1013,10 +1013,10 @@ export const I18N = {
       'You don’t have to do anything. Values are never type-inferred, so "0123" or a number of 16 digits or more is handled as the text it is written as and written back unchanged on save. Whether the receiving system accepts that value depends on that system, so check its specification beforehand.',
     'faq.q4': 'Will a Shift_JIS CSV turn into garbled text?',
     'faq.a4':
-      'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), Shift_JIS / CP932 and EUC-JP. UTF-16 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
+      'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP. UTF-32 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
     'faq.q19': 'Can it open tab-separated (TSV) or semicolon-separated files?',
     'faq.a19':
-      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files.',
+      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
       'Yes. It opens in a new RSF spreadsheet tab with its formulas, formatting, column widths, conditional formatting, comments, pictures, charts and more. Anything the app does not support, such as merged cells, and any formula whose result would differ from the file, is listed when it opens. The original XLSX file is not changed. You can also export a table as an XLSX file.',

@@ -5,6 +5,7 @@ import {
   FLAG_QUOTED,
   RECORD_STRIDE,
   materializeDiagnostics,
+  asciiString,
   unescapeQuotedBytes,
   type DelimiterId,
   type Diagnostic,
@@ -12,8 +13,19 @@ import {
   type ParsedIndex,
 } from './byte-csv-parser';
 import { getCsvEngine } from './csv-engine';
-import { decodeBytes, decodesCleanly, detectEncoding, type EncodingId } from './encoding';
+import {
+  decodeBytes,
+  decodesCleanly,
+  detectEncoding,
+  hasUtf8Bom,
+  isUtf16,
+  startsWithBom,
+  type EncodingId,
+} from './encoding';
 import { countLeadingNoteRows } from './leading-notes';
+import { readJsonl, type JsonlEdit, type JsonlProblem, type JsonlTable } from './jsonl';
+import { deletedRanges, deletionProblem, type RowDeletionCheck } from './row-deletion';
+import { utf16ToTableBytes } from './utf16';
 import type { SheetFilter } from '../workbook/filter';
 import type { SheetSort } from '../workbook/sort';
 
@@ -21,6 +33,11 @@ export interface DocumentInterpretation {
   encoding: EncodingId;
   hasBom: boolean;
   delimiter: DelimiterId;
+}
+
+/** The bytes the engine reads for a file in `encoding`: the file's own, except for UTF-16 (see `utf16.ts`). */
+function tableBytesOf(bytes: Uint8Array, encoding: EncodingId): Uint8Array {
+  return isUtf16(encoding) ? utf16ToTableBytes(bytes, encoding) : bytes;
 }
 
 export interface RecordSpan {
@@ -31,51 +48,8 @@ export interface RecordSpan {
   fieldCount: number;
 }
 
-/** Longest field {@link asciiString} builds by hand; longer ones go to `TextDecoder`, which wins there. */
-const ASCII_FAST_MAX = 32;
-
-/**
- * The string for `bytes[start..end)` when that range is short and pure ASCII
- * (collapsing each doubled quote to one when `unescape` is set, exactly like
- * `unescapeQuotedBytes`), or null to fall back to the full decoder.
- */
-function asciiString(bytes: Uint8Array, start: number, end: number, unescape: boolean): string | null {
-  if (end - start > ASCII_FAST_MAX) {
-    return null;
-  }
-  let out = '';
-  for (let i = start; i < end; i++) {
-    const b = bytes[i];
-    if (b > 0x7f) {
-      return null;
-    }
-    out += String.fromCharCode(b);
-    if (unescape && b === 0x22 && i + 1 < end && bytes[i + 1] === 0x22) {
-      i += 1;
-    }
-  }
-  return out;
-}
-
 /** Cap on the number of lazily materialized FieldNodes kept in memory. */
 const FIELD_CACHE_LIMIT = 100_000;
-
-const CR = 0x0d;
-const LF = 0x0a;
-
-/**
- * Whether rows can be deleted as asked (`checkRowDeletion`), and if so which
- * records (original numbering, ascending) that deletes. A refusal names why:
- *
- * - `line-ending-fusion`: a row ending in a bare CR would meet a blank row
- *   ending in LF, and the two line endings would read as one CRLF, losing
- *   the blank row.
- * - `new-bom`: the new first row would start with the bytes of a UTF-8 BOM
- *   in a file that has none, so it would be read as the file's BOM.
- */
-export type RowDeletionCheck =
-  | { ok: true; records: Uint32Array }
-  | { ok: false; reason: 'empty' | 'out-of-range' | 'all-rows' | 'line-ending-fusion' | 'new-bom' };
 
 /**
  * A byte-preserving CSV document. The original bytes are kept verbatim and
@@ -91,11 +65,28 @@ export type RowDeletionCheck =
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with
  * hundreds of thousands of rows do not materialize millions of strings.
+ *
+ * The engine reads the *table bytes*: the file's own bytes, except that a
+ * UTF-16 file is read through a one-to-one UTF-8 form of it (`utf16.ts`).
+ * Every offset in this class is one into the table bytes; `serializer.ts`
+ * edits them and turns the result back into the file's encoding.
+ *
+ * A JSON Lines file is such a document too: its table bytes are a CSV made
+ * from its lines, whose first row holds the keys, and a save goes through
+ * {@link jsonl} instead (`jsonl.ts`).
  */
 export class LosslessDocument {
   readonly kind = 'csv' as const;
+  /** The file, exactly as read. */
   readonly bytes: Uint8Array;
+  /** What the engine reads: `bytes`, or for a UTF-16 file its UTF-8 form, or for a JSONL file its table. */
+  readonly tableBytes: Uint8Array;
+  /** The encoding of the file. */
   readonly encoding: EncodingId;
+  /** The encoding of {@link tableBytes}: the file's own, or UTF-8 for a UTF-16 file. */
+  readonly tableEncoding: EncodingId;
+  /** The lines of a JSON Lines file, which a save writes back into; null for CSV and TSV. */
+  readonly jsonl: JsonlTable | null;
   readonly hasBom: boolean;
   readonly delimiter: DelimiterId;
   readonly lineEndings: ParsedIndex['lineEndings'];
@@ -135,42 +126,87 @@ export class LosslessDocument {
    */
   private readonly noteRecords: number;
 
-  constructor(bytes: Uint8Array, interpretation: DocumentInterpretation) {
+  /** `source` holds the table bytes when the caller already has them, or the lines of a JSONL file. */
+  constructor(
+    bytes: Uint8Array,
+    interpretation: DocumentInterpretation,
+    source: Uint8Array | JsonlTable = tableBytesOf(bytes, interpretation.encoding),
+  ) {
+    const jsonl = 'tableBytes' in source ? source : null;
+    const tableBytes = 'tableBytes' in source ? source.tableBytes : source;
     this.bytes = bytes;
+    this.tableBytes = tableBytes;
+    this.jsonl = jsonl;
     this.encoding = interpretation.encoding;
+    this.tableEncoding = isUtf16(this.encoding) ? 'utf-8' : this.encoding;
     this.hasBom = interpretation.hasBom;
     this.delimiter = interpretation.delimiter;
     const engine = getCsvEngine();
     this.engineName = engine.name;
-    this.index = engine.parseIndex(bytes, this.delimiter, this.encoding === 'utf-8');
-    this.lineEndings = this.index.lineEndings;
-    this.hasFinalNewline = this.index.hasFinalNewline;
-    this.bomLength = this.index.bomLength;
+    this.index = engine.parseIndex(tableBytes, this.delimiter, this.tableEncoding === 'utf-8');
+    this.lineEndings = (jsonl ?? this.index).lineEndings;
+    this.hasFinalNewline = (jsonl ?? this.index).hasFinalNewline;
+    this.bomLength = jsonl ? (this.hasBom ? 3 : 0) : this.index.bomLength;
     let maxFields = 0;
     const records = this.index.records;
     for (let i = RECORD_STRIDE - 1; i < records.length; i += RECORD_STRIDE) {
       if (records[i] > maxFields) maxFields = records[i];
     }
     this.allColumnCount = maxFields;
-    this.noteRecords = countLeadingNoteRows(bytes, this.index);
+    this.noteRecords = jsonl ? 0 : countLeadingNoteRows(tableBytes, this.index);
   }
 
   static fromBytes(bytes: Uint8Array, interpretation?: Partial<DocumentInterpretation>): LosslessDocument {
     const detected = detectEncoding(bytes);
-    return new LosslessDocument(bytes, {
-      encoding: interpretation?.encoding ?? detected.encoding,
-      hasBom: interpretation?.encoding ? (interpretation.hasBom ?? detected.hasBom) : detected.hasBom,
-      delimiter: interpretation?.delimiter ?? getCsvEngine().sniffDelimiter(bytes),
-    });
+    const encoding = interpretation?.encoding ?? detected.encoding;
+    const tableBytes = tableBytesOf(bytes, encoding);
+    return new LosslessDocument(
+      bytes,
+      {
+        encoding,
+        hasBom: interpretation?.hasBom ?? startsWithBom(bytes, encoding),
+        delimiter: interpretation?.delimiter ?? getCsvEngine().sniffDelimiter(tableBytes),
+      },
+      tableBytes,
+    );
+  }
+
+  /**
+   * A JSON Lines file as a table (`jsonl.ts`), or why it cannot be one.
+   * `known` names columns to have first whether or not the file has them.
+   */
+  static fromJsonl(
+    bytes: Uint8Array,
+    known?: readonly string[],
+  ): { ok: true; doc: LosslessDocument } | { ok: false; problem: JsonlProblem } {
+    const read = readJsonl(bytes, known);
+    if (!read.ok) {
+      return read;
+    }
+    const interpretation = { encoding: 'utf-8', hasBom: hasUtf8Bom(bytes), delimiter: ',' } as const;
+    return { ok: true, doc: new LosslessDocument(bytes, interpretation, read.table) };
+  }
+
+  /**
+   * The document a save of this one wrote as `bytes`, in `encoding`: read as
+   * this one was, with the same delimiter, or the same columns in a JSONL file.
+   */
+  reread(bytes: Uint8Array, encoding: EncodingId = this.encoding): LosslessDocument {
+    if (this.jsonl === null) {
+      return LosslessDocument.fromBytes(bytes, { encoding, delimiter: this.delimiter });
+    }
+    const read = LosslessDocument.fromJsonl(bytes, this.jsonl.keys);
+    if (!read.ok) {
+      throw new Error(`the saved JSONL file does not read back (${read.problem.kind})`);
+    }
+    return read.doc;
   }
 
   /** Reinterpret the same original bytes with a different encoding or delimiter. Edits and deleted rows are not carried over. */
   reinterpret(interpretation: Partial<DocumentInterpretation>): LosslessDocument {
     return new LosslessDocument(this.bytes, {
       encoding: interpretation.encoding ?? this.encoding,
-      hasBom: interpretation.encoding
-        ? interpretation.encoding === 'utf-8' && this.bomLength > 0
-        : this.hasBom,
+      hasBom: interpretation.encoding ? startsWithBom(this.bytes, interpretation.encoding) : this.hasBom,
       delimiter: interpretation.delimiter ?? this.delimiter,
     });
   }
@@ -227,7 +263,7 @@ export class LosslessDocument {
     return this.index.records[record * RECORD_STRIDE + 5];
   }
 
-  /** Byte spans of one row's record in the original bytes, including its terminator. */
+  /** Byte spans of one row's record in the table bytes, including its terminator. */
   recordSpan(row: number): RecordSpan | null {
     const record = this.recordOf(row);
     if (record < 0 || record >= this.recordCount) {
@@ -363,12 +399,12 @@ export class LosslessDocument {
     let hasUndecodable = false;
     if (this.hasUndecodableAnywhere()) {
       const raw = quoted
-        ? unescapeQuotedBytes(this.bytes.subarray(contentStart, contentEnd))
-        : this.bytes.subarray(contentStart, contentEnd);
-      hasUndecodable = !decodesCleanly(raw, this.encoding);
+        ? unescapeQuotedBytes(this.tableBytes.subarray(contentStart, contentEnd))
+        : this.tableBytes.subarray(contentStart, contentEnd);
+      hasUndecodable = !decodesCleanly(raw, this.tableEncoding);
       if (quoted && malformed && suffixStart < end) {
         hasUndecodable =
-          hasUndecodable || !decodesCleanly(this.bytes.subarray(suffixStart, end), this.encoding);
+          hasUndecodable || !decodesCleanly(this.tableBytes.subarray(suffixStart, end), this.tableEncoding);
       }
     }
 
@@ -468,23 +504,23 @@ export class LosslessDocument {
     const contentStart = fields[f + 2];
     const contentEnd = fields[f + 3];
     const flags = fields[f + 6];
-    const bytes = this.bytes;
+    const bytes = this.tableBytes;
     if ((flags & FLAG_QUOTED) === 0) {
       return (
         asciiString(bytes, contentStart, contentEnd, false) ??
-        decodeBytes(bytes.subarray(contentStart, contentEnd), this.encoding)
+        decodeBytes(bytes.subarray(contentStart, contentEnd), this.tableEncoding)
       );
     }
     let value =
       asciiString(bytes, contentStart, contentEnd, true) ??
-      decodeBytes(unescapeQuotedBytes(bytes.subarray(contentStart, contentEnd)), this.encoding);
+      decodeBytes(unescapeQuotedBytes(bytes.subarray(contentStart, contentEnd)), this.tableEncoding);
     const end = fields[f + 1];
     const suffixStart = fields[f + 5];
     if ((flags & FLAG_MALFORMED) !== 0 && suffixStart < end) {
       // Junk after the closing quote is part of the displayed value.
       value +=
         asciiString(bytes, suffixStart, end, false) ??
-        decodeBytes(bytes.subarray(suffixStart, end), this.encoding);
+        decodeBytes(bytes.subarray(suffixStart, end), this.tableEncoding);
     }
     return value;
   }
@@ -614,6 +650,17 @@ export class LosslessDocument {
     return out;
   }
 
+  /** The edits of {@link listEdits}, by the record (original numbering) each is in. */
+  listRecordEdits(): JsonlEdit[] {
+    return this.listEdits().map(({ row, col, value }) => ({ record: this.recordOf(row), col, value }));
+  }
+
+  /** Edited cells of a JSONL file whose new text no longer fits their value's type, so it becomes text. */
+  listJsonlTypeChanges(): Array<{ row: number; col: number }> {
+    const changes = this.jsonl?.typeChanges(this.listRecordEdits()) ?? [];
+    return changes.map(({ record, col }) => ({ row: this.rowOfRecord(record), col }));
+  }
+
   /** Edited cells whose original bytes contained undecodable sequences. */
   listEditedUndecodable(): Array<{ row: number; col: number }> {
     return this.listEdits()
@@ -648,30 +695,11 @@ export class LosslessDocument {
     if (this.deletedTotal + picked.length >= total) {
       return { ok: false, reason: 'all-rows' };
     }
-    const bytes = this.bytes;
-    let first = -1;
-    let prev = -1;
-    for (let record = 0; record < total; record++) {
-      if (combined[record] !== 0) continue;
-      if (first < 0) first = record;
-      if (prev >= 0 && record > prev + 1) {
-        const before = this.spanOfRecord(prev);
-        const start = this.spanOfRecord(record).start;
-        if (
-          before.termEnd - before.termStart === 1 &&
-          bytes[before.termStart] === CR &&
-          bytes[start] === LF
-        ) {
-          return { ok: false, reason: 'line-ending-fusion' };
-        }
-      }
-      prev = record;
-    }
-    if (first > 0 && this.bomLength === 0) {
-      const start = this.spanOfRecord(first).start;
-      if (bytes[start] === 0xef && bytes[start + 1] === 0xbb && bytes[start + 2] === 0xbf) {
-        return { ok: false, reason: 'new-bom' };
-      }
+    const reason = deletionProblem(this.tableBytes, this.bomLength > 0, combined, (r) =>
+      this.spanOfRecord(r),
+    );
+    if (reason !== null) {
+      return { ok: false, reason };
     }
     picked.sort((a, b) => a - b);
     return { ok: true, records: Uint32Array.from(picked) };
@@ -724,28 +752,9 @@ export class LosslessDocument {
     this.revision += 1;
   }
 
-  /**
-   * Byte ranges of the deleted records in the original bytes, each run of
-   * neighbouring records merged into one range (record start to the end of
-   * its line ending), in file order.
-   */
+  /** Byte ranges of the deleted records in the table bytes, in file order (see `deletedRanges`). */
   deletedByteRanges(): Array<{ start: number; end: number }> {
-    const flags = this.deletedFlags;
-    const out: Array<{ start: number; end: number }> = [];
-    if (!flags) {
-      return out;
-    }
-    for (let record = 0; record < flags.length; record++) {
-      if (flags[record] === 0) continue;
-      const span = this.spanOfRecord(record);
-      const last = out[out.length - 1];
-      if (last && last.end === span.start) {
-        last.end = span.termEnd;
-      } else {
-        out.push({ start: span.start, end: span.termEnd });
-      }
-    }
-    return out;
+    return deletedRanges(this.deletedFlags, (record) => this.spanOfRecord(record));
   }
 
   /**
@@ -775,7 +784,7 @@ export class LosslessDocument {
    * checking every field, without materializing any of them.
    */
   hasUndecodableAnywhere(): boolean {
-    this.undecodableCache ??= !decodesCleanly(this.bytes, this.encoding);
+    this.undecodableCache ??= !decodesCleanly(this.tableBytes, this.tableEncoding);
     return this.undecodableCache;
   }
 }

@@ -392,3 +392,29 @@ export function materializeDiagnostics(index: ParsedIndex): Diagnostic[] {
   }
   return out;
 }
+
+/** Longest field {@link asciiString} builds by hand; longer ones go to `TextDecoder`, which wins there. */
+const ASCII_FAST_MAX = 32;
+
+/**
+ * The string for `bytes[start..end)` when that range is short and pure ASCII
+ * (collapsing each doubled quote to one when `unescape` is set, exactly like
+ * `unescapeQuotedBytes`), or null to fall back to the full decoder.
+ */
+export function asciiString(bytes: Uint8Array, start: number, end: number, unescape: boolean): string | null {
+  if (end - start > ASCII_FAST_MAX) {
+    return null;
+  }
+  let out = '';
+  for (let i = start; i < end; i++) {
+    const b = bytes[i];
+    if (b > 0x7f) {
+      return null;
+    }
+    out += String.fromCharCode(b);
+    if (unescape && b === 0x22 && i + 1 < end && bytes[i + 1] === 0x22) {
+      i += 1;
+    }
+  }
+  return out;
+}

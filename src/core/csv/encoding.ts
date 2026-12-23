@@ -1,22 +1,46 @@
 // SPDX-License-Identifier: MIT
 import Encoding from 'encoding-japanese';
+import { UTF16_BOMS, utf16WithoutBom, type Utf16Encoding } from './utf16';
 
-/** Text encodings supported by Refrain Sheet. */
-export type EncodingId = 'utf-8' | 'shift_jis' | 'euc-jp';
+/** Text encodings supported by Refrain Sheet, in the order choices list them. */
+export const ENCODING_IDS = ['utf-8', 'shift_jis', 'euc-jp', 'utf-16le', 'utf-16be'] as const;
+export type EncodingId = (typeof ENCODING_IDS)[number];
+
+/**
+ * The encodings offered to write a file in. UTF-16BE is read, and kept when
+ * its file is saved, but nothing asks for a new file in it.
+ */
+export const WRITTEN_ENCODING_IDS = ENCODING_IDS.filter((id) => id !== 'utf-16be');
 
 export const UTF8_BOM = new Uint8Array([0xef, 0xbb, 0xbf]);
+
+/** True for UTF-16 in either byte order. */
+export function isUtf16(encoding: EncodingId): encoding is Utf16Encoding {
+  return encoding === 'utf-16le' || encoding === 'utf-16be';
+}
+
+/** The byte-order mark a file in `encoding` can start with, or null where there is none. */
+function bomBytes(encoding: EncodingId): Uint8Array | null {
+  return encoding === 'utf-8' ? UTF8_BOM : isUtf16(encoding) ? UTF16_BOMS[encoding] : null;
+}
+
+/** True when `bytes` start with the byte-order mark of `encoding`. */
+export function startsWithBom(bytes: Uint8Array, encoding: EncodingId): boolean {
+  const bom = bomBytes(encoding);
+  return bom !== null && bytes.length >= bom.length && bom.every((byte, i) => bytes[i] === byte);
+}
 
 export interface EncodingDetection {
   encoding: EncodingId;
   hasBom: boolean;
   /** Detection confidence was low; CP932 is presented as a candidate. */
   uncertain: boolean;
-  /** The input looks like an encoding outside the supported range (e.g. UTF-16, ISO-2022-JP). */
+  /** The input looks like an encoding outside the supported range (UTF-32, ISO-2022-JP). */
   unsupportedCandidate: string | null;
 }
 
 export function hasUtf8Bom(bytes: Uint8Array): boolean {
-  return bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  return startsWithBom(bytes, 'utf-8');
 }
 
 function isValidUtf8(bytes: Uint8Array): boolean {
@@ -28,20 +52,36 @@ function isValidUtf8(bytes: Uint8Array): boolean {
   }
 }
 
+/** True for the UTF-32 byte-order marks; the little-endian one starts with UTF-16's. */
+function isUtf32WithBom(bytes: Uint8Array): boolean {
+  return [
+    [0xff, 0xfe, 0, 0],
+    [0, 0, 0xfe, 0xff],
+  ].some((bom) => bytes.length >= 4 && bom.every((byte, i) => bytes[i] === byte));
+}
+
 /**
- * Detect the likely encoding of a file. UTF-8 validity is checked strictly;
- * Japanese legacy encodings are detected heuristically via encoding-japanese.
+ * Detect the likely encoding of a file. A byte-order mark decides first;
+ * then UTF-16 without one, by where its NUL bytes are; UTF-8 validity is
+ * checked strictly; Japanese legacy encodings are detected heuristically via
+ * encoding-japanese.
  * Detection never alters the input bytes.
  */
 export function detectEncoding(bytes: Uint8Array): EncodingDetection {
   if (hasUtf8Bom(bytes)) {
     return { encoding: 'utf-8', hasBom: true, uncertain: false, unsupportedCandidate: null };
   }
-  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return { encoding: 'shift_jis', hasBom: false, uncertain: true, unsupportedCandidate: 'UTF-16LE' };
+  if (isUtf32WithBom(bytes)) {
+    return { encoding: 'shift_jis', hasBom: false, uncertain: true, unsupportedCandidate: 'UTF-32' };
   }
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return { encoding: 'shift_jis', hasBom: false, uncertain: true, unsupportedCandidate: 'UTF-16BE' };
+  for (const encoding of ['utf-16le', 'utf-16be'] as const) {
+    if (startsWithBom(bytes, encoding)) {
+      return { encoding, hasBom: true, uncertain: false, unsupportedCandidate: null };
+    }
+  }
+  const utf16 = utf16WithoutBom(bytes);
+  if (utf16 !== null) {
+    return { encoding: utf16, hasBom: false, uncertain: false, unsupportedCandidate: null };
   }
   if (isValidUtf8(bytes)) {
     return { encoding: 'utf-8', hasBom: false, uncertain: false, unsupportedCandidate: null };
@@ -68,6 +108,8 @@ const DECODER_LABEL: Record<EncodingId, string> = {
   'utf-8': 'utf-8',
   shift_jis: 'shift_jis',
   'euc-jp': 'euc-jp',
+  'utf-16le': 'utf-16le',
+  'utf-16be': 'utf-16be',
 };
 
 /**
@@ -113,6 +155,13 @@ export function encodeText(text: string, encoding: EncodingId): Uint8Array {
   if (encoding === 'utf-8') {
     return new TextEncoder().encode(text);
   }
+  if (isUtf16(encoding)) {
+    const out = new DataView(new ArrayBuffer(text.length * 2));
+    for (let i = 0; i < text.length; i++) {
+      out.setUint16(i * 2, text.charCodeAt(i), encoding === 'utf-16le');
+    }
+    return new Uint8Array(out.buffer);
+  }
   const to = encoding === 'shift_jis' ? 'SJIS' : 'EUCJP';
   const codes = Encoding.convert(Encoding.stringToCode(text), { to, from: 'UNICODE' });
   return new Uint8Array(codes);
@@ -120,7 +169,7 @@ export function encodeText(text: string, encoding: EncodingId): Uint8Array {
 
 /** List the distinct characters of `text` that cannot be represented in `encoding`. */
 export function findUnrepresentableChars(text: string, encoding: EncodingId): string[] {
-  if (encoding === 'utf-8') {
+  if (encoding === 'utf-8' || isUtf16(encoding)) {
     return [];
   }
   const seen = new Set<string>();
@@ -136,6 +185,20 @@ export function findUnrepresentableChars(text: string, encoding: EncodingId): st
     }
   }
   return result;
+}
+
+/**
+ * The encoding of a file whose line-break byte may be half of a character in
+ * the encoding it is open in, so that a row's end cannot be trusted as a
+ * place to cut: one the app does not support, or UTF-16 opened as something
+ * else. Null when rows can be cut at their ends.
+ */
+export function encodingWithUnsafeRowEnds(bytes: Uint8Array, openedAs: EncodingId): string | null {
+  const { encoding, unsupportedCandidate } = detectEncoding(bytes);
+  if (unsupportedCandidate !== null) {
+    return unsupportedCandidate;
+  }
+  return isUtf16(encoding) && !isUtf16(openedAs) ? 'UTF-16' : null;
 }
 
 export interface NcrReplacement {

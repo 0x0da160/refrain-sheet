@@ -212,7 +212,7 @@ async function openCleanFile(page, name, bytes) {
   const buffer = Buffer.from(bytes);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.locator('button.welcome-action.primary').click(),
+    page.locator('button.welcome-open.primary').click(),
   ]);
   // Playwright's setFiles() only accepts real paths or {name, mimeType,
   // buffer}, which is exactly what an in-memory generated fixture needs.
@@ -324,9 +324,8 @@ async function captureChangesList(browser) {
   for (const close of await page.locator('.toast-close').all()) await close.click();
   await page.locator('.status-more:visible').click();
   await page
-    .locator('.status-details-popover .status-table-action', {
-      hasText: appLocale('ja')['csvChanges.title'],
-    })
+    .locator('.status-details-popover tr', { hasText: appLocale('ja')['csvChanges.title'] })
+    .locator('.status-table-action')
     .click();
   await page.waitForSelector('dialog[open] .csv-changes-list');
   await page.waitForTimeout(300);
@@ -375,7 +374,9 @@ async function captureReadmeDemo(browser) {
     frames.map((f) => f.png),
     { join: { animated: true } },
   )
-    .gif({ delay: frames.map((f) => f.ms), loop: 0, effort: 10 })
+    // A palette per frame: with one shared palette, the edited cell's colour,
+    // which only the last frame has, turns gray.
+    .gif({ delay: frames.map((f) => f.ms), loop: 0, effort: 10, reuse: false, interPaletteMaxError: 0 })
     .toFile(readmeDemo);
   const meta = await sharp(readmeDemo, { animated: true }).metadata();
   console.warn(

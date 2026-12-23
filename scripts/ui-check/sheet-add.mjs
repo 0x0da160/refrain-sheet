@@ -14,8 +14,8 @@
  */
 export async function checkSheetAddDialog(page) {
   const errors = [];
-  // The welcome screen's second action is "New RSF Spreadsheet".
-  await page.locator('.welcome-action').nth(1).click();
+  // The welcome screen's first new-file card is "New RSF Spreadsheet".
+  await page.locator('.welcome-action').first().click();
   await page.waitForSelector('.sheet-add', { timeout: 10_000 });
   await page.click('.sheet-add');
   try {
@@ -35,7 +35,7 @@ export async function checkSheetAddDialog(page) {
   }
   const input = page.locator('.sheet-name-input');
   const gridName = await input.inputValue();
-  await page.click('label[data-kind="markdown"]');
+  await page.click('.sheet-kind-picker label:has(input[value="markdown"])');
   const markdownName = await input.inputValue();
   if (markdownName === gridName) {
     errors.push(`choosing Markdown kept the suggested name "${gridName}" instead of a Markdown default`);

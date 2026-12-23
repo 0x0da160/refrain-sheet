@@ -18,18 +18,20 @@ const ZIP64_EOCD_SIGNATURE = 0x06064b50;
 const ZIP64_LOCATOR_SIGNATURE = 0x07064b50;
 const CENTRAL_DIR_SIGNATURE = 0x02014b50;
 const LOCAL_FILE_SIGNATURE = 0x04034b50;
-const EOCD_SIZE = 22;
+export const EOCD_SIZE = 22;
+/** A central directory record up to its name. */
+export const DIRECTORY_RECORD_SIZE = 46;
 const ZIP64_LOCATOR_SIZE = 20;
 const MAX_ZIP_COMMENT_LENGTH = 0xffff;
 const ZIP64_EXTRA_ID = 0x0001;
-const U32_MAX = 0xffffffff;
+export const U32_MAX = 0xffffffff;
 
 const METHOD_STORE = 0;
 const METHOD_DEFLATE = 8;
 /** General purpose bit 0: the entry is encrypted. */
 const FLAG_ENCRYPTED = 0x1;
 /** General purpose bit 11: the name is UTF-8. */
-const FLAG_UTF8_NAME = 0x800;
+export const FLAG_UTF8_NAME = 0x800;
 
 /**
  * Largest decompressed entry, independent of the worksheet limits: it guards
@@ -71,8 +73,10 @@ export class ZipArchive {
 
   /** Open an archive, or null when `bytes` is not one or its directory is damaged. */
   static open(bytes: Uint8Array): ZipArchive | null {
-    const entries = readCentralDirectory(bytes);
-    return entries ? new ZipArchive(bytes, entries) : null;
+    const directory = readDirectory(bytes);
+    return directory
+      ? new ZipArchive(bytes, new Map(directory.records.map((entry) => [entry.name.toLowerCase(), entry])))
+      : null;
   }
 
   has(path: string): boolean {
@@ -172,28 +176,53 @@ function directoryAt(view: DataView, eocd: number): { offset: number; count: num
   return { offset: readU64(view, record + 48), count: readU64(view, record + 32) };
 }
 
-/** Walk the central directory, returning every entry keyed by its lower-cased path. */
-function readCentralDirectory(bytes: Uint8Array): Map<string, RawZipEntry> | null {
+/** An entry as the central directory lists it, and where that record and the entry itself are. */
+export interface DirectoryRecord extends RawZipEntry {
+  /** The path, with `/` between folders and none in front. */
+  name: string;
+  /** Where its record starts, and the offset after it. */
+  from: number;
+  to: number;
+  /** Where its local header starts. */
+  local: number;
+}
+
+export interface Directory {
+  records: DirectoryRecord[];
+  /** Where the directory starts, and the offset after its last record. */
+  from: number;
+  to: number;
+  /** Where the End Of Central Directory record starts. */
+  end: number;
+}
+
+/** Walk the central directory; null when `bytes` is no archive or its directory is damaged. */
+export function readDirectory(bytes: Uint8Array): Directory | null {
   if (bytes.length < EOCD_SIZE) {
     return null;
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const eocd = findEndOfCentralDirectory(view, bytes.length);
-  const directory = eocd === null ? null : directoryAt(view, eocd);
-  if (!directory || !(directory.offset <= bytes.length) || !(directory.count <= MAX_ENTRIES)) {
+  const end = findEndOfCentralDirectory(view, bytes.length);
+  const directory = end === null ? null : directoryAt(view, end);
+  if (
+    end === null ||
+    !directory ||
+    !(directory.offset <= bytes.length) ||
+    !(directory.count <= MAX_ENTRIES)
+  ) {
     return null;
   }
-  const entries = new Map<string, RawZipEntry>();
+  const records: DirectoryRecord[] = [];
   const decoder = new TextDecoder();
   let pos = directory.offset;
   for (let i = 0; i < directory.count; i++) {
-    if (pos + 46 > bytes.length || view.getUint32(pos, true) !== CENTRAL_DIR_SIGNATURE) {
+    if (pos + DIRECTORY_RECORD_SIZE > bytes.length || view.getUint32(pos, true) !== CENTRAL_DIR_SIGNATURE) {
       return null;
     }
     const nameLen = view.getUint16(pos + 28, true);
     const extraLen = view.getUint16(pos + 30, true);
     const commentLen = view.getUint16(pos + 32, true);
-    const nameStart = pos + 46;
+    const nameStart = pos + DIRECTORY_RECORD_SIZE;
     const extraStart = nameStart + nameLen;
     if (extraStart + extraLen > bytes.length) {
       return null;
@@ -206,14 +235,20 @@ function readCentralDirectory(bytes: Uint8Array): Map<string, RawZipEntry> | nul
       .decode(bytes.subarray(nameStart, extraStart))
       .replace(/\\/g, '/')
       .replace(/^\/+/, '');
-    entries.set(name.toLowerCase(), entry);
-    pos = extraStart + extraLen + commentLen;
+    const to = extraStart + extraLen + commentLen;
+    records.push({ ...entry, name, from: pos, to });
+    pos = to;
   }
-  return entries;
+  return { records, from: directory.offset, to: pos, end };
 }
 
 /** One central directory record at `pos`, with its data located through the local header. */
-function readEntry(view: DataView, pos: number, extraStart: number, extraLen: number): RawZipEntry | null {
+function readEntry(
+  view: DataView,
+  pos: number,
+  extraStart: number,
+  extraLen: number,
+): (RawZipEntry & { local: number }) | null {
   const sizes = {
     uncompressed: view.getUint32(pos + 24, true),
     compressed: view.getUint32(pos + 20, true),
@@ -249,6 +284,7 @@ function readEntry(view: DataView, pos: number, extraStart: number, extraLen: nu
     uncompressedSize: sizes.uncompressed,
     dataOffset,
     crc32: view.getUint32(pos + 16, true),
+    local,
   };
 }
 
@@ -269,7 +305,7 @@ export interface ZipEntry {
 
 /** 1980-01-01, the first DOS date. */
 const DOS_DATE = 0x21;
-const ZIP_VERSION = 20;
+export const ZIP_VERSION = 20;
 
 /** Entries already compressed (pictures) gain nothing from DEFLATE. */
 const COMPRESSED_NAME = /\.(?:png|jpe?g|gif|webp)$/i;
@@ -338,7 +374,7 @@ async function compress(data: Uint8Array): Promise<Uint8Array[] | null> {
 const lengthOf = (pieces: readonly Uint8Array[]): number =>
   pieces.reduce((sum, piece) => sum + piece.length, 0);
 
-interface PlannedEntry {
+export interface PlannedEntry {
   name: Uint8Array;
   /** What the archive holds of it, in pieces. */
   pieces: readonly Uint8Array[];
@@ -349,7 +385,7 @@ interface PlannedEntry {
 }
 
 /** An entry as the archive holds it: compressed when that makes it smaller. */
-async function plan({ name, data }: ZipEntry): Promise<PlannedEntry> {
+export async function planEntry({ name, data }: ZipEntry): Promise<PlannedEntry> {
   if ('pieces' in data) {
     return {
       name: new TextEncoder().encode(name),
@@ -376,7 +412,7 @@ async function plan({ name, data }: ZipEntry): Promise<PlannedEntry> {
 export async function buildZip(entries: readonly ZipEntry[]): Promise<Uint8Array> {
   const planned: PlannedEntry[] = [];
   for (const entry of entries) {
-    planned.push(await plan(entry));
+    planned.push(await planEntry(entry));
   }
   const total = planned.reduce((sum, e) => sum + 30 + 46 + 2 * e.name.length + e.packedSize, EOCD_SIZE);
   const out = new Uint8Array(total);

@@ -533,6 +533,13 @@ and the opened text files. `security-supply-chain.md` describes the release
 workflow's three jobs, and `domains/import-export-and-conversion.md` says
 which formulas an export writes as values.
 
+**Saving into an `.xlsx` file.** `domains/import-export-and-conversion.md` has a
+section on how a save changes the opened file in place, what it does not write,
+and which files open as a new `.rsf` instead; XLSX import no longer follows the
+"import to a new tab" pattern. `architecture/system-overview.md` names the link a
+tab keeps to its file, and `operations/security-threat-model.md` covers files that
+are saved into.
+
 ## 2026-12-23
 
 **One set of parts and one look in `ui/`.** `theming-and-visual-system.md`

@@ -114,6 +114,29 @@ describe('cells read from an .xlsx file', () => {
     expect(book.losses).toEqual([]);
   });
 
+  it('makes the worksheet as large as an array that goes further than its other cells', async () => {
+    const book = await readBook({
+      sheets: [
+        sheet([
+          [n(2), '<c><f t="array" ref="B1:C2">_xlfn.SEQUENCE(A1,2)</f><v>1</v></c>', n(2)],
+          ['<c/>', n(3), n(4)],
+        ]),
+        {
+          name: 'Kept',
+          xml: rowsXml([
+            [n(2), '<c><f t="array" ref="B1:B3">NOSUCH(A1)</f><v>7</v></c>'],
+            ['<c/>', n(8)],
+            ['<c/>', n(9)],
+          ]),
+        },
+      ],
+    });
+    expect(['B1', 'C1', 'B2', 'C2'].map(book.shown)).toEqual(['1', '2', '3', '4']);
+    expect(book.input('B1')).toBe('=SEQUENCE(A1,2)');
+    expect([0, 1, 2].map((row) => book.doc.sheets[1].getValue(row, 1))).toEqual(['7', '8', '9']);
+    expect(book.losses).toEqual(['formulaUnsupported: 1 at Kept!B1']);
+  });
+
   it('counts days from 1904 where the file does', async () => {
     const styles = '<cellXfs><xf/><xf numFmtId="14"/></cellXfs>';
     const cell = '<c s="1"><v>44916</v></c>';

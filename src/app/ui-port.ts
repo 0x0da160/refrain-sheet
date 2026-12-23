@@ -30,7 +30,7 @@ import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { ExportDialogsPort } from './export-port';
-import type { LossReport } from './xlsx-port';
+import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
@@ -437,6 +437,12 @@ export interface FileDialogsPort extends ExportDialogsPort {
   confirmConvert(reason: ConvertReason, name: string): Promise<boolean>;
   /** Explain that a spreadsheet document is saved as .rsf (per-tab, once). */
   explainRsfSave(name: string): Promise<boolean>;
+  /**
+   * Changes would be lost by saving into the `.xlsx` file: save the values and
+   * formulas into it anyway (offered for `part` only), save everything as a
+   * new `.rsf` file, or null to go back.
+   */
+  chooseXlsxSave(question: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null>;
   /**
    * Warn that saving now will drop the oldest recorded version-history
    * snapshot because this file's retained-snapshot cap (`max`) has been

@@ -256,17 +256,27 @@ interface PermissionCapableHandle {
  * loses its permission when the page reloads, so this usually shows the
  * browser's own prompt; it must run from a user gesture.
  */
-export async function ensureReadPermission(handle: FileSystemFileHandle): Promise<boolean> {
+export function ensureReadPermission(handle: FileSystemFileHandle): Promise<boolean> {
+  return ensurePermission(handle, 'read');
+}
+
+/**
+ * Asks the browser to let the app write `handle`, which it otherwise asks the
+ * user when the file is first written. For a save that works for a while
+ * before it writes; it must run from a user gesture too.
+ */
+export function ensureWritePermission(handle: FileSystemFileHandle): Promise<boolean> {
+  return ensurePermission(handle, 'readwrite');
+}
+
+async function ensurePermission(handle: FileSystemFileHandle, mode: 'read' | 'readwrite'): Promise<boolean> {
   const h = handle as FileSystemFileHandle & PermissionCapableHandle;
   try {
-    if (
-      typeof h.queryPermission === 'function' &&
-      (await h.queryPermission({ mode: 'read' })) === 'granted'
-    ) {
+    if (typeof h.queryPermission === 'function' && (await h.queryPermission({ mode })) === 'granted') {
       return true;
     }
     if (typeof h.requestPermission === 'function') {
-      return (await h.requestPermission({ mode: 'read' })) === 'granted';
+      return (await h.requestPermission({ mode })) === 'granted';
     }
     // No permission API (older builds): let the read itself decide.
     return true;

@@ -26,7 +26,7 @@ import {
 } from '../../core/interchange/xlsx-export';
 import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
-import { tableFileBaseName } from '../../core/interchange/open-kind';
+import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
 import { getLocale, t } from '../i18n';
@@ -188,7 +188,7 @@ export class FileExporting {
     if (!choice || tab.doc !== doc) {
       return false;
     }
-    const base = tableFileBaseName(tab.name.replace(/\.(rsf|rcsv)$/i, ''));
+    const base = tableFileBaseName(workbookFileBaseName(tab.name));
     const name = `${base}.xlsx`;
     const label = t('loading.exporting', { name });
     const cells = isWorkbook(doc)
@@ -351,7 +351,7 @@ export class FileExporting {
     if (!sheet) {
       return null;
     }
-    const base = tab.name.replace(/\.(rsf|rcsv)$/i, '');
+    const base = workbookFileBaseName(tab.name);
     return {
       rowCount: sheet.rowCount,
       columnCount: sheet.columnCount,

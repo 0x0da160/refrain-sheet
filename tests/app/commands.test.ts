@@ -1001,7 +1001,7 @@ describe('opening files by format', () => {
     );
   });
 
-  it('imports a .xlsx workbook as a new .rsf tab (never the .xlsx as a save target)', async () => {
+  it('opens a .xlsx workbook with every worksheet, under its own name and with nothing to save', async () => {
     const ui = stubUi();
     const { state, commands } = setup(ui);
     const sheets: XlsxSheetInput[] = [
@@ -1012,16 +1012,16 @@ describe('opening files by format', () => {
     await commands.openFiles([opened('book.xlsx', bytes)]);
     const tab = state.activeTab!;
     expect(tab.doc.kind).toBe('rsf');
-    expect(tab.name).toBe('book.rsf');
+    expect(tab.name).toBe('book.xlsx');
     expect(tab.handle).toBeNull();
-    expect(tab.doc.isDirty).toBe(true);
+    expect(tab.doc.isDirty).toBe(false);
     expect(ui.confirm).not.toHaveBeenCalled(); // the "not a CSV" prompt must not fire for .xlsx
     if (tab.doc.kind === 'rsf') {
       expect(tab.doc.sheets.map((s) => s.name)).toEqual(['Alpha', 'Beta']);
       expect(tab.doc.getSheetDisplayValue(tab.doc.sheets[0].id, 0, 0)).toBe('a');
     }
     const notes = (ui.notify as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
-    expect(notes.some((n) => typeof n === 'string' && n.includes('book.rsf'))).toBe(true);
+    expect(notes).toEqual([t('notify.xlsxOpened', { name: 'book.xlsx' })]);
   });
 
   it('reports an unreadable .xlsx without creating a tab', async () => {

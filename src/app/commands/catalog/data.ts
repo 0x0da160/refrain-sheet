@@ -8,7 +8,7 @@ import type { SqlQueryResult } from '../../../core/sql-engine';
 import type { Operation } from '../../../core/workbook/history';
 import { RsfDocument, RSF_EXTENSION } from '../../../core/workbook/rsf-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
-import { tableFileBaseName } from '../../../core/interchange/open-kind';
+import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { saveBytesAs } from '../../file-access';
 import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
@@ -74,7 +74,7 @@ function writeResultSheet(
       : undefined;
     return ctx.state.addSheetFromValues(tab, name, rows, extra)?.name ?? null;
   }
-  const base = tableFileBaseName(tab.name.replace(/\.(rsf|rcsv)$/i, ''));
+  const base = tableFileBaseName(workbookFileBaseName(tab.name));
   const fileName = `${base}-${sheetTitle}${RSF_EXTENSION}`;
   const width = Math.max(
     1,
@@ -248,7 +248,7 @@ async function exportDiffCsv(ctx: CommandContext, tab: Tab, result: DiffResult):
   if (!encoded.ok) {
     return false; // unreachable for UTF-8, kept for type-safety with encodeCsvExport's signature
   }
-  const name = `${tab.name.replace(/\.(rsf|rcsv|csv)$/i, '')}-diff.csv`;
+  const name = `${tableFileBaseName(workbookFileBaseName(tab.name))}-diff.csv`;
   try {
     await saveBytesAs(ctx.dom, name, encoded.bytes, 'csv');
     return true;

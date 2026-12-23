@@ -59,6 +59,7 @@ import type {
   LossReport,
   SheetNameResult,
   XlsxExportChoice,
+  XlsxSaveQuestion,
 } from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
@@ -76,6 +77,7 @@ import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from '.
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv-steps-batch';
 import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
+import { chooseXlsxSave } from './xlsx-save';
 import { FormatDialogs } from './format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
@@ -289,6 +291,11 @@ export class Dialogs {
   /** Explain the XLSX export and ask how to write it. See `FileIoDialogs.chooseExportXlsx`. */
   chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
     return this.fileIo.chooseExportXlsx(name, workbook);
+  }
+
+  /** See `chooseXlsxSave` (`xlsx-save.ts`): what a save into an `.xlsx` file would leave out. */
+  chooseXlsxSave(question: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null> {
+    return chooseXlsxSave(question);
   }
 
   /** Explain and confirm the lossy JSON export. See `FileIoDialogs.confirmExportJson`. */

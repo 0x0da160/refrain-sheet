@@ -218,7 +218,7 @@ export class StatusBar {
       'kind',
       el('span', {
         className: 'doc-kind',
-        text: t(textFile ? `status.doc.${textFile.kind}` : 'status.doc.rsf'),
+        text: t(`status.doc.${textFile?.kind ?? (tab.xlsx ? 'xlsx' : 'rsf')}`),
       }),
       placed,
     );

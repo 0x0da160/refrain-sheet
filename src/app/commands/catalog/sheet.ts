@@ -32,12 +32,12 @@ function sheetOp(id: SheetOpId, axis: 'row' | 'col'): CommandSpec {
 /** A workbook-only command that runs against the active tab's workbook. */
 function forWorkbook(
   run: (ctx: CommandContext, tab: Tab, doc: RsfDocument) => unknown,
-  enabled?: (doc: RsfDocument) => boolean,
+  enabled?: (doc: RsfDocument, tab: Tab) => boolean,
 ): CommandSpec {
   return {
     enabled: ({ tab }) => {
       const doc = workbookOf(tab?.doc);
-      return doc !== null && (enabled?.(doc) ?? true);
+      return tab !== null && doc !== null && (enabled?.(doc, tab) ?? true);
     },
     run: (ctx) => {
       const doc = workbookOf(ctx.tab?.doc);
@@ -158,7 +158,7 @@ async function clearVersionHistory(ctx: CommandContext, _tab: Tab, doc: RsfDocum
 export const SHEET_COMMANDS = {
   'sheet.convert': withTab(
     (ctx, tab) => ctx.parts.fileIo.convertCommand(tab),
-    (_, tab) => isCsv(tab.doc),
+    (_, tab) => isCsv(tab.doc) || !!tab.xlsx,
   ),
   'sheet.insertRowAbove': sheetOp('sheet.insertRowAbove', 'row'),
   'sheet.insertRowBelow': sheetOp('sheet.insertRowBelow', 'row'),
@@ -237,9 +237,9 @@ export const SHEET_COMMANDS = {
   // TEXT()'s ddd/dddd tokens, which only a spreadsheet document evaluates.
   'sheet.timezone': forWorkbook(chooseTimezone),
   'sheet.displayLanguage': forWorkbook(chooseDisplayLanguage),
-  // Version history is an RSF-only, per-file setting; a plain CSV has no
-  // container to record snapshots in.
-  'sheet.versionHistory': forWorkbook(versionHistory),
+  // Version history is an RSF-only, per-file setting; a plain CSV or an
+  // .xlsx file has no container to record snapshots in.
+  'sheet.versionHistory': forWorkbook(versionHistory, (_, tab) => !tab.xlsx),
   'sheet.clearVersionHistory': forWorkbook(clearVersionHistory, (doc) => doc.history.length > 0),
   'sheet.exportCsv': withTab(
     (ctx, tab) => ctx.commands.exportCsv(tab),

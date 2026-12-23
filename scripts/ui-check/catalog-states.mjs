@@ -28,6 +28,8 @@
 /* The page.evaluate() callbacks below run in the browser, not in Node. */
 /* global DataTransfer, DragEvent, File, URL */
 
+import { zip } from '../lib/zip.mjs';
+
 /** The groups, in the order the gallery shows them. */
 export const GROUPS = ['documents', 'menus', 'submenus', 'context-menus', 'toolbar', 'dialogs'];
 
@@ -143,14 +145,41 @@ async function openXlsxFile(app) {
   await app.command('sheet.exportXlsx');
   await app.click('dialog[open] .dialog-buttons button.primary');
   await app.page.waitForFunction(() => globalThis.exportedXlsx);
-  await app.page.evaluate(() => {
+  await editDropped(app, 'price-list.xlsx');
+}
+
+/** Opens the XLSX file made in the page under this name, and lets it be edited. */
+async function editDropped(app, fileName) {
+  await app.page.evaluate((name) => {
     const data = new DataTransfer();
-    data.items.add(new File([globalThis.exportedXlsx], 'price-list.xlsx'));
+    data.items.add(new File([globalThis.exportedXlsx], name));
     globalThis.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
-  });
-  await app.page.locator('.tab-bar', { hasText: 'price-list.xlsx' }).waitFor();
+  }, fileName);
+  await app.page.locator('.tab-bar', { hasText: fileName }).waitFor();
   await app.command('file.toggleProtect');
   await app.select(1, 0, 1, 0);
+}
+
+/** Opens an XLSX file with an array formula, which the app itself does not write. */
+async function openArrayFile(app) {
+  const rels = (type, target) =>
+    `<Relationships><Relationship Id="r1" Type="x/${type}" Target="${target}"/></Relationships>`;
+  const cell = (at, value, formula = '') => `<c r="${at}">${formula}<v>${value}</v></c>`;
+  const bytes = zip({
+    '_rels/.rels': rels('officeDocument', 'xl/workbook.xml'),
+    'xl/workbook.xml': '<workbook><sheets><sheet name="Totals" sheetId="1" r:id="r1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': rels('worksheet', 'worksheets/sheet1.xml'),
+    'xl/worksheets/sheet1.xml':
+      `<worksheet><sheetData><row r="1">${cell('A1', 5)}${cell('B1', 2, '<f t="array" ref="B1:B3">SORT(A1:A3)</f>')}</row>` +
+      `<row r="2">${cell('A2', 2)}${cell('B2', 3)}</row><row r="3">${cell('A3', 3)}${cell('B3', 5)}</row></sheetData></worksheet>`,
+  });
+  await app.page.evaluate(
+    (data) => {
+      globalThis.exportedXlsx = new Uint8Array(data);
+    },
+    [...bytes],
+  );
+  await editDropped(app, 'totals.xlsx');
 }
 
 /** Two folders of sheets: one of two sheets, closed, and an open one with the sheet shown. */
@@ -784,10 +813,10 @@ export const STATES = [
   {
     id: 'xlsx-save-moved',
     group: 'dialogs',
-    title: 'Saving an XLSX file after a row was inserted',
+    title: 'Saving an XLSX file after a row was inserted inside an array formula',
     doc: 'rsf',
     act: async (app) => {
-      await openXlsxFile(app);
+      await openArrayFile(app);
       await app.command('sheet.insertRowAbove');
       await app.press('Control+s');
       await app.page.waitForSelector('.loss-report-table');

@@ -16,6 +16,19 @@ export const SHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/ma
 export const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PACKAGE_NS = 'http://schemas.openxmlformats.org/package/2006';
 
+/** The part that lists what kinds of parts a file has, which a file needs to be given new ones. */
+export const TYPES = '[Content_Types].xml';
+export const WORKSHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
+
+/** {@link TYPES} for a file with this many worksheets, and `others` by path. */
+export function typesXml(sheets: number, others: Readonly<Record<string, string>> = {}): string {
+  const own = Array.from({ length: sheets }, (_, i) => [`/xl/worksheets/sheet${i + 1}.xml`, WORKSHEET_TYPE]);
+  const list = [...own, ...Object.entries(others)].map(
+    ([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`,
+  );
+  return `<Types xmlns="${PACKAGE_NS}/content-types"><Default Extension="xml" ContentType="application/xml"/>${list.join('')}</Types>`;
+}
+
 export interface TestSheet {
   name: string;
   /** What is inside `<worksheet>`: `<sheetData>` and everything around it. */

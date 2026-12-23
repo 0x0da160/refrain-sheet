@@ -9,7 +9,7 @@ import { cellLabel, columnLabel } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
 import type { CellStyle } from '../../workbook/cell-style';
 import type { TextRun } from '../../workbook/rich-text';
-import type { Area } from './area';
+import { type Area, areaLabel } from './area';
 import type { StoredFormula } from './formula-copies';
 import { CELL_CHROME, EXTRA_PADDING, halfWidths, pixelsToWidth, PX_PER_POINT, widthToPixels } from './sizes';
 import { RELATIONSHIP_NS, SPREADSHEET_NS, tag, XML_DECLARATION } from './xml';
@@ -248,12 +248,6 @@ export function sheetViews({ gridlines, zoom, freeze }: SheetLook, selected: boo
     workbookViewId: 0,
   };
   return `<sheetViews>${tag('sheetView', view, panes)}</sheetViews>`;
-}
-
-/** `A1:C3`, or `A1` for a single cell. */
-export function areaLabel({ top, left, bottom, right }: Area): string {
-  const from = cellLabel(top, left);
-  return top === bottom && left === right ? from : `${from}:${cellLabel(bottom, right)}`;
 }
 
 /** `'Sheet 1'!$A$1:$C$3`. */

@@ -13,7 +13,7 @@ import type { SheetImage } from '../../workbook/sheet-images';
 import type { SheetObject } from '../../workbook/sheet-objects';
 import { timeZoneOffsetMs } from '../../workbook/timezone';
 import type { Worksheet } from '../../workbook/worksheet';
-import { type Area, LAST_ROW } from './area';
+import { type Area, areaLabel, LAST_ROW } from './area';
 import { arrayBlock } from './array-block';
 import { literalFormulaValue, needsQuoting } from './cell-input';
 import { chartXml } from './chart-write';
@@ -24,7 +24,7 @@ import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies'
 import type { LossLog, XlsxExportLossKind } from './losses';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
-import { areaLabel, MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
+import { MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
 import { argb } from './styles-write';
 import type { WorkbookWriter } from './workbook-write';
 import { tag } from './xml';

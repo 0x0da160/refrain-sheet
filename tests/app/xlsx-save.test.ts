@@ -224,6 +224,10 @@ describe('an opened .xlsx file', () => {
 });
 
 describe('changes an .xlsx file cannot take', () => {
+  const ARRAY = '<c><f t="array" ref="A1:A2">{1;2}</f><v>1</v></c>';
+  const ARRAYS: TestBook = {
+    sheets: [{ name: 'S', xml: rowsXml([[ARRAY, '<c><v>5</v></c>'], ['<c><v>2</v></c>']]) }],
+  };
   const printOnly = (state: AppState, tab: Tab, bottom: number): boolean =>
     state.pushEntry(tab, {
       label: 'x',
@@ -260,46 +264,55 @@ describe('changes an .xlsx file cannot take', () => {
     expect(chooseXlsxSave).toHaveBeenCalledTimes(4);
   });
 
-  it('keep the whole file from being saved when rows moved, which is said once', async () => {
-    const { state, ui, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('xlsx') }) });
+  it('keep the whole file from being saved when they take apart what belongs together', async () => {
+    const { state, ui, commands, disk, tab } = await open({
+      book: ARRAYS,
+      ui: stubUi({ chooseXlsxSave: answer('xlsx') }),
+    });
     const { bytes } = disk.file;
-    state.insertRows(tab, 0, 1);
-    state.insertRows(tab, 0, 1);
-    expect(notices(ui).slice(1)).toEqual([t('notify.xlsxBlocked', { name: 'book.xlsx' })]);
+    state.insertRows(tab, 1, 1);
+    state.editCell(tab, 0, 1, '4');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect(questions(ui)[0]).toEqual({
       name: 'book.xlsx',
       reason: 'moved',
-      rows: [{ what: t('xlsxEditLoss.rows'), count: 1, where: 'S' }],
+      rows: [{ what: t('xlsxEditLoss.arrayMoved'), count: 1, where: 'S!A1' }],
     });
     expect(disk.file.bytes).toBe(bytes);
     state.undo(tab);
     state.undo(tab);
-    state.editCell(tab, 0, 0, '4');
+    state.insertRows(tab, 0, 1);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
+    expect(partsOf(disk.file.bytes)[SHEET]).toContain('<f t="array" ref="A2:A3">');
   });
 
   it('go into a new .rsf file, and the .xlsx file is left as it is', async () => {
     const rsf = onDisk(new Uint8Array(0));
     vi.stubGlobal('showSaveFilePicker', async () => Object.assign(rsf.handle, { name: 'book.rsf' }));
-    const { state, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('rsf') }) });
+    const { state, commands, disk, tab } = await open({
+      book: ARRAYS,
+      ui: stubUi({ chooseXlsxSave: answer('rsf') }),
+    });
     const { bytes } = disk.file;
-    state.insertRows(tab, 0, 1);
-    state.editCell(tab, 0, 0, 'new');
+    state.insertRows(tab, 1, 1);
+    state.editCell(tab, 0, 1, 'new');
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(true);
     expect(disk.file.bytes).toBe(bytes);
     expect([tab.name, tab.handle, tab.xlsx, tab.doc.isDirty]).toEqual(['book.rsf', rsf.handle, null, false]);
     const saved = RsfDocument.fromBytes(rsf.file.bytes, 'book.rsf');
-    expect(saved.ok && saved.doc.getValue(0, 0)).toBe('new');
+    expect(saved.ok && saved.doc.getValue(0, 1)).toBe('new');
   });
 
   it('leave the tab with its file when the .rsf file is not saved', async () => {
     vi.stubGlobal('showSaveFilePicker', async () => {
       throw new DOMException('cancelled', 'AbortError');
     });
-    const { state, commands, disk, tab } = await open({ ui: stubUi({ chooseXlsxSave: answer('rsf') }) });
+    const { state, commands, disk, tab } = await open({
+      book: ARRAYS,
+      ui: stubUi({ chooseXlsxSave: answer('rsf') }),
+    });
     const link = tab.xlsx;
-    state.insertRows(tab, 0, 1);
+    state.insertRows(tab, 1, 1);
     expect(await commands.save(tab, KEEP_SAVE_OPTIONS)).toBe(false);
     expect([tab.name, tab.handle, tab.xlsx, tab.doc.isDirty]).toEqual(['book.xlsx', disk.handle, link, true]);
   });

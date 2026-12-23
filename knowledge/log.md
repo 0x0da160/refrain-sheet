@@ -552,3 +552,8 @@ that Tailwind is gone, and `decisions/no-ui-framework.md` follows it.
 `editing-and-ime.md`, `view-formatting-and-panels.md` and
 `ui-writing-and-wording.md` drop the previous look and the files that moved.
 The design system (4.0.0) records the decisions as D-78 to D-84.
+
+**Rows, columns and sheets saved into an `.xlsx` file.** In
+`domains/import-export-and-conversion.md`, the section on saving into the opened
+file says how a change of places is written before the cells are, what follows a
+formula's rules and what stays with its cells, and what still stands in the way.

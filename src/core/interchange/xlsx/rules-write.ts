@@ -4,9 +4,8 @@ import { cellLabel } from '../../formula';
 import { dateTextSerial } from '../../workbook/cell-number-format';
 import type { CellConditionalFormat, CellValueRule } from '../../workbook/conditional-format';
 import type { CellValidation, ValidationRule } from '../../workbook/data-validation';
-import { type Area, LAST_ROW } from './area';
+import { type Area, areaLabel, LAST_ROW } from './area';
 import { NO_BOUND } from './rules-read';
-import { areaLabel } from './sheet-frame';
 import { argb, type StyleTable } from './styles-write';
 import { attrs, escapeXml, tag } from './xml';
 

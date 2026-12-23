@@ -337,25 +337,34 @@ describe('saving into an .xlsx file: formulas of several cells', () => {
 });
 
 describe('saving into an .xlsx file: what is not written', () => {
-  it('writes nothing while rows, columns or worksheets of the file moved', async () => {
+  it('writes nothing while a change takes apart what belongs together', async () => {
     const file = await xlsxFile({
       sheets: [
-        { name: 'S', xml: rowsXml([['<c><v>1</v></c>'], ['<c><v>2</v></c>']]) },
-        { name: 'T', xml: rowsXml([['<c><v>1</v></c>']]) },
+        {
+          name: 'S',
+          xml:
+            rowsXml([
+              ['<c><v>1</v></c>'],
+              ['<c><v>2</v></c>'],
+              ['<c><f t="array" ref="A3:A4">{1;2}</f><v>1</v></c>'],
+              ['<c><v>2</v></c>'],
+              ['<c><v>3</v></c>'],
+            ]) + '<mergeCells count="1"><mergeCell ref="A1:A2"/></mergeCells>',
+        },
       ],
     });
     const changes: Array<[string, (book: OpenXlsx) => unknown]> = [
-      ['rows: 1 at S', ({ state, tab }) => state.insertRows(tab, 0, 1)],
-      ['rows: 1 at S', ({ state, tab }) => state.deleteRows(tab, 1, 1)],
-      ['columns: 1 at S', ({ state, tab }) => state.insertCols(tab, 0, 1)],
-      ['sheets: 1', ({ state, tab }) => state.addSheet(tab, 'New')],
-      ['sheets: 1', ({ state, tab, doc }) => state.renameSheet(tab, doc.sheets[1].id, 'U')],
+      ['mergedMoved: 1 at S!A1', ({ state, tab }) => state.moveAxis(tab, 'row', 1, 1, 4)],
+      ['arrayMoved: 1 at S!A3', ({ state, tab }) => state.insertRows(tab, 3, 1)],
+      ['arrayMoved: 1 at S!A3', ({ state, tab }) => state.deleteRows(tab, 2, 1)],
     ];
     for (const [loss, change] of changes) {
       const book = await OpenXlsx.open(file);
       expect(change(book)).toBeTruthy();
+      book.type({ A1: '9' });
       expect(await book.losses()).toEqual(['blocked', loss]);
       await expect(book.save()).rejects.toThrow('nothing was written');
+      book.state.undo(book.tab);
       book.state.undo(book.tab);
       expect(await book.losses()).toEqual([]);
     }

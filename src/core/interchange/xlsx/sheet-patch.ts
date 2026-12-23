@@ -11,14 +11,13 @@
 import { cellLabel } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
 import { sliceTimer } from '../../scheduler';
-import { type Area, LAST_ROW, readArea } from './area';
+import { type Area, areaLabel, LAST_ROW, readArea } from './area';
 import type { FormatChange } from './format-change';
 import { shiftStoredFormula } from './formula-shift';
 import { XmlSink } from './package-write';
 import { type ElementSpan, opened, prefixed, type Splice, spliced, withAttr } from './raw-xml';
 import { sameValue } from './result-check';
 import { textElement } from './shared-strings-write';
-import { areaLabel } from './sheet-frame';
 import { type HeadChange, patchHead } from './sheet-head-patch';
 import { columnOfRef, readRoot, scalarValue } from './sheet-read';
 import { cached, formulaCell, typeOf } from './sheet-write';

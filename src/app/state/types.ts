@@ -46,8 +46,6 @@ export interface XlsxLink {
   original: XlsxOriginal;
   /** What the user already chose to save without, so that it is not asked again with every save. */
   accepted: Set<XlsxEditLossKind>;
-  /** The user was told that a change made since cannot be saved into the file. */
-  told: boolean;
   /** The worksheets, by id, whose zoom the user has set since the file was opened. */
   zoomed: Set<string>;
 }

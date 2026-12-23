@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** What an `.xlsx` file could not pass on or take, in the words the user reads. */
-import type { XlsxEditLossKind, XlsxExportLossKind, XlsxLoss } from '../../core/interchange/xlsx/losses';
+import {
+  isXlsxEditBlock,
+  type XlsxEditLossKind,
+  type XlsxExportLossKind,
+  type XlsxLoss,
+} from '../../core/interchange/xlsx/losses';
 import { quoteSheetName } from '../../core/formula';
 import { t } from '../i18n';
 import type { LossReport } from '../ui-port';
@@ -41,4 +46,4 @@ export const editLossRows = (losses: readonly XlsxLoss<XlsxEditLossKind>[]): Los
 
 /** The changes that keep everything else from being saved into the `.xlsx` file too. */
 export const movedLossRows = (losses: readonly XlsxLoss<XlsxEditLossKind>[]): LossReport['rows'] =>
-  editLossRows(losses.filter(({ kind }) => kind === 'sheets' || kind === 'rows' || kind === 'columns'));
+  editLossRows(losses.filter(({ kind }) => isXlsxEditBlock(kind)));

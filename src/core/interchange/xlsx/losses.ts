@@ -63,16 +63,31 @@ export const XLSX_EXPORT_LOSSES = [
 ] as const;
 export type XlsxExportLossKind = (typeof XLSX_EXPORT_LOSSES)[number];
 
+/** What stands in the way of writing any change. */
+const XLSX_EDIT_BLOCKS = [
+  'mergedMoved',
+  'arrayMoved',
+  'tableMoved',
+  'pivotMoved',
+  'slicerMoved',
+  'pushedOut',
+] as const;
+export type XlsxEditBlockKind = (typeof XLSX_EDIT_BLOCKS)[number];
+export const isXlsxEditBlock = (kind: string): boolean =>
+  (XLSX_EDIT_BLOCKS as readonly string[]).includes(kind);
+
 /**
  * Every kind of change made in the app that saving into the `.xlsx` file
  * itself cannot write, or writes otherwise than the user sees it, in the
  * order they are listed.
  */
 export const XLSX_EDIT_LOSSES = [
-  // Changes that move cells the file's other parts name: nothing is written while there is one.
-  'sheets',
-  'rows',
-  'columns',
+  // Rows, columns and worksheets in new places that would take apart what belongs together:
+  // nothing is written while there is one.
+  ...XLSX_EDIT_BLOCKS,
+  // Worksheets
+  'sheetName',
+  'textSheet',
   // What the changed cells hold
   'formula',
   'longText',

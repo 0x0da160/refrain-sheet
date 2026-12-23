@@ -482,6 +482,36 @@ describe('tables whose rows and columns move', () => {
   });
 });
 
+describe('looks and comments of cells that are deleted', () => {
+  it('go with the cells, and are not counted as changes of their own', async () => {
+    const styles =
+      '<fonts count="2"><font/><font><b/></font></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs>';
+    const book = await openSheet(
+      '<sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1" s="1"><v>2</v></c></row><row r="2"><c r="A2" s="1"><v>3</v></c><c r="B2"><v>4</v></c></row></sheetData>',
+      { rels: [['rId1', 'comments', '../comments1.xml']] },
+      {
+        styles,
+        parts: {
+          'xl/comments1.xml':
+            '<comments><authors/><commentList><comment ref="A2" authorId="0"><text><t>hi</t></text></comment></commentList></comments>',
+        },
+      },
+    );
+    expect(book.doc.activeSheet.getStyle(1, 0)).toEqual({ bold: true });
+    for (const change of [deleteRows, deleteCols]) {
+      expect(change(book, 1)).toBe(true);
+      expect(await book.losses()).toEqual([]);
+      book.state.undo(book.tab);
+      expect(await book.losses()).toEqual([]);
+      expect((await book.save()).changed()).toEqual([]);
+    }
+    const file = await saved(book, (now) => deleteRows(now, 1));
+    expect(file.changed()).toEqual(expect.arrayContaining([sheetXml(1), 'xl/comments1.xml']));
+    expect(file.changed()).not.toContain('xl/styles.xml');
+    expect(file.cells()).toBe('<row r="1"><c r="A1"><v>1</v></c><c r="B1" s="1"><v>2</v></c></row>');
+  });
+});
+
 describe('worksheets saved into an .xlsx file', () => {
   const names =
     '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">One!$A$1</definedName><definedName name="_xlnm.Print_Area" localSheetId="2">Three!$A$1</definedName><definedName name="Rate">Two!$A$1</definedName></definedNames>';

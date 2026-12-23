@@ -18,7 +18,7 @@ import { resolveWrap, resolveZoom } from './view-layers';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { planAxisMove } from './axis-move';
-import { formulaRewrites, objectsSnapshots, sheetSnapshots } from './structural-rewrites';
+import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -225,8 +225,7 @@ export class StructuralOpsState {
     const rewrites = formulaRewrites(doc, 'row', 'delete', index, count);
     const sheetId = doc.activeSheetId;
     return [
-      ...sheetSnapshots(doc),
-      ...objectsSnapshots(doc),
+      ...deletionSnapshots(doc, 'row', index, count),
       {
         type: 'rows',
         action: 'delete',
@@ -322,8 +321,7 @@ export class StructuralOpsState {
       sheetId,
       ops: [
         ...this.worksheets.filterShiftOpsFor(doc, 'col', 'delete', index, count),
-        ...sheetSnapshots(doc),
-        ...objectsSnapshots(doc),
+        ...deletionSnapshots(doc, 'col', index, count),
         {
           type: 'cols',
           action: 'delete',

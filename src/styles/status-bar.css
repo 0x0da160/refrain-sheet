@@ -109,8 +109,13 @@
   gap: var(--space-0-5);
 }
 
+/* The bar is one line of small text; its controls take the small height. */
+.status-zoom-select {
+  --select-h: var(--control-h-sm);
+}
+
 /* In the bar the extra height reaches into its padding, so the bar keeps its height. */
-.status-bar .icon-button {
+.status-bar :is(.icon-button, .status-zoom-select) {
   margin-block: calc(-1 * var(--space-0-5));
 }
 

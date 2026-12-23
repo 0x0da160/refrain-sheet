@@ -64,6 +64,7 @@ select[data-unset]:not(:focus-visible) {
    the search icon at its start. The box draws the ring for the text in it. */
 .search-field {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1-5);
   box-sizing: border-box;
@@ -76,10 +77,6 @@ select[data-unset]:not(:focus-visible) {
   color: var(--fg-muted);
   padding: 0 var(--space-2);
   cursor: text;
-}
-
-.search-field[hidden] {
-  display: none;
 }
 
 .search-field:focus-within {
@@ -100,6 +97,19 @@ select[data-unset]:not(:focus-visible) {
   color: var(--fg-default);
   padding: 0;
   font: inherit;
+}
+
+/* The browser draws its own blue cross; this one is the app's, in the colour of the text. */
+.search-field > input::-webkit-search-cancel-button {
+  flex: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: var(--space-1);
+  background:
+    linear-gradient(45deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%);
+  cursor: pointer;
 }
 
 /* On a bar: the bar's own height, and a fill instead of a line until it is used. */
@@ -125,7 +135,7 @@ select[data-unset]:not(:focus-visible) {
   align-self: flex-start;
   box-sizing: border-box;
   width: 48px;
-  height: var(--control-h);
+  height: var(--field-h);
   border: var(--stroke-thin) solid var(--border-control);
   border-radius: var(--radius-md);
   background-color: var(--bg-surface);

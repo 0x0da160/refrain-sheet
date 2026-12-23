@@ -11,10 +11,6 @@
   gap: var(--section-gap);
 }
 
-.form-layout [hidden] {
-  display: none !important;
-}
-
 /* The gaps below space everything; a part's own outer margin (a warning, a
    list, a table) would only add to them. */
 .form-layout p,
@@ -31,8 +27,8 @@
 }
 
 /* A titled section starts a new group: a rule above it separates it from
-   whatever precedes it. */
-.form-section:has(> .form-section-title):not(:first-child) {
+   whatever is shown before it. */
+:where(:not([hidden])) ~ .form-section:has(> .form-section-title) {
   border-top: var(--stroke-thin) solid var(--border-shell);
   padding-top: var(--section-gap);
 }
@@ -131,8 +127,9 @@ dialog .form-grid {
   padding: 0;
 }
 
-:where(.form-layout) legend {
-  margin-block-end: var(--label-gap);
+/* Not a flex item of the fieldset, so the gap below it is its own. */
+.form-layout legend {
+  margin-block-end: var(--space-1-5);
   padding: 0;
 }
 

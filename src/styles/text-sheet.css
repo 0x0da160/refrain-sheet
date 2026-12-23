@@ -14,10 +14,6 @@
   background: var(--bg-surface);
 }
 
-:is(.markdown-sheet-view, .json-sheet-view, .yaml-sheet-view, .text-sheet-view)[hidden] {
-  display: none;
-}
-
 .markdown-editor-panes {
   display: flex;
   flex: 1;
@@ -198,8 +194,4 @@
 .source-problem-goto {
   min-height: calc(var(--statusbar-h) - 4px);
   font-size: var(--text-caption);
-}
-
-.source-problem-goto[hidden] {
-  display: none;
 }

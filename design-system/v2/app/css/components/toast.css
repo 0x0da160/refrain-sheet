@@ -22,10 +22,6 @@
   --focus-ring: currentColor;
 }
 
-.toast[hidden] {
-  display: none;
-}
-
 .toast.warn {
   background-color: var(--warning-subtle);
   color: var(--warning-text);

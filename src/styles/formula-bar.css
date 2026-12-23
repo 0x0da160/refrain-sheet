@@ -10,14 +10,6 @@
   min-height: calc(var(--bar-h) - 1px);
 }
 
-/* `.formula-bar`'s own `display: flex` above would otherwise win over the
-   UA stylesheet's `[hidden] { display: none }` (equal specificity, but an
-   author rule always beats a user-agent one) — set on a Markdown/JSON
-   worksheet, see `refreshSourceSheetViews`, `src/main.ts`. */
-.formula-bar[hidden] {
-  display: none;
-}
-
 /* The cell's name and its contents are one white field. */
 
 .formula-bar .cell-ref {

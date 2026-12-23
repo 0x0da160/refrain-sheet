@@ -13,10 +13,6 @@
   padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-3);
 }
 
-.banner[hidden] {
-  display: none;
-}
-
 .banner-icon {
   color: var(--info-text);
 }

@@ -307,10 +307,6 @@
   min-width: 4em;
 }
 
-.data-path[hidden] {
-  display: none;
-}
-
 .data-path-crumbs {
   display: flex;
   align-items: center;
@@ -345,8 +341,4 @@
 .data-path-sep {
   flex: none;
   color: var(--fg-subtle);
-}
-
-.data-path-copy[hidden] {
-  display: none;
 }

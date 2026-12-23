@@ -6,18 +6,10 @@
    (src/ui/find-strip.ts) is a bar. Here are only the marks on the text that
    was found and what is where on the bar. */
 
-.find-panel[hidden] {
-  display: none;
-}
-
 /* The results run edge to edge. */
 .find-results {
   margin-inline: calc(-1 * var(--inset-inline));
   border-top: var(--stroke-thin) solid var(--border-shell);
-}
-
-.find-results[hidden] {
-  display: none;
 }
 
 /* Matched text, wherever a match is shown (a grid cell, a source editor's
@@ -57,11 +49,6 @@ mark.find-hit-current {
   gap: var(--space-1);
   min-height: var(--bar-h);
   padding: var(--space-0-5) var(--space-2);
-}
-
-/* `display: flex` above would otherwise beat the UA `[hidden]` rule. */
-.find-strip[hidden] {
-  display: none;
 }
 
 .find-strip-field {

@@ -81,6 +81,11 @@
   padding: var(--inset) var(--inset-inline);
 }
 
+/* Nothing under it: no line either. */
+.dialog-body-flush > .form-layout:has(+ :is(.result-list, .tool-list):empty) {
+  border-bottom: 0;
+}
+
 .dialog-body-flush > .empty-state {
   padding: var(--inset) var(--inset-inline);
 }

@@ -44,8 +44,8 @@ export function settingsPages(pages: readonly SettingsPage[]): {
   const tabs: HTMLButtonElement[] = [];
   const panels: HTMLElement[] = [];
   for (const page of pages) {
-    const tab = partButton('tab', {
-      className: 'item settings-tab',
+    const tab = partButton('item', {
+      className: 'settings-tab',
       text: page.label,
       attrs: { role: 'tab', id: `settings-tab-${page.id}`, 'aria-controls': `settings-page-${page.id}` },
     });

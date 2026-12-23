@@ -439,7 +439,7 @@ export class StatusBar {
     const select = el(
       'select',
       {
-        className: 'status-zoom-select',
+        className: 'select-bar status-zoom-select',
         attrs: { 'aria-label': t('status.zoom'), 'data-tooltip': t('status.zoom') },
       },
       levels.map((level) => el('option', { text: `${level}%`, attrs: { value: String(level) } })),

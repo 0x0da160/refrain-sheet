@@ -81,6 +81,7 @@
   color: inherit;
   padding: 0 var(--space-1-5);
   font: inherit;
+  line-height: calc(var(--select-h) - 2px);
   cursor: pointer;
 }
 
@@ -97,10 +98,6 @@
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-}
-
-.searchable-select[hidden] {
-  display: none;
 }
 
 .form-field > .searchable-select {
@@ -146,7 +143,6 @@
 }
 
 .select-list > .search-field {
-  flex: none;
   margin-block-end: var(--space-1);
 }
 

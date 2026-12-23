@@ -38,7 +38,7 @@
 /* A popover holding a short form (openFormPopover): the title, the form,
    then the buttons with the committing one last (D-49, D-53). */
 .form-popover {
-  width: min(20em, calc(100vw - 8px));
+  width: min(22em, calc(100vw - 8px));
 }
 
 .form-popover.color-popover {

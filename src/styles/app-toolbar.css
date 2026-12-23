@@ -14,7 +14,6 @@
   padding: 0 var(--space-2);
 }
 
-.app-toolbar[hidden],
 #app.welcome-mode .app-toolbar {
   display: none;
 }

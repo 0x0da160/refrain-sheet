@@ -2,10 +2,6 @@
 
 /* ---------- Visual (formatted) editing mode ---------- */
 
-.markdown-sheet-view .markdown-editor-pane[hidden] {
-  display: none;
-}
-
 .markdown-visual-block[contenteditable='true'],
 .markdown-visual-block [contenteditable='true'] {
   outline: none;

@@ -6,10 +6,6 @@
    file rules the file breaks, above the failing cells: each finding says
    what it is in words, on a warning's tint. */
 
-.comments-panel[hidden] {
-  display: none;
-}
-
 .import-check-findings {
   display: flex;
   flex-direction: column;

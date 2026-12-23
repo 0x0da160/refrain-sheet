@@ -85,10 +85,6 @@
   justify-self: start;
 }
 
-.all-actions-back[hidden] {
-  display: none;
-}
-
 .all-actions-close {
   grid-column: 3;
   justify-self: end;

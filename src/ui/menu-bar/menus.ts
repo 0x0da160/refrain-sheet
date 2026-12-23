@@ -36,7 +36,7 @@ import {
   Shapes,
   ShieldCheck,
   SwatchBook,
-  Table,
+  Rows3,
   Type as TypeIcon,
   ZoomIn,
 } from 'lucide';
@@ -230,7 +230,7 @@ function insertMenu(): MenuDef {
   return {
     labelKey: 'menu.insert',
     items: [
-      { labelKey: 'menu.sheet.rowsAndColumns', icon: Table, submenu: rowsAndColumnsItems() },
+      { labelKey: 'menu.sheet.rowsAndColumns', icon: Rows3, submenu: rowsAndColumnsItems() },
       'separator',
       // Shapes, pictures and charts go on a spreadsheet sheet of an RSF
       // file, at the selected cell. Arranging, deleting and saving them as

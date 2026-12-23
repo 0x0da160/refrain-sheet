@@ -21,10 +21,6 @@
   padding-block: var(--space-1);
 }
 
-.data-tree-tools[hidden] {
-  display: none;
-}
-
 /* The tree in the text's fixed-pitch face; the note above it in the UI's. */
 .data-tree-body {
   font-family: var(--font-code);
@@ -101,10 +97,6 @@
   margin-inline-start: 0.75em;
   padding-inline-start: 0.5em;
   border-inline-start: var(--stroke-thin) solid var(--border-shell);
-}
-
-.data-tree-children[hidden] {
-  display: none;
 }
 
 .data-tree-leaf > .data-tree-row {

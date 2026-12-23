@@ -5,6 +5,11 @@
    transitions, on the elements themselves, so a new part has them before it
    has a style of its own. */
 
+/* Hidden is hidden, whatever `display` a part has of its own. */
+[hidden] {
+  display: none !important;
+}
+
 button {
   font: inherit;
   color: inherit;

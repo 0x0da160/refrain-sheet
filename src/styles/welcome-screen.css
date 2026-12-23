@@ -25,10 +25,6 @@
   padding: var(--space-10) var(--space-4);
 }
 
-.welcome-screen[hidden] {
-  display: none;
-}
-
 /* Until the recent files are read, and 300ms at most. */
 .welcome-waiting .welcome-inner {
   animation: welcome-wait 300ms steps(1, end);
@@ -121,13 +117,16 @@
   font-weight: var(--weight-regular);
 }
 
-/* Try a sample: a label over two choices. */
+/* Try a sample: a label over two choices side by side. */
 .welcome-samples {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-1);
 }
 
 .welcome-samples-label {
+  grid-column: 1 / -1;
   color: var(--fg-muted);
   font-size: var(--text-caption);
 }
@@ -137,10 +136,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.welcome-recent-section[hidden] {
-  display: none;
 }
 
 .welcome-recent-header {

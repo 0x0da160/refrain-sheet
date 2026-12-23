@@ -3,10 +3,6 @@
 /* ---------- The text worksheets' previews (#502) ----------
    A formatted Markdown document, or a JSON or YAML text's structure, in a
    docked side panel that stays while the text is edited. */
-:is(.markdown-preview-panel, .json-preview-panel)[hidden] {
-  display: none;
-}
-
 /* The preview is the panel's page, not a box in it: it fills the panel and
    scrolls at its edge. It is itself the scroller, not `.dialog-body` around
    it: the Markdown source and preview scroll together (`syncScroll`), which

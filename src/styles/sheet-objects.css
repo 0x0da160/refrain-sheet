@@ -213,10 +213,6 @@
 
 /* ---------- The object list (Insert > Object List…) ---------- */
 
-.objects-panel[hidden] {
-  display: none;
-}
-
 /* A chart's kept data: tab-separated columns, so no wrapping and fixed tab stops. */
 .objects-chart-data {
   white-space: pre;

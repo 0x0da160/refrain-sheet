@@ -58,9 +58,10 @@
   color: var(--fg-muted);
 }
 
-/* What a conversion could not carry over (`loss-report.ts`): a long place wraps. */
+/* What a conversion could not carry over (`loss-report.ts`): a place stays on
+   one line, unless a long sheet name needs more. */
 .loss-report-where {
-  min-width: 6em;
+  min-width: 7.5em;
   overflow-wrap: anywhere;
 }
 

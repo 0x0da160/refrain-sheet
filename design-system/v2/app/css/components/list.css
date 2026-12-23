@@ -104,6 +104,10 @@
   white-space: nowrap;
 }
 
+.tool-row > .item-icon + .tool-row-name {
+  margin-inline-start: var(--space-1);
+}
+
 /* The grip a row is dragged by. */
 .tool-row-grip {
   display: inline-flex;
@@ -195,7 +199,6 @@
   color: var(--fg-muted);
 }
 
-.empty-state[hidden],
 .empty-state:empty {
   display: none;
 }

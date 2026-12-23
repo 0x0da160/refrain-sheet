@@ -78,10 +78,6 @@
   background: var(--border-shell);
 }
 
-:is(.floating-list, .floating-card, .floating-bar)[hidden] {
-  display: none;
-}
-
 /* The name of an icon button, its key, and why it cannot be used now. */
 .app-tooltip {
   position: fixed;
@@ -101,10 +97,6 @@
   overflow-wrap: anywhere;
   z-index: var(--z-tooltip);
   pointer-events: none;
-}
-
-.app-tooltip[hidden] {
-  display: none;
 }
 
 .app-tooltip-note {

@@ -12,10 +12,6 @@
   min-height: var(--bar-h);
 }
 
-.sheet-bar[hidden] {
-  display: none;
-}
-
 .sheet-strip {
   display: flex;
   align-items: center;

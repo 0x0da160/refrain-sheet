@@ -324,7 +324,7 @@ async function captureChangesList(browser) {
   for (const close of await page.locator('.toast-close').all()) await close.click();
   await page.locator('.status-more:visible').click();
   await page
-    .locator('.status-details-popover .status-details-action', {
+    .locator('.status-details-popover .status-table-action', {
       hasText: appLocale('ja')['csvChanges.title'],
     })
     .click();

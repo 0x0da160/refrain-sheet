@@ -25,10 +25,6 @@
   animation: loading-reveal var(--duration-fast) var(--ease-out) 0.3s both;
 }
 
-.loading-overlay[hidden] {
-  display: none;
-}
-
 .loading-overlay .loading-spinner {
   width: 40px;
   height: 40px;
@@ -61,10 +57,6 @@
 .loading-overlay .loading-progress::-moz-progress-bar {
   background: var(--accent);
   border-radius: var(--radius-sm);
-}
-
-.loading-overlay .loading-progress[hidden] {
-  display: none;
 }
 
 .loading-overlay .loading-label {

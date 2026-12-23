@@ -3,8 +3,8 @@
  * The one form layout of every dialog and side panel (design system D-47,
  * D-48): sections stacked `--section-gap` apart with a rule between titled
  * ones, fields `--stack-gap` apart, each a label above a full-width control
- * with its hint below. The styles are `.form-layout` in
- * `src/styles/form-layout.css`; a body takes that class to get them.
+ * with its hint below. The styles are `.form-layout` in the design system's
+ * `components/form.css`; a body takes that class to get them.
  */
 import { el } from '../dom';
 import { formattedParagraph } from '../formatted-text';

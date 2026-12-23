@@ -61,10 +61,6 @@
   font-size: 16px;
 }
 
-.viewport-debug-output[hidden] {
-  display: none;
-}
-
 /* A visible, ordinary text field for the keyboard probe. 16px keeps iOS
    Safari from zooming in when it is focused. */
 .viewport-debug-probe-field {

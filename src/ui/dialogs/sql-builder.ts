@@ -132,7 +132,7 @@ function columnsPart(columns: string[], spec: SqlBuilderSpec, changed: () => voi
     ? t('dialog.sqlQuery.builder.columnsGrouped')
     : t('dialog.sqlQuery.builder.columnsHint');
   const field = el('fieldset', { className: 'form-stack' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.columns') }),
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.columns') }),
     list,
     el('p', { className: 'dialog-note form-field-hint', text: hint }),
   ]);
@@ -147,7 +147,7 @@ function filtersPart(
   changed: () => void,
 ): HTMLElement {
   const part = el('fieldset', { className: 'form-stack' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.filters') }),
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.filters') }),
   ]);
   if (spec.filters.length > 1) {
     const match = keyed(
@@ -240,7 +240,7 @@ function totalsPart(columns: string[], spec: SqlBuilderSpec, changed: () => void
     changed();
   });
   const part = el('fieldset', { className: 'form-stack' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.summarize') }),
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.summarize') }),
     formField(t('dialog.sqlQuery.builder.groupBy'), group),
   ]);
   spec.totals.forEach((total, i) => {

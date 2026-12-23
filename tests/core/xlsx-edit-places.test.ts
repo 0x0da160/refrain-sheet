@@ -622,6 +622,17 @@ describe('worksheets saved into an .xlsx file', () => {
     expect(file.part(BOOK)).toContain('localSheetId="0">Three!$A$1<');
   });
 
+  it('has no place for folders, but for the order they put worksheets in', async () => {
+    const book = await three();
+    const { state, tab, doc } = book;
+    const [first, second, third] = doc.sheets.map(({ id }) => id);
+    // Dropping a worksheet's tab next to another one goes through the folders, though there are none.
+    const file = await saved(book, () => state.folders.placeSheet(tab, third, first, true));
+    expect(listed(file).match(/name="\w+"/g)).toEqual(['name="Three"', 'name="One"', 'name="Two"']);
+    state.folders.createFolder(tab, second, 'F');
+    expect(await book.losses()).toEqual(['folder: 1']);
+  });
+
   it('writes a name the format does not allow as one it does, and says so', async () => {
     const book = await three();
     expect(rename(book, 0, 'a/b')).toBe(true);

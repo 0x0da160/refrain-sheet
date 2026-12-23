@@ -20,6 +20,7 @@ import type { HistoryEntry, Operation } from '../../workbook/history';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
+import type { SheetOrganization } from '../../workbook/sheet-folders';
 import { objectListsEqual } from '../../workbook/sheet-objects';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
@@ -356,7 +357,8 @@ function followHistory(
       if (op.type === 'sheets') {
         const change = op.op;
         if (change.action === 'organize') {
-          losses.add('folder');
+          // One that only puts worksheets in another order has it written like any other.
+          if (!foldersEqual(change.before, change.after)) losses.add('folder');
         } else if (change.action === 'rename') {
           const { sheetId, before, after } = change;
           places.push({ kind: 'rename', sheetId, before, after });
@@ -387,6 +389,11 @@ function followHistory(
   }
   return places;
 }
+
+/** Whether the folders are the same, with the same worksheets in them. */
+const foldersEqual = (a: SheetOrganization, b: SheetOrganization): boolean =>
+  JSON.stringify(a.folders) === JSON.stringify(b.folders) &&
+  Object.keys(b.folderOf).every((id) => a.folderOf[id] === b.folderOf[id]);
 
 /** The step each operation of `entry` makes: the first of a move makes all of it. */
 function stepsOf(

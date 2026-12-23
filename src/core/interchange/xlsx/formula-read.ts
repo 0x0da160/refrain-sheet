@@ -18,6 +18,8 @@ import {
   quoteSheetName,
   shiftFormulaRefs,
 } from '../../formula';
+import { FormulaError } from '../../formula/tokenizer';
+import { sortOrderFromFile } from './sort-order';
 
 /** A table (`<table>` part): the rows and columns a structured reference names. */
 export interface TableInfo {
@@ -107,13 +109,16 @@ const nameValues = new WeakMap<FormulaScope, Map<string, string | FormulaFailure
  */
 export function translateFormula(src: string, scope: FormulaScope, row: number): FormulaTranslation {
   try {
-    const body = new Translator(scope, row).run(src, 0);
-    return body.length < MAX_FORMULA_LENGTH
-      ? { ok: true, src: `=${body}` }
+    const formula = sortOrderFromFile(`=${new Translator(scope, row).run(src, 0)}`);
+    return formula !== null && formula.length <= MAX_FORMULA_LENGTH
+      ? { ok: true, src: formula }
       : { ok: false, reason: 'unsupported' };
   } catch (err) {
     if (err instanceof Untranslatable) {
       return { ok: false, reason: err.reason };
+    }
+    if (err instanceof FormulaError) {
+      return { ok: false, reason: 'unsupported' };
     }
     throw err;
   }

@@ -286,6 +286,9 @@ export class SheetBuilder implements SheetHandler {
     }
     if (block) {
       block.stored.set(row, col, cell.value);
+      if (cell.value.type !== 'empty') {
+        this.reach(row, col); // an array may go further than every other cell
+      }
       this.addStyle(row, col, this.styleFor(cell, format), true);
       this.countLosses(cell, format);
       return;
@@ -315,14 +318,19 @@ export class SheetBuilder implements SheetHandler {
       this.runs.disorder(); // the file has the cell twice
     }
     cells[col] = input;
-    this.valueRows = Math.max(this.valueRows, row + 1);
-    this.valueCols = Math.max(this.valueCols, col + 1);
+    this.reach(row, col);
     if (format.wrap) {
       this.wraps = true;
       if ((this.heights.get(row) ?? 0) < 0) {
         this.heights.delete(row); // the app measures wrapped text itself
       }
     }
+  }
+
+  /** The worksheet has a value at a cell, and so is at least as large. */
+  private reach(row: number, col: number): void {
+    this.valueRows = Math.max(this.valueRows, row + 1);
+    this.valueCols = Math.max(this.valueCols, col + 1);
   }
 
   private blockAt(row: number, col: number): ArrayBlock | undefined {

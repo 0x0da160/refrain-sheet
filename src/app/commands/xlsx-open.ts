@@ -10,6 +10,7 @@ import { getLocale, t } from '../i18n';
 import { sheetFontNamed } from '../sheet-font';
 import type { NotifyPort } from '../ui-port';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
+import { xlsxShown } from './xlsx-look';
 
 const REASONS: Record<XlsxImportError, string> = {
   'not-a-zip': 'dialog.xlsxInvalid.notAZip',
@@ -38,7 +39,9 @@ export async function readXlsxFile(ui: NotifyPort, file: OpenedFile): Promise<Re
     async () => {
       await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
       const result = await importXlsx(bytes, name, getLocale());
-      return result.ok ? { ...result, original: editableXlsx(bytes, result.doc, result.losses) } : result;
+      return result.ok
+        ? { ...result, original: editableXlsx(bytes, result.doc, result.losses, xlsxShown(result.doc, null)) }
+        : result;
     },
   );
   if (!read.ok) {

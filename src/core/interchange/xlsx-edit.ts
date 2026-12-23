@@ -3,11 +3,12 @@
  * Saving a workbook back into the `.xlsx` file it was opened from.
  *
  * Unlike the export, which builds a new file from what the app knows, this
- * writes the values and formulas of the changed cells into the file itself
- * and keeps every other byte of it: merged cells, tables, pivot tables,
- * macros, hyperlinks and whatever else the app does not show stay as they
- * were. Beside the cells, only the stored results of formulas that read them
- * change, and the workbook asks to be recalculated when it is opened.
+ * writes the changed cells, their looks and how the worksheets are shown into
+ * the file itself and keeps every other byte of it: merged cells, tables,
+ * pivot tables, macros, hyperlinks and whatever else the app does not show
+ * stay as they were. Beside that, only the stored results of formulas that
+ * read the changed cells change, and the workbook asks to be recalculated when
+ * it is opened.
  *
  * Changes a file cannot be given this way are listed before anything is
  * written ({@link XlsxEdit.losses}).
@@ -15,7 +16,15 @@
 import type { HistoryEntry } from '../workbook/history';
 import type { RsfDocument } from '../workbook/rsf-document';
 import type { Worksheet } from '../workbook/worksheet';
-import { type BaseSheet, type CellMap, collectEdits, movesParts, setCell } from './xlsx/edit-collect';
+import {
+  type BaseSheet,
+  type CellMap,
+  collectEdits,
+  movesParts,
+  setCell,
+  type SheetEdit,
+  type SheetShown,
+} from './xlsx/edit-collect';
 import { EditWriter, type HeldCells } from './xlsx/edit-write';
 import {
   LossLog,
@@ -48,14 +57,21 @@ export interface XlsxEdit {
   write(): Promise<XlsxOriginal | null>;
 }
 
-const baseOf = (doc: RsfDocument): BaseSheet[] =>
-  doc.sheets.map(({ id, name, rowCount, columnCount, locked }) => ({
+const baseOf = (doc: RsfDocument, shown: readonly SheetShown[]): BaseSheet[] =>
+  doc.sheets.map(({ id, name, rowCount, columnCount, locked }, i) => ({
     id,
     name,
     rows: rowCount,
     cols: columnCount,
     locked,
+    shown: shown[i],
   }));
+
+/** `original` when its worksheets are shown as `shown` before the user has changed anything. */
+export const shownAs = (original: XlsxOriginal, shown: readonly SheetShown[]): XlsxOriginal => ({
+  ...original,
+  sheets: original.sheets.map((sheet, i) => ({ ...sheet, shown: shown[i] })),
+});
 
 const hasFormulas = (doc: RsfDocument): boolean => doc.countWorkbookFormulaCells() > 0;
 
@@ -64,12 +80,13 @@ const hasFormulas = (doc: RsfDocument): boolean => doc.countWorkbookFormulaCells
  * null when only a new file can be made of it: one that counts dates from
  * 1904 (the app does not), one with a digital signature (any change breaks
  * it), and an archive that cannot be changed in parts. `losses` are the ones
- * the import reported.
+ * the import reported, and `shown` is how each worksheet is shown.
  */
 export function editableXlsx(
   bytes: Uint8Array,
   doc: RsfDocument,
   losses: readonly XlsxLoss[],
+  shown: readonly SheetShown[],
 ): XlsxOriginal | null {
   const pack = canPatchZip(bytes) ? XlsxPackage.open(bytes) : null;
   const book = pack && readBook(pack, new LossLog(XLSX_IMPORT_LOSSES));
@@ -84,7 +101,7 @@ export function editableXlsx(
     return null;
   }
   const formulas = hasFormulas(doc) || losses.some(({ kind }) => kind.startsWith('formula'));
-  return { bytes, sheets: baseOf(doc), formulas, held: new Map() };
+  return { bytes, sheets: baseOf(doc, shown), formulas, held: new Map() };
 }
 
 /** Whether nothing can be saved into `original` while the change `entry` stands. */
@@ -94,22 +111,24 @@ export function blocksXlsxEdit(original: XlsxOriginal, entry: HistoryEntry): boo
 
 /**
  * Work out how `doc` is saved into `original`. `entries` are the changes made
- * since, from the undo history. Null when the file cannot be written.
+ * since, from the undo history, and `shown` is how each worksheet is shown
+ * now. Null when the file cannot be written.
  */
 export async function planXlsxEdit(
   original: XlsxOriginal,
   doc: RsfDocument,
   entries: readonly HistoryEntry[],
+  shown: readonly SheetShown[],
 ): Promise<XlsxEdit | null> {
   const log = new LossLog(XLSX_EDIT_LOSSES);
-  const edits = collectEdits(doc, original.sheets, entries, log);
+  const edits = collectEdits(doc, original.sheets, entries, shown, log);
   if (log.list().some(({ kind }) => kind === 'sheets' || kind === 'rows' || kind === 'columns')) {
     return { losses: log.list(), possible: false, write: () => Promise.resolve(null) };
   }
   const formulas = original.formulas || hasFormulas(doc);
   const saved = (bytes: Uint8Array, held: HeldCells): XlsxOriginal => ({
     bytes,
-    sheets: baseOf(doc),
+    sheets: baseOf(doc, shown),
     formulas,
     held,
   });
@@ -117,7 +136,10 @@ export async function planXlsxEdit(
     const same = saved(original.bytes, original.held);
     return { losses: log.list(), possible: true, write: () => Promise.resolve(same) };
   }
-  addHeld(edits, doc, original.held);
+  const retyped = [...edits.values()].some(({ cells }) => cells.size > 0);
+  if (retyped) {
+    addHeld(edits, doc, original.held);
+  }
   const writer = EditWriter.open(original.bytes, doc, log, formulas, original.held);
   if (!writer || !(await writer.plan(edits))) {
     return null;
@@ -127,15 +149,16 @@ export async function planXlsxEdit(
     possible: true,
     write: async () => {
       const bytes = await writer.write();
-      return bytes && saved(bytes, writer.held);
+      return bytes && saved(bytes, retyped ? writer.held : original.held);
     },
   };
 }
 
-/** Any change may give the formulas the file has only the results of another one: they are written again. */
-function addHeld(edits: Map<Worksheet, CellMap<string>>, doc: RsfDocument, held: HeldCells): void {
+/** Another value may give the formulas the file has only the results of another one: they are written again. */
+function addHeld(edits: Map<Worksheet, SheetEdit>, doc: RsfDocument, held: HeldCells): void {
   for (const sheet of doc.sheets) {
-    const cells = edits.get(sheet) ?? new Map<number, Map<number, string>>();
+    const known = edits.get(sheet);
+    const cells: CellMap<string> = known?.cells ?? new Map<number, Map<number, string>>();
     for (const [row, line] of held.get(sheet.id) ?? []) {
       for (const [col, input] of line) {
         if (sheet.getValue(row, col) === input) {
@@ -143,8 +166,8 @@ function addHeld(edits: Map<Worksheet, CellMap<string>>, doc: RsfDocument, held:
         }
       }
     }
-    if (cells.size > 0) {
-      edits.set(sheet, cells);
+    if (!known && cells.size > 0) {
+      edits.set(sheet, { cells, styles: new Map(), now: null, shown: null });
     }
   }
 }

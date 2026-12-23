@@ -38,6 +38,14 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- Saving into an .xlsx file now also keeps cell formatting (fonts, colors, borders, number formats, alignment), text with parts of its own font, column widths, row heights, frozen panes, grid lines, the zoom you set and sheet tab colors. Only the formatting you change is written, so settings Refrain Sheet does not have, such as strikethrough or theme fonts, stay in the file.
+
+### Fixed
+
+- Text with a line break typed into an .xlsx file is shown on several lines in other applications too.
+
 ## [0.12.3] - 2026-12-23
 
 ### Added

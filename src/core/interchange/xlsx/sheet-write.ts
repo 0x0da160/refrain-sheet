@@ -19,6 +19,7 @@ import { richItem, type SharedStrings } from './shared-strings-write';
 import {
   ColumnWidths,
   FONT_SIZE,
+  lineUnits,
   MAX_ROW_POINTS,
   type PlainValue,
   points,
@@ -29,13 +30,12 @@ import {
   sheetHead,
   type SheetOutput,
   sheetTail,
+  textLines,
+  textPoints,
 } from './sheet-frame';
 import { halfWidths } from './sizes';
 import type { SheetDefaults, StyleTable } from './styles-write';
 import { attrs, escapeXml } from './xml';
-
-/** Text longer than this is not measured: it does not fit a column anyway. */
-const MAX_MEASURED = 180;
 
 export class SheetWriter implements SheetOutput {
   private readonly rows = new XmlSink('');
@@ -96,7 +96,7 @@ export class SheetWriter implements SheetOutput {
   ): void {
     const s = this.styles.cellIndex({ style, sheet: this.defaults, quoted });
     const index = runs
-      ? this.strings.richIndex(richItem(runs, style, this.defaults, this.styles))
+      ? this.strings.richIndex(richItem(runs, style, this.styles.fontOf(this.defaults)))
       : this.strings.plainIndex(text);
     this.fitText(col, text, style);
     if (quoted) {
@@ -180,20 +180,19 @@ export class SheetWriter implements SheetOutput {
     const room = this.widths.room(col);
     const half = ColumnWidths.half(style);
     let lines = 0;
-    for (const line of wrap ? text.split('\n', 30) : [text]) {
-      const units = line.length > MAX_MEASURED ? line.length : halfWidths(line);
+    for (const line of wrap ? textLines(text) : [text]) {
+      const units = lineUnits(line);
       if (units * half <= room) {
         this.widths.fitText(col, units, style);
       }
-      lines += wrap ? Math.max(1, Math.ceil((units * half) / Math.max(1, room))) : 1;
+      lines += wrap ? this.widths.lines(col, units, style) : 1;
     }
     this.grow(lines, style);
   }
 
   private grow(lines: number, style: CellStyle | null): void {
-    const size = style?.fontSize ?? FONT_SIZE;
-    if (lines > 1 || size > 13) {
-      this.need = Math.max(this.need, Math.round(lines * size * 1.3 + 3.7));
+    if (lines > 1 || (style?.fontSize ?? FONT_SIZE) > 13) {
+      this.need = Math.max(this.need, textPoints(lines, style));
     }
   }
 }

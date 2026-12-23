@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Changes saved back into an `.xlsx` file: what is written, and that everything else stays. */
+import { xlsxShown } from '../../src/app/commands/xlsx-look';
 import { describe, expect, it } from 'vitest';
 import { cellLabel } from '../../src/core/formula';
 import { editableXlsx } from '../../src/core/interchange/xlsx-edit';
@@ -363,25 +364,15 @@ describe('saving into an .xlsx file: what is not written', () => {
   it('counts the other changes beside the cells it writes', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>', '<c><v>2</v></c>']]));
     const { state, tab, doc } = book;
-    const sheetId = doc.activeSheetId;
-    const style = { bold: true } as const;
     state.pushEntry(tab, {
       label: 'x',
       ops: [
-        { type: 'styles', changes: [{ row: 0, col: 1, before: null, after: style }] },
         { type: 'comments', changes: [{ row: 0, col: 0, before: null, after: 'hi' }] },
         { type: 'printArea', before: null, after: { top: 0, left: 0, bottom: 1, right: 1 } },
       ],
     });
-    state.setSheetTabColor(tab, sheetId, '#ff0000');
-    state.setSheetLocked(tab, sheetId, true);
-    expect(await book.losses()).toEqual([
-      'comment: 1 at S!A1',
-      'style: 1 at S!B1',
-      'printArea: 1 at S',
-      'lock: 1 at S',
-      'sheetTab: 1',
-    ]);
+    state.setSheetLocked(tab, doc.activeSheetId, true);
+    expect(await book.losses()).toEqual(['comment: 1 at S!A1', 'printArea: 1 at S', 'lock: 1 at S']);
     expect((await book.save()).bytes).toBe(book.original.bytes);
   });
 
@@ -434,7 +425,7 @@ describe('files that cannot be saved into', () => {
   const editable = async (book: TestBook): Promise<boolean> => {
     const bytes = await xlsxFile(book);
     const read = await importXlsx(bytes, 'book.xlsx');
-    return read.ok && editableXlsx(bytes, read.doc, read.losses) !== null;
+    return read.ok && editableXlsx(bytes, read.doc, read.losses, xlsxShown(read.doc, null)) !== null;
   };
   const sheets = [{ name: 'S', xml: rowsXml([['<c><v>1</v></c>']]) }];
 

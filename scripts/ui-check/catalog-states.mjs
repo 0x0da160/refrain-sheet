@@ -776,7 +776,7 @@ export const STATES = [
     doc: 'rsf',
     act: async (app) => {
       await openXlsxFile(app);
-      await app.command('format.bold');
+      await app.command('file.setPrintArea');
       await app.press('Control+s');
       await app.page.waitForSelector('.loss-report-table');
     },

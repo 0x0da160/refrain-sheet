@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Asked before a save into an `.xlsx` file that would leave changes out: which
- * ones, and whether to save the values and formulas alone or everything as an
- * `.rsf` file.
+ * ones, and whether to save the others alone or everything as an `.rsf` file.
  */
 import type { XlsxSaveQuestion } from '../../app/ui-port';
 import { t } from '../../app/i18n';

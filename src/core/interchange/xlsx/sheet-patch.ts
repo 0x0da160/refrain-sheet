@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * Changes cells in a worksheet part and leaves the rest of its text as it is:
- * the result differs from the file only in the cells asked for, in the stored
- * results of formulas that come to something else now, and in what counts
- * cells (the used range, a row's span).
+ * the result differs from the file only in the cells, row heights and settings
+ * asked for, in the stored results of formulas that come to something else
+ * now, and in what counts cells (the used range, a row's span).
  *
  * Rows without a change are stepped over, not read, so a change in a large
  * worksheet costs little more than finding its row.
@@ -12,19 +12,22 @@ import { cellLabel } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
 import { sliceTimer } from '../../scheduler';
 import { type Area, LAST_ROW, readArea } from './area';
+import type { FormatChange } from './format-change';
 import { shiftStoredFormula } from './formula-shift';
 import { XmlSink } from './package-write';
+import { type ElementSpan, opened, prefixed, type Splice, spliced, withAttr } from './raw-xml';
 import { sameValue } from './result-check';
 import { textElement } from './shared-strings-write';
 import { areaLabel } from './sheet-frame';
+import { type HeadChange, patchHead } from './sheet-head-patch';
 import { columnOfRef, readRoot, scalarValue } from './sheet-read';
 import { cached, formulaCell, typeOf } from './sheet-write';
 import { attrs, boolAttr, escapeXml, numAttr, XmlScanner } from './xml';
 
 /** What a cell of the file is to hold. */
 export type CellWrite =
-  /** A value, blank included. */
-  | { kind: 'value'; value: FormulaValue }
+  /** A value, blank included; `rich` is a text's parts with their own fonts, as the file writes them. */
+  | { kind: 'value'; value: FormulaValue; rich?: string }
   /** A formula, as the format spells it, and its result; `block` is the range an array formula fills. */
   | { kind: 'formula'; formula: string; value: FormulaValue; block?: Area }
   /** The value an array formula of another cell gives this one. */
@@ -32,9 +35,28 @@ export type CellWrite =
   /** The formula the cell has, an array formula that now fills `block`. */
   | { kind: 'refilled'; value: FormulaValue; block: Area };
 
+/** What is to become of a cell. */
+export interface CellEdit {
+  /** What changes about its looks. */
+  change?: FormatChange;
+  /** What it is to hold, given the index of its format; absent when that stays. */
+  content?: (format: number) => CellWrite;
+  /** The same when only its looks change, for a text whose parts have fonts of their own in the file. */
+  retext?: (format: number) => CellWrite;
+}
+
 export interface SheetPatch {
-  /** The cells to write, by row and column; each is asked for with the index of the cell's format. */
-  readonly cells: ReadonlyMap<number, ReadonlyMap<number, (format: number) => CellWrite>>;
+  /** The cells to write, by row and column. */
+  readonly cells: ReadonlyMap<number, ReadonlyMap<number, CellEdit>>;
+  /** The index of a cell's format with a change made to it. */
+  formatWith(format: number, change: FormatChange): number;
+  /** Whether the shared string at an index is made of parts with fonts of their own. */
+  isRich(index: number): boolean;
+  /** Rows given another height, in points; null has the application work it out. */
+  readonly heights: ReadonlyMap<number, number | null>;
+  /** The height the contents of a row need, in points, for a worksheet whose rows do not find their own. */
+  heightNeeded(row: number): number;
+  readonly head: HeadChange;
   /** Where formulas may come to another result than the file stores. */
   readonly stale: readonly Area[];
   /** What the formula of a cell in {@link stale} comes to, or null to leave its stored result. */
@@ -52,12 +74,6 @@ export interface PatchedSheet {
 export async function patchSheetPart(src: string, patch: SheetPatch): Promise<PatchedSheet | null> {
   const patcher = new SheetPatcher(src, patch);
   return (await patcher.run()) ? patcher.result() : null;
-}
-
-interface Splice {
-  from: number;
-  to: number;
-  text: string;
 }
 
 interface FormulaSpan {
@@ -86,6 +102,8 @@ interface CellSpan {
   formula: FormulaSpan | null;
   value: { from: number; to: number; text: string } | null;
   inline: boolean;
+  /** Its text is in the cell and made of parts with fonts of their own. */
+  richInline: boolean;
 }
 
 /** The cells that share a formula whose own cell was given another content. */
@@ -96,31 +114,22 @@ interface Orphans {
   cells: Array<{ row: number; col: number; formula: FormulaSpan }>;
 }
 
-type RowWrites = ReadonlyArray<readonly [number, (format: number) => CellWrite]>;
-
-/** A start tag with `name` set to `value`, or without it when that is undefined. */
-function withAttr(tag: string, name: string, value: string | undefined): string {
-  const known = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`).exec(tag);
-  const text = value === undefined ? '' : attrs({ [name]: value });
-  if (known) {
-    return tag.slice(0, known.index) + text + tag.slice(known.index + known[0].length);
-  }
-  const end = tag.endsWith('/>') ? tag.length - 2 : tag.length - 1;
-  return tag.slice(0, end) + text + tag.slice(end);
-}
-
-/** A self-closing tag as an opening one. */
-const opened = (tag: string): string => tag.replace(/\s*\/>$/, '>');
+type RowEdits = ReadonlyArray<readonly [number, CellEdit]>;
 
 class SheetPatcher {
   private readonly scan: XmlScanner;
   private readonly splices: Splice[] = [];
+  /** The offset after the root's start tag, and the elements before the cells. */
+  private rootTo = 0;
+  private readonly elements: ElementSpan[] = [];
   /** The namespace prefix of the part's elements with its colon, or nothing. */
   private prefix = '';
   /** The formats of columns the file gives one. */
   private readonly columns: Array<{ from: number; to: number; format: string }> = [];
   private dimension: { from: number; to: number } | null = null;
-  /** The rows with cells to write, and how many of them are done. */
+  /** The height of rows without one of their own, in points, when the file fixes it. */
+  private fixedHeight: number | null = null;
+  /** The rows with something to write, and how many of them are done. */
   private readonly rows: readonly number[];
   private done = 0;
   /** What of {@link SheetPatch.stale} starts further down, and what the current row is in. */
@@ -139,7 +148,7 @@ class SheetPatcher {
     private readonly patch: SheetPatch,
   ) {
     this.scan = new XmlScanner(src);
-    this.rows = [...patch.cells.keys()].sort((a, b) => a - b);
+    this.rows = [...new Set([...patch.cells.keys(), ...patch.heights.keys()])].sort((a, b) => a - b);
     this.stale = [...patch.stale].sort((a, b) => a.top - b.top);
   }
 
@@ -166,16 +175,9 @@ class SheetPatcher {
     if (splices.length === 0) {
       return { bytes: null, formulasMoved };
     }
-    // Those at one place stay in the order they were made: what is put in front of a cell comes before it.
-    splices.sort((a, b) => a.from - b.from);
+    // What is put in front of a cell was made before it.
     const sink = new XmlSink('');
-    let at = 0;
-    for (const { from, to, text } of splices) {
-      sink.push(src.slice(at, from));
-      sink.push(text);
-      at = to;
-    }
-    sink.push(src.slice(at));
+    spliced(src, splices).forEach((text) => sink.push(text));
     return { bytes: sink.bytes(), formulasMoved };
   }
 
@@ -190,7 +192,7 @@ class SheetPatcher {
 
   /** XML of this app's own making with the part's prefix on its elements. */
   private named(xml: string): string {
-    return this.prefix === '' ? xml : xml.replace(/<(\/?)/g, `<$1${this.prefix}`);
+    return prefixed(xml, this.prefix);
   }
 
   // ----- Rows -----
@@ -201,17 +203,24 @@ class SheetPatcher {
     if (!readRoot(scan)) {
       return false;
     }
+    const { elements } = this;
+    this.rootTo = scan.to;
     while (scan.next()) {
       if (scan.closing) {
+        if (scan.name === 'cols') elements[elements.length - 1].to = scan.to;
         continue;
       }
       if (scan.name === 'sheetData') {
         this.prefix = this.tag.slice(1, this.tag.indexOf('sheetData'));
         this.end = this.endOfPlainCells(scan.to);
+        this.splices.push(...patchHead(this.src, elements, this.rootTo, this.prefix, this.patch.head));
         return true;
       }
+      const { name, from } = scan;
       if (scan.name === 'dimension') {
         this.dimension = { from: scan.from, to: scan.to };
+      } else if (scan.name === 'sheetFormatPr' && boolAttr(scan.attr('customHeight'))) {
+        this.fixedHeight = numAttr(scan.attr('defaultRowHeight'));
       } else if (scan.name === 'col') {
         const format = scan.attr('style');
         const from = numAttr(scan.attr('min'));
@@ -220,8 +229,11 @@ class SheetPatcher {
           this.columns.push({ from: from - 1, to: to - 1, format });
         }
       }
-      if (scan.name !== 'cols') {
+      if (name !== 'cols') {
         scan.skipElement();
+      }
+      if (name !== 'col') {
+        elements.push({ name, from, to: scan.to });
       }
     }
     return false;
@@ -267,13 +279,13 @@ class SheetPatcher {
       row = index;
       this.insert(scan.from, this.newRows(row));
       this.staleHere = this.staleIn(row);
-      const writes = this.rows[this.done] === row ? this.patch.cells.get(row) : undefined;
-      if (writes) {
+      const changes = this.rows[this.done] === row;
+      if (changes) {
         this.done += 1;
       }
-      if (!writes && this.staleHere.length === 0 && this.orphans.size === 0) {
+      if (!changes && this.staleHere.length === 0 && this.orphans.size === 0) {
         this.skipRow();
-      } else if (!this.patchRow(row, writes ? inOrder(writes) : [])) {
+      } else if (!this.patchRow(row, this.editsOf(row))) {
         return false;
       }
     }
@@ -310,23 +322,51 @@ class SheetPatcher {
     return here;
   }
 
+  /** The cells of `row` to write, from left to right. */
+  private editsOf(row: number): RowEdits {
+    return [...(this.patch.cells.get(row) ?? [])].sort((a, b) => a[0] - b[0]);
+  }
+
   /** The rows to write that the file does not have, as far as they come before `before`. */
   private newRows(before: number): string {
     let out = '';
     for (; this.done < this.rows.length && this.rows[this.done] < before; this.done++) {
       const row = this.rows[this.done];
-      const cells = this.newCells(row, inOrder(this.patch.cells.get(row)!), null);
-      out += cells === '' ? '' : this.named(`<row${attrs({ r: row + 1 })}>`) + cells + this.named('</row>');
+      const edits = this.editsOf(row);
+      const cells = this.newCells(row, edits, null);
+      const tag = this.withHeight(this.named(`<row${attrs({ r: row + 1 })}>`), row, false, edits);
+      if (cells !== '') {
+        out += tag + cells + this.named('</row>');
+      } else if (this.patch.heights.get(row) != null) {
+        out += `${tag.slice(0, -1)}/>`;
+      }
     }
     return out;
   }
 
+  /** The row's tag with the height it is given, or one that fits what `edits` make of its cells. */
+  private withHeight(tag: string, row: number, custom: boolean, edits: RowEdits): string {
+    const height = this.patch.heights.get(row);
+    if (height != null) {
+      return withAttr(withAttr(tag, 'ht', height), 'customHeight', 1);
+    }
+    const resized = edits.some(([, { change }]) => change?.wrap || change?.font?.fontSize !== undefined);
+    if (height === undefined && (custom || !resized)) {
+      return tag;
+    }
+    // Without a height the row finds its own, except where the file fixes it.
+    const need = this.fixedHeight === null ? 0 : this.patch.heightNeeded(row);
+    const tall = need > (this.fixedHeight ?? 0) ? need : undefined;
+    return withAttr(withAttr(tag, 'ht', tall), 'customHeight', undefined);
+  }
+
   /** Patch the row whose opening tag the scanner is at, and step past it. */
-  private patchRow(row: number, writes: RowWrites): boolean {
+  private patchRow(row: number, writes: RowEdits): boolean {
     const { scan } = this;
     const { from, to, tag } = { from: scan.from, to: scan.to, tag: this.tag };
     const format = boolAttr(scan.attr('customFormat')) ? scan.attr('s') : null;
     const spans = scan.attr('spans');
+    const custom = boolAttr(scan.attr('customHeight'));
     const before = this.added;
     this.added = null;
     let done = 0;
@@ -362,15 +402,15 @@ class SheetPatcher {
         this.insert(scan.from, missing(col));
         const cell = this.readCell(row, col);
         if (writes[done]?.[0] === col) {
-          this.write(cell, writes[done][1](Number(cell.format) || 0));
+          this.edit(cell, writes[done][1]);
           done += 1;
         } else {
-          this.keep(cell);
+          this.keep(cell, cell.format);
         }
       }
       this.insert(scan.from, missing(Infinity));
     }
-    const newTag = this.withSpans(tag, spans);
+    const newTag = this.withHeight(this.withSpans(tag, spans), row, custom, writes);
     if (content) {
       this.splice(from, to, `${opened(newTag)}${content}${this.named('</row>')}`);
     } else if (newTag !== tag) {
@@ -410,13 +450,24 @@ class SheetPatcher {
 
   // ----- Cells -----
 
-  /** Cells of `row` the file does not have; blank ones are left out. */
-  private newCells(row: number, writes: RowWrites, rowFormat: string | null): string {
+  /** `format` with `change` made to it, as the cell names it. */
+  private formatWith(format: string | null, change: FormatChange | undefined): string | null {
+    const index = Number(format) || 0;
+    const now = change ? this.patch.formatWith(index, change) : index;
+    return now === index ? format : String(now);
+  }
+
+  /** Cells of `row` the file does not have; those that say nothing the row or column does not are left out. */
+  private newCells(row: number, edits: RowEdits, rowFormat: string | null): string {
     let out = '';
-    for (const [col, contentOf] of writes) {
-      const format = rowFormat ?? this.columns.find((c) => c.from <= col && col <= c.to)?.format ?? null;
-      const content = contentOf(Number(format) || 0);
-      if (content.kind === 'refilled' || (content.kind !== 'formula' && content.value.type === 'empty')) {
+    for (const [col, { change, content: contentOf }] of edits) {
+      const usual = rowFormat ?? this.columns.find((c) => c.from <= col && col <= c.to)?.format ?? null;
+      const format = this.formatWith(usual, change);
+      const content = contentOf?.(Number(format) || 0) ?? BLANK;
+      if (content.kind === 'refilled') {
+        continue;
+      }
+      if (content.kind !== 'formula' && content.value.type === 'empty' && format === usual) {
         continue;
       }
       out += this.cellText(row, col, format, content);
@@ -442,7 +493,7 @@ class SheetPatcher {
       return this.named(`${start}/>`);
     }
     if (value.type === 'string' && content.kind === 'value') {
-      return this.named(`${start} t="inlineStr"><is>${textElement(value.value)}</is></c>`);
+      return this.named(`${start} t="inlineStr"><is>${content.rich ?? textElement(value.value)}</is></c>`);
     }
     return this.named(`${start}${attrs({ t: typeOf(value) })}>${cached(value)}</c>`);
   }
@@ -461,6 +512,7 @@ class SheetPatcher {
       formula: null,
       value: null,
       inline: false,
+      richInline: false,
     };
     if (scan.empty) {
       return cell;
@@ -475,8 +527,9 @@ class SheetPatcher {
         const text = this.elementText();
         cell.value = { from, to: scan.to, text };
       } else {
-        cell.inline ||= name === 'is';
         scan.skipElement();
+        cell.inline ||= name === 'is';
+        cell.richInline ||= name === 'is' && /<(?:[^\s/>:]+:)?r[\s>]/.test(this.src.slice(from, scan.to));
       }
     }
     cell.to = scan.to;
@@ -505,14 +558,28 @@ class SheetPatcher {
     return value && !inline && type !== 's' ? (scalarValue(type, value.text, false) ?? undefined) : undefined;
   }
 
-  private write(cell: CellSpan, content: CellWrite): void {
+  private edit(cell: CellSpan, { change, content, retext }: CellEdit): void {
+    const format = this.formatWith(cell.format, change);
+    const make = content ?? (retext && this.isRich(cell) ? retext : undefined);
+    if (make) {
+      this.write(cell, format, make(Number(format) || 0));
+    } else {
+      this.keep(cell, format);
+    }
+  }
+
+  private isRich({ type, value, richInline }: CellSpan): boolean {
+    return richInline || (type === 's' && value !== null && this.patch.isRich(Number(value.text)));
+  }
+
+  private write(cell: CellSpan, format: string | null, content: CellWrite): void {
     const { row, col, formula } = cell;
     if (content.kind === 'refilled') {
       if (formula) {
         const tag = this.src.slice(formula.from, formula.tagTo);
         this.splice(formula.from, formula.tagTo, withAttr(tag, 'ref', areaLabel(content.block)));
-        this.storeResult(cell, content.value);
       }
+      this.retag(cell, format, formula ? content.value : null);
       return;
     }
     if (content.kind !== 'formula' && !formula) {
@@ -520,6 +587,7 @@ class SheetPatcher {
       const { value } = content;
       const blank = !cell.value && !cell.inline;
       if (value.type === 'empty' ? blank : content.kind === 'filled' && stored && sameValue(value, stored)) {
+        this.retag(cell, format, null);
         return;
       }
     }
@@ -527,36 +595,40 @@ class SheetPatcher {
       this.orphans.set(formula.group, { row, col, text: formula.text, cells: [] });
     }
     this.formulasMoved ||= (formula !== null) !== (content.kind === 'formula');
-    this.splice(cell.from, cell.to, this.cellText(row, col, cell.format, content));
+    this.splice(cell.from, cell.to, this.cellText(row, col, format, content));
   }
 
-  /** A cell that is not written: its formula may come to something else, or have lost the one it shares. */
-  private keep(cell: CellSpan): void {
+  /** A cell whose content is not written: its formula may come to something else, or have lost the one it shares. */
+  private keep(cell: CellSpan, format: string | null): void {
     const { row, col, formula } = cell;
-    if (!formula) {
-      return;
-    }
-    if (formula.kind === 'shared' && formula.group !== null) {
+    if (formula?.kind === 'shared' && formula.group !== null) {
       this.orphans.get(formula.group)?.cells.push({ row, col, formula });
     }
-    if (this.staleHere.some((area) => area.left <= col && col <= area.right)) {
+    let result: FormulaValue | null = null;
+    if (formula && this.staleHere.some((area) => area.left <= col && col <= area.right)) {
       const value = this.patch.resultAt(row, col);
       const stored = this.storedValue(cell);
-      if (value && !(stored && sameValue(value, stored))) {
-        this.storeResult(cell, value);
-      }
+      result = value && !(stored && sameValue(value, stored)) ? value : null;
     }
+    this.retag(cell, format, result);
   }
 
-  /** Give a formula cell another stored result. */
-  private storeResult({ from, tagTo, formula, value }: CellSpan, result: FormulaValue): void {
+  /** Give a cell another format, and one with a formula another stored result unless that is null. */
+  private retag(cell: CellSpan, format: string | null, result: FormulaValue | null): void {
+    const { from, tagTo, formula, value } = cell;
+    if (format === cell.format && !result) {
+      return;
+    }
     const tag = this.src.slice(from, tagTo);
-    const newTag = withAttr(tag, 't', typeOf(result));
+    let newTag = format === cell.format ? tag : withAttr(tag, 's', Number(format) || undefined);
+    if (result) {
+      newTag = withAttr(newTag, 't', typeOf(result));
+      const at = value ?? { from: formula!.to, to: formula!.to };
+      this.splice(at.from, at.to, this.named(cached(result)));
+    }
     if (newTag !== tag) {
       this.splice(from, tagTo, newTag);
     }
-    const at = value ?? { from: formula!.to, to: formula!.to };
-    this.splice(at.from, at.to, this.named(cached(result)));
   }
 
   /**
@@ -583,8 +655,7 @@ class SheetPatcher {
   }
 }
 
-const inOrder = (writes: ReadonlyMap<number, (format: number) => CellWrite>): RowWrites =>
-  [...writes].sort((a, b) => a[0] - b[0]);
+const BLANK: CellWrite = { kind: 'value', value: { type: 'empty' } };
 
 /** The range around both. */
 function joined(a: Area | null, b: Area | null): Area | null {

@@ -1,30 +1,53 @@
 // SPDX-License-Identifier: MIT
 /**
- * The changed cells of a workbook written into its `.xlsx` file: first
- * planned, worksheet by worksheet, so the user can be told what will not come
- * out as the app shows it, and then written.
+ * The changes of a workbook written into its `.xlsx` file: first planned,
+ * worksheet by worksheet, so the user can be told what will not come out as
+ * the app shows it, and then written.
  */
 import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue } from '../../formula';
 import { sliceTimer } from '../../scheduler';
 import { dateTextSerial } from '../../workbook/cell-number-format';
 import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
+import { runsEqual, runsForText } from '../../workbook/rich-text';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, clipArea, LAST_ROW } from './area';
 import { arrayBlock } from './array-block';
 import { literalFormulaValue } from './cell-input';
-import { type CellMap, setCell } from './edit-collect';
+import {
+  type CellMap,
+  setCell,
+  type SheetEdit,
+  type SheetShown,
+  type ShownChange,
+  type StyleEdit,
+} from './edit-collect';
+import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
 import { STORED_ERRORS } from './formula-write';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
 import type { ReadNumberFormat } from './number-format';
 import { XlsxPackage } from './package';
-import { MAX_CELL_TEXT } from './sheet-frame';
+import { richItem } from './shared-strings-write';
+import {
+  APP_COL_WIDTH,
+  ColumnWidths,
+  lineUnits,
+  MAX_CELL_TEXT,
+  MAX_ROW_POINTS,
+  points,
+  textLines,
+  textPoints,
+} from './sheet-frame';
+import type { HeadChange } from './sheet-head-patch';
 import { type ArrayRange, contains, overlaps, readLayout, type SheetLayout } from './sheet-layout';
-import { type CellWrite, patchSheetPart } from './sheet-patch';
+import { type CellEdit, type CellWrite, patchSheetPart } from './sheet-patch';
 import { MAX_COL_INDEX } from './sheet-read';
-import { readStyles } from './styles-read';
-import { recalculatedOnOpening, removePart } from './workbook-patch';
+import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
+import { richStrings } from './strings-read';
+import { StylePatcher } from './style-patch';
+import { readStyles, type StyleSheet } from './styles-read';
+import { recalculatedOnOpening, removePart, withWindow } from './workbook-patch';
 import { type Book, readBook } from './workbook-read';
 import { patchZip } from './zip-patch';
 
@@ -42,7 +65,11 @@ interface SheetPlan {
   path: string;
   xml: string;
   layout: SheetLayout;
-  writes: CellMap<Write>;
+  writes: CellMap<CellEdit>;
+  heights: Map<number, number | null>;
+  head: HeadChange;
+  /** How the app shows it, when the user changed something on it. */
+  now: SheetShown | null;
   /** Where formulas may come to something else now. */
   stale: Area[];
   formulas: StoredFormulas;
@@ -59,8 +86,15 @@ export class EditWriter {
   /** The formulas the file only gets the results of. */
   readonly held: HeldCells = new Map();
   private readonly plans = new Map<Worksheet, SheetPlan>();
-  /** The number format of each of the file's cell formats. */
-  private readonly numbers: readonly ReadNumberFormat[];
+  private readonly stylesPath: string;
+  private readonly read: StyleSheet;
+  /** The styles part, once a cell needs a format the file does not have; null when it cannot have one. */
+  private styles: StylePatcher | null | undefined;
+  private readonly changes = new FormatChanges();
+  /** The shared strings made of parts, once a cell with one gets another font. */
+  private rich: ReadonlySet<number> | null = null;
+  /** Whether a cell gets another content, which formulas may read. */
+  private retyped = false;
   private readonly pause = sliceTimer();
   private readonly fileNames: ReadonlyMap<string, string>;
 
@@ -74,9 +108,8 @@ export class EditWriter {
     private readonly hasFormulas: boolean,
     private readonly heldBefore: HeldCells,
   ) {
-    const styles = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
-    const { formats } = readStyles(pack.xml(styles), null, doc.displayLanguage);
-    this.numbers = formats.map((format) => format.number);
+    this.stylesPath = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
+    this.read = readStyles(pack.xml(this.stylesPath), null, doc.displayLanguage);
     this.fileNames = new Map(
       doc.sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
     );
@@ -99,8 +132,9 @@ export class EditWriter {
   // ----- Planning -----
 
   /** Work out what is written; false when a part of the file cannot be read as text. */
-  async plan(edits: ReadonlyMap<Worksheet, CellMap<string>>): Promise<boolean> {
-    for (const [sheet, cells] of edits) {
+  async plan(edits: ReadonlyMap<Worksheet, SheetEdit>): Promise<boolean> {
+    this.retyped = [...edits.values()].some(({ cells }) => cells.size > 0);
+    for (const [sheet, { cells, styles, now, shown }] of edits) {
       const plan = await this.planOf(sheet);
       if (!plan) {
         return false;
@@ -110,8 +144,78 @@ export class EditWriter {
         this.planRow(plan, row, line, cells);
       }
       this.clearArrays(plan, cells);
+      for (const [row, line] of styles) {
+        await this.pause();
+        for (const [col, style] of line) {
+          this.planLook(plan, row, col, style, now?.wrap ?? false);
+        }
+      }
+      plan.now = now;
+      if (shown) {
+        this.planShown(plan, shown);
+      }
     }
     return this.planResults(edits);
+  }
+
+  /** The styles part to add formats to, or null when the file has none that could take them. */
+  private patchedStyles(): StylePatcher | null {
+    if (this.styles === undefined) {
+      const src = this.pack.source(this.stylesPath);
+      this.styles = src === null ? null : StylePatcher.open(src, this.read, this.doc.displayLanguage);
+    }
+    return this.styles;
+  }
+
+  private numberOf(format: number): ReadNumberFormat | undefined {
+    return this.styles ? this.styles.number(format) : this.read.formats[format]?.number;
+  }
+
+  /** Plan another look for a cell; its text goes with it where the look is a part of the text. */
+  private planLook(
+    { sheet, writes }: SheetPlan,
+    row: number,
+    col: number,
+    { before, after }: StyleEdit,
+    wrap: boolean,
+  ): void {
+    if (row > LAST_ROW || col > MAX_COL_INDEX) {
+      this.losses.add('outside', sheet.name, row, col);
+      return;
+    }
+    if (!this.patchedStyles()) {
+      this.losses.add('style', sheet.name, row, col);
+      return;
+    }
+    const edit: CellEdit = writes.get(row)?.get(col) ?? {};
+    const change = this.changes.between(before, after, wrap);
+    if (change) {
+      edit.change = edit.change ? this.changes.wrapped(change) : change;
+    }
+    const input = sheet.getValue(row, col);
+    if (!edit.content && input !== '' && !isFormula(input)) {
+      const runs = runsForText(after?.runs, input);
+      if (!runsEqual(before?.runs, after?.runs) || (runs && change?.font)) {
+        edit.content = this.typed(sheet, row, col, input);
+      } else if (change?.number !== undefined && dateTextSerial(input) !== null) {
+        edit.content = this.typed(sheet, row, col, input); // a date is a number only in a date format
+      } else if (change?.font) {
+        edit.retext = this.typed(sheet, row, col, input);
+      }
+    }
+    setCell(writes, row, col, edit);
+  }
+
+  private planShown(plan: SheetPlan, { widths, heights, ...head }: ShownChange): void {
+    const { family, size } = this.read.defaultFont;
+    const digit = digitWidth(family, size);
+    const inFile = <T>(sizes: ReadonlyMap<number, number | null>, last: number, unit: (px: number) => T) =>
+      new Map([...sizes].flatMap(([at, px]) => (at > last ? [] : [[at, px === null ? null : unit(px)]])));
+    plan.heights = inFile(heights, LAST_ROW, points);
+    plan.head = {
+      ...head,
+      widths: inFile(widths, MAX_COL_INDEX, (px) => pixelsToWidth(Math.max(0, px - EXTRA_PADDING), digit)),
+    };
   }
 
   private async planOf(sheet: Worksheet): Promise<SheetPlan | null> {
@@ -131,6 +235,9 @@ export class EditWriter {
       xml,
       layout: readLayout(this.pack, path, xml),
       writes: new Map(),
+      heights: new Map(),
+      head: {},
+      now: null,
       stale: [],
       formulas: new StoredFormulas(sheet, (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null),
     };
@@ -170,7 +277,12 @@ export class EditWriter {
         if (hides && input !== '') {
           lose('merged', col);
         }
-        setCell(plan.writes, row, col, this.contentOf(plan, row, col, input));
+        const edit: CellEdit = { content: this.contentOf(plan, row, col, input) };
+        // A line break shows only in a cell that wraps.
+        if (/[\r\n]/.test(input) && !isFormula(input) && this.patchedStyles()) {
+          edit.change = WRAPPED;
+        }
+        setCell(plan.writes, row, col, edit);
       }
     }
   }
@@ -223,13 +335,18 @@ export class EditWriter {
     if (value !== read) {
       this.losses.add('longText', sheet.name, row, col);
     }
+    const style = sheet.getStyle(row, col);
+    const runs = value === read ? runsForText(style?.runs, input) : null;
     return (format) => {
-      const number = this.numbers[format];
-      if (number?.isText) {
-        return { kind: 'value', value: this.cut({ type: 'string', value: input }) };
-      }
+      const number = this.numberOf(format);
       const serial = value.type === 'string' && number?.isDate ? dateTextSerial(value.value) : null;
-      return { kind: 'value', value: serial === null ? value : { type: 'number', value: serial } };
+      if (serial !== null) {
+        return { kind: 'value', value: { type: 'number', value: serial } };
+      }
+      const text = number?.isText ? this.cut({ type: 'string', value: input }) : value;
+      const rich =
+        runs && text.type === 'string' && this.styles ? richItem(runs, style, this.styles.font) : undefined;
+      return { kind: 'value', value: text, rich };
     };
   }
 
@@ -266,8 +383,8 @@ export class EditWriter {
     for (let row = within?.top ?? 0; within && row <= within.bottom; row++) {
       for (let col = within.left; col <= within.right; col++) {
         const own = (row === area.top && col === area.left) || sheet.getValue(row, col) !== '';
-        if (!own && !writes.get(row)?.has(col)) {
-          setCell(writes, row, col, this.filled(sheet, row, col));
+        if (!own) {
+          giveContent(writes, row, col, () => this.filled(sheet, row, col));
         }
       }
     }
@@ -285,7 +402,7 @@ export class EditWriter {
   // ----- Results -----
 
   /** Find the formulas that read what is written, and the arrays among them. */
-  private async planResults(edits: ReadonlyMap<Worksheet, CellMap<string>>): Promise<boolean> {
+  private async planResults(edits: ReadonlyMap<Worksheet, SheetEdit>): Promise<boolean> {
     for (const { sheet, ...area } of this.formulasReached(edits)) {
       const plan = await this.planOf(sheet);
       if (!plan) {
@@ -302,8 +419,11 @@ export class EditWriter {
     return true;
   }
 
-  private formulasReached(edits: ReadonlyMap<Worksheet, CellMap<string>>): CellRect[] {
+  private formulasReached(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] {
     const { doc } = this;
+    if (!this.retyped) {
+      return [];
+    }
     const traced = !doc.sheets.some((sheet) => doc.hasSpills(sheet.id) || sheet.formulas.hasStrays);
     const changed = traced ? changedRects(edits) : null;
     const reached =
@@ -326,7 +446,11 @@ export class EditWriter {
   private planArray(plan: SheetPlan, { kind, area, dynamic }: ArrayRange): void {
     const { sheet, layout, writes, stale } = plan;
     const { top, left } = area;
-    if (kind !== 'array' || writes.get(top)?.has(left) || !stale.some((a) => contains(a, top, left))) {
+    if (
+      kind !== 'array' ||
+      writes.get(top)?.get(left)?.content ||
+      !stale.some((a) => contains(a, top, left))
+    ) {
       return;
     }
     const value = this.resultAt(sheet, top, left);
@@ -343,7 +467,7 @@ export class EditWriter {
     };
     const resized = block.bottom !== area.bottom || block.right !== area.right;
     if (resized && dynamic && this.canFill(layout, block)) {
-      setCell(writes, top, left, () => ({ kind: 'refilled', value, block }));
+      giveContent(writes, top, left, () => () => ({ kind: 'refilled', value, block }));
       this.fill(plan, area);
       this.fill(plan, block);
     } else {
@@ -364,10 +488,16 @@ export class EditWriter {
   async write(): Promise<Uint8Array | null> {
     const parts = new Map<string, Uint8Array | null>();
     let formulasMoved = false;
-    for (const { sheet, path, xml, writes, stale } of this.plans.values()) {
+    for (const plan of this.plans.values()) {
+      const { sheet, path, xml, writes, heights, head, stale } = plan;
       const patched = await patchSheetPart(xml, {
         cells: writes,
+        heights,
+        heightNeeded: (row) => this.heightNeeded(plan, row),
+        head,
         stale,
+        formatWith: (format, change) => this.styles?.format(format, change) ?? format,
+        isRich: (index) => this.richStrings().has(index),
         resultAt: (row, col) => this.resultAt(sheet, row, col),
       });
       if (!patched) {
@@ -381,13 +511,12 @@ export class EditWriter {
     if (parts.size === 0) {
       return this.bytes;
     }
-    if (this.hasFormulas) {
-      const book = this.pack.source(this.book.path);
-      const changed = book && recalculatedOnOpening(book);
-      if (!changed) {
-        return null;
-      }
-      parts.set(this.book.path.toLowerCase(), new TextEncoder().encode(changed));
+    if (this.styles?.full || !this.writeBook(parts)) {
+      return null;
+    }
+    const styles = this.styles?.xml();
+    if (styles) {
+      parts.set(this.stylesPath.toLowerCase(), new TextEncoder().encode(styles));
     }
     // The list of formula cells has to be exact, and is made again when it is missing.
     if (formulasMoved && !removePart(this.pack, this.book.path, 'calcchain', parts)) {
@@ -395,12 +524,75 @@ export class EditWriter {
     }
     return patchZip(this.bytes, parts);
   }
+
+  /** The height the text of a row needs, in points. */
+  private heightNeeded({ sheet, now }: SheetPlan, row: number): number {
+    const widths = new ColumnWidths(
+      (now?.colWidths ?? []).map((px) => px || APP_COL_WIDTH),
+      0,
+    );
+    let need = 0;
+    for (let col = 0; row < sheet.rowCount && col < sheet.columnCount; col++) {
+      const input = sheet.getValue(row, col);
+      const style = sheet.getStyle(row, col);
+      if (input !== '') {
+        const wraps = !isFormula(input) && (now?.wrap || /[\r\n]/.test(input));
+        const lines = (wraps ? textLines(input) : ['']).map((line) =>
+          widths.lines(col, lineUnits(line), style),
+        );
+        need = Math.max(
+          need,
+          textPoints(
+            lines.reduce((sum, n) => sum + n),
+            style,
+          ),
+        );
+      }
+    }
+    return Math.min(MAX_ROW_POINTS, need);
+  }
+
+  /** Change what the workbook part says of the file as a whole; false when that cannot be done. */
+  private writeBook(parts: Map<string, Uint8Array | null>): boolean {
+    const recalculate = this.hasFormulas && this.retyped;
+    const viewed = [...this.plans.values()].some(
+      ({ head: { freeze, gridlines, zoom } }) =>
+        freeze !== undefined || gridlines !== undefined || zoom !== undefined,
+    );
+    if (!recalculate && !viewed) {
+      return true;
+    }
+    const source = this.pack.source(this.book.path);
+    let changed = source;
+    if (changed !== null && viewed) changed = withWindow(changed);
+    if (changed !== null && recalculate) changed = recalculatedOnOpening(changed);
+    if (changed === null) {
+      return false;
+    }
+    if (changed !== source) {
+      parts.set(this.book.path.toLowerCase(), new TextEncoder().encode(changed));
+    }
+    return true;
+  }
+
+  private richStrings(): ReadonlySet<number> {
+    const path = this.pack.partOfType(this.book.path, 'sharedstrings') ?? 'xl/sharedStrings.xml';
+    return (this.rich ??= richStrings(this.pack.text(path) ?? ''));
+  }
+}
+
+/** Have a cell hold what `make` gives, unless its content is settled. */
+function giveContent(writes: CellMap<CellEdit>, row: number, col: number, make: () => Write): void {
+  const edit = writes.get(row)?.get(col);
+  if (!edit?.content) {
+    setCell(writes, row, col, { ...edit, content: make() });
+  }
 }
 
 /** The changed cells as rectangles, or null when they are too many to follow one by one. */
-function changedRects(edits: ReadonlyMap<Worksheet, CellMap<string>>): CellRect[] | null {
+function changedRects(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] | null {
   const rects: CellRect[] = [];
-  for (const [sheet, cells] of edits) {
+  for (const [sheet, { cells }] of edits) {
     /** The last rectangle over each span of columns, which the next row may go on. */
     const open = new Map<string, CellRect>();
     for (const [row, line] of [...cells].sort((a, b) => a[0] - b[0])) {

@@ -743,6 +743,7 @@ export class StructuralOpsState {
     }
     if (isWorkbook(tab.doc)) {
       tab.doc.displayZoom = z;
+      tab.xlsx?.zoomed.add(tab.doc.activeSheetId);
     }
     if (tab.zoom !== z) {
       tab.zoom = z;

@@ -174,7 +174,7 @@ export class CoreSheetWriter implements SheetOutput {
     { quoted, runs }: { quoted?: boolean; runs?: readonly TextRun[] | null } = {},
   ): void {
     const flags = quoted === undefined ? 0 : Flag.Judged | (quoted ? Flag.Quoted : 0);
-    const item = runs ? richItem(runs, style, this.defaults, this.styles) : '';
+    const item = runs ? richItem(runs, style, this.styles.fontOf(this.defaults)) : '';
     this.put(
       (runs ? Kind.Rich : Kind.Text) | flags | (col << 16),
       this.look(style).index,

@@ -2,11 +2,15 @@
 /** A worksheet's conditional formats and data validation, as `rules-read.ts` reads them back. */
 import { cellLabel } from '../../formula';
 import { dateTextSerial } from '../../workbook/cell-number-format';
-import type { CellConditionalFormat, CellValueRule } from '../../workbook/conditional-format';
+import type {
+  CellConditionalFormat,
+  CellValueRule,
+  ConditionalFormatStyle,
+} from '../../workbook/conditional-format';
 import type { CellValidation, ValidationRule } from '../../workbook/data-validation';
 import { type Area, areaLabel, LAST_ROW } from './area';
 import { NO_BOUND } from './rules-read';
-import { argb, type StyleTable } from './styles-write';
+import { argb } from './styles-write';
 import { attrs, escapeXml, tag } from './xml';
 
 /** Longest text a formula, and a list written out in a rule, may hold. */
@@ -17,6 +21,12 @@ const quoted = (text: string): string => `"${text.replace(/"/g, '""')}"`;
 
 // ----- Conditional formats -----
 
+/** Where the looks of rules are kept. */
+export interface RuleStyles {
+  /** The differential format (`dxfId`) for a rule's look. */
+  differentialIndex(style: ConditionalFormatStyle): number;
+}
+
 /**
  * The worksheet's conditional formats. In the app the last matching rule
  * alone colors a cell; in the format the first does, by priority, and the
@@ -24,7 +34,7 @@ const quoted = (text: string): string => `"${text.replace(/"/g, '""')}"`;
  */
 export function conditionalFormatting(
   rules: readonly CellConditionalFormat[],
-  styles: StyleTable,
+  styles: RuleStyles,
   lost: (area: Area) => void,
 ): string {
   return rules
@@ -40,7 +50,16 @@ export function conditionalFormatting(
     .join('');
 }
 
-function cfRule(cf: CellConditionalFormat, priority: number, styles: StyleTable): string | null {
+/**
+ * A rule at `priority`, 1 being the first to count, or null when the format
+ * does not have it. `alone`: no rule after it colors its cells too.
+ */
+export function cfRule(
+  cf: CellConditionalFormat,
+  priority: number,
+  styles: RuleStyles,
+  alone = true,
+): string | null {
   const { rule } = cf;
   if (rule.kind === 'colorScale') {
     return tag(
@@ -50,7 +69,7 @@ function cfRule(cf: CellConditionalFormat, priority: number, styles: StyleTable)
         `${tag('color', { rgb: argb(rule.minColor) })}${tag('color', { rgb: argb(rule.maxColor) })}</colorScale>`,
     );
   }
-  const common = { dxfId: styles.differentialIndex(rule.style), priority, stopIfTrue: true };
+  const common = { dxfId: styles.differentialIndex(rule.style), priority, stopIfTrue: alone };
   if (rule.kind === 'duplicate') {
     return tag('cfRule', { type: 'duplicateValues', ...common });
   }
@@ -94,48 +113,60 @@ function comparison(rule: CellValueRule, cell: string): string {
 
 // ----- Data validation -----
 
-/**
- * The worksheet's data validation. Where two rules cover a cell the app goes
- * by the later one, and the format allows only one, so an earlier rule
- * leaves out the cells of the later ones.
- */
+/** The worksheet's data validation. */
 export function dataValidations(rules: readonly CellValidation[], lost: (area: Area) => void): string {
-  const out: string[] = [];
-  rules.forEach((validation, i) => {
-    const { rule, required, toEnd } = validation;
-    let areas: Area[] = [{ ...validation, bottom: toEnd ? LAST_ROW : validation.bottom }];
-    for (const later of rules.slice(i + 1)) {
-      areas = areas.flatMap((area) =>
-        without(area, { ...later, bottom: later.toEnd ? LAST_ROW : later.bottom }),
-      );
-    }
-    if (areas.length === 0) {
-      return;
-    }
-    const written = validationRule(rule);
-    if (!written) {
+  const areas = ownAreas(rules.map(validatedArea));
+  const out = rules.flatMap((validation, i) => {
+    const written = areas[i].length === 0 ? '' : dataValidation(validation, areas[i]);
+    if (written === null) {
       lost(validation);
-      return;
     }
-    const { type, operator, formulas } = written;
-    out.push(
-      tag(
-        'dataValidation',
-        {
-          type,
-          operator,
-          allowBlank: required !== true,
-          showInputMessage: true,
-          showErrorMessage: true,
-          sqref: areas.map(areaLabel).join(' '),
-        },
-        formulas.map((formula, n) => `<formula${n + 1}>${escapeXml(formula)}</formula${n + 1}>`).join(''),
-      ),
-    );
+    return written || [];
   });
   return out.length === 0
     ? ''
     : `<dataValidations${attrs({ count: out.length })}>${out.join('')}</dataValidations>`;
+}
+
+/** The cells a rule is for, those the worksheet does not have yet included. */
+export const validatedArea = ({ top, left, bottom, right, toEnd }: CellValidation): Area => ({
+  top,
+  left,
+  bottom: toEnd ? LAST_ROW : bottom,
+  right,
+});
+
+/**
+ * What is left of each of `areas` to its rule. Where two rules cover a cell
+ * the app goes by the later one, and the format allows only one, so an
+ * earlier rule leaves out the cells of the later ones.
+ */
+export const ownAreas = (areas: readonly Area[]): Area[][] =>
+  areas.map((area, i) => areas.slice(i + 1).reduce((left, later) => outside(left, later), [area]));
+
+/** The parts of `areas` outside `hole`. */
+export const outside = (areas: readonly Area[], hole: Area): Area[] =>
+  areas.flatMap((area) => without(area, hole));
+
+/** A rule for the cells in `areas`, or null when the format does not have it. */
+export function dataValidation({ rule, required }: CellValidation, areas: readonly Area[]): string | null {
+  const written = validationRule(rule);
+  if (!written) {
+    return null;
+  }
+  const { type, operator, formulas } = written;
+  return tag(
+    'dataValidation',
+    {
+      type,
+      operator,
+      allowBlank: required !== true,
+      showInputMessage: true,
+      showErrorMessage: true,
+      sqref: areas.map(areaLabel).join(' '),
+    },
+    formulas.map((formula, n) => `<formula${n + 1}>${escapeXml(formula)}</formula${n + 1}>`).join(''),
+  );
 }
 
 /** The parts of `area` outside `hole`, at most four. */

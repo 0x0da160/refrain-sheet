@@ -52,6 +52,24 @@ export function readAreas(text: string | undefined): Area[] {
   return (text ?? '').split(/\s+/).flatMap((part) => readArea(part) ?? []);
 }
 
+export const areasEqual = (a: Area, b: Area): boolean =>
+  a.top === b.top && a.left === b.left && a.bottom === b.bottom && a.right === b.right;
+
+/**
+ * Whether `own`, on a worksheet of `rows` × `cols`, can be what was on it of
+ * `area`, which goes on past its edges. The worksheet may have grown since.
+ */
+export function isPartOnSheet(own: Area, area: Area, rows: number, cols: number): boolean {
+  const reaches = (to: number, end: number, count: number): boolean =>
+    end === to || (end > to && end >= count - 1);
+  return (
+    area.top === own.top &&
+    area.left === own.left &&
+    reaches(own.bottom, area.bottom, rows) &&
+    reaches(own.right, area.right, cols)
+  );
+}
+
 /** `area` cut to a worksheet of `rows` × `cols`, or null when nothing of it is left. */
 export function clipArea(area: Area, rows: number, cols: number): Area | null {
   const bottom = Math.min(area.bottom, rows - 1);

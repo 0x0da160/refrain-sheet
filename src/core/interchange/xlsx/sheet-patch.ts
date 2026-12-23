@@ -44,6 +44,13 @@ export interface CellEdit {
   retext?: (format: number) => CellWrite;
 }
 
+/** The rows a filter hides. */
+export interface FilteredRows {
+  readonly hidden: ReadonlySet<number>;
+  /** The rows the filter before could hide, which are shown when they are not hidden now; null for none. */
+  readonly before: { readonly from: number; readonly to: number } | null;
+}
+
 export interface SheetPatch {
   /** The cells to write, by row and column. */
   readonly cells: ReadonlyMap<number, ReadonlyMap<number, CellEdit>>;
@@ -56,6 +63,10 @@ export interface SheetPatch {
   /** The height the contents of a row need, in points, for a worksheet whose rows do not find their own. */
   heightNeeded(row: number): number;
   readonly head: HeadChange;
+  /** The rows a filter hides now, when that is another one. */
+  readonly filtered: FilteredRows | null;
+  /** What stands after the cells now, when that changes; it starts at `from`. */
+  readonly tail: { readonly from: number; readonly text: string } | null;
   /** Where formulas may come to another result than the file stores. */
   readonly stale: readonly Area[];
   /** What the formula of a cell in {@link stale} comes to, or null to leave its stored result. */
@@ -147,7 +158,9 @@ class SheetPatcher {
     private readonly patch: SheetPatch,
   ) {
     this.scan = new XmlScanner(src);
-    this.rows = [...new Set([...patch.cells.keys(), ...patch.heights.keys()])].sort((a, b) => a - b);
+    const rows = new Set([...patch.cells.keys(), ...patch.heights.keys()]);
+    patch.filtered?.hidden.forEach((row) => rows.add(row));
+    this.rows = [...rows].sort((a, b) => a - b);
     this.stale = [...patch.stale].sort((a, b) => a.top - b.top);
   }
 
@@ -166,6 +179,10 @@ class SheetPatcher {
     }
     this.adoptOrphans();
     this.growDimension();
+    const { tail } = this.patch;
+    if (tail) {
+      this.splice(tail.from, this.src.length, tail.text);
+    }
     return true;
   }
 
@@ -278,11 +295,16 @@ class SheetPatcher {
       row = index;
       this.insert(scan.from, this.newRows(row));
       this.staleHere = this.staleIn(row);
-      const changes = this.rows[this.done] === row;
-      if (changes) {
+      if (this.rows[this.done] === row) {
         this.done += 1;
       }
+      const changes = this.patch.cells.has(row) || this.patch.heights.has(row);
       if (!changes && this.staleHere.length === 0 && this.orphans.size === 0) {
+        if (this.isFiltered(row)) {
+          const { tag } = this;
+          const now = this.withHidden(tag, row);
+          if (now !== tag) this.splice(scan.from, scan.to, now);
+        }
         this.skipRow();
       } else if (!this.patchRow(row, this.editsOf(row))) {
         return false;
@@ -333,14 +355,28 @@ class SheetPatcher {
       const row = this.rows[this.done];
       const edits = this.editsOf(row);
       const cells = this.newCells(row, edits, null);
-      const tag = this.withHeight(this.named(`<row${attrs({ r: row + 1 })}>`), row, false, edits);
+      const own = this.withHeight(this.named(`<row${attrs({ r: row + 1 })}>`), row, false, edits);
+      const tag = this.withHidden(own, row);
       if (cells !== '') {
         out += tag + cells + this.named('</row>');
-      } else if (this.patch.heights.get(row) != null) {
+      } else if (this.patch.heights.get(row) != null || this.patch.filtered?.hidden.has(row)) {
         out += `${tag.slice(0, -1)}/>`;
       }
     }
     return out;
+  }
+
+  /** Whether a filter says if the row is hidden. */
+  private isFiltered(row: number): boolean {
+    const { filtered } = this.patch;
+    const before = filtered?.before;
+    return filtered?.hidden.has(row) || (!!before && row >= before.from && row <= before.to);
+  }
+
+  /** The row's tag, hidden or shown as a filter has it now. */
+  private withHidden(tag: string, row: number): string {
+    const hides = this.patch.filtered?.hidden.has(row);
+    return this.isFiltered(row) ? withAttr(tag, 'hidden', hides ? 1 : undefined) : tag;
   }
 
   /** The row's tag with the height it is given, or one that fits what `edits` make of its cells. */
@@ -409,7 +445,7 @@ class SheetPatcher {
       }
       this.insert(scan.from, missing(Infinity));
     }
-    const newTag = this.withHeight(this.withSpans(tag, spans), row, custom, writes);
+    const newTag = this.withHidden(this.withHeight(this.withSpans(tag, spans), row, custom, writes), row);
     if (content) {
       this.splice(from, to, `${opened(newTag)}${content}${this.named('</row>')}`);
     } else if (newTag !== tag) {

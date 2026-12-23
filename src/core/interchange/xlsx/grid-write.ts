@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** One worksheet of the app written into an `.xlsx` file: its cells row by row, then everything around them. */
-import { dateStamp } from '../../date-stamp';
 import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../formula';
 import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
 import { dateTextSerial, formatCellText } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
-import { computeHiddenRows, parseFilterNumber } from '../../workbook/filter';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { runsForText } from '../../workbook/rich-text';
 import type { SheetImage } from '../../workbook/sheet-images';
 import type { SheetObject } from '../../workbook/sheet-objects';
-import { timeZoneOffsetMs } from '../../workbook/timezone';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, areaLabel, LAST_ROW } from './area';
 import { arrayBlock } from './array-block';
@@ -19,12 +16,12 @@ import { literalFormulaValue, needsQuoting } from './cell-input';
 import { chartXml } from './chart-write';
 import { commentShapes, commentsXml, type SheetComment } from './comments-write';
 import { drawingXml, type ObjectParts } from './drawing-write';
-import { autoFilter, filterArea } from './filter-write';
+import { autoFilter, filterArea, filteredRows } from './filter-write';
 import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
-import { MAX_CELL_TEXT, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
+import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
 import { argb } from './styles-write';
 import type { WorkbookWriter } from './workbook-write';
 import { tag } from './xml';
@@ -86,7 +83,7 @@ class GridWriter {
     this.spills = doc.hasSpills(sheet.id);
     const names = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
     this.formulas = new StoredFormulas(sheet, (name) => names.get(name.trim().toLowerCase()) ?? null);
-    this.hidden = this.hiddenRows();
+    this.hidden = filteredRows(ctx.doc, sheet);
   }
 
   row(row: number): void {
@@ -124,7 +121,7 @@ class GridWriter {
       book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
     }
     const after = [
-      sheet.locked ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : '',
+      sheet.locked ? SHEET_LOCK : '',
       this.filter(),
       conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
       dataValidations(sheet.validations, lost('validation')),
@@ -227,27 +224,6 @@ class GridWriter {
       bottom: Math.min(bottom, this.rowCount - 1),
       right: Math.min(right, this.columnCount - 1),
     };
-  }
-
-  private hiddenRows(): ReadonlySet<number> {
-    const { sheet } = this;
-    const { doc } = this.ctx;
-    if (!sheet.filter || sheet.filter.columns.length === 0) {
-      return new Set();
-    }
-    const now = Date.now();
-    return computeHiddenRows(sheet.filter, {
-      display: this.display,
-      number: (row, col) => {
-        const value = doc.evaluateInSheet(sheet, row, col);
-        return value.type === 'number'
-          ? value.value
-          : value.type === 'string'
-            ? parseFilterNumber(value.value)
-            : null;
-      },
-      today: dateStamp('date', now, timeZoneOffsetMs(now, doc.timezone)),
-    });
   }
 
   private readonly display = (row: number, col: number): string =>

@@ -2,8 +2,9 @@
 /**
  * What changed in a workbook since its `.xlsx` file was read or last written:
  * where its worksheets, rows and columns are now, the cells whose input or
- * look is another one, how the worksheets are shown, and every change the
- * file cannot be given in place, counted by kind.
+ * look is another one, what a worksheet has beside them (comments, rules, a
+ * filter), how the worksheets are shown, and every change the file cannot be
+ * given in place, counted by kind.
  *
  * The undo history holds every change of the cells since then, so they are not
  * compared with a copy of the workbook. It only says where to look: a cell
@@ -12,10 +13,12 @@
  * and what they held is what the changes of places made of it since.
  */
 import { isFormula } from '../../formula';
+import type { PrintArea } from '../../print-layout';
 import { cellStylesEqual, type CellStyle } from '../../workbook/cell-style';
 import { conditionalFormatListsEqual } from '../../workbook/conditional-format';
 import { validationListsEqual } from '../../workbook/data-validation';
 import { filtersEqual } from '../../workbook/filter';
+import type { CommentChange } from './comments-patch';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
@@ -34,6 +37,7 @@ import {
   printAreaNow,
   rulesNow,
 } from './history-places';
+import type { FeatureEdit } from './features-patch';
 import type { LossLog, XlsxEditLossKind } from './losses';
 
 /** How the app shows a worksheet, as far as the file has a place for it. None of it is in the undo history. */
@@ -107,7 +111,18 @@ export interface SheetEdit {
   /** How it is shown now, and what of that is new; null when the user changed nothing on it. */
   readonly now: SheetShown | null;
   readonly shown: ShownChange | null;
+  /** What it has beside its cells, null when nothing of that changed. */
+  readonly features: FeatureEdit | null;
 }
+
+/** An edit of cells alone. */
+export const cellsEdit = (cells: CellMap<string>): SheetEdit => ({
+  cells,
+  styles: new Map(),
+  now: null,
+  shown: null,
+  features: null,
+});
 
 /** A worksheet of the workbook that the file is to have. */
 interface PlacedSheet {
@@ -328,12 +343,12 @@ export function collectEdits(
     const before = known.get(sheet.id) ?? new SheetBefore(nothing(sheet), true);
     const from = base.indexOf(before.base);
     sheets.push({ sheet, from: from < 0 ? null : from, steps: before.steps });
-    countRest(sheet, before, places, losses);
     const cells = changedCells(sheet, before, places);
     const styles = changedStyles(sheet, before, cells);
     const change = shownChange(before, shown[i]);
-    if (cells.size > 0 || styles.size > 0 || change) {
-      edits.set(sheet, { cells, styles, now: shown[i], shown: change });
+    const features = changedFeatures(sheet, before, places, () => losses.add('object', sheet.name));
+    if (cells.size > 0 || styles.size > 0 || change || features) {
+      edits.set(sheet, { cells, styles, now: shown[i], shown: change, features });
     }
   }
   return { sheets, edits, places };
@@ -483,52 +498,61 @@ function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<str
   return out;
 }
 
-/** Count what changed that the file is not given. */
-function countRest(
+/** What `sheet` has beside its cells that is not what the file has, or null; `lost` is told of objects. */
+function changedFeatures(
   sheet: Worksheet,
   before: SheetBefore,
   places: readonly PlaceChange[],
-  losses: LossLog<XlsxEditLossKind>,
-): void {
-  const { name, id } = sheet;
-  const count = (kind: XlsxEditLossKind, changed: boolean, row = -1, col = -1): void =>
-    losses.add(kind, name, row, col, changed ? 1 : 0);
-  before.forEachNow(before.comments, (row, col, comment) => {
-    count('comment', (sheet.getComment(row, col) ?? null) !== comment, row, col);
-  });
-  before.forEachAdded(sheet, (row, col) => {
-    count('comment', (sheet.getComment(row, col) ?? null) !== null, row, col);
-  });
-  const { filter, validations, conditionalFormats, objects, printArea } = before;
-  count('filter', filter !== undefined && !filtersEqual(filter.value, sheet.filter));
-  /** Whether what was there first, as `now` has it after the later changes of places, is not the same. */
-  const differs = <T>(
+  lost: () => void,
+): FeatureEdit | null {
+  const { id } = sheet;
+  const edit: FeatureEdit = {};
+  const comments = changedComments(sheet, before);
+  if (comments.length > 0) {
+    edit.comments = comments;
+  }
+  if (before.filter && !filtersEqual(before.filter.value, sheet.filter)) {
+    const { value, since } = before.filter;
+    const isMoved = places.slice(since).some((change) => change.kind === 'axis' && change.sheetId === id);
+    edit.filter = { before: isMoved ? null : value };
+  }
+  /** What was there first, as the later changes of places leave it, when that is not what is there now. */
+  const changed = <T, N>(
     first: First<T> | undefined,
-    now: (value: T, later: PlaceChange[]) => boolean,
-  ): boolean => first !== undefined && !now(first.value, places.slice(first.since));
-  count(
-    'validation',
-    differs(validations, (value, later) =>
-      validationListsEqual(rulesNow(value, id, later), sheet.validations),
-    ),
+    after: (value: T, sheetId: string, later: readonly PlaceChange[]) => N,
+    isSame: (known: N) => boolean,
+  ): N | undefined => {
+    const known = first && after(first.value, id, places.slice(first.since));
+    return known === undefined || isSame(known) ? undefined : known;
+  };
+  edit.validations = changed(before.validations, rulesNow, (known) =>
+    validationListsEqual(known, sheet.validations),
   );
-  count(
-    'conditionalFormat',
-    differs(conditionalFormats, (value, later) =>
-      conditionalFormatListsEqual(rulesNow(value, id, later), sheet.conditionalFormats),
-    ),
+  edit.conditionalFormats = changed(before.conditionalFormats, rulesNow, (known) =>
+    conditionalFormatListsEqual(known, sheet.conditionalFormats),
   );
-  count(
-    'object',
-    differs(objects, (value, later) => objectListsEqual(objectsNow(value, id, later), sheet.objects)),
-  );
-  count('lock', sheet.locked && !before.base.locked);
-  count(
-    'printArea',
-    differs(printArea, (value, later) =>
-      printAreasEqual(printAreaNow(value, id, later), sheet.printArea ?? null),
-    ),
-  );
+  const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);
+  if (changed(before.printArea, printAreaNow, isPrinted) !== undefined) {
+    edit.printArea = true;
+  }
+  if (sheet.locked !== before.base.locked) {
+    edit.lock = true;
+  }
+  if (changed(before.objects, objectsNow, (known) => objectListsEqual(known, sheet.objects))) {
+    lost();
+  }
+  return Object.values(edit).some((value) => value !== undefined) ? edit : null;
+}
+
+function changedComments(sheet: Worksheet, before: SheetBefore): CommentChange[] {
+  const out: CommentChange[] = [];
+  const compare = (row: number, col: number, known: string | null): void => {
+    const text = sheet.getComment(row, col) ?? null;
+    if (text !== known) out.push({ row, col, text });
+  };
+  before.forEachNow(before.comments, compare);
+  before.forEachAdded(sheet, (row, col) => compare(row, col, null));
+  return out;
 }
 
 /** Cells that hold what the file has only the results of, where they are now and as they would read there. */

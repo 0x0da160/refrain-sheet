@@ -34,11 +34,16 @@ import type { StyleSheet } from './styles-read';
 import { sheetColor } from './color';
 import { boolAttr, child, childrenOf, descendants, numAttr, type XmlNode } from './xml';
 
-export interface RuleContext {
-  sheet: Worksheet;
-  cells: StoredCells;
+/** What a rule is read by: the cells its limits name, and the looks of the file. */
+export interface RuleSource {
+  cells: Pick<StoredCells, 'sheetByName' | 'evaluateInSheet'>;
   scope: FormulaScope;
   styles: StyleSheet;
+}
+
+export interface RuleContext extends RuleSource {
+  sheet: Worksheet;
+  cells: StoredCells;
   losses: LossLog;
   budget: ScanBudget;
 }
@@ -50,12 +55,14 @@ export const NO_BOUND = 1e300;
 
 // ----- Conditional formats -----
 
-interface ReadRule {
+export interface ReadRule {
   rule: ConditionalFormatRule;
   /** Which values the file's rule marks, when that can differ from the app's. */
   marks?: (value: FormulaValue) => boolean;
   /** The rule is known to look different. */
   changed?: boolean;
+  /** A limit is the value of a cell, taken as it is now. */
+  fixed?: boolean;
 }
 
 /** Read every conditional format, lowest priority first (the app lets the last one win). */
@@ -162,7 +169,8 @@ function orderAgainst(value: FormulaValue, bound: number): number {
   }
 }
 
-function readCfRule(node: XmlNode, first: Area, ctx: RuleContext): ReadRule | null {
+/** One rule for cells of which `first` are the first, or null when the app has none like it. */
+export function readCfRule(node: XmlNode, first: Area, ctx: RuleSource): ReadRule | null {
   const { type } = node.attrs;
   const index = numAttr(node.attrs.dxfId);
   const look = index === null ? undefined : ctx.styles.differential[index];
@@ -187,9 +195,9 @@ function readCfRule(node: XmlNode, first: Area, ctx: RuleContext): ReadRule | nu
     case 'cellIs': {
       const operands = formulas.map((f) => readOperand(f, ctx.scope));
       const values = operands.map((o) => operandValue(o, ctx));
-      const fixed = operands.some((o) => o !== null && 'area' in o); // a cell's value, taken as it is now
+      const fixed = operands.some((o) => o !== null && 'area' in o);
       const read = comparison(node.attrs.operator ?? '', values, look.style);
-      return read && { ...read, changed: changed || fixed };
+      return read && { ...read, changed: changed || fixed, fixed };
     }
     case 'expression': {
       const read = expression(formulas[0], first, look.style);
@@ -200,7 +208,10 @@ function readCfRule(node: XmlNode, first: Area, ctx: RuleContext): ReadRule | nu
   }
 }
 
-function operandValue(operand: ReturnType<typeof readOperand>, ctx: RuleContext): FormulaValue | null {
+function operandValue(
+  operand: ReturnType<typeof readOperand>,
+  ctx: Pick<RuleSource, 'cells'>,
+): FormulaValue | null {
   if (!operand || 'value' in operand) {
     return operand?.value ?? null;
   }
@@ -331,7 +342,7 @@ function expression(text: string | undefined, first: Area, style: ConditionalFor
   return read && { rule: read.rule };
 }
 
-function colorScale(node: XmlNode, ctx: RuleContext): ReadRule | null {
+function colorScale(node: XmlNode, ctx: RuleSource): ReadRule | null {
   const scale = child(node, 'colorScale');
   const stops = childrenOf(scale, 'cfvo').map((stop) => stop.attrs.type);
   const colors = childrenOf(scale, 'color').map((color) => sheetColor(color, ctx.styles.palette));

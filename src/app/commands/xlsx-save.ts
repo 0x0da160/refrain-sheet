@@ -30,7 +30,6 @@ const LOOKS: ReadonlySet<XlsxEditLossKind> = new Set([
   'validation',
   'filter',
   'object',
-  'printArea',
   'lock',
   'folder',
 ]);

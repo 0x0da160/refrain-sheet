@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What a worksheet has beside its cells, written into its `.xlsx` file where
+ * the user changed it: comments, the filter, data validation, conditional
+ * formats, the print area and the lock. Whatever did not change stays as the
+ * file has it, and a worksheet the file does not have yet gets all of them.
+ */
+import type { CellConditionalFormat } from '../../workbook/conditional-format';
+import type { CellValidation } from '../../workbook/data-validation';
+import type { SheetFilter } from '../../workbook/filter';
+import type { RsfDocument } from '../../workbook/rsf-document';
+import type { Worksheet } from '../../workbook/worksheet';
+import { type Area, clipArea, LAST_ROW } from './area';
+import { type CommentChange, patchComments } from './comments-patch';
+import { type FilterEffect, patchFilter } from './filter-patch';
+import type { FormulaScope } from './formula-read';
+import type { XlsxEditLossKind } from './losses';
+import { attrOf, onTag } from './moved-xml';
+import type { PackagePatch } from './package-patch';
+import { prefixed, prefixOf, withAttr } from './raw-xml';
+import { patchConditionalFormats, patchValidations, withPriorities } from './rules-patch';
+import { absoluteArea, SHEET_LOCK } from './sheet-frame';
+import { MAX_COL_INDEX, readRoot } from './sheet-read';
+import { endOfCells, SheetTail } from './sheet-tail';
+import type { StylePatcher } from './style-patch';
+import type { StyleSheet } from './styles-read';
+import type { SheetName } from './workbook-patch';
+import type { BookSheet } from './workbook-read';
+import { XmlScanner } from './xml';
+
+/** What the user changed beside the cells of a worksheet; a key that is absent stays. */
+export interface FeatureEdit {
+  comments?: readonly CommentChange[];
+  /** The filter the file has, as the app read it; null when it has none or that is not known. */
+  filter?: { before: SheetFilter | null };
+  /** The rules the file has, as the app has them. */
+  validations?: readonly CellValidation[];
+  conditionalFormats?: readonly CellConditionalFormat[];
+  printArea?: true;
+  lock?: true;
+}
+
+export interface FeatureContext {
+  patch: PackagePatch;
+  doc: RsfDocument;
+  sheet: Worksheet;
+  /** The worksheet in the file, what its formulas may refer to, and its part's text. */
+  inFile: BookSheet;
+  scope: FormulaScope;
+  xml: string;
+  read: StyleSheet;
+  styles: StylePatcher | null;
+  lose(kind: XlsxEditLossKind, row?: number, col?: number): void;
+}
+
+/** What is left to be written with the cells, and into the workbook part. */
+export interface FeatureChange {
+  tail: { from: number; text: string };
+  filter: FilterEffect | null;
+  names: SheetName[];
+}
+
+/** Make `edit` to the parts of `ctx.patch`, all but the worksheet's own and the workbook's. */
+export function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): FeatureChange {
+  const { patch, doc, sheet, inFile, scope, xml, read, styles, lose } = ctx;
+  const { path, index, fileName } = inFile;
+  const tail = new SheetTail(xml, endOfCells(xml));
+  const scan = new XmlScanner(xml);
+  const root = readRoot(scan) ? xml.slice(scan.from, scan.to) : '';
+  const prefix = prefixOf(root);
+  const lost =
+    (kind: XlsxEditLossKind) =>
+    ({ top, left }: Area): void =>
+      lose(kind, top, left);
+  const names: SheetName[] = [];
+
+  if (edit.lock) {
+    patchLock(tail, prefix, sheet.locked, () => lose('lock'));
+  }
+  const filter = edit.filter
+    ? patchFilter(tail, edit.filter.before, { patch, path, prefix, doc, sheet })
+    : null;
+  if (edit.filter && !filter) {
+    lose('filter', sheet.filter?.top, sheet.filter?.left);
+  }
+  if (filter?.own !== undefined) {
+    const formula = filter.own && absoluteArea(fileName, filter.own);
+    names.push({ name: '_xlnm._FilterDatabase', sheet: index, formula, hidden: true });
+  }
+  if (edit.conditionalFormats) {
+    const sheetByName = (name: string): Worksheet | null => doc.sheetByName(name);
+    const formats = { prefix, scope, read, styles, sheetByName };
+    const moved = patchConditionalFormats(
+      tail,
+      edit.conditionalFormats,
+      sheet,
+      formats,
+      lost('conditionalFormat'),
+    );
+    // A pivot table names the rules for its cells by their priority.
+    for (const part of moved.size > 0 ? patch.view().partsOfType(path, 'pivottable') : []) {
+      patch.edit(part, (own) => withPriorities(own, 'conditionalFormat', moved));
+    }
+  }
+  if (edit.validations) {
+    patchValidations(tail, prefix, edit.validations, sheet, lost('validation'));
+  }
+  if (edit.printArea) {
+    const area = sheet.printArea && clipArea(sheet.printArea, LAST_ROW + 1, MAX_COL_INDEX + 1);
+    names.push({ name: '_xlnm.Print_Area', sheet: index, formula: area && absoluteArea(fileName, area) });
+  }
+  if (edit.comments) {
+    const isInside = ({ row, col }: CommentChange): boolean => row <= LAST_ROW && col <= MAX_COL_INDEX;
+    edit.comments
+      .filter((comment) => !isInside(comment))
+      .forEach(({ row, col }) => lose('outside', row, col));
+    patchComments(
+      tail,
+      edit.comments.filter(isInside),
+      { patch, path, root, sheet: index + 1, font: read.defaultFont.family ?? 'Arial' },
+      (row, col) => lose('threadedComment', row, col),
+    );
+  }
+  return { tail: { from: tail.from, text: tail.text() }, filter, names };
+}
+
+/** Lock the worksheet or unlock it, which is not done when that takes a password. */
+function patchLock(tail: SheetTail, prefix: string, locked: boolean, lost: () => void): void {
+  const [known] = tail.all('sheetProtection');
+  if (locked) {
+    const lock = known ? onTag(known, (tag) => withAttr(tag, 'sheet', 1)) : prefixed(SHEET_LOCK, prefix);
+    tail.set('sheetProtection', [lock]);
+  } else if (['password', 'hashValue'].some((name) => known && attrOf(known, name))) {
+    lost();
+  } else {
+    tail.set('sheetProtection', []);
+  }
+}

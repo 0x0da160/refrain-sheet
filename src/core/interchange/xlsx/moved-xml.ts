@@ -43,6 +43,14 @@ export function withText(xml: string, text: string): string {
   return `${tag}${escapeXml(text)}</${/^<([^\s/>]+)/.exec(tag)![1]}>`;
 }
 
+/** An element with its start tag as `change` gives it back, or null when it is to go. */
+export function onTag<T extends string | null>(xml: string, change: (tag: string) => T): string | T {
+  const scan = new XmlScanner(xml);
+  scan.next();
+  const tag = change(xml.slice(0, scan.to));
+  return tag === null ? tag : tag + xml.slice(scan.to);
+}
+
 /** `xml` with every start tag as `change` gives it back. */
 export function mapTags(xml: string, change: (name: string, tag: string) => string): string {
   const scan = new XmlScanner(xml);
@@ -122,11 +130,8 @@ export function withRanges(tag: string, name: string, steps: SheetSteps): string
 /** An element about the ranges in its attribute `name`. */
 export const about =
   (name: string): Rewrite =>
-  (xml, { steps }) => {
-    const { to } = firstTag(xml);
-    const tag = withRanges(xml.slice(0, to), name, steps);
-    return tag === null ? null : tag + xml.slice(to);
-  };
+  (xml, { steps }) =>
+    onTag(xml, (tag) => withRanges(tag, name, steps));
 
 /** An element about the ranges in an element `name` inside it. */
 export const aboutInside =
@@ -141,25 +146,35 @@ export const aboutInside =
     return now === null ? null : mapElements(xml, new Map([[name, (own) => withText(own, now)]]));
   };
 
-const firstTag = (xml: string): XmlScanner => {
-  const scan = new XmlScanner(xml);
-  scan.next();
-  return scan;
-};
-
 /** A list whose entries go when `entry` gives null for them, and which goes with the last of them. */
 export const list =
   (child: string, entry: Rewrite): Rewrite =>
-  (xml, moves) => {
-    const now = mapChildren(xml, (name, own) => (name === child ? entry(own, moves) : own));
-    if (now === xml) {
-      return xml;
-    }
-    const { tag, children } = takeApart(now);
-    const left = children.filter(({ name }) => name === child).length;
-    const counted = attrOf(tag, 'count') === null ? tag : withAttr(tag, 'count', left);
-    return left === 0 ? null : putTogether({ tag: counted, children });
-  };
+  (xml, moves) =>
+    mapList(xml, child, (own) => entry(own, moves));
+
+/** The same for the entries named `child` of the list `xml`. */
+export function mapList(xml: string, child: string, entry: (xml: string) => string | null): string | null {
+  const now = mapChildren(xml, (name, own) => (name === child ? entry(own) : own));
+  if (now === xml) {
+    return xml;
+  }
+  const { tag, children } = takeApart(now);
+  const left = children.filter(({ name }) => name === child).length;
+  const counted = attrOf(tag, 'count') === null ? tag : withAttr(tag, 'count', left);
+  return left === 0 ? null : putTogether({ tag: counted, children });
+}
+
+/** An `<extLst>` with the settings in it that `rewrites` has a function for as that gives them back. */
+export function mapExtensions(
+  xml: string,
+  rewrites: ReadonlyMap<string, (xml: string) => string | null>,
+): string | null {
+  const now = mapChildren(xml, (_, ext) => {
+    const changed = mapElements(ext, rewrites);
+    return changed !== ext && takeApart(changed).children.length === 0 ? null : changed;
+  });
+  return takeApart(now).children.length === 0 ? null : now;
+}
 
 // ----- Formulas -----
 

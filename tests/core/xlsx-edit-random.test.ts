@@ -4,6 +4,8 @@
  * an `.xlsx` file: opened again, it has to show what the app showed.
  */
 import { describe, expect, it } from 'vitest';
+import type { CellConditionalFormat } from '../../src/core/workbook/conditional-format';
+import type { CellValidation } from '../../src/core/workbook/data-validation';
 import type { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { OpenXlsx } from '../xlsx-edits';
 import { rowsXml, TYPES, typesXml, xlsxFile } from '../xlsx-files';
@@ -78,6 +80,14 @@ function change({ state, tab, doc }: OpenXlsx, next: (below: number) => number, 
   const row = next(rowCount);
   const col = next(columnCount);
   const sheet = sheets[next(sheets.length)].id;
+  const [bottom, right] = [Math.min(row + next(3), rowCount - 1), Math.min(col + next(2), columnCount - 1)];
+  const area = { top: row, left: col, bottom, right };
+  const style = { textColor: '#ff0000', backgroundColor: '#ffeb9c' };
+  const comment = (after: string | null): unknown => {
+    const [before, sheetId] = [doc.getComment(row, col), activeSheet.id];
+    const ops = [{ type: 'comments' as const, sheetId, changes: [{ row, col, before, after }] }];
+    return before !== after && state.pushEntry(tab, { label: 'x', sheetId, ops });
+  };
   const changes: Array<() => unknown> = [
     () => state.insertRows(tab, row, 1 + next(2)),
     () => state.deleteRows(tab, row, 1),
@@ -91,6 +101,19 @@ function change({ state, tab, doc }: OpenXlsx, next: (below: number) => number, 
     () => state.renameSheet(tab, activeSheet.id, `It's ${step}`),
     () => state.moveSheet(tab, sheet, next(sheets.length)),
     () => state.setActiveSheet(tab, sheet),
+    () => comment(`note ${step}`),
+    () => comment(null),
+    () => state.setValidation(tab, { ...area, rule: { kind: 'number', min: step, max: null } }),
+    () => state.clearValidation(tab, activeSheet.validations[0] ?? area),
+    () =>
+      state.setConditionalFormat(tab, {
+        ...area,
+        rule: { kind: 'cellValue', operator: 'lessThan', value1: `0${step}`, style },
+      }),
+    () => state.setConditionalFormat(tab, { ...area, rule: { kind: 'duplicate', style } }),
+    () => state.clearConditionalFormat(tab, activeSheet.conditionalFormats[0] ?? area),
+    () => state.setFilter(tab, { ...area, headerRow: true, columns: [] }),
+    () => state.setSheetLocked(tab, activeSheet.id, !activeSheet.locked),
     () => state.undo(tab),
   ];
   changes[next(changes.length)]();
@@ -112,6 +135,29 @@ const shown = (doc: RsfDocument): Array<[name: string, rows: string[]]> =>
     return [sheet.name, rows];
   });
 
+/** What each cell has beside its value, as far as the worksheets of both `doc` and `other` go. */
+const beside = (doc: RsfDocument, other: RsfDocument): unknown[] =>
+  doc.sheets.map((sheet, i) => {
+    const found: unknown[] = [
+      sheet.locked,
+      ...sheet
+        .collectComments()
+        .map((comment) => comment.join())
+        .sort(),
+    ];
+    for (let row = 0; row < Math.min(sheet.rowCount, other.sheets[i].rowCount); row++) {
+      for (let col = 0; col < Math.min(sheet.columnCount, other.sheets[i].columnCount); col++) {
+        const rules = <T extends CellConditionalFormat | CellValidation>(list: readonly T[]): unknown[] =>
+          list
+            .filter((own) => own.top <= row && own.bottom >= row && own.left <= col && own.right >= col)
+            .map(({ rule }) => ({ ...rule, ...('value1' in rule && { value1: Number(rule.value1) }) }));
+        // Where two validations are for a cell the later one counts.
+        found.push([row, col, rules(sheet.validations).pop(), rules(sheet.conditionalFormats)]);
+      }
+    }
+    return found;
+  });
+
 describe('changes in any order saved into an .xlsx file', () => {
   it.each(Array.from({ length: 40 }, (_, seed) => seed))('shows the same again (%i)', async (seed) => {
     const next = numbers(seed);
@@ -127,8 +173,9 @@ describe('changes in any order saved into an .xlsx file', () => {
         expect(book.state.undo(book.tab)).toBeTruthy();
         before = shown(book.doc);
       }
-      const file = await book.save();
-      expect(shown((await file.back()).doc)).toEqual(before);
+      const { doc } = await (await book.save()).back();
+      expect(shown(doc)).toEqual(before);
+      expect(beside(doc, book.doc)).toEqual(beside(book.doc, doc));
     }
   });
 });

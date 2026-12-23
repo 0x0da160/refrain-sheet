@@ -42,6 +42,7 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Saving into an .xlsx file now also keeps cell formatting (fonts, colors, borders, number formats, alignment), text with parts of its own font, column widths, row heights, frozen panes, grid lines, the zoom you set and sheet tab colors. Only the formatting you change is written, so settings Refrain Sheet does not have, such as strikethrough or theme fonts, stay in the file.
 - Saving into an .xlsx file now also keeps rows and columns that were inserted, deleted or moved, and sheets that were added, duplicated, deleted, moved or renamed. Everything in the file that refers to cells follows them: formulas, names, merged cells, tables, filters, validation and formatting rules, print areas, hyperlinks, comments, pictures, charts and the data of pivot tables. Changes that would split merged cells, an array formula, a table or a pivot table still cannot be saved, and the list shown before saving says where they are.
+- Saving into an .xlsx file now also keeps changes to comments, filters, data validation, conditional formatting, print areas and sheet locks. Rules, comments and filters you do not touch stay exactly as the file has them, including settings Refrain Sheet does not have, such as input messages. A comment thread becomes a single note when you edit it, and a sheet protected with a password stays protected. Changes to pictures, shapes and charts still cannot be saved into an .xlsx file.
 
 ### Fixed
 

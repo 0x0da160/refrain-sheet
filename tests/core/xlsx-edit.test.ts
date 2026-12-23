@@ -370,18 +370,22 @@ describe('saving into an .xlsx file: what is not written', () => {
     }
   });
 
-  it('counts the other changes beside the cells it writes', async () => {
+  it('counts the pictures, shapes and charts the user changed, which it does not write', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>', '<c><v>2</v></c>']]));
-    const { state, tab, doc } = book;
-    state.pushEntry(tab, {
-      label: 'x',
-      ops: [
-        { type: 'comments', changes: [{ row: 0, col: 0, before: null, after: 'hi' }] },
-        { type: 'printArea', before: null, after: { top: 0, left: 0, bottom: 1, right: 1 } },
-      ],
-    });
-    state.setSheetLocked(tab, doc.activeSheetId, true);
-    expect(await book.losses()).toEqual(['comment: 1 at S!A1', 'printArea: 1 at S', 'lock: 1 at S']);
+    const { state, tab } = book;
+    const shape = {
+      id: 'o1',
+      name: 'Box',
+      kind: 'rect' as const,
+      row: 0,
+      col: 0,
+      dx: 0,
+      dy: 0,
+      width: 50,
+      height: 20,
+    };
+    state.pushEntry(tab, { label: 'x', ops: [{ type: 'objects', before: [], after: [shape] }] });
+    expect(await book.losses()).toEqual(['object: 1 at S']);
     expect((await book.save()).bytes).toBe(book.original.bytes);
   });
 

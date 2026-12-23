@@ -6,6 +6,7 @@
  * because other cells, named styles and tables use them.
  */
 import type { BorderSide } from '../../workbook/cell-style';
+import type { ConditionalFormatStyle } from '../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { FormatChange } from './format-change';
 import { numberFormatCode, type ReadNumberFormat, readNumberFormat } from './number-format';
@@ -27,6 +28,7 @@ import {
   type BaseFont,
   borderLine,
   charset,
+  differentialFormat,
   fillElement,
   FIRST_CUSTOM_FORMAT,
   GRAY_FILL,
@@ -50,7 +52,7 @@ const LISTS = [
   'colors',
   'extLst',
 ] as const;
-type ListName = 'numFmts' | 'fonts' | 'fills' | 'borders' | 'cellXfs';
+type ListName = 'numFmts' | 'fonts' | 'fills' | 'borders' | 'cellXfs' | 'dxfs';
 
 const FONT_ORDER = [
   'b',
@@ -201,20 +203,21 @@ export class StylePatcher {
           )
         : null;
     };
-    const [numFmts, fonts, fills, borders, cellXfs] = [
+    const [numFmts, fonts, fills, borders, cellXfs, dxfs] = [
       list('numFmts', ''),
       list('fonts', '<font/>'),
       list('fills', NO_FILL),
       list('borders', '<border/>'),
       list('cellXfs', '<xf/>'),
+      list('dxfs', ''),
     ];
-    return numFmts && fonts && fills && borders && cellXfs
+    return numFmts && fonts && fills && borders && cellXfs && dxfs
       ? new StylePatcher(
           src,
           prefix,
           rootTo,
           elements,
-          { numFmts, fonts, fills, borders, cellXfs },
+          { numFmts, fonts, fills, borders, cellXfs, dxfs },
           styles,
           language,
         )
@@ -239,6 +242,11 @@ export class StylePatcher {
       made.set(from, format);
     }
     return format;
+  }
+
+  /** The differential format for the looks of a conditional format. */
+  differentialIndex(style: ConditionalFormatStyle): number {
+    return this.lists.dxfs.add(prefixed(differentialFormat(style), this.prefix));
   }
 
   /** The part with the formats added, or null when there are none. */

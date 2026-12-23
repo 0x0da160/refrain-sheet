@@ -13,6 +13,7 @@ import { areaIn, attrOf, list, type Moves } from './moved-xml';
 import { takeApart, withAttr } from './raw-xml';
 import type { SheetLayout } from './sheet-layout';
 import { readRoot } from './sheet-read';
+import { endOfCells } from './sheet-tail';
 import { XmlScanner } from './xml';
 
 const NAMED_CELLS: Area = { top: 0, left: 0, bottom: 0, right: 0 };
@@ -112,8 +113,7 @@ export async function moveSheetPart(
 
 /** The range of the worksheet's own filter, whose element is after the cells. */
 function filterIn(src: string): Area | null {
-  const at = src.lastIndexOf('sheetData');
-  const found = /<(?:[\w.-]+:)?autoFilter\s[^<>]*>/.exec(src.slice(Math.max(0, at)));
+  const found = /<(?:[\w.-]+:)?autoFilter\s[^<>]*>/.exec(src.slice(endOfCells(src)));
   return found && areaIn(found[0], 'ref');
 }
 

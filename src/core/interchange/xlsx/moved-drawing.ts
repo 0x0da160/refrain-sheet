@@ -135,8 +135,47 @@ export function anchors(xml: string, moves: Moves): string {
 
 // ----- The older way drawings are written, which comments and controls still use -----
 
-const SHAPE = /<((?:[\w.-]+:)?shape)\s[\s\S]*?<\/\1\s*>/g;
-const CLIENT_DATA = /<((?:[\w.-]+:)?ClientData)\s([^>]*)>[\s\S]*?<\/\1\s*>/;
+/** The start tag and the end tag of an element of a part that may not be XML, such as one with `<br>` in it. */
+interface LooseElement {
+  start: RegExp;
+  end: RegExp;
+}
+
+const SHAPE: LooseElement = {
+  start: /<(?:[\w.-]+:)?shape\s[^<>]*>/g,
+  end: /<\/(?:[\w.-]+:)?shape\s*>/g,
+};
+const CLIENT_DATA: LooseElement = {
+  start: /<(?:[\w.-]+:)?ClientData\s[^<>]*>/g,
+  end: /<\/(?:[\w.-]+:)?ClientData\s*>/g,
+};
+
+/** Where each element of that kind in `xml` starts and ends, in time that grows with the length of `xml`. */
+function* placesOf(xml: string, { start, end }: LooseElement): Generator<[from: number, to: number]> {
+  let to = 0;
+  for (const { 0: tag, index } of xml.matchAll(start)) {
+    if (index < to || tag.endsWith('/>')) continue;
+    end.lastIndex = index;
+    if (!end.test(xml)) return;
+    to = end.lastIndex;
+    yield [index, to];
+  }
+}
+
+/** `xml` with each shape as `rewrite` gives it back, which gets what the shape says of its cells too. */
+function mapShapes(xml: string, rewrite: (shape: string, data: string) => string): string {
+  let out = '';
+  let at = 0;
+  for (const [from, to] of placesOf(xml, SHAPE)) {
+    const shape = xml.slice(from, to);
+    const [data] = placesOf(shape, CLIENT_DATA);
+    out += xml.slice(at, from) + (data ? rewrite(shape, shape.slice(...data)) : shape);
+    at = to;
+  }
+  return out + xml.slice(at);
+}
+
+const isNote = (data: string): boolean => /ObjectType\s*=\s*["']Note["']/.test(data);
 
 /** The number in the element `name` of `xml`, or null. */
 const numberOf = (xml: string, name: string): number | null =>
@@ -150,18 +189,24 @@ const withNumber = (xml: string, name: string, value: string | number): string =
  * size, and is taken out when the cell is gone.
  */
 export function movedVml(xml: string, moves: Moves): string {
-  return xml.replace(SHAPE, (shape: string) => {
-    const data = CLIENT_DATA.exec(shape)?.[0];
-    if (data === undefined) {
-      return shape;
-    }
+  return mapShapes(xml, (shape, data) => {
     const anchor = /<(?:[\w.-]+:)?Anchor\s*>([^<]*)</.exec(data)?.[1];
     const at = (anchor ?? '').split(',').map((part) => Number(part));
-    const isNote = /ObjectType\s*=\s*["']Note["']/.test(data);
-    const now = isNote ? movedNote(data, at, moves.steps) : movedControl(data, at, moves);
+    const now = isNote(data) ? movedNote(data, at, moves.steps) : movedControl(data, at, moves);
     return now === null ? '' : shape.replace(data, () => now);
   });
 }
+
+/** A `vmlDrawing` part without the boxes of the comments at the cells `isGone` names. */
+export const withoutNotes = (xml: string, isGone: (row: number, col: number) => boolean): string =>
+  mapShapes(xml, (shape, data) => {
+    const [row, col] = [numberOf(data, 'Row'), numberOf(data, 'Column')];
+    return isNote(data) && row !== null && col !== null && isGone(row, col) ? '' : shape;
+  });
+
+/** Whether a `vmlDrawing` part draws anything. */
+export const hasShapes = (xml: string): boolean =>
+  /<(?:[\w.-]+:)?(?:shape|group|rect|roundrect|oval|line|polyline|curve|arc|image)[\s>]/.test(xml);
 
 function movedNote(data: string, at: readonly number[], steps: SheetSteps): string | null {
   const row = numberOf(data, 'Row');

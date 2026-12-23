@@ -8,9 +8,12 @@
 import { XmlSink } from './package-write';
 import { relsPathOf, type XlsxPackage } from './package';
 import { prefixOf } from './raw-xml';
-import { attrs, XmlScanner } from './xml';
+import { attrs, RELATIONSHIP_NS, SPREADSHEET_NS, XML_DECLARATION, XmlScanner } from './xml';
 
 const CONTENT_TYPES = '[Content_Types].xml';
+const NO_RELATIONSHIPS = `${XML_DECLARATION}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`;
+/** Where the strict variant of the format has names of its own for the same things. */
+const STRICT = 'http://purl.oclc.org/ooxml/';
 
 /** `xml` without the elements `matches` says yes to at their opening tag. */
 function without(xml: string, matches: (scan: XmlScanner) => boolean): string {
@@ -44,15 +47,44 @@ function withLast(xml: string, name: string, values: Readonly<Record<string, str
   return end < to ? null : `${xml.slice(0, end)}${element}${xml.slice(end)}`;
 }
 
+/** The list of content types with the one of a new part: by its extension, or for itself where that says another. */
+function withType(types: string, path: string, type: string): string | null {
+  const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+  const scan = new XmlScanner(types);
+  const byExtension = new Map<string | undefined, string | null>();
+  let first = -1;
+  while (scan.next()) {
+    if (!scan.closing && scan.name === 'Default') {
+      first = first < 0 ? scan.from : first;
+      byExtension.set(scan.attr('Extension')?.toLowerCase(), scan.attr('ContentType'));
+    }
+  }
+  if (byExtension.get(extension) === type) {
+    return types;
+  }
+  if (first < 0 || extension === 'xml' || byExtension.has(extension)) {
+    return withLast(types, 'Override', { PartName: `/${path}`, ContentType: type });
+  }
+  const tag = `<${prefixOf(types.slice(first))}Default${attrs({ Extension: extension, ContentType: type })}/>`;
+  return types.slice(0, first) + tag + types.slice(first);
+}
+
 export class PackagePatch {
   /** Set when a part that has to change cannot be read, so that nothing can be written. */
   failed = false;
+  /** The new content of each part that changes, by its path in lower case; null when it goes. */
+  readonly parts: Map<string, Uint8Array | null>;
+  /** The paths of the parts as they are written, by the same in lower case. */
+  readonly names: Map<string, string>;
 
+  /** Goes on from the changes of `patch`, which keeps its own. */
   constructor(
     readonly base: XlsxPackage,
-    /** The new content of each part that changes, by its path in lower case; null when it goes. */
-    readonly parts = new Map<string, Uint8Array | null>(),
-  ) {}
+    patch?: PackagePatch,
+  ) {
+    this.parts = new Map(patch?.parts);
+    this.names = new Map(patch?.names);
+  }
 
   /** The package as it is with the changes made so far. */
   view(): XlsxPackage {
@@ -60,6 +92,7 @@ export class PackagePatch {
   }
 
   set(path: string, text: string | Uint8Array | readonly string[]): void {
+    this.names.set(path.toLowerCase(), path);
     if (text instanceof Uint8Array) {
       this.parts.set(path.toLowerCase(), text);
       return;
@@ -80,12 +113,37 @@ export class PackagePatch {
     }
   }
 
-  /** Add the part at `path`, related to the one at `owner`; returns the relationship's id. */
+  /** The namespace of relationships and of worksheets, as the file writes them. */
+  get namespaces(): { relationships: string; spreadsheet: string } {
+    const strict = this.base.text(relsPathOf(''))?.includes(`${STRICT}officeDocument/`) === true;
+    return strict
+      ? {
+          relationships: `${STRICT}officeDocument/relationships`,
+          spreadsheet: `${STRICT}spreadsheetml/main`,
+        }
+      : { relationships: RELATIONSHIP_NS, spreadsheet: SPREADSHEET_NS };
+  }
+
+  /** The path of a new part: `stem` with the first number that is free, and `end`. */
+  freePath(stem: string, end: string): string {
+    const pack = this.view();
+    let n = 1;
+    while (pack.has(`${stem}${n}${end}`)) n += 1;
+    return `${stem}${n}${end}`;
+  }
+
+  /**
+   * Add the part at `path`, related to the one at `owner` by a relationship
+   * of the format's own `type` (`comments`); returns the relationship's id.
+   */
   add(path: string, text: string, contentType: string, owner: string, type: string): string {
     this.set(path, text);
-    this.edit(CONTENT_TYPES, (types) =>
-      withLast(types, 'Override', { PartName: `/${path}`, ContentType: contentType }),
-    );
+    if (!this.view().has(relsPathOf(owner))) {
+      this.set(relsPathOf(owner), NO_RELATIONSHIPS);
+    }
+    if (this.view().has(CONTENT_TYPES)) {
+      this.edit(CONTENT_TYPES, (types) => withType(types, path, contentType));
+    }
     const taken = new Set(
       this.view()
         .rels(owner)
@@ -95,7 +153,11 @@ export class PackagePatch {
     while (taken.has(`rId${n}`)) n += 1;
     const id = `rId${n}`;
     this.edit(relsPathOf(owner), (rels) =>
-      withLast(rels, 'Relationship', { Id: id, Type: type, Target: `/${path}` }),
+      withLast(rels, 'Relationship', {
+        Id: id,
+        Type: `${this.namespaces.relationships}/${type}`,
+        Target: `/${path}`,
+      }),
     );
     return id;
   }

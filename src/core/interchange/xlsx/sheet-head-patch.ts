@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Changes to what stands before the cells of a worksheet part: the color of
- * its tab, how it is shown (frozen panes, grid lines, zoom) and the widths of
+ * its tab, whether it is filtered, how it is shown (frozen panes, grid lines, zoom) and the widths of
  * its columns. Each element keeps everything about it that did not change.
  */
 import { cellLabel } from '../../formula';
@@ -28,6 +28,8 @@ export interface HeadChange {
   gridlines?: boolean;
   /** Percent. */
   zoom?: number;
+  /** A filter of the worksheet's own hides rows. */
+  filtered?: boolean;
   /** Column widths in the format's unit; null is the worksheet's usual one. */
   widths?: ReadonlyMap<number, number | null>;
 }
@@ -55,12 +57,18 @@ export function patchHead(
     const text = make(known ? src.slice(known.from, known.to) : null);
     splices.push(known ? { from: known.from, to: known.to, text } : { from: at, to: at, text });
   };
-  const { tabColor, freeze, gridlines, zoom, widths } = change;
-  if (tabColor !== undefined) {
+  const { tabColor, freeze, gridlines, zoom, filtered, widths } = change;
+  const isPlain = !elements.some(({ name }) => name === 'sheetPr');
+  if (tabColor !== undefined || (filtered !== undefined && (filtered || !isPlain))) {
     put('sheetPr', (xml) => {
       const properties = takeApart(xml ?? `<${prefix}sheetPr/>`);
-      const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
-      setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
+      if (tabColor !== undefined) {
+        const color = tabColor === null ? null : tag('tabColor', { rgb: argb(tabColor) });
+        setChild(properties, PROPERTIES_ORDER, 'tabColor', color);
+      }
+      if (filtered !== undefined) {
+        properties.tag = withAttr(properties.tag, 'filterMode', filtered ? 1 : undefined);
+      }
       return putTogether(properties);
     });
   }

@@ -208,8 +208,14 @@ class Rearranging implements Rearranged {
     if (caches.length === 0) {
       return;
     }
-    const uses = (attr: 'tableId' | 'tabId', id: string | null | undefined): boolean =>
-      caches.some((text) => new RegExp(`\\s${attr}\\s*=\\s*["']${id ?? ''}["']`).test(text));
+    const idsIn = (pattern: RegExp): Set<string> =>
+      new Set(caches.flatMap((text) => [...text.matchAll(pattern)].map(([, id]) => id)));
+    const used = {
+      tableId: idsIn(/\stableId\s*=\s*["']([^"']*)["']/g),
+      tabId: idsIn(/\stabId\s*=\s*["']([^"']*)["']/g),
+    };
+    const uses = (attr: keyof typeof used, id: string | null | undefined): boolean =>
+      used[attr].has(id ?? '');
     const root = pack.xml(book.path);
     const sheetIds = root?.children.find(({ name }) => name === 'sheets')?.children ?? [];
     book.sheets.forEach(({ path, index, fileName }) => {

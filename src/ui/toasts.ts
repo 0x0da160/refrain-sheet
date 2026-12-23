@@ -11,6 +11,7 @@ import { el } from './dom';
 import { formattedText } from './formatted-text';
 import { createIcon } from './icon';
 import { iconButton, textButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /** A button in a toast, for as long as it applies: Undo, until the next change. */
 export interface ToastAction {
@@ -153,7 +154,7 @@ export class Toasts {
         label: action.label,
         small: true,
         className: 'toast-action',
-        attrs: { ...(action.title ? { title: action.title } : {}) },
+        attrs: tooltipAttrs(action.title ?? ''),
       });
       button.addEventListener('click', () => {
         this.dismiss(key);

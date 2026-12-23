@@ -109,13 +109,13 @@ export class SourceProblemBar {
     this.icon.replaceChildren(createIcon(problem ? CircleAlert : CircleCheck, 'source-problem-glyph', 14));
     if (!problem) {
       this.text.textContent = t(this.validKey);
-      this.text.removeAttribute('title');
+      delete this.text.dataset.tooltip;
       return;
     }
     const where = problemText(problem);
     this.text.textContent =
       problem.count > 1 ? `${where} ${t('sourceCheck.moreErrors', { n: problem.count - 1 })}` : where;
-    this.text.title = this.text.textContent;
+    this.text.dataset.tooltip = this.text.textContent;
   }
 
   /** Put the caret on the error and bring it into view (Go to Error, and Check Syntax). */

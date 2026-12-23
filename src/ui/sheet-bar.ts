@@ -34,6 +34,7 @@ import { folderHeaderTitle, markActiveSheet } from './sheet-bar-active';
 import { attachTabDrop } from './sheet-bar-drop';
 import { iconButton, partButton } from './components/button';
 import { KIND_ICONS } from './kind-icons';
+import { tooltipAttrs } from './tooltip';
 
 /**
  * Context-menu actions for a worksheet. Every one is also a command in the
@@ -231,7 +232,7 @@ export class SheetBar {
     folder.addEventListener('click', () => void this.commands.run('worksheet.createFolder'));
     this.strip.append(el('div', { className: 'sheet-add-buttons', attrs: { role: 'none' } }, [add, folder]));
     this.resizer.setAttribute('aria-label', t('sheets.resize'));
-    this.resizer.title = t('sheets.resize');
+    this.resizer.dataset.tooltip = t('sheets.resize');
     this.scrollActiveIntoView();
   }
 
@@ -313,7 +314,7 @@ export class SheetBar {
         attrs: {
           'data-folder-id': folder.id,
           'aria-expanded': open ? 'true' : 'false',
-          title: folderHeaderTitle(doc, folder, open, holdsActive),
+          ...tooltipAttrs(folderHeaderTitle(doc, folder, open, holdsActive)),
           ...(holdsActive ? { 'aria-current': 'true' } : {}),
         },
       },
@@ -418,7 +419,7 @@ export class SheetBar {
           'data-sheet-id': id,
           tabindex: active ? '0' : '-1',
           'aria-selected': active ? 'true' : 'false',
-          title: t('sheets.tabTitle', { name }),
+          ...tooltipAttrs(t('sheets.tabTitle', { name })),
         },
       },
       [

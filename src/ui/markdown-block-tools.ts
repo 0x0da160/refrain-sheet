@@ -22,7 +22,7 @@ export function buildBlockTools(
 ): HTMLElement[] {
   const grip = el('span', {
     className: 'markdown-block-grip',
-    attrs: { draggable: 'true', title: t('dialog.markdownEditor.dragBlock'), 'aria-hidden': 'true' },
+    attrs: { draggable: 'true', 'data-tooltip': t('dialog.markdownEditor.dragBlock'), 'aria-hidden': 'true' },
   });
   grip.append(createIcon(GripVertical, '', 14));
   grip.addEventListener('dragstart', drag);

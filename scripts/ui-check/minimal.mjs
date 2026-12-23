@@ -86,7 +86,7 @@ async function appendTo(page, row, col, suffix) {
   await page.keyboard.type(suffix);
   await page.keyboard.press('Enter');
   try {
-    await page.locator('.protection-banner-attention').waitFor({ timeout: 1_000 });
+    await page.locator('.banner-attention').waitFor({ timeout: 1_000 });
     await page.keyboard.press('Enter');
   } catch {
     // Not protected: the edit went through.

@@ -89,7 +89,7 @@ describe('edited cells before saving', () => {
     const dialogs = new Dialogs();
     const goTo = dialogs.reviewCsvChanges(tab);
     const position = button(openDialog(), 'B2');
-    expect(position.title).toBe('Go to B2');
+    expect(position.dataset.tooltip).toBe('Go to B2');
     position.click();
     await expect(goTo).resolves.toEqual({ kind: 'goTo', row: 1, col: 1 });
 

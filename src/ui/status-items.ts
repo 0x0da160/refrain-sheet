@@ -13,6 +13,7 @@ import { el } from './dom';
 import { createIcon } from './icon';
 import { csvFormatRows, delimiterKey, lineEndingLabel } from './status-format';
 import { barButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
@@ -105,7 +106,7 @@ export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | n
 export function savedEditsItem(count: number): HTMLElement {
   return el(
     'span',
-    { className: 'status-saved', attrs: { role: 'status', title: t('status.savedCells.title') } },
+    { className: 'status-saved', attrs: { role: 'status', ...tooltipAttrs(t('status.savedCells.title')) } },
     [
       createIcon(Check, 'status-saved-icon', 12),
       el('span', { text: t('status.savedCells', { n: count.toLocaleString('en-US') }) }),

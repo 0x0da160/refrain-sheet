@@ -25,6 +25,7 @@ import { lineEndingLabel } from '../status-format';
 import { formSection } from './form-layout';
 import { dialogButton, openDialog } from './shared';
 import { linkButton, textButton } from '../components/button';
+import { tooltipAttrs } from '../tooltip';
 
 /** At most this many edited cells are listed; the count above the list is always the full one. */
 const CHANGE_LIST_LIMIT = 1000;
@@ -127,7 +128,7 @@ function valueCell(value: string): HTMLElement {
   return el('td', {
     className: 'csv-changes-value',
     text: `${chars.slice(0, VALUE_PREVIEW_CHARS).join('')}…`,
-    attrs: { title: value },
+    attrs: { 'data-tooltip': value },
   });
 }
 
@@ -149,7 +150,7 @@ export function changeList(
       const button = linkButton({
         label: label,
         className: 'csv-changes-goto',
-        attrs: { 'data-tooltip': t('csvChanges.goTo', { cell: label }) },
+        attrs: tooltipAttrs(t('csvChanges.goTo', { cell: label })),
       });
       button.addEventListener('click', () => onGoTo(change.row, change.col));
       where.append(button);

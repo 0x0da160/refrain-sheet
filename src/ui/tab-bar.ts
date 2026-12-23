@@ -9,6 +9,7 @@ import { el, clearChildren } from './dom';
 import { createIcon } from './icon';
 import { setDraggedTabId } from './tab-drag';
 import { iconButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 interface TabMenuItem {
   command: CommandId;
@@ -111,7 +112,7 @@ export class TabBar {
           'data-tab-id': tab.id,
           tabindex: active ? '0' : '-1',
           'aria-selected': active ? 'true' : 'false',
-          title: titleParts.join(' — '),
+          ...tooltipAttrs(titleParts.join(' — ')),
         },
       },
       [

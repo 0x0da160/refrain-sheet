@@ -39,7 +39,7 @@ describe('Help panels', () => {
 
   it('filters formula help by the search box', () => {
     void new Dialogs().showFormulaHelp();
-    const search = document.querySelector<HTMLInputElement>('.formula-help-search')!;
+    const search = document.querySelector<HTMLInputElement>('.formula-help input[type="search"]')!;
     const shownFunctions = (): number =>
       Array.from(document.querySelectorAll<HTMLElement>('.help-fn')).filter((row) => !row.hidden).length;
     const all = shownFunctions();
@@ -51,7 +51,7 @@ describe('Help panels', () => {
     search.value = 'zzzz-nothing';
     search.dispatchEvent(new Event('input'));
     expect(shownFunctions()).toBe(0);
-    expect(document.querySelector<HTMLElement>('.formula-help .dialog-note:last-child')?.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('.formula-help .empty-state')?.hidden).toBe(false);
   });
 });
 
@@ -65,7 +65,7 @@ describe('Keyboard Shortcuts: search', () => {
       .filter((row) => !row.hidden && !row.closest<HTMLElement>('[hidden]'))
       .map((row) => row.cells[1].textContent ?? '');
   const search = (panel: HTMLElement, text: string): void => {
-    const field = panel.querySelector<HTMLInputElement>('input.shortcut-search')!;
+    const field = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
     field.value = text;
     field.dispatchEvent(new Event('input'));
   };
@@ -79,7 +79,7 @@ describe('Keyboard Shortcuts: search', () => {
     expect(visibleRows(panel)).toEqual([t('shortcut.saveOptions')]);
     search(panel, 'no such shortcut');
     expect(visibleRows(panel)).toEqual([]);
-    const note = Array.from(panel.querySelectorAll<HTMLElement>('.dialog-note')).find(
+    const note = Array.from(panel.querySelectorAll<HTMLElement>('.empty-state')).find(
       (n) => n.textContent === t('dialog.shortcuts.noResults'),
     )!;
     expect(note.hidden).toBe(false);

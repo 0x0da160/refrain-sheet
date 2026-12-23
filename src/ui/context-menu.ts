@@ -34,6 +34,7 @@ import { allUnavailable } from './menu-availability';
 import { playOpening } from './opening-motion';
 import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
 import { iconButton, partButton } from './components/button';
+import { setTooltip } from './tooltip';
 
 export interface ContextMenuItem {
   /** Already-localized label text (rendered via textContent, never as HTML). */
@@ -354,9 +355,11 @@ export class ContextMenu {
         label: item.label,
         icon: item.icon,
         className: 'toolbar-item',
-        tooltip: (item.disabled && item.disabledReason) || item.label,
         attrs: item.checked === undefined ? {} : { 'aria-pressed': String(item.checked) },
       });
+      if (item.disabled && item.disabledReason) {
+        setTooltip(button, item.disabledReason);
+      }
       button.disabled = item.disabled === true;
       button.addEventListener('click', () => {
         const run = item.onSelect;

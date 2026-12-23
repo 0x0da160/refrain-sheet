@@ -44,11 +44,11 @@ function fakeState(dirty: boolean): AppState {
 }
 
 function noticeText(element: HTMLElement): string {
-  return element.querySelector('.update-banner-message')?.textContent ?? '';
+  return element.querySelector('.toast-message')?.textContent ?? '';
 }
 
 function action(element: HTMLElement): HTMLButtonElement {
-  const button = element.querySelector<HTMLButtonElement>('.update-banner-action');
+  const button = element.querySelector<HTMLButtonElement>('.button');
   if (!button) {
     throw new Error('the update notice has no action');
   }

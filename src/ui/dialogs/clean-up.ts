@@ -197,7 +197,7 @@ function valueCell(value: string): { cell: HTMLElement; marked: boolean } {
     chars.length > VALUE_PREVIEW_CHARS ? `${chars.slice(0, VALUE_PREVIEW_CHARS).join('')}…` : value;
   const cell = el('td', {
     className: 'csv-changes-value',
-    attrs: shown === value ? {} : { title: value },
+    attrs: shown === value ? {} : { 'data-tooltip': value },
   });
   const [, lead, middle, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(shown)!;
   const space = (text: string): HTMLElement => el('span', { className: 'clean-up-space', text });

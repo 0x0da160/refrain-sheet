@@ -10,16 +10,43 @@
  *
  * A control opts in with `data-tooltip` (the text; a disabled reason goes on a
  * second line) and keeps its own `aria-label`, so the tooltip is visual only
- * and never the accessible name. Touch presses show nothing. Text is set with
- * `textContent`, never HTML.
+ * and never the accessible name. One that says more than the name is set with
+ * {@link setTooltip} or {@link tooltipAttrs}, which describe the control to a
+ * screen reader too. Over the sheet (`data-tooltip-slow`) it waits longer,
+ * since the pointer crosses cells on its way. Touch presses show nothing.
+ * Text is set with `textContent`, never HTML.
  */
 
 /** How long the pointer rests on a button before its tooltip shows. */
 export const SHOW_DELAY_MS = 300;
+/** The same over the sheet, where the pointer passes many cells. */
+const SLOW_DELAY_MS = 900;
 /** After a tooltip hides, the next one within this long shows at once. */
 const WARM_MS = 500;
 /** Gap between the button and the tooltip. */
 const GAP_PX = 6;
+/** The longest text shown; a cell's value or a comment can be a whole page. */
+const MAX_CHARS = 500;
+/** Fields a person types in: a tooltip on each focus would cover what is under them. */
+const TEXT_FIELD = 'input, textarea, select, [contenteditable]';
+
+/** The attributes of a tooltip that says more than the control's name does. */
+export function tooltipAttrs(text: string): Record<string, string> {
+  return text === '' ? {} : { 'data-tooltip': text, 'aria-description': text };
+}
+
+/** Gives `node` a tooltip that says more than its name does; '' takes it away. */
+export function setTooltip(node: HTMLElement, text: string): void {
+  if (text === '') {
+    if (node.dataset.tooltip !== undefined) {
+      delete node.dataset.tooltip;
+      node.removeAttribute('aria-description');
+    }
+    return;
+  }
+  node.dataset.tooltip = text;
+  node.setAttribute('aria-description', text);
+}
 
 let tip: HTMLElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | null = null;
@@ -49,10 +76,11 @@ function inTopLayer(node: HTMLElement): boolean {
 }
 
 function show(target: HTMLElement): void {
-  const text = target.dataset.tooltip;
-  if (!text || !target.isConnected) {
+  const full = target.dataset.tooltip;
+  if (!full || !target.isConnected) {
     return;
   }
+  const text = full.length > MAX_CHARS ? `${full.slice(0, MAX_CHARS)}…` : full;
   const doc = target.ownerDocument;
   const node = tipElement(doc);
   node.replaceChildren(
@@ -111,15 +139,19 @@ function schedule(target: HTMLElement): void {
   if (shownFor === target) {
     return;
   }
-  const warm = shownFor !== null || Date.now() - hiddenAt < WARM_MS;
+  const slow = target.closest('[data-tooltip-slow]') !== null;
+  const warm = !slow && (shownFor !== null || Date.now() - hiddenAt < WARM_MS);
   hideTooltip();
   if (warm) {
     show(target);
   } else {
-    showTimer = setTimeout(() => {
-      showTimer = null;
-      show(target);
-    }, SHOW_DELAY_MS);
+    showTimer = setTimeout(
+      () => {
+        showTimer = null;
+        show(target);
+      },
+      slow ? SLOW_DELAY_MS : SHOW_DELAY_MS,
+    );
   }
 }
 
@@ -144,7 +176,9 @@ export function installTooltips(doc: Document = document): void {
     handler: (event: DocumentEventMap[K]) => void,
   ): void => doc.addEventListener(type, handler, { capture: true, passive: true });
   on('pointerover', (event) => {
-    if (event.pointerType === 'touch') {
+    dropDetachedTooltip();
+    // Not for a finger, nor while something is dragged.
+    if (event.pointerType === 'touch' || event.buttons !== 0) {
       return;
     }
     const target = tooltipTarget(event.target);
@@ -163,7 +197,7 @@ export function installTooltips(doc: Document = document): void {
   // Keyboard focus shows the tooltip too; a pointer press never keeps one up.
   on('focusin', (event) => {
     const target = tooltipTarget(event.target);
-    if (target && target.matches(':focus-visible')) {
+    if (target && target.matches(':focus-visible') && !target.matches(TEXT_FIELD)) {
       schedule(target);
     }
   });
@@ -172,10 +206,6 @@ export function installTooltips(doc: Document = document): void {
     pressedOn = tooltipTarget(event.target);
     hideTooltip();
   });
-  on('keydown', (event) => {
-    if (event.key === 'Escape') {
-      hideTooltip();
-    }
-  });
+  on('keydown', () => hideTooltip());
   on('scroll', () => hideTooltip());
 }

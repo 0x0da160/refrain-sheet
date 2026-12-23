@@ -140,7 +140,7 @@ describe('PivotDialogs.showPivot', () => {
       'East1,200',
       'Total1,200',
     ]);
-    expect(table.querySelector('tbody tr:last-child')!.className).toBe('pivot-preview-strong');
+    expect(table.querySelector('tbody tr:last-child')!.className).toBe('strong');
     expect(panelOf().querySelector('.pivot-preview-note')!.textContent).toBe(
       'Summarizes 3 of 4 data rows. The result is 4 rows by 2 columns.',
     );
@@ -238,7 +238,7 @@ describe('PivotDialogs.showPivot', () => {
     expect(input.filterLabels).toHaveBeenLastCalledWith(0, 'year');
     choose(named<HTMLSelectElement>('Filter field 1'), '1');
     expect(input.filterLabels).toHaveBeenLastCalledWith(1, null);
-    const boxes = () => Array.from(panelOf().querySelectorAll<HTMLLabelElement>('.filter-value'));
+    const boxes = () => Array.from(panelOf().querySelectorAll<HTMLLabelElement>('.check-row'));
     expect(boxes().map((box) => box.textContent)).toEqual(['East', 'West', '(Blank)']);
     boxes()[2].querySelector('input')!.click();
     boxes()[0].querySelector('input')!.click();

@@ -176,7 +176,7 @@ export class RichTextToolbar {
       state.fontFamily,
       (value) => this.onAction({ kind: 'fontFamily', family: value }),
       {
-        title: t('richText.font'),
+        'data-tooltip': t('richText.font'),
         'aria-label': t('richText.font'),
       },
       t('richText.font.sameAsCell'),
@@ -185,7 +185,7 @@ export class RichTextToolbar {
       state.fontSize,
       (value) => this.onAction({ kind: 'fontSize', size: value }),
       {
-        title: t('richText.fontSize'),
+        'data-tooltip': t('richText.fontSize'),
         'aria-label': t('richText.fontSize'),
       },
       t('richText.fontSize.sameAsCell'),

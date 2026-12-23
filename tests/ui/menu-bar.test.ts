@@ -153,7 +153,7 @@ describe('menu-bar disabled-item tooltips (#293)', () => {
       b.textContent?.includes(t('menu.format.bold')),
     )!;
     expect(boldItem.disabled).toBe(true);
-    expect(boldItem.title).toBe(t('menu.format.csvOnlyTooltip'));
+    expect(boldItem.dataset.tooltip).toBe(t('menu.format.csvOnlyTooltip'));
   });
 
   it('leaves no tooltip on an enabled item', () => {
@@ -167,6 +167,6 @@ describe('menu-bar disabled-item tooltips (#293)', () => {
       b.textContent?.includes(t('menu.file.new')),
     )!;
     expect(newItem.disabled).toBe(false);
-    expect(newItem.title).toBe('');
+    expect(newItem.dataset.tooltip).toBeUndefined();
   });
 });

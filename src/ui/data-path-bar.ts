@@ -65,7 +65,7 @@ export class DataPathBar {
     this.crumbs.replaceChildren(...children);
     const written = formatDataPath(path);
     this.copy.hidden = written === '';
-    this.crumbs.title = written;
+    this.crumbs.dataset.tooltip = written;
   }
 
   private async copyPath(): Promise<void> {

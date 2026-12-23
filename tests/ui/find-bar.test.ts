@@ -125,11 +125,11 @@ describe('FindBar Find Next and Find All', () => {
     findBar.open(false);
     search(findInput, 'foo');
     buttonByText(findBar, 'Find All').click();
-    const rows = findBar.element.querySelectorAll<HTMLElement>('.find-result');
+    const rows = findBar.element.querySelectorAll<HTMLElement>('.result-row');
     expect(rows).toHaveLength(2);
-    expect(rows[0].querySelector('.find-result-ref')?.textContent).toBe('A1');
-    expect(rows[1].querySelector('.find-result-ref')?.textContent).toBe('A2');
-    expect(rows[1].querySelector('.find-result-text')?.textContent).toBe('foo');
+    expect(rows[0].querySelector('.result-row-ref')?.textContent).toBe('A1');
+    expect(rows[1].querySelector('.result-row-ref')?.textContent).toBe('A2');
+    expect(rows[1].querySelector('.result-row-text')?.textContent).toBe('foo');
     rows[1].click();
     expect(tab.selection).toMatchObject({ row: 1, col: 0 });
     expect(rows[1].classList.contains('current')).toBe(true);
@@ -145,7 +145,7 @@ describe('FindBar Find Next and Find All', () => {
     buttonByText(findBar, 'Find All').click();
     expect(list.hidden).toBe(false);
     search(findInput, 'y');
-    expect(findBar.element.querySelectorAll('.find-result')).toHaveLength(1);
+    expect(findBar.element.querySelectorAll('.result-row')).toHaveLength(1);
     search(findInput, '');
     expect(list.hidden).toBe(true);
   });

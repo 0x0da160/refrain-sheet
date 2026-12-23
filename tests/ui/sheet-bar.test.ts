@@ -77,8 +77,8 @@ describe('accessibility semantics', () => {
   it('hints that the tab can be renamed by double-click or F2', () => {
     const { bar } = setup(['Sheet1', 'Second']);
     const list = tabs(bar);
-    expect(list[0].getAttribute('title')).toBe(t('sheets.tabTitle', { name: 'Sheet1' }));
-    expect(list[1].getAttribute('title')).toBe(t('sheets.tabTitle', { name: 'Second' }));
+    expect(list[0].dataset.tooltip).toBe(t('sheets.tabTitle', { name: 'Sheet1' }));
+    expect(list[1].dataset.tooltip).toBe(t('sheets.tabTitle', { name: 'Second' }));
   });
 
   it('marks each tab with a localized, icon-only worksheet-kind indicator (#506)', () => {
@@ -207,7 +207,7 @@ describe('keyboard model', () => {
     type(field, 'b', 'Enter');
     expect(nameField(bar)).toBe(field);
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(field.title).toBe(t('sheet.error.duplicate', { name: 'b' }));
+    expect(field.dataset.tooltip).toBe(t('sheet.error.duplicate', { name: 'b' }));
     field.dispatchEvent(new FocusEvent('blur'));
     expect(nameField(bar)).toBeNull();
     expect(doc.sheets.map((s) => s.name)).toEqual(['A', 'B']);
@@ -585,7 +585,7 @@ describe('sheet folders in the strip', () => {
     expect(shown(bar)).toEqual(['A', 'Sales', 'D']);
     expect(header(bar, 'Sales').classList.contains('active')).toBe(true);
     expect(header(bar, 'Sales').getAttribute('aria-current')).toBe('true');
-    expect(header(bar, 'Sales').title).toContain('C');
+    expect(header(bar, 'Sales').dataset.tooltip).toContain('C');
     header(bar, 'Sales').click();
     expect(shown(bar)).toEqual(['A', 'Sales', 'B', '2026', 'C', 'D']);
     expect(header(bar, 'Sales').classList.contains('active')).toBe(false);

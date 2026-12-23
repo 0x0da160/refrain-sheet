@@ -39,9 +39,9 @@ function setup(text: string | Uint8Array, encoding?: 'utf-8' | 'shift_jis') {
 }
 
 const items = (panel: CharCheckPanel) =>
-  Array.from(panel.element.querySelectorAll('.comment-item')).map((li) => [
-    li.querySelector('.comment-item-ref')?.textContent,
-    li.querySelector('.comment-item-text')?.textContent,
+  Array.from(panel.element.querySelectorAll('.result-row')).map((li) => [
+    li.querySelector('.result-row-ref')?.textContent,
+    li.querySelector('.result-row-text')?.textContent,
   ]);
 
 const message = (panel: CharCheckPanel) => panel.message.textContent;
@@ -112,7 +112,7 @@ describe('CharCheckPanel', () => {
   it('clicking an entry selects its cell without editing anything', () => {
     const { state, tab, csv, panel } = setup('a,b\nc,ｱ\n');
     panel.open();
-    panel.element.querySelector<HTMLElement>('.comment-item')!.click();
+    panel.element.querySelector<HTMLElement>('.result-row')!.click();
     expect(state.activeTab?.selection).toMatchObject({ row: 1, col: 1 });
     expect(tab.doc).toBe(csv);
     expect(csv.isDirty).toBe(false);
@@ -139,9 +139,7 @@ describe('CharCheckPanel', () => {
     panel.render();
     // Not checked again on its own: the old list stays, marked as out of date.
     expect(items(panel).map(([ref]) => ref)).toEqual(['A12000']);
-    expect(panel.element.querySelector('.form-section:has(> .panel-button)')?.hasAttribute('hidden')).toBe(
-      false,
-    );
+    expect(panel.recheckButton.parentElement?.hidden).toBe(false);
     panel.recheckButton.click();
     await vi.waitFor(() => expect(items(panel).map(([ref]) => ref)).toEqual(['A1', 'A12000']));
     expect(panel.recheckButton.parentElement?.hidden).toBe(true);

@@ -363,7 +363,7 @@ describe('JsonSheetView', () => {
       '1',
       'name',
     ]);
-    expect(path.querySelector('.data-path-crumbs')?.getAttribute('title')).toBe('owners[1].name');
+    expect(path.querySelector('.data-path-crumbs')?.getAttribute('data-tooltip')).toBe('owners[1].name');
     expect(view.panelElement.querySelector('[aria-selected="true"]')?.textContent).toBe('nameBo');
 
     // Outside every key there is no path to show.

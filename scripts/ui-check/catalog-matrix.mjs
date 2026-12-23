@@ -19,32 +19,9 @@ export const SIZES = {
 /** App language → the browser's own locale, so number and date formats agree with it. */
 export const LOCALES = { en: 'en-US', ja: 'ja-JP' };
 
-/** Theme → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
+/** Look → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
  * shell around a light grid) follows the browser, so it is captured dark. */
-const THEMES = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['hybrid', 'dark'] };
-
-/** What Settings stores for each family of looks beside the theme (`src/app/appearance.ts`). */
-const FAMILIES = {
-  '': {},
-  previous: { previousLook: '1' },
-};
-
-/**
- * Look → [stored theme choice, the browser's colour scheme, other stored
- * settings]: `light`, `dark` and `hybrid` in the default look, and the same in
- * the look before it (`previous`, `previous-dark`, `previous-hybrid`).
- */
-export const LOOKS = Object.fromEntries(
-  Object.entries(FAMILIES).flatMap(([family, stored]) =>
-    Object.entries(THEMES).map(([theme, choice]) => [
-      family === '' ? theme : theme === 'light' ? family : `${family}-${theme}`,
-      [...choice, stored],
-    ]),
-  ),
-);
-
-/** The looks a run captures unless --look says otherwise: what a new user can meet. */
-export const DEFAULT_LOOKS = ['light', 'dark', 'hybrid'];
+export const LOOKS = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['hybrid', 'dark'] };
 
 /** Where the images go when --out is not given, relative to the repository (ignored by git). */
 export const DEFAULT_OUT = 'ui-catalog';
@@ -59,8 +36,7 @@ the images, report.json and index.html to <out>/<label>/.
                      matches a prefix (e.g. menu-*, dialogs). Default: all
   --size <list>      ${Object.keys(SIZES).join(', ')} (default: all)
   --locale <list>    ${Object.keys(LOCALES).join(', ')} (default: all)
-  --look <list>      ${Object.keys(LOOKS).join(', ')}
-                     (default: ${DEFAULT_LOOKS.join(', ')})
+  --look <list>      ${Object.keys(LOOKS).join(', ')} (default: all)
   --label <name>     the run's folder name (default: current)
   --out <dir>        parent folder of the runs (default: ${DEFAULT_OUT}/)
   --dist <dir>       the build to open (default: dist)
@@ -100,7 +76,7 @@ export function parseArgs(argv) {
     states: [],
     sizes: Object.keys(SIZES),
     locales: Object.keys(LOCALES),
-    looks: [...DEFAULT_LOOKS],
+    looks: Object.keys(LOOKS),
     label: 'current',
     out: DEFAULT_OUT,
     dist: 'dist',

@@ -222,14 +222,14 @@ describe('the Filter panel conditions', () => {
 
   it('lists how many rows hold each value', () => {
     void new Dialogs().chooseFilter(filterInput({ values: ['a', 'b'], counts: [1234, 1] }));
-    const counts = [...panel().querySelectorAll<HTMLElement>('.filter-value-count')];
+    const counts = [...panel().querySelectorAll<HTMLElement>('.check-row-count')];
     expect(counts.map((c) => c.textContent)).toEqual(['1,234', '1']);
     expect(counts[0].getAttribute('aria-label')).toBe('1,234 rows');
   });
 
   it('shows no counts when none are given', () => {
     void new Dialogs().chooseFilter(filterInput({ counts: undefined }));
-    expect(panel().querySelector('.filter-value-count')).toBeNull();
+    expect(panel().querySelector('.check-row-count')).toBeNull();
   });
 });
 
@@ -259,7 +259,7 @@ describe('the column menu counts, search and Reapply', () => {
 
   it('shows each value with its row count', async () => {
     const promise = openColumnMenu(input());
-    const counts = [...menu().querySelectorAll<HTMLElement>('.column-menu-count')];
+    const counts = [...menu().querySelectorAll<HTMLElement>('.check-row-count')];
     expect(counts.map((c) => c.textContent)).toEqual(['4', '2', '1']);
     menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(await promise).toBeNull();
@@ -270,7 +270,7 @@ describe('the column menu counts, search and Reapply', () => {
     const search = menu().querySelector<HTMLInputElement>('input[type="search"]')!;
     search.value = 'ＲＥＤ';
     search.dispatchEvent(new Event('input'));
-    const shown = [...menu().querySelectorAll<HTMLElement>('.column-menu-text')].map((s) => s.textContent);
+    const shown = [...menu().querySelectorAll<HTMLElement>('.check-row-text')].map((s) => s.textContent);
     expect(shown).toEqual(['Red']);
     menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;

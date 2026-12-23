@@ -17,6 +17,7 @@ import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
 import { barButton, iconButton, nameIconButton, setButtonLabel } from './components/button';
 import { searchField } from './components/search-field';
+import { setTooltip } from './tooltip';
 
 export interface FindStripActions {
   /** The text in the field changed. */
@@ -151,7 +152,7 @@ export class FindStrip {
   show(status: FindStripStatus): void {
     this.last = status;
     this.element.classList.toggle('find-strip-none', status.kind === 'none' || status.kind === 'invalid');
-    this.status.title = status.kind === 'invalid' ? status.detail : '';
+    setTooltip(this.status, status.kind === 'invalid' ? status.detail : '');
     this.status.textContent = statusText(status);
   }
 

@@ -17,6 +17,7 @@ import { AllActions } from './all-actions';
 import { itemLabel, offeredItems } from './menu-items';
 import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuItemDef } from './menus';
 import { barButton, partButton } from '../components/button';
+import { setTooltip } from '../tooltip';
 
 /**
  * Desktop-style menu bar. Fully keyboard operable: Enter/Space or ArrowDown
@@ -274,7 +275,7 @@ export class MenuBar {
       button.disabled = !this.commands.isEnabled(command);
       const disabledReason = button.disabled ? this.commands.disabledReason(command) : null;
       if (disabledReason) {
-        button.title = disabledReason;
+        setTooltip(button, disabledReason);
       }
       button.addEventListener('click', () => {
         this.closeMenu();

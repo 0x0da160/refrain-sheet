@@ -241,16 +241,16 @@ export class EditSession {
     // wrapping inside the cell box (see `editorWidth`).
     input.classList.toggle('nowrap', !this.core.state.wrapCells);
     input.setAttribute('aria-label', t('formulaBar.label'));
-    // Editing-help tooltip (preference-controlled): a native title for the
+    // Editing-help tooltip (preference-controlled): a tooltip for the
     // mouse plus an ARIA description for keyboard/screen-reader users.
     // Attribute-only changes — the value, caret, and any live IME
     // composition are untouched.
     if (getEditHints()) {
-      input.setAttribute('title', t('formulaBar.hint'));
+      input.dataset.tooltip = t('formulaBar.hint');
       this.core.editorHint.textContent = t('formulaBar.hint');
       input.setAttribute('aria-describedby', 'grid-editor-hint');
     } else {
-      input.removeAttribute('title');
+      delete input.dataset.tooltip;
       input.removeAttribute('aria-describedby');
     }
     this.placeSinkOverCell(cell);
@@ -663,7 +663,7 @@ export class EditSession {
     this.core.sink.classList.remove('nowrap');
     this.core.sink.value = '';
     this.core.sink.setAttribute('aria-label', t('grid.label'));
-    this.core.sink.removeAttribute('title');
+    delete this.core.sink.dataset.tooltip;
     this.core.sink.removeAttribute('aria-describedby');
     this.positionSink();
   }

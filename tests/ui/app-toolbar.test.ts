@@ -22,7 +22,7 @@ import { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { AppToolbar, toolbarCommands } from '../../src/ui/app-toolbar';
 import { customizeToolbar } from '../../src/ui/dialogs/toolbar-customize';
-import { SHOW_DELAY_MS } from '../../src/ui/tooltip';
+import { installTooltips, SHOW_DELAY_MS } from '../../src/ui/tooltip';
 import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
 import { stubMenuChecks } from '../stub-menu-checks';
 
@@ -137,11 +137,10 @@ describe('toolbar: Customize Toolbar…', () => {
     const { toolbar } = setup();
     const onChange = vi.fn(() => toolbar.render());
     void customizeToolbar(toolbar.available, 'table', onChange);
-    const rows = () =>
-      [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')].map((r) => r.dataset.command);
+    const rows = () => [...document.querySelectorAll<HTMLElement>('.tool-row')].map((r) => r.dataset.command);
     const tool = (id: string, control: string) =>
       document.querySelector<HTMLButtonElement>(
-        `.toolbar-customize-row[data-command="${id}"] [data-control="${control}"]`,
+        `.tool-row[data-command="${id}"] [data-control="${control}"]`,
       )!;
     return { toolbar, onChange, rows, tool };
   };
@@ -218,6 +217,7 @@ describe('toolbar: tooltips', () => {
     vi.useFakeTimers();
     try {
       const { toolbar } = setup(true);
+      installTooltips();
       const bold = toolbar.element.querySelector<HTMLButtonElement>('[data-command="format.bold"]')!;
       expect(bold.hasAttribute('title')).toBe(false);
       bold.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
@@ -259,11 +259,11 @@ describe('toolbar: Customize Toolbar… drag', () => {
   it('drags a row by its grip to a new place', () => {
     const { toolbar } = setup();
     void customizeToolbar(toolbar.available, 'table', () => toolbar.render());
-    const rows = [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')];
+    const rows = [...document.querySelectorAll<HTMLElement>('.tool-row')];
     rows.forEach((row, i) => {
       row.getBoundingClientRect = () => ({ top: i * 20, height: 20, bottom: i * 20 + 20 }) as DOMRect;
     });
-    const grip = rows[0].querySelector<HTMLElement>('.toolbar-customize-grip')!;
+    const grip = rows[0].querySelector<HTMLElement>('.tool-row-grip')!;
     const pointer = (type: string, clientY: number) =>
       Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientY }), { pointerId: 1 });
     grip.dispatchEvent(pointer('pointerdown', 10));
@@ -277,11 +277,11 @@ describe('toolbar: Customize Toolbar… drag', () => {
   it('Escape cancels a drag', () => {
     const { toolbar } = setup();
     void customizeToolbar(toolbar.available, 'table', () => toolbar.render());
-    const rows = [...document.querySelectorAll<HTMLElement>('.toolbar-customize-row')];
+    const rows = [...document.querySelectorAll<HTMLElement>('.tool-row')];
     rows.forEach((row, i) => {
       row.getBoundingClientRect = () => ({ top: i * 20, height: 20, bottom: i * 20 + 20 }) as DOMRect;
     });
-    const grip = rows[0].querySelector<HTMLElement>('.toolbar-customize-grip')!;
+    const grip = rows[0].querySelector<HTMLElement>('.tool-row-grip')!;
     const pointer = (type: string, clientY: number) =>
       Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientY }), { pointerId: 1 });
     grip.dispatchEvent(pointer('pointerdown', 10));
@@ -330,9 +330,7 @@ describe('toolbar: one arrangement per scene', () => {
       t('dialog.toolbar.note', { scene: t('toolbar.scene.markdown') }),
     );
     document
-      .querySelector<HTMLButtonElement>(
-        '.toolbar-customize-row[data-command="file.save"] [data-control="remove"]',
-      )!
+      .querySelector<HTMLButtonElement>('.tool-row[data-command="file.save"] [data-control="remove"]')!
       .click();
     expect(storedItems('markdown')).not.toContain('file.save');
     expect(storedItems('table')).toEqual(DEFAULT_TOOLBAR_ITEMS);
@@ -398,9 +396,9 @@ describe('toolbar: what each scene starts with', () => {
       [...toolbar.element.querySelectorAll<HTMLElement>('.app-toolbar-named')].map((b) => b.dataset.command);
     expect(named()).toEqual(['format.numberFormat', 'sheet.sort', 'sheet.filter']);
     const sort = toolbar.element.querySelector<HTMLElement>('[data-command="sheet.sort"]')!;
-    expect(sort.querySelector('.app-toolbar-name')!.textContent).toBe(t('menu.sheet.sort').replace(/…$/, ''));
+    expect(sort.querySelector('.button-label')!.textContent).toBe(t('menu.sheet.sort').replace(/…$/, ''));
     expect(sort.getAttribute('aria-label')).toBe(t('menu.sheet.sort'));
-    expect(toolbar.element.querySelector('[data-command="format.bold"] .app-toolbar-name')).toBeNull();
+    expect(toolbar.element.querySelector('[data-command="format.bold"] .button-label')).toBeNull();
     state.addTab('t.csv', LosslessDocument.fromBytes(new TextEncoder().encode('a\n')), null);
     toolbar.render();
     expect(named()).toEqual(['sheet.sort', 'sheet.filter', 'search.find']);

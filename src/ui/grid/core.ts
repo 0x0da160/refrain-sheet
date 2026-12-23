@@ -284,7 +284,7 @@ export class GridCore {
     this.objects = new ObjectLayer(this);
     this.element = el('div', {
       className: 'grid-container',
-      attrs: { tabindex: '0', role: 'grid' },
+      attrs: { tabindex: '0', role: 'grid', 'data-tooltip-slow': '' },
     });
     this.metrics = new GridMetrics(this.state, this.element, () => {
       this.wrapPassSig = null;
@@ -333,7 +333,10 @@ export class GridCore {
     this.emptyEl = el('div', { className: 'grid-empty' });
     this.addRowButton = partButton(
       'sheet-grid-add',
-      { className: 'sheet-grid-add-row', attrs: { 'aria-label': t('grid.addRow'), title: t('grid.addRow') } },
+      {
+        className: 'sheet-grid-add-row',
+        attrs: { 'aria-label': t('grid.addRow'), 'data-tooltip': t('grid.addRow') },
+      },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );
     this.addRowButton.addEventListener('click', () => void this.addAndFollow('row'));
@@ -342,7 +345,7 @@ export class GridCore {
       'sheet-grid-add',
       {
         className: 'sheet-grid-add-col',
-        attrs: { 'aria-label': t('grid.addColumn'), title: t('grid.addColumn') },
+        attrs: { 'aria-label': t('grid.addColumn'), 'data-tooltip': t('grid.addColumn') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );

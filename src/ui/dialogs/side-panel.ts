@@ -484,7 +484,7 @@ function buildSidePanelDock(panel: HTMLElement): {
   // per-position class juggling is needed here beyond re-applying it.
   const grip = el('div', {
     className: 'side-panel-resize-handle',
-    attrs: { 'aria-hidden': 'true', title: t('dialog.resizeHandle') },
+    attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.resizeHandle') },
   });
 
   /** The size to apply for the current dock side, honoring maximize. */
@@ -603,9 +603,9 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
   // hover (the panel's accessible name is the whole title either way).
   label.addEventListener('pointerenter', () => {
     if (label.scrollHeight > label.clientHeight) {
-      label.title = label.textContent ?? '';
+      label.dataset.tooltip = label.textContent ?? '';
     } else {
-      label.removeAttribute('title');
+      delete label.dataset.tooltip;
     }
   });
   const title = el('span', { className: 'side-panel-title-text', attrs: { id: titleId } }, [

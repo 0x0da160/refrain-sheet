@@ -98,6 +98,7 @@
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   white-space: normal;
+  overflow-wrap: anywhere;
   z-index: var(--z-tooltip);
   pointer-events: none;
 }

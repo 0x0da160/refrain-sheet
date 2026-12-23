@@ -34,6 +34,7 @@ import { detailTable, fileDetails, filteredRows } from './status-details';
 import { editorSizeText, formatFileSize } from './status-format';
 import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './status-items';
 import { barButton, iconButton, textButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -282,7 +283,7 @@ export class StatusBar {
         el('span', {
           className: 'status-filter',
           text: t('status.filtered', filtered),
-          attrs: { title: t('status.filteredTitle') },
+          attrs: tooltipAttrs(t('status.filteredTitle')),
         }),
         placed,
       );
@@ -294,7 +295,7 @@ export class StatusBar {
         el('span', {
           className: 'status-sort',
           text: t('status.sorted', { keys: doc.sort.keys.length }),
-          attrs: { title: t('status.sortedTitle') },
+          attrs: tooltipAttrs(t('status.sortedTitle')),
         }),
         placed,
       );
@@ -318,7 +319,7 @@ export class StatusBar {
         el('span', {
           className: 'engine-tag',
           text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
-          attrs: { title: t('status.engineTitle') },
+          attrs: tooltipAttrs(t('status.engineTitle')),
         }),
         placed,
       );
@@ -602,7 +603,7 @@ export class StatusBar {
     const chip = barButton({
       label: aggregateText(stats, kind),
       className: 'status-chip sel-stat status-figure',
-      attrs: { 'data-tooltip': t('status.figure.title') },
+      attrs: tooltipAttrs(t('status.figure.title')),
     });
     chip.addEventListener('click', () => {
       if (this.figureHeld) {

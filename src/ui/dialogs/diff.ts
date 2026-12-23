@@ -8,6 +8,7 @@ import { formCheck, formField, formSection } from './form-layout';
 import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
 import { disclosure } from '../components/disclosure';
+import { setTooltip } from '../tooltip';
 
 const ROW_BADGE_CLASS: Record<DiffRowType, string> = {
   unchanged: 'badge',
@@ -177,7 +178,7 @@ export class DiffDialogs {
 function diffRowElement(row: DiffRow, columns: string[]): HTMLElement {
   const badge = el('span', { className: ROW_BADGE_CLASS[row.type], text: t(`diff.type.${row.type}`) });
   if (row.reason) {
-    badge.title = t(`diff.reason.${row.reason}`);
+    setTooltip(badge, t(`diff.reason.${row.reason}`));
   }
   const cells = columns.map((_, i) => {
     const changed = row.changedColumns.includes(i);

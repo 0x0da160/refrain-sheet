@@ -82,7 +82,7 @@ describe("the selection's corner", () => {
     expect(grid.element.querySelector('[data-fillhandle]')).toBeNull();
     const grip = grid.element.querySelector<HTMLElement>('[data-selgrip]')!;
     expect(grip.classList.contains('selection-grip')).toBe(true);
-    expect(grip.title).toBe(t('grid.selectionGripTitle'));
+    expect(grip.dataset.tooltip).toBe(t('grid.selectionGripTitle'));
   });
 
   it('grows the selection when the grip is dragged, and shrinks it back, changing no cell', async () => {

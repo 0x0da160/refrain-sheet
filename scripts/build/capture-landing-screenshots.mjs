@@ -239,7 +239,7 @@ async function autoFitColumn(page, locale) {
 async function editRemarkCell(page) {
   // An existing file opens protected (design system D-55): start editing
   // from the banner above the table, as the landing page's demo says.
-  await page.locator('.protection-banner-start').click();
+  await page.locator('.protection-banner .banner-action').click();
 
   await page.locator(REMARK_CELL).dblclick();
   await page.keyboard.type(REMARK.join(''));
@@ -259,7 +259,7 @@ async function capturePhone(browser, locale) {
   const page = await newPage(browser, { locale, theme: 'light', device: PHONE });
   const ledger = PHONE_LEDGER[locale];
   await openCleanFile(page, ledger.name, ledger.bytes);
-  await page.locator('.protection-banner-start').tap();
+  await page.locator('.protection-banner .banner-action').tap();
   // The quantity of the B-2002 row: a column a phone shows, so the one
   // coloured cell is on screen.
   await page.locator('[data-row="2"][data-col="2"]').tap();
@@ -317,7 +317,7 @@ async function cleanUpColumn(page, cell, labelKey) {
 async function captureChangesList(browser) {
   const page = await newPage(browser, { locale: 'ja', theme: 'light', device: DESKTOP });
   await openCleanFile(page, 'kaiin.csv', toShiftJis(MEMBER_LIST_CSV));
-  await page.locator('.protection-banner-start').click();
+  await page.locator('.protection-banner .banner-action').click();
   await cleanUpColumn(page, '[data-row="1"][data-col="0"]', 'menu.data.zeroPad');
   await cleanUpColumn(page, '[data-row="1"][data-col="2"]', 'menu.data.convertWidth');
   // Close the "Changed N cells" notices, which would show through the dialog's backdrop.
@@ -352,7 +352,7 @@ async function captureReadmeDemo(browser) {
   const frame = async (ms) => frames.push({ png: await page.screenshot(), ms });
 
   await frame(1800);
-  const start = page.locator('.protection-banner-start');
+  const start = page.locator('.protection-banner .banner-action');
   await start.hover();
   await frame(600);
   await start.click();

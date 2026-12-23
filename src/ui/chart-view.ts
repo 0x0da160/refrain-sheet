@@ -23,8 +23,10 @@ export interface ChartWords {
   noData: string;
 }
 
+/** A mark with its value: its name, and the app's tooltip (`tooltip.ts`). */
 function titled(element: SVGElement, tip: string): SVGElement {
-  element.append(svgNode('title', {}, tip));
+  element.setAttribute('aria-label', tip);
+  element.setAttribute('data-tooltip', tip);
   return element;
 }
 

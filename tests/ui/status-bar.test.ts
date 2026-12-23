@@ -215,7 +215,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       width = 160;
       statusBar.render();
       // Then the file's items, from the right end: the format before the kind.
-      expect(madeWay()).toEqual(['doc-kind', 'status-chip', 'status-zoom']);
+      expect(madeWay()).toEqual(['doc-kind', 'bar-button', 'status-zoom']);
       // The figure, protection and Details stay.
       expect(statusBar.element.querySelector('.status-figure')?.closest('.status-made-way')).toBeNull();
       statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
@@ -313,7 +313,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     const run = vi.spyOn(commands, 'run');
     const chip = statusBar.element.querySelector<HTMLButtonElement>('button.status-format')!;
     expect(chip.classList.contains('status-chip')).toBe(true);
-    expect(chip.title).toContain('Delimiter: Comma');
+    expect(chip.dataset.tooltip).toContain('Delimiter: Comma');
     chip.click();
     expect(run).toHaveBeenCalledWith('file.saveOptions');
   });
@@ -328,7 +328,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
     const action = document.querySelector<HTMLButtonElement>('.status-details-popover .status-table-action')!;
     expect(action.closest('tr')!.textContent).toBe('Edited cells1');
-    expect(action.title).toBe(t('status.edits.review'));
+    expect(action.dataset.tooltip).toBe(t('status.edits.review'));
     action.click();
     expect(run).toHaveBeenCalledWith('file.reviewChanges');
 

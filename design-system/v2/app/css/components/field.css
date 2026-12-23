@@ -139,7 +139,7 @@ select[data-unset]:not(:focus-visible) {
     :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea),
   .field,
   .search-field > input {
-    font-size: max(1rem, var(--text-body));
+    font-size: max(16px, var(--text-body));
   }
 }
 

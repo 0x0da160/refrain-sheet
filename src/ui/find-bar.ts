@@ -36,6 +36,7 @@ import {
 import { findResultRows } from './find-results';
 import { FindStrip, findStripStatus } from './find-strip';
 import { textButton } from './components/button';
+import { setTooltip } from './tooltip';
 
 export type { SourceFindView } from './find-occurrences';
 
@@ -319,7 +320,7 @@ export class FindBar {
   private updateScopeAvailability(): void {
     const inWorkbook = isWorkbook(this.state.activeTab?.doc);
     this.scopeSelect.disabled = !inWorkbook;
-    this.scopeSelect.title = inWorkbook ? '' : t('find.scope.csvOnly');
+    setTooltip(this.scopeSelect, inWorkbook ? '' : t('find.scope.csvOnly'));
     if (!inWorkbook) {
       this.scopeSelect.value = 'sheet';
     }

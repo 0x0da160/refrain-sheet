@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
  * Opening files — picked, dropped, recent, and reopened with other options —
- * and turning each supported format (CSV-like text, .rsf, .xlsx, and the
- * Markdown/JSON/YAML/text files that open in an editor) into a tab. A file whose
+ * and turning each supported format (CSV-like text, JSON Lines, .rsf, .xlsx, and
+ * the Markdown/JSON/YAML/text files that open in an editor) into a tab. A file whose
  * name and content do not say what it is is opened as the kind the user picks.
  * Validation problems are shown before anything opens; a file already open in
  * another tab is activated instead of opened twice. A document tab can also be
  * reopened as another kind (see `reopenAs`).
  */
 import { isMinimalEdition } from '../edition';
-import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
+import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
 import {
@@ -18,7 +18,12 @@ import {
   type TextFileFormat,
   type TextFileKind,
 } from '../../core/interchange/text-file';
-import { sniffContentKind, type OpenAsKind } from '../../core/interchange/open-kind';
+import {
+  isJsonlName,
+  sniffContentKind,
+  tableFileBaseName,
+  type OpenAsKind,
+} from '../../core/interchange/open-kind';
 import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/workbook/rsf-encryption';
 import { isValidSheetName } from '../../core/formula';
 import { LosslessDocument } from '../../core/csv/lossless-document';
@@ -54,6 +59,7 @@ import {
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
+import { loadJsonl } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
 import { importLossReport } from './xlsx-report';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
@@ -88,7 +94,7 @@ function kindOfName(name: string): OpenAsKind | null {
   if (lower.endsWith(CSV_EXTENSION) || lower.endsWith(TSV_EXTENSION)) {
     return 'csv';
   }
-  return textFileKindOf(name);
+  return isJsonlName(name) ? 'jsonl' : textFileKindOf(name);
 }
 
 /** Opens a Drive file from File > Open Recent… again (`DriveIoCommands.reopen`). */
@@ -254,14 +260,15 @@ export class FileOpening {
 
   /**
    * The CSV-only edition opens CSV and plain text as a table and turns away
-   * workbooks (`.rsf`, `.xlsx`) and Markdown, JSON and YAML files, saying so.
+   * workbooks (`.rsf`, `.xlsx`) and Markdown, JSON, JSON Lines and YAML files,
+   * saying so.
    * True when `file` was turned away.
    */
   private refuseInMinimal(file: OpenedFile): boolean {
     const lower = file.name.toLowerCase();
     const kind = textFileKindOf(file.name);
     const workbook = [RSF_EXTENSION, RSF_LEGACY_EXTENSION, XLSX_EXTENSION].some((ext) => lower.endsWith(ext));
-    if (!workbook && (kind === null || kind === 'text')) {
+    if (!workbook && !isJsonlName(lower) && (kind === null || kind === 'text')) {
       return false;
     }
     this.core.ui.notify(t('notify.minimalCsvOnly', { name: file.name }), 'error');
@@ -317,6 +324,9 @@ export class FileOpening {
       case 'csv':
         await this.openCsvFile(file);
         return;
+      case 'jsonl':
+        await this.openJsonlFile(file);
+        return;
       case 'rsf':
         await this.openRsfFile(file);
         return;
@@ -327,12 +337,26 @@ export class FileOpening {
 
   private async openCsvFile(file: OpenedFile): Promise<void> {
     const doc = await this.loadCsv(file);
-    if (!doc) {
-      return;
+    if (doc) {
+      await this.openTable(file, doc);
     }
+  }
+
+  private async openTable(file: OpenedFile, doc: LosslessDocument): Promise<void> {
     const tab = this.core.state.addTab(file.name, doc, file.handle, true);
     tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
     await this.autoFitOnOpen(tab);
+  }
+
+  /** Open a JSON Lines file as a table, or as plain text, saying why, when a line of it cannot be a row. */
+  private async openJsonlFile(file: OpenedFile): Promise<void> {
+    const read = await loadJsonl(this.core.ui, file);
+    if (read.ok) {
+      await this.openTable(file, read.doc);
+      return;
+    }
+    await this.openTextFile(file, 'text');
+    this.core.ui.notify(t('notify.jsonlOpenedAsText', { name: file.name, reason: read.reason }), 'warn');
   }
 
   /**
@@ -614,7 +638,7 @@ export class FileOpening {
         );
         continue;
       }
-      const base = file.name.replace(/\.(csv|tsv|txt)$/i, '').trim();
+      const base = tableFileBaseName(file.name).trim();
       const name = doc.uniqueSheetName(base && isValidSheetName(base) ? base : defaultSheetName());
       const sheet = this.core.state.addSheetFromValues(tab, name, csvRows(csv));
       if (sheet) {
@@ -661,7 +685,7 @@ export class FileOpening {
   }
 
   async reopen(tab: Tab): Promise<void> {
-    if (!isCsv(tab.doc)) {
+    if (!isDelimitedFile(tab.doc)) {
       return;
     }
     // The reopen dialog itself warns that unsaved edits are discarded and
@@ -715,7 +739,7 @@ export class FileOpening {
     // stays where it was.
     this.core.state.setBaseline(tab, loaded.doc);
     tab.textFile = loaded.textFile;
-    tab.fileSize = kind === 'csv' ? null : source.bytes.length;
+    tab.fileSize = isCsv(loaded.doc) ? null : source.bytes.length;
     tab.diskStamp = source.handle ? (source.stamp ?? null) : null;
     this.core.state.emit('doc');
   }
@@ -725,6 +749,17 @@ export class FileOpening {
     if (kind === 'csv') {
       const doc = await this.loadCsv(file);
       return doc ? { doc, textFile: null, encryption: null } : null;
+    }
+    if (kind === 'jsonl') {
+      const read = await loadJsonl(this.core.ui, file);
+      if (!read.ok) {
+        await this.core.ui.showMessage(
+          t('dialog.jsonlInvalid.title'),
+          t('dialog.jsonlInvalid.message', { name: file.name, reason: read.reason }),
+        );
+        return null;
+      }
+      return { doc: read.doc, textFile: null, encryption: null };
     }
     if (kind === 'rsf') {
       const loaded = await this.loadRsf(file);

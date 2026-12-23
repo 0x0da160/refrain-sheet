@@ -11,7 +11,6 @@ import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../core/workbook/cell-style';
 import type { BorderPreset } from '../core/workbook/border-presets';
 import type { DisplayLanguageId } from '../core/workbook/display-language';
-import type { CsvExportOptions } from '../core/interchange/csv-export';
 import type { OpenAsKind } from '../core/interchange/open-kind';
 import type { EncodingId } from '../core/csv/encoding';
 import type { ValidationRule } from '../core/workbook/data-validation';
@@ -30,13 +29,15 @@ import type { PivotDialogInput } from './pivot-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
-import type { LossReport, XlsxExportChoice } from './xlsx-port';
+import type { ExportDialogsPort } from './export-port';
+import type { LossReport } from './xlsx-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
+export type * from './export-port';
 export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
@@ -368,7 +369,7 @@ export interface NotifyPort {
 }
 
 /** Opening, saving, converting, exporting and reopening files. */
-export interface FileDialogsPort {
+export interface FileDialogsPort extends ExportDialogsPort {
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean>;
   confirmUnsaved(names: string[]): Promise<'save' | 'discard' | 'cancel'>;
   /**
@@ -412,6 +413,12 @@ export interface FileDialogsPort {
   confirmUnrepresentable(encodingLabel: string, cells: UnrepresentableCell[]): Promise<boolean>;
   notifyNcr(reports: NcrCellReport[]): Promise<void>;
   confirmUndecodableEdit(cells: Array<{ row: number; col: number }>): Promise<boolean>;
+  /**
+   * Confirm that a save writes the listed cells of a JSONL file as text,
+   * because what is typed in them is no longer a number, `true`/`false` or
+   * JSON as the value was. False cancels the save.
+   */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean>;
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null>;
   /**
    * Ask which kind of document to open `name` as: when opening a file whose
@@ -430,37 +437,6 @@ export interface FileDialogsPort {
   confirmConvert(reason: ConvertReason, name: string): Promise<boolean>;
   /** Explain that a spreadsheet document is saved as .rsf (per-tab, once). */
   explainRsfSave(name: string): Promise<boolean>;
-  /**
-   * The CSV export options dialog: explains the lossy conversion and lets the
-   * user choose encoding, delimiter, quoting, line endings, and BOM
-   * behavior. `currentDelimiter` is the source document's own delimiter,
-   * shown as the "keep" choice's effective value. Resolving with options
-   * *is* the explicit confirmation; null cancels the export.
-   */
-  chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null>;
-  /** The same dialog for a TSV export, whose delimiter is always a tab. */
-  chooseExportTsv(name: string): Promise<CsvExportOptions | null>;
-  /**
-   * Choose which worksheet a multi-worksheet workbook exports to CSV. CSV holds
-   * exactly one worksheet, so the choice is always explicit — the export never
-   * silently takes the active worksheet. Resolves with the worksheet id, or
-   * null when cancelled.
-   */
-  chooseExportSheet(sheets: Array<{ id: string; name: string }>, currentId: string): Promise<string | null>;
-  /**
-   * Explain the XLSX export and ask how to write it. Unlike CSV, every
-   * worksheet is included, so there is no worksheet picker. `workbook` is
-   * false for a CSV file, which has no formulas to choose about. Resolving
-   * with a choice *is* the explicit confirmation; null cancels the export and
-   * leaves the document untouched.
-   */
-  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null>;
-  /**
-   * Explain and confirm the lossy JSON export: calculated values only, one
-   * worksheet (see `chooseExportSheet`). Resolving true is the explicit
-   * confirmation to proceed; false cancels and leaves the document untouched.
-   */
-  confirmExportJson(name: string): Promise<boolean>;
   /**
    * Warn that saving now will drop the oldest recorded version-history
    * snapshot because this file's retained-snapshot cap (`max`) has been

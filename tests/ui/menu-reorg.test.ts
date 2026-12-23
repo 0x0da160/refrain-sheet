@@ -109,6 +109,7 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.newOther'))).toEqual([
       'file.newTsv',
+      'file.newJsonl',
       'file.newMarkdown',
       'file.newJson',
       'file.newYaml',
@@ -120,6 +121,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'sheet.exportTsv',
       'sheet.exportXlsx',
       'sheet.exportJson',
+      'sheet.exportJsonl',
       'sheet.exportSheetText',
     ]);
   });

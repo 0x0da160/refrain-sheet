@@ -304,26 +304,25 @@ export class StatusBar {
   /** CSV status: kind, the format chip, warnings, edits, filter and sort, engine, and the selection. */
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
-    this.place(
-      'kind',
-      el('span', { className: 'doc-kind', text: t(`status.doc.${tableFormatOf(tab) ?? 'csv'}`) }),
-      placed,
-    );
-    this.place('format', csvFormatItem(doc, this.commands), placed);
+    const format = tableFormatOf(tab) ?? 'csv';
+    this.place('kind', el('span', { className: 'doc-kind', text: t(`status.doc.${format}`) }), placed);
+    this.place('format', csvFormatItem(doc, format === 'jsonl', this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0 || doc.deletedRowCount > 0) {
       this.place('edits', editsItem(doc, this.commands), placed);
     }
     this.placeSortFilter(tab, placed);
-    this.place(
-      'engine',
-      el('span', {
-        className: 'engine-tag',
-        text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
-        attrs: { title: t('status.engineTitle') },
-      }),
-      placed,
-    );
+    if (format !== 'jsonl') {
+      this.place(
+        'engine',
+        el('span', {
+          className: 'engine-tag',
+          text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
+          attrs: { title: t('status.engineTitle') },
+        }),
+        placed,
+      );
+    }
     const nodes = this.arrange(placed, groups.document);
     // Warnings about the file stay in the bar whatever its width.
     if (doc.diagnostics.length > 0) {

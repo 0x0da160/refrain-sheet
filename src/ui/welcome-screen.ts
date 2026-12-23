@@ -3,6 +3,7 @@ import { isCommandAvailable, isMinimalEdition } from '../app/edition';
 import {
   BookOpen,
   Cloud,
+  FileBraces,
   FileCode,
   FileJson,
   FilePenLine,
@@ -216,6 +217,7 @@ export class WelcomeScreen {
       { command: 'file.new', labelKey: 'welcome.new', icon: FilePlus, text: false },
       { command: 'file.newCsv', labelKey: 'welcome.newCsv', icon: FilePlus2, text: false },
       { command: 'file.newTsv', labelKey: 'welcome.newTsv', icon: FilePlus2, text: false },
+      { command: 'file.newJsonl', labelKey: 'welcome.newJsonl', icon: FileBraces, text: false },
       { command: 'file.newMarkdown', labelKey: 'welcome.newMarkdown', icon: FilePenLine, text: true },
       { command: 'file.newJson', labelKey: 'welcome.newJson', icon: FileJson, text: true },
       { command: 'file.newYaml', labelKey: 'welcome.newYaml', icon: FileCode, text: true },
@@ -285,5 +287,5 @@ export class WelcomeScreen {
 
 /** A recent file's icon from its name: a spreadsheet or a text file. */
 function recentIcon(name: string): IconNode {
-  return /\.(rsf|rcsv|csv|tsv|xlsx)$/i.test(name) ? FileSpreadsheet : FileText;
+  return /\.(rsf|rcsv|csv|tsv|jsonl|ndjson|xlsx)$/i.test(name) ? FileSpreadsheet : FileText;
 }

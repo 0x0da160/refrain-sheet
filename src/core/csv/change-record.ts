@@ -16,6 +16,7 @@
  * A record may come from someone else, so reading one treats it as
  * untrusted data: anything unknown, malformed or over a limit refuses it.
  */
+import { tableFileBaseName } from '../interchange/open-kind';
 import { ENCODING_IDS, type EncodingId } from './encoding';
 import type { LosslessDocument } from './lossless-document';
 
@@ -209,7 +210,7 @@ export function localTimestamp(ms: number, offsetMinutes: number): string {
 
 /** The name a record of `fileName` is offered under: `members.csv` → `members.change.html`. */
 export function changeRecordFileName(fileName: string): string {
-  return `${fileName.replace(/\.(csv|tsv|txt)$/i, '')}.change.html`;
+  return `${tableFileBaseName(fileName)}.change.html`;
 }
 
 /** A file as the JSON holds it: its keys in a fixed order. */

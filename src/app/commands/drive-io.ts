@@ -18,7 +18,6 @@ import type { AppState, Tab } from '../state';
 import { editsToSave } from '../state/saved-edits';
 import { getMaxFileSize } from '../settings';
 import { t } from '../i18n';
-import { LosslessDocument } from '../../core/csv/lossless-document';
 import { KEEP_SAVE_OPTIONS } from '../../core/csv/serializer';
 import { DriveAuthCancelled, DriveAuthError, forgetToken, getAccessToken, signOut } from '../drive/auth';
 import {
@@ -219,12 +218,9 @@ export class DriveIoCommands {
       const isNew = tab.neverSaved;
       tab.neverSaved = false;
       tab.fileSize = encoded.bytes.length;
-      if (isCsv(tab.doc)) {
-        const baseline = LosslessDocument.fromBytes(encoded.bytes, {
-          encoding: tab.doc.encoding,
-          delimiter: tab.doc.delimiter,
-        });
-        this.state.setBaseline(tab, baseline, true, isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS));
+      if (isCsv(tab.doc) && encoded.reread) {
+        const saved = isNew ? null : editsToSave(tab.doc, KEEP_SAVE_OPTIONS);
+        this.state.setBaseline(tab, encoded.reread(), true, saved);
       } else {
         this.state.markTabSaved(tab);
       }

@@ -8,6 +8,8 @@ import type { NotifyPort } from '../ui-port';
 export const CSV_EXTENSION = '.csv';
 /** The file extension of a tab-separated table, which opens as a CSV document too. */
 export const TSV_EXTENSION = '.tsv';
+/** The file extension a new JSON Lines table gets. */
+export const JSONL_EXTENSION = '.jsonl';
 import { t } from '../i18n';
 
 /**

@@ -15,7 +15,7 @@ import { isCsv, isWorkbook } from '../core/editor-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import type { CaretPosition } from '../core/text-editing';
 import { el } from './dom';
-import { csvFormatRows, formatFileSize } from './status-format';
+import { csvFormatRows, formatFileSize, lineEndingLabel } from './status-format';
 import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './status-items';
 
 /** A name, its value, and what pressing the value does. */
@@ -59,6 +59,10 @@ function formatRows(tab: Tab): DetailRow[] {
   }
   if (!isCsv(tab.doc)) {
     return [];
+  }
+  if (tableFormatOf(tab) === 'jsonl') {
+    const { encoding, bomLength } = tab.doc;
+    return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
   }
   return [...csvFormatRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
 }

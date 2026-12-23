@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The explicit, confirmed lossy exports of a document: CSV and TSV (with encoding,
- * delimiter, quoting, line-ending and BOM choices), XLSX, and JSON; and the
+ * delimiter, quoting, line-ending and BOM choices), XLSX, JSON and JSONL; and the
  * text of one Markdown, JSON, YAML or text sheet as a file of its own. The
  * source document is never modified.
  */
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import { isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import {
@@ -17,7 +17,7 @@ import {
   type CsvExportScan,
 } from '../../core/interchange/csv-export';
 import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
-import type { NcrCellReport } from '../../core/csv/serializer';
+import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer';
 import {
   buildXlsxExport,
   exportWorkbook,
@@ -25,10 +25,13 @@ import {
   type XlsxExportOptions,
 } from '../../core/interchange/xlsx-export';
 import { buildJsonExport } from '../../core/interchange/json-export';
+import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
+import { tableFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
 import { getLocale, t } from '../i18n';
 import { LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { serializeTable } from './table-encoding';
 import { xlsxFont, xlsxSheetLook } from './xlsx-look';
 import { exportLossReport } from './xlsx-report';
 
@@ -185,7 +188,7 @@ export class FileExporting {
     if (!choice || tab.doc !== doc) {
       return false;
     }
-    const base = tab.name.replace(/\.(rsf|rcsv|csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(tab.name.replace(/\.(rsf|rcsv)$/i, ''));
     const name = `${base}.xlsx`;
     const label = t('loading.exporting', { name });
     const cells = isWorkbook(doc)
@@ -231,10 +234,20 @@ export class FileExporting {
    * an explicit choice (`chooseExportSheet`) rather than exporting every
    * worksheet. The chosen worksheet's first row supplies the JSON object
    * field names; every following row becomes one record (see
-   * `buildJsonExport`). Cells carry only their calculated/display values.
+   * `buildJsonExport`). Cells carry only their calculated/display values. A
+   * JSONL file has every value's type already, so its lines are the records.
    * Nothing in this flow ever mutates the source document or marks it saved.
    */
-  async exportJson(tab: Tab): Promise<boolean> {
+  exportJson(tab: Tab): Promise<boolean> {
+    return this.exportRecords(tab, 'json');
+  }
+
+  /** The JSON export, with one object on each line instead of one array (see `buildJsonlExport`). */
+  exportJsonl(tab: Tab): Promise<boolean> {
+    return this.exportRecords(tab, 'jsonl');
+  }
+
+  private async exportRecords(tab: Tab, format: 'json' | 'jsonl'): Promise<boolean> {
     const doc = tab.doc;
     const table = await this.chooseTable(tab);
     if (!table) {
@@ -242,12 +255,14 @@ export class FileExporting {
     }
     const { rowCount, columnCount, getValue } = table;
 
-    const confirmed = await this.core.ui.confirmExportJson(tab.name);
+    const confirmed = await (format === 'json'
+      ? this.core.ui.confirmExportJson(tab.name)
+      : this.core.ui.confirmExportJsonl(tab.name));
     if (!confirmed || tab.doc !== doc) {
       return false;
     }
 
-    const name = `${table.base}.json`;
+    const name = `${table.base}.${format}`;
     const label = t('loading.exporting', { name });
     const large = rowCount * columnCount > LARGE_OP_CELLS;
 
@@ -273,12 +288,22 @@ export class FileExporting {
       return completed && tab.doc === doc ? rows : null;
     };
 
-    const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
-    if (!rows) {
-      return false;
+    let build: () => Uint8Array;
+    if (isCsv(doc) && doc.jsonl !== null) {
+      const file = serializeTable(this.core.ui, tab, doc, KEEP_SAVE_OPTIONS, false);
+      if (!file?.ok) {
+        return false;
+      }
+      build = () => (format === 'json' ? jsonlToJson(file.bytes) : file.bytes);
+    } else {
+      const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
+      if (!rows) {
+        return false;
+      }
+      build = () => (format === 'json' ? buildJsonExport(rows) : buildJsonlExport(rows).bytes);
     }
-    const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildJsonExport(rows));
-    return this.saveExport(name, bytes, 'json', ['notify.exportedJson', 'notify.exportedJsonDownload']);
+    const bytes = await withBusyIfLarge(large, this.core.ui, label, build);
+    return this.saveExport(name, bytes, format, ['notify.exportedJson', 'notify.exportedJsonDownload']);
   }
 
   /**
@@ -306,7 +331,7 @@ export class FileExporting {
   }
 
   /**
-   * The table a one-table export (CSV, TSV, JSON) writes: a CSV-kind tab's
+   * The table a one-table export (CSV, TSV, JSON, JSONL) writes: a CSV-kind tab's
    * own, or one worksheet of a workbook (`chooseGridSheet`), with the values
    * as shown and the exported file's name without its extension. A workbook
    * of several worksheets has the exported one in that name, so exports from
@@ -319,7 +344,7 @@ export class FileExporting {
         rowCount: doc.rowCount,
         columnCount: doc.columnCount,
         getValue: (row, col) => doc.getDisplayValue(row, col),
-        base: tab.name.replace(/\.(csv|tsv|txt)$/i, ''),
+        base: tableFileBaseName(tab.name),
       };
     }
     const sheet = await this.chooseGridSheet(tab, doc);
@@ -336,7 +361,7 @@ export class FileExporting {
   }
 
   /**
-   * The grid worksheet a one-worksheet export (CSV, TSV, JSON) writes. A
+   * The grid worksheet a one-worksheet export (CSV, TSV, JSON, JSONL) writes. A
    * multi-worksheet workbook requires an explicit choice
    * (`chooseExportSheet`) — the export never silently takes the active
    * worksheet — and the dialog states that only that worksheet is written

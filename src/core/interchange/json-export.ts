@@ -17,7 +17,7 @@
  */
 import { isCanonicalNumber } from './xlsx-export';
 
-function cellToJsonValue(text: string): string | number | boolean | null {
+export function cellToJsonValue(text: string): string | number | boolean | null {
   if (text === '') return null;
   if (text === 'TRUE') return true;
   if (text === 'FALSE') return false;
@@ -26,7 +26,7 @@ function cellToJsonValue(text: string): string | number | boolean | null {
 }
 
 /** Blank names get a positional fallback; repeats get a `(2)`, `(3)`, … suffix, both like `xlsx-export.ts`'s `sanitizeSheetName`. */
-function sanitizeFieldNames(header: string[]): string[] {
+export function sanitizeFieldNames(header: string[]): string[] {
   const taken = new Set<string>();
   return header.map((name, i) => {
     const base = name.trim().length > 0 ? name.trim() : `Column${i + 1}`;

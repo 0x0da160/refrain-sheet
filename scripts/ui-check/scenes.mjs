@@ -20,6 +20,7 @@ const SCENES = [
   { scene: 'table', command: 'file.new', bands: [true, true, true] },
   { scene: 'csv', command: 'file.newCsv', bands: [true, true, false] },
   { scene: 'csv', command: 'file.newTsv', bands: [true, true, false] },
+  { scene: 'csv', command: 'file.newJsonl', bands: [true, true, false] },
   { scene: 'markdown', command: 'file.newMarkdown', bands: [true, false, false] },
   { scene: 'data', command: 'file.newJson', bands: [true, false, false] },
   { scene: 'data', command: 'file.newYaml', bands: [true, false, false] },

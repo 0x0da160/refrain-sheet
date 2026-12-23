@@ -251,6 +251,11 @@ export class Dialogs {
     return this.fileIo.confirmUndecodableEdit(cells);
   }
 
+  /** See `FileIoDialogs.confirmJsonlTypeChange`. */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean> {
+    return this.fileIo.confirmJsonlTypeChange(cells);
+  }
+
   /** See `FileIoDialogs.chooseReopen` for the full behavior contract. */
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null> {
     return this.fileIo.chooseReopen(tab);
@@ -289,6 +294,11 @@ export class Dialogs {
   /** Explain and confirm the lossy JSON export. See `FileIoDialogs.confirmExportJson`. */
   confirmExportJson(name: string): Promise<boolean> {
     return this.fileIo.confirmExportJson(name);
+  }
+
+  /** The same for a JSONL export. See `FileIoDialogs.confirmExportJsonl`. */
+  confirmExportJsonl(name: string): Promise<boolean> {
+    return this.fileIo.confirmExportJsonl(name);
   }
 
   /**

@@ -27,7 +27,7 @@ import type { AppState } from '../app/state';
 import type { CsvCheckSheet } from '../core/csv-check';
 import { CheckLearner } from '../core/csv/learn-check';
 import type { LosslessDocument } from '../core/csv/lossless-document';
-import { isCsv } from '../core/editor-document';
+import { isDelimitedFile } from '../core/editor-document';
 import { columnLabel } from '../core/formula';
 import { forEachIndexSliced } from '../core/scheduler';
 import {
@@ -178,7 +178,7 @@ export class CheckSheetChooser {
     this.deleteButton.hidden = !this.current?.onDevice;
     this.keepButton.parentElement!.hidden = !this.current;
     const tab = this.state.activeTab;
-    this.learnButton.disabled = this.learning || !tab || !isCsv(tab.doc);
+    this.learnButton.disabled = this.learning || !tab || !isDelimitedFile(tab.doc);
   }
 
   /** Re-translate labels (locale change). */
@@ -239,7 +239,7 @@ export class CheckSheetChooser {
   /** Make from This File…: read the open file, let the user choose its rules, and keep them. */
   private async learn(): Promise<void> {
     const tab = this.state.activeTab;
-    if (!tab || !isCsv(tab.doc) || this.learning) {
+    if (!tab || !isDelimitedFile(tab.doc) || this.learning) {
       return;
     }
     const doc = tab.doc;
@@ -306,7 +306,7 @@ export class CheckSheetChooser {
    */
   private async edit(current: { sheet: CsvCheckSheet; onDevice: boolean } | null): Promise<void> {
     const tab = this.state.activeTab;
-    const doc = tab && isCsv(tab.doc) ? tab.doc : null;
+    const doc = tab && isDelimitedFile(tab.doc) ? tab.doc : null;
     const fields = doc && doc.rowCount > 0 ? doc.fieldCount(0) : 0;
     const choice = await this.io.editSheet({
       sheet: current?.sheet ?? null,

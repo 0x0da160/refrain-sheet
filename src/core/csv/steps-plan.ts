@@ -23,7 +23,8 @@ import type { ResolvedCsvStep } from '../csv-steps';
 import { PatternTooSlow } from '../pattern';
 import { forEachIndexSliced } from '../scheduler';
 import type { CellChange } from '../workbook/history';
-import type { LosslessDocument, RowDeletionCheck } from './lossless-document';
+import type { LosslessDocument } from './lossless-document';
+import type { RowDeletionCheck } from './row-deletion';
 import { DuplicateRowFinder } from './row-dedupe';
 
 /** What the steps would do. */

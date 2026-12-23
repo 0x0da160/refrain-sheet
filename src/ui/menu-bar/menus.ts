@@ -106,8 +106,6 @@ function allMenus(checks: MenuChecks): MenuDef[] {
   ];
 }
 
-const NEW_TSV: MenuItemDef = { labelKey: 'menu.file.newTsv', command: 'file.newTsv' };
-
 /** File: the whole file — new, open, save, export, print, and this file's own settings. */
 function fileMenu(checks: MenuChecks): MenuDef {
   return {
@@ -116,12 +114,15 @@ function fileMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.file.new', command: 'file.new' },
       { labelKey: 'menu.file.newCsv', command: 'file.newCsv' },
       // The CSV-only edition has no other new file, so its New TSV needs no submenu.
-      ...(isMinimalEdition() ? [NEW_TSV] : []),
+      ...(isMinimalEdition() ? [{ labelKey: 'menu.file.newTsv', command: 'file.newTsv' } as const] : []),
       {
         labelKey: 'menu.file.newOther',
         icon: FileText,
         submenu: [
-          ...(isMinimalEdition() ? [] : [NEW_TSV]),
+          ...(isMinimalEdition()
+            ? []
+            : [{ labelKey: 'menu.file.newOther.tsv', command: 'file.newTsv' } as const]),
+          { labelKey: 'menu.file.newJsonl', command: 'file.newJsonl' },
           { labelKey: 'menu.file.newMarkdown', command: 'file.newMarkdown' },
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
           { labelKey: 'menu.file.newYaml', command: 'file.newYaml' },
@@ -508,6 +509,7 @@ function exportItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.sheet.exportTsv', command: 'sheet.exportTsv' },
     { labelKey: 'menu.sheet.exportXlsx', command: 'sheet.exportXlsx' },
     { labelKey: 'menu.sheet.exportJson', command: 'sheet.exportJson' },
+    { labelKey: 'menu.sheet.exportJsonl', command: 'sheet.exportJsonl' },
     'separator',
     { labelKey: 'menu.sheet.exportSheetText', command: 'sheet.exportSheetText' },
   ];

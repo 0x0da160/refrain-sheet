@@ -161,9 +161,15 @@ describe('the CSV-only minimal edition', () => {
       const bytes = utf8(text);
       return { name, bytes, handle: null, size: bytes.length };
     };
-    await commands.openFiles([file('a.rsf', 'x'), file('b.json', '{}'), file('c.md', '# x')]);
+    await commands.openFiles([
+      file('a.rsf', 'x'),
+      file('b.json', '{}'),
+      file('c.md', '# x'),
+      file('d.jsonl', '{"a":1}\n'),
+    ]);
     expect(state.tabs).toHaveLength(0);
     expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('a.rsf'), 'error');
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('d.jsonl'), 'error');
     await commands.openFiles([file('d.txt', 'a\tb\n'), file('e.tsv', 'a\tb\n')]);
     expect(state.tabs.map((t) => t.doc.kind)).toEqual(['csv', 'csv']);
   });

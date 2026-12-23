@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The bytes a CSV-kind tab (CSV, TSV or JSON Lines) saves as, with what the
+ * user is asked before anything is written. Saving to a file and uploading
+ * to Google Drive both go through here, and so give the same bytes.
+ */
+import { LosslessDocument } from '../../core/csv/lossless-document';
+import {
+  serializeDocument,
+  ReadBackError,
+  type NcrCellReport,
+  type SaveOptions,
+  type SerializeResult,
+} from '../../core/csv/serializer';
+import { buildJsonlExport } from '../../core/interchange/jsonl-export';
+import { t } from '../i18n';
+import type { Tab } from '../state';
+import { tableFormatOf, tableMimeType } from '../table-format';
+import type { FileDialogsPort, NotifyPort } from '../ui-port';
+import { csvRows } from './tab-as-sheet';
+
+/** What a save of a CSV-kind tab writes. */
+interface EncodedTable {
+  bytes: Uint8Array;
+  mimeType: string | undefined;
+  /** Cells written with numeric character references. */
+  ncrReports: NcrCellReport[];
+  /** The document the written file is, for the tab to go on with. */
+  reread: () => LosslessDocument;
+}
+
+/**
+ * The file a CSV-kind document saves as, after asking about the characters
+ * its encoding cannot hold and about the values of a JSONL file that become
+ * text. Null when the user declined, or when the file cannot be written,
+ * which is announced. Only asking makes it a promise, so the Save dialog of
+ * a new file still opens inside the user's click.
+ */
+export function encodeTable(
+  ui: NotifyPort & FileDialogsPort,
+  tab: Tab,
+  doc: LosslessDocument,
+  options: SaveOptions,
+): EncodedTable | null | Promise<EncodedTable | null> {
+  const mimeType = tableMimeType(tab);
+  if (tableFormatOf(tab) === 'jsonl' && doc.jsonl === null) {
+    return encodeNewJsonl(ui, tab, doc, mimeType);
+  }
+  const result = serializeTable(ui, tab, doc, options, false);
+  if (result === null) {
+    return null;
+  }
+  const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
+  const encoded = (bytes: Uint8Array, ncrReports: NcrCellReport[]): EncodedTable => ({
+    bytes,
+    mimeType,
+    ncrReports,
+    reread: () => doc.reread(bytes, encoding),
+  });
+  if (result.ok) {
+    const file = encoded(result.bytes, result.ncrReplacements);
+    const typeChanges = doc.listJsonlTypeChanges();
+    return typeChanges.length === 0
+      ? file
+      : ui.confirmJsonlTypeChange(typeChanges).then((proceed) => (proceed ? file : null));
+  }
+  return ui.confirmUnrepresentable(t(`encoding.${encoding}`), result.unrepresentable).then((proceed) => {
+    const replaced = proceed ? serializeTable(ui, tab, doc, options, true) : null;
+    if (replaced !== null && !replaced.ok) {
+      ui.notify(t('notify.saveFailedUnrepresentable', { name: tab.name }), 'error');
+      return null;
+    }
+    return replaced && encoded(replaced.bytes, replaced.ncrReplacements);
+  });
+}
+
+/**
+ * The first file of a tab from File > New JSONL, whose table has been plain
+ * text until now. A file without a line would lose the keys typed so far,
+ * so none is written.
+ */
+function encodeNewJsonl(
+  ui: NotifyPort,
+  tab: Tab,
+  doc: LosslessDocument,
+  mimeType: string | undefined,
+): EncodedTable | null {
+  const { bytes, keys } = buildJsonlExport(csvRows(doc));
+  if (bytes.length === 0) {
+    ui.notify(t('notify.jsonlNoRows', { name: tab.name }), 'warn');
+    return null;
+  }
+  const reread = (): LosslessDocument => {
+    const read = LosslessDocument.fromJsonl(bytes, keys);
+    if (!read.ok) {
+      throw new Error(`the new JSONL file does not read back (${read.problem.kind})`);
+    }
+    return read.doc;
+  };
+  return { bytes, mimeType, ncrReports: [], reread };
+}
+
+/**
+ * `serializeDocument`, or null after telling the user when a save with
+ * deleted rows would not read back as the rows that remain (the safety
+ * net behind `checkRowDeletion`): nothing is written then.
+ */
+export function serializeTable(
+  ui: NotifyPort,
+  tab: Tab,
+  doc: LosslessDocument,
+  options: SaveOptions,
+  allowNcr: boolean,
+): SerializeResult | null {
+  try {
+    return serializeDocument(doc, options, allowNcr);
+  } catch (error) {
+    if (error instanceof ReadBackError) {
+      ui.notify(t('notify.saveFailedReadBack', { name: tab.name }), 'error');
+      return null;
+    }
+    throw error;
+  }
+}

@@ -8,6 +8,7 @@ import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
 import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
+import { cellLabel } from '../../core/formula';
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/workbook/rsf-encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
@@ -235,6 +236,24 @@ export class FileIoDialogs {
         buttons.append(
           dialogButton(t('dialog.undecodableEdit.cancel'), false, true, () => close(false)),
           dialogButton(t('dialog.undecodableEdit.continue'), true, false, () => close(true)),
+        );
+      },
+      'sm',
+    );
+  }
+
+  /** Saving a JSONL file whose edited cells no longer hold what their value was: a number that is now a word. */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean> {
+    return openDialog(
+      t('dialog.jsonlTypeChange.title'),
+      false,
+      (body, buttons, close) => {
+        // Named as the formula bar names them.
+        const list = cellList(cells, undefined, cellLabel);
+        body.append(el('p', { text: t('dialog.jsonlTypeChange.message', { list }) }));
+        buttons.append(
+          dialogButton(t('dialog.jsonlTypeChange.cancel'), false, true, () => close(false)),
+          dialogButton(t('dialog.jsonlTypeChange.continue'), true, false, () => close(true)),
         );
       },
       'sm',
@@ -647,13 +666,23 @@ export class FileIoDialogs {
 
   /** Explain and confirm the lossy JSON export: calculated values only, one worksheet (see `chooseExportSheet`). */
   confirmExportJson(name: string): Promise<boolean> {
-    return openDialog(t('dialog.exportJson.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportJson.message', { name }) }));
+    return this.confirmExportRecords('Json', name);
+  }
+
+  /** The same for a JSONL export: one object on each line instead of one array. */
+  confirmExportJsonl(name: string): Promise<boolean> {
+    return this.confirmExportRecords('Jsonl', name);
+  }
+
+  private confirmExportRecords(format: 'Json' | 'Jsonl', name: string): Promise<boolean> {
+    const key = `dialog.export${format}`;
+    return openDialog(t(`${key}.title`), false, (body, buttons, close) => {
+      body.append(el('p', { text: t(`${key}.message`, { name }) }));
       body.append(callout('info', tFormatted('dialog.exportJson.warning')));
-      body.append(helpDetails(tFormatted('dialog.exportJson.notPreserved')));
+      body.append(helpDetails(tFormatted(`${key}.notPreserved`)));
       buttons.append(
         dialogButton(t('dialog.exportJson.cancel'), false, false, () => close(false)),
-        dialogButton(t('dialog.exportJson.ok'), true, true, () => close(true)),
+        dialogButton(t(`${key}.ok`), true, true, () => close(true)),
       );
     });
   }

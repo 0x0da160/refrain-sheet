@@ -18,7 +18,7 @@ import {
 } from '../core/csv/import-check';
 import { fixTools } from '../core/csv/import-fix';
 import type { LosslessDocument } from '../core/csv/lossless-document';
-import { isCsv } from '../core/editor-document';
+import { isDelimitedFile } from '../core/editor-document';
 import { cellLabel, columnLabel } from '../core/formula';
 import { forEachIndexSliced } from '../core/scheduler';
 import {
@@ -212,7 +212,7 @@ export class ImportCheckPanel {
     this.sheets.render();
     const sheet = this.sheets.sheet;
     const tab = this.state.activeTab;
-    const doc = tab && isCsv(tab.doc) ? tab.doc : null;
+    const doc = tab && isDelimitedFile(tab.doc) ? tab.doc : null;
     if (!tab || !doc) {
       this.stop();
       this.shown = null;
@@ -295,7 +295,7 @@ export class ImportCheckPanel {
   private recheck(): void {
     const tab = this.state.activeTab;
     const sheet = this.sheets.sheet;
-    if (tab && isCsv(tab.doc) && sheet) {
+    if (tab && isDelimitedFile(tab.doc) && sheet) {
       const columnAt = this.columnAt();
       void this.check(tab.doc, sheet, columnAt, [...columnAt].join(';'));
     }

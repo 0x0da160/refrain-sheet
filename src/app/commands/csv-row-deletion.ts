@@ -45,7 +45,8 @@ export function rowsOfBlocks(blocks: ReadonlyArray<{ index: number; count: numbe
  * Whether deleting `rows` of a CSV file must be refused, after telling the
  * user why: the file may be in an encoding whose characters can hold a
  * line-break byte (`unsafeEncodingOf`), or the bytes that remain would
- * read as different rows (`checkRowDeletion`). Pass no rows to check only
+ * read as different rows (`checkRowDeletion`), or the first of them holds the
+ * keys of a JSONL file. Pass no rows to check only
  * the encoding. The next step offered is converting to an RSF spreadsheet,
  * which the CSV-only edition has not.
  */
@@ -54,6 +55,10 @@ export function refusesCsvRowDeletion(
   doc: LosslessDocument,
   rows: readonly number[],
 ): boolean {
+  if (doc.jsonl !== null && rows.includes(0)) {
+    ui.notify(t('notify.jsonlKeysNotDeleted'), 'warn');
+    return true;
+  }
   const next = t(
     isMinimalEdition() ? 'notify.csvRowsNotDeleted.nextMinimal' : 'notify.csvRowsNotDeleted.next',
   );

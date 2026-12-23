@@ -11,6 +11,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "FLAG_MALFORMED",
     "FLAG_QUOTED",
     "RECORD_STRIDE",
+    "asciiString",
     "detectDelimiterJs",
     "materializeDiagnostics",
     "parseCsvIndexJs",
@@ -329,6 +330,8 @@ exports[`core export surface > keeps every core module exporting the same names 
   ],
   "json-export": [
     "buildJsonExport",
+    "cellToJsonValue",
+    "sanitizeFieldNames",
   ],
   "json-import": [
     "parseJsonWorkbook",

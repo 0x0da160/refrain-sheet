@@ -175,8 +175,8 @@ describe('exporting between CSV and TSV', () => {
   it('writes a workbook sheet as TSV, separated by tabs whatever its own delimiter is', async () => {
     const ui = stubUi({ chooseExportTsv: vi.fn(async () => ({ ...UTF8_LF, delimiter: '\t' }) as const) });
     const dl = interceptDownload();
-    const { commands, tab } = rcsvSetup([['a,b', '=1+2']], ui);
-    expect(await commands.exportTsv(tab)).toBe(true);
+    const { commands } = rcsvSetup([['a,b', '=1+2']], ui);
+    await commands.run('sheet.exportTsv');
     expect(await dl.text()).toBe('a,b\t3\n');
     expect(ui.chooseExportCsv).not.toHaveBeenCalled();
     expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('data.tsv'), 'info');
@@ -193,7 +193,7 @@ describe('exporting between CSV and TSV', () => {
     await csv.commands.commitCellEdit(csv.tab, 1, 0, '007');
     expect(csv.commands.isEnabled('sheet.exportTsv')).toBe(true);
     expect(csv.commands.isEnabled('sheet.exportCsv')).toBe(false);
-    expect(await csv.commands.exportTsv(csv.tab)).toBe(true);
+    await csv.commands.run('sheet.exportTsv');
     expect(await dl.text()).toBe('id\tnote\n007\t"a\tb"\n');
     // The file itself keeps its commas and its unsaved edit.
     expect(csv.tab.doc.delimiter).toBe(',');

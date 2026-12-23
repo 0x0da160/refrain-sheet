@@ -213,6 +213,7 @@ const FILE_HANDLERS = [
     accept: {
       'text/csv': ['.csv'],
       'text/tab-separated-values': ['.tsv'],
+      'application/jsonl': ['.jsonl', '.ndjson'],
       'application/x-refrain-sheet': ['.rsf'],
       'text/markdown': ['.md', '.markdown'],
       'application/json': ['.json'],

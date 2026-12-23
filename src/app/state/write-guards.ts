@@ -6,7 +6,7 @@
  * returns true when the caller must stop. Undo and redo deliberately bypass
  * these: they restore inputs rather than make new ones.
  */
-import { isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel } from '../../core/formula';
 import { findValidation, validationProblem } from '../../core/workbook/data-validation';
 import { sortDataTop } from '../../core/workbook/sort';
@@ -130,6 +130,20 @@ export class WriteGuards {
     }
     this.state.announce?.(t('notify.sortedRangeReadOnly'));
     return true;
+  }
+
+  /**
+   * The changes that may be made: all of them, except that row 1 of a JSONL
+   * file holds the keys its lines are read by, which an edit does not rename.
+   * Leaving some out is announced.
+   */
+  withoutJsonlKeys<T extends { row: number }>(tab: Tab, changes: T[]): T[] {
+    if (!isCsv(tab.doc) || tab.doc.jsonl === null || !changes.some((change) => change.row === 0)) {
+      return changes;
+    }
+    const rest = changes.filter((change) => change.row !== 0);
+    this.state.announce?.(t(rest.length === 0 ? 'notify.jsonlKeysFixed' : 'notify.jsonlKeysKept'));
+    return rest;
   }
 
   /**

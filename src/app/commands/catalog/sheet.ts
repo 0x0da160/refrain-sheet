@@ -243,12 +243,16 @@ export const SHEET_COMMANDS = {
   'sheet.clearVersionHistory': forWorkbook(clearVersionHistory, (doc) => doc.history.length > 0),
   'sheet.exportCsv': withTab(
     (ctx, tab) => ctx.commands.exportCsv(tab),
-    // A CSV file is already one; a TSV file is not.
+    // A CSV file is already one; a TSV or JSONL file is not.
     (_, tab) => tableFormatOf(tab) !== 'csv',
   ),
   'sheet.exportTsv': withTab(
-    (ctx, tab) => ctx.commands.exportTsv(tab),
+    (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
     (_, tab) => tableFormatOf(tab) !== 'tsv',
+  ),
+  'sheet.exportJsonl': withTab(
+    (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
+    (_, tab) => tableFormatOf(tab) !== 'jsonl',
   ),
   // No tab kind is already an .xlsx or .json file, so both kinds can export to either.
   'sheet.exportXlsx': withTab((ctx, tab) => ctx.commands.exportXlsx(tab)),

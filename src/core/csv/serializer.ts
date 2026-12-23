@@ -10,6 +10,7 @@ import {
   replaceUnrepresentableChars,
   type EncodingId,
 } from './encoding';
+import type { JsonlTable } from './jsonl';
 import type { LosslessDocument } from './lossless-document';
 import { tableBytesToUtf16 } from './utf16';
 
@@ -290,12 +291,27 @@ export function serializeDocument(
   options: SaveOptions = KEEP_SAVE_OPTIONS,
   allowNcr = false,
 ): SerializeResult {
+  if (doc.jsonl) {
+    return serializeJsonl(doc, doc.jsonl);
+  }
   const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
   if (encoding !== doc.encoding) {
     return serializeReencoded(doc, options, encoding, allowNcr);
   }
   // A UTF-16 file is told by its BOM, so no option takes it away or adds one.
   return serializePatched(doc, isUtf16(encoding) ? { ...options, bom: 'keep' } : options, allowNcr);
+}
+
+/** A JSON Lines file (`jsonl.ts`): the edited values change in their lines. It has no save options. */
+function serializeJsonl(doc: LosslessDocument, jsonl: JsonlTable): SerializeResult {
+  if (!doc.isDirty) {
+    return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements: [] };
+  }
+  const bytes = jsonl.save(doc.listRecordEdits(), doc.deletedRecords());
+  if (bytes === null) {
+    throw new ReadBackError();
+  }
+  return { ok: true, bytes, mode: 'patch', ncrReplacements: [] };
 }
 
 /** The file that table bytes (`LosslessDocument.tableBytes`, edited) stand for in `encoding`. */

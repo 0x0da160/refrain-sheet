@@ -18,7 +18,7 @@ import type { AppState, Tab } from '../app/state';
 import { routineFor } from '../core/csv-routine';
 import { removesLeadingNotes } from '../core/csv-steps';
 import type { LosslessDocument } from '../core/csv/lossless-document';
-import { isCsv, type EditorDocument } from '../core/editor-document';
+import { isDelimitedFile, type EditorDocument } from '../core/editor-document';
 import { el } from './dom';
 import { createIcon } from './icon';
 
@@ -108,7 +108,7 @@ export class RoutineBanner {
   render(): void {
     const tab = this.state.activeTab;
     const name =
-      tab !== null && !this.closed.has(tab) && isCsv(tab.doc) && isCommandAvailable('data.runSteps')
+      tab !== null && !this.closed.has(tab) && isDelimitedFile(tab.doc) && isCommandAvailable('data.runSteps')
         ? this.offerFor(tab, tab.doc)
         : null;
     this.element.hidden = name === null;

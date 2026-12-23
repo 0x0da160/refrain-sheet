@@ -343,7 +343,7 @@ export const I18N = {
       '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPです。UTF-32とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
     'faq.q19': 'タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？',
     'faq.a19':
-      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。',
+      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
       '開けます。XLSXファイルを、新しいRSFスプレッドシートのタブとして開きます。数式、書式、列の幅、条件付き書式、コメント、画像、グラフなどを読み込みます。セルの結合のように対応していないものや、計算結果が元のファイルと変わる数式は、開いたときに一覧でお知らせします。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます。',
@@ -1016,7 +1016,7 @@ export const I18N = {
       'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP. UTF-32 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
     'faq.q19': 'Can it open tab-separated (TSV) or semicolon-separated files?',
     'faq.a19':
-      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files.',
+      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
       'Yes. It opens in a new RSF spreadsheet tab with its formulas, formatting, column widths, conditional formatting, comments, pictures, charts and more. Anything the app does not support, such as merged cells, and any formula whose result would differ from the file, is listed when it opens. The original XLSX file is not changed. You can also export a table as an XLSX file.',

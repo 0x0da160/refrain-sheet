@@ -40,7 +40,7 @@ export async function readXlsxFile(ui: NotifyPort, file: OpenedFile): Promise<Re
       await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
       const result = await importXlsx(bytes, name, getLocale());
       return result.ok
-        ? { ...result, original: editableXlsx(bytes, result.doc, result.losses, xlsxShown(result.doc, null)) }
+        ? { ...result, original: editableXlsx(bytes, result, xlsxShown(result.doc, null)) }
         : result;
     },
   );

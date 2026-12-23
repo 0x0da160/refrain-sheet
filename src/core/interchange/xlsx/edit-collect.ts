@@ -24,7 +24,8 @@ import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetOrganization } from '../../workbook/sheet-folders';
-import { objectListsEqual } from '../../workbook/sheet-objects';
+import type { CellRect } from '../../workbook/recalc-dependents';
+import { objectListsEqual, wholePixels } from '../../workbook/sheet-objects';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
 import {
@@ -37,6 +38,7 @@ import {
   printAreaNow,
   rulesNow,
 } from './history-places';
+import type { ObjectPlaces } from './drawing-patch';
 import type { FeatureEdit } from './features-patch';
 import type { LossLog, XlsxEditLossKind } from './losses';
 
@@ -65,6 +67,8 @@ export interface BaseSheet {
   readonly locked: boolean;
   /** How the app showed it then. */
   readonly shown: SheetShown;
+  /** Where its objects are in its drawing. */
+  readonly places: ObjectPlaces;
 }
 
 /** What the file has of a worksheet it does not have yet. */
@@ -82,6 +86,7 @@ const nothing = ({ id, name }: Worksheet): BaseSheet => ({
     tabColor: undefined,
     wrap: false,
   },
+  places: new Map(),
 });
 
 /** How a worksheet is shown now, where that is not as before. */
@@ -179,6 +184,8 @@ class SheetBefore {
   validations?: RangedOf<'validations'>;
   conditionalFormats?: RangedOf<'conditionalFormats'>;
   objects?: RangedOf<'objects'>;
+  /** The ids of objects that were gone or something else at some time, which may be given to new ones. */
+  readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
   /** Its size at the time of the entry looked at. */
   private readonly size: { rows: number; cols: number };
@@ -249,7 +256,13 @@ class SheetBefore {
         if (op.before !== op.after) this.conditionalFormats ??= { value: op.before, since };
         break;
       case 'objects':
-        if (op.before !== op.after) this.objects ??= { value: op.before, since };
+        if (op.before !== op.after) {
+          this.objects ??= { value: op.before, since };
+          const left = new Map(op.after.map(({ id, kind }) => [id, kind]));
+          op.before
+            .filter(({ id, kind }) => left.get(id) !== kind)
+            .forEach(({ id }) => this.goneObjects.add(id));
+        }
         break;
       case 'printArea':
         if (op.before !== op.after) this.printArea ??= { value: op.before, since };
@@ -346,7 +359,7 @@ export function collectEdits(
     const cells = changedCells(sheet, before, places);
     const styles = changedStyles(sheet, before, cells);
     const change = shownChange(before, shown[i]);
-    const features = changedFeatures(sheet, before, places, () => losses.add('object', sheet.name));
+    const features = changedFeatures(sheet, before, places);
     if (cells.size > 0 || styles.size > 0 || change || features) {
       edits.set(sheet, { cells, styles, now: shown[i], shown: change, features });
     }
@@ -498,12 +511,11 @@ function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<str
   return out;
 }
 
-/** What `sheet` has beside its cells that is not what the file has, or null; `lost` is told of objects. */
+/** What `sheet` has beside its cells that is not what the file has, or null. */
 function changedFeatures(
   sheet: Worksheet,
   before: SheetBefore,
   places: readonly PlaceChange[],
-  lost: () => void,
 ): FeatureEdit | null {
   const { id } = sheet;
   const edit: FeatureEdit = {};
@@ -538,8 +550,14 @@ function changedFeatures(
   if (sheet.locked !== before.base.locked) {
     edit.lock = true;
   }
-  if (changed(before.objects, objectsNow, (known) => objectListsEqual(known, sheet.objects))) {
-    lost();
+  // Every edit of an object leaves all of them on whole pixels, which is no change to the others.
+  const now = sheet.objects.map(wholePixels);
+  const objects = changed(before.objects, objectsNow, (known) =>
+    objectListsEqual(known.map(wholePixels), now),
+  );
+  if (objects) {
+    const { goneObjects: gone, base } = before;
+    edit.objects = { before: objects.map(wholePixels), now, places: base.places, gone };
   }
   return Object.values(edit).some((value) => value !== undefined) ? edit : null;
 }
@@ -573,4 +591,36 @@ export function heldNow(
     if (cells.size > 0) out.set(sheet.id, cells);
   }
   return out;
+}
+
+/** Changed ranges followed one by one; past this every formula is looked at instead. */
+const MAX_TRACED = 2000;
+
+/** The changed cells as rectangles, or null when they are too many to follow one by one. */
+export function changedRects(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] | null {
+  const rects: CellRect[] = [];
+  for (const [sheet, { cells }] of edits) {
+    /** The last rectangle over each span of columns, which the next row may go on. */
+    const open = new Map<string, CellRect>();
+    for (const [row, line] of [...cells].sort((a, b) => a[0] - b[0])) {
+      const cols = [...line.keys()].sort((a, b) => a - b);
+      for (let i = 0; i < cols.length; i++) {
+        const left = cols[i];
+        while (cols[i + 1] === cols[i] + 1) i += 1;
+        const key = `${left}:${cols[i]}`;
+        const above = open.get(key);
+        if (above?.bottom === row - 1) {
+          above.bottom = row;
+        } else {
+          const rect = { sheet, top: row, bottom: row, left, right: cols[i] };
+          open.set(key, rect);
+          rects.push(rect);
+        }
+      }
+      if (rects.length > MAX_TRACED) {
+        return null;
+      }
+    }
+  }
+  return rects;
 }

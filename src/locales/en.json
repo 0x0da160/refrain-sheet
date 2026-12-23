@@ -2347,7 +2347,7 @@
   "xlsxEditLoss.conditionalFormat": "Conditional formatting, such as rules that look for text longer than 255 characters: not saved",
   "xlsxEditLoss.validation": "Data validation lists with a comma in a choice, or longer than 255 characters in total: not saved",
   "xlsxEditLoss.filter": "Filters over only part of a table, or without a header row: not saved",
-  "xlsxEditLoss.object": "Pictures, shapes, and charts: not saved",
+  "xlsxEditLoss.object": "Some changes to pictures, shapes, and charts, such as Fix Position and Lock Editing: not saved",
   "xlsxEditLoss.lock": "Password-protected sheets that were unlocked: they stay protected",
   "xlsxEditLoss.folder": "Sheet folders: not saved",
   "dialog.jsonInvalid.title": "Cannot Open JSON File",

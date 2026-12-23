@@ -5,7 +5,7 @@
  * window's own text and background) reads as no color at all, so a cell that
  * never chose one follows the app's light or dark look.
  */
-import { child, numAttr, type XmlNode } from './xml';
+import { child, numAttr, percentAttr, type XmlNode } from './xml';
 
 /** The Office default theme, in the order `theme="n"` counts (light 1, dark 1, light 2, dark 2, accents, links). */
 const DEFAULT_THEME: readonly string[] = [
@@ -234,7 +234,7 @@ export function drawingColor(fill: XmlNode | undefined, palette: Palette): strin
   }
   let out = hex.toLowerCase();
   for (const change of node.children) {
-    const amount = (numAttr(change.attrs.val) ?? 0) / 100_000;
+    const amount = (percentAttr(change.attrs.val) ?? 0) / 100;
     switch (change.name) {
       case 'lumMod':
         out = withLuminance(out, (l) => l * amount);

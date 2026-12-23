@@ -72,11 +72,11 @@ bundle:
   for each line, and a save rewrites only the values you edited.
 - **XLSX files edited in place.** A save writes what you changed (values,
   formulas, formatting, column widths, comments, filters, validation and
-  formatting rules, and rows, columns, and sheets inserted, deleted, moved,
-  or renamed) into the `.xlsx` file and keeps the rest of it, including what
-  the app does not show (merged cells, tables, macros). Changed pictures,
-  shapes, and charts are listed before saving and can be kept in a new `.rsf`
-  file.
+  formatting rules, pictures, shapes, charts, and rows, columns, and sheets
+  inserted, deleted, moved, or renamed) into the `.xlsx` file and keeps the
+  rest of it, including what the app does not show (merged cells, tables,
+  macros). Changes the file cannot hold are listed before saving and can be
+  kept in a new `.rsf` file.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the

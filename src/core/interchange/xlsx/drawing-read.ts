@@ -22,8 +22,8 @@ import type { Axis } from './axis';
 import { drawingColor, type Palette } from './color';
 import type { LossLog } from './losses';
 import { alternateBranch, type XlsxPackage } from './package';
-import type { SheetGeometry } from './sheet-build';
-import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from './xml';
+import type { SheetGeometry } from './sheet-geometry';
+import { boolAttr, child, childrenOf, descend, numAttr, percentAttr, type XmlNode } from './xml';
 
 /** English Metric Units per pixel (at 96 per inch). */
 export const EMU = 9525;
@@ -32,6 +32,8 @@ export const EMU = 9525;
 export interface ReadObject {
   /** Everything but the id; `row` and `col` may lie outside the worksheet's cells. */
   object: Omit<SheetObject, 'id'>;
+  /** Where its element is in the drawing: the place among its siblings of each element on the way to it. */
+  path: string;
   picture?: SheetImage;
   chartPart?: string;
 }
@@ -56,6 +58,8 @@ interface Box {
   dy: number;
   width: number;
   height: number;
+  /** Set for the box an object has before it is turned; an anchor has the one it fills after that. */
+  upright?: true;
 }
 
 /** Read the drawing part at `ctx.path`, bottom object first. */
@@ -63,21 +67,23 @@ export function readDrawing(ctx: DrawingContext): ReadObject[] {
   const root = ctx.pack.xml(ctx.path);
   const out: ReadObject[] = [];
   let groups = 0;
-  for (const anchor of root?.children ?? []) {
+  for (const [i, anchor] of (root?.children ?? []).entries()) {
     const box = boxOf(anchor, ctx.geometry);
     if (!box) {
       continue;
     }
-    for (const raw of anchor.children) {
-      const node = raw.name === 'AlternateContent' ? alternateBranch(raw)?.children[0] : raw;
+    for (const [j, raw] of anchor.children.entries()) {
+      const branch = raw.name === 'AlternateContent' ? alternateBranch(raw) : undefined;
+      const node = branch ? branch.children[0] : raw;
+      const path = branch ? `${i}/${j}/${raw.children.indexOf(branch)}/0` : `${i}/${j}`;
       if (!node) {
         continue;
       }
       if (node.name === 'grpSp') {
         groups += 1;
-        readGroup(node, box, `g${groups}`, ctx, out);
+        readGroup(node, path, box, `g${groups}`, ctx, out);
       } else {
-        addObject(node, box, null, ctx, out);
+        addObject(node, path, box, null, ctx, out);
       }
     }
   }
@@ -90,6 +96,7 @@ const OBJECT_ELEMENTS = new Set(['pic', 'sp', 'cxnSp', 'graphicFrame']);
 /** Read the object at `node` into `out`, or count it when the worksheet has all it can hold. */
 function addObject(
   node: XmlNode,
+  path: string,
   box: Box,
   group: string | null,
   ctx: DrawingContext,
@@ -101,7 +108,8 @@ function addObject(
   }
   const read = readObject(node, box, ctx);
   if (read) {
-    out.push(group === null ? read : { ...read, object: { ...read.object, group } });
+    const { object } = read;
+    out.push({ ...read, path, object: group === null ? object : { ...object, group } });
   }
 }
 
@@ -111,7 +119,7 @@ const px = (emu: string | undefined): number => (numAttr(emu) ?? 0) / EMU;
 const clampExtent = (n: number): number => Math.max(0, Math.min(MAX_OBJECT_EXTENT, n));
 
 /** Where an anchor puts its object, in the file's own pixels. */
-function boxOf(anchor: XmlNode, geometry: SheetGeometry): Box | null {
+export function boxOf(anchor: XmlNode, geometry: SheetGeometry): Box | null {
   const from = corner(child(anchor, 'from'), geometry);
   const ext = child(anchor, 'ext');
   if (anchor.name === 'absoluteAnchor') {
@@ -158,13 +166,25 @@ const validIndex = (n: number, limit: number): boolean => Number.isInteger(n) &&
 
 /** The cell a point is in, and how far into it. */
 function cellAt(x: number, y: number, geometry: SheetGeometry): Omit<Box, 'width' | 'height'> {
-  const { index: col, offset: dx } = geometry.cols.at(clampExtent(x));
-  const { index: row, offset: dy } = geometry.rows.at(clampExtent(y));
+  // Less than half a pixel before the next cell is in that one.
+  const on = (axis: Axis, at: number): ReturnType<Axis['at']> => {
+    const own = axis.at(at);
+    return axis.size(own.index) - own.offset < 0.5 ? axis.at(at + 0.5) : own;
+  };
+  const { index: col, offset: dx } = on(geometry.cols, clampExtent(x));
+  const { index: row, offset: dy } = on(geometry.rows, clampExtent(y));
   return { row, col, dx, dy };
 }
 
 /** A group's members, each placed by its share of the group's box and sharing a group id. */
-function readGroup(node: XmlNode, box: Box, group: string, ctx: DrawingContext, out: ReadObject[]): void {
+function readGroup(
+  node: XmlNode,
+  path: string,
+  box: Box,
+  group: string,
+  ctx: DrawingContext,
+  out: ReadObject[],
+): void {
   const xfrm = descend(node, 'grpSpPr', 'xfrm');
   const origin = child(xfrm, 'chOff');
   const extent = child(xfrm, 'chExt');
@@ -174,7 +194,7 @@ function readGroup(node: XmlNode, box: Box, group: string, ctx: DrawingContext, 
   const { geometry } = ctx;
   const left = box.dx + geometry.cols.start(box.col);
   const top = box.dy + geometry.rows.start(box.row);
-  for (const member of node.children) {
+  for (const [i, member] of node.children.entries()) {
     const own =
       descend(member, 'spPr', 'xfrm') ?? child(member, 'xfrm') ?? descend(member, 'grpSpPr', 'xfrm');
     const off = child(own, 'off');
@@ -190,18 +210,19 @@ function readGroup(node: XmlNode, box: Box, group: string, ctx: DrawingContext, 
       ),
       width: clampExtent(px(ext.attrs.cx) * scaleX),
       height: clampExtent(px(ext.attrs.cy) * scaleY),
+      upright: true,
     };
     if (member.name === 'grpSp') {
-      readGroup(member, place, group, ctx, out);
+      readGroup(member, `${path}/${i}`, place, group, ctx, out);
       continue;
     }
-    addObject(member, place, group, ctx, out);
+    addObject(member, `${path}/${i}`, place, group, ctx, out);
   }
 }
 
 // ----- Objects -----
 
-function readObject(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | null {
+function readObject(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObject, 'path'> | null {
   switch (node.name) {
     case 'pic':
       return readPicture(node, box, ctx);
@@ -215,7 +236,7 @@ function readObject(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | 
         ctx.losses.add(chart ? 'chart' : 'shape', ctx.sheet, box.row, box.col);
         return null;
       }
-      return { object: { ...common(node, 'chart', box), kind: 'chart' }, chartPart: part };
+      return { object: { ...common(node, 'chart', box, ctx.geometry), kind: 'chart' }, chartPart: part };
     }
     default:
       return null;
@@ -232,20 +253,29 @@ const DEFAULT_NAMES: Readonly<Record<SheetObjectKind, string>> = {
   chart: 'Chart',
 };
 
+/** Whether an object turned by `degrees` lies on its side: its anchor then has the box it fills after turning. */
+export const isOnSide = (degrees: number): boolean =>
+  (degrees >= 45 && degrees < 135) || (degrees >= 225 && degrees < 315);
+
 /** The name, place, size, rotation and visibility every object has. */
-function common(node: XmlNode, kind: SheetObjectKind, box: Box): Omit<SheetObject, 'id'> {
+function common(
+  node: XmlNode,
+  kind: SheetObjectKind,
+  box: Box,
+  geometry: SheetGeometry,
+): Omit<SheetObject, 'id'> {
   const props = node.children.find((c) => c.name.startsWith('nv'))?.children.find((c) => c.name === 'cNvPr');
   // eslint-disable-next-line no-control-regex
   const name = (props?.attrs.name ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
   const xfrm = descend(node, 'spPr', 'xfrm');
   const turn = ((((numAttr(xfrm?.attrs.rot) ?? 0) / 60_000) % 360) + 360) % 360;
-  const { row, col } = box;
-  let { dx, dy, width, height } = box;
-  if ((turn >= 45 && turn < 135) || (turn >= 225 && turn < 315)) {
+  let { row, col, dx, dy, width, height } = box;
+  if (!box.upright && isOnSide(turn)) {
     // An object on its side is anchored by the box it fills after turning.
-    [dx, dy] = [dx + (width - height) / 2, dy + (height - width) / 2];
+    const x = geometry.cols.start(col) + dx + (width - height) / 2;
+    const y = geometry.rows.start(row) + dy + (height - width) / 2;
+    ({ row, col, dx, dy } = cellAt(x, y, geometry));
     [width, height] = [height, width];
-    [dx, dy] = [Math.max(0, dx), Math.max(0, dy)];
   }
   return {
     name: name.slice(0, MAX_OBJECT_NAME_LENGTH) || DEFAULT_NAMES[kind],
@@ -263,7 +293,7 @@ function common(node: XmlNode, kind: SheetObjectKind, box: Box): Omit<SheetObjec
   };
 }
 
-function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | null {
+function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObject, 'path'> | null {
   const lost = (): null => {
     ctx.losses.add('picture', ctx.sheet, box.row, box.col);
     return null;
@@ -282,12 +312,12 @@ function readPicture(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject |
     }
     const crop = child(fill, 'srcRect')?.attrs;
     const side = (value: string | undefined): number =>
-      Math.max(0, Math.min(99, Math.round((numAttr(value) ?? 0) / 10) / 100));
+      Math.max(0, Math.min(99, Math.round((percentAttr(value) ?? 0) * 100) / 100));
     const cut = { top: side(crop?.t), right: side(crop?.r), bottom: side(crop?.b), left: side(crop?.l) };
     const cropped =
       Object.values(cut).some((v) => v > 0) && cut.top + cut.bottom < 100 && cut.left + cut.right < 100;
     return {
-      object: { ...common(node, 'image', box), ...(cropped ? { crop: cut } : {}) },
+      object: { ...common(node, 'image', box, ctx.geometry), ...(cropped ? { crop: cut } : {}) },
       picture,
     };
   }
@@ -315,7 +345,7 @@ const PRESETS: Readonly<Record<string, SheetObjectKind>> = {
   straightConnector1: 'line',
 };
 
-function readShape(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | null {
+function readShape(node: XmlNode, box: Box, ctx: DrawingContext): Omit<ReadObject, 'path'> {
   const props = child(node, 'spPr');
   const preset = child(props, 'prstGeom')?.attrs.prst;
   const line = child(props, 'ln');
@@ -337,7 +367,7 @@ function readShape(node: XmlNode, box: Box, ctx: DrawingContext): ReadObject | n
     ctx.losses.add('shape', ctx.sheet, box.row, box.col);
   }
   const width = numAttr(line?.attrs.w);
-  const object: Omit<SheetObject, 'id'> = { ...common(node, kind, box), stroke: paint.stroke };
+  const object: Omit<SheetObject, 'id'> = { ...common(node, kind, box, ctx.geometry), stroke: paint.stroke };
   if (kind === 'arrow' && head && !tail) {
     // The app's arrow points to its end: one pointing back starts from the other corner.
     toggle(object, 'flipH');

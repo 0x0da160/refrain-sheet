@@ -11,6 +11,7 @@
  */
 import { type Area, readArea } from './area';
 import { areaAfter, edgeAfter, NO_STEPS, type SheetSteps } from './axis-steps';
+import { movedCaches } from './chart-cache';
 import { FormulaMover, type SheetFate } from './file-refs';
 import type { XlsxEditBlockKind } from './losses';
 import { movedBook } from './moved-book';
@@ -424,7 +425,13 @@ const CHANGES: ReadonlyMap<string, (xml: string, moves: Moves) => string | null>
   (xml: string, moves: Moves) => string | null
 >([
   ['drawing', anchors],
-  ['chart', (xml, moves) => movedPivotSource(formulasIn(xml, ['f', 'sqref'], moves), moves)],
+  [
+    'chart',
+    (xml, moves) => {
+      const now = movedCaches(xml, (own) => formulasIn(own, ['f', 'sqref'], moves));
+      return movedPivotSource(now, moves);
+    },
+  ],
   ['chartex', (xml, moves) => formulasIn(xml, ['f'], moves)],
   ['comments', each('comment', about('ref'))],
   ['threadedcomment', each('threadedComment', about('ref'))],

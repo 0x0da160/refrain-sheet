@@ -22,7 +22,7 @@ export interface ElementSpan {
   to: number;
 }
 
-interface RawChild {
+export interface RawChild {
   name: string;
   xml: string;
 }
@@ -50,11 +50,45 @@ export const opened = (tag: string): string => tag.replace(/\s*\/>$/, '>');
 /** The namespace prefix of a tag's name with its colon, or nothing. */
 export const prefixOf = (tag: string): string => /^<([^\s/>:]+:)/.exec(tag)?.[1] ?? '';
 
+/** The namespaces `tag` declares, by prefix; the one of names without a prefix has an empty one. */
+export const namespacesIn = (tag: string): Map<string, string> =>
+  new Map(
+    [...tag.matchAll(/\sxmlns(?::([\w.-]+))?\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(
+      ([, prefix = '', double, single]) => [prefix, double ?? single],
+    ),
+  );
+
 /** The prefix `tag` declares for `namespace`, without a colon; undefined when it declares none. */
-export const prefixFor = (tag: string, namespace: string): string | undefined =>
-  [...tag.matchAll(/\sxmlns:([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].find(
-    ([, , double, single]) => (double ?? single) === namespace,
-  )?.[1];
+const prefixFor = (tag: string, namespace: string): string | undefined =>
+  [...namespacesIn(tag)].find(([prefix, known]) => prefix !== '' && known === namespace)?.[0];
+
+/** The element `name` for a worksheet whose root has the start tag `root`, about the part its relationship `id` names. */
+export function relatedElement(root: string, name: string, id: string, namespace: string): string {
+  const known = prefixFor(root, namespace);
+  return `<${prefixOf(root)}${name}${known ? '' : ` xmlns:r="${namespace}"`} ${known ?? 'r'}:id="${id}"/>`;
+}
+
+/** Whether every prefix in `xml` is declared where it is used. */
+export function isBound(xml: string): boolean {
+  const scan = new XmlScanner(xml);
+  const open: Array<ReadonlySet<string>> = [new Set(['xml', 'xmlns'])];
+  while (scan.next()) {
+    if (scan.closing) {
+      open.pop();
+      continue;
+    }
+    const tag = xml.slice(scan.from, scan.to);
+    const around = open[open.length - 1] ?? new Set();
+    const own = namespacesIn(tag);
+    const known = own.size === 0 ? around : new Set([...around, ...own.keys()]);
+    const used = tag.replace(/"[^"]*"|'[^']*'/g, '""').matchAll(/(?:^<|\s)([^\s:/>="]+):/g);
+    if ([...used].some(([, prefix]) => !known.has(prefix))) {
+      return false;
+    }
+    if (!scan.empty) open.push(known);
+  }
+  return true;
+}
 
 /** XML of this app's own making with `prefix` on its elements. */
 export const prefixed = (xml: string, prefix: string): string =>
@@ -87,20 +121,76 @@ export function putTogether({ tag, children }: RawElement): string {
  * children, wants it.
  */
 export function setChild(
-  { tag, children }: RawElement,
+  element: RawElement,
   order: readonly string[],
   name: string,
   xml: string | null,
 ): void {
-  const known = children.findIndex((child) => child.name === name);
-  const after = children.findIndex((child) => order.indexOf(child.name) > order.indexOf(name));
-  const at = known >= 0 ? known : after >= 0 ? after : children.length;
-  for (let i = children.length - 1; i >= 0; i--) {
-    if (children[i].name === name) children.splice(i, 1);
+  const child = xml === null ? null : { name, xml: prefixed(xml, prefixOf(element.tag)) };
+  element.children = withChild(element.children, order, [name], child);
+}
+
+/** `children` with `child` as it is written in place of those with one of `names`, or without them when it is null. */
+export function withChild<T extends { name: string }>(
+  children: readonly T[],
+  order: readonly string[],
+  names: readonly string[],
+  child: T | null,
+): T[] {
+  const isOne = ({ name }: T): boolean => names.includes(name);
+  const rest = children.filter((own) => !isOne(own));
+  if (child === null) {
+    return rest;
   }
-  if (xml !== null) {
-    children.splice(at, 0, { name, xml: prefixed(xml, prefixOf(tag)) });
-  }
+  const known = children.findIndex(isOne);
+  const place = order.indexOf(child.name);
+  const after = rest.findIndex(({ name }) => order.indexOf(name) > place);
+  const at = known >= 0 ? known : after >= 0 ? after : rest.length;
+  return [...rest.slice(0, at), child, ...rest.slice(at)];
+}
+
+/** The element `xml` with its child `name` as `change` gives it, which gets null when there is none. */
+export function onChild(
+  xml: string,
+  order: readonly string[],
+  names: string | readonly string[],
+  change: (child: string | null) => RawChild | null,
+): string {
+  const { tag, children } = takeApart(xml);
+  const all = typeof names === 'string' ? [names] : names;
+  const known = children.find(({ name }) => all.includes(name));
+  const now = change(known?.xml ?? null);
+  return known === undefined && now === null
+    ? xml
+    : putTogether({ tag, children: withChild(children, order, all, now) });
+}
+
+/** The element `xml` with its child `name` as `change` gives it back, when it has one. */
+export const within = (xml: string, name: string, change: (own: string) => string): string =>
+  onChild(xml, [], name, (own) => (own === null ? null : { name, xml: change(own) }));
+
+/**
+ * What `path` leads to inside `xml`, to be written somewhere else: with the
+ * namespaces declared on the way to it. Null when there is none.
+ */
+export function pieceOf(xml: string, ...path: readonly string[]): string | null {
+  return path.reduce<string | null>((own, name) => {
+    const { tag, children } = takeApart(own ?? '<none/>');
+    const piece = children.find((child) => child.name === name)?.xml;
+    return piece === undefined ? null : withNamespaces(piece, namespacesIn(tag));
+  }, xml);
+}
+
+function withNamespaces(xml: string, all: ReadonlyMap<string, string>): string {
+  const scan = new XmlScanner(xml);
+  scan.next();
+  const own = namespacesIn(xml.slice(0, scan.to));
+  const missing = [...all].filter(([prefix]) => !own.has(prefix));
+  const names = missing.map(([prefix, name]) =>
+    attrs({ [prefix === '' ? 'xmlns' : `xmlns:${prefix}`]: name }),
+  );
+  const end = scan.to - (scan.empty ? 2 : 1);
+  return xml.slice(0, end) + names.join('') + xml.slice(end);
 }
 
 /** The offset where an element named `name` belongs among `present`, which start at `start` and are in `order`. */

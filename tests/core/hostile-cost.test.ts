@@ -15,10 +15,12 @@ import { MAX_QUOTE_DEPTH, parseMarkdown } from '../../src/core/markdown';
 import { validateJson, validateYaml } from '../../src/core/source-validation';
 import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet-objects';
 import { imageSize, sniffImageType } from '../../src/core/workbook/sheet-images';
+import { setObjects } from '../xlsx-drawings';
 import { OpenXlsx } from '../xlsx-edits';
 import {
   opened,
   readCellsInScript,
+  REL_NS,
   relsXml,
   rowsXml,
   type TestBook,
@@ -319,5 +321,81 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     const file = await inTime(() => book.save());
     expect(file.sheet()).toContain('type="duplicateValues"');
     expect(file.part('xl/comments1.xml')).toContain('new');
+  });
+
+  it('saves an object and a cell into a file with thousands of shapes and charts', async () => {
+    const at = '<from><col>3</col><row>3</row></from><ext cx="952500" cy="952500"/>';
+    const nested = '<grpSp>'.repeat(200) + '<sp/>'.repeat(20_000) + '</grpSp>'.repeat(200);
+    const chart = `<oneCellAnchor>${at}<graphicFrame><graphic><graphicData><chart r:id="c"/></graphicData></graphic></graphicFrame></oneCellAnchor>`;
+    const anchors = [
+      `<oneCellAnchor>${at}<sp><nvSpPr><cNvPr id="2" name="Old"/></nvSpPr></sp></oneCellAnchor>`,
+      `<oneCellAnchor>${at}${nested}</oneCellAnchor>`,
+      `<oneCellAnchor>${at}<unknown/></oneCellAnchor>`.repeat(30_000),
+      chart.repeat(500),
+    ];
+    const points = times(900, (i) => `<pt idx="${i}"><v>1</v></pt>`);
+    const values = `<numRef><f>S!$A$1:$A$900</f><numCache><ptCount val="900"/>${points}</numCache></numRef>`;
+    const series = `<ser><val>${values}</val></ser>`.repeat(200);
+    const book = await inTime(async () =>
+      OpenXlsx.open(
+        await xlsxFile({
+          sheets: [
+            {
+              name: 'S',
+              xml: `${rowsXml(Array.from({ length: 900 }, () => ['<c><v>1</v></c>']))}<drawing r:id="d"/>`,
+              rels: [['d', 'drawing', '../drawings/d.xml']],
+            },
+          ],
+          parts: {
+            'xl/drawings/d.xml': `<wsDr xmlns:r="${REL_NS}">${anchors.join('')}</wsDr>`,
+            'xl/drawings/_rels/d.xml.rels': relsXml([['c', 'chart', 'c.xml']]),
+            'xl/drawings/c.xml': `<chartSpace><chart><plotArea><barChart>${series}</barChart></plotArea></chart></chartSpace>`,
+          },
+        }),
+      ),
+    );
+    book.type({ A5: '7' });
+    setObjects(book, ([first, ...others]) => [{ ...first, name: 'New', dx: 9 }, ...others]);
+    const file = await inTime(() => book.save());
+    expect(file.part('xl/drawings/d.xml').includes('name="New"')).toBe(true);
+    expect(file.part('xl/drawings/c.xml').includes('<pt idx="4"><v>7</v></pt>')).toBe(true);
+  });
+
+  it('saves a cell that hundreds of charts show', async () => {
+    const at = '<from><col>3</col><row>3</row></from><ext cx="952500" cy="952500"/>';
+    const chart = (i: number): string =>
+      `<oneCellAnchor>${at}<graphicFrame><graphic><graphicData><chart r:id="c${i}"/></graphicData></graphic></graphicFrame></oneCellAnchor>`;
+    const cols = ['A', 'B', 'C'];
+    const points = times(300, (i) => `<pt idx="${i}"><v>1</v></pt>`);
+    const cache = `<numCache><ptCount val="300"/>${points}</numCache>`;
+    const series = cols.map(
+      (col) => `<ser><val><numRef><f>S!$${col}$1:$${col}$300</f>${cache}</numRef></val></ser>`,
+    );
+    const part = `<chartSpace><chart><plotArea><barChart>${series.join('')}</barChart></plotArea></chart></chartSpace>`;
+    const all = Array.from({ length: 300 }, (_, i) => i);
+    const cells = Array.from({ length: 300 }, () => cols.map(() => '<c><v>1</v></c>'));
+    const book = await inTime(async () =>
+      OpenXlsx.open(
+        await xlsxFile({
+          sheets: [
+            {
+              name: 'S',
+              xml: `${rowsXml(cells)}<drawing r:id="d"/>`,
+              rels: [['d', 'drawing', '../drawings/d.xml']],
+            },
+          ],
+          parts: {
+            'xl/drawings/d.xml': `<wsDr xmlns:r="${REL_NS}">${all.map(chart).join('')}</wsDr>`,
+            'xl/drawings/_rels/d.xml.rels': relsXml(all.map((i) => [`c${i}`, 'chart', `c${i}.xml`])),
+            ...Object.fromEntries(all.map((i) => [`xl/drawings/c${i}.xml`, part])),
+          },
+        }),
+      ),
+    );
+    expect(book.doc.objects).toHaveLength(300);
+    book.type({ A5: '7' });
+    const file = await inTime(() => book.save());
+    const typed = part.replace('<pt idx="4"><v>1<', '<pt idx="4"><v>7<');
+    expect(file.part('xl/drawings/c299.xml') === typed).toBe(true);
   });
 });

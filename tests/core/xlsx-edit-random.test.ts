@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { CellConditionalFormat } from '../../src/core/workbook/conditional-format';
 import type { CellValidation } from '../../src/core/workbook/data-validation';
 import type { RsfDocument } from '../../src/core/workbook/rsf-document';
-import { OpenXlsx } from '../xlsx-edits';
+import { numbers, OpenXlsx } from '../xlsx-edits';
 import { rowsXml, TYPES, typesXml, xlsxFile } from '../xlsx-files';
 
 const n = (value: number): string => `<c><v>${value}</v></c>`;
@@ -62,17 +62,6 @@ const FILE = xlsxFile({
       '<table id="1" name="Items" displayName="Items" ref="A1:D9"><tableColumns count="4"><tableColumn id="1" name="item"/><tableColumn id="2" name="count"/><tableColumn id="3" name="price"/><tableColumn id="4" name="sum"/></tableColumns></table>',
   },
 });
-
-/** Numbers from 0 to `below`, the same ones for the same seed (mulberry32). */
-function numbers(seed: number): (below: number) => number {
-  let state = seed;
-  return (below) => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) % below;
-  };
-}
 
 /** One change; whatever the app refuses leaves the workbook as it is. */
 function change({ state, tab, doc }: OpenXlsx, next: (below: number) => number, step: number): void {

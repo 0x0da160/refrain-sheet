@@ -133,6 +133,35 @@ describe('objects read from an .xlsx file', () => {
     expect([two.width, two.height, three.width]).toEqual([100, 100, 100]);
   });
 
+  it('has a shape on its side where it is, which an anchor and a group say in their own ways', async () => {
+    const turned = (x: number, y: number, w: number, h: number): string =>
+      shape(
+        `<a:xfrm rot="5400000"><a:off x="${px(x)}" y="${px(y)}"/><a:ext cx="${px(w)}" cy="${px(h)}"/></a:xfrm>`,
+      );
+    // An anchor has the box it fills once it is turned: 40 wide and 100 high.
+    const own = only(await read(anchor(turned(0, 0, 100, 40), 1, 2, 40, 100)));
+    expect(own).toMatchObject({ rotation: 90, width: 100, height: 40 });
+    expect([own.col, own.dx, own.row, own.dy]).toEqual([0, 64 + 3 + 20 - 50, 3, 4 + 50 - 20 - 20]);
+    // A group has the one before.
+    const members = `${turned(0, 0, 100, 40)}${shape('<a:prstGeom prst="rect"/>')}`;
+    const group =
+      '<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="9" name="G"/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm>' +
+      `<a:off x="0" y="0"/><a:ext cx="${px(200)}" cy="${px(100)}"/>` +
+      `<a:chOff x="0" y="0"/><a:chExt cx="${px(200)}" cy="${px(100)}"/></a:xfrm></xdr:grpSpPr>${members}</xdr:grpSp>`;
+    const [first] = (await read(anchor(group, 0, 0, 200, 100))).first.objects;
+    expect(first).toMatchObject({ rotation: 90, width: 100, height: 40, row: 0, col: 0, dx: 3, dy: 4 });
+  });
+
+  it('reads shares with a percent sign, as the strict variant of the format has them', async () => {
+    const dark = '<a:solidFill><a:srgbClr val="FF8040"><a:lumMod val="50%"/></a:srgbClr></a:solidFill>';
+    const usual = dark.replace('50%', '50000');
+    const [own, same] = [dark, usual].map((fill) => read(anchor(shape(`<a:prstGeom prst="rect"/>${fill}`))));
+    expect(only(await own).fill).toBe(only(await same).fill);
+    expect(only(await own).fill).not.toBe('#000000');
+    const { crop } = only(await read(anchor(picture('<a:srcRect l="10%" b="25%"/>'))));
+    expect(crop).toEqual({ left: 10, top: 0, right: 0, bottom: 25 });
+  });
+
   it('gives a shape it does not have the nearest one, and leaves out a picture it cannot show', async () => {
     const book = await read(anchor(shape('<a:prstGeom prst="cloud"/>'), 0, 0) + anchor(picture(), 0, 4), {
       parts: { 'xl/media/image1.png': new TextEncoder().encode('GIF89a') },

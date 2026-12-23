@@ -370,7 +370,7 @@ describe('saving into an .xlsx file: what is not written', () => {
     }
   });
 
-  it('counts the pictures, shapes and charts the user changed, which it does not write', async () => {
+  it('writes a shape, and says what of it the file has no place for', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>', '<c><v>2</v></c>']]));
     const { state, tab } = book;
     const shape = {
@@ -385,7 +385,13 @@ describe('saving into an .xlsx file: what is not written', () => {
       height: 20,
     };
     state.pushEntry(tab, { label: 'x', ops: [{ type: 'objects', before: [], after: [shape] }] });
-    expect(await book.losses()).toEqual(['object: 1 at S']);
+    expect(await book.losses()).toEqual([]);
+    expect((await (await book.save()).back()).first.objects).toMatchObject([{ ...shape, id: 'o1' }]);
+    state.pushEntry(tab, {
+      label: 'x',
+      ops: [{ type: 'objects', before: [shape], after: [{ ...shape, lockEdit: true }] }],
+    });
+    expect(await book.losses()).toEqual(['object: 1 at S!A1']);
     expect((await book.save()).bytes).toBe(book.original.bytes);
   });
 
@@ -438,7 +444,7 @@ describe('files that cannot be saved into', () => {
   const editable = async (book: TestBook): Promise<boolean> => {
     const bytes = await xlsxFile(book);
     const read = await importXlsx(bytes, 'book.xlsx');
-    return read.ok && editableXlsx(bytes, read.doc, read.losses, xlsxShown(read.doc, null)) !== null;
+    return read.ok && editableXlsx(bytes, read, xlsxShown(read.doc, null)) !== null;
   };
   const sheets = [{ name: 'S', xml: rowsXml([['<c><v>1</v></c>']]) }];
 

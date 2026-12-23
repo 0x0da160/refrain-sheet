@@ -42,7 +42,8 @@ really is internal, rather than inventing an entry to satisfy it.
 
 - Saving into an .xlsx file now also keeps cell formatting (fonts, colors, borders, number formats, alignment), text with parts of its own font, column widths, row heights, frozen panes, grid lines, the zoom you set and sheet tab colors. Only the formatting you change is written, so settings Refrain Sheet does not have, such as strikethrough or theme fonts, stay in the file.
 - Saving into an .xlsx file now also keeps rows and columns that were inserted, deleted or moved, and sheets that were added, duplicated, deleted, moved or renamed. Everything in the file that refers to cells follows them: formulas, names, merged cells, tables, filters, validation and formatting rules, print areas, hyperlinks, comments, pictures, charts and the data of pivot tables. Changes that would split merged cells, an array formula, a table or a pivot table still cannot be saved, and the list shown before saving says where they are.
-- Saving into an .xlsx file now also keeps changes to comments, filters, data validation, conditional formatting, print areas and sheet locks. Rules, comments and filters you do not touch stay exactly as the file has them, including settings Refrain Sheet does not have, such as input messages. A comment thread becomes a single note when you edit it, and a sheet protected with a password stays protected. Changes to pictures, shapes and charts still cannot be saved into an .xlsx file.
+- Saving into an .xlsx file now also keeps changes to comments, filters, data validation, conditional formatting, print areas and sheet locks. Rules, comments and filters you do not touch stay exactly as the file has them, including settings Refrain Sheet does not have, such as input messages. A comment thread becomes a single note when you edit it, and a sheet protected with a password stays protected.
+- Saving into an .xlsx file now also keeps changes to pictures, shapes and charts: those you add, copy, delete, move, resize, rotate, flip, group or put in another order, and changes to their colors, lines, text and pictures and to a chart's type, cells, titles, legend, labels and colors. Everything else about them stays as the file has it, such as shadows, gradients, fonts, trend lines and axis settings. The few changes the format has no place for, such as Fix Position, are listed before saving.
 
 ### Fixed
 
@@ -50,6 +51,9 @@ really is internal, rather than inventing an entry to satisfy it.
 - Undoing the deletion of rows or columns now also brings back the formatting and comments of their cells. Before, only the values and formulas came back.
 - Undoing the deletion of more than about 100,000 rows at once now works. Before, it failed, and the rows stayed deleted.
 - When a change in an .xlsx file makes formulas refer to themselves, saving no longer leaves their old results in the file.
+- Saving changed cells into an .xlsx file also updates the values stored with the charts that show them. Before, the file kept the old values, and the chart no longer followed its cells when the file was opened again.
+- A chart in an .xlsx file follows its cells also when the values stored with it are out of date, and when its only series has a name that is in no cell.
+- Shapes rotated inside a group of an .xlsx file have the size they have in the file, and colors in files of the strict variant of the format no longer come in as black.
 
 ## [0.12.3] - 2026-12-23
 

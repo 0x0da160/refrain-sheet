@@ -46,6 +46,8 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - Text with a line break typed into an .xlsx file is shown on several lines in other applications too.
+- Undoing the deletion of rows or columns now also brings back the formatting and comments of their cells. Before, only the values and formulas came back.
+- Undoing the deletion of more than about 100,000 rows at once now works. Before, it failed, and the rows stayed deleted.
 - When a change in an .xlsx file makes formulas refer to themselves, saving no longer leaves their old results in the file.
 
 ## [0.12.3] - 2026-12-23

@@ -2,12 +2,12 @@
 /**
  * The operations a row/column insertion or deletion on a workbook's active
  * worksheet carries besides the rows themselves: the formula rewrites on
- * every worksheet, and snapshots of what a deletion shrinks (validation
- * rules, the print area, objects and charts) so undo puts them back. Used
- * by `StructuralOpsState`.
+ * every worksheet, the looks and comments a deletion takes with its cells,
+ * and snapshots of what it shrinks (validation rules, the print area,
+ * objects and charts) so undo puts them back. Used by `StructuralOpsState`.
  */
 import { adjustFormulaForAxis, sheetNameKey } from '../../core/formula';
-import type { CellChange, Operation } from '../../core/workbook/history';
+import type { CellChange, CommentChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { showsSheet } from '../../core/workbook/sheet-charts';
 
@@ -83,13 +83,55 @@ export function formulaRewrites(
   return { active, others };
 }
 
+/** What stands ahead of a deletion of rows or columns so that undoing it brings back all it took. */
+export const deletionSnapshots = (
+  doc: RsfDocument,
+  axis: 'row' | 'col',
+  index: number,
+  count: number,
+): Operation[] => [
+  ...sheetSnapshots(doc),
+  ...objectsSnapshots(doc),
+  ...clearedLooks(doc, axis, index, count),
+];
+
+/**
+ * Clear the styles and comments of the active worksheet's rows or columns
+ * `index..index+count-1`, placed right ahead of their deletion: undo inserts
+ * the rows or columns again, and then gives their cells both back.
+ */
+function clearedLooks(doc: RsfDocument, axis: 'row' | 'col', index: number, count: number): Operation[] {
+  const { activeSheet: sheet, activeSheetId: sheetId } = doc;
+  const styles: StyleChange[] = [];
+  const comments: CommentChange[] = [];
+  if (axis === 'row') {
+    for (let row = index; row < index + count; row++) {
+      sheet.rowStyles(row)?.forEach((before, col) => styles.push({ row, col, before, after: null }));
+      sheet.rowComments(row)?.forEach((before, col) => comments.push({ row, col, before, after: null }));
+    }
+  } else {
+    const isDeleted = ([, col]: readonly [number, number, unknown]): boolean =>
+      col >= index && col < index + count;
+    for (const [row, col, before] of sheet.collectStyles().filter(isDeleted)) {
+      styles.push({ row, col, before, after: null });
+    }
+    for (const [row, col, before] of sheet.collectComments().filter(isDeleted)) {
+      comments.push({ row, col, before, after: null });
+    }
+  }
+  return [
+    ...(styles.length > 0 ? [{ type: 'styles' as const, changes: styles, sheetId }] : []),
+    ...(comments.length > 0 ? [{ type: 'comments' as const, changes: comments, sheetId }] : []),
+  ];
+}
+
 /**
  * The active worksheet's data-validation rules, conditional formats and
  * print area as they are, placed ahead of a deletion so undo restores what it
  * shrank or removed (see the `validations`, `conditionalFormats` and
  * `printArea` operations).
  */
-export function sheetSnapshots(doc: RsfDocument): Operation[] {
+function sheetSnapshots(doc: RsfDocument): Operation[] {
   const { validations: rules, conditionalFormats: formats, printArea: area } = doc.activeSheet;
   const sheetId = doc.activeSheetId;
   return [
@@ -104,7 +146,7 @@ export function sheetSnapshots(doc: RsfDocument): Operation[] {
  * and those of every worksheet with a chart that shows it (a delete shrinks
  * the chart's range, which re-inserting the cells would not grow back).
  */
-export function objectsSnapshots(doc: RsfDocument): Operation[] {
+function objectsSnapshots(doc: RsfDocument): Operation[] {
   const active = doc.activeSheetId;
   return doc.sheets
     .filter((sheet) => sheet.id === active || showsSheet(sheet.objects, [active]))

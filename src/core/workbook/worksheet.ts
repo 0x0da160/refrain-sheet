@@ -14,6 +14,7 @@ import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
 import { isFormula } from '../formula';
 import { type FormulaRunBuilder, FormulaRunIndex } from './formula-runs';
+import { insertAll } from './insert-all';
 import type { GridLookLayer } from '../grid-look';
 import type { SheetSort } from './sort';
 import { SparseCellMap } from './sparse-cell-map';
@@ -491,6 +492,11 @@ export class Worksheet {
     return true;
   }
 
+  /** The comments of a row's cells by column, or undefined when none has one. */
+  rowComments(row: number): ReadonlyMap<number, string> | undefined {
+    return this.comments.row(row);
+  }
+
   get commentedCellCount(): number {
     return this.comments.cellCount;
   }
@@ -503,10 +509,8 @@ export class Worksheet {
   /**
    * Reindex styles and comments after a row insert/delete, so they follow the
    * data they were applied to. Rows removed by a delete lose their styles and
-   * comments along with their values (undoing the delete restores cell values
-   * via the history entry's row data, but not their styles — the same
-   * trade-off already accepted for the sheet filter and sort, which are also
-   * dropped rather than threaded through structural-edit undo).
+   * comments along with their values; the history entry clears them first
+   * (`clearedLooks`), so undoing the delete puts them back.
    */
   private shiftAnnotationRows(mapRow: (row: number) => number | null): void {
     this.styles.shiftRows(mapRow);
@@ -583,20 +587,19 @@ export class Worksheet {
       }
       return out;
     });
-    this.data.splice(at, 0, ...prepared);
+    const count = prepared.length;
+    insertAll(this.data, at, prepared);
     this.formulas.reset();
-    this.formulaPerRow?.splice(at, 0, ...prepared.map((row) => this.countRowFormulas(row)));
-    this.rowHeights = insertRowHeights(this.rowHeights, at, prepared.length, heights);
-    this.shiftAnnotationRows((row) => (row >= at ? row + prepared.length : row));
-    this.validations = shiftValidationsForInsert(this.validations, 'row', at, prepared.length);
-    this.conditionalFormats = shiftConditionalFormatsForInsert(
-      this.conditionalFormats,
-      'row',
-      at,
-      prepared.length,
-    );
-    this.printArea = shiftPrintAreaForInsert(this.printArea, 'row', at, prepared.length);
-    this.objects = shiftObjectsForInsert(this.objects, 'row', at, prepared.length);
+    if (this.formulaPerRow) {
+      const formulas = prepared.map((row) => this.countRowFormulas(row));
+      insertAll(this.formulaPerRow, at, formulas);
+    }
+    this.rowHeights = insertRowHeights(this.rowHeights, at, count, heights);
+    this.shiftAnnotationRows((row) => (row >= at ? row + count : row));
+    this.validations = shiftValidationsForInsert(this.validations, 'row', at, count);
+    this.conditionalFormats = shiftConditionalFormatsForInsert(this.conditionalFormats, 'row', at, count);
+    this.printArea = shiftPrintAreaForInsert(this.printArea, 'row', at, count);
+    this.objects = shiftObjectsForInsert(this.objects, 'row', at, count);
     this.revision += 1;
     // The sort's stored range would otherwise silently drift against the
     // shifted rows; since sort is session-only view state (not undo-tracked),
@@ -604,7 +607,7 @@ export class Worksheet {
     this.sort = null;
   }
 
-  /** Remove rows and return their data (for undo; their cell styles are not preserved). */
+  /** Remove rows and return their data (for undo; their cells' styles and comments are not in it). */
   deleteRows(index: number, count: number): string[][] {
     const removed = this.data.splice(index, count);
     this.formulas.reset();
@@ -645,7 +648,7 @@ export class Worksheet {
     this.sort = null;
   }
 
-  /** Remove columns and return their data as column-major arrays (for undo; their cell styles are not preserved). */
+  /** Remove columns and return their data as column-major arrays (for undo; see {@link deleteRows}). */
   deleteCols(index: number, count: number): string[][] {
     const removed: string[][] = Array.from({ length: count }, () => []);
     this.formulas.reset();

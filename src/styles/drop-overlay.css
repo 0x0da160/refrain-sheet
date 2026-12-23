@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border: 4px dashed var(--accent);
+  border: var(--stroke-thick) dashed var(--accent);
   display: none;
   align-items: center;
   justify-content: center;
@@ -20,10 +20,9 @@
 
 .drop-overlay .drop-message {
   background: var(--bg-raised);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   padding: var(--space-4) var(--space-6);
   font-size: var(--text-title);
-  color: var(--accent-text);
-  box-shadow: var(--shadow-lg);
+  color: var(--fg-default);
+  box-shadow: var(--shadow-modal);
 }

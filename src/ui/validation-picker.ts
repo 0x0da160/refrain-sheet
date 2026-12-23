@@ -36,7 +36,7 @@ export class ValidationPicker {
   ) {
     this.idBase = `vp-${popupSeq++}`;
     this.popup = el('ul', {
-      className: 'formula-autocomplete floating',
+      className: 'floating-list formula-autocomplete floating',
       attrs: { role: 'listbox', id: this.idBase, hidden: 'hidden' },
     });
     parent.append(this.popup);
@@ -97,7 +97,7 @@ export class ValidationPicker {
     this.popup.replaceChildren();
     this.shown.forEach((value, i) => {
       const item = el('li', {
-        className: i === this.active ? 'ac-item active' : 'ac-item',
+        className: i === this.active ? 'item ac-item is-active' : 'item ac-item',
         text: value,
         attrs: {
           role: 'option',

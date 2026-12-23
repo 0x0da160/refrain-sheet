@@ -10,12 +10,13 @@
  * owns the query, the search and the moves between matches, for this bar
  * and its panel alike, so both always find the same.
  */
-import { ChevronDown, ChevronUp, Replace, Search, X, type IconNode } from 'lucide';
+import { ChevronDown, ChevronUp, Replace, X, type IconNode } from 'lucide';
 import { t } from '../app/i18n';
 import type { CompiledQuery } from '../core/search';
 import { el, focusOnOpen } from './dom';
-import { createIcon } from './icon';
 import { isComposingKey } from './ime';
+import { barButton, iconButton, nameIconButton, setButtonLabel } from './components/button';
+import { searchField } from './components/search-field';
 
 export interface FindStripActions {
   /** The text in the field changed. */
@@ -62,43 +63,42 @@ export class FindStrip {
   readonly element: HTMLElement;
   readonly input: HTMLInputElement;
   private readonly status: HTMLElement;
-  /** Buttons named by `key`; `text` also shows the name (a phone shows only the icon). */
-  private readonly labels: Array<{ node: HTMLElement; key: string; text?: HTMLElement }> = [];
+  /** Buttons named by `key`; one with words shows the name too (a phone shows only its icon). */
+  private readonly labels: Array<{ node: HTMLButtonElement; key: string }> = [];
   private last: FindStripStatus = { kind: 'empty' };
   /** Where the keyboard was before the bar opened: it goes back there on Esc. */
   private returnFocus: HTMLElement | null = null;
 
   constructor(actions: FindStripActions) {
-    this.input = el('input', {
-      className: 'find-strip-input',
-      attrs: { type: 'text', enterkeyhint: 'search', autocomplete: 'off', spellcheck: 'false' },
+    const { element: field, input } = searchField({
+      label: t('find.find'),
+      className: 'search-field-bar find-strip-field',
+      attrs: { type: 'text' },
     });
+    input.classList.add('find-strip-input');
+    this.input = input;
     this.status = el('span', { className: 'find-strip-status', attrs: { role: 'status' } });
-    const iconButton = (icon: IconNode, key: string, onClick: () => void, className: string) => {
-      const node = el('button', {
-        className: `panel-button panel-icon-button ${className}`,
-        attrs: { type: 'button' },
-      });
-      node.append(createIcon(icon, 'find-strip-icon', 16));
-      node.addEventListener('click', onClick);
+    field.append(this.status);
+    const named = (node: HTMLButtonElement, key: string): HTMLButtonElement => {
       this.labels.push({ node, key });
       return node;
     };
-    const moreLabel = el('span', { className: 'find-strip-more-label' });
-    const more = el('button', { className: 'panel-button find-strip-more', attrs: { type: 'button' } }, [
-      createIcon(Replace, 'find-strip-icon', 16),
-      moreLabel,
-    ]);
-    more.addEventListener('click', () => actions.expand());
-    this.labels.push({ node: more, key: 'find.strip.more', text: moreLabel });
+    const tool = (icon: IconNode, key: string, onClick: () => void, className: string) =>
+      named(iconButton({ label: '', icon, className, onClick }), key);
     this.element = el('div', { className: 'find-strip', attrs: { role: 'search', hidden: '' } }, [
-      createIcon(Search, 'find-strip-search-icon', 16),
-      this.input,
-      this.status,
-      iconButton(ChevronUp, 'find.prev', () => actions.next(-1), 'find-strip-prev'),
-      iconButton(ChevronDown, 'find.next', () => actions.next(1), 'find-strip-next'),
-      more,
-      iconButton(X, 'find.strip.close', () => actions.close(), 'find-strip-close'),
+      field,
+      tool(ChevronUp, 'find.prev', () => actions.next(-1), 'find-strip-prev'),
+      tool(ChevronDown, 'find.next', () => actions.next(1), 'find-strip-next'),
+      named(
+        barButton({
+          label: '',
+          icon: Replace,
+          className: 'find-strip-more',
+          onClick: () => actions.expand(),
+        }),
+        'find.strip.more',
+      ),
+      tool(X, 'find.strip.close', () => actions.close(), 'find-strip-close'),
     ]);
     this.input.addEventListener('input', () => actions.input(this.input.value));
     this.input.addEventListener('keydown', (event) => {
@@ -159,12 +159,9 @@ export class FindStrip {
     this.input.placeholder = t('find.find');
     this.input.setAttribute('aria-label', t('find.find'));
     this.element.setAttribute('aria-label', t('find.find'));
-    for (const { node, key, text } of this.labels) {
-      node.setAttribute('aria-label', t(key));
-      node.title = t(key);
-      if (text) {
-        text.textContent = t(key);
-      }
+    for (const { node, key } of this.labels) {
+      nameIconButton(node, t(key));
+      setButtonLabel(node, t(key));
     }
     this.show(this.last);
   }

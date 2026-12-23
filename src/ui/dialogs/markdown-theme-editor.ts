@@ -46,6 +46,7 @@ import { el } from '../dom';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { dialogButton, openDialog } from './shared';
 import { openSidePanel } from './side-panel';
+import { textButton } from '../components/button';
 
 /** What the editor needs from the app: commands to run, the views to show a theme in, and theme changes made elsewhere. */
 export interface MarkdownThemeEditorHost {
@@ -514,7 +515,7 @@ class MarkdownThemeEditor {
 }
 
 function panelButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = el('button', { className: 'panel-button', text: label, attrs: { type: 'button' } });
+  const button = textButton({ label: label });
   button.addEventListener('click', onClick);
   return button as HTMLButtonElement;
 }

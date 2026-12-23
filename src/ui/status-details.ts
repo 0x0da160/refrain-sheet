@@ -17,6 +17,7 @@ import type { CaretPosition } from '../core/text-editing';
 import { el } from './dom';
 import { csvFormatRows, formatFileSize, lineEndingLabel } from './status-format';
 import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './status-items';
+import { linkButton } from './components/button';
 
 /** A name, its value, and what pressing the value does. */
 type DetailRow = readonly [label: string, value: string, action?: DetailAction];
@@ -148,10 +149,10 @@ export function detailTable(
     if (!action || !commands?.isEnabled(action.command)) {
       return el('td', { text: value });
     }
-    const button = el('button', {
+    const button = linkButton({
+      label: value,
       className: 'status-table-action',
-      text: value,
-      attrs: { type: 'button', title: action.hint },
+      attrs: { 'data-tooltip': action.hint },
     });
     button.addEventListener('click', () => {
       close();
@@ -161,7 +162,7 @@ export function detailTable(
   };
   return el(
     'table',
-    { className: 'status-table', attrs: { 'aria-label': label } },
+    { className: 'value-table status-table', attrs: { 'aria-label': label } },
     sections.map(({ title, rows }) =>
       el('tbody', {}, [
         ...(title === null

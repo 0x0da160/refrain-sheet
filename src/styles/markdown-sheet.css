@@ -1,45 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Markdown worksheet (docked in the spreadsheet area) ----------
-   Uses the shared source-pane classes above, but fills the `.main-row` the
-   grid normally occupies instead of a fixed dialog height — see
-   `Worksheet.kind`, `ui/markdown-sheet.ts`. Its rendered preview is not
-   here: it docks separately as `.markdown-preview-panel` below (#502). */
-
-.markdown-sheet-view {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0;
-  background: var(--bg-surface);
-}
-
-.markdown-sheet-view[hidden] {
-  display: none;
-}
-
-/* The panes fill the worksheet's height (#486); the dialog's own
-   `.markdown-editor-panes` has no such ancestor, so this stays scoped to the
-   docked worksheet. */
-.markdown-sheet-view .markdown-editor-panes {
-  flex: 1;
-  min-height: 0;
-}
-
-.markdown-sheet-view .markdown-editor-source {
-  min-height: 0;
-}
-
 /* ---------- Visual (formatted) editing mode ---------- */
 
 .markdown-sheet-view .markdown-editor-pane[hidden] {
   display: none;
-}
-
-.markdown-sheet-view .markdown-visual {
-  min-height: 0;
 }
 
 .markdown-visual-block[contenteditable='true'],
@@ -101,36 +65,11 @@
   left: 22px;
   z-index: 1;
   display: none;
-  gap: 2px;
-  padding: 2px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-float);
 }
 
 /* Room above the first block for its buttons. */
 .markdown-visual:not(.read-only) {
   padding-top: 32px;
-}
-
-.markdown-block-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-default);
-  cursor: pointer;
-}
-
-.markdown-block-tool:hover,
-.markdown-block-tool:focus-visible {
-  background: var(--bg-hover);
 }
 
 .markdown-visual:not(.read-only) .markdown-visual-row:is(:hover, :focus-within) > .markdown-block-tools {
@@ -156,7 +95,7 @@
 }
 
 .markdown-visual-row.dragging {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 /* A block being moved (by its grip, or a held finger) is not text to select. */
@@ -164,14 +103,6 @@
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-}
-
-.markdown-visual-row.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-
-.markdown-visual-row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 @media (max-width: 43.75em) {
@@ -240,8 +171,7 @@
 
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .app-toolbar {
     order: 1;
-    border-top: 1px solid var(--border-default);
-    border-bottom: 0;
+    border-top: var(--stroke-thin) solid var(--border-shell);
   }
 
   :root[data-keyboard-open] #app:has(.markdown-visual-row:focus-within) .markdown-visual:not(.read-only) {
@@ -258,49 +188,21 @@
 /* ---------- Paragraph Type… and Link… (src/ui/markdown-popovers.ts) ----------
    Small popovers under the toolbar button (design system D-53). */
 
-.markdown-kind-popover [role='menu'] {
-  display: flex;
-  flex-direction: column;
-  min-width: 12em;
-}
-
-.markdown-kind-option {
-  display: flex;
-  align-items: center;
-  min-height: var(--field-h);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--fg-default);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.markdown-kind-option:hover,
-.markdown-kind-option:focus-visible {
-  background: var(--bg-hover);
-}
-
-.markdown-kind-option[aria-checked='true'] {
-  background: var(--accent-subtle);
-  font-weight: var(--weight-heading);
+.markdown-kind-popover {
+  min-width: 14em;
 }
 
 /* Each kind looks a little like what it makes. */
 .markdown-kind-h1 {
   font-size: 1.3em;
-  font-weight: var(--weight-heading);
 }
 
 .markdown-kind-h2 {
   font-size: 1.15em;
-  font-weight: var(--weight-heading);
 }
 
-.markdown-kind-h3 {
-  font-weight: var(--weight-heading);
+:is(.markdown-kind-h1, .markdown-kind-h2, .markdown-kind-h3) {
+  font-weight: var(--weight-bold);
 }
 
 .markdown-kind-code {
@@ -309,20 +211,4 @@
 
 .markdown-link-popover {
   width: min(24em, calc(100vw - 16px));
-}
-
-.markdown-link-address {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.markdown-link-status {
-  margin: 0;
-  color: var(--danger-text);
-}
-
-.markdown-link-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }

@@ -29,21 +29,21 @@
       "$description": "Banded rows, dark strength"
     },
     "canvas-header-bg": {
-      "$value": "{color.paper.100}",
+      "$value": "{color.paper.25}",
       "$description": "Row and column headers"
     },
     "canvas-header-text": {
-      "$value": "{color.ink.500}"
+      "$value": "{color.ink.400}"
     },
     "canvas-header-selected-bg": {
-      "$value": "{color.green.200}",
+      "$value": "{color.moss.100}",
       "$description": "Header of a selected row/column"
     },
     "canvas-header-selected-text": {
       "$value": "{color.green.800}"
     },
     "canvas-grid": {
-      "$value": "{color.paper.200}",
+      "$value": "{color.paper.150}",
       "$description": "Grid lines"
     },
     "canvas-grid-strong": {
@@ -51,7 +51,7 @@
       "$description": "Header edge lines, and the lines between headers"
     },
     "canvas-outside": {
-      "$value": "{color.paper.400}",
+      "$value": "{color.paper.100}",
       "$description": "Area past the last row and column"
     },
     "canvas-frozen-divider": {
@@ -67,21 +67,12 @@
       "$description": "Placeholder and secondary text inside the canvas"
     },
     "canvas-selection": {
-      "$value": "{color.green.50}",
+      "$value": "{color.green.25}",
       "$description": "Solid selection fill (single items)"
     },
     "canvas-range-fill": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [
-          0.0784,
-          0.498,
-          0.2627
-        ],
-        "alpha": 0.12,
-        "hex": "#147f43"
-      },
-      "$description": "Selected range: translucent, so user cell fills stay visible"
+      "$value": "{color.green.75}",
+      "$description": "Selected range"
     },
     "canvas-selection-border": {
       "$value": "{color.green.600}",
@@ -113,8 +104,8 @@
       "$description": "Formula error values (#DIV/0! etc.), bold"
     },
     "canvas-formula-text": {
-      "$value": "{color.green.700}",
-      "$description": "Text of a cell whose value is computed"
+      "$value": "{color.ink.900}",
+      "$description": "Text of a cell whose value is computed: the mark says it, not the colour"
     },
     "canvas-formula-mark": {
       "$value": "{color.green.500}",
@@ -238,6 +229,75 @@
     "syntax-punct": {
       "$value": "{color.ink.500}",
       "$description": "Punctuation, comments, Markdown markers"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "frozen-below": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0784,
+              0.102,
+              0.1333
+            ],
+            "alpha": 0.2,
+            "hex": "#141a22"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 3,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -2,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Below the frozen rows"
+    },
+    "frozen-after": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0.0784,
+              0.102,
+              0.1333
+            ],
+            "alpha": 0.14,
+            "hex": "#141a22"
+          },
+          "offsetX": {
+            "value": 2,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "After the frozen columns"
     }
   }
 }

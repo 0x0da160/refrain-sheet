@@ -1,0 +1,153 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Banners (src/ui/components/banner.ts) ----------
+   What is true of the whole file, in a bar above the sheet: [icon] [title,
+   hint] [action] [×]. Paper-coloured like the other bars; the icon's colour
+   says what kind it is. `.banner-attention`: the person was just stopped. */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--bar-h);
+  color: var(--fg-default);
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-3);
+}
+
+.banner[hidden] {
+  display: none;
+}
+
+.banner-icon {
+  color: var(--info-text);
+}
+
+.banner-warning .banner-icon {
+  color: var(--warning-text);
+}
+
+.banner-attention {
+  background-color: var(--warning-subtle);
+}
+
+.banner-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+  line-height: var(--leading-body);
+}
+
+.banner-title {
+  font-weight: var(--weight-bold);
+}
+
+.banner-hint {
+  color: var(--fg-muted);
+}
+
+.banner-attention .banner-hint {
+  color: inherit;
+}
+
+/* A phone has room for the title and the action; the hint is still read out. */
+@media (max-width: 43.75em) {
+  .banner-icon,
+  .banner .button .ui-icon {
+    display: none;
+  }
+
+  .banner:not(.banner-attention) .banner-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .banner {
+    border-block-end: var(--stroke-thin) solid CanvasText;
+  }
+}
+
+/* ---------- Notes inside a page (src/ui/callout.ts) ----------
+   A tinted card: its icon and its tint say what kind it is. */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--callout-bg);
+  color: var(--fg-default);
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--leading-body);
+}
+
+.callout-icon {
+  flex: none;
+  margin-block-start: calc((var(--leading-body) - 16px) / 2);
+  color: var(--callout-icon);
+}
+
+.callout-body {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.callout-impact {
+  --callout-bg: var(--accent-subtle);
+  --callout-icon: var(--accent-text);
+}
+
+.callout-warning {
+  --callout-bg: var(--warning-subtle);
+  --callout-icon: var(--warning-text);
+}
+
+.callout-info {
+  --callout-bg: var(--info-subtle);
+  --callout-icon: var(--info-text);
+}
+
+.callout-tip {
+  --callout-bg: var(--bg-fill);
+  --callout-icon: var(--fg-muted);
+}
+
+/* ---------- A word on a tint ---------- */
+.badge {
+  display: inline-block;
+  border-radius: var(--radius-full);
+  background: var(--bg-fill);
+  color: var(--fg-muted);
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+.badge-success {
+  background: var(--success-subtle);
+  color: var(--success-text);
+}
+
+.badge-warning {
+  background: var(--warning-subtle);
+  color: var(--warning-text);
+}
+
+.badge-danger {
+  background: var(--danger-subtle);
+  color: var(--danger-text);
+}
+
+/* The same colour for two kinds: an edge tells the second one apart. */
+.badge-outlined {
+  box-shadow: inset 0 0 0 1px currentColor;
+}

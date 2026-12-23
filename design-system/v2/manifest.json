@@ -1,7 +1,7 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "3.0.0",
-  "released": "2026-12-22",
+  "version": "4.0.0",
+  "released": "2026-12-23",
   "supersedes": "1.0.0",
   "layers": {
     "foundations": {
@@ -16,14 +16,37 @@
     "app": {
       "purpose": "Application UI",
       "requires": "foundations",
-      "css": "app/css/refrain-sheet.css",
+      "css": [
+        "app/css/app-tokens.css",
+        "app/css/app-surfaces.css",
+        "app/css/components.css"
+      ],
+      "components": [
+        "banner",
+        "base",
+        "button",
+        "choice",
+        "dialog",
+        "disclosure",
+        "field",
+        "form",
+        "list",
+        "menu",
+        "motion",
+        "panel",
+        "select",
+        "surface",
+        "tab",
+        "table",
+        "text",
+        "toast"
+      ],
       "docs": "app/docs/design-system.html",
       "themes": [
         "light",
         "dark",
         "hybrid"
-      ],
-      "look_default": "paper"
+      ]
     },
     "brand": {
       "purpose": "Landing site, documentation, store listings",
@@ -68,12 +91,8 @@
         "pass": 94
       },
       "app": {
-        "checks": 246,
-        "pass": 246
-      },
-      "paper": {
-        "checks": 141,
-        "pass": 141
+        "checks": 273,
+        "pass": 273
       },
       "brand": {
         "checks": 8,

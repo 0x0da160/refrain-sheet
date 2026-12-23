@@ -97,6 +97,8 @@ export function openAnchoredPopover(options: {
   placement: PopupPlacement;
   label: string;
   className?: string;
+  /** A small window (the default), or a plain list of choices, like a menu. */
+  surface?: 'card' | 'list';
   /** Where to put it: inside a modal dialog it must join the dialog's layer. Default: the page body. */
   container?: HTMLElement;
   build: (root: HTMLElement, close: () => void) => void;
@@ -104,7 +106,7 @@ export function openAnchoredPopover(options: {
   closeAnchoredPopover();
   return new Promise((resolve) => {
     const root = el('div', {
-      className: `anchored-popover${options.className ? ` ${options.className}` : ''}`,
+      className: `floating-${options.surface ?? 'card'} anchored-popover${options.className ? ` ${options.className}` : ''}`,
       attrs: { role: 'dialog', 'aria-modal': 'false', 'aria-label': options.label },
     });
     const native = hasNativePopover();
@@ -199,8 +201,12 @@ export function openFormPopover<T>(options: {
     className: `form-popover ${options.className}`,
     build: (root, close) => {
       const body = el('div', { className: 'form-layout form-popover-body' });
-      const buttons = el('div', { className: 'form-popover-buttons' });
-      root.append(el('div', { className: 'anchored-popover-title', text: options.title }), body, buttons);
+      const buttons = el('div', { className: 'button-row button-row-end form-popover-buttons' });
+      root.append(
+        el('div', { className: 'floating-title anchored-popover-title', text: options.title }),
+        body,
+        buttons,
+      );
       options.build(body, buttons, (value) => {
         result = value;
         close();

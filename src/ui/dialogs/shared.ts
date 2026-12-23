@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
-import { ChevronRight } from 'lucide';
 import { claimModalFocus, el, focusOnOpen } from '../dom';
 import { makeDraggable, makeResizable } from '../drag-resize';
 import { easeHeightChanges } from '../height-motion';
-import { createIcon } from '../icon';
 import { isComposingKey } from '../ime';
 import { formattedParagraph } from '../formatted-text';
 import { playOpening } from '../opening-motion';
 import { t } from '../../app/i18n';
+import { textButton } from '../components/button';
 
 /**
  * A safe external hyperlink. The href/text are fixed constants (never CSV or
@@ -38,10 +37,7 @@ export function externalLink(text: string, href: string): HTMLAnchorElement {
  */
 export function helpDetails(...paragraphs: Array<string | Node>): HTMLDetailsElement {
   return el('details', { className: 'dialog-help' }, [
-    el('summary', {}, [
-      createIcon(ChevronRight, 'dialog-help-chevron', 14),
-      el('span', { text: t('dialog.help.summary') }),
-    ]),
+    el('summary', { text: t('dialog.help.summary') }),
     ...paragraphs.map((paragraph) =>
       typeof paragraph === 'string'
         ? formattedParagraph(paragraph, 'dialog-note')
@@ -211,20 +207,7 @@ export function dialogButton(
   autofocus: boolean,
   onClick: () => void,
 ): HTMLButtonElement {
-  const button = el('button', {
-    className: primary ? 'primary' : '',
-    text: label,
-    attrs: { type: 'button', ...(autofocus ? { 'data-autofocus': 'true' } : {}) },
-  });
-  button.addEventListener('click', onClick);
-  return button;
-}
-
-/** A button in a form popover's row or in a panel's body, the side panels' size; the committing one filled. */
-export function popoverButton(label: string, primary: boolean, onClick: () => void): HTMLButtonElement {
-  const button = dialogButton(label, primary, false, onClick);
-  button.classList.add('panel-button');
-  return button;
+  return textButton({ label, primary, onClick, attrs: autofocus ? { 'data-autofocus': 'true' } : {} });
 }
 
 /**
@@ -233,6 +216,6 @@ export function popoverButton(label: string, primary: boolean, onClick: () => vo
  * do (design system D-49). Append it first.
  */
 export function atStart(button: HTMLButtonElement): HTMLButtonElement {
-  button.classList.add('dialog-button-start');
+  button.classList.add('button-start');
   return button;
 }

@@ -26,6 +26,7 @@ import { t } from '../app/i18n';
 import type { DataNode, DataPathStep } from '../core/data-tree';
 import { el } from './dom';
 import { createIcon } from './icon';
+import { barButton, linkButton } from './components/button';
 
 /** How many items of an object or list are built at a time. */
 const PAGE = 100;
@@ -125,17 +126,9 @@ export class DataTreeView {
   constructor() {
     this.note = el('p', { className: 'dialog-note data-tree-note' });
     this.note.hidden = true;
-    const openAll = el('button', {
-      className: 'data-tree-tool',
-      text: t('dataTree.openAll'),
-      attrs: { type: 'button' },
-    });
+    const openAll = barButton({ label: t('dataTree.openAll'), className: 'data-tree-tool' });
     openAll.addEventListener('click', () => this.setAllOpen(true));
-    const closeAll = el('button', {
-      className: 'data-tree-tool',
-      text: t('dataTree.closeAll'),
-      attrs: { type: 'button' },
-    });
+    const closeAll = barButton({ label: t('dataTree.closeAll'), className: 'data-tree-tool' });
     closeAll.addEventListener('click', () => this.setAllOpen(false));
     this.tools = el('div', { className: 'data-tree-tools' }, [openAll, closeAll]);
     this.tools.hidden = true;
@@ -223,10 +216,9 @@ export class DataTreeView {
       );
     if (end < children.length) {
       const rest = children.length - end;
-      const more = el('button', {
+      const more = linkButton({
+        label: rest > PAGE ? t('dataTree.showMore', { n: PAGE, rest }) : t('dataTree.showRest', { n: rest }),
         className: 'data-tree-more',
-        text: rest > PAGE ? t('dataTree.showMore', { n: PAGE, rest }) : t('dataTree.showRest', { n: rest }),
-        attrs: { type: 'button' },
       });
       more.addEventListener('click', () => {
         const next = this.rowsFor(children, root, path, depth, end);

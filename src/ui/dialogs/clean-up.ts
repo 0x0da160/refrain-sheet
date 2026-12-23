@@ -229,9 +229,12 @@ export function sampleTable(
   const nodes: HTMLElement[] = [
     el(
       'div',
-      { className: 'csv-changes-list', attrs: { tabindex: '0', role: 'region', 'aria-label': caption } },
+      {
+        className: 'table-frame csv-changes-list',
+        attrs: { tabindex: '0', role: 'region', 'aria-label': caption },
+      },
       [
-        el('table', { className: 'diag-table csv-changes-table' }, [
+        el('table', { className: 'data-table csv-changes-table' }, [
           el('caption', { className: 'visually-hidden', text: caption }),
           el('thead', {}, [
             el('tr', {}, [

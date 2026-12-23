@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import tailwindcss from '@tailwindcss/vite';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { assertBuildMode, buildCsp } from './scripts/lib/csp.mjs';
@@ -159,7 +158,6 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     plugins: [
-      tailwindcss(),
       hostedOfflinePlugin(hostedPwa),
       {
         // The hosted page's search title and description (scripts/lib/hosted-page.mjs).

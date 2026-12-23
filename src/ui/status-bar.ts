@@ -26,7 +26,6 @@ import {
   type StatsRange,
 } from '../core/stats';
 import { el, clearChildren } from './dom';
-import { createIcon } from './icon';
 import { openAnchoredPopover } from './anchored-popover';
 import { ContextMenu } from './context-menu';
 import { LongPress } from './grid/touch-gestures';
@@ -34,6 +33,7 @@ import { aggregatesFor, aggregateText, allFigures } from './status-figures';
 import { detailTable, fileDetails, filteredRows } from './status-details';
 import { editorSizeText, formatFileSize } from './status-format';
 import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './status-items';
+import { barButton, iconButton, textButton } from './components/button';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -326,12 +326,14 @@ export class StatusBar {
     const nodes = this.arrange(placed, groups.document);
     // Warnings about the file stay in the bar whatever its width.
     if (doc.diagnostics.length > 0) {
-      const problems = el('button', { className: 'status-problems', attrs: { type: 'button' } }, [
-        createIcon(TriangleAlert, 'status-problems-icon', 12),
-        el('span', { text: t('status.problems', { n: doc.diagnostics.length }) }),
-      ]);
-      problems.addEventListener('click', this.onShowProblems);
-      groups.document.append(problems);
+      groups.document.append(
+        barButton({
+          label: t('status.problems', { n: doc.diagnostics.length }),
+          icon: TriangleAlert,
+          className: 'status-chip status-problems',
+          onClick: this.onShowProblems,
+        }),
+      );
     }
     if (doc.hasUndecodableAnywhere()) {
       groups.document.append(el('span', { className: 'warn', text: t('status.undecodable') }));
@@ -396,24 +398,17 @@ export class StatusBar {
    */
   private protection(tab: Tab): HTMLElement {
     const locked = tab.readOnly;
-    const button = el(
-      'button',
-      {
-        className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
-        attrs: {
-          type: 'button',
-          title: `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
-            locked ? 'status.protect.editTitle' : 'status.protect.protectTitle',
-          )}`,
-        },
+    return barButton({
+      label: t(locked ? 'status.protected' : 'status.editing'),
+      icon: locked ? Lock : PencilLine,
+      className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
+      attrs: {
+        'data-tooltip': `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
+          locked ? 'status.protect.editTitle' : 'status.protect.protectTitle',
+        )}`,
       },
-      [
-        createIcon(locked ? Lock : PencilLine, 'status-protected-icon', 12),
-        el('span', { text: t(locked ? 'status.protected' : 'status.editing') }),
-      ],
-    );
-    button.addEventListener('click', this.onToggleProtect);
-    return button;
+      onClick: this.onToggleProtect,
+    });
   }
 
   /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
@@ -431,11 +426,7 @@ export class StatusBar {
   private zoomControl(tab: Tab): HTMLElement {
     const commands = this.commands!;
     const step = (id: CommandId, icon: typeof Plus, label: string): HTMLElement => {
-      const button = el('button', {
-        className: 'status-icon-button',
-        attrs: { type: 'button', 'aria-label': label, 'data-tooltip': label },
-      });
-      button.append(createIcon(icon, 'status-icon', 14));
+      const button = iconButton({ label: label, icon: icon, small: true });
       button.addEventListener('click', () => void commands.run(id));
       return button;
     };
@@ -473,11 +464,13 @@ export class StatusBar {
   private fullscreenButton(): HTMLElement {
     const on = document.fullscreenElement != null;
     const label = t(on ? 'status.exitFullscreen' : 'menu.view.fullscreen');
-    const button = el('button', {
-      className: 'status-icon-button status-fullscreen',
-      attrs: { type: 'button', 'aria-label': label, 'aria-pressed': String(on), 'data-tooltip': label },
+    const button = iconButton({
+      label: label,
+      icon: on ? Minimize : Maximize,
+      small: true,
+      className: 'status-fullscreen',
+      attrs: { 'aria-pressed': String(on) },
     });
-    button.append(createIcon(on ? Minimize : Maximize, 'status-icon', 14));
     button.addEventListener('click', () => void this.commands?.run('view.fullscreen'));
     return button;
   }
@@ -488,10 +481,10 @@ export class StatusBar {
    * way to change what the bar shows.
    */
   private detailsButton(tab: Tab): HTMLElement {
-    const button = el('button', {
+    const button = barButton({
+      label: t('status.details'),
       className: 'status-chip status-more',
-      text: t('status.details'),
-      attrs: { type: 'button', 'aria-haspopup': 'dialog' },
+      attrs: { 'aria-haspopup': 'dialog' },
     });
     button.addEventListener('click', () => {
       const madeWay = (node: HTMLElement | null): boolean =>
@@ -514,10 +507,9 @@ export class StatusBar {
           if (controls.length > 0) {
             root.append(el('div', { className: 'status-details-controls' }, controls));
           }
-          const customize = el('button', {
+          const customize = textButton({
+            label: t('menu.view.customizeStatusBar'),
             className: 'status-customize',
-            text: t('menu.view.customizeStatusBar'),
-            attrs: { type: 'button' },
           });
           customize.addEventListener('click', () => {
             close();
@@ -607,10 +599,10 @@ export class StatusBar {
     const kinds = aggregatesFor(stats);
     const chosen = getStatusAggregate();
     let kind = kinds.includes(chosen) ? chosen : kinds[0]!;
-    const chip = el('button', {
+    const chip = barButton({
+      label: aggregateText(stats, kind),
       className: 'status-chip sel-stat status-figure',
-      text: aggregateText(stats, kind),
-      attrs: { type: 'button', title: t('status.figure.title') },
+      attrs: { 'data-tooltip': t('status.figure.title') },
     });
     chip.addEventListener('click', () => {
       if (this.figureHeld) {

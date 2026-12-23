@@ -18,7 +18,6 @@ import {
   setMaxFileSize,
   setShiftPasteMode,
 } from '../../settings';
-import { getPreviousLook, setPreviousLook } from '../../appearance';
 import { getTheme, setTheme } from '../../theme';
 import { GRID_LOOK_KEYS } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
@@ -42,7 +41,6 @@ async function settings(ctx: CommandContext): Promise<void> {
   const chosen = await ctx.ui.chooseSettings({
     locale: getLocale(),
     theme: getTheme(),
-    previousLook: getPreviousLook(),
     editHints: getEditHints(),
     autoFitOnOpen: getAutoFitOnOpen(),
     maxFileSize: getMaxFileSize(),
@@ -69,7 +67,6 @@ async function settings(ctx: CommandContext): Promise<void> {
     return;
   }
   setTheme(chosen.theme);
-  setPreviousLook(chosen.previousLook);
   setEditHints(chosen.editHints);
   setAutoFitOnOpen(chosen.autoFitOnOpen);
   const applied = setMaxFileSize(chosen.maxFileSize);

@@ -6,10 +6,11 @@ import { setToolbarItems } from '../../app/toolbar-prefs';
 import { chosenToolbarCommands, sceneName, toolbarLabel, type ToolbarCommand } from '../app-toolbar';
 import { el } from '../dom';
 import { createIcon } from '../icon';
-import { installTooltips } from '../tooltip';
-import { dialogButton, popoverButton } from './shared';
+import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
 import { formField, formSection } from './form-layout';
+import { emptyState } from '../components/empty-state';
+import { iconButton, textButton } from '../components/button';
 
 /**
  * View > Customize Toolbar…: the toolbar's commands in order, each movable up
@@ -27,16 +28,18 @@ export function customizeToolbar(
     { title: t('dialog.toolbar.title'), icon: Settings2, fallback: null },
     (body, buttons) => {
       const list = el('ol', {
-        className: 'toolbar-customize-list',
+        className: 'tool-list',
         attrs: { 'aria-label': t('dialog.toolbar.items') },
       });
-      installTooltips(list);
       const addSelect = el('select', { attrs: { id: 'toolbar-customize-add' } }) as HTMLSelectElement;
-      const addButton = popoverButton(t('dialog.toolbar.add'), false, () => {
-        const id = addSelect.value;
-        if (id !== '') {
-          save([...current().map((command) => command.id), id], id);
-        }
+      const addButton = textButton({
+        label: t('dialog.toolbar.add'),
+        onClick: () => {
+          const id = addSelect.value;
+          if (id !== '') {
+            save([...current().map((command) => command.id), id], id);
+          }
+        },
       });
       const current = (): ToolbarCommand[] => chosenToolbarCommands(available, scene);
       /** Save a new order and redraw, keeping focus on `focusId`'s row when given. */
@@ -66,25 +69,22 @@ export function customizeToolbar(
               onClick: () => void,
               off = false,
             ) => {
-              const button = el('button', {
-                className: 'toolbar-customize-tool',
-                attrs: {
-                  type: 'button',
-                  title: text,
-                  'aria-label': `${text}: ${label}`,
-                  'data-control': control,
-                },
-              }) as HTMLButtonElement;
-              button.append(createIcon(icon, 'toolbar-customize-icon', 14));
+              const button = iconButton({
+                label: `${text}: ${label}`,
+                tooltip: text,
+                icon,
+                small: true,
+                attrs: { 'data-control': control },
+                onClick,
+              });
               button.disabled = off;
-              button.addEventListener('click', onClick);
               return button;
             };
-            return el('li', { className: 'toolbar-customize-row', attrs: { 'data-command': command.id } }, [
+            return el('li', { className: 'tool-row', attrs: { 'data-command': command.id } }, [
               dragGrip(list, i, (to) => move(to, 'label')),
-              createIcon(command.icon, 'toolbar-customize-icon', 16),
+              createIcon(command.icon, 'item-icon', 16),
               el('span', {
-                className: 'toolbar-customize-label',
+                className: 'tool-row-name',
                 text: label,
                 attrs: { tabindex: '-1', 'data-control': 'label' },
               }),
@@ -107,7 +107,7 @@ export function customizeToolbar(
           }),
         );
         if (chosen.length === 0) {
-          list.append(el('li', { className: 'dialog-note', text: t('dialog.toolbar.empty') }));
+          list.append(emptyState(t('dialog.toolbar.empty'), 'li'));
         }
         const groups = commandsToAdd(available, ids);
         addSelect.replaceChildren(...groups);
@@ -148,10 +148,10 @@ function commandsToAdd(available: readonly ToolbarCommand[], ids: readonly strin
 /** The grip at the start of row `index` that drags it (see {@link dragRow}). */
 function dragGrip(list: HTMLElement, index: number, drop: (to: number) => void): HTMLElement {
   const grip = el('span', {
-    className: 'toolbar-customize-grip',
+    className: 'tool-row-grip',
     attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.toolbar.drag') },
   });
-  grip.append(createIcon(GripVertical, 'toolbar-customize-icon', 14));
+  grip.append(createIcon(GripVertical, 'item-icon', 14));
   grip.addEventListener('pointerdown', (event) => dragRow(list, event, index, drop));
   return grip;
 }
@@ -167,7 +167,7 @@ function dragRow(list: HTMLElement, event: PointerEvent, from: number, drop: (to
     return;
   }
   event.preventDefault();
-  const rows = [...list.querySelectorAll<HTMLElement>('.toolbar-customize-row')];
+  const rows = [...list.querySelectorAll<HTMLElement>('.tool-row')];
   const row = rows[from];
   const grip = event.currentTarget as HTMLElement;
   grip.setPointerCapture?.(event.pointerId);

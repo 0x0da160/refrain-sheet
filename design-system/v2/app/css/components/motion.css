@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Motion (design system D-64) ----------
+/* ---------- Motion (D-64) ----------
    Colours answer the pointer over 120ms; a surface opened with the pointer
    appears over 140ms (src/ui/opening-motion.ts sets data-opening), and an
    open dialog eases to a new height (src/ui/height-motion.ts). Nothing
@@ -17,8 +17,7 @@
   a[href],
   [role='tab'],
   [role='option'],
-  .chip,
-  .form-choice,
+  .choice,
   .segment
 ) {
   transition:
@@ -31,7 +30,7 @@
 
 /* The press shows at once and fades out; so does the item the arrow keys reach. */
 :where(button, summary, a[href], [role='tab']):active,
-:where(.menu-item, .toolbar-item):focus-visible,
+:where(.menu-item, .item):focus-visible,
 :where([role='option'])[aria-selected='true'] {
   transition-duration: 0s;
 }

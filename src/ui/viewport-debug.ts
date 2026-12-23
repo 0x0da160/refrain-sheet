@@ -3,6 +3,7 @@ import { t } from '../app/i18n';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import { el } from './dom';
 import { onKeyboardOpenChange, onKeyboardResize } from './popup';
+import { textButton } from './components/button';
 
 /** The URL hash that turns the diagnostic display on. */
 const DEBUG_HASH = '#debug-viewport';
@@ -120,15 +121,15 @@ export function installViewportDebug(): void {
 
   const current = el('div', { className: 'viewport-debug-current' });
   const status = el('span', { className: 'viewport-debug-status' });
-  const copy = el('button', {
+  const copy = textButton({
+    label: t('viewportDebug.copy'),
+    small: true,
     className: 'viewport-debug-button',
-    text: t('viewportDebug.copy'),
-    attrs: { type: 'button' },
   });
-  const clear = el('button', {
+  const clear = textButton({
+    label: t('viewportDebug.clear'),
+    small: true,
     className: 'viewport-debug-button',
-    text: t('viewportDebug.clear'),
-    attrs: { type: 'button' },
   });
   const output = el('textarea', { className: 'viewport-debug-output', attrs: { readonly: '', rows: '6' } });
   output.hidden = true;

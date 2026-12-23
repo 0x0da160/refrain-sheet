@@ -1,0 +1,236 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Rows (D-82) ----------
+   .result-row  a place in the file, found by a search, a check or the list of
+                comments: the cell, then what is there. A press goes to it.
+   .tool-row    a thing with its own small tools at the end (an object, a
+                button of the toolbar): one line.
+   .entry-row   a thing kept in this browser (a version, a saved query): its
+                name and note, then its actions. */
+.result-list,
+.tool-list,
+.entry-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-2) var(--inset-inline);
+  cursor: pointer;
+  --focus-offset: var(--focus-inset);
+}
+
+.result-row:focus-visible {
+  background-color: var(--bg-item-hover);
+}
+
+@media (hover: hover) {
+  .result-row:hover {
+    background-color: var(--bg-item-hover);
+  }
+}
+
+/* The place the sheet shows now. */
+.result-row.current {
+  background-color: var(--accent-subtle);
+}
+
+.result-row-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-caption);
+}
+
+.result-row-place {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-row-text {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-height: var(--control-h);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-0-5) 0 var(--space-2);
+}
+
+@media (hover: hover) {
+  .tool-row:hover {
+    background-color: var(--bg-item-hover);
+  }
+}
+
+.tool-row.selected {
+  background-color: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+}
+
+.tool-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The grip a row is dragged by. */
+.tool-row-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-sm);
+  height: var(--control-h-sm);
+  margin-inline-start: calc(-1 * var(--space-1));
+  color: var(--fg-subtle);
+  cursor: grab;
+  touch-action: none;
+}
+
+.tool-row.dragging {
+  position: relative;
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+  z-index: 1;
+}
+
+.tool-row.dragging .tool-row-grip {
+  cursor: grabbing;
+}
+
+.entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-1-5) 0;
+}
+
+.entry-row:last-child {
+  border-bottom: 0;
+}
+
+.entry-row-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry-row-note {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.entry-row-code {
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where a dragged tab, sheet, row or block would land. */
+.drop-before {
+  --drop: inset 2px 0 0 var(--accent);
+}
+
+.drop-after {
+  --drop: inset -2px 0 0 var(--accent);
+}
+
+.drop-into {
+  --drop: inset 0 0 0 2px var(--accent);
+}
+
+:is(.tool-row, .markdown-visual-row).drop-before {
+  --drop: inset 0 2px 0 var(--accent);
+}
+
+:is(.tool-row, .markdown-visual-row).drop-after {
+  --drop: inset 0 -2px 0 var(--accent);
+}
+
+:is(.drop-before, .drop-after, .drop-into) {
+  box-shadow: var(--drop) !important;
+}
+
+/* ---------- Nothing here yet (src/ui/components/empty-state.ts) ----------
+   Says what the place is for or what to do next, in the list's own place. */
+.empty-state {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.empty-state[hidden],
+.empty-state:empty {
+  display: none;
+}
+
+/* ---------- Values to check (a column's filter, a pivot table's, columns to compare) ----------
+   One line each: [checkbox] [value] [how many rows]. */
+.check-list {
+  max-height: min(240px, 40vh);
+  overflow-y: auto;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.check-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An empty cell, said in words: not a value the file holds. */
+.check-row-blank {
+  color: var(--fg-muted);
+}
+
+.check-row-count {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}

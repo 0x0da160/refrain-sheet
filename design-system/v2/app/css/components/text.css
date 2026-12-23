@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Text (D-61, D-72) ----------
+   The secondary text of a dialog or a panel, links, and what is set apart in
+   a sentence (src/ui/formatted-text.ts): a key, a literal, a place in the
+   menus. */
+.dialog-note {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.dialog-link {
+  border-radius: var(--radius-sm);
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+  .dialog-link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.fmt-strong {
+  font-weight: var(--weight-bold);
+}
+
+.dialog-note .fmt-strong {
+  color: var(--fg-default);
+}
+
+.fmt-keys {
+  font: inherit;
+  white-space: nowrap;
+}
+
+.fmt-key {
+  display: inline-block;
+  min-width: 1.7em;
+  margin-block: 0.1em;
+  border: var(--stroke-thin) solid var(--border-strong);
+  border-bottom-width: var(--stroke-medium);
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  color: var(--fg-default);
+  padding: 0 0.4em;
+  font-family: var(--font-code);
+  font-size: max(var(--text-min), 0.875em);
+  font-style: normal;
+  font-weight: var(--weight-regular);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.fmt-key-plus {
+  margin-inline: 0.15em;
+  color: var(--fg-subtle);
+}
+
+/* A literal and the place of a command are chips, not links. */
+.fmt-code,
+.fmt-path {
+  border-radius: var(--radius-xs);
+  background: var(--bg-fill);
+  color: var(--fg-default);
+  padding: 0.05em 0.4em;
+}
+
+.fmt-code {
+  display: inline-block;
+  max-width: 100%;
+  font-family: var(--font-code);
+  font-feature-settings: var(--font-feature-data);
+  font-size: max(var(--text-min), 0.875em);
+  overflow-wrap: anywhere;
+}
+
+.fmt-path {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.fmt-path-quote {
+  display: none;
+}
+
+.fmt-path-step {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.fmt-path-chevron {
+  margin-inline: 0.1em;
+  vertical-align: -0.1em;
+  opacity: 0.75;
+}
+
+/* On a tint, the chip is a tint of the text. */
+:is(.callout, .toast, .banner-attention) :is(.fmt-key, .fmt-code, .fmt-path) {
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+}
+
+:is(.callout, .toast) .fmt-key-plus {
+  color: inherit;
+  opacity: 0.75;
+}

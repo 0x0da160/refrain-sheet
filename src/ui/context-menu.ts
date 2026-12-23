@@ -33,6 +33,7 @@ import { createIcon } from './icon';
 import { allUnavailable } from './menu-availability';
 import { playOpening } from './opening-motion';
 import { onViewportResize, positionPopup, rectOf, type AnchorRect } from './popup';
+import { iconButton, partButton } from './components/button';
 
 export interface ContextMenuItem {
   /** Already-localized label text (rendered via textContent, never as HTML). */
@@ -69,14 +70,7 @@ export type ContextMenuEntry = ContextMenuItem | 'separator';
  * icon buttons than as more text entries in the list below them.
  */
 export interface ContextMenuToolbarItem {
-  /**
-   * Either a short glyph rendered via textContent (never HTML or an icon
-   * font) — used for the letter-styled Bold/Italic/Underline/text-color
-   * buttons — or a Lucide `IconNode`, rendered as an inline SVG the same way
-   * as every other icon in the app (see {@link createIcon}), used where a
-   * single character can't distinguish the action (#294).
-   */
-  icon: string | IconNode;
+  icon: IconNode;
   /** Already-localized accessible name, also used as the tooltip. */
   label: string;
   /** Extra class for glyph-specific presentation (e.g. bold weight). */
@@ -276,7 +270,7 @@ export class ContextMenu {
   }
 
   private buildList(entries: ContextMenuEntry[], toolbar?: ContextMenuToolbarItem[]): HTMLElement {
-    const list = el('div', { className: 'context-menu', attrs: { role: 'menu' } });
+    const list = el('div', { className: 'floating-list context-menu', attrs: { role: 'menu' } });
     if (toolbar?.length) {
       list.append(this.buildToolbar(toolbar));
       if (entries.length > 0) {
@@ -297,12 +291,11 @@ export class ContextMenu {
       // A submenu parent is greyed when nothing inside can be used now, as
       // in the menu bar, but stays enabled so it still opens.
       const unavailable = hasSubmenu && allUnavailable(entry.submenu ?? [], (item) => item.disabled === true);
-      const button = el(
-        'button',
+      const button = partButton(
+        'menu-item',
         {
-          className: hasSubmenu ? 'menu-item has-submenu' : 'menu-item',
+          className: hasSubmenu ? 'has-submenu' : '',
           attrs: {
-            type: 'button',
             role: checked === undefined ? 'menuitem' : 'menuitemcheckbox',
             ...(checked === undefined ? {} : { 'aria-checked': String(checked) }),
             ...(hasSubmenu ? { 'aria-haspopup': 'menu', 'aria-expanded': 'false' } : {}),
@@ -357,23 +350,14 @@ export class ContextMenu {
   private buildToolbar(items: ContextMenuToolbarItem[]): HTMLElement {
     const row = el('div', { className: 'context-menu-toolbar', attrs: { role: 'toolbar' } });
     for (const item of items) {
-      const { icon } = item;
-      const button = el(
-        'button',
-        {
-          className: item.className ? `toolbar-item ${item.className}` : 'toolbar-item',
-          text: typeof icon === 'string' ? icon : undefined,
-          attrs: {
-            type: 'button',
-            title: (item.disabled && item.disabledReason) || item.label,
-            'aria-label': item.label,
-            ...(item.checked === undefined ? {} : { 'aria-pressed': String(item.checked) }),
-          },
-        },
-        typeof icon === 'string' ? [] : [createIcon(icon, 'toolbar-item-icon')],
-      );
+      const button = iconButton({
+        label: item.label,
+        icon: item.icon,
+        className: 'toolbar-item',
+        tooltip: (item.disabled && item.disabledReason) || item.label,
+        attrs: item.checked === undefined ? {} : { 'aria-pressed': String(item.checked) },
+      });
       button.disabled = item.disabled === true;
-      button.classList.toggle('active', item.checked === true);
       button.addEventListener('click', () => {
         const run = item.onSelect;
         // A color or border picker this starts opens by the button, not in the side panel.
@@ -581,11 +565,11 @@ export class ContextMenu {
   /** A submenu opened in place leads with Back: the parent item's name after a ‹. */
   private buildBackRow(parent: HTMLElement, list: HTMLElement): HTMLButtonElement {
     const name = parent.querySelector('.label')?.textContent ?? '';
-    const back = el(
-      'button',
+    const back = partButton(
+      'menu-item',
       {
-        className: 'menu-item context-menu-back',
-        attrs: { type: 'button', role: 'menuitem', 'aria-label': t('contextMenu.back', { menu: name }) },
+        className: 'context-menu-back',
+        attrs: { role: 'menuitem', 'aria-label': t('contextMenu.back', { menu: name }) },
       },
       [
         el('span', { className: 'check', attrs: { 'aria-hidden': 'true' } }, [

@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Tabs (D-69) ----------
+   The files, the worksheets, the folders of worksheets and the categories of
+   Settings. The one in front is a white card on the bar; the others are
+   quiet words until the pointer is on them. */
+:is(.tab, .sheet-tab, .sheet-folder-header) {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(var(--control-h) - 2px);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  cursor: default;
+  --focus-offset: var(--focus-inset);
+}
+
+@media (hover: hover) {
+  :is(.tab, .sheet-tab, .sheet-folder-header):hover {
+    background-color: var(--bg-shell-hover);
+    color: var(--fg-default);
+  }
+}
+
+/* --tab-mark: the sheet's own colour along its edge (sheet-bar.css). */
+.tab[aria-selected='true'],
+.sheet-tab.active,
+.sheet-folder-header.active {
+  background-color: var(--bg-raised);
+  box-shadow: var(--tab-mark, 0 0 transparent), var(--shadow-raise);
+  color: var(--fg-default);
+}
+
+:is(.tab, .sheet-tab).dragging {
+  opacity: var(--disabled-opacity);
+}
+
+@media (forced-colors: active) {
+  .tab[aria-selected='true'],
+  .sheet-tab.active,
+  .sheet-folder-header.active {
+    outline: var(--stroke-medium) solid Highlight;
+    outline-offset: -2px;
+  }
+}

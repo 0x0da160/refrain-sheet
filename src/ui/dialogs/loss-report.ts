@@ -16,13 +16,13 @@ export function showLossReport({ title, message, rows }: LossReport): Promise<vo
     undefined,
     (body, buttons, close) => {
       body.append(...message.split('\n').map((line) => formattedParagraph(line)));
-      const table = el('table', { className: 'diag-table loss-report-table' }, [
+      const table = el('table', { className: 'data-table loss-report-table' }, [
         el('caption', { className: 'visually-hidden', text: title }),
         el('thead', {}, [
           el('tr', {}, [
             el('th', { text: t('lossReport.what'), attrs: { scope: 'col' } }),
             el('th', {
-              className: 'loss-report-count',
+              className: 'number',
               text: t('lossReport.count'),
               attrs: { scope: 'col' },
             }),
@@ -35,7 +35,7 @@ export function showLossReport({ title, message, rows }: LossReport): Promise<vo
           rows.map(({ what, count, where }) =>
             el('tr', {}, [
               el('th', { text: what, attrs: { scope: 'row' } }),
-              el('td', { className: 'loss-report-count', text: count.toLocaleString('en-US') }),
+              el('td', { className: 'number', text: count.toLocaleString('en-US') }),
               el('td', { className: 'loss-report-where', text: where }),
             ]),
           ),
@@ -45,7 +45,7 @@ export function showLossReport({ title, message, rows }: LossReport): Promise<vo
         el(
           'div',
           {
-            className: 'csv-changes-list',
+            className: 'table-frame',
             attrs: { tabindex: '0', role: 'region', 'aria-label': title },
           },
           [table],

@@ -16,6 +16,7 @@ import { ActionSearch } from './action-search';
 import { AllActions } from './all-actions';
 import { itemLabel, offeredItems } from './menu-items';
 import { defaultMenus, shortcutLabel, type MenuChecks, type MenuDef, type MenuItemDef } from './menus';
+import { barButton, partButton } from '../components/button';
 
 /**
  * Desktop-style menu bar. Fully keyboard operable: Enter/Space or ArrowDown
@@ -144,10 +145,10 @@ export class MenuBar {
     this.menus.forEach((menu, index) => {
       const wrapper = el('div', { className: 'menu' });
       const label = menu.labelKey.includes('.') ? t(menu.labelKey) : menu.labelKey;
-      const button = el('button', {
-        text: label,
+      const button = barButton({
+        label: label,
+        className: 'menu-name',
         attrs: {
-          type: 'button',
           'aria-haspopup': 'true',
           'aria-expanded': this.openIndex === index ? 'true' : 'false',
           'data-menu': menu.labelKey,
@@ -216,7 +217,7 @@ export class MenuBar {
   private buildList(items: Array<MenuItemDef | 'separator'>, menuIndex: number, depth = 0): HTMLElement {
     const nested = depth > 0;
     const list = el('div', {
-      className: nested ? 'menu-list submenu' : 'menu-list',
+      className: nested ? 'floating-list menu-list submenu' : 'floating-list menu-list',
       attrs: { role: 'menu' },
     });
     for (const item of offeredItems(items)) {
@@ -248,16 +249,12 @@ export class MenuBar {
       // share the same reserved left-hand column — never both at once — so
       // adding icons never widens the menu (#393).
       const icon = checked === null ? (item.icon ?? ICON_BY_COMMAND[command]) : undefined;
-      const button = el(
-        'button',
+      const button = partButton(
+        'menu-item',
         {
-          className: 'menu-item',
           attrs: {
-            type: 'button',
             role: checked === null ? 'menuitem' : 'menuitemcheckbox',
             ...(checked === null ? {} : { 'aria-checked': String(checked) }),
-            // Names the command, as the toolbar's buttons do, so an automated
-            // check (the screen catalog) can find an item wherever the menus put it.
             'data-command': command,
           },
         },
@@ -316,12 +313,11 @@ export class MenuBar {
     // Greyed when nothing inside can be used now, yet never `disabled`: it
     // still opens, so the greyed items and their reasons can be read.
     const unavailable = menuItemsUnavailable(submenu, this.commands);
-    const button = el(
-      'button',
+    const button = partButton(
+      'menu-item',
       {
-        className: 'menu-item has-submenu',
+        className: 'has-submenu',
         attrs: {
-          type: 'button',
           role: 'menuitem',
           'aria-haspopup': 'menu',
           'aria-expanded': String(expanded),

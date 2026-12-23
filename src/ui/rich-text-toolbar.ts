@@ -5,8 +5,8 @@ import { getRecentColors, getSwatchPalette, rememberColor } from '../app/color-p
 import { ensureSwatchList } from './document-colors';
 import { el } from './dom';
 import { fontFamilySelect, fontSizeSelect } from './font-choices';
-import { createIcon } from './icon';
 import { swatchColor } from './swatch-palettes';
+import { iconButton, partButton } from './components/button';
 
 /** What a toolbar button asks the cell editor to do to the selected text. */
 export type RichTextAction =
@@ -57,20 +57,15 @@ export class RichTextToolbar {
     private readonly onAction: (action: RichTextAction) => void,
     private readonly onLeave: (next: EventTarget | null) => void,
   ) {
-    const button = (label: string, content: Node, action: RichTextAction, extra = ''): HTMLButtonElement => {
-      const node = el('button', {
-        className: `rich-toolbar-button${extra}`,
-        attrs: { type: 'button', title: label, 'aria-label': label, tabindex: '-1' },
-      });
-      node.append(content);
-      // Keep focus (and the selection) in the text.
+    // Pressing a tool keeps focus (and the selection) in the text.
+    const tool = (node: HTMLButtonElement, action: RichTextAction): HTMLButtonElement => {
+      node.tabIndex = -1;
       node.addEventListener('mousedown', (event) => event.preventDefault());
       node.addEventListener('click', () => onAction(action));
       return node;
     };
-    const icon = (node: IconNode): SVGElement => createIcon(node, 'rich-toolbar-icon', 16);
     const toggle = (key: 'bold' | 'italic' | 'underline', node: IconNode): HTMLButtonElement => {
-      const b = button(t(`menu.format.${key}`), icon(node), { kind: 'toggle', key });
+      const b = tool(iconButton({ label: t(`menu.format.${key}`), icon: node }), { kind: 'toggle', key });
       b.setAttribute('aria-pressed', 'false');
       return b;
     };
@@ -80,11 +75,14 @@ export class RichTextToolbar {
       underline: toggle('underline', Underline),
     };
     const swatch = (color: string | null, label: string): HTMLButtonElement => {
-      const dot = el('span', { className: `rich-toolbar-swatch${color ? '' : ' auto'}` });
-      if (color) {
-        dot.style.backgroundColor = color;
-      }
-      const node = button(label, dot, { kind: 'color', color });
+      const node = tool(
+        partButton('color-swatch', {
+          className: color ? '' : 'color-swatch-auto',
+          attrs: { 'aria-label': label, 'data-tooltip': label },
+        }),
+        { kind: 'color', color },
+      );
+      node.style.backgroundColor = color ?? '';
       if (color) {
         node.addEventListener('click', () => rememberColor(color));
       }
@@ -92,10 +90,10 @@ export class RichTextToolbar {
     };
     this.swatch = (color, name) => swatch(color, t('richText.color.named', { name }));
     const custom = el('input', {
-      className: 'rich-toolbar-custom',
+      className: 'form-swatch rich-toolbar-custom',
       attrs: {
         type: 'color',
-        title: t('richText.color.custom'),
+        'data-tooltip': t('richText.color.custom'),
         'aria-label': t('richText.color.custom'),
         list: ensureSwatchList(),
       },
@@ -109,22 +107,22 @@ export class RichTextToolbar {
     this.element = el(
       'div',
       {
-        className: 'rich-text-toolbar',
+        className: 'floating-bar rich-text-toolbar',
         attrs: { role: 'toolbar', 'aria-label': t('richText.toolbar') },
       },
       [
         this.fonts,
-        el('span', { className: 'rich-toolbar-divider', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { className: 'floating-bar-divider', attrs: { 'aria-hidden': 'true' } }),
         this.toggles.bold,
         this.toggles.italic,
         this.toggles.underline,
-        el('span', { className: 'rich-toolbar-divider', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { className: 'floating-bar-divider', attrs: { 'aria-hidden': 'true' } }),
         swatch(null, t('richText.color.auto')),
         (this.recent = el('span', { className: 'rich-toolbar-recent' })),
         (this.ready = el('span', { className: 'rich-toolbar-ready' })),
         custom,
-        el('span', { className: 'rich-toolbar-divider', attrs: { 'aria-hidden': 'true' } }),
-        button(t('richText.clear'), icon(Eraser), { kind: 'clear' }),
+        el('span', { className: 'floating-bar-divider', attrs: { 'aria-hidden': 'true' } }),
+        tool(iconButton({ label: t('richText.clear'), icon: Eraser }), { kind: 'clear' }),
       ],
     );
     this.element.hidden = true;
@@ -170,7 +168,7 @@ export class RichTextToolbar {
   /** Rebuild the font and size lists for the selection's current values. */
   private showFonts(state: RichTextToolbarState): void {
     const leave = (node: HTMLElement): HTMLElement => {
-      node.className = 'rich-toolbar-select';
+      node.className = 'select-bar';
       node.addEventListener('blur', (event) => this.onLeave((event as FocusEvent).relatedTarget));
       return node;
     };

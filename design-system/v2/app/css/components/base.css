@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- What every part shares (D-80) ----------
+   One focus ring, one disabled look, one press feedback and one set of
+   transitions, on the elements themselves, so a new part has them before it
+   has a style of its own. */
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Inherited, so every checkbox, radio button and slider takes the app's
+   colour wherever it is, instead of the browser's blue. */
+html {
+  accent-color: var(--accent);
+}
+
+/* The one focus ring. A part inside a box that clips it (an item of a menu,
+   a row of a list) sets --focus-offset to --focus-inset; nothing sets the
+   ring's width or colour again. */
+:root {
+  --focus-inset: calc(-1 * var(--focus-width));
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+:is(button, input, select, textarea):disabled,
+:is(button, [role='button'])[aria-disabled='true'] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+/* A control acknowledges the press itself the moment the pointer goes down,
+   before the action it triggers has run, so even a slow action never reads
+   as a missed click; on touch, where hover never applies, this is the only
+   immediate response a tap gets. The tint is of the control's own text
+   colour, so it reads in every theme and on the primary button alike.
+   Important, so that it also shows on a part whose own stylesheet gives it a
+   background. */
+button:active:not(:disabled, [aria-disabled='true']) {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor var(--press-tint), transparent),
+    color-mix(in srgb, currentColor var(--press-tint), transparent)
+  ) !important;
+}
+
+/* Lucide icons (src/ui/icon.ts) are drawn on a 24-unit grid at 14-24px, which
+   would scale Lucide's 2-unit stroke. A non-scaling stroke keeps the rendered
+   line at --icon-stroke (1.5px) at every size (D-15). */
+.ui-icon {
+  flex: none;
+}
+
+.ui-icon :is(path, line, polyline, polygon, rect, circle, ellipse) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: var(--icon-stroke);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

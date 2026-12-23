@@ -18,13 +18,13 @@ import { MAX_SHEET_SORT_KEYS, type SortKey } from '../../core/workbook/sort';
 import { el } from '../dom';
 import { callout } from '../callout';
 import { tFormatted } from '../formatted-text';
-import { createIcon } from '../icon';
 import { searchWhenLong } from '../searchable-select';
-import { ArrowDownAZ, Trash2 } from 'lucide';
+import { ArrowDownAZ, Plus, Trash2 } from 'lucide';
 import { chooseDataValidation } from './data-validation-dialog';
 import { atStart, dialogButton, helpDetails, openDialog } from './shared';
 import { formCheck, formField, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
+import { iconButton, textButton } from '../components/button';
 
 export class RangeRuleDialogs {
   /**
@@ -61,11 +61,7 @@ export class RangeRuleDialogs {
         type Row = { col: HTMLSelectElement; dir: HTMLSelectElement; wrap: HTMLElement };
         const rows: Row[] = [];
 
-        const addBtn = el('button', {
-          className: 'panel-button',
-          text: t('dialog.sort.addKey'),
-          attrs: { type: 'button' },
-        }) as HTMLButtonElement;
+        const addBtn = textButton({ label: t('dialog.sort.addKey'), icon: Plus });
 
         const refreshRemoveButtons = (): void => {
           for (const row of rows) {
@@ -99,16 +95,12 @@ export class RangeRuleDialogs {
             colSelect.value = String(key.col);
             dirSelect.value = key.ascending ? 'asc' : 'desc';
           }
-          const removeBtn = el('button', {
-            className: 'panel-button panel-icon-button sort-remove',
-            attrs: {
-              type: 'button',
-              'aria-label': t('dialog.sort.removeKey'),
-              title: t('dialog.sort.removeKey'),
-            },
-          }) as HTMLButtonElement;
-          removeBtn.append(createIcon(Trash2, 'panel-button-icon', 14));
-          const wrap = el('div', { className: 'sort-key-row' }, [colSelect, dirSelect, removeBtn]);
+          const removeBtn = iconButton({
+            label: t('dialog.sort.removeKey'),
+            icon: Trash2,
+            className: 'sort-remove',
+          });
+          const wrap = el('div', { className: 'field-row sort-key-row' }, [colSelect, dirSelect, removeBtn]);
           removeBtn.addEventListener('click', () => {
             const i = rows.findIndex((r) => r.wrap === wrap);
             if (i < 0) {

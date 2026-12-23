@@ -3,8 +3,9 @@ import type { FontDialogResult } from '../../app/commands';
 import { t } from '../../app/i18n';
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { fontFamilySelect, fontSizeSelect } from '../font-choices';
-import { atStart, popoverButton } from './shared';
+import { atStart } from './shared';
 import { formField } from './form-layout';
+import { textButton } from '../components/button';
 
 /**
  * Format > Font…: the selected cells' own font and size, in a popover
@@ -32,9 +33,12 @@ export function chooseFont(current: FontDialogResult): Promise<FontDialogResult 
       );
       buttons.append(
         atStart(
-          popoverButton(t('dialog.font.clear'), false, () => apply({ fontFamily: null, fontSize: null })),
+          textButton({
+            label: t('dialog.font.clear'),
+            onClick: () => apply({ fontFamily: null, fontSize: null }),
+          }),
         ),
-        popoverButton(t('dialog.font.apply'), true, () => apply({ ...choice })),
+        textButton({ label: t('dialog.font.apply'), primary: true, onClick: () => apply({ ...choice }) }),
       );
     },
   });

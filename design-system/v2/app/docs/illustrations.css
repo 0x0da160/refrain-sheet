@@ -1,12 +1,10 @@
-/*! Refrain Sheet Design System — grid & source editors  v2.0.0
- *  Hand-written. Values come only from tokens.css (the build rejects colour
- *  literals in this file).
- *
- *  The canvas is document space: it uses canvas-* / state-* / ref-* /
- *  syntax-* tokens only, never the shell tokens (bg-*, fg-*, border-*), so
- *  the hybrid theme can keep it on paper while the shell goes dark.
- *  Geometry is px multiplied by --sheet-zoom (the grid measures itself;
- *  rem would break that). */
+/* SPDX-License-Identifier: MIT */
+
+/* Drawings of the sheet for the docs page only: the app never loads this
+   file. The app draws its own grid (src/styles/grid.css, src/ui/grid/); here
+   the cell states and marks are laid out in a small, static table, with the
+   same tokens. Shared parts are never drawn here: the page shows the app's
+   own (app/css/components.css). */
 
 /* =========================================================================
    1. Grid frame

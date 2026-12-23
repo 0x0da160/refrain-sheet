@@ -34,9 +34,9 @@ import { openAnchoredPopover } from './anchored-popover';
 import { CSS_NAMED_COLORS } from './css-named-colors';
 import { formSegments } from './dialogs/form-layout';
 import { el } from './dom';
-import { createIcon } from './icon';
 import { isComposingKey } from './ime';
 import { SWATCH_COLORS, SWATCH_HUES, SWATCH_STEPS, swatchColor } from './swatch-palettes';
+import { iconButton, nameIconButton, partButton, textButton } from './components/button';
 
 /** Swatches per row in every section, one for each of a palette's hues. */
 const COLUMNS = SWATCH_HUES.length;
@@ -93,16 +93,14 @@ function paletteName(color: string): string | undefined {
 function swatch(color: string, current: string | null, pick: (color: string) => void): HTMLButtonElement {
   const name = paletteName(color) ?? colorName(color);
   const label = name ? `${name} (${color})` : color;
-  const button = el('button', {
-    className: 'color-swatch',
+  const button = partButton('color-swatch', {
     attrs: {
-      type: 'button',
       'aria-label': label,
       'data-tooltip': label,
       'data-color': color,
       'aria-pressed': color === current ? 'true' : 'false',
     },
-  }) as HTMLButtonElement;
+  });
   button.style.backgroundColor = color;
   button.addEventListener('click', () => pick(color));
   return button;
@@ -115,7 +113,7 @@ function section(
   pick: (c: string) => void,
 ) {
   return el('div', { className: 'color-picker-section' }, [
-    el('div', { className: 'color-picker-heading', text: title }),
+    el('div', { className: 'form-field-label color-picker-heading', text: title }),
     el(
       'div',
       { className: 'color-picker-swatches', attrs: { role: 'group', 'aria-label': title } },
@@ -219,7 +217,7 @@ function moreColors(current: string | null, pick: (color: string) => void): HTML
   });
   code.addEventListener('change', useCode);
   const free = el('input', {
-    className: 'color-picker-free',
+    className: 'form-swatch color-picker-free',
     attrs: {
       type: 'color',
       value: current ?? '#000000',
@@ -228,19 +226,14 @@ function moreColors(current: string | null, pick: (color: string) => void): HTML
     },
   }) as HTMLInputElement;
   free.addEventListener('change', () => pick(free.value.toLowerCase()));
-  const star = el('button', {
-    className: 'color-picker-star',
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
-  star.append(createIcon(Star, 'color-picker-star-icon', 16));
+  const star = iconButton({ label: t('colorPicker.favorite'), icon: Star, className: 'color-picker-star' });
   const syncStar = (): void => {
     const color = parseColorInput(code.value);
     const favorite = color !== null && getFavoriteColors().includes(color);
     star.disabled = color === null;
     star.setAttribute('aria-pressed', favorite ? 'true' : 'false');
     const label = t(favorite ? 'colorPicker.unfavorite' : 'colorPicker.favorite');
-    star.setAttribute('aria-label', label);
-    star.dataset.tooltip = label;
+    nameIconButton(star, label);
   };
   star.addEventListener('click', () => {
     const color = parseColorInput(code.value);
@@ -253,8 +246,8 @@ function moreColors(current: string | null, pick: (color: string) => void): HTML
   code.addEventListener('input', syncStar);
   syncStar();
   return el('div', { className: 'color-picker-section' }, [
-    el('div', { className: 'color-picker-heading', text: t('colorPicker.more') }),
-    el('div', { className: 'color-picker-more' }, [code, free, star]),
+    el('div', { className: 'form-field-label color-picker-heading', text: t('colorPicker.more') }),
+    el('div', { className: 'field-row color-picker-more' }, [code, free, star]),
   ]);
 }
 
@@ -271,10 +264,10 @@ export function buildColorPicker(options: ColorPickerOptions): HTMLElement {
     const current = options.current === null ? null : normalizeHexColor(options.current);
     const parts: HTMLElement[] = [];
     if (options.noneLabel !== undefined) {
-      const none = el('button', {
+      const none = textButton({
+        label: options.noneLabel,
         className: 'color-picker-none',
-        text: options.noneLabel,
-        attrs: { type: 'button', 'aria-pressed': options.current === null ? 'true' : 'false' },
+        attrs: { 'aria-pressed': options.current === null ? 'true' : 'false' },
       });
       none.addEventListener('click', () => pick(null));
       parts.push(none);
@@ -312,10 +305,10 @@ export function buildColorPicker(options: ColorPickerOptions): HTMLElement {
  * it fires `input` and `change` when a color is picked.
  */
 export function colorField(id: string | null, value: string, label?: string): HTMLButtonElement {
-  const button = el('button', {
-    className: 'color-field form-swatch',
-    attrs: { type: 'button', 'aria-haspopup': 'dialog', ...(id === null ? {} : { id }) },
-  }) as HTMLButtonElement;
+  const button = partButton('form-swatch', {
+    className: 'color-field',
+    attrs: { 'aria-haspopup': 'dialog', ...(id === null ? {} : { id }) },
+  });
   const show = (): void => {
     button.style.backgroundColor = button.value;
     const text = label ? `${label}: ${button.value}` : button.value;

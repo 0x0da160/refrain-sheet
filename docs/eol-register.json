@@ -153,12 +153,6 @@
       "plan": null
     },
     "npm:sharp@0.35": { "eol": null, "support": "Rolling (0.x: each minor may break).", "plan": null },
-    "npm:tailwindcss@4": { "eol": null, "support": "Current major.", "plan": null },
-    "npm:@tailwindcss/vite@4": {
-      "eol": null,
-      "support": "Released with tailwindcss; keep on the same version.",
-      "plan": null
-    },
     "npm:@types/sql.js@1": { "eol": null, "support": "Type definitions; follow sql.js.", "plan": null },
     "github:actions/checkout@7": { "eol": null, "support": "Current major (node24 runtime).", "plan": null },
     "github:actions/setup-node@7": {

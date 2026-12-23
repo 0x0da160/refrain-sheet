@@ -11,6 +11,7 @@ import { el, focusOnTapWithoutRevealScroll } from './dom';
 import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
+import { partButton } from './components/button';
 
 /** The raw text currently being typed for a cell, before it is committed. */
 export interface FormulaLivePreview {
@@ -138,17 +139,10 @@ export class FormulaBar implements FormulaRefTarget {
    * focus where it is, so the text being typed is still there to act on.
    */
   private actionButton(kind: 'apply' | 'cancel', icon: IconNode, keep: boolean): HTMLButtonElement {
-    const button = el(
-      'button',
-      {
-        className: `formula-bar-action formula-bar-${kind}`,
-        attrs: { type: 'button' },
-      },
-      [
-        createIcon(icon, 'formula-bar-action-icon', 20),
-        el('span', { className: 'formula-bar-action-label' }),
-      ],
-    );
+    const button = partButton('formula-bar-action', { className: `formula-bar-${kind}` }, [
+      createIcon(icon, 'formula-bar-action-icon', 20),
+      el('span', { className: 'formula-bar-action-label' }),
+    ]);
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.finish(keep));
     return button;

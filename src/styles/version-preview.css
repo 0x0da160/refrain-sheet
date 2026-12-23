@@ -2,10 +2,8 @@
 
 /* ---------- Version-history preview (full-screen, read-only book) ---------- */
 
-/* Overrides the generic `dialog` sizing rule above (max-width: min(680px,
-   92vw); max-height: 86vh) with a true full-viewport size — this dialog
-   hosts a real `Grid`/`SheetBar`, not a bounded body of prose or a small
-   form, so it needs the whole screen rather than an auto-sized box. */
+/* The whole screen, not a dialog's width: it holds a real `Grid` and
+   `SheetBar`, not prose or a small form. */
 .version-preview-dialog {
   width: 100vw;
   height: 100dvh;
@@ -21,6 +19,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--inset-inline);
   /* Unlike a draggable dialog heading, this one fills the whole top edge of
      a full-screen view — dragging it would have nothing to do. */
   cursor: default;
@@ -33,111 +32,14 @@
   min-height: 0;
 }
 
-.shortcut-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.shortcut-table td {
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--border-default);
-}
-
-/* Fixed columns, so every group's keys line up the same in a narrow panel. */
-.shortcut-table {
-  table-layout: fixed;
-}
-
-.shortcut-table td:first-child {
-  width: 45%;
-  overflow-wrap: anywhere;
-}
-
-/* The search fields of Keyboard Shortcuts and Formula Help: a control's height, so each is a full-size target. */
-:is(.shortcut-search, .formula-help-search) {
-  min-height: var(--control-h);
-}
-
-.shortcut-search {
-  width: 100%;
-  margin-bottom: var(--space-2);
-}
-
-/* Getting Started: numbered steps on a rail — a filled number, a line
-   down to the next step — each a heading (led by its command's icon) over
-   one paragraph. The <ol> still numbers them for screen readers, so the
-   drawn number is hidden from them. */
-.getting-started-steps {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: getting-started;
-}
-
-.getting-started-steps > li {
-  position: relative;
-  padding: 0 0 var(--space-4) calc(28px + var(--space-3));
-  counter-increment: getting-started;
-}
-
-.getting-started-steps > li::before {
-  content: counter(getting-started) / '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-}
-
-.getting-started-steps > li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: calc(28px + var(--space-1));
-  bottom: var(--space-1);
-  left: 13.5px;
-  width: var(--stroke-thin);
-  background: var(--border-strong);
-}
-
-.getting-started-step {
-  min-height: 28px;
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-body);
-  font-weight: var(--weight-bold);
-}
-
-/* In a step, the icon sits in the heading's line without a tile: the
-   number beside it is already the step's mark. */
-.getting-started-step .help-topic-icon {
-  width: auto;
-  height: auto;
-  background: none;
-}
-
-.getting-started-steps p {
-  margin: 0;
-}
-
-.getting-started-intro {
-  margin-bottom: var(--space-1);
-}
-
 /* ---------- What changed since the previous version ---------- */
 
 .version-changes {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-2) var(--inset-inline);
 }
 
 .version-changes p {
@@ -151,7 +53,6 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.version-changes-toggle,
 .version-changes-legend {
   display: inline-flex;
   align-items: center;
@@ -164,7 +65,7 @@
   width: 18px;
   height: 14px;
   margin-left: var(--space-2);
-  border: 1px solid var(--border-default);
+  border: var(--stroke-thin) solid var(--border-default);
 }
 
 .version-changes-sheets {
@@ -182,6 +83,6 @@
 
 .vcell.diff-format,
 .version-changes-swatch.diff-format {
-  outline: 1px dashed var(--canvas-edited-mark);
+  outline: var(--stroke-thin) dashed var(--canvas-edited-mark);
   outline-offset: -2px;
 }

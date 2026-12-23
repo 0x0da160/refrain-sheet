@@ -22,11 +22,13 @@ import {
   type SqlQueryResult,
 } from '../../core/sql-engine';
 import { el } from '../dom';
-import { createIcon } from '../icon';
-import { dialogButton, popoverButton } from './shared';
+import { dialogButton } from './shared';
 import { sqlQueryBuilder } from './sql-builder';
 import { formField, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
+import { iconButton, textButton } from '../components/button';
+import { emptyState } from '../components/empty-state';
+import { disclosure } from '../components/disclosure';
 
 /** On a touch screen a loaded query is not focused: the keyboard would cover it. */
 function focusWithoutKeyboard(field: HTMLTextAreaElement): void {
@@ -107,7 +109,7 @@ export class SqlQueryDialogs {
 
         // ----- Live (structural-only) syntax check -----
         const syntaxStatus = el('p', {
-          className: 'sql-query-syntax-status',
+          className: 'form-status sql-query-syntax-status',
           attrs: { role: 'status', 'aria-live': 'polite' },
         });
         editorSection.append(syntaxStatus);
@@ -115,7 +117,7 @@ export class SqlQueryDialogs {
         const refreshSyntaxStatus = (): void => {
           const query = queryText.value;
           const err = query.trim() === '' ? null : checkSqlSyntax(query);
-          syntaxStatus.classList.toggle('sql-query-syntax-status-error', err !== null);
+          syntaxStatus.classList.toggle('dialog-error', err !== null);
           if (!err) {
             syntaxStatus.textContent = '';
             return;
@@ -216,29 +218,29 @@ export class SqlQueryDialogs {
 
 /** The query help panel (hidden until toggled) and its toggle button. */
 function sqlHelp(): { helpPanel: HTMLElement; helpToggle: HTMLElement } {
-  const helpPanel = el('div', { className: 'sql-query-help-panel', attrs: { id: 'sql-query-help-panel' } }, [
-    el('p', { text: t('dialog.sqlQuery.intro') }),
-    el('p', { className: 'sql-query-help-title', text: t('dialog.sqlQuery.help.summary') }),
-    el('p', { text: t('dialog.sqlQuery.help.body') }),
-    el('p', { className: 'help-examples' }, [
-      el('code', {
-        className: 'help-code',
-        text: 'SELECT department, COUNT(*) AS n, SUM(amount) AS total FROM data WHERE amount > 0 GROUP BY department ORDER BY total DESC LIMIT 100',
-      }),
-    ]),
-  ]);
+  const helpPanel = el(
+    'div',
+    { className: 'form-aside sql-query-help-panel', attrs: { id: 'sql-query-help-panel' } },
+    [
+      el('p', { text: t('dialog.sqlQuery.intro') }),
+      el('p', { className: 'form-lead', text: t('dialog.sqlQuery.help.summary') }),
+      el('p', { text: t('dialog.sqlQuery.help.body') }),
+      el('p', {}, [
+        el('code', {
+          className: 'fmt-code',
+          text: 'SELECT department, COUNT(*) AS n, SUM(amount) AS total FROM data WHERE amount > 0 GROUP BY department ORDER BY total DESC LIMIT 100',
+        }),
+      ]),
+    ],
+  );
   helpPanel.hidden = true;
-  const helpToggle = el('button', {
+  const helpToggle = iconButton({
+    label: t('dialog.sqlQuery.help.toggle'),
+    icon: CircleHelp,
+    small: true,
     className: 'sql-query-help-toggle',
-    attrs: {
-      type: 'button',
-      'aria-expanded': 'false',
-      'aria-controls': 'sql-query-help-panel',
-      'aria-label': t('dialog.sqlQuery.help.toggle'),
-      title: t('dialog.sqlQuery.help.toggle'),
-    },
+    attrs: { 'aria-expanded': 'false', 'aria-controls': 'sql-query-help-panel' },
   });
-  helpToggle.append(createIcon(CircleHelp, 'sql-query-help-icon', 16));
   helpToggle.addEventListener('click', () => {
     helpPanel.hidden = !helpPanel.hidden;
     helpToggle.setAttribute('aria-expanded', String(!helpPanel.hidden));
@@ -255,21 +257,24 @@ function writeResultButton(
   setStatus: (text: string, isError: boolean) => void,
 ): { button: HTMLButtonElement; offer: (result: SqlQueryResult | null) => void } {
   let offered: SqlQueryResult | null = null;
-  const button = popoverButton(t('dialog.sqlQuery.writeResult'), false, () => {
-    if (!offered) {
-      return;
-    }
-    const name = input.writeResult(offered);
-    setStatus(
-      name === null
-        ? t('dialog.sqlQuery.writeFailed')
-        : offered.truncated
-          ? t('dialog.sqlQuery.writtenPartly', { name, rows: offered.rows.length })
-          : t('dialog.sqlQuery.written', { name }),
-      name === null,
-    );
+  const button = textButton({
+    label: t('dialog.sqlQuery.writeResult'),
+    onClick: () => {
+      if (!offered) {
+        return;
+      }
+      const name = input.writeResult(offered);
+      setStatus(
+        name === null
+          ? t('dialog.sqlQuery.writeFailed')
+          : offered.truncated
+            ? t('dialog.sqlQuery.writtenPartly', { name, rows: offered.rows.length })
+            : t('dialog.sqlQuery.written', { name }),
+        name === null,
+      );
+    },
   });
-  button.classList.add('panel-button', 'sql-query-write');
+  button.classList.add('sql-query-write');
   button.hidden = true;
   const offer = (result: SqlQueryResult | null): void => {
     offered = result;
@@ -292,7 +297,7 @@ function sqlErrorText(err: {
 
 /** The accessible results table. */
 function sqlResultTable(result: SqlQueryResult): HTMLElement {
-  const table = el('table', { className: 'diag-table sql-query-table' });
+  const table = el('table', { className: 'data-table data-table-nowrap sql-query-table' });
   const caption = el('caption', {
     className: 'visually-hidden',
     text: t('dialog.sqlQuery.tableCaption', { rows: result.rows.length, cols: result.columns.length }),
@@ -340,25 +345,17 @@ function queryListItem(
   onLoad: () => void,
   onDelete: () => void,
 ): HTMLElement {
-  const item = el('li', { className: 'sql-query-list-item' }, [
-    el('div', { className: 'sql-query-list-text' }, [
-      el('span', { className: 'sql-query-list-meta', text: meta }),
-      el('code', { className: 'sql-query-list-code', text: query }),
+  const item = el('li', { className: 'entry-row' }, [
+    el('div', { className: 'entry-row-text' }, [
+      el('span', { className: 'entry-row-note', text: meta }),
+      el('code', { className: 'entry-row-code', text: query, attrs: { title: query } }),
     ]),
   ]);
-  const loadButton = el('button', {
-    className: 'panel-button',
-    text: labels.load,
-    attrs: { type: 'button' },
-  });
+  const loadButton = textButton({ label: labels.load, small: true });
   loadButton.addEventListener('click', onLoad);
-  const deleteButton = el('button', {
-    className: 'panel-button',
-    text: labels.delete,
-    attrs: { type: 'button' },
-  });
+  const deleteButton = textButton({ label: labels.delete, small: true });
   deleteButton.addEventListener('click', onDelete);
-  item.append(el('div', { className: 'sql-query-list-actions' }, [loadButton, deleteButton]));
+  item.append(el('div', { className: 'button-row' }, [loadButton, deleteButton]));
   return item;
 }
 
@@ -370,14 +367,13 @@ function renderHistoryList(
   historyBody.replaceChildren();
   const entries = getSqlHistory();
   if (entries.length === 0) {
-    historyBody.append(el('p', { className: 'dialog-note', text: t('dialog.sqlQuery.history.empty') }));
+    historyBody.append(emptyState(t('dialog.sqlQuery.history.empty')));
     return;
   }
   const rerender = (): void => renderHistoryList(historyBody, loadEntry);
-  const clearButton = el('button', {
-    className: 'panel-button sql-query-list-clear',
-    text: t('dialog.sqlQuery.history.clear'),
-    attrs: { type: 'button' },
+  const clearButton = textButton({
+    label: t('dialog.sqlQuery.history.clear'),
+    small: true,
   });
   clearButton.addEventListener('click', () => {
     clearSqlHistory();
@@ -385,7 +381,7 @@ function renderHistoryList(
   });
   historyBody.append(clearButton);
   const labels = { load: t('dialog.sqlQuery.history.load'), delete: t('dialog.sqlQuery.history.delete') };
-  const list = el('ul', { className: 'sql-query-list' });
+  const list = el('ul', { className: 'entry-list' });
   entries.forEach((entry, index) => {
     list.append(
       queryListItem(
@@ -411,11 +407,11 @@ function renderSavedList(
   savedListWrap.replaceChildren();
   const entries = getSqlSavedQueries();
   if (entries.length === 0) {
-    savedListWrap.append(el('p', { className: 'dialog-note', text: t('dialog.sqlQuery.saved.empty') }));
+    savedListWrap.append(emptyState(t('dialog.sqlQuery.saved.empty')));
     return;
   }
   const labels = { load: t('dialog.sqlQuery.saved.load'), delete: t('dialog.sqlQuery.saved.delete') };
-  const list = el('ul', { className: 'sql-query-list' });
+  const list = el('ul', { className: 'entry-list' });
   for (const entry of entries) {
     list.append(
       queryListItem(
@@ -449,7 +445,7 @@ function queryEditor(
     attrs: { for: 'sql-query-text' },
   });
   const queryText = el('textarea', {
-    className: 'sql-query-input',
+    className: 'field-code sql-query-input',
     attrs: {
       id: 'sql-query-text',
       rows: '6',
@@ -473,7 +469,7 @@ function queryEditor(
 /** The (initially hidden) row of suggestion chips. */
 function suggestionsGroup(): HTMLElement {
   const wrap = el('div', {
-    className: 'sql-query-suggestions',
+    className: 'button-row sql-query-suggestions',
     attrs: { role: 'group', 'aria-label': t('dialog.sqlQuery.suggestions.label') },
   });
   wrap.hidden = true;
@@ -482,10 +478,10 @@ function suggestionsGroup(): HTMLElement {
 
 /** One keyword / function / column suggestion chip. */
 function suggestionChip(suggestion: { kind: string; text: string }, onPick: () => void): HTMLElement {
-  const chip = el('button', {
-    className: `sql-query-suggestion sql-query-suggestion-${suggestion.kind}`,
-    text: suggestion.text,
-    attrs: { type: 'button' },
+  const chip = textButton({
+    label: suggestion.text,
+    small: true,
+    className: 'sql-query-suggestion',
   });
   chip.addEventListener('click', onPick);
   return chip;
@@ -497,12 +493,9 @@ function savedQueriesSection(
   loadEntry: (query: string, sourceId: string) => void,
   current: () => { query: string; sourceId: string },
 ): void {
-  const savedDetails = el('details', { className: 'sql-query-saved' });
-  const savedBody = el('div', { className: 'sql-query-saved-body' });
-  savedDetails.append(el('summary', { text: t('dialog.sqlQuery.saved.title') }), savedBody);
+  const { element: savedDetails, body: savedBody } = disclosure(t('dialog.sqlQuery.saved.title'));
   listsSection.append(savedDetails);
   const saveNameInput = el('input', {
-    className: 'sql-query-save-name',
     attrs: {
       type: 'text',
       placeholder: t('dialog.sqlQuery.saved.namePlaceholder'),
@@ -511,14 +504,10 @@ function savedQueriesSection(
     },
   }) as HTMLInputElement;
   const saveError = el('p', { className: 'dialog-error', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const saveButton = el('button', {
-    className: 'panel-button',
-    text: t('dialog.sqlQuery.saved.save'),
-    attrs: { type: 'button' },
-  });
+  const saveButton = textButton({ label: t('dialog.sqlQuery.saved.save') });
   const savedListWrap = el('div', { className: 'sql-query-saved-list' });
   savedBody.append(
-    el('div', { className: 'form-inline sql-query-save-row' }, [saveNameInput, saveButton]),
+    el('div', { className: 'field-row sql-query-save-row' }, [saveNameInput, saveButton]),
     saveError,
     savedListWrap,
   );
@@ -547,11 +536,9 @@ function runControls(
   onFormat: () => void,
   onRun: () => void,
 ): { runRow: HTMLElement; runButton: HTMLButtonElement } {
-  const runRow = el('div', { className: 'form-inline form-inline-end sql-query-run-row' });
+  const runRow = el('div', { className: 'button-row button-row-end sql-query-run-row' });
   const formatButton = dialogButton(t('dialog.sqlQuery.format'), false, false, onFormat);
   const runButton = dialogButton(t('dialog.sqlQuery.run'), true, false, onRun);
-  formatButton.classList.add('panel-button');
-  runButton.classList.add('panel-button');
   runRow.append(formatButton, runButton);
   return { runRow, runButton };
 }
@@ -561,8 +548,11 @@ function statusArea(into: HTMLElement): {
   resultsWrap: HTMLElement;
   setStatus: (text: string, isError: boolean) => void;
 } {
-  const status = el('p', { className: 'sql-query-status', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const resultsWrap = el('div', { className: 'sql-query-results', attrs: { tabindex: '0' } });
+  const status = el('p', {
+    className: 'form-status sql-query-status',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
+  const resultsWrap = el('div', { className: 'table-frame sql-query-results', attrs: { tabindex: '0' } });
   into.append(status, resultsWrap);
   const setStatus = (text: string, isError: boolean): void => {
     status.textContent = text;
@@ -573,8 +563,6 @@ function statusArea(into: HTMLElement): {
 
 /** The collapsible run-history list, in the section that also holds the saved queries. */
 function historySection(): { listsSection: HTMLElement; historyBody: HTMLElement } {
-  const historyDetails = el('details', { className: 'sql-query-history' });
-  const historyBody = el('div', { className: 'sql-query-history-body' });
-  historyDetails.append(el('summary', { text: t('dialog.sqlQuery.history.title') }), historyBody);
+  const { element: historyDetails, body: historyBody } = disclosure(t('dialog.sqlQuery.history.title'));
   return { listsSection: formSection(null, [historyDetails]), historyBody };
 }

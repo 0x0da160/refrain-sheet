@@ -39,6 +39,7 @@ import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
 import type { GridCore, RenderWindow } from './core';
+import { partButton } from '../components/button';
 
 /** The tooltip of each header boundary's + (see `CellBuilder.insertButton`). */
 const INSERT_BUTTON_LABELS = {
@@ -82,11 +83,10 @@ export class CellBuilder {
     if (filter && !filter.headerRow && c >= filter.left && c <= filter.right) {
       const filtered = filter.columns.some((column) => column.col === c);
       const key = filtered ? 'grid.filterButtonActive' : 'grid.filterButton';
-      const filterButton = el('button', {
-        className: `filter-indicator${filtered ? ' active' : ''}`,
+      const filterButton = partButton('filter-indicator', {
+        className: `${filtered ? ' active' : ''}`,
         text: '▼',
         attrs: {
-          type: 'button',
           'data-colfilter': String(c),
           'aria-label': t(key, { letter: columnLabel(c) }),
           title: t(key, { letter: columnLabel(c) }),
@@ -154,9 +154,9 @@ export class CellBuilder {
           ? 'sheet.insertColLeft'
           : 'sheet.insertColRight';
     const label = t(INSERT_BUTTON_LABELS[command]);
-    const insert = el('button', {
-      className: `head-insert head-insert-${side}`,
-      attrs: { type: 'button', tabindex: '-1', 'aria-label': label, title: label },
+    const insert = partButton('head-insert', {
+      className: `head-insert-${side}`,
+      attrs: { tabindex: '-1', 'aria-label': label, title: label },
     });
     insert.append(createIcon(Plus, '', 12));
     insert.addEventListener('mousedown', (event) => {
@@ -188,13 +188,9 @@ export class CellBuilder {
    * its pressed state mirrors the whole-sheet selection.
    */
   buildCorner(tab: Tab): HTMLElement {
-    const corner = el('button', {
-      className: 'vcell vhead vcorner',
-      attrs: {
-        type: 'button',
-        'aria-label': t('grid.selectAllCorner'),
-        title: t('grid.selectAllCorner'),
-      },
+    const corner = partButton('vcell', {
+      className: 'vhead vcorner',
+      attrs: { 'aria-label': t('grid.selectAllCorner'), title: t('grid.selectAllCorner') },
     });
     corner.style.width = `${this.core.metrics.headW(tab)}px`;
     // Enter/Space activate natively; a pointer tap does the same. Focus the
@@ -534,10 +530,9 @@ export class CellBuilder {
       parts.push(t(key.ascending ? 'grid.headerFilterSortedAsc' : 'grid.headerFilterSortedDesc'));
     }
     const label = parts.join(' ');
-    const button = el('button', {
-      className: `header-filter-button${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
+    const button = partButton('header-filter-button', {
+      className: `${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
       attrs: {
-        type: 'button',
         tabindex: '-1',
         'data-headerfilter': String(col),
         'aria-label': label,

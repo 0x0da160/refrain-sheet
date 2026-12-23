@@ -13,6 +13,7 @@ import { t } from '../../app/i18n';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import type { AllActionsOpenOptions } from './all-actions';
+import { partButton } from '../components/button';
 
 /** What the bar asks of the rest of the app. */
 export interface ActionBarHost {
@@ -72,11 +73,10 @@ export class ActionBar {
       { id: 'all', labelKey: 'actionBar.all', icon: LayoutGrid, run: () => host.openAllActions() },
     ];
     this.buttons = this.actions.map((action) => {
-      const button = el(
-        'button',
-        { className: 'action-bar-button', attrs: { type: 'button', 'data-action': action.id } },
-        [createIcon(action.icon, 'action-bar-icon', 22), el('span', { className: 'action-bar-label' })],
-      );
+      const button = partButton('action-bar-button', { attrs: { 'data-action': action.id } }, [
+        createIcon(action.icon, 'action-bar-icon', 22),
+        el('span', { className: 'action-bar-label' }),
+      ]);
       // Typing keeps the keyboard where the bar sends it; a press must not take it first.
       button.addEventListener('mousedown', (event) => event.preventDefault());
       button.addEventListener('click', () => action.run());

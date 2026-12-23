@@ -2,9 +2,13 @@
 
 /* ---------- Main row: the grid ---------- */
 
+/* One rule between the bars and the sheet, and one between the sheet and
+     what is below it. The bars themselves run together. */
+
 .main-row {
   flex: 1;
   display: flex;
   min-height: 0;
   overflow: hidden;
+  border-top: 1px solid var(--border-shell);
 }

@@ -1,0 +1,188 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Choices (D-82) ----------
+   Which part a choice takes depends on what the person chooses between:
+
+   .segments  a few short names, one of them on: the segments of one control
+              (formSegments in src/ui/dialogs/form-layout.ts).
+   .choice    a thing with an icon or a line that says what it is (a kind of
+              sheet, a file, a rule): a card, in a list or a grid
+              (src/ui/components/choice.ts).
+   Longer lists of plain names are a <select>. */
+.segments {
+  display: inline-flex;
+  align-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--bg-fill);
+  padding: 2px;
+}
+
+.segments .segment {
+  position: relative;
+  justify-content: center;
+  gap: 0;
+  min-height: calc(var(--field-h) - 4px);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-3);
+  text-align: center;
+}
+
+/* The radio stays for the keyboard and screen readers; the segment shows its state. */
+.segments .segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segments .segment:has(input:checked) {
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-raise);
+  color: var(--fg-default);
+}
+
+.segments .segment:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--field-h);
+  border: var(--stroke-thin) solid transparent;
+  border-radius: var(--radius-lg);
+  /* On a page that is not white itself (the home screen) a choice is a white card. */
+  background-color: var(--choice-bg, var(--bg-fill));
+  box-shadow: var(--choice-shadow, none);
+  color: var(--fg-default);
+  padding: var(--space-1-5) var(--space-3);
+  text-align: start;
+}
+
+:is(button, label).choice {
+  cursor: pointer;
+}
+
+.choice > .ui-icon {
+  color: var(--fg-muted);
+}
+
+/* The one that is on: pressed in. */
+.choice:has(> input:checked),
+.choice.current,
+.choice[aria-pressed='true'] {
+  background-color: var(--accent-subtle);
+  color: var(--accent-subtle-text);
+}
+
+.choice:has(> input:checked) > .ui-icon {
+  color: inherit;
+}
+
+/* The radio stays for the keyboard and screen readers; the card shows its state. */
+.choice > input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.choice:has(> input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@media (hover: hover) {
+  :is(button, label).choice:not(:has(> input:checked), .current, [aria-pressed='true'], :disabled):hover {
+    background-color: var(--choice-hover, var(--bg-hover));
+  }
+}
+
+.choice-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.choice-text > .badge {
+  justify-self: start;
+}
+
+/* The name stands out only when a line follows it. */
+.choice-name:not(:last-child) {
+  font-weight: var(--weight-bold);
+}
+
+.choice-note {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+
+.choice-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-1);
+}
+
+/* A tile: the icon above the name. */
+.choice-tile {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: calc(var(--field-h) * 2.25);
+  padding: var(--space-2) var(--space-1);
+  text-align: center;
+}
+
+.choice-tile > .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.choice-tile > .choice-text {
+  flex: none;
+}
+
+/* A list of files: the name, and at the end of the line when it was used. */
+.choice-line > .choice-text {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+}
+
+.choice-line .choice-name {
+  overflow: hidden;
+  font-weight: var(--weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .choice,
+  .segments {
+    border-color: ButtonBorder;
+  }
+
+  .choice:has(> input:checked),
+  .choice[aria-pressed='true'],
+  .segments .segment:has(input:checked) {
+    outline: var(--stroke-medium) solid Highlight;
+    outline-offset: -2px;
+  }
+}

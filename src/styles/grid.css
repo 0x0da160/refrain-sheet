@@ -15,7 +15,13 @@
   background: var(--canvas-outside);
   color: var(--canvas-text);
   position: relative;
-  outline-offset: -2px;
+  --focus-ring: var(--canvas-focus-ring);
+  --focus-offset: var(--focus-inset);
+}
+
+/* Controls standing on the sheet: the ring in the canvas's colour, round them. */
+.grid-container > * {
+  --focus-offset: 1px;
 }
 
 .grid-container:has(> .grid-empty) {
@@ -37,6 +43,9 @@
   background: var(--canvas-bg);
   font-family: var(--font-sheet);
   font-size: calc(12px * var(--sheet-zoom, 1));
+  box-shadow:
+    0 0 0 1px var(--canvas-grid-strong),
+    var(--shadow-xs);
 }
 
 /* Stacking inside the grid canvas, bottom to top. Rows and cells create no
@@ -121,12 +130,11 @@
 .sheet-grid-add {
   display: flex;
   align-items: center;
-  border: 1px solid var(--canvas-grid-strong);
-  background: var(--canvas-header-bg);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--canvas-header-text);
   padding: var(--space-1) var(--space-2);
   cursor: pointer;
-  font: inherit;
   line-height: 1;
   pointer-events: auto;
 }
@@ -148,16 +156,6 @@
   height: var(--grid-row-height);
   border-left: none;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-
-.sheet-grid-add:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.sheet-grid-add:focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
-  outline-offset: 1px;
 }
 
 /* Cell typography model: every row is exactly --grid-row-height tall (kept in
@@ -569,7 +567,7 @@
   border-right-color: var(--canvas-grid-strong);
   border-bottom-color: var(--canvas-grid-strong);
   color: var(--canvas-header-text);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-regular);
   text-align: center;
   user-select: none;
 }
@@ -585,6 +583,7 @@
      auto-fit measures them with canvas measureText, which cannot apply
      font-variant-numeric, so the measured and rendered widths would drift. */
   font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-regular);
 }
 
 .vcell.vrowhead.pinned {
@@ -820,63 +819,6 @@
   border-color: var(--canvas-selection-border);
 }
 
-.filter-indicator:focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
-  outline-offset: 1px;
-}
-
-/* Filter/sort status chips and dialog sections. */
-.status-filter,
-.status-sort {
-  color: var(--accent-text);
-  font-weight: var(--weight-bold);
-}
-
-.sort-key-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.filter-condition-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: var(--space-1-5);
-}
-
-.filter-value-list {
-  max-height: 200px;
-  overflow-y: auto;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-}
-
-.filter-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 24px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filter-value-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filter-value-count {
-  flex: 0 0 auto;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The top-left corner is an interactive "Select all cells" control (a real
    <button>, so Enter/Space and focus work natively). Reset the UA button box
    to the header-cell look and add a pointer affordance. */
@@ -905,13 +847,13 @@
 }
 
 .vcell.in-range {
-  background: var(--canvas-selection);
+  background: var(--canvas-range-fill);
 }
 
-:where(:root[data-banded-rows]) .vgrid-row.alt .vcell.in-range,
-:where(:root[data-banded-rows]) .vgrid-stickyrow.alt .vcell.in-range,
-:where(:root[data-row-highlight]) .vgrid-row.selected-row .vcell.in-range {
-  background: var(--canvas-selection);
+.vgrid-row.alt .vcell.in-range,
+.vgrid-stickyrow.alt .vcell.in-range,
+.vgrid-row.selected-row .vcell.in-range {
+  background: var(--canvas-range-fill);
 }
 
 .vcell.selected {
@@ -938,6 +880,7 @@
 .vcell.vhead.hdr-sel {
   background: var(--canvas-header-selected-bg) !important;
   color: var(--canvas-header-selected-text);
+  font-weight: var(--weight-bold);
 }
 
 /* Whole-row / whole-column selections emphasize their headers further. */
@@ -1046,6 +989,18 @@
   );
 }
 
+/* The range's outer edge (src/ui/grid/range-outline.ts), drawn in the
+     cells' own grid lines: the fill alone left its end hard to see. A user's
+     own cell border is an inline style, hence !important. */
+
+.vcell.range-edge-below {
+  border-bottom-color: var(--canvas-selection-border) !important;
+}
+
+.vcell.range-edge-after {
+  border-right-color: var(--canvas-selection-border) !important;
+}
+
 /* The grid's permanent keyboard target: a visually hidden textarea that keeps
    focus while the grid is navigated, so IME compositions start inside an
    editable element (never on the non-editable grid container). It is parked
@@ -1147,19 +1102,6 @@
 .rich-text-toolbar {
   position: fixed;
   z-index: var(--z-menu);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: var(--space-1);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  box-shadow: var(--shadow-float);
-}
-
-.rich-text-toolbar[hidden] {
-  display: none;
 }
 
 /* The recent and the ready-made colors: buttons of the toolbar like the others. */
@@ -1168,70 +1110,59 @@
   display: contents;
 }
 
-.rich-toolbar-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.rich-toolbar-button:hover {
-  background: var(--bg-item-hover);
-}
-
-.rich-toolbar-button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
-
-.rich-toolbar-swatch {
-  width: 14px;
-  height: 14px;
-  border: 1px solid rgb(0 0 0 / 25%);
-  border-radius: 50%;
-}
-
-/* "Same as the cell": an empty swatch with a diagonal line. */
-.rich-toolbar-swatch.auto {
-  background: linear-gradient(135deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%);
-}
-
-.rich-toolbar-custom {
-  width: 28px;
-  height: 28px;
-  padding: 1px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
-
 .rich-toolbar-fonts {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
-.rich-toolbar-select {
-  height: 28px;
+.rich-text-toolbar .select-bar {
   max-width: 150px;
-  padding: 0 4px;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-caption);
 }
 
-.rich-toolbar-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 3px;
-  background: var(--border-default);
+/* A pinned row or column casts a shadow over what scrolls under it, instead
+   of a thick rule. More contrast asked for: the rule stays. */
+@media not ((prefers-contrast: more) or (forced-colors: active)) {
+  .vgrid-sticky:not(.auto) .vgrid-stickyrow:last-child {
+    border-bottom: 1px solid var(--canvas-grid-strong);
+    box-shadow: var(--shadow-frozen-below);
+  }
+
+  .vcell.colpin-edge {
+    border-right: 1px solid var(--canvas-grid-strong);
+    box-shadow: var(--shadow-frozen-after);
+    clip-path: inset(0 -8px 0 0);
+  }
+
+  /* A shadow hardly shows on a dark sheet: its line is stronger there. */
+  [data-theme='dark'] .vgrid-sticky:not(.auto) .vgrid-stickyrow:last-child {
+    border-bottom-color: var(--border-strong);
+  }
+
+  [data-theme='dark'] .vcell.colpin-edge {
+    border-right-color: var(--border-strong);
+  }
+
+  .vcell.colpin-edge.edited {
+    box-shadow:
+      inset 2px 0 0 var(--canvas-edited-mark),
+      var(--shadow-frozen-after);
+  }
+}
+
+/* Forced colors: the selection stays visible in the system palette (the cues
+   that are not colors carry the meaning: outline patterns, marks, bold error
+   text). */
+@media (forced-colors: active) {
+  .vcell.selected,
+  .vcell.anchor {
+    outline-color: Highlight;
+  }
+
+  /* The gradients of the moving copy-source border are not reliable there:
+     a still dashed border instead. */
+  .copy-source-outline {
+    border: 2px dashed Highlight;
+    background: none;
+    animation: none;
+  }
 }

@@ -778,8 +778,6 @@
   "dialog.settings.levelsNeedRsf": "「このファイル」と「このシート」はRSFスプレッドシートで設定でき、保存するとファイルに記録されます。",
   "dialog.settings.language": "言語 / Language",
   "dialog.settings.theme": "テーマ",
-  "dialog.settings.previousLook": "以前の外観を使う",
-  "dialog.settings.previousLookNote": "以前の外観は、今後の版でなくなります。",
   "dialog.settings.editHints": "編集中にヒントを表示",
   "dialog.settings.autoFitOnOpen": "ファイルを開いたときに列幅を内容に合わせる",
   "dialog.sheetName.title.add": "シートの追加",

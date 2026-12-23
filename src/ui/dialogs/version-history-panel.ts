@@ -16,9 +16,11 @@ import {
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
-import { dialogButton, helpDetails, popoverButton } from './shared';
+import { dialogButton, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
 import { openVersionHistoryPreview } from './version-preview';
+import { emptyState } from '../components/empty-state';
+import { textButton } from '../components/button';
 
 type CapMode = 'default' | 'custom' | 'unlimited';
 
@@ -79,7 +81,7 @@ function capChoices(maxOverride: number | null | undefined): {
   const customRadio = radio('custom');
   const unlimitedRadio = radio('unlimited');
   const customInput = el('input', {
-    className: 'version-history-max-input',
+    className: 'field-short version-history-max-input',
     attrs: {
       type: 'number',
       min: '1',
@@ -127,25 +129,27 @@ function capChoices(maxOverride: number | null | undefined): {
 function versionList(history: readonly RsfHistorySnapshot[], restore: (index: number) => void): HTMLElement {
   if (history.length === 0) {
     return formSection(t('dialog.versionHistory.versions'), [
-      el('p', { className: 'dialog-note', text: t('dialog.versionHistory.countNone') }),
+      emptyState(t('dialog.versionHistory.countNone')),
     ]);
   }
-  const list = el('ul', { className: 'version-history-list' });
+  const list = el('ul', { className: 'entry-list' });
   for (let index = history.length - 1; index >= 0; index--) {
     const snapshot = history[index];
     const previous = index > 0 ? history[index - 1] : null;
     list.append(
-      el('li', { className: 'version-history-entry' }, [
-        el('span', { text: formatDateTime(snapshot.timestamp) }),
-        el('div', { className: 'version-history-entry-actions' }, [
-          popoverButton(t('dialog.versionHistory.preview'), false, () =>
-            openVersionHistoryPreview(
-              snapshot,
-              formatDateTime(snapshot.timestamp),
-              previous ? { snapshot: previous, when: formatDateTime(previous.timestamp) } : null,
-            ),
-          ),
-          popoverButton(t('dialog.versionHistory.restore'), false, () => restore(index)),
+      el('li', { className: 'entry-row' }, [
+        el('span', { className: 'entry-row-text', text: formatDateTime(snapshot.timestamp) }),
+        el('div', { className: 'button-row version-history-entry-actions' }, [
+          textButton({
+            label: t('dialog.versionHistory.preview'),
+            onClick: () =>
+              openVersionHistoryPreview(
+                snapshot,
+                formatDateTime(snapshot.timestamp),
+                previous ? { snapshot: previous, when: formatDateTime(previous.timestamp) } : null,
+              ),
+          }),
+          textButton({ label: t('dialog.versionHistory.restore'), onClick: () => restore(index) }),
         ]),
       ]),
     );

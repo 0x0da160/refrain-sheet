@@ -12,6 +12,7 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { csvFormatRows, delimiterKey, lineEndingLabel } from './status-format';
+import { barButton } from './components/button';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
@@ -35,10 +36,10 @@ function commandItem(
   if (!commands?.isEnabled(action.command)) {
     return el('span', { className, text });
   }
-  const chip = el('button', {
+  const chip = barButton({
+    label: text,
     className: `status-chip ${className}`,
-    text,
-    attrs: { type: 'button', title: action.hint },
+    attrs: { 'data-tooltip': action.hint },
   });
   chip.addEventListener('click', () => void commands.run(action.command));
   return chip;

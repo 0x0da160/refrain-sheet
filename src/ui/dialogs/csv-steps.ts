@@ -35,6 +35,8 @@ import { tFormatted } from '../formatted-text';
 import { differencesSection, routineLines, routineSaveSection, saveSettingsLabel } from './csv-routine';
 import { formField, formSection } from './form-layout';
 import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { textButton } from '../components/button';
+import { emptyState } from '../components/empty-state';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -178,7 +180,7 @@ function checkbox(checked: boolean): HTMLInputElement {
 }
 
 export function smallButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = el('button', { className: 'panel-button', text: label, attrs: { type: 'button' } });
+  const button = textButton({ label: label });
   button.addEventListener('click', onClick);
   return button;
 }
@@ -227,7 +229,7 @@ export function chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<Cs
       });
       name.value = cleanStepsName(input.defaultName);
       const status = el('p', {
-        className: 'csv-steps-status',
+        className: 'form-status csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
       const routine = routineSaveSection(input.routine);
@@ -451,16 +453,16 @@ export function chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvS
       });
       const content = el('div');
       const differences = differencesSection();
-      const columns = el('div', { className: 'csv-steps-columns' });
+      const columns = el('div', { className: 'form-section csv-steps-columns' });
       const status = el('p', {
-        className: 'csv-steps-status',
+        className: 'form-status csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
       const run = dialogButton(t('csvSteps.run.apply'), true, false, () => commit());
 
       body.append(el('p', { text: t('csvSteps.run.intro') }));
       if (listed.length === 0) {
-        body.append(el('p', { className: 'dialog-note', text: t('csvSteps.run.empty') }));
+        body.append(emptyState(t('csvSteps.run.empty')));
       } else {
         body.append(formField(t('csvSteps.run.steps'), picker));
       }

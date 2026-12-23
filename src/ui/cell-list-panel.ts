@@ -14,6 +14,7 @@ import {
 import { formField } from './dialogs/form-layout';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
+import { resultRow } from './components/result-row';
 
 /** Whether a list covers the active worksheet or every worksheet in the file. */
 export type CellListScope = 'sheet' | 'workbook';
@@ -80,8 +81,8 @@ export class CellListPanel {
     const scopeField = formField(t('find.scope'), this.scopeSelect);
     this.scopeLabel = scopeField.querySelector('label')!;
 
-    this.message = el('p', { className: 'comments-empty', attrs: options.messageAttrs });
-    this.list = el('ul', { className: 'comments-list' });
+    this.message = el('p', { className: 'empty-state', attrs: options.messageAttrs });
+    this.list = el('ul', { className: 'result-list' });
 
     this.element = el('div', {
       className: `side-panel ${options.className}`,
@@ -96,12 +97,12 @@ export class CellListPanel {
     // The scope, the message and any notes take the form layout (D-47,
     // D-48); the list below runs edge to edge, each entry keeping the same
     // inset.
-    const controls = el('div', { className: 'form-layout comments-controls' }, [
+    const controls = el('div', { className: 'form-layout' }, [
       scopeField,
       this.message,
       ...(options.notes ?? []),
     ]);
-    const body = el('div', { className: 'dialog-body' }, [controls, this.list]);
+    const body = el('div', { className: 'dialog-body dialog-body-flush' }, [controls, this.list]);
     this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
     this.element.hidden = true;
   }
@@ -167,37 +168,16 @@ export class CellListPanel {
     label: { sheet: string; workbook: string; params?: Record<string, string> },
   ): HTMLElement {
     const ref = cellLabel(target.row, target.col);
-    const header: Array<Node | string> = [el('span', { className: 'comment-item-ref', text: ref })];
-    if (scope === 'workbook') {
-      header.push(el('span', { className: 'comment-item-sheet', text: target.sheetName }));
-    }
-    const item = el(
-      'li',
-      {
-        className: 'comment-item',
-        attrs: {
-          role: 'button',
-          tabindex: '0',
-          'aria-label':
-            scope === 'workbook'
-              ? t(label.workbook, { cell: ref, sheet: target.sheetName, ...label.params })
-              : t(label.sheet, { cell: ref, ...label.params }),
-        },
-      },
-      [
-        el('div', { className: 'comment-item-header' }, header),
-        el('div', { className: 'comment-item-text', text }),
-      ],
-    );
-    const activate = () => this.reveal(target);
-    item.addEventListener('click', activate);
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        activate();
-      }
+    const workbook = scope === 'workbook';
+    return resultRow({
+      ref,
+      place: workbook ? target.sheetName : undefined,
+      content: text,
+      label: workbook
+        ? t(label.workbook, { cell: ref, sheet: target.sheetName, ...label.params })
+        : t(label.sheet, { cell: ref, ...label.params }),
+      onOpen: () => this.reveal(target),
     });
-    return item;
   }
 
   /** Select and show `target`'s cell: a view change only, never pushed onto the undo history. */

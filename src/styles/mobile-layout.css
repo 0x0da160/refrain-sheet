@@ -55,8 +55,7 @@
     display: grid;
     grid-row: 3;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-top: 1px solid var(--border-bar);
-    background: var(--bg-shell);
+    background-color: var(--bg-shell);
   }
 
   /* On a narrow viewport the formula bar (cell reference + edit field) moves
@@ -68,14 +67,21 @@
      moves it after the grid *within that container* — and because
      `.app-content` is itself immediately followed by `.sheet-bar` in
      `.app-body`'s own DOM order (#399/#541 — see `src/main.ts`), the two
-     rows stay adjacent without `.sheet-bar` needing an order of its own. The
-     border moves from the bar's bottom edge to its top edge so it still
-     separates the bar from the grid above it — `.sheet-bar`'s own
-     `border-top` already separates it from the sheet-tab strip below. */
+     rows stay adjacent without `.sheet-bar` needing an order of its own.
+     The formula bar, the sheets, the status and the actions are one surface
+     under the sheet, with one rule above them. */
   .formula-bar {
     order: 1;
-    border-bottom: none;
-    border-top: 1px solid var(--border-shell);
+    min-height: var(--bar-h);
+  }
+
+  .main-row {
+    border-bottom: var(--stroke-thin) solid var(--border-shell);
+  }
+
+  .sheet-bar,
+  .status-bar {
+    border-top-color: transparent;
   }
 
   /* Typing into a cell with the on-screen keyboard up (design system D-56).
@@ -131,26 +137,6 @@
     resize: none;
   }
 
-  /* Context-menu items: touch height. */
-  .menu-item {
-    padding: 0 var(--space-3);
-    min-height: calc(var(--control-h) + 4px);
-  }
-
-  /* The close button's dense tap target sets the tab's height; the tab adds
-     only a thin frame around it (#594), not another 8px above and below. */
-  .tab {
-    padding: 0 var(--space-0-5) 0 var(--space-3);
-  }
-
-  .tab .tab-close {
-    padding: var(--space-1);
-    min-width: max(28px, calc(var(--control-h) - 4px));
-    min-height: max(28px, calc(var(--control-h) - 4px));
-  }
-
-  .sheet-tab,
-  .sheet-add,
   .sheet-grid-add {
     padding: 0 var(--space-2);
     min-height: max(28px, calc(var(--control-h) - 4px));
@@ -166,59 +152,19 @@
     justify-content: center;
   }
 
-  /* The dense tap-target floor above already sets the tabs' own height;
-     `.sheet-strip`/`.sheet-grid-actions` desktop padding (3px top/bottom)
-     only adds surrounding chrome on top of that floor, so it's trimmed
-     here without touching the floor itself (#468). */
-  .sheet-strip,
-  .sheet-grid-actions {
-    padding: 1px var(--space-1-5);
-  }
-
-  .dialog-title {
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-body);
-  }
-
-  .dialog-body {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .dialog-buttons {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .dialog-buttons button {
-    padding: 0 var(--space-3);
-    min-height: var(--field-h);
-  }
-
-  /* Chrome surfaces the mobile breakpoint above didn't previously cover:
-     the status bar, the formula bar's cell-ref label, and the context
-     menu's formatting toolbar/its own padding. */
   .status-bar {
-    padding: var(--space-0-5) var(--space-2);
     gap: var(--space-2);
-    font-size: var(--text-caption);
-    min-height: var(--statusbar-h);
   }
 
   /* Zoom and full screen stay in the View menu (a phone also zooms with two
-     fingers). The full-screen button is matched with its element name: the
-     bare class loses to the `button` rule in status-bar.css on specificity
-     and stays visible. What else does not fit makes way to Details. */
-  .status-bar .status-zoom,
-  .status-bar button.status-fullscreen {
+     fingers). What else does not fit makes way to Details. */
+  .status-bar :is(.status-zoom, .status-fullscreen) {
     display: none;
   }
 
   .status-bar .status-group,
   .status-bar .status-selection {
     gap: var(--space-2);
-  }
-
-  .status-bar button.status-chip {
-    min-height: max(28px, calc(var(--control-h) - 4px));
   }
 
   /* Shorten the version text to just "v1.2.3" here, opposite the base rule
@@ -232,8 +178,7 @@
   }
 
   .formula-bar {
-    padding: var(--space-0-5) var(--space-1-5);
-    gap: var(--space-1);
+    padding: var(--space-1) var(--space-1-5);
   }
 
   .formula-bar .cell-ref {
@@ -241,40 +186,11 @@
     font-size: var(--text-caption);
   }
 
-  .toolbar-item {
-    width: 26px;
-    height: 26px;
-    font-size: var(--text-caption);
-  }
-
-  .context-menu {
-    padding: var(--space-0-5);
-  }
-
-  .context-menu-toolbar {
-    padding: var(--space-0-5) var(--space-1);
-    gap: 1px;
-  }
-
   /* ----- Prevent unwanted zoom on focus-in -----
      Mobile browsers zoom the page to a focused text control whose computed
-     font-size is under ~16px. Every real text/number/search input, select,
-     and textarea (e.g. the SQL query editor, the data-validation list-values
-     field) in a dialog or side panel (the Find and Replace panel included) gets the 16px floor
-     here; nothing outside this breakpoint changes, so the desktop layout is
-     untouched. The docked Markdown worksheet's source textarea
-     (`.markdown-sheet-view`, #486) isn't inside a dialog, so it needs its own
-     entry — the standalone Markdown editor's textarea is already covered via
-     `.dialog-body textarea` above. The docked JSON, YAML, and plain-text
-     worksheets' source textareas (`.json-sheet-view`/`.yaml-sheet-view`/
-     `.text-sheet-view`, #529/#557) share the same need. */
-  .dialog-body input[type='text'],
-  .dialog-body input[type='number'],
-  .dialog-body input[type='search'],
-  .dialog-body select,
-  .dialog-body textarea {
-    font-size: 16px;
-  }
+     font-size is under ~16px. The fields of dialogs, panels and small windows
+     take that floor in the design system (field.css); the worksheets' own
+     editors take it here (#486/#529/#557). */
 
   /* A worksheet's source editor still follows its zoom above 16px. The JSON
      and YAML editors' drawn text must match their textarea glyph for glyph,
@@ -312,23 +228,6 @@
   .vcell {
     font-size: max(16px, calc(12px * var(--sheet-zoom, 1)));
   }
-
-  /* ----- Markdown source/preview panes -----
-     The standalone Markdown editor dialog's fixed 50/50 side-by-side split
-     (`.markdown-editor-panes`) squeezes both the source textarea and the
-     preview into a narrow column on a phone; stack them instead so each gets
-     the full viewport width (#486). The docked worksheet's own
-     `.markdown-editor-panes` (`ui/markdown-sheet.ts`) has only the source
-     pane now that its preview docks separately as `.markdown-preview-panel`
-     (#502), so this rule is a no-op there. */
-  .markdown-editor-panes {
-    flex-direction: column;
-  }
-
-  .markdown-editor-source,
-  .markdown-editor-preview {
-    min-height: 160px;
-  }
 }
 
 /* Portrait phones: every side panel is a full-height sheet docked to the
@@ -349,7 +248,7 @@
     width: 36px;
     height: 4px;
     margin-block: var(--space-1-5) 0;
-    border-radius: 2px;
-    background: var(--border-strong, var(--border-default));
+    border-radius: var(--radius-xs);
+    background: var(--border-strong);
   }
 }

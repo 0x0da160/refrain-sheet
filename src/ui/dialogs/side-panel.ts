@@ -10,12 +10,13 @@ import { Maximize2, PanelBottom, PanelLeft, PanelRight, PanelTop, X, type IconNo
 import { isPhonePortrait, isTouchPortrait } from '../../app/phone-layout';
 import { bottomChromeInset, topChromeInset } from './dock-chrome';
 import { ContextMenu, type ContextMenuEntry } from '../context-menu';
-import { clearChildren, el, focusOnOpen } from '../dom';
+import { el, focusOnOpen } from '../dom';
 import { makeEdgeResizable, type EdgeResizeAxis } from '../drag-resize';
 import { createIcon } from '../icon';
 import { visualViewportRect } from '../popup';
 import { updateShellLayout } from '../shell/tab-row-fit';
 import { t } from '../../app/i18n';
+import { iconButton, nameIconButton, setButtonIcon } from '../components/button';
 
 type SidePanelPosition = 'top' | 'right' | 'bottom' | 'left';
 
@@ -493,22 +494,16 @@ function buildSidePanelDock(panel: HTMLElement): {
   // One "Panel position" button opens a short menu: the four dock sides
   // (the current one checked) and Maximize (checked while maximized) —
   // design system D-53, so the title keeps the header's room.
-  const placementButton = el('button', {
-    className: 'side-panel-header-btn side-panel-placement-btn',
-    attrs: {
-      type: 'button',
-      'aria-haspopup': 'menu',
-      'aria-expanded': 'false',
-      'aria-label': t('dialog.sidePanel.position'),
-      title: t('dialog.sidePanel.position'),
-    },
+  const placementIcon = (): IconNode =>
+    sidePanelMaximized ? Maximize2 : SIDE_PANEL_POSITION_ICON[effectiveSidePanelPosition()];
+  const placementButton = iconButton({
+    label: t('dialog.sidePanel.position'),
+    icon: placementIcon(),
+    small: true,
+    className: 'side-panel-placement-btn',
+    attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
   });
-  const refreshPlacementButton = (): void => {
-    clearChildren(placementButton);
-    const icon = sidePanelMaximized ? Maximize2 : SIDE_PANEL_POSITION_ICON[effectiveSidePanelPosition()];
-    placementButton.append(createIcon(icon, 'side-panel-header-icon', 14));
-  };
-  refreshPlacementButton();
+  const refreshPlacementButton = (): void => setButtonIcon(placementButton, placementIcon());
   const moveDock = (position: SidePanelPosition): void => {
     sidePanelPosition = position;
     sidePanelPositionExplicit = true;
@@ -617,11 +612,12 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
     createIcon(options.icon, 'side-panel-title-icon', 16),
     label,
   ]);
-  const closeButton = el('button', {
-    className: 'side-panel-header-btn side-panel-close-btn',
-    attrs: { type: 'button', 'aria-label': options.closeLabel, title: options.closeLabel },
+  const closeButton = iconButton({
+    label: options.closeLabel,
+    icon: X,
+    small: true,
+    className: 'side-panel-close-btn',
   });
-  closeButton.append(createIcon(X, 'side-panel-header-icon', 14));
   closeButton.addEventListener('click', options.onClose);
   const heading = el('div', { className: 'dialog-title side-panel-title' }, [
     title,
@@ -633,8 +629,7 @@ export function buildSidePanelChrome(panel: HTMLElement, options: SidePanelChrom
     titleId,
     relabel: (nextTitle, nextCloseLabel) => {
       label.textContent = nextTitle;
-      closeButton.setAttribute('aria-label', nextCloseLabel);
-      closeButton.setAttribute('title', nextCloseLabel);
+      nameIconButton(closeButton, nextCloseLabel);
     },
   };
 }

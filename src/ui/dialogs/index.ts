@@ -112,7 +112,7 @@ export class Dialogs {
       false,
       (body, buttons, close) => {
         body.append(tFormattedParagraph('dialog.validation.intro', { name }));
-        const table = el('table', { className: 'diag-table' });
+        const table = el('table', { className: 'data-table' });
         const head = el('tr', {}, [
           el('th', { text: t('dialog.validation.row') }),
           el('th', { text: t('dialog.validation.col') }),
@@ -326,7 +326,7 @@ export class Dialogs {
             ),
           );
         }
-        const table = el('table', { className: 'diag-table' });
+        const table = el('table', { className: 'data-table' });
         table.append(
           el('thead', {}, [
             el('tr', {}, [

@@ -11,7 +11,7 @@
  * is found by (see {@link describeChoices}). Matching is the action search's:
  * ignoring case, width, and hiragana versus katakana.
  */
-import { Check, Search } from 'lucide';
+import { Check } from 'lucide';
 import { t } from '../app/i18n';
 import { clearChildren, el, focusOnOpen } from './dom';
 import { createIcon } from './icon';
@@ -19,6 +19,8 @@ import { isComposingKey } from './ime';
 import { playOpening } from './opening-motion';
 import { onViewportResize, positionPopup, rectOf } from './popup';
 import { foldForSearch, matchedLabel } from './search-text';
+import { partButton } from './components/button';
+import { searchField } from './components/search-field';
 
 /** A list longer than this gets the search field: about what shows without scrolling. */
 const LONG_LIST = 12;
@@ -96,10 +98,8 @@ const FOUND_BY = ['autofocus', 'key', 'focusKey'] as const;
 
 function addSearch(select: HTMLSelectElement, label?: HTMLLabelElement): void {
   const name = select.getAttribute('aria-label') ?? label?.textContent ?? '';
-  const button = el('button', {
-    className: 'searchable-select-button',
+  const button = partButton('searchable-select-button', {
     attrs: {
-      type: 'button',
       id: `${select.id || `searchable-select-${++listSeq}`}-button`,
       'aria-haspopup': 'dialog',
       'aria-expanded': 'false',
@@ -185,33 +185,30 @@ class ChoiceList {
     private readonly onClose: () => void,
   ) {
     this.choices = choicesOf(select);
-    this.input = el('input', {
-      className: 'select-list-input',
+    const { element: searchBox, input } = searchField({
+      label: t('selectList.search'),
+      className: 'select-list-search',
       attrs: {
         type: 'text',
         role: 'combobox',
         'aria-autocomplete': 'list',
         'aria-expanded': 'true',
         'aria-controls': this.id,
-        'aria-label': t('selectList.search'),
-        placeholder: t('selectList.search'),
         enterkeyhint: 'done',
-        spellcheck: 'false',
-        autocapitalize: 'off',
       },
     });
+    input.classList.add('select-list-input');
+    this.input = input;
     this.input.value = query;
     this.list = el('div', {
       className: 'select-list-options',
       attrs: { id: this.id, role: 'listbox', 'aria-label': name },
     });
-    this.root = el('div', { className: 'select-list', attrs: { role: 'dialog', 'aria-label': name } }, [
-      el('div', { className: 'select-list-search' }, [
-        createIcon(Search, 'select-list-icon', 14),
-        this.input,
-      ]),
-      this.list,
-    ]);
+    this.root = el(
+      'div',
+      { className: 'floating-list select-list', attrs: { role: 'dialog', 'aria-label': name } },
+      [searchBox, this.list],
+    );
     this.input.addEventListener('input', () => this.render());
     this.root.addEventListener('keydown', (event) => this.onKeyDown(event));
     this.show();

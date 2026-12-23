@@ -778,8 +778,6 @@
   "dialog.settings.levelsNeedRsf": "This file and This sheet can be set for an RSF spreadsheet, which keeps them when it is saved.",
   "dialog.settings.language": "Language / 言語",
   "dialog.settings.theme": "Theme",
-  "dialog.settings.previousLook": "Use the previous look",
-  "dialog.settings.previousLookNote": "A later version will remove the previous look.",
   "dialog.settings.editHints": "Show tips while editing",
   "dialog.settings.autoFitOnOpen": "Fit columns to their content when a file opens",
   "dialog.sheetName.title.add": "Add Sheet",

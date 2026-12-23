@@ -9,8 +9,8 @@
 // Colour references are 'hue.step' strings into `palette`; translucent
 // values are { ref, alpha }. Rationale: docs/decisions.md.
 
-export const VERSION = '3.0.0';
-export const RELEASED = '2026-12-22';
+export const VERSION = '4.0.0';
+export const RELEASED = '2026-12-23';
 
 /* ---------------------------------------------------------------------------
    Colour primitives. v1.0.0 hues are kept byte-for-byte (they are the
@@ -18,7 +18,9 @@ export const RELEASED = '2026-12-22';
    ------------------------------------------------------------------------- */
 export const palette = {
   green: {
+    25: '#F3F9F1',
     50: '#EEF9EC',
+    75: '#E8F4E5',
     100: '#DAECD8',
     200: '#B3D5B3',
     300: '#8BC191',
@@ -29,10 +31,20 @@ export const palette = {
     800: '#004A29',
     900: '#002F1B',
   },
+  // Green mixed into paper and into ink, low in chroma: the selection on a sheet.
+  moss: {
+    100: '#E6EDE1',
+    800: '#1D2B25',
+    850: '#16281E',
+    900: '#12221B',
+  },
   paper: {
     0: '#FFFFFF',
+    25: '#F7F7F3',
     50: '#F4F4EB',
+    75: '#F2F2ED',
     100: '#EDEDE4',
+    150: '#E8E8E2',
     200: '#DDDDD4',
     300: '#CBCBC3',
     400: '#B2B2AA',
@@ -42,13 +54,18 @@ export const palette = {
     200: '#999FA7',
     250: { oklch: [0.66, 0.014, 256] },
     300: '#81878F',
+    325: '#747A83',
     350: '#6F757D',
     400: '#5C636D',
     500: '#474E57',
     600: '#323941',
+    650: '#2A313B',
     700: '#232932',
+    750: '#1E252E',
     800: '#1B2129',
+    850: '#171D26',
     900: '#141A22',
+    925: '#10161D',
     950: '#0B1118',
     1000: '#04080E',
   },

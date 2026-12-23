@@ -19,11 +19,12 @@ import {
 } from '../../core/pivot';
 import { ArrowDown, ArrowUp, Plus, Sigma, X, type IconNode } from 'lucide';
 import { el } from '../dom';
-import { createIcon } from '../icon';
 import { searchWhenLong } from '../searchable-select';
 import { formCheck, formField, formSection } from './form-layout';
 import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
+import { iconButton, textButton } from '../components/button';
+import { searchField } from '../components/search-field';
 
 /** How long the preview waits after a change, so a run of quick changes builds it once. */
 const PREVIEW_DELAY_MS = 200;
@@ -83,27 +84,16 @@ function dateGroupOf(select: HTMLSelectElement): PivotDateGroup | null {
   return PIVOT_DATE_GROUPS.find((group) => group === select.value) ?? null;
 }
 
-/** A small button showing only an icon, named for assistive technology and on hover. */
-function iconButton(icon: IconNode, label: string, onClick: () => void, disabled = false): HTMLButtonElement {
-  const button = el('button', {
-    className: 'panel-button panel-icon-button',
-    attrs: { type: 'button', 'aria-label': label, title: label },
-  }) as HTMLButtonElement;
-  button.append(createIcon(icon, 'panel-button-icon', 14));
+/** One of the small tools of an entry in a list. */
+function entryTool(icon: IconNode, label: string, onClick: () => void, disabled = false): HTMLButtonElement {
+  const button = iconButton({ label, icon, small: true, onClick });
   button.disabled = disabled;
-  button.addEventListener('click', onClick);
   return button;
 }
 
 /** A button that adds an entry to a list, with a plus sign. */
 function addButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = el('button', {
-    className: 'panel-button pivot-add',
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
-  button.append(createIcon(Plus, 'panel-button-icon', 14), el('span', { text: label }));
-  button.addEventListener('click', onClick);
-  return button;
+  return textButton({ label, icon: Plus, className: 'form-add', onClick });
 }
 
 /** Whether every field a request names is a column of a table with `fieldCount` columns. */
@@ -162,7 +152,7 @@ function defaultRequest(input: PivotDialogInput): PivotRequest {
 
 /** The preview: the summary's first rows in a table, headers in its head, subtotals and the total in bold. */
 function previewTable(outcome: Extract<PivotPreviewOutcome, { ok: true }>): HTMLElement {
-  const table = el('table', { className: 'diag-table pivot-preview-table' });
+  const table = el('table', { className: 'data-table data-table-nowrap pivot-preview-table' });
   const head = el('thead');
   const rows = el('tbody');
   table.append(
@@ -179,11 +169,11 @@ function previewTable(outcome: Extract<PivotPreviewOutcome, { ok: true }>): HTML
   outcome.rows.forEach((line, r) => {
     const kind = outcome.kinds[r];
     if (kind === 'title' || kind === 'note') return;
-    const tr = el('tr', { className: kind === 'subtotal' || kind === 'total' ? 'pivot-preview-strong' : '' });
+    const tr = el('tr', { className: kind === 'subtotal' || kind === 'total' ? 'strong' : '' });
     for (let c = 0; c < outcome.totalCols; c++) {
       const cell = el(kind === 'header' ? 'th' : 'td', { text: line[c] ?? '' });
       if (kind === 'header') cell.setAttribute('scope', 'col');
-      if (c >= outcome.labelCols) cell.classList.add('pivot-preview-number');
+      if (c >= outcome.labelCols) cell.classList.add('number');
       tr.append(cell);
     }
     (kind === 'header' ? head : rows).append(tr);
@@ -228,12 +218,12 @@ class PivotPanel {
     attrs: { 'aria-live': 'polite' },
   });
   private readonly previewWrap = el('div', {
-    className: 'pivot-preview',
+    className: 'table-frame pivot-preview',
     attrs: { tabindex: '0', 'aria-label': t('dialog.pivot.section.preview') },
   });
-  private readonly rowList = el('div', { className: 'pivot-list' });
-  private readonly valueList = el('div', { className: 'pivot-list' });
-  private readonly filterList = el('div', { className: 'pivot-list' });
+  private readonly rowList = el('div', { className: 'form-stack' });
+  private readonly valueList = el('div', { className: 'form-stack' });
+  private readonly filterList = el('div', { className: 'form-stack' });
   private readonly addRow: HTMLButtonElement;
   private readonly addValue: HTMLButtonElement;
   private readonly addFilter: HTMLButtonElement;
@@ -369,8 +359,8 @@ class PivotPanel {
       redraw();
       this.changed();
     });
-    return el('div', { className: 'pivot-entry' }, [
-      el('div', { className: 'pivot-entry-line' }, [select, ...tools]),
+    return el('div', { className: 'form-card form-card-small pivot-entry' }, [
+      el('div', { className: 'field-row' }, [select, ...tools]),
       dates,
     ]);
   }
@@ -396,14 +386,14 @@ class PivotPanel {
           this.changed();
         };
         const tools = [
-          iconButton(ArrowUp, t('dialog.pivot.moveUp', { name }), () => move(-1), index === 0),
-          iconButton(
+          entryTool(ArrowUp, t('dialog.pivot.moveUp', { name }), () => move(-1), index === 0),
+          entryTool(
             ArrowDown,
             t('dialog.pivot.moveDown', { name }),
             () => move(1),
             index === rows.length - 1,
           ),
-          iconButton(X, t('dialog.pivot.remove', { name }), () => {
+          entryTool(X, t('dialog.pivot.remove', { name }), () => {
             rows.splice(index, 1);
             this.renderRows();
             this.changed();
@@ -445,7 +435,7 @@ class PivotPanel {
       this.changed();
     });
     sync();
-    return el('div', { className: 'pivot-entry' }, [select, dates]);
+    return el('div', { className: 'form-card form-card-small pivot-entry' }, [select, dates]);
   }
 
   private addValueField(): void {
@@ -486,7 +476,7 @@ class PivotPanel {
       value.showAs = PIVOT_SHOW_AS.find((name) => name === showAs.value) ?? 'value';
       this.changed();
     });
-    const remove = iconButton(
+    const remove = entryTool(
       X,
       t('dialog.pivot.remove', { name: this.nameOf(value.field) }),
       () => {
@@ -496,9 +486,9 @@ class PivotPanel {
       },
       this.draft.values.length === 1,
     );
-    return el('div', { className: 'pivot-entry' }, [
-      el('div', { className: 'pivot-entry-line' }, [field, remove]),
-      el('div', { className: 'pivot-entry-pair' }, [aggregation, showAs]),
+    return el('div', { className: 'form-card form-card-small pivot-entry' }, [
+      el('div', { className: 'field-row' }, [field, remove]),
+      el('div', { className: 'form-grid' }, [aggregation, showAs]),
     ]);
   }
 
@@ -515,7 +505,7 @@ class PivotPanel {
     this.filterList.replaceChildren(
       ...filters.map((filter, index) => {
         const tools = [
-          iconButton(X, t('dialog.pivot.remove', { name: this.nameOf(filter.field) }), () => {
+          entryTool(X, t('dialog.pivot.remove', { name: this.nameOf(filter.field) }), () => {
             filters.splice(index, 1);
             this.renderFilters();
             this.changed();
@@ -553,15 +543,9 @@ class PivotPanel {
   private filterChecklist(filter: PivotFilter): HTMLElement {
     const { labels, truncated } = this.labelsOf(filter);
     const excluded = new Set(filter.exclude);
-    const search = el('input', {
-      attrs: {
-        type: 'search',
-        placeholder: t('dialog.pivot.filter.search'),
-        'aria-label': t('dialog.pivot.filter.search'),
-      },
-    }) as HTMLInputElement;
+    const { element: searchBox, input: search } = searchField({ label: t('dialog.pivot.filter.search') });
     const list = el('div', {
-      className: 'filter-value-list',
+      className: 'check-list',
       attrs: {
         role: 'group',
         'aria-label': t('dialog.pivot.filter.values', { name: this.nameOf(filter.field) }),
@@ -597,24 +581,16 @@ class PivotPanel {
       render();
       save();
     };
-    const selectAll = el('button', {
-      className: 'panel-button',
-      text: t('dialog.pivot.filter.selectAll'),
-      attrs: { type: 'button' },
-    });
-    const clearAll = el('button', {
-      className: 'panel-button',
-      text: t('dialog.pivot.filter.clearAll'),
-      attrs: { type: 'button' },
-    });
+    const selectAll = textButton({ label: t('dialog.pivot.filter.selectAll'), small: true });
+    const clearAll = textButton({ label: t('dialog.pivot.filter.clearAll'), small: true });
     selectAll.addEventListener('click', () => pick(true));
     clearAll.addEventListener('click', () => pick(false));
     search.addEventListener('input', render);
     render();
     summarize();
     const parts: HTMLElement[] = [
-      search,
-      el('div', { className: 'form-inline' }, [selectAll, clearAll]),
+      searchBox,
+      el('div', { className: 'button-row' }, [selectAll, clearAll]),
       list,
       summary,
     ];
@@ -716,7 +692,10 @@ function labelItems(
       else excluded.add(label);
       save();
     });
-    return el('label', { className: 'filter-value' }, [box, el('span', { text: label ?? t('pivot.blank') })]);
+    return el('label', { className: 'check-row' }, [
+      box,
+      el('span', { className: 'check-row-text', text: label ?? t('pivot.blank') }),
+    ]);
   });
   if (matches.length > FILTER_LABELS_SHOWN) {
     items.push(

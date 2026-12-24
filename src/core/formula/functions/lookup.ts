@@ -4,11 +4,9 @@
  */
 import { compileWildcard, matchWildcard, unescapeWildcard } from '../criteria';
 import {
-  coerceToText,
   compareValues,
   equalityKey,
   flattenGrid,
-  foldCase,
   type FormulaValue,
   makeGrid,
   MAX_ARRAY_COLS,
@@ -57,8 +55,7 @@ function findExact(
       : needle;
   const test = (v: FormulaValue): boolean => {
     if (pattern) {
-      const text = v.type === 'string' ? v.value : coerceToText(v);
-      return text !== null && v.type !== 'error' && matchWildcard(pattern, text);
+      return v.type === 'string' && matchWildcard(pattern, v.value);
     }
     return valuesEqual(v, literal);
   };
@@ -100,7 +97,7 @@ function findApproximate(hay: readonly FormulaValue[], needle: FormulaValue, dir
     if (v.type === 'error' || v.type === 'empty') {
       continue;
     }
-    if (!comparableKinds(v, needle)) {
+    if (v.type !== needle.type) {
       continue;
     }
     const cmp = compareValues(v, needle);
@@ -109,13 +106,6 @@ function findApproximate(hay: readonly FormulaValue[], needle: FormulaValue, dir
     }
   }
   return best;
-}
-
-/** True when two values sit in the same comparison family (numbers vs text). */
-function comparableKinds(a: FormulaValue, b: FormulaValue): boolean {
-  const fam = (v: FormulaValue): number =>
-    v.type === 'number' || v.type === 'boolean' ? 0 : v.type === 'string' ? 1 : 2;
-  return fam(a) === fam(b);
 }
 
 /**
@@ -277,21 +267,15 @@ function findNearest(
   let best = -1;
   for (let i = 0; i < values.length; i++) {
     const v = values[i];
-    if (!comparableKinds(v, needle) || compareFolded(v, needle) * direction <= 0) {
+    if (v.type !== needle.type || compareValues(v, needle) * direction <= 0) {
       continue;
     }
-    const closer = best === -1 ? -1 : compareFolded(v, values[best]) * direction;
+    const closer = best === -1 ? -1 : compareValues(v, values[best]) * direction;
     if (closer < 0 || (closer === 0 && reverse)) {
       best = i;
     }
   }
   return best;
-}
-
-/** {@link compareValues} without regard to case, as the lookups compare text. */
-function compareFolded(a: FormulaValue, b: FormulaValue): number {
-  const fold = (v: FormulaValue): FormulaValue => (v.type === 'string' ? textValue(foldCase(v.value)) : v);
-  return compareValues(fold(a), fold(b));
 }
 
 def({

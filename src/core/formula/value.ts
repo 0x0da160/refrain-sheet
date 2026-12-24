@@ -25,11 +25,11 @@
  * These are the only conversions the engine performs. Every function documents
  * which one it applies; nothing coerces implicitly outside these helpers.
  *
- * **To number** ({@link coerceToNumber}) — number → itself; boolean → 1 / 0;
- * blank → 0; text → the number it parses to, or *not a number* when it does
- * not parse (which callers turn into `#VALUE!`); error → not a number (the
- * error propagates instead). Leading/trailing whitespace in text is ignored;
- * an empty or whitespace-only string does **not** parse.
+ * **To number** (`toNumber` in `text-number.ts`) — number → itself; boolean →
+ * 1 / 0; blank → 0; text → the number, date or time it is written as, as
+ * `VALUE` reads it, or *not a number* (which callers turn into `#VALUE!`);
+ * error → not a number (the error propagates instead). An empty or
+ * whitespace-only string is not a number.
  *
  * **To text** ({@link coerceToText}) — text → itself; number → its shortest
  * round-tripping decimal form; boolean → `TRUE` / `FALSE`; blank → the empty
@@ -293,29 +293,42 @@ export function parseNumericText(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Coerce to a number per the module's documented rules, or null. */
-export function coerceToNumber(value: FormulaValue): number | null {
-  switch (value.type) {
-    case 'number':
-      return value.value;
-    case 'boolean':
-      return value.value ? 1 : 0;
-    case 'empty':
-      return 0;
-    case 'string':
-      return parseNumericText(value.value);
-    case 'error':
-      return null;
-  }
-}
+/** The most digits a number is written with, unless it is a whole number that is exact. */
+const TEXT_DIGITS = 15;
+/** The most characters of a number, without its sign, before it is written with an exponent. */
+const MAX_PLAIN_LENGTH = 20;
 
 /**
- * Render a number the way the grid shows it: the shortest decimal string that
- * round-trips. This is `String(n)` — JavaScript already guarantees the
- * shortest round-tripping form — with the exponent spelling left as-is.
+ * A number as text, the way the grid shows it and `&` joins it: rounded to 15
+ * digits, so `0.1+0.2` is `0.3`, and with an exponent (`1E+21`, `1.5E-07`)
+ * where it would need more than 20 characters without one. A whole number up
+ * to 2^53 keeps every digit, because it may be an identifier.
  */
 export function numberToText(value: number): string {
-  return String(value);
+  const shortest = String(value);
+  if (Number.isSafeInteger(value) || (shortest.length <= TEXT_DIGITS && !shortest.includes('e'))) {
+    return shortest;
+  }
+  const [mantissa, power] = Math.abs(value)
+    .toExponential(TEXT_DIGITS - 1)
+    .split('e');
+  const digits = mantissa.replace('.', '').replace(/0+$/, '');
+  return (value < 0 ? '-' : '') + (plainNumber(digits, Number(power)) ?? withExponent(digits, Number(power)));
+}
+
+/** `0.digits` times ten to the `power + 1` in full, or null when that is too long. */
+function plainNumber(digits: string, power: number): string | null {
+  const whole =
+    power < 0 ? '0' : digits.slice(0, power + 1).padEnd(Math.min(power, MAX_PLAIN_LENGTH) + 1, '0');
+  const decimals =
+    power < 0 ? '0'.repeat(Math.min(-power - 1, MAX_PLAIN_LENGTH)) + digits : digits.slice(power + 1);
+  const text = decimals === '' ? whole : `${whole}.${decimals}`;
+  return text.length > MAX_PLAIN_LENGTH ? null : text;
+}
+
+function withExponent(digits: string, power: number): string {
+  const mantissa = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits;
+  return `${mantissa}E${power < 0 ? '-' : '+'}${String(Math.abs(power)).padStart(2, '0')}`;
 }
 
 /** Coerce to text per the module's documented rules, or null for an error. */
@@ -348,6 +361,14 @@ export function coerceToBoolean(value: FormulaValue): boolean | null {
     case 'error':
       return null;
   }
+}
+
+/**
+ * A value as text that reads back as the same value: a number with every
+ * digit it has. For what is stored, exported or counted, not shown.
+ */
+export function exactText(value: FormulaValue): string {
+  return value.type === 'number' ? String(value.value) : formatValue(value);
 }
 
 /** Render a formula value for display in the grid. */
@@ -383,18 +404,16 @@ export function literalToValue(input: string): FormulaValue {
 }
 
 /**
- * Compare two values for sorting and for `=`/`<`/`>` comparisons, using the
- * documented total order across types:
+ * Compare two values for sorting, for lookups that need an order and for
+ * `=`/`<`/`>`, using the documented total order across types:
  *
  *   numbers < text < booleans < errors < blanks
  *
  * Within a kind: numbers compare numerically; text compares by UTF-16 code
- * unit (case-sensitively — `"a"` and `"A"` are distinct); `FALSE < TRUE`;
+ * unit without regard to case (`"a"` and `"A"` are equal); `FALSE < TRUE`;
  * errors compare by their position in {@link ERROR_CODES}; blanks are equal.
  *
- * This order is used by `SORT`, `UNIQUE`, `MODE.SNGL`, `RANK.EQ`, and
- * `MATCH`. It is a *total* order, so sorting is deterministic for any mix of
- * types — conventional spreadsheets leave mixed-type ordering unspecified.
+ * It is a *total* order, so sorting is deterministic for any mix of types.
  */
 export function compareValues(a: FormulaValue, b: FormulaValue): number {
   const ra = typeRank(a);
@@ -406,8 +425,8 @@ export function compareValues(a: FormulaValue, b: FormulaValue): number {
     case 'number':
       return cmpNumber(a.value, (b as { type: 'number'; value: number }).value);
     case 'string': {
-      const s = (b as { type: 'string'; value: string }).value;
-      return a.value < s ? -1 : a.value > s ? 1 : 0;
+      const [x, y] = [foldCase(a.value), foldCase((b as { type: 'string'; value: string }).value)];
+      return x < y ? -1 : x > y ? 1 : 0;
     }
     case 'boolean': {
       const other = (b as { type: 'boolean'; value: boolean }).value;
@@ -446,11 +465,10 @@ function typeRank(value: FormulaValue): number {
  * Equality used by lookup and de-duplication (`XLOOKUP`, `VLOOKUP`, `MATCH`,
  * `UNIQUE`, `COUNTIF` with a plain value).
  *
- * Text matches **case-insensitively**, which is what conventional spreadsheets
- * do for lookups and criteria and is the one place the engine deliberately
- * departs from {@link compareValues}'s case-sensitive ordering. A blank equals
- * another blank, and equals the empty string. Errors never match anything,
- * including an identical error — an error is a failure, not a key.
+ * Text matches **case-insensitively**, as it does everywhere but in `EXACT`,
+ * `FIND` and `SUBSTITUTE`. A blank equals another blank, and equals the empty
+ * string. Errors never match anything, including an identical error — an error
+ * is a failure, not a key.
  */
 export function valuesEqual(a: FormulaValue, b: FormulaValue): boolean {
   if (a.type === 'error' || b.type === 'error') {

@@ -13,6 +13,7 @@ import {
   type FilterSource,
   type SheetFilter,
 } from './model';
+import { numberToText } from '../../formula/value';
 import { DAY_MS, foldFilterText, isAscii, parseFilterDate, parseFilterNumber, yearMonthOf } from './values';
 
 // ----- Wildcard patterns -----------------------------------------------------
@@ -300,6 +301,15 @@ function memo<T>(derive: (text: string) => T): (text: string) => T {
   };
 }
 
+/**
+ * A value of a list, and how cells show it. Up to 0.12.3 numbers were shown
+ * with up to 17 digits, and the lists saved then have those.
+ */
+function asShown(text: string): string[] {
+  const number = Number(text);
+  return Number.isFinite(number) && String(number) === text ? [text, numberToText(number)] : [text];
+}
+
 /** Compile one column's criteria to a row test. */
 function compileColumn(
   filter: SheetFilter,
@@ -327,7 +337,7 @@ function compileColumn(
   });
   const folded = memo(foldFilterText);
   const dayOf = memo(parseFilterDate);
-  const allowed = column.values === null ? null : new Set(column.values);
+  const allowed = column.values === null ? null : new Set(column.values.flatMap(asShown));
   const all = column.join !== 'or';
 
   // One reusable reader per column; each read happens at most once per row.

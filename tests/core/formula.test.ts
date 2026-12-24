@@ -178,7 +178,7 @@ describe('evaluation', () => {
     expect(display(cells, '=A1+B2')).toBe('6.5');
     expect(display(cells, '=A1+C1')).toBe('4'); // empty counts as 0
     expect(display(cells, '=A1+D1')).toBe('#VALUE!');
-    expect(display(cells, '=Z99')).toBe(''); // out-of-sheet reference behaves as an empty cell
+    expect(display(cells, '=Z99')).toBe('0'); // out-of-sheet reference behaves as an empty cell
     expect(display(cells, '=Z99+1')).toBe('1'); // ...which coerces to 0 in arithmetic
   });
 
@@ -223,7 +223,7 @@ describe('evaluation', () => {
     expect(display({}, '="a"="a"')).toBe('TRUE');
     expect(display({ A1: 'x' }, '=A1=1')).toBe('FALSE');
     expect(display({ A1: 'x' }, '=A1<>1')).toBe('TRUE');
-    expect(display({ A1: 'x' }, '=A1>1')).toBe('#VALUE!');
+    expect(display({ A1: 'x' }, '=A1>1')).toBe('TRUE');
     expect(display({ A1: '' }, '=A1=""')).toBe('TRUE');
   });
 

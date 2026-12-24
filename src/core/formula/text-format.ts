@@ -164,18 +164,21 @@ export function formatSerialAsDate(
 }
 
 /**
- * Render `value` (a plain number or a date serial — the two share one scale;
- * see `formula-date.ts`) according to `format`. Returns `null` when `format`
+ * Render `value` (a text, or a plain number or a date serial — the two share
+ * one scale; see `formula-date.ts`) according to `format`. Returns `null` when `format`
  * falls outside the supported grammar, or when it is a date format and
  * `value` is not a representable date serial. `language` selects the weekday
  * name for `dddd`/`ddd` (defaults to English); it is ignored by every other
  * token.
  */
 export function formatValueAsText(
-  value: number,
+  value: number | string,
   format: string,
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
+  if (typeof value === 'string') {
+    return drawWithCode(value, format, language)?.text ?? null;
+  }
   return (
     formatNumeric(value, format) ??
     formatSerialAsDate(value, format, language) ??

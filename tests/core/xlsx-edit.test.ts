@@ -319,7 +319,7 @@ describe('saving into an .xlsx file: formulas of several cells', () => {
         '<row r="3"><c r="A3"><v>3</v></c><c r="B3"><v>1</v></c></row>',
     );
     const back = await saved.back();
-    expect([back.input('B1'), back.input('B3'), back.shown('B3')]).toEqual(['=SORT(A1:A3,1,FALSE)', '', '1']);
+    expect([back.input('B1'), back.input('B3'), back.shown('B3')]).toEqual(['=SORT(A1:A3,1,-1)', '', '1']);
   });
 
   it.each([

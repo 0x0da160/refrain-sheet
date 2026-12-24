@@ -22,7 +22,7 @@
  * `FormulaValue`s (see `formula-value.ts`) supplied by the caller, so this
  * module never evaluates a formula itself.
  */
-import type { FormulaValue } from '../formula/value';
+import { type FormulaValue, numberToText } from '../formula/value';
 import { moveValidations, shiftValidationsForDelete, shiftValidationsForInsert } from './data-validation';
 
 /** Maximum rules a single worksheet may carry at once (mirrors `MAX_VALIDATION_RULES`). */
@@ -198,7 +198,7 @@ function textOperand(value: FormulaValue): string | null {
     return value.value;
   }
   if (value.type === 'number') {
-    return String(value.value);
+    return numberToText(value.value);
   }
   return null;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Numbers, dates and times written as text, for `VALUE`, `DATEVALUE` and
- * `TIMEVALUE`.
+ * Numbers, dates and times written as text: for `VALUE`, `DATEVALUE` and
+ * `TIMEVALUE`, and wherever a formula has text where a number is needed.
  *
  * - A number can have a sign, thousands separators in their places, a
  *   currency sign in front, `%` behind and an exponent, or stand in brackets
@@ -21,9 +21,12 @@
 import { partsToSerial, serialToParts } from './date';
 import { convertWidth } from './text';
 import { ERAS, MONTH_NAMES } from './text-format';
+import type { FormulaValue } from './value';
 
 /** Sign, currency, sign, whole part (grouped or not), decimals, exponent, percent signs. */
 const NUMBER = /^([-+]?)[¥$€£]?([-+]?)(\d{1,3}(?:,\d{3})+|\d+)?(\.\d*)?(e[-+]?\d+)?(%*)$/i;
+/** The usual way, which needs no closer look. */
+const PLAIN_NUMBER = /^-?\d{1,15}(\.\d{1,15})?$/;
 const IN_BRACKETS = /^\(([^()+-]+)\)$/;
 
 const YEAR_FIRST = /^(\d{4})([-/])(\d{1,2})(?:\2(\d{1,2}))?$/;
@@ -45,6 +48,9 @@ const plain = (text: string): string => convertWidth(text, 'half', 'keep').repla
 
 /** The number `text` stands for, or null when it is not written as one. */
 export function numberFromText(text: string): number | null {
+  if (PLAIN_NUMBER.test(text)) {
+    return Number(text);
+  }
   const written = plain(text);
   const inBrackets = IN_BRACKETS.exec(written);
   const match = NUMBER.exec(inBrackets ? inBrackets[1] : written);
@@ -62,7 +68,7 @@ export function numberFromText(text: string): number | null {
 /** The day and the time of day `text` names, each null when it is not there; null when either is not one. */
 function readMoment(text: string): { day: number | null; time: number | null } | null {
   const written = plain(text);
-  if (written === '' || written.length > MAX_LENGTH) {
+  if (written.length > MAX_LENGTH || !/\d/.test(written)) {
     return null;
   }
   const match = TIME_AT_END.exec(written);
@@ -87,6 +93,22 @@ export function timeFromText(text: string): number | null {
 export function momentFromText(text: string): number | null {
   const moment = readMoment(text);
   return moment && (moment.day ?? 0) + (moment.time ?? 0);
+}
+
+/** A value as a number, by the rules in the header of `value.ts`, or null. */
+export function toNumber(value: FormulaValue): number | null {
+  switch (value.type) {
+    case 'number':
+      return value.value;
+    case 'boolean':
+      return value.value ? 1 : 0;
+    case 'empty':
+      return 0;
+    case 'string':
+      return numberFromText(value.value) ?? momentFromText(value.value);
+    case 'error':
+      return null;
+  }
 }
 
 function dateOf(written: string): number | null {

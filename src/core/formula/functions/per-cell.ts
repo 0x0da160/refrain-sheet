@@ -10,7 +10,6 @@
 import {
   booleanValue,
   coerceToBoolean,
-  coerceToNumber,
   coerceToText,
   EMPTY_VALUE,
   type FormulaValue,
@@ -20,6 +19,7 @@ import {
   type ValueGrid,
 } from '../value';
 import { cellAt, overCells } from '../spread';
+import { toNumber } from '../text-number';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
 import { collectNumbers, collectValues, VALUE_ERR } from './helpers';
 
@@ -121,8 +121,7 @@ function operandOf(arg: FnArg, kind: Kind): Operand {
     if (error) {
       return error;
     }
-    const read: (value: FormulaValue) => number | string | null =
-      kind === 'dates' ? coerceToNumber : coerceToText;
+    const read: (value: FormulaValue) => number | string | null = kind === 'dates' ? toNumber : coerceToText;
     const list = values.filter((value) => coerceToText(value) !== '').map(read);
     return list.includes(null) ? VALUE_ERR : new Whole(list as Array<number | string>);
   }
@@ -176,11 +175,7 @@ function applyTo(
       return value;
     }
     const plain =
-      kind === 'number'
-        ? coerceToNumber(value)
-        : kind === 'text'
-          ? coerceToText(value)
-          : coerceToBoolean(value);
+      kind === 'number' ? toNumber(value) : kind === 'text' ? coerceToText(value) : coerceToBoolean(value);
     if (plain === null) {
       return VALUE_ERR;
     }

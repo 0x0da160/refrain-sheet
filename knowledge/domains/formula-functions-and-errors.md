@@ -67,6 +67,41 @@ the ones that take one value per argument (`INT`, `FIND`, `ISNUMBER`,
 - Both evaluate only what they need, as `IF` does: the value or result
   that is not chosen is never evaluated, so it may hold an error.
 
+## Comparing two values
+
+`=`, `<>`, `<`, `>`, `<=` and `>=` compare any two values, and `SORT`, `UNIQUE`
+and the lookups use the same order (`compareValues` in
+`src/core/formula/value.ts`):
+
+- Every number is before every text, and every text before `FALSE` and
+  `TRUE`. So `="5"=5` is `FALSE` and `="apple">100` is `TRUE`, and neither is
+  an error.
+- Text compares without regard to case: `="apple"="Apple"` is `TRUE`. `EXACT`
+  tells them apart.
+- `=` and the other operators see numbers to 15 digits, so `=0.1+0.2=0.3` is
+  `TRUE`. Whole numbers up to 2^53 count to their last digit.
+- A blank cell is equal to 0, to `""` and to `FALSE`.
+- Beside a number, text that is a date or a time is that date
+  (`=A1<DATE(2027,1,1)`), because a date typed into a cell is kept as text.
+
+## What a formula gives in the end
+
+- A result is never blank: `=A1` with nothing in `A1` is 0, and so are blank
+  cells of an array result (`settled` in `src/core/formula/evaluator.ts`).
+  Inside a formula they are still blank, so `=IF(A1="", "", A1)` shows nothing
+  and `=A1&""` is an empty text.
+- When the last step of a formula is `+` or `-` and takes a number from one
+  that is the same to 15 digits, the result is exactly 0: `=0.1+0.2-0.3` is 0.
+  Within a formula the tiny rest stays, as in `=1*(0.1+0.2-0.3)`.
+
+## Text where a number is needed
+
+Arithmetic, and a function that takes one number, read a number, date or time
+in text as `VALUE` does: with `2026-12-24` in `A1`, `=A1+7` is a week later and
+`=YEAR(A1)` is 2026; `="1,234"+1` is 1235 and `="50%"*2` is 1. Text that is
+none of them is `#VALUE!`, `""` included. Functions that take the numbers of a
+range pass over text, as the next section says.
+
 ## What is added up and counted
 
 What cells hold is taken as it is, and what the formula itself holds is
@@ -188,6 +223,8 @@ A criterion is a value, or text beginning with a comparison operator:
   cells — that is what stops `">10"` from counting the word `"zebra"`.
 - `10` and `"10"` match the number 10 and text that reads as it; an ordering
   comparison leaves such text out. `TRUE` matches `TRUE` and the word, not 1.
+- A date or time in a criterion (`">=2026-12-01"`) is compared with numbers and
+  with text that is a date or time, so typed dates count too.
 - A wildcard matches text alone, so `"*"` counts the cells with text.
 - `""` matches blank cells and empty texts, `"="` blank cells alone, and
   `"<>"` the cells that are not blank. A blank cell given as the criterion
@@ -215,6 +252,8 @@ A criterion is a value, or text beginning with a comparison operator:
   assumes the lookup column (for `HLOOKUP`, row) is sorted ascending (descending for `MATCH` with
   `match_type` -1); the scan is linear and forward, so unsorted input
   yields a defined but not meaningful answer, never a hang.
+- Wildcards are looked for in text only, and text never matches a number:
+  `=MATCH("1*", A1:A9, 0)` passes over the number 12.
 - Nothing found is `#N/A`, unless `XLOOKUP`'s `if_not_found` argument is
   given.
 - Lookup arrays may live on another worksheet of the same workbook.
@@ -273,8 +312,7 @@ times written as text (`src/core/formula/text-number.ts`), full-width digits
 included. A date has its year first (`2026-12-24`, `2026/12/24`,
 `2026年12月24日`, `令和8年12月24日`) or its month by name (`24 December 2026`).
 `1/2/26` is `#VALUE!`: which number is the month depends on the country.
-Other functions do not read dates out of text, so `=YEAR("2026-12-24")` is
-`#VALUE!` and `=YEAR(DATEVALUE("2026-12-24"))` is 2026.
+Every place that needs a number reads text the same way.
 
 ## Rounding
 
@@ -362,8 +400,8 @@ A date is a **number**, not a separate kind of value:
   21, number weeks as ISO 8601 does. `WORKDAY` and `NETWORKDAYS` leave out
   Saturdays, Sundays and the holidays listed, and their `.INTL` forms other
   days off, by number or as seven digits from Monday (`"0000011"`). Text among
-  the holidays that is not a number is `#VALUE!`, so a date typed as text is
-  not passed over unnoticed.
+  the holidays that is neither a date nor a number is `#VALUE!`, so a mistyped
+  date is not passed over unnoticed.
 - `DATEDIF` supports `"Y"`, `"M"`, `"D"`, `"YM"`, `"YD"`, and `"MD"`. `YD`
   and `MD` advance the start date to its last anniversary on or before the
   end date, so they never return the negative values Excel's `MD` is known

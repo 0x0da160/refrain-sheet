@@ -224,10 +224,10 @@ describe('derived cells are protected but recomputed, never stored', () => {
   it("a dynamic array reads another spill's derived cells as blank", () => {
     // The rule that makes placement order irrelevant. The anchor cell itself
     // is an ordinary formula and does evaluate; only A2 and A3 — cells that
-    // exist solely because A1 spilled — read as blank.
+    // exist solely because A1 spilled — read as blank, which a result shows as 0.
     const doc = sheet({ A1: '=SEQUENCE(3)', C1: '=SORT(A1:A3)' });
     expect(block(doc, 'A1', 3, 1)).toEqual([['1'], ['2'], ['3']]);
-    expect(block(doc, 'C1', 3, 1)).toEqual([['1'], [''], ['']]);
+    expect(block(doc, 'C1', 3, 1)).toEqual([['1'], ['0'], ['0']]);
   });
 
   it('survives a save and reload with no derived value on disk', () => {
@@ -335,8 +335,8 @@ describe('cycles and errors', () => {
 
   it('an array formula whose precedent errors reports the error', () => {
     const doc = sheet({ A1: '=1/0', C1: '=SORT(A1:A3)' });
-    expect(at(doc, 'C1')).toBe('#DIV/0!');
-    expect(at(doc, 'C2')).toBe('');
+    // Blank cells come last, and a result shows them as 0.
+    expect(block(doc, 'C1', 3, 1)).toEqual([['#DIV/0!'], ['0'], ['0']]);
   });
 
   it('arithmetic over an array fills cells as the array does', () => {

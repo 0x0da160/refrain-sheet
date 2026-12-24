@@ -14,6 +14,7 @@ import {
   trimText,
 } from '../text';
 import { formatValueAsText } from '../text-format';
+import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
   coerceToText,
@@ -308,15 +309,18 @@ def({
   category: 'text',
   perCell: EACH,
   call: (args, ctx) => {
-    const value = numberOf(args[0]);
-    if (!value.ok) {
-      return value.error;
+    const value = args[0].value();
+    if (value.type === 'error') {
+      return value;
     }
     const format = textOf(args[1]);
     if (!format.ok) {
       return format.error;
     }
-    const rendered = formatValueAsText(value.n, format.s, ctx.displayLanguage);
+    // A text that is no number is drawn as the code draws text, which is
+    // as it is unless the code has an `@`; TRUE and FALSE are such texts.
+    const number = value.type === 'boolean' ? null : toNumber(value);
+    const rendered = formatValueAsText(number ?? coerceToText(value) ?? '', format.s, ctx.displayLanguage);
     if (rendered === null) {
       return VALUE_ERR;
     }

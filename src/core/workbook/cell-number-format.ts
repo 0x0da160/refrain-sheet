@@ -22,7 +22,7 @@ import { partsToSerial } from '../formula/date';
 import { readFormatCode } from '../formula/format-code';
 import { type DrawnValue, drawWithCode, showsDay } from '../formula/format-draw';
 import { dateCodeParts, formatSerialAsDate, formatValueAsText } from '../formula/text-format';
-import { formatValue, numberToText, type FormulaValue } from '../formula/value';
+import { exactText, formatValue, numberToText, type FormulaValue } from '../formula/value';
 
 /**
  * The date codes Format > Number Format… offers, in its order. A file may
@@ -202,7 +202,7 @@ export function valueText(
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string {
   return value.type === 'number' && !showsDates(format)
-    ? formatValue(value)
+    ? exactText(value)
     : formatCellValue(value, format, language);
 }
 
@@ -213,5 +213,5 @@ export function valueText(
  */
 export function sortText(value: FormulaValue, format: NumberFormat | undefined): string {
   const serial = value.type === 'string' ? redrawnDate(value.value, format) : null;
-  return serial === null ? formatValue(value) : String(serial);
+  return serial === null ? exactText(value) : String(serial);
 }

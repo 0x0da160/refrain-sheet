@@ -27,6 +27,7 @@
  * | `"?"`        | text of exactly one code point                          |
  * | `"TRUE"`     | the value TRUE (and so for `FALSE`)                     |
  * | `"#N/A"`     | the error #N/A (and so for the others)                  |
+ * | `">2026-1-5"`| later than that day; numbers and dates are read as `VALUE` reads them |
  * | `""`         | blank cells, and cells with an empty text               |
  * | `"="`        | blank cells alone                                       |
  * | `"<>"`       | cells that are not blank                                |
@@ -61,14 +62,8 @@
  * Criteria are additionally capped at {@link MAX_CRITERIA_LENGTH} code units.
  */
 
-import {
-  coerceToText,
-  ERROR_CODES,
-  foldCase,
-  MAX_CRITERIA_LENGTH,
-  parseNumericText,
-  type FormulaValue,
-} from './value';
+import { momentFromText, numberFromText } from './text-number';
+import { coerceToText, ERROR_CODES, foldCase, MAX_CRITERIA_LENGTH, type FormulaValue } from './value';
 
 /** The comparison a criterion performs. */
 type CriteriaOp = '=' | '<>' | '>' | '>=' | '<' | '<=';
@@ -84,8 +79,8 @@ export interface Criterion {
    * with wildcards or without, or nothing (`""`; `blank` for `"="` and
    * `"<>"`, which an empty text is not).
    */
-  readonly kind: 'number' | 'boolean' | 'error' | 'wildcard' | 'text' | 'nothing' | 'blank';
-  /** The number, or 1 and 0 for `TRUE` and `FALSE`; 0 for the others. */
+  readonly kind: 'number' | 'date' | 'boolean' | 'error' | 'wildcard' | 'text' | 'nothing' | 'blank';
+  /** The number or the serial of the date, or 1 and 0 for `TRUE` and `FALSE`; 0 for the others. */
   readonly number: number;
   /** Text operand exactly as written after the operator. */
   readonly text: string;
@@ -118,18 +113,18 @@ export function parseCriterion(value: FormulaValue): CriterionResult {
       break;
     }
   }
-  const number = value.type === 'number' ? value.value : parseNumericText(rest);
+  const number = value.type === 'number' ? value.value : numberFromText(rest);
+  const date = number === null ? momentFromText(rest) : null;
   const wildcards = op === '=' || op === '<>';
   const wildcard = wildcards ? compileWildcard(rest) : null;
   const folded = foldCase(wildcards && !wildcard ? unescapeWildcard(rest) : rest);
-  const kind = number === null ? kindOfText(src, op, folded, wildcard !== null) : 'number';
-  return {
-    ok: true,
-    criterion: { op, kind, number: number ?? (folded === 'true' ? 1 : 0), text: rest, folded, wildcard },
-  };
+  const kind =
+    number !== null ? 'number' : date !== null ? 'date' : kindOfText(src, op, folded, wildcard !== null);
+  const operand = number ?? date ?? (folded === 'true' ? 1 : 0);
+  return { ok: true, criterion: { op, kind, number: operand, text: rest, folded, wildcard } };
 }
 
-/** What an operand is that is not a number. */
+/** What an operand is that is neither a number nor a date. */
 function kindOfText(src: string, op: CriteriaOp, folded: string, wildcard: boolean): Criterion['kind'] {
   if (folded === '') {
     return src === '' ? 'nothing' : op === '=' || op === '<>' ? 'blank' : 'text';
@@ -165,7 +160,9 @@ function equalityMatch(value: FormulaValue, criterion: Criterion): boolean {
     case 'number':
       return value.type === 'number'
         ? value.value === criterion.number
-        : text !== null && parseNumericText(text) === criterion.number;
+        : text !== null && numberFromText(text) === criterion.number;
+    case 'date':
+      return numberBeside(value, criterion) === criterion.number;
     case 'boolean':
       return value.type === 'boolean'
         ? Number(value.value) === criterion.number
@@ -179,12 +176,22 @@ function equalityMatch(value: FormulaValue, criterion: Criterion): boolean {
   }
 }
 
+/**
+ * The number a cell is in order with a number or a date: its own, and beside a
+ * date also the one its text names, because a date typed into a cell is kept
+ * as text here.
+ */
+function numberBeside(value: FormulaValue, criterion: Criterion): number | null {
+  if (value.type === 'string') {
+    return criterion.kind === 'date' ? momentFromText(value.value) : null;
+  }
+  return value.type === 'number' ? value.value : null;
+}
+
 function orderingMatch(value: FormulaValue, criterion: Criterion): boolean {
-  if (criterion.kind === 'number') {
-    return (
-      value.type === 'number' &&
-      compare(criterion.op, value.value < criterion.number ? -1 : value.value > criterion.number ? 1 : 0)
-    );
+  if (criterion.kind === 'number' || criterion.kind === 'date') {
+    const n = numberBeside(value, criterion);
+    return n !== null && compare(criterion.op, n < criterion.number ? -1 : n > criterion.number ? 1 : 0);
   }
   if (value.type !== 'string' || value.value === '') {
     return false; // a text criterion orders only against text cells

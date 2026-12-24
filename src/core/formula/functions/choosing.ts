@@ -11,7 +11,6 @@
 import {
   booleanValue,
   coerceToBoolean,
-  coerceToNumber,
   EMPTY_VALUE,
   errorValue,
   type FormulaValue,
@@ -19,6 +18,7 @@ import {
   valuesEqual,
 } from '../value';
 import { cellAt, overCells } from '../spread';
+import { toNumber } from '../text-number';
 import { EACH, type FunctionDef, functionGroup } from './contract';
 import { gridOf, NA_ERR, VALUE_ERR, wholeOf } from './helpers';
 
@@ -153,7 +153,7 @@ def({
     if (index.type === 'error') {
       return index;
     }
-    const chosen = Math.trunc(coerceToNumber(index) ?? 0);
+    const chosen = Math.trunc(toNumber(index) ?? 0);
     return chosen >= 1 && chosen < count ? chosen : VALUE_ERR;
   }),
 });

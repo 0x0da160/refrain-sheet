@@ -4,8 +4,8 @@
  */
 import { type ColumnScan, columnOf, scanColumns } from '../columnar';
 import { type Criterion, matchesCriterion, parseCriterion } from '../criteria';
+import { toNumber } from '../text-number';
 import {
-  coerceToNumber,
   type ColumnData,
   errorValue,
   flattenGrid,
@@ -266,7 +266,7 @@ function collectCount(arg: FnArg, out: number[]): FormulaValue | null {
     }
     return null;
   }
-  const n = coerceToNumber(cells[0][0]);
+  const n = toNumber(cells[0][0]);
   if (n !== null && (cells[0][0].type !== 'empty' || arg.isOmitted())) {
     out.push(n);
   }

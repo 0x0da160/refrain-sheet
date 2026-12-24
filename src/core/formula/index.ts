@@ -67,6 +67,7 @@
 export {
   EMPTY_VALUE,
   errorValue,
+  exactText,
   formatValue,
   literalToValue,
   MAX_FORMULA_LENGTH,

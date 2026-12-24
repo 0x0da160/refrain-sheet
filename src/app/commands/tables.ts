@@ -2,13 +2,13 @@
 /**
  * Insert > Table…: draw a block of cells as a table, or change or remove the
  * one the active cell is in. A table is only a look over its cells
- * (`src/core/workbook/sheet-tables.ts`), so none of this changes what they
+ * (`src/core/workbook/sheet/tables.ts`), so none of this changes what they
  * hold or how they are formatted themselves.
  */
 import { autoAlign } from '../../core/auto-align';
 import type { CellRange } from '../../core/clipboard';
 import type { Operation } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import {
   MAX_SHEET_TABLES,
   type SheetTable,
@@ -16,13 +16,13 @@ import {
   tableIndex,
   tablesEqual,
   tidyTables,
-} from '../../core/workbook/sheet-tables';
-import { filledBlock, filledPart, filterWithTable, tableProblem } from '../../core/workbook/table-edit';
+} from '../../core/workbook/sheet/tables';
+import { filledBlock, filledPart, filterWithTable, tableProblem } from '../../core/workbook/table/edit';
 import type { ConvertReason } from '../commands';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import { isOneCell, shownCell } from '../state/merged-cells';
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 
 export class TableCommands {
   constructor(

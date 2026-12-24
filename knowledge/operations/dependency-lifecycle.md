@@ -80,7 +80,7 @@ every Claude Code session starts knowing what is overdue.
 - **Generated payloads:** a `sql.js` bump needs `npm run build:sqljs`
   (`check:generated`); a Cargo bump needs `npm run build:wasm`. The frozen
   `.rsf` fixtures pin the codecs' compressed output, so a codec upgrade
-  that changes the bytes is caught by `tests/core/rsf-fixtures.test.ts`.
+  that changes the bytes is caught by `tests/core/rsf/fixtures.test.ts`.
 - **Lockfile-only resolution:** agents do not run `npm install`; edit
   `package.json`, then `npm update --package-lock-only --ignore-scripts`,
   then `npm ci --ignore-scripts`. The committed `.npmrc` sets

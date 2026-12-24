@@ -5,7 +5,7 @@
  * optionally followed by a time of day. This is the one rule the app uses to
  * recognize a date in a cell: the grid puts such text on the right
  * (`auto-align.ts`), and a pivot table can group it by year, quarter, month
- * or day (`pivot.ts`). A day that does not exist (`2026-02-30`) is not a date.
+ * or day (`src/core/pivot/index.ts`). A day that does not exist (`2026-02-30`) is not a date.
  */
 
 /** `2026-12-08` or `2026/12/08` (one separator), optionally with a time: ` 10:30`, `T10:30:15.5Z`, `T10:30+09:00`. */
@@ -49,7 +49,7 @@ export function parseDateText(text: string): DateParts | null {
 /**
  * The date `text` (trimmed) names when it is a date alone, with no time of
  * day, or null. A cell's date display format redraws only such text
- * (`cell-number-format.ts`), so a time written after the date is never hidden.
+ * (`src/core/workbook/cell/number-format.ts`), so a time written after the date is never hidden.
  */
 export function parseDateOnlyText(text: string): DateParts | null {
   const trimmed = text.trim();

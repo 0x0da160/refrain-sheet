@@ -28,7 +28,7 @@ import {
 } from '../formula/spill';
 import { valueTarget } from '../formula/linked-value';
 import type { FormulaValue, ValueGrid } from '../formula/value';
-import { CellMarks } from './cell-marks';
+import { CellMarks } from './cell/marks';
 import type { FormulaRun } from './formula-runs';
 import { mergeIndex } from './merged-cells';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';

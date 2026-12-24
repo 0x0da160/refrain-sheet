@@ -9,13 +9,13 @@
  * displayed (calculated) values into a JSON array of objects — the first row
  * supplies field names, and every following row becomes one record. Field
  * names are sanitized (blank becomes `ColumnN`) and de-duplicated, mirroring
- * `xlsx-export.ts`'s worksheet-name handling, since JSON object keys must be
+ * `src/core/interchange/xlsx/export.ts`'s worksheet-name handling, since JSON object keys must be
  * unique to be lossless. Cell text becomes a JSON number or boolean only when
  * it is the exact canonical form `.xlsx` export already treats as a plain
- * number (see `xlsx-export.ts`'s `isCanonicalNumber`) or exactly "TRUE"/
+ * number (see `src/core/interchange/xlsx/export.ts`'s `isCanonicalNumber`) or exactly "TRUE"/
  * "FALSE"; every other value round-trips as a JSON string.
  */
-import { isCanonicalNumber } from './xlsx-export';
+import { isCanonicalNumber } from './xlsx/export';
 
 export function cellToJsonValue(text: string): string | number | boolean | null {
   if (text === '') return null;

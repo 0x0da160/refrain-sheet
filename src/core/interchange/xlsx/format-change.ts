@@ -14,7 +14,7 @@ import {
   type HorizontalAlign,
   type NumberFormat,
   numberFormatsEqual,
-} from '../../workbook/cell-style';
+} from '../../workbook/cell/style';
 
 /** Each key is there only when it changed; null takes it back to a plain cell's. */
 export interface FormatChange {

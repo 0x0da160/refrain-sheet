@@ -37,9 +37,11 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   encoding change) can shift file sizes across the whole benchmark suite —
   re-run `npm run bench` if `npm run test:rust` alone would not catch that.
 - The `.xlsx` modules have a TypeScript twin in `src/core/interchange/xlsx/`
-  (`sheet-read.ts`, `sheet-write.ts`), used without WebAssembly, and both have to
-  give the same result. Change them together; `tests/core/xlsx-rust-parity.test.ts`
-  and every test that goes through `tests/xlsx-files.ts` compare them.
+  (`src/core/interchange/xlsx/read/sheet.ts`,
+  `src/core/interchange/xlsx/write/sheet.ts`), used without WebAssembly, and
+  both have to give the same result. Change them together;
+  `tests/core/interchange/xlsx/rust-parity.test.ts` and every test that goes
+  through `tests/support/xlsx-files.ts` compare them.
 
 ## Toolchain notes specific to this crate
 
@@ -68,7 +70,7 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   exactly those versions (the Docker image has them, and so does a
   Claude Code on the web session via `.claude/hooks/session-start.sh`) and
   commit the result.
-  The frozen `.rsf` fixtures (`tests/core/rsf-fixtures.test.ts`) pin the codecs'
+  The frozen `.rsf` fixtures (`tests/core/rsf/fixtures.test.ts`) pin the codecs'
   compressed output byte-for-byte on the JS side.
 - `wasm-opt` is deliberately disabled in the release profile (see the comment
   in `Cargo.toml`) so the build never needs to download binaryen; don't

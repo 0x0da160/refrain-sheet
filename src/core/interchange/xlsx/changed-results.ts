@@ -5,11 +5,11 @@
  * those that count the rows on screen when some were hidden or shown.
  */
 import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, LAST_ROW } from './area';
 import type { SheetEdit } from './edit-collect';
-import { MAX_COL_INDEX } from './sheet-read';
+import { MAX_COL_INDEX } from './read/sheet';
 
 type Edits = ReadonlyMap<Worksheet, SheetEdit>;
 

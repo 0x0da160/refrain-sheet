@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, WorksheetDialogsPort } from '../ui-port';
+import type { NotifyPort, WorksheetDialogsPort } from '../ports/ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { isValidSheetName, MAX_SHEET_NAME_LENGTH } from '../../core/formula';
-import { showsSheet } from '../../core/workbook/chart-follow';
-import { MAX_WORKSHEETS, type RsfDocument } from '../../core/workbook/rsf-document';
+import { showsSheet } from '../../core/workbook/chart/follow';
+import { MAX_WORKSHEETS, type RsfDocument } from '../../core/rsf/document';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { sheetKindOf, type AddSheetKind } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
-import { refusesCsvRowDeletion, rowsOfBlocks } from './csv-row-deletion';
+import { refusesCsvRowDeletion, rowsOfBlocks } from './csv/row-deletion';
 import { mentionHidden } from './hidden';
 
 /** The place of the next worksheet the strip shows after the active one, or before it (`step` -1); null at the end. */

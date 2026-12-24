@@ -12,7 +12,7 @@ import { isWorkbook } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
 import { forEachIndexSliced } from '../../core/scheduler';
 import { type ColumnTypes, columnTypeCounter } from '../../core/workbook/column-types';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { CELL_TYPE_ICONS, cellTypeName } from '../cell-type-icons';
 import { el } from '../dom';

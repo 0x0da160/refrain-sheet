@@ -3,7 +3,7 @@ type: architecture-concept
 title: Module boundaries
 description: The inward-only dependency rule between UI, app, core, and infrastructure, what each layer may and may not do, and how the rule is enforced.
 sources:
-  - resource: ../../src/core/workbook/rsf-document.ts
+  - resource: ../../src/core/rsf/document.ts
   - resource: ../../src/core/app-identity.ts
 status: stable
 generated:
@@ -53,7 +53,7 @@ The inward-only rule has no exceptions and is enforced mechanically:
 `src/ui/`; `tests/tooling/architecture.test.ts` fails on any runtime import cycle
 in `src/`. The application identity that `.rsf` metadata records
 (`APP_NAME`, `APP_VERSION`) lives in `src/core/app-identity.ts` for this
-reason — it was previously imported by `rsf-document.ts` from
+reason — it was previously imported by `src/core/rsf/document.ts` from
 `src/app/version.ts`, the tree's only `core/` → `app/` import.
 
 ## Layout and naming

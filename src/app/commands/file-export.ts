@@ -5,10 +5,10 @@
  * text of one Markdown, JSON, YAML or text sheet as a file of its own. The
  * source document is never modified.
  */
-import { initCsvEngine } from '../../core/csv/csv-engine';
+import { initCsvEngine } from '../../core/csv/engine';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import {
   buildCsvExportBytes,
@@ -18,7 +18,7 @@ import {
 } from '../../core/interchange/csv-export';
 import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
 import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer';
-import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx-export';
+import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx/export';
 import { buildJsonExport } from '../../core/interchange/json-export';
 import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';

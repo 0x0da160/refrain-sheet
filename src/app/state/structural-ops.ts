@@ -5,7 +5,7 @@ import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
-import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
+import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
 import type { WorksheetsState } from './worksheets';

@@ -16,7 +16,7 @@
  */
 import { parseDateText } from './date-text';
 import { literalToValue, type FormulaValue } from './formula/value';
-import type { HorizontalAlign } from './workbook/cell-style';
+import type { HorizontalAlign } from './workbook/cell/style';
 
 /** The alignment a value gets when its cell sets none. */
 export function autoAlign(value: FormulaValue): HorizontalAlign {

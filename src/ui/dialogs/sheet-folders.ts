@@ -3,7 +3,7 @@
  * The sheet folder dialogs: a folder's name, and Move to Folder (see
  * `SheetFolderCommands`). `Dialogs` delegates to these.
  */
-import type { FolderPickerInput } from '../../app/ui-port';
+import type { FolderPickerInput } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import { el } from '../dom';

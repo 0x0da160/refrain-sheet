@@ -5,7 +5,7 @@
  */
 import { Calendar, CircleSlash, Clock, Hash, type IconNode, ToggleLeft, Type } from 'lucide';
 import { t } from '../app/i18n';
-import type { CellType } from '../core/workbook/cell-types';
+import type { CellType } from '../core/workbook/cell/types';
 
 export const CELL_TYPE_ICONS: Record<CellType, IconNode> = {
   number: Hash,

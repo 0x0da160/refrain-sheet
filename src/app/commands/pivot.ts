@@ -3,7 +3,7 @@
  * The pivot table command layer. It reads the active worksheet of an RSF
  * workbook, or the whole CSV tab, a field at a time through
  * `readSourceColumns` (only the fields the settings name); summarizes it with
- * the pure engine in `src/core/pivot.ts`; and lays the summary out as the rows
+ * the pure engine in `src/core/pivot/index.ts`; and lays the summary out as the rows
  * of a sheet, with the formatting that makes it readable. A new summary goes
  * into a new sheet, and a pivot table sheet is rebuilt in place (see
  * `rewrite`). Putting rows into the workbook is the catalog's job, as it is
@@ -31,11 +31,11 @@ import {
   type PivotTable,
   type PivotValueField,
 } from '../../core/pivot';
-import { cellStylesEqual, type CellStyle, type NumberFormat } from '../../core/workbook/cell-style';
-import { formatCellNumber } from '../../core/workbook/cell-number-format';
+import { cellStylesEqual, type CellStyle, type NumberFormat } from '../../core/workbook/cell/style';
+import { formatCellNumber } from '../../core/workbook/cell/number-format';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import { t } from '../i18n';
-import type { PivotRowKind } from '../ui-port';
+import type { PivotRowKind } from '../ports/ui-port';
 import { pivotLinkOn } from '../state/pivot-links';
 import type { AppState, Tab } from '../state';
 import { readSourceColumns, type SourceColumns } from './source-table';

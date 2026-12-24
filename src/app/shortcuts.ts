@@ -396,8 +396,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    // Keys of a selected shape, image or chart (`ui/grid/object-layer.ts`)
-    // and of its settings panel (`ui/objects-panel.ts`).
+    // Keys of a selected shape, image or chart (`src/ui/grid/objects/layer.ts`)
+    // and of its settings panel (`src/ui/objects-panel/index.ts`).
     titleKey: 'shortcut.group.objects',
     items: [
       { keys: ['Tab', 'Shift+Tab'], descKey: 'shortcut.objectNext' },
@@ -422,7 +422,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    // Keys of the Markdown sheet's formatted view (`ui/markdown-visual.ts`);
+    // Keys of the Markdown sheet's formatted view (`src/ui/markdown/visual.ts`);
     // Bold and Italic are under Formatting.
     titleKey: 'shortcut.group.markdown',
     items: [

@@ -40,7 +40,7 @@ import {
   readThemeSettings,
   type MarkdownThemeNumber,
   type MarkdownThemeSettings,
-} from '../../core/markdown-theme';
+} from '../../core/markdown/theme';
 import { colorField } from '../color-picker';
 import { el } from '../dom';
 import { formCheck, formField, formGrid, formSection } from './form-layout';

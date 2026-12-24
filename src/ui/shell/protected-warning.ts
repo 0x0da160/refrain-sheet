@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** What a refused edit against a protected file or a locked worksheet offers. */
-import type { NotifyPort } from '../../app/ui-port';
+import type { NotifyPort } from '../../app/ports/ui-port';
 import { warnProtectedAndOfferUnlock } from '../../app/commands/shared';
 import type { AppState } from '../../app/state';
 

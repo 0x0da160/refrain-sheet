@@ -5,8 +5,8 @@ import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
 import { TabBar } from '../../src/ui/tab-bar';
-import { doc } from '../helpers';
-import { stubUi } from '../stub-ui';
+import { doc } from '../support/helpers';
+import { stubUi } from '../support/stub-ui';
 
 function setup(names: string[] = ['a.csv', 'b.csv', 'c.csv']) {
   const state = new AppState();

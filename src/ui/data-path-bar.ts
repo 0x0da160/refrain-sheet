@@ -7,7 +7,7 @@
  */
 import { Copy } from 'lucide';
 import { t } from '../app/i18n';
-import { formatDataPath, type DataPathStep } from '../core/data-tree';
+import { formatDataPath, type DataPathStep } from '../core/source/data-tree';
 import { el } from './dom';
 import { iconButton } from './components/button';
 

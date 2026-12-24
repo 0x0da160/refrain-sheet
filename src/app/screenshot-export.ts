@@ -24,9 +24,9 @@
  */
 import { isWorkbook, type EditorDocument } from '../core/editor-document';
 import type { CellRange } from '../core/clipboard';
-import { isLightFill } from '../core/markdown-theme';
+import { isLightFill } from '../core/markdown/theme';
 import { literalToValue } from '../core/formula/value';
-import { BORDER_WIDTH_PX, type BorderSideValue, type VerticalAlign } from '../core/workbook/cell-style';
+import { BORDER_WIDTH_PX, type BorderSideValue, type VerticalAlign } from '../core/workbook/cell/style';
 import {
   layoutStyledRangeForImage,
   type CellVisualStyle,
@@ -34,7 +34,7 @@ import {
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
 import { countVisualLines, rowHeightForLines, wrapVisualLines } from '../core/text-wrap';
-import type { CellLook } from '../core/workbook/sheet-tables';
+import type { CellLook } from '../core/workbook/sheet/tables';
 import type { Tab } from './state';
 import { hiddenLinesOn } from './state/hidden-lines';
 

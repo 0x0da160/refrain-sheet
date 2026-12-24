@@ -4,9 +4,9 @@ import type { Commands } from '../../app/commands';
 import type { CellRange } from '../../core/clipboard';
 import type { FormulaRefRange } from '../../core/formula';
 import type { WrapMeasure } from '../../core/text-wrap';
-import type { SheetObject } from '../../core/workbook/sheet-objects';
+import type { SheetObject } from '../../core/workbook/sheet/objects';
 import type { FormulaLivePreview } from '../formula-bar';
-import type { FindHighlight } from '../find-marks';
+import type { FindHighlight } from '../find/marks';
 import {
   autoFitWidth,
   planAutoFit,

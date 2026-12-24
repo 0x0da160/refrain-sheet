@@ -12,7 +12,7 @@ import {
   type FieldNode,
   type ParsedIndex,
 } from './byte-csv-parser';
-import { getCsvEngine } from './csv-engine';
+import { getCsvEngine } from './engine';
 import {
   decodeBytes,
   decodesCleanly,

@@ -16,7 +16,7 @@ import { buildJsonlExport } from '../../core/interchange/jsonl-export';
 import { t } from '../i18n';
 import type { Tab } from '../state';
 import { tableFormatOf, tableMimeType } from '../table-format';
-import type { FileDialogsPort, NotifyPort } from '../ui-port';
+import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { csvRows } from './tab-as-sheet';
 
 /** What a save of a CSV-kind tab writes. */

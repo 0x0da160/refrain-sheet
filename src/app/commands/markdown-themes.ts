@@ -3,14 +3,14 @@
  * Choosing a Markdown display theme and moving themes in and out as files
  * (`markdown.theme.*`, `markdown.exportTheme`, `markdown.importTheme`). The
  * themes and their storage are `../markdown-theme.ts`; the theme file format
- * is `core/markdown-theme.ts`, which reads only known settings with bounded
+ * is `src/core/markdown/theme.ts`, which reads only known settings with bounded
  * values from a file.
  */
 import {
   MARKDOWN_THEME_FILE_MAX_BYTES,
   parseMarkdownThemeFile,
   serializeMarkdownTheme,
-} from '../../core/markdown-theme';
+} from '../../core/markdown/theme';
 import { pickFiles, requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
 import {

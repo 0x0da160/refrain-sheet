@@ -11,9 +11,9 @@
  */
 import { shiftFormulaRefs } from '../../formula';
 import { compileTemplate, type FormulaTemplate, templateSource } from '../../formula/template';
-import { type FormulaScope, type FormulaTranslation, translateFormula } from './formula-read';
+import { type FormulaScope, type FormulaTranslation, translateFormula } from './read/formula';
 import { withOneCells } from './one-cell';
-import type { RawFormula } from './sheet-read';
+import type { RawFormula } from './read/sheet';
 
 /** One formula and its copies further down the column. */
 class Fill {

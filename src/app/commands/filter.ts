@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { isWorkbook, sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
 import {
   compileFilter,

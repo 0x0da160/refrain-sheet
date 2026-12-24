@@ -3,11 +3,11 @@ import { visit } from 'yaml';
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
-import { yamlTree } from '../core/data-tree';
-import { validateYaml } from '../core/source-validation';
-import { duplicateYamlKey, readYaml } from '../core/yaml-documents';
+import { yamlTree } from '../core/source/data-tree';
+import { validateYaml } from '../core/source/validation';
+import { duplicateYamlKey, readYaml } from '../core/source/yaml-documents';
 import { DataSheetView, type DataSheetFormat } from './data-sheet-view';
-import { problemText } from './source-problem-bar';
+import { problemText } from './source/problem-bar';
 
 const YAML_FORMAT: DataSheetFormat = {
   kind: 'yaml',

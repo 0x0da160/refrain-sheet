@@ -102,7 +102,7 @@ function buildBody(data) {
 }
 
 /**
- * The `.rsf` container around a JSON body (see rsf-codec.ts's header comment).
+ * The `.rsf` container around a JSON body (see src/core/rsf/codec.ts's header comment).
  *
  * @param {Uint8Array} body
  * @returns {Uint8Array}

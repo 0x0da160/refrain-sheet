@@ -3,9 +3,9 @@
  * Conditional formatting: rules that change a cell's *display* background/text
  * color based on its computed value — never the value itself, formula
  * results, sort/filter order, or CSV export (see Format > Cell styling,
- * `cell-style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
+ * `src/core/workbook/cell/style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
  * (`Worksheet.conditionalFormats`) are saved in the RSF container (the
- * worksheet's `conditionalFormats` key, `rsf-conditional-formats.ts`),
+ * worksheet's `conditionalFormats` key, `src/core/rsf/conditional-formats.ts`),
  * changed only through undoable history entries, and shifted with row and
  * column insertion, deletion and moves exactly like a validation rule's
  * range. A worksheet may carry several rules at once (the dialog keeps one

@@ -25,7 +25,7 @@ import { getBrowserSheetFont, isSheetFontId, setBrowserSheetFont } from '../../s
 import type { Tab } from '../../state';
 import type { DisplayLevelSettings } from '../../settings';
 import type { Worksheet } from '../../../core/workbook/worksheet';
-import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
+import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import { withTab, type CommandContext, type CommandSpec } from './types';
 
 /**

@@ -17,14 +17,14 @@ import {
   getToolbarShown,
   setToolbarItems as storeItems,
   setToolbarShown,
-} from '../../src/app/toolbar-prefs';
+} from '../../src/app/prefs/toolbar';
 import { LosslessDocument } from '../../src/core/csv/lossless-document';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { AppToolbar, toolbarCommands } from '../../src/ui/app-toolbar';
 import { customizeToolbar } from '../../src/ui/dialogs/toolbar-customize';
 import { installTooltips, SHOW_DELAY_MS } from '../../src/ui/tooltip';
 import { defaultMenus, type MenuChecks } from '../../src/ui/menu-bar/menus';
-import { stubMenuChecks } from '../stub-menu-checks';
+import { stubMenuChecks } from '../support/stub-menu-checks';
 
 /** The spreadsheet scene's toolbar: the one these tests open, unless they say otherwise. */
 const DEFAULT_TOOLBAR_ITEMS = defaultToolbarItems('table');

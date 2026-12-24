@@ -3,7 +3,7 @@
 // dependency (Google Fonts) or the incorrect "unofficial page" disclaimer,
 // and guards the one intentional external dependency it does have — Google
 // Analytics — so it can only ever load behind explicit visitor consent.
-// `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
+// `fs` is declared ambiently in tests/support/node-shims.d.ts (no @types/node needed).
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 

@@ -5,23 +5,23 @@
  * file on open. Dialogs go through `UiPort`; nothing here touches the DOM.
  */
 import { isWorkbook } from '../../core/editor-document';
-import { initCsvEngine } from '../../core/csv/csv-engine';
+import { initCsvEngine } from '../../core/csv/engine';
 import { forEachIndexSliced } from '../../core/scheduler';
-import { openEncryptedRsf, sealPlainRsf } from '../../core/workbook/rsf-encrypted-file';
+import { openEncryptedRsf, sealPlainRsf } from '../../core/rsf/encrypted-file';
 import {
   defaultRsfEncryptionDeps,
   RsfEncryptionFailure,
   startRsfEncryption,
   type RsfEncryptionError,
   type RsfEncryptionSession,
-} from '../../core/workbook/rsf-encryption';
-import { RsfDocument, type RsfParseError } from '../../core/workbook/rsf-document';
+} from '../../core/rsf/encryption';
+import { RsfDocument, type RsfParseError } from '../../core/rsf/document';
 import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
 import { getSuppressHistoryCapWarning } from '../settings';
 import type { Tab } from '../state';
 import { decidedBySheet, resolveWrap, resolveZoom } from '../state/view-layers';
-import type { FileDialogsPort, NotifyPort } from '../ui-port';
+import type { FileDialogsPort, NotifyPort } from '../ports/ui-port';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy, withBusyIfLarge } from './shared';
 
 /** The dialogs these steps use: notices, busy progress, and the file dialogs (what a command holds). */

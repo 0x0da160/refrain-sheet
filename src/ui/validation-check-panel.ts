@@ -3,7 +3,7 @@ import { ListChecks } from 'lucide';
 import type { AppState } from '../app/state';
 import { t } from '../app/i18n';
 import { checkValidations, MAX_VALIDATION_ISSUES } from '../core/workbook/validation-check';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+import type { RsfDocument } from '../core/rsf/document';
 import { CellListPanel, type CellListScope } from './cell-list-panel';
 import { el } from './dom';
 import { tFormatted } from './formatted-text';

@@ -11,7 +11,7 @@
  * A snapshot change here is a behaviour or API change and must be deliberate.
  */
 import { describe, expect, it } from 'vitest';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { FUNCTION_INFOS } from '../../src/core/formula';
 
 /** A 30×10 workbook whose A1:D20 holds a deterministic mix of values. */
@@ -48,13 +48,13 @@ describe('recalculation corpus', () => {
 const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   'app-identity': () => import('../../src/core/app-identity'),
   'byte-csv-parser': () => import('../../src/core/csv/byte-csv-parser'),
-  'cell-comment': () => import('../../src/core/workbook/cell-comment'),
-  'cell-number-format': () => import('../../src/core/workbook/cell-number-format'),
-  'cell-style': () => import('../../src/core/workbook/cell-style'),
+  'cell-comment': () => import('../../src/core/workbook/cell/comment'),
+  'cell-number-format': () => import('../../src/core/workbook/cell/number-format'),
+  'cell-style': () => import('../../src/core/workbook/cell/style'),
   clipboard: () => import('../../src/core/clipboard'),
   'col-offset-index': () => import('../../src/core/col-offset-index'),
   'conditional-format': () => import('../../src/core/workbook/conditional-format'),
-  'csv-engine': () => import('../../src/core/csv/csv-engine'),
+  'csv-engine': () => import('../../src/core/csv/engine'),
   'csv-export': () => import('../../src/core/interchange/csv-export'),
   'data-validation': () => import('../../src/core/workbook/data-validation'),
   'date-stamp': () => import('../../src/core/date-stamp'),
@@ -80,8 +80,8 @@ const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   'range-move': () => import('../../src/core/workbook/range-move'),
   'rich-text': () => import('../../src/core/workbook/rich-text'),
   'row-height-index': () => import('../../src/core/row-height-index'),
-  'rsf-codec': () => import('../../src/core/workbook/rsf-codec'),
-  'rsf-document': () => import('../../src/core/workbook/rsf-document'),
+  'rsf-codec': () => import('../../src/core/rsf/codec'),
+  'rsf-document': () => import('../../src/core/rsf/document'),
   scheduler: () => import('../../src/core/scheduler'),
   'screenshot-layout': () => import('../../src/core/screenshot-layout'),
   search: () => import('../../src/core/search'),
@@ -89,19 +89,19 @@ const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   serializer: () => import('../../src/core/csv/serializer'),
   'settings-cascade': () => import('../../src/core/settings-cascade'),
   sort: () => import('../../src/core/workbook/sort'),
-  'source-validation': () => import('../../src/core/source-validation'),
+  'source-validation': () => import('../../src/core/source/validation'),
   spill: () => import('../../src/core/formula/spill'),
-  'sql-engine': () => import('../../src/core/sql-engine'),
+  'sql-engine': () => import('../../src/core/sql/engine'),
   stats: () => import('../../src/core/stats'),
-  'syntax-highlight': () => import('../../src/core/syntax-highlight'),
+  'syntax-highlight': () => import('../../src/core/source/syntax-highlight'),
   'text-editing': () => import('../../src/core/text-editing'),
   'text-wrap': () => import('../../src/core/text-wrap'),
   timezone: () => import('../../src/core/workbook/timezone'),
   validation: () => import('../../src/core/csv/validation'),
   worksheet: () => import('../../src/core/workbook/worksheet'),
-  'xlsx-export': () => import('../../src/core/interchange/xlsx-export'),
-  'xlsx-import': () => import('../../src/core/interchange/xlsx-import'),
-  'zstd-frame': () => import('../../src/core/workbook/zstd-frame'),
+  'xlsx-export': () => import('../../src/core/interchange/xlsx/export'),
+  'xlsx-import': () => import('../../src/core/interchange/xlsx/import'),
+  'zstd-frame': () => import('../../src/core/rsf/zstd-frame'),
 };
 
 describe('core export surface', () => {

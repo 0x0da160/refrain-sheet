@@ -12,7 +12,7 @@ import {
   rangeToTextTable,
   rangeToTsv,
 } from '../../src/core/clipboard';
-import { doc } from '../helpers';
+import { doc } from '../support/helpers';
 
 describe('range normalization', () => {
   it('normalizes any two corners into top/left/bottom/right', () => {

@@ -5,9 +5,9 @@ import type { Area } from './area';
 import { type CellMap, setCell, type SheetShown } from './edit-collect';
 import type { StoredFormulas } from './formula-copies';
 import type { RowVisibility } from './hidden-change';
-import type { HeadChange } from './sheet-head-patch';
-import type { SheetLayout } from './sheet-layout';
-import type { CellEdit, CellWrite, SheetPatch } from './sheet-patch';
+import type { HeadChange } from './patch/sheet-head';
+import type { SheetLayout } from './sheet/layout';
+import type { CellEdit, CellWrite, SheetPatch } from './patch/sheet';
 
 export type Write = (format: number) => CellWrite;
 

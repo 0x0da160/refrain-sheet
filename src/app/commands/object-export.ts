@@ -7,12 +7,12 @@
  * {@link ObjectImagePort}.
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { SheetImage } from '../../core/workbook/sheet-images';
-import type { SheetObject } from '../../core/workbook/sheet-objects';
+import type { SheetImage } from '../../core/workbook/sheet/images';
+import type { SheetObject } from '../../core/workbook/sheet/objects';
 import { requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
-import type { NotifyPort } from '../ui-port';
+import type { NotifyPort } from '../ports/ui-port';
 
 export type ObjectImageFormat = 'png' | 'svg';
 

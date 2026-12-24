@@ -10,13 +10,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { AppState } from '../../src/app/state';
-import type { SheetObject } from '../../src/core/workbook/sheet-objects';
+import type { SheetObject } from '../../src/core/workbook/sheet/objects';
 import { buildColorPicker } from '../../src/ui/color-picker';
-import { FindBar } from '../../src/ui/find-bar';
+import { FindBar } from '../../src/ui/find/bar';
 import { Grid } from '../../src/ui/grid';
-import { editObjectText } from '../../src/ui/grid/object-text-editor';
+import { editObjectText } from '../../src/ui/grid/objects/text-editor';
 import { editNameInPlace } from '../../src/ui/sheet-name-field';
-import { doc } from '../helpers';
+import { doc } from '../support/helpers';
 
 /** A keydown. `keyCode` 229 is the one Safari sends for the key that confirms a candidate. */
 function keydown(key: string, keyCode = 0): KeyboardEvent {

@@ -2,7 +2,7 @@
 
 /**
  * Pure text-editing operations for the source editors of the Markdown, JSON,
- * YAML and plain-text worksheets (`ui/source-editor.ts`): indenting and
+ * YAML and plain-text worksheets (`src/ui/source/editor.ts`): indenting and
  * outdenting whole lines, carrying a line's indentation onto a new line, and
  * reporting the caret as a line/column. DOM-free so they are unit-testable;
  * the UI applies each {@link TextEdit} to its textarea.

@@ -10,7 +10,7 @@ import {
   STATUS_ITEM_PLACES,
   type StatusItemId,
   type StatusItemPlace,
-} from '../../app/status-bar-prefs';
+} from '../../app/prefs/status-bar';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';

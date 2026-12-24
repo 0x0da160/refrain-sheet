@@ -29,7 +29,7 @@
   content: '\200b';
 }
 
-/* Each block's row (see `markdown-block-tools.ts`): a gutter on the left
+/* Each block's row (see `src/ui/markdown/block-tools.ts`): a gutter on the left
    holds the drag grip, and the move/add/delete buttons float just above the
    block's top left corner, next to where the pointer and the caret are.
    Both show while the row is hovered or holds focus. */
@@ -181,7 +181,7 @@
   min-height: 1.5em;
 }
 
-/* ---------- Paragraph Type… and Link… (src/ui/markdown-popovers.ts) ----------
+/* ---------- Paragraph Type… and Link… (src/ui/markdown/popovers.ts) ----------
    Small popovers under the toolbar button (design system D-53). */
 
 .markdown-kind-popover {

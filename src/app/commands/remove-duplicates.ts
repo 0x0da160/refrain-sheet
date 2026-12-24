@@ -9,7 +9,7 @@
  * dialog shows is taken before anything is deleted.
  */
 import { DuplicateRowFinder, type DuplicateRows } from '../../core/csv/row-dedupe';
-import { stepColumnsOf } from '../../core/csv-steps';
+import { stepColumnsOf } from '../../core/csv/steps';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
@@ -22,8 +22,8 @@ import type {
   RangeDialogsPort,
   RemoveDuplicatesChoice,
   RemoveDuplicatesPreview,
-} from '../ui-port';
-import { refusesCsvRowDeletion } from './csv-row-deletion';
+} from '../ports/ui-port';
+import { refusesCsvRowDeletion } from './csv/row-deletion';
 import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
 
 const number = (n: number): string => n.toLocaleString('en-US');

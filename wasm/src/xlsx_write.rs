@@ -2,8 +2,8 @@
 //! The rows of an `.xlsx` worksheet, written from what the app says of its
 //! cells: a chunk of operations at a time, straight into the compressed part.
 //!
-//! `src/core/interchange/xlsx/sheet-core-write.ts` is the other side; the XML
-//! is the same as `sheet-write.ts` makes. An operation is four words, and
+//! `src/core/interchange/xlsx/write/sheet-core.ts` is the other side; the XML
+//! is the same as `src/core/interchange/xlsx/write/sheet.ts` makes. An operation is four words, and
 //! takes its numbers and texts from two more arrays in order:
 //!
 //! | kind    | word 1 | word 2         | word 3         | numbers  | texts        |

@@ -8,7 +8,7 @@ import {
   SQL_MAX_SOURCE_ROWS,
   type SqlQueryResult,
   type SqlTable,
-} from '../../core/sql-engine';
+} from '../../core/sql/engine';
 import type { Tab } from '../state';
 import { readSourceTable } from './source-table';
 
@@ -22,7 +22,7 @@ export type SqlRunOutcome = { ok: true; result: SqlQueryResult } | { ok: false; 
 
 /**
  * Local, read-only SQL analysis over one worksheet/CSV table at a time. See
- * `src/core/sql-engine.ts` for the engine and its documented scope: no
+ * `src/core/sql/engine.ts` for the engine and its documented scope: no
  * mutation, no persistence, no cross-file joins — this command layer only
  * adapts a `Tab`'s document into the plain `SqlTable` shape the engine reads.
  */

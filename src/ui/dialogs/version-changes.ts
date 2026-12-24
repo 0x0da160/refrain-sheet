@@ -10,7 +10,7 @@
 import type { AppState } from '../../app/state';
 import { t } from '../../app/i18n';
 import { cellKey, type VersionDiff } from '../../core/workbook/version-diff';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { el } from '../dom';
 import type { Grid } from '../grid';
 import {} from './shared';

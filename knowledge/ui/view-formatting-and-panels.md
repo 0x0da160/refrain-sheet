@@ -10,8 +10,8 @@ sources:
   - resource: ../../src/ui/dialogs/help-panels.ts
   - resource: ../../design-system/docs/decisions.md
   - resource: ../../src/app/scene.ts
-  - resource: ../../src/app/toolbar-prefs.ts
-  - resource: ../../src/ui/source-code-layer.ts
+  - resource: ../../src/app/prefs/toolbar.ts
+  - resource: ../../src/ui/source/code-layer.ts
   - resource: ../../src/ui/data-tree-view.ts
   - resource: ../../src/core/clean-up.ts
   - resource: ../../src/app/commands/clean-up.ts
@@ -21,7 +21,7 @@ sources:
   - resource: ../../src/ui/import-check-panel.ts
   - resource: ../../src/core/csv/learn-check.ts
   - resource: ../../src/ui/import-check-sheets.ts
-  - resource: ../../src/ui/dialogs/csv-check-form.ts
+  - resource: ../../src/ui/dialogs/csv/check-form.ts
   - resource: ../../src/core/csv/import-fix.ts
   - resource: ../../src/app/commands/import-fix.ts
 status: stable
@@ -227,7 +227,7 @@ CSV-only edition (the `data.` group).
 
 **Data > Validation > Check Import…** is the same kind of panel for a CSV
 file checked against a check sheet (`src/ui/import-check-panel.ts`,
-`src/core/csv/import-check.ts`; the format is `src/core/csv-check.ts` and
+`src/core/csv/import-check.ts`; the format is `src/core/csv/check.ts` and
 `knowledge/formats/csv-check-sheets.md`): the rules of the system the file is
 imported into. Open Check Sheet… reads a `.check.json` file as untrusted
 data (`src/app/csv-check-file.ts`); it stays chosen for every CSV tab until
@@ -256,10 +256,10 @@ characters, width and bytes, the character kinds no value holds, and the
 values when at most 20 of them repeat. Limits read from the file start
 cleared (`proposalStartsChosen`); every proposal passes the file it came
 from. Bytes and unrepresentable characters are left out without the
-encoding. The dialog (`src/ui/dialogs/csv-check-learn.ts`) keeps the result
+encoding. The dialog (`src/ui/dialogs/csv/check-learn.ts`) keeps the result
 on this device or saves it as a `.check.json` file.
 **Edit…** and **Make by Hand…** show a check sheet, or an empty one, in a
-form (`src/ui/dialogs/csv-check-form.ts`): the file rules, then one card per
+form (`src/ui/dialogs/csv/check-form.ts`): the file rules, then one card per
 column with every column rule and whether it is part of the key (a key
 column with no rule of its own gets a card too). An empty field leaves its
 rule out. The form names the first problem with its column and builds
@@ -280,23 +280,23 @@ steps, the counts and the first fixes; the command
 each tool used as a step, savable only when on the whole column it would
 change exactly the fixed cells (otherwise `fixedCells`).
 
-**Routines** (`src/core/csv-routine.ts`; decision 9 of the memo) are saved
+**Routines** (`src/core/csv/routine.ts`; decision 9 of the memo) are saved
 steps that also keep row 1's headings as the file was opened (`match`), a
 check sheet kept on this device (`check`, its rules only, named as the
 steps) and save settings (`save`: encoding, BOM, line endings; the
 delimiter is never changed by a save), each chosen in Save as Steps' Keep
-as a Routine section (`src/ui/dialogs/csv-routine.ts`). Any of them makes
-the steps file version 3 (`src/core/csv-steps-file.ts`), read as strictly as
+as a Routine section (`src/ui/dialogs/csv/routine.ts`). Any of them makes
+the steps file version 3 (`src/core/csv/steps-file.ts`), read as strictly as
 the rest; 256 KB at most. Headings match ignoring the whitespace around each
 and the empty ones at the end. Opening a CSV file whose headings a routine
-holds shows the routine banner (`src/ui/routine-banner.ts`, the notes
+holds shows the routine banner (`src/ui/banners/routine.ts`, the notes
 banner's styles) until the file changes or the banner is closed; it only
 opens Run Steps, which shows that routine first, lists what differs (headings
 added, removed or moved, encoding, BOM, line endings), and after the run
 offers Save in <settings> (File > Save with Options…'s save) and opens Check
 Import with the routine's check sheet (`useSheet`, listed as from the steps).
 
-**Run Steps on Several Files…** (`src/app/commands/csv-steps-batch.ts`)
+**Run Steps on Several Files…** (`src/app/commands/csv/steps-batch.ts`)
 runs a set on files picked one by one or, in Chrome and Edge, on the `.csv`
 and `.tsv` files directly in a folder (`src/app/folder-access.ts`), read one
 at a time. `runStepsOnBytes` (`src/core/csv/routine-run.ts`) reads each as
@@ -347,7 +347,7 @@ shown, since clearing acts on the active sheet.
 
 What type a value has (number, date, time, text, true/false, error) follows
 its value and its number format (`cellTypeAt` in
-`src/core/workbook/cell-types.ts`). It shows in three places, on spreadsheet
+`src/core/workbook/cell/types.ts`). It shows in three places, on spreadsheet
 sheets only, since every value of a CSV file is text (design system D-85; the
 owner chose the look on 2026-12-24):
 
@@ -393,7 +393,7 @@ fields change (labelled Preview), or an example (1234.5, or 0.125 for
 Percent; labelled Preview of an example) when that cell holds no number.
 Its **Date** kind shows the value as a date instead, in one of eight ways
 listed as the date each draws (`DATE_FORMAT_PRESETS` in
-`src/core/workbook/cell-number-format.ts`: `yyyy/mm/dd`, the Japanese
+`src/core/workbook/cell/number-format.ts`: `yyyy/mm/dd`, the Japanese
 display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
 two-digit year, US order, year and month, month and day, and the weekday
 alone). A cell opened from a file with another code `TEXT()` can draw
@@ -469,7 +469,7 @@ View > Toolbar & Status Bar > Show Toolbar hides it; **View > Toolbar & Status B
 trailing Rearrange button) opens a dockable panel to reorder, remove and add
 commands, and Reset Toolbar restores the default set. Every change applies
 at once. The list and visibility are stored in this browser's `localStorage`
-only (`src/app/toolbar-prefs.ts`) — never in a file — so a file opens the
+only (`src/app/prefs/toolbar.ts`) — never in a file — so a file opens the
 same on every device; ids a build no longer offers are skipped.
 
 Each **scene** keeps its own list (`src/app/scene.ts`, design system D-52):
@@ -504,20 +504,20 @@ View > Markdown (with the display themes and their editor, see
 Insert > Link… and Table. Bold and Italic are the
 shared `format.bold`/`format.italic`, which act on the formatted view's
 selected text when a Markdown sheet is active. The commands reach the view
-through `MarkdownEditorPort` (`src/app/commands/markdown-port.ts`), which
+through `MarkdownEditorPort` (`src/app/ports/markdown-port.ts`), which
 `MarkdownSheetView` implements and the shell hands to
 `Commands.markdownEditor`; the view's `onToolsChange` redraws the toolbar,
 once a frame at most and only when the caret's paragraph, the marks under
 the selection or the view changed. Editing tools work in the formatted
 view only and say why elsewhere (the Markdown text, a protected file or
 locked sheet, no caret yet). Paragraph Type… and Link… open small popovers
-under their button (`src/ui/markdown-popovers.ts`, D-53); a link made
+under their button (`src/ui/markdown/popovers.ts`, D-53); a link made
 inside bold or italic text goes outside it, because Markdown keeps a link's
 text plain. On a phone with the keyboard up, the toolbar sits above the
 keyboard while a block is typed in (`markdown-sheet.css`).
 
 **Checklists** (GFM task items, `- [ ] a` and `- [x] b`) are list items
-with a box (`MarkdownBlock`'s `tasks`, `src/core/markdown.ts`), shown
+with a box (`MarkdownBlock`'s `tasks`, `src/core/markdown/index.ts`), shown
 where the bullet would be. The preview, print and a protected file's
 formatted view show the box but do not let it be ticked: it is marked
 `aria-disabled`, left out of Tab and ignores clicks, rather than `disabled`,
@@ -528,7 +528,7 @@ there (`[X]` is written back as `[x]`). In the formatted view,
 of a paragraph, makes a checklist item, Enter after a checklist item starts
 the next with an empty box, Ctrl+Enter (Cmd+Enter) ticks or unticks the
 caret's item, and Backspace at the start of an item's text takes its box off
-(`src/ui/markdown-visual-tasks.ts`). Paragraph Type… has Checklist, which
+(`src/ui/markdown/visual-tasks.ts`). Paragraph Type… has Checklist, which
 keeps a list's ticks and gives every other line an empty box. The box is a
 real checkbox named Done, in a `contenteditable="false"` span, so Tab
 reaches it and Space ticks it too.
@@ -538,7 +538,7 @@ reaches it and Space ticks it too.
 (Save, Undo, Redo, Format Document, Check Syntax, Preview) and in Format >
 JSON and YAML, with Format When Leaving the Editor, a check-marked setting
 kept in the file (`RsfDocument.autoFormatSource`). They reach the active
-sheet's view through `SourceSheetPort` (`src/app/commands/source-port.ts`),
+sheet's view through `SourceSheetPort` (`src/app/ports/source-port.ts`),
 which `JsonSheetView` and `YamlSheetView` implement and the shell hands to
 `Commands.sourceEditors` by sheet kind. Check Syntax checks at once: with no
 error it says so, with one it puts the caret on it (the line under the
@@ -548,7 +548,7 @@ an edit of its text.
 
 **Their editor is a code editor** (design system D-60): one scrolling box
 holds the textarea over a layer that draws the same text coloured by kind
-(`src/ui/source-code-layer.ts`, tokens from `src/core/data-syntax.ts`),
+(`src/ui/source/code-layer.ts`, tokens from `src/core/source/data-syntax.ts`),
 with a line-number gutter sized to the digits (wrapped continuation rows
 carry no number), a band on the caret's line and a box on the bracket pair
 at the caret while the editor has focus, and the first syntax error's line
@@ -562,19 +562,19 @@ new line by the structure (`newlineForData`, `src/core/text-editing.ts`).
 Under the hybrid theme the editor follows the dark shell, so the syntax
 colours take the dark palette inside it (`src/styles/source-code.css`).
 
-The line under the editor (`src/ui/source-problem-bar.ts`) looks like the
+The line under the editor (`src/ui/source/problem-bar.ts`) looks like the
 status bar: at the start, where the caret is in the structure
 (`src/ui/data-path-bar.ts`, `owners › 0 › name`, with a button that copies
 `owners[0].name`); at the end, the check's result. The common JSON and YAML
 errors are said in the user's language with how to fix them
 (`sourceCheck.reason.*`, from `detail.reason` in
-`src/core/source-validation.ts`; a missing comma points where the comma
+`src/core/source/validation.ts`; a missing comma points where the comma
 goes). While there is an error, the line is only about it, with a Go to
 Error chip. Only the result is a live region.
 
 Their **Preview shows the text's structure as a tree**, not a second copy of
-the text (`src/ui/data-tree-view.ts`, read by `src/core/data-tree.ts`): an
-ARIA tree whose object or list rows open and close from their chevron or the
+the text (`src/ui/data-tree-view.ts`, read by `src/core/source/data-tree.ts`):
+an ARIA tree whose object or list rows open and close from their chevron or the
 arrow keys and show their key and how many items they hold, and whose plain
 values show their key and the value as written (a number keeps its digits),
 coloured as in the text; a YAML text with several documents has one
@@ -598,7 +598,7 @@ the UI checks (`scripts/ui-check/scenes.mjs`).
 
 ## The status bar
 
-The bar under the grid (`src/ui/status-bar.ts`) is one line in three
+The bar under the grid (`src/ui/status-bar/index.ts`) is one line in three
 groups (design system D-55), left to right:
 
 - **The file:** its kind and format, warnings, the filter and sort. A CSV
@@ -613,7 +613,7 @@ groups (design system D-55), left to right:
   lists all seven figures (with the selected and numeric counts) in a
   popover. A range with no numbers shows the not-blank count. The average
   is rounded to two places more than the values show
-  (`src/ui/status-figures.ts`). A Markdown, JSON, YAML or text sheet shows
+  (`src/ui/status-bar/figures.ts`). A Markdown, JSON, YAML or text sheet shows
   its caret's line and column and its line and character counts instead.
 - **Editing:** the protection chip ("Protected" with a lock on the warning
   colours, "Editing" with a pencil on the success colours; a click runs
@@ -632,11 +632,11 @@ fits — Full Screen and the zoom first, then the selected cell, then the
 file's items from the right end, then a text sheet's counts and the
 unsaved note. The figure, protection, Details and the warnings always stay.
 Details is a popover with a table of names and values (design system D-75,
-`src/ui/status-details.ts`) under the headings File (name, where it is saved,
-kind, size, unsaved changes), Format and Contents, wherever each item is set
-to show; then the version, the zoom and Full Screen when they made way, and a
-link to Customize Status Bar…. An action on a value (reviewing the edited cells) is in
-that value's row. The
+`src/ui/status-bar/details.ts`) under the headings File (name, where it is
+saved, kind, size, unsaved changes), Format and Contents, wherever each item is
+set to show; then the version, the zoom and Full Screen when they made way, and
+a link to Customize Status Bar…. An action on a value (reviewing the edited
+cells) is in that value's row. The
 version is otherwise only in Help > About, and alone in the bar when no
 file is open.
 
@@ -650,7 +650,7 @@ item do the same from the keyboard), and each group shows its items in the
 order listed. Until moved, the kind, format, filter, sort and figure are in
 the bar, the counts, size and engine in Details, and the selected cell
 (which the name box shows) nowhere. The places and the order are stored in
-this browser only (`src/app/status-bar-prefs.ts`); Reset Status Bar
+this browser only (`src/app/prefs/status-bar.ts`); Reset Status Bar
 returns to the defaults. On a phone the zoom and Full Screen stay in the
 View menu (see [mobile-and-touch.md](mobile-and-touch.md)).
 
@@ -731,16 +731,16 @@ instead of separate popup layouts:
   value is written
   only when changed, after the file level, so one chosen with a file value
   wins and one the file value cleared stays cleared.
-- **Settings panel (objects).** The objects panel (`src/ui/objects-panel.ts`)
-  is also the settings panel of design system D-53: selecting one shape,
-  picture or chart opens it by itself with that object's settings only,
-  titled after its kind ("Chart Settings"); selecting another object
-  changes them, and selecting none closes it, so the panel under it in the
-  dock comes back. Closed with ×, it stays closed for that object until
-  another is selected; a double press or Enter on the object opens them
+- **Settings panel (objects).** The objects panel
+  (`src/ui/objects-panel/index.ts`) is also the settings panel of design system
+  D-53: selecting one shape, picture or chart opens it by itself with that
+  object's settings only, titled after its kind ("Chart Settings"); selecting
+  another object changes them, and selecting none closes it, so the panel under
+  it in the dock comes back. Closed with ×, it stays closed for that object
+  until another is selected; a double press or Enter on the object opens them
   all the same, and so does "Chart Settings…" (after the object's kind),
   first in the object's menu when one object is picked
-  (`src/ui/grid/object-menu.ts`). It never opens by itself on a phone held
+  (`src/ui/grid/objects/menu.ts`). It never opens by itself on a phone held
   upright; there the bar under the picked object has Settings (below).
   Enter on the object, the bar's Settings and the menu's "… Settings…" also
   move the keyboard to the settings' first field (`openSettings(true)`); a
@@ -752,7 +752,7 @@ instead of separate popup layouts:
   list of every object instead, which stays open.
 - **Shape bar.** One picked shape (not a picture or a chart, and not one
   locked, hidden or in a protected file) gets a small toolbar 8 px under
-  its box (`src/ui/grid/object-bar.ts`, drawn by the object layer): Fill
+  its box (`src/ui/grid/objects/bar.ts`, drawn by the object layer): Fill
   (not for a line or an arrow), Line, and Text for the kinds typed on the
   shape. Fill and Line open the shared color picker in a form popover under
   the button, with the "No fill" / "No line" choice; each pick is one undo
@@ -803,7 +803,7 @@ instead of separate popup layouts:
   every panel is a whole-screen sheet, all three start with the preview
   closed so the text keeps the screen (`isPhonePortrait()`).
   Apply and Clear never do: the command passes an `onApply` handler
-  (`ApplyHandler` in `src/app/ui-port.ts`, run through `applyWhileOpen` in
+  (`ApplyHandler` in `src/app/ports/ui-port.ts`, run through `applyWhileOpen` in
   `src/app/commands/shared.ts`), so each press applies immediately — one
   history entry per press, to whatever is selected at that moment — and
   the panel stays open for further adjustments. Neither a stray click on

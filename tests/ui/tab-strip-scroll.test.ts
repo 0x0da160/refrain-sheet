@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { TabBar } from '../../src/ui/tab-bar';
-import { doc } from '../helpers';
-import { stubUi } from '../stub-ui';
+import { doc } from '../support/helpers';
+import { stubUi } from '../support/stub-ui';
 
 const scrolledTo: string[] = [];
 

@@ -6,17 +6,17 @@
  * > Markdown), and add a link or a table (Insert > Link… and Table); and
  * edit, export and import display themes (`../markdown-themes.ts`). They act
  * on the active Markdown sheet's editor through `Commands.markdownEditor`
- * (`../markdown-port.ts`); Bold and Italic are the shared
+ * (`../../ports/markdown-port.ts`); Bold and Italic are the shared
  * `format.bold`/`format.italic` (see `./format.ts`), and the preview is the
  * shared `view.preview` (see `./preview.ts`). The Markdown toolbar is built
  * from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
-import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown-theme';
+import { BUILT_IN_MARKDOWN_THEMES, type BuiltInMarkdownTheme } from '../../../core/markdown/theme';
 import { chooseMarkdownTheme, exportMarkdownTheme, importMarkdownThemes } from '../markdown-themes';
 import { t } from '../../i18n';
 import { sceneOfDocument } from '../../scene';
-import type { MarkdownEditorPort, MarkdownMark } from '../markdown-port';
+import type { MarkdownEditorPort, MarkdownMark } from '../../ports/markdown-port';
 import type { CommandContext, CommandSpec } from './types';
 
 /** The active Markdown sheet's editor, or null when no Markdown sheet is active. */

@@ -5,7 +5,7 @@
  */
 import { formatSerialAsDate } from '../formula/text-format';
 import { dateFromText, momentFromText } from '../formula/text-number';
-import type { NumberFormat } from './cell-style';
+import type { NumberFormat } from './cell/style';
 
 /** A day in one of the years it can be in, as a serial. */
 export interface DayInYear {

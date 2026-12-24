@@ -7,7 +7,7 @@
  * instead of hiding them).
  */
 import { workbookOf } from '../../../core/editor-document';
-import type { RsfDocument } from '../../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../../core/rsf/document';
 import type { Tab } from '../../state';
 import { pickFiles } from '../../file-access';
 import { t } from '../../i18n';

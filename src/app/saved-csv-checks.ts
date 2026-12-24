@@ -12,7 +12,7 @@
  * session only: a check sheet holds headings and allowed values, which may
  * be private. A check sheet file is the durable copy.
  */
-import { parseCsvCheckFile, serializeCsvCheckSheet, type CsvCheckSheet } from '../core/csv-check';
+import { parseCsvCheckFile, serializeCsvCheckSheet, type CsvCheckSheet } from '../core/csv/check';
 import {
   safeStorageGet,
   safeStorageRemove,

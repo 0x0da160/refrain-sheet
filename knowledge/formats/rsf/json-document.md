@@ -3,15 +3,15 @@ type: format-concept
 title: RSF JSON document
 description: The JSON inside a .rsf file — every key of the workbook, worksheet, view, style, filter, comment, and history objects, how they are laid out for a text editor, and what the reader validates.
 sources:
-  - resource: ../../../src/core/workbook/rsf-codec.ts
+  - resource: ../../../src/core/rsf/codec.ts
   - resource: ../../../src/core/workbook/history-delta.ts
-  - resource: ../../../src/core/workbook/rsf-folders.ts
-  - resource: ../../../src/core/workbook/rsf-sheet-extras.ts
-  - resource: ../../../src/core/workbook/rsf-conditional-formats.ts
-  - resource: ../../../src/core/workbook/rsf-cell-style.ts
-  - resource: ../../../src/core/workbook/rsf-sheet-charts.ts
-  - resource: ../../../src/core/workbook/rsf-filter.ts
-  - resource: ../../../tests/core/rsf-codec.test.ts
+  - resource: ../../../src/core/rsf/folders.ts
+  - resource: ../../../src/core/rsf/sheet-extras.ts
+  - resource: ../../../src/core/rsf/conditional-formats.ts
+  - resource: ../../../src/core/rsf/cell-style.ts
+  - resource: ../../../src/core/rsf/sheet-charts.ts
+  - resource: ../../../src/core/rsf/filter.ts
+  - resource: ../../../tests/core/rsf/codec.test.ts
   - resource: ../../../tests/fixtures/rsf/v1/features.rsf
 status: stable
 generated:
@@ -24,7 +24,7 @@ generated:
 After the container is unwrapped (see [overview.md](overview.md)), a `.rsf`
 file is one UTF-8 JSON document (no BOM). This page is its full
 specification for format **version 1**. The reference implementation is
-`src/core/workbook/rsf-codec.ts`.
+`src/core/rsf/codec.ts`.
 
 ## Layout
 
@@ -142,7 +142,7 @@ the covered cells' values, so the key keeps `"version": 1`.
 ### Links
 
 `links` lists the cells that lead somewhere, set with Insert > Cell Link
-(`src/core/workbook/sheet-links.ts`):
+(`src/core/workbook/sheet/links.ts`):
 
 ```json
 "links": [
@@ -172,8 +172,8 @@ the key keeps `"version": 1`.
 ### Tables
 
 `tables` lists the blocks of cells that are drawn as tables
-(`src/core/workbook/sheet-tables.ts`, read and written by
-`src/core/workbook/rsf-tables.ts`):
+(`src/core/workbook/sheet/tables.ts`, read and written by
+`src/core/rsf/tables.ts`):
 
 ```json
 "tables": [
@@ -241,8 +241,8 @@ they keep `"version": 1`.
 
 ### Pivot table
 
-`pivotTable` is the link of a pivot table sheet (`src/core/pivot.ts`,
-read and written by `src/core/workbook/rsf-pivot.ts`), kept so Data >
+`pivotTable` is the link of a pivot table sheet (`src/core/pivot/index.ts`,
+read and written by `src/core/rsf/pivot.ts`), kept so Data >
 Pivot Table… reopens it with the settings it was made with. `source` is
 the worksheet it reads, by its `id`. `rows` and `cols` are the size of the
 summary as last written, and `digest` is 16 lowercase hex digits
@@ -378,7 +378,7 @@ joined by `-`, `/`, `.` or a space, and show the number for the rest), such as
 It draws a number as a date serial (0 is 1899-12-30), with weekday names in
 the workbook's `language`. A cell whose input is text that names a date or a
 time (`2026-12-08`, `2026年12月8日`, `10:30`; `typedSerial` in
-`src/core/workbook/cell-number-format.ts`) is that number under it, for
+`src/core/workbook/cell/number-format.ts`) is that number under it, for
 formulas too; the input is saved as typed, and releases up to 0.12.3 take it
 for text in formulas and draw only a date with no time of day. It is a
 string of 1–64 characters on the `number` kind only, and the writer gives it

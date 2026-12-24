@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Damaged and hostile files against the readers of the two container formats.
-// tests/core/fuzz.test.ts does the same for CSV. A reader answers with a typed
+// tests/core/csv/fuzz.test.ts does the same for CSV. A reader answers with a typed
 // error or a result, never an exception, whatever bytes it is given; and markup
 // inside a file comes out as the same text that went in. The dynamic check
 // (npm run security:dynamic) opens the same files in a browser.
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hostileFiles } from '../../scripts/security/hostile-files.mjs';
-import { initCsvEngine } from '../../src/core/csv/csv-engine';
-import { importXlsx } from '../../src/core/interchange/xlsx-import';
+import { initCsvEngine } from '../../src/core/csv/engine';
+import { importXlsx } from '../../src/core/interchange/xlsx/import';
 import { parseMarkdown } from '../../src/core/markdown';
-import { decodeRsfWorkbook } from '../../src/core/workbook/rsf-codec';
-import type { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { decodeRsfWorkbook } from '../../src/core/rsf/codec';
+import type { RsfDocument } from '../../src/core/rsf/document';
 
 const files = hostileFiles('http://canary.invalid');
 const bytesOf = (name: string): Uint8Array => new Uint8Array(files.find((file) => file.name === name)!.bytes);

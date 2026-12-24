@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
  * How one sheet object (a shape, a picture or a chart: see
- * `src/core/workbook/sheet-objects.ts`) is drawn: an absolutely positioned
+ * `src/core/workbook/sheet/objects.ts`) is drawn: an absolutely positioned
  * box holding an SVG for the shape and a text block over it, or the picture
  * as an `<img>` (where an SVG picture's scripts never run). Colours come only from validated `#rrggbb` values and
  * text is set with `textContent`, never parsed as markup.
  */
 import { t } from '../app/i18n';
-import type { RsfDocument } from '../core/workbook/rsf-document';
-import { chartData } from '../core/workbook/sheet-charts';
-import { bytesToBase64, type SheetImage } from '../core/workbook/sheet-images';
-import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet-objects';
-import type { ChartWords } from './chart-parts';
-import { buildChartSvg } from './chart-view';
+import type { RsfDocument } from '../core/rsf/document';
+import { chartData } from '../core/workbook/sheet/charts';
+import { bytesToBase64, type SheetImage } from '../core/workbook/sheet/images';
+import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
+import type { ChartWords } from './chart/parts';
+import { buildChartSvg } from './chart/view';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
 import { svgNode } from './svg';
@@ -169,7 +169,7 @@ function pictureElement(o: SheetObject, box: ObjectBox, image: SheetImage | unde
 /**
  * The object's element, placed at `box` (canvas pixels) for `zoom`; an
  * image object shows `image`, its picture from the workbook, and a chart
- * object shows `chart`, its drawing (see `chart-view.ts`).
+ * object shows `chart`, its drawing (see `src/ui/chart/view.ts`).
  */
 export function buildObjectElement(
   o: SheetObject,

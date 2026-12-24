@@ -14,8 +14,8 @@ import { isCsv } from '../../core/editor-document';
 import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
-import type { NotifyPort } from '../ui-port';
-import { refusesCsvRowDeletion } from './csv-row-deletion';
+import type { NotifyPort } from '../ports/ui-port';
+import { refusesCsvRowDeletion } from './csv/row-deletion';
 import { warnProtectedAndOfferUnlock } from './shared';
 
 /** Whether `tab` is a CSV file with notes above its table. */

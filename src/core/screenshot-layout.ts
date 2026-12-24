@@ -14,7 +14,7 @@ import { autoAlign } from './auto-align';
 import { copyRows, type CellRange } from './clipboard';
 import type { DrawnValue } from './formula/format-draw';
 import type { FormulaValue } from './formula/value';
-import { drawnByCode, shownTextColor } from './workbook/cell-number-format';
+import { drawnByCode, shownTextColor } from './workbook/cell/number-format';
 import {
   borderSideValue,
   resolveSharedBorder,
@@ -22,7 +22,7 @@ import {
   type CellStyle,
   type HorizontalAlign,
   type VerticalAlign,
-} from './workbook/cell-style';
+} from './workbook/cell/style';
 import type { ConditionalFormatStyle } from './workbook/conditional-format';
 import { type CellEdges, edgesPast, type HiddenSpans, spanAt } from './workbook/hidden-lines';
 import { mergeIndex, type MergedRange } from './workbook/merged-cells';

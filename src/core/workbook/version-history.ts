@@ -14,7 +14,7 @@ import {
   MAX_RSF_HISTORY_SNAPSHOTS,
   type RsfHistorySnapshot,
   type RsfWorkbookData,
-} from './rsf-codec';
+} from '../rsf/codec';
 
 export class VersionHistory {
   /**

@@ -11,7 +11,7 @@
  *
  * Kept per tab for the session only, never written anywhere.
  */
-import type { CsvStep } from '../core/csv-steps';
+import type { CsvStep } from '../core/csv/steps';
 import type { HistoryEntry } from '../core/workbook/history';
 import type { Tab } from './state';
 

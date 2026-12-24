@@ -21,7 +21,7 @@ import {
   MAX_NUMBER_FORMAT_DECIMALS,
   normalizeNumberFormat,
   type NumberFormat,
-} from '../../workbook/cell-style';
+} from '../../workbook/cell/style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 
 export interface ReadNumberFormat {

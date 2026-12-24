@@ -13,8 +13,8 @@ import {
   type ShownLines,
   tableIndex,
   tablePainter,
-} from '../../core/workbook/sheet-tables';
-import { styleOver } from '../../core/workbook/table-look';
+} from '../../core/workbook/sheet/tables';
+import { styleOver } from '../../core/workbook/table/look';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { hiddenLinesOn, unseenCols, unseenRows } from './hidden-lines';
 import type { AppState } from './index';

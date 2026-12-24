@@ -3,10 +3,10 @@
 /** The popover of Insert > Table…: its fields, what it refuses, and the sample it draws. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/app/i18n';
-import type { TableDialogInput } from '../../src/app/ui-port';
-import { contrastRatio } from '../../src/core/markdown-theme';
+import type { TableDialogInput } from '../../src/app/ports/ui-port';
+import { contrastRatio } from '../../src/core/markdown/theme';
 import { parsePrintArea, printAreaToText } from '../../src/core/workbook/print-area';
-import type { SheetTable } from '../../src/core/workbook/sheet-tables';
+import type { SheetTable } from '../../src/core/workbook/sheet/tables';
 import { chooseTable } from '../../src/ui/table-popover';
 import { SWATCH_HUES, swatchColor } from '../../src/ui/swatch-palettes';
 

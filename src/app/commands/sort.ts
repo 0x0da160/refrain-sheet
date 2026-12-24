@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { sortFilterOwnerOf } from '../../core/editor-document';
 import {
   computeSortOrder,

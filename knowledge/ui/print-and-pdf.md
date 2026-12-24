@@ -5,7 +5,7 @@ description: File > Print… lays the chosen sheets out for the browser's own pr
 sources:
   - resource: ../../src/core/print-layout.ts
   - resource: ../../src/ui/print-view.ts
-  - resource: ../../src/ui/dialogs/print-dialog.ts
+  - resource: ../../src/ui/dialogs/print.ts
   - resource: ../../src/core/workbook/print-area.ts
   - resource: ../../src/app/state/print-area.ts
   - resource: ../../src/styles/print.css

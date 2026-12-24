@@ -6,10 +6,10 @@ import type { SavedEdits } from './saved-edits';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { FileStamp } from '../file-access';
 import type { TextFileFormat } from '../../core/interchange/text-file';
-import type { RsfEncryptionSession } from '../../core/workbook/rsf-encryption';
+import type { RsfEncryptionSession } from '../../core/rsf/encryption';
 import type { PrintArea } from '../../core/print-layout';
 import type { PivotLink } from '../../core/pivot';
-import type { XlsxOriginal } from '../../core/interchange/xlsx-edit';
+import type { XlsxOriginal } from '../../core/interchange/xlsx/edit';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
 
 export interface Selection {
@@ -161,7 +161,7 @@ export interface Tab {
   /**
    * Set when the tab was opened from an `.xlsx` file: a save writes the changes
    * into that file and leaves the rest of it as it is (see
-   * `core/interchange/xlsx-edit.ts`).
+   * `src/core/interchange/xlsx/edit.ts`).
    */
   xlsx?: XlsxLink | null;
   /**

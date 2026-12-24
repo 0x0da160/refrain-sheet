@@ -349,7 +349,7 @@ function main() {
 }
 
 // Only run when executed directly (`node scripts/check/contrast.mjs`), not
-// when imported for its exported functions (see tests/tooling/check-contrast.test.ts).
+// when imported for its exported functions (see tests/tooling/check/contrast.test.ts).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main();
 }

@@ -3,10 +3,10 @@ type: format-concept
 title: CSV check sheets and routines
 description: The .check.json file that holds an import target's rules for a CSV file, how its values are counted, and routines, which keep a file's headings, steps, check sheet and save settings together.
 sources:
-  - resource: ../../src/core/csv-check.ts
+  - resource: ../../src/core/csv/check.ts
   - resource: ../../src/core/csv/import-check.ts
   - resource: ../../src/core/csv/learn-check.ts
-  - resource: ../../src/core/csv-routine.ts
+  - resource: ../../src/core/csv/routine.ts
 status: stable
 ---
 
@@ -72,10 +72,10 @@ values through paths that already exist.
    it, only while the file is as it was opened. A routine never runs by itself, and
    the app first says what differs: headings added, removed or moved, another
    encoding or line ending.
-10. **Run Steps on Several Files** (`src/app/commands/csv-steps-batch.ts`) runs saved
-    steps or a routine on files the user picks, or on a folder in Chrome and Edge.
-    The files picked are never changed: each result is a new file, and one table
-    lists the results.
+10. **Run Steps on Several Files** (`src/app/commands/csv/steps-batch.ts`) runs
+    saved steps or a routine on files the user picks, or on a folder in Chrome
+    and Edge. The files picked are never changed: each result is a new file, and
+    one table lists the results.
 11. **Not done:** sending data to a checking service, AI, or fixing without the user
     pressing Fix.
 

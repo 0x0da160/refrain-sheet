@@ -4,7 +4,7 @@
    Each fills the `.main-row` the grid normally occupies with one source
    editor (#433/#529/#557); Markdown has a formatted view in its place, and
    the previews dock separately as side panels. See `Worksheet.kind`,
-   `ui/markdown-sheet.ts`, `ui/data-sheet-view.ts` and `ui/text-sheet.ts`. */
+   `src/ui/markdown/sheet.ts`, `ui/data-sheet-view.ts` and `ui/text-sheet.ts`. */
 :is(.markdown-sheet-view, .json-sheet-view, .yaml-sheet-view, .text-sheet-view) {
   flex: 1;
   min-width: 0;
@@ -72,7 +72,7 @@
   font-size: calc(var(--text-body) * var(--sheet-zoom, 1));
 }
 
-/* ---------- Worksheet source editors (`ui/source-editor.ts`) ----------
+/* ---------- Worksheet source editors (`src/ui/source/editor.ts`) ----------
    The Markdown/JSON/YAML/text worksheets are edited as documents, so their
    textarea is drawn as an editing surface filling the sheet area rather than
    as a form field: no box, resize grip or focus ring, tab stops of four
@@ -128,7 +128,7 @@
   text-wrap-mode: nowrap;
 }
 
-/* The JSON/YAML line under the editor (`ui/source-problem-bar.ts`), drawn
+/* The JSON/YAML line under the editor (`src/ui/source/problem-bar.ts`), drawn
    like the status bar: where the caret is in the structure at the start
    (`.data-path`, source-code.css), and the syntax check at the end — a quiet
    "no errors" note, or the first error in the danger colours with a Go to

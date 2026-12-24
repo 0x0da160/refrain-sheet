@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * What the grid shows of a cell's type (`core/workbook/cell-types.ts`): a
+ * What the grid shows of a cell's type (`src/core/workbook/cell/types.ts`): a
  * small apostrophe on a text that looks like a number or a date, always; and
  * while View > Color by Type is on, the color and the icon of its type.
  */
-import type { CellType } from '../../core/workbook/cell-types';
-import { cellTypeAt, lookalikeAt } from '../../core/workbook/cell-types';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { CellType } from '../../core/workbook/cell/types';
+import { cellTypeAt, lookalikeAt } from '../../core/workbook/cell/types';
+import type { RsfDocument } from '../../core/rsf/document';
 import { CELL_TYPE_ICONS } from '../cell-type-icons';
 import { createIcon } from '../icon';
 

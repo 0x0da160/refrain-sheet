@@ -2,10 +2,10 @@
 
 /* ---------- Markdown display themes ----------
    The Markdown sheet's formatted view and its preview are documents to read,
-   drawn here from the theme `ui/markdown-theme-style.ts` puts on them
+   drawn here from the theme `src/ui/markdown/theme-style.ts` puts on them
    (`.md-doc`): numbers and colours as `--md-*` custom properties, choices as
    `data-md-*` attributes. A theme's settings and its built-in values are
-   `core/markdown-theme.ts`. Only the two Markdown views carry `.md-doc`; the
+   `src/core/markdown/theme.ts`. Only the two Markdown views carry `.md-doc`; the
    JSON and YAML previews share `.markdown-editor-preview` but none of this.
 
    Japanese and English text both read well: strict line breaking (no small
@@ -97,7 +97,7 @@
 }
 
 /* The line heights, in rules of their own: no rule that sets a typeface sets
-   a line height too (`tests/ui/grid-typography.test.ts`). Headings sit
+   a line height too (`tests/ui/grid/typography.test.ts`). Headings sit
    tighter than the text. */
 .md-doc {
   line-height: var(--md-leading);

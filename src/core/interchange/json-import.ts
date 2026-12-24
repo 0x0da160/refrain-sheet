@@ -6,7 +6,7 @@
  * one element per row, columns as the union of every object's keys in
  * first-seen order — into row-major grid values, following the same lossy
  * "import → new RSF tab" scope already used for `.xlsx`
- * (`xlsx-import.ts`). Deeply nested values (an object or array as a property
+ * (`src/core/interchange/xlsx/import.ts`). Deeply nested values (an object or array as a property
  * value) have no single standard flattening convention, so a document
  * shaped that way is rejected with a typed error rather than being silently
  * flattened or dropped.
@@ -33,7 +33,10 @@ function isFlatValue(value: unknown): value is FlatValue {
   );
 }
 
-/** Matches the display text `.xlsx` import already produces for the same JS types (see `xlsx-import.ts`'s `t="b"` case). */
+/**
+ * Matches the display text `.xlsx` import already produces for the same JS types (see
+ * `src/core/interchange/xlsx/import.ts`'s `t="b"` case).
+ */
 function displayValue(value: FlatValue): string {
   if (value === null) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';

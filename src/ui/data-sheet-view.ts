@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
-import type { SourceSheetPort } from '../app/commands/source-port';
+import type { SourceSheetPort } from '../app/ports/source-port';
 import { t } from '../app/i18n';
 import { isCoarsePointer, isPhonePortrait } from '../app/phone-layout';
-import { pathAt } from '../core/data-tree';
-import type { SourceProblem } from '../core/source-validation';
+import { pathAt } from '../core/source/data-tree';
+import type { SourceProblem } from '../core/source/validation';
 import { setDockedPanelShown } from './dialogs/side-panel';
 import { el } from './dom';
 import { DataPathBar } from './data-path-bar';
-import { SourceEditor } from './source-editor';
-import { SourceProblemBar } from './source-problem-bar';
+import { SourceEditor } from './source/editor';
+import { SourceProblemBar } from './source/problem-bar';
 import { CoalescedRenderer, isLargePreviewSource } from './editor-preview-perf';
 import { DataTreeView, type DataTreeRoot, type DataTreeTarget } from './data-tree-view';
-import { buildPreviewPanel, SourceSheetSync } from './source-sheet';
+import { buildPreviewPanel, SourceSheetSync } from './source/sheet';
 
 /** What a data format's sheet reads, checks and prints its text with (see `JsonSheetView`, `YamlSheetView`). */
 export interface DataSheetFormat {
@@ -41,7 +41,7 @@ export interface DataSheetFormat {
  * a docked, dockable preview panel plus a debounced, undoable source
  * textarea whose text lives in cell (0, 0) (`SourceSheetSync`) — but the
  * preview is the text's structure as a tree (`DataTreeView`, read by
- * `core/data-tree.ts`) rather than a rendered document. Its tools are
+ * `src/core/source/data-tree.ts`) rather than a rendered document. Its tools are
  * commands (`SourceSheetPort`, Format > JSON and YAML and the data toolbar,
  * design system D-52): Format Document pretty-prints valid text in place
  * (never on save by itself — see issue #529) and leaves invalid text

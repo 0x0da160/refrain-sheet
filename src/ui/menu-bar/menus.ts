@@ -10,7 +10,7 @@
  * items each (separators and headings not counted) and at most one level of
  * submenus. Within a group between separators, either every plain item has
  * an icon or none does, and a group with check marks has none (D-58).
- * `tests/ui/menu-reorg.test.ts` holds them to it.
+ * `tests/ui/menu-bar/menus.test.ts` holds them to it.
  */
 import {
   AlignCenter,
@@ -454,7 +454,7 @@ function helpMenu(): MenuDef {
  * cells it would change (`src/app/commands/clean-up.ts`), and Remove
  * Duplicate Rows on a CSV file (`src/app/commands/remove-duplicates.ts`),
  * then saving those steps and running them on another CSV file
- * (`src/app/commands/csv-steps.ts`).
+ * (`src/app/commands/csv/steps.ts`).
  */
 function cleanUpItems(): Array<MenuItemDef | 'separator'> {
   return [

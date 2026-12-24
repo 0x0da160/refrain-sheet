@@ -12,7 +12,7 @@ import {
   DEFAULT_HISTORY_SNAPSHOT_LIMIT,
   MAX_RSF_HISTORY_SNAPSHOTS,
   type RsfHistorySnapshot,
-} from '../../core/workbook/rsf-codec';
+} from '../../core/rsf/codec';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';

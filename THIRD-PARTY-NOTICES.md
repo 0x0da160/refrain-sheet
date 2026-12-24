@@ -47,7 +47,7 @@ SOFTWARE.
 - Author: sql.js authors
 - Source: https://github.com/sql-js/sql.js
 - Purpose: the execution engine behind **Data > Run SQL Query…**
-  (`src/core/sql-engine.ts`) — SQLite compiled to WebAssembly. The compiled
+  (`src/core/sql/engine.ts`) — SQLite compiled to WebAssembly. The compiled
   `sql-wasm.wasm` binary is Base64-embedded into the build output at build
   time (`scripts/build/embed-sqljs.mjs` → `src/generated/sqljs-wasm-payload.ts`) and
   instantiated locally from those decoded bytes only (sql.js's `wasmBinary`

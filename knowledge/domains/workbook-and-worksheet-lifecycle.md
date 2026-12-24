@@ -4,7 +4,7 @@ title: Workbook and worksheet lifecycle
 description: User-facing behavior of RSF workbooks and worksheets — worksheet kinds, add/rename/duplicate/delete/reorder as atomic undoable operations, naming rules, the two independent tab strips, and converting a CSV to a spreadsheet.
 sources:
   - resource: ../../src/core/workbook/worksheet.ts
-  - resource: ../../src/core/workbook/rsf-document.ts
+  - resource: ../../src/core/rsf/document.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -60,7 +60,7 @@ it.
 
 A `markdown` worksheet opens **formatted** (見たまま; the Formatted /
 Markdown Text buttons on the app toolbar and in View > Markdown;
-`src/ui/markdown-visual.ts`), and Markdown Text shows its text with the
+`src/ui/markdown/visual.ts`), and Markdown Text shows its text with the
 preview panel (View > Preview opens and closes it). The mode the
 user picks holds for every Markdown worksheet until the page is reloaded; it
 is not stored in the file. Find works in the text, so while the find panel is
@@ -75,25 +75,25 @@ Table as commands on the app toolbar and in the menus (see
 stored is still the Markdown text in A1: an edit rewrites only the source
 lines of the block it touched (`parseMarkdownRanges` gives each block's
 lines, `blockToMarkdown` in
-`src/core/markdown-serialize.ts` writes it back), so switching modes never
+`src/core/markdown/serialize.ts` writes it back), so switching modes never
 reformats the rest of a document. Enter starts a new paragraph,
 Shift+Enter breaks the line, Backspace at a paragraph's start joins it to
 the one before, and paste inserts plain text only. A YAML frontmatter block
 at the top (`---`, the YAML, and a closing `---`; see
-`src/core/markdown-frontmatter.ts`) is shown as a collapsed block above the
+`src/core/markdown/frontmatter.ts`) is shown as a collapsed block above the
 blocks and is read-only here, so it is saved exactly as written and edited in
 Markdown mode. The preview panel shows it collapsed too, and printing shows it
 expanded. Horizontal rules and anything the Markdown parser does not model are
 edited in Markdown mode.
 
 Each block has tools just above its top left corner
-(`src/ui/markdown-block-tools.ts`, shown on hover or while the caret is in
+(`src/ui/markdown/block-tools.ts`, shown on hover or while the caret is in
 the block, hidden when the sheet is locked):
 a grip to drag it elsewhere, Move Block Up / Down (also Alt+Shift+↑/↓),
 Add Paragraph Below, and Delete Block. A move reorders only the blocks'
 source lines; the blank lines and anything else between blocks stay put,
 and a blank line is added where two blocks would otherwise run together
-(`moveMarkdownBlock` in `src/core/markdown-blocks.ts`). The empty
+(`moveMarkdownBlock` in `src/core/markdown/blocks.ts`). The empty
 paragraph at the end, for new text, cannot be deleted. In Markdown mode
 the editor and its preview scroll together.
 

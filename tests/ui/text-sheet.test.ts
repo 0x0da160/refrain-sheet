@@ -9,10 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { Worksheet } from '../../src/core/workbook/worksheet';
 import { TextSheetView } from '../../src/ui/text-sheet';
-import { stubUi } from '../stub-ui';
+import { stubUi } from '../support/stub-ui';
 
 /** An app state with one open workbook tab whose active worksheet is a plain-text worksheet. */
 function setup(ui: UiPort = stubUi()): {

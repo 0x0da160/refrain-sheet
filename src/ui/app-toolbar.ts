@@ -3,7 +3,7 @@
  * The main toolbar under the menu bar: one icon button per chosen command,
  * running the same shared commands as the menus. Which commands it holds and
  * in which order is this browser's choice (View > Customize Toolbar…,
- * `app/toolbar-prefs.ts`), never the file's, and each scene (the kind of
+ * `src/app/prefs/toolbar.ts`), never the file's, and each scene (the kind of
  * document in front of the user, `app/scene.ts`) has its own; the end of the
  * bar says which. Any menu command with an icon can go on it; its label,
  * shortcut and checked state come from its menu item, so the toolbar never
@@ -14,7 +14,7 @@ import { Settings2, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { DocumentScene, Scene } from '../app/scene';
-import { getToolbarItems, getToolbarShown, isNamedToolbarItem } from '../app/toolbar-prefs';
+import { getToolbarItems, getToolbarShown, isNamedToolbarItem } from '../app/prefs/toolbar';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from './command-icons';
 import { el } from './dom';
 import { shortcutLabel, type MenuDef, type MenuItemDef } from './menu-bar/menus';

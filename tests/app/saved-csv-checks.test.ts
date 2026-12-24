@@ -14,7 +14,7 @@ import {
   saveCsvCheck,
   savedCsvChecksPersist,
 } from '../../src/app/saved-csv-checks';
-import { serializeCsvCheckSheet, type CsvCheckSheet } from '../../src/core/csv-check';
+import { serializeCsvCheckSheet, type CsvCheckSheet } from '../../src/core/csv/check';
 
 const KEY = 'refrain-csv-html.csvChecks';
 

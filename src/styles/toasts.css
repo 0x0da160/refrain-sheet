@@ -37,7 +37,7 @@
   animation: surface-fade var(--duration-open) var(--ease-out);
 }
 
-/* The hosted build's notice of a new version (src/ui/update-banner.ts):
+/* The hosted build's notice of a new version (src/ui/banners/update.ts):
    bottom right, just above the status bar. Unlike a toast it does not time
    out: it stays until the person reloads or closes it. */
 .update-banner {

@@ -14,7 +14,7 @@
  * (they need the whole column); the check shows a new repeat afterwards.
  */
 import { makeCleaner, type CleanUpOptions } from '../clean-up';
-import type { CheckColumnRule, CsvCheckSheet } from '../csv-check';
+import type { CheckColumnRule, CsvCheckSheet } from './check';
 import {
   checkContext,
   ColumnValueTests,

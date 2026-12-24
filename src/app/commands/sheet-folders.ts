@@ -5,17 +5,17 @@
  * menu acts on the active worksheet; a folder's own context menu in the
  * worksheet strip acts on that folder.
  */
-import type { FolderPickerOption, NotifyPort, WorksheetDialogsPort } from '../ui-port';
+import type { FolderPickerOption, NotifyPort, WorksheetDialogsPort } from '../ports/ui-port';
 import { isWorkbook } from '../../core/editor-document';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import {
   buildSheetTree,
   folderSubtree,
   MAX_SHEET_FOLDERS,
   sheetsInFolder,
   type SheetTreeNode,
-} from '../../core/workbook/sheet-folders';
+} from '../../core/workbook/sheet/folders';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 

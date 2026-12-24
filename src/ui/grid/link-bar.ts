@@ -18,7 +18,7 @@ import type { Tab } from '../../app/state';
 import { goalAt, linkAt } from '../../app/state/links';
 import { isOneCell } from '../../app/state/merged-cells';
 import { linkPlace, openableAddress, shownTarget } from '../../core/link-target';
-import { type LinkGoal, sameGoal } from '../../core/workbook/sheet-links';
+import { type LinkGoal, sameGoal } from '../../core/workbook/sheet/links';
 import { noteInvoker } from '../anchored-popover';
 import { iconButton, linkButton } from '../components/button';
 import { clearChildren, el } from '../dom';

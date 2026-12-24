@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { RECORD_STRIDE, type DelimiterId, type FieldNode } from './byte-csv-parser';
-import { getCsvEngine } from './csv-engine';
+import { getCsvEngine } from './engine';
 import {
   UTF8_BOM,
   encodeText,

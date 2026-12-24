@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { setSwatchPalette, SWATCH_PALETTES } from '../../src/app/color-prefs';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { setSwatchPalette, SWATCH_PALETTES } from '../../src/app/prefs/color';
+import { RsfDocument } from '../../src/core/rsf/document';
 import {
   CF_DEFAULT_BACKGROUND,
   CF_DEFAULT_SCALE_MAX_COLOR,

@@ -32,8 +32,8 @@ import { loggedSteps } from '../csv-step-log';
 import { saveBytesAs } from '../file-access';
 import { getLocale, t } from '../i18n';
 import type { Tab } from '../state';
-import type { UiPort } from '../ui-port';
-import { stepTitle } from './csv-steps';
+import type { UiPort } from '../ports/ui-port';
+import { stepTitle } from './csv/steps';
 
 /** What making a record needs from the command layer. */
 export interface ChangeRecordDeps {

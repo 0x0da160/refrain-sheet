@@ -19,8 +19,8 @@ import { errorValue, evaluateAst, evaluateAstArray, isFormula, type EvalContext 
 import { dropCachedRanges } from '../formula/range-grid';
 import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
 import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from '../formula/value';
-import { CellMemo } from './cell-memo';
-import { typedValue } from './cell-number-format';
+import { CellMemo } from './cell/memo';
+import { typedValue } from './cell/number-format';
 import { ColumnStore } from './column-store';
 import {
   colorScaleColor,

@@ -10,7 +10,7 @@ import { getLocale, setLocale } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { formField } from '../../src/ui/dialogs/form-layout';
 import { timeZoneDetails } from '../../src/ui/dialogs/timezone-choices';
-import { shimDialogElement } from '../dialog-shim';
+import { shimDialogElement } from '../support/dialog-shim';
 
 const locale = getLocale();
 

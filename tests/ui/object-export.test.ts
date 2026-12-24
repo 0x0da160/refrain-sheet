@@ -9,8 +9,8 @@ import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { objectImageName } from '../../src/app/commands/object-export';
 import { DEFAULT_PRINT_SETTINGS } from '../../src/core/print-layout';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import type { SheetObject } from '../../src/core/workbook/sheet-objects';
+import { RsfDocument } from '../../src/core/rsf/document';
+import type { SheetObject } from '../../src/core/workbook/sheet/objects';
 import { objectsSvg, svgFileText, type TextSetting } from '../../src/ui/object-export';
 import { printTab } from '../../src/ui/print-view';
 

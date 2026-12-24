@@ -3,8 +3,8 @@ import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import { el } from './dom';
-import { SourceEditor } from './source-editor';
-import { SourceSheetSync } from './source-sheet';
+import { SourceEditor } from './source/editor';
+import { SourceSheetSync } from './source/sheet';
 
 /**
  * The docked source surface for a plain-text worksheet (see

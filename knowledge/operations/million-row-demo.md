@@ -346,7 +346,7 @@ for not adding a second evaluator are in
 
 - filled-down formulas share one parsed formula
   (`src/core/formula/template.ts`, `src/core/workbook/formula-runs.ts`);
-- results live in paged arrays (`src/core/workbook/cell-memo.ts`), and
+- results live in paged arrays (`src/core/workbook/cell/memo.ts`), and
   long single-column ranges are read as typed columns
   (`src/core/workbook/column-store.ts`);
 - `COUNTIFS`, `SUMIFS` and friends scan those columns with one cached bit

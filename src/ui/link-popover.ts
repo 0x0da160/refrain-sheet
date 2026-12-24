@@ -8,9 +8,9 @@
  */
 import { columnLabel } from '../core/formula';
 import { linkPlace, placeCells, placeTarget, typedAddress } from '../core/link-target';
-import { type LinkGoal, MAX_LINK_TARGET, MAX_LINK_TIP } from '../core/workbook/sheet-links';
+import { type LinkGoal, MAX_LINK_TARGET, MAX_LINK_TIP } from '../core/workbook/sheet/links';
 import { t } from '../app/i18n';
-import type { LinkDialogInput, LinkDialogResult } from '../app/ui-port';
+import type { LinkDialogInput, LinkDialogResult } from '../app/ports/ui-port';
 import { openFormPopover, popoverPlacement } from './anchored-popover';
 import { CheckedField } from './checked-field';
 import { textButton } from './components/button';

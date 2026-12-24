@@ -5,12 +5,12 @@
  * saving everything as a new `.rsf` file as the way out.
  */
 import { isWorkbook } from '../../core/editor-document';
-import { initCsvEngine } from '../../core/csv/csv-engine';
+import { initCsvEngine } from '../../core/csv/engine';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx-edit';
+import { planXlsxEdit, type XlsxEdit, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
 import { workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
-import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
+import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import { t } from '../i18n';
 import { ensureWritePermission } from '../recent-files';
 import type { Tab, XlsxLink } from '../state';

@@ -149,14 +149,14 @@ if (/_bg\.wasm/.test(bundle)) {
 // false positive, not a real signal. What actually matters is that *our*
 // call site never takes that fallback path: it must pass `wasmBinary` and
 // must never pass `locateFile`.
-const sqlEngineSource = readFileSync(join(root, 'src', 'core', 'sql-engine.ts'), 'utf8');
+const sqlEngineSource = readFileSync(join(root, 'src', 'core', 'sql', 'engine.ts'), 'utf8');
 if (!/initSqlJs\(\{\s*wasmBinary:/.test(sqlEngineSource)) {
   fail(
-    'src/core/sql-engine.ts no longer calls initSqlJs with wasmBinary — sql.js could fall back to a network fetch',
+    'src/core/sql/engine.ts no longer calls initSqlJs with wasmBinary — sql.js could fall back to a network fetch',
   );
 } else if (/\blocateFile\s*:/.test(sqlEngineSource)) {
   fail(
-    'src/core/sql-engine.ts sets locateFile() — sql.js must only load the embedded wasmBinary, never a URL',
+    'src/core/sql/engine.ts sets locateFile() — sql.js must only load the embedded wasmBinary, never a URL',
   );
 } else {
   ok('sql.js is instantiated only from the embedded wasmBinary (no locateFile fallback)');

@@ -19,7 +19,7 @@
  * document row a neighboring slot displays).
  *
  * Sort state is session-only — it is intentionally **not** persisted in the
- * RSF container (it never reaches `rsf-codec.ts`), so it carries none of the
+ * RSF container (it never reaches `src/core/rsf/codec.ts`), so it carries none of the
  * versioned binary-format risk a saved feature would. It behaves like the
  * document's live selection: remembered per worksheet while the tab is open,
  * reset when the worksheet's structure changes underneath it.

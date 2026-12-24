@@ -145,7 +145,7 @@
   gap: var(--space-2);
 }
 
-/* The table's own look is the design system's `.value-table`; here, its groups (src/ui/status-details.ts). */
+/* The table's own look is the design system's `.value-table`; here, its groups (src/ui/status-bar/details.ts). */
 .status-table .status-table-heading {
   padding-block: 0 var(--space-0-5);
   font-size: var(--text-caption);

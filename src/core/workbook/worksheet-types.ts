@@ -7,7 +7,7 @@
  * document as its sole content (its raw source lives in cell A1 — see
  * `Worksheet.markdown`) and is rendered by a docked source/preview
  * surface in the spreadsheet area instead of the grid (see
- * `src/ui/markdown-sheet.ts`); `json` is the same shape (raw source in cell
+ * `src/ui/markdown/sheet.ts`); `json` is the same shape (raw source in cell
  * A1, docked source/preview surface — see `src/ui/json-sheet.ts`) holding one
  * JSON document instead, with a syntax-highlighted preview and an explicit
  * "Format" (pretty-print) action; `yaml` is the same shape again (see

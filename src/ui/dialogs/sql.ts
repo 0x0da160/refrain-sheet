@@ -20,7 +20,7 @@ import {
   suggestSqlCompletions,
   SQL_MAX_SOURCE_ROWS,
   type SqlQueryResult,
-} from '../../core/sql-engine';
+} from '../../core/sql/engine';
 import { el } from '../dom';
 import { dialogButton } from './shared';
 import { sqlQueryBuilder } from './sql-builder';
@@ -54,7 +54,7 @@ function insertSuggestion(textarea: HTMLTextAreaElement, text: string): void {
  * The local SQL analysis panel: pick a data source (a worksheet of the
  * active workbook, or the open CSV), write a read-only SQL query, run it,
  * and view the result in an accessible, keyboard-navigable table. Nothing
- * here mutates the source document — see `src/core/sql-engine.ts` for the
+ * here mutates the source document — see `src/core/sql/engine.ts` for the
  * query engine and its documented scope/limits. Docked like Filter/Sort/
  * Format (`openSidePanel`) rather than a centered modal, so the sheet stays
  * visible and usable while a query runs (#399).

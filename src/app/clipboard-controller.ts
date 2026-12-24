@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../core/editor-document';
 import { mergesWithin } from '../core/workbook/merged-cells';
-import { type SheetLinks, linksWithin, withLinks, withoutLinks } from '../core/workbook/sheet-links';
+import { type SheetLinks, linksWithin, withLinks, withoutLinks } from '../core/workbook/sheet/links';
 import type { Worksheet } from '../core/workbook/worksheet';
 import { inputOfValue } from '../core/workbook/entered-input';
 import { exactText, type FormulaValue } from '../core/formula/value';
@@ -22,7 +22,7 @@ import type { Commands } from './commands';
 import type { CopiedFormats } from './commands/format';
 import type { CopiedCells } from './state/entered';
 import { t } from './i18n';
-import { MAX_IMAGE_BYTES, SHEET_IMAGE_TYPES } from '../core/workbook/sheet-images';
+import { MAX_IMAGE_BYTES, SHEET_IMAGE_TYPES } from '../core/workbook/sheet/images';
 import type { ObjectClip } from '../core/workbook/object-clipboard';
 import { asVisualDisplaySource, onScreenGeometry, renderStyledRangeToPng } from './screenshot-export';
 

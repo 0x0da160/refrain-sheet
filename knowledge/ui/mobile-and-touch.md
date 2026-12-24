@@ -3,17 +3,17 @@ type: ui-concept
 title: Mobile and touch
 description: Touch drag gestures, on-screen-keyboard suppression rules, and phone-width layout adaptations.
 sources:
-  - resource: ../../tests/ui/grid-touch.test.ts
+  - resource: ../../tests/ui/grid/touch.test.ts
   - resource: ../../tests/ui/mobile-input-focus.test.ts
-  - resource: ../../tests/ui/phone-actions.test.ts
+  - resource: ../../tests/ui/menu-bar/phone-actions.test.ts
   - resource: ../../src/app/i18n.ts
   - resource: ../../tests/ui/formula-bar.test.ts
   - resource: ../../src/ui/formula-bar.ts
-  - resource: ../../tests/ui/status-bar.test.ts
+  - resource: ../../tests/ui/status-bar/status-bar.test.ts
   - resource: ../../tests/ui/mobile-zoom.test.ts
-  - resource: ../../tests/ui/side-panel-mobile-dock.test.ts
-  - resource: ../../tests/ui/side-panel-dock-insets.test.ts
-  - resource: ../../tests/ui/side-panel-tablet-dock.test.ts
+  - resource: ../../tests/ui/dialogs/side-panel/mobile-dock.test.ts
+  - resource: ../../tests/ui/dialogs/side-panel/dock-insets.test.ts
+  - resource: ../../tests/ui/dialogs/side-panel/tablet-dock.test.ts
   - resource: ../../src/styles/mobile-layout.css
   - resource: ../../src/styles/action-bar.css
   - resource: ../../src/ui/menu-bar/action-bar.ts
@@ -24,8 +24,8 @@ sources:
   - resource: ../../src/ui/grid/touch-gestures.ts
   - resource: ../../src/ui/grid/keyboard-viewport.ts
   - resource: ../../src/ui/popup.ts
-  - resource: ../../tests/ui/keyboard-viewport-fix.test.ts
-  - resource: ../../tests/ui/grid-autoscroll.test.ts
+  - resource: ../../tests/ui/popup.test.ts
+  - resource: ../../tests/ui/grid/auto-scroll.test.ts
   - resource: ../../src/ui/viewport-debug.ts
   - resource: ../../tests/ui/focus-on-tap.test.ts
 status: stable
@@ -38,15 +38,15 @@ generated:
 
 How the app behaves under a finger and on a phone's width: `src/ui/`,
 `src/styles/mobile-layout.css`, and the mobile and touch test suites
-(`tests/ui/grid-touch.test.ts`, `tests/ui/mobile-input-focus.test.ts`,
-`tests/ui/phone-actions.test.ts`, `tests/ui/mobile-zoom.test.ts`,
-`tests/ui/side-panel-mobile-dock.test.ts`).
+(`tests/ui/grid/touch.test.ts`, `tests/ui/mobile-input-focus.test.ts`,
+`tests/ui/menu-bar/phone-actions.test.ts`, `tests/ui/mobile-zoom.test.ts`,
+`tests/ui/dialogs/side-panel/mobile-dock.test.ts`).
 
 ## Touch drag gestures on the grid
 
 The grid listens to pointer events and distinguishes `pointerType`, so
 mouse listeners and touch/pen listeners never both fire for the same
-gesture (`tests/ui/grid-touch.test.ts`, "ignores pointer events whose
+gesture (`tests/ui/grid/touch.test.ts`, "ignores pointer events whose
 pointerType is 'mouse'"). Two different start rules apply, by design:
 
 - **Handle-anchored drags start immediately on touch**, exactly like a
@@ -108,7 +108,7 @@ touch or pen press on an object starts no drag until it travels
 held `LONG_PRESS_MS` and lifted without moving, it opens the object's
 menu, which a mouse opens with a right-click (Safari on iOS sends no
 `contextmenu` event, so the menu would otherwise be out of reach there).
-The rules are in `src/ui/grid/object-press.ts`. The press itself is
+The rules are in `src/ui/grid/objects/press.ts`. The press itself is
 canceled (`preventDefault` on `pointerdown`), so no mouse events follow
 the lift to close that menu. The menu lists the object's settings first
 ("Chart Settings…"), and on a phone held upright, where they do not open

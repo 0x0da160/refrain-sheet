@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, FormatDialogsPort } from '../ui-port';
+import type { NotifyPort, FormatDialogsPort } from '../ports/ui-port';
 import { isWorkbook } from '../../core/editor-document';
 import {
   applyCellStylePatch,
@@ -13,7 +13,7 @@ import {
   type NumberFormat,
   type HorizontalAlign,
   type VerticalAlign,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import { borderPresetPatch } from '../../core/workbook/border-presets';
 import { dateFromText, momentFromText } from '../../core/formula/text-number';
 import type { CellRange } from '../../core/clipboard';
@@ -24,7 +24,7 @@ import {
   withoutMerges,
   type MergedRange,
 } from '../../core/workbook/merged-cells';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
 import type { AppState, Tab } from '../state';
 import { announceSplit, isOneCell, mergesOf } from '../state/merged-cells';

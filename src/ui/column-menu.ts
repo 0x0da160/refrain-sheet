@@ -22,7 +22,7 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, ListRestart } from 
 import type { ColumnMenuInput, ColumnMenuResult } from '../app/commands';
 import { t } from '../app/i18n';
 import { foldFilterText } from '../core/workbook/filter';
-import { valueCount } from './dialogs/filter-dialog';
+import { valueCount } from './dialogs/filter';
 import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
 import { playOpening } from './opening-motion';

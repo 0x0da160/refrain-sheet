@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, EditDialogsPort } from '../ui-port';
+import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { type CellRange, rangeContains } from '../../core/clipboard';
 import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
-import { linksAfterRangeMove } from '../../core/workbook/sheet-links';
-import { tablesAfterRangeMove } from '../../core/workbook/sheet-tables';
+import { linksAfterRangeMove } from '../../core/workbook/sheet/links';
+import { tablesAfterRangeMove } from '../../core/workbook/sheet/tables';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
 import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';

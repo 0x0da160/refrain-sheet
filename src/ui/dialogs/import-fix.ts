@@ -8,12 +8,12 @@
  */
 import { Undo2 } from 'lucide';
 import { t } from '../../app/i18n';
-import type { ImportFixDialogInput } from '../../app/ui-port';
+import type { ImportFixDialogInput } from '../../app/ports/ui-port';
 import { callout } from '../callout';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { sampleTable } from './clean-up';
-import { stepList } from './csv-steps';
+import { stepList } from './csv/steps';
 import { dialogButton, helpDetails, openDialog } from './shared';
 
 const number = (n: number): string => n.toLocaleString('en-US');

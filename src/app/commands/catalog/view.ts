@@ -19,7 +19,7 @@ import {
   setTypeColors,
 } from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
-import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
+import { getToolbarShown, setToolbarShown } from '../../prefs/toolbar';
 import { hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /** A pure preference toggle: re-emit `view` so menus, checkmarks and editors refresh. */

@@ -67,7 +67,7 @@ src/
   core/       lossless CSV document model, RSF workbook/worksheet model +
               file codec, the formula engine — DOM-independent, unit-tested
   app/        state/ (tabs & app state), commands/ (the typed command layer)
-              and its UI contract (ui-port.ts), file access, settings, i18n
+              and its UI contract (src/app/ports/ui-port.ts), file access, settings, i18n
   ui/         menu bar, grid/, formula bar, dialogs/, status bar
   styles/     hand-written CSS, one file per UI module, loaded in order by
               styles/index.css

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Arranging sheet objects (see `sheet-objects.ts`): groups, and lining
+ * Arranging sheet objects (see `src/core/workbook/sheet/objects.ts`): groups, and lining
  * objects up or spacing them evenly.
  *
  * A group is the objects that share a `group` id. Picking one member picks
@@ -11,7 +11,7 @@
  * pixels at 100% zoom from the sheet's top-left corner); the caller turns
  * the new corners back into anchors, since cell sizes live in the view.
  */
-import type { SheetObject } from './sheet-objects';
+import type { SheetObject } from './sheet/objects';
 
 export const ARRANGEMENTS = [
   'alignLeft',

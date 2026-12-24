@@ -1,0 +1,1308 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Frozen `.rsf` compatibility corpus.
+ *
+ * Every other RSF test builds its bytes with the *current* encoder, so an
+ * encoder and decoder that drift together still pass. These fixtures are
+ * committed bytes (tests/fixtures/rsf/), checked two ways:
+ *
+ *  1. **Decode (the compatibility guarantee).** The committed bytes of the
+ *     current format (`v1/`) must still decode to the input they were
+ *     written from. A fixture is never rewritten: a file saved by a release
+ *     must open in every later release that reads its format version.
+ *  2. **Encode (output stability).** Encoding the same input must still
+ *     reproduce the fixture byte-for-byte — for the compressed fixtures this
+ *     also pins the embedded WASM codec's output (src/generated/). An
+ *     intentional output change fails here: keep the old fixture (its decode
+ *     check stays), mark its `encodes` as `false`, and add a new fixture.
+ *
+ * The files directly in tests/fixtures/rsf/ are the binary format releases
+ * up to 0.8.x wrote. That format is no longer read (#602); they stay, never
+ * edited, to prove such a file is refused with `legacy-format` rather than
+ * misread.
+ *
+ * To add a fixture, add a case below and run
+ * `RSF_FIXTURES_WRITE=1 npx vitest run tests/core/rsf/fixtures.test.ts`, which
+ * writes only fixture files that do not exist yet — never an existing one.
+ * See knowledge/formats/rsf/compatibility.md.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { initCsvEngine, setCsvEngineForTesting, type CsvEngineName } from '../../../src/core/csv/engine';
+import {
+  decodeRsfWorkbook,
+  encodeRsfBody,
+  encodeRsfWorkbook,
+  type RsfWorkbookData,
+  type RsfWorksheetData,
+} from '../../../src/core/rsf/codec';
+
+/** A 2 × 1 PNG (a red and a blue pixel). */
+const FIXTURE_PNG = new Uint8Array([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 2, 0, 0, 0, 1, 8, 2, 0, 0, 0, 123,
+  64, 232, 221, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 0, 4, 255, 1, 7, 0, 1, 255, 226, 35, 158,
+  89, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+]);
+
+const LEGACY_DIR = new URL('../../fixtures/rsf/', import.meta.url);
+const V1_DIR = new URL('../../fixtures/rsf/v1/', import.meta.url);
+const WRITE_MISSING = import.meta.env.RSF_FIXTURES_WRITE === '1';
+
+const grid: RsfWorksheetData = {
+  id: 's1',
+  name: 'Sheet1',
+  rowCount: 4,
+  columnCount: 3,
+  cells: [
+    [0, 0, 'id'],
+    [0, 1, 'name'],
+    [1, 0, '1'],
+    [1, 1, 'multi\nline — ünïcödé 日本語'],
+    [2, 2, '=SUM(A2:A3)'],
+    [3, 0, '"quoted", comma'],
+  ],
+};
+
+/** A larger, repetitive sheet so the compressed fixture actually compresses. */
+const bulk: RsfWorksheetData = {
+  id: 'bulk',
+  name: 'Bulk',
+  rowCount: 200,
+  columnCount: 4,
+  cells: Array.from({ length: 200 }, (_, r) =>
+    Array.from({ length: 4 }, (_, c): [number, number, string] => [
+      r,
+      c,
+      `row ${r} col ${c} ${'x'.repeat(c)}`,
+    ]),
+  ).flat(),
+};
+
+interface FixtureCase {
+  file: string;
+  data: RsfWorkbookData;
+  /** The engine the fixture is written with: `wasm` compresses, `js` writes Raw blocks. */
+  engine: CsvEngineName;
+  /** False once the encoder intentionally stops producing these bytes. */
+  encodes: boolean;
+}
+
+const prettyCases: FixtureCase[] = [
+  {
+    file: 'features.rsf',
+    engine: 'wasm',
+    encodes: false, // pretty-printed, full-copy history: what releases before compact JSON wrote
+    data: {
+      delimiter: ';',
+      appName: 'Refrain Sheet',
+      appVersion: '0.9.0',
+      docId: 'doc-1',
+      createdAt: 1_758_585_600_000,
+      updatedAt: 1_758_589_200_000,
+      timezone: 'Asia/Tokyo',
+      displayLanguage: 'ja',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          locked: true,
+          display: { zoom: 125, colWidths: [[1, 240]], wrap: true },
+          filter: {
+            top: 0,
+            left: 0,
+            bottom: 3,
+            right: 2,
+            headerRow: true,
+            columns: [
+              {
+                col: 0,
+                join: 'or',
+                conditions: [
+                  { kind: 'text', op: 'contains', value: 'a' },
+                  { kind: 'number', op: 'numBetween', value: 1, value2: 9 },
+                ],
+                values: ['1'],
+              },
+            ],
+          },
+          styles: [
+            [1, 1, { bold: true, italic: true, textColor: '#c0392b', backgroundColor: '#fdf2e9' }],
+            [1, 0, { numberFormat: { kind: 'currency', decimals: 2, thousands: true, currencySymbol: '¥' } }],
+            [2, 2, { borderTop: '#000000', borderTopStyle: 'dashed', borderTopWidth: 'thick' }],
+          ],
+          comments: [[1, 1, 'a note — ünïcödé']],
+        },
+      ],
+    },
+  },
+  {
+    file: 'source-sheets.rsf',
+    engine: 'wasm',
+    encodes: false, // pretty-printed, full-copy history: what releases before compact JSON wrote
+    data: {
+      delimiter: ',',
+      autoFormatSource: true,
+      activeSheetId: 'md',
+      sheets: [
+        {
+          id: 'md',
+          name: 'Notes',
+          kind: 'markdown',
+          rowCount: 1,
+          columnCount: 1,
+          cells: [[0, 0, '# Title\n\nBody']],
+        },
+        { id: 'js', name: 'Data', kind: 'json', rowCount: 1, columnCount: 1, cells: [[0, 0, '{"a":[1,2]}']] },
+        {
+          id: 'ym',
+          name: 'Config',
+          kind: 'yaml',
+          rowCount: 1,
+          columnCount: 1,
+          cells: [[0, 0, 'a: 1\nb: [2, 3]\n']],
+        },
+        {
+          id: 'tx',
+          name: 'Plain',
+          kind: 'text',
+          rowCount: 1,
+          columnCount: 1,
+          cells: [[0, 0, 'line one\nline two']],
+        },
+      ],
+    },
+  },
+  {
+    file: 'history.rsf',
+    engine: 'wasm',
+    encodes: false, // pretty-printed, full-copy history: what releases before compact JSON wrote
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [grid],
+      historyMaxOverride: 7,
+      history: [
+        {
+          timestamp: 1_758_585_600_000,
+          bytes: encodeRsfBody({
+            delimiter: ',',
+            activeSheetId: 's1',
+            sheets: [{ ...grid, cells: [[0, 0, 'old']] }],
+          }),
+        },
+      ],
+    },
+  },
+  {
+    file: 'bulk-zstd.rsf',
+    engine: 'wasm',
+    encodes: false, // pretty-printed, full-copy history: what releases before compact JSON wrote
+    data: { delimiter: ',', activeSheetId: 'bulk', sheets: [bulk] },
+  },
+  {
+    // What the JavaScript fallback writes: a Zstandard frame of Raw blocks.
+    file: 'raw-blocks.rsf',
+    engine: 'js',
+    encodes: false, // pretty-printed, full-copy history: what releases before compact JSON wrote
+    data: { delimiter: ',', activeSheetId: 's1', sheets: [grid] },
+  },
+];
+
+/** A version history of several saves, stored as deltas. */
+const historyDeltas: RsfWorkbookData = {
+  delimiter: ',',
+  activeSheetId: 's1',
+  sheets: [
+    { ...grid, cells: [...grid.cells, [3, 2, 'third save']] },
+    { ...bulk, rowCount: 201 },
+  ],
+  history: [
+    {
+      timestamp: 1_758_585_600_000,
+      bytes: encodeRsfBody({ delimiter: ',', activeSheetId: 's1', sheets: [grid] }),
+    },
+    {
+      timestamp: 1_758_589_200_000,
+      bytes: encodeRsfBody({ delimiter: ',', activeSheetId: 's1', sheets: [grid, bulk] }),
+    },
+    {
+      timestamp: 1_758_592_800_000,
+      bytes: encodeRsfBody({
+        delimiter: ',',
+        activeSheetId: 's1',
+        timezone: 'Asia/Tokyo',
+        sheets: [{ ...grid, cells: [...grid.cells, [3, 2, 'third save']] }, bulk],
+      }),
+    },
+  ],
+};
+
+/**
+ * Compact JSON with history stored as deltas, as this release writes: the
+ * same inputs as the pretty-printed fixtures, plus a longer history.
+ */
+const legacyCases: FixtureCase[] = [
+  ...prettyCases,
+  ...prettyCases.map((c) => ({ ...c, file: c.file.replace('.rsf', '-compact.rsf'), encodes: true })),
+  { file: 'history-deltas.rsf', engine: 'wasm', encodes: true, data: historyDeltas },
+  {
+    // Worksheet tab colors (`tabColor`), added after the compact fixtures.
+    file: 'tab-color.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        { ...grid, tabColor: '#287ccf' },
+        { id: 's2', name: 'Sheet2', rowCount: 1, columnCount: 1, cells: [] },
+      ],
+    },
+  },
+  {
+    // Nested sheet folders (`folders`, a worksheet's `folder`).
+    file: 'sheet-folders.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      folders: [
+        { id: 'f1', name: 'Sales' },
+        { id: 'f2', name: '2026', parentId: 'f1' },
+      ],
+      sheets: [
+        { ...grid, folderId: 'f2' },
+        { id: 's2', name: 'Sheet2', rowCount: 1, columnCount: 1, cells: [], folderId: 'f1' },
+        { id: 's3', name: 'Sheet3', rowCount: 1, columnCount: 1, cells: [] },
+      ],
+    },
+  },
+  {
+    // Data-validation rules (a worksheet's `validations`).
+    file: 'validations.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          validations: [
+            { top: 1, left: 1, bottom: 3, right: 1, rule: { kind: 'list', values: ['Yes', 'No', '保留'] } },
+            { top: 1, left: 0, bottom: 3, right: 0, rule: { kind: 'number', min: 0, max: null } },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Column-schema rules: whole numbers, text length, dates, required, to the last row.
+    file: 'validation-schema.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          validations: [
+            {
+              top: 1,
+              left: 0,
+              bottom: 3,
+              right: 0,
+              rule: { kind: 'number', min: 1, max: null, integer: true },
+              required: true,
+              toEnd: true,
+            },
+            { top: 1, left: 1, bottom: 3, right: 1, rule: { kind: 'textLength', min: null, max: 40 } },
+            {
+              top: 0,
+              left: 2,
+              bottom: 3,
+              right: 2,
+              rule: { kind: 'date', min: '2026-01-01', max: '2026-12-31' },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A cell's own font and size, and a rich-text part's (`fontFamily`, `fontSize`).
+    file: 'text-font.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          styles: [
+            [0, 0, { fontFamily: 'Meiryo UI', fontSize: 10.5 }],
+            [
+              0,
+              1,
+              {
+                bold: true,
+                fontSize: 14,
+                runs: [{ text: 'na' }, { text: 'me', fontFamily: 'Courier New', fontSize: 20, bold: false }],
+              },
+            ],
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Shapes over a worksheet (`objects`), bottom to top, with the two locks.
+    file: 'objects.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            { id: 'o1', name: 'Box', kind: 'rect', row: 1, col: 1, dx: 4, dy: 3, width: 120, height: 60 },
+            {
+              id: 'o2',
+              name: 'Note',
+              kind: 'text',
+              row: 0,
+              col: 2,
+              dx: 0,
+              dy: 0,
+              width: 160,
+              height: 48,
+              rotation: 15,
+              fill: '#fff2cc',
+              stroke: 'none',
+              text: 'Check\nthis',
+              textColor: '#1f4e79',
+              fontSize: 12,
+              bold: true,
+              align: 'center',
+              valign: 'middle',
+              lockEdit: true,
+            },
+            {
+              id: 'o3',
+              name: 'Arrow 1',
+              kind: 'arrow',
+              row: 3,
+              col: 0,
+              dx: 8,
+              dy: 10,
+              width: 128,
+              height: 0,
+              flipH: true,
+              strokeWidth: 2.5,
+              hidden: true,
+              lockPosition: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Pictures (`images`, stored once per file) and the image objects that show them.
+    file: 'images.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Logo',
+              kind: 'image',
+              row: 1,
+              col: 1,
+              dx: 4,
+              dy: 3,
+              width: 120,
+              height: 60,
+              image: 'p1',
+            },
+            {
+              id: 'o2',
+              name: 'Logo copy',
+              kind: 'image',
+              row: 2,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 80,
+              height: 60,
+              rotation: 90,
+              flipH: true,
+              image: 'p1',
+              crop: { top: 10, right: 0, bottom: 5, left: 12.5 },
+              aspectFree: true,
+            },
+          ],
+        },
+      ],
+      images: [{ id: 'p1', type: 'image/png', bytes: FIXTURE_PNG }],
+    },
+  },
+  {
+    // Object groups (`group` on objects that move and copy together).
+    file: 'groups.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Box',
+              kind: 'rect',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 80,
+              height: 40,
+              group: 'g1',
+            },
+            {
+              id: 'o2',
+              name: 'Label',
+              kind: 'text',
+              row: 0,
+              col: 0,
+              dx: 8,
+              dy: 8,
+              width: 60,
+              height: 20,
+              text: 'Hi',
+              group: 'g1',
+            },
+            { id: 'o3', name: 'Line', kind: 'line', row: 2, col: 1, dx: 0, dy: 0, width: 50, height: 0 },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A grid-paper sheet (`paper`: the square's side) with a text box on it.
+    file: 'grid-paper.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's2',
+      sheets: [
+        grid,
+        {
+          id: 's2',
+          name: 'Paper1',
+          rowCount: 40,
+          columnCount: 30,
+          cells: [],
+          paper: 20,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Title',
+              kind: 'text',
+              row: 1,
+              col: 2,
+              dx: 0,
+              dy: 0,
+              width: 200,
+              height: 40,
+              text: '申込書',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Charts (`chart` on a chart object): one showing a range of another
+    // worksheet, one keeping its own data (its worksheet was deleted).
+    file: 'charts.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        grid,
+        {
+          id: 's2',
+          name: 'Charts',
+          rowCount: 20,
+          columnCount: 10,
+          cells: [],
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 1 },
+                seriesInRows: true,
+                title: 'Totals',
+                colors: ['#123456'],
+              },
+            },
+            {
+              id: 'o2',
+              name: 'Chart 2',
+              kind: 'chart',
+              row: 16,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 300,
+              height: 200,
+              chart: {
+                type: 'line',
+                data: {
+                  categories: ['Q1', 'Q2'],
+                  series: [
+                    { name: 'East', values: [1, null] },
+                    { name: null, values: [2.5, -3] },
+                  ],
+                },
+                legend: 'bottom',
+                xTitle: 'Quarter',
+                yTitle: 'Sales',
+                dataLabels: true,
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The types and the places of the legend that came later (`variant` and
+    // `legendAt` beside `type` and `legend`), and how a chart is arranged
+    // (`stacked`, `reverse`).
+    file: 'chart-types.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: (
+            [
+              { type: 'horizontalBar', stacked: 'sum', reverse: true },
+              { type: 'area', stacked: 'percent', legend: 'top' },
+              { type: 'doughnut', legend: 'left', dataLabels: true },
+            ] as const
+          ).map((own, i) => ({
+            id: `o${i + 1}`,
+            name: `Chart ${i + 1}`,
+            kind: 'chart',
+            row: 0,
+            col: 0,
+            dx: 0,
+            dy: 0,
+            width: 300,
+            height: 200,
+            chart: { ...own, source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 1 } },
+          })),
+        },
+      ],
+    },
+  },
+  {
+    // Series with cells of their own (`series`, with their values in `data`
+    // for releases without it), and of another type or value axis
+    // (`seriesTypes`, `secondAxis`, `y2Title`).
+    file: 'chart-series.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                series: [
+                  {
+                    name: { sheetId: 's1', top: 0, left: 1, bottom: 0, right: 1 },
+                    categories: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                    values: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                  },
+                  { name: 'Target', categories: ['a', 'b'], values: [0.5, null] },
+                ],
+                data: {
+                  categories: ['1', ''],
+                  series: [
+                    { name: 'name', values: [1, null] },
+                    { name: 'Target', values: [0.5, null] },
+                  ],
+                },
+                seriesTypes: [null, 'line'],
+                secondAxis: [1],
+                y2Title: 'Rate',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // How the axes of a chart run and are written, and what its labels say
+    // (`xAxis`, `yAxis`, `y2Axis`, `labels`), and the number formats of the
+    // data it keeps (`data.series[].format`).
+    file: 'chart-axes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                data: {
+                  categories: ['a', 'b'],
+                  series: [
+                    {
+                      name: 'Sales',
+                      values: [1000, null],
+                      format: { kind: 'currency', decimals: 0, thousands: true, currencySymbol: '¥' },
+                    },
+                    { name: 'Rate', values: [0.5, 0.25] },
+                  ],
+                },
+                secondAxis: [1],
+                dataLabels: true,
+                labels: {
+                  series: [1],
+                  parts: ['series', 'value'],
+                  format: { kind: 'percent', decimals: 1, thousands: false },
+                },
+                xAxis: {
+                  hidden: true,
+                  format: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm' },
+                },
+                yAxis: { min: -500, max: 2000, step: 250, format: null, noLines: true },
+                y2Axis: {
+                  max: 1,
+                  format: { kind: 'percent', decimals: 0, thousands: false, code: '0%;[Red]-0%' },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // How the lines of a chart look (`lines`), and that it leaves out the
+    // cells in hidden rows and columns (`shownOnly`).
+    file: 'chart-lines.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'line',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                shownOnly: true,
+                lines: [
+                  { marker: 'diamond', dash: 'dashDot', width: 2.25, smooth: true },
+                  null,
+                  { marker: 'none', dash: 'none' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Scatter charts (`variant: 'scatter'`): one of a range, with limits for
+    // the axis of its places, and one that keeps them (`x`, `xFormat`).
+    file: 'chart-scatter.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                xAxis: { min: -5, max: 45, step: 10, noLines: true },
+                lines: [{ dash: 'solid', smooth: true }],
+              },
+            },
+            {
+              id: 'o2',
+              name: 'Chart 2',
+              kind: 'chart',
+              row: 3,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                data: {
+                  categories: ['1', '2', '3'],
+                  series: [
+                    {
+                      name: 'Trial',
+                      values: [30, 10, 20],
+                      x: [2.5, 10, null],
+                      xFormat: { kind: 'number', decimals: 1, thousands: false },
+                    },
+                    { name: 'Check', values: [5, null, -5], x: [4, 6, 8] },
+                  ],
+                },
+                secondAxis: [1],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
+    // this release cannot draw) and conditional formats of every kind, two on
+    // one range, in the order applied (`conditionalFormats`).
+    file: 'date-and-conditional-formats.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: 'Orders',
+          rowCount: 4,
+          columnCount: 4,
+          cells: [
+            [0, 0, 'date'],
+            [0, 1, 'amount'],
+            [0, 2, 'code'],
+            [0, 3, 'due'],
+            [1, 0, '46372'],
+            [1, 1, '120'],
+            [1, 2, 'A-1'],
+            [1, 3, '2026/12/16'],
+            [2, 0, '=DATE(2026,12,17)'],
+            [2, 1, '80'],
+            [2, 2, 'A-1'],
+            [2, 3, '2026年12月17日'],
+            [3, 0, '46374'],
+            [3, 1, '15'],
+            [3, 2, 'B-2'],
+            [3, 3, '2026-12-18'],
+          ],
+          styles: [
+            [
+              1,
+              0,
+              {
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy/mm/dd ddd' },
+              },
+            ],
+            [
+              2,
+              0,
+              { numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm-dd' } },
+            ],
+            [
+              3,
+              0,
+              {
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy年mm月dd日' },
+              },
+            ],
+            [
+              1,
+              3,
+              {
+                bold: true,
+                numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'mm/dd' },
+              },
+            ],
+          ],
+          conditionalFormats: [
+            {
+              top: 1,
+              left: 1,
+              bottom: 3,
+              right: 1,
+              rule: {
+                kind: 'cellValue',
+                operator: 'greaterThan',
+                value1: '100',
+                style: { backgroundColor: '#fde2e1' },
+              },
+            },
+            {
+              top: 1,
+              left: 1,
+              bottom: 3,
+              right: 1,
+              rule: {
+                kind: 'cellValue',
+                operator: 'between',
+                value1: '10',
+                value2: '20',
+                style: { textColor: '#1d4ed8' },
+              },
+            },
+            {
+              top: 1,
+              left: 2,
+              bottom: 3,
+              right: 2,
+              rule: { kind: 'duplicate', style: { backgroundColor: '#fff4cc', textColor: '#b42318' } },
+            },
+            {
+              top: 0,
+              left: 2,
+              bottom: 0,
+              right: 2,
+              rule: {
+                kind: 'cellValue',
+                operator: 'textContains',
+                value1: 'co',
+                style: { textColor: '#047857' },
+              },
+            },
+            {
+              top: 1,
+              left: 0,
+              bottom: 3,
+              right: 0,
+              rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#2e7d32' },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Merged cells (`mergedCells`: A1 text, top to bottom and left to right). A
+    // covered cell keeps a value and a style of its own.
+    file: 'merged-cells.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '2026年度 売上報告'],
+            [1, 0, '地区'],
+            [1, 1, '上期'],
+            [2, 1, '計画'],
+            [2, 2, '実績'],
+            [3, 0, '東日本'],
+            [3, 1, '120'],
+            [3, 2, '=B4*2'],
+            [4, 0, 'covered'],
+            [4, 1, '90'],
+          ],
+          styles: [
+            [0, 0, { bold: true, horizontalAlign: 'center' }],
+            [0, 3, { borderRight: '#444444' }],
+            [3, 0, { verticalAlign: 'middle' }],
+          ],
+          mergedCells: [
+            { top: 0, left: 0, bottom: 0, right: 3 },
+            { top: 1, left: 0, bottom: 2, right: 0 },
+            { top: 1, left: 1, bottom: 1, right: 2 },
+            { top: 3, left: 0, bottom: 5, right: 0 },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // What a person hid: rows and columns (`hiddenRows`, `hiddenColumns`: spans
+    // of row numbers and column letters) and a worksheet (`hidden`). The cells
+    // keep their values, and the formulas read them.
+    file: 'hidden.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 9,
+          columnCount: 30,
+          cells: [
+            [0, 0, '品目'],
+            [0, 1, '原価'],
+            [0, 3, '売上'],
+            [2, 0, 'りんご'],
+            [2, 1, '80'],
+            [2, 3, "=B3*'税率'!A1"],
+          ],
+          hiddenRows: [
+            { from: 1, to: 1 },
+            { from: 4, to: 7 },
+          ],
+          hiddenColumns: [
+            { from: 1, to: 2 },
+            { from: 25, to: 27 },
+          ],
+        },
+        { id: 's2', name: '税率', rowCount: 2, columnCount: 2, cells: [[0, 0, '1.1']], hidden: true },
+      ],
+    },
+  },
+  {
+    // Where links lead (`links`): an address, with a note, and a place in the
+    // file. The looks of the cells are their own (`styles`).
+    file: 'links.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '取引先',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '会社'],
+            [0, 1, 'サイト'],
+            [1, 0, '青空商事'],
+            [1, 1, 'トップページ'],
+            [1, 2, '明細'],
+          ],
+          styles: [[1, 1, { textColor: '#006ae5', underline: true }]],
+          links: [
+            {
+              top: 1,
+              left: 1,
+              bottom: 1,
+              right: 1,
+              target: 'https://example.com/?q=a&b=1',
+              tip: '外部のサイト',
+            },
+            { top: 1, left: 2, bottom: 3, right: 3, target: "#'明細 1'!B2" },
+          ],
+        },
+        { id: 's2', name: '明細 1', rowCount: 3, columnCount: 3, cells: [[1, 1, '12000']] },
+      ],
+    },
+  },
+  {
+    // Whole number format codes (`numberFormat.code`): beside the nearest
+    // number, currency and date format, for text, and one this release
+    // cannot draw.
+    file: 'number-format-codes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: 'Codes',
+          rowCount: 5,
+          columnCount: 1,
+          cells: [
+            [0, 0, '-1234.5'],
+            [1, 0, '1980'],
+            [2, 0, '46380'],
+            [3, 0, '山田'],
+            [4, 0, '5'],
+          ],
+          styles: [
+            [
+              0,
+              0,
+              { numberFormat: { kind: 'number', decimals: 0, thousands: true, code: '#,##0;[Red]-#,##0' } },
+            ],
+            [
+              1,
+              0,
+              {
+                bold: true,
+                numberFormat: {
+                  kind: 'currency',
+                  decimals: 0,
+                  thousands: true,
+                  currencySymbol: '¥',
+                  code: '_ "¥"* #,##0_ ;_ "¥"* -#,##0_ ;_ "¥"* "-"_ ;_ @_ ',
+                },
+              },
+            ],
+            [
+              2,
+              0,
+              {
+                numberFormat: {
+                  kind: 'number',
+                  decimals: 0,
+                  thousands: false,
+                  dateFormat: 'ggge"年"',
+                  code: '[$-ja-JP-x-gannen]ggge"年";@',
+                },
+              },
+            ],
+            [3, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '@"様"' } }],
+            [4, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '[Later]0' } }],
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Tables (`tables`): one with a look for its parts, bands of two rows and
+    // lines between its rows, and one that is drawn like any other cells.
+    file: 'tables.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 8,
+          columnCount: 6,
+          cells: [
+            ...['品目', '個数', '金額'].map((name, col): [number, number, string] => [1, col, name]),
+            [1, 4, '担当'],
+            [2, 0, 'りんご'],
+            [2, 1, '3'],
+            [2, 2, '360'],
+            [3, 0, 'みかん'],
+            [3, 1, '10'],
+            [3, 2, '500'],
+            [4, 0, '合計'],
+            [4, 2, '=SUM(C3:C4)'],
+          ],
+          styles: [[2, 0, { backgroundColor: '#ffff99' }]],
+          tables: [
+            {
+              ...{ top: 1, left: 0, bottom: 4, right: 2 },
+              name: '売上表',
+              ...{ header: true, totals: true, rowBands: true, columnBands: false },
+              ...{ firstColumn: true, lastColumn: false },
+              look: {
+                whole: {
+                  style: {
+                    ...{ textColor: '#1f3864', borderTop: '#4472c4', borderBottom: '#4472c4' },
+                    ...{ borderBottomStyle: 'dashed', borderBottomWidth: 'medium' },
+                  },
+                  inside: { borderTop: '#d9e2f3' },
+                },
+                rowBand: { style: { backgroundColor: '#d9e2f3' }, size: 2 },
+                firstColumn: { style: { bold: true } },
+                header: { style: { bold: true, textColor: '#ffffff', backgroundColor: '#4472c4' } },
+                totals: { style: { italic: true, underline: true } },
+              },
+            },
+            {
+              ...{ top: 1, left: 4, bottom: 3, right: 4 },
+              ...{ header: false, totals: false, rowBands: false, columnBands: false },
+              ...{ firstColumn: false, lastColumn: false },
+              look: null,
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
+
+/**
+ * ruzstd 0.9.1 changed the compressed bytes these cases produce. Each keeps its
+ * 0.9.0 fixture, which still decodes, with `encodes` off. A copy with the same
+ * data pins the 0.9.1 output under ruzstd-0-9-1/.
+ */
+const RUZSTD_091_CHANGED = new Set([
+  'features-compact.rsf',
+  'source-sheets-compact.rsf',
+  'history-compact.rsf',
+  'bulk-zstd-compact.rsf',
+  'history-deltas.rsf',
+  'tab-color.rsf',
+  'sheet-folders.rsf',
+  'validations.rsf',
+  'validation-schema.rsf',
+  'text-font.rsf',
+  'images.rsf',
+  'groups.rsf',
+  'charts.rsf',
+]);
+const cases: FixtureCase[] = [
+  ...legacyCases.map((c) => (RUZSTD_091_CHANGED.has(c.file) ? { ...c, encodes: false } : c)),
+  ...legacyCases
+    .filter((c) => RUZSTD_091_CHANGED.has(c.file))
+    .map((c) => ({ ...c, file: `ruzstd-0-9-1/${c.file}` })),
+];
+
+function loadFixture(file: string, encode: () => Uint8Array): Uint8Array {
+  const url = new URL(file, V1_DIR);
+  if (!existsSync(url)) {
+    if (!WRITE_MISSING) throw new Error(`missing fixture v1/${file} (see this file's header to add one)`);
+    mkdirSync(V1_DIR, { recursive: true });
+    writeFileSync(url, encode());
+  }
+  return new Uint8Array(readFileSync(url));
+}
+
+function withEngine<T>(engine: CsvEngineName, run: () => T): T {
+  setCsvEngineForTesting(engine);
+  try {
+    return run();
+  } finally {
+    setCsvEngineForTesting('wasm');
+  }
+}
+
+describe('frozen .rsf fixtures (format version 1)', () => {
+  beforeAll(async () => {
+    // Compressed fixtures need the embedded WASM codec engine.
+    await initCsvEngine();
+    setCsvEngineForTesting('wasm');
+  });
+  afterAll(() => setCsvEngineForTesting('js'));
+
+  describe.each(cases)('$file', ({ file, data, engine, encodes }) => {
+    const bytes = () => loadFixture(file, () => withEngine(engine, () => encodeRsfWorkbook(data)));
+
+    it('decodes to the workbook it was written from', () => {
+      const decoded = decodeRsfWorkbook(bytes());
+      expect(decoded.ok).toBe(true);
+      if (decoded.ok) expect(decoded.data).toMatchObject(data);
+    });
+
+    it.runIf(encodes)('is still reproduced byte-for-byte by the encoder', () => {
+      expect(withEngine(engine, () => encodeRsfWorkbook(data))).toEqual(bytes());
+    });
+  });
+
+  it('reads the Raw-block fixture without the WASM engine too', () => {
+    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('raw-blocks.rsf')));
+    expect(decoded.ok).toBe(true);
+  });
+
+  it('refuses a compressed fixture without the WASM engine, rather than misreading it', () => {
+    const decoded = withEngine('js', () => decodeRsfWorkbook(bytes('bulk-zstd.rsf')));
+    expect(decoded).toEqual({ ok: false, error: 'unsupported-compression' });
+  });
+});
+
+function bytes(file: string): Uint8Array {
+  return new Uint8Array(readFileSync(new URL(file, V1_DIR)));
+}
+
+describe('frozen binary-format files from releases up to 0.8.x', () => {
+  const legacy = readdirSync(LEGACY_DIR).filter((name) => name.endsWith('.rsf'));
+
+  it('the corpus is still present', () => {
+    expect(legacy.length).toBeGreaterThan(20);
+  });
+
+  it.each(legacy)('%s is refused as legacy-format', (file) => {
+    const decoded = decodeRsfWorkbook(new Uint8Array(readFileSync(new URL(file, LEGACY_DIR))));
+    expect(decoded).toEqual({ ok: false, error: 'legacy-format' });
+  });
+});

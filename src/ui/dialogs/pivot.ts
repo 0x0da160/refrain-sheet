@@ -193,7 +193,7 @@ function previewTable(outcome: Extract<PivotPreviewOutcome, { ok: true }>): HTML
  * preview of the summary follows every change. Create in New Sheet puts the
  * summary into a new sheet; on a pivot table sheet the panel opens with that
  * sheet's settings, and Update This Sheet rebuilds it. Nothing here changes
- * the source (see `src/core/pivot.ts`).
+ * the source (see `src/core/pivot/index.ts`).
  */
 export class PivotDialogs {
   showPivot(input: PivotDialogInput): Promise<void> {

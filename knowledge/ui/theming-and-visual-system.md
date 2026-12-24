@@ -11,7 +11,7 @@ sources:
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
   - resource: ../../src/core/auto-align.ts
-  - resource: ../../src/core/markdown-theme.ts
+  - resource: ../../src/core/markdown/theme.ts
   - resource: ../../src/app/markdown-theme.ts
   - resource: ../../src/styles/markdown-themes.css
   - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
@@ -231,7 +231,7 @@ same icon everywhere; submenu parents carry their own icon.
 A Markdown sheet's formatted view and its preview are documents to read, so
 they take a **display theme** of their own (View > Markdown), apart from the
 app's Light/Dark/Hybrid theme. A theme is data, not a stylesheet:
-`MarkdownThemeSettings` (`src/core/markdown-theme.ts`) holds the body and
+`MarkdownThemeSettings` (`src/core/markdown/theme.ts`) holds the body and
 heading typefaces (Gothic, UD Gothic, Mincho, Monospace: system fonts only,
 since the app is offline), the text size, line height, letter spacing, the
 gap between blocks, the line length in `ic` (0 fills the view), the heading
@@ -239,7 +239,7 @@ scale and mark (plain, a rule under, a bar beside), how tables (boxed
 cells, lines between rows, banded rows), emphasis (italic, or Japanese
 emphasis dots) and links (underlined, or underlined on hover) look, whether
 it follows the app's look or is always light or dark, and nine colours for
-each look. `src/ui/markdown-theme-style.ts` writes it onto the two views
+each look. `src/ui/markdown/theme-style.ts` writes it onto the two views
 (`.md-doc`) as `--md-*` custom properties and `data-md-*` attributes, and
 `src/styles/markdown-themes.css` draws everything from those. Colours are
 `light-dark()` pairs, and a theme that is always light or dark sets
@@ -253,7 +253,7 @@ large headings with a rule, 56ic lines), **Book** (Mincho body with Gothic
 headings, warm paper, emphasis dots, 38ic lines, 1.9 line height) and
 **High Contrast** (BIZ UD Gothic, 120% text, ruled headings, black on
 white or white on black). Their colours all come from the design system's
-palette, and `tests/core/markdown-theme.test.ts` holds them to 7:1 for
+palette, and `tests/core/markdown/theme.test.ts` holds them to 7:1 for
 body text, 4.5:1 for other text on the page and on code, and 3:1 for
 marks. Every built-in theme underlines links, because the link blues stand
 out from the body text by less than 3:1 (WCAG 1.4.1). Themes chosen before
@@ -268,7 +268,7 @@ is set, so the view's no-wrap setting (Alt+Z) still works. At phone width
 the text is one size step smaller, never under 16px, and headings take
 three quarters of their scale. The line heights sit in rules of their own,
 since no rule that sets a typeface may set a line height
-(`tests/ui/grid-typography.test.ts`).
+(`tests/ui/grid/typography.test.ts`).
 
 **The editor** (View > Markdown > Edit Display Themes…,
 `src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each

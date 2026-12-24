@@ -8,7 +8,7 @@
  */
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
-import type { MarkdownBlockKind } from '../../core/markdown-block-kinds';
+import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
 
 export interface MenuItemDef {

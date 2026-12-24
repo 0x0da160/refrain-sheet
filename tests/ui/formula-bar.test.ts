@@ -12,10 +12,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { FormulaBar } from '../../src/ui/formula-bar';
 import { Grid } from '../../src/ui/grid';
-import { stubUi } from '../stub-ui';
+import { stubUi } from '../support/stub-ui';
 
 beforeEach(() => {
   document.body.textContent = '';

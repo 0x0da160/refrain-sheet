@@ -10,15 +10,15 @@ import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
-import type { FindBar } from '../find-bar';
+import type { FindBar } from '../find/bar';
 import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
 import type { LoadingOverlay } from '../loading-overlay';
-import type { ProtectionBanner } from '../protection-banner';
+import type { ProtectionBanner } from '../banners/protection';
 import { chooseTable } from '../table-popover';
 import type { ToastAction, Toasts } from '../toasts';
 import { chooseLink } from '../link-popover';
-import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
+import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown/popovers';
 
 export interface UiPortParts {
   dialogs: Dialogs;

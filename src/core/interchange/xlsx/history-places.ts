@@ -28,19 +28,19 @@ import {
   shiftMergesForInsert,
 } from '../../workbook/merged-cells';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../../workbook/print-area';
-import { followCharts } from '../../workbook/chart-follow';
+import { followCharts } from '../../workbook/chart/follow';
 import {
   moveObjects,
   type SheetObject,
   shiftObjectsForDelete,
   shiftObjectsForInsert,
-} from '../../workbook/sheet-objects';
+} from '../../workbook/sheet/objects';
 import {
   moveTables,
   type SheetTables,
   shiftTablesForDelete,
   shiftTablesForInsert,
-} from '../../workbook/sheet-tables';
+} from '../../workbook/sheet/tables';
 import type { Axis, AxisStep } from './axis-steps';
 
 /** One change of places. */

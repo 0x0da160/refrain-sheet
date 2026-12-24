@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, FileDialogsPort } from '../ui-port';
+import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
 import { isCsv, isDelimitedFile, isWorkbook } from '../../core/editor-document';
 import { findUnrepresentableChars, replaceUnrepresentableChars } from '../../core/csv/encoding';
 import {
@@ -9,7 +9,7 @@ import {
   type TextFileFormat,
 } from '../../core/interchange/text-file';
 import { forEachIndexSliced } from '../../core/scheduler';
-import { RsfDocument, RSF_EXTENSION } from '../../core/workbook/rsf-document';
+import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import { KEEP_SAVE_OPTIONS, type SaveOptions } from '../../core/csv/serializer';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
@@ -30,7 +30,7 @@ import { getLocale, t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { type Upload, xlsxMimeType, XlsxSaving } from './xlsx-save';
 import { LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusy } from './shared';
-import type { XlsxExportOptions } from '../../core/interchange/xlsx-export';
+import type { XlsxExportOptions } from '../../core/interchange/xlsx/export';
 import { FileOpening, type RecentDriveOpener } from './file-open';
 import { NewDocuments } from './new-documents';
 import { FileExporting } from './file-export';

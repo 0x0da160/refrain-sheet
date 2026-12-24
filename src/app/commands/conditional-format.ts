@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import {
   conditionalFormatRangesEqual,
   validateConditionalFormat,
@@ -7,7 +7,7 @@ import {
 } from '../../core/workbook/conditional-format';
 import { cellLabel } from '../../core/formula';
 import type { CellRange } from '../../core/clipboard';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult, ConvertReason } from '../commands';

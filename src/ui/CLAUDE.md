@@ -8,7 +8,7 @@ governs; this adds only what is specific to `src/ui/`.
   `new Function`.
 - **No business logic here.** A user action calls `Commands.run(...)`; the
   command layer drives dialogs back through `UiPort`
-  (`src/app/ui-port.ts`), which the UI implements. `src/app/` must never
+  (`src/app/ports/ui-port.ts`), which the UI implements. `src/app/` must never
   import `src/ui/` (lint-enforced).
 - **Every string is localized.** Use `t('key')` and add the key to both
   `src/locales/en.json` and `ja.json` (`tests/app/i18n.test.ts` checks the key
@@ -36,7 +36,7 @@ governs; this adds only what is specific to `src/ui/`.
   `UiPort`, `refresh.ts`/`layout.ts`/`input.ts`/`preferences.ts` handle the
   rest). Menus are declared per menu in `menu-bar/menus.ts`; every catalog
   command must be reachable from a menu, a shortcut, or a UI surface
-  (`tests/app/command-catalog.test.ts`).
+  (`tests/app/commands/catalog.test.ts`).
 - **Build screens from the shared parts.** Make a button with
   `components/button.ts` (never `el('button')`), a search box, a notice, a
   card to choose, a fold, a found place or an empty state with its builder in

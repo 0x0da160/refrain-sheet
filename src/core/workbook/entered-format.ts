@@ -17,8 +17,8 @@ import type { SpillAnchor } from '../formula/spill';
 import { formatSerialAsDate } from '../formula/text-format';
 import { momentFromText } from '../formula/text-number';
 import type { FormulaValue } from '../formula/value';
-import { shownParts, typedValue } from './cell-number-format';
-import { applyCellStylePatch, type CellStyle, type NumberFormat } from './cell-style';
+import { shownParts, typedValue } from './cell/number-format';
+import { applyCellStylePatch, type CellStyle, type NumberFormat } from './cell/style';
 import type { StyleChange } from './history';
 import type { Worksheet } from './worksheet';
 

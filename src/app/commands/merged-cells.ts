@@ -3,17 +3,17 @@
 import { isWorkbook } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { cellLabel } from '../../core/formula';
-import { cellStylesEqual } from '../../core/workbook/cell-style';
+import { cellStylesEqual } from '../../core/workbook/cell/style';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { withMerge, withoutMerges, MAX_MERGED_RANGES } from '../../core/workbook/merged-cells';
 import { printAreaToText } from '../../core/workbook/print-area';
 import { planRangeMove } from '../../core/workbook/range-move';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { sortDataTop } from '../../core/workbook/sort';
 import { t } from '../i18n';
 import type { AppState, Selection, Tab } from '../state';
 import { isOneCell, mergesOf } from '../state/merged-cells';
-import type { NotifyPort } from '../ui-port';
+import type { NotifyPort } from '../ports/ui-port';
 import { offerEditAccess } from './shared';
 
 const number = (n: number): string => n.toLocaleString('en-US');

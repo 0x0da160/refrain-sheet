@@ -32,7 +32,7 @@ import { el } from '../dom';
 import { onKeyboardOpenChange, onKeyboardResize } from '../popup';
 import type { FormulaAutocomplete, FormulaFieldRef } from '../formula-autocomplete';
 import type { FormulaLivePreview } from '../formula-bar';
-import type { FindHighlight } from '../find-marks';
+import type { FindHighlight } from '../find/marks';
 import { createIcon } from '../icon';
 import { EdgeAutoScroller } from './auto-scroll';
 import { createSink } from './dom-support';
@@ -53,7 +53,7 @@ import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
 import { LinkBar } from './link-bar';
-import { ObjectLayer } from './object-layer';
+import { ObjectLayer } from './objects/layer';
 import { partButton } from '../components/button';
 
 export interface RenderWindow {

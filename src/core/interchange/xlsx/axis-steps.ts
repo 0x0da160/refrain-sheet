@@ -7,7 +7,7 @@
  */
 import { movedAxisIndex, movedAxisSpan } from '../../formula/ref-scan';
 import { type Area, LAST_ROW } from './area';
-import { MAX_COL_INDEX } from './sheet-read';
+import { MAX_COL_INDEX } from './read/sheet';
 
 /** One change of the rows or the columns; the numbers are places right before it. */
 export type AxisStep =

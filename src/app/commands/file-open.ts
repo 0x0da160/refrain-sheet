@@ -10,7 +10,7 @@
  */
 import { isMinimalEdition } from '../edition';
 import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
-import { initCsvEngine } from '../../core/csv/csv-engine';
+import { initCsvEngine } from '../../core/csv/engine';
 import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
 import {
   decodeTextFile,
@@ -24,18 +24,13 @@ import {
   tableFileBaseName,
   type OpenAsKind,
 } from '../../core/interchange/open-kind';
-import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/workbook/rsf-encryption';
+import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/rsf/encryption';
 import { isValidSheetName } from '../../core/formula';
 import { LosslessDocument } from '../../core/csv/lossless-document';
-import {
-  MAX_WORKSHEETS,
-  RsfDocument,
-  RSF_EXTENSION,
-  RSF_LEGACY_EXTENSION,
-} from '../../core/workbook/rsf-document';
+import { MAX_WORKSHEETS, RsfDocument, RSF_EXTENSION, RSF_LEGACY_EXTENSION } from '../../core/rsf/document';
 import { validateDocument } from '../../core/csv/validation';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
-import { shownAs } from '../../core/interchange/xlsx-edit';
+import { shownAs } from '../../core/interchange/xlsx/edit';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { readFileObject, type OpenedFile } from '../file-access';
@@ -67,7 +62,7 @@ import { rsfNameOf } from './xlsx-save';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
-import type { RecentFileChoice } from '../ui-port';
+import type { RecentFileChoice } from '../ports/ui-port';
 
 const XLSX_EXTENSION = '.xlsx';
 const JSON_EXTENSION = '.json';

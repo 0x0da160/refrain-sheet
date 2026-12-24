@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The pivot table links of a tab: which sheet was made, or last updated, with
- * which settings (see `PivotLink` in `src/core/pivot.ts`). A link to a worksheet
+ * which settings (see `PivotLink` in `src/core/pivot/index.ts`). A link to a worksheet
  * of the file is kept on that worksheet (its `pivot` key), so it is saved with
  * the file and reopens with it. A link to a CSV tab is kept in `tab.pivotLinks`
  * for the open session only. Undo and redo set them through the `pivot` history

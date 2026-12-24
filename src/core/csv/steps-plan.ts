@@ -19,7 +19,7 @@
  * after it then start at the first row after the notes, which is their row 1.
  */
 import { makeCleaner } from '../clean-up';
-import type { ResolvedCsvStep } from '../csv-steps';
+import type { ResolvedCsvStep } from './steps';
 import { PatternTooSlow } from '../pattern';
 import { forEachIndexSliced } from '../scheduler';
 import type { CellChange } from '../workbook/history';

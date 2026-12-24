@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { CellStyle } from './workbook/cell-style';
+import type { CellStyle } from './workbook/cell/style';
 import type { FormulaValue } from './formula/value';
 
 /** A normalized rectangular cell range (inclusive bounds). */

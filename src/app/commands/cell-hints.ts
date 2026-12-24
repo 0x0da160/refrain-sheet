@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * What the app says about a cell whose result is easy to take for something
- * else (`core/workbook/cell-hints.ts` finds them): a notice right after the
+ * else (`src/core/workbook/cell/hints.ts` finds them): a notice right after the
  * cell was typed or pasted, and the step that makes a number text again, as
  * it was typed. The formula bar has the same for the selected cell at any
  * time (`src/ui/cell-hint.ts`).
@@ -17,19 +17,19 @@ import {
   findTextNumbers,
   formulaHints,
   type TextNumbers,
-} from '../../core/workbook/cell-hints';
-import { shownParts } from '../../core/workbook/cell-number-format';
-import { applyCellStylePatch, type NumberFormat } from '../../core/workbook/cell-style';
-import { cellTypeAt } from '../../core/workbook/cell-types';
+} from '../../core/workbook/cell/hints';
+import { shownParts } from '../../core/workbook/cell/number-format';
+import { applyCellStylePatch, type NumberFormat } from '../../core/workbook/cell/style';
+import { cellTypeAt } from '../../core/workbook/cell/types';
 import { type DayInYear, inputInYear, nearbyYears, withYear } from '../../core/workbook/date-years';
 import { inputOfValue } from '../../core/workbook/entered-input';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { t } from '../i18n';
 import type { AppState, Selection, Tab } from '../state';
 import { styleOps, textsAsNumbers } from '../state/entered';
-import type { NotifyPort } from '../ui-port';
+import type { NotifyPort } from '../ports/ui-port';
 
 /** A button of a notice that goes on from the change the notice reports. */
 export interface NoticeStep {

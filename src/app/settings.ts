@@ -24,7 +24,7 @@
 
 import type { GridLookLayer } from '../core/grid-look';
 import { normalizePrintSettings, type PrintSettings } from '../core/print-layout';
-import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/workbook/rsf-codec';
+import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../core/rsf/codec';
 import type { LocaleId } from './i18n';
 import type { SheetFontId } from './sheet-font';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';

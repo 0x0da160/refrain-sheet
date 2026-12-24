@@ -48,12 +48,12 @@ formula/index.ts          the public facade re-exporting the above
 formula/spill.ts          dynamic-array placement (pure; takes a SpillSource)
       ↑
 workbook/*                the workbook: recalc-engine.ts (memo, spill maps,
-                          clock, cross-sheet eval) under rsf-document.ts,
+                          clock, cross-sheet eval) under src/core/rsf/document.ts,
                           with formula-runs.ts (filled-down formulas as
                           runs), recalc-dependents.ts (what a change
                           reaches), spill-rounds.ts (spills that read one
                           another), deep-chains.ts (formulas nested too
-                          deeply for the call stack), cell-memo.ts and
+                          deeply for the call stack), src/core/workbook/cell/memo.ts and
                           column-store.ts
 ```
 

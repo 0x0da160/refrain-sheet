@@ -10,7 +10,7 @@ import {
   replaceMatchInValue,
   searchDocument,
 } from '../../src/core/search';
-import { doc } from '../helpers';
+import { doc } from '../support/helpers';
 
 function q(text: string, opts: { matchCase?: boolean; regex?: boolean } = {}) {
   return compileQuery({ text, matchCase: opts.matchCase ?? false, regex: opts.regex ?? false });

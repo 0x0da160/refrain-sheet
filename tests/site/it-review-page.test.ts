@@ -7,7 +7,7 @@
 // Policy, the policy it quotes is the offline build's, the verify command is
 // the one the release workflow's attestation answers to, and the app labels
 // it names are the app's own.
-// `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
+// `fs` is declared ambiently in tests/support/node-shims.d.ts (no @types/node needed).
 import { existsSync, readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { allowedOrigins, buildCsp } from '../../scripts/lib/csp.mjs';

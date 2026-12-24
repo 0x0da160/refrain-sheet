@@ -2,8 +2,8 @@
 import { MessageSquare } from 'lucide';
 import type { AppState } from '../app/state';
 import { t } from '../app/i18n';
-import { collectSheetComments, collectWorkbookComments } from '../core/workbook/cell-comment';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+import { collectSheetComments, collectWorkbookComments } from '../core/workbook/cell/comment';
+import type { RsfDocument } from '../core/rsf/document';
 import { CellListPanel, type CellListScope } from './cell-list-panel';
 import type { Grid } from './grid';
 import { setTooltip } from './tooltip';
@@ -20,7 +20,7 @@ import { setTooltip } from './tooltip';
  * resolved and torn down; only its header × closes it. The list itself,
  * and revealing an entry's cell, is `CellListPanel`'s.
  *
- * Comments only exist on RSF workbooks (see `cell-comment.ts`): a plain CSV
+ * Comments only exist on RSF workbooks (see `src/core/workbook/cell/comment.ts`): a plain CSV
  * tab shows an explanation instead of a list, mirroring `FindBar`'s
  * `find.scope.csvOnly` treatment.
  */

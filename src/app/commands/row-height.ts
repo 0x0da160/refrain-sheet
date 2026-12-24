@@ -6,7 +6,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import { DEFAULT_ROW_HEIGHT, withRowHeights } from '../../core/workbook/row-heights';
-import type { EditDialogsPort } from '../ui-port';
+import type { EditDialogsPort } from '../ports/ui-port';
 import type { AppState, Tab } from '../state';
 
 /**

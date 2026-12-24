@@ -1,0 +1,767 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The changes of a workbook written into its `.xlsx` file: first planned,
+ * worksheet by worksheet, so the user can be told what will not come out as
+ * the app shows it, and then written.
+ */
+import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula } from '../../../formula';
+import { sliceTimer } from '../../../scheduler';
+import { dateTextSerial, readsOtherwise, serialInFile } from '../../../workbook/cell/number-format';
+import { hiddenLines, spanAt } from '../../../workbook/hidden-lines';
+import { runsEqual, runsForText } from '../../../workbook/rich-text';
+import { DEFAULT_ROW_HEIGHT } from '../../../workbook/row-heights';
+import type { RsfDocument } from '../../../rsf/document';
+import type { Worksheet } from '../../../workbook/worksheet';
+import { type Area, clipArea, contains, LAST_ROW, overlaps } from '../area';
+import { arrayBlock } from '../array-block';
+import { literalFormulaValue } from '../cell-input';
+import { refreshCharts } from '../chart/cache';
+import { changesResults, formulasReached } from '../changed-results';
+import {
+  type CellMap,
+  cellsEdit,
+  setCell,
+  type SheetEdit,
+  type ShownChange,
+  type StyleEdit,
+} from '../edit-collect';
+import { giveContent, type SheetPlan, textCell, type Write } from '../edit-plan';
+import { type FeatureEdit, patchFeatures } from '../patch/features';
+import { FormatChanges, WRAPPED } from '../format-change';
+import { formulaAt, StoredFormulas } from '../formula-copies';
+import { translatePlain } from '../formula-fill';
+import {
+  type FormulaScope,
+  type FormulaTranslation,
+  type TableInfo,
+  translateFormula,
+} from '../read/formula';
+import { STORED_ERRORS } from './formula';
+import { type HiddenChange, rowVisibility } from '../hidden-change';
+import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from '../losses';
+import type { ReadNumberFormat } from '../number-format';
+import type { XlsxPackage } from '../package';
+import type { ObjectPlaces } from '../patch/drawing';
+import { type DrawPng, followCharts, PictureParts } from '../patch/object-list';
+import { PackagePatch } from '../patch/package';
+import type { Rearranged } from '../rearrange';
+import { heightNeeded } from '../row-fit';
+import { richItem } from './shared-strings';
+import { APP_COL_WIDTH, MAX_CELL_TEXT, points } from '../sheet/frame';
+import { type ArrayRange, readLayout, type SheetLayout } from '../sheet/layout';
+import { type CellEdit, patchSheetPart } from '../patch/sheet';
+import { readGeometry } from '../sheet/geometry';
+import { MAX_COL_INDEX } from '../read/sheet';
+import { digitWidth, EXTRA_PADDING, pixelsToWidth } from '../sizes';
+import { richStrings } from '../read/strings';
+import { StylePatcher } from '../patch/style';
+import { readStyles, type StyleSheet } from '../read/styles';
+import { TableParts } from '../patch/tables';
+import {
+  recalculatedOnOpening,
+  type SheetName,
+  unselected,
+  withHiddenSheets,
+  withSheetNames,
+  withWindow,
+} from '../patch/workbook';
+import { type Book, type BookSheet, readBook } from '../read/workbook';
+import { patchZip } from '../patch/zip';
+
+/**
+ * Formulas the file could not be given, so that it has their results only, by
+ * worksheet id. The results are written again with every save.
+ */
+export type HeldCells = Map<string, CellMap<string>>;
+
+export class EditWriter {
+  /** The formulas the file only gets the results of. */
+  readonly held: HeldCells = new Map();
+  /** Where the objects are in the drawings that change. */
+  readonly places = new Map<Worksheet, ObjectPlaces>();
+  private readonly pictures: PictureParts;
+  private readonly tables: TableParts;
+  private readonly plans = new Map<Worksheet, SheetPlan>();
+  private readonly stylesPath: string;
+  private readonly read: StyleSheet;
+  /** The styles part, once a cell needs a format the file does not have; null when it cannot have one. */
+  private styles: StylePatcher | null | undefined;
+  private readonly changes = new FormatChanges();
+  /** The shared strings made of parts, once a cell with one gets another font. */
+  private rich: ReadonlySet<number> | null = null;
+  /** What the names that the format reserves stand for now. */
+  private readonly names: SheetName[] = [];
+  /** Whether a cell gets another content, which formulas may read. */
+  private retyped = false;
+  private readonly pause = sliceTimer();
+  private readonly fileNames: ReadonlyMap<string, string>;
+  /** The worksheets of the file as it is rearranged, by the app's. */
+  private readonly inFile: ReadonlyMap<Worksheet, BookSheet>;
+
+  private constructor(
+    private readonly bytes: Uint8Array,
+    private readonly patch: PackagePatch,
+    private readonly pack: XlsxPackage,
+    private readonly book: Book,
+    private readonly doc: RsfDocument,
+    /** The worksheets that are in the file, in its order. */
+    private readonly sheets: readonly Worksheet[],
+    private readonly losses: LossLog<XlsxEditLossKind>,
+    /** Whether the file has formulas, or gets one. */
+    private readonly hasFormulas: boolean,
+    private readonly heldBefore: HeldCells,
+    /** What new places of rows, columns and worksheets ask for, null when nothing moved. */
+    private readonly moved: Rearranged | null,
+    toPng: DrawPng,
+  ) {
+    this.stylesPath = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
+    this.read = readStyles(pack.xml(this.stylesPath), null, doc.displayLanguage);
+    this.inFile = new Map(sheets.map((sheet, i) => [sheet, book.sheets[i]]));
+    const parts = book.sheets.map(({ path }) => path);
+    this.pictures = new PictureParts(doc.images, parts, toPng);
+    this.tables = new TableParts(patch, book);
+    this.fileNames = new Map(
+      sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
+    );
+  }
+
+  /** A writer into `bytes` with the changes `patch` already holds, or null when it is not the file it seemed. */
+  static open(
+    bytes: Uint8Array,
+    patch: PackagePatch,
+    doc: RsfDocument,
+    sheets: readonly Worksheet[],
+    losses: LossLog<XlsxEditLossKind>,
+    hasFormulas: boolean,
+    held: HeldCells,
+    moved: Rearranged | null,
+    toPng: DrawPng,
+  ): EditWriter | null {
+    const pack = patch.view();
+    const book = readBook(pack, new LossLog(XLSX_IMPORT_LOSSES));
+    return typeof book !== 'string' && book.sheets.length === sheets.length
+      ? new EditWriter(bytes, patch, pack, book, doc, sheets, losses, hasFormulas, held, moved, toPng)
+      : null;
+  }
+
+  // ----- Planning -----
+
+  /** Work out what is written; false when a part of the file cannot be read as text. */
+  async plan(edits: Map<Worksheet, SheetEdit>): Promise<boolean> {
+    this.addIndirect(edits);
+    this.retyped = this.moved !== null || changesResults(this.doc, edits);
+    for (const [sheet, { cells, styles, now, shown, features }] of edits) {
+      const plan = await this.planOf(sheet);
+      if (!plan) {
+        return false;
+      }
+      plan.now = now;
+      if (shown) {
+        this.planShown(plan, shown);
+      }
+      if (features) {
+        // First, since it says which cells are merged now.
+        await this.planFeatures(plan, features, shown?.hiddenRows ?? null);
+      } else {
+        plan.rows = rowVisibility(this.doc, sheet, shown?.hiddenRows ?? null, null);
+      }
+      for (const [row, line] of cells) {
+        await this.pause();
+        this.planRow(plan, row, line, cells);
+      }
+      this.clearArrays(plan, cells);
+      for (const [row, line] of styles) {
+        await this.pause();
+        for (const [col, style] of line) {
+          this.planLook(plan, row, col, style, now?.wrap ?? false);
+        }
+      }
+    }
+    return (await this.planHeaders()) && !this.patch.failed && this.planResults(edits);
+  }
+
+  /**
+   * Add the formulas whose names or tables stand for other cells now than in
+   * the app: there they were replaced by the cells, which went their own way.
+   * One the app has no result for stays as the file has it.
+   */
+  private addIndirect(edits: Map<Worksheet, SheetEdit>): void {
+    for (const [place, lines] of this.moved?.indirect ?? []) {
+      const sheet = this.sheets[place];
+      const scope = this.scopeOf(sheet);
+      const known = edits.get(sheet);
+      const cells = known?.cells ?? new Map<number, Map<number, string>>();
+      for (const [row, line] of lines) {
+        for (const [col, stored] of line) {
+          const input = sheet.getValue(row, col);
+          const isRead = isFormula(input) && parseFormula(input).ok;
+          const isKept = (read: FormulaTranslation): boolean => read.ok && read.src === input;
+          const kept =
+            !isRead ||
+            isKept(translatePlain(stored, scope, row, col)) ||
+            isKept(translateFormula(stored, scope, row, col)); // an array formula
+          if (!kept && !cells.get(row)?.has(col)) {
+            setCell(cells, row, col, input);
+          }
+        }
+      }
+      if (!known && cells.size > 0) {
+        edits.set(sheet, cellsEdit(cells));
+      }
+    }
+  }
+
+  /** What formulas of the file on `sheet` may refer to, by the names the app has for the worksheets. */
+  private scopeOf(sheet: Worksheet): FormulaScope {
+    const { book, sheets } = this;
+    const { scope } = this.inFile.get(sheet)!;
+    const byFile = new Map(book.sheets.map(({ fileName }, i) => [fileName.toLowerCase(), sheets[i].name]));
+    const byRead = new Map(book.sheets.map(({ name }, i) => [name, sheets[i].name]));
+    const now = (table: TableInfo | null): TableInfo | null =>
+      table && { ...table, sheet: byRead.get(table.sheet) ?? table.sheet };
+    return {
+      sheet: sheet.name,
+      sheetName: (name) => byFile.get(name.toLowerCase()) ?? null,
+      definedName: (name) => scope.definedName(name),
+      table: (name) => now(scope.table(name)),
+      tableAt: (row, col) => now(scope.tableAt(row, col)),
+    };
+  }
+
+  /**
+   * Give the header cells of table columns that are new, or called something
+   * else, the names the table has for them: a text no other column has, and no
+   * formula.
+   */
+  private async planHeaders(): Promise<boolean> {
+    for (const [place, headers] of this.moved?.headers ?? []) {
+      const plan = headers.length > 0 ? await this.planOf(this.sheets[place]) : null;
+      if (headers.length > 0 && !plan) {
+        return false;
+      }
+      for (const { row, col, name, isNew } of headers) {
+        const { sheet } = plan!;
+        const input = sheet.getValue(row, col);
+        const literal = literalFormulaValue(input);
+        const text = literal?.type === 'string' ? literal.value : input;
+        if (isFormula(text)) {
+          this.losses.add('formula', sheet.name, row, col);
+        } else if (text !== name && !(isNew && text === '')) {
+          this.losses.add('tableHeader', sheet.name, row, col);
+        }
+        setCell(plan!.writes, row, col, { ...plan!.writes.get(row)?.get(col), content: textCell(name) });
+      }
+    }
+    return true;
+  }
+
+  /** Whether the cell is the header of a table column that takes its name from it (`planHeaders`). */
+  private isNamed(sheet: Worksheet, row: number, col: number): boolean {
+    const headers = this.moved?.headers.get(this.sheets.indexOf(sheet)) ?? [];
+    return headers.some((header) => header.row === row && header.col === col);
+  }
+
+  /** The styles part to add formats to, or null when the file has none that could take them. */
+  private patchedStyles(): StylePatcher | null {
+    if (this.styles === undefined) {
+      const src = this.pack.source(this.stylesPath);
+      this.styles = src === null ? null : StylePatcher.open(src, this.read, this.doc.displayLanguage);
+    }
+    return this.styles;
+  }
+
+  private numberOf(format: number): ReadNumberFormat | undefined {
+    return this.styles ? this.styles.number(format) : this.read.formats[format]?.number;
+  }
+
+  /** Plan another look for a cell; its text goes with it where the look is a part of the text. */
+  private planLook(
+    { sheet, writes }: SheetPlan,
+    row: number,
+    col: number,
+    { before, after, added }: StyleEdit,
+    wrap: boolean,
+  ): void {
+    if (row > LAST_ROW || col > MAX_COL_INDEX) {
+      this.losses.add('outside', sheet.name, row, col);
+      return;
+    }
+    if (!this.patchedStyles()) {
+      this.losses.add('style', sheet.name, row, col);
+      return;
+    }
+    const edit: CellEdit = writes.get(row)?.get(col) ?? {};
+    const change = this.changes.between(before, after, wrap, added);
+    if (change) {
+      edit.change = edit.change ? this.changes.wrapped(change) : change;
+    }
+    const input = sheet.getValue(row, col);
+    if (!edit.content && input !== '' && !isFormula(input)) {
+      const runs = runsForText(after?.runs, input);
+      if (!runsEqual(before?.runs, after?.runs) || (runs && change?.font)) {
+        edit.content = this.typed(sheet, row, col, input);
+      } else if (
+        change?.number !== undefined &&
+        (dateTextSerial(input) !== null || readsOtherwise(input, before?.numberFormat, after?.numberFormat))
+      ) {
+        edit.content = this.typed(sheet, row, col, input); // a date is a number only in a date format
+      } else if (change?.font) {
+        edit.retext = this.typed(sheet, row, col, input);
+      }
+    }
+    setCell(writes, row, col, edit);
+  }
+
+  private planShown(plan: SheetPlan, { widths, heights, hiddenRows: _, ...head }: ShownChange): void {
+    const { family, size } = this.read.defaultFont;
+    const digit = digitWidth(family, size);
+    const inFile = <T>(sizes: ReadonlyMap<number, number | null>, last: number, unit: (px: number) => T) =>
+      new Map([...sizes].flatMap(([at, px]) => (at > last ? [] : [[at, px === null ? null : unit(px)]])));
+    plan.heights = inFile(heights, LAST_ROW, points);
+    plan.head = {
+      ...head,
+      widths: inFile(widths, MAX_COL_INDEX, (px) => pixelsToWidth(Math.max(0, px - EXTRA_PADDING), digit)),
+    };
+  }
+
+  private async planFeatures(plan: SheetPlan, edit: FeatureEdit, hidden: HiddenChange | null): Promise<void> {
+    const { sheet, xml, now } = plan;
+    const { hiddenCols } = plan.head;
+    const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
+    const { family, size } = this.read.defaultFont;
+    const { tail, filter, names, merged, places, tables } = await patchFeatures(edit, {
+      patch: this.patch,
+      doc: this.doc,
+      sheet,
+      inFile: this.inFile.get(sheet)!,
+      scope: this.scopeOf(sheet),
+      xml,
+      read: this.read,
+      styles: edit.conditionalFormats || edit.tables ? this.patchedStyles() : null,
+      geometry: (filtered) =>
+        readGeometry(xml, digitWidth(family, size), {
+          ...{ widths: plan.head.widths, heights: plan.heights, hiddenCols },
+          rows: rowVisibility(this.doc, sheet, hidden, filtered),
+        }),
+      shown: {
+        colWidth: (col) => (cols.has(col) ? 0 : (sheet.paper ?? (now?.colWidths[col] || APP_COL_WIDTH))),
+        rowHeight: (row) =>
+          rows.has(row) ? 0 : (sheet.paper ?? now?.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
+      },
+      pictures: this.pictures,
+      tables: this.tables,
+      formulaAt: (row, col) => {
+        const stored = plan.formulas.at(row, col, sheet.getValue(row, col));
+        return stored && formulaAt(stored, row);
+      },
+      sheetName: (id) => this.nameInFile(id),
+      lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
+    });
+    plan.tail = tail;
+    plan.rows = rowVisibility(this.doc, sheet, hidden, filter?.rows ?? null);
+    if (filter) {
+      plan.head = { ...plan.head, filtered: filter.filtered };
+    }
+    this.names.push(...names);
+    for (const { row, col, name } of tables.headers) {
+      setCell(plan.writes, row, col, { content: textCell(name) });
+      setCell(plan.headers, row, col, name);
+    }
+    plan.totals = tables.totals;
+    if (merged) {
+      plan.layout.merged = merged;
+    }
+    if (places) {
+      this.places.set(sheet, places);
+    }
+  }
+
+  private async planOf(sheet: Worksheet): Promise<SheetPlan | null> {
+    const known = this.plans.get(sheet);
+    if (known) {
+      return known;
+    }
+    const { path } = this.inFile.get(sheet)!;
+    await this.pause();
+    const xml = this.pack.source(path);
+    if (xml === null) {
+      return null;
+    }
+    const plan: SheetPlan = {
+      sheet,
+      path,
+      xml,
+      layout: readLayout(this.pack, path, xml),
+      writes: new Map(),
+      heights: new Map(),
+      head: {},
+      rows: null,
+      tail: null,
+      now: null,
+      stale: [],
+      formulas: new StoredFormulas(
+        sheet,
+        (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
+        true,
+      ),
+      headers: new Map(),
+      totals: [],
+    };
+    this.plans.set(sheet, plan);
+    return plan;
+  }
+
+  /** Plan the changed cells of one row; `cells` are all of the worksheet's. */
+  private planRow(
+    plan: SheetPlan,
+    row: number,
+    line: ReadonlyMap<number, string>,
+    cells: CellMap<string>,
+  ): void {
+    const { sheet, layout } = plan;
+    const lose = (kind: XlsxEditLossKind, col: number): void => this.losses.add(kind, sheet.name, row, col);
+    const here = (areas: readonly Area[]): Area[] => areas.filter((a) => a.top <= row && row <= a.bottom);
+    const [heads, pivots, merged] = [layout.tableHeads, layout.pivots, layout.merged].map(here);
+    // An array whose own cell is changed is gone; a part of any other is not the user's to change.
+    const arrays = here(
+      layout.arrays
+        .filter(({ kind, area }) => kind === 'dataTable' || !cells.get(area.top)?.has(area.left))
+        .map(({ area }) => area),
+    );
+    for (const [col, input] of line) {
+      const inside = (areas: readonly Area[]): boolean => areas.some((area) => contains(area, row, col));
+      if (row > LAST_ROW || col > MAX_COL_INDEX) {
+        lose('outside', col);
+      } else if (inside(arrays)) {
+        lose('arrayPart', col);
+      } else if (inside(heads)) {
+        if (!inside(plan.totals)) {
+          if (!this.isNamed(sheet, row, col)) lose('tableHeader', col);
+          continue;
+        }
+        setCell(plan.writes, row, col, { content: this.contentOf(plan, row, col, input) });
+      } else if (inside(pivots)) {
+        lose('pivotTable', col);
+      } else {
+        const hides = merged.some((a) => contains(a, row, col) && (a.top !== row || a.left !== col));
+        if (hides && input !== '') {
+          lose('merged', col);
+        }
+        const edit: CellEdit = { content: this.contentOf(plan, row, col, input) };
+        // A line break shows only in a cell that wraps.
+        if (/[\r\n]/.test(input) && !isFormula(input) && this.patchedStyles()) {
+          edit.change = WRAPPED;
+        }
+        setCell(plan.writes, row, col, edit);
+      }
+    }
+  }
+
+  /** What the cell is to hold now that `input` is in it. */
+  private contentOf(plan: SheetPlan, row: number, col: number, input: string): Write {
+    const { doc } = this;
+    const { sheet } = plan;
+    if (input === '') {
+      return this.filled(sheet, row, col);
+    }
+    const name = plan.headers.get(row)?.get(col);
+    if (name !== undefined) {
+      return textCell(name);
+    }
+    if (!isFormula(input)) {
+      return this.typed(sheet, row, col, input);
+    }
+    const literal = literalFormulaValue(input);
+    if (literal) {
+      return () => ({ kind: 'value', value: literal });
+    }
+    const value = this.cut(doc.evaluateInSheet(sheet, row, col));
+    const stored = plan.formulas.at(row, col, input);
+    if (stored === null) {
+      return this.resultOnly(sheet, row, col, input, value);
+    }
+    const formula = formulaAt(stored, row);
+    const block = arrayBlock(doc, sheet, row, col);
+    if (block && (block.bottom > row || block.right > col)) {
+      if (!this.canFill(plan.layout, block)) {
+        return this.resultOnly(sheet, row, col, input, value);
+      }
+      this.fill(plan, block);
+    }
+    return () => ({ kind: 'formula', formula, value, block });
+  }
+
+  /** The result of a formula the file cannot be given, which is news only the first time. */
+  private resultOnly(sheet: Worksheet, row: number, col: number, input: string, value: FormulaValue): Write {
+    if (this.heldBefore.get(sheet.id)?.get(row)?.get(col) !== input) {
+      this.losses.add('formula', sheet.name, row, col);
+    }
+    const cells = this.held.get(sheet.id) ?? new Map<number, Map<number, string>>();
+    setCell(cells, row, col, input);
+    this.held.set(sheet.id, cells);
+    return () => ({ kind: 'value', value });
+  }
+
+  /** Text as it was typed: a number when the app reads it as one, by the cell's format in the file. */
+  private typed(sheet: Worksheet, row: number, col: number, input: string): Write {
+    const read = literalToValue(input);
+    const value = this.cut(read);
+    if (value !== read) {
+      this.losses.add('longText', sheet.name, row, col);
+    }
+    const style = sheet.getStyle(row, col);
+    const runs = value === read ? runsForText(style?.runs, input) : null;
+    return (format) => {
+      const number = this.numberOf(format);
+      const serial =
+        value.type === 'string' && number?.isDate ? serialInFile(value.value, style?.numberFormat) : null;
+      if (serial !== null) {
+        return { kind: 'value', value: { type: 'number', value: serial } };
+      }
+      const text = number?.isText ? this.cut({ type: 'string', value: input }) : value;
+      const rich =
+        runs && text.type === 'string' && this.styles ? richItem(runs, style, this.styles.font) : undefined;
+      return { kind: 'value', value: text, rich };
+    };
+  }
+
+  /** The value an array formula gives a cell with no input of its own, blank when none does. */
+  private filled(sheet: Worksheet, row: number, col: number): Write {
+    const value = this.doc.hasSpills(sheet.id)
+      ? this.cut(this.doc.evaluateInSheet(sheet, row, col))
+      : EMPTY_VALUE;
+    return () => ({ kind: 'filled', value });
+  }
+
+  /** `value` no longer than a cell of the format can hold. */
+  private cut(value: FormulaValue): FormulaValue {
+    return value.type === 'string' && value.value.length > MAX_CELL_TEXT
+      ? { type: 'string', value: value.value.slice(0, MAX_CELL_TEXT) }
+      : value;
+  }
+
+  /** Whether the format allows an array over `block`: not over a table, merged cells, or another array. */
+  private canFill({ tables, merged, pivots, arrays }: SheetLayout, block: Area): boolean {
+    const others = arrays.flatMap(({ area }) =>
+      area.top === block.top && area.left === block.left ? [] : [area],
+    );
+    return (
+      block.bottom <= LAST_ROW &&
+      block.right <= MAX_COL_INDEX &&
+      ![...tables, ...merged, ...pivots, ...others].some((area) => overlaps(area, block))
+    );
+  }
+
+  /** Have the cells of `area` that hold nothing of their own store what the array there gives them. */
+  private fill({ sheet, writes }: SheetPlan, area: Area): void {
+    const within = clipArea(area, sheet.rowCount, sheet.columnCount);
+    for (let row = within?.top ?? 0; within && row <= within.bottom; row++) {
+      for (let col = within.left; col <= within.right; col++) {
+        const own = (row === area.top && col === area.left) || sheet.getValue(row, col) !== '';
+        if (!own) {
+          giveContent(writes, row, col, () => this.filled(sheet, row, col));
+        }
+      }
+    }
+  }
+
+  /** The other cells of arrays whose own cell was changed no longer hold their part of the result. */
+  private clearArrays(plan: SheetPlan, cells: CellMap<string>): void {
+    for (const { kind, area } of plan.layout.arrays) {
+      if (kind === 'array' && cells.get(area.top)?.has(area.left)) {
+        this.fill(plan, area);
+      }
+    }
+  }
+
+  // ----- Results -----
+
+  /** Find the formulas that read what is written, and the arrays among them. */
+  private async planResults(edits: ReadonlyMap<Worksheet, SheetEdit>): Promise<boolean> {
+    for (const { sheet, ...area } of this.retyped
+      ? formulasReached(this.doc, edits, this.moved !== null)
+      : []) {
+      const plan = await this.planOf(sheet);
+      if (!plan) {
+        return false;
+      }
+      plan.stale.push(area);
+    }
+    for (const plan of this.plans.values()) {
+      for (const array of plan.layout.arrays) {
+        await this.pause();
+        this.planArray(plan, array);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The result of the formula at a cell, or null when the app does not have
+   * one the file could store. A circular reference is one: an opened file has
+   * none the app shows as such, so it came with a change.
+   */
+  private resultAt(sheet: Worksheet, row: number, col: number): FormulaValue | null {
+    if (!sheet.contains(row, col) || !isFormula(sheet.getValue(row, col))) {
+      return null;
+    }
+    const value = this.cut(this.doc.evaluateInSheet(sheet, row, col));
+    const isOwn =
+      value.type === 'error' &&
+      (value.code === '#NAME?' || (value.code in STORED_ERRORS && value.code !== '#CYCLE!'));
+    return isOwn ? null : value;
+  }
+
+  /** An array of the file whose formula may come to another result: the cells it fills change with it. */
+  private planArray(plan: SheetPlan, { kind, area, dynamic }: ArrayRange): void {
+    const { sheet, layout, writes, stale } = plan;
+    const { top, left } = area;
+    if (
+      kind !== 'array' ||
+      writes.get(top)?.get(left)?.content ||
+      !stale.some((a) => contains(a, top, left))
+    ) {
+      return;
+    }
+    const value = this.resultAt(sheet, top, left);
+    if (!value) {
+      return;
+    }
+    const spill = this.doc.spillAnchorAt(sheet.id, top, left);
+    const own = spill?.row === top && spill.col === left;
+    const block: Area = {
+      top,
+      left,
+      bottom: own ? spill.bottom : top,
+      right: own ? spill.right : left,
+    };
+    const resized = block.bottom !== area.bottom || block.right !== area.right;
+    if (resized && dynamic && this.canFill(layout, block)) {
+      giveContent(writes, top, left, () => () => ({ kind: 'refilled', value, block }));
+      this.fill(plan, area);
+      this.fill(plan, block);
+    } else {
+      // An array of a fixed size keeps it, whatever the app shows.
+      const { bottom, right } = area;
+      this.fill(plan, {
+        top,
+        left,
+        bottom: Math.min(bottom, block.bottom),
+        right: Math.min(right, block.right),
+      });
+    }
+  }
+
+  /** Have the charts name the cells the app shows, where `places` says they are in the file. */
+  followCharts(places: ReadonlyArray<ObjectPlaces | undefined>): void {
+    for (const [i, sheet] of this.sheets.entries()) {
+      followCharts(sheet.objects, this.places.get(sheet) ?? places[i], {
+        patch: this.patch,
+        doc: this.doc,
+        path: this.inFile.get(sheet)!.path,
+        sheetName: (id) => this.nameInFile(id),
+        lose: ({ row, col }) => this.losses.add('object', sheet.name, row, col),
+      });
+    }
+  }
+
+  /** The name in the file of a worksheet, by its id. */
+  private nameInFile(id: string): string | null {
+    const sheet = this.doc.sheetById(id);
+    return (sheet && this.inFile.get(sheet)?.fileName) ?? null;
+  }
+
+  // ----- Writing -----
+
+  /** The file with everything planned written into it, or null when it is not the file it seemed. */
+  async write(): Promise<Uint8Array | null> {
+    const patch = new PackagePatch(this.patch.base, this.patch);
+    let formulasMoved = this.moved !== null;
+    for (const plan of this.plans.values()) {
+      const { sheet, path, xml, writes, heights, head, rows, tail, stale } = plan;
+      const patched = await patchSheetPart(xml, {
+        cells: writes,
+        heights,
+        heightNeeded: (row) => heightNeeded(sheet, plan.now, row),
+        head,
+        rows,
+        isHidden: (row) => rows?.now(row) ?? spanAt(sheet.hiddenRows, row) !== null,
+        tail,
+        stale,
+        formatWith: (format, change) => this.styles?.format(format, change) ?? format,
+        isRich: (index) => this.richStrings().has(index),
+        resultAt: (row, col) => this.resultAt(sheet, row, col),
+      });
+      if (!patched) {
+        return null;
+      }
+      formulasMoved ||= patched.formulasMoved;
+      if (patched.bytes) {
+        patch.set(path, patched.bytes);
+      }
+    }
+    if (this.styles?.full) {
+      return null;
+    }
+    patch.edit(this.book.path, (xml) => this.changedBook(xml));
+    this.sheets.forEach((sheet, i) => {
+      if (sheet.hidden && !this.book.sheets[i].hidden) patch.edit(this.book.sheets[i].path, unselected);
+    });
+    if (patch.parts.size === 0) {
+      return this.bytes;
+    }
+    if (this.retyped || this.sheets.some((sheet) => this.isShownAnew(sheet))) {
+      this.refreshCharts(patch);
+    }
+    const styles = this.styles?.xml();
+    if (styles) {
+      patch.set(this.stylesPath, styles);
+    }
+    // The list of formula cells has to be exact, and is made again when it is missing.
+    if (formulasMoved) {
+      patch.removeRelated(this.book.path, 'calcchain');
+    }
+    return patch.failed ? null : patchZip(this.bytes, patch.parts, patch.names);
+  }
+
+  private isShownAnew(sheet: Worksheet): boolean {
+    const { rows = null, head } = this.plans.get(sheet) ?? {};
+    return rows !== null || (head?.hiddenCols ?? null) !== null;
+  }
+
+  /** Give the charts of the file what their cells hold now. */
+  private refreshCharts(patch: PackagePatch): void {
+    refreshCharts(
+      patch,
+      this.book.sheets.map(({ path }) => path),
+      {
+        doc: this.doc,
+        scope: this.scopeOf(this.sheets[0]),
+        isChanged: (sheet, row, col) => {
+          const { writes, stale } = this.plans.get(sheet) ?? {};
+          return writes?.get(row)?.has(col) || stale?.some((area) => contains(area, row, col)) || false;
+        },
+        isShownAnew: (sheet) => this.isShownAnew(sheet),
+        resultAt: (sheet, row, col) => this.resultAt(sheet, row, col),
+      },
+    );
+  }
+
+  /** The workbook part `xml` with what it says of the file as a whole, or null when that cannot be said. */
+  private changedBook(xml: string): string | null {
+    const viewed = [...this.plans.values()].some(
+      ({ head: { freeze, gridlines, zoom } }) =>
+        freeze !== undefined || gridlines !== undefined || zoom !== undefined,
+    );
+    const hidden = new Map(this.sheets.map((sheet, i) => [this.book.sheets[i].index, sheet.hidden]));
+    const listed = withHiddenSheets(xml, hidden);
+    const named = this.names.length > 0 ? withSheetNames(listed, this.names) : listed;
+    const shown = viewed && named !== null ? withWindow(named) : named;
+    return shown !== null && this.hasFormulas && this.retyped ? recalculatedOnOpening(shown) : shown;
+  }
+
+  private richStrings(): ReadonlySet<number> {
+    const path = this.pack.partOfType(this.book.path, 'sharedstrings') ?? 'xl/sharedStrings.xml';
+    return (this.rich ??= richStrings(this.pack.text(path) ?? ''));
+  }
+}

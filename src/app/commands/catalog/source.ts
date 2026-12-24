@@ -4,12 +4,12 @@
  * YAML): indent the text the standard way, check its syntax, and format it
  * automatically on leaving the editor (a setting kept in the file). They act
  * on the active sheet's editor through `Commands.sourceEditors`
- * (`../source-port.ts`); the preview is the shared `view.preview` (see
+ * (`../../ports/source-port.ts`); the preview is the shared `view.preview` (see
  * `./preview.ts`). The data toolbar is built from these (design system D-52).
  */
 import { isWorkbook } from '../../../core/editor-document';
 import { t } from '../../i18n';
-import type { DataSheetKind, SourceSheetPort } from '../source-port';
+import type { DataSheetKind, SourceSheetPort } from '../../ports/source-port';
 import type { CommandContext, CommandSpec } from './types';
 
 /** The kind of the active sheet when its text is data (JSON or YAML), else null. */

@@ -3,8 +3,8 @@ type: format-concept
 title: CSV steps file
 description: The .steps.json file that keeps the clean-up steps of a CSV file under a name, its versions and limits, and what running it does to the file.
 sources:
-  - resource: ../../src/core/csv-steps.ts
-  - resource: ../../src/core/csv-steps-file.ts
+  - resource: ../../src/core/csv/steps.ts
+  - resource: ../../src/core/csv/steps-file.ts
   - resource: ../../src/core/csv/steps-plan.ts
 status: stable
 ---

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import {
   findColumnValidation,
   replacesValidation,
@@ -8,7 +8,7 @@ import {
   type CellValidation,
 } from '../../core/workbook/data-validation';
 import { cellLabel, columnLabel } from '../../core/formula';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConvertReason, DataValidationDialogInput, DataValidationDialogResult } from '../commands';

@@ -5,7 +5,7 @@ description: The interaction model of the two independent tab strips — drag re
 sources:
   - resource: ../../src/ui/shell/tab-row-fit.ts
   - resource: ../../src/app/recent-files.ts
-  - resource: ../../tests/ui/tab-row-fit.test.ts
+  - resource: ../../tests/ui/shell/tab-row-fit.test.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -178,7 +178,7 @@ another puts it in that one's folder. Every change is one undoable step:
 `SheetFoldersState` (`src/app/state/sheet-folders.ts`) records the whole
 organization (folders, worksheet order, each worksheet's folder) before
 and after, as the `organize` sheets operation. The tree is derived from
-the worksheet order (`src/core/workbook/sheet-folders.ts`); the file keeps
+the worksheet order (`src/core/workbook/sheet/folders.ts`); the file keeps
 the folders as `folders` and each worksheet's `folder`
 ([json-document.md](../formats/rsf/json-document.md)). Beside the grid the
 folders are indented; in the row, each folder's group is outlined.

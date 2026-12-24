@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, EditDialogsPort } from '../ui-port';
+import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import type { SheetLinks } from '../../core/workbook/sheet-links';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { SheetLinks } from '../../core/workbook/sheet/links';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Selection, Tab } from '../state';
 import {

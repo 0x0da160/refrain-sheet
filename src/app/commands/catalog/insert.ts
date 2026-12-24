@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Insert menu: shapes, pictures and charts over the sheet, the object list and order commands, tables, and links of cells. */
-import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet-images';
+import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet/images';
 import { pickImageFile } from '../../file-access';
 import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-arrange';
 import type { ObjectOrder, ShapeKind } from '../objects';

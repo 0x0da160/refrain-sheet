@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale, t } from '../../src/app/i18n';
 import { AppState } from '../../src/app/state';
 import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from '../../src/core/print-layout';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import { openPrintPanel } from '../../src/ui/dialogs/print-dialog';
+import { RsfDocument } from '../../src/core/rsf/document';
+import { openPrintPanel } from '../../src/ui/dialogs/print';
 import { renderPrintPreview } from '../../src/ui/print-preview';
 import { buildPrintRoot } from '../../src/ui/print-view';
 

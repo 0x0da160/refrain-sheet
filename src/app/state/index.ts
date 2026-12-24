@@ -5,7 +5,7 @@ import type { CellConditionalFormat } from '../../core/workbook/conditional-form
 import type { CellValidation } from '../../core/workbook/data-validation';
 import type { SheetFilter } from '../../core/workbook/filter';
 import { History, type CellChange, type HistoryEntry, type Operation } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { SheetSort } from '../../core/workbook/sort';
 import type { FreezePanes, Worksheet } from '../../core/workbook/worksheet';
 import { getWrapCells } from '../settings';

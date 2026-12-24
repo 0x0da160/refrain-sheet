@@ -7,15 +7,15 @@
  * which stays until another one is chosen.
  */
 import { t } from '../app/i18n';
-import type { TableDialogInput, TableDialogResult } from '../app/ui-port';
+import type { TableDialogInput, TableDialogResult } from '../app/ports/ui-port';
 import { cellLabel } from '../core/formula';
-import { isLightFill } from '../core/markdown-theme';
-import { borderSideValue } from '../core/workbook/cell-style';
+import { isLightFill } from '../core/markdown/theme';
+import { borderSideValue } from '../core/workbook/cell/style';
 import { parsePrintArea, printAreaToText } from '../core/workbook/print-area';
-import { type SheetTable, type ShownLines, tablePainter } from '../core/workbook/sheet-tables';
-import { tableProblem } from '../core/workbook/table-edit';
-import { looksEqual, type TableLook, type TableParts } from '../core/workbook/table-look';
-import { patternLook, TABLE_PATTERNS, type TablePattern } from '../core/workbook/table-patterns';
+import { type SheetTable, type ShownLines, tablePainter } from '../core/workbook/sheet/tables';
+import { tableProblem } from '../core/workbook/table/edit';
+import { looksEqual, type TableLook, type TableParts } from '../core/workbook/table/look';
+import { patternLook, TABLE_PATTERNS, type TablePattern } from '../core/workbook/table/patterns';
 import { openFormPopover, popoverPlacement } from './anchored-popover';
 import { CheckedField } from './checked-field';
 import { textButton } from './components/button';

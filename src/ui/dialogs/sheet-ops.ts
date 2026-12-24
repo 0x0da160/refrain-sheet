@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { RangeMoveConfirmInput, WorkbookReplaceConfirmInput } from '../../app/commands';
-import type { ColorDialogResult, SheetNameResult } from '../../app/ui-port';
+import type { ColorDialogResult, SheetNameResult } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';

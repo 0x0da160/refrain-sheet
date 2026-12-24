@@ -45,11 +45,11 @@ import type {
 import { Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
-import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell-style';
+import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell/style';
 import type { CsvExportOptions } from '../../core/interchange/csv-export';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
-import type { RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
+import type { RsfHistorySnapshot } from '../../core/rsf/codec';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
@@ -60,7 +60,7 @@ import type {
   SheetNameResult,
   XlsxExportChoice,
   XlsxSaveQuestion,
-} from '../../app/ui-port';
+} from '../../app/ports/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
 import { chooseHiddenSheets } from './hidden-sheets';
@@ -70,19 +70,19 @@ import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatte
 import { AppSettingsDialogs } from './app-settings';
 import { FileIoDialogs } from './file-io';
 import type { ChangeRecordOptions } from '../../core/csv/change-record';
-import { reviewCsvChanges } from './csv-changes';
+import { reviewCsvChanges } from './csv/changes';
 import { askChangeRecord, offerChangeRecord } from './change-record';
 import { chooseCleanUp } from './clean-up';
 import { chooseRemoveDuplicates } from './remove-duplicates';
-import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
-import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv-steps-batch';
+import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv/steps';
+import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-batch';
 import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
 import { FormatDialogs } from './format';
 import { chooseNumberFormat } from './number-format';
 import { chooseFont } from './font';
-import { FilterDialog } from './filter-dialog';
+import { FilterDialog } from './filter';
 import {
   showAboutPanel,
   showFormulaHelpPanel,
@@ -90,7 +90,7 @@ import {
   showShortcutsPanel,
   showTermsPanel,
 } from './help-panels';
-import { RangeRuleDialogs } from './range-rule-dialogs';
+import { RangeRuleDialogs } from './range-rule';
 import { SheetOpsDialogs } from './sheet-ops';
 import { SqlQueryDialogs } from './sql';
 import { chooseVersionHistoryPanel } from './version-history-panel';
@@ -404,27 +404,27 @@ export class Dialogs {
     return chooseRemoveDuplicates(input);
   }
 
-  /** Save as Steps — see `chooseCsvStepsToSave` (`./csv-steps.ts`). */
+  /** Save as Steps — see `chooseCsvStepsToSave` (`./csv/steps.ts`). */
   chooseCsvStepsToSave(input: CsvStepsSaveDialogInput): Promise<CsvStepsSaveChoice | null> {
     return chooseCsvStepsToSave(input);
   }
 
-  /** Run Steps — see `chooseCsvStepsToRun` (`./csv-steps.ts`). */
+  /** Run Steps — see `chooseCsvStepsToRun` (`./csv/steps.ts`). */
   chooseCsvStepsToRun(input: CsvStepsRunDialogInput): Promise<CsvStepsRunChoice | null> {
     return chooseCsvStepsToRun(input);
   }
 
-  /** What a run of saved steps did — see `showCsvStepsResult` (`./csv-steps.ts`). */
+  /** What a run of saved steps did — see `showCsvStepsResult` (`./csv/steps.ts`). */
   showCsvStepsResult(input: CsvStepsResultInput): Promise<boolean> {
     return showCsvStepsResult(input);
   }
 
-  /** Run Steps on Several Files — see `chooseCsvStepsForFiles` (`./csv-steps-batch.ts`). */
+  /** Run Steps on Several Files — see `chooseCsvStepsForFiles` (`./csv/steps-batch.ts`). */
   chooseCsvStepsForFiles(input: CsvStepsBatchDialogInput): Promise<CsvStepsBatchChoice | null> {
     return chooseCsvStepsForFiles(input);
   }
 
-  /** What a run on several files did — see `showCsvStepsBatchResult` (`./csv-steps-batch.ts`). */
+  /** What a run on several files did — see `showCsvStepsBatchResult` (`./csv/steps-batch.ts`). */
   showCsvStepsBatchResult(input: CsvStepsBatchResultInput): Promise<void> {
     return showCsvStepsBatchResult(input);
   }

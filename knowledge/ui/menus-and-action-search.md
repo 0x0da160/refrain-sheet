@@ -27,7 +27,7 @@ The menu bar has eight menus, grouped by what a command acts on: File (the
 whole file), Edit (the contents of the selection), View (only how things
 look now), Insert (something new), Format, Data (sort, filter, rules,
 pivot, SQL, compare), Sheet, and Help. Design system D-54 sets the limits
-and `tests/ui/menu-reorg.test.ts` holds the menus to them: at most 12 items
+and `tests/ui/menu-bar/menus.test.ts` holds the menus to them: at most 12 items
 in a menu (separators and headings not counted), and no submenu inside a
 submenu. The same test holds them to the D-58 icon rule: a group between
 separators has an icon on every item or on none, and none where an item has
@@ -74,7 +74,7 @@ pointer (`src/ui/grid/context-menu-items.ts`, `src/ui/tab-bar.ts`):
 Right-clicking a header outside the selection selects that column or row
 first, as a cell does; inside the selection the selection stays. The
 quick-format bar above the entries is the same on cells and headers.
-`tests/ui/grid-context-menu.test.ts` holds the order.
+`tests/ui/grid/context-menu.test.ts` holds the order.
 
 On a touch screen (`(pointer: coarse)`: a phone or tablet, where a long
 press opens these menus) a submenu opens in place of its menu rather than

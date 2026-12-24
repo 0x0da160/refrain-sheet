@@ -3,7 +3,7 @@
  * Tables the format cannot have as tables (a header with a blank cell, merged
  * cells inside): their cells get the look the table gives them as their own.
  */
-import type { CellStyle } from '../../workbook/cell-style';
+import type { CellStyle } from '../../workbook/cell/style';
 import { hiddenLines } from '../../workbook/hidden-lines';
 import {
   type CellLook,
@@ -11,8 +11,8 @@ import {
   type ShownLines,
   tableIndex,
   tablePainter,
-} from '../../workbook/sheet-tables';
-import { styleOver } from '../../workbook/table-look';
+} from '../../workbook/sheet/tables';
+import { styleOver } from '../../workbook/table/look';
 import type { Worksheet } from '../../workbook/worksheet';
 
 export class FlatTables {

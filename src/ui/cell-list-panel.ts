@@ -2,7 +2,7 @@
 import type { IconNode } from 'lucide';
 import { isWorkbook } from '../core/editor-document';
 import { cellLabel } from '../core/formula';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+import type { RsfDocument } from '../core/rsf/document';
 import type { AppState } from '../app/state';
 import { t } from '../app/i18n';
 import {

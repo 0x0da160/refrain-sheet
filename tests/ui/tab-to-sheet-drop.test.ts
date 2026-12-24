@@ -11,12 +11,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { isWorkbook } from '../../src/core/editor-document';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { SheetBar } from '../../src/ui/sheet-bar';
 import { TabBar } from '../../src/ui/tab-bar';
 import { setDraggedTabId } from '../../src/ui/tab-drag';
-import { doc } from '../helpers';
-import { stubUi } from '../stub-ui';
+import { doc } from '../support/helpers';
+import { stubUi } from '../support/stub-ui';
 
 interface Harness {
   state: AppState;

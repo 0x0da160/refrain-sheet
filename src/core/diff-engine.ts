@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * A hand-written, dependency-free row-diff engine for comparing two tables
- * shaped like `sql-engine.ts`'s `SqlTable` (a header row plus string rows).
+ * shaped like `src/core/sql/engine.ts`'s `SqlTable` (a header row plus string rows).
  * See knowledge/architecture/system-overview.md "The SQL query engine" for why this, like the SQL
  * engine, carries no new dependency (a WASM RDB was evaluated and rejected
  * there for the same CSP/module-loading/dependency-count reasons).
@@ -35,9 +35,10 @@
  * original-case text — normalization only affects what counts as equal.
  *
  * Every bound below is enforced before or during evaluation, mirroring
- * `sql-engine.ts`'s documented bounds table in knowledge/operations/security-threat-model.md.
+ * `src/core/sql/engine.ts`'s documented bounds table in
+ * knowledge/operations/security-threat-model.md.
  */
-import type { SqlTable } from './sql-engine';
+import type { SqlTable } from './sql/engine';
 
 // ----- Bounds -----
 
@@ -130,7 +131,7 @@ export class DiffError extends Error {
   }
 }
 
-// ----- Schema handling (mirrors sql-engine.ts's header deduplication) -----
+// ----- Schema handling (mirrors src/core/sql/engine.ts's header deduplication) -----
 
 /** Deduplicated, trimmed column names for one table, in header order. */
 function buildTableSchema(headers: string[]): string[] {

@@ -4,7 +4,7 @@
  * sort, recalculation and per-workbook settings, version history, export.
  */
 import { isCsv, workbookOf } from '../../../core/editor-document';
-import type { RsfDocument } from '../../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../../core/rsf/document';
 import { formatDateTime, t } from '../../i18n';
 import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';

@@ -7,7 +7,7 @@ import {
   type BorderSide,
   type BorderWidth,
   type CellStylePatch,
-} from './cell-style';
+} from './cell/style';
 
 /**
  * Which borders a Borders preset draws on a selected range: every edge of

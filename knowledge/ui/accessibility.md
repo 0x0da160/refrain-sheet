@@ -64,7 +64,7 @@ editing, find/replace, and dialogs. Concretely:
   text field or the cell editor has focus, so ordinary text editing keeps
   its own behavior; Save and Open still work from anywhere.
 - **A selected shape, picture or chart** has keys of its own while the
-  keyboard is on it (`src/ui/grid/object-layer.ts`): Tab / Shift+Tab pick
+  keyboard is on it (`src/ui/grid/objects/layer.ts`): Tab / Shift+Tab pick
   the next or previous object, the arrow keys move it (Shift for farther),
   F2 types its text, Enter opens its settings with the keyboard in their
   first field, Delete removes it, and Esc goes back to the cells. Escape in

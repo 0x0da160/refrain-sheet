@@ -22,8 +22,8 @@ import {
   MARKDOWN_THEME_FILE_TYPE,
   parseMarkdownThemeFile,
   serializeMarkdownTheme,
-} from '../../src/core/markdown-theme';
-import { stubUi } from '../stub-ui';
+} from '../../src/core/markdown/theme';
+import { stubUi } from '../support/stub-ui';
 
 const CHOSEN = 'refrain-csv-html.markdownTheme';
 const OWN = 'refrain-csv-html.markdownThemes';

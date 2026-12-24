@@ -14,7 +14,7 @@ import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
 import { CellHintButton } from './cell-hint';
-import type { CellPlace } from '../core/workbook/cell-hints';
+import type { CellPlace } from '../core/workbook/cell/hints';
 import { partButton } from './components/button';
 import { setTooltip } from './tooltip';
 

@@ -16,11 +16,11 @@ import { getLocale, setLocale } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { openSidePanel } from '../../src/ui/dialogs/side-panel';
 import { focusOnOpen } from '../../src/ui/dom';
-import { FindBar } from '../../src/ui/find-bar';
+import { FindBar } from '../../src/ui/find/bar';
 import { Grid } from '../../src/ui/grid';
-import { doc } from '../helpers';
-import { stubUi, PLAIN_CSV_EXPORT } from '../stub-ui';
-import { shimDialogElement } from '../dialog-shim';
+import { doc } from '../support/helpers';
+import { stubUi, PLAIN_CSV_EXPORT } from '../support/stub-ui';
+import { shimDialogElement } from '../support/dialog-shim';
 
 function stubMatchMedia(coarsePointer: boolean): void {
   vi.stubGlobal(

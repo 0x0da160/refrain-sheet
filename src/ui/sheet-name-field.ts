@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Typing a sheet's or a sheet folder's new name on its tab or header in the
- * worksheet strip (`sheet-bar.ts`): a text field takes the name's place.
+ * worksheet strip (`src/ui/sheet-bar/index.ts`): a text field takes the name's place.
  */
 import { MAX_SHEET_NAME_LENGTH } from '../core/formula';
 import { el } from './dom';

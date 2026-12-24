@@ -111,7 +111,7 @@
   padding-left: 22px;
 }
 
-/* GFM-style tables (#486) — `src/core/markdown.ts`'s table block, rendered
+/* GFM-style tables (#486) — `src/core/markdown/index.ts`'s table block, rendered
    via `renderMarkdownBlocks`. Alignment classes come from the delimiter
    row's colons (`:---`/`:---:`/`---:`); a plain `---` cell (no colons) is
    unaligned and gets no class at all, relying on `th`/`td`'s own default
@@ -148,7 +148,7 @@
 }
 
 /* Fenced-code-block syntax highlighting (#486) — token classes come from
-   `src/core/syntax-highlight.ts`'s `CodeToken.type`, rendered by
+   `src/core/source/syntax-highlight.ts`'s `CodeToken.type`, rendered by
    `renderMarkdownBlocks`. Colors reuse existing semantic tokens rather than
    introducing new ones, so every theme (`data-theme` on the root) stays in
    sync automatically. */

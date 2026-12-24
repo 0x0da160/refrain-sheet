@@ -3,10 +3,10 @@ type: format-concept
 title: Encrypted RSF container (RSFE)
 description: The password-encrypted form of a .rsf file, with its byte layout, key hierarchy, sealing on save, the checks made before a password is asked for, refusal reasons, and limits.
 sources:
-  - resource: ../../../src/core/workbook/rsf-encryption.ts
-  - resource: ../../../src/core/workbook/rsf-encrypted-file.ts
-  - resource: ../../../tests/core/rsf-encryption.test.ts
-  - resource: ../../../tests/core/rsf-encrypted-file.test.ts
+  - resource: ../../../src/core/rsf/encryption.ts
+  - resource: ../../../src/core/rsf/encrypted-file.ts
+  - resource: ../../../tests/core/rsf/encryption.test.ts
+  - resource: ../../../tests/core/rsf/encrypted-file.test.ts
 status: stable
 ---
 

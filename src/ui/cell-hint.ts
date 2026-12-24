@@ -4,7 +4,7 @@
  * its value (「日付」), or in its place what is easy to miss about it
  * (「文字列の数値 3 個」). The button opens a popover with the reason and what
  * can be done (design system D-53, `./cell-hint-popover.ts`). What there is
- * to tell is found by `core/workbook/cell-hints.ts` and `cell-types.ts`; no
+ * to tell is found by `src/core/workbook/cell/hints.ts` and `src/core/workbook/cell/types.ts`; no
  * result changes unless a button in the popover is pressed.
  */
 import { Info, type IconNode } from 'lucide';
@@ -19,10 +19,10 @@ import {
   findTextNumbers,
   formulaHints,
   type TextNumbers,
-} from '../core/workbook/cell-hints';
-import { shownParts } from '../core/workbook/cell-number-format';
-import { type CellType, cellTypeAt, lookalikeAt } from '../core/workbook/cell-types';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+} from '../core/workbook/cell/hints';
+import { shownParts } from '../core/workbook/cell/number-format';
+import { type CellType, cellTypeAt, lookalikeAt } from '../core/workbook/cell/types';
+import type { RsfDocument } from '../core/rsf/document';
 import { openHintPopover } from './cell-hint-popover';
 import { CELL_TYPE_ICONS, cellTypeName, cellTypeWords } from './cell-type-icons';
 import { barButton, setButtonIcon, setButtonLabel } from './components/button';

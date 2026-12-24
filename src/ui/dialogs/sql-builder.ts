@@ -19,7 +19,7 @@ import {
   type SqlAggregate,
   type SqlBuilderSpec,
   type SqlFilterOperator,
-} from '../../core/sql-builder';
+} from '../../core/sql/builder';
 import { el } from '../dom';
 import { searchWhenLong } from '../searchable-select';
 import { formCheck, formField } from './form-layout';

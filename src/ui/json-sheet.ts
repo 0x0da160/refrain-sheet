@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import type { AppState } from '../app/state';
 import type { Commands } from '../app/commands';
-import { jsonTree } from '../core/data-tree';
-import { reindentJson } from '../core/json-format';
-import { validateJson } from '../core/source-validation';
+import { jsonTree } from '../core/source/data-tree';
+import { reindentJson } from '../core/source/json-format';
+import { validateJson } from '../core/source/validation';
 import { DataSheetView, type DataSheetFormat } from './data-sheet-view';
 
 const JSON_FORMAT: DataSheetFormat = {

@@ -11,7 +11,7 @@ import { compileTemplate, type FormulaTemplate, templateSource } from '../../for
 import type { FormulaRun } from '../../workbook/formula-runs';
 import type { Worksheet } from '../../workbook/worksheet';
 import { LAST_ROW } from './area';
-import { MAX_STORED_LENGTH, storedFormula } from './formula-write';
+import { MAX_STORED_LENGTH, storedFormula } from './write/formula';
 
 /** A stored formula that is written the same in several rows, but for the row numbers that move with it. */
 export interface FormulaCopies {

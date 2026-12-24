@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** Reading a picked `.xlsx` file, and saying why when it cannot be read. */
-import { initCsvEngine } from '../../core/csv/csv-engine';
-import { editableXlsx, type XlsxOriginal } from '../../core/interchange/xlsx-edit';
-import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx-import';
+import { initCsvEngine } from '../../core/csv/engine';
+import { editableXlsx, type XlsxOriginal } from '../../core/interchange/xlsx/edit';
+import { importXlsx, type XlsxImportError } from '../../core/interchange/xlsx/import';
 import type { XlsxLoss } from '../../core/interchange/xlsx/losses';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { OpenedFile } from '../file-access';
 import { getLocale, t } from '../i18n';
 import { sheetFontNamed } from '../sheet-font';
-import type { NotifyPort } from '../ui-port';
+import type { NotifyPort } from '../ports/ui-port';
 import { LARGE_OPEN_BYTES, withBusyIfLarge } from './shared';
 import { xlsxShown } from './xlsx-look';
 

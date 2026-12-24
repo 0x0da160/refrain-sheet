@@ -17,7 +17,7 @@ import {
   type BorderLineStyle,
   type BorderSide,
   type BorderWidth,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import type {
   CellValueOperator,
   CellValueRule,

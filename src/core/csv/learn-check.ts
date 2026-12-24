@@ -26,8 +26,8 @@ import {
   type CheckColumnRule,
   type CheckFormat,
   type CsvCheckSheet,
-} from '../csv-check';
-import { stepColumnKey, type StepColumn } from '../csv-steps';
+} from './check';
+import { stepColumnKey, type StepColumn } from './steps';
 import type { DelimiterId } from './byte-csv-parser';
 import { CHAR_ISSUE_KINDS, CharKindFinder, type CharIssueKind } from './char-check';
 import type { EncodingId } from './encoding';

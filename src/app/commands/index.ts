@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
+import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell/style';
 import { setRowHeights } from './row-height';
 import { showHiddenLines } from './hidden';
 import type { HiddenSpans } from '../../core/workbook/hidden-lines';
@@ -8,7 +8,7 @@ import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { CellValidation } from '../../core/workbook/data-validation';
 import { isFormula } from '../../core/formula';
 import type { TextRun } from '../../core/workbook/rich-text';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { CompiledQuery, SearchScope } from '../../core/search';
 import type { SaveOptions } from '../../core/csv/serializer';
 import type { AppState, SelectionKind, Tab } from '../state';
@@ -27,7 +27,7 @@ import { addSheetFromTab } from './tab-as-sheet';
 import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
-import type { GridActionsPort } from './grid-actions-port';
+import type { GridActionsPort } from '../ports/grid-actions-port';
 import { FormatCommands, type CopiedFormats } from './format';
 import { LinkCommands } from './links';
 import { tellAfterTyping } from './cell-hints';
@@ -36,7 +36,7 @@ import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
 import { ObjectCommands, type ObjectGeometry } from './objects';
 import type { ObjectImagePort } from './object-export';
-import type { SheetObject } from '../../core/workbook/sheet-objects';
+import type { SheetObject } from '../../core/workbook/sheet/objects';
 import { WorksheetCommands } from './worksheets';
 import { SqlCommands, type SqlRunOutcome } from './sql';
 import { DiffCommands } from './diff';
@@ -45,9 +45,9 @@ import type { FlashFillPreview } from './fill';
 import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS } from './shared';
-import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ui-port';
-import type { MarkdownEditorPort } from './markdown-port';
-import type { DataSheetKind, SourceSheetPort } from './source-port';
+import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ports/ui-port';
+import type { MarkdownEditorPort } from '../ports/markdown-port';
+import type { DataSheetKind, SourceSheetPort } from '../ports/source-port';
 import { sceneOfDocument } from '../scene';
 
 export { isGridSurface, LARGE_OP_CELLS };
@@ -63,7 +63,7 @@ export { isGridSurface, LARGE_OP_CELLS };
  */
 declare const __OFFLINE_BUILD__: boolean;
 export type { FlashFillPreview, ReplaceAllReport, SqlRunOutcome };
-export type * from '../ui-port';
+export type * from '../ports/ui-port';
 
 import { commandSpec, type CommandId } from './catalog';
 import { isCommandAvailable, isMinimalEdition } from '../edition';
@@ -123,7 +123,7 @@ export class Commands {
     /** Open the Check Characters panel (characters a CSV file may not save or import cleanly). */
     openCharacterCheck: () => void;
     /** Open the Check Import panel (a CSV file checked against a check sheet, the rules of the system it goes to). */
-    openImportCheck: (sheet?: import('../../core/csv-check').CsvCheckSheet) => void;
+    openImportCheck: (sheet?: import('../../core/csv/check').CsvCheckSheet) => void;
     /** Open the File > Print… panel (page settings, then the browser's print). */
     openPrint: () => void;
     /** Open View > Customize Toolbar… (which commands the toolbar shows, in which order). */

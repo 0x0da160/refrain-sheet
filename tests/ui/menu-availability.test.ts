@@ -13,10 +13,10 @@ import { t } from '../../src/app/i18n';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
 import { MenuBar } from '../../src/ui/menu-bar';
 import { allUnavailable } from '../../src/ui/menu-availability';
-import { doc } from '../helpers';
-import { shimDialogElement } from '../dialog-shim';
-import { stubMenuChecks } from '../stub-menu-checks';
-import { stubUi } from '../stub-ui';
+import { doc } from '../support/helpers';
+import { shimDialogElement } from '../support/dialog-shim';
+import { stubMenuChecks } from '../support/stub-menu-checks';
+import { stubUi } from '../support/stub-ui';
 
 interface Entry {
   name: string;

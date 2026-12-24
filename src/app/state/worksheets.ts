@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { embedChartData } from '../../core/workbook/chart-follow';
+import { embedChartData } from '../../core/workbook/chart/follow';
 import { activeSheetOf, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import {
   findValidation,
@@ -27,12 +27,7 @@ import {
   renameSheetInFormula,
 } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
-import {
-  MAX_WORKSHEETS,
-  NEW_DOC_COLS,
-  NEW_DOC_ROWS,
-  type RsfDocument,
-} from '../../core/workbook/rsf-document';
+import { MAX_WORKSHEETS, NEW_DOC_COLS, NEW_DOC_ROWS, type RsfDocument } from '../../core/rsf/document';
 import { computeSortOrder, sortsEqual, type SheetSort } from '../../core/workbook/sort';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { PAPER_COLUMNS, PAPER_ROWS, PAPER_SQUARE } from '../../core/workbook/grid-paper';

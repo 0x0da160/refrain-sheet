@@ -12,9 +12,9 @@
  * other documents, not for this app's theme. Nothing is parsed as markup:
  * every node is built and the result serialized.
  */
-import type { RsfDocument } from '../core/workbook/rsf-document';
-import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet-images';
-import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet-objects';
+import type { RsfDocument } from '../core/rsf/document';
+import { bytesToBase64, imageSize, type SheetImage } from '../core/workbook/sheet/images';
+import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet/objects';
 import { wrapVisualLines, type WrapMeasure } from '../core/text-wrap';
 import { chartSvg, imageDataUrl, shapeSvg } from './sheet-object-view';
 import { svgNode } from './svg';

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * The types of the values in one column (`./cell-types.ts`), most of them
+ * The types of the values in one column (`./cell/types.ts`), most of them
  * first. The texts a column starts with, above values of another type, are
  * its heading and do not count.
  */
-import { type CellType, cellTypeAt, lookalikeAt } from './cell-types';
-import type { RsfDocument } from './rsf-document';
+import { type CellType, cellTypeAt, lookalikeAt } from './cell/types';
+import type { RsfDocument } from '../rsf/document';
 
 /** The types in a column with how many cells have each, the most first. */
 export interface ColumnTypes {

@@ -141,7 +141,7 @@ export const dateCodeParts = (format: string): CodeParts => partsShown(fieldsOf(
  * Render a date serial with a date or time format code alone (the date half
  * of the grammar above), or null when `format` is not such a code — a numeric
  * code such as `0.00` included — or `serial` is not a representable date. A
- * cell's date display format (`cell-number-format.ts`) draws through this, so
+ * cell's date display format (`src/core/workbook/cell/number-format.ts`) draws through this, so
  * it reads exactly the codes `TEXT()` does.
  *
  * A code that shows a time of day draws the serial rounded to the nearest

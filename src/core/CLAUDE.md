@@ -13,15 +13,15 @@ still governs; this adds only what is specific to `src/core/`.
   engine), `workbook/` (the RSF workbook, its worksheets, and the codec),
   `interchange/` (XLSX/JSON/CSV import and export); `editor-document.ts`
   is the only place that tests a document's `kind`.
-- **RSF is a persisted-format contract — high risk.** `workbook/rsf-codec.ts` and
-  `workbook/rsf-document.ts` (with `workbook/worksheet-data.ts`) read files users saved with every earlier release of
-  the current format (JSON document version 1, since #602). Before
-  changing either, read `knowledge/formats/rsf/index.md` and
-  `compatibility.md`. A new key must be optional; a change an older reader
-  would misread needs a new document `version`, never a reinterpretation
-  of an old key. `tests/core/rsf-fixtures.test.ts` must stay
-  green: never edit or regenerate an existing file under `tests/fixtures/rsf/`.
-  Add a new fixture instead.
+- **RSF is a persisted-format contract — high risk.** `src/core/rsf/codec.ts`
+  and `src/core/rsf/document.ts` (with `workbook/worksheet-data.ts`) read files
+  users saved with every earlier release of the current format (JSON document
+  version 1, since #602). Before changing either, read
+  `knowledge/formats/rsf/index.md` and `compatibility.md`. A new key must be
+  optional; a change an older reader would misread needs a new document
+  `version`, never a reinterpretation of an old key.
+  `tests/core/rsf/fixtures.test.ts` must stay green: never edit or regenerate an
+  existing file under `tests/fixtures/rsf/`. Add a new fixture instead.
 - **Formula engine.** Keep the module graph in
   `knowledge/architecture/dependency-rules.md` acyclic
   (`formula/value` ← helpers ← `formula/functions/` ← `formula/index` ←

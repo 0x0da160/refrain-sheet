@@ -21,7 +21,7 @@ import {
 } from '../../formula';
 import { type Area, LAST_ROW } from './area';
 import { pointAfter, type SheetSteps, spanAfter, stretchAfter } from './axis-steps';
-import { cellsOfTable, isLink, type TableInfo } from './formula-read';
+import { cellsOfTable, isLink, type TableInfo } from './read/formula';
 import { spliced } from './raw-xml';
 
 /** A row or column as written: -1 for none, in a reference to whole columns or rows. */

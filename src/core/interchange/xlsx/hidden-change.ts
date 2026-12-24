@@ -14,10 +14,10 @@ import {
   tidySpans,
   withShown,
 } from '../../workbook/hidden-lines';
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { AxisStep } from './axis-steps';
-import { filteredRows } from './filter-write';
+import { filteredRows } from './write/filter';
 
 /** Rows or columns to hide and to show, by where they are now; all others stay as the file has them. */
 export interface HiddenChange {

@@ -20,9 +20,9 @@ import {
 } from '../../src/app/launch-files';
 import { MemoryRecentFilesStore, listRecentFiles, setRecentFilesStore } from '../../src/app/recent-files';
 import { setLocale } from '../../src/app/i18n';
-import { initCsvEngine } from '../../src/core/csv/csv-engine';
+import { initCsvEngine } from '../../src/core/csv/engine';
 import { isWorkbook } from '../../src/core/editor-document';
-import { stubUi } from '../stub-ui';
+import { stubUi } from '../support/stub-ui';
 
 /** A file handle as a launch hands it over; `missing` makes reading it fail. */
 function fileHandle(name: string, text: string, opts: { missing?: boolean } = {}): FileSystemFileHandle {

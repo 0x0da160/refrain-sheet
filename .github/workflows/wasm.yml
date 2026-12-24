@@ -94,4 +94,4 @@ jobs:
       # The rebuilt payload drives the JS side too: the frozen .rsf fixtures pin
       # the codecs' compressed output byte-for-byte.
       - name: RSF fixtures and WASM engine tests
-        run: npx vitest run tests/core/rsf-fixtures.test.ts tests/core/wasm-engine.test.ts tests/core/rsf-codec.test.ts
+        run: npx vitest run tests/core/rsf/fixtures.test.ts tests/core/csv/wasm-engine.test.ts tests/core/rsf/codec.test.ts

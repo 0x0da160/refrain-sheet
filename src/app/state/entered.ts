@@ -7,7 +7,7 @@
 import type { CellRange } from '../../core/clipboard';
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import { isFormula } from '../../core/formula';
-import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell-style';
+import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell/style';
 import { findValidation } from '../../core/workbook/data-validation';
 import { isTableHeader } from '../../core/workbook/entered-format';
 import type { DayInYear } from '../../core/workbook/date-years';
@@ -19,8 +19,8 @@ import {
   numberOfText,
 } from '../../core/workbook/entered-input';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import type { SheetLinks } from '../../core/workbook/sheet-links';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { SheetLinks } from '../../core/workbook/sheet/links';
 import type { Selection } from './types';
 
 /** Changes of cells, with those of their looks. */

@@ -8,9 +8,9 @@
  */
 import { adjustFormulaForAxis, sheetNameKey } from '../../core/formula';
 import type { CellChange, CommentChange, Operation, StyleChange } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import { showsSheet } from '../../core/workbook/chart-follow';
-import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet-links';
+import type { RsfDocument } from '../../core/rsf/document';
+import { showsSheet } from '../../core/workbook/chart/follow';
+import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
 import { placeRewrites } from './links';
 
 /**

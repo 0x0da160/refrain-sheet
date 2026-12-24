@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/**
+ * Help, Keyboard Shortcuts, Formula Help, Terms and How It Works, File Version History and Compare /
+ * Diff open as side panels beside the sheet (design system D-46): each only
+ * once at a time, Version History answering through its Save Settings and
+ * Restore buttons, and Compare staying open to run again.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DiffDialogInput } from '../../../src/app/commands';
+import { getLocale, setLocale, t } from '../../../src/app/i18n';
+import { DiffError } from '../../../src/core/diff-engine';
+import { Dialogs } from '../../../src/ui/dialogs';
+
+const locale = getLocale();
+beforeEach(() => setLocale('en'));
+afterEach(() => {
+  setLocale(locale);
+  document.querySelectorAll('dialog, .side-panel').forEach((d) => d.remove());
+});
+
+const panels = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.side-panel'));
+const titleOf = (panel: HTMLElement): string | null =>
+  panel.querySelector('.side-panel-title-label')?.textContent ?? null;
+
+describe('Help panels', () => {
+  it('open beside the sheet rather than over it, each only once', async () => {
+    const dialogs = new Dialogs();
+    void dialogs.showAbout('shortcuts');
+    void dialogs.showFormulaHelp();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(panels().map(titleOf)).toEqual([t('dialog.shortcuts.title'), t('dialog.formulaHelp.title')]);
+
+    // Asking again expands the open one; no second copy appears.
+    await dialogs.showAbout('shortcuts');
+    expect(panels()).toHaveLength(2);
+    expect(panels()[0].classList.contains('collapsed')).toBe(false);
+  });
+
+  it('filters formula help by the search box', () => {
+    void new Dialogs().showFormulaHelp();
+    const search = document.querySelector<HTMLInputElement>('.formula-help input[type="search"]')!;
+    const shownFunctions = (): number =>
+      Array.from(document.querySelectorAll<HTMLElement>('.help-fn')).filter((row) => !row.hidden).length;
+    const all = shownFunctions();
+    expect(all).toBeGreaterThan(10);
+    search.value = 'xlookup';
+    search.dispatchEvent(new Event('input'));
+    expect(shownFunctions()).toBeGreaterThanOrEqual(1);
+    expect(shownFunctions()).toBeLessThan(all);
+    search.value = 'zzzz-nothing';
+    search.dispatchEvent(new Event('input'));
+    expect(shownFunctions()).toBe(0);
+    expect(document.querySelector<HTMLElement>('.formula-help .empty-state')?.hidden).toBe(false);
+  });
+});
+
+describe('Keyboard Shortcuts: search', () => {
+  const shortcutsPanel = (): HTMLElement => {
+    void new Dialogs().showAbout('shortcuts');
+    return panels()[0];
+  };
+  const visibleRows = (panel: HTMLElement): string[] =>
+    Array.from(panel.querySelectorAll<HTMLTableRowElement>('.shortcut-table tr'))
+      .filter((row) => !row.hidden && !row.closest<HTMLElement>('[hidden]'))
+      .map((row) => row.cells[1].textContent ?? '');
+  const search = (panel: HTMLElement, text: string): void => {
+    const field = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+  };
+
+  it('keeps the rows whose description or keys hold what is typed, and their groups', () => {
+    const panel = shortcutsPanel();
+    const all = visibleRows(panel).length;
+    search(panel, 'checklist');
+    expect(visibleRows(panel)).toEqual([t('shortcut.markdownTask')]);
+    search(panel, 'ctrl+shift+s');
+    expect(visibleRows(panel)).toEqual([t('shortcut.saveOptions')]);
+    search(panel, 'no such shortcut');
+    expect(visibleRows(panel)).toEqual([]);
+    const note = Array.from(panel.querySelectorAll<HTMLElement>('.empty-state')).find(
+      (n) => n.textContent === t('dialog.shortcuts.noResults'),
+    )!;
+    expect(note.hidden).toBe(false);
+    search(panel, '');
+    expect(visibleRows(panel)).toHaveLength(all);
+  });
+
+  it('shows each row’s keys as key caps, and lists the Markdown keys', () => {
+    const panel = shortcutsPanel();
+    expect(panel.querySelector('.shortcut-table kbd')?.textContent).toBe('Ctrl+O');
+    const redo = Array.from(panel.querySelectorAll<HTMLTableRowElement>('.shortcut-table tr')).find(
+      (row) => row.cells[1].textContent === t('shortcut.redo'),
+    )!;
+    // One <kbd> per alternative, each holding one cap per key.
+    expect(Array.from(redo.cells[0].querySelectorAll(':scope > kbd')).map((k) => k.textContent)).toEqual([
+      'Ctrl+Y',
+      'Ctrl+Shift+Z',
+    ]);
+    expect(Array.from(redo.cells[0].querySelectorAll('kbd.fmt-key')).map((k) => k.textContent)).toEqual([
+      'Ctrl',
+      'Y',
+      'Ctrl',
+      'Shift',
+      'Z',
+    ]);
+    expect(redo.cells[0].textContent).toBe('Ctrl+Y / Ctrl+Shift+Z');
+    expect(Array.from(panel.querySelectorAll('.form-section-title')).map((h) => h.textContent)).toContain(
+      t('shortcut.group.markdown'),
+    );
+  });
+});
+
+describe('Getting Started panel', () => {
+  const guide = (): HTMLElement => {
+    void new Dialogs().showAbout('gettingStarted');
+    return panels()[0];
+  };
+
+  it('opens beside the sheet with its steps in order, a heading over one paragraph each', () => {
+    const panel = guide();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(titleOf(panel)).toBe(t('dialog.gettingStarted.title'));
+    const steps = Array.from(panel.querySelectorAll('ol.getting-started-steps > li'));
+    expect(steps.map((li) => li.querySelector('h3')?.textContent)).toEqual(
+      ['open', 'protect', 'type', 'save', 'find', 'undo'].map((step) =>
+        t(`dialog.gettingStarted.${step}.title`),
+      ),
+    );
+    expect(steps.every((li) => li.querySelectorAll('p').length === 1)).toBe(true);
+  });
+
+  it('names the keys for this platform and leaves no placeholder unfilled', () => {
+    const text = guide().textContent ?? '';
+    expect(text).toContain('Ctrl+O');
+    expect(text).toContain('Ctrl+S');
+    expect(text).toContain('Ctrl+Z');
+    expect(text).toContain('Alt+/');
+    expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  it('on a phone, names the buttons of the bottom bar instead of keys a phone does not have', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('43.75em'), media: query }));
+    try {
+      const panel = guide();
+      const text = panel.textContent ?? '';
+      expect(text).toContain(t('actionBar.undo'));
+      expect(text).toContain(t('actionBar.all'));
+      expect(text).not.toMatch(/Ctrl\+|Alt\+|\{\w+\}/);
+      expect(panel.querySelector('.fmt-keys')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('opens only once at a time', async () => {
+    const dialogs = new Dialogs();
+    void dialogs.showAbout('gettingStarted');
+    await dialogs.showAbout('gettingStarted');
+    expect(panels()).toHaveLength(1);
+  });
+});
+
+describe('Formula Help: formula cells in the sheet', () => {
+  it('explains the green text and the corner marks second, before the functions', () => {
+    void new Dialogs().showFormulaHelp();
+    const headings = Array.from(document.querySelectorAll('.formula-help .help-section')).map(
+      (section) => section.querySelector('h3, legend, .form-section-title')?.textContent ?? '',
+    );
+    const marks = headings.indexOf(t('dialog.formulaHelp.section.marks'));
+    expect(marks).toBe(1);
+    expect(marks).toBeLessThan(headings.indexOf(t('dialog.formulaHelp.section.functions')));
+    const shown = Array.from(document.querySelectorAll('.formula-help p'), (p) => p.textContent);
+    expect(shown).toEqual(expect.arrayContaining(t('dialog.formulaHelp.marksBody').split('\n')));
+  });
+
+  it('shows each line of a topic as its own paragraph, the point first', () => {
+    void new Dialogs().showFormulaHelp();
+    const lines = t('dialog.formulaHelp.referencesBody').split('\n');
+    expect(lines.length).toBeGreaterThan(1);
+    const section = Array.from(document.querySelectorAll<HTMLElement>('.formula-help .help-section')).find(
+      (sec) => sec.textContent?.includes(lines[0]),
+    )!;
+    expect(Array.from(section.querySelectorAll('p:not(.help-examples)'), (p) => p.textContent)).toEqual(
+      lines,
+    );
+  });
+});
+
+describe('Terms and How It Works panel', () => {
+  const TOPICS = ['files', 'encoding', 'saved', 'settings', 'protect', 'versions'];
+
+  it('opens beside the sheet with its topics in order, each line its own paragraph', () => {
+    void new Dialogs().showAbout('terms');
+    expect(document.querySelector('dialog')).toBeNull();
+    const panel = panels()[0];
+    expect(titleOf(panel)).toBe(t('dialog.terms.title'));
+    const paragraphs = Array.from(panel.querySelectorAll('p'), (p) => p.textContent ?? '');
+    const expected = TOPICS.flatMap((topic) => t(`dialog.terms.${topic}.body`).split('\n'));
+    expect(paragraphs).toEqual(expected);
+    expect(paragraphs.every((text) => !text.includes('\n'))).toBe(true);
+    for (const topic of TOPICS) {
+      expect(panel.textContent).toContain(t(`dialog.terms.${topic}.title`));
+    }
+  });
+
+  it('opens only once at a time', async () => {
+    const dialogs = new Dialogs();
+    void dialogs.showAbout('terms');
+    await dialogs.showAbout('terms');
+    expect(panels()).toHaveLength(1);
+  });
+});
+
+describe('File Version History panel', () => {
+  const snapshot = { timestamp: Date.UTC(2026, 0, 1), bytes: new Uint8Array() };
+
+  it('saves the settings with Save Settings and closes', async () => {
+    const result = new Dialogs().chooseVersionHistory(false, undefined, [snapshot]);
+    const panel = panels()[0];
+    const checkbox = panel.querySelector<HTMLInputElement>('.form-check input[type="checkbox"]')!;
+    checkbox.checked = true;
+    panel.querySelector<HTMLInputElement>('input[value="unlimited"]')!.checked = true;
+    const save = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dialog-buttons button')).find(
+      (b) => b.textContent === t('dialog.versionHistory.ok'),
+    )!;
+    save.click();
+    await expect(result).resolves.toEqual({ kind: 'save', enabled: true, maxOverride: null });
+    expect(panels()).toHaveLength(0);
+  });
+
+  it('answers a version’s Restore with its index, and × with nothing', async () => {
+    const dialogs = new Dialogs();
+    const restored = dialogs.chooseVersionHistory(true, undefined, [snapshot, { ...snapshot, timestamp: 2 }]);
+    // Newest first: the first Restore is the second (index 1) version.
+    const restore = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.version-history-entry-actions button'),
+    ).filter((b) => b.textContent === t('dialog.versionHistory.restore'))[0];
+    restore.click();
+    await expect(restored).resolves.toEqual({ kind: 'restore', index: 1 });
+
+    const closed = dialogs.chooseVersionHistory(true, undefined, []);
+    panels()[0].querySelector<HTMLButtonElement>('.side-panel-close-btn')!.click();
+    await expect(closed).resolves.toBeNull();
+  });
+});
+
+describe('Compare / Diff panel', () => {
+  it('runs from the footer and stays open to run again', () => {
+    const runDiff = vi.fn<DiffDialogInput['runDiff']>(() => ({
+      ok: false,
+      error: new DiffError('noKeyColumns', 'no key'),
+    }));
+    const input = {
+      currentTabName: 'now.csv',
+      currentColumns: ['id', 'name'],
+      tabs: [{ id: 't1', name: 'before.csv' }],
+      columnsForTab: () => ['id', 'name'],
+      runDiff,
+      exportCsv: vi.fn(async () => true),
+    } as unknown as DiffDialogInput;
+    void new Dialogs().showDiff(input);
+    const panel = panels()[0];
+    expect(titleOf(panel)).toBe(t('dialog.diff.title'));
+    const footer = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dialog-buttons button'));
+    expect(footer.map((b) => b.textContent)).toEqual([t('dialog.diff.exportCsv'), t('dialog.diff.run')]);
+    panel.querySelector<HTMLInputElement>('input[type="checkbox"][value="id"]')!.checked = true;
+    footer[1].click();
+    expect(runDiff).toHaveBeenCalledWith('t1', expect.objectContaining({ keyColumns: ['id'] }));
+    expect(panel.isConnected).toBe(true);
+  });
+});

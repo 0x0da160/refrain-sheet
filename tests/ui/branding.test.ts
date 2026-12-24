@@ -19,9 +19,9 @@ import { t } from '../../src/app/i18n';
 import { Dialogs } from '../../src/ui/dialogs';
 import { MenuBar } from '../../src/ui/menu-bar';
 import { WelcomeScreen } from '../../src/ui/welcome-screen';
-import { stubUi } from '../stub-ui';
-import { stubMenuChecks } from '../stub-menu-checks';
-import { shimDialogElement } from '../dialog-shim';
+import { stubUi } from '../support/stub-ui';
+import { stubMenuChecks } from '../support/stub-menu-checks';
+import { shimDialogElement } from '../support/dialog-shim';
 
 const SITE_URL = 'https://app.refrain-sheet.com/';
 const RELEASES_URL = 'https://github.com/0x0da160/refrain-sheet/releases/';

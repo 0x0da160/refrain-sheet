@@ -28,7 +28,7 @@ import { type MergedRange, type MergeIndex, mergeIndex } from '../core/workbook/
 import { joinedCells } from '../core/workbook/merged-layout';
 import { type HiddenSpans, pastHidden, spanAt } from '../core/workbook/hidden-lines';
 import type { CellBlock } from '../core/workbook/range-index';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+import type { RsfDocument } from '../core/rsf/document';
 import type { Worksheet } from '../core/workbook/worksheet';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../core/workbook/print-area';
 import type { BandLevel } from '../core/grid-look';
@@ -45,19 +45,19 @@ import {
   type PrintArea,
   type PrintSettings,
 } from '../core/print-layout';
-import { borderSideValue, type CellStyle, type HorizontalAlign } from '../core/workbook/cell-style';
+import { borderSideValue, type CellStyle, type HorizontalAlign } from '../core/workbook/cell/style';
 import { autoAlign, autoAlignText } from '../core/auto-align';
 import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
-import type { SheetObject } from '../core/workbook/sheet-objects';
+import type { SheetObject } from '../core/workbook/sheet/objects';
 import type { DrawnValue } from '../core/formula/format-draw';
-import { drawnByCode, shownTextColor } from '../core/workbook/cell-number-format';
+import { drawnByCode, shownTextColor } from '../core/workbook/cell/number-format';
 import { runsForText } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH, ROW_HEIGHT } from './grid/geometry';
 import { cssBorder, fillerNode } from './grid/cell-paint';
-import { openPrintPanel } from './dialogs/print-dialog';
+import { openPrintPanel } from './dialogs/print';
 import { PREVIEW_MAX_CELLS, renderPrintPreview } from './print-preview';
-import { renderMarkdownDocument } from './markdown-render';
+import { renderMarkdownDocument } from './markdown/render';
 import { paintFont } from './font-choices';
 import { richTextNodes } from './rich-text-render';
 import { drawObject } from './sheet-object-view';

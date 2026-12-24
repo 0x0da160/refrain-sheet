@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import {
   isLineKind,
   isPositionLocked,
@@ -10,9 +10,9 @@ import {
   wholePixels,
   type SheetObject,
   type SheetObjectKind,
-} from '../../core/workbook/sheet-objects';
-import { imageSize, MAX_IMAGE_BYTES, sniffImageType } from '../../core/workbook/sheet-images';
-import { chartDataFromRows, chartDataToRows, dataRegionAround } from '../../core/workbook/sheet-charts';
+} from '../../core/workbook/sheet/objects';
+import { imageSize, MAX_IMAGE_BYTES, sniffImageType } from '../../core/workbook/sheet/images';
+import { chartDataFromRows, chartDataToRows, dataRegionAround } from '../../core/workbook/sheet/charts';
 import { copyObjects, pasteObjects, type ObjectClip } from '../../core/workbook/object-clipboard';
 import {
   arrangeBoxes,
@@ -26,7 +26,7 @@ import type { AppState, Tab } from '../state';
 import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import { isPhonePortrait } from '../phone-layout';
-import type { ConvertReason, GridViewPort, NotifyPort } from '../ui-port';
+import type { ConvertReason, GridViewPort, NotifyPort } from '../ports/ui-port';
 
 /** The kinds Insert > Rectangle… makes (an image comes from a picture: {@link ObjectCommands.insertImage}). */
 export type ShapeKind = Exclude<SheetObjectKind, 'image' | 'chart'>;
@@ -63,7 +63,7 @@ export interface ObjectGeometry {
  * Shapes over a spreadsheet worksheet (Insert > Rectangle…, the object
  * list, and moving, resizing and editing them on the grid). Every change is
  * one undoable history entry swapping the worksheet's object list (see
- * `src/core/workbook/sheet-objects.ts`), and every change goes through
+ * `src/core/workbook/sheet/objects.ts`), and every change goes through
  * {@link replace}, which enforces the two locks: 配置を固定 refuses moving
  * and resizing, 編集をロック also refuses editing and deleting.
  */

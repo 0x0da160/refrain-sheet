@@ -96,7 +96,7 @@ rows that remain (`checkSurvivors` in `serializer.ts`).
 Whole records are safe to remove because the parser starts every record from the
 same state, looking ahead only past a lone CR, and because in every supported
 encoding a record boundary is a character boundary. The property tests
-(`tests/core/csv-row-deletion-fuzz.test.ts`) compare a save with the original
+(`tests/core/csv/row-deletion-fuzz.test.ts`) compare a save with the original
 records sliced by an oracle that uses neither the serializer nor the planner, and
 the planner rejects overlapping or backward ranges with an error.
 
@@ -159,7 +159,7 @@ edited cell (not only the first 1,000 the list shows) with its position,
 value before and value after to a new UTF-8 CSV file with a BOM and CRLF
 row ends, whatever the edited file's encoding, so someone else can check
 the changes; the edited file is not touched, and deleted rows are not in
-that file (the list says so). It is `src/app/commands/csv-change-export.ts`.
+that file (the list says so). It is `src/app/commands/csv/change-export.ts`.
 File > Save with Options…
 shows the same facts for the options chosen there (a new encoding rewrites
 the whole file, a new line ending rewrites the row ends), with the edited
@@ -167,7 +167,7 @@ cells folded below. The list opens only when asked: a save never stops to
 show it. A new, never-saved CSV has no original file to compare with, so
 it has no list. The facts come from `src/core/csv/save-preview.ts`, which
 follows the same rules as `serializer.ts`; the dialogs are
-`src/ui/dialogs/csv-changes.ts`.
+`src/ui/dialogs/csv/changes.ts`.
 
 ## Encodings
 

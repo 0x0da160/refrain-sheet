@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Shapes over the grid ----------
-   One layer in the grid canvas (src/ui/grid/object-layer.ts), stacked with
+   One layer in the grid canvas (src/ui/grid/objects/layer.ts), stacked with
    the copy-source outline (4): above the cells and selection handles, below
    the cell editor, row numbers, pinned rows and column headers (see the
    stacking list in grid.css). The layer itself takes no pointer input; only
@@ -58,7 +58,7 @@
   border: var(--stroke-thin) dashed var(--border-default);
 }
 
-/* A chart draws its own white card (src/ui/chart-view.ts), in every theme. */
+/* A chart draws its own white card (src/ui/chart/view.ts), in every theme. */
 .sheet-chart {
   position: absolute;
   top: 0;
@@ -220,7 +220,7 @@
   tab-size: 12;
 }
 
-/* The small bar under one picked shape (src/ui/grid/object-bar.ts, design
+/* The small bar under one picked shape (src/ui/grid/objects/bar.ts, design
    system D-53): Fill, Line and Text. It scrolls with the shape. */
 .sheet-object-bar {
   position: absolute;

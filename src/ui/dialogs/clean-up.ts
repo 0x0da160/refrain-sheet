@@ -7,7 +7,7 @@
  * pressed; the command layer counts (`CleanUpDialogInput.preview`) and
  * applies. Every value is shown as text, never as HTML.
  */
-import type { CleanUpChoice, CleanUpDialogInput, CleanUpPreview } from '../../app/ui-port';
+import type { CleanUpChoice, CleanUpDialogInput, CleanUpPreview } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_PAD_DIGITS, MIN_PAD_DIGITS, type CleanUpOptions, type WidthChange } from '../../core/clean-up';
 import { callout } from '../callout';

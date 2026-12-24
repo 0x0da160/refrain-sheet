@@ -19,8 +19,8 @@
 import { formatSerialAsDate } from '../formula/text-format';
 import { dateFromText, momentFromText, numberFromText, plainText, readMoment } from '../formula/text-number';
 import { exactText, formatValue, type FormulaValue, parseNumericText } from '../formula/value';
-import { shownParts } from './cell-number-format';
-import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell-style';
+import { shownParts } from './cell/number-format';
+import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell/style';
 import { type DayInYear, nearbyYears, withYear } from './date-years';
 import { formatOfText, TIME_CODES } from './entered-format';
 

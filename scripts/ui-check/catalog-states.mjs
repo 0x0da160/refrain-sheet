@@ -882,6 +882,7 @@ export const STATES = [
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),
   dialog('font', 'Font (a popover under the active cell)', 'format.font'),
+  dialog('text-layout', 'Text wrapping and direction (a popover under the active cell)', 'format.textLayout'),
   dialog('row-height', 'Row height (a popover under the active cell)', 'format.rowHeight'),
   dialog('text-color', 'Text colour from the menu (a popover under the active cell)', 'format.textColor'),
   dialog(

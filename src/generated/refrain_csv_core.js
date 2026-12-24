@@ -238,13 +238,18 @@ export class XlsxSheetWriter {
         wasm.xlsxsheetwriter_addFormula(this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
     }
     /**
-     * Add the next look: its font size (points), the width of a half-width character (px), and whether it formats numbers.
+     * Add the next look: its font size (points), the width of a half-width character (px), whether it
+     * formats numbers and wraps long text, and how much of a turned text's length and of the height of
+     * its line stands upright (0 along for one that is not turned).
      * @param {number} size
      * @param {number} half
      * @param {boolean} formatted
+     * @param {boolean} wrap
+     * @param {number} along
+     * @param {number} across
      */
-    addLook(size, half, formatted) {
-        wasm.xlsxsheetwriter_addLook(this.__wbg_ptr, size, half, formatted);
+    addLook(size, half, formatted, wrap, along, across) {
+        wasm.xlsxsheetwriter_addLook(this.__wbg_ptr, size, half, formatted, wrap, along, across);
     }
     /**
      * @returns {number}
@@ -314,16 +319,14 @@ export class XlsxSheetWriter {
     }
     /**
      * `rooms`: the room for text in each of the first columns, px; `room`: in the others.
-     * @param {boolean} wrap
      * @param {Float64Array | number[]} rooms
      * @param {number} room
      */
-    constructor(wrap, rooms, room) {
-        const val2 = +wrap;
-        const val3 = +room;
+    constructor(rooms, room) {
+        const val2 = +room;
         const ptr0 = passArrayF64ToWasm0(rooms, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.xlsxsheetwriter_new(val2, ptr0, len0, val3);
+        const ret = wasm.xlsxsheetwriter_new(ptr0, len0, val2);
         this.__wbg_ptr = ret;
         XlsxSheetWriterFinalization.register(this, this.__wbg_ptr, this);
         return this;

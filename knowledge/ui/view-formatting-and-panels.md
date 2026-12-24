@@ -351,10 +351,10 @@ its value and its number format (`cellTypeAt` in
 sheets only, since every value of a CSV file is text (design system D-85; the
 owner chose the look on 2026-12-24):
 
-- **The end of the formula bar** (`src/ui/cell-hint.ts`) names the type of the
+- **The end of the formula bar** (`src/ui/cell/hint.ts`) names the type of the
   selected cell, unless there is something easy to miss to say instead
   (`knowledge/domains/formula-functions-and-errors.md`). Its popover
-  (`src/ui/cell-hint-popover.ts`) says what the type is good for.
+  (`src/ui/cell/hint-popover.ts`) says what the type is good for.
 - **An apostrophe at the start of a cell** marks text that looks like a
   number, date or time. It is always on; Keep as Text takes it away.
 - **View > Grid Look > Color by Type** (off by default, stored on this device,
@@ -369,13 +369,14 @@ owner chose the look on 2026-12-24):
 
 ## Cell Formatting
 
-The **Format** menu's Bold/Italic/Underline/Text Color/Background
-Color/Borders/Number Format/Clear Formatting apply visual formatting to the
+The **Format** menu's Bold/Italic/Underline, Font & Text Style (font,
+strikethrough, double underline, superscript, subscript), Text Color/Background
+Color/Borders/Number Format/Clear Formatting and Alignment & Merging apply visual formatting to the
 selection — purely presentational, but (unlike the four above) **undoable
 and saved**: every change is one atomic history entry.
 
-Text Color, Background Color, Borders, Number Format, Font and Row Height
-open in a **popover** (design system D-53; `openFormPopover` and
+Text Color, Background Color, Borders, Number Format, Font, Text Wrapping &
+Direction and Row Height open in a **popover** (design system D-53; `openFormPopover` and
 `popoverPlacement` in `src/ui/anchored-popover.ts`), never the side panel,
 so the table keeps its width. From a toolbar button or the right-click
 menu it opens beside that control; from the menu bar, a shortcut or Search
@@ -385,8 +386,9 @@ Picking a color, Apply/Clear in Number Format, Apply/Use Sheet Font in
 Font, and Set Height/Automatic in Row Height apply and close; Borders
 stays open so presets combine (outline, then inside lines). Bold/Italic/
 Underline follow the usual spreadsheet "uniform selection" toggle rule.
-Borders offers all four sides as thin solid lines only (no width/style
-choice). Number Format offers Number/Percent/Currency with decimal places,
+Borders offers the sides, the lines inside and the two diagonal lines of the
+selection (`BORDER_PRESETS` in `src/core/workbook/border-presets.ts`), in a color, a
+width and one of eight line styles. Number Format offers Number/Percent/Currency with decimal places,
 thousands separator, and a currency symbol, and a **preview** under them
 shows the top-left selected cell's number in the chosen format as the
 fields change (labelled Preview), or an example (1234.5, or 0.125 for
@@ -454,8 +456,40 @@ toolbar over text selected in the cell editor sets them for just that text.
 Choices are a fixed list (the sheet fonts plus common Latin fonts) and,
 where `queryLocalFonts` is allowed, the device's fonts — never a typed name.
 A font the device lacks displays in the sheet font; its name stays saved.
-Rows do not grow for larger text, and auto-fit/wrap still measure with the
-sheet font.
+A row grows for text larger than about 12 points, and what is measured
+(auto-fit, wrapping, long text) is measured in the font of its cell.
+
+## How text sits in its cell
+
+**Format > Alignment & Merging > Text Wrapping & Direction…**
+(`src/ui/dialogs/text-layout.ts`) sets what the selected cells do with text
+that is longer than they are wide (as the sheet does it, wrap, one line, or
+smaller letters), its direction (45° and 90° either way, stacked, or any
+angle), its indent, and how it takes up the width (centered across cells,
+repeated, justified, distributed). It starts from the first of the cells and
+changes only what was changed in it, so cells that differ in the rest keep it.
+
+On a worksheet, text that does not wrap and is longer than its cell **goes on
+over the blank cells beside it**, to the side it is not aligned to
+(`src/core/workbook/cell/text-spill.ts`); a cell with a value, a merged cell or the
+edge of the frozen columns ends it with an ellipsis. A CSV table cuts it at
+the cell's edge as before. A **number is never cut**: one without a format is
+rounded to the room it has, any other becomes `###`, and the tooltip has the
+whole of it (`numberInRoom` in `src/core/workbook/cell/text-fit.ts`).
+
+A **fill covers the gridlines around it**, so cells filled alike, white ones
+too, show no lines between them (`gridlineOver` in
+`src/core/workbook/cell/fill.ts`); borders are drawn as ever.
+
+What is shown is worked out once and drawn in three places that have to agree:
+the grid (`src/ui/grid/cell-text.ts` with `src/ui/cell/layout.ts` and
+`src/ui/cell/layers.ts`), a print (`src/ui/print-cell.ts`, with the same
+helpers) and a copied image (`src/app/cell-canvas.ts` and
+`src/app/cell-canvas-text.ts`, on a canvas). The core modules under
+`src/core/workbook/cell/` take what measures a text as an argument and touch no
+screen. Known differences: a gradient that follows the shape of its cell is
+drawn round, a slanted line around turned text stays straight, and the lines
+of dashes and dots print as the nearest line CSS has.
 
 ## The main toolbar
 

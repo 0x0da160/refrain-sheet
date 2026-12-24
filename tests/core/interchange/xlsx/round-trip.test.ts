@@ -12,6 +12,7 @@ import { ZipArchive } from '../../../../src/core/interchange/xlsx/zip';
 import type { CellStyle } from '../../../../src/core/workbook/cell/style';
 import { RsfDocument } from '../../../../src/core/rsf/document';
 import { Worksheet } from '../../../../src/core/workbook/worksheet';
+import { FINER_LOOKS } from '../../../support/finer-looks';
 import { exportBothWays, importBothWays, opened, type ReadBook } from '../../../support/xlsx-files';
 
 beforeAll(async () => {
@@ -458,5 +459,42 @@ describe('the workbook', () => {
     await write(doc);
     expect(JSON.stringify(contents(doc))).toBe(before);
     expect(doc.isDirty).toBe(isDirty);
+  });
+});
+
+describe('finer looks', () => {
+  it('come back as they were, of cells and of parts of a text', async () => {
+    const styles: CellStyle[] = [
+      ...FINER_LOOKS,
+      {
+        strike: true,
+        script: 'super',
+        runs: [
+          { text: 'a', strike: false, script: 'baseline' },
+          { text: 'b', underline: true, doubleUnderline: true, script: 'sub' },
+          { text: 'c' },
+        ],
+      },
+    ];
+    const doc = book([styles.map((_, i) => (i === styles.length - 1 ? 'abc' : `text ${i}`))]);
+    styles.forEach((style, col) => doc.sheets[0].setStyle(0, col, style));
+    const { back, losses } = await trip(doc);
+    expect([losses, back.losses]).toEqual([[], []]);
+    expect(styles.map((_, col) => back.first.getStyle(0, col))).toEqual(
+      styles.map((style) => (style.verticalAlign ? style : expect.objectContaining(style))),
+    );
+  });
+
+  it('gives rows the height that wrapped and turned text needs, on a sheet that wraps nothing', async () => {
+    const long = 'a text much longer than its column is wide';
+    const doc = book([[long], [long], [long], ['x']]);
+    doc.sheets[0].setStyle(1, 0, { wrap: true });
+    doc.sheets[0].setStyle(2, 0, { rotation: 90 });
+    const { part } = await trip(doc);
+    const heights = descendants(part('xl/worksheets/sheet1.xml'), 'row').map((row) => row.attrs.ht);
+    expect(heights[0]).toBeUndefined();
+    expect(Number(heights[1])).toBeGreaterThan(30);
+    expect(Number(heights[2])).toBeGreaterThan(Number(heights[1]));
+    expect(heights[3]).toBeUndefined();
   });
 });

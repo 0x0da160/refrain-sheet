@@ -9,7 +9,7 @@ import { t } from '../../app/i18n';
 import type { AppState } from '../../app/state';
 import { showsTypeColors } from '../../app/state/view-layers';
 import { CELL_TYPES } from '../../core/workbook/cell/types';
-import { CELL_TYPE_ICONS, cellTypeName } from '../cell-type-icons';
+import { CELL_TYPE_ICONS, cellTypeName } from '../cell/type-icons';
 import { type Banner, buildBanner } from '../components/banner';
 import { el } from '../dom';
 import { createIcon } from '../icon';

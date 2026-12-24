@@ -30,7 +30,7 @@ type MarkdownMode = 'source' | 'visual';
  * `.side-panel` (`buildPreviewPanel` in `src/ui/source/sheet.ts`) — the same
  * `buildSidePanelChrome`/`showDockedPanel` machinery the Filter/Sort/Format/
  * SQL Query panels and the comments panel use (`src/ui/dialogs/side-panel.ts`,
- * `ui/cell-list-panel.ts`) — opened by View > Preview, rather
+ * `ui/cell/list-panel.ts`) — opened by View > Preview, rather
  * than a fixed inline split, per the Issue's request to dock the preview
  * like the Filter panel. The caller must append `panelElement` into the app
  * shell alongside `element` (see `src/ui/shell/layout.ts`), not

@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 import type { IconNode } from 'lucide';
-import { isWorkbook } from '../core/editor-document';
-import { cellLabel } from '../core/formula';
-import type { RsfDocument } from '../core/rsf/document';
-import type { AppState } from '../app/state';
-import { t } from '../app/i18n';
+import { isWorkbook } from '../../core/editor-document';
+import { cellLabel } from '../../core/formula';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { AppState } from '../../app/state';
+import { t } from '../../app/i18n';
 import {
   buildSidePanelChrome,
   hideDockedPanel,
   showDockedPanel,
   type SidePanelChrome,
-} from './dialogs/side-panel';
-import { formField } from './dialogs/form-layout';
-import { clearChildren, el } from './dom';
-import type { Grid } from './grid';
-import { resultRow } from './components/result-row';
+} from '../dialogs/side-panel';
+import { formField } from '../dialogs/form-layout';
+import { clearChildren, el } from '../dom';
+import type { Grid } from '../grid';
+import { resultRow } from '../components/result-row';
 
 /** Whether a list covers the active worksheet or every worksheet in the file. */
 export type CellListScope = 'sheet' | 'workbook';

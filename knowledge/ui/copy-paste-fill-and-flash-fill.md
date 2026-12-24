@@ -52,7 +52,9 @@ empty and is pasted from the internal clipboard.
 other than plain Copy. Each writes the selection's displayed values to the
 system clipboard, leaving hidden rows out:
 
-- **Copy Image** — a PNG that looks like the selection on screen.
+- **Copy Image** — a PNG that looks like the selection on screen, down to its
+  row heights, fills, lines and turned text (`src/app/screenshot-export.ts`). Text
+  that starts outside the selection is not in it.
 - **Markdown Table ▸ First Row as Header / No Header** — a GitHub-Flavored
   Markdown table. A Markdown table cannot lack a header row, so No Header
   writes an empty one (`| | |`) and every selected row as data. `|` is

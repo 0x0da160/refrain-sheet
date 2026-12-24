@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heights';
 import { cellStylesEqual, type CellStyle } from './cell/style';
+import { mayNeedHeight } from './cell/tall-text';
 import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
 import type { HiddenSpans } from './hidden-lines';
@@ -224,6 +225,11 @@ export class Worksheet {
    * (the common structural edit) only needs to touch the outer map.
    */
   private styles = new SparseCellMap<CellStyle>();
+  /**
+   * Set once a cell has had a look that may need a taller row (`tall-text.ts`),
+   * so that the rows of the other worksheets need no measuring.
+   */
+  hasTallText = false;
 
   /**
    * Sparse cell-level annotations (see {@link ../cell-comment}), keyed
@@ -441,12 +447,18 @@ export class Worksheet {
       return false;
     }
     this.styles.put(row, col, style);
+    this.hasTallText ||= style !== null && mayNeedHeight(style);
     return true;
   }
 
   /** Give a new worksheet all its styles at once, by row and column; every cell has to be inside it. */
   adoptStyles(rows: Map<number, Map<number, CellStyle>>): void {
     this.styles.adopt(rows);
+    const styles = new Set<CellStyle>(); // the cells of a file share a few
+    for (const cells of rows.values()) {
+      for (const style of cells.values()) styles.add(style);
+    }
+    this.hasTallText = [...styles].some(mayNeedHeight);
   }
 
   /** Take what a reader of this new worksheet's cells found out about its formulas (`FormulaRunBuilder`). */
@@ -747,6 +759,7 @@ export class Worksheet {
     copy.displayZoom = this.displayZoom;
     copy.displayColWidths = this.displayColWidths.slice();
     copy.rowHeights = this.rowHeights;
+    copy.hasTallText = this.hasTallText;
     copy.displayWrap = this.displayWrap;
     copy.displayFont = this.displayFont;
     copy.displayLook = { ...this.displayLook };

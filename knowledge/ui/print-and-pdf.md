@@ -46,8 +46,9 @@ There is no keyboard shortcut: Ctrl+P stays the browser's (see
   the filter hides) is left out. One anchored in a row or column a person hid
   prints from the next one that is shown, as on screen.
 - Rows are as tall as on screen. When the sheet does not wrap text (View >
-  Wrap Long Cell Text), each row prints one line tall and text is cut at the cell's
-  edge, as on screen; when it wraps, rows grow to fit their text, so an
+  Wrap Long Cell Text), each row prints one line tall, and long text goes on over
+  the blank cells beside it or is cut, as on screen; a cell that wraps, turns or
+  enlarges its text makes its row taller; when it wraps, rows grow to fit their text, so an
   object that spans many rows may not line up with the same cells as on
   screen. Each sheet uses its own wrap setting (sheet > file > browser).
   A row whose height was set (Format > Row Height…) prints at that height.

@@ -115,8 +115,8 @@ Escape restores the row, since nothing is committed until the edit is.
   of the visible grid, and past that edge the line scrolls sideways with the
   caret (`EditSession.editorWidth`). Only the editor widens; the cells under
   it keep their widths and contents, and committing shows the value as a
-  non-wrapping cell does. Committing a value that contains a line break still
-  turns wrapping on, as before.
+  non-wrapping cell does. Committing a value that contains a line break
+  makes its cell wrap (a CSV table wraps as a whole).
 - A cell whose row the person sized (Format > Row Height…) keeps that height.
 - The formula bar is not part of this: it is a separate, fixed field.
 - The setting **Settings… > Grow the row while typing a line break or pasted

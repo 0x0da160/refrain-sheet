@@ -28,6 +28,7 @@ import {
   sheetHead,
   type SheetOutput,
   sheetTail,
+  turnOf,
 } from '../sheet/frame';
 import { formulaCell, isPlain, numberUnits } from './sheet';
 import type { SheetDefaults, StyleTable } from './styles';
@@ -242,7 +243,16 @@ export class CoreSheetWriter implements SheetOutput {
       look = { index: this.styleOf.push(style) - 1, redraws: redraws(style?.numberFormat) };
       this.looks.set(style, look);
       const size = style?.fontSize ?? FONT_SIZE;
-      this.core.addLook(size, ColumnWidths.half(style), style?.numberFormat !== undefined);
+      const { along, across } = turnOf(style) ?? { along: 0, across: 0 };
+      const wrap = style?.wrap ?? this.defaults.wrap;
+      this.core.addLook(
+        size,
+        ColumnWidths.half(style),
+        style?.numberFormat !== undefined,
+        wrap,
+        along,
+        across,
+      );
     }
     this.lastStyle = style;
     this.lastLook = look;
@@ -273,7 +283,9 @@ export class CoreSheetWriter implements SheetOutput {
       return 0;
     }
     const shown = this.shown(value, style);
-    this.widths.fitNumber(col, numberUnits(shown, style), style);
+    if (style?.rotation === undefined) {
+      this.widths.fitNumber(col, numberUnits(shown, style), style);
+    }
     return Flag.Sized | (isPlain(value, style, shown) ? Flag.Plain : 0);
   }
 

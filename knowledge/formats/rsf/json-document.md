@@ -354,18 +354,32 @@ outside the grid, or a malformed one, is `bad-shape`.
 | Key                                                      | Type    | Meaning                                                                       |
 | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
 | `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                                |
+| `doubleUnderline`                                        | boolean | The underline is two lines; only with `underline`                             |
+| `strike`                                                 | boolean | A line through the text                                                       |
+| `script`                                                 | string  | `super`, `sub` or `baseline`: smaller text above or below the line, or not    |
 | `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                                    |
 | `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                                      |
 | `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`                     |
 | `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                                 |
+| `border…Dash`                                            | string  | `dashDot`, `dashDotDot`, `slantDashDot` or `hair`                             |
+| `borderDiagonal`, `diagonal`                             | string  | The color of the line through the cell; `up`, `down` or `both` (default)      |
+| `fillPattern`, `patternColor`                            | string  | A pattern in `patternColor` over the background, such as `gray125`            |
+| `fillGradient`                                           | object  | `{ "angle" or "center", "stops" }`, in place of the background                |
 | `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat", "code" }` |
 | `fontFamily`                                             | string  | The cell's own font, by family name                                           |
 | `fontSize`                                               | number  | The cell's own font size in points                                            |
 | `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                         |
 | `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                                       |
+| `wrap`                                                   | boolean | Whether long text goes on in the next line; absent does as the sheet says     |
+| `shrink`                                                 | boolean | Long text is drawn smaller, until it fits                                     |
+| `indent`                                                 | number  | Steps the text stands away from its side, 1–250                               |
+| `rotation`                                               | number  | Degrees the text is turned, counterclockwise (−90 to 90, not 0), or `stacked` |
+| `spread`                                                 | string  | `across`, `fill`, `justify` or `distributed`: how text takes up the width     |
 | `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
 
-A line style or width without its border color is ignored. `numberFormat`'s
+A line style, width or dash without its border color is ignored; the
+diagonal lines have `borderDiagonalStyle`, `borderDiagonalWidth` and
+`borderDiagonalDash` like the four sides. `numberFormat`'s
 `kind` is `number`, `percent`, or `currency`; `decimals` is an integer
 0–10; `currencySymbol` (currency only) is cut to 4 characters. Any other
 value is `bad-shape`.
@@ -423,11 +437,34 @@ the text at the start of the cell.
 the middle, as before this key). Any other value is `bad-shape`. Readers
 older than this key ignore it and show the text in the middle.
 
+**Looks readers up to 0.13.0 do not know.** They ignore the keys below and
+show the nearest look they have, which the app puts beside each: a
+`backgroundColor` (the one color closest to a pattern or a gradient) beside
+`fillPattern` and `fillGradient`, a `border…Style` beside `border…Dash`, and
+a `horizontalAlign` beside `spread`. A value of the wrong type, not in the
+list or out of its range is `bad-shape`.
+
+- `fillPattern` is one of the 17 names in `src/core/workbook/cell/fill.ts`,
+  those of the spreadsheet format; without `patternColor` it is black.
+- `fillGradient` has `stops`, 2 to 32 of `{ "at": 0–1, "color": "#rrggbb" }`
+  (`too-large` beyond), and either `angle`, the direction in degrees clockwise
+  from left to right, or `center`, `{ "x", "y" }` from 0 to 1, for one that
+  goes outward from there.
+- `script` is `baseline` on a part of a text only, where the whole cell is
+  raised or lowered and the part is not.
+- `wrap` is written for `false` too: that cell stays on one line on a sheet
+  that wraps.
+- `rotation` `stacked` sets the letters upright under each other.
+- `spread`: `across` puts the text in the middle of its cell and the blank ones
+  after it that say the same; `fill` repeats it as often as it fits; `justify`
+  wraps it and stretches every line but the last to both sides; `distributed`
+  stretches the last one, too.
+
 `runs` lists the cell's text as segments,
 `[{ "text": "Hello " }, { "text": "world", "bold": true }]`, each with
-optional `bold`, `italic`, `underline` (booleans; `false` switches off the
-whole cell's value for that part), `textColor` (`#rrggbb`), `fontFamily`
-and `fontSize` (as on the cell). An absent key
+optional `bold`, `italic`, `underline`, `doubleUnderline`, `strike` (booleans;
+`false` switches off the whole cell's value for that part), `script`,
+`textColor` (`#rrggbb`), `fontFamily` and `fontSize` (as on the cell). An absent key
 inherits the cell's own style. The segments must spell out the cell's input
 exactly; the writer leaves `runs` out when they do not (the text was changed
 without them) and for formulas, and a reader shows such runs as plain text.

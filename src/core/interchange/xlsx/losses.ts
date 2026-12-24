@@ -27,9 +27,6 @@ export const XLSX_IMPORT_LOSSES = [
   // Looks
   'numberFormat',
   'textLayout',
-  'strike',
-  'fillPattern',
-  'diagonalBorder',
   'conditionalFormat',
   // Features
   'validation',

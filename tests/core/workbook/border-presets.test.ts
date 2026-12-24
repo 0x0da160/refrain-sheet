@@ -52,8 +52,23 @@ describe('borderPresetPatch', () => {
     expect(patch).toMatchObject({ borderTopStyle: 'dashed', borderLeftWidth: 'thick' });
   });
 
-  it('clears every side of every cell for none', () => {
+  it('draws a finer line style beside the plain one nearest to it', () => {
+    const patch = borderPresetPatch('bottom', { ...line, lineStyle: 'dashed', dash: 'dashDot' }, range, 2, 1);
+    expect(patch).toMatchObject({ borderBottomStyle: 'dashed', borderBottomDash: 'dashDot' });
+  });
+
+  it('draws a line from corner to corner, beside the other one a cell has', () => {
+    const drawn = (diagonal?: 'up' | 'down' | 'both') =>
+      borderPresetPatch('diagonalUp', line, range, 1, 1, diagonal)?.borderDiagonal?.lines;
+    expect([drawn(), drawn('up'), drawn('down'), drawn('both')]).toEqual(['up', 'up', 'both', 'both']);
+    expect(borderPresetPatch('diagonalDown', line, range, 1, 1)).toEqual({
+      borderDiagonal: { ...line, lines: 'down' },
+    });
+  });
+
+  it('clears every line of every cell for none', () => {
     expect(borderPresetPatch('none', line, range, 1, 1)).toEqual({
+      borderDiagonal: null,
       borderTop: null,
       borderRight: null,
       borderBottom: null,

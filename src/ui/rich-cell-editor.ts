@@ -4,12 +4,15 @@ import type { CellStyle } from '../core/workbook/cell/style';
 import {
   charFormats,
   clearFormats,
-  isFormatOn,
+  isLookOn,
   remapFormats,
   runsFromChars,
   setFormatKey,
+  TEXT_TOGGLES,
+  toggleLook,
   type RunFormat,
   type TextRun,
+  type TextToggle,
 } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { paintFont } from './font-choices';
@@ -59,7 +62,7 @@ export interface RichCellEditorHost {
  * format of the part it is typed into.
  *
  * A floating toolbar ({@link RichTextToolbar}) appears over a text
- * selection: font, size, bold, italic, underline, a few colors or any color, and
+ * selection: font, size, bold, italic, lines, raised or lowered text, colors, and
  * removing the selection's own formatting. Ctrl+B / Ctrl+I / Ctrl+U do the
  * same from the keyboard.
  */
@@ -149,7 +152,7 @@ export class RichCellEditor {
   }
 
   /** Ctrl+B / Ctrl+I / Ctrl+U: toggle on the selected text. Returns false when there is nothing to format. */
-  toggle(key: 'bold' | 'italic' | 'underline'): boolean {
+  toggle(key: TextToggle): boolean {
     return this.apply({ kind: 'toggle', key });
   }
 
@@ -185,10 +188,7 @@ export class RichCellEditor {
     const cell = this.host.cellStyle();
     let formats = this.formats ?? this.text.split('').map((): RunFormat => ({}));
     if (action.kind === 'toggle') {
-      const cellOn = !!cell?.[action.key];
-      const on = !isFormatOn(formats, start, end, action.key, cellOn);
-      // Store the part's value only where it differs from the whole cell's.
-      formats = setFormatKey(formats, start, end, action.key, on === cellOn ? null : on);
+      formats = toggleLook(formats, start, end, action.key, cell);
     } else if (action.kind === 'color') {
       const color = action.color === cell?.textColor ? null : action.color;
       formats = setFormatKey(formats, start, end, 'textColor', color);
@@ -445,9 +445,7 @@ export class RichCellEditor {
     const cell = this.host.cellStyle();
     const formats = this.field ? (this.formats ?? []) : this.plainFormats();
     this.toolbar.show(this.focusTarget.getBoundingClientRect(), {
-      bold: isFormatOn(formats, start, end, 'bold', !!cell?.bold),
-      italic: isFormatOn(formats, start, end, 'italic', !!cell?.italic),
-      underline: isFormatOn(formats, start, end, 'underline', !!cell?.underline),
+      on: TEXT_TOGGLES.filter((key) => isLookOn(formats, start, end, key, cell)),
       fontFamily: commonValue(formats, start, end, 'fontFamily'),
       fontSize: commonValue(formats, start, end, 'fontSize'),
     });

@@ -11,7 +11,8 @@
  *
  *   - explicit newlines (`\n`, `\r\n`, `\r`) always start a new visual line;
  *   - within a line, text wraps at whitespace when the next word would
- *     overflow the content box;
+ *     overflow the content box, and beside any character of Chinese, Japanese
+ *     or Korean text but where its punctuation may not start or end a line;
  *   - a single word wider than the content box breaks within the word so it
  *     never overflows.
  *
@@ -21,6 +22,100 @@
 
 export type WrapMeasure = (text: string) => number;
 
+/** Characters that never start a line: they stay with what stands before them. */
+const CLOSING = new Set(
+  '、。，．・：；？！゛゜ヽヾゝゞ々〻ー’”）〕］｝〉》」』】〙〗〟｠％‰℃°′″ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ｡｣､･ｧｨｩｪｫｬｭｮｯｰﾞﾟ',
+);
+/** Those that never end one. */
+const OPENING = new Set('‘“（〔［｛〈《「『【〘〖〝｟＄￥￡');
+
+/** Whether a line may break beside a character without a space: one of Chinese, Japanese or Korean text. */
+const isWide = (code: number): boolean =>
+  (code >= 0x2e80 && code <= 0xd7af) ||
+  (code >= 0xf900 && code <= 0xfaff) ||
+  (code >= 0xfe30 && code <= 0xfe4f) ||
+  (code >= 0xff00 && code <= 0xffef) ||
+  (code >= 0x20000 && code <= 0x3ffff);
+
+const isLetter = (code: number): boolean => (code | 0x20) >= 0x61 && (code | 0x20) <= 0x7a;
+
+/** Whether a line may break between two characters neither of which is a space. */
+function breaksBetween(before: string, after: string): boolean {
+  if (before === '-') {
+    return isLetter(after.charCodeAt(0));
+  }
+  return (
+    (isWide(before.codePointAt(0)!) || isWide(after.codePointAt(0)!)) &&
+    !CLOSING.has(after) &&
+    !OPENING.has(before)
+  );
+}
+
+/** Where what a line does not break inside of ends that starts at `from`: at a space, or where a line may break. */
+function unitEnd(segment: string, from: number): number {
+  let before = '';
+  for (let at = from; at < segment.length;) {
+    const ch = String.fromCodePoint(segment.codePointAt(at)!);
+    if (ch === ' ' || (before !== '' && breaksBetween(before, ch))) {
+      return at;
+    }
+    before = ch;
+    at += ch.length;
+  }
+  return segment.length;
+}
+
+/**
+ * Walks one segment (no explicit newline) line by line, giving `take` the
+ * start and the end of each; it says when there are enough.
+ */
+function breakLines(
+  segment: string,
+  measure: WrapMeasure,
+  contentWidth: number,
+  take: (start: number, end: number) => boolean,
+): void {
+  const spaceWidth = measure(' ');
+  let start = 0; // of the line
+  let end = 0; // of the last unit on it, its spaces left out
+  let used = 0; // the width up to there
+  let gap = 0; // the width of the spaces after it
+  for (let at = 0; at < segment.length;) {
+    const until = unitEnd(segment, at);
+    const unit = segment.slice(at, until);
+    const width = unit === '' ? 0 : measure(unit);
+    if (used > 0 && used + gap + width > contentWidth) {
+      if (!take(start, end)) return;
+      start = at;
+      used = 0;
+      gap = 0;
+    }
+    if (width <= contentWidth) {
+      used += gap + width;
+    } else {
+      // A long unbroken word: broken character by character (overflow-wrap).
+      let from = at;
+      let chunk = 0;
+      for (const ch of unit) {
+        const chWidth = measure(ch);
+        if (chunk > 0 && chunk + chWidth > contentWidth) {
+          if (!take(start, from)) return;
+          start = from;
+          chunk = 0;
+        }
+        chunk += chWidth;
+        from += ch.length;
+      }
+      used = chunk;
+    }
+    end = until;
+    at = until;
+    while (segment[at] === ' ') at += 1;
+    gap = (at - until) * spaceWidth;
+  }
+  take(start, end);
+}
+
 /** Visual lines that one segment (no explicit newline) occupies. */
 function segmentLines(segment: string, measure: WrapMeasure, contentWidth: number, maxLines: number): number {
   // A blank segment (e.g. between two newlines) still occupies one line, and a
@@ -28,43 +123,9 @@ function segmentLines(segment: string, measure: WrapMeasure, contentWidth: numbe
   if (segment === '' || measure(segment) <= contentWidth) {
     return 1;
   }
-  const spaceWidth = measure(' ');
-  let lines = 1;
-  let lineWidth = 0;
-  for (const word of segment.split(' ')) {
-    const separator = lineWidth > 0 ? spaceWidth : 0;
-    const wordWidth = measure(word);
-    if (lineWidth + separator + wordWidth <= contentWidth) {
-      lineWidth += separator + wordWidth;
-      continue;
-    }
-    // The word does not fit on the current line: move to a fresh line.
-    if (lineWidth > 0) {
-      lines += 1;
-      if (lines >= maxLines) {
-        return maxLines;
-      }
-    }
-    if (wordWidth <= contentWidth) {
-      lineWidth = wordWidth;
-      continue;
-    }
-    // Long unbroken word: break it grapheme by grapheme (overflow-wrap).
-    let chunkWidth = 0;
-    for (const ch of word) {
-      const chWidth = measure(ch);
-      if (chunkWidth > 0 && chunkWidth + chWidth > contentWidth) {
-        lines += 1;
-        chunkWidth = 0;
-        if (lines >= maxLines) {
-          return maxLines;
-        }
-      }
-      chunkWidth += chWidth;
-    }
-    lineWidth = chunkWidth;
-  }
-  return Math.min(maxLines, lines);
+  let lines = 0;
+  breakLines(segment, measure, contentWidth, () => ++lines < maxLines);
+  return lines;
 }
 
 /**
@@ -102,55 +163,12 @@ function segmentToLines(
   if (segment === '' || measure(segment) <= contentWidth) {
     return [segment];
   }
-  const spaceWidth = measure(' ');
   const lines: string[] = [];
-  let current = '';
-  let currentWidth = 0;
-  for (const word of segment.split(' ')) {
-    if (lines.length >= maxLines) {
-      return lines;
-    }
-    const separator = currentWidth > 0 ? spaceWidth : 0;
-    const wordWidth = measure(word);
-    if (currentWidth + separator + wordWidth <= contentWidth) {
-      current += currentWidth > 0 ? ` ${word}` : word;
-      currentWidth += separator + wordWidth;
-      continue;
-    }
-    if (currentWidth > 0) {
-      lines.push(current);
-      if (lines.length >= maxLines) {
-        return lines;
-      }
-    }
-    if (wordWidth <= contentWidth) {
-      current = word;
-      currentWidth = wordWidth;
-      continue;
-    }
-    // Long unbroken word: break it grapheme by grapheme (overflow-wrap).
-    let chunk = '';
-    let chunkWidth = 0;
-    for (const ch of word) {
-      const chWidth = measure(ch);
-      if (chunkWidth > 0 && chunkWidth + chWidth > contentWidth) {
-        lines.push(chunk);
-        if (lines.length >= maxLines) {
-          return lines;
-        }
-        chunk = '';
-        chunkWidth = 0;
-      }
-      chunk += ch;
-      chunkWidth += chWidth;
-    }
-    current = chunk;
-    currentWidth = chunkWidth;
-  }
-  if (current !== '' || lines.length === 0) {
-    lines.push(current);
-  }
-  return lines.slice(0, maxLines);
+  breakLines(segment, measure, contentWidth, (start, end) => {
+    lines.push(segment.slice(start, end));
+    return lines.length < maxLines;
+  });
+  return lines;
 }
 
 /**

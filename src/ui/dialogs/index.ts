@@ -45,7 +45,13 @@ import type {
 import { Undo2 } from 'lucide';
 import { t, type LocaleId } from '../../app/i18n';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
-import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell/style';
+import type {
+  BorderDash,
+  BorderLineStyle,
+  BorderSide,
+  BorderWidth,
+  NumberFormat,
+} from '../../core/workbook/cell/style';
 import type { CsvExportOptions } from '../../core/interchange/csv-export';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
@@ -512,7 +518,7 @@ export class Dialogs {
 
   chooseBorders(
     current: Partial<Record<BorderSide, string>>,
-    currentLineStyle: BorderLineStyle | null,
+    currentLineStyle: BorderLineStyle | BorderDash | null,
     currentWidth: BorderWidth | null,
     onApply?: ApplyHandler<BordersDialogResult>,
   ): Promise<BordersDialogResult | null> {

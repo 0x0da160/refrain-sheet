@@ -8,12 +8,13 @@ import type {
 } from '../../app/commands';
 import { t } from '../../app/i18n';
 import {
-  BORDER_LINE_STYLES,
+  BORDER_DASHES,
   BORDER_SIDES,
   BORDER_WIDTHS,
   DEFAULT_BORDER_LINE_STYLE,
   DEFAULT_BORDER_WIDTH,
   isHexColor,
+  type BorderDash,
   type BorderLineStyle,
   type BorderSide,
   type BorderWidth,
@@ -127,11 +128,13 @@ const BORDER_PRESET_LABEL_KEY: Record<BorderPreset, string> = {
   bottom: 'dialog.borders.preset.bottom',
   left: 'dialog.borders.preset.left',
   right: 'dialog.borders.preset.right',
+  diagonalDown: 'dialog.borders.preset.diagonalDown',
+  diagonalUp: 'dialog.borders.preset.diagonalUp',
   none: 'dialog.borders.preset.none',
 };
 
 /** The lines of a 2×2 block of cells, as [x1, y1, x2, y2] on a 16px square. */
-const PRESET_ICON_LINES: Record<'top' | 'bottom' | 'left' | 'right' | 'midH' | 'midV', number[]> = {
+const PRESET_ICON_LINES = {
   top: [2, 2, 14, 2],
   bottom: [2, 14, 14, 14],
   left: [2, 2, 2, 14],
@@ -139,6 +142,8 @@ const PRESET_ICON_LINES: Record<'top' | 'bottom' | 'left' | 'right' | 'midH' | '
   midH: [2, 8, 14, 8],
   midV: [8, 2, 8, 14],
 };
+/** The lines from corner to corner, which only their own presets have. */
+const PRESET_ICON_DIAGONALS = { diagonalDown: [2, 2, 14, 14], diagonalUp: [2, 14, 14, 2] };
 
 const PRESET_ICON_DRAWN: Record<BorderPreset, Array<keyof typeof PRESET_ICON_LINES>> = {
   all: ['top', 'bottom', 'left', 'right', 'midH', 'midV'],
@@ -148,6 +153,8 @@ const PRESET_ICON_DRAWN: Record<BorderPreset, Array<keyof typeof PRESET_ICON_LIN
   bottom: ['bottom'],
   left: ['left'],
   right: ['right'],
+  diagonalDown: [],
+  diagonalUp: [],
   none: [],
 };
 
@@ -163,20 +170,34 @@ function borderPresetIcon(preset: BorderPreset): SVGSVGElement {
     'aria-hidden': 'true',
   }) as SVGSVGElement;
   svg.classList.add('format-borders-preset-icon');
-  const drawn = new Set(PRESET_ICON_DRAWN[preset]);
-  for (const [name, [x1, y1, x2, y2]] of Object.entries(PRESET_ICON_LINES)) {
+  const drawn = new Set<string>(PRESET_ICON_DRAWN[preset]);
+  const addLine = ([x1, y1, x2, y2]: number[], className: string): void => {
     const line = svgNode('line', { x1, y1, x2, y2 });
-    line.classList.add(drawn.has(name as keyof typeof PRESET_ICON_LINES) ? 'drawn' : 'faint');
+    line.classList.add(className);
     svg.append(line);
+  };
+  if (preset === 'diagonalDown' || preset === 'diagonalUp') {
+    // One cell, as the line runs through each: the block's middle lines would cross it.
+    for (const side of ['top', 'bottom', 'left', 'right'] as const) addLine(PRESET_ICON_LINES[side], 'faint');
+    addLine(PRESET_ICON_DIAGONALS[preset], 'drawn');
+    return svg;
+  }
+  for (const [name, line] of Object.entries(PRESET_ICON_LINES)) {
+    addLine(line, drawn.has(name) ? 'drawn' : 'faint');
   }
   return svg;
 }
 
-const BORDER_LINE_STYLE_LABEL_KEY: Record<BorderLineStyle, string> = {
-  solid: 'dialog.borders.lineStyle.solid',
-  dashed: 'dialog.borders.lineStyle.dashed',
-  dotted: 'dialog.borders.lineStyle.dotted',
-  double: 'dialog.borders.lineStyle.double',
+/** The line styles the Borders dialog offers, each with the plain one nearest to it. */
+const BORDER_LINES: Readonly<Record<BorderLineStyle | BorderDash, BorderLineStyle>> = {
+  solid: 'solid',
+  dashed: 'dashed',
+  dotted: 'dotted',
+  double: 'double',
+  dashDot: 'dashed',
+  dashDotDot: 'dashed',
+  slantDashDot: 'dashed',
+  hair: 'dotted',
 };
 
 const BORDER_WIDTH_LABEL_KEY: Record<BorderWidth, string> = {
@@ -233,7 +254,7 @@ export class FormatDialogs {
    */
   chooseBorders(
     current: Partial<Record<BorderSide, string>>,
-    currentLineStyle: BorderLineStyle | null,
+    currentLineStyle: BorderLineStyle | BorderDash | null,
     currentWidth: BorderWidth | null,
     onApply?: ApplyHandler<BordersDialogResult>,
   ): Promise<BordersDialogResult | null> {
@@ -247,9 +268,9 @@ export class FormatDialogs {
       const lineStyleSelect = el('select', {
         attrs: { id: 'format-borders-line-style' },
       }) as HTMLSelectElement;
-      for (const lineStyle of BORDER_LINE_STYLES) {
+      for (const lineStyle of Object.keys(BORDER_LINES)) {
         const option = el('option', {
-          text: t(BORDER_LINE_STYLE_LABEL_KEY[lineStyle]),
+          text: t(`dialog.borders.lineStyle.${lineStyle}`),
           attrs: { value: lineStyle },
         }) as HTMLOptionElement;
         option.selected = lineStyle === (currentLineStyle ?? DEFAULT_BORDER_LINE_STYLE);
@@ -277,15 +298,18 @@ export class FormatDialogs {
             icon: borderPresetIcon(preset),
             attrs: { id: `format-borders-preset-${preset}` },
           });
-          button.addEventListener('click', () =>
+          button.addEventListener('click', () => {
+            const line = lineStyleSelect.value as BorderLineStyle | BorderDash;
+            const dash = BORDER_DASHES.find((name) => name === line);
             apply({
               action: 'preset',
               preset,
               color: isHexColor(colorInput.value) ? colorInput.value.toLowerCase() : DEFAULT_COLOR,
-              lineStyle: lineStyleSelect.value as BorderLineStyle,
+              lineStyle: BORDER_LINES[line],
               width: widthSelect.value as BorderWidth,
-            }),
-          );
+              ...(dash ? { dash } : {}),
+            });
+          });
           return button;
         }),
       );

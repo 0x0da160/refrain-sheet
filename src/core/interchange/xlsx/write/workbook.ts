@@ -88,7 +88,7 @@ export class WorkbookWriter {
   sheet(defaults: SheetDefaults, colWidths: readonly number[]): SheetOutput {
     const { coreStrings, styles, language } = this;
     const widths = new ColumnWidths(colWidths, this.digit);
-    const core = newXlsxSheet(defaults.wrap, widths.rooms(), widths.room(colWidths.length));
+    const core = newXlsxSheet(widths.rooms(), widths.room(colWidths.length));
     if (!core || !coreStrings) {
       return new SheetWriter(defaults, this.strings, styles, widths, language);
     }

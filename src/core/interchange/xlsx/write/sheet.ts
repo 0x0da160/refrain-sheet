@@ -32,6 +32,8 @@ import {
   sheetTail,
   textLines,
   textPoints,
+  turnedPoints,
+  turnOf,
 } from '../sheet/frame';
 import { halfWidths } from '../sizes';
 import type { SheetDefaults, StyleTable } from './styles';
@@ -170,13 +172,22 @@ export class SheetWriter implements SheetOutput {
   // ----- Sizes -----
 
   private fitNumber(col: number, value: number, shown: string, style: CellStyle | null): void {
+    if (style?.rotation !== undefined) {
+      this.grow(1, style); // its length is not across the column
+      return;
+    }
     this.widths.fitNumber(col, numberUnits(style?.numberFormat ? shown : String(value), style), style);
     this.grow(1, style);
   }
 
   /** Text that fitted its column in the app, whose font is a little smaller, still fits. */
   private fitText(col: number, text: string, style: CellStyle | null): void {
-    const { wrap } = this.defaults;
+    const turn = turnOf(style);
+    if (turn) {
+      this.need = Math.max(this.need, turnedPoints(lineUnits(text), style, turn));
+      return;
+    }
+    const wrap = style?.wrap ?? this.defaults.wrap;
     const room = this.widths.room(col);
     const half = ColumnWidths.half(style);
     let lines = 0;

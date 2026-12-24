@@ -6,30 +6,6 @@ import { el } from '../dom';
 import type { GridCore } from './core';
 
 /**
- * Create a text measurer configured from an element's *computed* style via
- * `CanvasRenderingContext2D.measureText` — the same font family, size,
- * weight, and style the grid actually renders with (letter spacing is added
- * per character; CSS box chrome is accounted for separately by the caller).
- * Returns null where no 2D canvas context exists (e.g. jsdom); callers fall
- * back to DOM `scrollWidth` measurement there.
- */
-export function createTextMeasurer(sample: Element): ((text: string) => number) | null {
-  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') {
-    return null;
-  }
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx || typeof ctx.measureText !== 'function') {
-    return null;
-  }
-  const cs = getComputedStyle(sample);
-  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const spacing = Number.parseFloat(cs.letterSpacing);
-  const extra = Number.isFinite(spacing) && spacing > 0 ? spacing : 0;
-  return (text: string) => ctx.measureText(text).width + extra * text.length;
-}
-
-/**
  * Leading-edge per-frame coalescing for high-frequency pointer events (drag
  * selection, column resizing, fill preview). The first event applies
  * immediately for instant feedback; further events within the same frame

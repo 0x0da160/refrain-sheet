@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The measuring half of column auto-fit: read the rendered cells' font and box
- * metrics and plan each column's width ({@link planAutoFitColumns}). Applying
+ * The measuring half of column auto-fit: measure what the cells show, in the
+ * font and with the layout each has, and plan each column's width ({@link planAutoFitColumns}). Applying
  * the widths stays with the `Grid` class (`./index.ts`).
  */
 import { t } from '../../app/i18n';
@@ -17,21 +17,24 @@ import {
   type AutoFitResult,
   type MultiAutoFitResult,
 } from './autofit';
-import { createTextMeasurer } from './dom-support';
-
-/**
- * A rendered cell whose font and box stand for every cell's: not a filter
- * header cell, whose right padding keeps room for its button.
- */
-const SAMPLE_CELL = '.vcell[data-row][data-col]:not(.has-filter-button)';
+import { widthOfText } from '../../app/cell-measure';
+import { INDENT_WIDTH, lineHeightOf, widthForText } from '../../core/workbook/cell/text-fit';
+import type { CellLook } from '../../core/workbook/sheet/tables';
+import type { GridMetrics } from './metrics';
+import type { GridMeasurer } from './wrap-layout';
 
 export interface AutoFitMeasureOptions {
   /** The grid's rendered cell layer (cells carry `data-row` / `data-col`). */
   canvas: HTMLElement;
   /** The column header row (`data-colhead` cells). */
   header: HTMLElement;
-  doc: Tab['doc'];
+  tab: Tab;
   cols: number[];
+  /** What measures text in the font of a cell; null where nothing can (jsdom). */
+  measurer: GridMeasurer | null;
+  /** How the cells of a worksheet look, its tables drawn; null for a CSV document. */
+  look: CellLook | null;
+  metrics: Pick<GridMetrics, 'cellWidth' | 'wrapLineH' | 'zoomOf'>;
   /** Shows (or, with `null`, clears) the busy label for a large job. */
   setBusy: (label: string | null, pct?: number) => void;
   /** True once the result would no longer apply (the tab or document changed). */
@@ -49,27 +52,39 @@ export interface AutoFitMeasureOptions {
 export function measureAutoFitColumns({
   canvas,
   header,
-  doc,
+  tab,
   cols,
+  measurer,
+  look,
+  metrics,
   setBusy,
   shouldStop,
 }: AutoFitMeasureOptions): MultiAutoFitResult | Promise<MultiAutoFitResult> {
-  const sampleCell = canvas.querySelector<HTMLElement>(SAMPLE_CELL);
-  const measure = sampleCell ? createTextMeasurer(sampleCell) : null;
-
-  if (measure && sampleCell) {
-    const cs = getComputedStyle(sampleCell);
-    const px = (v: string): number => {
-      const n = Number.parseFloat(v);
-      return Number.isFinite(n) ? n : 0;
-    };
+  const { doc } = tab;
+  if (measurer) {
     // +2px keeps content clear of the ellipsis threshold.
-    const cellChrome =
-      px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 2;
+    const cellChrome = measurer.chrome + 2;
+    const zoom = metrics.zoomOf(tab);
+    const line = metrics.wrapLineH(tab);
+    const widthOf = (text: string, row: number, col: number): number => {
+      const style = look?.(row, col) ?? {};
+      const indent = (style.indent ?? 0) * INDENT_WIDTH * zoom;
+      const width = metrics.cellWidth(tab, row, col) - measurer.chrome - indent;
+      const measure = (part: string): number => widthOfText(measurer, part, style);
+      const size = measurer.size(style);
+      return (
+        widthForText(text, style, {
+          width,
+          line: lineHeightOf(style, line, (format) => measurer.size(format)),
+          measure,
+          size,
+        }) + indent
+      );
+    };
     const filter = doc.filter?.headerRow ? doc.filter : null;
-    const headingChrome = filter ? cellChrome - px(cs.paddingRight) + filterButtonRoom(canvas, cs) : 0;
+    const headingChrome = filterHeadingChrome(canvas, measurer, zoom);
     // Text in cells merged over several columns says nothing about the width of one.
-    const merges = mergesOf({ doc });
+    const merges = mergesOf(tab);
     const isWide = (row: number, col: number): boolean => {
       const block = merges.at(row, col);
       return block !== null && block.right > block.left;
@@ -84,7 +99,7 @@ export function measureAutoFitColumns({
         header: columnLabel(col),
         getDisplayValue: (r) => (isWide(r, col) ? '' : doc.getDisplayValue(r, col)),
         visibleRows,
-        measure,
+        measure: (text, row) => (row === undefined ? measurer.measure(text) : widthOf(text, row, col)),
         cellChrome,
         headerChrome: cellChrome + 10, // the header also holds the resize handle
         sampleBudget: AUTOFIT_SAMPLE_BUDGET,
@@ -135,41 +150,17 @@ export function measureAutoFitColumns({
   }
 }
 
-/**
- * The room a header-row cell of an active filter keeps on its right for the
- * filter button (`.vcell.has-filter-button` in `column-menu.css`), read
- * from such a cell when one is rendered and otherwise from the same rule's
- * 26px at the cell's zoom.
- */
-function filterButtonRoom(canvas: HTMLElement, cellStyle: CSSStyleDeclaration): number {
+/** The padding of a cell at its right, and what it is beside the button of a filter (`column-menu.css`), px. */
+const PADDING = 6;
+const PADDING_BY_BUTTON = 26;
+
+/** How much more room than another a header-row cell of an active filter keeps on its right, for the button. */
+function filterButtonRoom(canvas: HTMLElement, zoom: number): number {
   const rendered = canvas.querySelector<HTMLElement>('.vcell.has-filter-button');
   const room = Number.parseFloat(rendered ? getComputedStyle(rendered).paddingRight : '');
-  if (Number.isFinite(room)) {
-    return room;
-  }
-  const zoom = Number.parseFloat(cellStyle.getPropertyValue('--sheet-zoom'));
-  return 26 * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
+  return (Number.isFinite(room) ? room : PADDING_BY_BUTTON * zoom) - PADDING * zoom;
 }
 
-/**
- * How the headings of `doc`'s filter header row are measured: the cell font,
- * and the chrome of a cell that keeps room for a filter button. Null without
- * a rendered cell or a 2D canvas (jsdom), when nothing can be measured.
- */
-export function filterHeadingMeasure(
-  canvas: HTMLElement,
-): { measure: (text: string) => number; chrome: number } | null {
-  const sampleCell = canvas.querySelector<HTMLElement>(SAMPLE_CELL);
-  const measure = sampleCell ? createTextMeasurer(sampleCell) : null;
-  if (!sampleCell || !measure) {
-    return null;
-  }
-  const cs = getComputedStyle(sampleCell);
-  const px = (v: string): number => {
-    const n = Number.parseFloat(v);
-    return Number.isFinite(n) ? n : 0;
-  };
-  const chrome =
-    px(cs.paddingLeft) + filterButtonRoom(canvas, cs) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + 2;
-  return { measure, chrome };
-}
+/** The width of a cell of an active filter's header row that is not for its text, px. */
+export const filterHeadingChrome = (canvas: HTMLElement, measurer: GridMeasurer, zoom: number): number =>
+  measurer.chrome + 2 + filterButtonRoom(canvas, zoom);

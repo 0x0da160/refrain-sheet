@@ -13,7 +13,8 @@ import { normalizeFontFamily, normalizeFontSize } from '../../../src/core/workbo
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { t } from '../../../src/app/i18n';
 import { Grid } from '../../../src/ui/grid';
-import { fontFamilyCss, fontSizeCss } from '../../../src/ui/font-choices';
+import { fontFamilyCss } from '../../../src/app/cell-fonts';
+import { fontSizeCss } from '../../../src/ui/font-choices';
 import { chooseFont } from '../../../src/ui/dialogs/font';
 import { rsfFromTree, rsfTree } from '../../support/rsf-single-sheet';
 

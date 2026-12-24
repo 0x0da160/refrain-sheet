@@ -53,9 +53,11 @@ export class XlsxSheetWriter {
      */
     addFormula(row: number, text: string, rows: Uint32Array | number[]): void;
     /**
-     * Add the next look: its font size (points), the width of a half-width character (px), and whether it formats numbers.
+     * Add the next look: its font size (points), the width of a half-width character (px), whether it
+     * formats numbers and wraps long text, and how much of a turned text's length and of the height of
+     * its line stands upright (0 along for one that is not turned).
      */
-    addLook(size: number, half: number, formatted: boolean): void;
+    addLook(size: number, half: number, formatted: boolean, wrap: boolean, along: number, across: number): void;
     crc(): number;
     /**
      * Write the last row. What the columns need is known from here on.
@@ -80,7 +82,7 @@ export class XlsxSheetWriter {
     /**
      * `rooms`: the room for text in each of the first columns, px; `room`: in the others.
      */
-    constructor(wrap: boolean, rooms: Float64Array | number[], room: number);
+    constructor(rooms: Float64Array | number[], room: number);
     /**
      * Top, left, bottom and right of the text that looks like numbers, or nothing.
      */
@@ -275,14 +277,14 @@ export interface InitOutput {
     readonly xlsxsheetreader_takeAscii: (a: number) => [number, number];
     readonly xlsxsheetreader_takeWide: (a: number) => [number, number];
     readonly xlsxsheetwriter_addFormula: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly xlsxsheetwriter_addLook: (a: number, b: number, c: number, d: number) => void;
+    readonly xlsxsheetwriter_addLook: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly xlsxsheetwriter_crc: (a: number) => number;
     readonly xlsxsheetwriter_endRows: (a: number) => void;
     readonly xlsxsheetwriter_extremes: (a: number) => [number, number];
     readonly xlsxsheetwriter_finish: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly xlsxsheetwriter_fits: (a: number) => [number, number];
     readonly xlsxsheetwriter_longNumbers: (a: number) => [number, number];
-    readonly xlsxsheetwriter_new: (a: number, b: number, c: number, d: number) => number;
+    readonly xlsxsheetwriter_new: (a: number, b: number, c: number) => number;
     readonly xlsxsheetwriter_quoted: (a: number) => [number, number];
     readonly xlsxsheetwriter_ready: (a: number) => number;
     readonly xlsxsheetwriter_resume: (a: number, b: number) => number;

@@ -45,10 +45,11 @@ one step:
   `Name!`-qualified references to it from every other worksheet, as part
   of the same entry — see
   [formulas-and-references.md](formulas-and-references.md).
-- **Wrap-state changes.** If a committed value contains a line break and
-  that automatically enables "Wrap long rows," the wrap-state change rides
-  in the same entry as the edit, so one Undo restores both the value and
-  the prior wrap state.
+- **Wrapping turned on by a line break.** A cell of a worksheet whose
+  committed value contains a line break wraps its text from then on, and a
+  CSV table, whose cells have no look of their own, turns on "Wrap Long Cell
+  Text" as a whole. Either rides in the same entry as the edit, so one Undo
+  restores both the value and how it was shown.
 - **Worksheet lifecycle changes.** Add, rename, duplicate, delete, and
   reorder are each one atomic, undoable operation — a deleted worksheet's
   data travels inside its own entry, so Undo restores it completely. See

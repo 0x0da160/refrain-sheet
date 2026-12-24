@@ -5,6 +5,7 @@ import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
+import { applyCellStylePatch } from '../../core/workbook/cell/style';
 import { RsfDocument, RSF_EXTENSION } from '../../core/rsf/document';
 import type { FreezePanes } from '../../core/workbook/worksheet';
 import type { AppState } from './index';
@@ -631,81 +632,88 @@ export class StructuralOpsState {
   private static readonly AUTO_WRAP_FORMULA_SCAN_LIMIT = 20_000;
 
   /**
-   * The `wrap` operation an edit implies, or null when nothing should change.
+   * The cells of `changes` whose text has a line break now, up to the first
+   * `most` of them.
    *
    * The decision is made on the **displayed** value, never on formula source:
-   * `="a\nb"` is a formula whose *result* contains a line break (wrap on),
-   * while `=CONCAT(A1,"\n")` written as source text with an escape sequence is
+   * `="a\nb"` is a formula whose *result* contains a line break, while
+   * `=CONCAT(A1,"\n")` written as source text with an escape sequence is
    * not a line break at all. Literal values are checked directly; formula
    * cells are evaluated (bounded by
    * {@link StructuralOpsState.AUTO_WRAP_FORMULA_SCAN_LIMIT}).
-   *
-   * Call *after* the cell changes have been applied, so the values inspected
-   * are the committed ones.
    */
-  private autoWrapOp(
-    tab: Tab,
+  private withLineBreaks(
+    { doc }: Tab,
     changes: readonly CellChange[],
-    sheetId?: string,
-  ): Extract<Operation, { type: 'wrap' }> | null {
-    if (tab.wrapCells || changes.length === 0) {
-      return null; // already wrapping: nothing to turn on
-    }
-    const doc = tab.doc;
-    // Markdown/JSON/YAML/text worksheets are edited as documents, not cells:
-    // their line breaks are content and "Wrap Long Rows" means nothing there.
-    if (isWorkbook(doc) && sheetId !== undefined && doc.sheetById(sheetId)?.kind !== 'grid') {
-      return null;
-    }
+    sheetId: string | undefined,
+    most: number,
+  ): CellChange[] {
     let formulasScanned = 0;
-    let found = false;
+    const found: CellChange[] = [];
     for (const change of changes) {
-      const after = change.after;
+      const { row, col, after } = change;
       if (after === null) {
         continue; // a revert to the original CSV value cannot introduce one
       }
-      if (!isFormula(after)) {
-        if (after.includes('\n')) {
-          found = true;
-          break;
+      let shown = after;
+      if (isFormula(after)) {
+        if (formulasScanned >= StructuralOpsState.AUTO_WRAP_FORMULA_SCAN_LIMIT) {
+          continue;
         }
-        continue;
+        formulasScanned += 1;
+        shown =
+          isWorkbook(doc) && sheetId !== undefined
+            ? doc.getSheetDisplayValue(sheetId, row, col)
+            : doc.getDisplayValue(row, col);
       }
-      if (formulasScanned >= StructuralOpsState.AUTO_WRAP_FORMULA_SCAN_LIMIT) {
-        continue;
-      }
-      formulasScanned += 1;
-      const shown =
-        isWorkbook(doc) && sheetId !== undefined
-          ? doc.getSheetDisplayValue(sheetId, change.row, change.col)
-          : doc.getDisplayValue(change.row, change.col);
-      if (shown.includes('\n')) {
-        found = true;
+      if (shown.includes('\n') && found.push(change) >= most) {
         break;
       }
     }
-    if (!found) {
-      return null;
-    }
-    return { type: 'wrap', before: false, after: true, ...(sheetId === undefined ? {} : { sheetId }) };
+    return found;
   }
 
   /**
-   * Apply and record the automatic wrap enable implied by `changes`, appending
-   * it to `ops` so the edit and the display change undo together as one
-   * operation. Announces the change politely — it is never a dialog. Called
-   * back into by `AppState.editCell`/`bulkEdit`/`pushEntry`, which stay on
-   * `AppState` because they also drive plain cell edits, not just structural
-   * ones.
+   * Show every line of text that `changes` brought a line break to: a cell
+   * of a worksheet wraps its text from then on, and a CSV table, whose cells
+   * have no look of their own, wraps as a whole, which is announced politely.
+   * It is applied and appended to `ops`, so the edit and the display change
+   * undo together as one operation.
+   *
+   * Call *after* the cell changes have been applied, so the values inspected
+   * are the committed ones. Called back into by `AppState.editCell`/
+   * `bulkEdit`/`pushEntry`, which stay on `AppState` because they also drive
+   * plain cell edits, not just structural ones.
    */
   appendAutoWrap(tab: Tab, changes: readonly CellChange[], ops: Operation[], sheetId?: string): void {
-    const op = this.autoWrapOp(tab, changes, sheetId);
-    if (!op) {
+    const { doc } = tab;
+    if (tab.wrapCells || changes.length === 0) {
+      return; // already wrapping: nothing to turn on
+    }
+    if (!isWorkbook(doc)) {
+      if (this.withLineBreaks(tab, changes, sheetId, 1).length > 0) {
+        ops.push({ type: 'wrap', before: false, after: true });
+        this.applyWrap(tab, true);
+        this.state.announce?.(t('notify.wrapEnabled'));
+      }
       return;
     }
-    ops.push(op);
-    this.applyWrap(tab, op.after, op.sheetId);
-    this.state.announce?.(t('notify.wrapEnabled'));
+    const sheet = sheetId === undefined ? doc.activeSheet : doc.sheetById(sheetId);
+    // Markdown/JSON/YAML/text worksheets are edited as documents, not cells:
+    // their line breaks are content and "Wrap Long Rows" means nothing there.
+    if (sheet?.kind !== 'grid') {
+      return;
+    }
+    const looks = this.withLineBreaks(tab, changes, sheetId, Infinity).flatMap(({ row, col }) => {
+      const before = sheet.getStyle(row, col);
+      return before?.wrap === undefined && !before?.shrink
+        ? [{ row, col, before, after: applyCellStylePatch(before, { wrap: true }) }]
+        : [];
+    });
+    if (looks.length > 0) {
+      ops.push({ type: 'styles', changes: looks, sheetId: sheet.id });
+      for (const { row, col, after } of looks) sheet.setStyle(row, col, after);
+    }
   }
 
   /**

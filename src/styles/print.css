@@ -10,6 +10,8 @@
   color: #000;
   font-family: var(--font-sheet, sans-serif);
   font-size: 10pt;
+  /* A print is as large whatever the sheet's zoom. */
+  --sheet-zoom: 1;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -40,9 +42,12 @@
   font-size: 12pt;
 }
 
+/* Text as large as on the sheet, so that what fits a cell there fits it here. */
 .print-table {
   table-layout: fixed;
   border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .print-table.print-page-break {
@@ -51,7 +56,7 @@
 
 .print-table td,
 .print-table th {
-  padding: 1pt 3pt;
+  padding: 1pt 6px;
   overflow: hidden;
   vertical-align: top;
   text-align: left;
@@ -63,14 +68,14 @@
   break-inside: avoid;
 }
 
-/* A row that merged cells reach over is one line tall even if nothing else is in it. */
-.print-table tr.print-joined {
+/* A row is one line tall even if nothing is in it, or only merged cells reach over it. */
+.print-table tr {
   height: calc(1lh + 2pt);
 }
 
-/* A sheet that does not wrap text: one line per row, cut at the cell's
-   edge (src/ui/print-view.ts). */
-.print-table.print-nowrap .print-line {
+/* Text that does not wrap: one line, cut at the cell's edge
+   (src/ui/print-cell.ts). */
+.print-table .print-line {
   max-height: 1lh;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -96,6 +101,11 @@
   border: 0.5pt solid #bdbdbd;
 }
 
+/* No gridline runs through text that goes on over blank cells. */
+.print-gridlines .print-table td.under-text {
+  border-right-color: transparent;
+}
+
 .print-table th {
   background: #f0f0f0;
   font-weight: normal;
@@ -112,7 +122,7 @@
 }
 
 .print-table td.cell-underline {
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
 
 /* Grid paper: squares of a fixed size, so objects sit on them as on screen. */
@@ -126,6 +136,11 @@
 .print-table td.print-object-anchor {
   position: relative;
   overflow: visible;
+}
+
+/* The line through a cell is drawn from its corners. */
+.print-table td.print-crossed {
+  position: relative;
 }
 
 .print-object-anchor .sheet-object {

@@ -43,9 +43,19 @@ really is internal, rather than inventing an entry to satisfy it.
 - About 280 more functions, 493 in all: statistical distributions and tests (`NORM.DIST`, `T.TEST`, `CHISQ.INV`), regression and matrices (`LINEST`, `TREND`, `MMULT`), securities and depreciation (`PRICE`, `YIELD`, `DB`, `CUMIPMT`), engineering (`CONVERT`, `DEC2HEX`, `IMSUM`), tables with criteria (`DSUM`, `DGET`), and `INDIRECT`, `OFFSET`, `CELL`, `FORMULATEXT`, `WRAPROWS` and others. Older names such as `STDEV`, `RANK` and `CONCATENATE` work as well, and a formula of an .xlsx file keeps the name it was written with.
 - `LET` gives a value a name inside a formula, and `LAMBDA` makes a function of your own. `MAP`, `BYROW`, `BYCOL`, `REDUCE`, `SCAN` and `MAKEARRAY` call it for each cell, row or column, and also take the name of a function: `=BYROW(A1:C9, SUM)`.
 - Formulas can name cells in more ways: the same cells of several sheets (`=SUM(Jan:Mar!B2)`), all cells an array fills (`B1#`), several ranges in one argument (`(A1:A3,C5)`), what two ranges have in common (`A1:C5 B2:E3`), a range up to a cell a function gives (`A1:INDEX(A:A,5)`), and the cell of a range in the formula's own row (`@A1:A9`). When a sheet at the end of `Jan:Mar!` is renamed or deleted, the formulas follow.
+- More ways to show a cell, read from .xlsx files, shown, printed, copied as an image and written back: strikethrough, double underline, superscript and subscript, indents, turned and stacked text, text that wraps or shrinks in its own cell, justified, distributed and repeated text, text centered across cells, pattern and gradient fills, diagonal lines, and dash-dot, slanted and fine dotted lines.
+- Format > Font & Text Style has Strikethrough, Double Underline, Superscript and Subscript. The toolbar over text selected in a cell has them for that text, too.
+- Format > Alignment & Merging > Text Wrapping & Direction… sets for the selected cells whether long text wraps, is cut or shrinks, and its direction, indent and use of the width.
+- Format > Borders… has diagonal lines and four more line styles.
 
 ### Changed
 
+- On a worksheet, text longer than its cell goes on over the blank cells beside it, and a number that does not fit is rounded or shown as `###` instead of being cut, with the whole number in its tooltip.
+- A line break typed or pasted into a cell of a worksheet wraps that cell alone. Before, it turned on wrapping for the whole sheet.
+- A cell with a background color shows no gridlines around it, so an area filled with one color, white included, is even.
+- Rows grow for large fonts, and Auto-Fit Column Width measures each cell in its own font.
+- Copy Image draws row heights, wrapped text, fills, lines and fonts as the sheet shows them.
+- Long Japanese, Chinese and Korean text wraps between any two characters, so the height of its row is right.
 - .xlsx files: formulas with these functions and references are now calculated, and written back the way the file has them. Before, such cells kept only the value the file had. In a comparison with 1,824 public files, the cells whose result differed from the file's value, not counting those that show today's date, went from about 300 to a few dozen.
 - `SORT` takes its arguments as other spreadsheets do: `=SORT(A1:C9, 2, -1)` sorts from the largest, several columns are written as `{2,1}`, and a fourth argument `TRUE` sorts columns instead of rows. `FALSE` as the order is now `#VALUE!`. Empty cells come last in either order.
 - `XLOOKUP` and `XMATCH` can search sorted lists by halving them (search mode 2 and -2), and `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` give the same result as other spreadsheets for lists that are not sorted.
@@ -55,6 +65,7 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Fixed
 
 - .xlsx files with worksheets in UTF-16 or another encoding than UTF-8, with cells that name no text, or with unusual cell positions now open, and can be edited and saved.
+- On a phone, the toolbar over text selected in a cell no longer runs off the screen.
 
 ## [0.13.0] - 2026-12-24
 

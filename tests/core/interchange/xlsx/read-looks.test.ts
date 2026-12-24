@@ -26,7 +26,7 @@ describe('cell looks read from an .xlsx file', () => {
         fonts:
           '<font><b/><i val="1"/><u/><sz val="14"/><color rgb="FFFF0000"/><name val="Meiryo"/></font>' +
           '<font><b val="0"/><sz val="11"/><name val="Calibri"/></font>' +
-          '<font><strike/><sz val="11"/><name val="Calibri"/></font>',
+          '<font><strike/><u val="doubleAccounting"/><vertAlign val="superscript"/><sz val="11"/><name val="Calibri"/></font>',
       },
       ['<xf/>', '<xf fontId="1"/>', '<xf fontId="2"/>', '<xf fontId="3"/>'],
     );
@@ -34,9 +34,9 @@ describe('cell looks read from an .xlsx file', () => {
       null,
       { bold: true, italic: true, underline: true, fontSize: 14, textColor: '#ff0000', fontFamily: 'Meiryo' },
       null,
-      null,
+      { strike: true, underline: true, doubleUnderline: true, script: 'super' },
     ]);
-    expect(losses).toEqual(['strike: 1 at S!D1']);
+    expect(losses).toEqual([]);
   });
 
   it('reads theme, tinted, indexed and custom palette colors', async () => {
@@ -63,15 +63,16 @@ describe('cell looks read from an .xlsx file', () => {
     expect(colors[3]).toMatch(/^#[0-9a-f]{6}$/);
   });
 
-  it('reads border lines and says when a diagonal is lost', async () => {
+  it('reads border lines, the finer ones and the diagonal too', async () => {
     const { styles, losses } = await stylesOf(
       {
         borders:
           '<border><left style="thin"><color auto="1"/></left><right style="mediumDashed"><color rgb="FF00FF00"/></right>' +
           '<top style="double"><color indexed="64"/></top><bottom style="hair"/></border>' +
-          '<border diagonalUp="1"><diagonal style="thin"/></border>',
+          '<border diagonalUp="1"><diagonal style="mediumDashDot"/></border>' +
+          '<border><diagonal style="thin"/></border>',
       },
-      ['<xf borderId="1"/>', '<xf borderId="2"/>'],
+      ['<xf borderId="1"/>', '<xf borderId="2"/>', '<xf borderId="3"/>'],
     );
     expect(styles[0]).toMatchObject({
       borderLeft: '#000000',
@@ -82,8 +83,17 @@ describe('cell looks read from an .xlsx file', () => {
       borderTopStyle: 'double',
       borderBottom: '#000000',
       borderBottomStyle: 'dotted',
+      borderBottomDash: 'hair',
     });
-    expect(losses).toEqual(['diagonalBorder: 1 at S!B1']);
+    expect(styles[1]).toEqual({
+      borderDiagonal: '#000000',
+      borderDiagonalStyle: 'dashed',
+      borderDiagonalWidth: 'medium',
+      borderDiagonalDash: 'dashDot',
+      diagonal: 'up',
+    });
+    expect(styles[2]).toBeNull(); // goes to no corner
+    expect(losses).toEqual([]);
   });
 
   it('reads alignment, and leaves out a placement the app uses anyway', async () => {
@@ -92,24 +102,46 @@ describe('cell looks read from an .xlsx file', () => {
       '<xf><alignment vertical="center"/></xf>',
       '<xf><alignment textRotation="90"/></xf>',
       '<xf><alignment horizontal="left" indent="2"/></xf>',
+      '<xf><alignment textRotation="135" shrinkToFit="1"/></xf>',
+      '<xf><alignment textRotation="255" wrapText="1" shrinkToFit="1"/></xf>',
+      '<xf><alignment horizontal="centerContinuous" indent="1"/></xf>',
+      '<xf><alignment horizontal="distributed" vertical="distributed" wrapText="1" indent="1"/></xf>',
     ]);
     expect(styles[0]).toEqual({ horizontalAlign: 'center', verticalAlign: 'top' });
     expect(styles[1]).toBeNull();
-    expect(styles[3]).toEqual({ horizontalAlign: 'left' });
-    expect(losses).toEqual(['textLayout: 2 at S!C1']);
+    expect(styles[2]).toEqual({ rotation: 90 });
+    expect(styles[3]).toEqual({ horizontalAlign: 'left', indent: 2 });
+    expect(styles[4]).toEqual({ rotation: -45, shrink: true });
+    expect(styles[5]).toEqual({ rotation: 'stacked', wrap: true });
+    expect(styles[6]).toEqual({ horizontalAlign: 'center', spread: 'across' });
+    expect(styles[7]).toEqual({ horizontalAlign: 'center', spread: 'distributed', indent: 1, wrap: true });
+    // The lines of the last one are as far apart as ever.
+    expect(losses).toEqual(['textLayout: 1 at S!H1']);
   });
 
-  it('gives a pattern or a gradient one color', async () => {
+  it('reads patterns and gradients, with the nearest single color', async () => {
     const { styles, losses } = await stylesOf(
       {
         fills:
           '<fill><patternFill patternType="lightGray"><fgColor rgb="FF000000"/><bgColor rgb="FFFFFFFF"/></patternFill></fill>' +
-          '<fill><gradientFill><stop position="0"><color rgb="FFFF0000"/></stop><stop position="1"><color rgb="FF0000FF"/></stop></gradientFill></fill>',
+          '<fill><gradientFill><stop position="0"><color rgb="FFFF0000"/></stop><stop position="1"><color rgb="FF0000FF"/></stop></gradientFill></fill>' +
+          '<fill><gradientFill type="path" left="0.5" right="0.5" top="1" bottom="1"><stop position="0"><color rgb="FFFF0000"/></stop></gradientFill></fill>',
       },
-      ['<xf fillId="1"/>', '<xf fillId="2"/>'],
+      ['<xf fillId="1"/>', '<xf fillId="2"/>', '<xf fillId="3"/>'],
     );
-    expect(styles.every((style) => /^#[0-9a-f]{6}$/.test(style?.backgroundColor ?? ''))).toBe(true);
-    expect(losses).toEqual(['fillPattern: 2 at S!A1']);
+    const red = { at: 0, color: '#ff0000' };
+    expect(styles).toEqual([
+      { backgroundColor: '#ffffff', fillPattern: 'lightGray', patternColor: '#000000' },
+      {
+        backgroundColor: '#ff0000',
+        fillGradient: { angle: 0, stops: [red, { at: 1, color: '#0000ff' }] },
+      },
+      {
+        backgroundColor: '#ff0000',
+        fillGradient: { center: { x: 0.5, y: 1 }, stops: [red, { ...red, at: 1 }] },
+      },
+    ]);
+    expect(losses).toEqual([]);
   });
 
   it('gives blank cells the fill of their row or column', async () => {

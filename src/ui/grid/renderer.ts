@@ -397,7 +397,10 @@ export class GridRenderer {
     // the window against the corrected offsets, and let the off-screen rows be
     // filled in incrementally. Without a measurer (wrapping off, or no canvas
     // metrics) every row keeps the single-line height.
-    const measurer = this.core.state.wrapCells ? this.core.wrap.buildWrapMeasurer() : null;
+    // The size text is measured in follows the zoom.
+    this.core.element.style.setProperty('--sheet-zoom', String(this.core.metrics.zoomOf(tab)));
+    this.core.text.begin(tab);
+    const measurer = this.core.wrap.measuresRows(tab) ? this.core.wrap.buildWrapMeasurer() : null;
     if (!measurer) {
       // No wrapping: every row is single-line — except rows the person
       // sized, and rows an active filter hides, whose collapsed (0-height)
@@ -561,15 +564,16 @@ export class GridRenderer {
   /**
    * Classes for a row that is not one default line high: `wrapped` when its
    * text wraps onto several lines (wrapping on), `sized` when the person set
-   * its height. Both lay the cells out to place the text up and down.
+   * its height, or the look of a cell in it made it taller. Both lay the
+   * cells out to place the text up and down.
    */
   markRowHeight(tab: Tab, rowEl: HTMLElement, row: number, height: number): void {
-    const sized = this.core.metrics.sizedRowH(tab, row) !== null;
-    rowEl.classList.toggle('sized', sized);
-    rowEl.classList.toggle(
-      'wrapped',
-      height > this.core.metrics.rowH(tab) && (!sized || this.core.state.wrapCells),
-    );
+    const { metrics, wrap, state } = this.core;
+    const taller = height > metrics.rowH(tab);
+    const sized = metrics.sizedRowH(tab, row) !== null;
+    const wrapped = taller && (state.wrapCells || (!sized && wrap.editGrowthHeight(tab, row) !== null));
+    rowEl.classList.toggle('sized', sized || (taller && !wrapped));
+    rowEl.classList.toggle('wrapped', wrapped);
   }
 
   /**
@@ -607,7 +611,7 @@ export class GridRenderer {
    * changing the layout signature).
    */
   invalidateRowHeights(tab: Tab): void {
-    if (!this.core.state.wrapCells) {
+    if (!this.core.wrap.measuresRows(tab)) {
       return;
     }
     this.core.metrics.heightIndex(tab).clear();

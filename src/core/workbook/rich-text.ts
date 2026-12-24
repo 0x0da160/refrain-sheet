@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
+import type { TextScript } from './cell/text-layout';
 
 /**
  * Rich text inside one cell: parts of a plain-text cell's input carrying
- * their own bold/italic/underline/text color/font/size. Stored on the cell's
+ * their own bold/italic/underline/strikethrough/text color/font/size. Stored on the cell's
  * {@link CellStyle} as `runs`, a list of text segments that concatenate to
  * the cell's input — so the runs check themselves: when the cell's text no
  * longer matches (edited through a path that did not carry the runs along),
@@ -17,6 +18,11 @@ export interface RunFormat {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  /** The underline is two lines; only with `underline`. */
+  doubleUnderline?: boolean;
+  strike?: boolean;
+  /** Raised or lowered, and smaller. */
+  script?: TextScript;
   /** `#rrggbb`. */
   textColor?: string;
   /** A font family name (`text-font.ts`). */
@@ -35,14 +41,17 @@ export type RunFormatKey = keyof RunFormat;
 /** Most runs one cell may carry (the reader refuses more as `too-large`). */
 export const MAX_TEXT_RUNS = 10_000;
 
-const RUN_KEYS: readonly RunFormatKey[] = [
+export const RUN_KEYS = [
   'bold',
   'italic',
   'underline',
+  'doubleUnderline',
+  'strike',
+  'script',
   'textColor',
   'fontFamily',
   'fontSize',
-];
+] as const satisfies readonly RunFormatKey[];
 
 /** True when a format sets nothing. */
 function isPlainFormat(format: RunFormat): boolean {
@@ -195,24 +204,57 @@ export function clearFormats(formats: readonly RunFormat[], start: number, end: 
   return formats.map((format, i) => (i < start || i >= end ? format : {}));
 }
 
+/** The looks that are on or off for a part of a cell's text. */
+export const TEXT_TOGGLES = ['bold', 'italic', 'underline', 'strike', 'super', 'sub'] as const;
+export type TextToggle = (typeof TEXT_TOGGLES)[number];
+
+/** Whether text of `format` in a cell of `cell` shows `look`. */
+function shows(format: RunFormat | undefined, look: TextToggle, cell: RunFormat | null): boolean {
+  return look === 'super' || look === 'sub'
+    ? (format?.script ?? cell?.script) === look
+    : (format?.[look] ?? cell?.[look]) === true;
+}
+
 /**
- * Whether every character in `[start, end)` is shown with `key` on, given
- * the whole cell's own value for it — the rule that decides a toggle's
- * direction (all on → turn off, otherwise turn on).
+ * Whether every character in `[start, end)` shows `look`, given the whole
+ * cell's own formatting: the rule that decides a toggle's direction (all
+ * on: turn off, otherwise turn on).
  */
-export function isFormatOn(
+export function isLookOn(
   formats: readonly RunFormat[],
   start: number,
   end: number,
-  key: 'bold' | 'italic' | 'underline',
-  cellValue: boolean,
+  look: TextToggle,
+  cell: RunFormat | null,
 ): boolean {
   for (let i = start; i < end; i++) {
-    if (!(formats[i]?.[key] ?? cellValue)) {
+    if (!shows(formats[i], look, cell)) {
       return false;
     }
   }
   return end > start;
+}
+
+/**
+ * Turn `look` on for the characters in `[start, end)`, or off when they all
+ * show it. A part stores a value only where it differs from the whole cell's.
+ */
+export function toggleLook(
+  formats: readonly RunFormat[],
+  start: number,
+  end: number,
+  look: TextToggle,
+  cell: RunFormat | null,
+): RunFormat[] {
+  const on = !isLookOn(formats, start, end, look, cell);
+  if (look === 'super' || look === 'sub') {
+    const script = on ? look : 'baseline';
+    const own = script === (cell?.script ?? 'baseline') ? null : script;
+    return setFormatKey(formats, start, end, 'script', own);
+  }
+  const next = setFormatKey(formats, start, end, look, on === (cell?.[look] === true) ? null : on);
+  // One line again, or the two of the whole cell: this button has no kind of its own.
+  return look === 'underline' ? setFormatKey(next, start, end, 'doubleUnderline', null) : next;
 }
 
 /**

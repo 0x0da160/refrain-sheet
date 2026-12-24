@@ -7,11 +7,20 @@
  */
 import { MAX_FORMAT_CODE_LENGTH } from '../formula/format-code';
 import {
+  FILL_PATTERNS,
+  type FillGradient,
+  type GradientStop,
+  MAX_GRADIENT_STOPS,
+} from '../workbook/cell/fill';
+import {
+  BORDER_DASH_KEY,
+  BORDER_DASHES,
   BORDER_LINE_STYLES,
   BORDER_SIDES,
   BORDER_STYLE_KEY,
   BORDER_WIDTH_KEY,
   BORDER_WIDTHS,
+  DIAGONAL_LINES,
   HORIZONTAL_ALIGNS,
   DEFAULT_BORDER_LINE_STYLE,
   DEFAULT_BORDER_WIDTH,
@@ -24,6 +33,7 @@ import {
   type CellStyle,
   type NumberFormat,
 } from '../workbook/cell/style';
+import { isIndent, isTextRotation, TEXT_SCRIPTS, TEXT_SPREADS } from '../workbook/cell/text-layout';
 import { MAX_TEXT_RUNS, runsForText, type RunFormat, type TextRun } from '../workbook/rich-text';
 import { MAX_FONT_FAMILY_LENGTH, normalizeFontFamily, normalizeFontSize } from '../workbook/text-font';
 
@@ -33,6 +43,9 @@ type JsonObject = { [key: string]: unknown };
 
 /** The font keys a style and a run share, for their JSON object. */
 function fontToJson(format: RunFormat, out: { [key: string]: Json }): void {
+  if (format.doubleUnderline !== undefined) out.doubleUnderline = format.doubleUnderline;
+  if (format.strike !== undefined) out.strike = format.strike;
+  if (format.script !== undefined) out.script = format.script;
   if (format.fontFamily !== undefined) out.fontFamily = format.fontFamily;
   if (format.fontSize !== undefined) out.fontSize = format.fontSize;
 }
@@ -68,6 +81,7 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
   if (style.underline) out.underline = true;
   if (style.textColor) out.textColor = style.textColor;
   if (style.backgroundColor) out.backgroundColor = style.backgroundColor;
+  fillToJson(style, out);
   for (const side of BORDER_SIDES) {
     const color = style[side];
     if (!color) {
@@ -79,13 +93,21 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     // The defaults (solid, thin) are left out, so a style has one spelling.
     if (lineStyle && lineStyle !== DEFAULT_BORDER_LINE_STYLE) out[BORDER_STYLE_KEY[side]] = lineStyle;
     if (width && width !== DEFAULT_BORDER_WIDTH) out[BORDER_WIDTH_KEY[side]] = width;
+    const dash = style[BORDER_DASH_KEY[side]];
+    if (dash) out[BORDER_DASH_KEY[side]] = dash;
   }
+  diagonalToJson(style, out);
   if (style.numberFormat) {
     out.numberFormat = numberFormatToJson(style.numberFormat);
   }
   fontToJson(style, out);
   if (style.horizontalAlign) out.horizontalAlign = style.horizontalAlign;
   if (style.verticalAlign) out.verticalAlign = style.verticalAlign;
+  if (style.wrap !== undefined) out.wrap = style.wrap;
+  if (style.shrink) out.shrink = true;
+  if (style.indent !== undefined) out.indent = style.indent;
+  if (style.rotation !== undefined) out.rotation = style.rotation;
+  if (style.spread !== undefined) out.spread = style.spread;
   const runs = runsForText(style.runs, input);
   if (runs) {
     out.runs = runs.map((run) => {
@@ -99,6 +121,30 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     });
   }
   return out;
+}
+
+function fillToJson(style: CellStyle, out: { [key: string]: Json }): void {
+  if (style.fillPattern) out.fillPattern = style.fillPattern;
+  if (style.patternColor) out.patternColor = style.patternColor;
+  if (style.fillGradient) {
+    const { angle, center, stops } = style.fillGradient;
+    out.fillGradient = {
+      ...(center ? { center: { x: center.x, y: center.y } } : { angle: angle ?? 0 }),
+      stops: stops.map(({ at, color }) => ({ at, color })),
+    };
+  }
+}
+
+function diagonalToJson(style: CellStyle, out: { [key: string]: Json }): void {
+  if (!style.borderDiagonal) {
+    return;
+  }
+  out.borderDiagonal = style.borderDiagonal;
+  out.diagonal = style.diagonal ?? 'both';
+  const { borderDiagonalStyle: line, borderDiagonalWidth: width, borderDiagonalDash: dash } = style;
+  if (line && line !== DEFAULT_BORDER_LINE_STYLE) out.borderDiagonalStyle = line;
+  if (width && width !== DEFAULT_BORDER_WIDTH) out.borderDiagonalWidth = width;
+  if (dash) out.borderDiagonalDash = dash;
 }
 
 /** Reads one style's JSON object. `maxText` bounds the runs' total text length. */
@@ -115,6 +161,7 @@ export function styleFromJson(value: unknown, maxText: number, fail: Fail): Cell
   if (text) style.textColor = text;
   const background = read.color(value, 'backgroundColor');
   if (background) style.backgroundColor = background;
+  read.fill(value, style);
   for (const side of BORDER_SIDES) {
     const sideColor = read.color(value, side);
     if (!sideColor) {
@@ -129,7 +176,12 @@ export function styleFromJson(value: unknown, maxText: number, fail: Fail): Cell
     if (width !== undefined) {
       style[BORDER_WIDTH_KEY[side]] = read.oneOf(width, BORDER_WIDTHS);
     }
+    const dash = value[BORDER_DASH_KEY[side]];
+    if (dash !== undefined) {
+      style[BORDER_DASH_KEY[side]] = read.oneOf(dash, BORDER_DASHES);
+    }
   }
+  read.diagonal(value, style);
   if (value.numberFormat !== undefined) {
     style.numberFormat = read.numberFormat(value.numberFormat);
   }
@@ -140,6 +192,7 @@ export function styleFromJson(value: unknown, maxText: number, fail: Fail): Cell
   if (value.verticalAlign !== undefined) {
     style.verticalAlign = read.oneOf(value.verticalAlign, VERTICAL_ALIGNS);
   }
+  read.layout(value, style);
   if (value.runs !== undefined) {
     style.runs = read.runs(value.runs, maxText);
   }
@@ -223,8 +276,76 @@ class Reader {
     return { ...numberFormat, ...whole };
   }
 
-  /** `fontFamily` and `fontSize`, onto `out`. */
+  fill(obj: JsonObject, style: CellStyle): void {
+    if (obj.fillPattern !== undefined) {
+      style.fillPattern = this.oneOf(obj.fillPattern, FILL_PATTERNS);
+    }
+    const color = this.color(obj, 'patternColor');
+    if (color) style.patternColor = color;
+    if (obj.fillGradient !== undefined) {
+      style.fillGradient = this.gradient(obj.fillGradient);
+    }
+  }
+
+  private gradient(value: unknown): FillGradient {
+    if (!this.isObject(value) || !Array.isArray(value.stops)) {
+      return this.fail();
+    }
+    if (value.stops.length > MAX_GRADIENT_STOPS) {
+      return this.fail('too-large');
+    }
+    const stops = value.stops.map((stop: unknown): GradientStop => {
+      const color = this.isObject(stop) ? this.color(stop, 'color') : undefined;
+      return this.isObject(stop) && color ? { at: this.share(stop.at), color } : this.fail();
+    });
+    if (stops.length < 2) {
+      return this.fail();
+    }
+    const { center, angle } = value;
+    if (center !== undefined) {
+      return this.isObject(center)
+        ? { center: { x: this.share(center.x), y: this.share(center.y) }, stops }
+        : this.fail();
+    }
+    return typeof angle === 'number' && Number.isFinite(angle) ? { angle, stops } : this.fail();
+  }
+
+  /** A number from 0 to 1. */
+  private share(value: unknown): number {
+    return typeof value === 'number' && value >= 0 && value <= 1 ? value : this.fail();
+  }
+
+  diagonal(obj: JsonObject, style: CellStyle): void {
+    const color = this.color(obj, 'borderDiagonal');
+    if (!color) {
+      return;
+    }
+    style.borderDiagonal = color;
+    style.diagonal = obj.diagonal === undefined ? 'both' : this.oneOf(obj.diagonal, DIAGONAL_LINES);
+    const { borderDiagonalStyle: line, borderDiagonalWidth: width, borderDiagonalDash: dash } = obj;
+    if (line !== undefined) style.borderDiagonalStyle = this.oneOf(line, BORDER_LINE_STYLES);
+    if (width !== undefined) style.borderDiagonalWidth = this.oneOf(width, BORDER_WIDTHS);
+    if (dash !== undefined) style.borderDiagonalDash = this.oneOf(dash, BORDER_DASHES);
+  }
+
+  /** How the text is laid out, beside its alignment. */
+  layout(obj: JsonObject, style: CellStyle): void {
+    const wrap = this.boolean(obj, 'wrap');
+    if (wrap !== undefined) style.wrap = wrap;
+    if (this.boolean(obj, 'shrink')) style.shrink = true;
+    const { indent, rotation, spread } = obj;
+    if (indent !== undefined) style.indent = isIndent(indent) ? indent : this.fail();
+    if (rotation !== undefined) style.rotation = isTextRotation(rotation) ? rotation : this.fail();
+    if (spread !== undefined) style.spread = this.oneOf(spread, TEXT_SPREADS);
+  }
+
+  /** The font keys a style and a run share, onto `out`. */
   font(obj: JsonObject, out: RunFormat): void {
+    const double = this.boolean(obj, 'doubleUnderline');
+    if (double !== undefined) out.doubleUnderline = double;
+    const strike = this.boolean(obj, 'strike');
+    if (strike !== undefined) out.strike = strike;
+    if (obj.script !== undefined) out.script = this.oneOf(obj.script, TEXT_SCRIPTS);
     const family = this.string(obj, 'fontFamily', MAX_FONT_FAMILY_LENGTH);
     if (family !== undefined) {
       out.fontFamily = normalizeFontFamily(family) ?? this.fail();

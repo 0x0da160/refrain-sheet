@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/**
+ * Copying cells as an image: what is drawn, and where. jsdom has no canvas,
+ * so a stand-in writes down what it is asked to draw; every character is
+ * 10 px wide in the font of the sheet, and as much wider as its font is larger.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { asVisualDisplaySource, renderStyledRangeToPng } from '../../src/app/screenshot-export';
+import { RsfDocument } from '../../src/core/rsf/document';
+import type { CellStyle } from '../../src/core/workbook/cell/style';
+
+interface Drawn {
+  text: string;
+  x: number;
+  y: number;
+  font: string;
+  color: string;
+}
+
+let texts: Drawn[];
+let turns: number[];
+let strokes: Array<{ from: number[]; to: number[]; color: string; dash: number[] }>;
+let canvases: HTMLCanvasElement[];
+
+function standIn(canvas: HTMLCanvasElement): unknown {
+  let from = [0, 0];
+  let to = [0, 0];
+  let dash: number[] = [];
+  const size = (font: string): number => Number(/([\d.]+)px/.exec(font)?.[1] ?? 13);
+  const own: Record<string, unknown> = {
+    canvas,
+    font: '13px sans-serif',
+    fillStyle: '',
+    strokeStyle: '',
+    measureText: (text: string) => ({
+      width: (text.length * 10 * size(String(own.font))) / 13,
+      fontBoundingBoxAscent: 10,
+      fontBoundingBoxDescent: 2,
+    }),
+    fillText: (text: string, x: number, y: number) =>
+      texts.push({ text, x: Math.round(x), y, font: String(own.font), color: String(own.fillStyle) }),
+    rotate: (angle: number) => turns.push(Math.round((angle * 180) / Math.PI)),
+    moveTo: (x: number, y: number) => (from = [x, y]),
+    lineTo: (x: number, y: number) => (to = [x, y]),
+    setLineDash: (lengths: number[]) => (dash = lengths),
+    stroke: () => strokes.push({ from, to, color: String(own.strokeStyle), dash }),
+    createPattern: () => 'pattern',
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+  };
+  return new Proxy(own, {
+    get: (target, name: string) => target[name] ?? (() => {}),
+    set: (target, name: string, value) => {
+      target[name] = value;
+      return true;
+    },
+  });
+}
+
+beforeEach(() => {
+  [texts, turns, strokes, canvases] = [[], [], [], []];
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    canvases.push(this);
+    return standIn(this) as never;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['png'])));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** Draw one row of cells 100 px wide; returns the height of the picture. */
+async function draw(
+  cells: ReadonlyArray<string | readonly [string, CellStyle]>,
+  wrap = false,
+): Promise<number> {
+  const doc = RsfDocument.empty('t.rsf', 1, cells.length);
+  cells.forEach((cell, col) => {
+    const [text, style] = typeof cell === 'string' ? [cell, null] : cell;
+    if (text !== '') doc.setCell(0, col, text);
+    if (style) doc.setCellStyleOn(undefined, 0, col, style);
+  });
+  const range = { top: 0, left: 0, bottom: 0, right: cells.length - 1 };
+  const widths = cells.map(() => 100);
+  const blob = await renderStyledRangeToPng(
+    document,
+    asVisualDisplaySource(doc),
+    range,
+    null,
+    widths,
+    24,
+    wrap,
+  );
+  expect(blob).not.toBeNull();
+  return canvases.find((canvas) => canvas.width === cells.length * 100)!.height;
+}
+
+const drawn = (): string[] => texts.map(({ text }) => text);
+
+describe('a copied image', () => {
+  it('draws text over the blank cells beside it, and cuts it where there are none', async () => {
+    await draw(['a longer text', '']);
+    expect(drawn()).toEqual(['a longer text']);
+    texts = [];
+    await draw(['a longer text', 'x']);
+    expect(drawn()).toEqual(['a longe', '…', 'x']);
+  });
+
+  it('wraps the text of a cell that says so, in a row as tall as it', async () => {
+    expect(await draw([['a longer text', { wrap: true }], ''])).toBe(2 * 18 + 8);
+    expect(drawn()).toEqual(['a longer', 'text']);
+    expect(texts[1].y - texts[0].y).toBe(18);
+  });
+
+  it('rounds a number that does not fit, or draws #s', async () => {
+    await draw([
+      '1234.56789',
+      ['1234567', { numberFormat: { kind: 'number', decimals: 2, thousands: true } }],
+    ]);
+    expect(drawn()).toEqual(['1234.568', '########']);
+  });
+
+  it('draws text smaller where the cell shrinks it', async () => {
+    await draw([['sixteen letters.', { shrink: true }], '']);
+    expect(drawn()).toEqual(['sixteen letters.']);
+    expect(texts[0].font).toMatch(/ 7\.\d+px/);
+  });
+
+  it('turns text, and stacks its letters', async () => {
+    expect(await draw([['ten chars.', { rotation: 90 }]])).toBe(100 + 8);
+    expect(turns).toEqual([-90]);
+    texts = [];
+    await draw([['abc', { rotation: 'stacked' }]]);
+    expect(drawn()).toEqual(['a', 'b', 'c']);
+    expect(texts[0].x).toBe(texts[2].x);
+    expect(texts[2].y).toBeGreaterThan(texts[1].y);
+  });
+
+  it('draws each part of a text in its own look, raised text smaller and higher', async () => {
+    await draw([
+      ['x2y', { runs: [{ text: 'x' }, { text: '2', script: 'super', textColor: '#ff0000' }, { text: 'y' }] }],
+    ]);
+    const [x, two, y] = texts;
+    expect(two).toMatchObject({ text: '2', color: '#ff0000' });
+    expect(two.y).toBeLessThan(x.y);
+    expect(two.x).toBe(x.x + 10);
+    expect(y.x - two.x).toBe(7);
+  });
+
+  it('strikes text through, and underlines it once or twice', async () => {
+    const lines = async (style: CellStyle): Promise<number> => {
+      strokes = [];
+      await draw([['abc', { ...style, textColor: '#123456' }]]);
+      return strokes.filter(({ color }) => color === '#123456').length;
+    };
+    expect(await lines({ strike: true })).toBe(1);
+    expect(await lines({ underline: true })).toBe(1);
+    expect(await lines({ underline: true, doubleUnderline: true, strike: true })).toBe(3);
+  });
+
+  it('draws the lines around and through a cell, dashed as they are', async () => {
+    await draw([
+      ['', { borderTop: '#aa0000', borderTopStyle: 'dashed', borderTopDash: 'dashDot' }],
+      ['', { borderDiagonal: '#00aa00', diagonal: 'both' }],
+    ]);
+    expect(strokes.find(({ color }) => color === '#aa0000')!.dash).toEqual([8, 3, 3, 3]);
+    expect(strokes.filter(({ color }) => color === '#00aa00')).toHaveLength(2);
+  });
+});

@@ -4,7 +4,7 @@ import type { AppState } from '../app/state';
 import { t } from '../app/i18n';
 import { collectSheetComments, collectWorkbookComments } from '../core/workbook/cell/comment';
 import type { RsfDocument } from '../core/rsf/document';
-import { CellListPanel, type CellListScope } from './cell-list-panel';
+import { CellListPanel, type CellListScope } from './cell/list-panel';
 import type { Grid } from './grid';
 import { setTooltip } from './tooltip';
 

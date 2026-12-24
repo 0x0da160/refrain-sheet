@@ -3,17 +3,21 @@ import type { NotifyPort, FormatDialogsPort } from '../ports/ui-port';
 import { isWorkbook } from '../../core/editor-document';
 import {
   applyCellStylePatch,
+  BORDER_DASH_KEY,
   BORDER_SIDES,
   BORDER_STYLE_KEY,
   BORDER_WIDTH_KEY,
   cellStylesEqual,
   type CellStyle,
+  type BorderDash,
+  type BorderLineStyle,
   type BorderSide,
   type CellStylePatch,
   type NumberFormat,
   type HorizontalAlign,
   type VerticalAlign,
 } from '../../core/workbook/cell/style';
+import { SPREAD_SIDE } from '../../core/workbook/cell/text-layout';
 import { borderPresetPatch } from '../../core/workbook/border-presets';
 import { dateFromText, momentFromText } from '../../core/formula/text-number';
 import type { CellRange } from '../../core/clipboard';
@@ -34,7 +38,9 @@ import type {
   BordersDialogResult,
   ColorDialogResult,
   FontDialogResult,
+  LongText,
   NumberFormatDialogResult,
+  TextLayoutChoice,
 } from '../commands';
 import { applyWhileOpen } from './shared';
 
@@ -61,6 +67,10 @@ export interface CopiedFormats {
   merges: readonly MergedRange[];
 }
 
+/** What the text of a cell is or is not. */
+type TextFlag = 'bold' | 'italic' | 'underline' | 'doubleUnderline' | 'strike';
+export type TextLook = TextFlag | 'super' | 'sub';
+
 /** A patch that clears every style property, for "Clear formatting". */
 const CLEAR_PATCH: CellStylePatch = {
   bold: false,
@@ -77,13 +87,54 @@ const CLEAR_PATCH: CellStylePatch = {
   fontSize: null,
   horizontalAlign: null,
   verticalAlign: null,
+  strike: false,
+  script: null,
+  borderDiagonal: null,
+  wrap: null,
+  shrink: false,
+  indent: null,
+  rotation: null,
+  spread: null,
   runs: null,
 };
 
+/** What makes text too long for its cell do as a person chose. */
+const LONG_PATCH: Readonly<Record<LongText, CellStylePatch>> = {
+  sheet: { wrap: null, shrink: false },
+  wrap: { wrap: true, shrink: false },
+  cut: { wrap: false, shrink: false },
+  // On a sheet that wraps, text would go on in the next line rather than shrink.
+  shrink: { wrap: false, shrink: true },
+};
+
+const longTextOf = ({ wrap, shrink }: CellStyle): LongText =>
+  wrap ? 'wrap' : shrink ? 'shrink' : wrap === false ? 'cut' : 'sheet';
+
+/** The patch that gives a cell looking like `style` what a person changed of its text's layout. */
+function textLayoutPatch(style: CellStyle | null, changed: Partial<TextLayoutChoice>): CellStylePatch {
+  const { long, indent, rotation, spread = style?.spread ?? null } = changed;
+  const patch: CellStylePatch = { ...(long && LONG_PATCH[long]) };
+  if (rotation !== undefined) {
+    patch.rotation = rotation;
+  }
+  if (changed.spread !== undefined) {
+    patch.spread = spread;
+    patch.horizontalAlign = spread && SPREAD_SIDE[spread];
+  }
+  if (indent !== undefined) {
+    patch.indent = indent > 0 ? indent : null;
+    const side = patch.horizontalAlign === undefined ? style?.horizontalAlign : patch.horizontalAlign;
+    if (indent > 0 && spread !== 'distributed' && side !== 'left' && side !== 'right') {
+      patch.horizontalAlign = 'left'; // an indent counts from a side
+    }
+  }
+  return patch;
+}
+
 /**
- * Cell-/range-level visual formatting for RSF worksheets: bold, italic,
- * underline, text color, font and size, background color, per-side borders, and
- * a numeric display format.
+ * Cell-/range-level visual formatting for RSF worksheets: how the text looks
+ * and stands in its cell, its font, colors and borders, and a numeric display
+ * format.
  *
  * Every change applies to the current selection as one atomic, undoable
  * `styles` history operation (see `src/core/workbook/history.ts`). Styling is
@@ -108,6 +159,21 @@ export class FormatCommands {
 
   toggleUnderline(tab: Tab): boolean {
     return this.toggleProperty(tab, 'underline', 'history.toggleUnderline');
+  }
+
+  toggleStrike(tab: Tab): boolean {
+    return this.toggleProperty(tab, 'strike', 'history.toggleStrike');
+  }
+
+  toggleDoubleUnderline(tab: Tab): boolean {
+    const on = !this.isActive(tab, 'doubleUnderline');
+    return this.applyToSelection(tab, { underline: on, doubleUnderline: on }, 'history.toggleUnderline');
+  }
+
+  /** Raise or lower the selection's text, or put it back on the line when all of it is so already. */
+  toggleScript(tab: Tab, script: 'super' | 'sub'): boolean {
+    const next = this.isActive(tab, script) ? null : script;
+    return this.applyToSelection(tab, { script: next }, 'history.setScript');
   }
 
   /** Open the Text Color dialog (preselected from the top-left selected cell) and apply the choice. */
@@ -160,12 +226,12 @@ export class FormatCommands {
     }
     const style = doc.getStyle(range.top, range.left);
     const current: Partial<Record<BorderSide, string>> = {};
-    let currentLineStyle = null;
+    let currentLineStyle: BorderLineStyle | BorderDash | null = null;
     let currentWidth = null;
     for (const side of BORDER_SIDES) {
       if (style?.[side] !== undefined) {
         current[side] = style[side];
-        currentLineStyle ??= style[BORDER_STYLE_KEY[side]] ?? null;
+        currentLineStyle ??= style[BORDER_DASH_KEY[side]] ?? style[BORDER_STYLE_KEY[side]] ?? null;
         currentWidth ??= style[BORDER_WIDTH_KEY[side]] ?? null;
       }
     }
@@ -182,7 +248,8 @@ export class FormatCommands {
             this.applyPatchPerCell(
               tab,
               range,
-              (row, col) => borderPresetPatch(result.preset, result, range, row, col),
+              (row, col) =>
+                borderPresetPatch(result.preset, result, range, row, col, doc.getStyle(row, col)?.diagonal),
               'history.setBorders',
             )
           );
@@ -247,6 +314,32 @@ export class FormatCommands {
           { fontFamily: result.fontFamily, fontSize: result.fontSize },
           'history.setFont',
         ),
+    );
+  }
+
+  /** Open the Text Layout dialog (preselected from the top-left selected cell) and apply what was changed. */
+  async promptTextLayout(tab: Tab): Promise<boolean> {
+    const range = this.state.selectedRange(tab);
+    const doc = tab.doc;
+    if (!range || !isWorkbook(doc)) {
+      return false;
+    }
+    const style = doc.getStyle(range.top, range.left) ?? {};
+    const { indent = 0, rotation = null, spread = null } = style;
+    return applyWhileOpen<Partial<TextLayoutChoice>>(
+      () => this.ui.chooseTextLayout({ long: longTextOf(style), indent, rotation, spread }),
+      (changed) => {
+        const target = this.isStillActive(tab, doc) ? this.state.selectedRange(tab) : null;
+        return (
+          target !== null &&
+          this.applyPatchPerCell(
+            tab,
+            target,
+            (row, col) => textLayoutPatch(doc.getStyle(row, col), changed),
+            'history.setTextLayout',
+          )
+        );
+      },
     );
   }
 
@@ -446,22 +539,27 @@ export class FormatCommands {
   }
 
   /**
-   * Whether the selection is currently "on" for a boolean property — true
-   * only when every visible cell in it already has the property set (the
+   * Whether the selection is currently "on" for a look of its text — true
+   * only when every visible cell in it already has it (the
    * same "uniform selection" rule spreadsheets use for Bold/Italic/
    * Underline). Drives both the next toggle's direction and the menu's
    * checked state.
    */
-  isActive(tab: Tab, key: 'bold' | 'italic' | 'underline'): boolean {
+  isActive(tab: Tab, look: TextLook): boolean {
+    return this.isEverywhere(tab, (style) =>
+      look === 'super' || look === 'sub' ? style?.script === look : !!style?.[look],
+    );
+  }
+
+  /** Whether `test` holds for the look of every cell a person sees in the selection. */
+  private isEverywhere(tab: Tab, test: (style: CellStyle | null) => boolean): boolean {
     const doc = tab.doc;
-    if (!isWorkbook(doc)) {
-      return false;
-    }
     const range = this.state.selectedRange(tab);
-    if (!range) {
-      return false;
-    }
-    return this.shownCells(tab, range).every(({ row, col }) => doc.getStyle(row, col)?.[key]);
+    return (
+      isWorkbook(doc) &&
+      range !== null &&
+      this.shownCells(tab, range).every(({ row, col }) => test(doc.getStyle(row, col)))
+    );
   }
 
   /** The cells of `range` a person sees: not in a hidden row, nor under a merged cell. */
@@ -487,14 +585,7 @@ export class FormatCommands {
    * pressed for it. Drives the menu and toolbar pressed state.
    */
   isAlignActive(tab: Tab, align: HorizontalAlign): boolean {
-    const doc = tab.doc;
-    const range = this.state.selectedRange(tab);
-    if (!isWorkbook(doc) || !range) {
-      return false;
-    }
-    return this.shownCells(tab, range).every(
-      ({ row, col }) => doc.getStyle(row, col)?.horizontalAlign === align,
-    );
+    return this.isEverywhere(tab, (style) => style?.horizontalAlign === align && !style.spread);
   }
 
   /**
@@ -509,14 +600,7 @@ export class FormatCommands {
 
   /** Whether every visible selected cell sits at `align` up and down (no alignment of its own: the middle). */
   isVerticalAlignActive(tab: Tab, align: VerticalAlign): boolean {
-    const doc = tab.doc;
-    const range = this.state.selectedRange(tab);
-    if (!isWorkbook(doc) || !range) {
-      return false;
-    }
-    return this.shownCells(tab, range).every(
-      ({ row, col }) => (doc.getStyle(row, col)?.verticalAlign ?? 'middle') === align,
-    );
+    return this.isEverywhere(tab, (style) => (style?.verticalAlign ?? 'middle') === align);
   }
 
   /**
@@ -531,7 +615,7 @@ export class FormatCommands {
     );
   }
 
-  private toggleProperty(tab: Tab, key: 'bold' | 'italic' | 'underline', label: string): boolean {
+  private toggleProperty(tab: Tab, key: TextFlag, label: string): boolean {
     return this.applyToSelection(tab, { [key]: !this.isActive(tab, key) }, label);
   }
 

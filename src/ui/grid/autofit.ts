@@ -33,8 +33,8 @@ export interface AutoFitInput {
   getDisplayValue(row: number): string;
   /** Rows currently materialized in the virtualized grid (measured first). */
   visibleRows: number[];
-  /** Text width in px under the active sheet font/size/spacing. */
-  measure(text: string): number;
+  /** The width the text of a data row needs in px, in the look of its cell; of the header without a row. */
+  measure(text: string, row?: number): number;
   /** Non-text horizontal chrome of a cell (padding + borders) in px. */
   cellChrome: number;
   /** Non-text horizontal chrome of the header (padding + resize handle) in px. */
@@ -96,7 +96,7 @@ export function planAutoFit(input: AutoFitInput): AutoFitResult {
   let measuredRows = 0;
   for (const r of rows) {
     const chrome = roomy?.row === r ? roomy.chrome : input.cellChrome;
-    const w = input.measure(input.getDisplayValue(r)) + chrome;
+    const w = input.measure(input.getDisplayValue(r), r) + chrome;
     if (w > needed) {
       needed = w;
     }

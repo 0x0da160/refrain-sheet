@@ -14,7 +14,7 @@ import { forEachIndexSliced } from '../../core/scheduler';
 import { type ColumnTypes, columnTypeCounter } from '../../core/workbook/column-types';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
-import { CELL_TYPE_ICONS, cellTypeName } from '../cell-type-icons';
+import { CELL_TYPE_ICONS, cellTypeName } from '../cell/type-icons';
 import { el } from '../dom';
 import { createIcon } from '../icon';
 import { setTooltip } from '../tooltip';

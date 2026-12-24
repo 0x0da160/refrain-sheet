@@ -28,7 +28,7 @@ import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
 import type { GridActionsPort } from '../ports/grid-actions-port';
-import { FormatCommands, type CopiedFormats } from './format';
+import { FormatCommands, type CopiedFormats, type TextLook } from './format';
 import { LinkCommands } from './links';
 import { tellAfterTyping } from './cell-hints';
 import { TableCommands } from './tables';
@@ -732,12 +732,11 @@ export class Commands {
     return setRowHeights(this.state, tab, rows, height);
   }
 
-  /** Whether Bold/Italic/Underline is "on" for the whole selection. See `FormatCommands.isActive`. */
-  isFormatActive(tab: Tab, key: 'bold' | 'italic' | 'underline'): boolean {
+  /** Whether a look of the text (bold, struck through) is "on" for the whole selection. See `FormatCommands.isActive`. */
+  isFormatActive(tab: Tab, key: TextLook): boolean {
     if (sceneOfDocument(tab.doc) === 'markdown') {
-      return (
-        key !== 'underline' && (this.markdownEditor?.markActive(key === 'bold' ? 'strong' : 'em') ?? false)
-      );
+      const mark = key === 'bold' ? 'strong' : key === 'italic' ? 'em' : null;
+      return mark !== null && (this.markdownEditor?.markActive(mark) ?? false);
     }
     return this.parts.format.isActive(tab, key);
   }

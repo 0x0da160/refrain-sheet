@@ -8,12 +8,14 @@
  * `Grid.paintCell`'s precedence), and borders (matching
  * `resolveSharedBorder`'s shared-edge resolution). Column widths and row
  * height are supplied by the caller (the on-screen, zoom-scaled values)
- * rather than computed here.
+ * rather than computed here; which rows are taller for their text is for
+ * whoever can measure text.
  */
 import { autoAlign } from './auto-align';
 import { copyRows, type CellRange } from './clipboard';
 import type { DrawnValue } from './formula/format-draw';
 import type { FormulaValue } from './formula/value';
+import { gridlineOver } from './workbook/cell/fill';
 import { drawnByCode, shownTextColor } from './workbook/cell/number-format';
 import {
   borderSideValue,
@@ -27,6 +29,7 @@ import type { ConditionalFormatStyle } from './workbook/conditional-format';
 import { type CellEdges, edgesPast, type HiddenSpans, spanAt } from './workbook/hidden-lines';
 import { mergeIndex, type MergedRange } from './workbook/merged-cells';
 import { type JoinedCell, joinedCells } from './workbook/merged-layout';
+import { runsForText, type TextRun } from './workbook/rich-text';
 
 /** A cell's fully resolved visual appearance, ready to paint. */
 export interface CellVisualStyle {
@@ -41,12 +44,23 @@ export interface CellVisualStyle {
   borderRight: BorderSideValue | null;
   borderBottom: BorderSideValue | null;
   borderLeft: BorderSideValue | null;
+  /** The colors of the gridlines at its right and its bottom, where a fill covers them. */
+  lineRight: string | null;
+  lineBottom: string | null;
   /** Where the text sits across the cell. */
   align: HorizontalAlign;
   /** Where it sits up and down, when the cell says so. */
   verticalAlign?: VerticalAlign;
   /** A character its number format repeats until the cell is full, and where in the text. */
   filler: DrawnValue['fill'];
+  /** The look as the cell has it, for what the fields above leave out: its fonts, lines, fills and layout. */
+  look: CellStyle | null;
+  /** The parts of its text with a look of their own. */
+  runs: readonly TextRun[] | null;
+  /** What it holds: a number is never cut or wrapped, and only text goes on beside its cell. */
+  value: FormulaValue;
+  /** Whether it holds nothing, so that longer text beside it goes on over it. */
+  blank: boolean;
 }
 
 /** The minimal read-only surface `layoutStyledRangeForImage` needs from a document. */
@@ -56,6 +70,10 @@ export interface VisualDisplaySource {
   getConditionalFormatStyle(row: number, col: number): ConditionalFormatStyle | null;
   /** The cell's value, for the automatic alignment of a cell that sets none (`auto-align.ts`). */
   evaluateCell(row: number, col: number): FormulaValue;
+  /** What was typed into a cell of a worksheet; a CSV table, whose cells take no text of others, has none. */
+  getInput?(row: number, col: number): string;
+  /** The heights a person gave rows (document row → px at 100%). */
+  readonly rowHeights?: ReadonlyMap<number, number>;
   readonly rowCount: number;
   readonly columnCount: number;
   /** Cells shown as one. */
@@ -75,6 +93,8 @@ export interface StyledImageLayout {
   /** The pixel width of each column shown, from the left. */
   colWidths: number[];
   rowHeight: number;
+  /** The height a person gave each row shown, px at 100%, or null. */
+  setHeights: Array<number | null>;
 }
 
 /**
@@ -99,7 +119,12 @@ function resolveCellVisualStyle(
   const right = edges.after < source.columnCount ? source.getStyle(row, edges.after) : null;
   const value = source.evaluateCell(row, col);
   const drawn = drawnByCode(value, style?.numberFormat);
+  const backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? null;
   return {
+    look: style,
+    runs: style?.runs ? runsForText(style.runs, source.getDisplayValue(row, col)) : null,
+    value,
+    blank: source.getInput?.(row, col) === '',
     bold: !!style?.bold,
     italic: !!style?.italic,
     underline: !!style?.underline,
@@ -107,7 +132,9 @@ function resolveCellVisualStyle(
     verticalAlign: style?.verticalAlign,
     filler: drawn?.fill ?? null,
     textColor: shownTextColor(conditional, drawn, style) || null,
-    backgroundColor: conditional?.backgroundColor ?? style?.backgroundColor ?? null,
+    backgroundColor,
+    lineRight: gridlineOver(backgroundColor, right?.backgroundColor),
+    lineBottom: gridlineOver(backgroundColor, below?.backgroundColor),
     borderTop: edges.onTop ? borderSideValue(style, 'borderTop') : null,
     borderLeft: edges.onLeft ? borderSideValue(style, 'borderLeft') : null,
     borderBottom: resolveSharedBorder(
@@ -136,7 +163,7 @@ export function layoutStyledRangeForImage(
     (col) => !spanAt(hiddenCols, col),
   );
   if (cols.length === 0) {
-    return { matrix, styles, joined: new Map(), colWidths: [], rowHeight };
+    return { matrix, styles, joined: new Map(), colWidths: [], rowHeight, setHeights: [] };
   }
   const joined = joinedCells(mergeIndex(source.merges ?? []), rows, cols);
   rows.forEach((r, i) => {
@@ -153,5 +180,6 @@ export function layoutStyledRangeForImage(
     styles.push(styleRow);
   });
   const widths = cols.map((col) => colWidths[col - range.left]);
-  return { matrix, styles, joined, colWidths: widths, rowHeight };
+  const setHeights = rows.map((row) => source.rowHeights?.get(row) ?? null);
+  return { matrix, styles, joined, colWidths: widths, rowHeight, setHeights };
 }

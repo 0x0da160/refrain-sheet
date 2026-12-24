@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The popover of the button at the end of the formula bar (`./cell-hint.ts`):
+ * The popover of the button at the end of the formula bar (`./hint.ts`):
  * what there is to tell about the selected cell, and the steps it offers.
  */
 import {
@@ -12,32 +12,32 @@ import {
   otherYears,
   placeLabel,
   textNumbersMessage,
-} from '../app/commands/cell-hints';
-import { getLocale, t } from '../app/i18n';
-import { getTypeColors, setTypeColors } from '../app/settings';
-import type { AppState, Selection, Tab } from '../app/state';
-import { columnLabel } from '../core/formula';
-import { formatSerialAsDate } from '../core/formula/text-format';
-import { exactText } from '../core/formula/value';
+} from '../../app/commands/cell-hints';
+import { getLocale, t } from '../../app/i18n';
+import { getTypeColors, setTypeColors } from '../../app/settings';
+import type { AppState, Selection, Tab } from '../../app/state';
+import { columnLabel } from '../../core/formula';
+import { formatSerialAsDate } from '../../core/formula/text-format';
+import { exactText } from '../../core/formula/value';
 import {
   type CellPlace,
   type ChangedNumber,
   changedNumber,
   type TextNumbers,
-} from '../core/workbook/cell/hints';
-import { type CellType, lookalikeAt } from '../core/workbook/cell/types';
-import { isKeptValue } from '../core/workbook/entered-input';
-import type { RsfDocument } from '../core/rsf/document';
-import { openFormPopover } from './anchored-popover';
-import { callout } from './callout';
-import type { CellHint } from './cell-hint';
-import { cellTypeWords } from './cell-type-icons';
-import { textButton } from './components/button';
-import { atStart } from './dialogs/shared';
-import { el } from './dom';
-import { tFormatted } from './formatted-text';
-import { rectOf } from './popup';
-import { yearAndWeekday } from './year-choice';
+} from '../../core/workbook/cell/hints';
+import { type CellType, lookalikeAt } from '../../core/workbook/cell/types';
+import { isKeptValue } from '../../core/workbook/entered-input';
+import type { RsfDocument } from '../../core/rsf/document';
+import { openFormPopover } from '../anchored-popover';
+import { callout } from '../callout';
+import type { CellHint } from './hint';
+import { cellTypeWords } from './type-icons';
+import { textButton } from '../components/button';
+import { atStart } from '../dialogs/shared';
+import { el } from '../dom';
+import { tFormatted } from '../formatted-text';
+import { rectOf } from '../popup';
+import { yearAndWeekday } from '../year-choice';
 
 /** The cell a popover is about, and where it opens. */
 interface HintPlace {

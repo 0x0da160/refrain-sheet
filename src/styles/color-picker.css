@@ -155,7 +155,7 @@ label.color-swatch {
 
 .format-borders-presets {
   display: grid;
-  grid-template-columns: repeat(4, var(--control-h));
+  grid-template-columns: repeat(5, var(--control-h));
   gap: var(--space-1);
 }
 

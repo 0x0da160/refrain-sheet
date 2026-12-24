@@ -10,6 +10,8 @@ import {
   type SheetLook,
   textLines,
   textPoints,
+  turnedPoints,
+  turnOf,
 } from './sheet/frame';
 
 /** The height the text of a row needs, in points; `now` is how the app shows the worksheet. */
@@ -26,8 +28,11 @@ export function heightNeeded(
   for (let col = 0; row < sheet.rowCount && col < sheet.columnCount; col++) {
     const input = sheet.getValue(row, col);
     const style = sheet.getStyle(row, col);
-    if (input !== '') {
-      const wraps = !isFormula(input) && (now?.wrap || /[\r\n]/.test(input));
+    const turn = turnOf(style);
+    if (input !== '' && turn) {
+      need = Math.max(need, turnedPoints(isFormula(input) ? 0 : lineUnits(input), style, turn));
+    } else if (input !== '') {
+      const wraps = !isFormula(input) && ((style?.wrap ?? now?.wrap) || /[\r\n]/.test(input));
       const lines = (wraps ? textLines(input) : ['']).map((line) =>
         widths.lines(col, lineUnits(line), style),
       );

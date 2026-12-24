@@ -4,17 +4,21 @@
  * and the index a cell names it by. Colors, fonts and sizes are written out
  * rather than taken from a theme, so any application shows the same ones.
  */
+import type { FillGradient, FillPattern } from '../../../workbook/cell/fill';
 import {
   type BORDER_SIDES,
+  type BorderDash,
   type BorderLineStyle,
   type BorderSideValue,
   borderSideValue,
   type BorderWidth,
   type CellStyle,
+  diagonalValue,
 } from '../../../workbook/cell/style';
+import type { TextRotation, TextSpread } from '../../../workbook/cell/text-layout';
 import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
-import type { RunFormat, TextRun } from '../../../workbook/rich-text';
+import { RUN_KEYS, type RunFormat, type TextRun } from '../../../workbook/rich-text';
 import { looksEqual, type TableLook, type TablePart } from '../../../workbook/table/look';
 import { numberFormatCode } from '../number-format';
 import { PART_TYPES } from '../table-styles';
@@ -94,6 +98,41 @@ const LINE_NAMES: Readonly<Record<BorderLineStyle, Readonly<Record<BorderWidth, 
   dotted: { thin: 'dotted', medium: 'dotted', thick: 'dotted' },
   double: { thin: 'double', medium: 'double', thick: 'double' },
 };
+
+/** The finer styles, thin and thicker. */
+const DASH_NAMES: Readonly<Record<BorderDash, readonly [thin: string, thicker: string]>> = {
+  dashDot: ['dashDot', 'mediumDashDot'],
+  dashDotDot: ['dashDotDot', 'mediumDashDotDot'],
+  slantDashDot: ['slantDashDot', 'slantDashDot'],
+  hair: ['hair', 'hair'],
+};
+
+const lineName = ({ dash, lineStyle, width }: BorderSideValue): string =>
+  dash ? DASH_NAMES[dash][width === 'thin' ? 0 : 1] : LINE_NAMES[lineStyle][width];
+
+const SPREAD_NAMES: Readonly<Record<TextSpread, string>> = {
+  across: 'centerContinuous',
+  fill: 'fill',
+  justify: 'justify',
+  distributed: 'distributed',
+};
+
+/** The attributes of an `<alignment>` that say how a cell's text is laid out; undefined where it says nothing. */
+export const layoutAttrs = ({
+  horizontalAlign,
+  spread,
+  indent,
+  rotation,
+  shrink,
+}: CellStyle): Record<string, string | number | undefined> => ({
+  horizontal: spread ? SPREAD_NAMES[spread] : horizontalAlign,
+  indent,
+  textRotation: rotation === undefined ? undefined : turnOf(rotation),
+  shrinkToFit: shrink ? 1 : undefined,
+});
+
+const turnOf = (rotation: TextRotation): number =>
+  rotation === 'stacked' ? 255 : rotation < 0 ? 90 - rotation : rotation;
 
 /** Fonts whose name says they have Japanese characters are marked so, which Windows picks a font by. */
 const JAPANESE_FONT =
@@ -189,15 +228,19 @@ export class StyleTable {
   private cellFormat(style: CellStyle, sheet: SheetDefaults, plainNumber: boolean, quoted: boolean): string {
     const numFmtId = plainNumber ? 0 : this.numberFormat(style);
     const fontId = this.fonts.add(fontElement('font', style, this.fontOf(sheet)));
-    const fillId =
-      style.backgroundColor === undefined ? 0 : this.fills.add(fillElement(style.backgroundColor));
+    const fill = fillElement(style);
+    const fillId = fill === null ? 0 : this.fills.add(fill);
     const borderId = this.borders.add(borderElement(style));
     // The app draws text in the middle of its row, and from the top once a row wraps; the format's own default is the bottom.
     const vertical = style.verticalAlign ?? (sheet.wrap ? 'top' : 'middle');
+    const { horizontal, indent, textRotation, shrinkToFit } = layoutAttrs(style);
     const alignment = tag('alignment', {
-      horizontal: style.horizontalAlign,
+      horizontal,
       vertical: vertical === 'middle' ? 'center' : vertical === 'top' ? 'top' : undefined,
-      wrapText: sheet.wrap,
+      textRotation,
+      wrapText: style.wrap ?? sheet.wrap,
+      indent,
+      shrinkToFit,
     });
     return tag(
       'xf',
@@ -232,16 +275,18 @@ export const charset = (name: string): string => (JAPANESE_FONT.test(name) ? '<c
 /** A font, `base` where `format` does not say. A part of a text (`rPr`) names its font `rFont`. */
 function fontElement(element: 'font' | 'rPr', format: RunFormat, base: BaseFont): string {
   const name = format.fontFamily ?? base.name;
+  const lines = underlineElement(format) + scriptElement(format.script);
   return tag(
     element,
     {},
     (element === 'rPr' ? tag('rFont', { val: name }) + charset(name) : '') +
       (format.bold ? '<b/>' : '') +
       (format.italic ? '<i/>' : '') +
-      (element === 'font' && format.underline ? '<u/>' : '') +
+      (format.strike ? '<strike/>' : '') +
+      (element === 'font' ? lines : '') +
       (element === 'rPr' && format.textColor ? tag('color', { rgb: argb(format.textColor) }) : '') +
       tag('sz', { val: format.fontSize ?? base.size }) +
-      (element === 'rPr' && format.underline ? '<u/>' : '') +
+      (element === 'rPr' ? lines : '') +
       (element === 'font'
         ? (format.textColor ? tag('color', { rgb: argb(format.textColor) }) : '') +
           tag('name', { val: name }) +
@@ -250,45 +295,81 @@ function fontElement(element: 'font' | 'rPr', format: RunFormat, base: BaseFont)
   );
 }
 
+export const underlineElement = ({ underline, doubleUnderline }: RunFormat): string =>
+  underline ? (doubleUnderline ? '<u val="double"/>' : '<u/>') : '';
+
+export const scriptElement = (script: RunFormat['script'] | null): string =>
+  script === 'super' || script === 'sub' ? tag('vertAlign', { val: `${script}script` }) : '';
+
 /** The font of one part of a cell's text (`<rPr>`), or '' when it is the cell's. `base`: see {@link BaseFont}. */
 export function runProperties(run: TextRun, cell: CellStyle, base: BaseFont): string {
-  const own = [run.bold, run.italic, run.underline, run.textColor, run.fontFamily, run.fontSize];
-  return own.every((value) => value === undefined)
-    ? ''
-    : fontElement(
-        'rPr',
-        {
-          bold: run.bold ?? cell.bold,
-          italic: run.italic ?? cell.italic,
-          underline: run.underline ?? cell.underline,
-          textColor: run.textColor ?? cell.textColor,
-          fontFamily: run.fontFamily ?? cell.fontFamily,
-          fontSize: run.fontSize ?? cell.fontSize,
-        },
-        base,
-      );
+  if (RUN_KEYS.every((key) => run[key] === undefined)) {
+    return '';
+  }
+  const format: RunFormat = {};
+  for (const key of RUN_KEYS) {
+    Object.assign(format, { [key]: run[key] ?? cell[key] });
+  }
+  return fontElement('rPr', format, base);
 }
 
-export const fillElement = (color: string): string =>
-  '<fill><patternFill patternType="solid">' +
-  `<fgColor rgb="${argb(color)}"/><bgColor indexed="64"/></patternFill></fill>`;
+/** The fill of a cell, or null when it has none. */
+export function fillElement({
+  backgroundColor,
+  fillPattern,
+  patternColor,
+  fillGradient,
+}: CellStyle): string | null {
+  if (fillGradient) {
+    return gradientElement(fillGradient);
+  }
+  if (fillPattern) {
+    return patternElement(fillPattern, patternColor ?? '#000000', backgroundColor ?? '#ffffff');
+  }
+  return backgroundColor === undefined
+    ? null
+    : '<fill><patternFill patternType="solid">' +
+        `<fgColor rgb="${argb(backgroundColor)}"/><bgColor indexed="64"/></patternFill></fill>`;
+}
+
+const patternElement = (pattern: FillPattern, front: string, back: string): string =>
+  `<fill><patternFill patternType="${pattern}">` +
+  `<fgColor rgb="${argb(front)}"/><bgColor rgb="${argb(back)}"/></patternFill></fill>`;
+
+function gradientElement({ angle, center, stops }: FillGradient): string {
+  const place = center
+    ? { type: 'path', left: center.x, right: center.x, top: center.y, bottom: center.y }
+    : { degree: angle };
+  const colors = stops.map(({ at, color }) =>
+    tag('stop', { position: at }, tag('color', { rgb: argb(color) })),
+  );
+  return `<fill>${tag('gradientFill', place, colors.join(''))}</fill>`;
+}
 
 /** One side of a border; `name` is the format's for it. */
 export const borderLine = (name: string, line: BorderSideValue | null): string =>
-  line
-    ? tag(name, { style: LINE_NAMES[line.lineStyle][line.width] }, tag('color', { rgb: argb(line.color) }))
-    : `<${name}/>`;
+  line ? tag(name, { style: lineName(line) }, tag('color', { rgb: argb(line.color) })) : `<${name}/>`;
+
+/** Which way the diagonal line goes, as the attributes of a `<border>`. */
+export const diagonalAttrs = (style: CellStyle): { diagonalUp?: 1; diagonalDown?: 1 } => {
+  const lines = diagonalValue(style)?.lines;
+  return {
+    ...(lines === 'up' || lines === 'both' ? { diagonalUp: 1 } : {}),
+    ...(lines === 'down' || lines === 'both' ? { diagonalDown: 1 } : {}),
+  };
+};
 
 function borderElement(style: CellStyle): string {
   const side = (name: string, key: (typeof BORDER_SIDES)[number]): string =>
     borderLine(name, borderSideValue(style, key));
-  return (
-    '<border>' +
+  return tag(
+    'border',
+    diagonalAttrs(style),
     side('left', 'borderLeft') +
-    side('right', 'borderRight') +
-    side('top', 'borderTop') +
-    side('bottom', 'borderBottom') +
-    '<diagonal/></border>'
+      side('right', 'borderRight') +
+      side('top', 'borderTop') +
+      side('bottom', 'borderBottom') +
+      borderLine('diagonal', diagonalValue(style)),
   );
 }
 

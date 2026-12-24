@@ -12,12 +12,13 @@ import { Commands } from '../../../src/app/commands';
 import { applyCellStylePatch } from '../../../src/core/workbook/cell/style';
 import {
   charFormats,
-  isFormatOn,
+  isLookOn,
   remapFormats,
   remapRuns,
   runsForText,
   runsFromChars,
   setFormatKey,
+  toggleLook,
   type TextRun,
 } from '../../../src/core/workbook/rich-text';
 import { RsfDocument } from '../../../src/core/rsf/document';
@@ -82,9 +83,23 @@ describe('rich text: the run model', () => {
 
   it('decides a toggle from the whole selection, counting the cell style', () => {
     const formats = charFormats(WORLD_BOLD);
-    expect(isFormatOn(formats, 6, 11, 'bold', false)).toBe(true);
-    expect(isFormatOn(formats, 0, 11, 'bold', false)).toBe(false);
-    expect(isFormatOn(formats, 0, 11, 'bold', true)).toBe(true);
+    expect(isLookOn(formats, 6, 11, 'bold', null)).toBe(true);
+    expect(isLookOn(formats, 0, 11, 'bold', null)).toBe(false);
+    expect(isLookOn(formats, 0, 11, 'bold', { bold: true })).toBe(true);
+  });
+
+  it('turns the lines and the raised or lowered text of a part on and off', () => {
+    const plain = charFormats([{ text: 'x2' }]);
+    const raised = toggleLook(plain, 1, 2, 'super', null);
+    expect(raised).toEqual([{}, { script: 'super' }]);
+    // Pressing the other one replaces it; pressing the same one ends it.
+    expect(toggleLook(raised, 1, 2, 'sub', null)).toEqual([{}, { script: 'sub' }]);
+    expect(toggleLook(raised, 1, 2, 'super', null)).toEqual([{}, {}]);
+    // In a raised cell the part has to say that it stands on the line.
+    expect(toggleLook(plain, 1, 2, 'super', { script: 'super' })).toEqual([{}, { script: 'baseline' }]);
+    expect(toggleLook(plain, 0, 1, 'strike', { strike: true })).toEqual([{ strike: false }, {}]);
+    const twice = charFormats([{ text: 'ab', underline: true, doubleUnderline: true }]);
+    expect(toggleLook(twice, 0, 2, 'underline', null)).toEqual([{}, {}]);
   });
 
   it('setting a property on the whole cell removes it from the parts', () => {

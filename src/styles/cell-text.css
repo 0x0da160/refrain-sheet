@@ -1,0 +1,206 @@
+/* SPDX-License-Identifier: MIT */
+
+/* How the text of a cell stands in it, on the grid and in a print: its lines,
+   and what its look says of its layout (`src/ui/grid/cell-text.ts`,
+   `src/ui/print-cell.ts`). The rows that hold such cells are in grid.css and
+   print.css. */
+
+:is(.vcell, .print-table td).cell-strike {
+  text-decoration-line: line-through;
+}
+
+:is(.vcell, .print-table td).cell-underline.cell-strike {
+  text-decoration-line: underline line-through;
+}
+
+:is(.vcell, .print-table td).cell-double {
+  text-decoration-style: double;
+}
+
+/* The lines from corner to corner, over the text and out of reach. */
+.cell-diagonal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Raised and lowered text leaves the line it is in as high as it is. */
+.rich-run[style*='vertical-align'] {
+  line-height: 0;
+}
+
+/* ----- Text that wraps in a cell of its own ----- */
+
+.vcell.cell-wrap.cell-wrap[data-col] {
+  display: flex;
+  align-items: safe center;
+  line-height: var(--grid-wrap-line);
+  white-space: pre-wrap;
+  /* `break-word` would let a long word keep a cell of a flex row as wide as itself. */
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* Its last letter may not quite fit, for the rounding of small sizes. */
+.vcell.cell-shrunk {
+  text-overflow: clip;
+}
+
+/* A cell that never wraps, on a sheet that does. */
+.vgrid-stickyrow.wrapped .vcell.cell-nowrap[data-col],
+.vgrid-row.wrapped .vcell.cell-nowrap[data-col] {
+  white-space: pre;
+}
+
+/* A step of indent moves the text from the side it is at. */
+.vcell.indent-start {
+  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+}
+
+.vcell.indent-end {
+  padding-inline-end: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+}
+
+.print-table td.indent-start {
+  padding-inline-start: calc(6px + var(--cell-indent));
+}
+
+.print-table td.indent-end {
+  padding-inline-end: calc(6px + var(--cell-indent));
+}
+
+/* ----- Text that takes up the width ----- */
+
+.cell-spread-text {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: justify;
+}
+
+.cell-spread-text.distributed {
+  text-align-last: justify;
+}
+
+/* The box of a printed line would end the line of the text around it. */
+:is(.cell-fill-text, .cell-over-text) > .print-line {
+  display: inline;
+}
+
+.cell-fill-text::after {
+  content: attr(data-fill);
+}
+
+/* ----- Text over the blank cells beside its own ----- */
+
+/* The cell lets its text out, over the cells beside it. A press goes to the
+   cell under the text, as it would without it. */
+:is(.vcell, .print-table td).cell-over {
+  overflow: visible;
+  padding-inline: 0;
+  justify-content: flex-start !important;
+  text-align: start !important;
+}
+
+.cell-over-text {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding-inline: calc(6px * var(--sheet-zoom, 1));
+  pointer-events: none;
+  text-decoration: inherit;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: pre;
+}
+
+.indent-start > .cell-over-text {
+  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+}
+
+.indent-end > .cell-over-text {
+  padding-inline-end: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1));
+}
+
+/* The gridlines under such a text would run through its letters. */
+:is(.vcell, .print-table td).under-text {
+  border-right-color: transparent;
+}
+
+/* The text of a cell out of sight that reaches the cells in sight: nothing of
+   the cell is drawn but its text. */
+.vcell.cell-ghost {
+  position: absolute;
+  height: 100%;
+  border-color: transparent !important;
+  background: none !important;
+  pointer-events: none;
+}
+
+.cell-ghost::before,
+.cell-ghost::after {
+  display: none;
+}
+
+.finding-caret > * {
+  pointer-events: auto !important;
+}
+
+/* ----- Turned text ----- */
+
+.vcell.cell-turned {
+  display: flex;
+  align-items: safe center;
+  white-space: pre;
+}
+
+/* Text on a slant leans over the cell beside its own. */
+:is(.vcell, .print-table td).cell-slanted {
+  overflow: visible;
+}
+
+.cell-slanted > .cell-turned-box {
+  z-index: 1;
+}
+
+.cell-turned-box {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  flex: none;
+  pointer-events: none;
+}
+
+.cell-turned-box > .cell-turned-text {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+  text-decoration: inherit;
+  white-space: pre;
+}
+
+.cell-turned-text.wrapping {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Letters under each other, each as high as `STACKED_STEP` in text-fit.ts says. */
+.cell-stacks {
+  display: inline-flex;
+  flex: none;
+  gap: 0.2em;
+  line-height: 1.2;
+  text-decoration: inherit;
+}
+
+.cell-stack > span {
+  display: block;
+  text-align: center;
+  white-space: pre;
+}

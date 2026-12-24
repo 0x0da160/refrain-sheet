@@ -8,14 +8,9 @@
  * its own name and is kept in the file; only its display falls back to the
  * sheet font.
  */
+import { fontFamilyCss, pointsToPx } from '../app/cell-fonts';
 import { t } from '../app/i18n';
-import {
-  isMonospaceSheetFont,
-  SHEET_FONTS,
-  sheetFontCss,
-  sheetFontFamilies,
-  sheetFontLabelKey,
-} from '../app/sheet-font';
+import { isMonospaceSheetFont, SHEET_FONTS, sheetFontFamilies, sheetFontLabelKey } from '../app/sheet-font';
 import { deviceHasSheetFont } from './device-fonts';
 import { el } from './dom';
 
@@ -23,7 +18,6 @@ interface PresetFont {
   family: string;
   mono: boolean;
   labelKey?: string;
-  css?: string;
   /** Whether this device has it; common Latin fonts are taken to be there. */
   offered: () => boolean;
 }
@@ -40,7 +34,6 @@ const PRESET_FONTS: readonly PresetFont[] = [
             family,
             mono: isMonospaceSheetFont(id),
             labelKey: sheetFontLabelKey(id),
-            css: sheetFontCss(id),
             offered: () => deviceHasSheetFont(id),
           },
         ];
@@ -49,20 +42,6 @@ const PRESET_FONTS: readonly PresetFont[] = [
   { family: 'Arial', mono: false, offered: () => true },
   { family: 'Times New Roman', mono: false, offered: () => true },
 ];
-
-/** The CSS `font-family` for a stored family name: the font, then the sheet font. */
-export function fontFamilyCss(family: string): string {
-  const preset = PRESET_FONTS.find((font) => font.family === family)?.css;
-  return preset ? `${preset}, var(--font-sheet)` : `"${family}", var(--font-sheet)`;
-}
-
-/** Pixels per point (CSS: 1pt = 4/3 px). Sizes are shown and drawn in px; the file keeps points. */
-const PX_PER_PT = 4 / 3;
-
-/** A size in points as px, to one decimal (a whole number for every size the menus offer). */
-function pointsToPx(points: number): number {
-  return Math.round(points * PX_PER_PT * 10) / 10;
-}
 
 /**
  * The sizes offered, in px. Each is a whole or half point (what the file

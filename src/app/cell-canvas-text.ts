@@ -10,6 +10,7 @@ import { type WrapMeasure, wrapVisualLines } from '../core/text-wrap';
 import type { CellStyle, HorizontalAlign, VerticalAlign } from '../core/workbook/cell/style';
 import { wrapsText } from '../core/workbook/cell/tall-text';
 import {
+  besideText,
   INDENT_WIDTH,
   MAX_CELL_LINES,
   numberInRoom,
@@ -313,10 +314,11 @@ export function paintText(pen: TextPen, cell: CellText): void {
   }
   const { ctx, measurer } = pen;
   const indent = (look?.indent ?? 0) * INDENT_WIDTH * pen.zoom;
+  const beside = besideText(look, measurer.size(look), pen.zoom);
   const inner: Box = {
-    x: box.x + pen.side + (align === 'right' ? 0 : indent),
+    x: box.x + pen.side + (align === 'right' ? beside - indent : beside),
     y: box.y + pen.above,
-    w: box.w - 2 * pen.side - 1 - indent, // the lines at its right and its bottom are a pixel of their own
+    w: box.w - 2 * pen.side - 1 - beside, // the lines at its right and its bottom are a pixel of their own
     h: box.h - 2 * pen.above - 1,
   };
   const measure = measurer.for(look);

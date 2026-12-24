@@ -10,6 +10,7 @@
  */
 import type { Tab } from '../../app/state';
 import { mergesOf } from '../../app/state/merged-cells';
+import { shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
 import type { CellStyle } from '../../core/workbook/cell/style';
 import { mayNeedHeight } from '../../core/workbook/cell/tall-text';
@@ -136,7 +137,7 @@ export class WrapLayout {
         continue;
       }
       const contentWidth = this.core.metrics.cellWidth(tab, row, c) - m.chrome;
-      const lines = countVisualLines(doc.getDisplayValue(row, c), m.measure, contentWidth, MAX_WRAP_LINES);
+      const lines = countVisualLines(shownValue(doc, row, c), m.measure, contentWidth, MAX_WRAP_LINES);
       if (lines > maxLines && !this.isNumber(tab, row, c)) {
         maxLines = lines;
       }
@@ -163,7 +164,7 @@ export class WrapLayout {
     const { metrics, state } = this.core;
     const zoom = metrics.zoomOf(tab);
     const indent = (style.indent ?? 0) * INDENT_WIDTH * zoom;
-    return heightForText(tab.doc.getDisplayValue(row, col), style, {
+    return heightForText(shownValue(tab.doc, row, col), style, {
       width: metrics.cellWidth(tab, row, col) - m.chrome - indent,
       line: this.lineHeight(tab, style, m),
       usualLine: metrics.wrapLineH(tab),

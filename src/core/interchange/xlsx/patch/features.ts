@@ -5,7 +5,7 @@
  * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
-import type { CellConditionalFormat } from '../../../workbook/conditional-format';
+import type { CellConditionalFormat } from '../../../workbook/conditional/rule';
 import type { CellValidation } from '../../../workbook/data-validation';
 import type { SheetFilter } from '../../../workbook/filter';
 import type { RsfDocument } from '../../../rsf/document';
@@ -16,6 +16,7 @@ import { type FilterEffect, patchFilter } from './filter';
 import type { FormulaScope } from '../read/formula';
 import type { FilteredRows } from '../hidden-change';
 import type { XlsxEditLossKind } from '../losses';
+import { storedFormula } from '../write/formula';
 import { patchLinks } from '../write/links';
 import { patchMerges } from '../write/merges';
 import { areaIn, attrOf, onTag } from '../move/xml';
@@ -24,7 +25,8 @@ import type { ObjectEdit, ObjectPlaces } from './drawing';
 import type { SheetSizes } from '../write/drawing';
 import type { PackagePatch } from './package';
 import { prefixed, prefixOf, withAttr } from '../raw-xml';
-import { patchConditionalFormats, patchValidations, withPriorities } from './rules';
+import { patchConditionalFormats, withPriorities } from '../conditional/patch';
+import { patchValidations } from './validations';
 import { absoluteArea, SHEET_LOCK } from '../sheet/frame';
 import { MAX_COL_INDEX, readRoot } from '../read/sheet';
 import type { SheetGeometry } from '../sheet/geometry';
@@ -100,6 +102,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     (kind: XlsxEditLossKind) =>
     ({ top, left }: Area): void =>
       lose(kind, top, left);
+  const nameInFile = (name: string): string | null => ctx.sheetName(doc.sheetByName(name)?.id ?? '');
   const names: SheetName[] = [];
 
   if (edit.lock) {
@@ -127,13 +130,15 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
   const areas = taken.flatMap((part) => areaIn(pack.text(part) ?? '<table/>', 'ref') ?? []);
   const merged = edit.merges ? patchMerges(tail, prefix, sheet, areas, lost('tableMerged')) : null;
   if (edit.conditionalFormats) {
-    const sheetByName = (name: string): Worksheet | null => doc.sheetByName(name);
-    const formats = { prefix, scope, read, styles, sheetByName };
     const moved = patchConditionalFormats(
       tail,
       edit.conditionalFormats,
       sheet,
-      formats,
+      {
+        ...{ prefix, index, looks: styles, language: doc.displayLanguage },
+        source: { scope, styles: read },
+        stored: (formula) => storedFormula(formula, nameInFile),
+      },
       lost('conditionalFormat'),
     );
     // A pivot table names the rules for its cells by their priority.
@@ -147,7 +152,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
   if (edit.links) {
     patchLinks(tail, {
       ...{ patch, path, root, prefix, sheet, scope },
-      sheetName: (name) => ctx.sheetName(doc.sheetByName(name)?.id ?? ''),
+      sheetName: nameInFile,
       lose: lost('hyperlink'),
     });
   }

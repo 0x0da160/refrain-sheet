@@ -10,7 +10,7 @@ import { isCsv, isWorkbook } from '../../core/editor-document';
 import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
-import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
+import { conditionalFormatListsEqual } from '../../core/workbook/conditional/rule';
 import { objectListsEqual } from '../../core/workbook/sheet/objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';

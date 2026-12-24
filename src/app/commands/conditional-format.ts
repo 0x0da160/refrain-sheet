@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
+import { validateConditionalFormat } from '../../core/workbook/conditional/check';
 import {
-  conditionalFormatRangesEqual,
-  validateConditionalFormat,
+  areasOf,
+  type CellConditionalFormat,
+  isOnRange,
+  isStyled,
   MAX_CONDITIONAL_FORMAT_RULES,
-} from '../../core/workbook/conditional-format';
+} from '../../core/workbook/conditional/rule';
+import { isEmptyStyle } from '../../core/workbook/conditional/style';
 import { cellLabel } from '../../core/formula';
 import type { CellRange } from '../../core/clipboard';
 import type { RsfDocument } from '../../core/rsf/document';
+import type { Worksheet } from '../../core/workbook/worksheet';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult, ConvertReason } from '../commands';
@@ -15,9 +20,9 @@ import { applyWhileOpen } from './shared';
 
 /**
  * Conditional-formatting commands for RSF spreadsheet documents: the dialog
- * flow for applying or clearing a rule on the selected range. This is the
+ * flow for applying, changing and clearing rules. This is the
  * `Commands`-layer dispatch code, distinct from (and a consumer of) the pure
- * logic in `src/core/workbook/conditional-format.ts`.
+ * logic in `src/core/workbook/conditional/`.
  *
  * Like data validation, a worksheet's rules are saved with the file (see
  * `Worksheet.conditionalFormats`): applying or clearing one is one undoable
@@ -32,15 +37,15 @@ export class ConditionalFormatCommands {
 
   /**
    * Format > Conditional Formatting…: open the dialog for the selected range
-   * and apply the result as one undoable change.
+   * and apply each result as one undoable change.
    *
    * RSF-only: on a plain CSV document the explicit-conversion dialog explains
    * that conditional formatting requires converting to RSF and offers to do
    * so right there (`ensureRsf`, same pattern as paste/fill); declining
-   * leaves the document unchanged. The range is the current selection (1x1 when nothing is
-   * dragged out); when a rule already covers that exact range, the dialog
-   * preloads it for editing and offers a Clear button. The panel also lists
-   * every rule on the sheet, live, each with a button that removes it.
+   * leaves the document unchanged. The range is the current selection (1x1
+   * when nothing is dragged out); when a rule already covers that exact
+   * range, the dialog preloads it for editing. The panel also lists every
+   * rule on the sheet, live, to change, reorder and remove.
    */
   async conditionalFormatDialog(tab: Tab): Promise<boolean> {
     if (!tab.selection) {
@@ -56,25 +61,27 @@ export class ConditionalFormatCommands {
     }
     const existing = this.state.conditionalFormatForRange(tab, range);
     const sheet = doc.activeSheet;
-    const label = (r: CellRange): string => `${cellLabel(r.top, r.left)}:${cellLabel(r.bottom, r.right)}`;
+    /** Only while the panel's sheet is still the one shown: a change is made to the active sheet. */
+    const isShown = (): boolean => tab.doc === doc && doc.activeSheet === sheet;
+    const change = (index: number, how: (cf: CellConditionalFormat) => void): void => {
+      const cf = sheet.conditionalFormats[index];
+      if (cf && isShown()) how(cf);
+    };
 
     const input: ConditionalFormatDialogInput = {
-      rangeLabel: label(range),
+      rangeLabel: labelOf(range),
       existing: existing?.rule ?? null,
+      stop: existing?.stop,
       rules: {
         entries: () =>
           sheet.conditionalFormats.map((cf) => ({
-            rangeLabel: label(cf),
+            rangeLabel: areasOf(cf).map(labelOf).join(', '),
             rule: cf.rule,
-            current: conditionalFormatRangesEqual(cf, range),
+            stop: cf.stop,
+            current: isOnRange(cf, range),
           })),
-        // Only while the panel's sheet is still the one shown: clearing acts on the active sheet.
-        remove: (index) => {
-          const cf = sheet.conditionalFormats[index];
-          if (cf && tab.doc === doc && doc.activeSheet === sheet) {
-            this.state.clearConditionalFormat(tab, cf);
-          }
-        },
+        remove: (index) => change(index, (cf) => this.state.removeConditionalFormat(tab, cf)),
+        move: (index, by) => change(index, (cf) => this.state.moveConditionalFormat(tab, cf, by)),
         onChange: (listener) =>
           this.state.subscribe((event) => {
             if (event === 'doc') {
@@ -85,46 +92,58 @@ export class ConditionalFormatCommands {
     };
     return applyWhileOpen<ConditionalFormatDialogResult>(
       (onApply) => this.ui.chooseConditionalFormat(input, onApply),
-      async (result) => {
-        if (tab.doc !== doc || this.state.activeTab !== tab || doc.activeSheet !== sheet) {
-          return false; // replaced document, or the user switched away: nothing changes
-        }
-        if (result.action === 'clear') {
-          const applied = this.state.clearConditionalFormat(tab, range);
-          if (applied) {
-            this.ui.notify(t('notify.conditionalFormatCleared'), 'info');
-          }
-          return applied;
-        }
-
-        const candidate = validateConditionalFormat(
-          { ...range, rule: result.rule },
-          doc.rowCount,
-          doc.columnCount,
-        );
-        if (!candidate) {
-          await this.ui.showMessage(
-            t('dialog.conditionalFormat.title'),
-            t('dialog.conditionalFormat.invalid'),
-          );
-          return false;
-        }
-        const replacingExisting = doc.conditionalFormats.some((cf) =>
-          conditionalFormatRangesEqual(cf, range),
-        );
-        if (!replacingExisting && doc.conditionalFormats.length >= MAX_CONDITIONAL_FORMAT_RULES) {
-          await this.ui.showMessage(
-            t('dialog.conditionalFormat.title'),
-            t('dialog.conditionalFormat.tooMany'),
-          );
-          return false;
-        }
-        const applied = this.state.setConditionalFormat(tab, candidate);
-        if (applied) {
-          this.ui.notify(t('notify.conditionalFormatApplied'), 'info');
-        }
-        return applied;
-      },
+      async (result) =>
+        // Replaced document, or the user switched away: nothing changes.
+        isShown() && this.state.activeTab === tab ? this.takeResult(tab, sheet, range, result) : false,
     );
   }
+
+  private async takeResult(
+    tab: Tab,
+    sheet: Worksheet,
+    range: CellRange,
+    result: ConditionalFormatDialogResult,
+  ): Promise<boolean> {
+    const rules = sheet.conditionalFormats;
+    if (result.action === 'clear') {
+      const own = result.of === undefined ? undefined : rules[result.of];
+      const cleared = own
+        ? this.state.removeConditionalFormat(tab, own)
+        : this.state.clearConditionalFormat(tab, range);
+      if (cleared) {
+        this.ui.notify(t('notify.conditionalFormatCleared'), 'info');
+      }
+      return cleared;
+    }
+    const { rule, stop, to } = result;
+    const old =
+      to === 'new'
+        ? null
+        : ((to === undefined ? this.state.conditionalFormatForRange(tab, range) : rules[to]) ?? null);
+    const changesNothing = isStyled(rule) && isEmptyStyle(rule.style) && !stop;
+    const format = validateConditionalFormat(
+      { ...(old ?? range), rule, stop: stop ? true : undefined },
+      sheet.rowCount,
+      sheet.columnCount,
+    );
+    if (!format || changesNothing) {
+      return this.refuse('dialog.conditionalFormat.invalid');
+    }
+    if (!old && rules.length >= MAX_CONDITIONAL_FORMAT_RULES) {
+      return this.refuse('dialog.conditionalFormat.tooMany');
+    }
+    const applied = this.state.setConditionalFormat(tab, format, old);
+    if (applied) {
+      this.ui.notify(t('notify.conditionalFormatApplied'), 'info');
+    }
+    return applied;
+  }
+
+  private async refuse(reason: string): Promise<false> {
+    await this.ui.showMessage(t('dialog.conditionalFormat.title'), t(reason));
+    return false;
+  }
 }
+
+const labelOf = ({ top, left, bottom, right }: CellRange): string =>
+  `${cellLabel(top, left)}:${cellLabel(bottom, right)}`;

@@ -194,7 +194,10 @@ export function submitOnEnter(input: HTMLElement, submit: () => void): void {
   });
   input.addEventListener('keydown', (event) => {
     const keyboardEvent = event as KeyboardEvent;
-    if (keyboardEvent.key === 'Enter' && !isComposingKey(keyboardEvent, composing)) {
+    const { target } = event;
+    // In a whole form, the Enter of a button or a list of choices is its own.
+    const isField = target === input || (target instanceof HTMLInputElement && target.type === 'text');
+    if (isField && keyboardEvent.key === 'Enter' && !isComposingKey(keyboardEvent, composing)) {
       event.preventDefault();
       submit();
     }

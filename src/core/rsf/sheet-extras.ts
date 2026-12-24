@@ -30,7 +30,7 @@ import {
   type RsfSheetPlacement,
 } from './folders';
 import { checkImageReferences, imagesFromJson, imagesToJson, type RsfImageList } from './images';
-import type { CellConditionalFormat } from '../workbook/conditional-format';
+import type { CellConditionalFormat } from '../workbook/conditional/rule';
 import { conditionalFormatsFromJson, conditionalFormatsToJson } from './conditional-formats';
 import { checkChartSources } from './sheet-charts';
 import { objectsFromJson, objectsToJson } from './sheet-objects';

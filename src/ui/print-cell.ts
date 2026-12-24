@@ -19,12 +19,12 @@ import {
   resolveSharedBorder,
 } from '../core/workbook/cell/style';
 import { wrapsText } from '../core/workbook/cell/tall-text';
-import { INDENT_WIDTH, lineHeightOf } from '../core/workbook/cell/text-fit';
+import { besideText, lineHeightOf } from '../core/workbook/cell/text-fit';
 import { type Spill, type SpillRow, spillsIn } from '../core/workbook/cell/text-spill';
-import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
+import type { ShownLook } from '../core/workbook/conditional/shown';
 import type { MergedRange, MergeIndex } from '../core/workbook/merged-cells';
 import { runsForText, type TextRun } from '../core/workbook/rich-text';
-import { diagonalNode, fillLayers, paintLayers } from './cell/layers';
+import { drawings, fillLayers, paintLayers } from './cell/layers';
 import { fitText, layAsLooked, layOver } from './cell/layout';
 import { CellMeasurer, widthOfText } from '../app/cell-measure';
 import { el } from './dom';
@@ -45,8 +45,7 @@ export interface PrintedCells {
   evaluate: (row: number, col: number) => FormulaValue;
   /** Whether the cells are those of a worksheet, not of a CSV table, which has only text. */
   isSheet: boolean;
-  style: (row: number, col: number) => CellStyle | null;
-  conditional: (row: number, col: number) => ConditionalFormatStyle | null;
+  style: ShownLook;
   /** What the cell's number format code makes of its value (`drawnByCode`). */
   coded: (row: number, col: number) => DrawnValue | null;
   merges: MergeIndex;
@@ -97,11 +96,10 @@ export class CellPrinter {
     const { part } = this;
     const value = shows ? part.value(row, col) : '';
     const style = part.style(row, col);
-    const conditional = part.conditional(row, col);
     const drawn = part.coded(row, col);
     const runs = this.runs(row, col, style, value);
     const text = runs
-      ? richTextNodes(runs, style, conditional?.textColor)
+      ? richTextNodes(runs, style, style?.ruleTextColor)
       : [value !== '' && drawn?.fill ? fillerNode(drawn, drawn.fill) : value];
     // Unwrapped text shows one line, cut at the cell's edge as on screen; the
     // box keeps anchored objects out of that cut.
@@ -111,17 +109,15 @@ export class CellPrinter {
     const align = style?.horizontalAlign ?? (value === '' ? 'left' : autoAlign(part.evaluate(row, col)));
     td.style.textAlign = align === 'left' ? '' : align;
     this.paintBorders(td, row, col, near, block);
-    if (style || conditional) {
+    if (style) {
       paintTextLook(td, runs ? withoutLines(style) : style);
       paintFont(td, style);
-      td.style.color = shownTextColor(conditional, drawn, style);
-      td.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
-      paintLayers(td, conditional?.backgroundColor ? [] : fillLayers(style));
-      const diagonal = diagonalNode(style);
-      if (diagonal) {
-        td.classList.add('print-crossed');
-        td.append(diagonal);
-      }
+      td.style.color = shownTextColor(drawn, style);
+      td.style.backgroundColor = style.backgroundColor ?? '';
+      paintLayers(td, fillLayers(style));
+      const drawing = drawings(style);
+      td.classList.toggle('print-drawn', drawing.length > 0);
+      td.append(...drawing);
     }
     // In a row taller than a line, text is in the middle as on the sheet, where it wraps at the top.
     td.style.verticalAlign = style?.verticalAlign ?? (part.isSheet && !part.wrap ? 'middle' : '');
@@ -159,11 +155,7 @@ export class CellPrinter {
       ['borderRight', side(row, right, 'borderRight'), side(row, after, 'borderLeft')],
     ];
     const fillOf = (at: number | null, across: number | null): string | null =>
-      at === null || across === null
-        ? null
-        : (this.part.conditional(at, across)?.backgroundColor ??
-          this.part.style(at, across)?.backgroundColor ??
-          null);
+      at === null || across === null ? null : (this.part.style(at, across)?.backgroundColor ?? null);
     const own = fillOf(row, col);
     const beside = [fillOf(above, col), fillOf(row, before), fillOf(below, col), fillOf(row, after)];
     sides.forEach(([name, first, second], i) => {
@@ -194,7 +186,7 @@ export class CellPrinter {
     const cols = block ? part.cols.filter((c) => c >= block.left && c <= block.right) : [col];
     const height = part.rowHeights.get(row);
     const box = {
-      room: cols.reduce((sum, c) => sum + part.width(c), 0) - chromeOf(style),
+      room: cols.reduce((sum, c) => sum + part.width(c), 0) - this.chrome(style),
       height: height === undefined || block ? null : height,
       line:
         measurer && style ? lineHeightOf(style, LINE_HEIGHT, (format) => measurer.size(format)) : LINE_HEIGHT,
@@ -220,6 +212,11 @@ export class CellPrinter {
       return;
     }
     fitText(td, style, shown, () => part.evaluate(row, col), box);
+  }
+
+  /** The width of a cell that is not for its text, px. */
+  private chrome(style: CellStyle | null): number {
+    return CELL_CHROME + besideText(style, this.measurer?.size(style) ?? FONT_SIZE, 1);
   }
 
   private spillsOf(row: number): Spill[] {
@@ -249,15 +246,12 @@ export class CellPrinter {
       width: (at) => part.width(cols[at]),
       measure: (text, style) => widthOfText(measurer, text, style),
       size: (style) => measurer.size(style),
-      chrome: chromeOf,
+      chrome: (style) => this.chrome(style),
       wraps: part.wrap,
     };
     return spillsIn(cells, 0, cols.length);
   }
 }
-
-/** The width of a cell that is not for its text, px. */
-const chromeOf = (style: CellStyle | null): number => CELL_CHROME + (style?.indent ?? 0) * INDENT_WIDTH;
 
 /** A look without the lines of its text, which its parts have of their own. */
 const withoutLines = (style: CellStyle | null): CellStyle | null =>

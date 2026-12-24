@@ -176,10 +176,15 @@ themes.
   (`src/core/interchange/xlsx/patch/features.ts`): a rule, a comment or a filter
   column the user did not touch keeps its own words, which can say more than the
   app knows.
-  - Rules (`src/core/interchange/xlsx/patch/rules.ts`): each rule of the app is
-    matched with the one of the file it was read from. New conditional formats
-    get the priority the app shows them with, and the later ones make room.
-    Where validations overlap, the later one keeps the cells, as in the app.
+  - Conditional formats (`src/core/interchange/xlsx/conditional/patch.ts`): each
+    rule of the app is matched with the one of the file it was read from. New
+    ones get the priority the app shows them with, and the later ones make room.
+    A worksheet has two lists of them. Its own has the kinds of the first
+    version of the format; the settings of later versions have a bar's direction
+    and axis, some icons, and every rule that names another worksheet. A bar can
+    be in both, tied by an id, and is one rule here.
+  - Validations (`src/core/interchange/xlsx/patch/validations.ts`): matched the
+    same way. Where they overlap, the later one keeps the cells, as in the app.
   - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
     keeps the runs its text still starts with, such as the author's name in
     bold. An edited thread becomes a note, and is listed.

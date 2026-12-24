@@ -9,6 +9,7 @@ import { LARGE_OP_CELLS } from '../../app/commands';
 import { columnLabel } from '../../core/formula';
 import type { Tab } from '../../app/state';
 import { mergesOf } from '../../app/state/merged-cells';
+import { shownValue } from '../../app/state/shown-look';
 import {
   autoFitWidth,
   planAutoFitColumns,
@@ -18,8 +19,8 @@ import {
   type MultiAutoFitResult,
 } from './autofit';
 import { widthOfText } from '../../app/cell-measure';
-import { INDENT_WIDTH, lineHeightOf, widthForText } from '../../core/workbook/cell/text-fit';
-import type { CellLook } from '../../core/workbook/sheet/tables';
+import { besideText, lineHeightOf, widthForText } from '../../core/workbook/cell/text-fit';
+import type { ShownLook } from '../../core/workbook/conditional/shown';
 import type { GridMetrics } from './metrics';
 import type { GridMeasurer } from './wrap-layout';
 
@@ -33,7 +34,7 @@ export interface AutoFitMeasureOptions {
   /** What measures text in the font of a cell; null where nothing can (jsdom). */
   measurer: GridMeasurer | null;
   /** How the cells of a worksheet look, its tables drawn; null for a CSV document. */
-  look: CellLook | null;
+  look: ShownLook | null;
   metrics: Pick<GridMetrics, 'cellWidth' | 'wrapLineH' | 'zoomOf'>;
   /** Shows (or, with `null`, clears) the busy label for a large job. */
   setBusy: (label: string | null, pct?: number) => void;
@@ -68,17 +69,17 @@ export function measureAutoFitColumns({
     const line = metrics.wrapLineH(tab);
     const widthOf = (text: string, row: number, col: number): number => {
       const style = look?.(row, col) ?? {};
-      const indent = (style.indent ?? 0) * INDENT_WIDTH * zoom;
-      const width = metrics.cellWidth(tab, row, col) - measurer.chrome - indent;
-      const measure = (part: string): number => widthOfText(measurer, part, style);
       const size = measurer.size(style);
+      const beside = besideText(style, size, zoom);
+      const width = metrics.cellWidth(tab, row, col) - measurer.chrome - beside;
+      const measure = (part: string): number => widthOfText(measurer, part, style);
       return (
         widthForText(text, style, {
           width,
           line: lineHeightOf(style, line, (format) => measurer.size(format)),
           measure,
           size,
-        }) + indent
+        }) + beside
       );
     };
     const filter = doc.filter?.headerRow ? doc.filter : null;
@@ -97,7 +98,7 @@ export function measureAutoFitColumns({
       return {
         rowCount: doc.rowCount,
         header: columnLabel(col),
-        getDisplayValue: (r) => (isWide(r, col) ? '' : doc.getDisplayValue(r, col)),
+        getDisplayValue: (r) => (isWide(r, col) ? '' : shownValue(doc, r, col)),
         visibleRows,
         measure: (text, row) => (row === undefined ? measurer.measure(text) : widthOf(text, row, col)),
         cellChrome,

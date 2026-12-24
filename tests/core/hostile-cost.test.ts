@@ -252,7 +252,7 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     const { losses } = opened(
       await read(`${far}${rules}<dataValidations>${lists}</dataValidations>`, { styles }),
     );
-    expect(losses).toEqual(['conditionalFormat: 2936 at S!A1', 'validation: 5000 at S!A1']);
+    expect(losses).toEqual(['conditionalFormat: 2000 at S!A1', 'validation: 5000 at S!A1']);
   });
 
   it('writes out names that stand for names once, and not without end', async () => {
@@ -285,10 +285,10 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
       'table',
       `../tables/t${i}.xml`,
     ]);
-    const { first } = opened(await read({ xml: cells, rels }, { parts }));
+    const { doc, first } = opened(await read({ xml: cells, rels }, { parts }));
     expect(first.tables).toHaveLength(COLUMNS);
     const look = await inTime(() => {
-      const cell = sheetLook(first);
+      const cell = sheetLook(doc, first);
       return Array.from({ length: COLUMNS }, (_, col) => cell(999_999, col));
     });
     expect(look.every((style) => style?.borderBottom !== undefined)).toBe(true);
@@ -356,7 +356,7 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     state.setValidation(tab, { ...area, rule: { kind: 'number', min: 1, max: null } });
     state.setConditionalFormat(tab, {
       ...area,
-      rule: { kind: 'duplicate', style: { textColor: '#ff0000' } },
+      rule: { kind: 'repeat', which: 'duplicate', style: { textColor: '#ff0000' } },
     });
     const changes = [{ row: 0, col: 0, before: doc.getComment(0, 0), after: 'new' }];
     state.pushEntry(tab, { label: 'x', ops: [{ type: 'comments', changes }] });

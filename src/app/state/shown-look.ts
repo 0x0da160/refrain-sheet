@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
- * How each cell of a worksheet looks once its tables are drawn: the cell's
- * own style over what the table it is in makes of it. Whatever shows cells
- * (the grid, a print, a picture) asks here; what changes a cell's style goes
- * on asking the cell (`getStyle`), which a table never writes to.
+ * How each cell of a worksheet looks once its tables are drawn and its
+ * conditional formats have their say: the cell's own style over what the
+ * table it is in makes of it, and what the rules make of that. Whatever shows
+ * cells (the grid, a print, a picture) asks here; what changes a cell's style
+ * goes on asking the cell (`getStyle`), which neither of them ever writes to.
  */
-import { isWorkbook } from '../../core/editor-document';
+import { type EditorDocument, isWorkbook } from '../../core/editor-document';
+import type { RsfDocument } from '../../core/rsf/document';
+import { type ShownLook, shownStyle, shownText } from '../../core/workbook/conditional/shown';
 import { hiddenLines } from '../../core/workbook/hidden-lines';
 import {
   type CellLook,
@@ -42,37 +45,42 @@ function lookOf(table: SheetTable, rows: ShownLines, cols: ShownLines): CellLook
 }
 
 /** The look of the cells of `sheet` while `rows` and `cols` are shown. */
-function lookWith(sheet: Worksheet, rows: ShownLines, cols: ShownLines): CellLook {
+function lookWith(doc: RsfDocument, sheet: Worksheet, rows: ShownLines, cols: ShownLines): ShownLook {
   const tables = tableIndex(sheet.tables);
-  return (row, col) => {
+  const inTables: CellLook = (row, col) => {
     const table = tables.at(row, col);
     const own = sheet.getStyle(row, col);
     return table ? styleOver(lookOf(table, rows, cols)(row, col), own) : own;
   };
+  const look = sheet.tables.length > 0 ? inTables : (row: number, col: number) => sheet.getStyle(row, col);
+  return sheet.conditionalFormats.length > 0
+    ? (row, col) => shownStyle(doc, sheet, row, col, look(row, col))
+    : look;
 }
 
 /** The look of the cells of the sheet a tab shows, as the grid shows them now (none for a CSV table). */
-export function shownLook(state: Pick<AppState, 'hiddenRows' | 'sortOrder'>, tab: Tab): CellLook {
+export function shownLook(state: Pick<AppState, 'hiddenRows' | 'sortOrder'>, tab: Tab): ShownLook {
   const { doc } = tab;
   if (!isWorkbook(doc)) {
     return () => null;
   }
-  const sheet = doc.activeSheet;
-  if (sheet.tables.length === 0) {
-    return (row, col) => sheet.getStyle(row, col);
-  }
   return lookWith(
-    sheet,
+    doc,
+    doc.activeSheet,
     { hidden: unseenRows(state, tab), order: state.sortOrder(tab) },
     { hidden: unseenCols(tab), order: null },
   );
 }
 
 /** The look of the cells of a worksheet that is not on screen: without the rows and columns a person hid. */
-export function sheetLook(sheet: Worksheet): CellLook {
+export function sheetLook(doc: RsfDocument, sheet: Worksheet): ShownLook {
   const without = (axis: 'row' | 'col'): ShownLines => {
     const spans = hiddenLinesOn(sheet, axis);
     return { hidden: spans.length > 0 ? hiddenLines(spans) : null, order: null };
   };
-  return lookWith(sheet, without('row'), without('col'));
+  return lookWith(doc, sheet, without('row'), without('col'));
 }
+
+/** The text a cell of the sheet a tab shows has on it: a rule can change its number format, or leave it out. */
+export const shownValue = (doc: EditorDocument, row: number, col: number): string =>
+  isWorkbook(doc) ? shownText(doc, doc.activeSheet, row, col) : doc.getDisplayValue(row, col);

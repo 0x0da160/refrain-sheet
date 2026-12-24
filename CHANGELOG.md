@@ -47,9 +47,13 @@ really is internal, rather than inventing an entry to satisfy it.
 - Format > Font & Text Style has Strikethrough, Double Underline, Superscript and Subscript. The toolbar over text selected in a cell has them for that text, too.
 - Format > Alignment & Merging > Text Wrapping & Direction… sets for the selected cells whether long text wraps, is cut or shrinks, and its direction, indent and use of the width.
 - Format > Borders… has diagonal lines and four more line styles.
+- Conditional formatting has many more rules: data bars, icon sets, color scales with three colors and limits of your own, dates around today, blank cells and errors, unique values, top and bottom values, values above or below the average, text that begins or ends with something, and formulas such as `=$D2="open"`. Values can be formulas too, and matching cells can get borders and bold, italic, underlined or struck-through text.
+- The list of rules in the Conditional Formatting panel changes the rule you pick and puts rules in another order. The one at the top counts first.
+- The conditional formatting of .xlsx files is now shown as in the file, printed, copied as an image, and written back, with rules for several ranges and those that name other sheets. Before, only a few kinds of rules were shown.
 
 ### Changed
 
+- Where several conditional formatting rules match a cell, each part of its look comes from the first rule in the list that says something about it, as in other spreadsheets. In .rsf files saved before, only the last rule applied counts, as it did.
 - On a worksheet, text longer than its cell goes on over the blank cells beside it, and a number that does not fit is rounded or shown as `###` instead of being cut, with the whole number in its tooltip.
 - A line break typed or pasted into a cell of a worksheet wraps that cell alone. Before, it turned on wrapping for the whole sheet.
 - A cell with a background color shows no gridlines around it, so an area filled with one color, white included, is even.

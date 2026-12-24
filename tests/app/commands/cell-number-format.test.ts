@@ -131,12 +131,12 @@ describe('a number format with a code', () => {
 
   it('gives the color of the text, between a conditional format and the cell’s own', () => {
     const drawn = drawnByCode(number(-1), coded('0;[Red]-0'));
-    expect(shownTextColor(null, drawn, { textColor: '#123456' })).toBe('#ff0000');
-    expect(shownTextColor({ textColor: '#00aa00' }, drawn, null)).toBe('#00aa00');
-    expect(shownTextColor(null, drawnByCode(number(1), coded('0;[Red]-0')), { textColor: '#123456' })).toBe(
+    expect(shownTextColor(drawn, { textColor: '#123456' })).toBe('#ff0000');
+    expect(shownTextColor(drawn, { ruleTextColor: '#00aa00', textColor: '#00aa00' })).toBe('#00aa00');
+    expect(shownTextColor(drawnByCode(number(1), coded('0;[Red]-0')), { textColor: '#123456' })).toBe(
       '#123456',
     );
-    expect(shownTextColor(null, null, null)).toBe('');
+    expect(shownTextColor(null, null)).toBe('');
     expect(drawnByCode({ type: 'boolean', value: true }, coded('[Red]0'))).toBeNull();
   });
 

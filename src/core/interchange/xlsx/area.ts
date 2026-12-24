@@ -93,3 +93,11 @@ export function contains({ top, left, bottom, right }: Area, row: number, col: n
 export function overlaps(a: Area, b: Area): boolean {
   return a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
 }
+
+/** The smallest range around all of `areas`. */
+export const boxAround = (areas: readonly Area[]): Area => ({
+  top: Math.min(...areas.map(({ top }) => top)),
+  left: Math.min(...areas.map(({ left }) => left)),
+  bottom: Math.max(...areas.map(({ bottom }) => bottom)),
+  right: Math.max(...areas.map(({ right }) => right)),
+});

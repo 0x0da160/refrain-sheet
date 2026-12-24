@@ -85,6 +85,7 @@ import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv/steps-bat
 import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
+import { chooseConditionalFormat } from './conditional-format';
 import { FormatDialogs } from './format';
 import { chooseNumberFormat } from './number-format';
 import { chooseFont } from './font';
@@ -541,7 +542,7 @@ export class Dialogs {
     input: ConditionalFormatDialogInput,
     onApply?: ApplyHandler<ConditionalFormatDialogResult>,
   ): Promise<ConditionalFormatDialogResult | null> {
-    return this.format.chooseConditionalFormat(input, onApply);
+    return chooseConditionalFormat(input, onApply);
   }
 
   chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null> {

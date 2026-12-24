@@ -5,11 +5,8 @@
  * and columns, and objects),
  * moved together when rows or columns are inserted or deleted.
  */
-import {
-  shiftConditionalFormatsForDelete,
-  shiftConditionalFormatsForInsert,
-  type CellConditionalFormat,
-} from '../conditional-format';
+import { formatsAfterDelete, formatsAfterInsert } from '../conditional/places';
+import type { CellConditionalFormat } from '../conditional/rule';
 import {
   shiftValidationsForDelete,
   shiftValidationsForInsert,
@@ -24,6 +21,7 @@ import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from '
 import { shiftTablesForDelete, shiftTablesForInsert, type SheetTables } from './tables';
 
 interface RangeHolder {
+  name: string;
   validations: CellValidation[];
   conditionalFormats: CellConditionalFormat[];
   printArea: PrintArea | null;
@@ -43,7 +41,7 @@ export function shiftRangesForInsert(
   count: number,
 ): void {
   sheet.validations = shiftValidationsForInsert(sheet.validations, axis, at, count);
-  sheet.conditionalFormats = shiftConditionalFormatsForInsert(sheet.conditionalFormats, axis, at, count);
+  sheet.conditionalFormats = formatsAfterInsert(sheet.conditionalFormats, sheet.name, axis, at, count);
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
   sheet.links = shiftLinksForInsert(sheet.links, axis, at, count);
@@ -62,7 +60,7 @@ export function shiftRangesForDelete(
   left: number,
 ): void {
   sheet.validations = shiftValidationsForDelete(sheet.validations, axis, index, count);
-  sheet.conditionalFormats = shiftConditionalFormatsForDelete(sheet.conditionalFormats, axis, index, count);
+  sheet.conditionalFormats = formatsAfterDelete(sheet.conditionalFormats, sheet.name, axis, index, count);
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
   sheet.links = shiftLinksForDelete(sheet.links, axis, index, count);

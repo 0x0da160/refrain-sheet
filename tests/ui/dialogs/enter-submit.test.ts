@@ -73,7 +73,7 @@ describe('Enter submits single-line dialog inputs', () => {
     const result = await promise;
     expect(result).toMatchObject({
       action: 'apply',
-      rule: { kind: 'cellValue', operator: 'greaterThan', value1: '10' },
+      rule: { kind: 'compare', operator: 'greaterThan', value1: '10' },
     });
   });
 
@@ -132,7 +132,7 @@ describe('Enter submits single-line dialog inputs', () => {
     const result = await promise;
     expect(result).toMatchObject({
       action: 'apply',
-      rule: { kind: 'cellValue', operator: 'greaterThan', value1: '10' },
+      rule: { kind: 'compare', operator: 'greaterThan', value1: '10' },
     });
   });
 
@@ -162,7 +162,7 @@ describe('Enter submits single-line dialog inputs', () => {
     const result = await promise;
     expect(result).toMatchObject({
       action: 'apply',
-      rule: { kind: 'cellValue', operator: 'between', value1: '1', value2: '10' },
+      rule: { kind: 'compare', operator: 'between', value1: '1', value2: '10' },
     });
   });
 

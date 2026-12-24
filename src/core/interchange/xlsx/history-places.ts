@@ -30,6 +30,13 @@ import {
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../../workbook/print-area';
 import { followCharts } from '../../workbook/chart/follow';
 import {
+  formatsAfterDelete,
+  formatsAfterInsert,
+  formatsAfterMove,
+  withFormulas,
+} from '../../workbook/conditional/places';
+import type { CellConditionalFormat } from '../../workbook/conditional/rule';
+import {
   moveObjects,
   type SheetObject,
   shiftObjectsForDelete,
@@ -105,7 +112,7 @@ type AxisChange = Extract<PlaceChange, { kind: 'axis' }>;
 const axisChanges = (sheetId: string, changes: readonly PlaceChange[]): AxisChange[] =>
   changes.filter((change): change is AxisChange => change.kind === 'axis' && change.sheetId === sheetId);
 
-/** Validations or conditional formats of the worksheet `sheetId` after `changes`. */
+/** The validations of the worksheet `sheetId` after `changes`. */
 export const rulesNow = <T extends RangedRule>(
   rules: readonly T[],
   sheetId: string,
@@ -123,6 +130,24 @@ export const rulesNow = <T extends RangedRule>(
           count,
         );
   }, rules);
+
+/** The conditional formats of the worksheet `sheetId` after `changes`, with their formulas as those of cells. */
+export const formatsNow = (
+  formats: readonly CellConditionalFormat[],
+  sheetId: string,
+  changes: readonly PlaceChange[],
+): readonly CellConditionalFormat[] =>
+  changes.reduce<readonly CellConditionalFormat[]>((now, change) => {
+    if (change.kind !== 'axis' || change.sheetId !== sheetId) {
+      return withFormulas(now, (formula) => inputAfter(formula, sheetId, change));
+    }
+    const { sheet, axis, step } = change;
+    const side = axis === 'rows' ? 'row' : 'col';
+    const { at, count } = step;
+    return step.kind === 'move'
+      ? formatsAfterMove(now, sheet, side, at, count, step.to)
+      : (step.kind === 'insert' ? formatsAfterInsert : formatsAfterDelete)(now, sheet, side, at, count);
+  }, formats);
 
 type Side = 'row' | 'col';
 type Shift<T> = (value: T, side: Side, at: number, count: number) => T;

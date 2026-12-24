@@ -9,13 +9,13 @@
 import { widthOfText } from '../../app/cell-measure';
 import type { Tab } from '../../app/state';
 import { mergesOf } from '../../app/state/merged-cells';
-import { shownLook } from '../../app/state/shown-look';
+import { shownLook, shownValue } from '../../app/state/shown-look';
 import { autoAlign } from '../../core/auto-align';
 import { isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CellStyle } from '../../core/workbook/cell/style';
 import { wrapsText } from '../../core/workbook/cell/tall-text';
-import { INDENT_WIDTH } from '../../core/workbook/cell/text-fit';
+import { besideText } from '../../core/workbook/cell/text-fit';
 import { type Spill, type SpillRow, spillsIn } from '../../core/workbook/cell/text-spill';
 import { type CellBox, fitText, LAID_CLASSES, layAsLooked, layOver } from '../cell/layout';
 import type { GridCore } from './core';
@@ -101,7 +101,7 @@ export class CellText {
 
   /** The width of a cell that is not for its text, px. */
   private chrome(tab: Tab, style: CellStyle | null, measurer: GridMeasurer): number {
-    return measurer.chrome + (style?.indent ?? 0) * INDENT_WIDTH * this.core.metrics.zoomOf(tab);
+    return measurer.chrome + besideText(style, measurer.size(style), this.core.metrics.zoomOf(tab));
   }
 
   // ----- Text over the cells beside its own -----
@@ -134,7 +134,7 @@ export class CellText {
       text: (col) => {
         if (col < first || col >= end || merges.at(row, col)) return null;
         const value = doc.evaluateCell(row, col);
-        const shown = value.type === 'string' ? doc.getDisplayValue(row, col) : '';
+        const shown = value.type === 'string' ? shownValue(doc, row, col) : '';
         return shown === '' ? null : { shown, align: look(row, col)?.horizontalAlign ?? autoAlign(value) };
       },
       width: (col) => core.metrics.colWidth(tab, col),

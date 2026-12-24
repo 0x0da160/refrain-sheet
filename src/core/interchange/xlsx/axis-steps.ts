@@ -216,6 +216,12 @@ export class AxisMap {
     return -1;
   }
 
+  /** The places where something begins that did not follow what is before it in the file. */
+  starts(): number[] {
+    let start = 0;
+    return this.runs.map(({ count }) => (start += count) - count);
+  }
+
   /** Whether the places `first` to `last` hold nothing of the file but `low` to `high`, and no other place does. */
   holdsOnly(first: number, last: number, low: number, high: number): boolean {
     let start = 0;

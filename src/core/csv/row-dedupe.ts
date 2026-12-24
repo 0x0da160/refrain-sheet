@@ -13,7 +13,7 @@
  *   matches rows that are missing it too, so `a,b` and `a,b,` differ.
  * - A row whose compared fields are all empty (or missing) is blank: it is
  *   never compared and never deleted, as the duplicate highlight ignores
- *   blank values (`duplicateKey` in `workbook/conditional-format.ts`).
+ *   blank values (`repeatKey` in `workbook/conditional/numbers.ts`).
  * - A row with a compared field that holds undecodable bytes (and has not
  *   been edited) is skipped: such fields all show `�`, so two different byte
  *   sequences would compare equal.

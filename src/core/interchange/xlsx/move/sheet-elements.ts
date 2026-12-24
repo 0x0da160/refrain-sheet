@@ -5,7 +5,7 @@
  * hyperlinks, page breaks and the settings later versions of the format added.
  */
 import { cellLabel } from '../../../formula';
-import { type Area, areaLabel, contains, readAreas } from '../area';
+import { type Area, areaLabel, boxAround, contains, readAreas } from '../area';
 import { areaAfter, AxisMap, edgeAfter, pointAfter, type SheetSteps } from '../axis-steps';
 import {
   about,
@@ -39,16 +39,37 @@ const mergeCell: Rewrite = (xml, moves) => {
 
 // ----- Rules -----
 
-/** How far the first cell of the ranges is from the one that was, by their places in the file. */
-function anchorShift({ rows, cols }: SheetSteps, [before]: readonly Area[], [after]: readonly Area[]): Shift {
-  const row = AxisMap.after(rows).at(after.top);
-  const col = AxisMap.after(cols).at(after.left);
-  return [row < 0 ? 0 : row - before.top, col < 0 ? 0 : col - before.left];
+/**
+ * The cells to follow the formulas of a rule for: the first one of all its
+ * ranges, and those that can stand in for it, which are the first ones after
+ * rows or columns that are gone and the last one.
+ */
+function anchorShifts({ rows, cols }: SheetSteps, own: readonly Area[], moved: readonly Area[]): Shift[] {
+  const [before, after] = [boxAround(own), boxAround(moved)];
+  const along = (
+    steps: SheetSteps['rows'],
+    was: number,
+    first: number,
+    last: number,
+  ): Array<[number, number]> => {
+    const map = AxisMap.after(steps);
+    const inside = [...map.starts(), last].filter((place) => place > first && place <= last);
+    return [first, ...inside].flatMap((place) => {
+      const from = map.at(place);
+      return from >= 0 ? [[from - was, place - first]] : place === first ? [[0, 0]] : [];
+    });
+  };
+  const downs = along(rows, before.top, after.top, after.bottom);
+  const rights = along(cols, before.left, after.left, after.right);
+  return [
+    ...downs.map(([down, up]): Shift => [down, rights[0][0], up, 0]),
+    ...rights.slice(1).map(([right, left]): Shift => [downs[0][0], right, 0, left]),
+  ];
 }
 
 /** The limit of a scale or an icon can be a formula, which is in an attribute. */
-const withLimits = (xml: string, moves: Moves, shift: Shift): string =>
-  mapTags(xml, (name, tag) => (name === 'cfvo' ? withFormula(tag, 'val', moves, shift) : tag));
+const withLimits = (xml: string, moves: Moves, shifts: readonly Shift[]): string =>
+  mapTags(xml, (name, tag) => (name === 'cfvo' ? withFormula(tag, 'val', moves, shifts) : tag));
 
 /**
  * A rule for the cells in its `sqref`, an attribute or, among the later
@@ -69,8 +90,8 @@ const rule =
     if (after === null || now === null) {
       return null;
     }
-    const shift = anchorShift(steps, readAreas(before), readAreas(after));
-    return withLimits(formulasIn(now, names, moves, shift), moves, shift);
+    const shifts = anchorShifts(steps, readAreas(before), readAreas(after));
+    return withLimits(formulasIn(now, names, moves, shifts), moves, shifts);
   };
 
 /** `xml` with another start tag, which is written as one of an element with content. */

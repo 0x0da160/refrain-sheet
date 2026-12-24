@@ -132,7 +132,7 @@ describe('side panel chrome', () => {
     value1.value = '10';
     value1.dispatchEvent(new Event('input', { bubbles: true }));
     button(p, t('dialog.conditionalFormat.apply')).click();
-    expect(await promise).toMatchObject({ action: 'apply', rule: { kind: 'cellValue', value1: '10' } });
+    expect(await promise).toMatchObject({ action: 'apply', rule: { kind: 'compare', value1: '10' } });
     expect(document.querySelector('.side-panel')).toBeNull();
   });
 

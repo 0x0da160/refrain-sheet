@@ -4,7 +4,7 @@
  * an `.xlsx` file: opened again, it has to show what the app showed.
  */
 import { describe, expect, it } from 'vitest';
-import type { CellConditionalFormat } from '../../../../../src/core/workbook/conditional-format';
+import type { CellConditionalFormat } from '../../../../../src/core/workbook/conditional/rule';
 import type { CellValidation } from '../../../../../src/core/workbook/data-validation';
 import type { RsfDocument } from '../../../../../src/core/rsf/document';
 import { numbers, OpenXlsx } from '../../../../support/xlsx-edits';
@@ -97,9 +97,9 @@ function change({ state, tab, doc }: OpenXlsx, next: (below: number) => number, 
     () =>
       state.setConditionalFormat(tab, {
         ...area,
-        rule: { kind: 'cellValue', operator: 'lessThan', value1: `0${step}`, style },
+        rule: { kind: 'compare', numbersOnly: true, operator: 'lessThan', value1: `0${step}`, style },
       }),
-    () => state.setConditionalFormat(tab, { ...area, rule: { kind: 'duplicate', style } }),
+    () => state.setConditionalFormat(tab, { ...area, rule: { kind: 'repeat', which: 'duplicate', style } }),
     () => state.clearConditionalFormat(tab, activeSheet.conditionalFormats[0] ?? area),
     () => state.setFilter(tab, { ...area, headerRow: true, columns: [] }),
     () => state.setSheetLocked(tab, activeSheet.id, !activeSheet.locked),

@@ -468,10 +468,14 @@ export class FormulaMover {
   /**
    * What `formula`, on the worksheet known as `home`, is now. `down` and
    * `right` are how far the copy of it that is meant is from the cell it is
-   * written for.
+   * written for, `up` and `left` how far from there the cell is that it is
+   * to be written for afterwards.
    */
-  move(formula: FileFormula, home: string, down = 0, right = 0): string {
-    return this.rewritten(formula, (ref) => this.after(ref, home, down, right));
+  move(formula: FileFormula, home: string, down = 0, right = 0, up = 0, left = 0): string {
+    return this.rewritten(formula, (ref) => {
+      const now = this.after(ref, home, down, right);
+      return now && { a: endIn(now.a, -up, -left), b: now.b && endIn(now.b, -up, -left) };
+    });
   }
 
   /** What `formula`, a list of ranges that something is over, such as a print area, is now. */

@@ -12,6 +12,9 @@ import { wrapsText } from './tall-text';
 
 /** How far one step of indent moves text (px). */
 export const INDENT_WIDTH = 9;
+/** The size of an icon beside a number, and the room it takes, for a font of size 1. */
+export const ICON_SIZE = 1.2;
+const ICON_ROOM = 1.5;
 /** The most lines a cell whose own look wraps its text has: as many as the tallest row of a file. */
 export const MAX_CELL_LINES = 30;
 /** The height of a line, for a font of size 1. */
@@ -20,6 +23,13 @@ const LINE_PER_SIZE = 1.35;
 export const STACKED_STEP = 1.2;
 /** The tallest a row gets for the text in it, px: the 409 points a file can say. */
 const MAX_TEXT_HEIGHT = 545;
+
+/** The width in a cell that something beside its text takes, px: its indent and a rule's icon. */
+export const besideText = (
+  look: { indent?: number; icon?: unknown } | null,
+  size: number,
+  zoom: number,
+): number => (look?.indent ?? 0) * INDENT_WIDTH * zoom + (look?.icon ? ICON_ROOM * size : 0);
 
 /** The longest a number is tried, in characters. */
 const LONGEST = 11;

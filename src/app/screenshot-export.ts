@@ -18,7 +18,13 @@ import { isLightFill } from '../core/markdown/theme';
 import { literalToValue } from '../core/formula/value';
 import type { CellStyle } from '../core/workbook/cell/style';
 import { mayNeedHeight } from '../core/workbook/cell/tall-text';
-import { heightForText, INDENT_WIDTH, lineHeightOf } from '../core/workbook/cell/text-fit';
+import {
+  besideText,
+  heightForText,
+  ICON_SIZE,
+  INDENT_WIDTH,
+  lineHeightOf,
+} from '../core/workbook/cell/text-fit';
 import { type Spill, spillsIn } from '../core/workbook/cell/text-spill';
 import type { JoinedCell } from '../core/workbook/merged-layout';
 import {
@@ -27,12 +33,13 @@ import {
   type StyledImageLayout,
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
-import type { CellLook } from '../core/workbook/sheet/tables';
-import { type Box, paintFill, paintLines } from './cell-canvas';
+import { type ShownLook, shownStyle } from '../core/workbook/conditional/shown';
+import { type Box, paintFill, paintIcon, paintLines } from './cell-canvas';
 import { paintText, type TextPen } from './cell-canvas-text';
 import { CellMeasurer, type SheetFont, sheetFontOf, widthOfText } from './cell-measure';
 import type { Tab } from './state';
 import { hiddenLinesOn } from './state/hidden-lines';
+import { shownValue } from './state/shown-look';
 
 /**
  * Kept in sync with `COL_WIDTH`/`ROW_HEIGHT`/`WRAP_LINE_HEIGHT`/
@@ -77,12 +84,11 @@ export function onScreenGeometry(
  * What the active sheet of `doc` shows, its cells looking as `look` says (`shownLook`);
  * a plain CSV document carries no per-cell styling.
  */
-export function asVisualDisplaySource(doc: EditorDocument, look?: CellLook): VisualDisplaySource {
+export function asVisualDisplaySource(doc: EditorDocument, look?: ShownLook): VisualDisplaySource {
   if (isWorkbook(doc)) {
     return {
-      getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
-      getStyle: look ?? ((row, col) => doc.getStyle(row, col)),
-      getConditionalFormatStyle: (row, col) => doc.getConditionalFormatStyle(row, col),
+      getDisplayValue: (row, col) => shownValue(doc, row, col),
+      getStyle: look ?? ((row, col) => shownStyle(doc, doc.activeSheet, row, col)),
       evaluateCell: (row, col) => doc.evaluateCell(row, col),
       getInput: (row, col) => doc.getValue(row, col),
       rowHeights: doc.activeSheet.paper === undefined ? doc.activeSheet.rowHeights : undefined,
@@ -96,7 +102,6 @@ export function asVisualDisplaySource(doc: EditorDocument, look?: CellLook): Vis
   return {
     getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
     getStyle: () => null,
-    getConditionalFormatStyle: () => null,
     evaluateCell: (row, col) => literalToValue(doc.getValue(row, col)),
     rowCount: doc.rowCount,
     columnCount: doc.columnCount,
@@ -231,7 +236,7 @@ function spillsOf({ layout, measurer, zoom, wraps }: Studio, r: number): Spill[]
       width: (col) => layout.colWidths[col],
       measure: (text, look) => widthOfText(measurer, text, look),
       size: (look) => measurer.size(look),
-      chrome: (look) => (2 * CELL_PADDING_X + (look?.indent ?? 0) * INDENT_WIDTH) * zoom + 1,
+      chrome: (look) => 2 * CELL_PADDING_X * zoom + besideText(look, measurer.size(look), zoom) + 1,
       wraps,
     },
     0,
@@ -332,8 +337,11 @@ function paintCells(
       return span ? [{ text, style: styles[r][c], box, spill, under }] : [];
     });
   });
+  const colorOf = ({ textColor, backgroundColor: fill }: CellVisualStyle): string =>
+    textColor ?? (fill && isLightFill(fill) ? appearance.textOnLight : appearance.textColor);
   for (const { style, box } of cells) {
-    paintFill(ctx, style, box);
+    paintFill(ctx, style, box, colorOf(style));
+    paintIcon(ctx, style, box, measurer.size(style.look) * ICON_SIZE, 4 * zoom);
   }
   const pen: TextPen = {
     ctx,
@@ -345,11 +353,11 @@ function paintCells(
     maxLines: MAX_WRAP_LINES,
   };
   for (const { text, style, box, spill } of cells) {
-    const { backgroundColor: fill, textColor, align, look } = style;
+    const { align, look } = style;
     paintText(pen, {
       text,
       style,
-      color: textColor ?? (fill && isLightFill(fill) ? appearance.textOnLight : appearance.textColor),
+      color: colorOf(style),
       box: spill ? { ...box, x: xs[spill.from], w: sum(colWidths.slice(spill.from, spill.to + 1)) } : box,
       align: spill?.align ?? align,
       line: lineOf(studio, look),

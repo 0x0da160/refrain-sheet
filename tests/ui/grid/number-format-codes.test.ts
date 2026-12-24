@@ -87,7 +87,7 @@ describe('the color a number format gives', () => {
     doc.setConditionalFormatsOn(undefined, [
       {
         ...{ top: 0, left: 0, bottom: 2, right: 0 },
-        rule: { kind: 'cellValue', operator: 'lessThan', value1: '0', style: { textColor: '#00aa00' } },
+        rule: { kind: 'compare', operator: 'lessThan', value1: '0', style: { textColor: '#00aa00' } },
       },
     ]);
     grid.refresh();

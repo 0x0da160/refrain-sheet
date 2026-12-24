@@ -15,7 +15,7 @@
 import { isFormula } from '../../formula';
 import type { PrintArea } from '../../print-layout';
 import { cellStylesEqual, type CellStyle } from '../../workbook/cell/style';
-import { conditionalFormatListsEqual } from '../../workbook/conditional-format';
+import { conditionalFormatListsEqual } from '../../workbook/conditional/rule';
 import { validationListsEqual } from '../../workbook/data-validation';
 import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './patch/comments';
@@ -32,6 +32,7 @@ import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
 import {
   type AxisOperation,
+  formatsNow,
   inputNow,
   isAxisOperation,
   mergesNow,
@@ -633,7 +634,7 @@ function changedFeatures(
   edit.validations = changed(before.validations, rulesNow, (known) =>
     validationListsEqual(known, sheet.validations),
   );
-  edit.conditionalFormats = changed(before.conditionalFormats, rulesNow, (known) =>
+  edit.conditionalFormats = changed(before.conditionalFormats, formatsNow, (known) =>
     conditionalFormatListsEqual(known, sheet.conditionalFormats),
   );
   const isPrinted = (area: PrintArea | null): boolean => printAreasEqual(area, sheet.printArea ?? null);

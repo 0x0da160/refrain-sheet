@@ -9,7 +9,7 @@
  */
 import { widthOfText } from '../../app/cell-measure';
 import type { Tab } from '../../app/state';
-import { shownLook } from '../../app/state/shown-look';
+import { shownLook, shownValue } from '../../app/state/shown-look';
 import { isWorkbook } from '../../core/editor-document';
 import { t } from '../../app/i18n';
 import { columnLabel } from '../../core/formula';
@@ -156,7 +156,7 @@ export class AutoFitter {
     const look = isWorkbook(tab.doc) ? shownLook(this.core.state, tab) : null;
     let changed = false;
     for (let col = filter.left; col <= filter.right; col++) {
-      const text = tab.doc.getDisplayValue(filter.top, col);
+      const text = shownValue(tab.doc, filter.top, col);
       if (text === '') {
         continue;
       }

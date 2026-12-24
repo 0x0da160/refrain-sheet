@@ -308,16 +308,41 @@ describe('rules, filters and objects', () => {
     const style = { textColor: '#ff0000', backgroundColor: '#ffdddd' };
     const area = { top: 1, left: 1, bottom: 3, right: 1 };
     sheet.conditionalFormats = [
-      { ...area, rule: { kind: 'cellValue', operator: 'lessThan', value1: '0', style } },
-      { ...area, rule: { kind: 'cellValue', operator: 'between', value1: '1', value2: '10', style } },
+      {
+        ...area,
+        stop: true,
+        rule: { kind: 'compare', numbersOnly: true, operator: 'lessThan', value1: '0', style },
+      },
+      {
+        ...area,
+        stop: true,
+        rule: { kind: 'compare', numbersOnly: true, operator: 'between', value1: '1', value2: '10', style },
+      },
       {
         ...area,
         left: 0,
         right: 0,
-        rule: { kind: 'cellValue', operator: 'textContains', value1: 'ん', style },
+        stop: true,
+        rule: { kind: 'text', operator: 'contains', text: 'ん', style },
       },
-      { ...area, left: 0, right: 0, rule: { kind: 'duplicate', style: { backgroundColor: '#ffeb9c' } } },
-      { ...area, rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#63be7b' } },
+      {
+        ...area,
+        left: 0,
+        right: 0,
+        stop: true,
+        rule: { kind: 'repeat', which: 'duplicate', style: { backgroundColor: '#ffeb9c' } },
+      },
+      {
+        ...area,
+
+        rule: {
+          kind: 'colorScale',
+          stops: [
+            { type: 'min', color: '#ffffff' },
+            { type: 'max', color: '#63be7b' },
+          ],
+        },
+      },
     ];
     sheet.validations = [
       { ...area, rule: { kind: 'number', min: -5, max: null, integer: true } },

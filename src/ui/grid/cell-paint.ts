@@ -23,8 +23,8 @@ import { drawnByCode, shownTextColor } from '../../core/workbook/cell/number-for
 import { isLightFill } from '../../core/markdown/theme';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RsfDocument } from '../../core/rsf/document';
-import type { CellLook } from '../../core/workbook/sheet/tables';
-import { dashLayer, diagonalNode, fillLayers, type Layer, paintLayers } from '../cell/layers';
+import { type ShownLook, shownStyle } from '../../core/workbook/conditional/shown';
+import { dashLayer, drawings, fillLayers, type Layer, paintLayers } from '../cell/layers';
 import { el } from '../dom';
 import { paintFont } from '../font-choices';
 
@@ -75,19 +75,12 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * A cell with no alignment of its own sits where {@link autoAlign} puts its
  * value: a number or a date on the right, anything else on the left.
  *
- * A matching conditional-formatting rule (Format > Conditional
- * Formatting…, `conditional-format.ts`) overrides the cell's own
- * background/text color — the same "computed appearance wins" precedence
- * every mainstream spreadsheet uses — but never its bold/italic/underline
- * or borders, which conditional formatting cannot set. A color the number
- * format gives the value (`[Red]`) comes between the two.
- *
  * `edges` ends the block a merged cell covers: its bottom and right edges are
  * those of the block's last row and column. Next to hidden rows or columns the
  * neighbor is the first one shown past them.
  *
- * `look` is how each cell of the sheet looks, its tables drawn
- * (`app/state/shown-look.ts`).
+ * `look` is how each cell of the sheet looks, with its tables and its
+ * conditional formats (`app/state/shown-look.ts`).
  */
 export function paintCellStyle(
   cell: HTMLElement,
@@ -95,17 +88,16 @@ export function paintCellStyle(
   row: number,
   col: number,
   edges: CellEdges = edgesPast({ top: row, left: col, bottom: row, right: col }),
-  look: CellLook = (r, c) => doc.getStyle(r, c),
+  look: ShownLook = (r, c) => shownStyle(doc, doc.activeSheet, r, c),
 ): void {
   const style = look(row, col);
-  const conditional = doc.getConditionalFormatStyle(row, col);
   const value = doc.evaluateCell(row, col);
   paintTextLook(cell, style);
   paintFont(cell, style);
   paintAlign(cell, style?.horizontalAlign ?? autoAlign(value));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
-  const fill = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
-  cell.style.color = shownTextColor(conditional, drawnByCode(value, style?.numberFormat), style);
+  const fill = style?.backgroundColor ?? '';
+  cell.style.color = shownTextColor(drawnByCode(value, style?.numberFormat), style);
   cell.style.backgroundColor = fill;
   cell.classList.toggle('light-fill', fill !== '' && isLightFill(fill));
   const lastRow = edges.bottom === row ? style : look(edges.bottom, col);
@@ -133,9 +125,11 @@ export function paintCellStyle(
   // A fill covers the gridlines around it.
   cell.style.setProperty('--line-right', gridlineOver(fill, right?.backgroundColor));
   cell.style.setProperty('--line-bottom', gridlineOver(fill, below?.backgroundColor));
-  paintLayers(cell, conditional?.backgroundColor ? layers : [...layers, ...fillLayers(style)]);
-  const diagonal = diagonalNode(style);
-  if (diagonal) cell.append(diagonal);
+  paintLayers(cell, [...layers, ...fillLayers(style)]);
+  cell.append(...drawings(style));
+  // A bar or an icon in place of the value says nothing to a screen reader.
+  if (style?.hidesValue) cell.setAttribute('aria-label', doc.getDisplayValue(row, col));
+  else cell.removeAttribute('aria-label');
 }
 
 /** Enough of a filler for the widest column; what does not fit is cut. */

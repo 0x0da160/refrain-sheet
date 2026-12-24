@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { literalToValue } from '../../src/core/formula/value';
 import { layoutStyledRangeForImage, type VisualDisplaySource } from '../../src/core/screenshot-layout';
 import type { CellStyle } from '../../src/core/workbook/cell/style';
-import type { ConditionalFormatStyle } from '../../src/core/workbook/conditional-format';
 import type { HiddenSpans } from '../../src/core/workbook/hidden-lines';
 import type { MergedRange } from '../../src/core/workbook/merged-cells';
 
@@ -11,7 +10,6 @@ import type { MergedRange } from '../../src/core/workbook/merged-cells';
 function fakeSource(opts: {
   rows: string[][];
   styles?: Record<string, CellStyle>;
-  conditional?: Record<string, ConditionalFormatStyle>;
   merges?: MergedRange[];
   hiddenRows?: HiddenSpans;
   hiddenCols?: HiddenSpans;
@@ -20,7 +18,6 @@ function fakeSource(opts: {
   return {
     getDisplayValue: (row, col) => opts.rows[row]?.[col] ?? '',
     getStyle: (row, col) => opts.styles?.[key(row, col)] ?? null,
-    getConditionalFormatStyle: (row, col) => opts.conditional?.[key(row, col)] ?? null,
     evaluateCell: (row, col) => literalToValue(opts.rows[row]?.[col] ?? ''),
     rowCount: opts.rows.length,
     columnCount: opts.rows[0]?.length ?? 0,
@@ -136,23 +133,6 @@ describe('layoutStyledRangeForImage', () => {
       textColor: null,
       backgroundColor: null,
     });
-  });
-
-  it('lets conditional formatting override the cell style colors', () => {
-    const source = fakeSource({
-      rows: [['a']],
-      styles: { '0,0': { textColor: '#111111', backgroundColor: '#222222' } },
-      conditional: { '0,0': { textColor: '#ff0000', backgroundColor: '#00ff00' } },
-    });
-    const layout = layoutStyledRangeForImage(
-      source,
-      { top: 0, left: 0, bottom: 0, right: 0 },
-      null,
-      [50],
-      20,
-    );
-    expect(layout.styles[0][0].textColor).toBe('#ff0000');
-    expect(layout.styles[0][0].backgroundColor).toBe('#00ff00');
   });
 
   it('only paints a top/left border directly on the sheet-edge row/column', () => {

@@ -65,7 +65,7 @@ import {
   withSheetNames,
   withWindow,
 } from '../patch/workbook';
-import { type Book, type BookSheet, readBook } from '../read/workbook';
+import { type Book, type BookSheet, readBook, relatedXml } from '../read/workbook';
 import { patchZip } from '../patch/zip';
 
 /**
@@ -115,7 +115,7 @@ export class EditWriter {
     toPng: DrawPng,
   ) {
     this.stylesPath = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
-    this.read = readStyles(pack.xml(this.stylesPath), null, doc.displayLanguage);
+    this.read = readStyles(pack.xml(this.stylesPath), relatedXml(pack, book, 'theme'), doc.displayLanguage);
     this.inFile = new Map(sheets.map((sheet, i) => [sheet, book.sheets[i]]));
     const parts = book.sheets.map(({ path }) => path);
     this.pictures = new PictureParts(doc.images, parts, toPng);

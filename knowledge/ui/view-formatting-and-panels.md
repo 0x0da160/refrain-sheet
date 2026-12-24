@@ -317,13 +317,33 @@ deleted goes away (undo brings it back).
 
 ## Conditional Formatting
 
-**Format > Conditional Formatting…** colors cells automatically from their
-computed value: a **cell value** rule (comparison against an entered
-value), a **duplicate values** rule, or a **color scale** rule (two-color
-gradient by where a value falls between the range's min/max). It is purely
-presentational — never changes a value, formula result, or sort/filter
-behavior. When a conditional rule and manual Cell Formatting both apply to
-one cell, the conditional rule's color wins.
+**Format > Conditional Formatting…** changes how cells look by their computed
+value. A rule asks for a **value** (compared with one or two others), **text**,
+a **date** around today, **blank cells or errors**, **duplicate or unique
+values**, the **top or bottom values**, values **above or below the average**,
+or goes by a **formula**, and gives the cells it matches a look: colors,
+borders, bold, italic, underlined or struck-through text. Three other kinds
+show every number by its size: a **color scale**, a **data bar** and an **icon
+set**. A rule is purely presentational: it never changes a value, a formula
+result, or what sorting and filtering do.
+
+- **The rule at the top of the list counts first.** Each part of a cell's look
+  (its text color, its fill, each border, a bar, an icon) comes from the first
+  rule that matches the cell and says something about it, and from the cell's
+  own style where none does. A rule can keep those below it from counting for
+  the cells it matches.
+- **Values can be formulas** (`=$B$1`). Their references are the ones for the
+  first cell of the rule and move along with the others, as in a filled range.
+- **Errors in the cells** are left out by the scales, bars and icons, which
+  other applications then do not draw at all.
+- **The icons are drawn by the app** (`src/core/workbook/conditional/icons.ts`),
+  each in its own shape, not only its own color.
+- **Where the rules are worked out:** `src/core/workbook/conditional/engine.ts`,
+  once for a cell until something in the workbook changes, and what a rule
+  needs of all its cells (their average, what repeats) once for the rule. The
+  grid, a print and Copy as Image all ask `src/app/state/shown-look.ts`.
+- **A bar or an icon can stand in place of the value.** The cell then names its
+  value for screen readers.
 
 The rules are saved with the file. Applying or clearing a rule is one
 undoable history entry and marks the file changed (on a protected file or a
@@ -331,17 +351,21 @@ locked sheet it is refused like any other edit); applying the same rule
 again records nothing. Like a data-validation rule's range, a rule's range
 moves with inserted, deleted and moved rows and columns: an insert inside it
 grows it, a delete shrinks it, a rule whose cells are all deleted goes away
-(undo brings it back), and a duplicated worksheet copies its rules.
+(undo brings it back), and a duplicated worksheet copies its rules. The
+formulas of a rule follow the way those of cells do, also when another
+worksheet gets another name (`src/core/workbook/conditional/places.ts`).
 
 Under the rule being edited, the panel lists **every rule on the sheet**
-(`src/ui/dialogs/conditional-format-rules.ts`), oldest first: its range in
-bold, what it looks for in words ("Greater than 1000", "Duplicate values",
-"Color scale"), a swatch of what it paints, "This range" on the selected
-range's rule, and a button that clears it. The list follows the sheet while
+(`src/ui/dialogs/conditional-format-rules.ts`), the one that counts first at
+the top: its ranges in bold, what it looks for in words ("Greater than 1000",
+"Duplicate values", "Color scale"), a sample of what it paints, "This range"
+on the selected range's rule, and buttons that change it, move it up or down,
+and clear it. What a rule from an .xlsx file has and the form has no field for
+stays as it is when the rule is changed. The list follows the sheet while
 the panel is open (it redraws on each document change, through
 `ConditionalFormatRuleList.onChange`) and stops listening when the panel
-closes; a rule is cleared only while the panel's sheet is still the one
-shown, since clearing acts on the active sheet.
+closes; a rule is changed only while the panel's sheet is still the one
+shown, since the list acts on the active sheet.
 
 ## Value Types
 

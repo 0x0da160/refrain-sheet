@@ -82,12 +82,11 @@ export function drawnByCode(value: FormulaValue, format: NumberFormat | undefine
   return drawWithCode(serial ?? value.value, code, 'en');
 }
 
-/** The color of a cell's text: a conditional format's, the number format's, then its own; `''` for the usual one. */
+/** The color of a cell's text, `''` for the sheet's own: what a rule says, then the number format, then the cell. */
 export const shownTextColor = (
-  conditional: { textColor?: string } | null,
   drawn: DrawnValue | null,
-  style: { textColor?: string } | null,
-): string => conditional?.textColor ?? drawn?.color ?? style?.textColor ?? '';
+  style: { ruleTextColor?: string; textColor?: string } | null,
+): string => style?.ruleTextColor ?? drawn?.color ?? style?.textColor ?? '';
 
 /**
  * Render `value` per `format`. Every simple code this module builds from a

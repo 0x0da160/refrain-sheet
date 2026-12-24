@@ -3,8 +3,9 @@
 /** Fills and lines CSS has no property for: patterns, gradients, dashes and lines through a cell. */
 import { describe, expect, it } from 'vitest';
 import { FILL_PATTERNS } from '../../../src/core/workbook/cell/fill';
+import type { CellStyle } from '../../../src/core/workbook/cell/style';
 import { dashPattern } from '../../../src/core/workbook/cell/line-dash';
-import { dashLayer, diagonalNode, fillLayers } from '../../../src/ui/cell/layers';
+import { dashLayer, drawings, fillLayers } from '../../../src/ui/cell/layers';
 
 describe('the layers of a fill', () => {
   it('are none for one color', () => {
@@ -59,13 +60,14 @@ describe('a line of dashes', () => {
 });
 
 describe('the lines through a cell', () => {
-  const lines = (style: Parameters<typeof diagonalNode>[0]): string[] =>
+  const diagonalNode = (style: CellStyle): SVGElement | undefined => drawings(style)[0];
+  const lines = (style: CellStyle): string[] =>
     [...(diagonalNode(style)?.querySelectorAll('line') ?? [])].map(
       (l) => `${l.getAttribute('y1')} ${l.getAttribute('y2')}`,
     );
 
   it('rise, fall, or do both', () => {
-    expect(diagonalNode({ borderTop: '#000000' })).toBeNull();
+    expect(diagonalNode({ borderTop: '#000000' })).toBeUndefined();
     expect(lines({ borderDiagonal: '#000000', diagonal: 'up' })).toEqual(['100% 0']);
     expect(lines({ borderDiagonal: '#000000', diagonal: 'down' })).toEqual(['0 100%']);
     expect(lines({ borderDiagonal: '#000000', diagonal: 'both' })).toHaveLength(2);

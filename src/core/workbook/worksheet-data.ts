@@ -8,7 +8,8 @@
  */
 import { isEmptyGridLook } from '../grid-look';
 import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
-import { MAX_CONDITIONAL_FORMAT_RULES, validateConditionalFormat } from './conditional-format';
+import { validateConditionalFormat } from './conditional/check';
+import { MAX_CONDITIONAL_FORMAT_RULES } from './conditional/rule';
 import type { RsfWorksheetData } from '../rsf/codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet/objects';
 import { tidySpans } from './hidden-lines';

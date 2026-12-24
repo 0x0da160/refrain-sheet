@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** What a worksheet has beside its cells, changed in the app and saved back into an `.xlsx` file. */
 import { describe, expect, it } from 'vitest';
-import type { ConditionalFormatRule } from '../../../../../src/core/workbook/conditional-format';
+import type {
+  CellConditionalFormat,
+  ConditionalFormatRule,
+} from '../../../../../src/core/workbook/conditional/rule';
 import type { CellValidation, ValidationRule } from '../../../../../src/core/workbook/data-validation';
 import type { ColumnFilter, SheetFilter } from '../../../../../src/core/workbook/filter';
 import { OpenXlsx, place, type SavedXlsx } from '../../../../support/xlsx-edits';
@@ -307,15 +310,23 @@ describe('conditional formats saved into an .xlsx file', () => {
     });
   };
   const less = (value1: string): ConditionalFormatRule => ({
-    kind: 'cellValue',
+    kind: 'compare',
     operator: 'lessThan',
     value1,
     style: color,
   });
+  const twice: ConditionalFormatRule = { kind: 'repeat', which: 'duplicate', style: color };
+  const colors = (low: string, high: string): ConditionalFormatRule => ({
+    kind: 'colorScale',
+    stops: [
+      { type: 'min', color: low },
+      { type: 'max', color: high },
+    ],
+  });
 
   it('adds one that counts before the others, with its look behind those of the file', async () => {
     const book = await openSheet(block('C2:C5', bars(1) + over(2, '25')), {}, { styles });
-    expect(book.doc.activeSheet.conditionalFormats).toHaveLength(1);
+    expect(book.doc.activeSheet.conditionalFormats).toHaveLength(2);
     format(book, range('C2', 'C3'), less('15'));
     const file = await saved(book);
     expect(file.changed().sort()).toEqual([STYLES, SHEET].sort());
@@ -323,7 +334,7 @@ describe('conditional formats saved into an .xlsx file', () => {
       block('C2:C5', bars(2) + over(3, '25')) +
         block(
           'C2:C3',
-          '<cfRule type="expression" dxfId="2" priority="1" stopIfTrue="1"><formula>AND(ISNUMBER(C2),C2&lt;15)</formula></cfRule>',
+          '<cfRule type="cellIs" dxfId="2" priority="1" operator="lessThan"><formula>15</formula></cfRule>',
         ),
     );
     expect(file.part(STYLES)).toContain(
@@ -333,9 +344,9 @@ describe('conditional formats saved into an .xlsx file', () => {
     await sameAgain(book, file);
   });
 
-  it('leaves the numbers of the others alone where there is room, and does not stop what is not covered', async () => {
+  it('leaves the numbers of the others alone where there is room', async () => {
     const book = await openSheet(block('C2:C5', over(4, '25')), {}, { styles });
-    format(book, range('A2', 'A3'), { kind: 'duplicate', style: color });
+    format(book, range('A2', 'A3'), twice);
     const file = await saved(book);
     expect(beside(file)).toBe(
       block('C2:C5', over(4, '25')) +
@@ -344,28 +355,49 @@ describe('conditional formats saved into an .xlsx file', () => {
     await sameAgain(book, file);
   });
 
-  it('takes away one rule of several for the same cells, or one of its ranges', async () => {
+  it('takes away one rule of several for the same cells, whatever its ranges', async () => {
     const book = await openSheet(
       block('C2:C3 C5', over(1, '25') + bars(2) + over(3, '5', 1)) + block('A1:A3', bars(4)),
       {},
       { styles },
     );
     const { conditionalFormats } = book.doc.activeSheet;
-    expect(conditionalFormats.map(({ top, rule }) => [top, 'value1' in rule && rule.value1])).toEqual([
+    expect(
+      conditionalFormats.map(({ top, rule }) => [top, 'value1' in rule ? rule.value1 : rule.kind]),
+    ).toEqual([
+      [0, 'dataBar'],
       [1, '5'],
-      [4, '5'],
+      [1, 'dataBar'],
       [1, '25'],
-      [4, '25'],
     ]);
-    clear(book, 0); // C2:C3 of the last one
-    const first = await saved(book);
-    expect(beside(first)).toBe(
-      block('C2:C3 C5', over(1, '25') + bars(2)) + block('C5', over(3, '5', 1)) + block('A1:A3', bars(4)),
+    clear(book, 1);
+    expect(beside(await saved(book))).toBe(
+      block('C2:C3 C5', over(1, '25') + bars(2)) + block('A1:A3', bars(4)),
     );
     clear(book, 0);
     clear(book, 0);
+    expect(beside(await saved(book))).toBe(block('C2:C3 C5', over(1, '25')));
     clear(book, 0);
-    expect(beside(await saved(book))).toBe(block('C2:C3 C5', bars(2)) + block('A1:A3', bars(4)));
+    expect(beside(await saved(book))).toBe('');
+  });
+
+  it('gives rules in another order each other’s numbers', async () => {
+    const book = await openSheet(
+      block('C2:C5', over(2, '25') + bars(5)) +
+        block('A1:A3', bars(7) + '<cfRule type="later" priority="6"/>'),
+      {},
+      { styles },
+    );
+    const { state, tab, doc } = book;
+    // From the bars of A1:A3, which count last, to the front.
+    expect(state.moveConditionalFormat(tab, doc.activeSheet.conditionalFormats[0], 1)).toBe(true);
+    expect(state.moveConditionalFormat(tab, doc.activeSheet.conditionalFormats[1], 1)).toBe(true);
+    const file = await saved(book);
+    expect(beside(file)).toBe(
+      block('C2:C5', over(5, '25') + bars(7)) +
+        block('A1:A3', bars(2) + '<cfRule type="later" priority="6"/>'),
+    );
+    await sameAgain(book, file);
   });
 
   it('knows a rule again whose limit is a cell with another value now', async () => {
@@ -380,14 +412,31 @@ describe('conditional formats saved into an .xlsx file', () => {
     expect(beside(file)).toBe(block('C2:C5', over(1, '$E$1')));
   });
 
-  it('writes the limits of a rule for the first cell that is left', async () => {
-    const rule = (cell: string): string =>
-      `<cfRule type="expression" dxfId="0" priority="1"><formula>${cell}&gt;3</formula></cfRule>`;
-    const book = await openSheet(block('B2:B3 C4:C5', rule('B2')), {}, { styles });
-    clear(book, 0);
-    const [left] = book.doc.activeSheet.conditionalFormats;
-    expect(left).toMatchObject(range('C4', 'C5'));
-    expect(beside(await saved(book))).toBe(block('C4:C5', rule('C4')));
+  it('puts a rule with other words in the place of the one it was', async () => {
+    const rule = (cell: string, priority = 1): string =>
+      `<cfRule type="expression" dxfId="0" priority="${priority}"><formula>${cell}&gt;3</formula></cfRule>`;
+    const book = await openSheet(
+      block('B2:B3 C4:C5', rule('B2')) + block('A2', over(2, '7')),
+      {},
+      { styles },
+    );
+    const { state, tab, doc } = book;
+    const own = doc.activeSheet.conditionalFormats[1];
+    expect(own.rule).toMatchObject({ kind: 'formula', formula: '=B2>3' });
+    const after: CellConditionalFormat = {
+      ...own,
+      rule: { ...less('5'), value1: '=$A2+1' } as ConditionalFormatRule,
+    };
+    expect(state.setConditionalFormat(tab, after, own)).toBe(true);
+    const file = await saved(book);
+    expect(beside(file)).toBe(
+      block('A2', over(2, '7')) +
+        block(
+          'B2:B3 C4:C5',
+          '<cfRule type="cellIs" dxfId="2" priority="1" operator="lessThan"><formula>$A2+1</formula></cfRule>',
+        ),
+    );
+    await sameAgain(book, file);
   });
 
   it('tells pivot tables of the new numbers', async () => {
@@ -404,7 +453,7 @@ describe('conditional formats saved into an .xlsx file', () => {
         },
       },
     );
-    format(book, range('A2', 'A3'), { kind: 'colorScale', minColor: '#ffffff', maxColor: '#ff0000' });
+    format(book, range('A2', 'A3'), colors('#ffffff', '#ff0000'));
     const file = await saved(book);
     expect(file.part(pivot)).toContain('<conditionalFormat priority="2"/>');
     expect(beside(file)).toContain('<cfRule type="colorScale" priority="1">');
@@ -414,16 +463,17 @@ describe('conditional formats saved into an .xlsx file', () => {
   it('knows the rules it wrote again, whatever words they were made in', async () => {
     const book = await openSheet('', {}, { styles });
     const both = { textColor: '#FF0000', backgroundColor: '#00ff00' };
-    format(book, range('C2', 'C5'), { kind: 'cellValue', operator: 'equal', value1: '020', style: both });
+    format(book, range('C2', 'C5'), { kind: 'compare', operator: 'equal', value1: '020', style: both });
     format(book, range('B2', 'B5'), {
-      kind: 'cellValue',
+      kind: 'compare',
       operator: 'between',
       value1: '9',
       value2: '1.0',
+      numbersOnly: true,
       style: color,
     });
-    format(book, range('A2', 'A5'), { kind: 'colorScale', minColor: '#FFFFFF', maxColor: '#ff0000' });
-    format(book, range('A2', 'A3'), { kind: 'duplicate', style: color });
+    format(book, range('A2', 'A5'), colors('#FFFFFF', '#ff0000'));
+    format(book, range('A2', 'A3'), twice);
     expect(beside(await saved(book)).match(/<cfRule/g)).toHaveLength(4);
     for (let left = 3; left >= 0; left--) {
       clear(book, 0);
@@ -431,21 +481,22 @@ describe('conditional formats saved into an .xlsx file', () => {
     }
   });
 
-  it('says so when a rule that is gone cannot be told from the others', async () => {
+  it('takes away a rule with the largest numbers there are', async () => {
     const book = await openSheet('', {}, { styles });
-    const any = { kind: 'cellValue', operator: 'between', value1: '-1e308', value2: '1e308' } as const;
-    format(book, range('C2', 'C5'), { ...any, style: color });
-    await saved(book);
+    const any = { kind: 'compare', operator: 'between', value1: '-1e308', value2: '1e308' } as const;
+    format(book, range('C2', 'C5'), { ...any, numbersOnly: true, style: color });
+    expect(beside(await saved(book))).toContain('AND(ISNUMBER(C2),C2&gt;=-1e+308,C2&lt;=1e+308)');
     clear(book, 0);
-    expect(await book.losses()).toEqual(['conditionalFormat: 1 at S!C2']);
+    expect(await book.losses()).toEqual([]);
+    expect(beside(await saved(book))).toBe('');
   });
 
   it('says so when a text to look for is too long', async () => {
     const book = await openSheet('', {}, { styles });
     format(book, range('A2'), {
-      kind: 'cellValue',
-      operator: 'textContains',
-      value1: 'x'.repeat(300),
+      kind: 'text',
+      operator: 'contains',
+      text: 'x'.repeat(300),
       style: color,
     });
     expect(await book.losses()).toEqual(['conditionalFormat: 1 at S!A2']);

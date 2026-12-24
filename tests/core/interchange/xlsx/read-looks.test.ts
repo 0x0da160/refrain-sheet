@@ -50,10 +50,12 @@ describe('cell looks read from an .xlsx file', () => {
           fill('theme="0" tint="-0.5"'),
           fill('indexed="10"'),
           fill('indexed="8"'),
+          // With two colors, the one of the theme counts.
+          fill('theme="4" rgb="FFFFFF"'),
         ].join(''),
         more: '<colors><indexedColors><rgbColor rgb="FF123456"/></indexedColors></colors>',
       },
-      [1, 2, 3, 4].map((id) => `<xf fillId="${id}"/>`),
+      [1, 2, 3, 4, 6].map((id) => `<xf fillId="${id}"/>`),
     );
     const colors = styles.map((style) => style?.backgroundColor);
     expect(colors[0]).toMatch(/^#[0-9a-f]{6}$/);
@@ -61,6 +63,7 @@ describe('cell looks read from an .xlsx file', () => {
     // White made 50 % darker.
     expect(colors[2]).toMatch(/^#(7f7f7f|808080)$/);
     expect(colors[3]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(colors[4]).toBe(colors[0]);
   });
 
   it('reads border lines, the finer ones and the diagonal too', async () => {
@@ -196,18 +199,24 @@ describe('rules read from an .xlsx file', () => {
     );
     // The app gives the last rule of a list the last word, the file the one of the first priority.
     expect(book.first.conditionalFormats.map((f) => f.rule).reverse()).toEqual([
-      { kind: 'cellValue', operator: 'greaterThan', value1: '2', style: RED },
-      { kind: 'cellValue', operator: 'between', value1: '1', value2: '3', style: RED },
-      { kind: 'duplicate', style: RED },
-      { kind: 'cellValue', operator: 'textContains', value1: 'x', style: RED },
-      { kind: 'colorScale', minColor: '#ffffff', maxColor: '#63be7b' },
+      { kind: 'compare', operator: 'greaterThan', value1: '2', style: RED },
+      { kind: 'compare', operator: 'between', value1: '1', value2: '3', style: RED },
+      { kind: 'repeat', which: 'duplicate', style: RED },
+      { kind: 'text', operator: 'contains', text: 'x', style: RED },
+      {
+        kind: 'colorScale',
+        stops: [
+          { type: 'min', color: '#ffffff' },
+          { type: 'max', color: '#63be7b' },
+        ],
+      },
     ]);
     expect(book.losses).toEqual([]);
   });
 
   it('reports conditional formats it has nothing for', async () => {
     const book = await read(
-      '<conditionalFormatting sqref="A2:A5"><cfRule type="expression" dxfId="0" priority="1"><formula>MOD(ROW(),2)=0</formula></cfRule>' +
+      '<conditionalFormatting sqref="A2:A5"><cfRule type="expression" dxfId="0" priority="1"><formula>[1]Sheet1!A2=0</formula></cfRule>' +
         '<cfRule type="iconSet" priority="2"><iconSet><cfvo type="percent" val="0"/></iconSet></cfRule></conditionalFormatting>',
     );
     expect(book.first.conditionalFormats).toEqual([]);

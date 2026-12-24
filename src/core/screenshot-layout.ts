@@ -4,8 +4,7 @@
  * image (used by `ClipboardController.copyScreenshotAsPng`) that reflects
  * each cell's actual resolved
  * appearance on screen — bold/italic/underline, text and background color
- * (conditional formatting overriding a cell's own style, matching
- * `Grid.paintCell`'s precedence), and borders (matching
+ * (with what conditional formats make of them), and borders (matching
  * `resolveSharedBorder`'s shared-edge resolution). Column widths and row
  * height are supplied by the caller (the on-screen, zoom-scaled values)
  * rather than computed here; which rows are taller for their text is for
@@ -21,11 +20,10 @@ import {
   borderSideValue,
   resolveSharedBorder,
   type BorderSideValue,
-  type CellStyle,
   type HorizontalAlign,
   type VerticalAlign,
 } from './workbook/cell/style';
-import type { ConditionalFormatStyle } from './workbook/conditional-format';
+import type { ShownStyle } from './workbook/conditional/shown';
 import { type CellEdges, edgesPast, type HiddenSpans, spanAt } from './workbook/hidden-lines';
 import { mergeIndex, type MergedRange } from './workbook/merged-cells';
 import { type JoinedCell, joinedCells } from './workbook/merged-layout';
@@ -54,7 +52,7 @@ export interface CellVisualStyle {
   /** A character its number format repeats until the cell is full, and where in the text. */
   filler: DrawnValue['fill'];
   /** The look as the cell has it, for what the fields above leave out: its fonts, lines, fills and layout. */
-  look: CellStyle | null;
+  look: ShownStyle | null;
   /** The parts of its text with a look of their own. */
   runs: readonly TextRun[] | null;
   /** What it holds: a number is never cut or wrapped, and only text goes on beside its cell. */
@@ -66,8 +64,8 @@ export interface CellVisualStyle {
 /** The minimal read-only surface `layoutStyledRangeForImage` needs from a document. */
 export interface VisualDisplaySource {
   getDisplayValue(row: number, col: number): string;
-  getStyle(row: number, col: number): CellStyle | null;
-  getConditionalFormatStyle(row: number, col: number): ConditionalFormatStyle | null;
+  /** How the cell looks, with what its table and the conditional formats make of it. */
+  getStyle(row: number, col: number): ShownStyle | null;
   /** The cell's value, for the automatic alignment of a cell that sets none (`auto-align.ts`). */
   evaluateCell(row: number, col: number): FormulaValue;
   /** What was typed into a cell of a worksheet; a CSV table, whose cells take no text of others, has none. */
@@ -112,14 +110,13 @@ function resolveCellVisualStyle(
   edges: CellEdges,
 ): CellVisualStyle {
   const style = source.getStyle(row, col);
-  const conditional = source.getConditionalFormatStyle(row, col);
   const lastRow = edges.bottom === row ? style : source.getStyle(edges.bottom, col);
   const lastCol = edges.right === col ? style : source.getStyle(row, edges.right);
   const below = edges.below < source.rowCount ? source.getStyle(edges.below, col) : null;
   const right = edges.after < source.columnCount ? source.getStyle(row, edges.after) : null;
   const value = source.evaluateCell(row, col);
   const drawn = drawnByCode(value, style?.numberFormat);
-  const backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? null;
+  const backgroundColor = style?.backgroundColor ?? null;
   return {
     look: style,
     runs: style?.runs ? runsForText(style.runs, source.getDisplayValue(row, col)) : null,
@@ -131,7 +128,7 @@ function resolveCellVisualStyle(
     align: style?.horizontalAlign ?? autoAlign(value),
     verticalAlign: style?.verticalAlign,
     filler: drawn?.fill ?? null,
-    textColor: shownTextColor(conditional, drawn, style) || null,
+    textColor: shownTextColor(drawn, style) || null,
     backgroundColor,
     lineRight: gridlineOver(backgroundColor, right?.backgroundColor),
     lineBottom: gridlineOver(backgroundColor, below?.backgroundColor),

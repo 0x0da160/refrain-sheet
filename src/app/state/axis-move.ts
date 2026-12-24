@@ -13,7 +13,11 @@ import {
   shiftValidationsForInsert,
   type RangedRule,
 } from '../../core/workbook/data-validation';
-import { moveConditionalFormats } from '../../core/workbook/conditional-format';
+import {
+  formatsAfterDelete,
+  formatsAfterInsert,
+  formatsAfterMove,
+} from '../../core/workbook/conditional/places';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { showsSheet } from '../../core/workbook/chart/follow';
@@ -40,6 +44,7 @@ import {
 } from '../../core/workbook/sheet/links';
 import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
+import { formatRewrites } from './conditional-formats';
 import { placeRewrites } from './links';
 
 /**
@@ -111,7 +116,14 @@ export function planAxisMove(
       rewritten.set(`${row},${col}`, after);
     }
   }
-  const others = [...otherSheetRewrites(doc, sheetId, rewrite), ...placeRewrites(doc, rewrite, sheetId)];
+  const others = [
+    ...otherSheetRewrites(doc, sheetId, rewrite),
+    ...placeRewrites(doc, rewrite, sheetId),
+    ...formatRewrites(
+      doc.sheets.filter(({ id }) => id !== sheetId),
+      rewrite,
+    ),
+  ];
 
   // The moved span's values as they stand after the formula rewrites, in
   // the row-major (rows) or column-major (cols) shape the ops carry.
@@ -214,8 +226,14 @@ function rangedOps(
       },
       {
         type: 'conditionalFormats',
-        before: structuralMove(formats, axis, from, count, to),
-        after: moveConditionalFormats(formats, axis, from, count, to),
+        before: formatsAfterInsert(
+          formatsAfterDelete(formats, sheet.name, axis, from, count),
+          sheet.name,
+          axis,
+          dest,
+          count,
+        ),
+        after: formatsAfterMove(formats, sheet.name, axis, from, count, to),
         sheetId,
       },
       {
@@ -284,7 +302,7 @@ function otherSheetRewrites(
   return others;
 }
 
-/** Where the delete and insert of a move leave the rules (validations or conditional formats) on their own. */
+/** Where the delete and insert of a move leave the validations on their own. */
 function structuralMove<T extends RangedRule>(
   rules: readonly T[],
   axis: 'row' | 'col',

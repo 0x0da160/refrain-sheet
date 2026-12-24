@@ -20,6 +20,7 @@ import {
 import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
+import { formatRewrites } from './conditional-formats';
 import { placeRewrites } from './links';
 import {
   formulaReferencesSheet,
@@ -599,7 +600,8 @@ export class WorksheetsState {
         ops.push({ type: 'cells', changes, sheetId: target.id });
       }
     }
-    ops.push(...placeRewrites(doc, (formula) => renameSheetInFormula(formula, before, name)));
+    const renamed = (formula: string): string => renameSheetInFormula(formula, before, name);
+    ops.push(...placeRewrites(doc, renamed), ...formatRewrites(doc.sheets, renamed));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');
@@ -666,16 +668,13 @@ export class WorksheetsState {
     const orders = doomed.map((_sheet, i) =>
       doc.sheets.filter((sheet) => !doomed.slice(0, i).includes(sheet)).map(({ name }) => name),
     );
-    for (const target of doc.sheets) {
-      if (doomed.includes(target)) {
-        continue;
-      }
+    const withoutThem = (src: string): string =>
+      doomed.reduce((text, sheet, i) => invalidateSheetRefsInFormula(text, sheet.name, orders[i]), src);
+    const kept = doc.sheets.filter((sheet) => !doomed.includes(sheet));
+    for (const target of kept) {
       const changes: CellChange[] = [];
       for (const { row, col, src } of target.listFormulaCells()) {
-        const after = doomed.reduce(
-          (text, sheet, i) => invalidateSheetRefsInFormula(text, sheet.name, orders[i]),
-          src,
-        );
+        const after = withoutThem(src);
         if (after !== src) {
           changes.push({ row, col, before: src, after });
         }
@@ -684,8 +683,9 @@ export class WorksheetsState {
         ops.push({ type: 'cells', changes, sheetId: target.id });
       }
     }
+    ops.push(...formatRewrites(kept, withoutThem));
     // Charts showing a deleted worksheet keep its data; undo puts their ranges back.
-    ops.push(...embedChartData(doc.sheets, ids, doc).map((kept) => ({ type: 'objects' as const, ...kept })));
+    ops.push(...embedChartData(doc.sheets, ids, doc).map((own) => ({ type: 'objects' as const, ...own })));
     // Last first, so each recorded index is still right when the removals
     // replay in order, and when undo re-inserts them in reverse.
     for (const sheet of doomed.slice().reverse()) {

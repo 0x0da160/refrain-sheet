@@ -24,6 +24,7 @@ import { resolveGridLook, resolveWrap } from '../app/state/view-layers';
 import { hiddenLinesOn } from '../app/state/hidden-lines';
 import { sheetLook, shownLook } from '../app/state/shown-look';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../app/state/print-area';
+import { shownText } from '../core/workbook/conditional/shown';
 import { type MergedRange, mergeIndex } from '../core/workbook/merged-cells';
 import { joinedCells } from '../core/workbook/merged-layout';
 import { type HiddenSpans, pastHidden, spanAt } from '../core/workbook/hidden-lines';
@@ -210,7 +211,6 @@ function collectParts(
         value: (r, c) => doc.getDisplayValue(r, c),
         input: (r, c) => doc.getDisplayValue(r, c),
         style: () => null,
-        conditional: () => null,
         coded: () => null,
         evaluate: (r, c) => literalToValue(doc.getValue(r, c)),
         merges: mergeIndex([]),
@@ -261,6 +261,7 @@ function collectParts(
     if (rows.length === 0 || cols.length === 0) {
       continue;
     }
+    const style = active ? shownLook(state, tab) : sheetLook(doc, sheet);
     parts.push({
       kind: 'grid',
       title: sheet.name,
@@ -270,11 +271,10 @@ function collectParts(
       isSheet: true,
       paper: sheet.paper,
       rowHeights: sheet.rowHeights,
-      value: (r, c) => doc.getSheetDisplayValue(sheet.id, r, c),
+      value: (r, c) => shownText(doc, sheet, r, c),
       input: (r, c) => sheet.getValue(r, c),
-      style: active ? shownLook(state, tab) : sheetLook(sheet),
-      conditional: (r, c) => doc.getConditionalFormatStyleOn(sheet.id, r, c),
-      coded: (r, c) => drawnByCode(doc.evaluateInSheet(sheet, r, c), sheet.getStyle(r, c)?.numberFormat),
+      style,
+      coded: (r, c) => drawnByCode(doc.evaluateInSheet(sheet, r, c), style(r, c)?.numberFormat),
       evaluate: (r, c) => doc.evaluateInSheet(sheet, r, c),
       merges: mergeIndex(sheet.merges),
       printed: new Set(),

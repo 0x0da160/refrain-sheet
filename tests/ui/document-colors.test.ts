@@ -11,7 +11,10 @@ import { setSwatchPalette, SWATCH_PALETTES } from '../../src/app/prefs/color';
 import { RsfDocument } from '../../src/core/rsf/document';
 import {
   CF_DEFAULT_BACKGROUND,
+  CF_DEFAULT_BAR_COLOR,
+  CF_DEFAULT_NEGATIVE_BAR_COLOR,
   CF_DEFAULT_SCALE_MAX_COLOR,
+  CF_DEFAULT_SCALE_MID_COLOR,
   CF_DEFAULT_SCALE_MIN_COLOR,
   CF_DEFAULT_TEXT,
   documentColorsOf,
@@ -22,8 +25,10 @@ import { SWATCH_COLORS, SWATCH_HUES, swatchColor } from '../../src/ui/swatch-pal
 
 const appTokens = readFileSync(join(__dirname, '../../design-system/app/css/app-tokens.css'), 'utf8');
 
-function token(name: string): string | undefined {
-  const m = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(appTokens);
+const brand = readFileSync(join(__dirname, '../../design-system/brand/css/refrain-brand.css'), 'utf8');
+
+function token(name: string, source = appTokens): string | undefined {
+  const m = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(source);
   return m?.[1].toLowerCase();
 }
 
@@ -33,7 +38,9 @@ describe('document colours (design system D-13)', () => {
     const names = SWATCH_HUES.flatMap((hue) =>
       [1, 2, 3, 4, 5, 6, 7].map((step) => `${prefix}-${hue}-${step}`),
     );
-    expect(SWATCH_COLORS[id]).toEqual([...names, '--swatch-white', '--swatch-black'].map(token));
+    expect(SWATCH_COLORS[id]).toEqual(
+      [...names, '--swatch-white', '--swatch-black'].map((name) => token(name)),
+    );
     expect(new Set(SWATCH_COLORS[id]).size).toBe(65);
     expect(swatchColor(id, 'red', 4)).toBe(token(`${prefix}-red-4`));
   });
@@ -42,7 +49,10 @@ describe('document colours (design system D-13)', () => {
     expect(CF_DEFAULT_BACKGROUND).toBe(token('--cf-highlight-bg'));
     expect(CF_DEFAULT_TEXT).toBe(token('--cf-highlight-text'));
     expect(CF_DEFAULT_SCALE_MIN_COLOR).toBe(token('--cf-scale-min'));
+    expect(CF_DEFAULT_SCALE_MID_COLOR).toBe(token('--amber-100', brand));
     expect(CF_DEFAULT_SCALE_MAX_COLOR).toBe(token('--cf-scale-max'));
+    expect(CF_DEFAULT_BAR_COLOR).toBe(token('--blue-300', brand));
+    expect(CF_DEFAULT_NEGATIVE_BAR_COLOR).toBe(token('--red-300', brand));
   });
 
   it('offers the chosen palette in one shared datalist', () => {
@@ -84,5 +94,26 @@ describe('document colours (design system D-13)', () => {
     });
     book.setCellStyleOn(undefined, 2, 0, {});
     expect(documentColorsOf(book)).toEqual(['#000001', '#000002', '#000003', '#000004', '#000005']);
+    book.setCellStyleOn(undefined, 0, 0, null);
+    book.setCellStyleOn(undefined, 1, 0, null);
+    const box = { top: 0, left: 0, bottom: 1, right: 0 };
+    book.setConditionalFormatsOn(undefined, [
+      {
+        ...box,
+        rule: { kind: 'repeat', which: 'unique', style: { textColor: '#00000a', borderTop: '#00000b' } },
+      },
+      {
+        ...box,
+        rule: {
+          kind: 'colorScale',
+          stops: [
+            { type: 'min', color: '#00000c' },
+            { type: 'max', color: '#00000a' },
+          ],
+        },
+      },
+      { ...box, rule: { kind: 'dataBar', min: { type: 'min' }, max: { type: 'max' }, color: '#00000d' } },
+    ]);
+    expect(documentColorsOf(book)).toEqual(['#00000a', '#00000b', '#00000c', '#00000d']);
   });
 });

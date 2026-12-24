@@ -7,6 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asVisualDisplaySource, renderStyledRangeToPng } from '../../src/app/screenshot-export';
+import { iconDrawing } from '../../src/core/workbook/conditional/icons';
+import type { ConditionalFormatRule } from '../../src/core/workbook/conditional/rule';
 import { RsfDocument } from '../../src/core/rsf/document';
 import type { CellStyle } from '../../src/core/workbook/cell/style';
 
@@ -22,6 +24,8 @@ let texts: Drawn[];
 let turns: number[];
 let strokes: Array<{ from: number[]; to: number[]; color: string; dash: number[] }>;
 let canvases: HTMLCanvasElement[];
+let rects: Array<{ x: number; w: number; color: unknown }>;
+let shapes: string[];
 
 function standIn(canvas: HTMLCanvasElement): unknown {
   let from = [0, 0];
@@ -45,6 +49,8 @@ function standIn(canvas: HTMLCanvasElement): unknown {
     lineTo: (x: number, y: number) => (to = [x, y]),
     setLineDash: (lengths: number[]) => (dash = lengths),
     stroke: () => strokes.push({ from, to, color: String(own.strokeStyle), dash }),
+    fillRect: (x: number, _: number, w: number) => rects.push({ x, w, color: own.fillStyle }),
+    fill: (path?: { d: string }) => path && shapes.push(path.d),
     createPattern: () => 'pattern',
     createLinearGradient: () => ({ addColorStop: () => {} }),
     createRadialGradient: () => ({ addColorStop: () => {} }),
@@ -60,7 +66,14 @@ function standIn(canvas: HTMLCanvasElement): unknown {
 
 beforeEach(() => {
   [texts, turns, strokes, canvases] = [[], [], [], []];
+  [rects, shapes] = [[], []];
   vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal(
+    'Path2D',
+    class {
+      constructor(readonly d: string) {}
+    },
+  );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
     canvases.push(this);
     return standIn(this) as never;
@@ -76,6 +89,7 @@ afterEach(() => {
 async function draw(
   cells: ReadonlyArray<string | readonly [string, CellStyle]>,
   wrap = false,
+  rule?: ConditionalFormatRule,
 ): Promise<number> {
   const doc = RsfDocument.empty('t.rsf', 1, cells.length);
   cells.forEach((cell, col) => {
@@ -84,6 +98,7 @@ async function draw(
     if (style) doc.setCellStyleOn(undefined, 0, col, style);
   });
   const range = { top: 0, left: 0, bottom: 0, right: cells.length - 1 };
+  if (rule) doc.setConditionalFormatsOn(undefined, [{ ...range, rule }]);
   const widths = cells.map(() => 100);
   const blob = await renderStyledRangeToPng(
     document,
@@ -168,5 +183,39 @@ describe('a copied image', () => {
     ]);
     expect(strokes.find(({ color }) => color === '#aa0000')!.dash).toEqual([8, 3, 3, 3]);
     expect(strokes.filter(({ color }) => color === '#00aa00')).toHaveLength(2);
+  });
+
+  it('draws the bars and icons of conditional formats, with or without the value', async () => {
+    const bar: ConditionalFormatRule = {
+      kind: 'dataBar',
+      min: { type: 'number', value: '-100' },
+      max: { type: 'number', value: '100' },
+      ...{ color: '#00ff00', negativeColor: '#ff0000', axisColor: '#0000ff' },
+    };
+    await draw(['-50', '100'], false, bar);
+    // From the middle of the room for a bar, which is 2 px less on either side.
+    expect(rects.filter(({ color }) => color === '#ff0000')).toEqual([{ x: 26, w: 24, color: '#ff0000' }]);
+    expect(rects.filter(({ color }) => color === '#00ff00')).toEqual([{ x: 150, w: 48, color: '#00ff00' }]);
+    expect(strokes.filter(({ color }) => color === '#0000ff').map(({ from }) => from[0])).toEqual([
+      50.5, 150.5,
+    ]);
+    expect(drawn()).toEqual(['-50', '100']);
+    [texts, shapes] = [[], []];
+    const icons: ConditionalFormatRule = {
+      kind: 'iconSet',
+      set: '3Arrows',
+      limits: [
+        { type: 'number', value: '10' },
+        { type: 'number', value: '20' },
+      ],
+    };
+    await draw(['5', '25', 'x'], false, icons);
+    const pathsOf = (index: number): string[] =>
+      iconDrawing({ set: '3Arrows', index }).map(({ path }) => path);
+    expect(shapes).toEqual([...pathsOf(0), ...pathsOf(2)]);
+    expect(drawn()).toEqual(['5', '25', 'x']);
+    texts = [];
+    await draw(['5', '25', 'x'], false, { ...icons, iconOnly: true });
+    expect(drawn()).toEqual(['x']);
   });
 });

@@ -498,10 +498,9 @@ export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, T
     onApply?: ApplyHandler<DataValidationDialogResult>,
   ): Promise<DataValidationDialogResult | null>;
   /**
-   * The accessible conditional-formatting dialog for the selected range: a
-   * rule kind (a value comparison, duplicate highlighting, or a two-color
-   * scale) and its parameters. Resolves with the chosen action, or null when
-   * cancelled (nothing changes).
+   * The accessible conditional-formatting panel for the selected range and
+   * the rules of its sheet: a rule of any kind and its parameters. Resolves
+   * with the chosen action, or null when cancelled (nothing changes).
    */
   chooseConditionalFormat(
     input: ConditionalFormatDialogInput,

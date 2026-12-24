@@ -16,6 +16,7 @@ import {
   typedLines,
 } from '../../core/workbook/cell/text-fit';
 import type { TextRotation } from '../../core/workbook/cell/text-layout';
+import type { ShownStyle } from '../../core/workbook/conditional/shown';
 import type { CellMeasurer } from '../../app/cell-measure';
 import { el } from '../dom';
 
@@ -46,6 +47,7 @@ export const LAID_CLASSES: readonly string[] = [
   'under-text',
   'indent-start',
   'indent-end',
+  'has-icon',
 ];
 
 /** What a cell has beside its text. */
@@ -72,8 +74,9 @@ function stackedText(text: string): HTMLElement {
 }
 
 /** Lay out the text of `cell` as its look asks for, whatever the text. */
-export function layAsLooked(cell: HTMLElement, style: CellStyle, shown: string, box: CellBox): void {
+export function layAsLooked(cell: HTMLElement, style: ShownStyle, shown: string, box: CellBox): void {
   const { rotation, spread, indent, wrap } = style;
+  cell.classList.toggle('has-icon', style.icon !== undefined);
   if (indent) {
     cell.classList.add(cell.style.textAlign === 'right' ? 'indent-end' : 'indent-start');
     cell.style.setProperty('--cell-indent', `${indent * INDENT_WIDTH}px`);

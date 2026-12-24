@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { CellStyle } from './cell/style';
-import type { CellConditionalFormat } from './conditional-format';
+import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';

@@ -2,7 +2,7 @@
 import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heights';
 import { cellStylesEqual, type CellStyle } from './cell/style';
 import { mayNeedHeight } from './cell/tall-text';
-import type { CellConditionalFormat } from './conditional-format';
+import type { CellConditionalFormat } from './conditional/rule';
 import type { CellValidation } from './data-validation';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
@@ -128,12 +128,11 @@ export class Worksheet {
   hiddenCols: HiddenSpans = [];
 
   /**
-   * Conditional-formatting rules that color a cell's background/text from its
-   * computed value (a comparison, duplicate highlighting, or a color scale),
-   * in the order they were applied. Persisted in the RSF container
-   * (`conditionalFormats`), changed only through undoable history entries,
-   * and shifted with row/column insertion and deletion like
-   * {@link validations}. Applying, editing, or clearing a rule never touches
+   * Conditional-formatting rules, which give a cell a look by the value it
+   * computes to (`conditional/rule.ts`), in the order they were applied.
+   * Persisted in the RSF container (`conditionalFormats`), changed only
+   * through undoable history entries, and shifted with row/column insertion
+   * and deletion like {@link validations}. Applying, editing, or clearing a rule never touches
    * cell data. Treat the array and its rules as immutable: a change replaces
    * the whole list.
    */

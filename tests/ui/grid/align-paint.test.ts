@@ -55,7 +55,7 @@ describe('a fill on the grid', () => {
         bottom: 0,
         right: 2,
         rule: {
-          kind: 'cellValue',
+          kind: 'compare',
           operator: 'greaterThan',
           value1: '1',
           style: { backgroundColor: '#ffeb9c' },

@@ -5,12 +5,13 @@
  * trend lines and the kinds of chart it combines. Only another type of chart
  * has its plot and axes made anew.
  */
-import { chartColor, type ChartSpec, MAX_CHART_SERIES } from '../../workbook/sheet-charts';
+import { chartColor, type ChartSpec, isRound, MAX_CHART_SERIES } from '../../workbook/sheet-charts';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, isPartOnSheet, overlaps, readArea } from './area';
+import { arranged, AXIS_ORDER, canTurn } from './chart-arrange';
 import { withReference } from './chart-cache';
 import { PLOTS } from './chart-read';
-import { legendXml, solid, titleXml, val } from './chart-write';
+import { legendPlace, legendXml, solid, titleXml, val } from './chart-write';
 import { attrOf, innerText, mapElements, onTag, textIn } from './moved-xml';
 import { FILLS, Fitting, LINE_ORDER, SHAPE_ORDER } from './object-patch';
 import {
@@ -32,10 +33,6 @@ const CHART_ORDER = [
 ];
 const TITLE_ORDER = ['tx', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
 const LEGEND_ORDER = ['legendPos', 'legendEntry', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
-const AXIS_ORDER = [
-  ...['axId', 'scaling', 'delete', 'axPos', 'majorGridlines', 'minorGridlines', 'title', 'numFmt'],
-  ...['majorTickMark', 'minorTickMark', 'tickLblPos', 'spPr', 'txPr', 'crossAx'],
-];
 const SERIES_ORDER = [
   ...['idx', 'order', 'tx', 'spPr', 'invertIfNegative', 'pictureOptions', 'marker', 'explosion', 'dPt'],
   ...['dLbls', 'trendline', 'errBars', 'cat', 'val', 'smooth', 'shape', 'extLst'],
@@ -58,8 +55,8 @@ const SOURCES = ['tx', 'cat', 'val'];
 const isAxis = (name: string): boolean => /^(?:cat|val|date|ser)Ax$/.test(name);
 const isPlot = (name: string): boolean => name.endsWith('Chart');
 
-/** The app's type for a plot, undefined for an axis or a plot it does not read. */
-const typeOf = (name: string): ChartSpec['type'] | undefined => PLOTS[name]?.[0];
+/** Whether the app reads the series of a plot: not of an axis, or a plot it does not have. */
+const isKnown = (name: string): boolean => PLOTS[name] !== undefined;
 
 /** What a chart of the file is to be made of. */
 interface ChartNow {
@@ -85,8 +82,8 @@ export function patchChart(
   if (fresh === null || chart === undefined) {
     return before === now ? xml : null;
   }
-  const patcher = new ChartPatcher(before, now, fresh, new Fitting(own.tag, strict));
-  patcher.compare(chart, sheet);
+  const patcher = new ChartPatcher(before, now, chart, fresh, new Fitting(own.tag, strict));
+  patcher.compare(sheet);
   if (before === now && !patcher.isMadeOver) {
     return xml;
   }
@@ -99,6 +96,9 @@ class ChartPatcher {
   /** The chart written anew. */
   private readonly fresh: RawElement;
   private readonly plotArea: RawElement;
+  /** The plots of the file that the app reads. */
+  private readonly plots: readonly RawChild[];
+  /** Whether it is of a type that its plots cannot show. */
   private readonly isOtherType: boolean;
   /** Whether it shows other cells or data. */
   private isReread: boolean;
@@ -107,19 +107,24 @@ class ChartPatcher {
   constructor(
     private readonly before: ChartSpec,
     private readonly now: ChartSpec,
+    /** The chart of the file. */
+    chart: string,
     fresh: string,
     private readonly fitting: Fitting,
   ) {
     this.fresh = takeApart(childOf(takeApart(fresh), 'chart')!);
     this.plotArea = takeApart(childOf(this.fresh, 'plotArea')!);
-    this.isOtherType = this.differs('type');
+    const area = childOf(takeApart(chart), 'plotArea');
+    this.plots = area === undefined ? [] : takeApart(area).children.filter(({ name }) => isKnown(name));
+    const names = this.plots.map(({ name }) => name);
+    this.isOtherType = this.differs('type') && !canTurn(before, now, names);
     this.isReread = this.differs('source', 'data', 'seriesInRows');
   }
 
-  /** Whether the app has the series `xml` of the file, number `i`: it has a limit, and may have only the first of a pie. */
+  /** Whether the app has the series `xml` of the file, number `i`: it has a limit, and may have only the first of a round chart. */
   private hasSeries(xml: string, i: number): boolean {
     const { type, data, source } = this.before;
-    if (type !== 'pie' || i === 0 || i >= MAX_CHART_SERIES) {
+    if (!isRound(type) || i === 0 || i >= MAX_CHART_SERIES) {
       return i < MAX_CHART_SERIES;
     }
     const cells = valuesOf(xml);
@@ -130,14 +135,14 @@ class ChartPatcher {
     return this.isOtherType || this.isReread;
   }
 
-  /** See whether the chart of the file, `chart`, names the cells it shows in the app, those of `sheet`. */
-  compare(chart: string, sheet: ChartNow['sheet']): void {
+  /** See whether the chart of the file names the cells it shows in the app, those of `sheet`. */
+  compare(sheet: ChartNow['sheet']): void {
     if (this.isMadeOver || !this.now.source || !sheet) {
       return;
     }
-    const area = childOf(takeApart(chart), 'plotArea');
-    const plots = area === undefined ? [] : takeApart(area).children.filter(({ name }) => typeOf(name));
-    const known = plots.flatMap(({ xml }) => takeApart(xml).children.filter(({ name }) => name === 'ser'));
+    const known = this.plots.flatMap(({ xml }) =>
+      takeApart(xml).children.filter(({ name }) => name === 'ser'),
+    );
     const own = known.filter(({ xml }, i) => this.hasSeries(xml, i)).map(({ xml }) => valuesOf(xml));
     const fresh = this.series.map(valuesOf);
     const isSame = (at: Area | null, i: number): boolean =>
@@ -152,7 +157,9 @@ class ChartPatcher {
   patch(chart: string): string {
     const { now, isOtherType } = this;
     const settled = within(chart, 'plotArea', (own) => {
-      let area = isOtherType ? this.otherPlot(own) : this.samePlots(own);
+      let area = isOtherType
+        ? this.otherPlot(own)
+        : arranged(this.samePlots(own), this.before, now, this.fitting);
       if (isOtherType || this.differs('xTitle')) {
         area = this.axisTitle(area, ['catAx', 'dateAx'], now.xTitle);
       }
@@ -167,7 +174,7 @@ class ChartPatcher {
   private samePlots(area: string): string {
     const { isReread } = this;
     const { tag, children } = takeApart(area);
-    const plots = children.map((own) => (typeOf(own.name) ? takeApart(own.xml) : null));
+    const plots = children.map((own) => (isKnown(own.name) ? takeApart(own.xml) : null));
     const fresh = this.series;
     let at = 0;
     let highest = -1;
@@ -214,7 +221,7 @@ class ChartPatcher {
   private otherPlot(area: string): string {
     const { tag, children } = takeApart(area);
     const known = children.flatMap(({ name, xml }) =>
-      typeOf(name) ? takeApart(xml).children.filter((own) => own.name === 'ser') : [],
+      isKnown(name) ? takeApart(xml).children.filter((own) => own.name === 'ser') : [],
     );
     const isDrawn = ({ name }: RawChild): boolean => isPlot(name) || isAxis(name);
     let at = 0;
@@ -288,8 +295,8 @@ class ChartPatcher {
   private colors(xml: string, i: number, plot: string, hasMarkers: boolean): string {
     const { before, now, fitting } = this;
     const isNew = (index: number): boolean => chartColor(before, index) !== chartColor(now, index);
-    if (now.type === 'pie') {
-      return i === 0 ? this.sliceColors(xml, isNew) : xml;
+    if (isRound(now.type)) {
+      return i === 0 || now.type === 'doughnut' ? this.sliceColors(xml, isNew) : xml;
     }
     if (!isNew(i)) {
       return xml;
@@ -413,15 +420,14 @@ class ChartPatcher {
       if (legend === 'none') {
         return null;
       }
-      const position = legend === 'bottom' ? 'b' : 'r';
       if (own === null) {
-        return isShown ? this.fitting.child(legendXml(position)) : null;
+        return isShown ? this.fitting.child(legendXml(legend)) : null;
       }
       if (!this.differs('legend')) {
         return { name: 'legend', xml: own };
       }
       const placed = onChild(own, LEGEND_ORDER, 'legendPos', () =>
-        this.fitting.child(val('legendPos', position)),
+        this.fitting.child(val('legendPos', legendPlace(legend))),
       );
       return { name: 'legend', xml: onChild(placed, LEGEND_ORDER, 'layout', () => null) };
     });

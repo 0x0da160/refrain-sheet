@@ -2,7 +2,7 @@
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
-import { chartColor, chartData } from '../src/core/workbook/sheet-charts';
+import { chartColor, chartData, isRound } from '../src/core/workbook/sheet-charts';
 import { objectDefaults, type SheetObject } from '../src/core/workbook/sheet-objects';
 import type { Worksheet } from '../src/core/workbook/worksheet';
 import { OpenXlsx, type SavedXlsx } from './xlsx-edits';
@@ -220,7 +220,8 @@ export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
       }
     }
     const data = chart && chartData(doc, chart);
-    const entries = (chart?.type === 'pie' ? data?.categories : data?.series) ?? [];
+    const isPie = chart !== undefined && isRound(chart.type);
+    const entries = (isPie ? data?.categories : data?.series) ?? [];
     const colors = chart && entries.map((_, i) => chartColor(chart, i));
     const source = chart?.source && {
       ...chart.source,
@@ -229,7 +230,7 @@ export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
     // Settings that say nothing about such a chart.
     const unseen = {
       ...(entries.length < 2 ? { legend: undefined } : {}),
-      ...(chart?.type === 'pie' ? { xTitle: undefined, yTitle: undefined } : {}),
+      ...(isPie ? { xTitle: undefined, yTitle: undefined, stacked: undefined, reverse: undefined } : {}),
     };
     return {
       ...defaults,
@@ -248,7 +249,7 @@ export async function sameObjects(book: OpenXlsx, file: SavedXlsx): Promise<void
   // Slices that came with new cells are in the app's next colors, and in the file's next ones there.
   book.doc.sheets.forEach((sheet, s) =>
     stacked(sheet.objects).forEach(({ chart }, i) => {
-      const known = chart?.type === 'pie' ? chart.colors?.length : undefined;
+      const known = chart && isRound(chart.type) ? chart.colors?.length : undefined;
       for (const looks of known === undefined ? [] : [own, now]) {
         const { colors } = (looks[s][i] as { chart?: { colors?: string[] } } | undefined)?.chart ?? {};
         colors?.fill('', known);

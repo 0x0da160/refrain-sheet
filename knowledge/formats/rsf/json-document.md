@@ -582,21 +582,31 @@ is `bad-shape`.
 
 ### Charts
 
-A chart object's `chart` shows a bar, line or pie chart of one rectangular
-range of a grid worksheet, recalculated as its cells change.
+A chart object's `chart` shows a chart of one rectangular range of a grid
+worksheet, recalculated as its cells change.
 
 | Key            | Type   | Meaning                                                                                    |
 | -------------- | ------ | ------------------------------------------------------------------------------------------ |
 | `type`         | string | `bar`, `line` or `pie`.                                                                    |
+| `variant`      | string | A type that came later, beside the `type` nearest to it (below).                           |
 | `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                        |
 | `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null] }] }`. |
 | `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                             |
 | `title`        | string | The chart's title.                                                                         |
 | `legend`       | string | `bottom` or `none`. Left out: at the right.                                                |
-| `xTitle`       | string | The category axis title (bar and line).                                                    |
-| `yTitle`       | string | The value axis title (bar and line).                                                       |
-| `colors`       | array  | `#rrggbb` (lowercase) per series (pie: per slice), in order; the rest use defaults.        |
+| `legendAt`     | string | `top` (with `legend` at `bottom`) or `left` (without `legend`): where the legend is.       |
+| `xTitle`       | string | The category axis title (not in a pie or doughnut).                                        |
+| `yTitle`       | string | The value axis title (not in a pie or doughnut).                                           |
+| `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.      |
+| `reverse`      | `true` | The categories from right to left, or with `horizontal` from the bottom up.                |
+| `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults. |
 | `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                       |
+
+`variant` is `horizontal` beside `bar` (bars that lie, the first category at the
+top), `area` beside `line`, and `doughnut` beside `pie` (one ring for each
+series, the first one inside; a pie shows the first series only). A `variant`
+that a reader does not know, or that is not one of its `type`, is ignored: the
+chart is shown as its `type`.
 
 Exactly one of `source` and `data` is set. `source.range` is spelled as the
 writer spells it (upper case, no `$`, top-left corner first) and must lie
@@ -612,7 +622,8 @@ first row holds the series names when any of its cells (other than the
 top-left one) is text, and the first column the category names when any of
 its cells is text, or when the top-left cell is empty above series names.
 
-Anything else — an unknown `type` or `legend`, both or neither of `source`
+Anything else — an unknown `type`, `legend`, `legendAt` or `stacked`, `legendAt`
+beside another `legend` than the table says, both or neither of `source`
 and `data`, a range spelled another way, outside its worksheet or on a
 worksheet the file does not hold, `text` on a chart object, or `chart` on
 another kind — is `bad-shape`. Charts arrived after `objects`, before any

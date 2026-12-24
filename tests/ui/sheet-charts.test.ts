@@ -137,7 +137,7 @@ describe('sheet charts: the data', () => {
     const source = { sheetId: 's1', top: 0, left: 0, bottom: 1, right: 1 };
     expect(validateObject(chartObject({ type: 'pie', source }), 10, 10)).not.toBeNull();
     for (const bad of [
-      chartObject({ type: 'area' as 'bar', source }),
+      chartObject({ type: 'radar' as 'bar', source }),
       chartObject({ type: 'bar' }),
       chartObject({ type: 'bar', source, data: { categories: [], series: [] } }),
       chartObject({ type: 'bar', source: { ...source, top: 2 } }),
@@ -169,24 +169,66 @@ describe('sheet charts: the file', () => {
     expect(reopened.ok && reopened.doc.objects).toEqual([o]);
   });
 
+  const file = (chart: unknown) =>
+    rsfFromTree({
+      format: 'refrain-sheet',
+      version: 1,
+      sheets: [
+        {
+          id: 's1',
+          name: 'Sheet1',
+          rows: 3,
+          cols: 3,
+          cells: [['a']],
+          objects: [
+            { id: 'o1', name: 'C', kind: 'chart', at: 'A1', dx: 0, dy: 0, width: 10, height: 10, chart },
+          ],
+        },
+      ],
+    });
+
+  it('writes the types and places of the legend other releases do not have beside those they show', () => {
+    const { doc } = setup();
+    const source = { sheetId: doc.activeSheetId, top: 0, left: 0, bottom: 3, right: 2 };
+    const saved = (own: Partial<ChartSpec>) => {
+      const object = chartObject({ type: 'bar', source, ...own });
+      doc.setObjectsOn(undefined, [object]);
+      const reopened = RsfDocument.fromBytes(doc.toBytes(), 't.rsf');
+      expect(reopened.ok && reopened.doc.objects).toEqual([object]);
+      return { ...rsfTree(doc.toBytes()).sheets[0].objects[0].chart, source: undefined };
+    };
+    expect(saved({ type: 'horizontalBar', stacked: 'sum', reverse: true })).toEqual({
+      type: 'bar',
+      variant: 'horizontal',
+      stacked: 'sum',
+      reverse: true,
+    });
+    expect(saved({ type: 'area', legend: 'top' })).toEqual({
+      type: 'line',
+      variant: 'area',
+      legend: 'bottom',
+      legendAt: 'top',
+    });
+    expect(saved({ type: 'doughnut', legend: 'left' })).toEqual({
+      type: 'pie',
+      variant: 'doughnut',
+      legendAt: 'left',
+    });
+  });
+
+  it('takes a variant it does not have for the type it is one of', () => {
+    const read = (own: Record<string, unknown>) => {
+      const chart = { type: 'line', source: { sheet: 's1', range: 'A1:C3' }, ...own };
+      const result = RsfDocument.fromBytes(file(chart), 't.rsf');
+      return result.ok ? result.doc.objects[0].chart!.type : result.error;
+    };
+    expect(read({ variant: 'steps' })).toBe('line');
+    expect(read({ variant: 'horizontal' })).toBe('line');
+    expect(read({ variant: 1 })).toBe('bad-shape');
+    expect(read({ type: 'area' })).toBe('bad-shape');
+  });
+
   it('refuses a chart whose worksheet or range the file does not hold', () => {
-    const file = (chart: unknown) =>
-      rsfFromTree({
-        format: 'refrain-sheet',
-        version: 1,
-        sheets: [
-          {
-            id: 's1',
-            name: 'Sheet1',
-            rows: 3,
-            cols: 3,
-            cells: [['a']],
-            objects: [
-              { id: 'o1', name: 'C', kind: 'chart', at: 'A1', dx: 0, dy: 0, width: 10, height: 10, chart },
-            ],
-          },
-        ],
-      });
     const good = { type: 'bar', source: { sheet: 's1', range: 'A1:C3' } };
     expect(RsfDocument.fromBytes(file(good), 't.rsf').ok).toBe(true);
     expect(
@@ -205,6 +247,13 @@ describe('sheet charts: the file', () => {
       { ...good, data: { categories: [], series: [] } },
       { type: 'bar', data: { categories: ['a'], series: [{ values: [1, 2] }] } },
       { ...good, legend: 'left' },
+      { ...good, legend: 'right' },
+      { ...good, legendAt: 'top' },
+      { ...good, legend: 'none', legendAt: 'left' },
+      { ...good, legendAt: 'right' },
+      { ...good, stacked: 'half' },
+      { ...good, stacked: true },
+      { ...good, reverse: false },
       'bar',
     ]) {
       const result = RsfDocument.fromBytes(file(chart), 't.rsf');
@@ -397,5 +446,24 @@ describe('sheet charts: the grid and the object list', () => {
     expect(doc.objects[0].chart!.source).toEqual({ ...source, bottom: 2, right: 1 });
     state.undo(tab);
     expect(doc.objects[0].chart!.colors).toBeUndefined();
+    // How the series and the categories are arranged says nothing for a round chart.
+    const arrangement = ['chart:stacked', 'chart:reverse', 'chart:xTitle', 'chart:yTitle'];
+    await set('chart:type', 'horizontalBar');
+    await set('chart:stacked', 'percent');
+    field('chart:reverse').click();
+    expect(doc.objects[0].chart).toMatchObject({ type: 'horizontalBar', stacked: 'percent', reverse: true });
+    expect(arrangement.map((key) => field(key).disabled)).toEqual([false, false, false, false]);
+    await set('chart:stacked', 'none');
+    field('chart:reverse').click();
+    await set('chart:legend', 'left');
+    await set('chart:type', 'doughnut');
+    expect(arrangement.map((key) => field(key).disabled)).toEqual([true, true, true, true]);
+    expect(doc.objects[0].chart).toEqual({
+      type: 'doughnut',
+      source: { ...source, bottom: 2, right: 1 },
+      seriesInRows: true,
+      title: 'Sales',
+      legend: 'left',
+    });
   });
 });

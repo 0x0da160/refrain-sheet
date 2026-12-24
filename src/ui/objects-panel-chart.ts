@@ -2,19 +2,21 @@
 /**
  * The chart settings in the objects panel (`objects-panel.ts`): the chart's
  * type, the worksheet and range it shows, whether series run down the
- * columns or across the rows, its titles, legend, data labels and series
- * colors. Each change hands the whole new chart to `apply`, one undoable
+ * columns or across the rows and are stacked, its titles, legend, data
+ * labels and series colors. Each change hands the whole new chart to `apply`, one undoable
  * step through the panel.
  */
 import { colorField } from './color-picker';
 import { t } from '../app/i18n';
 import {
   CHART_LEGENDS,
+  CHART_STACKS,
   CHART_TYPES,
   chartColor,
   chartDataToRows,
   chartRangeLabel,
   chartSourceFits,
+  isRound,
   MAX_CHART_SERIES,
   MAX_CHART_TEXT,
   parseChartRange,
@@ -186,16 +188,25 @@ function textField(
   return formField(t(`panel.objects.chart.${key}`), box);
 }
 
-/** One color per series (pie: per slice), named as the chart names it. */
+function checkField(ctx: ChartPanelContext, key: 'reverse' | 'dataLabels', disabled: boolean): HTMLElement {
+  const box = el('input', {
+    attrs: { type: 'checkbox', 'data-focus-key': `chart:${key}` },
+  }) as HTMLInputElement;
+  box.checked = ctx.spec[key] === true;
+  box.disabled = disabled;
+  box.addEventListener('change', () => ctx.apply(withSetting(ctx.spec, key, box.checked ? true : undefined)));
+  return formCheck(box, t(`panel.objects.chart.${key}`));
+}
+
+/** One color per series (round charts: per slice), named as the chart names it. */
 function colorFields(ctx: ChartPanelContext): HTMLElement[] {
   const { spec, data } = ctx;
   if (!data) {
     return [];
   }
-  const names =
-    spec.type === 'pie'
-      ? data.categories
-      : data.series.map((s, i) => s.name ?? t('chart.series', { n: i + 1 }));
+  const names = isRound(spec.type)
+    ? data.categories
+    : data.series.map((s, i) => s.name ?? t('chart.series', { n: i + 1 }));
   return names.slice(0, MAX_CHART_SERIES).map((name, i) => {
     const label = name === '' ? t('chart.series', { n: i + 1 }) : name;
     const box = colorField(null, chartColor(spec, i), label);
@@ -225,27 +236,29 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     spec.legend ?? 'right',
     disabled,
     (value) =>
-      ctx.apply(withSetting(spec, 'legend', value === 'right' ? undefined : (value as 'bottom' | 'none'))),
+      ctx.apply(withSetting(spec, 'legend', value === 'right' ? undefined : (value as ChartSpec['legend']))),
   );
-  const labels = el('input', {
-    attrs: { type: 'checkbox', 'data-focus-key': 'chart:dataLabels' },
-  }) as HTMLInputElement;
-  labels.checked = spec.dataLabels === true;
-  labels.disabled = disabled;
-  labels.addEventListener('change', () =>
-    ctx.apply(withSetting(spec, 'dataLabels', labels.checked ? true : undefined)),
+  const stacked = select(
+    'chart:stacked',
+    ['none', ...CHART_STACKS].map((value) => [value, t(`panel.objects.chart.stacked.${value}`)]),
+    spec.stacked ?? 'none',
+    disabled || isRound(spec.type),
+    (value) =>
+      ctx.apply(withSetting(spec, 'stacked', value === 'none' ? undefined : (value as ChartSpec['stacked']))),
   );
   const colors = colorFields(ctx);
   return formSection(t('panel.objects.chart'), [
     formField(t('panel.objects.chart.type'), type),
+    formField(t('panel.objects.chart.stacked'), stacked),
     ...dataFields(ctx),
     textField(ctx, 'title', disabled),
     el('div', { className: 'form-grid form-grid-pair' }, [
-      textField(ctx, 'xTitle', disabled || spec.type === 'pie'),
-      textField(ctx, 'yTitle', disabled || spec.type === 'pie'),
+      textField(ctx, 'xTitle', disabled || isRound(spec.type)),
+      textField(ctx, 'yTitle', disabled || isRound(spec.type)),
     ]),
+    checkField(ctx, 'reverse', disabled || isRound(spec.type)),
     formField(t('panel.objects.chart.legend'), legend),
-    formCheck(labels, t('panel.objects.chart.dataLabels')),
+    checkField(ctx, 'dataLabels', disabled),
     ...(colors.length > 0
       ? [
           el('p', { className: 'dialog-note', text: t('panel.objects.chart.colors') }),

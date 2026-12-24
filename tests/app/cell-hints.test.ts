@@ -187,13 +187,15 @@ describe('text made the number it stands for', () => {
 });
 
 describe('the button at the end of the formula bar', () => {
-  it('is there only for a cell with something to tell', async () => {
+  it('names the type of a cell with nothing else to tell', async () => {
     const { select, button } = sheet({ A1: '00123', A2: '123', A3: '=MATCH(1,A1:A2)', A4: '=SUM(A1:A2)' });
     expect(await select('A1')).toBe(t('cellHint.changed.label', { typed: '00123' }));
     expect(button.getAttribute('aria-label')).toContain(t('cellHint.changed.title'));
-    expect(await select('A2')).toBeNull();
+    expect(await select('A2')).toBe(t('cellType.number'));
+    expect(button.getAttribute('aria-label')).toContain(t('cellType.title'));
     expect(await select('A3')).toBe(t('cellHint.nearMatch.label'));
-    expect(await select('A4')).toBeNull();
+    expect(await select('A4')).toBe(t('cellType.number'));
+    expect(await select('A5')).toBeNull();
   });
 
   it('makes one cell or the whole column text, each as one step', async () => {
@@ -264,13 +266,13 @@ describe('the button at the end of the formula bar', () => {
     expect(popover.textContent).toContain(t('cellHint.nearMatch.exact', { exact: '0' }));
   });
 
-  it('goes when the value changes', async () => {
+  it('goes back to the type when the value changes', async () => {
     const { select, bar, button, commands, tab, settle } = sheet({ A1: '="5"', B1: '=SUM(A1:A2)' });
-    expect(await select('B1')).not.toBeNull();
+    expect(await select('B1')).toBe(t('cellHint.skipped.label', { n: 1 }));
     await commands.commitCellEdit(tab, 0, 0, '5');
     bar.refresh(false);
     await settle();
-    expect(button.hidden).toBe(true);
+    expect(button.textContent).toBe(t('cellType.number'));
   });
 });
 

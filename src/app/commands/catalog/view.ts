@@ -11,10 +11,16 @@ import type { GridLook } from '../../../core/grid-look';
 import { getBrowserGridLook, setBrowserGridLook } from '../../grid-look';
 import { resolveGridLook } from '../../state/view-layers';
 import { t } from '../../i18n';
-import { DEFAULT_SHEET_ZOOM, getSheetTabsVertical, setSheetTabsVertical } from '../../settings';
+import {
+  DEFAULT_SHEET_ZOOM,
+  getSheetTabsVertical,
+  getTypeColors,
+  setSheetTabsVertical,
+  setTypeColors,
+} from '../../settings';
 import { setBrowserSheetFont, type SheetFontId } from '../../sheet-font';
 import { getToolbarShown, setToolbarShown } from '../../toolbar-prefs';
-import { hasTab, withTab, type CommandContext, type CommandSpec } from './types';
+import { hasTab, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /** A pure preference toggle: re-emit `view` so menus, checkmarks and editors refresh. */
 function preference(toggle: () => void): CommandSpec {
@@ -159,6 +165,11 @@ export const VIEW_COMMANDS = {
   'view.gridlines': gridLook('gridlines'),
   'view.highlightRow': gridLook('rowHighlight'),
   'view.highlightCol': gridLook('colHighlight'),
+  'view.typeColors': {
+    enabled: (ctx) => sceneOf(ctx.tab) === 'grid',
+    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? null : t('menu.view.typeColorsTooltip')),
+    ...preference(() => setTypeColors(!getTypeColors())),
+  },
   'view.sheetFont.bizUd': sheetFont('biz-ud'),
   'view.sheetFont.ms': sheetFont('ms'),
   'view.sheetFont.mono': sheetFont('mono'),

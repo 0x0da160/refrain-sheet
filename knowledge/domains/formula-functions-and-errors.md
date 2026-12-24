@@ -356,6 +356,12 @@ in the same undoable step:
 | `true`, `False`              | `=TRUE`, `=FALSE`           | none                 |
 | `'00123` (typed, not pasted) | `="00123"`                  | none                 |
 
+- **The year.** A line at the field offers this year, the next and the last
+  for `12/24` (`daysWithoutYear`, `src/ui/year-choice.ts`; design system
+  D-86, chosen by the owner on 2026-12-24). Enter without a choice takes this
+  year. Another year gets a format that shows it (`yyyy/m/d`), also when it
+  is changed later at the end of the formula bar (`changeYear` in
+  `src/app/commands/cell-hints.ts`). Pasted dates are of this year.
 - A number format the cell has stays, except that `12%` makes any other a
   percentage, and `¥1,000` a plain number format one of currency.
 - In a cell of percentages, a number from 1 up is one (12 is 12%), and the
@@ -390,6 +396,12 @@ steps):
 - **An approximate match nobody asked for**: `VLOOKUP` and `HLOOKUP` with
   three arguments, `MATCH` with two. An empty last argument (`VLOOKUP(a,b,2,)`,
   `MATCH(a,b,)`) is `FALSE` or 0 there, so those search for exact matches.
+- **Texts that look like a number, date or time** (`1,234` or `2026/12/24`
+  from a CSV file, `="35"`): `lookalikeAt` in `src/core/workbook/cell-types.ts`.
+  Codes a number would change (`00123`, 16 digits or more), `(1)`, results of
+  formulas and cells with the format `@` are left alone; keeping such a text
+  as it is sets that format. See "Value types" in
+  `knowledge/ui/view-formatting-and-panels.md`.
 - **Numbers that do not look as typed**: zeros in front, and whole numbers
   whose last digits are lost, in cells without a number format. The cell
   keeps the typed input, so it can become text (`="00123"`) at any time.

@@ -37,6 +37,7 @@ export function mountLayout(
     s.protectionBanner.element,
     s.notesBanner.element,
     s.routineBanner.element,
+    s.typeColorsBanner.element,
     s.findBar.strip.element,
     mainRow,
   ]);

@@ -4,6 +4,7 @@ import { callAtCaret, functionCompletions, signatureParameter, type FunctionInfo
 import { toggleReferenceAt } from '../core/formula/ref-toggle';
 import { el } from './dom';
 import { onViewportResize, positionPopup } from './popup';
+import { YearChoice, type YearField } from './year-choice';
 
 /** A text field that can hold a formula: the formula bar or an inline cell editor. */
 export type FormulaField = HTMLInputElement | HTMLTextAreaElement;
@@ -81,6 +82,7 @@ export class FormulaAutocomplete {
   private active = 0;
   /** The [start, end) range of the identifier word being completed. */
   private wordSpan: [number, number] | null = null;
+  private readonly years: YearChoice | null;
   private readonly idBase: string;
   private readonly offListeners: Array<() => void> = [];
 
@@ -96,7 +98,10 @@ export class FormulaAutocomplete {
     private readonly field: FormulaField,
     parent: HTMLElement,
     private readonly floating = false,
+    /** What the field knows of dates without a year, where cells take them. */
+    dates?: YearField,
   ) {
+    this.years = dates ? new YearChoice(field, dates) : null;
     this.idBase = `ac-${popupSeq++}`;
     this.popup = el('ul', {
       className: 'floating-list formula-autocomplete',
@@ -156,6 +161,11 @@ export class FormulaAutocomplete {
     field.setAttribute('aria-controls', this.idBase);
   }
 
+  /** The year chosen for the date in the field, also right after the edit has ended. */
+  get year(): number | undefined {
+    return this.years?.chosen;
+  }
+
   get isOpen(): boolean {
     return this.matches.length > 0 && !this.popup.hidden;
   }
@@ -168,8 +178,10 @@ export class FormulaAutocomplete {
     if (matches.length === 0) {
       this.hideList();
       this.updateHint();
+      this.years?.update();
       return;
     }
+    this.years?.hide();
     this.hideHint();
     this.wordSpan = [caret - word.length, caret];
     this.matches = matches;
@@ -219,19 +231,27 @@ export class FormulaAutocomplete {
    */
   onKeyDown(event: KeyboardEvent): boolean {
     return (
-      this.isOpen &&
-      handleListboxKey(event, {
-        move: (delta) => this.move(delta),
-        accept: () => this.accept(this.active),
-        dismiss: () => this.hide(),
-      })
+      this.years?.onKeyDown(event) ||
+      (this.isOpen &&
+        handleListboxKey(event, {
+          move: (delta) => this.move(delta),
+          accept: () => this.accept(this.active),
+          dismiss: () => this.hide(),
+        }))
     );
   }
 
-  /** Hide the completions and the signature. */
+  /** Hide everything, and forget the year that was chosen: the next edit starts with this one. */
+  reset(): void {
+    this.hide();
+    this.years?.forget();
+  }
+
+  /** Hide the completions, the signature and the years. */
   hide(): void {
     this.hideList();
     this.hideHint();
+    this.years?.hide();
   }
 
   private hideList(): void {
@@ -248,6 +268,7 @@ export class FormulaAutocomplete {
    *  such as the cell editor, whose field is reused between edits). */
   dispose(): void {
     this.hide();
+    this.years?.dispose();
     this.popup.remove();
     this.hint.remove();
     this.field.removeAttribute('role');
@@ -297,6 +318,7 @@ export class FormulaAutocomplete {
    * (non-floating) popup, whose stylesheet placement needs no JS clamping.
    */
   private reposition(): void {
+    this.years?.place();
     if (!this.floating) {
       return;
     }

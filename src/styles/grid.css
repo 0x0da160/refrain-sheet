@@ -1080,6 +1080,117 @@
   pointer-events: none;
 }
 
+/* A text that looks like a number or a date, which formulas pass over: a small
+   apostrophe at the start of the cell, the sign that makes digits a text
+   (`paintCellType` in src/ui/grid/type-marks.ts). Such a cell has no formula,
+   so the mark of one never needs its place. */
+.vcell.looks-otherwise::before {
+  content: "'";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(1px * var(--sheet-zoom, 1));
+  color: var(--type-text);
+  font-size: 1.3em;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* View > Color by Type: the color and the icon of its type on every cell,
+   instead of its own fill. The tint is a layer over the background, so a
+   selection still shows. The text keeps clear of the icon, and so does the
+   cell that wrapped text is measured in. */
+.type-colors .vcell:not(.vhead, .vrowhead) {
+  padding-inline-end: calc(16px * var(--sheet-zoom, 1));
+}
+
+.type-colors .vcell.icon-first {
+  padding-inline: calc(16px * var(--sheet-zoom, 1)) calc(6px * var(--sheet-zoom, 1));
+}
+
+[data-celltype] {
+  --type: var(--type-text);
+  --type-fill: var(--type-text-fill);
+}
+
+[data-celltype='number'] {
+  --type: var(--type-number);
+  --type-fill: var(--type-number-fill);
+}
+
+:is([data-celltype='date'], [data-celltype='time']) {
+  --type: var(--type-date);
+  --type-fill: var(--type-date-fill);
+}
+
+[data-celltype='boolean'] {
+  --type: var(--type-boolean);
+  --type-fill: var(--type-boolean-fill);
+}
+
+[data-celltype='error'] {
+  --type: var(--type-error);
+  --type-fill: var(--type-error-fill);
+}
+
+.vcell[data-celltype] {
+  background-image: linear-gradient(var(--type-fill), var(--type-fill)) !important;
+}
+
+.cell-type-icon {
+  color: var(--type);
+}
+
+.vcell > .cell-type-icon {
+  position: absolute;
+  inset-block-start: calc(50% - 6px * var(--sheet-zoom, 1));
+  inset-inline-end: calc(2px * var(--sheet-zoom, 1));
+  width: calc(12px * var(--sheet-zoom, 1));
+  height: calc(12px * var(--sheet-zoom, 1));
+  pointer-events: none;
+}
+
+.vcell.icon-first > .cell-type-icon {
+  inset-inline: calc(2px * var(--sheet-zoom, 1)) auto;
+}
+
+/* The type of most values in a column, in its header; a + says that it holds
+   other types too. The strip at the edge that resizes the column stays free. */
+.head-type {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(6px * var(--sheet-zoom, 1));
+  display: flex;
+  align-items: center;
+  color: var(--canvas-header-text);
+  pointer-events: none;
+}
+
+.head-type > .cell-type-icon {
+  width: calc(12px * var(--sheet-zoom, 1));
+  height: calc(12px * var(--sheet-zoom, 1));
+}
+
+/* The key above the sheet: the same colors and icons with their names. */
+.type-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type-key-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(var(--type-fill), var(--type-fill)) var(--canvas-bg);
+  color: var(--canvas-text);
+  padding: 0 var(--space-1-5);
+}
+
 /* Error cells stay clear without relying on color or italic alone: the cell
    text is the literal error code (e.g. #DIV/0!) and it is bold. */
 .vcell.cell-error {

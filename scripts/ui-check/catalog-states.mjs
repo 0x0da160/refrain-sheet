@@ -295,6 +295,28 @@ export const STATES = [
     act: (app) => app.select(7, 4),
   },
   {
+    id: 'rsf-type-colors',
+    group: 'documents',
+    title: 'Cells and column headers coloured by type',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.command('view.typeColors');
+      await app.page.waitForSelector('.head-type');
+    },
+  },
+  {
+    id: 'rsf-value-type',
+    group: 'documents',
+    title: 'The type of the selected value',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.page.locator('.cell-hint').click();
+      await app.page.waitForSelector('.cell-hint-popover');
+    },
+  },
+  {
     id: 'rsf-frozen-panes',
     group: 'documents',
     title: 'Frozen rows and columns, scrolled both ways',
@@ -327,6 +349,17 @@ export const STATES = [
     act: async (app) => {
       await app.select(9, 4);
       await app.type('=SU');
+    },
+  },
+  {
+    id: 'rsf-year-choice',
+    group: 'documents',
+    title: 'Typing a date without a year: the years on offer',
+    doc: 'rsf',
+    typing: true,
+    act: async (app) => {
+      await app.select(9, 1);
+      await app.type('1/5');
     },
   },
   {

@@ -38,6 +38,7 @@ export function subscribeSurfaces(
     s.protectionBanner.render();
     s.notesBanner.render();
     s.routineBanner.render();
+    s.typeColorsBanner.render();
     s.statusBar.render();
     s.commentsPanel.render();
     s.validationCheckPanel.render();
@@ -115,6 +116,7 @@ export function subscribeSurfaces(
         s.statusBar.render();
         s.sheetBar.render(true);
         s.applySourceSheetDisplay();
+        s.typeColorsBanner.render();
         s.grid.refresh();
         s.commentsPanel.render();
         s.validationCheckPanel.render();
@@ -160,6 +162,7 @@ function refreshDocumentSurfaces(s: Surfaces, selectionChanged: boolean): void {
   // any change to the file hides the routine banner.
   s.notesBanner.render();
   s.routineBanner.render();
+  s.typeColorsBanner.render();
   s.commentsPanel.render();
   s.validationCheckPanel.render();
   s.charCheckPanel.render();

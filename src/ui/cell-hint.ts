@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: MIT
 /**
- * What is easy to miss about the selected cell, at the end of the formula
- * bar: a button in a few words (「文字列の数値 3 個」) that opens a popover
- * with the reason and what can be done (design system D-53). The cells it
- * tells of are found by `core/workbook/cell-hints.ts`; no result changes
- * unless a button in the popover is pressed.
+ * What the selected cell holds, at the end of the formula bar: the type of
+ * its value (「日付」), or in its place what is easy to miss about it
+ * (「文字列の数値 3 個」). The button opens a popover with the reason and what
+ * can be done (design system D-53, `./cell-hint-popover.ts`). What there is
+ * to tell is found by `core/workbook/cell-hints.ts` and `cell-types.ts`; no
+ * result changes unless a button in the popover is pressed.
  */
-import { Info } from 'lucide';
-import {
-  changedInColumn,
-  hintedDoc,
-  keepAsText,
-  makeNumbers,
-  placeLabel,
-  textNumbersMessage,
-} from '../app/commands/cell-hints';
+import { Info, type IconNode } from 'lucide';
+import { hintedDoc } from '../app/commands/cell-hints';
 import { t } from '../app/i18n';
-import type { AppState, Selection, Tab } from '../app/state';
-import { columnLabel } from '../core/formula';
+import type { AppState, Tab } from '../app/state';
+import { formatSerialAsDate } from '../core/formula/text-format';
 import {
   type CellPlace,
   type ChangedNumber,
@@ -26,23 +20,24 @@ import {
   formulaHints,
   type TextNumbers,
 } from '../core/workbook/cell-hints';
+import { shownParts } from '../core/workbook/cell-number-format';
+import { type CellType, cellTypeAt, lookalikeAt } from '../core/workbook/cell-types';
 import type { RsfDocument } from '../core/workbook/rsf-document';
-import { openFormPopover } from './anchored-popover';
-import { callout } from './callout';
-import { barButton, setButtonLabel, textButton } from './components/button';
-import { atStart } from './dialogs/shared';
-import { tFormatted } from './formatted-text';
-import { rectOf } from './popup';
+import { openHintPopover } from './cell-hint-popover';
+import { CELL_TYPE_ICONS, cellTypeName, cellTypeWords } from './cell-type-icons';
+import { barButton, setButtonIcon, setButtonLabel } from './components/button';
 import { setTooltip } from './tooltip';
 
-/** What there is to tell about one cell: a number, or a formula with either or both. */
-type Hint =
+/** What there is to tell about one cell: a number, a text that looks like one, a formula, or just its type. */
+export type CellHint =
   | { kind: 'changed'; changed: ChangedNumber }
-  | { kind: 'formula'; found: TextNumbers | null; nearMatch: string[] };
+  | { kind: 'formula'; found: TextNumbers | null; nearMatch: string[] }
+  | { kind: 'lookalike'; like: CellType }
+  | { kind: 'type'; type: CellType; hiddenYear: string | null };
 
 export class CellHintButton {
   readonly element: HTMLButtonElement;
-  private hint: Hint | null = null;
+  private hint: CellHint | null = null;
   /** The document, its state and the cell the hint is for, so that a refresh for something else does no work. */
   private shownFor: { doc: RsfDocument; revision: number; sheet: string; row: number; col: number } | null =
     null;
@@ -79,14 +74,9 @@ export class CellHintButton {
       return;
     }
     this.shownFor = now;
-    const changed = changedNumber(doc, row, col);
-    const formula = changed ? null : formulaHints(doc, doc.activeSheet, row, col);
+    const formula = formulaHints(doc, doc.activeSheet, row, col);
     const nearMatch = formula?.nearMatch ?? [];
-    if (changed) {
-      this.show({ kind: 'changed', changed });
-    } else {
-      this.show(nearMatch.length > 0 ? { kind: 'formula', found: null, nearMatch } : null);
-    }
+    this.show(nearMatch.length > 0 ? { kind: 'formula', found: null, nearMatch } : hintOf(doc, row, col));
     if (formula?.ranges.length) {
       void findTextNumbers(doc, formula.ranges, () => this.shownFor !== now).then((found) => {
         if (found && this.shownFor === now) {
@@ -96,7 +86,7 @@ export class CellHintButton {
     }
   }
 
-  private show(hint: Hint | null): void {
+  private show(hint: CellHint | null): void {
     this.hint = hint;
     this.element.hidden = hint === null;
     this.name();
@@ -106,7 +96,9 @@ export class CellHintButton {
   private name(): void {
     if (this.hint) {
       const { label, title } = wordsOf(this.hint);
+      setButtonIcon(this.element, iconOf(this.hint));
       setButtonLabel(this.element, label);
+      this.element.classList.toggle('is-type', this.hint.kind === 'type');
       this.element.setAttribute('aria-label', `${title}: ${label}`);
       setTooltip(this.element, title);
     }
@@ -115,107 +107,64 @@ export class CellHintButton {
   private async open(): Promise<void> {
     const [{ hint }, tab] = [this, this.state.activeTab];
     const doc = tab && hintedDoc(tab);
-    if (!hint || !doc || !tab.selection) {
-      return;
-    }
-    const cell = tab.selection;
-    const inColumn = hint.kind === 'changed' ? ((await changedInColumn(tab, cell.col)) ?? []) : [];
-    const act = await openFormPopover<() => void>({
-      placement: { kind: 'below', rect: rectOf(this.element), anchor: this.element },
-      title: wordsOf(hint).title,
-      className: 'cell-hint-popover',
-      build: (body, buttons, done) => {
-        if (hint.kind === 'changed') {
-          this.tellChanged(tab, cell, hint.changed, inColumn, { body, buttons, done });
-        } else {
-          if (hint.found) this.tellTextNumbers(tab, doc, hint.found, { body, buttons, done });
-          if (hint.nearMatch.length > 0) body.append(...nearMatchParts(hint.nearMatch));
-        }
-      },
-    });
-    act?.();
-  }
-
-  /** Why a number does not look as it was typed, and the ways to make it text. */
-  private tellChanged(
-    tab: Tab,
-    cell: Selection,
-    changed: ChangedNumber,
-    inColumn: readonly Selection[],
-    { body, buttons, done }: PopoverParts,
-  ): void {
-    body.append(
-      callout('info', tFormatted('cellHint.changed.message', { ...changed })),
-      callout('impact', t('cellHint.changed.impact')),
-    );
-    const keep = (cells: readonly Selection[]) => () => done(() => keepAsText(this.state, tab, cells));
-    if (inColumn.length > 1) {
-      const label = t('cellHint.changed.column', {
-        n: inColumn.length.toLocaleString('en-US'),
-        column: columnLabel(cell.col),
+    if (hint && doc && tab.selection) {
+      const { title } = wordsOf(hint);
+      const { state, goTo, element: anchor } = this;
+      await openHintPopover(hint, {
+        ...{ state, tab, doc, cell: tab.selection },
+        ...{ title, anchor, goTo },
       });
-      buttons.append(atStart(textButton({ label, onClick: keep(inColumn) })));
     }
-    buttons.append(mainButton(t('cellHint.changed.cell'), keep([cell])));
-  }
-
-  /** Which numbers a formula passes over, the way to the first one, and the way to make them numbers. */
-  private tellTextNumbers(
-    tab: Tab,
-    doc: RsfDocument,
-    found: TextNumbers,
-    { body, buttons, done }: PopoverParts,
-  ): void {
-    const sheet = doc.activeSheet;
-    body.append(callout('info', textNumbersMessage(found, sheet)));
-    if (found.own.length < found.count) {
-      body.append(callout('tip', tFormatted('cellHint.skipped.byFormula')));
-    }
-    const label = t('cellHint.skipped.goTo', { cell: placeLabel(found.first, sheet) });
-    const go = textButton({ label, onClick: () => done(() => this.goTo(found.first)) });
-    if (found.own.length === 0) {
-      buttons.append(go);
-      return;
-    }
-    const n = found.own.length.toLocaleString('en-US');
-    const convert = (): void => done(() => makeNumbers(this.state, tab, found.own));
-    buttons.append(atStart(go), mainButton(t('cellHint.skipped.convert', { n }), convert));
   }
 }
 
-/** What fills the popover, and what closes it with the step to take. */
-interface PopoverParts {
-  body: HTMLElement;
-  buttons: HTMLElement;
-  done: (act: () => void) => void;
+/** What there is to tell about a cell by what it holds, or null for an empty one. */
+function hintOf(doc: RsfDocument, row: number, col: number): CellHint | null {
+  const changed = changedNumber(doc, row, col);
+  if (changed) {
+    return { kind: 'changed', changed };
+  }
+  const like = lookalikeAt(doc, row, col);
+  const type = like ? null : cellTypeAt(doc, row, col);
+  return like
+    ? { kind: 'lookalike', like }
+    : type && { kind: 'type', type, hiddenYear: type === 'date' ? hiddenYear(doc, row, col) : null };
 }
 
-/** The button for the step most people want; the keyboard starts on it. */
-const mainButton = (label: string, onClick: () => void): HTMLButtonElement =>
-  textButton({ label, primary: true, attrs: { 'data-autofocus': '' }, onClick });
-
-/** What the functions named `functions` do without their last argument, and how to find exact matches. */
-function nearMatchParts(functions: readonly string[]): HTMLElement[] {
-  const exact = functions.every((name) => name === 'MATCH') ? '0' : 'FALSE';
-  return [
-    callout('info', tFormatted('cellHint.nearMatch.message', { functions: functions.join(', ') })),
-    callout('tip', tFormatted('cellHint.nearMatch.exact', { exact })),
-  ];
+/** The year of a date whose cell does not show it (`12/24`), or null. */
+function hiddenYear(doc: RsfDocument, row: number, col: number): string | null {
+  const value = doc.evaluateCell(row, col);
+  const isShown = shownParts(doc.getStyle(row, col)?.numberFormat).year;
+  return isShown || value.type !== 'number' ? null : formatSerialAsDate(value.value, 'yyyy');
 }
+
+const iconOf = (hint: CellHint): IconNode => (hint.kind === 'type' ? CELL_TYPE_ICONS[hint.type] : Info);
 
 /** The most digits the button shows of a number. */
 const MAX_LABEL_DIGITS = 20;
 const shortened = (typed: string): string =>
   typed.length > MAX_LABEL_DIGITS ? `${typed.slice(0, MAX_LABEL_DIGITS)}…` : typed;
 
-function wordsOf(hint: Hint): { label: string; title: string } {
-  if (hint.kind === 'changed') {
-    const typed = shortened(hint.changed.typed);
-    return { title: t('cellHint.changed.title'), label: t('cellHint.changed.label', { typed }) };
+function wordsOf(hint: CellHint): { label: string; title: string } {
+  switch (hint.kind) {
+    case 'type': {
+      const { type, hiddenYear: year } = hint;
+      const label = year === null ? cellTypeName(type) : t('cellType.dateIn', { year });
+      return { title: t('cellType.title'), label };
+    }
+    case 'lookalike': {
+      const words = cellTypeWords(hint.like);
+      return { title: t('cellHint.lookalike.title', words), label: t('cellHint.lookalike.label', words) };
+    }
+    case 'changed': {
+      const typed = shortened(hint.changed.typed);
+      return { title: t('cellHint.changed.title'), label: t('cellHint.changed.label', { typed }) };
+    }
+    case 'formula': {
+      const n = hint.found?.count.toLocaleString('en-US');
+      return n === undefined
+        ? { title: t('cellHint.nearMatch.title'), label: t('cellHint.nearMatch.label') }
+        : { title: t('cellHint.skipped.title'), label: t('cellHint.skipped.label', { n }) };
+    }
   }
-  if (hint.found) {
-    const n = hint.found.count.toLocaleString('en-US');
-    return { title: t('cellHint.skipped.title'), label: t('cellHint.skipped.label', { n }) };
-  }
-  return { title: t('cellHint.nearMatch.title'), label: t('cellHint.nearMatch.label') };
 }

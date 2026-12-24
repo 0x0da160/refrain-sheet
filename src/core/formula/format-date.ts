@@ -35,7 +35,24 @@ interface DateFields {
 const TIME_FIELD = /^(?:h|n|s|\[|\.|a[m/])/;
 
 /** Whether a field shows a part of the time of day, or a duration. */
-export const isTimeField = (field: string): boolean => TIME_FIELD.test(field);
+const isTimeField = (field: string): boolean => TIME_FIELD.test(field);
+
+/** Which parts of a date serial a code shows. */
+export interface CodeParts {
+  /** The day, or a part of it. */
+  date: boolean;
+  /** The year, in any calendar. */
+  year: boolean;
+  /** The time of day or a duration, or a part of it. */
+  time: boolean;
+}
+
+/** The parts that the fields of a date code show. */
+export const partsShown = (fields: readonly string[]): CodeParts => ({
+  date: fields.some((field) => !isTimeField(field)),
+  year: fields.some((field) => /^[yeg]/.test(field)),
+  time: fields.some(isTimeField),
+});
 
 /** Whether a date code writes a month, a weekday or a half of the day in words. */
 export const namesNeeded = (parts: readonly CodePart[]): boolean =>

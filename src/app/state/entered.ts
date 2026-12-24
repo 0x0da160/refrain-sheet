@@ -10,7 +10,14 @@ import { isFormula } from '../../core/formula';
 import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell-style';
 import { findValidation } from '../../core/workbook/data-validation';
 import { isTableHeader } from '../../core/workbook/entered-format';
-import { editedText, type EnteredInput, enteredInput, numberOfText } from '../../core/workbook/entered-input';
+import type { DayInYear } from '../../core/workbook/date-years';
+import {
+  daysWithoutYear,
+  editedText,
+  type EnteredInput,
+  enteredInput,
+  numberOfText,
+} from '../../core/workbook/entered-input';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { SheetLinks } from '../../core/workbook/sheet-links';
@@ -32,18 +39,39 @@ function taken(
   row: number,
   col: number,
   text: string,
-  { typed, isNew }: { typed: boolean; isNew: boolean },
+  { typed, isNew, year }: { typed: boolean; isNew: boolean; year?: number },
 ): EnteredInput | null {
   if (text === '' || isFormula(text)) {
     return null;
   }
   const own = isNew ? undefined : doc.getStyle(row, col)?.numberFormat;
-  const entered = enteredInput(text, own, { year: new Date().getFullYear(), typed });
-  // The entries of a list are chosen as they are written, and the name of a table's column is a text.
-  const keepsText = (): boolean =>
-    findValidation(doc.validations, row, col)?.rule.kind === 'list' ||
-    isTableHeader(doc.activeSheet, { row, col });
-  return entered && (isNew || !keepsText()) ? entered : null;
+  const entered = enteredInput(text, own, { year: thisYear(), typed, chosen: year });
+  return entered && (isNew || !keepsText(doc, row, col)) ? entered : null;
+}
+
+const thisYear = (): number => new Date().getFullYear();
+
+/** The entries of a list are chosen as they are written, and the name of a table's column is a text. */
+const keepsText = (doc: RsfDocument, row: number, col: number): boolean =>
+  findValidation(doc.validations, row, col)?.rule.kind === 'list' ||
+  isTableHeader(doc.activeSheet, { row, col });
+
+/**
+ * The days that `text`, typed into a cell, can name when it has no year, and
+ * the year it gets when none is chosen: null when it stays a text then, as
+ * the text a cell already holds does, and 29 February in most years.
+ */
+export function yearChoices(
+  doc: EditorDocument,
+  row: number,
+  col: number,
+  text: string,
+): { days: DayInYear[]; taken: number | null } {
+  const year = thisYear();
+  const isDate = hasCells(doc) && !isFormula(text) && !keepsText(doc, row, col);
+  const days = isDate ? daysWithoutYear(text, doc.getStyle(row, col)?.numberFormat, year) : [];
+  const isTaken = days.some((day) => day.year === year) && text !== textToEdit(doc, row, col);
+  return { days, taken: isTaken ? year : null };
 }
 
 /** What an editor of a cell starts with: its input, or the percentage in a cell of percentages. */
@@ -52,21 +80,22 @@ export function textToEdit(doc: EditorDocument, row: number, col: number): strin
   return hasCells(doc) ? editedText(input, doc.getStyle(row, col)) : input;
 }
 
-/** The input a cell gets when `text` is typed into it, and its look when that changes. */
+/** The input a cell gets when `text` is typed into it, with the `year` chosen for it, and its look when that changes. */
 export function typedInput(
   doc: EditorDocument,
   row: number,
   col: number,
   text: string,
+  year?: number,
 ): { input: string; look: { before: CellStyle | null; after: CellStyle | null } | null } {
   if (!hasCells(doc)) {
     return { input: text, look: null };
   }
   // An editor that is closed with the text it opened with changes nothing.
-  if (text === textToEdit(doc, row, col)) {
+  if (year === undefined && text === textToEdit(doc, row, col)) {
     return { input: doc.getValue(row, col), look: null };
   }
-  const { input, numberFormat } = taken(doc, row, col, text, { typed: true, isNew: false }) ?? {
+  const { input, numberFormat } = taken(doc, row, col, text, { typed: true, isNew: false, year }) ?? {
     input: text,
   };
   const before = doc.getStyle(row, col);

@@ -75,6 +75,8 @@ export interface MenuChecks {
   highlightRow: () => boolean;
   /** Whether the selected cell's column is tinted. */
   highlightCol: () => boolean;
+  /** Whether cells have the color of their type (View > Color by Type). */
+  typeColors: () => boolean;
   /** Whether the app is shown full screen (View > Full Screen). */
   fullscreen: () => boolean;
   /** Whether Bold/Italic/Underline is "on" for the whole current selection. */

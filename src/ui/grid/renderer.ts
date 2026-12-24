@@ -11,11 +11,13 @@
 import type { Tab } from '../../app/state';
 import { unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
+import { showsTypeColors } from '../../app/state/view-layers';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
 import { el, clearChildren } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { OVERSCAN_COLS, OVERSCAN_ROWS } from './geometry';
+import { TYPE_COLORS } from './type-marks';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, LayoutSignature, RenderWindow } from './core';
 
@@ -92,6 +94,7 @@ export class GridRenderer {
         this.core.editing.focusSinkSilently();
       }
     }
+    this.core.element.classList.toggle(TYPE_COLORS, showsTypeColors(tab.doc));
     // Only rebuild the rendered window when a layout input changed (document
     // identity, dimensions, row height, sticky mode, locale). A plain cell
     // edit keeps the signature stable, so `render` repaints the existing DOM
@@ -152,13 +155,13 @@ export class GridRenderer {
     );
   }
 
-  /** Font family + size the grid currently measures/renders with. */
+  /** Font family + size the grid currently measures/renders with, and the room beside the text. */
   fontSignature(): string {
     if (typeof getComputedStyle !== 'function') {
       return '';
     }
     const cs = getComputedStyle(this.core.measureCell);
-    return `${cs.fontFamily}|${cs.fontSize}|${cs.letterSpacing}`;
+    return `${cs.fontFamily}|${cs.fontSize}|${cs.letterSpacing}|${cs.paddingRight}`;
   }
 
   /**
@@ -414,6 +417,7 @@ export class GridRenderer {
     }
     if (this.sameWindow(this.core.window, win) && this.samePins(tab)) {
       this.core.cells.paintWindowCells(tab);
+      this.core.headTypes.render(tab);
       this.core.selectionView.refreshSelection();
       this.core.cells.refreshFormulaRefs();
       this.core.objects.render(tab);
@@ -423,6 +427,7 @@ export class GridRenderer {
     this.core.layout = this.layoutSignature(tab);
     const geometry = this.applyGeometry(tab, idx);
     this.buildHeaderRow(tab, win, geometry.totalW, geometry.originX);
+    this.core.headTypes.render(tab);
     this.buildPinnedRows(tab, win, idx, geometry.totalW);
     this.buildDataRows(tab, win, idx, geometry);
     this.core.merges.build(tab, win, idx);

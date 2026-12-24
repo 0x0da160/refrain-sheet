@@ -335,6 +335,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: ['Alt+Enter'], descKey: 'shortcut.newLine' },
       { keys: ['Esc'], descKey: 'shortcut.cancelEdit' },
       { keys: ['F4'], descKey: 'shortcut.refToggle' },
+      { keys: ['Alt+↓', 'Alt+↑'], descKey: 'shortcut.yearChoice' },
       { keys: ['Delete', 'Backspace'], descKey: 'shortcut.clearCells' },
       { keys: ['Ctrl+;'], descKey: 'shortcut.insertDate' },
       { keys: ['Ctrl+Shift+;'], descKey: 'shortcut.insertTime' },

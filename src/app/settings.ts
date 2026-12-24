@@ -284,6 +284,22 @@ export function setSheetTabsVertical(vertical: boolean): void {
   safeStorageSet(SHEET_TABS_VERTICAL_KEY, vertical ? '1' : '0');
 }
 
+const TYPE_COLORS_KEY = 'refrain-csv-html.typeColors';
+
+/**
+ * Whether the cells of a spreadsheet have the color of their type instead of
+ * their own (off by default). A way to look at a sheet, so it is a choice of
+ * this browser and never written into a file.
+ */
+export function getTypeColors(): boolean {
+  return safeStorageGet(TYPE_COLORS_KEY) === '1';
+}
+
+/** Persist whether cells have the color of their type. */
+export function setTypeColors(on: boolean): void {
+  safeStorageSet(TYPE_COLORS_KEY, on ? '1' : '0');
+}
+
 const SHEET_TABS_WIDTH_KEY = 'refrain-csv-html.sheetTabsWidth';
 
 /** The standard, narrowest and widest width of the sheet list down the left side, in CSS pixels. */

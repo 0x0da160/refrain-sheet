@@ -23,7 +23,8 @@ import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-lang
 import { parseDateOnlyText } from '../date-text';
 import { partsToSerial } from '../formula/date';
 import { readFormatCode } from '../formula/format-code';
-import { type CodeParts, codeParts, type DrawnValue, drawWithCode } from '../formula/format-draw';
+import type { CodeParts } from '../formula/format-date';
+import { codeParts, type DrawnValue, drawWithCode } from '../formula/format-draw';
 import { isFormula } from '../formula/refs';
 import { readMoment } from '../formula/text-number';
 import { dateCodeParts, formatSerialAsDate, formatValueAsText } from '../formula/text-format';
@@ -135,11 +136,11 @@ export function dateTextSerial(text: string): number | null {
   return parts ? partsToSerial(parts.year, parts.month, parts.day) : null;
 }
 
-const NO_PARTS: CodeParts = { date: false, time: false };
+const NO_PARTS: CodeParts = { date: false, year: false, time: false };
 /** What {@link shownParts} found out; a column's cells share their format, and formulas read them all. */
 const partsOf = new WeakMap<NumberFormat, CodeParts>();
 
-/** Whether `format` shows a part of the date, and a part of the time of day; neither for a format of numbers. */
+/** Whether `format` shows a part of the date, the year, and a part of the time of day; none for a format of numbers. */
 export function shownParts(format: NumberFormat | undefined): CodeParts {
   if (!format) {
     return NO_PARTS;

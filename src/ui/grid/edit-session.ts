@@ -11,7 +11,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import type { Selection, Tab } from '../../app/state';
-import { textToEdit } from '../../app/state/entered';
+import { textToEdit, yearChoices } from '../../app/state/entered';
 import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
 import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
@@ -23,7 +23,7 @@ import { extractFormulaRefs } from '../../core/formula';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from '../formula-autocomplete';
 import { isComposingKey } from '../ime';
 import { MAX_WRAP_LINES } from './geometry';
-import { createSink, richFormatKeyOf } from './dom-support';
+import { createSink, richFormatKeyOf, typedEntry } from './dom-support';
 import { ValidationPicker } from '../validation-picker';
 import { RichCellEditor } from '../rich-cell-editor';
 import type { GridCore } from './core';
@@ -264,7 +264,10 @@ export class EditSession {
     }
     // Autocomplete and pointer references, identical to the formula bar. The
     // popup floats (position: fixed) so the narrow cell never clips it.
-    const autocomplete = new FormulaAutocomplete(input, document.body, true);
+    const autocomplete = new FormulaAutocomplete(input, document.body, true, {
+      days: (text) => yearChoices(tab.doc, row, col, text),
+      apply: () => this.finishEditing(true) && this.dismissKeyboard(),
+    });
     // Pointer-entered references rewrite the field without an input event, so
     // the highlight refresh hooks the reference writer directly.
     const updateRefs = () =>
@@ -330,10 +333,7 @@ export class EditSession {
       // Never select-all here: that would silently replace the whole cell on
       // the next keystroke. Land the caret at the click position when known,
       // otherwise at the end of the text.
-      const pos =
-        caretOffset === undefined
-          ? input.value.length
-          : Math.max(0, Math.min(caretOffset, input.value.length));
+      const pos = Math.max(0, Math.min(caretOffset ?? Infinity, input.value.length));
       input.setSelectionRange(pos, pos);
     } else if (!this.core.composing && initial !== '') {
       input.setSelectionRange(input.value.length, input.value.length);
@@ -465,9 +465,8 @@ export class EditSession {
     if (!editor) {
       return;
     }
-    const runs = editor.rich?.runs();
+    const entry = typedEntry(editor);
     const { row, col } = editor;
-    const value = editor.input.value;
     const doc = tab.doc;
     this.core.state.warnBlocked?.(tab, 'book', () => {
       if (this.core.state.activeTab !== tab || tab.doc !== doc) {
@@ -476,7 +475,7 @@ export class EditSession {
       if (this.core.editor) {
         this.closeEditor(false);
       }
-      void this.core.commands.commitCellEdit(tab, row, col, value, runs);
+      void this.core.commands.commitCellEdit(tab, row, col, ...entry);
       move();
     });
   }
@@ -711,13 +710,11 @@ export class EditSession {
     }
     this.core.editor = null;
     const tab = this.core.state.activeTab;
-    // Read the formatted field first: it writes its text back to the input.
-    const runs = editor.rich?.runs();
-    const value = editor.input.value;
+    const entry = typedEntry(editor);
     this.disposeEditor(editor);
     this.demoteSink();
     if (tab && tab.doc === this.core.lastDoc) {
-      void this.core.commands.commitCellEdit(tab, editor.row, editor.col, value, runs);
+      void this.core.commands.commitCellEdit(tab, editor.row, editor.col, ...entry);
     }
     // After the commit, which writes the cell before its first await, so the
     // formula bar reads the new value rather than flashing the old one. (A

@@ -94,7 +94,7 @@ function codeShowing(text: string): string | null {
 }
 
 /** The format that makes typed text the date or time it names, showing it as typed; null for other text. */
-function formatOfText(text: string): NumberFormat | null {
+export function formatOfText(text: string): NumberFormat | null {
   const code = codeShowing(text.trim());
   return code === null ? null : dateFormat(code);
 }

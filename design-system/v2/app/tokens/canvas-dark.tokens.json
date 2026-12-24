@@ -210,6 +210,86 @@
         "hex": "#7bc7c6"
       }
     },
+    "type-number": {
+      "$value": "{color.blue.300}",
+      "$description": "Cell type: a number"
+    },
+    "type-date": {
+      "$value": "{color.amber.300}",
+      "$description": "Cell type: a date or a time"
+    },
+    "type-text": {
+      "$value": "{color.teal.300}",
+      "$description": "Cell type: a text"
+    },
+    "type-boolean": {
+      "$value": "{color.violet.300}",
+      "$description": "Cell type: TRUE or FALSE"
+    },
+    "type-error": {
+      "$value": "{color.red.300}",
+      "$description": "Cell type: an error"
+    },
+    "type-number-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5843,
+          0.7333,
+          0.9059
+        ],
+        "alpha": 0.16,
+        "hex": "#95bbe7"
+      }
+    },
+    "type-date-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8392,
+          0.7216,
+          0.5647
+        ],
+        "alpha": 0.16,
+        "hex": "#d6b890"
+      }
+    },
+    "type-text-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4824,
+          0.7804,
+          0.7765
+        ],
+        "alpha": 0.16,
+        "hex": "#7bc7c6"
+      }
+    },
+    "type-boolean-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.749,
+          0.6706,
+          0.902
+        ],
+        "alpha": 0.16,
+        "hex": "#bfabe6"
+      }
+    },
+    "type-error-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8941,
+          0.6118,
+          0.5765
+        ],
+        "alpha": 0.16,
+        "hex": "#e49c93"
+      }
+    },
     "syntax-key": {
       "$value": "{color.blue.300}",
       "$description": "JSON/YAML keys, Markdown link targets"

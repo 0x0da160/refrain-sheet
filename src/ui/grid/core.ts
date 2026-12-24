@@ -45,6 +45,7 @@ import { EditSession } from './edit-session';
 import { GridRenderer } from './renderer';
 import { WrapLayout } from './wrap-layout';
 import { CellBuilder } from './cell-builder';
+import { HeadTypes } from './head-types';
 import { MergeLayer } from './merge-layer';
 import { SelectionView } from './selection-view';
 import { PointerInput } from './pointer-input';
@@ -103,6 +104,7 @@ export class GridCore {
   readonly wrap: WrapLayout;
   readonly cells: CellBuilder;
   readonly merges: MergeLayer;
+  readonly headTypes: HeadTypes;
   readonly selectionView: SelectionView;
   readonly pointer: PointerInput;
   readonly drags: DragOperations;
@@ -286,6 +288,7 @@ export class GridCore {
     this.wrap = new WrapLayout(this);
     this.cells = new CellBuilder(this);
     this.merges = new MergeLayer(this);
+    this.headTypes = new HeadTypes(this);
     this.selectionView = new SelectionView(this);
     this.pointer = new PointerInput(this);
     this.drags = new DragOperations(this);

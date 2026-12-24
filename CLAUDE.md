@@ -51,7 +51,7 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Rust tests                   | `npm run test:rust`                                                                  |
 | Rebuild embedded WASM        | `npm run build:wasm` (only when `wasm/` changes)                                     |
 | Build the landing site       | `npm run build:landing` (on https://refrain-sheet.com/; `-- <url>` for another site) |
-| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `docs/ad-banners/`)     |
+| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `ad-banners/`)     |
 | Render landing share images  | `npm run build:og-image -- --fonts <dir>` (after `build:landing`; → `site/assets/`)  |
 | Self-contained dist check    | `npm run check:dist`                                                                 |
 | Build the minimal edition    | `npm run build:minimal` (CSV-only edition → `dist-minimal/`; `src/app/edition.ts`)   |

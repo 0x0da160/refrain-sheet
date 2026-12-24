@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Render the display-ad banners for the landing page (docs/ad-banners/).
+// Render the display-ad banners for the landing page into ad-banners/ (not tracked).
 //
 // Each banner is laid out in HTML/CSS and rendered to PNG in headless
 // Chromium at 1x and 2x, so the type is set by the browser's own shaper
@@ -12,7 +12,9 @@
 //
 //   npm run build:ad-banners -- --fonts <dir>
 //
-// It overwrites docs/ad-banners/*.png; no other file needs editing.
+// Every file stays under the 150 KB limit most ad networks set. The deep green
+// and lime are ad-only colours outside the brand palette, chosen for attention
+// on third-party pages; the logo never goes below its 24 px minimum.
 
 /* global document, getComputedStyle, innerHeight, innerWidth */
 
@@ -22,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const outDir = join(root, 'docs', 'ad-banners');
+const outDir = join(root, 'ad-banners');
 const logo = join(root, 'design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg');
 
 const fontsArg = process.argv.indexOf('--fonts');

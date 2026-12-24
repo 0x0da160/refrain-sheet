@@ -38,6 +38,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const START = '<!-- code-stats:start -->';
 const END = '<!-- code-stats:end -->';
 
+/** Third-party agent skills, kept as upstream (linguist-vendored in .gitattributes): not this project's code. */
+const VENDORED_SKILLS = String.raw`\.claude/skills/(yomiyasu|modern-web-guidance)`;
+
 const die = (msg) => {
   console.error(`code-stats: ${msg}`);
   process.exit(1);
@@ -52,7 +55,14 @@ try {
       ? readFileSync(input, 'utf8')
       : execFileSync(
           'cloc',
-          ['--vcs=git', '--exclude-dir=node_modules,dist,build,coverage,vendor', '--json', '--quiet'],
+          [
+            '--vcs=git',
+            '--exclude-dir=node_modules,dist,build,coverage,vendor',
+            '--fullpath',
+            `--not-match-d=${VENDORED_SKILLS}`,
+            '--json',
+            '--quiet',
+          ],
           { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
         ),
   );

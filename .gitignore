@@ -42,5 +42,8 @@ ui-catalog/
 # Task measurement runs (npm run ui:tasks): reproducible, never tracked.
 ui-tasks/
 
+# Display-ad banners (npm run build:ad-banners): reproducible, never tracked.
+/ad-banners/
+
 # Local security reports (npm run security:scan): may describe open findings, never tracked.
 security-reports/

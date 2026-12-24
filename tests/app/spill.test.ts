@@ -40,10 +40,30 @@ describe('canSpill', () => {
     for (const src of ['=SORT(A1:A3)', '=UNIQUE(A1:A3)', '=FILTER(A1:A3,B1:B3)', '=SEQUENCE(3)']) {
       expect(canSpill(ast(src)!), src).toBe(true);
     }
-    // Nested anywhere still counts — the check is deliberately conservative.
-    expect(canSpill(ast('=SUM(SEQUENCE(3))')!)).toBe(true);
-    expect(canSpill(ast('=1+SEQUENCE(2)')!)).toBe(true);
-    for (const src of ['=SUM(A1:A9)', '=A1+B1', '=IF(A1>0,1,2)', '=LEN("x")', '=COUNTIF(A1:A9,">1")']) {
+    for (const src of [
+      '=1+SEQUENCE(2)',
+      '=A1:A3',
+      '=-A:A',
+      '=(A1:A3)*B1',
+      '={1,2}',
+      '=LEN(A1:A3)',
+      '=IF(A1:A3>0,1,2)',
+      '=IF(A1,B1:B3,2)',
+      '=COUNTIF(A1:A9,B1:B3)',
+    ]) {
+      expect(canSpill(ast(src)!), src).toBe(true);
+    }
+    for (const src of [
+      '=SUM(A1:A9)',
+      '=A1+B1',
+      '=IF(A1>0,1,2)',
+      '=LEN("x")',
+      '=COUNTIF(A1:A9,">1")',
+      // What works an array out to one value never fills cells, whatever is in it.
+      '=SUM(SEQUENCE(3))',
+      '=SUMPRODUCT((A1:A9>5)*B1:B9)',
+      '=MATCH(1,(A1:A9="x")*B1:B9,0)',
+    ]) {
       expect(canSpill(ast(src)!), src).toBe(false);
     }
   });
@@ -54,7 +74,7 @@ describe('canSpill', () => {
       expect(parsed.ok, src).toBe(true);
       return parsed.ok ? parsed.ast : null;
     };
-    for (const src of ['=ROW(A1:A3)', '=COLUMN(A:C)', '=SUM(ROW(1:3))', '=TEXTSPLIT(A1,",")']) {
+    for (const src of ['=ROW(A1:A3)', '=COLUMN(A:C)', '=ROW(1:3)*2', '=TEXTSPLIT(A1,",")']) {
       expect(canSpill(ast(src)!), src).toBe(true);
     }
     for (const src of ['=ROW()', '=ROW(A1)', '=COLUMN($B$2)-1', '=IF(ROW()>1,1,2)']) {
@@ -319,10 +339,8 @@ describe('cycles and errors', () => {
     expect(at(doc, 'C2')).toBe('');
   });
 
-  it('arithmetic does not broadcast over an array', () => {
-    // Documented limitation: element-wise broadcasting would turn existing
-    // scalar formulas into spilling ones.
-    expect(at(sheet({ A1: '=SEQUENCE(3)+1' }), 'A1')).toBe('#VALUE!');
+  it('arithmetic over an array fills cells as the array does', () => {
+    expect(block(sheet({ A1: '=SEQUENCE(3)+1' }), 'A1', 3, 1)).toEqual([['2'], ['3'], ['4']]);
   });
 });
 
@@ -334,6 +352,22 @@ describe('derived cells are protected from writes', () => {
     const tab = state.addTab('t.rsf', doc, null);
     return { state, tab };
   }
+
+  it('lets rows in above an array that reads the rows it stands in', () => {
+    const doc = sheet({ A1: '3', A2: '1', A3: '2', B1: '=SORT(A1:A3)', D1: '=SEQUENCE(3)' });
+    const other = doc.createWorksheet('Other', 5, 5);
+    doc.insertSheetAt(1, other);
+    doc.setCellOn(other.id, 1, 3, '=SUM(Sheet1!A1:A3)');
+    const state = new AppState();
+    const tab = state.addTab('t.rsf', doc, null);
+    // The formulas are written where they stand after the move, on this worksheet and on others.
+    expect(state.insertRows(tab, 0, 1)).toBe(true);
+    expect(doc.activeSheet.getValue(...pos('B2'))).toBe('=SORT(A2:A4)');
+    expect(block(doc, 'B2', 3, 1)).toEqual([['1'], ['2'], ['3']]);
+    expect(other.getValue(1, 3)).toBe('=SUM(Sheet1!A2:A4)');
+    state.undo(tab);
+    expect(block(doc, 'B1', 3, 1)).toEqual([['1'], ['2'], ['3']]);
+  });
 
   it('refuses a single-cell edit into a spill range and names the anchor', () => {
     const { state, tab } = tabWithSpill();

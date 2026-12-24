@@ -37,6 +37,7 @@ import { AGGREGATE_FUNCTIONS } from './aggregate';
 import { ARITHMETIC_FUNCTIONS } from './arithmetic';
 import { CALENDAR_FUNCTIONS } from './calendar';
 import { CHARACTER_FUNCTIONS } from './characters';
+import { CHOOSING_FUNCTIONS } from './choosing';
 import { DISTRIBUTION_FUNCTIONS } from './distribution';
 import { FINANCIAL_FUNCTIONS } from './financial';
 import { FINDING_FUNCTIONS } from './finding';
@@ -76,6 +77,7 @@ export {
 const DEFS: readonly FunctionDef[] = [
   ...AGGREGATE_FUNCTIONS,
   ...SUBTOTAL_FUNCTIONS,
+  ...CHOOSING_FUNCTIONS,
   ...LOGICAL_FUNCTIONS,
   ...INFORMATION_FUNCTIONS,
   ...MATH_FUNCTIONS,

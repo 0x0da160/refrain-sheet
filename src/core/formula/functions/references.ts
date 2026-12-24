@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * The size of a range, a cell's address as text, and choosing among values
- * and ranges by number.
+ * The size of a range, and a cell's address as text.
  */
 import { columnLabel, MAX_REF_COLUMN, MAX_REF_ROW, quoteSheetName } from '../refs';
 import { numberValue } from '../value';
 import { type FunctionDef, functionGroup } from './contract';
-import { gridOf, gridOrScalar, numberOf, VALUE_ERR } from './helpers';
+import { gridOf, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = functionGroup();
@@ -35,30 +34,6 @@ for (const name of ['ROWS', 'COLUMNS'] as const) {
     },
   });
 }
-
-def({
-  name: 'CHOOSE',
-  minArgs: 2,
-  maxArgs: Infinity,
-  signature: 'CHOOSE(index_num, value1, [value2], …)',
-  example: '=CHOOSE(A1, "low", "middle", "high")',
-  category: 'lookup',
-  dynamic: true,
-  spreadsOver: (argument) => argument > 0,
-  call: (args) => {
-    const index = numberOf(args[0]);
-    if (!index.ok) {
-      return index.error;
-    }
-    // Only the chosen argument is evaluated, as for IF.
-    const chosen = args[Math.trunc(index.n)];
-    if (index.n < 1 || !chosen) {
-      return VALUE_ERR;
-    }
-    const read = gridOf(chosen);
-    return read.ok ? gridOrScalar(read.grid) : read.error;
-  },
-});
 
 const texts = valueFunctionGroup();
 

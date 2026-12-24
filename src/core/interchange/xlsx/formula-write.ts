@@ -123,6 +123,10 @@ function allowed(ast: AstNode, depth: number): boolean {
   switch (ast.kind) {
     case 'string':
       return ast.value.length <= MAX_LITERAL_LENGTH;
+    case 'array':
+      return ast.grid.cells
+        .flat()
+        .every((value) => value.type !== 'string' || value.value.length <= MAX_LITERAL_LENGTH);
     case 'unary':
       return allowed(ast.operand, depth);
     case 'binary':

@@ -18,6 +18,10 @@ export type TokenType =
   | 'rparen'
   | 'comma'
   | 'colon'
+  /** The braces of an array written out (`{1,2;3,4}`), and the `;` between its rows. */
+  | 'lbrace'
+  | 'rbrace'
+  | 'semicolon'
   /** Worksheet-reference separator `!` (as in `Sheet1!A1`). */
   | 'bang'
   /** A single-quoted worksheet name (`'Quarter 1'`); `value` is the unescaped name. */
@@ -54,6 +58,9 @@ const PUNCTUATION: ReadonlyMap<string, TokenType> = new Map([
   [',', 'comma'],
   [':', 'colon'],
   ['!', 'bang'],
+  ['{', 'lbrace'],
+  ['}', 'rbrace'],
+  [';', 'semicolon'],
 ]);
 
 const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '^', '%', '=', '&']);

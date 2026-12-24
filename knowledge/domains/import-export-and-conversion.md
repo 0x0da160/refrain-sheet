@@ -119,7 +119,10 @@ the ordinary to the TypeScript reader; without WebAssembly that one reads all.
   with a date format.
 - **Defined names, tables and shared formulas** are written out: a name or a
   part of a table (`Sales[Qty]`, or `[@Qty]` in the table itself) becomes the
-  range it stands for, and a shared formula the formula of each cell.
+  range it stands for, and a shared formula the formula of each cell. A range
+  where a formula takes one value (`A:A*2`) becomes the cell it means there,
+  unless it is in an array formula (see
+  [dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)).
 - **The filter comes before the check**, and the rows hidden by hand with it:
   the stored result of a `SUBTOTAL` counts the rows the file shows.
 - **Looks are not repeated** when they equal the app's defaults, so an

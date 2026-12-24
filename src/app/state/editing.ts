@@ -278,12 +278,15 @@ export class EditingState {
       }
     }
     // Structural operations (row/column insert and delete) move a spill's
-    // anchor rather than writing into it, so only the cell writes are checked.
-    // Nor are merged cells looked up for the writes after one, or after a change
-    // of the merged cells: what makes such an entry has looked at them itself.
+    // anchor rather than writing into it, so only the cell writes are checked,
+    // and not those after one: they name cells by where they are by then.
+    // Nor are merged cells looked up for these, or after a change of the
+    // merged cells: what makes such an entry has looked at them itself.
+    let moved = false;
     let placed = false;
     for (const op of ops) {
-      placed ||= op.type === 'merges' || ((op.type === 'rows' || op.type === 'cols') && !growsAtEnd(tab, op));
+      moved ||= (op.type === 'rows' || op.type === 'cols') && !growsAtEnd(tab, op);
+      placed ||= moved || op.type === 'merges';
       if (
         (op.type === 'cells' || op.type === 'styles') &&
         op.changes.length > 0 &&
@@ -293,7 +296,7 @@ export class EditingState {
       }
       if (
         op.type === 'cells' &&
-        (this.guards.refuseSpillWrite(tab, op.changes) ||
+        ((!moved && this.guards.refuseSpillWrite(tab, op.changes, op.sheetId)) ||
           (!placed && this.guards.refuseMergedWrite(tab, op.changes, op.sheetId)) ||
           this.guards.refuseSortedWrite(tab, op.changes) ||
           this.guards.refuseInvalidWrite(tab, op.changes))

@@ -28,16 +28,17 @@ export class WriteGuards {
    * recalculation. Every user-initiated write path consults this and refuses,
    * pointing the user at the anchor instead. Undo and redo deliberately do
    * **not**: they restore inputs, and a derived cell's input is always empty.
+   * `sheetId` defaults to the active worksheet.
    */
   spillBlocked(
     tab: Tab,
     cells: ReadonlyArray<{ row: number; col: number }>,
+    sheetId?: string,
   ): { row: number; col: number } | null {
     const doc = tab.doc;
-    if (!isWorkbook(doc) || cells.length === 0 || !doc.hasSpills()) {
+    if (!isWorkbook(doc) || cells.length === 0 || !doc.hasSpills(sheetId)) {
       return null;
     }
-    const sheetId = doc.activeSheetId;
     for (const cell of cells) {
       if (doc.isSpillDerivedCell(sheetId, cell.row, cell.col)) {
         const anchor = doc.spillAnchorAt(sheetId, cell.row, cell.col);
@@ -51,8 +52,8 @@ export class WriteGuards {
    * Refuse a write that would land in a spill range, announcing why.
    * Returns true when the caller must stop.
    */
-  refuseSpillWrite(tab: Tab, cells: ReadonlyArray<{ row: number; col: number }>): boolean {
-    const anchor = this.spillBlocked(tab, cells);
+  refuseSpillWrite(tab: Tab, cells: ReadonlyArray<{ row: number; col: number }>, sheetId?: string): boolean {
+    const anchor = this.spillBlocked(tab, cells, sheetId);
     if (!anchor) {
       return false;
     }

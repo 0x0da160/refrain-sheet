@@ -227,9 +227,9 @@ describe('evaluation', () => {
     expect(display({ A1: '' }, '=A1=""')).toBe('TRUE');
   });
 
-  it('rejects a bare range in scalar context', () => {
-    expect(display({}, '=A1:B2')).toBe('#VALUE!');
-    expect(display({}, '=A1:B2+1')).toBe('#VALUE!');
+  it('shows the first cell of a range where only one fits', () => {
+    expect(display({ A1: '4' }, '=A1:B2')).toBe('4');
+    expect(display({ A1: '4' }, '=A1:B2+1')).toBe('5');
   });
 });
 
@@ -271,9 +271,9 @@ describe('whole-column and whole-row ranges', () => {
     expect(displayBounded(cells, '=SUM(A:A)', 0, 0)).toBe('0');
   });
 
-  it('treats a bare whole-range in scalar context as #VALUE!', () => {
-    expect(displayBounded({ A1: '1' }, '=A:A', 1, 1)).toBe('#VALUE!');
-    expect(displayBounded({ A1: '1' }, '=1:1+1', 1, 1)).toBe('#VALUE!');
+  it('gives the cells of the used grid', () => {
+    expect(displayBounded({ A1: '1' }, '=A:A', 1, 1)).toBe('1');
+    expect(displayBounded({ A1: '1' }, '=1:1+1', 1, 1)).toBe('2');
   });
 
   it('adjusts whole-column ranges on column insert/delete', () => {

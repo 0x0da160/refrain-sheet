@@ -38,7 +38,7 @@ import {
   textOf,
   VALUE_ERR,
 } from './helpers';
-import { type FnArg, functionGroup, type FunctionDef } from './contract';
+import { EACH, type FnArg, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -52,6 +52,7 @@ for (const name of ['LEFT', 'RIGHT'] as const) {
     signature: `${name}(text, [num_chars])`,
     example: `=${name}(A1, 3)`,
     category: 'text',
+    perCell: EACH,
     call: (args) => {
       const t = textOf(args[0]);
       if (!t.ok) {
@@ -77,6 +78,7 @@ def({
   signature: 'MID(text, start_num, num_chars)',
   example: '=MID(A1, 2, 3)',
   category: 'text',
+  perCell: EACH,
   call: (args) => {
     const t = textOf(args[0]);
     if (!t.ok) {
@@ -106,6 +108,7 @@ def({
   signature: 'LEN(text)',
   example: '=LEN(A1)',
   category: 'text',
+  perCell: EACH,
   call: (args) => {
     const t = textOf(args[0]);
     return t.ok ? numberValue(codePointLength(t.s)) : t.error;
@@ -119,6 +122,7 @@ def({
   signature: 'TRIM(text)',
   example: '=TRIM(A1)',
   category: 'text',
+  perCell: EACH,
   call: (args) => {
     const t = textOf(args[0]);
     return t.ok ? textValue(trimText(t.s)) : t.error;
@@ -133,6 +137,7 @@ for (const name of ['UPPER', 'LOWER'] as const) {
     signature: `${name}(text)`,
     example: `=${name}(A1)`,
     category: 'text',
+    perCell: EACH,
     call: (args) => {
       const t = textOf(args[0]);
       if (!t.ok) {
@@ -226,6 +231,7 @@ def({
   signature: 'SUBSTITUTE(text, old_text, new_text, [instance_num])',
   example: '=SUBSTITUTE(A1, "-", "/")',
   category: 'text',
+  perCell: EACH,
   call: (args) => {
     const text = textOf(args[0]);
     if (!text.ok) {
@@ -262,6 +268,7 @@ def({
   signature: 'REPLACE(old_text, start_num, num_chars, new_text)',
   example: '=REPLACE(A1, 1, 3, "abc")',
   category: 'text',
+  perCell: EACH,
   call: (args) => {
     const oldText = textOf(args[0]);
     if (!oldText.ok) {
@@ -299,6 +306,7 @@ def({
   signature: 'TEXT(value, format_text)',
   example: '=TEXT(1234.5, "#,##0.00")',
   category: 'text',
+  perCell: EACH,
   call: (args, ctx) => {
     const value = numberOf(args[0]);
     if (!value.ok) {
@@ -434,6 +442,7 @@ for (const [name, width] of [
     signature: `${name}(text)`,
     example: `=${name}(A1)`,
     category: 'text',
+    perCell: EACH,
     call: (args) => {
       const t = textOf(args[0]);
       if (!t.ok) {

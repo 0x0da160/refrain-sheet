@@ -56,26 +56,52 @@ stale derived value can ever be written to a file. See
 [undo-redo-and-history.md](undo-redo-and-history.md) for how this
 interacts with the atomic history model.
 
-## Comparisons and functions of single values spread, arithmetic does not
+## Ranges where one value is taken
 
-Arithmetic does not spread over an array: `=SEQUENCE(3)+1` is `#VALUE!`,
-not three numbers. **Comparisons do**, because that is how a condition is
-written: `=FILTER(A1:C9, B1:B9>5)` works as expected.
+An operator, and a function that takes one value per argument, is worked out
+for each cell of a range or an array (`src/core/formula/spread.ts`):
+`=A1:A9*2` fills nine cells, and `=FILTER(A1:C9, (A1:A9="x")*(B1:B9>5))` keeps
+the rows that meet both conditions.
 
-A function that takes one value per argument is worked out for each cell of a
-range as well, if it was made with `valueFunctionGroup`
-(`src/core/formula/functions/per-cell.ts`): `=FILTER(A1:C9,
-ISNUMBER(SEARCH("x", A1:A9)))` keeps the rows with an x. Several ranges must
-have one shape, or the result is `#VALUE!`, and a single value goes with every
-cell. Older functions (`LEN`, `ROUND`, `LEFT`, `YEAR`, `IF` and others) still
-take one value only.
+- Arrays of one shape go together cell by cell. One row goes with every row of
+  the other array, one column with every column, and a single value with every
+  cell. Where an array is too short otherwise, the result is `#N/A`.
+- The registry says which arguments of a function take one value
+  (`FunctionDef.perCell`, or `takes` for the functions made with
+  `valueFunctionGroup`). `functions/contract.ts` then calls the function once
+  per cell; its `call` is written for one value only. The criteria of `COUNTIF`
+  and the other `…IF(S)` functions, the lookup value of the lookups and the
+  positions of `INDEX` are such arguments too.
+- `IF`, `IFS`, `SWITCH` and `CHOOSE` (`functions/choosing.ts`) choose per cell.
+  With one condition they give the chosen argument whole, and never evaluate
+  the others. A blank cell they pass on in an array counts as 0.
+- `SUM`, `AVERAGE`, `COUNT` and the others that add up or count leave out
+  text, `TRUE` and `FALSE` in an array, so `AVERAGE(IF(A1:A9="x", B1:B9))`
+  takes the rows with an x only, and `COUNT` leaves out errors in one too. In a
+  range of cells `TRUE` and `FALSE` count as 1 and 0.
+- `{1,2;3,4}` is an array written out: `,` between columns, `;` between rows,
+  numbers, text, `TRUE`, `FALSE` and errors in it.
+- One array that would read more than 200,000,000 cells, such as 20,000
+  criteria over 20,000 cells, is `#NUM!`.
 
-The registry says which arguments spread (`FunctionDef.spreadsOver`), so
-`canSpill` need not evaluate `=INT(A1)` or `=LARGE(A1:A9, 1)`. The `.xlsx`
-writer reads the same thing to mark a formula such as
-`=SUM(INT(A1:A9))` as an array formula (`interchange/xlsx/array-block.ts`);
-without the mark, a program reading the file would take only the cell of the
-range beside the formula.
+`canSpill` follows the same rules, so it need not evaluate `=INT(A1)`,
+`=LARGE(A1:A9, 1)` or `=SUMPRODUCT((A1:A9="x")*B1:B9)`: a function that adds an
+array up never fills cells.
+
+### In `.xlsx` files
+
+The format has two kinds of formulas. One marked as an array formula means
+what it means here. In any other, a range where one value is taken stands for
+its cell in the row or column of the formula, except inside the functions that
+take arrays anyway (`SUMPRODUCT`, `LOOKUP`, `AGGREGATE`, the first argument of
+`INDEX` and a few statistics).
+
+- The writer marks each formula that needs it, such as `=SUM(INT(A1:A9))`
+  (`interchange/xlsx/array-block.ts`).
+- The reader writes the one cell in place of the range in a formula without
+  the mark: `A:A*2` in row 5 is read as `A5*2`
+  (`interchange/xlsx/one-cell.ts`). The file keeps its own text unless the
+  formula is edited.
 
 ## `FILTER()` vs. Data > Filter
 

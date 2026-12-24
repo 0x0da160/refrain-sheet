@@ -27,18 +27,18 @@ calendar date.
 
 ## The error set
 
-| Error     | Meaning                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------- |
-| `#ERROR!` | The formula does not parse.                                                               |
-| `#NAME?`  | Unknown function or name.                                                                 |
-| `#VALUE!` | Wrong type, or wrong shape (mismatched ranges, a range where a single value is required). |
-| `#DIV/0!` | Division by zero, or an average/deviation with no eligible values.                        |
-| `#REF!`   | A deleted or out-of-range reference.                                                      |
-| `#CYCLE!` | A circular reference, detected across worksheets.                                         |
-| `#N/A`    | A lookup found no match.                                                                  |
-| `#NUM!`   | Out of range, or a result that is not a finite number.                                    |
-| `#SPILL!` | A dynamic array cannot write its result (see [dynamic-arrays.md](dynamic-arrays.md)).     |
-| `#CALC!`  | A dynamic array produced no values at all.                                                |
+| Error     | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| `#ERROR!` | The formula does not parse.                                                           |
+| `#NAME?`  | Unknown function or name.                                                             |
+| `#VALUE!` | Wrong type, or wrong shape (a function was given ranges of different sizes).          |
+| `#DIV/0!` | Division by zero, or an average/deviation with no eligible values.                    |
+| `#REF!`   | A deleted or out-of-range reference.                                                  |
+| `#CYCLE!` | A circular reference, detected across worksheets.                                     |
+| `#N/A`    | A lookup found no match, or an array has no cell there.                               |
+| `#NUM!`   | Out of range, or a result that is not a finite number.                                |
+| `#SPILL!` | A dynamic array cannot write its result (see [dynamic-arrays.md](dynamic-arrays.md)). |
+| `#CALC!`  | A dynamic array produced no values at all.                                            |
 
 Errors are values: they propagate through every operator and function
 except `IFERROR`. An error code **typed literally into a cell** stays text

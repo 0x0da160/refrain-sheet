@@ -423,7 +423,7 @@ describe('saving into an .xlsx file: what is not written', () => {
         {
           name: 'S',
           xml:
-            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1"><v>5</v></c></row>' +
+            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">MMULT({1;2},{1})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1"><v>5</v></c></row>' +
             '<row r="2"><c r="A2"><v>1</v></c><c r="C2"><v>2</v></c><c r="E2"><v>1</v></c></row></sheetData>' +
             '<mergeCells count="1"><mergeCell ref="E1:F2"/></mergeCells><tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
           rels: [
@@ -449,7 +449,7 @@ describe('saving into an .xlsx file: what is not written', () => {
     expect(saved.changed().sort()).toEqual(['xl/tables/table1.xml', BOOK, SHEET]);
     expect(saved.part('xl/tables/table1.xml')).toContain('<tableColumn id="1" name="head"/>');
     expect(saved.cells()).toBe(
-      '<row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
+      '<row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c><c r="C1"><f t="array" ref="C1:C2">MMULT({1;2},{1})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
         '<row r="2"><c r="A2"><v>9</v></c><c r="C2"><v>2</v></c><c r="E2"/></row>',
     );
   });

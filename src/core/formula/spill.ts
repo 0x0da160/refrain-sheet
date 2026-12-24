@@ -69,6 +69,42 @@ export const MAX_SPILL_ANCHORS = 512;
 /** Maximum cells all spills on one worksheet may occupy together. */
 export const MAX_SPILL_CELLS = 1_000_000;
 
+/** Cells the arrays of one worksheet may come to before it stops working out more of them ({@link SpillBudget}). */
+const MAX_EVALUATED_CELLS = 20 * MAX_SPILL_CELLS;
+
+/**
+ * Keeps a formula filled down a long column, each copy an array that has no
+ * room (`=A:A*2` in every row), from being worked out thousands of times:
+ * once more arrays than can be placed have been, a copy of one that gave an
+ * array counts as an array without room.
+ */
+export class SpillBudget {
+  private anchors = 0;
+  private cells = 0;
+  private readonly filling = new Set<object>();
+
+  /** What a formula of `run`, a formula and its copies, comes to; `evaluate` is asked only when that matters. */
+  result(run: object, evaluate: () => ValueGrid | null): ValueGrid | null | 'no room' {
+    if ((this.anchors > MAX_SPILL_ANCHORS || this.cells > MAX_EVALUATED_CELLS) && this.filling.has(run)) {
+      return 'no room';
+    }
+    const grid = evaluate();
+    if (grid) {
+      this.anchors += 1;
+      this.cells += grid.rows * grid.cols;
+      this.filling.add(run);
+    }
+    return grid;
+  }
+}
+
+/** The array a formula cell gives: null when it gives none. */
+export interface ArrayResult {
+  readonly row: number;
+  readonly col: number;
+  readonly grid: ValueGrid | null | 'no room';
+}
+
 /** A placed spill: the anchor cell, its rectangle, and the values it holds. */
 export interface SpillAnchor {
   readonly row: number;
@@ -112,47 +148,34 @@ export function isEmptySpillMap(map: SpillMap): boolean {
 /**
  * Static, cheap test for whether a parsed formula could return an array.
  *
- * Only calls to functions the registry marks `dynamic` can — and of those
- * with `spreadsOver`, only a call given a range there — so a workbook full of
- * ordinary `SUM` or `ROW()` formulas costs one AST walk per formula and no
- * evaluation at all. The walk is conservative: it says yes whenever a dynamic
- * function appears anywhere, even somewhere its result would be collapsed to
- * a scalar.
+ * A range or an array written out is one, an operator gives one when a side of it is one, and so does
+ * a call to a function the registry marks `dynamic`; of those with
+ * `spreadsOver`, only when one of these arguments is one. Every other
+ * function gives a single value whatever it is given, so a workbook full of
+ * ordinary `SUM(A1:A9)`, `ROW()` or `SUMPRODUCT((A1:A9>5)*B1:B9)` formulas
+ * costs one AST walk per formula and no evaluation at all.
  * A false yes only costs one evaluation; a false *no* would lose a spill, so
- * the bias is deliberate.
+ * the bias is towards yes.
  */
 export function canSpill(ast: AstNode): boolean {
   switch (ast.kind) {
-    case 'call': {
-      const fn = lookupFunction(ast.name);
-      return (fn?.dynamic === true && !fn.spreadsOver) || spreads(ast) || ast.args.some(canSpill);
-    }
+    case 'range':
+    case 'colrange':
+    case 'rowrange':
+    case 'array':
+      return true;
     case 'unary':
       return canSpill(ast.operand);
     case 'binary':
-      return spreads(ast) || canSpill(ast.left) || canSpill(ast.right);
+      return canSpill(ast.left) || canSpill(ast.right);
+    case 'call': {
+      const fn = lookupFunction(ast.name);
+      const over = fn?.spreadsOver;
+      return fn?.dynamic === true && (!over || ast.args.some((arg, i) => over(i) && canSpill(arg)));
+    }
     default:
       return false;
   }
-}
-
-/**
- * Whether the call or operator `ast` is itself given a range and worked out
- * for each of its cells. A comparison is the one operator that is, so
- * `=A1:A3>5` really can produce an array.
- */
-export function spreads(ast: AstNode): boolean {
-  if (ast.kind === 'binary') {
-    return COMPARISON_OPS.has(ast.op) && (isRangeNode(ast.left) || isRangeNode(ast.right));
-  }
-  const over = ast.kind === 'call' && lookupFunction(ast.name)?.spreadsOver;
-  return over ? ast.args.some((arg, i) => over(i) && isRangeNode(arg)) : false;
-}
-
-const COMPARISON_OPS = new Set(['=', '<>', '<', '>', '<=', '>=']);
-
-function isRangeNode(ast: AstNode): boolean {
-  return ast.kind === 'range' || ast.kind === 'colrange' || ast.kind === 'rowrange';
 }
 
 /** What the spill builder needs from a worksheet. */
@@ -168,7 +191,7 @@ export interface SpillSource {
    * already evaluated to its array result — or null when this evaluation did
    * not produce one (a scalar, or an error).
    */
-  listArrayResults(): Array<{ row: number; col: number; grid: ValueGrid | null }>;
+  listArrayResults(): ArrayResult[];
 }
 
 /**
@@ -192,7 +215,7 @@ export function buildSpillMap(source: SpillSource): SpillMap {
     }
     const key = cellKey(entry.row, entry.col);
     considered += 1;
-    if (considered > MAX_SPILL_ANCHORS) {
+    if (considered > MAX_SPILL_ANCHORS || entry.grid === 'no room') {
       blocked.add(key);
       continue;
     }

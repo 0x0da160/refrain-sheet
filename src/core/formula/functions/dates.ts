@@ -15,7 +15,7 @@ import {
 } from '../date';
 import { numberValue } from '../value';
 import { NUM_ERR, numberOf, textOf, VALUE_ERR } from './helpers';
-import { functionGroup, type FunctionDef } from './contract';
+import { EACH, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -50,6 +50,7 @@ def({
   signature: 'DATE(year, month, day)',
   example: '=DATE(2026, 7, 25)',
   category: 'date',
+  perCell: EACH,
   call: (args) => {
     const y = numberOf(args[0]);
     if (!y.ok) {
@@ -82,6 +83,7 @@ for (const name of ['YEAR', 'MONTH', 'DAY'] as const) {
     signature: `${name}(serial_number)`,
     example: `=${name}(A1)`,
     category: 'date',
+    perCell: EACH,
     call: (args) => {
       const n = numberOf(args[0]);
       if (!n.ok) {
@@ -103,6 +105,7 @@ def({
   signature: 'DATEDIF(start_date, end_date, unit)',
   example: '=DATEDIF(A1, B1, "Y")',
   category: 'date',
+  perCell: EACH,
   call: (args) => {
     const start = numberOf(args[0]);
     if (!start.ok) {
@@ -133,6 +136,7 @@ for (const name of ['EDATE', 'EOMONTH'] as const) {
     signature: `${name}(start_date, months)`,
     example: `=${name}(A1, 1)`,
     category: 'date',
+    perCell: EACH,
     call: (args) => {
       const start = numberOf(args[0]);
       if (!start.ok) {

@@ -75,13 +75,13 @@ products. The arrays must have the same shape, or the result is
 `TRUE`/`FALSE` as 1/0 (as they do inside `SUM`'s ranges), and text and
 blanks as 0; an error propagates.
 
-Because a comparison spreads over a range but arithmetic does not (see
-[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)), a
-condition is written as its own argument —
-`=SUMPRODUCT(A1:A9="Tokyo", C1:C9)` — not multiplied in:
-`(A1:A9="Tokyo")*C1:C9` is `#VALUE!`. Counting a boolean as 1 is a
-deliberate difference from conventional spreadsheets, which count it as 0
-here and need `--(…)` to convert it.
+A condition can be multiplied in, `=SUMPRODUCT((A1:A9="Tokyo")*C1:C9)`, or
+be its own argument, `=SUMPRODUCT(A1:A9="Tokyo", C1:C9)`: operators are worked
+out for each cell (see
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)). Counting a
+boolean as 1 in an argument of its own is a deliberate difference from
+conventional spreadsheets, which count it as 0 there and need `--(…)` to
+convert it; `--(…)` works here as well.
 
 ## The rows on screen (`SUBTOTAL`, `AGGREGATE`)
 
@@ -205,8 +205,8 @@ at 32,767 characters.
 [match_mode], [pad_with])` splits at the row delimiters first, then each
 row at the column delimiters, and returns the pieces as text:
 
-- A delimiter argument may be a range naming several delimiters (there
-  are no `{…}` array constants in formulas), up to 32 in all. Where two
+- A delimiter argument may be a range or an array naming several delimiters
+  (`{",",";"}`), up to 32 in all. Where two
   match at the same position the longer is used. An empty delimiter is
   ignored, and at least one non-empty one is needed (`#VALUE!` otherwise).
 - `ignore_empty` `TRUE` drops empty pieces and empty rows; `match_mode` 1

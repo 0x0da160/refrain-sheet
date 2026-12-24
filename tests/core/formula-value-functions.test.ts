@@ -295,8 +295,8 @@ describe('a function of single values given a range', () => {
     expect(shownBy('=SUM(INT(B1:B3))', rows)).toEqual(['3']);
   });
 
-  it('refuses ranges of different shapes, and answers once for a single cell', () => {
-    expect(shownBy('=POWER(B1:B3,B1:B2)', rows)).toEqual(['#VALUE!']);
+  it('has no answer where one range is shorter, and answers once for a single cell', () => {
+    expect(shownBy('=POWER(B1:B3,SEQUENCE(2))', rows)).toEqual(['1.5', '6.25', '#N/A']);
     expect(shownBy('=INT(B2:B2)', rows)).toEqual(['2']);
   });
 });

@@ -654,8 +654,7 @@ describe('SUMPRODUCT', () => {
   it('counts a comparison as 1 and 0, so it works as a condition', () => {
     const rows = { A1: 'Tokyo', A2: 'Osaka', A3: 'tokyo', C1: '10', C2: '20', C3: '30' };
     expect(evaluate('=SUMPRODUCT(A1:A3="Tokyo",C1:C3)', rows)).toBe('10');
-    // Arithmetic does not spread over a range, so multiplying arrays is refused.
-    expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('#VALUE!');
+    expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('10');
   });
 
   it('counts text and blanks as 0', () => {

@@ -16,9 +16,12 @@
  *   term        := power (('*' | '/') power)*
  *   power       := factor ('^' factor)*
  *   factor      := ('+' | '-') factor | primary '%'*
- *   primary     := NUMBER | STRING | ERROR | reference
+ *   primary     := NUMBER | STRING | ERROR | reference | array
  *                | FUNC '(' [expr (',' expr)*] ')' | '(' expr ')'
  *   reference   := [sheet '!'] (ref | range | colrange | rowrange)
+ *   array       := '{' row (';' row)* '}'       (e.g. {1,2;3,4}; rows of one length)
+ *   row         := value (',' value)*
+ *   value       := ['-'] NUMBER | STRING | BOOLEAN | ERROR
  *   sheet       := NAME | "'" QUOTED "'"        (Sheet1, 'Quarter 1', 'O''Brien')
  *   ref         := ['$'] LETTERS ['$'] DIGITS   (A1, $A$1, $A1, A$1, AA10)
  *   range       := ref ':' ref                  (e.g. A1:B10, $A$1:B10)
@@ -103,6 +106,7 @@ export {
   functionCompletions,
   isFormulaSyntax,
   parseFormula,
+  parseFormulaPlaces,
   type ParseResult,
   signatureParameter,
 } from './parser';

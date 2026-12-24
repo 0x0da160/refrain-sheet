@@ -96,7 +96,9 @@ export function optionalBoolean(
  * Collect the numeric contributions of one argument, preserving the engine's
  * long-standing split: **ranges and arrays** skip blanks and non-numeric text
  * (as conventional spreadsheets do), while a **scalar** argument must be
- * numeric-coercible. Errors abort and are returned.
+ * numeric-coercible. TRUE and FALSE count as 1 and 0 except in an array: there
+ * they are what a condition left out, as in `AVERAGE(IF(A1:A9="x", B1:B9))`.
+ * Errors abort and are returned.
  */
 export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
   const g = gridOf(arg);
@@ -115,7 +117,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
         }
         if (v.type === 'number') {
           out.push(v.value);
-        } else if (v.type === 'boolean') {
+        } else if (v.type === 'boolean' && arg.isRange()) {
           out.push(v.value ? 1 : 0);
         }
         // Text and blanks inside a range or array are skipped.
@@ -185,6 +187,15 @@ export function gridOrScalar(result: FnResult): FnResult {
     return result.cells[0][0];
   }
   return result;
+}
+
+/** What an argument is, with every cell of a range or an array. */
+export function wholeOf(arg: FnArg): FnResult {
+  if (arg.isSingle?.() !== false) {
+    return arg.value();
+  }
+  const read = gridOf(arg);
+  return read.ok ? gridOrScalar(read.grid) : read.error;
 }
 
 /** Extract a 1-D vector from a grid that is a single row or column. */

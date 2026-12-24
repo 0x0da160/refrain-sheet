@@ -375,7 +375,7 @@ date grammar (the header of `src/core/formula/text-format.ts` lists it;
 releases up to 0.11.1 draw only `yyyy`, `yy`, `mm`, `dd`, `dddd` and `ddd`,
 joined by `-`, `/`, `.` or a space, and show the number for the rest), such as
 `{ "kind": "number", "decimals": 0, "thousands": false, "dateFormat": "yyyy/mm/dd" }`.
-It draws a number as a date serial (0 is 1899-12-30), with weekday names in
+It draws a number as a date serial (see [values.md](values.md#date-serials)), with weekday names in
 the workbook's `language`. A cell whose input is text that names a date or a
 time (`2026-12-08`, `2026年12月8日`, `10:30`; `typedSerial` in
 `src/core/workbook/cell/number-format.ts`) is that number under it, for

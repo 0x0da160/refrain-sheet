@@ -24,10 +24,13 @@ SUM(Sheet1!A1:A10)
 - An **unqualified** reference always means the current worksheet.
 - Relative, absolute, and mixed (`$`) references behave exactly as they do
   within one worksheet; the `$` markers survive every rewrite.
-- Both endpoints of a range belong to the qualifying worksheet. A second
-  qualifier inside a range (`Sheet1!A1:Sheet2!B2`, a "3D" range) is
-  **deliberately unsupported** and resolves to `#ERROR!` rather than being
-  guessed at.
+- Both endpoints of a range belong to the qualifying worksheet. A range
+  between cells of two worksheets (`Sheet1!A1:Sheet2!B2`) evaluates to
+  `#VALUE!`.
+- `First:Last!A1:B2` names the same cells of every worksheet from one to the
+  other in the order of the workbook. The two names are quoted together when
+  one of them needs it (`'Jan 1:Mar'!A1`); a worksheet name has no `:`.
+  Versions up to 0.13 show `#ERROR!` for it and keep the text.
 - A reference to a worksheet that does not exist evaluates to `#REF!` and
   is never redirected to a different worksheet.
 - Circular references are detected **across** worksheets (`#CYCLE!`),

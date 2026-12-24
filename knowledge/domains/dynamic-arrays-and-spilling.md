@@ -14,8 +14,11 @@ generated:
 
 `FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE`, `TEXTSPLIT`, `FREQUENCY`
 and the functions that give cells another shape (`TRANSPOSE`, `VSTACK`,
-`HSTACK`, `TAKE`, `DROP`, `CHOOSEROWS`, `CHOOSECOLS`, `TOCOL`, `TOROW`)
-return a whole rectangle of values. `XLOOKUP`, `INDEX`, `CHOOSE`, `IFERROR`
+`HSTACK`, `TAKE`, `DROP`, `CHOOSEROWS`, `CHOOSECOLS`, `TOCOL`, `TOROW`,
+`WRAPROWS`, `WRAPCOLS`, `EXPAND`) return a whole rectangle of values, and so do
+`MAP`, `BYROW`, `BYCOL`, `SCAN` and `MAKEARRAY` with a `LAMBDA`, and functions of
+matrices and lines (`MMULT`, `MINVERSE`, `LINEST`, `TREND`). `B1#` names all cells
+the array in `B1` fills. `XLOOKUP`, `INDEX`, `CHOOSE`, `IFERROR`
 and `IFNA` can too, when asked for a whole row or column, and so can the
 functions of single values below. See
 [formula-functions-and-errors.md](formula-functions-and-errors.md) for the

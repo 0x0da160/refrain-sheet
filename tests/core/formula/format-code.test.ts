@@ -43,6 +43,18 @@ describe('numbers', () => {
     ['##0.0E+0', 12345678, '12.3E+6'],
     ['General', 0.1, '0.1'],
     ['General"個"', 12.5, '12.5個'],
+    // General has eleven characters, and a power of ten for what does not fit into them.
+    ['General', 1.2345678919, '1.234567892'],
+    ['General', 12345678901, '12345678901'],
+    ['General', -112345900000, '-1.12346E+11'],
+    ['General', 0.000000001, '0.000000001'],
+    ['General', 0.0000123456789, '1.23457E-05'],
+    ['General', 0.000123456789, '0.000123457'],
+    ['0.0e+0', 123456, '1.2e+5'],
+    ['#.#" x "e-#', 0.000012345, '1.2 x e-5'],
+    ['##0.0E+0', 0, '0.0E+0'],
+    ['[<-10]0" low"', -11, '-11 low'],
+    ['"none"', 5, 'none'],
   ])('%s of %d is %s', (code, value, text) => {
     expect(drawn(code, value)).toBe(text);
   });
@@ -121,6 +133,11 @@ describe('dates and times', () => {
     ['[$-411]ddd', MOMENT, '木'],
     ['[$-409]ddd', MOMENT, 'Thu'],
     ['[$-407]d. mmmm yyyy', MOMENT, '24. Dezember 2026'],
+    ['s:m', MOMENT, '9:7'],
+    ['h:mm:ss m/d', MOMENT, '15:07:09 12/24'],
+    ['h:mm a/p', MOMENT, '3:07 p'],
+    ['h:mm A/P', MOMENT, '3:07 P'],
+    ['[h]" (h: "h")"', 1.5, '36 (h: 36)'],
   ])('%s of %d is %s', (code, value, text) => {
     expect(drawn(code, value)).toBe(text);
   });

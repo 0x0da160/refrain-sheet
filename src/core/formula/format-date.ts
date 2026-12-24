@@ -32,7 +32,7 @@ interface DateFields {
   look: DateLook;
 }
 
-const TIME_FIELD = /^(?:h|n|s|\[|\.|a[m/])/;
+const TIME_FIELD = /^(?:h|n|s|\[|\.|am|a\/)/i;
 
 /** Whether a field shows a part of the time of day, or a duration. */
 const isTimeField = (field: string): boolean => TIME_FIELD.test(field);
@@ -82,7 +82,7 @@ function timeText(field: string, at: DateFields): string {
       return digits(Math.floor(at.seconds / unit), field.length - 2);
     }
     default:
-      return field === 'a/p' ? (hours < 12 ? 'A' : 'P') : at.look.names.halves[hours < 12 ? 0 : 1];
+      return field[1] === '/' ? field[hours < 12 ? 0 : 2] : at.look.names.halves[hours < 12 ? 0 : 1];
   }
 }
 
@@ -152,7 +152,7 @@ export function drawDateParts(parts: readonly CodePart[], serial: number, look: 
     fraction: String(units % 10 ** places).padStart(places, '0'),
     day,
     parts: calendar,
-    twelve: fields.includes('am/pm') || fields.includes('a/p'),
+    twelve: fields.some((field) => /^a[m/]/i.test(field)),
     look,
   };
   return parts.map((part) =>

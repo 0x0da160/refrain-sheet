@@ -47,7 +47,7 @@ export interface NumberParts {
   /** Null without a decimal point. */
   decimals: CodePart[] | null;
   /** The digits of `E+00`, whether a plus sign shows, and what follows. */
-  exponent: { plus: boolean; parts: CodePart[] } | null;
+  exponent: { letter: string; plus: boolean; parts: CodePart[] } | null;
   /** Groups the whole part by thousands. */
   grouped: boolean;
   /** The power of ten the value is multiplied by: 2 for each `%`, −3 for each `,` after the digits. */
@@ -259,8 +259,11 @@ const LETTER = /[a-z]/i;
 function dateFields(word: string, after: CodePart | undefined): string[] | null {
   const lower = word.toLowerCase();
   const { length } = lower;
-  if (lower === 'am/pm' || lower === 'a/p') {
+  if (lower === 'am/pm') {
     return [lower];
+  }
+  if (lower === 'a/p') {
+    return [word]; // which shows the letters as they are written
   }
   switch (lower[0]) {
     case 'y':
@@ -288,17 +291,41 @@ function dateFields(word: string, after: CodePart | undefined): string[] | null 
   }
 }
 
-/** Turn each `m` that means minutes into `n`: after an hour, or before seconds. */
-export function markMinutes(parts: readonly CodePart[]): void {
-  const fields = parts.flatMap((part) => (part.kind === 'date' && part.field[0] !== '.' ? [part] : []));
-  fields.forEach((part, i) => {
-    if (
-      (part.field === 'm' || part.field === 'mm') &&
-      (/^\[?h/.test(fields[i - 1]?.field ?? '') || /^\[?s/.test(fields[i + 1]?.field ?? ''))
-    ) {
+/** Turn each `m` that means minutes into `n`: after an hour, before seconds, or after them and a `:`. */
+function markMinutes(parts: readonly CodePart[]): void {
+  const fields = parts.flatMap((part, at) =>
+    part.kind === 'date' && part.field[0] !== '.' ? [{ part, at }] : [],
+  );
+  fields.forEach(({ part, at }, i) => {
+    const [last, next] = [fields[i - 1]?.part.field ?? '', fields[i + 1]?.part.field ?? ''];
+    const [between] = parts.slice(at - 1);
+    const afterColon = /^\[?s/.test(last) && between.kind === 'text' && between.text.endsWith(':');
+    if (/^mm?$/.test(part.field) && (/^\[?h/.test(last) || /^\[?s/.test(next) || afterColon)) {
       part.field = part.field === 'm' ? 'n' : 'nn';
     }
   });
+}
+
+/** Where a code has the hours, minutes or seconds of a duration, others of that unit show it, too. */
+function markDurations(parts: readonly CodePart[]): void {
+  const fields = parts.flatMap((part) => (part.kind === 'date' ? [part] : []));
+  for (const [unit, own] of [
+    ['h', 'h'],
+    ['m', 'n'],
+    ['s', 's'],
+  ]) {
+    if (fields.some(({ field }) => field.startsWith(`[${unit}`))) {
+      for (const part of fields.filter(({ field }) => field[0] === own)) {
+        part.field = `[${unit.repeat(part.field.length)}]`;
+      }
+    }
+  }
+}
+
+/** Tell the fields of times apart that are written alike: minutes from months, and durations from times of day. */
+export function markTimes(parts: readonly CodePart[]): void {
+  markMinutes(parts);
+  markDurations(parts);
 }
 
 function readDate(raw: readonly RawPart[]): SectionContent | null {
@@ -331,7 +358,7 @@ function readDate(raw: readonly RawPart[]): SectionContent | null {
       }
     }
   }
-  markMinutes(parts);
+  markTimes(parts);
   return { kind: 'date', parts };
 }
 
@@ -356,7 +383,7 @@ function numberParts(raw: readonly RawPart[]): NumberPart[] | null {
       } else if (ch === '@') {
         out.push({ kind: 'value' });
       } else if (/[eE]/.test(ch) && /[-+]/.test(part.text[i + 1] ?? '')) {
-        out.push({ kind: 'mark', mark: `E${part.text[i + 1]}` });
+        out.push({ kind: 'mark', mark: ch + part.text[i + 1] });
         i += 1;
       } else if (LETTER.test(ch)) {
         return null;
@@ -405,6 +432,9 @@ function readFraction(parts: readonly NumberPart[], slash: number): SectionConte
   };
 }
 
+/** Whether a mark is the `E+` or `e-` before a power of ten. */
+const isPower = (mark: string): boolean => /^e/i.test(mark);
+
 function readNumber(parts: readonly NumberPart[]): SectionContent {
   const number: NumberParts = { whole: [], decimals: null, exponent: null, grouped: false, scale: 0 };
   let into = number.whole;
@@ -415,12 +445,12 @@ function readNumber(parts: readonly NumberPart[]): SectionContent {
       into.push(part);
     } else if (part.mark === '.' && !number.decimals && !number.exponent) {
       into = number.decimals = [];
-    } else if (part.mark[0] === 'E' && !number.exponent && digits > 0 && isDigit(parts[i + 1])) {
-      number.exponent = { plus: part.mark[1] === '+', parts: [] };
+    } else if (isPower(part.mark) && !number.exponent && digits > 0 && parts.slice(i).some(isDigit)) {
+      number.exponent = { letter: part.mark[0], plus: part.mark[1] === '+', parts: [] };
       into = number.exponent.parts;
     } else if (part.mark === ',' && digits > 0) {
       const end = parts.findIndex(
-        (p, k) => k > i && p.kind === 'mark' && (p.mark === '.' || p.mark[0] === 'E'),
+        (p, k) => k > i && p.kind === 'mark' && (p.mark === '.' || isPower(p.mark)),
       );
       if (!parts.slice(i, end < 0 ? undefined : end).some(isDigit)) {
         number.scale -= 3;
@@ -481,8 +511,10 @@ function parseCode(code: string): FormatCode | null {
   }
   const read = sections as CodeSection[];
   const last = read[read.length - 1];
-  const text = read.length === 4 || showsText(last) ? last : null;
-  const numbers = text ? read.slice(0, -1) : read;
+  // One section that is only text shows it for every value.
+  const always = read.length === 1 && last.kind === 'text' && !showsText(last);
+  const text = read.length === 4 || showsText(last) || always ? last : null;
+  const numbers = text && !always ? read.slice(0, -1) : read;
   return numbers.some(showsText) ? null : { numbers, text };
 }
 

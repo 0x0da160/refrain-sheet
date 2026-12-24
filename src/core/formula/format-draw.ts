@@ -161,7 +161,9 @@ function drawDecimals(out: Drawing, parts: readonly CodePart[], decimals: string
 }
 
 function drawNumber(out: Drawing, number: NumberParts, value: number): void {
-  const { whole, decimals, exponent, grouped, scale } = number;
+  const { whole, decimals, exponent, grouped } = number;
+  // The power of ten says the size of a scientific number, so that a `%` or a `,` there is only a mark.
+  const scale = exponent ? 0 : number.scale;
   const places = countDigits(decimals ?? []);
   const exact = decimalOf(value);
   let shown = exact.digits === '' ? ZERO : { digits: exact.digits, point: exact.point + scale };
@@ -172,15 +174,19 @@ function drawNumber(out: Drawing, number: NumberParts, value: number): void {
     shown = roundDecimal(shown, places);
   }
   const digits = split(shown);
-  drawWhole(out, whole, digits.whole, grouped);
+  drawWhole(out, whole, digits.whole || (exponent ? '0' : ''), grouped);
   if (decimals) {
     // A code such as `.00` has no digit for what stands before the point.
     out.put(countDigits(whole) === 0 ? `${digits.whole}.` : '.');
     drawDecimals(out, decimals, digits.decimals);
   }
   if (exponent) {
-    out.put(`E${power < 0 ? '-' : exponent.plus ? '+' : ''}`);
-    drawWhole(out, exponent.parts, power === 0 ? '' : String(Math.abs(power)));
+    out.text += exponent.letter;
+    // Its sign stands before its digits, behind what is written between the two.
+    const first = exponent.parts.findIndex((part) => part.kind === 'digit');
+    exponent.parts.slice(0, first).forEach((part) => out.add(part));
+    out.put(power < 0 ? '-' : exponent.plus ? '+' : '');
+    drawWhole(out, exponent.parts.slice(first), String(Math.abs(power)));
   }
 }
 
@@ -201,6 +207,26 @@ function scientific(value: Decimal, whole: number, places: number): { shown: Dec
   const drawn = at(value.point);
   // 9.996 with two decimals is 10.00, which is 1.00 a power higher.
   return drawn.shown.point > room ? at(value.point + 1) : drawn;
+}
+
+/** The characters General has for a number, its point included. */
+const GENERAL_WIDTH = 11;
+
+/** A number from 0 up as `General` shows it: rounded to {@link GENERAL_WIDTH} characters, or with a power of ten. */
+function generalText(value: number): string {
+  const exact = decimalOf(value);
+  const { point } = exact;
+  const places = Math.max(0, GENERAL_WIDTH - 1 - Math.max(1, point));
+  const rounded = roundDecimal(exact, places);
+  // Below 0.0001 only a number that needs no rounding stays without a power.
+  const fits = point > -4 || rounded.digits === exact.digits;
+  if (value === 0 || (fits && rounded.point <= GENERAL_WIDTH)) {
+    const { whole, decimals } = split(rounded);
+    return (whole || '0') + (decimals === '' ? '' : `.${decimals}`);
+  }
+  const { shown, power } = scientific(exact, 1, 5);
+  const digits = `${shown.digits[0]}${shown.digits.length > 1 ? `.${shown.digits.slice(1)}` : ''}`;
+  return `${digits}E${power < 0 ? '-' : '+'}${String(Math.abs(power)).padStart(2, '0')}`;
 }
 
 // ----- Fractions -----
@@ -308,7 +334,7 @@ function sectionFor(
   const [first, second, third] = numbers;
   const [one, two] = [first.condition, second?.condition ?? null];
   if (!second) {
-    return !one || meets(value, one) ? { section: first, negative: one !== null && onlyNegative(one) } : null;
+    return !one || meets(value, one) ? { section: first, negative: false } : null;
   }
   if (one ? meets(value, one) : third ? value > 0 : value >= 0) {
     return { section: first, negative: one !== null && onlyNegative(one) };
@@ -344,7 +370,7 @@ function drawWith(section: CodeSection, value: number, language: DisplayLanguage
       return out;
     }
     case 'general':
-      return drawParts(new Drawing(color), section.parts, kanjiNumber(numberToText(size), digits));
+      return drawParts(new Drawing(color), section.parts, kanjiNumber(generalText(size), digits));
     case 'text':
       return drawParts(new Drawing(color), section.parts, numberToText(value));
     case 'date': {

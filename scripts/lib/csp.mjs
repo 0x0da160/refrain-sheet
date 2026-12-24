@@ -19,6 +19,8 @@
 
 /** @typedef {'offline' | 'hosted'} BuildMode */
 
+/** @typedef {'offline' | 'hosted'} BuildMode */
+
 /** @type {readonly BuildMode[]} */
 export const BUILD_MODES = ['offline', 'hosted'];
 

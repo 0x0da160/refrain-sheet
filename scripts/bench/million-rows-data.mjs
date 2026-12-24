@@ -11,6 +11,43 @@
 // The layout, value distributions and formula counts are documented in
 // knowledge/operations/million-row-demo.md.
 
+/**
+ * @typedef {object} DemoProduct
+ * @property {string} code
+ * @property {string} name
+ * @property {number} category
+ * @property {number} price
+ */
+
+/**
+ * @typedef {object} DemoData
+ * @property {number} rows
+ * @property {DemoProduct[]} products
+ * @property {string[]} days
+ * @property {Uint16Array} day
+ * @property {Uint16Array} product
+ * @property {Uint8Array} dept
+ * @property {Uint8Array} qty
+ * @property {Uint32Array} price
+ */
+
+/**
+ * @typedef {object} DemoConditions
+ * @property {string} [from]
+ * @property {string} [to]
+ * @property {string} [before]
+ * @property {string} [dept]
+ * @property {string} [category]
+ * @property {string} [product]
+ */
+
+/**
+ * @typedef {object} DemoTotals
+ * @property {number} sales
+ * @property {number} count
+ * @property {number} quantity
+ */
+
 /** Data rows of the full-size demo (the header row is counted separately). */
 export const FULL_ROWS = 1_000_000;
 /** The seed every published measurement uses. */
@@ -96,7 +133,11 @@ export function dayList() {
   return out;
 }
 
-/** The first day of each covered month plus the day after the last one (25 entries). */
+/**
+ * The first day of each covered month plus the day after the last one (25 entries).
+ *
+ * @returns {string[]}
+ */
 export function monthStarts() {
   const out = [];
   for (let m = 0; m <= 24; m++) {
@@ -177,6 +218,10 @@ function pick(cumulative, u) {
  * ledger of any size has the same seasonal shape. Product popularity is
  * long-tailed (a few products sell far more than the rest), quantities are
  * mostly small, and three in ten rows carry a discounted unit price.
+ *
+ * @param {number} [rows]
+ * @param {number} [seed]
+ * @returns {DemoData}
  */
 export function buildRows(rows = FULL_ROWS, seed = DEFAULT_SEED) {
   const products = buildProducts(seed);
@@ -212,7 +257,13 @@ export function buildRows(rows = FULL_ROWS, seed = DEFAULT_SEED) {
   return { rows, products, days: dayList(), day, product, dept, qty, price };
 }
 
-/** The eight cell inputs of data row `i` (0-based), exactly as the workbook stores them. */
+/**
+ * The eight cell inputs of data row `i` (0-based), exactly as the workbook stores them.
+ *
+ * @param {DemoData} data
+ * @param {number} i
+ * @returns {string[]}
+ */
 export function detailRow(data, i) {
   const sheetRow = i + 2;
   return [
@@ -233,6 +284,11 @@ export function detailRow(data, i) {
  * `before` an exclusive one; `dept`/`category` are names, `product` a code;
  * anything left out matches every row. `overrides` replaces the quantity of
  * individual data rows (0-based index -> quantity), for checking an edit.
+ *
+ * @param {DemoData} data
+ * @param {DemoConditions} [conditions]
+ * @param {Map<number, number>} [overrides]
+ * @returns {DemoTotals}
  */
 export function aggregate(data, conditions = {}, overrides = new Map()) {
   const { from, to, before, dept, category, product } = conditions;
@@ -290,6 +346,9 @@ export const SUMMARY = {
  * whole detail range: SUMIFS / COUNTIFS with the period, department and
  * category conditions, plus three small tables (by department, by category,
  * by month) and a product lookup into the master.
+ *
+ * @param {number} [rows]
+ * @returns {string[][]}
  */
 export function summaryRows(rows = FULL_ROWS) {
   const last = rows + 1;

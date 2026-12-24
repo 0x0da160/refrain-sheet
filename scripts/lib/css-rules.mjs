@@ -4,7 +4,21 @@
 // repository's own CSS has no strings with braces or semicolons outside
 // url(), and that is all it needs to be right about.
 
-/** The same text with every comment blanked out, so positions and lines stay the same. */
+/**
+ * @typedef {object} Declaration
+ * @property {string} property
+ * @property {string} value
+ * @property {number} line
+ * @property {string[]} selectors
+ * @property {string[]} atRules
+ */
+
+/**
+ * The same text with every comment blanked out, so positions and lines stay the same.
+ *
+ * @param {string} css
+ * @returns {string}
+ */
 export function blankComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
 }
@@ -14,6 +28,9 @@ export function blankComments(css) {
  * `{ property, value, line, selectors, atRules }`, where `selectors` is the
  * chain of selector lists it sits in (outermost first, for nested rules) and
  * `atRules` the at-rules around it (`@media (…)`).
+ *
+ * @param {string} css
+ * @returns {Declaration[]}
  */
 export function readDeclarations(css) {
   const text = blankComments(css);
@@ -61,7 +78,12 @@ export function readDeclarations(css) {
   return declarations;
 }
 
-/** The parts of a selector list, split at its top-level commas. */
+/**
+ * The parts of a selector list, split at its top-level commas.
+ *
+ * @param {string} list
+ * @returns {string[]}
+ */
 export function splitSelectors(list) {
   const parts = [];
   let depth = 0;
@@ -79,7 +101,12 @@ export function splitSelectors(list) {
   return parts.filter(Boolean);
 }
 
-/** The last compound of a selector: the element it styles (`.a > .b:hover` → `.b:hover`). */
+/**
+ * The last compound of a selector: the element it styles (`.a > .b:hover` → `.b:hover`).
+ *
+ * @param {string} selector
+ * @returns {string}
+ */
 export function subjectOf(selector) {
   let depth = 0;
   for (let i = selector.length - 1; i >= 0; i--) {

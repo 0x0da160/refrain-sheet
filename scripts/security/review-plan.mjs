@@ -21,6 +21,22 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * @typedef {object} ReviewUnit
+ * @property {string} id
+ * @property {1 | 2 | 3} tier 1 reads input from outside or enforces a boundary, 2 builds on tier 1, 3 the rest.
+ * @property {string[]} paths
+ * @property {string} look
+ * @property {{ commit: string; date: string; depth: 'full' | 'targeted' } | null} last
+ */
+
+/**
+ * @typedef {object} ReviewLedger
+ * @property {Record<string, number>} reviewWithinDays
+ * @property {ReviewUnit[]} units
+ * @property {Array<{ path: string; why: string }>} outside
+ */
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DAY_MS = 86_400_000;
 
@@ -61,6 +77,12 @@ export function assignFiles(ledger, files) {
 /**
  * The state of every unit, highest risk first. `changedSince(commit)` lists
  * the files changed since that commit, or null when it is not in this clone.
+ *
+ * @param {ReviewLedger} ledger
+ * @param {ReadonlyMap<string, string[]>} filesOf
+ * @param {(commit: string) => ReadonlySet<string> | null} changedSince
+ * @param {string} today
+ * @returns {Array<ReviewUnit & { files: string[]; changed: string[]; ageDays: number; due: boolean }>}
  */
 export function planReview(ledger, filesOf, changedSince, today) {
   return ledger.units
@@ -79,7 +101,11 @@ export function planReview(ledger, filesOf, changedSince, today) {
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
 
-/** The committed ledger and every tracked file, as {@link assignFiles} takes them. */
+/**
+ * The committed ledger and every tracked file, as {@link assignFiles} takes them.
+ *
+ * @returns {{ ledger: ReviewLedger; files: string[] }}
+ */
 export function readLedger() {
   return {
     ledger: JSON.parse(readFileSync(join(root, 'docs', 'security-review.json'), 'utf8')),

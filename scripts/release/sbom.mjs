@@ -29,12 +29,27 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * @typedef {object} InventoryComponent
+ * @property {string} name
+ * @property {string} version
+ * @property {string} cycle
+ * @property {'npm' | 'cargo' | 'github' | 'generic'} ecosystem
+ * @property {'direct' | 'toolchain' | 'transitive'} scope
+ * @property {boolean} [dev]
+ * @property {string} [license]
+ * @property {string[]} sources
+ */
+
 const defaultRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /**
  * The lifecycle "cycle" a version belongs to — the unit an upstream supports
  * or retires. SemVer majors for >=1, `0.minor` below 1 (where every minor
  * may break), and a bare major for runtimes pinned by major (`24`, `v7`).
+ *
+ * @param {string} version
+ * @returns {string}
  */
 export function cycleOf(version) {
   const m = /^v?(\d+)(?:\.(\d+))?/.exec(String(version));
@@ -83,6 +98,9 @@ function workflowFiles(root) {
  *   { name, version, cycle, ecosystem: npm|cargo|github|generic, scope, dev?, sources[] }
  * `sources` lists the committed files that pin it, so a reviewer (or
  * check:eol's message) can see where to change it.
+ *
+ * @param {string} [root]
+ * @returns {{ name: string; version: string; components: InventoryComponent[] }}
  */
 export function collectInventory(root = defaultRoot) {
   const components = [];
@@ -222,7 +240,21 @@ function purlOf(c) {
   return `pkg:generic/${c.name}@${c.version}`;
 }
 
-/** The inventory as a CycloneDX 1.5 BOM (no timestamp or serial, so output is reproducible). */
+/**
+ * The inventory as a CycloneDX 1.5 BOM (no timestamp or serial, so output is reproducible).
+ *
+ * @param {ReturnType<typeof collectInventory>} inventory
+ * @returns {{
+ *   bomFormat: 'CycloneDX';
+ *   specVersion: string;
+ *   components: Array<{
+ *     name: string;
+ *     version: string;
+ *     purl: string;
+ *     properties: Array<{ name: string; value: string }>;
+ *   }>;
+ * }}
+ */
 export function buildSbom(inventory) {
   return {
     bomFormat: 'CycloneDX',

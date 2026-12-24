@@ -36,7 +36,13 @@ const UNRELEASED = '## [Unreleased]';
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** True when CHANGELOG.md already has a `## [version]` section. */
+/**
+ * True when CHANGELOG.md already has a `## [version]` section.
+ *
+ * @param {string} text
+ * @param {string} version
+ * @returns {boolean}
+ */
 export function hasVersionSection(text, version) {
   return text.split('\n').some((line) => line.startsWith(`## [${version}]`));
 }
@@ -46,6 +52,11 @@ export function hasVersionSection(text, version) {
  * `## [version] - date`, or `null` when there is nothing to file (no pending
  * entry, or the version already has a section). Pure, so it is unit-tested
  * without touching the real file.
+ *
+ * @param {string} text
+ * @param {string} version
+ * @param {string} date
+ * @returns {string | null}
  */
 export function releaseChangelog(text, version, date) {
   if (!SEMVER.test(version)) throw new Error(`"${version}" is not a strict MAJOR.MINOR.PATCH version`);
@@ -78,7 +89,12 @@ function splitSections(text) {
   return { preamble, sections: parts.map((s) => s.replace(/\n*$/, '\n')) };
 }
 
-/** The header every archive file starts with. */
+/**
+ * The header every archive file starts with.
+ *
+ * @param {string} series
+ * @returns {string}
+ */
 export function archiveHeader(series) {
   return (
     `# Changelog — ${series}.x\n\n` +
@@ -95,6 +111,11 @@ export function archiveHeader(series) {
  * any; new sections go above the ones already archived, keeping newest
  * first). Non-version sections (`[Unreleased]`, notes) stay. Pure, so it is
  * unit-tested without touching the real files.
+ *
+ * @param {string} text
+ * @param {string} currentVersion
+ * @param {Record<string, string>} [existing]
+ * @returns {{ changelog: string; archives: Record<string, string> }}
  */
 export function archiveChangelog(text, currentVersion, existing = {}) {
   const current = SEMVER.exec(currentVersion);
@@ -122,6 +143,10 @@ export function archiveChangelog(text, currentVersion, existing = {}) {
 /**
  * Rewrites the body of the `## Older versions` section to link every archived
  * series, newest first (appending the section if it is missing).
+ *
+ * @param {string} text
+ * @param {string[]} seriesList
+ * @returns {string}
  */
 export function linkArchives(text, seriesList) {
   const order = (s) => s.split('.').map(Number);
@@ -149,6 +174,11 @@ export function linkArchives(text, seriesList) {
  * series remains, `files` is empty and the changelog comes back unchanged.
  * Shared by the `archive` command and by `scripts/release/index.mjs`, which
  * folds it into the release commit of a new minor or major series.
+ *
+ * @param {string} text
+ * @param {string} version
+ * @param {string} archiveDir
+ * @returns {{ changelog: string; files: Record<string, string> }}
  */
 export function planArchive(text, version, archiveDir) {
   const existing = {};

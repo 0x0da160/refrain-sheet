@@ -30,6 +30,8 @@
 
 import { zip } from '../lib/zip.mjs';
 
+/** @typedef {import('./catalog-matrix.mjs').CatalogState} CatalogState */
+
 /** The groups, in the order the gallery shows them. */
 export const GROUPS = ['documents', 'menus', 'submenus', 'context-menus', 'toolbar', 'dialogs'];
 
@@ -215,6 +217,7 @@ const dialog = (id, title, commandId, doc = 'rsf') => ({
   act: command(commandId),
 });
 
+/** @type {CatalogState[]} */
 export const STATES = [
   // Documents and the grid.
   { id: 'home', group: 'documents', title: 'Home screen, nothing open', doc: 'home' },

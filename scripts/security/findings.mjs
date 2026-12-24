@@ -8,7 +8,30 @@
 // commit a secret is in), so an accepted finding stays matched, while the same
 // rule firing somewhere else is new. The matched secret itself never appears.
 
-/** gitleaks JSON (run with --redact): `where` is its commit:file:rule:line fingerprint. */
+/**
+ * @typedef {object} Finding
+ * @property {string} tool
+ * @property {string} rule
+ * @property {string} where
+ * @property {number} [line]
+ * @property {string} detail
+ */
+
+/**
+ * @typedef {object} AcceptedFinding
+ * @property {string} tool
+ * @property {string} rule
+ * @property {string} where
+ * @property {string} reason
+ * @property {string} reviewBy
+ */
+
+/**
+ * gitleaks JSON (run with --redact): `where` is its commit:file:rule:line fingerprint.
+ *
+ * @param {readonly object[]} report
+ * @returns {Finding[]}
+ */
 export function fromGitleaks(report) {
   return report.map((leak) => ({
     tool: 'gitleaks',
@@ -18,7 +41,12 @@ export function fromGitleaks(report) {
   }));
 }
 
-/** OSV-Scanner JSON: one finding per package version and advisory group. */
+/**
+ * OSV-Scanner JSON: one finding per package version and advisory group.
+ *
+ * @param {object} report
+ * @returns {Finding[]}
+ */
 export function fromOsv(report) {
   return (report.results ?? []).flatMap((result) =>
     result.packages.flatMap(({ package: pkg, groups, vulnerabilities }) =>
@@ -37,7 +65,12 @@ export function fromOsv(report) {
   );
 }
 
-/** zizmor JSON: `where` is the workflow file its primary location is in. */
+/**
+ * zizmor JSON: `where` is the workflow file its primary location is in.
+ *
+ * @param {readonly object[]} report
+ * @returns {Finding[]}
+ */
 export function fromZizmor(report) {
   return report
     .filter((finding) => !finding.ignored)
@@ -61,6 +94,12 @@ const keyOf = (item) => `${item.tool}|${item.rule}|${item.where}`;
  * scanner reports any more (left in place they would hide the next real one),
  * and accepted entries whose review date has passed. Only entries of the
  * tools in `ran` can be stale.
+ *
+ * @param {readonly Finding[]} findings
+ * @param {readonly AcceptedFinding[]} accepted
+ * @param {string} today
+ * @param {readonly string[]} ran
+ * @returns {{ unexpected: Finding[]; stale: AcceptedFinding[]; overdue: AcceptedFinding[]; malformed: AcceptedFinding[] }}
  */
 export function compareFindings(findings, accepted, today, ran) {
   const acceptedKeys = new Set(accepted.map(keyOf));
@@ -74,7 +113,12 @@ export function compareFindings(findings, accepted, today, ran) {
   };
 }
 
-/** Counts per tool and rule only: what a public CI log may show. */
+/**
+ * Counts per tool and rule only: what a public CI log may show.
+ *
+ * @param {ReadonlyArray<{ tool: string; rule: string }>} findings
+ * @returns {string[]}
+ */
 export function countByRule(findings) {
   const counts = new Map();
   for (const { tool, rule } of findings) {

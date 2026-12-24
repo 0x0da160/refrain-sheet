@@ -6,8 +6,56 @@
 // browser and ./catalog-states.mjs lists the screens.
 
 /**
+ * @typedef {object} SizeOptions
+ * @property {{ width: number; height: number }} viewport
+ * @property {boolean} [isMobile]
+ * @property {boolean} [hasTouch]
+ */
+
+/**
+ * @typedef {object} CatalogState
+ * @property {string} id
+ * @property {string} group
+ * @property {string} title
+ * @property {string} doc
+ * @property {string[]} [sizes]
+ * @property {true} [typing] In the middle of typing: a phone's keyboard is meant to be up.
+ * @property {(app: unknown) => Promise<void> | void} [act]
+ */
+
+/**
+ * @typedef {object} CatalogOptions
+ * @property {string[]} states
+ * @property {string[]} sizes
+ * @property {string[]} locales
+ * @property {string[]} looks
+ * @property {string} label
+ * @property {string} out
+ * @property {string} dist
+ * @property {number} jobs
+ * @property {number} scale
+ * @property {string | null} compare
+ * @property {boolean} compareOnly
+ * @property {boolean} failOnProblems
+ * @property {boolean} list
+ * @property {boolean} help
+ */
+
+/**
+ * @template {CatalogState} S
+ * @typedef {object} Capture
+ * @property {S} state
+ * @property {string} size
+ * @property {string} locale
+ * @property {string} look
+ * @property {string} name
+ */
+
+/**
  * The four widths the UI plan measures. Tablet and phone emulate touch, which
  * turns on the `(pointer: coarse)` rules; the phone layout starts below 700 px.
+ *
+ * @type {Record<'desktop' | 'laptop' | 'tablet' | 'phone', SizeOptions>}
  */
 export const SIZES = {
   desktop: { viewport: { width: 1400, height: 900 } },
@@ -19,8 +67,12 @@ export const SIZES = {
 /** App language → the browser's own locale, so number and date formats agree with it. */
 export const LOCALES = { en: 'en-US', ja: 'ja-JP' };
 
-/** Look → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
- * shell around a light grid) follows the browser, so it is captured dark. */
+/**
+ * Look → [stored theme choice, the browser's colour scheme]. Hybrid (a dark
+ * shell around a light grid) follows the browser, so it is captured dark.
+ *
+ * @type {Record<'light' | 'dark' | 'hybrid', [string, string]>}
+ */
 export const LOOKS = { light: ['light', 'light'], dark: ['dark', 'dark'], hybrid: ['hybrid', 'dark'] };
 
 /** Where the images go when --out is not given, relative to the repository (ignored by git). */
@@ -70,6 +122,9 @@ function choose(option, value, allowed) {
 /**
  * Parses the command line. Throws an Error whose message is meant for the
  * person; `help` and `list` ask the caller to print and exit.
+ *
+ * @param {string[]} argv
+ * @returns {CatalogOptions}
  */
 export function parseArgs(argv) {
   const options = {
@@ -157,6 +212,11 @@ export { USAGE };
  * The states a run captures, in catalog order. A pattern is a state id, a
  * group name, or a prefix ending in `*`. Throws when a pattern matches
  * nothing, so a typo never quietly captures nothing.
+ *
+ * @template {CatalogState} S
+ * @param {S[]} states
+ * @param {string[]} patterns
+ * @returns {S[]}
  */
 export function selectStates(states, patterns) {
   if (patterns.length === 0) {
@@ -174,7 +234,15 @@ export function selectStates(states, patterns) {
   return states.filter((state) => patterns.some((pattern) => matches(state, pattern)));
 }
 
-/** One capture's file name, without the extension: `<state>--<size>-<locale>-<look>`. */
+/**
+ * One capture's file name, without the extension: `<state>--<size>-<locale>-<look>`.
+ *
+ * @param {string} stateId
+ * @param {string} size
+ * @param {string} locale
+ * @param {string} look
+ * @returns {string}
+ */
 export function captureName(stateId, size, locale, look) {
   return `${stateId}--${size}-${locale}-${look}`;
 }
@@ -182,6 +250,11 @@ export function captureName(stateId, size, locale, look) {
 /**
  * Every capture of a run: each state at each chosen size, language and look,
  * except the sizes a state leaves out (`sizes` on the state, e.g. a phone-only menu).
+ *
+ * @template {CatalogState} S
+ * @param {S[]} states
+ * @param {{ sizes: string[]; locales: string[]; looks: string[] }} options
+ * @returns {Capture<S>[]}
  */
 export function expandMatrix(states, { sizes, locales, looks }) {
   const captures = [];
@@ -203,6 +276,10 @@ export function expandMatrix(states, { sizes, locales, looks }) {
 /**
  * Checks the state list itself: unique kebab-case ids, a known group and
  * document, and sizes that exist. Returns the problems found (empty when sound).
+ *
+ * @param {CatalogState[]} states
+ * @param {{ groups: string[]; docs: string[] }} known
+ * @returns {string[]}
  */
 export function lintStates(states, { groups, docs }) {
   const problems = [];

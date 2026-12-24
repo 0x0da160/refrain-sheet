@@ -26,6 +26,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readDeclarations, splitSelectors, subjectOf } from '../lib/css-rules.mjs';
 
+/**
+ * @typedef {object} Finding
+ * @property {number} line
+ * @property {string} property
+ * @property {string} value
+ * @property {string} message
+ */
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCREENS = 'src/styles/';
 const COMPONENTS = 'design-system/v2/app/css/components/';
@@ -102,7 +110,12 @@ function withoutNot(selector) {
 
 const classesOf = (selector) => [...withoutNot(selector).matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]);
 
-/** The classes the components style, i.e. the shared parts. */
+/**
+ * The classes the components style, i.e. the shared parts.
+ *
+ * @param {string[]} componentCss
+ * @returns {Set<string>}
+ */
 export function partsOf(componentCss) {
   const parts = new Set();
   for (const css of componentCss)
@@ -184,6 +197,10 @@ function checkRestyle({ property, value, selectors, atRules }, parts) {
 /**
  * The findings in one stylesheet, as `{ line, property, value, message }`.
  * `parts` is given for a screen's stylesheet and left out for a component's.
+ *
+ * @param {string} css
+ * @param {Set<string>} [parts]
+ * @returns {Finding[]}
  */
 export function checkStylesheet(css, parts) {
   const findings = [];

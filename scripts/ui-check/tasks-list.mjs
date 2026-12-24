@@ -15,6 +15,16 @@
 
 import { SAMPLE_CSV } from './catalog-states.mjs';
 
+/**
+ * @typedef {object} UiTask
+ * @property {string} id
+ * @property {string} title
+ * @property {'home' | 'csv' | 'rsf'} doc
+ * @property {'desktop' | 'laptop' | 'tablet' | 'phone'} [size]
+ * @property {(app: unknown) => Promise<void>} run
+ * @property {(app: unknown, ctx: unknown) => Promise<string | null>} check
+ */
+
 /** A small price list whose subtotals straddle 1,000 (for the conditional format task). */
 export const TASK_ROWS = [
   ['Item', 'Category', 'Price', 'Qty', 'Subtotal'],
@@ -76,6 +86,7 @@ async function checkSaved(app, ctx) {
 /** Turns on the header filter buttons (Sheet > Filter and sort > Header filter). */
 const headerFilterOn = (app) => app.command('sheet.headerFilter');
 
+/** @type {UiTask[]} */
 export const TASKS = [
   {
     id: 'open-edit-save',

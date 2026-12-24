@@ -32,7 +32,12 @@ const CODE_EDITOR = 'src/styles/source-code.css';
 
 // ---------- sRGB hex -> WCAG relative luminance ----------
 
-/** `#RRGGBB` (or `#RGB`) to linear-light sRGB channels, each 0-1. */
+/**
+ * `#RRGGBB` (or `#RGB`) to linear-light sRGB channels, each 0-1.
+ *
+ * @param {string} hex
+ * @returns {[number, number, number]}
+ */
 export function hexToLinearSrgb(hex) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) {
@@ -45,13 +50,24 @@ export function hexToLinearSrgb(hex) {
   });
 }
 
-/** WCAG relative luminance of an opaque hex colour. */
+/**
+ * WCAG relative luminance of an opaque hex colour.
+ *
+ * @param {string} hex
+ * @returns {number}
+ */
 export function relativeLuminance(hex) {
   const [r, g, b] = hexToLinearSrgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG 2 contrast ratio between two opaque hex colours. */
+/**
+ * WCAG 2 contrast ratio between two opaque hex colours.
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
 export function contrastRatio(a, b) {
   const l1 = relativeLuminance(a);
   const l2 = relativeLuminance(b);
@@ -62,6 +78,10 @@ export function contrastRatio(a, b) {
 /**
  * What `color` looks like on `base`: an opaque hex colour is itself, and a
  * tint (`rgb(244 244 235 / 0.07)`) is mixed into the opaque hex below it.
+ *
+ * @param {string} color
+ * @param {string} base
+ * @returns {string}
  */
 export function paintedOn(color, base) {
   const tint = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(color.trim());
@@ -85,6 +105,10 @@ export function paintedOn(color, base) {
  * the longer `:root, [data-theme="light"], [data-theme="hybrid"]` list. Throws
  * if no rule matches, so a renamed block fails loudly here rather than
  * silently checking nothing.
+ *
+ * @param {string} css
+ * @param {string} selector
+ * @returns {Map<string, string>}
  */
 export function extractBlockTokens(css, selector) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -120,6 +144,9 @@ export function extractBlockTokens(css, selector) {
  * palette's primitives. A map from each `syntax-*` token to the primitive it
  * names (`syntax-key` → `blue-300`), read from that rule so it cannot drift.
  * Throws if the rule is gone or names no syntax colour.
+ *
+ * @param {string} css
+ * @returns {Map<string, string>}
  */
 export function hybridEditorSyntax(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');

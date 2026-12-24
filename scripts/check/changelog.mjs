@@ -48,6 +48,9 @@ const skip = (msg) => {
  * True when the changed set obliges the author to write a changelog entry:
  * it touches application source but leaves CHANGELOG.md alone. Pure, so the
  * decision can be unit-tested without a git repository or an event payload.
+ *
+ * @param {string[]} changedFiles
+ * @returns {boolean}
  */
 export function needsChangelogEntry(changedFiles) {
   const files = changedFiles.filter(Boolean);
@@ -58,6 +61,9 @@ export function needsChangelogEntry(changedFiles) {
  * True when the pull request text carries the opt-out marker. Matched
  * case-insensitively and anywhere in the text, so it works in a checklist, a
  * trailer line, or a sentence.
+ *
+ * @param {string | null | undefined} prText
+ * @returns {boolean}
  */
 export function hasChangelogOptOut(prText) {
   return OPT_OUT.test(prText ?? '');

@@ -17,6 +17,16 @@ import { Buffer } from 'node:buffer';
 import { packRsf } from '../bench/million-rows-workbook.mjs';
 import { zip } from '../lib/zip.mjs';
 
+/**
+ * @typedef {object} HostileFile
+ * @property {string} name
+ * @property {Uint8Array} bytes
+ * @property {boolean} opens Whether the application must open it; otherwise it must refuse it.
+ * @property {string} [shows] Text the page must show once it is open.
+ * @property {boolean} [notice] The application shows a warning about the file's bytes before opening it.
+ * @property {boolean} [link] Its first cell has a link that must not be followed; the application shows where it leads.
+ */
+
 /** Markup that runs or connects if any of it is ever parsed as HTML. */
 function markup(canary) {
   return [
@@ -246,6 +256,9 @@ const PROTO_JSON = `[{"__proto__":"polluted","constructor":"polluted","toString"
 /**
  * Every hostile file: { name, bytes, opens, shows?, notice?, link? }. `notice`
  * opens after a warning about its bytes; `link` has a link on its first cell.
+ *
+ * @param {string} canary
+ * @returns {HostileFile[]}
  */
 export function hostileFiles(canary) {
   const file = (name, content, opens, shows) => ({ name, bytes: Buffer.from(content), opens, shows });

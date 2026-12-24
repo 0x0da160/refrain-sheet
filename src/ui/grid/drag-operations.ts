@@ -13,6 +13,7 @@ import { isWorkbook } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import { normalizeRange, type CellRange } from '../../core/clipboard';
 import { cellLabel } from '../../core/formula';
+import { spanOf, spansMeet } from './cell-span';
 import { MOVE_EDGE_PX, onRangeEdge } from './range-edge';
 import { MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
 import { frameCoalesced } from './dom-support';
@@ -57,8 +58,9 @@ export class DragOperations {
     if (target?.closest<HTMLElement>('[data-movehandle]')) {
       // Begin a range-move drag from the current selection (RSF only).
       const range = this.core.state.selectedRange(tab);
-      if (range && isWorkbook(tab.doc)) {
-        this.beginMove(tab, range, { row: range.top, col: range.left }, event);
+      const drawn = range && this.core.metrics.shownWithin(tab, range);
+      if (drawn && isWorkbook(tab.doc)) {
+        this.beginMove(tab, range, { row: drawn.top, col: drawn.left }, event);
       }
       return true;
     }
@@ -68,8 +70,8 @@ export class DragOperations {
       if (range) {
         this.core.editing.commitEditor();
         const corner = { row: range.bottom, col: range.right };
-        this.core.state.setSelection(tab, corner, { row: range.top, col: range.left });
         this.core.dragging = true;
+        this.core.state.setSelection(tab, corner, { row: range.top, col: range.left });
         event.preventDefault();
         event.stopPropagation();
       }
@@ -204,11 +206,8 @@ export class DragOperations {
     }
     const { source } = this.core.filling;
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      const inDest = row >= dest.top && row <= dest.bottom && col >= dest.left && col <= dest.right;
-      const inSource = row >= source.top && row <= source.bottom && col >= source.left && col <= source.right;
-      if (inDest && !inSource) {
+      const span = spanOf(cell);
+      if (spansMeet(span, dest) && !spansMeet(span, source)) {
         cell.classList.add('fill-target');
       }
     }
@@ -238,7 +237,8 @@ export class DragOperations {
     if (!isWorkbook(tab.doc) || this.core.editor !== null || tab.doc !== this.core.lastDoc) {
       return null;
     }
-    const range = this.core.state.selectedRange(tab);
+    const selected = this.core.state.selectedRange(tab);
+    const range = selected && this.core.metrics.shownWithin(tab, selected);
     const cellEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-row][data-col]');
     if (!range || !cellEl) {
       return null;
@@ -247,15 +247,15 @@ export class DragOperations {
     if (!(rect.width > 0 && rect.height > 0)) {
       return null; // not laid out (no geometry to measure the border against)
     }
-    const row = Number(cellEl.dataset.row);
-    const col = Number(cellEl.dataset.col);
+    const span = spanOf(cellEl);
+    const { top: row, left: col } = span;
     const point = {
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
       width: rect.width,
       height: rect.height,
     };
-    return onRangeEdge(range, row, col, point, MOVE_EDGE_PX * this.core.metrics.zoomOf(tab))
+    return onRangeEdge(range, row, col, point, MOVE_EDGE_PX * this.core.metrics.zoomOf(tab), span)
       ? { row, col }
       : null;
   }
@@ -298,12 +298,11 @@ export class DragOperations {
     this.core.element.classList.toggle('move-invalid', !moving.valid);
     const source = moving.source;
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      if (row >= source.top && row <= source.bottom && col >= source.left && col <= source.right) {
+      const span = spanOf(cell);
+      if (spansMeet(span, source)) {
         cell.classList.add('move-source');
       }
-      if (moved && row >= dest.top && row <= dest.bottom && col >= dest.left && col <= dest.right) {
+      if (moved && spansMeet(span, dest)) {
         cell.classList.add(moving.valid ? 'move-target' : 'move-target-invalid');
       }
     }
@@ -361,6 +360,9 @@ export class DragOperations {
     const cols = move.axis === 'col';
     this.core.element.classList.add(cols ? 'moving-cols' : 'moving-rows');
     const length = cols ? tab.doc.columnCount : tab.doc.rowCount;
+    // A boundary next to hidden rows or columns shows at the first one past them.
+    const before = move.to === null ? null : this.core.metrics.nextShown(tab, move.axis, move.to, 1);
+    const last = this.core.metrics.nextShown(tab, move.axis, length - 1, -1);
     const cells = this.core.element.querySelectorAll<HTMLElement>(
       cols ? '[data-col], [data-colhead]' : '[data-row][data-col], [data-rowhead]',
     );
@@ -371,10 +373,10 @@ export class DragOperations {
       if (index >= move.from && index < move.from + move.count) {
         cell.classList.add('axis-move-source');
       }
-      if (move.to !== null) {
-        if (index === move.to) {
+      if (before !== null) {
+        if (index === before) {
           cell.classList.add('axis-drop-before');
-        } else if (move.to === length && index === length - 1) {
+        } else if (before === length && index === last) {
           cell.classList.add('axis-drop-after');
         }
       }

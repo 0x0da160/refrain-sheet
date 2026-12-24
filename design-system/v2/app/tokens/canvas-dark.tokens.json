@@ -4,7 +4,7 @@
   "canvas": {
     "$type": "color",
     "canvas-bg": {
-      "$value": "{color.ink.950}",
+      "$value": "{color.ink.925}",
       "$description": "Cell background; also source-editor background"
     },
     "canvas-row-alt-light": {
@@ -29,29 +29,29 @@
       "$description": "Banded rows, dark strength"
     },
     "canvas-header-bg": {
-      "$value": "{color.ink.800}",
+      "$value": "{color.ink.850}",
       "$description": "Row and column headers"
     },
     "canvas-header-text": {
       "$value": "{color.ink.150}"
     },
     "canvas-header-selected-bg": {
-      "$value": "{color.green.900}",
+      "$value": "{color.moss.800}",
       "$description": "Header of a selected row/column"
     },
     "canvas-header-selected-text": {
       "$value": "{color.green.200}"
     },
     "canvas-grid": {
-      "$value": "{color.ink.700}",
+      "$value": "{color.ink.750}",
       "$description": "Grid lines"
     },
     "canvas-grid-strong": {
-      "$value": "{color.ink.600}",
+      "$value": "{color.ink.650}",
       "$description": "Header edge lines, and the lines between headers"
     },
     "canvas-outside": {
-      "$value": "{color.ink.600}",
+      "$value": "{color.ink.950}",
       "$description": "Area past the last row and column"
     },
     "canvas-frozen-divider": {
@@ -67,21 +67,12 @@
       "$description": "Placeholder and secondary text inside the canvas"
     },
     "canvas-selection": {
-      "$value": "{color.green.900}",
+      "$value": "{color.moss.900}",
       "$description": "Solid selection fill (single items)"
     },
     "canvas-range-fill": {
-      "$value": {
-        "colorSpace": "srgb",
-        "components": [
-          0.5451,
-          0.7569,
-          0.5686
-        ],
-        "alpha": 0.16,
-        "hex": "#8bc191"
-      },
-      "$description": "Selected range: translucent, so user cell fills stay visible"
+      "$value": "{color.moss.850}",
+      "$description": "Selected range"
     },
     "canvas-selection-border": {
       "$value": "{color.green.300}",
@@ -113,8 +104,8 @@
       "$description": "Formula error values (#DIV/0! etc.), bold"
     },
     "canvas-formula-text": {
-      "$value": "{color.green.300}",
-      "$description": "Text of a cell whose value is computed"
+      "$value": "{color.paper.50}",
+      "$description": "Text of a cell whose value is computed: the mark says it, not the colour"
     },
     "canvas-formula-mark": {
       "$value": "{color.green.400}",
@@ -219,6 +210,86 @@
         "hex": "#7bc7c6"
       }
     },
+    "type-number": {
+      "$value": "{color.blue.300}",
+      "$description": "Cell type: a number"
+    },
+    "type-date": {
+      "$value": "{color.amber.300}",
+      "$description": "Cell type: a date or a time"
+    },
+    "type-text": {
+      "$value": "{color.teal.300}",
+      "$description": "Cell type: a text"
+    },
+    "type-boolean": {
+      "$value": "{color.violet.300}",
+      "$description": "Cell type: TRUE or FALSE"
+    },
+    "type-error": {
+      "$value": "{color.red.300}",
+      "$description": "Cell type: an error"
+    },
+    "type-number-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.5843,
+          0.7333,
+          0.9059
+        ],
+        "alpha": 0.16,
+        "hex": "#95bbe7"
+      }
+    },
+    "type-date-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8392,
+          0.7216,
+          0.5647
+        ],
+        "alpha": 0.16,
+        "hex": "#d6b890"
+      }
+    },
+    "type-text-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4824,
+          0.7804,
+          0.7765
+        ],
+        "alpha": 0.16,
+        "hex": "#7bc7c6"
+      }
+    },
+    "type-boolean-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.749,
+          0.6706,
+          0.902
+        ],
+        "alpha": 0.16,
+        "hex": "#bfabe6"
+      }
+    },
+    "type-error-fill": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.8941,
+          0.6118,
+          0.5765
+        ],
+        "alpha": 0.16,
+        "hex": "#e49c93"
+      }
+    },
     "syntax-key": {
       "$value": "{color.blue.300}",
       "$description": "JSON/YAML keys, Markdown link targets"
@@ -238,6 +309,75 @@
     "syntax-punct": {
       "$value": "{color.ink.150}",
       "$description": "Punctuation, comments, Markdown markers"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "frozen-below": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.6,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 3,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -2,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Below the frozen rows"
+    },
+    "frozen-after": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "srgb",
+            "components": [
+              0,
+              0,
+              0
+            ],
+            "alpha": 0.5,
+            "hex": "#000000"
+          },
+          "offsetX": {
+            "value": 2,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 0,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 6,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "After the frozen columns"
     }
   }
 }

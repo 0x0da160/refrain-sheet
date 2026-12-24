@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, EditDialogsPort } from '../ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { CellRange } from '../../core/clipboard';
+import { type CellRange, rangeContains } from '../../core/clipboard';
 import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
+import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
+import { linksAfterRangeMove } from '../../core/workbook/sheet-links';
+import { tablesAfterRangeMove } from '../../core/workbook/sheet-tables';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
+import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
 import type { AppState, Tab } from '../state';
+import { broughtFormats, styleOps } from '../state/entered';
+import { linkOps, linksOutside } from '../state/links';
+import { announceSplit } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
@@ -25,7 +32,11 @@ export interface ReplaceAllReport {
   skipped: number;
   /** False when a workbook-wide replace was declined at the confirmation. */
   confirmed: boolean;
+  /** The pattern takes too long to match some cell, so nothing was replaced. */
+  tooSlow?: boolean;
 }
+
+const NOTHING_REPLACED: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
 
 /**
  * Moving a selected range (RSF worksheets only) and Find/Replace All (single
@@ -72,7 +83,16 @@ export class RangeOpsCommands {
         }
       }
     }
-    return this.state.bulkEdit(tab, changes, 'history.clearRange');
+    // Links go with what is cleared, also the ones of cells that were empty already.
+    const links = isWorkbook(doc)
+      ? linkOps(doc.activeSheet, linksOutside(doc.activeSheet.links, range, hidden))
+      : [];
+    return links.length === 0
+      ? this.state.bulkEdit(tab, changes, 'history.clearRange')
+      : this.state.pushEntry(tab, {
+          label: 'history.clearRange',
+          ops: [{ type: 'cells', changes }, ...links],
+        });
   }
 
   // ----- Moving a selected range (RSF worksheets only) -----
@@ -133,6 +153,33 @@ export class RangeOpsCommands {
   }
 
   /**
+   * Move `count` whole rows/columns starting at `from` to the boundary `to`
+   * (in the current layout) — dragging a row/column header's grip. A reorder
+   * that keeps values, styles, comments, widths, and formula references with
+   * the moved cells; one undo step. The moved rows/columns stay selected.
+   */
+  moveAxis(tab: Tab, axis: 'row' | 'col', from: number, count: number, to: number): boolean {
+    const doc = tab.doc;
+    if (!isWorkbook(doc)) {
+      this.ui.notify(t('move.csvOnly'), 'warn');
+      return false;
+    }
+    if (!this.state.moveAxis(tab, axis, from, count, to)) {
+      return false;
+    }
+    const start = to > from ? to - count : to;
+    const end = start + count - 1;
+    if (axis === 'row') {
+      const lastCol = Math.max(0, doc.columnCount - 1);
+      this.state.setSelection(tab, { row: end, col: 0 }, { row: start, col: lastCol }, 'row');
+    } else {
+      const lastRow = Math.max(0, doc.rowCount - 1);
+      this.state.setSelection(tab, { row: 0, col: end }, { row: lastRow, col: start }, 'col');
+    }
+    return true;
+  }
+
+  /**
    * Move the selected rectangle by (deltaRow, deltaCol) as one atomic,
    * singly-undoable operation.
    *
@@ -143,7 +190,8 @@ export class RangeOpsCommands {
    * an explicit confirmation that states the range and how many cells it would
    * replace. Large moves plan in cooperative time slices behind honest progress
    * and abandon the plan (touching nothing) if the document, worksheet, or
-   * selection moves underneath them.
+   * selection moves underneath them. Merged cells, links and whole tables go
+   * along, replacing the ones they land on; a move that would take some apart is refused.
    */
   async moveRange(tab: Tab, source: CellRange, deltaRow: number, deltaCol: number): Promise<boolean> {
     const doc = tab.doc;
@@ -160,6 +208,11 @@ export class RangeOpsCommands {
     }
     if (rejection === 'out-of-bounds') {
       this.ui.notify(t('move.outOfBounds'), 'warn');
+      return false;
+    }
+    const merged = mergesAfterRangeMove(sheet.merges, source, target.range);
+    if ('split' in merged) {
+      announceSplit(this.state, merged.split);
       return false;
     }
     const cells = (source.bottom - source.top + 1) * (source.right - source.left + 1);
@@ -190,9 +243,23 @@ export class RangeOpsCommands {
         return false;
       }
     }
+    const formats = broughtFormats(doc, plan.changes, (row, col) =>
+      rangeContains(target.range, row, col)
+        ? doc.getStyle(row - deltaRow, col - deltaCol)?.numberFormat
+        : undefined,
+    );
     const ops: Operation[] = [
       ...this.state.filterClearOpsFor(doc),
+      { type: 'merges', before: sheet.merges, after: merged.merges, sheetId },
       { type: 'cells', changes: plan.changes, sheetId },
+      ...styleOps(formats, sheetId),
+      ...linkOps(sheet, linksAfterRangeMove(sheet.links, source, target.range)),
+      {
+        type: 'tables',
+        before: sheet.tables,
+        after: tablesAfterRangeMove(sheet.tables, source, target.range),
+        sheetId,
+      },
     ];
     for (const [otherId, changes] of plan.otherSheetChanges) {
       ops.push({ type: 'cells', changes, sheetId: otherId });
@@ -225,23 +292,36 @@ export class RangeOpsCommands {
   ): Promise<ReplaceAllReport> {
     const tab = this.state.activeTab;
     if (!tab || !query.ok) {
-      return { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
+      return NOTHING_REPLACED;
     }
-    if (scope === 'workbook' && isWorkbook(tab.doc)) {
-      return this.replaceAllInWorkbook(tab, tab.doc, query, replacement);
+    try {
+      return scope === 'workbook' && isWorkbook(tab.doc)
+        ? await this.replaceAllInWorkbook(tab, tab.doc, query, replacement)
+        : await this.replaceAllInTab(tab, query, replacement);
+    } catch (err) {
+      if (err instanceof PatternTooSlow) {
+        return { ...NOTHING_REPLACED, tooSlow: true };
+      }
+      throw err;
     }
+  }
+
+  private replaceAllInTab(tab: Tab, query: CompiledQuery, replacement: string): Promise<ReplaceAllReport> {
     const doc = tab.doc;
+    // The keys of a JSONL file stay as they are (`withoutJsonlKeys`), so they are not counted.
+    const top = isCsv(doc) && doc.jsonl !== null ? 1 : 0;
     const label = t('loading.replacing');
     return withBusy(this.ui, label, async () => {
       // Phase 1 (sliced, read-only): find the cells containing matches.
       const hits: Array<{ row: number; col: number }> = [];
       const completed = await forEachIndexSliced(
-        doc.rowCount,
+        doc.rowCount - top,
         (r) => {
-          const fieldCount = doc.fieldCount(r);
+          const row = r + top;
+          const fieldCount = doc.fieldCount(row);
           for (let c = 0; c < fieldCount; c++) {
-            if (replaceAllInValue(doc.getValue(r, c), query, replacement).count > 0) {
-              hits.push({ row: r, col: c });
+            if (replaceAllInValue(doc.getValue(row, c), query, replacement).count > 0) {
+              hits.push({ row, col: c });
             }
           }
         },
@@ -253,7 +333,7 @@ export class RangeOpsCommands {
         },
       );
       if (!completed || tab.doc !== doc) {
-        return { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
+        return NOTHING_REPLACED;
       }
       // Phase 2 (synchronous, atomic): rebuild each change from the current
       // value and apply them as one undoable entry.
@@ -303,9 +383,8 @@ export class RangeOpsCommands {
     query: CompiledQuery,
     replacement: string,
   ): Promise<ReplaceAllReport> {
-    const empty: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skipped: 0, confirmed: true };
     if (!query.ok) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const label = t('loading.replacingWorkbook');
     // Snapshot the worksheet identities the scan runs against: a rename,
@@ -342,10 +421,10 @@ export class RangeOpsCommands {
       return completed && tab.doc === doc && sheetsUnchanged(doc, sheetIds) ? found : null;
     });
     if (!hits) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     if (hits.length === 0) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const affected = new Set(hits.map((h) => h.sheetId));
     let previewCount = 0;
@@ -362,13 +441,13 @@ export class RangeOpsCommands {
       totalSheets: doc.sheetCount,
     });
     if (!confirmed) {
-      return { ...empty, confirmed: false };
+      return { ...NOTHING_REPLACED, confirmed: false };
     }
     // The confirmation dialog yielded to the event loop: re-verify before
     // mutating, so a document/worksheet change during it cannot be replaced
     // into blindly.
     if (tab.doc !== doc || !sheetsUnchanged(doc, sheetIds)) {
-      return empty;
+      return NOTHING_REPLACED;
     }
     const perSheet = new Map<string, CellChange[]>();
     let count = 0;

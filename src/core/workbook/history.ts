@@ -5,6 +5,10 @@ import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
+import type { HiddenSpans } from './hidden-lines';
+import type { MergedRange } from './merged-cells';
+import type { SheetLinks } from './sheet-links';
+import type { SheetTables } from './sheet-tables';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet-folders';
 import type { SheetObject } from './sheet-objects';
@@ -62,6 +66,8 @@ export type SheetOperation =
   | { action: 'move'; sheetId: string; from: number; to: number }
   /** Set or clear (`undefined`) a worksheet's tab color. */
   | { action: 'tabColor'; sheetId: string; before: string | undefined; after: string | undefined }
+  /** Hide a worksheet from the strip (`hidden`), or show it again. */
+  | { action: 'visibility'; sheetId: string; before: boolean; after: boolean }
   /** Swap the sheet folders, the worksheet order, and each worksheet's folder. */
   | { action: 'organize'; before: SheetOrganization; after: SheetOrganization };
 
@@ -173,6 +179,36 @@ export type Operation =
    */
   | { type: 'printArea'; before: PrintArea | null; after: PrintArea | null; sheetId?: string }
   /**
+   * Swap a worksheet's whole list of merged cells. Like `validations`, a
+   * structural entry carries a snapshot ahead of a deletion or move, so undo
+   * puts back blocks the deletion shrank or removed.
+   */
+  | { type: 'merges'; before: readonly MergedRange[]; after: readonly MergedRange[]; sheetId?: string }
+  /**
+   * Swap a worksheet's whole list of links. Like `validations`, a structural
+   * entry carries one ahead of a deletion or move, so undo puts back links
+   * the deletion removed; it also writes the places the links lead to anew.
+   */
+  | { type: 'links'; before: SheetLinks; after: SheetLinks; sheetId?: string }
+  /**
+   * Swap a worksheet's whole list of tables. Like `validations`, a structural
+   * entry carries a snapshot ahead of a deletion or move, so undo puts back
+   * tables the deletion shrank or removed.
+   */
+  | { type: 'tables'; before: SheetTables; after: SheetTables; sheetId?: string }
+  /**
+   * Swap the rows or columns a person hid on a worksheet. Like `validations`,
+   * a structural entry carries a snapshot ahead of a deletion or move, so
+   * undo hides the rows or columns it brings back again.
+   */
+  | {
+      type: 'hiddenLines';
+      axis: 'row' | 'col';
+      before: HiddenSpans;
+      after: HiddenSpans;
+      sheetId?: string;
+    }
+  /**
    * Delete or restore whole rows of a plain CSV document, keeping every
    * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
    * are record numbers in the file as opened, ascending, so the operation
@@ -244,7 +280,11 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'validations' ||
       op.type === 'conditionalFormats' ||
       op.type === 'objects' ||
-      op.type === 'printArea'
+      op.type === 'printArea' ||
+      op.type === 'merges' ||
+      op.type === 'links' ||
+      op.type === 'tables' ||
+      op.type === 'hiddenLines'
     ) {
       return op.before === op.after;
     }
@@ -292,6 +332,11 @@ export class History {
 
   get canRedo(): boolean {
     return this.redoStack.length > 0;
+  }
+
+  /** The entries done since the last {@link clear}, oldest first; one that was undone is not among them. */
+  get entries(): readonly HistoryEntry[] {
+    return this.undoStack;
   }
 
   /** The entry the next Undo would undo, or null. */

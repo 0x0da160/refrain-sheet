@@ -21,24 +21,38 @@ import {
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
+import { goalAt } from '../../app/state/links';
+import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
+import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
+import type { MergedRange } from '../../core/workbook/merged-cells';
+import { shownTarget } from '../../core/link-target';
+import { drawnByCode } from '../../core/workbook/cell-number-format';
+import { isKeptValue } from '../../core/workbook/entered-input';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
+import { cellTypeWords } from '../cell-type-icons';
 import { el } from '../dom';
 import type { FormulaLivePreview } from '../formula-bar';
 import { createIcon } from '../icon';
 import {
   clampFormulaRefs,
-  matchFormulaRefCell,
+  matchFormulaRefSpan,
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
-import { malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
+import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
+import { spanOf } from './cell-span';
+import { columnTooltip } from './head-types';
+import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
 import type { GridCore, RenderWindow } from './core';
+import { paintCellType, TYPE_COLORS } from './type-marks';
+import { partButton } from '../components/button';
+import { setTooltip, tooltipAttrs } from '../tooltip';
 
 /** The tooltip of each header boundary's + (see `CellBuilder.insertButton`). */
 const INSERT_BUTTON_LABELS = {
@@ -67,9 +81,7 @@ export class CellBuilder {
         role: 'columnheader',
         'data-colhead': String(c),
         'aria-colindex': String(c + 2),
-        title: pinned
-          ? t('grid.stickyColTitle', { letter: columnLabel(c) })
-          : t('grid.colTitle', { letter: columnLabel(c), n: c + 1 }),
+        ...tooltipAttrs(columnTooltip(c, pinned)),
       },
     });
     head.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
@@ -82,14 +94,13 @@ export class CellBuilder {
     if (filter && !filter.headerRow && c >= filter.left && c <= filter.right) {
       const filtered = filter.columns.some((column) => column.col === c);
       const key = filtered ? 'grid.filterButtonActive' : 'grid.filterButton';
-      const filterButton = el('button', {
-        className: `filter-indicator${filtered ? ' active' : ''}`,
+      const filterButton = partButton('filter-indicator', {
+        className: `${filtered ? ' active' : ''}`,
         text: '▼',
         attrs: {
-          type: 'button',
           'data-colfilter': String(c),
           'aria-label': t(key, { letter: columnLabel(c) }),
-          title: t(key, { letter: columnLabel(c) }),
+          'data-tooltip': t(key, { letter: columnLabel(c) }),
         },
       });
       filterButton.addEventListener('mousedown', (event) => event.stopPropagation());
@@ -103,7 +114,7 @@ export class CellBuilder {
     // Draggable boundary to resize; double-click auto-fits to visible content.
     const handle = el('div', {
       className: 'col-resize-handle',
-      attrs: { 'data-colresize': String(c), 'aria-hidden': 'true', title: t('grid.resizeTitle') },
+      attrs: { 'data-colresize': String(c), 'aria-hidden': 'true', 'data-tooltip': t('grid.resizeTitle') },
     });
     head.append(handle);
     return head;
@@ -125,6 +136,7 @@ export class CellBuilder {
    */
   private appendHeaderTools(tab: Tab, head: HTMLElement, axis: 'row' | 'col', index: number): void {
     const doc = tab.doc;
+    const gapBefore = markHiddenBeside(this.core, tab, head, axis, index);
     if (isWorkbook(doc) && doc.activeSheet.locked) {
       return;
     }
@@ -134,13 +146,17 @@ export class CellBuilder {
         attrs: {
           'data-axismove': axis,
           'aria-hidden': 'true',
-          title: t(axis === 'row' ? 'grid.moveRowGrip' : 'grid.moveColGrip'),
+          'data-tooltip': t(axis === 'row' ? 'grid.moveRowGrip' : 'grid.moveColGrip'),
         },
       });
       grip.append(createIcon(axis === 'row' ? EllipsisVertical : Ellipsis, '', 12));
       head.append(grip);
     }
-    head.append(this.insertButton(axis, index, 'before'), this.insertButton(axis, index, 'after'));
+    // Before hidden rows or columns, "above" or "left" would not say which side of them is meant.
+    if (!gapBefore) {
+      head.append(this.insertButton(axis, index, 'before'));
+    }
+    head.append(this.insertButton(axis, index, 'after'));
   }
 
   /** The + on a header's leading (`before`: top/left) or trailing (`after`: bottom/right) boundary. */
@@ -154,9 +170,9 @@ export class CellBuilder {
           ? 'sheet.insertColLeft'
           : 'sheet.insertColRight';
     const label = t(INSERT_BUTTON_LABELS[command]);
-    const insert = el('button', {
-      className: `head-insert head-insert-${side}`,
-      attrs: { type: 'button', tabindex: '-1', 'aria-label': label, title: label },
+    const insert = partButton('head-insert', {
+      className: `head-insert-${side}`,
+      attrs: { tabindex: '-1', 'aria-label': label, 'data-tooltip': label },
     });
     insert.append(createIcon(Plus, '', 12));
     insert.addEventListener('mousedown', (event) => {
@@ -188,13 +204,9 @@ export class CellBuilder {
    * its pressed state mirrors the whole-sheet selection.
    */
   buildCorner(tab: Tab): HTMLElement {
-    const corner = el('button', {
-      className: 'vcell vhead vcorner',
-      attrs: {
-        type: 'button',
-        'aria-label': t('grid.selectAllCorner'),
-        title: t('grid.selectAllCorner'),
-      },
+    const corner = partButton('vcell', {
+      className: 'vhead vcorner',
+      attrs: { 'aria-label': t('grid.selectAllCorner'), 'data-tooltip': t('grid.selectAllCorner') },
     });
     corner.style.width = `${this.core.metrics.headW(tab)}px`;
     // Enter/Space activate natively; a pointer tap does the same. Focus the
@@ -253,7 +265,7 @@ export class CellBuilder {
     for (const p of [prev, preview]) {
       if (!p) continue;
       if (this.core.editor && this.core.editor.row === p.row && this.core.editor.col === p.col) continue;
-      const cell = this.core.canvas.querySelector<HTMLElement>(`[data-row="${p.row}"][data-col="${p.col}"]`);
+      const cell = this.core.pointer.cellAt(p.row, p.col);
       if (cell) this.paintCell(tab, cell, p.row, p.col);
     }
   }
@@ -265,9 +277,7 @@ export class CellBuilder {
     const cols = usable ? tab.doc.columnCount : 0;
     const ranges = clampFormulaRefs(usable ? this.core.formulaRefs : [], rows, cols);
     for (const cell of this.core.canvas.querySelectorAll<HTMLElement>('[data-row][data-col]')) {
-      const row = Number(cell.dataset.row);
-      const col = Number(cell.dataset.col);
-      const match = matchFormulaRefCell(row, col, ranges);
+      const match = matchFormulaRefSpan(spanOf(cell), ranges);
       cell.classList.toggle('fref', match !== null);
       for (let k = 0; k < 4; k++) {
         cell.classList.toggle(`fref-${k}`, match !== null && match.idx === k);
@@ -314,7 +324,7 @@ export class CellBuilder {
       attrs: { role: 'rowheader', 'data-rowhead': String(row), 'aria-colindex': '1' },
     });
     if (pinned) {
-      head.setAttribute('title', t('grid.stickyRowTitle', { n: row + 1 }));
+      setTooltip(head, t('grid.stickyRowTitle', { n: row + 1 }));
     }
     head.style.width = `${this.core.metrics.headW(tab)}px`;
     this.appendHeaderTools(tab, head, 'row', row);
@@ -323,32 +333,65 @@ export class CellBuilder {
       head.append(
         el('div', {
           className: 'row-resize-handle',
-          attrs: { 'data-rowresize': String(row), 'aria-hidden': 'true', title: t('grid.rowResizeTitle') },
+          attrs: {
+            'data-rowresize': String(row),
+            'aria-hidden': 'true',
+            'data-tooltip': t('grid.rowResizeTitle'),
+          },
         }),
       );
     }
     rowEl.append(head);
     const fieldCount = doc.fieldCount(row);
     const frozenCols = this.core.metrics.frozenColCount(tab);
-    for (let c = 0; c < frozenCols; c++) {
-      const pinCell = this.buildDataCell(tab, row, c, fieldCount);
-      this.pinColumnCell(tab, pinCell, c, frozenCols);
-      rowEl.append(pinCell);
-    }
+    const merges = mergesOf(tab);
+    const build = (c: number): HTMLElement =>
+      merges.at(row, c) ? this.buildUnderMerge(tab, c) : this.buildDataCell(tab, row, c, fieldCount);
+    this.appendPinned(tab, rowEl, frozenCols, build);
     const originX = this.core.metrics.colOffset(tab, this.core.metrics.scrollColBase(tab));
     const spacer = el('div', { className: 'vspacer', attrs: { 'aria-hidden': 'true' } });
     spacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     rowEl.append(spacer);
-    for (let c = win.colStart; c < win.colEnd; c++) {
-      rowEl.append(this.buildDataCell(tab, row, c, fieldCount));
-    }
+    rowEl.append(...this.core.metrics.shownCols(tab, win.colStart, win.colEnd).map(build));
   }
 
-  /** Make a cell of pinned column `c` stick right of the row numbers (and the pinned columns before it). */
-  pinColumnCell(tab: Tab, cell: HTMLElement, c: number, frozenCols: number): void {
-    cell.classList.add('colpin');
-    cell.classList.toggle('colpin-edge', c === frozenCols - 1);
-    cell.style.left = `${this.core.metrics.headW(tab) + this.core.metrics.colOffset(tab, c)}px`;
+  /** Append the cells `build` makes for the pinned columns, each stuck right of the row numbers and of the ones before it. */
+  appendPinned(tab: Tab, rowEl: HTMLElement, frozenCols: number, build: (c: number) => HTMLElement): void {
+    const { metrics } = this.core;
+    const cells = metrics.shownCols(tab, 0, frozenCols).map((c) => {
+      const cell = build(c);
+      cell.classList.add('colpin');
+      cell.style.left = `${metrics.headW(tab) + metrics.colOffset(tab, c)}px`;
+      return cell;
+    });
+    cells[cells.length - 1]?.classList.add('colpin-edge');
+    rowEl.append(...cells);
+  }
+
+  /** The place a merged block takes in one row and column: invisible, under the block's own cell (`merge-layer.ts`). */
+  private buildUnderMerge(tab: Tab, c: number): HTMLElement {
+    const place = el('div', { className: 'vcell under-merge', attrs: { 'aria-hidden': 'true' } });
+    place.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
+    return place;
+  }
+
+  /** The cell of a merged block, painted as its first cell; `merge-layer.ts` places it. */
+  buildMergedCell(tab: Tab, { top, left, bottom, right }: MergedRange): HTMLElement {
+    const cell = el('div', {
+      className: 'vcell merged',
+      attrs: {
+        role: 'gridcell',
+        'data-row': String(top),
+        'data-col': String(left),
+        'data-bottom': String(bottom),
+        'data-right': String(right),
+        'aria-colindex': String(left + 2),
+        'aria-rowspan': String(bottom - top + 1),
+        'aria-colspan': String(right - left + 1),
+      },
+    });
+    this.paintCell(tab, cell, top, left);
+    return cell;
   }
 
   /** Build one data cell (or a void placeholder past the row's field count). */
@@ -379,21 +422,23 @@ export class CellBuilder {
       preview && preview.row === row && preview.col === col ? preview.value : doc.getDisplayValue(row, col);
     const button = this.headerFilterButton(tab, row, col);
     const rich = this.richRuns(tab, row, col, value);
-    const marks = rich ? null : this.findMarks(tab, row, col, value);
+    const nodes = rich
+      ? null
+      : (this.findMarks(tab, row, col, value) ?? this.fillerNodes(tab, row, col, value));
     cell.classList.toggle('rich-text', rich !== null);
     if (rich) {
       // Rich text: one span per formatted part (text only, never HTML).
       const conditionalColor = isWorkbook(doc)
         ? doc.getConditionalFormatStyle(row, col)?.textColor
         : undefined;
-      const spans = richTextNodes(rich, isWorkbook(doc) ? doc.getStyle(row, col) : null, conditionalColor);
+      const spans = richTextNodes(rich, shownLook(this.core.state, tab)(row, col), conditionalColor);
       // One wrapper, so a wrapped row's flex cell lays the parts out as one
       // run of text rather than as side-by-side flex items.
       const body = el('span', { className: 'rich-text-body' }, spans);
       cell.replaceChildren(body, ...(button ? [button] : []));
       cell.classList.toggle('has-filter-button', button !== null);
     } else {
-      this.setPlainContent(cell, value, marks, button);
+      this.setPlainContent(cell, value, nodes, button);
     }
     const mark = this.core.cellMarker?.(row, col) ?? null;
     cell.classList.toggle('diff-value', mark === 'value');
@@ -410,15 +455,15 @@ export class CellBuilder {
       cell.classList.toggle('malformed', field?.malformed ?? false);
       if (edited) {
         // Safe text-only tooltip showing the original value.
-        cell.title = t('grid.originalTitle', { value: doc.getOriginalValue(row, col) });
+        setTooltip(cell, t('grid.originalTitle', { value: doc.getOriginalValue(row, col) }));
       } else if (field?.malformed) {
         // Safe text-only tooltip explaining the structural parsing problem.
-        cell.title = malformedFieldTooltip(doc, row, col);
-      } else if (cell.title !== '') {
-        cell.removeAttribute('title');
+        setTooltip(cell, malformedFieldTooltip(doc, row, col));
+      } else {
+        setTooltip(cell, '');
       }
     } else {
-      const formula = doc.isFormulaCell(row, col);
+      const formula = doc.isFormulaCell(row, col) && !isKeptValue(doc.getValue(row, col));
       cell.classList.toggle('formula', formula);
       const isError = formula && doc.evaluateCell(row, col).type === 'error';
       cell.classList.toggle('cell-error', isError);
@@ -434,12 +479,21 @@ export class CellBuilder {
       if (comment !== null) {
         titleParts.push(t('grid.commentTitle', { comment }));
       }
-      if (titleParts.length > 0) {
-        cell.title = titleParts.join('\n');
-      } else if (cell.title !== '') {
-        cell.removeAttribute('title');
+      const link = goalAt(tab, row, col);
+      if (link) {
+        // Where it leads as well as its note, which can say anything.
+        titleParts.push(
+          ...(link.tip ? [link.tip] : []),
+          t('grid.linkTitle', { target: shownTarget(link.target) }),
+        );
       }
-      paintCellStyle(cell, doc, row, col);
+      const edges = this.core.metrics.edgesOf(tab, spanOf(cell));
+      paintCellStyle(cell, doc, row, col, edges, shownLook(this.core.state, tab));
+      const looksLike = paintCellType(cell, doc, row, col, this.core.element.classList.contains(TYPE_COLORS));
+      if (looksLike) {
+        titleParts.push(t('grid.looksOtherwiseTitle', cellTypeWords(looksLike)));
+      }
+      setTooltip(cell, titleParts.join('\n'));
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
         // switched off for a plain part.
@@ -449,24 +503,24 @@ export class CellBuilder {
   }
 
   /**
-   * A plain cell's content: its text, split around find marks when there are
-   * any. A header-row filter cell keeps its text node first, then its button,
+   * A plain cell's content: its text, or the `nodes` it is split into around
+   * find marks or its number format's filler. A header-row filter cell keeps its text node first, then its button,
    * so caret hit-testing keeps working.
    */
   private setPlainContent(
     cell: HTMLElement,
     value: string,
-    marks: Node[] | null,
+    nodes: Node[] | null,
     button: HTMLButtonElement | null,
   ): void {
     if (button) {
-      cell.replaceChildren(...(marks ?? [value]), button);
+      cell.replaceChildren(...(nodes ?? [value]), button);
       cell.classList.add('has-filter-button');
       return;
     }
     cell.classList.remove('has-filter-button');
-    if (marks) {
-      cell.replaceChildren(...marks);
+    if (nodes) {
+      cell.replaceChildren(...nodes);
     } else if (cell.textContent !== value || cell.childElementCount > 0) {
       cell.textContent = value;
     }
@@ -475,11 +529,15 @@ export class CellBuilder {
   /**
    * The find highlight for a plain cell's text, or null when nothing to paint.
    * Only the cell's input is searched, so a cell that shows something else (a
-   * formula's result, a number format) is not marked.
+   * formula's result, a number format) is not marked; gaps its number format
+   * leaves beside the text do not count.
    */
   private findMarks(tab: Tab, row: number, col: number, shown: string): Node[] | null {
     const highlight = this.core.findHighlight;
-    if (!highlight || tab.doc.getValue(row, col) !== shown) {
+    if (!highlight || highlight.found?.(row, col) === false) {
+      return null;
+    }
+    if (tab.doc.getValue(row, col).trim() !== shown.trim()) {
       return null;
     }
     const matches = matchesInValue(shown, highlight.query);
@@ -491,11 +549,22 @@ export class CellBuilder {
     return markedText(shown, matches, () => emphasized);
   }
 
+  /** The parts of a text its number format fills the cell between (`_ "¥"* #,##0_ `), or null for one text. */
+  private fillerNodes({ doc }: Tab, row: number, col: number, shown: string): Node[] | null {
+    const format = isWorkbook(doc) ? doc.getStyle(row, col)?.numberFormat : undefined;
+    if (!isWorkbook(doc) || format?.code === undefined) {
+      return null;
+    }
+    const drawn = drawnByCode(doc.evaluateCell(row, col), format);
+    return drawn?.fill && drawn.text === shown ? [fillerNode(drawn, drawn.fill)] : null;
+  }
+
   /**
    * The rich-text runs to paint for a cell, or null for plain text: only on
    * a grid worksheet, only while the runs still spell out the cell's input,
-   * and only when the cell shows that input as-is (not a formula result or
-   * a number format's rendering, and not a live formula preview).
+   * and only when the cell shows that input as-is, but for gaps its number
+   * format leaves beside it (not a formula result or a number format's
+   * rendering, and not a live formula preview).
    */
   private richRuns(tab: Tab, row: number, col: number, shown: string): readonly TextRun[] | null {
     const doc = tab.doc;
@@ -507,7 +576,7 @@ export class CellBuilder {
       return null;
     }
     const input = doc.getValue(row, col);
-    return input === shown ? runsForText(runs, input) : null;
+    return input.trim() === shown.trim() ? runsForText(runs, input) : null;
   }
 
   /**
@@ -534,15 +603,14 @@ export class CellBuilder {
       parts.push(t(key.ascending ? 'grid.headerFilterSortedAsc' : 'grid.headerFilterSortedDesc'));
     }
     const label = parts.join(' ');
-    const button = el('button', {
-      className: `header-filter-button${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
+    const button = partButton('header-filter-button', {
+      className: `${filtered ? ' filtered' : ''}${key ? ' sorted' : ''}`,
       attrs: {
-        type: 'button',
         tabindex: '-1',
         'data-headerfilter': String(col),
         'aria-label': label,
         'aria-haspopup': 'dialog',
-        title: label,
+        'data-tooltip': label,
       },
     });
     if (filtered) {

@@ -13,6 +13,8 @@
  */
 import { t } from '../../app/i18n';
 import { el } from '../dom';
+import { partButton } from '../components/button';
+import { searchField } from '../components/search-field';
 
 export interface SettingsPage {
   readonly id: string;
@@ -29,38 +31,28 @@ export function settingsPages(pages: readonly SettingsPage[]): {
   element: HTMLElement;
   search: HTMLInputElement;
 } {
-  const search = el('input', {
+  const { element: searchBox, input: search } = searchField({
+    label: t('dialog.settings.search'),
     className: 'settings-search',
-    attrs: {
-      type: 'search',
-      id: 'settings-search',
-      placeholder: t('dialog.settings.search'),
-      'aria-label': t('dialog.settings.search'),
-      autocomplete: 'off',
-    },
-  }) as HTMLInputElement;
+    attrs: { id: 'settings-search' },
+  });
   const nav = el('div', {
     className: 'settings-nav',
     attrs: { role: 'tablist', 'aria-orientation': 'vertical', 'aria-label': t('dialog.settings.categories') },
   });
-  const empty = el('p', { className: 'dialog-note settings-no-results', attrs: { role: 'status' } });
+  const empty = el('p', { className: 'empty-state settings-no-results', attrs: { role: 'status' } });
   const tabs: HTMLButtonElement[] = [];
   const panels: HTMLElement[] = [];
   for (const page of pages) {
-    const tab = el('button', {
+    const tab = partButton('item', {
       className: 'settings-tab',
       text: page.label,
-      attrs: {
-        type: 'button',
-        role: 'tab',
-        id: `settings-tab-${page.id}`,
-        'aria-controls': `settings-page-${page.id}`,
-      },
-    }) as HTMLButtonElement;
+      attrs: { role: 'tab', id: `settings-tab-${page.id}`, 'aria-controls': `settings-page-${page.id}` },
+    });
     const panel = el(
       'section',
       {
-        className: 'settings-page',
+        className: 'form-section form-rows settings-page',
         attrs: { role: 'tabpanel', id: `settings-page-${page.id}`, 'aria-labelledby': tab.id },
       },
       [el('h3', { className: 'form-section-title settings-page-title', text: page.label }), ...page.content],
@@ -125,7 +117,7 @@ export function settingsPages(pages: readonly SettingsPage[]): {
   select(0);
 
   const element = el('div', { className: 'settings-frame' }, [
-    search,
+    searchBox,
     el('div', { className: 'settings-layout' }, [
       nav,
       el('div', { className: 'settings-pages' }, [...panels, empty]),

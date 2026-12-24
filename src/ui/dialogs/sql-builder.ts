@@ -6,7 +6,7 @@
  * box (`buildSqlQuery`), where it can still be edited by hand and is run
  * with Run like any typed query. Nothing here reads or changes the sheet.
  */
-import { Plus, Trash2 } from 'lucide';
+import { Plus, Trash2, type IconNode } from 'lucide';
 import { t } from '../../app/i18n';
 import {
   buildSqlQuery,
@@ -21,9 +21,10 @@ import {
   type SqlFilterOperator,
 } from '../../core/sql-builder';
 import { el } from '../dom';
-import { createIcon } from '../icon';
 import { searchWhenLong } from '../searchable-select';
 import { formCheck, formField } from './form-layout';
+import { iconButton, textButton } from '../components/button';
+import { disclosure } from '../components/disclosure';
 
 /** The most conditions, and the most totals, one builder holds. */
 const MAX_BUILDER_ROWS = 20;
@@ -44,24 +45,14 @@ function select(label: string, options: Array<[string, string]>, value: string):
   return box;
 }
 
-function iconButton(label: string, icon: typeof Plus, onClick: () => void): HTMLButtonElement {
-  const button = el('button', {
-    className: 'panel-button panel-icon-button',
-    attrs: { type: 'button', 'aria-label': label, title: label },
-  }) as HTMLButtonElement;
-  button.append(createIcon(icon, 'panel-button-icon', 14));
-  button.addEventListener('click', onClick);
-  return button;
+/** One of the small tools of an entry in a list. */
+function entryTool(label: string, icon: IconNode, onClick: () => void): HTMLButtonElement {
+  return iconButton({ label, icon, small: true, onClick });
 }
 
-function textButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = el('button', {
-    className: 'panel-button sql-builder-add',
-    text: label,
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
-  button.addEventListener('click', onClick);
-  return button;
+/** A button that adds an entry to a list, with a plus sign. */
+function addButton(label: string, onClick: () => void): HTMLButtonElement {
+  return textButton({ label, icon: Plus, className: 'form-add', onClick });
 }
 
 /** A builder that calls `onQuery` with the new query after every change. */
@@ -74,11 +65,10 @@ export function sqlQueryBuilder(initialColumns: string[], onQuery: (query: strin
     groupBy: [],
     totals: [],
   };
-  const body = el('div', { className: 'sql-builder-body' });
-  const element = el('details', { className: 'sql-builder', attrs: { open: '' } }, [
-    el('summary', { text: t('dialog.sqlQuery.builder.title') }),
-    body,
-  ]);
+  const { element, body } = disclosure(t('dialog.sqlQuery.builder.title'), {
+    className: 'sql-builder',
+    open: true,
+  });
 
   const emit = (): void => onQuery(buildSqlQuery(spec, columns));
   const changed = (): void => {
@@ -127,7 +117,7 @@ function keyed<T extends HTMLElement>(control: T, key: string): T {
 /** Which columns to show (none ticked shows them all). */
 function columnsPart(columns: string[], spec: SqlBuilderSpec, changed: () => void): HTMLElement {
   const grouped = spec.groupBy.length > 0 || spec.totals.length > 0;
-  const list = el('div', { className: 'sql-builder-columns', attrs: { role: 'group' } });
+  const list = el('div', { className: 'form-choices check-list', attrs: { role: 'group' } });
   columns.forEach((column, i) => {
     const box = keyed(el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement, `col-${i}`);
     box.checked = spec.columns.includes(column);
@@ -141,8 +131,8 @@ function columnsPart(columns: string[], spec: SqlBuilderSpec, changed: () => voi
   const hint = grouped
     ? t('dialog.sqlQuery.builder.columnsGrouped')
     : t('dialog.sqlQuery.builder.columnsHint');
-  const field = el('fieldset', { className: 'sql-builder-part' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.columns') }),
+  const field = el('fieldset', { className: 'form-stack' }, [
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.columns') }),
     list,
     el('p', { className: 'dialog-note form-field-hint', text: hint }),
   ]);
@@ -156,8 +146,8 @@ function filtersPart(
   emit: () => void,
   changed: () => void,
 ): HTMLElement {
-  const part = el('fieldset', { className: 'sql-builder-part' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.filters') }),
+  const part = el('fieldset', { className: 'form-stack' }, [
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.filters') }),
   ]);
   if (spec.filters.length > 1) {
     const match = keyed(
@@ -216,20 +206,19 @@ function filtersPart(
       filter.value = value.value;
       emit();
     });
-    const remove = iconButton(t('dialog.sqlQuery.builder.removeFilter'), Trash2, () => {
+    const remove = entryTool(t('dialog.sqlQuery.builder.removeFilter'), Trash2, () => {
       spec.filters.splice(i, 1);
       changed();
     });
-    part.append(el('div', { className: 'sql-builder-row' }, [column, op, value, remove]));
+    part.append(el('div', { className: 'field-row sql-builder-row' }, [column, op, value, remove]));
   });
   const add = keyed(
-    textButton(t('dialog.sqlQuery.builder.addFilter'), () => {
+    addButton(t('dialog.sqlQuery.builder.addFilter'), () => {
       spec.filters.push({ column: columns[0], op: 'eq', value: '' });
       changed();
     }),
     'add-filter',
   );
-  add.prepend(createIcon(Plus, 'panel-button-icon', 14));
   add.disabled = columns.length === 0 || spec.filters.length >= MAX_BUILDER_ROWS;
   part.append(add);
   return part;
@@ -250,8 +239,8 @@ function totalsPart(columns: string[], spec: SqlBuilderSpec, changed: () => void
     spec.groupBy = group.value === '' ? [] : [group.value];
     changed();
   });
-  const part = el('fieldset', { className: 'sql-builder-part' }, [
-    el('legend', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.summarize') }),
+  const part = el('fieldset', { className: 'form-stack' }, [
+    el('legend', { className: 'form-subtitle', text: t('dialog.sqlQuery.builder.summarize') }),
     formField(t('dialog.sqlQuery.builder.groupBy'), group),
   ]);
   spec.totals.forEach((total, i) => {
@@ -284,20 +273,19 @@ function totalsPart(columns: string[], spec: SqlBuilderSpec, changed: () => void
       total.column = column.value === '' ? null : column.value;
       changed();
     });
-    const remove = iconButton(t('dialog.sqlQuery.builder.removeTotal'), Trash2, () => {
+    const remove = entryTool(t('dialog.sqlQuery.builder.removeTotal'), Trash2, () => {
       spec.totals.splice(i, 1);
       changed();
     });
-    part.append(el('div', { className: 'sql-builder-row' }, [fn, column, remove]));
+    part.append(el('div', { className: 'field-row sql-builder-row' }, [fn, column, remove]));
   });
   const add = keyed(
-    textButton(t('dialog.sqlQuery.builder.addTotal'), () => {
+    addButton(t('dialog.sqlQuery.builder.addTotal'), () => {
       spec.totals.push({ fn: 'count', column: null });
       changed();
     }),
     'add-total',
   );
-  add.prepend(createIcon(Plus, 'panel-button-icon', 14));
   add.disabled = spec.totals.length >= MAX_BUILDER_ROWS;
   part.append(add);
   return part;
@@ -337,7 +325,7 @@ function sortPart(columns: string[], spec: SqlBuilderSpec, changed: () => void):
   direction.addEventListener('change', update);
   return el('div', { className: 'form-field' }, [
     el('span', { className: 'form-field-label', text: t('dialog.sqlQuery.builder.sortBy') }),
-    el('div', { className: 'sql-builder-row' }, [by, direction]),
+    el('div', { className: 'field-row sql-builder-row' }, [by, direction]),
   ]);
 }
 
@@ -345,7 +333,7 @@ function sortPart(columns: string[], spec: SqlBuilderSpec, changed: () => void):
 function limitPart(spec: SqlBuilderSpec, emit: () => void): HTMLElement {
   const limit = keyed(
     el('input', {
-      className: 'sql-builder-limit',
+      className: 'field-short',
       attrs: { type: 'number', min: '1', max: String(SQL_BUILDER_MAX_LIMIT), step: '1' },
     }) as HTMLInputElement,
     'limit',

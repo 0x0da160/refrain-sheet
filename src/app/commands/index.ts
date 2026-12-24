@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { CellStyle, HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
+import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
 import { setRowHeights } from './row-height';
+import { showHiddenLines } from './hidden';
+import type { HiddenSpans } from '../../core/workbook/hidden-lines';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { CellValidation } from '../../core/workbook/data-validation';
 import { isFormula } from '../../core/formula';
@@ -9,7 +11,7 @@ import type { TextRun } from '../../core/workbook/rich-text';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { CompiledQuery, SearchScope } from '../../core/search';
 import type { SaveOptions } from '../../core/csv/serializer';
-import type { AppState, Selection, SelectionKind, Tab } from '../state';
+import type { AppState, SelectionKind, Tab } from '../state';
 import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
 import { nextZoomLevel } from '../settings';
@@ -18,6 +20,7 @@ import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
 import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
+import { type CopiedCells, typedInput } from '../state/entered';
 import { FileIoCommands } from './file-io';
 import type { NewTextFileKind } from './new-documents';
 import { addSheetFromTab } from './tab-as-sheet';
@@ -25,7 +28,10 @@ import { DriveIoCommands } from './drive-io';
 import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
 import type { GridActionsPort } from './grid-actions-port';
-import { FormatCommands } from './format';
+import { FormatCommands, type CopiedFormats } from './format';
+import { LinkCommands } from './links';
+import { tellAfterTyping } from './cell-hints';
+import { TableCommands } from './tables';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
 import { ObjectCommands, type ObjectGeometry } from './objects';
@@ -36,7 +42,7 @@ import { SqlCommands, type SqlRunOutcome } from './sql';
 import { DiffCommands } from './diff';
 import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
-import { PasteFillCommands } from './paste-fill';
+import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ui-port';
@@ -88,7 +94,7 @@ export class Commands {
     /** Paste only the copied cells' formatting (values untouched). */
     pasteFormats: () => Promise<void>;
     /** The most recently copied range (internal clipboard, else parsed system text). */
-    getCopied: () => Promise<{ matrix: string[][]; origin: Selection | null } | null>;
+    getCopied: () => Promise<CopiedCells | null>;
     /** The kind of the most recently copied selection in the internal clipboard, or null. Synchronous, for isEnabled(). */
     copiedKind: () => SelectionKind | null;
   } | null = null;
@@ -147,7 +153,8 @@ export class Commands {
     private readonly dom: Document,
   ) {
     const ensureRsf = (tab: Tab, reason: ConvertReason) => this.ensureRsf(tab, reason);
-    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions);
+    const objectImages = () => this.objectImages;
+    const fileIo = new FileIoCommands(state, ui, dom, () => this.gridActions, objectImages);
     const sort = new SortCommands(state, ui);
     this.parts = {
       fileIo,
@@ -157,6 +164,8 @@ export class Commands {
       validation: new ValidationCommands(state, ui, ensureRsf),
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),
+      links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions),
+      tables: new TableCommands(state, ui, ensureRsf),
       objects: new ObjectCommands(state, ui, ensureRsf),
       worksheets: new WorksheetCommands(state, ui, ensureRsf),
       folders: new SheetFolderCommands(state, ui),
@@ -360,8 +369,8 @@ export class Commands {
   }
 
   /**
-   * Explicit, confirmed lossy XLSX export. See `FileIoCommands.exportXlsx`
-   * for the full behavior contract.
+   * Explicit, confirmed XLSX export. See `FileExporting.exportXlsx` for the
+   * full behavior contract.
    */
   async exportXlsx(tab: Tab): Promise<boolean> {
     return this.parts.fileIo.exportXlsx(tab);
@@ -417,6 +426,7 @@ export class Commands {
   newCsvDocument(): Tab {
     return this.parts.fileIo.creating.newCsvDocument();
   }
+
   /** File > New Markdown / JSON / YAML. See `NewDocuments.newTextDocument`. */
   newTextDocument(kind: NewTextFileKind): Tab {
     return this.parts.fileIo.creating.newTextDocument(kind);
@@ -429,7 +439,8 @@ export class Commands {
    *
    * `runs` is the cell's rich text from the cell editor (null clears it);
    * when left out, formatted parts carry over through the edit (see
-   * `FormatCommands.styleForEdit`).
+   * `FormatCommands.styleForEdit`). Text without them that is a number, a
+   * short date or a truth value is taken as one (`state/entered.ts`).
    */
   async commitCellEdit(
     tab: Tab,
@@ -437,28 +448,34 @@ export class Commands {
     col: number,
     value: string,
     runs?: TextRun[] | null,
+    year?: number,
   ): Promise<boolean> {
     if (isCsv(tab.doc) && isFormula(value)) {
       await this.ensureRsf(tab, 'formula');
     }
-    const styled = this.parts.format.styleForEdit(tab, row, col, value, runs);
-    if (styled) {
-      return this.parts.format.editCellWithStyle(tab, row, col, value, styled.before, styled.after);
-    }
-    return this.state.editCell(tab, row, col, value);
+    const { input, look } = runs?.length
+      ? { input: value, look: null }
+      : typedInput(tab.doc, row, col, value, year);
+    const { format } = this.parts;
+    const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
+    const isDone = styled
+      ? format.editCellWithStyle(tab, row, col, input, styled.before, styled.after)
+      : this.state.editCell(tab, row, col, input);
+    if (isDone) tellAfterTyping(this.state, this.ui, tab, row, col);
+    return isDone;
   }
 
   /**
    * Paste a rectangular matrix as one atomic, undoable operation. See
    * `PasteFillCommands.applyPaste` for the full behavior contract.
    */
-  async applyPaste(tab: Tab, matrix: string[][], origin: Selection | null): Promise<boolean> {
-    return this.parts.pasteFill.applyPaste(tab, matrix, origin);
+  async applyPaste(tab: Tab, ...copied: PastedCells): Promise<boolean> {
+    return this.parts.pasteFill.applyPaste(tab, ...copied);
   }
 
   /** Paste Formatting. See `FormatCommands.pasteStyles` for the full behavior contract. */
-  pasteStyles(tab: Tab, styles: ReadonlyArray<ReadonlyArray<CellStyle | null>>): boolean {
-    return this.parts.format.pasteStyles(tab, styles);
+  pasteStyles(tab: Tab, copied: CopiedFormats): boolean {
+    return this.parts.format.pasteStyles(tab, copied);
   }
 
   /**
@@ -674,31 +691,14 @@ export class Commands {
     return this.parts.rangeOps.moveRange(tab, source, deltaRow, deltaCol);
   }
 
-  /**
-   * Move `count` whole rows/columns starting at `from` to the boundary `to`
-   * (in the current layout) — dragging a row/column header's grip. A reorder
-   * that keeps values, styles, comments, widths, and formula references with
-   * the moved cells; one undo step. The moved rows/columns stay selected.
-   */
+  /** Move whole rows or columns by a header's grip. See `RangeOpsCommands.moveAxis`. */
   moveAxis(tab: Tab, axis: 'row' | 'col', from: number, count: number, to: number): boolean {
-    const doc = tab.doc;
-    if (!isWorkbook(doc)) {
-      this.ui.notify(t('move.csvOnly'), 'warn');
-      return false;
-    }
-    if (!this.state.moveAxis(tab, axis, from, count, to)) {
-      return false;
-    }
-    const start = to > from ? to - count : to;
-    const end = start + count - 1;
-    if (axis === 'row') {
-      const lastCol = Math.max(0, doc.columnCount - 1);
-      this.state.setSelection(tab, { row: end, col: 0 }, { row: start, col: lastCol }, 'row');
-    } else {
-      const lastRow = Math.max(0, doc.rowCount - 1);
-      this.state.setSelection(tab, { row: 0, col: end }, { row: lastRow, col: start }, 'col');
-    }
-    return true;
+    return this.parts.rangeOps.moveAxis(tab, axis, from, count, to);
+  }
+
+  /** Show rows or columns a person hid again, by the mark on a header next to them. See `showHiddenLines`. */
+  async showHiddenLines(tab: Tab, axis: 'row' | 'col', lines: HiddenSpans): Promise<boolean> {
+    return showHiddenLines(this.state, this.ui, tab, axis, lines);
   }
 
   /**

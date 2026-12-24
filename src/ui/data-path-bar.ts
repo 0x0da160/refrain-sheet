@@ -9,7 +9,7 @@ import { Copy } from 'lucide';
 import { t } from '../app/i18n';
 import { formatDataPath, type DataPathStep } from '../core/data-tree';
 import { el } from './dom';
-import { createIcon } from './icon';
+import { iconButton } from './components/button';
 
 export class DataPathBar {
   readonly element: HTMLElement;
@@ -21,11 +21,12 @@ export class DataPathBar {
 
   constructor() {
     this.crumbs = el('span', { className: 'data-path-crumbs' });
-    this.copy = el('button', {
+    this.copy = iconButton({
+      label: t('dataPath.copy'),
+      icon: Copy,
+      small: true,
       className: 'data-path-copy',
-      attrs: { type: 'button', 'aria-label': t('dataPath.copy'), title: t('dataPath.copy') },
-    }) as HTMLButtonElement;
-    this.copy.append(createIcon(Copy, 'data-path-copy-icon', 14));
+    });
     this.copy.addEventListener('click', () => void this.copyPath());
     this.element = el(
       'div',
@@ -64,7 +65,7 @@ export class DataPathBar {
     this.crumbs.replaceChildren(...children);
     const written = formatDataPath(path);
     this.copy.hidden = written === '';
-    this.crumbs.title = written;
+    this.crumbs.dataset.tooltip = written;
   }
 
   private async copyPath(): Promise<void> {

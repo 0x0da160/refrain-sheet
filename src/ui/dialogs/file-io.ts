@@ -3,11 +3,12 @@ import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
 import { formatShortDateTime, t } from '../../app/i18n';
-import type { RecentFileChoice } from '../../app/ui-port';
+import type { RecentFileChoice, XlsxExportChoice } from '../../app/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
-import type { EncodingId } from '../../core/csv/encoding';
+import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
+import { cellLabel } from '../../core/formula';
 import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/workbook/rsf-encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
@@ -24,6 +25,9 @@ import { tFormatted, tFormattedParagraph } from '../formatted-text';
 import { changeList, saveEffectList } from './csv-changes';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { choiceButton } from '../components/choice';
+import { fileIcon, KIND_ICONS } from '../kind-icons';
+import { disclosure } from '../components/disclosure';
 
 /**
  * The edited cells, folded until opened: listing many of them takes a moment,
@@ -33,14 +37,15 @@ function editedCellsDetails(doc: LosslessDocument): HTMLElement[] {
   if (doc.editCount === 0) {
     return [];
   }
-  const details = el('details', { className: 'csv-changes-details' }, [
-    el('summary', { text: t('csvChanges.show', { n: doc.editCount.toLocaleString('en-US') }) }),
-  ]);
+  const { element: details, body } = disclosure(
+    t('csvChanges.show', { n: doc.editCount.toLocaleString('en-US') }),
+    { className: 'csv-changes-details' },
+  );
   let built = false;
   details.addEventListener('toggle', () => {
     if (details.open && !built) {
       built = true;
-      details.append(...changeList(doc, null));
+      body.append(...changeList(doc, null));
     }
   });
   return [details];
@@ -127,9 +132,7 @@ export class FileIoDialogs {
       const keep = t('dialog.saveOptions.keep');
       const encoding = makeSelect(t('dialog.saveOptions.encoding'), [
         { value: 'keep', label: `${keep} (${t(`encoding.${doc.encoding}`)})` },
-        { value: 'utf-8', label: t('encoding.utf-8') },
-        { value: 'shift_jis', label: t('encoding.shift_jis') },
-        { value: 'euc-jp', label: t('encoding.euc-jp') },
+        ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
       ]);
       const bom = makeSelect(t('dialog.saveOptions.bom'), [
         {
@@ -243,6 +246,24 @@ export class FileIoDialogs {
     );
   }
 
+  /** Saving a JSONL file whose edited cells no longer hold what their value was: a number that is now a word. */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean> {
+    return openDialog(
+      t('dialog.jsonlTypeChange.title'),
+      false,
+      (body, buttons, close) => {
+        // Named as the formula bar names them.
+        const list = cellList(cells, undefined, cellLabel);
+        body.append(el('p', { text: t('dialog.jsonlTypeChange.message', { list }) }));
+        buttons.append(
+          dialogButton(t('dialog.jsonlTypeChange.cancel'), false, true, () => close(false)),
+          dialogButton(t('dialog.jsonlTypeChange.continue'), true, false, () => close(true)),
+        );
+      },
+      'sm',
+    );
+  }
+
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null> {
     const doc = tab.doc;
     if (!isCsv(doc)) {
@@ -254,7 +275,7 @@ export class FileIoDialogs {
       null,
       (body, buttons, close) => {
         const encodingSelect = el('select');
-        for (const enc of ['utf-8', 'shift_jis', 'euc-jp'] as EncodingId[]) {
+        for (const enc of ENCODING_IDS) {
           encodingSelect.append(el('option', { text: t(`encoding.${enc}`), attrs: { value: enc } }));
         }
         encodingSelect.value = doc.encoding;
@@ -304,20 +325,15 @@ export class FileIoDialogs {
             text: t(reopen ? 'dialog.fileType.reopenMessage' : 'dialog.fileType.openMessage', { name }),
           }),
         );
-        const list = el('ul', { className: 'file-type-list' });
+        const list = el('ul', { className: 'choice-list' });
         for (const kind of OPEN_AS_KINDS) {
-          const button = el(
-            'button',
-            {
-              className: 'file-type-choice',
-              attrs: { type: 'button', ...(kind === OPEN_AS_KINDS[0] ? { 'data-autofocus': 'true' } : {}) },
-            },
-            [
-              el('span', { className: 'file-type-choice-name', text: t(`dialog.fileType.kind.${kind}`) }),
-              el('span', { className: 'file-type-choice-note', text: t(`dialog.fileType.note.${kind}`) }),
-            ],
-          );
-          button.addEventListener('click', () => close(kind));
+          const button = choiceButton({
+            name: t(`dialog.fileType.kind.${kind}`),
+            note: t(`dialog.fileType.note.${kind}`),
+            icon: KIND_ICONS[kind],
+            attrs: kind === OPEN_AS_KINDS[0] ? { 'data-autofocus': 'true' } : {},
+            onClick: () => close(kind),
+          });
           list.append(el('li', {}, [button]));
         }
         body.append(list);
@@ -529,8 +545,23 @@ export class FileIoDialogs {
    * shown as the "keep" option's effective value.
    */
   chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null> {
-    return openDialog<CsvExportOptions | null>(t('dialog.exportCsv.title'), null, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportCsv.message', { name }) }));
+    return this.chooseExportSeparated('Csv', name, currentDelimiter);
+  }
+
+  /** The TSV export's options: those of {@link chooseExportCsv}, without the delimiter. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null> {
+    return this.chooseExportSeparated('Tsv', name, null);
+  }
+
+  /** `currentDelimiter` is null when the format has only one. */
+  private chooseExportSeparated(
+    format: 'Csv' | 'Tsv',
+    name: string,
+    currentDelimiter: DelimiterId | null,
+  ): Promise<CsvExportOptions | null> {
+    const title = t(`dialog.export${format}.title`);
+    return openDialog<CsvExportOptions | null>(title, null, (body, buttons, close) => {
+      body.append(el('p', { text: t(`dialog.export${format}.message`, { name }) }));
       body.append(callout('info', tFormatted('dialog.exportCsv.warning')));
       body.append(helpDetails(tFormatted('dialog.exportCsv.notPreserved')));
 
@@ -546,9 +577,7 @@ export class FileIoDialogs {
       };
 
       const encoding = makeSelect(t('dialog.exportCsv.encoding'), [
-        { value: 'utf-8', label: t('encoding.utf-8') },
-        { value: 'shift_jis', label: t('encoding.shift_jis') },
-        { value: 'euc-jp', label: t('encoding.euc-jp') },
+        ...WRITTEN_ENCODING_IDS.map((id) => ({ value: id, label: t(`encoding.${id}`) })),
       ]);
       const bom = makeSelect(t('dialog.exportCsv.bom'), [
         { value: 'omit', label: t('dialog.saveOptions.bom.remove') },
@@ -559,12 +588,18 @@ export class FileIoDialogs {
         ';': t('status.delimiter.semicolon'),
         '\t': t('status.delimiter.tab'),
       };
-      const delimiter = makeSelect(t('dialog.exportCsv.delimiter'), [
-        { value: 'keep', label: `${t('dialog.saveOptions.keep')} (${delimiterLabels[currentDelimiter]})` },
-        { value: ',', label: t('status.delimiter.comma') },
-        { value: ';', label: t('status.delimiter.semicolon') },
-        { value: '\t', label: t('status.delimiter.tab') },
-      ]);
+      const delimiter =
+        currentDelimiter === null
+          ? null
+          : makeSelect(t('dialog.exportCsv.delimiter'), [
+              {
+                value: 'keep',
+                label: `${t('dialog.saveOptions.keep')} (${delimiterLabels[currentDelimiter]})`,
+              },
+              { value: ',', label: t('status.delimiter.comma') },
+              { value: ';', label: t('status.delimiter.semicolon') },
+              { value: '\t', label: t('status.delimiter.tab') },
+            ]);
       const quoteStyle = makeSelect(t('dialog.exportCsv.quoteStyle'), [
         { value: 'minimal', label: t('dialog.exportCsv.quoteStyle.minimal') },
         { value: 'always', label: t('dialog.exportCsv.quoteStyle.always') },
@@ -577,8 +612,8 @@ export class FileIoDialogs {
 
       const bomNote = el('p', { className: 'dialog-note', text: t('dialog.exportCsv.bomNote') });
       const updateBom = () => {
-        // A BOM applies only to UTF-8; the control is disabled (and ignored)
-        // for the other encodings.
+        // The BOM is a choice only in UTF-8 (UTF-16 always gets one); the
+        // control is disabled (and ignored) for the other encodings.
         bom.select.disabled = encoding.select.value !== 'utf-8';
       };
       encoding.select.addEventListener('change', updateBom);
@@ -588,20 +623,21 @@ export class FileIoDialogs {
         formSection(null, [
           formGrid([encoding.row, bom.row]),
           bomNote,
-          formGrid([delimiter.row, quoteStyle.row]),
-          formGrid([lineEnding.row]),
+          ...(delimiter
+            ? [formGrid([delimiter.row, quoteStyle.row]), formGrid([lineEnding.row])]
+            : [formGrid([quoteStyle.row, lineEnding.row])]),
         ]),
       );
       body.append(helpDetails(tFormatted('dialog.saveOptions.injectionWarning')));
 
       buttons.append(
         dialogButton(t('dialog.exportCsv.cancel'), false, true, () => close(null)),
-        dialogButton(t('dialog.exportCsv.ok'), true, false, () =>
+        dialogButton(t(`dialog.export${format}.ok`), true, false, () =>
           close({
             encoding: encoding.select.value as EncodingId,
             bom: !bom.select.disabled && bom.select.value === 'include',
             lineEnding: lineEnding.select.value as CsvLineEnding,
-            delimiter: delimiter.select.value as CsvExportOptions['delimiter'],
+            delimiter: delimiter ? (delimiter.select.value as CsvExportOptions['delimiter']) : '\t',
             quoteStyle: quoteStyle.select.value as CsvExportOptions['quoteStyle'],
           }),
         ),
@@ -609,28 +645,43 @@ export class FileIoDialogs {
     });
   }
 
-  /** Explain and confirm the lossy XLSX export: calculated values only, every worksheet included. */
-  confirmExportXlsx(name: string): Promise<boolean> {
-    return openDialog(t('dialog.exportXlsx.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportXlsx.message', { name }) }));
-      body.append(callout('info', tFormatted('dialog.exportXlsx.warning')));
-      body.append(helpDetails(tFormatted('dialog.exportXlsx.notPreserved')));
+  /** Explain the XLSX export and ask whether formulas become their results; a CSV file (`workbook` false) has none. */
+  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
+    return openDialog<XlsxExportChoice | null>(t('dialog.exportXlsx.title'), null, (body, buttons, close) => {
+      const values = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
+      const kind = workbook ? 'workbook' : 'table';
+      body.append(el('p', { text: t(`dialog.exportXlsx.${kind}`, { name }) }));
+      if (workbook) {
+        body.append(formSection(null, [formCheck(values, t('dialog.exportXlsx.values'))]));
+      }
+      body.append(callout('info', tFormatted('dialog.exportXlsx.unchanged')));
+      body.append(helpDetails(tFormatted(`dialog.exportXlsx.${kind}Help`)));
       buttons.append(
-        dialogButton(t('dialog.exportXlsx.cancel'), false, false, () => close(false)),
-        dialogButton(t('dialog.exportXlsx.ok'), true, true, () => close(true)),
+        dialogButton(t('dialog.exportXlsx.cancel'), false, false, () => close(null)),
+        dialogButton(t('dialog.exportXlsx.ok'), true, true, () => close({ values: values.checked })),
       );
     });
   }
 
   /** Explain and confirm the lossy JSON export: calculated values only, one worksheet (see `chooseExportSheet`). */
   confirmExportJson(name: string): Promise<boolean> {
-    return openDialog(t('dialog.exportJson.title'), false, (body, buttons, close) => {
-      body.append(el('p', { text: t('dialog.exportJson.message', { name }) }));
+    return this.confirmExportRecords('Json', name);
+  }
+
+  /** The same for a JSONL export: one object on each line instead of one array. */
+  confirmExportJsonl(name: string): Promise<boolean> {
+    return this.confirmExportRecords('Jsonl', name);
+  }
+
+  private confirmExportRecords(format: 'Json' | 'Jsonl', name: string): Promise<boolean> {
+    const key = `dialog.export${format}`;
+    return openDialog(t(`${key}.title`), false, (body, buttons, close) => {
+      body.append(el('p', { text: t(`${key}.message`, { name }) }));
       body.append(callout('info', tFormatted('dialog.exportJson.warning')));
-      body.append(helpDetails(tFormatted('dialog.exportJson.notPreserved')));
+      body.append(helpDetails(tFormatted(`${key}.notPreserved`)));
       buttons.append(
         dialogButton(t('dialog.exportJson.cancel'), false, false, () => close(false)),
-        dialogButton(t('dialog.exportJson.ok'), true, true, () => close(true)),
+        dialogButton(t(`${key}.ok`), true, true, () => close(true)),
       );
     });
   }
@@ -651,23 +702,16 @@ export class FileIoDialogs {
           .map((where) => ({ where, rows: entries.filter((entry) => entry.where === where) }))
           .filter((group) => group.rows.length > 0);
         const lists = groups.flatMap(({ where, rows }) => {
-          const list = el('ul', { className: 'recent-files-list' });
+          const list = el('ul', { className: 'choice-list recent-files-list' });
           for (const entry of rows) {
-            const button = el(
-              'button',
-              {
-                className: 'recent-file',
-                attrs: { type: 'button', ...(entry === entries[0] ? { 'data-autofocus': 'true' } : {}) },
-              },
-              [
-                el('span', { className: 'recent-file-name', text: entry.name }),
-                el('span', {
-                  className: 'recent-file-time',
-                  text: formatShortDateTime(entry.openedAt),
-                }),
-              ],
-            );
-            button.addEventListener('click', () => close(entry.id));
+            const button = choiceButton({
+              name: entry.name,
+              note: formatShortDateTime(entry.openedAt),
+              icon: fileIcon(entry.name),
+              className: 'choice-line recent-file',
+              attrs: entry === entries[0] ? { 'data-autofocus': 'true' } : {},
+              onClick: () => close(entry.id),
+            });
             list.append(el('li', {}, [button]));
           }
           if (groups.length === 1) {
@@ -677,7 +721,7 @@ export class FileIoDialogs {
           list.setAttribute('aria-labelledby', headingId);
           return [
             el('h3', {
-              className: 'recent-files-heading',
+              className: 'form-section-title recent-files-heading',
               text: t(`dialog.recentFiles.${where}`),
               attrs: { id: headingId },
             }),

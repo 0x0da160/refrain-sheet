@@ -19,8 +19,9 @@ import { LONG_PRESS_MS } from '../../src/ui/grid/touch-gestures';
 import { customizeStatusBar } from '../../src/ui/dialogs/status-bar-customize';
 import { StatusBar } from '../../src/ui/status-bar';
 import { formatFileSize } from '../../src/ui/status-format';
+import { LosslessDocument } from '../../src/core/csv/lossless-document';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import { doc } from '../helpers';
+import { doc, utf8 } from '../helpers';
 
 beforeEach(() => {
   document.body.textContent = '';
@@ -214,7 +215,7 @@ describe('StatusBar groups and Details (design system D-55)', () => {
       width = 160;
       statusBar.render();
       // Then the file's items, from the right end: the format before the kind.
-      expect(madeWay()).toEqual(['doc-kind', 'status-chip', 'status-zoom']);
+      expect(madeWay()).toEqual(['doc-kind', 'bar-button', 'status-zoom']);
       // The figure, protection and Details stay.
       expect(statusBar.element.querySelector('.status-figure')?.closest('.status-made-way')).toBeNull();
       statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
@@ -290,12 +291,29 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     expect(popover.textContent).toContain(t('menu.view.customizeStatusBar'));
   });
 
+  it('says JSONL, with no delimiter, engine or save options to show', () => {
+    const { state, statusBar } = withCommands();
+    const read = LosslessDocument.fromJsonl(utf8('{"a":1}\n{"a":2}'));
+    if (!read.ok) throw new Error(read.problem.kind);
+    state.addTab('log.jsonl', read.doc, null);
+    setStatusItemPlace('engine', 'bar');
+    statusBar.render();
+    const documentGroup = statusBar.element.querySelector('.status-group-document')!;
+    expect([...documentGroup.children].map((item) => item.textContent)).toEqual(['JSONL', 'UTF-8 · LF']);
+    expect(documentGroup.querySelector('button.status-format')).toBeNull();
+    statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
+    const names = tableRows(document.querySelector('.status-details-popover')!).map(([name]) => name);
+    expect(names).toContain('Line endings');
+    expect(names).not.toContain('Delimiter');
+    expect(names).not.toContain('CSV engine');
+  });
+
   it('opens Save with Options from the CSV format chip', async () => {
     const { commands, statusBar } = withCommands();
     const run = vi.spyOn(commands, 'run');
     const chip = statusBar.element.querySelector<HTMLButtonElement>('button.status-format')!;
     expect(chip.classList.contains('status-chip')).toBe(true);
-    expect(chip.title).toContain('Delimiter: Comma');
+    expect(chip.dataset.tooltip).toContain('Delimiter: Comma');
     chip.click();
     expect(run).toHaveBeenCalledWith('file.saveOptions');
   });
@@ -310,7 +328,7 @@ describe('StatusBar items, zoom, full screen and protection', () => {
     statusBar.element.querySelector<HTMLButtonElement>('.status-more')!.click();
     const action = document.querySelector<HTMLButtonElement>('.status-details-popover .status-table-action')!;
     expect(action.closest('tr')!.textContent).toBe('Edited cells1');
-    expect(action.title).toBe(t('status.edits.review'));
+    expect(action.dataset.tooltip).toBe(t('status.edits.review'));
     action.click();
     expect(run).toHaveBeenCalledWith('file.reviewChanges');
 

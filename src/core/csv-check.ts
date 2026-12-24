@@ -18,7 +18,7 @@
  */
 import type { DelimiterId } from './csv/byte-csv-parser';
 import { CHAR_ISSUE_KINDS, type CharIssueKind } from './csv/char-check';
-import type { EncodingId } from './csv/encoding';
+import { ENCODING_IDS, type EncodingId } from './csv/encoding';
 import {
   cleanStepsName,
   lookUpStepColumns,
@@ -151,7 +151,6 @@ export const CSV_CHECK_MAX_KEY_COLUMNS = 16;
 /** The most digits after the full stop a number may be allowed. */
 export const CSV_CHECK_MAX_DECIMALS = 20;
 
-const ENCODINGS: readonly EncodingId[] = ['utf-8', 'shift_jis', 'euc-jp'];
 const LINE_ENDINGS = ['crlf', 'lf', 'cr'] as const;
 const DELIMITERS: readonly DelimiterId[] = [',', ';', '\t'];
 const HEADING_MATCHES: readonly HeadingMatch[] = ['exact', 'anyOrder', 'subset'];
@@ -258,7 +257,7 @@ function readFileRules(value: unknown, headerRow: boolean): CheckFileRules | nul
   if (!isRecord(value) || !onlyKeys(value, FILE_KEYS)) {
     return null;
   }
-  const encoding = optional(value, 'encoding', (v) => (oneOf(ENCODINGS, v) ? v : null));
+  const encoding = optional(value, 'encoding', (v) => (oneOf(ENCODING_IDS, v) ? v : null));
   const bom = optional(value, 'bom', (v) => (typeof v === 'boolean' ? v : null));
   const lineEndings = optional(value, 'lineEndings', (v) => (oneOf(LINE_ENDINGS, v) ? v : null));
   const delimiter = optional(value, 'delimiter', (v) => (oneOf(DELIMITERS, v) ? v : null));

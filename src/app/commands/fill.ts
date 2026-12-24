@@ -3,7 +3,7 @@
  * Fill Down, the fill handle's drag-fill (with numeric-series AutoFill), and
  * Flash Fill — each one atomic, undoable operation over the selection.
  */
-import type { CellRange } from '../../core/clipboard';
+import { type CellRange, rangeToStyleMatrix } from '../../core/clipboard';
 import { inferLinearSeries, seriesValueAt } from '../../core/fill-series';
 import {
   applyFlashFillOp,
@@ -17,6 +17,7 @@ import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/hi
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Tab } from '../state';
+import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { t } from '../i18n';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
 
@@ -140,9 +141,10 @@ export class FillCommands {
     const ops = growOps(doc, dest);
     const hidden = this.core.state.hiddenRows(tab);
     const changes = fillChanges(doc, source, dest, srcValues, hidden);
-    ops.push({ type: 'cells', changes });
+    const styles = broughtFormats(doc, changes, formatIn(rangeToStyleMatrix(doc, source), dest));
+    ops.push({ type: 'cells', changes }, ...styleOps(styles));
     const entry: HistoryEntry = { label: 'history.fill', ops };
-    const applied = this.core.state.pushEntry(tab, entry);
+    const applied = this.core.state.pushEntry(tab, entry, changes);
     if (applied) {
       this.core.state.setSelection(
         tab,

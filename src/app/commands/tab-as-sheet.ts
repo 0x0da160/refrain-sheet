@@ -8,6 +8,7 @@
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { isValidSheetName } from '../../core/formula';
+import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { textFileBaseName, type TextFileKind } from '../../core/interchange/text-file';
 import { MAX_WORKSHEETS } from '../../core/workbook/rsf-document';
 import type { AppState, Tab } from '../state';
@@ -30,12 +31,10 @@ export function csvRows(csv: LosslessDocument): string[][] {
 
 /**
  * A file's name as a sheet's name: the name without the extension its kind
- * gives it (`.md`, `.json`, …), and without `.csv` or `.tsv`.
+ * gives it (`.md`, `.json`, `.csv`, …).
  */
 export function sheetNameBase(fileName: string): string {
-  return textFileBaseName(fileName)
-    .replace(/\.(csv|tsv)$/i, '')
-    .trim();
+  return tableFileBaseName(textFileBaseName(fileName)).trim();
 }
 
 /** What a document tab contributes to a workbook as a sheet: a grid of rows, or one text document of a kind. */

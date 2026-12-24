@@ -8,15 +8,6 @@
   position: fixed;
   top: 0;
   left: 0;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
-  padding: var(--space-1);
-  /* The same layer as the menu-bar drop-downs (see menu-bar.css): above the
-     dockable side panels (100), so a context menu opened next to a docked
-     panel is never drawn underneath it. */
-  z-index: var(--z-menu);
   min-width: 180px;
   /* Never wider than the viewport, so a long localized label cannot push the
      menu off-screen in a narrow window. 360px leaves room for the longest
@@ -39,8 +30,6 @@
 /* Back, at the top of a submenu opened in place: the menu's name after a ‹. */
 .context-menu .context-menu-back {
   margin-bottom: var(--space-1);
-  border-bottom: 1px solid var(--border-default);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   font-weight: var(--weight-bold);
 }
 
@@ -50,63 +39,9 @@
   white-space: nowrap;
 }
 
-/* Quick-access formatting row above the item list (#240). Plain glyph icons —
-   B/I/U plus two geometric-shape glyphs — match the app's existing convention
-   of Unicode chrome glyphs (▼, ☰, ✓) rather than an icon font or emoji. */
+/* Quick formatting above the item list (#240): the toolbar's own icons. */
 .context-menu-toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
-  padding: var(--space-0-5) var(--space-1-5);
-}
-
-.toolbar-item {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: var(--control-h);
-  border: none;
-  background: none;
-  border-radius: var(--radius-sm);
-  cursor: default;
-  font-size: var(--text-body);
-  color: inherit;
-}
-
-.toolbar-item:hover:not(:disabled),
-.toolbar-item:focus-visible {
-  background: var(--bg-item-hover);
-}
-
-/* Keyboard focus keeps a visible ring inside the item, as the other controls do. */
-.toolbar-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.toolbar-item.active {
-  background: var(--accent-subtle);
-  color: var(--accent-subtle-text);
-}
-
-.toolbar-item:disabled {
-  color: var(--fg-subtle);
-}
-
-.toolbar-item.icon-bold {
-  font-weight: var(--weight-bold);
-}
-
-.toolbar-item.icon-italic {
-  font-style: italic;
-}
-
-.toolbar-item.icon-underline {
-  text-decoration: underline;
-}
-
-.toolbar-item-icon {
-  flex: none;
 }

@@ -303,6 +303,16 @@ describe('the column rules', () => {
     expect(cells(one({ regex: 'a|b' }, 'v\na\nb\nab\n'))).toEqual(['regex 3,0']);
   });
 
+  it('test a pattern that would try every split of a value, and stop one that takes too long', () => {
+    const long = 'a'.repeat(3000);
+    const nested = one({ regex: '(\\w+\\s?)*' }, `v\n${long}\n${long}!\n`);
+    expect(cells(nested)).toEqual(['regex 2,0']);
+    expect(nested.stoppedRegex).toEqual([]);
+    const endless = one({ regex: '(a+)+\\1?b' }, `v\nx\n${long}\nx\n`);
+    expect(cells(endless)).toEqual(['regex 1,0']);
+    expect(endless.stoppedRegex).toEqual([0]);
+  });
+
   it('list the rules of a column in a fixed order, and only those that fail', () => {
     const result = one({ required: true, maxChars: 2, allowed: ['ab'] }, 'v\nabc\n\n');
     expect(result.failures.map((failure) => failure.kind)).toEqual(['required', 'maxChars', 'allowed']);

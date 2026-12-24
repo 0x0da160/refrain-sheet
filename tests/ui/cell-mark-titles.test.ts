@@ -24,7 +24,7 @@ function setup(book: RsfDocument) {
   state.addTab('b.rsf', book, null);
   grid.refresh();
   return (row: number, col: number) =>
-    grid.element.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${col}"]`)!.title;
+    grid.element.querySelector<HTMLElement>(`[data-row="${row}"][data-col="${col}"]`)!.dataset.tooltip ?? '';
 }
 
 describe('cell tooltips', () => {
@@ -45,7 +45,7 @@ describe('cell tooltips', () => {
 
   it('keeps braces in the formula as they are', () => {
     const book = RsfDocument.empty('b.rsf', 1, 1, 'Sheet1');
-    book.setCell(0, 0, '="{formula}"');
-    expect(setup(book)(0, 0)).toBe('Formula: ="{formula}"');
+    book.setCell(0, 0, '="{formula}"&1');
+    expect(setup(book)(0, 0)).toBe('Formula: ="{formula}"&1');
   });
 });

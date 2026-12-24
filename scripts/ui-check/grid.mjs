@@ -219,7 +219,7 @@ export async function checkGridGeometry(page, { screenshotDir } = {}) {
   await page.keyboard.type('さん');
   await page.keyboard.press('Enter');
   try {
-    await page.locator('.protection-banner-attention').waitFor({ timeout: 1_000 });
+    await page.locator('.banner-attention').waitFor({ timeout: 1_000 });
     await page.keyboard.press('Enter');
   } catch {
     // Not protected: the edit went through.

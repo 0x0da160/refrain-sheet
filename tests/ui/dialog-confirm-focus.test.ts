@@ -62,4 +62,17 @@ describe('confirmation dialogs default to the safe action', () => {
     cancelButton.click();
     expect(await promise).toBe(false);
   });
+
+  it('names the cells of confirmJsonlTypeChange as the formula bar does, with Cancel focused', async () => {
+    const promise = new Dialogs().confirmJsonlTypeChange([
+      { row: 1, col: 2 },
+      { row: 4, col: 0 },
+    ]);
+    const dialog = document.querySelector('dialog')!;
+    expect(dialog.textContent).toContain('C2, A5');
+    const [cancelButton, saveButton] = dialog.querySelectorAll<HTMLButtonElement>('.dialog-buttons button');
+    expect(cancelButton.hasAttribute('data-autofocus')).toBe(true);
+    saveButton.click();
+    expect(await promise).toBe(true);
+  });
 });

@@ -1,75 +1,26 @@
 // SPDX-License-Identifier: MIT
 import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heights';
 import { cellStylesEqual, type CellStyle } from './cell-style';
-import {
-  shiftConditionalFormatsForDelete,
-  shiftConditionalFormatsForInsert,
-  type CellConditionalFormat,
-} from './conditional-format';
-import { shiftValidationsForDelete, shiftValidationsForInsert, type CellValidation } from './data-validation';
-import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './sheet-objects';
-import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
+import type { CellConditionalFormat } from './conditional-format';
+import type { CellValidation } from './data-validation';
+import type { HiddenSpans } from './hidden-lines';
+import type { MergedRange } from './merged-cells';
+import type { SheetLinks } from './sheet-links';
+import type { SheetTables } from './sheet-tables';
+import type { SheetObject } from './sheet-objects';
+import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
 import { isFormula } from '../formula';
-import { FormulaRunIndex } from './formula-runs';
+import { type FormulaRunBuilder, FormulaRunIndex } from './formula-runs';
+import { insertAll } from './insert-all';
 import type { GridLookLayer } from '../grid-look';
 import type { SheetSort } from './sort';
 import { SparseCellMap } from './sparse-cell-map';
+import type { WorksheetKind, WorksheetView } from './worksheet-types';
 
-/**
- * What a worksheet's content *is*. `grid` is every worksheet before this
- * field existed and remains the default. `markdown` holds one Markdown
- * document as its sole content (its raw source lives in cell A1 — see
- * {@link Worksheet.markdown}) and is rendered by a docked source/preview
- * surface in the spreadsheet area instead of the grid (see
- * `src/ui/markdown-sheet.ts`); `json` is the same shape (raw source in cell
- * A1, docked source/preview surface — see `src/ui/json-sheet.ts`) holding one
- * JSON document instead, with a syntax-highlighted preview and an explicit
- * "Format" (pretty-print) action; `yaml` is the same shape again (see
- * `src/ui/yaml-sheet.ts`), reusing the same syntax-highlighted-preview +
- * Format pattern; `text` is the same shape holding unstructured plain text,
- * with no preview panel at all (see `src/ui/text-sheet.ts`) since there is
- * nothing to render beyond the source itself. None of `markdown`/`json`/
- * `yaml`/`text` ever carries formulas, styles, a filter, or a sort, and all
- * four are excluded from CSV export (CSV has no analog for a whole-sheet
- * document).
- */
-export type WorksheetKind = 'grid' | 'markdown' | 'json' | 'yaml' | 'text';
-
-/** Where the selection sits and how it was made (see AppState.SelectionKind). */
-interface WorksheetPoint {
-  row: number;
-  col: number;
-}
-
-/**
- * Rows above / columns left of a split point that stay on screen while the
- * rest of the grid scrolls ("freeze at the selected cell"). `rows` counts
- * display rows from the top, `cols` columns from the left; 0 means none.
- */
-export interface FreezePanes {
-  rows: number;
-  cols: number;
-}
-
-/**
- * Session-only view state remembered per worksheet so switching sheets and
- * coming back restores where you were. It is deliberately *not* part of the
- * saved container: only the presentational settings that RSF documents
- * persist (column widths here; zoom and wrap live on the worksheet itself)
- * are written to the file.
- */
-export interface WorksheetView {
-  selection: WorksheetPoint | null;
-  anchor: WorksheetPoint | null;
-  selectionKind: 'cell' | 'row' | 'col';
-  /** Live per-column widths (px at 100% zoom) while this worksheet is active. */
-  colWidths: number[];
-  /** Rows/columns frozen at a selected cell while this worksheet is active (null: none). */
-  freeze: FreezePanes | null;
-}
+export type { FreezePanes, WorksheetKind } from './worksheet-types';
 
 /**
  * One worksheet of an RSF workbook: its grid data, formula inputs, row/column
@@ -143,6 +94,39 @@ export class Worksheet {
   printArea: PrintArea | null = null;
 
   /**
+   * Blocks of cells shown as one, none overlapping another (see
+   * `merged-cells.ts`). Persisted in the RSF container (`mergedCells`),
+   * changed only through undoable history entries, and moved with
+   * row/column insertion and deletion. Treat the list as immutable: a
+   * change replaces it.
+   */
+  merges: readonly MergedRange[] = [];
+
+  /**
+   * Links of cells to addresses and to places in this file, none overlapping
+   * another (see `sheet-links.ts`). Persisted in the RSF container (`links`),
+   * changed only through undoable history entries, and moved with row/column
+   * insertion and deletion. Treat the list as immutable, like {@link merges}.
+   */
+  links: SheetLinks = [];
+
+  /**
+   * Tables: blocks of cells drawn as one, none overlapping another (see
+   * `sheet-tables.ts`). Persisted in the RSF container (`tables`), changed
+   * and moved like {@link links}.
+   */
+  tables: SheetTables = [];
+
+  /**
+   * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
+   * RSF container (`hiddenRows`, `hiddenColumns`), changed only through
+   * undoable history entries, and moved with row/column insertion and
+   * deletion. The rows a filter hides are not among them.
+   */
+  hiddenRows: HiddenSpans = [];
+  hiddenCols: HiddenSpans = [];
+
+  /**
    * Conditional-formatting rules that color a cell's background/text from its
    * computed value (a comparison, duplicate highlighting, or a color scale),
    * in the order they were applied. Persisted in the RSF container
@@ -193,6 +177,13 @@ export class Worksheet {
   locked = false;
 
   /**
+   * Whether the worksheet strip leaves this worksheet out (Sheet ▸ Hide
+   * Sheet). Its cells stay as they are and formulas go on reading them. A
+   * workbook always has a worksheet that is shown. Persisted as `hidden`.
+   */
+  hidden = false;
+
+  /**
    * The color of this worksheet's tab in the worksheet strip, lowercase
    * `#rrggbb`, or `undefined` for none (Sheet ▸ Tab Color…). Purely
    * presentational; persisted in the RSF container as `tabColor`.
@@ -230,9 +221,7 @@ export class Worksheet {
   /**
    * Sparse cell-level visual formatting (bold/italic/underline, colors,
    * borders — see {@link CellStyle}), keyed row-major so row insert/delete
-   * (the common structural edit) only needs to touch the outer map. Purely
-   * presentational: it never affects a cell's value, formula evaluation, sort
-   * or filter, or CSV export.
+   * (the common structural edit) only needs to touch the outer map.
    */
   private styles = new SparseCellMap<CellStyle>();
 
@@ -441,6 +430,11 @@ export class Worksheet {
     return this.styles.get(row, col);
   }
 
+  /** The styles of a row's cells by column, or undefined when none has one. */
+  rowStyles(row: number): ReadonlyMap<number, CellStyle> | undefined {
+    return this.styles.row(row);
+  }
+
   /** Set (or clear, with `null`) one cell's style. Returns true when it changed. */
   setStyle(row: number, col: number, style: CellStyle | null): boolean {
     if (!this.contains(row, col) || cellStylesEqual(this.getStyle(row, col), style)) {
@@ -448,6 +442,17 @@ export class Worksheet {
     }
     this.styles.put(row, col, style);
     return true;
+  }
+
+  /** Give a new worksheet all its styles at once, by row and column; every cell has to be inside it. */
+  adoptStyles(rows: Map<number, Map<number, CellStyle>>): void {
+    this.styles.adopt(rows);
+  }
+
+  /** Take what a reader of this new worksheet's cells found out about its formulas (`FormulaRunBuilder`). */
+  adoptFormulas({ runs, counts }: NonNullable<ReturnType<FormulaRunBuilder['finish']>>): void {
+    this.formulas.adopt(runs);
+    this.formulaPerRow = counts;
   }
 
   /** Every styled cell as [row, col, style] triples (sparse). */
@@ -475,6 +480,11 @@ export class Worksheet {
     return true;
   }
 
+  /** The comments of a row's cells by column, or undefined when none has one. */
+  rowComments(row: number): ReadonlyMap<number, string> | undefined {
+    return this.comments.row(row);
+  }
+
   get commentedCellCount(): number {
     return this.comments.cellCount;
   }
@@ -487,10 +497,8 @@ export class Worksheet {
   /**
    * Reindex styles and comments after a row insert/delete, so they follow the
    * data they were applied to. Rows removed by a delete lose their styles and
-   * comments along with their values (undoing the delete restores cell values
-   * via the history entry's row data, but not their styles — the same
-   * trade-off already accepted for the sheet filter and sort, which are also
-   * dropped rather than threaded through structural-edit undo).
+   * comments along with their values; the history entry clears them first
+   * (`clearedLooks`), so undoing the delete puts them back.
    */
   private shiftAnnotationRows(mapRow: (row: number) => number | null): void {
     this.styles.shiftRows(mapRow);
@@ -567,20 +575,16 @@ export class Worksheet {
       }
       return out;
     });
-    this.data.splice(at, 0, ...prepared);
+    const count = prepared.length;
+    insertAll(this.data, at, prepared);
     this.formulas.reset();
-    this.formulaPerRow?.splice(at, 0, ...prepared.map((row) => this.countRowFormulas(row)));
-    this.rowHeights = insertRowHeights(this.rowHeights, at, prepared.length, heights);
-    this.shiftAnnotationRows((row) => (row >= at ? row + prepared.length : row));
-    this.validations = shiftValidationsForInsert(this.validations, 'row', at, prepared.length);
-    this.conditionalFormats = shiftConditionalFormatsForInsert(
-      this.conditionalFormats,
-      'row',
-      at,
-      prepared.length,
-    );
-    this.printArea = shiftPrintAreaForInsert(this.printArea, 'row', at, prepared.length);
-    this.objects = shiftObjectsForInsert(this.objects, 'row', at, prepared.length);
+    if (this.formulaPerRow) {
+      const formulas = prepared.map((row) => this.countRowFormulas(row));
+      insertAll(this.formulaPerRow, at, formulas);
+    }
+    this.rowHeights = insertRowHeights(this.rowHeights, at, count, heights);
+    this.shiftAnnotationRows((row) => (row >= at ? row + count : row));
+    shiftRangesForInsert(this, 'row', at, count);
     this.revision += 1;
     // The sort's stored range would otherwise silently drift against the
     // shifted rows; since sort is session-only view state (not undo-tracked),
@@ -588,7 +592,7 @@ export class Worksheet {
     this.sort = null;
   }
 
-  /** Remove rows and return their data (for undo; their cell styles are not preserved). */
+  /** Remove rows and return their data (for undo; their cells' styles and comments are not in it). */
   deleteRows(index: number, count: number): string[][] {
     const removed = this.data.splice(index, count);
     this.formulas.reset();
@@ -599,10 +603,7 @@ export class Worksheet {
     }
     this.shiftAnnotationRows((row) => (row < index ? row : row < index + count ? null : row - count));
     this.rowHeights = deleteRowHeights(this.rowHeights, index, count);
-    this.validations = shiftValidationsForDelete(this.validations, 'row', index, count);
-    this.conditionalFormats = shiftConditionalFormatsForDelete(this.conditionalFormats, 'row', index, count);
-    this.printArea = shiftPrintAreaForDelete(this.printArea, 'row', index, count);
-    this.objects = shiftObjectsForDelete(this.objects, 'row', index, count, this.data.length);
+    shiftRangesForDelete(this, 'row', index, count, this.data.length);
     this.revision += 1;
     this.sort = null;
     return removed;
@@ -620,16 +621,13 @@ export class Worksheet {
       }
     }
     this.shiftAnnotationCols((col) => (col >= at ? col + count : col));
-    this.validations = shiftValidationsForInsert(this.validations, 'col', at, count);
-    this.conditionalFormats = shiftConditionalFormatsForInsert(this.conditionalFormats, 'col', at, count);
-    this.printArea = shiftPrintAreaForInsert(this.printArea, 'col', at, count);
-    this.objects = shiftObjectsForInsert(this.objects, 'col', at, count);
+    shiftRangesForInsert(this, 'col', at, count);
     this.cols += count;
     this.revision += 1;
     this.sort = null;
   }
 
-  /** Remove columns and return their data as column-major arrays (for undo; their cell styles are not preserved). */
+  /** Remove columns and return their data as column-major arrays (for undo; see {@link deleteRows}). */
   deleteCols(index: number, count: number): string[][] {
     const removed: string[][] = Array.from({ length: count }, () => []);
     this.formulas.reset();
@@ -643,9 +641,6 @@ export class Worksheet {
       }
     }
     this.shiftAnnotationCols((col) => (col < index ? col : col < index + count ? null : col - count));
-    this.validations = shiftValidationsForDelete(this.validations, 'col', index, count);
-    this.conditionalFormats = shiftConditionalFormatsForDelete(this.conditionalFormats, 'col', index, count);
-    this.printArea = shiftPrintAreaForDelete(this.printArea, 'col', index, count);
     this.cols -= count;
     if (this.cols === 0) {
       this.cols = 1;
@@ -653,7 +648,7 @@ export class Worksheet {
         row.push('');
       }
     }
-    this.objects = shiftObjectsForDelete(this.objects, 'col', index, count, this.cols);
+    shiftRangesForDelete(this, 'col', index, count, this.cols);
     this.revision += 1;
     this.sort = null;
     return removed;
@@ -743,7 +738,8 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area and objects. One list for
+   * folder, paper, pivot, validations, conditional formats, print area, merges, links, tables, hidden
+   * rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -762,6 +758,11 @@ export class Worksheet {
     copy.validations = this.validations.slice();
     copy.conditionalFormats = this.conditionalFormats.slice();
     copy.printArea = this.printArea;
+    copy.merges = this.merges;
+    copy.links = this.links;
+    copy.tables = this.tables;
+    copy.hiddenRows = this.hiddenRows;
+    copy.hiddenCols = this.hiddenCols;
     copy.objects = this.objects.slice();
   }
 

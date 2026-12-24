@@ -15,7 +15,13 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { DrawnValue } from '../../core/formula/format-draw';
+import { drawnByCode, shownTextColor } from '../../core/workbook/cell-number-format';
+import { isLightFill } from '../../core/markdown-theme';
+import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { CellLook } from '../../core/workbook/sheet-tables';
+import { el } from '../dom';
 import { paintFont } from '../font-choices';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
@@ -60,35 +66,76 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * Formatting…, `conditional-format.ts`) overrides the cell's own
  * background/text color — the same "computed appearance wins" precedence
  * every mainstream spreadsheet uses — but never its bold/italic/underline
- * or borders, which conditional formatting cannot set.
+ * or borders, which conditional formatting cannot set. A color the number
+ * format gives the value (`[Red]`) comes between the two.
+ *
+ * `edges` ends the block a merged cell covers: its bottom and right edges are
+ * those of the block's last row and column. Next to hidden rows or columns the
+ * neighbor is the first one shown past them.
+ *
+ * `look` is how each cell of the sheet looks, its tables drawn
+ * (`app/state/shown-look.ts`).
  */
-export function paintCellStyle(cell: HTMLElement, doc: RsfDocument, row: number, col: number): void {
-  const style = doc.getStyle(row, col);
+export function paintCellStyle(
+  cell: HTMLElement,
+  doc: RsfDocument,
+  row: number,
+  col: number,
+  edges: CellEdges = edgesPast({ top: row, left: col, bottom: row, right: col }),
+  look: CellLook = (r, c) => doc.getStyle(r, c),
+): void {
+  const style = look(row, col);
   const conditional = doc.getConditionalFormatStyle(row, col);
+  const value = doc.evaluateCell(row, col);
   cell.classList.toggle('cell-bold', !!style?.bold);
   cell.classList.toggle('cell-italic', !!style?.italic);
   cell.classList.toggle('cell-underline', !!style?.underline);
   paintFont(cell, style);
-  paintAlign(cell, style?.horizontalAlign ?? autoAlign(doc.evaluateCell(row, col)));
+  paintAlign(cell, style?.horizontalAlign ?? autoAlign(value));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
-  cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
-  cell.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
-  const below = row + 1 < doc.rowCount ? doc.getStyle(row + 1, col) : null;
-  const right = col + 1 < doc.columnCount ? doc.getStyle(row, col + 1) : null;
-  const top = row === 0 ? borderSideValue(style, 'borderTop') : null;
-  const left = col === 0 ? borderSideValue(style, 'borderLeft') : null;
+  const fill = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
+  cell.style.color = shownTextColor(conditional, drawnByCode(value, style?.numberFormat), style);
+  cell.style.backgroundColor = fill;
+  cell.classList.toggle('light-fill', fill !== '' && isLightFill(fill));
+  const lastRow = edges.bottom === row ? style : look(edges.bottom, col);
+  const lastCol = edges.right === col ? style : look(row, edges.right);
+  const below = edges.below < doc.rowCount ? look(edges.below, col) : null;
+  const right = edges.after < doc.columnCount ? look(row, edges.after) : null;
+  const top = edges.onTop ? borderSideValue(style, 'borderTop') : null;
+  const left = edges.onLeft ? borderSideValue(style, 'borderLeft') : null;
   const bottom = resolveSharedBorder(
-    borderSideValue(style, 'borderBottom'),
+    borderSideValue(lastRow, 'borderBottom'),
     borderSideValue(below, 'borderTop'),
   );
   const rightSide = resolveSharedBorder(
-    borderSideValue(style, 'borderRight'),
+    borderSideValue(lastCol, 'borderRight'),
     borderSideValue(right, 'borderLeft'),
   );
   cell.style.borderTop = cssBorder(top);
   cell.style.borderLeft = cssBorder(left);
   cell.style.borderBottom = cssBorder(bottom);
   cell.style.borderRight = cssBorder(rightSide);
+}
+
+/** Enough of a filler for the widest column; what does not fit is cut. */
+const FILLER_LENGTH = 400;
+
+/**
+ * Text whose number format fills the cell at one place (`*x`): the text
+ * before it on the left, the text after it on the right, and the character
+ * repeated between them. The repeated characters are drawn by the
+ * stylesheet, so they are no part of the cell's text.
+ */
+export function fillerNode({ text }: DrawnValue, fill: NonNullable<DrawnValue['fill']>): HTMLElement {
+  const filler = el('span', { className: 'cell-filler', attrs: { 'aria-hidden': 'true' } });
+  if (fill.text.trim() !== '') {
+    filler.dataset.fill = fill.text.repeat(FILLER_LENGTH);
+  }
+  return el('span', { className: 'cell-filled' }, [
+    el('span', { text: text.slice(0, fill.at) }),
+    filler,
+    el('span', { text: text.slice(fill.at) }),
+  ]);
 }
 
 /** Where the text sits up and down a wrapped or sized row's flex cell (the middle is the CSS default). */

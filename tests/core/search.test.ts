@@ -108,6 +108,20 @@ describe('regex search', () => {
     expect(result.aborted).toBe(true);
   });
 
+  it('stops at a cell the pattern takes too long to match, and keeps what it found', () => {
+    const rows = ['aab', 'x'.repeat(20), 'a'.repeat(3000), 'aab'].join('\n');
+    const result = searchDocument(doc(rows), q('(a+)+\\1?b', { regex: true }));
+    expect(result).toMatchObject({ matchCount: 1, cells: [{ row: 0, col: 0 }], aborted: true });
+  });
+
+  it('answers at once for a pattern that would try every split of a cell', () => {
+    const rows = Array.from({ length: 2000 }, () => `${'a'.repeat(60)}!`).join('\n');
+    const started = performance.now();
+    const result = searchDocument(doc(rows), q('(a+)+$', { regex: true }));
+    expect(result).toMatchObject({ matchCount: 0, aborted: false });
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('handles zero-length matches without infinite loops', () => {
     expect(countMatchesInValue('abc', q('x*', { regex: true }))).toBeGreaterThan(0);
     expect(replaceAllInValue('abc', q('x*', { regex: true }), '-').value.length).toBeGreaterThan(3);

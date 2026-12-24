@@ -9,11 +9,15 @@
  * `this.core`.
  */
 import type { Tab } from '../../app/state';
+import { unseenCols } from '../../app/state/hidden-lines';
+import { mergesOf } from '../../app/state/merged-cells';
+import { showsTypeColors } from '../../app/state/view-layers';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
 import { el, clearChildren } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { OVERSCAN_COLS, OVERSCAN_ROWS } from './geometry';
+import { TYPE_COLORS } from './type-marks';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import type { GridCore, LayoutSignature, RenderWindow } from './core';
 
@@ -51,6 +55,7 @@ export class GridRenderer {
       clearChildren(this.core.stickyEl);
       clearChildren(this.core.rowsLayer);
       this.core.objects.render(null);
+      this.core.linkBar.refresh(null);
       this.core.canvas.style.width = '';
       this.core.canvas.style.height = '';
       this.core.addRowAnchor.hidden = true;
@@ -89,6 +94,7 @@ export class GridRenderer {
         this.core.editing.focusSinkSilently();
       }
     }
+    this.core.element.classList.toggle(TYPE_COLORS, showsTypeColors(tab.doc));
     // Only rebuild the rendered window when a layout input changed (document
     // identity, dimensions, row height, sticky mode, locale). A plain cell
     // edit keeps the signature stable, so `render` repaints the existing DOM
@@ -111,6 +117,8 @@ export class GridRenderer {
       locale: getLocale(),
       zoom: tab.zoom,
       hidden: this.core.metrics.hiddenOf(tab),
+      hiddenCols: unseenCols(tab),
+      merges: mergesOf(tab).ranges,
     };
   }
 
@@ -130,7 +138,9 @@ export class GridRenderer {
       a.stickyCol === b.stickyCol &&
       a.locale === b.locale &&
       a.zoom === b.zoom &&
-      a.hidden === b.hidden
+      a.hidden === b.hidden &&
+      a.hiddenCols === b.hiddenCols &&
+      a.merges === b.merges
     );
   }
 
@@ -145,13 +155,13 @@ export class GridRenderer {
     );
   }
 
-  /** Font family + size the grid currently measures/renders with. */
+  /** Font family + size the grid currently measures/renders with, and the room beside the text. */
   fontSignature(): string {
     if (typeof getComputedStyle !== 'function') {
       return '';
     }
     const cs = getComputedStyle(this.core.measureCell);
-    return `${cs.fontFamily}|${cs.fontSize}|${cs.letterSpacing}`;
+    return `${cs.fontFamily}|${cs.fontSize}|${cs.letterSpacing}|${cs.paddingRight}`;
   }
 
   /**
@@ -407,6 +417,7 @@ export class GridRenderer {
     }
     if (this.sameWindow(this.core.window, win) && this.samePins(tab)) {
       this.core.cells.paintWindowCells(tab);
+      this.core.headTypes.render(tab);
       this.core.selectionView.refreshSelection();
       this.core.cells.refreshFormulaRefs();
       this.core.objects.render(tab);
@@ -416,8 +427,10 @@ export class GridRenderer {
     this.core.layout = this.layoutSignature(tab);
     const geometry = this.applyGeometry(tab, idx);
     this.buildHeaderRow(tab, win, geometry.totalW, geometry.originX);
+    this.core.headTypes.render(tab);
     this.buildPinnedRows(tab, win, idx, geometry.totalW);
     this.buildDataRows(tab, win, idx, geometry);
+    this.core.merges.build(tab, win, idx);
     this.keepEditorPlaced();
     this.core.selectionView.refreshSelection();
     this.core.cells.refreshFormulaRefs();
@@ -476,15 +489,13 @@ export class GridRenderer {
     this.core.headerEl.style.height = `${this.core.metrics.rowH(tab)}px`;
     this.core.headerEl.append(this.core.cells.buildCorner(tab));
     const frozenCols = this.core.metrics.frozenColCount(tab);
-    for (let c = 0; c < frozenCols; c++) {
-      const pinnedHead = this.core.cells.buildColumnHeaderCell(tab, c, true);
-      this.core.cells.pinColumnCell(tab, pinnedHead, c, frozenCols);
-      this.core.headerEl.append(pinnedHead);
-    }
+    this.core.cells.appendPinned(tab, this.core.headerEl, frozenCols, (c) =>
+      this.core.cells.buildColumnHeaderCell(tab, c, true),
+    );
     const headSpacer = el('div', { className: 'vspacer', attrs: { 'aria-hidden': 'true' } });
     headSpacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     this.core.headerEl.append(headSpacer);
-    for (let c = win.colStart; c < win.colEnd; c++) {
+    for (const c of this.core.metrics.shownCols(tab, win.colStart, win.colEnd)) {
       this.core.headerEl.append(this.core.cells.buildColumnHeaderCell(tab, c, false));
     }
   }
@@ -518,7 +529,7 @@ export class GridRenderer {
     }
   }
 
-  /** The virtualized data rows (variable height); filter-hidden rows get no DOM. */
+  /** The virtualized data rows (variable height); hidden rows get no DOM. */
   private buildDataRows(
     tab: Tab,
     win: RenderWindow,
@@ -531,7 +542,7 @@ export class GridRenderer {
     for (let slot = win.rowStart; slot < win.rowEnd; slot++) {
       const height = idx.heightOf(slot);
       if (height === 0) {
-        continue; // hidden by the active filter: no DOM is materialized
+        continue; // hidden: no DOM is materialized
       }
       const row = this.core.metrics.docRowOf(tab, slot);
       const rowEl = el('div', {
@@ -552,7 +563,7 @@ export class GridRenderer {
    * text wraps onto several lines (wrapping on), `sized` when the person set
    * its height. Both lay the cells out to place the text up and down.
    */
-  private markRowHeight(tab: Tab, rowEl: HTMLElement, row: number, height: number): void {
+  markRowHeight(tab: Tab, rowEl: HTMLElement, row: number, height: number): void {
     const sized = this.core.metrics.sizedRowH(tab, row) !== null;
     rowEl.classList.toggle('sized', sized);
     rowEl.classList.toggle(

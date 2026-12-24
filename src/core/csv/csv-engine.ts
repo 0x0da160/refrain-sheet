@@ -7,11 +7,16 @@ import initWasm, {
   planReplacements as wasmPlanReplacements,
   rsfArgon2id as wasmArgon2id,
   rsfCrc32 as wasmCrc32,
+  rsfDeflate as wasmDeflate,
   rsfInflate as wasmInflate,
   rsfUnzstd as wasmUnzstd,
   rsfZstd as wasmZstd,
   sniffDelimiter as wasmSniffDelimiter,
   statsAggregate as wasmStatsAggregate,
+  XlsxSheetReader,
+  XlsxSheetWriter,
+  XlsxStringsReader,
+  XlsxStringsWriter,
 } from '../../generated/refrain_csv_core';
 import { WASM_BASE64 } from '../../generated/wasm-payload';
 import { readSimpleZstdFrame, writeRawZstdFrame } from '../workbook/zstd-frame';
@@ -80,7 +85,8 @@ export interface RsfCodec {
 }
 
 let crcTable: Uint32Array | null = null;
-function crc32Js(bytes: Uint8Array): number {
+/** CRC-32 of data read piece by piece: `before` is the value for what came before `bytes`, 0 at the start. */
+export function crc32Next(before: number, bytes: Uint8Array): number {
   if (!crcTable) {
     crcTable = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -91,7 +97,7 @@ function crc32Js(bytes: Uint8Array): number {
       crcTable[n] = c >>> 0;
     }
   }
-  let crc = 0xffffffff;
+  let crc = ~before;
   for (let i = 0; i < bytes.length; i++) {
     crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
   }
@@ -107,7 +113,7 @@ const jsCodec: RsfCodec = {
     const out = readSimpleZstdFrame(frame, expectedLen);
     return out === 'compressed' ? 'needs-wasm' : out;
   },
-  crc32: crc32Js,
+  crc32: (bytes) => crc32Next(0, bytes),
 };
 
 const wasmCodec: RsfCodec = {
@@ -139,6 +145,46 @@ export function inflateRaw(payload: Uint8Array, expectedLen: number): Uint8Array
   }
   const out = wasmInflate(payload, expectedLen);
   return out && out.length === expectedLen ? out : null;
+}
+
+/**
+ * Raw DEFLATE, as a ZIP entry holds it, or null without the WASM engine (the
+ * caller then stores the entry uncompressed).
+ */
+export function deflateRaw(bytes: Uint8Array): Uint8Array | null {
+  return activeEngine.name === 'wasm' ? wasmDeflate(bytes) : null;
+}
+
+/** An entry of a ZIP archive as the archive holds it, and what it says of the decompressed bytes. */
+export interface ZipData {
+  payload: Uint8Array;
+  deflated: boolean;
+  size: number;
+  crc32: number;
+}
+
+/** A reader of a worksheet part's cells (`wasm/src/xlsx_read.rs`), or null without the WASM engine. The caller frees it. */
+export function openXlsxSheet({ payload, deflated, size, crc32 }: ZipData): XlsxSheetReader | null {
+  return activeEngine.name === 'wasm' ? new XlsxSheetReader(payload, deflated, size, crc32) : null;
+}
+
+/** A reader of the shared strings part, or null without the WASM engine. The caller frees it. */
+export function openXlsxStrings({ payload, deflated, size, crc32 }: ZipData): XlsxStringsReader | null {
+  return activeEngine.name === 'wasm' ? new XlsxStringsReader(payload, deflated, size, crc32) : null;
+}
+
+/**
+ * A writer of a worksheet part's rows (`wasm/src/xlsx_write.rs`), or null
+ * without the WASM engine. `rooms` is the room for text in the first columns
+ * and `room` that in the others, px. The caller frees it.
+ */
+export function newXlsxSheet(wrap: boolean, rooms: readonly number[], room: number): XlsxSheetWriter | null {
+  return activeEngine.name === 'wasm' ? new XlsxSheetWriter(wrap, Float64Array.from(rooms), room) : null;
+}
+
+/** A writer of the shared strings part, or null without the WASM engine. The caller frees it. */
+export function newXlsxStrings(): XlsxStringsWriter | null {
+  return activeEngine.name === 'wasm' ? new XlsxStringsWriter() : null;
 }
 
 /**

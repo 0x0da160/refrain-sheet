@@ -1,0 +1,175 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- The JSON and YAML preview's tree (`ui/data-tree-view.ts`) ----------
+   One row per key: an object or list has a chevron that opens and closes it,
+   its key and how many items it holds; a plain value shows its key and the
+   value as written, coloured like the text. Children sit under a thin guide
+   line. A click on a row goes to where it is written; the row the editor's
+   caret is on is tinted. (design system D-60). */
+.json-preview-panel .markdown-editor-preview {
+  padding: var(--space-1) var(--space-2) var(--space-3);
+}
+
+.data-tree {
+  line-height: 1.5;
+}
+
+.data-tree-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
+/* The tree in the text's fixed-pitch face; the note above it in the UI's. */
+.data-tree-body {
+  font-family: var(--font-code);
+  font-size: max(var(--text-min), 0.9em);
+}
+
+.data-tree-body.data-tree-stale {
+  opacity: 0.55;
+}
+
+.data-tree-item {
+  outline: none;
+}
+
+.data-tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  min-height: 1.75em;
+  padding-block: 0.15em;
+  padding-inline-end: var(--space-1);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .data-tree-row:hover {
+    background: var(--bg-item-hover);
+  }
+}
+
+.data-tree-item:focus-visible > .data-tree-row {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+
+/* The row the editor's caret is on: the place shown now, as in a list of results. */
+.data-tree-item[aria-selected='true'] > .data-tree-row {
+  background: var(--accent-subtle);
+}
+
+.data-tree-twistie {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--fg-muted);
+  border-radius: var(--radius-sm);
+}
+
+.data-tree-node > .data-tree-row > .data-tree-twistie:hover {
+  background: var(--bg-pressed);
+  color: var(--fg-default);
+}
+
+.data-tree-chevron {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.data-tree-item[aria-expanded='true'] > .data-tree-row .data-tree-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-tree-chevron {
+    transition: none;
+  }
+}
+
+.data-tree-children {
+  margin-inline-start: 0.75em;
+  padding-inline-start: 0.5em;
+  border-inline-start: var(--stroke-thin) solid var(--border-shell);
+}
+
+.data-tree-leaf > .data-tree-row {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.data-tree-key {
+  flex: none;
+  color: var(--syntax-key);
+  font-weight: var(--weight-bold);
+}
+
+.data-tree-leaf .data-tree-key::after {
+  content: ':';
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+  margin-inline-end: 0.5em;
+}
+
+.data-tree-index {
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+
+.data-tree-anchor {
+  margin-inline-end: 0.5em;
+  color: var(--syntax-literal);
+}
+
+.data-tree-key + .data-tree-anchor {
+  margin-inline-start: 0.5em;
+}
+
+.data-tree-value {
+  min-width: 0;
+}
+
+.data-tree-count {
+  margin-inline-start: 0.6em;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: max(var(--text-min), 0.9em);
+}
+
+.data-tree-more {
+  margin-inline-start: 1.5em;
+  font-family: var(--font-ui);
+}
+
+/* A finger: every row is a target (it goes to its place in the text), and so
+   is the chevron that opens it. */
+@media (pointer: coarse) {
+  .data-tree-row {
+    align-items: center;
+    min-height: var(--control-h);
+  }
+
+  /* A plain value can wrap, so its key stays on the first line, which sits
+     in the middle of the touch height. */
+  .data-tree-leaf > .data-tree-row {
+    align-items: baseline;
+    padding-block: max(0.15em, calc((var(--control-h) - 1lh) / 2));
+  }
+
+  .data-tree-leaf > .data-tree-row > .data-tree-twistie {
+    height: auto;
+  }
+
+  /* The chevron takes the row's full height; its width stays narrower so
+     nested rows do not run off a phone's screen. */
+  .data-tree-twistie {
+    width: 28px;
+    height: var(--control-h);
+  }
+}

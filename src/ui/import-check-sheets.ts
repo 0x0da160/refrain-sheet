@@ -27,7 +27,7 @@ import type { AppState } from '../app/state';
 import type { CsvCheckSheet } from '../core/csv-check';
 import { CheckLearner } from '../core/csv/learn-check';
 import type { LosslessDocument } from '../core/csv/lossless-document';
-import { isCsv } from '../core/editor-document';
+import { isDelimitedFile } from '../core/editor-document';
 import { columnLabel } from '../core/formula';
 import { forEachIndexSliced } from '../core/scheduler';
 import {
@@ -40,6 +40,7 @@ import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dia
 import { formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';
+import { textButton } from './components/button';
 
 /** What the check sheet part asks of the browser and the user; tests replace it. */
 export interface CheckSheetIo {
@@ -64,11 +65,7 @@ const FROM_FILE = 'file';
 const ON_DEVICE = 'device:';
 
 function button(text: string, onClick: () => void): HTMLButtonElement {
-  const element = el('button', {
-    className: 'panel-button',
-    text,
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const element = textButton({ label: text });
   element.addEventListener('click', onClick);
   return element;
 }
@@ -113,8 +110,12 @@ export class CheckSheetChooser {
     this.help = helpDetails(t('panel.checkImport.sheetHint'));
     this.element = formSection(t('panel.checkImport.sheet'), [
       this.selectField,
-      el('div', { className: 'import-check-actions' }, [this.openButton, this.learnButton, this.newButton]),
-      el('div', { className: 'import-check-actions' }, [
+      el('div', { className: 'button-row import-check-actions' }, [
+        this.openButton,
+        this.learnButton,
+        this.newButton,
+      ]),
+      el('div', { className: 'button-row import-check-actions' }, [
         this.editButton,
         this.keepButton,
         this.saveButton,
@@ -178,7 +179,7 @@ export class CheckSheetChooser {
     this.deleteButton.hidden = !this.current?.onDevice;
     this.keepButton.parentElement!.hidden = !this.current;
     const tab = this.state.activeTab;
-    this.learnButton.disabled = this.learning || !tab || !isCsv(tab.doc);
+    this.learnButton.disabled = this.learning || !tab || !isDelimitedFile(tab.doc);
   }
 
   /** Re-translate labels (locale change). */
@@ -239,7 +240,7 @@ export class CheckSheetChooser {
   /** Make from This File…: read the open file, let the user choose its rules, and keep them. */
   private async learn(): Promise<void> {
     const tab = this.state.activeTab;
-    if (!tab || !isCsv(tab.doc) || this.learning) {
+    if (!tab || !isDelimitedFile(tab.doc) || this.learning) {
       return;
     }
     const doc = tab.doc;
@@ -306,7 +307,7 @@ export class CheckSheetChooser {
    */
   private async edit(current: { sheet: CsvCheckSheet; onDevice: boolean } | null): Promise<void> {
     const tab = this.state.activeTab;
-    const doc = tab && isCsv(tab.doc) ? tab.doc : null;
+    const doc = tab && isDelimitedFile(tab.doc) ? tab.doc : null;
     const fields = doc && doc.rowCount > 0 ? doc.fieldCount(0) : 0;
     const choice = await this.io.editSheet({
       sheet: current?.sheet ?? null,

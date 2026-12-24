@@ -4,10 +4,8 @@
  */
 import { type ColumnScan, columnOf, scanColumns } from '../columnar';
 import { type Criterion, matchesCriterion, parseCriterion } from '../criteria';
+import { toNumber } from '../text-number';
 import {
-  booleanValue,
-  coerceToBoolean,
-  coerceToNumber,
   type ColumnData,
   errorValue,
   flattenGrid,
@@ -19,10 +17,10 @@ import {
 import { functionGroup, type FunctionDef, type FnArg, type FnResult } from './contract';
 import {
   collectNumbers,
-  collectValues,
   DIV0_ERR,
-  gridOf,
+  gridWithErrors,
   isBlank,
+  isReference,
   NUM_ERR,
   sameShape,
   VALUE_ERR,
@@ -57,7 +55,7 @@ type CriteriaPair = ScanRange & { criterion: Criterion };
  * same order across arguments, as a plain `grid()` call reads them.
  */
 function scanRangeOf(arg: FnArg): { ok: true; range: ScanRange } | { ok: false; error: FormulaValue } {
-  const g = arg.lazyGrid ? arg.lazyGrid() : gridOf(arg);
+  const g = gridWithErrors(arg);
   if (!g.ok) {
     return g;
   }
@@ -102,8 +100,7 @@ function readCriteriaPairs(args: readonly FnArg[], from: number, shape: ValueGri
 
 /**
  * Visit every position of the criteria shape, calling `hit` for positions that
- * satisfy every criterion. Returns the first error found in any criteria range
- * so it propagates instead of being silently skipped.
+ * satisfy every criterion, until it returns an error.
  */
 function scanCriteria(
   pairs: readonly CriteriaPair[],
@@ -112,18 +109,7 @@ function scanCriteria(
   const shape = pairs[0].grid;
   for (let r = 0; r < shape.rows; r++) {
     for (let c = 0; c < shape.cols; c++) {
-      let all = true;
-      for (const pair of pairs) {
-        const cell = pair.grid.cells[r][c];
-        if (cell.type === 'error') {
-          return cell;
-        }
-        if (!matchesCriterion(cell, pair.criterion)) {
-          all = false;
-          break;
-        }
-      }
-      if (all) {
+      if (pairs.every((pair) => matchesCriterion(pair.grid.cells[r][c], pair.criterion))) {
         const err = hit(r, c);
         if (err) {
           return err;
@@ -161,14 +147,11 @@ function tallyMatches(pairs: readonly CriteriaPair[], values: ScanRange | null):
     if (v.type === 'error') {
       return v;
     }
+    // Text, blanks, TRUE and FALSE contribute nothing, as for SUM.
     if (v.type === 'number') {
       total += v.value;
       numbers += 1;
-    } else if (v.type === 'boolean') {
-      total += v.value ? 1 : 0;
-      numbers += 1;
     }
-    // Text and blanks contribute nothing, as in conventional spreadsheets.
     return null;
   });
   return error ? { error } : { error: null, hits, total, numbers };
@@ -262,24 +245,29 @@ for (const name of ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT'] as const) {
   });
 }
 
-/** `COUNT` counts numeric values only; unlike `SUM` it ignores non-numeric scalars. */
+/**
+ * `COUNT` takes the same numbers as `SUM`, and passes over what `SUM` stops at:
+ * an error, and text that is not a number. `COUNT(SEARCH("x", A1:A9))` counts
+ * the cells with an x.
+ */
 function collectCount(arg: FnArg, out: number[]): FormulaValue | null {
-  if (arg.isRange()) {
-    return collectNumbers(arg, out);
-  }
-  const g = gridOf(arg);
+  const g = gridWithErrors(arg);
   if (!g.ok) {
     return g.error;
   }
-  if (g.grid.rows !== 1 || g.grid.cols !== 1) {
-    return collectNumbers(arg, out);
+  const { rows, cols, cells } = g.grid;
+  if (rows !== 1 || cols !== 1 || isReference(arg)) {
+    for (const row of cells) {
+      for (const value of row) {
+        if (value.type === 'number') {
+          out.push(value.value);
+        }
+      }
+    }
+    return null;
   }
-  const v = g.grid.cells[0][0];
-  if (v.type === 'error') {
-    return v;
-  }
-  const n = coerceToNumber(v);
-  if (n !== null && v.type !== 'empty') {
+  const n = toNumber(cells[0][0]);
+  if (n !== null && (cells[0][0].type !== 'empty' || arg.isOmitted())) {
     out.push(n);
   }
   return null;
@@ -302,30 +290,6 @@ function maxOf(values: readonly number[]): number {
   return m;
 }
 
-def({
-  name: 'IF',
-  minArgs: 2,
-  maxArgs: 3,
-  signature: 'IF(condition, then, else)',
-  example: '=IF(A1>10, "big", "small")',
-  category: 'logical',
-  call: (args) => {
-    const cond = args[0].value();
-    if (cond.type === 'error') {
-      return cond;
-    }
-    const truthy = coerceToBoolean(cond);
-    if (truthy === null) {
-      return VALUE_ERR;
-    }
-    // Only the taken branch is evaluated: the other may legitimately error.
-    if (truthy) {
-      return args[1].value();
-    }
-    return args.length > 2 ? args[2].value() : booleanValue(false);
-  },
-});
-
 // ----- Priority A: counting and conditional aggregation -----
 
 def({
@@ -336,17 +300,18 @@ def({
   example: '=COUNTA(A1:A10)',
   category: 'conditional',
   call: (args) => {
-    const values: FormulaValue[] = [];
-    const err = collectValues(args, values);
-    if (err) {
-      return err;
-    }
     // COUNTA counts everything that is not blank — including errors, which is
     // the documented conventional behaviour (an error *is* a value).
     let n = 0;
-    for (const v of values) {
-      if (!isBlank(v)) {
-        n += 1;
+    for (const arg of args) {
+      const g = gridWithErrors(arg);
+      if (!g.ok) {
+        return g.error;
+      }
+      for (const v of flattenGrid(g.grid)) {
+        if (!isBlank(v) || arg.isOmitted()) {
+          n += 1;
+        }
       }
     }
     return numberValue(n);
@@ -361,7 +326,7 @@ def({
   example: '=COUNTBLANK(A1:A10)',
   category: 'conditional',
   call: (args) => {
-    const g = gridOf(args[0]);
+    const g = gridWithErrors(args[0]);
     if (!g.ok) {
       return g.error;
     }
@@ -384,6 +349,7 @@ def({
   signature: 'COUNTIF(range, criterion)',
   example: '=COUNTIF(A1:A10, ">10")',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: countMatches,
 });
 
@@ -394,6 +360,7 @@ def({
   signature: 'COUNTIFS(range1, criterion1, …)',
   example: '=COUNTIFS(A1:A10, ">10", B1:B10, "yes")',
   category: 'conditional',
+  perCell: (i) => i % 2 === 1,
   call: countMatches,
 });
 
@@ -404,6 +371,7 @@ def({
   signature: 'SUMIF(range, criterion, [sum_range])',
   example: '=SUMIF(A1:A10, ">10", B1:B10)',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: (args) => singleCriteriaAggregate(args, 'sum'),
 });
 
@@ -414,6 +382,7 @@ def({
   signature: 'AVERAGEIF(range, criterion, [average_range])',
   example: '=AVERAGEIF(A1:A10, ">10", B1:B10)',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: (args) => singleCriteriaAggregate(args, 'average'),
 });
 
@@ -426,6 +395,7 @@ for (const name of ['SUMIFS', 'AVERAGEIFS'] as const) {
     signature: `${name}(${mode}_range, range1, criterion1, …)`,
     example: `=${name}(C1:C10, A1:A10, ">10", B1:B10, "yes")`,
     category: 'conditional',
+    perCell: (i) => i > 0 && i % 2 === 0,
     call: (args) => {
       const values = scanRangeOf(args[0]);
       if (!values.ok) {
@@ -436,6 +406,42 @@ for (const name of ['SUMIFS', 'AVERAGEIFS'] as const) {
         return pairs.error;
       }
       return reduceMatches(pairs.pairs, values.range, mode);
+    },
+  });
+}
+
+for (const [name, pick] of [
+  ['MAXIFS', maxOf],
+  ['MINIFS', minOf],
+] as const) {
+  const which = name === 'MAXIFS' ? 'max' : 'min';
+  def({
+    name,
+    minArgs: 3,
+    maxArgs: Infinity,
+    signature: `${name}(${which}_range, range1, criterion1, …)`,
+    example: `=${name}(C1:C10, A1:A10, ">10", B1:B10, "yes")`,
+    category: 'conditional',
+    perCell: (i) => i > 0 && i % 2 === 0,
+    call: (args) => {
+      const values = scanRangeOf(args[0]);
+      if (!values.ok) {
+        return values.error;
+      }
+      const { grid } = values.range;
+      const pairs = readCriteriaPairs(args, 1, grid);
+      if (!pairs.ok) {
+        return pairs.error;
+      }
+      const numbers: number[] = [];
+      const error = scanCriteria(pairs.pairs, (r, c) => {
+        const v = grid.cells[r][c];
+        if (v.type === 'number') {
+          numbers.push(v.value);
+        }
+        return v.type === 'error' ? v : null;
+      });
+      return error ?? numberValue(numbers.length === 0 ? 0 : pick(numbers));
     },
   });
 }

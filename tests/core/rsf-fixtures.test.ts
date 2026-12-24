@@ -603,6 +603,253 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // The types and the places of the legend that came later (`variant` and
+    // `legendAt` beside `type` and `legend`), and how a chart is arranged
+    // (`stacked`, `reverse`).
+    file: 'chart-types.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: (
+            [
+              { type: 'horizontalBar', stacked: 'sum', reverse: true },
+              { type: 'area', stacked: 'percent', legend: 'top' },
+              { type: 'doughnut', legend: 'left', dataLabels: true },
+            ] as const
+          ).map((own, i) => ({
+            id: `o${i + 1}`,
+            name: `Chart ${i + 1}`,
+            kind: 'chart',
+            row: 0,
+            col: 0,
+            dx: 0,
+            dy: 0,
+            width: 300,
+            height: 200,
+            chart: { ...own, source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 1 } },
+          })),
+        },
+      ],
+    },
+  },
+  {
+    // Series with cells of their own (`series`, with their values in `data`
+    // for releases without it), and of another type or value axis
+    // (`seriesTypes`, `secondAxis`, `y2Title`).
+    file: 'chart-series.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                series: [
+                  {
+                    name: { sheetId: 's1', top: 0, left: 1, bottom: 0, right: 1 },
+                    categories: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                    values: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                  },
+                  { name: 'Target', categories: ['a', 'b'], values: [0.5, null] },
+                ],
+                data: {
+                  categories: ['1', ''],
+                  series: [
+                    { name: 'name', values: [1, null] },
+                    { name: 'Target', values: [0.5, null] },
+                  ],
+                },
+                seriesTypes: [null, 'line'],
+                secondAxis: [1],
+                y2Title: 'Rate',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // How the axes of a chart run and are written, and what its labels say
+    // (`xAxis`, `yAxis`, `y2Axis`, `labels`), and the number formats of the
+    // data it keeps (`data.series[].format`).
+    file: 'chart-axes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                data: {
+                  categories: ['a', 'b'],
+                  series: [
+                    {
+                      name: 'Sales',
+                      values: [1000, null],
+                      format: { kind: 'currency', decimals: 0, thousands: true, currencySymbol: '¥' },
+                    },
+                    { name: 'Rate', values: [0.5, 0.25] },
+                  ],
+                },
+                secondAxis: [1],
+                dataLabels: true,
+                labels: {
+                  series: [1],
+                  parts: ['series', 'value'],
+                  format: { kind: 'percent', decimals: 1, thousands: false },
+                },
+                xAxis: {
+                  hidden: true,
+                  format: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm' },
+                },
+                yAxis: { min: -500, max: 2000, step: 250, format: null, noLines: true },
+                y2Axis: {
+                  max: 1,
+                  format: { kind: 'percent', decimals: 0, thousands: false, code: '0%;[Red]-0%' },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // How the lines of a chart look (`lines`), and that it leaves out the
+    // cells in hidden rows and columns (`shownOnly`).
+    file: 'chart-lines.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'line',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                shownOnly: true,
+                lines: [
+                  { marker: 'diamond', dash: 'dashDot', width: 2.25, smooth: true },
+                  null,
+                  { marker: 'none', dash: 'none' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Scatter charts (`variant: 'scatter'`): one of a range, with limits for
+    // the axis of its places, and one that keeps them (`x`, `xFormat`).
+    file: 'chart-scatter.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                xAxis: { min: -5, max: 45, step: 10, noLines: true },
+                lines: [{ dash: 'solid', smooth: true }],
+              },
+            },
+            {
+              id: 'o2',
+              name: 'Chart 2',
+              kind: 'chart',
+              row: 3,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                data: {
+                  categories: ['1', '2', '3'],
+                  series: [
+                    {
+                      name: 'Trial',
+                      values: [30, 10, 20],
+                      x: [2.5, 10, null],
+                      xFormat: { kind: 'number', decimals: 1, thousands: false },
+                    },
+                    { name: 'Check', values: [5, null, -5], x: [4, 6, 8] },
+                  ],
+                },
+                secondAxis: [1],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).
@@ -716,6 +963,246 @@ const legacyCases: FixtureCase[] = [
               bottom: 3,
               right: 0,
               rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#2e7d32' },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Merged cells (`mergedCells`: A1 text, top to bottom and left to right). A
+    // covered cell keeps a value and a style of its own.
+    file: 'merged-cells.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '2026年度 売上報告'],
+            [1, 0, '地区'],
+            [1, 1, '上期'],
+            [2, 1, '計画'],
+            [2, 2, '実績'],
+            [3, 0, '東日本'],
+            [3, 1, '120'],
+            [3, 2, '=B4*2'],
+            [4, 0, 'covered'],
+            [4, 1, '90'],
+          ],
+          styles: [
+            [0, 0, { bold: true, horizontalAlign: 'center' }],
+            [0, 3, { borderRight: '#444444' }],
+            [3, 0, { verticalAlign: 'middle' }],
+          ],
+          mergedCells: [
+            { top: 0, left: 0, bottom: 0, right: 3 },
+            { top: 1, left: 0, bottom: 2, right: 0 },
+            { top: 1, left: 1, bottom: 1, right: 2 },
+            { top: 3, left: 0, bottom: 5, right: 0 },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // What a person hid: rows and columns (`hiddenRows`, `hiddenColumns`: spans
+    // of row numbers and column letters) and a worksheet (`hidden`). The cells
+    // keep their values, and the formulas read them.
+    file: 'hidden.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 9,
+          columnCount: 30,
+          cells: [
+            [0, 0, '品目'],
+            [0, 1, '原価'],
+            [0, 3, '売上'],
+            [2, 0, 'りんご'],
+            [2, 1, '80'],
+            [2, 3, "=B3*'税率'!A1"],
+          ],
+          hiddenRows: [
+            { from: 1, to: 1 },
+            { from: 4, to: 7 },
+          ],
+          hiddenColumns: [
+            { from: 1, to: 2 },
+            { from: 25, to: 27 },
+          ],
+        },
+        { id: 's2', name: '税率', rowCount: 2, columnCount: 2, cells: [[0, 0, '1.1']], hidden: true },
+      ],
+    },
+  },
+  {
+    // Where links lead (`links`): an address, with a note, and a place in the
+    // file. The looks of the cells are their own (`styles`).
+    file: 'links.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '取引先',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '会社'],
+            [0, 1, 'サイト'],
+            [1, 0, '青空商事'],
+            [1, 1, 'トップページ'],
+            [1, 2, '明細'],
+          ],
+          styles: [[1, 1, { textColor: '#006ae5', underline: true }]],
+          links: [
+            {
+              top: 1,
+              left: 1,
+              bottom: 1,
+              right: 1,
+              target: 'https://example.com/?q=a&b=1',
+              tip: '外部のサイト',
+            },
+            { top: 1, left: 2, bottom: 3, right: 3, target: "#'明細 1'!B2" },
+          ],
+        },
+        { id: 's2', name: '明細 1', rowCount: 3, columnCount: 3, cells: [[1, 1, '12000']] },
+      ],
+    },
+  },
+  {
+    // Whole number format codes (`numberFormat.code`): beside the nearest
+    // number, currency and date format, for text, and one this release
+    // cannot draw.
+    file: 'number-format-codes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: 'Codes',
+          rowCount: 5,
+          columnCount: 1,
+          cells: [
+            [0, 0, '-1234.5'],
+            [1, 0, '1980'],
+            [2, 0, '46380'],
+            [3, 0, '山田'],
+            [4, 0, '5'],
+          ],
+          styles: [
+            [
+              0,
+              0,
+              { numberFormat: { kind: 'number', decimals: 0, thousands: true, code: '#,##0;[Red]-#,##0' } },
+            ],
+            [
+              1,
+              0,
+              {
+                bold: true,
+                numberFormat: {
+                  kind: 'currency',
+                  decimals: 0,
+                  thousands: true,
+                  currencySymbol: '¥',
+                  code: '_ "¥"* #,##0_ ;_ "¥"* -#,##0_ ;_ "¥"* "-"_ ;_ @_ ',
+                },
+              },
+            ],
+            [
+              2,
+              0,
+              {
+                numberFormat: {
+                  kind: 'number',
+                  decimals: 0,
+                  thousands: false,
+                  dateFormat: 'ggge"年"',
+                  code: '[$-ja-JP-x-gannen]ggge"年";@',
+                },
+              },
+            ],
+            [3, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '@"様"' } }],
+            [4, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '[Later]0' } }],
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Tables (`tables`): one with a look for its parts, bands of two rows and
+    // lines between its rows, and one that is drawn like any other cells.
+    file: 'tables.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 8,
+          columnCount: 6,
+          cells: [
+            ...['品目', '個数', '金額'].map((name, col): [number, number, string] => [1, col, name]),
+            [1, 4, '担当'],
+            [2, 0, 'りんご'],
+            [2, 1, '3'],
+            [2, 2, '360'],
+            [3, 0, 'みかん'],
+            [3, 1, '10'],
+            [3, 2, '500'],
+            [4, 0, '合計'],
+            [4, 2, '=SUM(C3:C4)'],
+          ],
+          styles: [[2, 0, { backgroundColor: '#ffff99' }]],
+          tables: [
+            {
+              ...{ top: 1, left: 0, bottom: 4, right: 2 },
+              name: '売上表',
+              ...{ header: true, totals: true, rowBands: true, columnBands: false },
+              ...{ firstColumn: true, lastColumn: false },
+              look: {
+                whole: {
+                  style: {
+                    ...{ textColor: '#1f3864', borderTop: '#4472c4', borderBottom: '#4472c4' },
+                    ...{ borderBottomStyle: 'dashed', borderBottomWidth: 'medium' },
+                  },
+                  inside: { borderTop: '#d9e2f3' },
+                },
+                rowBand: { style: { backgroundColor: '#d9e2f3' }, size: 2 },
+                firstColumn: { style: { bold: true } },
+                header: { style: { bold: true, textColor: '#ffffff', backgroundColor: '#4472c4' } },
+                totals: { style: { italic: true, underline: true } },
+              },
+            },
+            {
+              ...{ top: 1, left: 4, bottom: 3, right: 4 },
+              ...{ header: false, totals: false, rowBands: false, columnBands: false },
+              ...{ firstColumn: false, lastColumn: false },
+              look: null,
             },
           ],
         },

@@ -151,7 +151,7 @@ licensed and build for `wasm32-unknown-unknown` with no C/C++ toolchain.
 | Crate          | Version | Purpose                                | SPDX license                |
 | -------------- | ------- | -------------------------------------- | --------------------------- |
 | `wasm-bindgen` | 0.2.130 | JS ⇄ WASM bindings                     | `MIT OR Apache-2.0`         |
-| `miniz_oxide`  | 0.9.1   | DEFLATE codec (`.xlsx` import)         | `MIT OR Zlib OR Apache-2.0` |
+| `miniz_oxide`  | 0.9.1   | DEFLATE codec (`.xlsx` files)          | `MIT OR Zlib OR Apache-2.0` |
 | `ruzstd`       | 0.9.0   | Zstandard encoder+decoder (`.rsf`)     | `MIT`                       |
 | `lz4_flex`     | 0.14.0  | LZ4 Frame codec (unused; still linked) | `MIT`                       |
 | `twox-hash`    | 2.1     | xxHash checksums used by the codecs    | `MIT`                       |
@@ -198,8 +198,9 @@ output. Their licenses (MIT, Apache-2.0, ISC, BSD) are recorded in
 
 Coding-agent skills under `.claude/skills/` that were installed from upstream
 with the `skills` CLI are pinned in [`skills-lock.json`](skills-lock.json) and
-kept byte-for-byte as upstream. They are read only by coding agents during
-development and are **not** included in the distributed build output.
+kept byte-for-byte as upstream, except for the changes named below. They are
+read only by coding agents during development and are **not** included in the
+distributed build output.
 
 ### modern-web-guidance
 
@@ -207,7 +208,10 @@ development and are **not** included in the distributed build output.
   (`skills/modern-web-guidance/`)
 - Copyright: Google LLC
 - Installed with `npx modern-web-guidance install`, in
-  `.claude/skills/modern-web-guidance/` (unmodified)
+  `.claude/skills/modern-web-guidance/`. Changed in one way: the commands name
+  version 1.0.5 of the npm package, the release the folder comes from, instead
+  of `latest`, so a later release never runs unreviewed. Each changed file
+  says so at its end.
 - Purpose: modern web platform guidance (HTML, CSS, client-side JavaScript)
   for coding agents. Its usage telemetry to Google is turned off for this
   repository in [`.mwgrc`](.mwgrc).

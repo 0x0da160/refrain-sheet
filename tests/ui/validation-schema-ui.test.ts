@@ -159,9 +159,9 @@ describe('ValidationCheckPanel', () => {
   }
 
   const items = (panel: ValidationCheckPanel) =>
-    Array.from(panel.element.querySelectorAll('.comment-item')).map((li) => [
-      li.querySelector('.comment-item-ref')?.textContent,
-      li.querySelector('.comment-item-text')?.textContent,
+    Array.from(panel.element.querySelectorAll('.result-row')).map((li) => [
+      li.querySelector('.result-row-ref')?.textContent,
+      li.querySelector('.result-row-text')?.textContent,
     ]);
 
   it('lists the cells that break their rule and drops a cell once it is fixed', () => {
@@ -197,7 +197,7 @@ describe('ValidationCheckPanel', () => {
       { top: 0, left: 1, bottom: 3, right: 1, rule: { kind: 'textLength', min: null, max: 3 } },
     ]);
     panel.open();
-    panel.element.querySelector<HTMLElement>('.comment-item')!.click();
+    panel.element.querySelector<HTMLElement>('.result-row')!.click();
     expect(state.activeTab?.selection).toMatchObject({ row: 3, col: 1 });
     expect(tab.doc).toBe(workbook);
   });
@@ -205,7 +205,7 @@ describe('ValidationCheckPanel', () => {
   it('says when there are no rules, when everything is valid, and on a CSV tab', () => {
     const { state, workbook, panel } = setup();
     panel.open();
-    const message = () => panel.element.querySelector('.comments-empty')?.textContent;
+    const message = () => panel.element.querySelector('.empty-state')?.textContent;
     expect(message()).toBe(t('panel.checkData.noRules'));
     workbook.setValidationsOn(undefined, [
       { top: 0, left: 0, bottom: 0, right: 0, rule: { kind: 'list', values: ['a'] } },

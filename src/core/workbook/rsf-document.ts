@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import type { LosslessDocument } from '../csv/lossless-document';
-import { formatValue, isValidSheetName, sheetNameKey } from '../formula';
+import { exactText, isValidSheetName, sheetNameKey } from '../formula';
 import { APP_NAME, APP_VERSION } from '../app-identity';
 import { isEmptyGridLook, type GridLookLayer } from '../grid-look';
 import { DEFAULT_DISPLAY_LANGUAGE, isValidDisplayLanguage, type DisplayLanguageId } from './display-language';
@@ -16,13 +16,19 @@ import {
 } from './rsf-codec';
 import { DEFAULT_SHEET_NAME, MAX_WORKSHEETS } from './sheet-registry';
 import { DEFAULT_TIMEZONE, isValidTimeZone, localTimeZone } from './timezone';
-import { detachLostCharts } from './sheet-charts';
+import { settleCharts } from './chart-follow';
+import { isLineHidden } from './shown-rows';
 import type { SheetImageEntry } from './sheet-images';
 import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
+import { spansEqual, tidySpans, type HiddenSpans } from './hidden-lines';
+import { mergesEqual, tidyMerges, type MergedRange } from './merged-cells';
+import { linksEqual, type SheetLinks, tidyLinks } from './sheet-links';
+import { type SheetTables, tablesEqual, tidyTables } from './sheet-tables';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
+import type { RecalcEngine } from './recalc-engine';
 import { Workbook } from './workbook';
 import { Worksheet, type WorksheetKind } from './worksheet';
 import { valuesToCsvText, worksheetFromData, worksheetToData } from './worksheet-data';
@@ -61,6 +67,24 @@ export const NEW_DOC_COLS = 26;
 export type RsfParseError = RsfDecodeError;
 
 export type RsfLoadResult = { ok: true; doc: RsfDocument } | { ok: false; error: RsfParseError };
+
+/**
+ * The names worksheets named `names` in another file get here: each kept
+ * when it is a valid worksheet name, and numbered (`Sales (2)`) when it is
+ * taken (see `Workbook.uniqueSheetName`).
+ */
+export function worksheetNames(names: readonly string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((name, i) => {
+    const base = isValidSheetName(name) ? name.trim() : `Sheet${i + 1}`;
+    let candidate = base;
+    for (let n = 2; taken.has(sheetNameKey(candidate)); n++) {
+      candidate = `${base} (${n})`;
+    }
+    taken.add(sheetNameKey(candidate));
+    return candidate;
+  });
+}
 
 /**
  * A workbook as a saved `.rsf` file: the {@link Workbook} plus its file
@@ -195,16 +219,11 @@ export class RsfDocument extends Workbook {
     sheets: { name: string; rows: string[][]; columnCount: number }[],
     displayLanguage: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
   ): RsfDocument {
-    const taken = new Set<string>();
-    const worksheets = sheets.slice(0, MAX_WORKSHEETS).map((sheet, i) => {
-      const base = isValidSheetName(sheet.name) ? sheet.name.trim() : `Sheet${i + 1}`;
-      let candidate = base;
-      for (let n = 2; taken.has(sheetNameKey(candidate)); n++) {
-        candidate = `${base} (${n})`;
-      }
-      taken.add(sheetNameKey(candidate));
-      return Worksheet.fromValues(`s${i + 1}`, candidate, sheet.rows, sheet.columnCount);
-    });
+    const kept = sheets.slice(0, MAX_WORKSHEETS);
+    const names = worksheetNames(kept.map((sheet) => sheet.name));
+    const worksheets = kept.map((sheet, i) =>
+      Worksheet.fromValues(`s${i + 1}`, names[i], sheet.rows, sheet.columnCount),
+    );
     return new RsfDocument(name, ',', worksheets, undefined, localTimeZone(), displayLanguage);
   }
 
@@ -338,6 +357,79 @@ export class RsfDocument extends Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!printAreasEqual(sheet.printArea, area))) {
       sheet.printArea = area ? { ...area } : null;
+    }
+  }
+
+  /** Replace a worksheet's merged cells (persisted, so this marks the file changed). */
+  setMergesOn(sheetId: string | undefined, merges: readonly MergedRange[]): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!mergesEqual(sheet.merges, merges))) {
+      sheet.merges = tidyMerges(merges, sheet.rowCount, sheet.columnCount);
+      // A dynamic array does not fill cells that are hidden, so where one fits may have changed.
+      if (this.hasSpills(sheet.id)) {
+        this.recalculate();
+      }
+    }
+  }
+
+  /** Replace a worksheet's links (persisted, so this marks the file changed). */
+  setLinksOn(sheetId: string | undefined, links: SheetLinks): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!linksEqual(sheet.links, links))) {
+      sheet.links = tidyLinks(links, sheet.rowCount, sheet.columnCount);
+    }
+  }
+
+  /** Replace a worksheet's tables (persisted, so this marks the file changed). */
+  setTablesOn(sheetId: string | undefined, tables: SheetTables): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!tablesEqual(sheet.tables, tables))) {
+      sheet.tables = tidyTables(tables, sheet.rowCount, sheet.columnCount);
+    }
+  }
+
+  /** Replace the rows or columns a person hid on a worksheet (persisted, so this marks the file changed). */
+  setHiddenLinesOn(sheetId: string | undefined, axis: 'row' | 'col', spans: HiddenSpans): void {
+    const sheet = this.resolveSheet(sheetId);
+    const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
+    if (this.bumpIf(!spansEqual(sheet[lines], spans))) {
+      sheet[lines] = tidySpans(spans, axis === 'row' ? sheet.rowCount : sheet.columnCount);
+      if (axis === 'row') {
+        this.engine.shownRowsChanged();
+      }
+    }
+  }
+
+  /** Whether a worksheet hides a row or column, by hand or by its filter. */
+  isLineHidden(sheet: Worksheet, axis: 'row' | 'col', line: number): boolean {
+    return isLineHidden(this, sheet, axis, line);
+  }
+
+  /** The filter in place hides other rows than before: subtotals count again. */
+  filterReapplied(): void {
+    this.engine.shownRowsChanged();
+  }
+
+  /** The worksheets the strip shows whichever is active, in order. There is always one. */
+  get shownSheets(): readonly Worksheet[] {
+    return this.sheets.filter((sheet) => !sheet.hidden);
+  }
+
+  /** Whether a worksheet that is shown is left without the ones `ids` names. */
+  staysShown(ids: readonly string[]): boolean {
+    return this.shownSheets.some((sheet) => !ids.includes(sheet.id));
+  }
+
+  /** The id of the shown worksheet that takes the place of `id`: the next one, else the one before; null for none. */
+  shownFrom(id: string): string | null {
+    return this.registry.shownFrom(this.sheetIndex(id))?.id ?? null;
+  }
+
+  /** Leave a worksheet out of the strip, or show it again (persisted, so this marks the file changed). */
+  setSheetHidden(id: string, hidden: boolean): void {
+    const sheet = this.resolveSheet(id);
+    if (this.bumpIf(sheet.hidden !== hidden)) {
+      sheet.hidden = hidden;
     }
   }
 
@@ -521,7 +613,7 @@ export class RsfDocument extends Workbook {
       }
       return entry;
     });
-    detachLostCharts(sheets);
+    settleCharts(sheets, this);
     const images = this.keepShownImages(sheets);
     const content: RsfWorkbookData = {
       delimiter: this.delimiter,
@@ -612,8 +704,18 @@ export class RsfDocument extends Workbook {
       return '';
     }
     return valuesToCsvText(sheet.rowCount, sheet.columnCount, delimiter, (r, c) =>
-      formatValue(this.evaluateInSheet(sheet, r, c)),
+      exactText(this.evaluateInSheet(sheet, r, c)),
     );
+  }
+
+  /** See `RecalcEngine.assume` (used while a file is imported; {@link recalculate} ends it). */
+  assumeResults(...args: Parameters<RecalcEngine['assume']>): void {
+    this.engine.assume(...args);
+  }
+
+  /** See `RecalcEngine.computeAssuming`. */
+  computeAssuming(sheet: Worksheet, row: number, col: number): ReturnType<RecalcEngine['computeAssuming']> {
+    return this.engine.computeAssuming(sheet, row, col);
   }
 }
 

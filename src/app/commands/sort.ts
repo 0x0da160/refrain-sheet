@@ -7,8 +7,12 @@ import {
   MAX_SHEET_SORT_ROWS,
   type SheetSort,
 } from '../../core/workbook/sort';
+import { mergeSplitBySort } from '../../core/workbook/merged-cells';
+import { printAreaToText } from '../../core/workbook/print-area';
 import { cellLabel, columnLabel } from '../../core/formula';
 import type { AppState, Tab } from '../state';
+import { sortReader } from '../state/cell-text';
+import { mergesOf } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { SortDialogInput, SortDialogResult } from '../commands';
 import { applyWhileOpen, LARGE_OP_CELLS, withBusyIfLarge } from './shared';
@@ -153,12 +157,18 @@ export class SortCommands {
    * for large ranges — the sort comparator interleaves reads unpredictably,
    * so no honest percentage is available) and apply it. Aborts — changing
    * nothing — if the document is replaced while the busy indicator is shown.
+   * Refused where merged cells reach over several of the rows.
    */
   async applySort(tab: Tab, sort: SheetSort, announce = true): Promise<boolean> {
     const doc = tab.doc;
+    const split = mergeSplitBySort(mergesOf(tab).ranges, sort);
+    if (split) {
+      this.ui.notify(t('notify.sortMerged', { range: printAreaToText(split) }), 'warn');
+      return false;
+    }
     const rows = sort.bottom - sort.top + 1;
     const order = await withBusyIfLarge(rows > LARGE_OP_CELLS, this.ui, t('loading.sorting'), () =>
-      computeSortOrder(sort, doc.rowCount, this.state.hiddenRows(tab), (r, c) => doc.getDisplayValue(r, c)),
+      computeSortOrder(sort, doc.rowCount, this.state.hiddenRows(tab), sortReader(doc)),
     );
     if (tab.doc !== doc) {
       return false;

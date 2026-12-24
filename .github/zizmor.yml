@@ -1,0 +1,15 @@
+# Configuration of zizmor, the GitHub Actions scanner `npm run security:scan`
+# runs. Each setting states a policy this repository already has, so the scan
+# reports departures from the policy instead of the policy itself.
+rules:
+  # knowledge/operations/security-supply-chain.md: official actions/* may use a
+  # major version tag; any other action must be pinned to a full commit SHA.
+  unpinned-uses:
+    config:
+      policies:
+        'actions/*': ref-pin
+        '*': hash-pin
+  # .github/dependabot.yml and .npmrc wait three days after a release.
+  dependabot-cooldown:
+    config:
+      days: 3

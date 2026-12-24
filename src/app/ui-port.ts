@@ -6,12 +6,12 @@
  * which is what keeps the app layer from importing the UI layer. Re-exported
  * from `commands.ts` for existing importers.
  */
+import type { NoticeStep } from './commands/cell-hints';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../core/workbook/cell-style';
 import type { BorderPreset } from '../core/workbook/border-presets';
 import type { DisplayLanguageId } from '../core/workbook/display-language';
-import type { CsvExportOptions } from '../core/interchange/csv-export';
 import type { OpenAsKind } from '../core/interchange/open-kind';
 import type { EncodingId } from '../core/csv/encoding';
 import type { ValidationRule } from '../core/workbook/data-validation';
@@ -30,12 +30,20 @@ import type { PivotDialogInput } from './pivot-port';
 import type { CleanUpChoice, CleanUpDialogInput } from './clean-up-port';
 import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remove-duplicates-port';
 import type { CsvStepsDialogsPort } from './csv-steps-port';
+import type { ExportDialogsPort } from './export-port';
+import type { LinkDialogPort } from './link-port';
+import type { TableDialogPort } from './table-port';
+import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 
 export type * from './conditional-format-port';
 export type * from './pivot-port';
 export type * from './clean-up-port';
 export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
+export type * from './export-port';
+export type * from './link-port';
+export type * from './table-port';
+export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
 import type { FlashFillPreview } from './commands/fill';
@@ -102,6 +110,8 @@ export type ConvertReason =
   | 'validation'
   | 'conditionalFormat'
   | 'comment'
+  | 'link'
+  | 'table'
   | 'move';
 
 /**
@@ -337,6 +347,8 @@ export interface NumberFormatDatePreview {
   sample: number | null;
   /** The workbook's language for weekday names (`TEXT()`'s, File > This File > Date and Weekday Language…). */
   language: DisplayLanguageId;
+  /** The cell's text, when it holds one. */
+  text?: string;
 }
 
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
@@ -348,11 +360,13 @@ export interface NotifyPort {
    */
   requestEditing(tab: Tab): Promise<boolean>;
   showMessage(title: string, message: string): Promise<void>;
+  /** Show what a conversion between file formats changed or left out, until it is closed. */
+  showLossReport(report: LossReport): Promise<void>;
   /**
    * Show a notice. With `undoable`, the change it reports (that tab's latest) can be undone from the
-   * notice itself until something else changes.
+   * notice itself until something else changes; `instead` puts another button in the place of Undo.
    */
-  notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab): void;
+  notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab, instead?: NoticeStep): void;
   /**
    * Show or hide the busy/loading indicator. `label` is already-localized
    * text describing the current operation; `null` hides the indicator.
@@ -364,7 +378,7 @@ export interface NotifyPort {
 }
 
 /** Opening, saving, converting, exporting and reopening files. */
-export interface FileDialogsPort {
+export interface FileDialogsPort extends ExportDialogsPort {
   confirmValidation(name: string, summary: ValidationSummary): Promise<boolean>;
   confirmUnsaved(names: string[]): Promise<'save' | 'discard' | 'cancel'>;
   /**
@@ -408,6 +422,12 @@ export interface FileDialogsPort {
   confirmUnrepresentable(encodingLabel: string, cells: UnrepresentableCell[]): Promise<boolean>;
   notifyNcr(reports: NcrCellReport[]): Promise<void>;
   confirmUndecodableEdit(cells: Array<{ row: number; col: number }>): Promise<boolean>;
+  /**
+   * Confirm that a save writes the listed cells of a JSONL file as text,
+   * because what is typed in them is no longer a number, `true`/`false` or
+   * JSON as the value was. False cancels the save.
+   */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean>;
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null>;
   /**
    * Ask which kind of document to open `name` as: when opening a file whose
@@ -427,33 +447,11 @@ export interface FileDialogsPort {
   /** Explain that a spreadsheet document is saved as .rsf (per-tab, once). */
   explainRsfSave(name: string): Promise<boolean>;
   /**
-   * The CSV export options dialog: explains the lossy conversion and lets the
-   * user choose encoding, delimiter, quoting, line endings, and BOM
-   * behavior. `currentDelimiter` is the source document's own delimiter,
-   * shown as the "keep" choice's effective value. Resolving with options
-   * *is* the explicit confirmation; null cancels the export.
+   * Changes would be lost by saving into the `.xlsx` file: save the values and
+   * formulas into it anyway (offered for `part` only), save everything as a
+   * new `.rsf` file, or null to go back.
    */
-  chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null>;
-  /**
-   * Choose which worksheet a multi-worksheet workbook exports to CSV. CSV holds
-   * exactly one worksheet, so the choice is always explicit — the export never
-   * silently takes the active worksheet. Resolves with the worksheet id, or
-   * null when cancelled.
-   */
-  chooseExportSheet(sheets: Array<{ id: string; name: string }>, currentId: string): Promise<string | null>;
-  /**
-   * Explain and confirm the lossy XLSX export: calculated values only, no
-   * formulas or formatting. Unlike CSV, every worksheet is included, so there
-   * is no worksheet picker. Resolving true is the explicit confirmation to
-   * proceed; false cancels and leaves the document untouched.
-   */
-  confirmExportXlsx(name: string): Promise<boolean>;
-  /**
-   * Explain and confirm the lossy JSON export: calculated values only, one
-   * worksheet (see `chooseExportSheet`). Resolving true is the explicit
-   * confirmation to proceed; false cancels and leaves the document untouched.
-   */
-  confirmExportJson(name: string): Promise<boolean>;
+  chooseXlsxSave(question: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null>;
   /**
    * Warn that saving now will drop the oldest recorded version-history
    * snapshot because this file's retained-snapshot cap (`max`) has been
@@ -514,8 +512,8 @@ export interface EditDialogsPort {
   promptRowHeight(current: number): Promise<number | 'auto' | null>;
 }
 
-/** Rules attached to a range: filter, sort, data validation, conditional formatting and cell comments. */
-export interface RangeDialogsPort extends CsvStepsDialogsPort {
+/** Rules attached to a range: filter, sort, data validation, conditional formatting, cell comments and links. */
+export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, TableDialogPort {
   /**
    * The accessible filter dialog for one column: conditions, AND/OR join,
    * the bounded searchable value list, and the header-row setting. Resolves
@@ -599,13 +597,11 @@ export interface FormatDialogsPort {
     onApply?: ApplyHandler<BordersDialogResult>,
   ): Promise<BordersDialogResult | null>;
   /**
-   * The Number Format dialog: kind (number/percent/currency/date), decimal
-   * places, thousands separator, (for currency) a symbol and (for a date) a
-   * date code, preselected from `current` (null when the selection has
-   * none, or is mixed). A preview shows `sample` (the top-left selected
-   * cell's number, null when it holds none) in the chosen format, or for a
-   * date `dates.sample`, in `dates.language`. Resolves with the chosen
-   * format, `'clear'` to remove it, or null when closed (nothing changes).
+   * The Number Format dialog: number, percent, currency or date with their
+   * fields, or a format code, preselected from `current` (null: none, or
+   * mixed). It previews `sample` (the top-left selected cell's number) or
+   * `dates` in the format. Resolves with the chosen format, `'clear'` to
+   * remove it, or null when closed (nothing changes).
    */
   chooseNumberFormat(
     current: NumberFormat | null,
@@ -664,6 +660,15 @@ export interface WorksheetDialogsPort {
    * null = top level), or null when cancelled (nothing changes).
    */
   chooseFolder(input: FolderPickerInput): Promise<{ folderId: string | null } | null>;
+  /**
+   * The Show Hidden Sheets dialog: which of `sheets` to show again, with
+   * `current` (the hidden sheet on screen, if any) already picked. Resolves
+   * with the ids of the picked ones, or null when cancelled.
+   */
+  chooseHiddenSheets(
+    sheets: readonly { id: string; name: string }[],
+    current: string | null,
+  ): Promise<string[] | null>;
   /**
    * The Tab Color dialog for the active worksheet: ready-made colors plus
    * any color, preselected from `current` (null when the tab has none).

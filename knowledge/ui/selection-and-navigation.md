@@ -20,6 +20,10 @@ generated:
 - Click a **row header** to select the whole row, or a **column header** for
   the whole column. Drag across row/column headers to select several, and
   **Shift+Click** a header extends the row/column selection.
+- [Merged cells](merged-cells.md) are selected and passed over as one cell,
+  and a range grows to take in whole blocks.
+- [Hidden rows and columns](hidden-rows-columns-and-sheets.md) are passed over
+  by every key, and a range over them includes them.
 - The selected rectangle feeds copy, paste, the fill handle,
   formula-reference insertion, selection statistics, and the row/column
   commands unchanged. Structural row/column operations still require an

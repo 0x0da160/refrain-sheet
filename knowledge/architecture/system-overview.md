@@ -83,6 +83,10 @@ Two document kinds share one duck-typed editing surface (`EditorDocument`):
   Zstandard (`src/core/workbook/rsf-codec.ts`; spec in
   [formats/rsf/index.md](../formats/rsf/index.md)); the binary format of
   releases up to 0.8.x (and `.rcsv`) is refused with an explanation.
+  An opened `.xlsx` file is one too, with a link to its file (`Tab.xlsx`): a save
+  writes the changed cells into that file's bytes
+  (`src/core/interchange/xlsx-edit.ts`; see
+  [Saving into an `.xlsx` file](../domains/import-export-and-conversion.md#saving-into-an-xlsx-file)).
 
 ### Workbooks and worksheets
 
@@ -143,13 +147,16 @@ menu names (Alt+/) indexes the same menu model; see
 ## The WASM boundary
 
 `src/core/csv/csv-engine.ts` is the only module that touches the generated
-bindings, exposing two narrow interfaces:
+bindings, exposing these narrow interfaces:
 
 - `CsvEngine` — parsing, delimiter sniffing, serialization planning/apply,
   stats reduction, literal counting;
 - `RsfCodec` — Zstandard compression for `.rsf` (Raw blocks under the
   JavaScript fallback), bounded decompression, CRC-32; `inflateRaw` —
-  bounded DEFLATE for `.xlsx` import.
+  bounded DEFLATE for `.xlsx` import;
+- `openXlsxSheet`, `openXlsxStrings`, `newXlsxSheet`, `newXlsxStrings` — the
+  cells and shared strings of an `.xlsx` file, read or written chunk by chunk;
+  null under the JavaScript fallback, where TypeScript does the same.
 
 The WASM binary is embedded as Base64 and instantiated locally (no fetch —
 this is what keeps `file://` working). A pure-TypeScript fallback with

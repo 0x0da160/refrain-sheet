@@ -74,7 +74,8 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   `permissions: contents: read`; a job widens scope only when it must.
 - **`ci.yml`** (pull requests + pushes to `main`) is entirely read-only.
   Runs install (`--ignore-scripts`), version-consistency, format, lint,
-  test, build, `check:dist`, the `npm audit` gate, and a clean-tree
+  test, build, `check:dist`, the `npm audit` gate, the dynamic security
+  check ([security-assessment.md](security-assessment.md)), and a clean-tree
   assertion, split across parallel jobs that an aggregate `ci` job gates.
   Fork PRs run here with no secrets and no write access.
 - **`dependency-review.yml`** runs on `pull_request` and fails a PR that
@@ -83,7 +84,10 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   never runs with secrets or write access.
 - **`maintenance.yml`** (weekly schedule + `workflow_dispatch`) is
   read-only: the full `npm audit`, the date-driven EOL gate, and the full
-  SBOM as an artifact — see [dependency-lifecycle.md](dependency-lifecycle.md).
+  SBOM as an artifact — see [dependency-lifecycle.md](dependency-lifecycle.md);
+  and, in a job of its own, `npm run security:scan` over the git history,
+  both lockfiles and `.github/`. Its log is public, so it prints counts per
+  rule and never where a finding is.
   Dependabot (`.github/dependabot.yml`) proposes weekly update pull
   requests that go through the same CI and review as any other.
 - **`release-docs.yml`** (`workflow_dispatch` only) holds
@@ -97,15 +101,20 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   update the same two files inside the release commit (`scripts/release/index.mjs`),
   so this is a manual catch-up only.
 - **`release.yml`** is the only workflow that writes to the repository
-  **without review**, and only on a pushed strict-SemVer tag. The
-  `release` job holds `contents: write`, `id-token: write`, and
-  `attestations: write`; the `deploy-pages` job holds only `pages: write`
-  and `id-token: write`. Neither uses any repository secret — the
-  built-in `GITHUB_TOKEN` and OIDC are sufficient. The `release` job
-  builds without an npm cache (a poisoned cache entry would reach the
-  published assets), keeps no token in `.git/config` after checkout, and
-  passes the tag to scripts through `env:`, never by expanding
-  `${{ … }}` inside `run:`.
+  **without review**, and only on a pushed strict-SemVer tag. Its three
+  jobs keep running code apart from writing. The `build` job installs,
+  tests, builds and packages with a read-only token. The `release` job
+  holds `contents: write`, `id-token: write`, and `attestations: write`;
+  the `deploy-pages` job holds only `pages: write` and `id-token: write`.
+  Those two take finished files from the `build` job, check out no code and
+  install nothing, so a dependency that turned malicious could not write to
+  the repository or sign in its name. (What it built would still be
+  published: the lockfile, the 3-day cooldown and the audit stand against
+  that.) No job uses a repository secret — the built-in `GITHUB_TOKEN` and
+  OIDC are sufficient. The `build` job uses no npm cache (a poisoned cache
+  entry would reach the published assets), keeps no token in `.git/config`
+  after checkout, and passes the tag to scripts through `env:`, never by
+  expanding `${{ … }}` inside `run:`.
 - **Checkout tokens** stay in `.git/config` only in jobs that push or
   fetch through `origin` (`manual-release.yml`'s validate and bump jobs,
   `release-docs.yml`); each such checkout says why and carries
@@ -156,4 +165,5 @@ upstream, and it never force-pushes or overwrites tags.
 - Run `npm run check:versions` and the full verification suite before
   proposing a release.
 - Report suspected vulnerabilities privately to the maintainer rather than
-  in a public issue.
+  in a public issue; [security-assessment.md](security-assessment.md) says
+  how they are looked for, rated and closed.

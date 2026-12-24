@@ -42,7 +42,7 @@ describe('dialog layout', () => {
       t('dialog.unsaved.cancel'),
       t('dialog.unsaved.save'),
     ]);
-    expect(buttons[0].classList.contains('dialog-button-start')).toBe(true);
+    expect(buttons[0].classList.contains('button-start')).toBe(true);
     expect(buttons[2].classList.contains('primary')).toBe(true);
   });
 
@@ -57,7 +57,7 @@ describe('dialog layout', () => {
     expect(label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const buttons = Array.from(popover.querySelectorAll<HTMLButtonElement>('.form-popover-buttons button'));
     expect(buttons.map((b) => b.textContent)).toEqual([t('dialog.rowHeight.auto'), t('dialog.rowHeight.ok')]);
-    expect(buttons[0].classList.contains('dialog-button-start')).toBe(true);
+    expect(buttons[0].classList.contains('button-start')).toBe(true);
     expect(buttons[1].classList.contains('primary')).toBe(true);
     input.value = '40';
     buttons[1].click();
@@ -68,7 +68,6 @@ describe('dialog layout', () => {
     void new Dialogs().chooseSettings({
       locale: 'en',
       theme: 'system',
-      previousLook: false,
       editHints: true,
       autoFitOnOpen: true,
       maxFileSize: 64 * 1024 * 1024,

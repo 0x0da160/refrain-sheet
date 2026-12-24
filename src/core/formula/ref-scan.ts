@@ -296,7 +296,13 @@ export function movedAxisIndex(v: number, from: number, count: number, to: numbe
  * becomes when its rows/columns stay together (all inside it or all outside
  * the move), otherwise its two endpoints' new positions, in order.
  */
-function movedAxisSpan(low: number, high: number, from: number, count: number, to: number): [number, number] {
+export function movedAxisSpan(
+  low: number,
+  high: number,
+  from: number,
+  count: number,
+  to: number,
+): [number, number] {
   const p = (v: number): number => movedAxisIndex(v, from, count, to);
   // The move shuffles only [first, last): the moved span plus what it passes over.
   const first = Math.min(from, to);

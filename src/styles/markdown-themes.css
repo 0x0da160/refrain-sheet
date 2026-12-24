@@ -318,7 +318,7 @@
 
 .md-doc .md-frontmatter {
   color: var(--md-muted);
-  font-size: 0.9em;
+  font-size: max(var(--text-caption), 0.9em);
 }
 
 .md-doc .markdown-visual-block[data-placeholder]:empty::before,
@@ -394,10 +394,6 @@
 }
 
 .md-theme-status:empty,
-.md-theme-contrast[hidden] {
-  display: none;
-}
-
 .md-theme-contrast {
   margin: 0;
   padding: var(--space-2) var(--space-3);

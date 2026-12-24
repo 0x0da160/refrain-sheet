@@ -1,0 +1,330 @@
+{
+  "$comment": "The AI security review ledger (npm run security:review-plan; the security-audit skill). Each unit: its paths (a file, a directory/, or a prefix*; the longest match wins), what to look for, and its last review. depth is full when every file was read, targeted when entry points, sinks and tool results were. Public file: record coverage here, never findings.",
+  "reviewWithinDays": {
+    "1": 92,
+    "2": 183,
+    "3": 366
+  },
+  "units": [
+    {
+      "id": "file-decoders",
+      "tier": 1,
+      "look": "Every reader of a file a user was sent: bounds before allocation, time linear in the input, strict types, no prototype keys, refusal instead of repair.",
+      "paths": [
+        "src/core/csv/",
+        "src/core/interchange/",
+        "src/core/csv-check.ts",
+        "src/core/csv-steps*",
+        "src/core/csv-routine.ts",
+        "src/core/workbook/rsf-*",
+        "src/core/workbook/zstd-frame.ts",
+        "src/core/workbook/history-delta.ts",
+        "src/core/workbook/sheet-images.ts",
+        "src/core/workbook/sheet-charts.ts",
+        "src/core/workbook/sheet-objects.ts"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "html-output",
+      "tier": 1,
+      "look": "Everything written as HTML or SVG for another program to open: escaping per context, no active content, spreadsheet formulas neutral where a spreadsheet will read them.",
+      "paths": [
+        "src/core/csv/change-record*",
+        "src/app/commands/change-record.ts",
+        "src/app/commands/object-export.ts",
+        "src/app/screenshot-export.ts",
+        "src/ui/object-export.ts"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "text-languages",
+      "tier": 1,
+      "look": "Markdown, JSON and YAML: link schemes, nesting depth, regular expressions, alias expansion.",
+      "paths": [
+        "src/core/markdown*",
+        "src/core/data-syntax.ts",
+        "src/core/data-tree.ts",
+        "src/core/json-format.ts",
+        "src/core/source-validation.ts",
+        "src/core/syntax-highlight.ts",
+        "src/core/yaml-documents.ts",
+        "src/core/pattern/",
+        "src/ui/markdown-render.ts",
+        "src/ui/markdown-popovers.ts",
+        "src/ui/markdown-visual*"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "formula-engine",
+      "tier": 1,
+      "look": "Formulas from a file: length, depth and result-size limits, recalculation cost, no function that reaches outside the workbook.",
+      "paths": ["src/core/formula/", "src/core/workbook/recalc-*", "src/core/workbook/formula-runs.ts"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "encryption",
+      "tier": 1,
+      "look": "Password protection: key derivation cost, unique nonces, authenticated failure, no key or password kept or logged.",
+      "paths": ["src/core/workbook/rsf-encrypt*", "wasm/src/crypto.rs"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "wasm-core",
+      "tier": 1,
+      "look": "Rust behind the WASM boundary: lengths checked before use, no panic on hostile input, no unsafe.",
+      "paths": ["wasm/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "full"
+      }
+    },
+    {
+      "id": "file-access",
+      "tier": 1,
+      "look": "Files, folders and other windows: what is read, what is overwritten, names used for saving, messages between windows, the service worker.",
+      "paths": [
+        "src/app/file-access.ts",
+        "src/app/folder-access.ts",
+        "src/app/launch-files.ts",
+        "src/app/open-elsewhere.ts",
+        "src/app/offline-support.ts",
+        "src/app/recent-files.ts",
+        "src/app/storage.ts",
+        "src/app/commands/file-*",
+        "src/app/commands/rsf-io.ts",
+        "src/app/csv-check-file.ts",
+        "src/app/saved-*"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "drive-sync",
+      "tier": 1,
+      "look": "The only network code: scope, token lifetime and storage, hosts, what is sent, and that the offline build has none of it.",
+      "paths": ["src/app/drive/", "src/app/commands/drive-io.ts", "src/app/recent-drive-files.ts"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "build-policy",
+      "tier": 1,
+      "look": "What makes the guarantees hold: the Content-Security-Policy, the build modes, the distribution checks, the lint rules, and these scanners.",
+      "paths": [
+        "scripts/lib/",
+        "scripts/check/dist.mjs",
+        "scripts/check/generated.mjs",
+        "scripts/security/",
+        "eslint.config.js",
+        "vite.config.ts",
+        "index.html"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "ci-and-release",
+      "tier": 1,
+      "look": "Who can publish and with which credentials: permissions, untrusted values in scripts, pinning, provenance.",
+      "paths": [
+        ".github/",
+        "scripts/release/",
+        "Dockerfile",
+        "compose.yaml",
+        ".dockerignore",
+        ".npmrc",
+        "package.json",
+        "package-lock.json",
+        "rust-toolchain.toml"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "agent-configuration",
+      "tier": 1,
+      "look": "What an assistant session runs and obeys: hooks, permissions, instructions, third-party skills and the code they fetch.",
+      "paths": [
+        ".claude/",
+        "CLAUDE.md",
+        "src/core/CLAUDE.md",
+        "src/ui/CLAUDE.md",
+        "wasm/CLAUDE.md",
+        ".github/workflows/CLAUDE.md",
+        "skills-lock.json",
+        ".mwgrc"
+      ],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "sql",
+      "tier": 2,
+      "look": "Queries the user types: what the engine can reach, limits on work and results, how names are quoted.",
+      "paths": ["src/core/sql-*", "src/app/sql-queries.ts", "src/app/commands/sql.ts", "src/ui/dialogs/sql*"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "user-interface",
+      "tier": 2,
+      "look": "Values reach the page as text; styles, links and pictures built from file data; editable areas and paste.",
+      "paths": ["src/ui/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "application",
+      "tier": 2,
+      "look": "Commands and state: protection and locks enforced for every path, clipboard, what is stored in the browser.",
+      "paths": ["src/app/", "src/main.ts"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "landing-site",
+      "tier": 2,
+      "look": "The public site and its build: consent before analytics, external resources, content security headers.",
+      "paths": ["site/", "scripts/build/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "core-logic",
+      "tier": 3,
+      "look": "The rest of the core: limits on work, correctness that data safety depends on.",
+      "paths": ["src/core/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "generated-code",
+      "tier": 3,
+      "look": "Reproduced from source by check:generated and wasm.yml; look at how it is produced, not at the bytes.",
+      "paths": ["src/generated/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "styles-and-text",
+      "tier": 3,
+      "look": "Style sheets, design tokens and translations: external addresses and wording that could mislead about safety.",
+      "paths": ["src/styles/", "src/locales/", "design-system/"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    },
+    {
+      "id": "development-tools",
+      "tier": 3,
+      "look": "Checks, benchmarks and captures that run on a developer machine or in CI.",
+      "paths": ["scripts/", "bench/", "knip.jsonc", "tsconfig.json"],
+      "last": {
+        "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
+        "date": "2026-12-22",
+        "depth": "targeted"
+      }
+    }
+  ],
+  "outside": [
+    {
+      "path": "tests/",
+      "why": "Never shipped; scanned for secrets like every other file."
+    },
+    {
+      "path": "docs/",
+      "why": "Text and pictures."
+    },
+    {
+      "path": "knowledge/",
+      "why": "Text; its rules are read during every review."
+    },
+    {
+      "path": ".editorconfig",
+      "why": "Editor settings."
+    },
+    {
+      "path": ".git*",
+      "why": "Git settings (.github/ is a unit)."
+    },
+    {
+      "path": ".prettier*",
+      "why": "Formatter settings."
+    },
+    {
+      "path": "CHANGELOG.md",
+      "why": "Text."
+    },
+    {
+      "path": "README.md",
+      "why": "Text."
+    },
+    {
+      "path": "LICENSE",
+      "why": "Text."
+    },
+    {
+      "path": "THIRD-PARTY-NOTICES.md",
+      "why": "Text."
+    }
+  ]
+}

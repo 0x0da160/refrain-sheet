@@ -2,7 +2,7 @@
 
 Shape the element itself with CSS instead of nesting extra elements, using images, or drawing SVG backgrounds. Pick the simplest tool that produces the outline, because only some tools also reshape the border and shadow.
 
-For clipping or masking content without shaping the element's outline, including animated reveals and soft or textured edges, see `complex-shapes` (via `npx -y modern-web-guidance@latest retrieve "complex-shapes"`). For masked notches or knockout cutouts, see `shaped-cutouts` (via `npx -y modern-web-guidance@latest retrieve "shaped-cutouts"`).
+For clipping or masking content without shaping the element's outline, including animated reveals and soft or textured edges, see `complex-shapes` (via `npx -y modern-web-guidance@1.0.5 retrieve "complex-shapes"`). For masked notches or knockout cutouts, see `shaped-cutouts` (via `npx -y modern-web-guidance@1.0.5 retrieve "shaped-cutouts"`).
 
 ## Notes that apply across all shapes
 
@@ -402,3 +402,5 @@ Declare static values first, and only use `random()` where it is supported:
 ```
 
 If randomness is essential, use JS `Math.random()` to generate the `--blob-top` etc values and set them on the element.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

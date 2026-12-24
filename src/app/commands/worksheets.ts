@@ -2,6 +2,7 @@
 import type { NotifyPort, WorksheetDialogsPort } from '../ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { isValidSheetName, MAX_SHEET_NAME_LENGTH } from '../../core/formula';
+import { showsSheet } from '../../core/workbook/chart-follow';
 import { MAX_WORKSHEETS, type RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -10,6 +11,14 @@ import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { refusesCsvRowDeletion, rowsOfBlocks } from './csv-row-deletion';
+import { mentionHidden } from './hidden';
+
+/** The place of the next worksheet the strip shows after the active one, or before it (`step` -1); null at the end. */
+export function shownBeside(doc: RsfDocument, step: 1 | -1): number | null {
+  let index = doc.sheetIndex(doc.activeSheetId) + step;
+  while (doc.sheets[index]?.hidden) index += step;
+  return doc.sheets[index] ? index : null;
+}
 
 /** Where Move Worksheet puts the active worksheet. */
 export type WorksheetMove =
@@ -351,15 +360,16 @@ export class WorksheetCommands {
     if (!isWorkbook(doc)) {
       return;
     }
-    if (doc.sheetCount <= 1) {
-      this.ui.notify(t('notify.cannotDeleteLastSheet'), 'warn');
+    if (!doc.staysShown([doc.activeSheetId])) {
+      const others = doc.sheetCount > 1;
+      this.ui.notify(t(others ? 'notify.cannotDeleteShownSheet' : 'notify.cannotDeleteLastSheet'), 'warn');
       return;
     }
     const sheet = doc.activeSheet;
     const references = this.state.countReferencesToSheet(doc, sheet.id);
     const charts = doc.sheets
       .filter((other) => other.id !== sheet.id)
-      .reduce((n, other) => n + other.objects.filter((o) => o.chart?.source?.sheetId === sheet.id).length, 0);
+      .reduce((n, other) => n + other.objects.filter((o) => showsSheet([o], [sheet.id])).length, 0);
     const meaningful =
       sheet.hasAnyContent() ||
       sheet.filter !== null ||
@@ -388,9 +398,9 @@ export class WorksheetCommands {
     const last = doc.sheetCount - 1;
     const to =
       id === 'worksheet.moveLeft'
-        ? from - 1
+        ? (shownBeside(doc, -1) ?? from)
         : id === 'worksheet.moveRight'
-          ? from + 1
+          ? (shownBeside(doc, 1) ?? from)
           : id === 'worksheet.moveFirst'
             ? 0
             : last;
@@ -406,15 +416,16 @@ export class WorksheetCommands {
     }
   }
 
-  /** Activate the next/previous worksheet, wrapping around. */
-  cycleWorksheet(tab: Tab, offset: number): void {
+  /** Activate the next/previous worksheet that is not hidden, wrapping around. */
+  cycleWorksheet(tab: Tab, step: 1 | -1): void {
     const doc = tab.doc;
-    if (!isWorkbook(doc) || doc.sheetCount < 2) {
+    if (!isWorkbook(doc)) {
       return;
     }
-    const index = doc.sheetIndex(doc.activeSheetId);
-    const next = doc.sheets[(index + offset + doc.sheetCount) % doc.sheetCount];
-    this.state.setActiveSheet(tab, next.id);
+    const shown = doc.shownSheets;
+    const next = shownBeside(doc, step);
+    const sheet = next === null ? shown[step === 1 ? 0 : shown.length - 1] : doc.sheets[next];
+    this.state.setActiveSheet(tab, sheet.id);
   }
 
   /**
@@ -512,10 +523,15 @@ export class WorksheetCommands {
         if (blocks.some((block) => this.state.hasContent(tab, 'row', block.index, block.count))) {
           const ok = await this.ui.confirm(
             t('dialog.deleteRows.title'),
-            t(visible < rows ? 'dialog.deleteRows.visibleMessage' : 'dialog.deleteRows.message', {
-              n: visible,
-              hidden: rows - visible,
-            }),
+            mentionHidden(
+              t(visible < rows ? 'dialog.deleteRows.visibleMessage' : 'dialog.deleteRows.message', {
+                n: visible,
+                hidden: rows - visible,
+              }),
+              tab,
+              'row',
+              blocks,
+            ),
             t('dialog.delete.ok'),
             t('dialog.delete.cancel'),
           );
@@ -543,7 +559,9 @@ export class WorksheetCommands {
         if (this.state.hasContent(tab, 'col', clampedRange.left, cols)) {
           const ok = await this.ui.confirm(
             t('dialog.deleteCols.title'),
-            t('dialog.deleteCols.message', { n: cols }),
+            mentionHidden(t('dialog.deleteCols.message', { n: cols }), tab, 'col', [
+              { index: clampedRange.left, count: cols },
+            ]),
             t('dialog.delete.ok'),
             t('dialog.delete.cancel'),
           );

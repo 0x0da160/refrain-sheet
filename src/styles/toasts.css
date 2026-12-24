@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Toasts (design system D-66) ---------- */
+/* ---------- Where messages stand (design system D-66) ----------
+   What a message looks like is the design system's (toast.css). */
 
 /* The bottom centre of the sheet: over nothing a person presses or types in
    but the last rows, and never over a docked panel or the formula bar.
@@ -32,125 +33,17 @@
   inset-block: calc(var(--visual-viewport-top, 0px) + var(--space-2)) auto;
 }
 
-.toast {
-  pointer-events: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  background: var(--inverse-bg);
-  color: var(--inverse-text);
-  border-radius: var(--radius-xl);
-  padding: var(--space-2) var(--space-3);
-  box-shadow: var(--shadow-lg);
-  line-height: 1.45;
+.toasts > .toast {
   animation: surface-fade var(--duration-open) var(--ease-out);
 }
 
-.toast-message {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-/* The kind's icon (information, warning, error), centred on the first line. */
-.toast-icon {
-  flex: none;
-  margin-top: calc((1.45em - 16px) / 2);
-}
-
-/* The first sentence, which says what happened, when more follows. */
-.toast-lead {
-  font-weight: var(--weight-bold);
-}
-
-/* How many times the same message was shown while this toast was up. */
-.toast-count {
-  flex: none;
-  align-self: center;
-  border-radius: var(--radius-full);
-  padding: 0 var(--space-1-5);
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-bold);
-}
-
-/* Undo, on a toast about a large change. */
-.toast-action {
-  flex: none;
-  align-self: center;
-  min-height: 24px;
-  border: 0;
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-2);
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  color: inherit;
-  font: inherit;
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.toast-action:hover {
-  background: color-mix(in srgb, currentColor 26%, transparent);
-}
-
-.toast-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  border: none;
-  background: none;
-  color: inherit;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  padding: var(--space-1);
-  /* WCAG 2.5.8: 24px at least; a toast can sit by the toolbar's buttons. */
-  min-width: 24px;
-  min-height: 24px;
-  /* Centred on the first line of the message, whatever its own height. */
-  margin-block: calc((1.45em - 24px) / 2);
-  opacity: 0.75;
-}
-
-.toast-close:hover {
-  opacity: 1;
-  /* A tint of the toast's own text colour, so it reads on every variant. */
-  background: color-mix(in srgb, currentColor 15%, transparent);
-}
-
-/* The design system has no warning toast; it borrows the warning banner's
-   colours, so it stays distinct from the neutral and the danger toast. */
-.toast.warn {
-  background: var(--warning-subtle);
-  color: var(--warning-text);
-}
-
-.toast.error {
-  background: var(--danger);
-  color: var(--danger-contrast);
-}
-
-/* Keyboard focus visibility */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-/* Forced-colors / high-contrast: defer to the system palette and keep the
-   selection and focus cues visible via system colors (the non-color cues —
-   outline patterns, marker glyphs, bold error text — carry the meaning). */
-@media (forced-colors: active) {
-  .vcell.selected,
-  .vcell.anchor,
-  :focus-visible {
-    outline-color: Highlight;
-  }
-
-  /* The animated gradient-based copy-source outline is unreliable under a
-     forced system palette; fall back to a plain, non-animated dashed
-     border in the system's highlight color instead. */
-  .copy-source-outline {
-    background: none;
-    animation: none;
-    border: 2px dashed Highlight;
-  }
+/* The hosted build's notice of a new version (src/ui/update-banner.ts):
+   bottom right, just above the status bar. Unlike a toast it does not time
+   out: it stays until the person reloads or closes it. */
+.update-banner {
+  position: fixed;
+  right: var(--space-3);
+  bottom: calc(var(--statusbar-h) + var(--space-2));
+  max-width: min(420px, calc(100vw - 2 * var(--space-3)));
+  z-index: var(--z-toast);
 }

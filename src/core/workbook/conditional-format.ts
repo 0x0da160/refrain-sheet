@@ -2,7 +2,7 @@
 /**
  * Conditional formatting: rules that change a cell's *display* background/text
  * color based on its computed value — never the value itself, formula
- * results, sort/filter order, or CSV/XLSX export (see Format > Cell styling,
+ * results, sort/filter order, or CSV export (see Format > Cell styling,
  * `cell-style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
  * (`Worksheet.conditionalFormats`) are saved in the RSF container (the
  * worksheet's `conditionalFormats` key, `rsf-conditional-formats.ts`),
@@ -22,7 +22,7 @@
  * `FormulaValue`s (see `formula-value.ts`) supplied by the caller, so this
  * module never evaluates a formula itself.
  */
-import type { FormulaValue } from '../formula/value';
+import { formatValue, type FormulaValue } from '../formula/value';
 import { moveValidations, shiftValidationsForDelete, shiftValidationsForInsert } from './data-validation';
 
 /** Maximum rules a single worksheet may carry at once (mirrors `MAX_VALIDATION_RULES`). */
@@ -192,15 +192,9 @@ function numericOperand(value: FormulaValue): number | null {
   return value.type === 'number' ? value.value : null;
 }
 
-/** The rule's text operand: a string cell as-is, a number cell rendered plainly; blank/boolean/error never match. */
+/** The rule's text operand: text and a typed date as written, a number rendered plainly; blank/boolean/error never match. */
 function textOperand(value: FormulaValue): string | null {
-  if (value.type === 'string') {
-    return value.value;
-  }
-  if (value.type === 'number') {
-    return String(value.value);
-  }
-  return null;
+  return value.type === 'string' || value.type === 'number' ? formatValue(value) : null;
 }
 
 /** Whether `value` satisfies `rule`'s comparison. Blank, boolean, and error cells never match. */

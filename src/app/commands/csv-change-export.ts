@@ -11,6 +11,7 @@ import {
   encodeCsvExport,
   type CsvExportOptions,
 } from '../../core/interchange/csv-export';
+import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isCsv } from '../../core/editor-document';
 import { listCellChanges } from '../../core/csv/save-preview';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
@@ -40,7 +41,7 @@ export function changeListRows(doc: LosslessDocument): string[][] {
 
 /** The file name the list is offered under: the edited file's name with a suffix. */
 export function changeListName(tab: Tab): string {
-  return t('csvChanges.exportName', { name: tab.name.replace(/\.(csv|tsv|txt)$/i, '') });
+  return t('csvChanges.exportName', { name: tableFileBaseName(tab.name) });
 }
 
 /**

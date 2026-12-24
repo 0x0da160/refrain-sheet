@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 65-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT and width conversion), dates as numbers, and the full error code list.
+description: The 210-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/formula-functions.ts
@@ -24,30 +24,34 @@ are deliberate, not accidental.
 
 ## Function inventory
 
-All 65 functions, grouped as they appear in the offline help
-(**Help > Formula and Function Help**). `[square brackets]` mark optional
+All 210 functions, grouped by what they are for; the offline help
+(**Help > Formula and Function Help**) lists them under ten headings. `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
 evaluator, so documented functions cannot drift from implemented ones — a
 test enforces this.
 
-| Group                      | Functions                                                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK`                                                                   |
-| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS`                                                              |
-| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `NOT` `IFERROR`                                                                              |
-| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD` `SUMPRODUCT`                                                                      |
-| Lookup and reference       | `XLOOKUP` `VLOOKUP` `INDEX` `MATCH` `ROW` `COLUMN`                                                                          |
-| Text                       | `LEFT` `RIGHT` `MID` `LEN` `TRIM` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `UPPER` `LOWER` `TEXT` `TEXTSPLIT` `ASC` `JIS` |
-| Date and time              | `TODAY` `NOW` `DATE` `YEAR` `MONTH` `DAY` `DATEDIF` `EDATE` `EOMONTH`                                                       |
-| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `RANK.EQ`                                                                          |
-| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SEQUENCE`                                                                                         |
+| Group                      | Functions                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK` `SUBTOTAL` `AGGREGATE`                                                                                                                                                                                                                    |
+| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS` `MAXIFS` `MINIFS`                                                                                                                                                                                                                    |
+| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `XOR` `NOT` `IFERROR` `IFNA`                                                                                                                                                                                                                                         |
+| Kinds of value             | `ISBLANK` `ISNUMBER` `ISTEXT` `ISNONTEXT` `ISLOGICAL` `ISERROR` `ISERR` `ISNA` `ISEVEN` `ISODD` `N` `T` `NA`                                                                                                                                                                                        |
+| Rounding                   | `ROUND` `ROUNDUP` `ROUNDDOWN` `INT` `TRUNC` `CEILING` `FLOOR` `CEILING.MATH` `FLOOR.MATH` `MROUND` `EVEN` `ODD`                                                                                                                                                                                     |
+| Math                       | `ABS` `SIGN` `MOD` `QUOTIENT` `PRODUCT` `SUMPRODUCT` `SUMSQ` `POWER` `SQRT` `EXP` `LN` `LOG` `LOG10` `GCD` `LCM` `FACT` `COMBIN` `PERMUT` `RAND` `RANDBETWEEN`                                                                                                                                      |
+| Trigonometry               | `PI` `SIN` `COS` `TAN` `ASIN` `ACOS` `ATAN` `ATAN2` `RADIANS` `DEGREES`                                                                                                                                                                                                                             |
+| Lookup and reference       | `XLOOKUP` `VLOOKUP` `HLOOKUP` `LOOKUP` `INDEX` `MATCH` `XMATCH` `CHOOSE` `ROW` `COLUMN` `ROWS` `COLUMNS` `ADDRESS` `HYPERLINK`                                                                                                                                                                      |
+| Text                       | `LEFT` `RIGHT` `MID` `LEN` `FIND` `SEARCH` `TEXTBEFORE` `TEXTAFTER` `TEXTSPLIT` `TRIM` `CLEAN` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `REPT` `UPPER` `LOWER` `PROPER` `EXACT` `TEXT` `FIXED` `VALUE` `NUMBERVALUE` `CHAR` `CODE` `UNICHAR` `UNICODE` `ASC` `JIS` `LENB` `LEFTB` `RIGHTB` `MIDB` |
+| Date and time              | `TODAY` `NOW` `DATE` `TIME` `YEAR` `MONTH` `DAY` `HOUR` `MINUTE` `SECOND` `DATEVALUE` `TIMEVALUE` `DATEDIF` `DAYS` `DAYS360` `YEARFRAC` `EDATE` `EOMONTH` `WEEKDAY` `WEEKNUM` `ISOWEEKNUM` `WORKDAY` `WORKDAY.INTL` `NETWORKDAYS` `NETWORKDAYS.INTL`                                                |
+| Statistics                 | `MEDIAN` `MODE.SNGL` `LARGE` `SMALL` `RANK.EQ` `RANK.AVG` `PERCENTILE.INC` `PERCENTILE.EXC` `QUARTILE.INC` `QUARTILE.EXC` `TRIMMEAN` `GEOMEAN` `HARMEAN` `AVERAGEA` `MAXA` `MINA` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `AVEDEV` `DEVSQ` `FREQUENCY`                                                  |
+| Two lists of numbers       | `CORREL` `RSQ` `COVARIANCE.P` `COVARIANCE.S` `SLOPE` `INTERCEPT` `FORECAST.LINEAR`                                                                                                                                                                                                                  |
+| Financial                  | `PMT` `IPMT` `PPMT` `PV` `FV` `NPER` `RATE` `NPV` `XNPV` `IRR` `XIRR` `SLN`                                                                                                                                                                                                                         |
+| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SORTBY` `SEQUENCE` `TRANSPOSE` `VSTACK` `HSTACK` `TAKE` `DROP` `CHOOSEROWS` `CHOOSECOLS` `TOCOL` `TOROW`                                                                                                                                                                  |
 
-Dynamic-array functions (`FILTER`, `UNIQUE`, `SORT`, `SEQUENCE`,
-`TEXTSPLIT`, plus `XLOOKUP`/`INDEX`/`IFERROR` when asked for a whole row or
-column and `ROW`/`COLUMN` when given a range of several rows or columns)
-are covered in depth in
-[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md).
+Functions that return arrays are covered in depth in
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md), and so are
+the ones that take one value per argument (`INT`, `FIND`, `ISNUMBER`,
+`WEEKDAY`, …), which are worked out for each cell when they are given a range.
 
 ## Choosing among cases (`IFS`, `SWITCH`)
 
@@ -63,21 +67,106 @@ are covered in depth in
 - Both evaluate only what they need, as `IF` does: the value or result
   that is not chosen is never evaluated, so it may hold an error.
 
+## Comparing two values
+
+`=`, `<>`, `<`, `>`, `<=` and `>=` compare any two values, and `SORT`, `UNIQUE`
+and the lookups use the same order (`compareValues` in
+`src/core/formula/value.ts`):
+
+- Every number is before every text, and every text before `FALSE` and
+  `TRUE`. So `="5"=5` is `FALSE` and `="apple">100` is `TRUE`, and neither is
+  an error.
+- Text compares without regard to case: `="apple"="Apple"` is `TRUE`. `EXACT`
+  tells them apart.
+- `=` and the other operators see numbers to 15 digits, so `=0.1+0.2=0.3` is
+  `TRUE`. Whole numbers up to 2^53 count to their last digit.
+- A blank cell is equal to 0, to `""` and to `FALSE`.
+- Beside a number, text that is a date or a time is that date
+  (`=A1<DATE(2027,1,1)`), because in a cell without a date format it is text.
+
+## What a formula gives in the end
+
+- A result is never blank: `=A1` with nothing in `A1` is 0, and so are blank
+  cells of an array result (`settled` in `src/core/formula/evaluator.ts`).
+  Inside a formula they are still blank, so `=IF(A1="", "", A1)` shows nothing
+  and `=A1&""` is an empty text.
+- When the last step of a formula is `+` or `-` and takes a number from one
+  that is the same to 15 digits, the result is exactly 0: `=0.1+0.2-0.3` is 0.
+  Within a formula the tiny rest stays, as in `=1*(0.1+0.2-0.3)`.
+
+## Text where a number is needed
+
+Arithmetic, and a function that takes one number, read a number, date or time
+in text as `VALUE` does: with `2026-12-24` in `A1`, `=A1+7` is a week later and
+`=YEAR(A1)` is 2026; `="1,234"+1` is 1235 and `="50%"*2` is 1. Text that is
+none of them is `#VALUE!`, `""` included. Functions that take the numbers of a
+range pass over text, as the next section says.
+
+## What is added up and counted
+
+What cells hold is taken as it is, and what the formula itself holds is
+converted. With the text `5` in `A1` and `TRUE` in `A2`, `=SUM(A1, A2)` and
+`=SUM(A1:A2)` are 0, and `=SUM("5", TRUE)` is 6.
+
+- `SUM`, `AVERAGE`, `MIN`, `MAX`, `PRODUCT`, `MEDIAN` and the other functions
+  of a list of numbers take the numbers in cells and in arrays, and pass over
+  blanks, text, `TRUE` and `FALSE`. Text the formula holds that is not a
+  number is `#VALUE!`.
+- `COUNT` takes the same numbers and also passes over errors. `COUNTA` counts
+  everything but blanks, errors included.
+- `AVERAGEA`, `MAXA` and `MINA` count text in cells as 0, `TRUE` as 1 and
+  `FALSE` as 0.
+- `GCD` and `LCM` cannot pass over a text in a cell given by itself: it is
+  `#VALUE!`.
+- `AND`, `OR` and `XOR` pass over blanks and text in cells and in arrays. Of
+  the texts a formula holds, `"TRUE"` and `"FALSE"` are read, as they are by
+  `IF` and `NOT`, and any other is `#VALUE!`.
+- An argument left empty is 0: `=AVERAGE(4,)` is 2.
+
 ## `SUMPRODUCT`
 
 Multiplies the cells at the same position in every array and adds the
 products. The arrays must have the same shape, or the result is
-`#VALUE!` (never truncated or recycled). A number counts as itself,
-`TRUE`/`FALSE` as 1/0 (as they do inside `SUM`'s ranges), and text and
-blanks as 0; an error propagates.
+`#VALUE!` (never truncated or recycled). A number counts as itself, and
+anything else (`TRUE`, `FALSE`, text and blanks) as 0; an error propagates.
 
-Because a comparison spreads over a range but arithmetic does not (see
-[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)), a
-condition is written as its own argument —
-`=SUMPRODUCT(A1:A9="Tokyo", C1:C9)` — not multiplied in:
-`(A1:A9="Tokyo")*C1:C9` is `#VALUE!`. Counting a boolean as 1 is a
-deliberate difference from conventional spreadsheets, which count it as 0
-here and need `--(…)` to convert it.
+A condition is multiplied in, `=SUMPRODUCT((A1:A9="Tokyo")*C1:C9)`, or made
+a number in an argument of its own, `=SUMPRODUCT(--(A1:A9="Tokyo"), C1:C9)`:
+operators are worked out for each cell (see
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)).
+
+## The rows on screen (`SUBTOTAL`, `AGGREGATE`)
+
+`=SUBTOTAL(9, B2:B20)` adds up the rows that are shown
+(`src/core/formula/functions/subtotal.ts`). The first argument says what to
+do: 1 `AVERAGE`, 2 `COUNT`, 3 `COUNTA`, 4 `MAX`, 5 `MIN`, 6 `PRODUCT`,
+7 `STDEV.S`, 8 `STDEV.P`, 9 `SUM`, 10 `VAR.S`, 11 `VAR.P`. Each does with the
+cells that are counted what the function of that name does with a range.
+
+- Rows a filter hides are never counted. Rows a person hid are not counted
+  when 100 is added to the number (`109`). Hidden columns are.
+- A cell whose formula calls either function is not counted by `SUBTOTAL`, so a
+  grand total can cover the totals of its groups. An error in a cell that is
+  not counted does not matter.
+- The other arguments are references. Anything else, and any other number,
+  is `#VALUE!`.
+- `AGGREGATE(function_num, options, …)` has the same functions, then 12
+  `MEDIAN`, 13 `MODE.SNGL`, and with an argument after the cells 14 `LARGE`,
+  15 `SMALL`, 16 `PERCENTILE.INC`, 17 `QUARTILE.INC`, 18 `PERCENTILE.EXC`,
+  19 `QUARTILE.EXC`. Its options say what is not counted: 0 subtotals (cells
+  that call `SUBTOTAL` or `AGGREGATE`), 1 hidden rows too, 2 errors too,
+  3 all of these; 4 nothing, 5 hidden rows, 6 errors, 7 hidden rows and
+  errors. A row a filter hides is a hidden row here, so 0 and 4 count it.
+- These two are the only functions whose result changes without a cell
+  changing. A filter or hiding rows by hand recomputes the formulas that call
+  them and what reads them (`RecalcEngine.shownRowsChanged`), and the clock of `TODAY` stays
+  where it is.
+- What a filter hides is what it hid when it was applied
+  (`workbook/filter/filtered-rows.ts`). In a file just opened nobody has worked
+  that out yet, so the engine does before the first formula is evaluated, once
+  a formula of the workbook asks (`workbook/shown-rows.ts`).
+- Turning on a filter, and Reapply, do not take the subtotals under a list
+  for its data.
 
 ## Cell positions (`ROW`, `COLUMN`)
 
@@ -92,6 +181,19 @@ here and need `--(…)` to convert it.
   reference. Anything not written as a reference — `ROW(5)`, or the result
   of another function — is `#VALUE!`; no function here returns a
   reference.
+- `ROWS` and `COLUMNS` give the size of a reference or an array, and
+  `ADDRESS` a reference as text.
+
+## Links (`HYPERLINK`)
+
+- The result is the second argument, a number included, or else the address.
+  A blank cell there is 0, and an error in either argument is the result.
+- Where the value leads is kept beside it (`formula/linked-value.ts`), so
+  nothing else about it is special. `IF`, `IFERROR`, `INDEX` and others that
+  hand a value on hand on where it leads; `&` and others that make a new one
+  do not.
+- What a cell does with it is in
+  [links-in-cells.md](../ui/links-in-cells.md#links-of-formulas).
 
 ## Errors
 
@@ -101,8 +203,10 @@ type or shape), `#DIV/0!`, `#REF!` (deleted or invalid reference),
 [formulas-and-references.md](formulas-and-references.md)), `#N/A` (lookup
 found nothing), `#NUM!` (out of range or not a finite number), `#SPILL!` (a
 dynamic array cannot write its result), and `#CALC!` (a dynamic array
-produced no values). Errors propagate through every operator and function
-except `IFERROR`.
+produced no values). Errors propagate through every operator and function,
+except those that ask about errors: `IFERROR`, `IFNA` (which replaces only
+`#N/A`), the `IS…` functions, `COUNT` and `COUNTA`, the ranges criteria are
+tested on, and `AGGREGATE` with an option that leaves errors out.
 
 ## Criteria (`COUNTIF`, `SUMIF`, and friends)
 
@@ -117,7 +221,17 @@ A criterion is a value, or text beginning with a comparison operator:
 - An ordering comparison (`<`, `<=`, `>`, `>=`) with a numeric operand
   matches only numeric cells; with a text operand it matches only text
   cells — that is what stops `">10"` from counting the word `"zebra"`.
-- `""` and `"="` match blank cells; `"<>"` matches non-blank ones.
+- `10` and `"10"` match the number 10 and text that reads as it; an ordering
+  comparison leaves such text out. `TRUE` matches `TRUE` and the word, not 1.
+- A date or time in a criterion (`">=2026-12-01"`) is compared with numbers and
+  with text that is a date or time, so typed dates count too.
+- A wildcard matches text alone, so `"*"` counts the cells with text.
+- `""` matches blank cells and empty texts, `"="` blank cells alone, and
+  `"<>"` the cells that are not blank. A blank cell given as the criterion
+  is 0.
+- An error in the range is one more value: `"#N/A"` counts it, `"<>x"` does
+  too, and `">0"` passes over it. An error in the cells added up is the result
+  when its row meets the criteria.
 - Every criteria range in one call must have the same shape; a mismatch is
   `#VALUE!` rather than a silently misaligned scan.
 - Matching never compiles a regular expression. The wildcard matcher
@@ -128,16 +242,18 @@ A criterion is a value, or text beginning with a comparison operator:
 
 ## Lookups
 
-- `XLOOKUP` supports exact matching (`match_mode` 0, the default) and
-  wildcard matching (2), searching first-to-last (`search_mode` 1, the
-  default) or last-to-first (-1). The approximate modes (-1, 1) and the
-  binary-search modes (2, -2) are **not implemented** and report
-  `#VALUE!` — they are refused rather than silently downgraded to a
-  different search.
-- `VLOOKUP` and `MATCH` do offer approximate matching. It assumes the
-  lookup column is sorted ascending (descending for `MATCH` with
+- `XLOOKUP` and `XMATCH` match exactly (`match_mode` 0, the default), exactly
+  or the next smaller (-1) or larger (1) value there is, in any order, or by
+  wildcards (2). They search first-to-last (`search_mode` 1, the default) or
+  last-to-first (-1). The binary-search modes (2, -2) are **not implemented**
+  and report `#VALUE!` — they are refused rather than silently downgraded to
+  a different search.
+- `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` offer approximate matching. It
+  assumes the lookup column (for `HLOOKUP`, row) is sorted ascending (descending for `MATCH` with
   `match_type` -1); the scan is linear and forward, so unsorted input
   yields a defined but not meaningful answer, never a hang.
+- Wildcards are looked for in text only, and text never matches a number:
+  `=MATCH("1*", A1:A9, 0)` passes over the number 12.
 - Nothing found is `#N/A`, unless `XLOOKUP`'s `if_not_found` argument is
   given.
 - Lookup arrays may live on another worksheet of the same workbook.
@@ -164,8 +280,8 @@ at 32,767 characters.
 [match_mode], [pad_with])` splits at the row delimiters first, then each
 row at the column delimiters, and returns the pieces as text:
 
-- A delimiter argument may be a range naming several delimiters (there
-  are no `{…}` array constants in formulas), up to 32 in all. Where two
+- A delimiter argument may be a range or an array naming several delimiters
+  (`{",",";"}`), up to 32 in all. Where two
   match at the same position the longer is used. An empty delimiter is
   ignored, and at least one non-empty one is needed (`#VALUE!` otherwise).
 - `ignore_empty` `TRUE` drops empty pieces and empty rows; `match_mode` 1
@@ -183,6 +299,115 @@ Kanji, hiragana and every other character are kept, and the punctuation
 `「」。、` stays full-width under `ASC`, as in Clean Up. The table is fixed
 in the code rather than asked of the host, so the result is the same on
 every machine.
+
+`FIND` and `SEARCH` count code points as well; `SEARCH` ignores case and
+knows the wildcards of the criteria. `LENB`, `LEFTB`, `RIGHTB` and `MIDB`
+count bytes the way Japanese text is counted: 1 for ASCII and half-width
+katakana, 2 for every other character. A character cut in half becomes a
+space. `CHAR` and `CODE` use Windows-1252 on every machine, and `UNICHAR` and
+`UNICODE` any character.
+
+`VALUE`, `NUMBERVALUE`, `DATEVALUE` and `TIMEVALUE` read numbers, dates and
+times written as text (`src/core/formula/text-number.ts`), full-width digits
+included. A date has its year first (`2026-12-24`, `2026/12/24`,
+`2026年12月24日`, `令和8年12月24日`) or its month by name (`24 December 2026`).
+`1/2/26` is `#VALUE!`: which number is the month depends on the country.
+Every place that needs a number reads text the same way.
+
+## Rounding
+
+`CEILING`, `FLOOR`, `MROUND`, `ROUNDUP` and `ROUNDDOWN` see a number to 15
+digits, so a multiple of a decimal step stays one although it has no exact
+binary form: `=ROUNDDOWN(4.35, 2)` is 4.35. `CEILING` and `FLOOR` with a
+number above 0 and a step below 0 are `#NUM!`, and so is `MROUND` with two
+different signs. `INT` rounds down and `TRUNC` towards 0.
+
+## Random numbers
+
+`RAND` and `RANDBETWEEN` are volatile, as `TODAY` is. The number comes from
+the clock of the recalculation and the formula's cell
+(`src/core/formula/functions/random.ts`), so everything that reads the cell
+sees the same one until the workbook recalculates. They are not for
+passwords or other secrets.
+
+## Money over time
+
+`PMT`, `PV`, `FV`, `NPER`, `RATE`, `IPMT` and `PPMT` share the usual sign
+convention: money received is above 0, money paid below. `RATE`, `IRR` and
+`XIRR` search for the rate; when there is none, or it is not found within a
+fixed number of steps, the result is `#NUM!`.
+
+## What typed text becomes
+
+Text typed into a cell of a spreadsheet, or pasted from elsewhere, is read
+once, when it is entered (`src/core/workbook/entered-input.ts`, called by
+`src/app/state/entered.ts`). The cell then holds the plain input, so nothing
+else has to know these spellings, and a number format that shows it as typed,
+in the same undoable step:
+
+| Typed                        | Input                       | Number format        |
+| ---------------------------- | --------------------------- | -------------------- |
+| `1,234.5`                    | `1234.5`                    | thousands separators |
+| `12.5%`                      | `0.125`                     | percentage           |
+| `¥1,000`, `$5`, `€1`, `£1`   | `1000`, `5`, `1`, `1`       | currency             |
+| `(1,234)`, `(¥5)`            | `-1234`, `-5`               | as above             |
+| `１２３`                     | `123`                       | none                 |
+| `12/24`, `12月24日`          | `2026/12/24` (of this year) | `m/d`, `m月d日`      |
+| `true`, `False`              | `=TRUE`, `=FALSE`           | none                 |
+| `'00123` (typed, not pasted) | `="00123"`                  | none                 |
+
+- **The year.** A line at the field offers this year, the next and the last
+  for `12/24` (`daysWithoutYear`, `src/ui/year-choice.ts`; design system
+  D-86, chosen by the owner on 2026-12-24). Enter without a choice takes this
+  year. Another year gets a format that shows it (`yyyy/m/d`), also when it
+  is changed later at the end of the formula bar (`changeYear` in
+  `src/app/commands/cell-hints.ts`). Pasted dates are of this year.
+- A number format the cell has stays, except that `12%` makes any other a
+  percentage, and `¥1,000` a plain number format one of currency.
+- In a cell of percentages, a number from 1 up is one (12 is 12%), and the
+  editors show the percentage (`editedText`).
+- In a cell of text (code `@`), and after an apostrophe, what would be read
+  is quoted (`="00123"`), as an import does with such text.
+- **Differences on purpose.** Numbers with hyphens (`1-2`, `03-04`) and a
+  number alone in brackets (`(1)`) stay text: they are addresses, part numbers
+  and items of a list far more often than dates and negative amounts.
+- Not read: an entry of a cell that chooses from a list, the header of a
+  table, rich text, a CSV file, and what a file holds when it is opened.
+- Closing an editor with the text it opened with changes nothing.
+- Paste Values keeps the kind of each value: a text that would be read as a
+  number is quoted.
+
+## What the app points out
+
+Results follow the rules other spreadsheets have, also where those are easy
+to misread. The owner decided on 2026-12-24 to keep such results and to say
+so on screen instead (`src/core/workbook/cell-hints.ts` finds them,
+`src/ui/cell-hint.ts` shows them at the end of the formula bar for the
+selected cell, `src/app/commands/cell-hints.ts` has the notices and the
+steps):
+
+- **Numbers stored as text in a summed range.** `SUM` and the like pass over
+  text. The hint counts the texts `toNumber` reads as a number, date or time
+  in the ranges a formula names as arguments (`SUM(A1:A9)`, the third
+  argument of `SUMIF`), each cell once. It does not follow ranges inside
+  other calculations (`SUM(FILTER(…))`), and it does not test the conditions
+  of `SUMIFS` or the hidden rows of `SUBTOTAL`. The count runs in slices and
+  only for the selected cell, or once after a formula is typed.
+- **An approximate match nobody asked for**: `VLOOKUP` and `HLOOKUP` with
+  three arguments, `MATCH` with two. An empty last argument (`VLOOKUP(a,b,2,)`,
+  `MATCH(a,b,)`) is `FALSE` or 0 there, so those search for exact matches.
+- **Texts that look like a number, date or time** (`1,234` or `2026/12/24`
+  from a CSV file, `="35"`): `lookalikeAt` in `src/core/workbook/cell-types.ts`.
+  Codes a number would change (`00123`, 16 digits or more), `(1)`, results of
+  formulas and cells with the format `@` are left alone; keeping such a text
+  as it is sets that format. See "Value types" in
+  `knowledge/ui/view-formatting-and-panels.md`.
+- **Numbers that do not look as typed**: zeros in front, and whole numbers
+  whose last digits are lost, in cells without a number format. The cell
+  keeps the typed input, so it can become text (`="00123"`) at any time.
+
+A new hint needs a result that is right by the rules and commonly taken for
+something else, and a way out. Hints never change a result by themselves.
 
 ## Dates and times
 
@@ -207,12 +432,26 @@ A date is a **number**, not a separate kind of value:
   behavior. `TODAY()`/`NOW()` are volatile: they change only when the
   workbook is edited or **Data > Recalculate** is chosen — there is
   deliberately no background recalculation timer.
-- **`TEXT()`'s date format codes** support `yyyy`, `yy`, `mm`, `dd`, `ddd`
-  (abbreviated weekday), and `dddd` (full weekday), each usable at most
-  once and joined by `-`, `/`, `.`, or a space (matching is
-  case-insensitive, like Excel's own format codes). Any other format code
-  is outside this documented subset and `TEXT()` returns `#VALUE!` rather
-  than guessing.
+- **`TEXT()` reads the number format codes of spreadsheet files**, the same
+  ones a cell shows its value with: numbers (`#,##0.0#`, `00000`, `0.0%`,
+  `#,##0,"K"`), scientific notation (`0.00E+00`), fractions (`# ?/?`,
+  `# ?/8`), dates and times (`yyyy/m/d(aaa)`, `ggge"年"`, `h:mm AM/PM`,
+  `[h]:mm`, `ss.00`), text around them, up to four sections for positive
+  numbers, negative numbers, zero and text (`#,##0;(#,##0);"-";@`),
+  conditions (`[>=100]`), languages (`[$-411]`) and Japanese digits
+  (`[DBNum1]`). The grammar is the header of
+  `src/core/formula/format-code.ts`. A code it cannot read, such as one with
+  letters that mean nothing or a calendar the app does not have, gives
+  `#VALUE!` rather than a guess, and so does a date before 1900.
+- **How codes are drawn.** Numbers round from their first 15 digits, as
+  `ROUND` does, so `TEXT(1.005, "0.00")` is 1.01. A minus sign shows wherever
+  a section also takes numbers that are not negative; a section for negative
+  numbers says itself how they look. `-0.001` with `0.00` is `-0.00`, and a
+  whole number keeps the point of `#.##` (`1.`). A fraction is the closest
+  one among the convergents of the number's continued fraction, so 3.14159
+  with `# ??/??` is `3 1/7`. The rules were compared with LibreOffice and
+  with published test data of two open-source readers of the format; they were
+  not checked in Microsoft Excel.
 - **`ddd`/`dddd` render in the workbook's own stored display language**
   (**File > This File > Date and Weekday Language…**; a new workbook defaults to the
   application's current menu language), not the opening machine's UI
@@ -228,13 +467,49 @@ A date is a **number**, not a separate kind of value:
   after 31 January 2024 is 29 February 2024. `EOMONTH` gives the last day
   of the month that many months away. Both drop the time of day, truncate
   the month count toward zero, and work in UTC like `DATE`.
+- `WEEKDAY` and `WEEKNUM` take the usual type numbers for the first day of
+  the week (1 Sunday, 2 Monday, 11 to 17); `ISOWEEKNUM`, and `WEEKNUM` with
+  21, number weeks as ISO 8601 does. `WORKDAY` and `NETWORKDAYS` leave out
+  Saturdays, Sundays and the holidays listed, and their `.INTL` forms other
+  days off, by number or as seven digits from Monday (`"0000011"`). Text among
+  the holidays that is neither a date nor a number is `#VALUE!`, so a mistyped
+  date is not passed over unnoticed.
 - `DATEDIF` supports `"Y"`, `"M"`, `"D"`, `"YM"`, `"YD"`, and `"MD"`. `YD`
   and `MD` advance the start date to its last anniversary on or before the
   end date, so they never return the negative values Excel's `MD` is known
   for. A reversed range or an unknown unit is an error, not a guess.
 - **Dates display as their serial number** unless the cell has a date
   format: **Format > Number Format > Number Format…**'s Date kind draws the
-  serial with `TEXT()`'s date codes (`yyyy/mm/dd` and seven others), and
-  also redraws text that is a date alone (`2026/12/08`). The value stays the
-  serial (or the text), so formulas see it unchanged; `TEXT()` gives the
-  same spelling as a value.
+  serial with `TEXT()`'s date codes (`yyyy/mm/dd` and seven others), and its
+  Custom code kind takes any other. `TEXT()` gives the same spelling as a
+  value, except that plain `ddd` and `dddd` in a cell's custom code are
+  English, as they are in the spreadsheet files such codes come from.
+- **A date typed into a cell is text that a date format makes a number.** The
+  cell keeps what was typed (`2026-12-24`, `10:30`), and under a format of
+  dates or times `typedValue` (`src/core/workbook/cell-number-format.ts`)
+  gives formulas its serial, so `SUM`, `MAX`, `COUNT` and `ISNUMBER` count it.
+  Without one it is text, as in an imported CSV: `=A1+7` still reads it, a
+  function over a range passes over it. This is the only way a format changes
+  what formulas read, so `setCellStyleOn` drops the results that read the cell
+  when it does (`readsOtherwise`). A format has to show the date the text
+  names, or the time of a date with one, and a time alone stays text under a
+  format that shows the day.
+- **Entering a date gives the cell its format**
+  (`src/core/workbook/entered-format.ts`), in the same undoable step. Text
+  typed, pasted or filled into a cell without a number format gets the date
+  format that draws it exactly as it was typed; when there is none
+  (`2026/1/05`), or the text is a year and a month with a hyphen (`2026-12`),
+  it stays text. A format the cell has stays, except one of dates that cannot
+  show what was typed. A formula gets the format of the dates it works on
+  (`=A1+7`, `=MAX(A1:A9)`, `=IF(A1="","",A1+7)`) or a plain one (`=TODAY()`,
+  `=DATE(…)`); `=SUM` over times gets `[h]:mm`, two dates apart are a plain
+  number of days, and a formula that fills several cells gets none. What tells
+  is the formula, never its result. The header cells of a table stay text, and
+  nothing is formatted when a file is opened.
+- **A day without a year is one of this year** when it is typed or pasted
+  (`12/24`, `12月24日`): the cell gets `2026/12/24` and a format that shows it
+  as typed. See "What typed text becomes" below.
+- **A date that is only passed on keeps its spelling.** The number of a typed
+  date carries its text (`written` in `FormulaValue`), so `=A1` or
+  `=SORT(A1:A9)` shows `2026-12-24` in cells without a number format. Any
+  calculation drops it, and `&` joins the serial, as other spreadsheets do.

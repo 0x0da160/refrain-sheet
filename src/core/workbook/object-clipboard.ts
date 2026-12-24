@@ -9,7 +9,16 @@
  * keeps the copied data instead, so it never depends on the first file
  * (`embedChartData` does the same when a chart's worksheet is deleted).
  */
-import { chartData, chartSourceFits, type ChartCells, type ChartData, type ChartSpec } from './sheet-charts';
+import {
+  type ChartCells,
+  chartData,
+  type ChartData,
+  type ChartSheet,
+  chartSourceFits,
+  type ChartSpec,
+  sourcesOf,
+  withKeptData,
+} from './sheet-charts';
 import { nextGroupId } from './object-arrange';
 import type { ImageStore, SheetImageEntry } from './sheet-images';
 import { MAX_OBJECT_EXTENT, nextObjectId, type SheetObject } from './sheet-objects';
@@ -28,12 +37,12 @@ export interface ObjectClip {
 /** A pasted copy on the sheet it came from is moved this far (px at 100%) so both show. */
 const PASTE_OFFSET = 10;
 
-interface ClipSource<S> extends ChartCells<S> {
+interface ClipSource<S extends ChartSheet> extends ChartCells<S> {
   readonly images: ImageStore;
 }
 
 /** A copy of `objects` (of worksheet `sheetId` of `book`). */
-export function copyObjects<S>(
+export function copyObjects<S extends ChartSheet>(
   book: ClipSource<S>,
   sheetId: string,
   objects: readonly SheetObject[],
@@ -67,17 +76,14 @@ export interface PasteTarget {
 
 function pastedChart(o: SheetObject, clip: ObjectClip, target: PasteTarget): ChartSpec | undefined {
   const chart = o.chart;
-  if (!chart?.source) {
+  if (!chart) {
     return chart;
   }
-  const sheet = clip.source === target.book ? target.gridSheet(chart.source.sheetId) : null;
-  if (sheet && chartSourceFits(chart.source, sheet.rowCount, sheet.columnCount)) {
-    return chart;
-  }
-  const kept: ChartSpec = { ...chart, data: clip.chartData.get(o.id) ?? { categories: [], series: [] } };
-  delete kept.source;
-  delete kept.seriesInRows;
-  return kept;
+  const isThere = sourcesOf(chart).every((source) => {
+    const sheet = clip.source === target.book ? target.gridSheet(source.sheetId) : null;
+    return sheet !== null && chartSourceFits(source, sheet.rowCount, sheet.columnCount);
+  });
+  return isThere ? chart : withKeptData(chart, clip.chartData.get(o.id));
 }
 
 /**

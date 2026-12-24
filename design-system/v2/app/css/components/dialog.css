@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Dialogs (D-50, D-51, D-69) ----------
+   Title, body, buttons on one surface: no band, no rule, until text is
+   scrolled out of sight under the title or the buttons. */
+dialog {
+  /* Three widths (D-50); a person may still drag it wider. */
+  width: min(var(--dialog-w-md), calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: 86vh;
+  overflow: hidden;
+  border: var(--stroke-thin) solid var(--border-float);
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-modal);
+  color: var(--fg-default);
+  padding: 0;
+  font-size: var(--text-body);
+}
+
+/* A flex column so a resized dialog grows/shrinks its body only, keeping the
+   header and footer pinned in place instead of leaving dead space below a
+   viewport-capped body (#393): the body is the only flexible child
+   (flex: 1, min-height: 0), and overflowing content scrolls within it.
+   Only an open dialog gets it: a display on every dialog would override the
+   browser's display: none for a closed one and show it in the page. */
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog[data-size='sm'] {
+  width: min(var(--dialog-w-sm), calc(100vw - 32px));
+}
+
+dialog[data-size='lg'] {
+  width: min(var(--dialog-w-lg), calc(100vw - 32px));
+}
+
+/* Scroll gestures over a modal dialog or its backdrop must not chain to the
+   page behind it. ::backdrop is not a scroll container by default, so it needs
+   overflow: hidden before overscroll-behavior applies to it. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: var(--overlay);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Every heading is also the handle the dialog is moved by (makeDraggable,
+   src/ui/drag-resize.ts); user-select/touch-action keep the drag from
+   selecting the title or scrolling the page. */
+.dialog-title {
+  flex: none;
+  margin: 0;
+  padding: var(--space-4) var(--dialog-inline) var(--space-1);
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+  line-height: var(--leading-title);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+/* A rule under the title or over the buttons, only while text is scrolled
+   out of sight there. The rules stay where they are; the two patches of the
+   dialog's surface that hide them move with the text. */
+.dialog-body {
+  --rule: linear-gradient(var(--border-shell), var(--border-shell));
+  --patch: linear-gradient(var(--bg-raised), var(--bg-raised));
+
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background:
+    var(--patch) top / 100% 2px no-repeat local,
+    var(--patch) bottom / 100% 2px no-repeat local,
+    var(--rule) top / 100% 1px no-repeat,
+    var(--rule) bottom / 100% 1px no-repeat;
+  padding: var(--inset) var(--dialog-inline);
+}
+
+.dialog-body p {
+  line-height: var(--leading-body);
+}
+
+.dialog-buttons {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--button-gap);
+  padding: var(--space-2) var(--dialog-inline) var(--space-4);
+}
+
+.dialog-buttons:empty {
+  display: none;
+}
+
+/* A short label still makes a button worth aiming at. */
+.dialog-buttons .button {
+  min-width: var(--button-min-w);
+}
+
+@media (max-width: 43.75em) {
+  :is(.dialog-title, .dialog-body, .dialog-buttons) {
+    padding-inline: var(--inset-inline);
+  }
+}
+
+/* Bottom-right corner grip for resizing a dialog (makeResizable,
+   src/ui/drag-resize.ts). */
+.dialog-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 1;
+}
+
+:is(.dialog-resize-handle, .side-panel-resize-handle):hover {
+  background-color: var(--accent);
+  opacity: 0.45;
+}
+
+/* A larger hit area for touch without changing what is drawn. */
+@media (pointer: coarse) {
+  .dialog-resize-handle::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+  }
+}

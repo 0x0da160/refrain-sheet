@@ -2,7 +2,7 @@
 
 Breadcrumbs show where the user is in a site hierarchy and link to each ancestor page.
 
-This is not for switching between views of the same page (see `tabs` (via `npx -y modern-web-guidance@latest retrieve "tabs"`)) or for site-wide navigation (see `navbar` (via `npx -y modern-web-guidance@latest retrieve "navbar"`)).
+This is not for switching between views of the same page (see `tabs` (via `npx -y modern-web-guidance@1.0.5 retrieve "tabs"`)) or for site-wide navigation (see `navbar` (via `npx -y modern-web-guidance@1.0.5 retrieve "navbar"`)).
 
 ## 1. Semantics
 
@@ -16,7 +16,7 @@ This is not for switching between views of the same page (see `tabs` (via `npx -
 .breadcrumb > ol > li + li::before { content: "/" / ""; }
 ```
 
-- A styled character (`/`, `›`, `>`) generated as above is the simplest divider. For an icon divider such as a chevron, render it the way the codebase renders icons and keep it decorative; see `icons` (via `npx -y modern-web-guidance@latest retrieve "icons"`).
+- A styled character (`/`, `›`, `>`) generated as above is the simplest divider. For an icon divider such as a chevron, render it the way the codebase renders icons and keep it decorative; see `icons` (via `npx -y modern-web-guidance@1.0.5 retrieve "icons"`).
 
 ## 2. Styling
 
@@ -35,7 +35,7 @@ This is not for switching between views of the same page (see `tabs` (via `npx -
 
 ### Shaped segments
 
-Pick the simplest technique that produces the shape, and use **one** shape per trail. The snippets are alternatives, not meant to be combined. For other shapes and their fallbacks, see `element-shape` (via `npx -y modern-web-guidance@latest retrieve "element-shape"`).
+Pick the simplest technique that produces the shape, and use **one** shape per trail. The snippets are alternatives, not meant to be combined. For other shapes and their fallbacks, see `element-shape` (via `npx -y modern-web-guidance@1.0.5 retrieve "element-shape"`).
 
 - Selectors are illustrative; use your own hook (`.breadcrumb` here). Scope to `> ol > li > a`.
 - Make the slant or point size responsive with `clamp()` and container units (`cqi`).
@@ -117,9 +117,9 @@ Use `border-shape` only for shapes `corner-shape` cannot make, such as a notched
 
 These are optional. Implement them only when the trail needs them, and choose the implementation yourself.
 
-- **Sibling menus:** when ancestors have meaningful siblings (e.g. docs sections), let an ancestor expose its siblings in a menu. Keep the ancestor link navigating and put the toggle in a separate button, never inside the `<a>`. For menu mechanics, see `menu` (via `npx -y modern-web-guidance@latest retrieve "menu"`).
+- **Sibling menus:** when ancestors have meaningful siblings (e.g. docs sections), let an ancestor expose its siblings in a menu. Keep the ancestor link navigating and put the toggle in a separate button, never inside the `<a>`. For menu mechanics, see `menu` (via `npx -y modern-web-guidance@1.0.5 retrieve "menu"`).
 - **Long trails:** collapse the middle of a trail with more than 3 items on narrow containers instead of letting it wrap, keeping the first item and the last two. Put the hidden links in a popup opened from a "…" button, and keep the full trail when script is unavailable.
-- **Long labels:** keep every item on one line and never truncate the current page. See `single-line-overflow` (via `npx -y modern-web-guidance@latest retrieve "single-line-overflow"`) for techniques for truncating ancestor labels and revealing the full label on demand without UX friction.
+- **Long labels:** keep every item on one line and never truncate the current page. See `single-line-overflow` (via `npx -y modern-web-guidance@1.0.5 retrieve "single-line-overflow"`) for techniques for truncating ancestor labels and revealing the full label on demand without UX friction.
 
 ## Fallback strategy
 
@@ -166,3 +166,5 @@ Unsupported in: Firefox and Safari.
 ```
 
 - The trail remains fully functional; only borders and outlines differ.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

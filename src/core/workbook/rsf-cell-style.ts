@@ -5,6 +5,7 @@
  * in `rsf-codec.ts`. Like every key in the codec, a known key with the wrong
  * shape fails the whole file; a key this reader does not know is ignored.
  */
+import { MAX_FORMAT_CODE_LENGTH } from '../formula/format-code';
 import {
   BORDER_LINE_STYLES,
   BORDER_SIDES,
@@ -36,6 +37,25 @@ function fontToJson(format: RunFormat, out: { [key: string]: Json }): void {
   if (format.fontSize !== undefined) out.fontSize = format.fontSize;
 }
 
+/** A number format's JSON object, of a cell or of what shows cells. */
+export function numberFormatToJson(f: NumberFormat): { [key: string]: Json } {
+  const format: { [key: string]: Json } = { kind: f.kind, decimals: f.decimals, thousands: f.thousands };
+  if (f.kind === 'currency' && f.currencySymbol !== undefined) {
+    format.currencySymbol = f.currencySymbol;
+  }
+  if (f.kind === 'number' && f.dateFormat !== undefined) {
+    format.dateFormat = f.dateFormat;
+  }
+  if (f.code !== undefined) {
+    format.code = f.code;
+  }
+  return format;
+}
+
+/** The number format {@link numberFormatToJson} wrote; fails on any other value. */
+export const numberFormatFromJson = (value: unknown, fail: Fail): NumberFormat =>
+  new Reader(fail).numberFormat(value);
+
 /**
  * A style's JSON object. `input` is the cell's text: rich-text runs are
  * written only while they still spell it out (stale runs are dropped here,
@@ -61,15 +81,7 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     if (width && width !== DEFAULT_BORDER_WIDTH) out[BORDER_WIDTH_KEY[side]] = width;
   }
   if (style.numberFormat) {
-    const f = style.numberFormat;
-    const format: { [key: string]: Json } = { kind: f.kind, decimals: f.decimals, thousands: f.thousands };
-    if (f.kind === 'currency' && f.currencySymbol !== undefined) {
-      format.currencySymbol = f.currencySymbol;
-    }
-    if (f.kind === 'number' && f.dateFormat !== undefined) {
-      format.dateFormat = f.dateFormat;
-    }
-    out.numberFormat = format;
+    out.numberFormat = numberFormatToJson(style.numberFormat);
   }
   fontToJson(style, out);
   if (style.horizontalAlign) out.horizontalAlign = style.horizontalAlign;
@@ -188,6 +200,12 @@ class Reader {
       decimals,
       thousands: this.boolean(value, 'thousands') ?? false,
     };
+    // The whole code, kept as written like the date code below.
+    const code = this.string(value, 'code', MAX_FORMAT_CODE_LENGTH);
+    if (code === '') {
+      return this.fail();
+    }
+    const whole = code === undefined ? {} : { code };
     if (kind === 'currency') {
       const symbol = this.string(value, 'currencySymbol', 64);
       numberFormat.currencySymbol = (symbol ?? '$').slice(0, MAX_CURRENCY_SYMBOL_LENGTH);
@@ -200,9 +218,9 @@ class Reader {
       if (kind !== 'number' || dateFormat === '') {
         return this.fail();
       }
-      return { kind, decimals: 0, thousands: false, dateFormat };
+      return { kind, decimals: 0, thousands: false, dateFormat, ...whole };
     }
-    return numberFormat;
+    return { ...numberFormat, ...whole };
   }
 
   /** `fontFamily` and `fontSize`, onto `out`. */

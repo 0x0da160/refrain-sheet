@@ -55,7 +55,7 @@
 }
 
 .sheet-object-picture.missing {
-  border: 1px dashed var(--border-default);
+  border: var(--stroke-thin) dashed var(--border-default);
 }
 
 /* A chart draws its own white card (src/ui/chart-view.ts), in every theme. */
@@ -137,7 +137,7 @@
 }
 
 .sheet-object.selected:not(.sheet-object-line, .sheet-object-arrow) {
-  outline: 1px solid var(--canvas-selection-border);
+  outline: var(--stroke-thin) solid var(--canvas-selection-border);
   outline-offset: 1px;
 }
 
@@ -150,7 +150,7 @@
 }
 
 .sheet-object:not(.sheet-object-line, .sheet-object-arrow):focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
+  outline: var(--focus-width) solid var(--canvas-focus-ring);
   outline-offset: 2px;
 }
 
@@ -176,7 +176,7 @@
   margin: -4px 0 0 -4px;
   box-sizing: border-box;
   background: var(--canvas-bg);
-  border: 1px solid var(--canvas-selection-border);
+  border: var(--stroke-thin) solid var(--canvas-selection-border);
   border-radius: 50%;
   pointer-events: auto;
   touch-action: none;
@@ -213,88 +213,6 @@
 
 /* ---------- The object list (Insert > Object List…) ---------- */
 
-.objects-panel[hidden] {
-  display: none;
-}
-
-.objects-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.objects-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-1);
-  border-radius: var(--radius-sm);
-}
-
-.objects-row.selected {
-  background: var(--accent-subtle);
-}
-
-.objects-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 2px var(--space-1);
-  border: none;
-  background: transparent;
-  color: var(--fg-default);
-  font: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.objects-tool {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-muted);
-  cursor: pointer;
-}
-
-.objects-tool[aria-pressed='true'] {
-  color: var(--fg-default);
-  border-color: var(--border-default);
-}
-
-.objects-tool:hover:not(:disabled) {
-  border-color: var(--border-default);
-}
-
-.objects-tool:disabled {
-  color: var(--fg-subtle);
-  cursor: default;
-}
-
-.objects-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--stack-gap) var(--field-col-gap);
-}
-
-.objects-text {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  font: inherit;
-}
-
 /* A chart's kept data: tab-separated columns, so no wrapping and fixed tab stops. */
 .objects-chart-data {
   white-space: pre;
@@ -306,35 +224,5 @@
    system D-53): Fill, Line and Text. It scrolls with the shape. */
 .sheet-object-bar {
   position: absolute;
-  display: flex;
-  gap: var(--space-0-5);
-  padding: var(--space-0-5);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
   pointer-events: auto;
-}
-
-.sheet-object-bar-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-h);
-  height: var(--control-h);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-default);
-  cursor: pointer;
-}
-
-.sheet-object-bar-button:hover {
-  background: var(--bg-hover);
-}
-
-.sheet-object-bar-button:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent));
-  outline-offset: -2px;
 }

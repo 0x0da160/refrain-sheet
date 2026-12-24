@@ -34,6 +34,18 @@
 
 import type { FunctionCategory, FunctionDef } from './contract';
 import { AGGREGATE_FUNCTIONS } from './aggregate';
+import { ARITHMETIC_FUNCTIONS } from './arithmetic';
+import { CALENDAR_FUNCTIONS } from './calendar';
+import { CHARACTER_FUNCTIONS } from './characters';
+import { CHOOSING_FUNCTIONS } from './choosing';
+import { DISTRIBUTION_FUNCTIONS } from './distribution';
+import { FINANCIAL_FUNCTIONS } from './financial';
+import { FINDING_FUNCTIONS } from './finding';
+import { INFORMATION_FUNCTIONS } from './information';
+import { RANDOM_FUNCTIONS } from './random';
+import { REFERENCE_FUNCTIONS } from './references';
+import { RESHAPE_FUNCTIONS } from './reshape';
+import { ROUNDING_FUNCTIONS } from './rounding';
 import { LOGICAL_FUNCTIONS } from './logical';
 import { MATH_FUNCTIONS } from './math';
 import { LOOKUP_FUNCTIONS } from './lookup';
@@ -41,6 +53,8 @@ import { TEXT_FUNCTIONS } from './strings';
 import { DATE_FUNCTIONS } from './dates';
 import { STATISTICS_FUNCTIONS } from './statistics';
 import { ARRAY_FUNCTIONS } from './arrays';
+import { SUBTOTAL_FUNCTIONS } from './subtotal';
+import { WORKDAY_FUNCTIONS } from './workdays';
 
 export {
   type FnArg,
@@ -51,6 +65,7 @@ export {
   type FunctionDef,
   type GridResult,
   isGrid,
+  type Leaving,
   type RefArea,
 } from './contract';
 
@@ -61,13 +76,27 @@ export {
 /** Every definition, in the order the groups register them. */
 const DEFS: readonly FunctionDef[] = [
   ...AGGREGATE_FUNCTIONS,
+  ...SUBTOTAL_FUNCTIONS,
+  ...CHOOSING_FUNCTIONS,
   ...LOGICAL_FUNCTIONS,
+  ...INFORMATION_FUNCTIONS,
   ...MATH_FUNCTIONS,
+  ...ROUNDING_FUNCTIONS,
+  ...ARITHMETIC_FUNCTIONS,
+  ...RANDOM_FUNCTIONS,
   ...LOOKUP_FUNCTIONS,
+  ...REFERENCE_FUNCTIONS,
   ...TEXT_FUNCTIONS,
+  ...FINDING_FUNCTIONS,
+  ...CHARACTER_FUNCTIONS,
   ...DATE_FUNCTIONS,
+  ...CALENDAR_FUNCTIONS,
+  ...WORKDAY_FUNCTIONS,
   ...STATISTICS_FUNCTIONS,
+  ...DISTRIBUTION_FUNCTIONS,
+  ...FINANCIAL_FUNCTIONS,
   ...ARRAY_FUNCTIONS,
+  ...RESHAPE_FUNCTIONS,
 ];
 
 // ---------------------------------------------------------------------------

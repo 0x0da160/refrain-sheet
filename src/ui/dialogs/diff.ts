@@ -7,13 +7,15 @@ import { el } from '../dom';
 import { formCheck, formField, formSection } from './form-layout';
 import { dialogButton } from './shared';
 import { openSidePanel } from './side-panel';
+import { disclosure } from '../components/disclosure';
+import { setTooltip } from '../tooltip';
 
 const ROW_BADGE_CLASS: Record<DiffRowType, string> = {
-  unchanged: 'diff-badge diff-badge-unchanged',
-  modified: 'diff-badge diff-badge-modified',
-  added: 'diff-badge diff-badge-added',
-  deleted: 'diff-badge diff-badge-deleted',
-  key_invalid: 'diff-badge diff-badge-key-invalid',
+  unchanged: 'badge',
+  modified: 'badge badge-warning',
+  added: 'badge badge-success',
+  deleted: 'badge badge-danger',
+  key_invalid: 'badge badge-warning badge-outlined',
 };
 
 type FilterMode = 'changed' | 'all';
@@ -81,10 +83,7 @@ function diffControls(body: HTMLElement, input: DiffDialogInput): DiffControls {
         el('span', { className: 'form-field-label', text: t('dialog.diff.keyColumns') }),
         keyList,
       ]),
-      el('details', { className: 'diff-compare-columns' }, [
-        el('summary', { text: t('dialog.diff.compareColumns') }),
-        compareList,
-      ]),
+      disclosure(t('dialog.diff.compareColumns'), { children: [compareList] }).element,
       el('div', { className: 'form-choices' }, [
         formCheck(trimCheck, t('dialog.diff.normalizeTrim')),
         formCheck(caseCheck, t('dialog.diff.normalizeCase')),
@@ -123,10 +122,10 @@ export class DiffDialogs {
         body.classList.add('diff-panel');
         const controls = diffControls(body, input);
         const status = el('p', {
-          className: 'diff-status',
+          className: 'form-status diff-status',
           attrs: { role: 'status', 'aria-live': 'polite' },
         });
-        const resultsWrap = el('div', { className: 'diff-results', attrs: { tabindex: '0' } });
+        const resultsWrap = el('div', { className: 'table-frame diff-results', attrs: { tabindex: '0' } });
         body.append(formSection(null, [status, resultsWrap]));
 
         const setStatus = (text: string, isError: boolean): void => {
@@ -179,7 +178,7 @@ export class DiffDialogs {
 function diffRowElement(row: DiffRow, columns: string[]): HTMLElement {
   const badge = el('span', { className: ROW_BADGE_CLASS[row.type], text: t(`diff.type.${row.type}`) });
   if (row.reason) {
-    badge.title = t(`diff.reason.${row.reason}`);
+    setTooltip(badge, t(`diff.reason.${row.reason}`));
   }
   const cells = columns.map((_, i) => {
     const changed = row.changedColumns.includes(i);
@@ -189,7 +188,7 @@ function diffRowElement(row: DiffRow, columns: string[]): HTMLElement {
         ? t('dialog.diff.cell.changed', { before: row.before[i], after: row.after[i] })
         : shown;
     const cell = el('td', { text });
-    if (changed) cell.classList.add('diff-cell-changed');
+    if (changed) cell.classList.add('strong');
     return cell;
   });
   return el('tr', { className: `diff-row diff-row-${row.type}` }, [el('td', {}, [badge]), ...cells]);
@@ -197,7 +196,7 @@ function diffRowElement(row: DiffRow, columns: string[]): HTMLElement {
 
 /** The results table for the rows being shown. */
 function diffTable(result: DiffResult, shown: DiffRow[]): HTMLElement {
-  const table = el('table', { className: 'diag-table diff-table' });
+  const table = el('table', { className: 'data-table data-table-nowrap diff-table' });
   const caption = el('caption', {
     className: 'visually-hidden',
     text: t('dialog.diff.tableCaption', { rows: shown.length, cols: result.columns.length }),

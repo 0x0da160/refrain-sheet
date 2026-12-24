@@ -22,6 +22,7 @@ import type { FileIoCommands } from '../file-io';
 import type { FilterCommands } from '../filter';
 import type { FormatCommands } from '../format';
 import type { Commands } from '../index';
+import type { LinkCommands } from '../links';
 import type { ObjectCommands } from '../objects';
 import type { PasteFillCommands } from '../paste-fill';
 import type { PivotCommands } from '../pivot';
@@ -30,6 +31,7 @@ import type { RemoveDuplicatesCommands } from '../remove-duplicates';
 import type { SortCommands } from '../sort';
 import type { SqlCommands } from '../sql';
 import type { SheetFolderCommands } from '../sheet-folders';
+import type { TableCommands } from '../tables';
 import type { WorksheetCommands } from '../worksheets';
 
 /** The feature controllers `Commands` composes, handed to catalog handlers. */
@@ -42,6 +44,8 @@ export interface CommandParts {
   readonly validation: ValidationCommands;
   readonly conditionalFormat: ConditionalFormatCommands;
   readonly comment: CommentCommands;
+  readonly links: LinkCommands;
+  readonly tables: TableCommands;
   readonly objects: ObjectCommands;
   readonly worksheets: WorksheetCommands;
   readonly folders: SheetFolderCommands;

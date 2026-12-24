@@ -159,7 +159,10 @@ function proposalLists(draft: CheckDraft, input: LearnCheckInput): { nodes: Node
     { className: 'check-learn-columns' },
     columns.map((column) =>
       el('li', {}, [
-        el('span', { className: 'check-learn-column', text: input.columnLabel(column.col, draft.headerRow) }),
+        el('span', {
+          className: 'form-subtitle check-learn-column',
+          text: input.columnLabel(column.col, draft.headerRow),
+        }),
         el(
           'ul',
           { className: 'check-learn-list' },
@@ -209,7 +212,7 @@ export function chooseLearnedCheck(input: LearnCheckInput): Promise<LearnCheckCh
     (body, buttons, close) => {
       const headerRow = el('input', { attrs: { type: 'checkbox' } });
       headerRow.checked = true;
-      const lists = el('div', { className: 'check-learn-proposals' });
+      const lists = el('div', { className: 'form-section' });
       let draft = input.draft(true);
       let boxes: Box[] = [];
       const name = el('input', {
@@ -217,7 +220,7 @@ export function chooseLearnedCheck(input: LearnCheckInput): Promise<LearnCheckCh
       });
       name.value = cleanStepsName(input.defaultName);
       const status = el('p', {
-        className: 'csv-steps-status',
+        className: 'form-status csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
       const toDevice = dialogButton(t('checkLearn.toDevice'), true, false, () => commit('device'));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { type EditorDocument, workbookOf } from '../../core/editor-document';
+import { type EditorDocument, isWorkbook, workbookOf } from '../../core/editor-document';
 import { resolveGridLook as resolveLookLayers, type GridLook } from '../../core/grid-look';
 import { resolveSetting, type ResolvedSetting, type SettingSource } from '../../core/settings-cascade';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -10,6 +10,7 @@ import {
   getBrowserWrap,
   getBrowserZoom,
   getSheetZoom,
+  getTypeColors,
   getWrapCells,
 } from '../settings';
 import { DEFAULT_SHEET_FONT, getBrowserSheetFont, isSheetFontId, type SheetFontId } from '../sheet-font';
@@ -111,4 +112,10 @@ export function resolveGridLook(doc: EditorDocument | null, sheet?: Worksheet): 
  */
 export function decidedBySheet(source: SettingSource): boolean {
   return source === 'sheet' || source === 'default';
+}
+
+/** Whether the cells of `doc` have the color of their type now: this browser's choice, on a sheet of cells. */
+export function showsTypeColors(doc: EditorDocument): boolean {
+  const sheet = isWorkbook(doc) ? doc.activeSheet : null;
+  return getTypeColors() && sheet?.kind === 'grid' && sheet.paper === undefined;
 }

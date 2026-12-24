@@ -24,8 +24,8 @@ export const CACHE_PREFIX = 'refrain-sheet-app-';
 /** The brand's iPhone home-screen icon. iOS reads it from a link, not the manifest. */
 export const APPLE_TOUCH_ICON_NAME = 'apple-touch-icon-180.png';
 
-/** Paths the worker never precaches: the worker itself. */
-const NEVER_PRECACHED = [/^sw\.js$/];
+/** Paths the worker never precaches: the worker itself, and the header rules, which no address serves. */
+const NEVER_PRECACHED = [/^sw\.js$/, /^_headers$/];
 
 /**
  * The files to precache, from the files the hosted output holds.
@@ -213,6 +213,7 @@ const FILE_HANDLERS = [
     accept: {
       'text/csv': ['.csv'],
       'text/tab-separated-values': ['.tsv'],
+      'application/jsonl': ['.jsonl', '.ndjson'],
       'application/x-refrain-sheet': ['.rsf'],
       'text/markdown': ['.md', '.markdown'],
       'application/json': ['.json'],

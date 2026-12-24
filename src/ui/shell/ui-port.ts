@@ -4,6 +4,7 @@
  * toasts, the busy overlay, the find bar, and the protection banner. The command layer never
  * imports the UI; it only ever sees this object.
  */
+import type { NoticeStep } from '../../app/commands/cell-hints';
 import type { UiPort } from '../../app/commands';
 import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
@@ -14,14 +15,16 @@ import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
 import type { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
+import { chooseTable } from '../table-popover';
 import type { ToastAction, Toasts } from '../toasts';
+import { chooseLink } from '../link-popover';
 import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
 
 export interface UiPortParts {
   dialogs: Dialogs;
   toasts: Toasts;
   /** The toast button that undoes `tab`'s latest change. */
-  undoAction: (tab: Tab) => ToastAction;
+  undoAction: (tab: Tab, instead?: NoticeStep) => ToastAction;
   loadingOverlay: LoadingOverlay;
   /**
    * Late-bound: the find bar itself needs the command layer (for Replace
@@ -64,14 +67,18 @@ export function createUiPort({
     confirmUnrepresentable: (encoding, cells) => dialogs.confirmUnrepresentable(encoding, cells),
     notifyNcr: (reports) => dialogs.notifyNcr(reports),
     confirmUndecodableEdit: (cells) => dialogs.confirmUndecodableEdit(cells),
+    confirmJsonlTypeChange: (cells) => dialogs.confirmJsonlTypeChange(cells),
     chooseReopen: (tab) => dialogs.chooseReopen(tab),
     chooseFileType: (name, purpose) => dialogs.chooseFileType(name, purpose),
     chooseRecentFile: (entries) => dialogs.chooseRecentFile(entries),
     confirmConvert: (reason, name) => dialogs.confirmConvert(reason, name),
     explainRsfSave: (name) => dialogs.explainRsfSave(name),
     chooseExportCsv: (name, currentDelimiter) => dialogs.chooseExportCsv(name, currentDelimiter),
-    confirmExportXlsx: (name) => dialogs.confirmExportXlsx(name),
+    chooseExportTsv: (name) => dialogs.chooseExportTsv(name),
+    chooseExportXlsx: (name, workbook) => dialogs.chooseExportXlsx(name, workbook),
+    chooseXlsxSave: (question) => dialogs.chooseXlsxSave(question),
     confirmExportJson: (name) => dialogs.confirmExportJson(name),
+    confirmExportJsonl: (name) => dialogs.confirmExportJsonl(name),
     chooseInsertShift: (rows, cols) => dialogs.chooseInsertShift(rows, cols),
     confirmFlashFill: (preview) => dialogs.confirmFlashFill(preview),
     chooseFilter: (input, onApply) => dialogs.chooseFilter(input, onApply),
@@ -80,6 +87,8 @@ export function createUiPort({
     chooseDataValidation: (input, onApply) => dialogs.chooseDataValidation(input, onApply),
     chooseConditionalFormat: (input, onApply) => dialogs.chooseConditionalFormat(input, onApply),
     chooseCellComment: (input) => dialogs.chooseCellComment(input),
+    chooseLink: (input) => chooseLink(input),
+    chooseTable: (input) => chooseTable(input),
     chooseCleanUp: (input) => dialogs.chooseCleanUp(input),
     chooseRemoveDuplicates: (input) => dialogs.chooseRemoveDuplicates(input),
     chooseCsvStepsToSave: (input) => dialogs.chooseCsvStepsToSave(input),
@@ -91,13 +100,16 @@ export function createUiPort({
     chooseSheetTabColor: (current) => dialogs.chooseSheetTabColor(current),
     promptFolderName: (mode, current, validate) => dialogs.promptFolderName(mode, current, validate),
     chooseFolder: (input) => dialogs.chooseFolder(input),
+    chooseHiddenSheets: (sheets, current) => dialogs.chooseHiddenSheets(sheets, current),
     promptSheetName: (mode, current, validate, kindOptions) =>
       dialogs.promptSheetName(mode, current, validate, kindOptions),
     confirmDeleteSheet: (name, references, charts) => dialogs.confirmDeleteSheet(name, references, charts),
     chooseExportSheet: (sheets, currentId) => dialogs.chooseExportSheet(sheets, currentId),
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
+    showLossReport: (report) => dialogs.showLossReport(report),
     showMessage: (title, message) => dialogs.showMessage(title, message),
-    notify: (text, kind, undoable) => toasts.notify(text, kind, undoable ? undoAction(undoable) : null),
+    notify: (text, kind, undoable, instead) =>
+      toasts.notify(text, kind, undoable ? undoAction(undoable, instead) : null),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),
     findNext: (direction) => findBar().next(direction),
     confirmReplaceAllWorkbook: (input) => dialogs.confirmReplaceAllWorkbook(input),

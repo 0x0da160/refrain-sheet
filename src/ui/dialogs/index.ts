@@ -53,9 +53,17 @@ import type { RsfHistorySnapshot } from '../../core/workbook/rsf-codec';
 import type { NcrCellReport, SaveOptions, UnrepresentableCell } from '../../core/csv/serializer';
 import type { ValidationSummary } from '../../core/csv/validation';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
-import type { CsvChangesChoice, FolderPickerInput, SheetNameResult } from '../../app/ui-port';
+import type {
+  CsvChangesChoice,
+  FolderPickerInput,
+  LossReport,
+  SheetNameResult,
+  XlsxExportChoice,
+  XlsxSaveQuestion,
+} from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
+import { chooseHiddenSheets } from './hidden-sheets';
 import { callout } from '../callout';
 import { el } from '../dom';
 import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatted-text';
@@ -69,7 +77,10 @@ import { chooseRemoveDuplicates } from './remove-duplicates';
 import { chooseCsvStepsToRun, chooseCsvStepsToSave, showCsvStepsResult } from './csv-steps';
 import { chooseCsvStepsForFiles, showCsvStepsBatchResult } from './csv-steps-batch';
 import { confirmImportFix } from './import-fix';
+import { showLossReport } from './loss-report';
+import { chooseXlsxSave } from './xlsx-save';
 import { FormatDialogs } from './format';
+import { chooseNumberFormat } from './number-format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
 import {
@@ -105,7 +116,7 @@ export class Dialogs {
       false,
       (body, buttons, close) => {
         body.append(tFormattedParagraph('dialog.validation.intro', { name }));
-        const table = el('table', { className: 'diag-table' });
+        const table = el('table', { className: 'data-table' });
         const head = el('tr', {}, [
           el('th', { text: t('dialog.validation.row') }),
           el('th', { text: t('dialog.validation.col') }),
@@ -244,6 +255,11 @@ export class Dialogs {
     return this.fileIo.confirmUndecodableEdit(cells);
   }
 
+  /** See `FileIoDialogs.confirmJsonlTypeChange`. */
+  confirmJsonlTypeChange(cells: Array<{ row: number; col: number }>): Promise<boolean> {
+    return this.fileIo.confirmJsonlTypeChange(cells);
+  }
+
   /** See `FileIoDialogs.chooseReopen` for the full behavior contract. */
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null> {
     return this.fileIo.chooseReopen(tab);
@@ -269,14 +285,29 @@ export class Dialogs {
     return this.fileIo.chooseExportCsv(name, currentDelimiter);
   }
 
-  /** Explain and confirm the lossy XLSX export. See `FileIoDialogs.confirmExportXlsx`. */
-  confirmExportXlsx(name: string): Promise<boolean> {
-    return this.fileIo.confirmExportXlsx(name);
+  /** See `FileIoDialogs.chooseExportTsv`. */
+  chooseExportTsv(name: string): Promise<CsvExportOptions | null> {
+    return this.fileIo.chooseExportTsv(name);
+  }
+
+  /** Explain the XLSX export and ask how to write it. See `FileIoDialogs.chooseExportXlsx`. */
+  chooseExportXlsx(name: string, workbook: boolean): Promise<XlsxExportChoice | null> {
+    return this.fileIo.chooseExportXlsx(name, workbook);
+  }
+
+  /** See `chooseXlsxSave` (`xlsx-save.ts`): what a save into an `.xlsx` file would leave out. */
+  chooseXlsxSave(question: XlsxSaveQuestion): Promise<'xlsx' | 'rsf' | null> {
+    return chooseXlsxSave(question);
   }
 
   /** Explain and confirm the lossy JSON export. See `FileIoDialogs.confirmExportJson`. */
   confirmExportJson(name: string): Promise<boolean> {
     return this.fileIo.confirmExportJson(name);
+  }
+
+  /** The same for a JSONL export. See `FileIoDialogs.confirmExportJsonl`. */
+  confirmExportJsonl(name: string): Promise<boolean> {
+    return this.fileIo.confirmExportJsonl(name);
   }
 
   /**
@@ -304,7 +335,7 @@ export class Dialogs {
             ),
           );
         }
-        const table = el('table', { className: 'diag-table' });
+        const table = el('table', { className: 'data-table' });
         table.append(
           el('thead', {}, [
             el('tr', {}, [
@@ -442,6 +473,14 @@ export class Dialogs {
     return chooseFolder(input);
   }
 
+  /** See `chooseHiddenSheets` in `./hidden-sheets.ts`. */
+  chooseHiddenSheets(
+    sheets: readonly { id: string; name: string }[],
+    current: string | null,
+  ): Promise<string[] | null> {
+    return chooseHiddenSheets(sheets, current);
+  }
+
   /** See `SheetOpsDialogs.promptSheetName` for the full behavior contract. */
   promptSheetName(
     mode: 'add' | 'rename' | 'duplicate',
@@ -506,13 +545,13 @@ export class Dialogs {
     return this.format.chooseBorders(current, currentLineStyle, currentWidth, onApply);
   }
 
-  /** See `FormatDialogs.chooseNumberFormat` for the full behavior contract. */
+  /** See `chooseNumberFormat` (`./number-format.ts`) for the full behavior contract. */
   chooseNumberFormat(
     current: NumberFormat | null,
     sample?: number | null,
     dates?: NumberFormatDatePreview,
   ): Promise<NumberFormatDialogResult | null> {
-    return this.format.chooseNumberFormat(current, sample, dates);
+    return chooseNumberFormat(current, sample, dates);
   }
 
   /** See `chooseFont` (`./font.ts`) for the full behavior contract. */
@@ -601,6 +640,11 @@ export class Dialogs {
       },
       'sm',
     );
+  }
+
+  /** What a conversion between file formats changed or left out. See `loss-report.ts`. */
+  showLossReport(report: LossReport): Promise<void> {
+    return showLossReport(report);
   }
 
   /** Help ▸ About, Keyboard Shortcuts, Getting Started, or Terms and How It Works: each its own side panel (`help-panels.ts`). */

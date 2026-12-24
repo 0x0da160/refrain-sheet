@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
  * Opening files — picked, dropped, recent, and reopened with other options —
- * and turning each supported format (CSV-like text, .rsf, .xlsx, and the
- * Markdown/JSON/YAML/text files that open in an editor) into a tab. A file whose
+ * and turning each supported format (CSV-like text, JSON Lines, .rsf, .xlsx, and
+ * the Markdown/JSON/YAML/text files that open in an editor) into a tab. A file whose
  * name and content do not say what it is is opened as the kind the user picks.
  * Validation problems are shown before anything opens; a file already open in
  * another tab is activated instead of opened twice. A document tab can also be
  * reopened as another kind (see `reopenAs`).
  */
 import { isMinimalEdition } from '../edition';
-import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
+import { isCsv, isDelimitedFile, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { initCsvEngine } from '../../core/csv/csv-engine';
 import { detectEncoding, type EncodingDetection } from '../../core/csv/encoding';
 import {
@@ -18,7 +18,12 @@ import {
   type TextFileFormat,
   type TextFileKind,
 } from '../../core/interchange/text-file';
-import { sniffContentKind, type OpenAsKind } from '../../core/interchange/open-kind';
+import {
+  isJsonlName,
+  sniffContentKind,
+  tableFileBaseName,
+  type OpenAsKind,
+} from '../../core/interchange/open-kind';
 import { isRsfEncryptedContainer, type RsfEncryptionSession } from '../../core/workbook/rsf-encryption';
 import { isValidSheetName } from '../../core/formula';
 import { LosslessDocument } from '../../core/csv/lossless-document';
@@ -29,8 +34,8 @@ import {
   RSF_LEGACY_EXTENSION,
 } from '../../core/workbook/rsf-document';
 import { validateDocument } from '../../core/csv/validation';
-import { parseXlsxWorkbook, type XlsxImportError } from '../../core/interchange/xlsx-import';
 import { parseJsonWorkbook, type JsonImportError } from '../../core/interchange/json-import';
+import { shownAs } from '../../core/interchange/xlsx-edit';
 import type { Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { readFileObject, type OpenedFile } from '../file-access';
@@ -47,12 +52,18 @@ import { getLocale, t } from '../i18n';
 import { getAutoFitOnOpen, getMaxFileSize } from '../settings';
 import {
   CSV_EXTENSION,
+  TSV_EXTENSION,
   isGridSurface,
   LARGE_OPEN_BYTES,
   warnProtectedAndOfferUnlock,
   withBusyIfLarge,
 } from './shared';
+import { loadJsonl } from './jsonl-open';
 import { csvRows, sheetNameBase } from './tab-as-sheet';
+import { importLossReport } from './xlsx-report';
+import { xlsxShown } from './xlsx-look';
+import { readXlsxFile } from './xlsx-open';
+import { rsfNameOf } from './xlsx-save';
 import { showRsfInvalid, unlockEncryptedRsf, type LoadedRsf } from './rsf-io';
 
 import type { FileIoCommands } from './file-io';
@@ -60,7 +71,6 @@ import type { RecentFileChoice } from '../ui-port';
 
 const XLSX_EXTENSION = '.xlsx';
 const JSON_EXTENSION = '.json';
-const TSV_EXTENSION = '.tsv';
 
 /** The kind a file opens as: the XLSX importer, or one of the kinds in {@link OpenAsKind}. */
 type OpenChoice = 'xlsx' | OpenAsKind;
@@ -86,7 +96,7 @@ function kindOfName(name: string): OpenAsKind | null {
   if (lower.endsWith(CSV_EXTENSION) || lower.endsWith(TSV_EXTENSION)) {
     return 'csv';
   }
-  return textFileKindOf(name);
+  return isJsonlName(name) ? 'jsonl' : textFileKindOf(name);
 }
 
 /** Opens a Drive file from File > Open Recent… again (`DriveIoCommands.reopen`). */
@@ -252,14 +262,15 @@ export class FileOpening {
 
   /**
    * The CSV-only edition opens CSV and plain text as a table and turns away
-   * workbooks (`.rsf`, `.xlsx`) and Markdown, JSON and YAML files, saying so.
+   * workbooks (`.rsf`, `.xlsx`) and Markdown, JSON, JSON Lines and YAML files,
+   * saying so.
    * True when `file` was turned away.
    */
   private refuseInMinimal(file: OpenedFile): boolean {
     const lower = file.name.toLowerCase();
     const kind = textFileKindOf(file.name);
     const workbook = [RSF_EXTENSION, RSF_LEGACY_EXTENSION, XLSX_EXTENSION].some((ext) => lower.endsWith(ext));
-    if (!workbook && (kind === null || kind === 'text')) {
+    if (!workbook && !isJsonlName(lower) && (kind === null || kind === 'text')) {
       return false;
     }
     this.core.ui.notify(t('notify.minimalCsvOnly', { name: file.name }), 'error');
@@ -315,6 +326,9 @@ export class FileOpening {
       case 'csv':
         await this.openCsvFile(file);
         return;
+      case 'jsonl':
+        await this.openJsonlFile(file);
+        return;
       case 'rsf':
         await this.openRsfFile(file);
         return;
@@ -325,12 +339,26 @@ export class FileOpening {
 
   private async openCsvFile(file: OpenedFile): Promise<void> {
     const doc = await this.loadCsv(file);
-    if (!doc) {
-      return;
+    if (doc) {
+      await this.openTable(file, doc);
     }
+  }
+
+  private async openTable(file: OpenedFile, doc: LosslessDocument): Promise<void> {
     const tab = this.core.state.addTab(file.name, doc, file.handle, true);
     tab.diskStamp = file.handle ? (file.stamp ?? null) : null;
     await this.autoFitOnOpen(tab);
+  }
+
+  /** Open a JSON Lines file as a table, or as plain text, saying why, when a line of it cannot be a row. */
+  private async openJsonlFile(file: OpenedFile): Promise<void> {
+    const read = await loadJsonl(this.core.ui, file);
+    if (read.ok) {
+      await this.openTable(file, read.doc);
+      return;
+    }
+    await this.openTextFile(file, 'text');
+    this.core.ui.notify(t('notify.jsonlOpenedAsText', { name: file.name, reason: read.reason }), 'warn');
   }
 
   /**
@@ -416,43 +444,45 @@ export class FileOpening {
   }
 
   /**
-   * Import a `.xlsx` workbook: always a new `.rsf` tab, never a matching
-   * handle, since an `.xlsx` file is never the save target for the resulting
-   * document (mirrors the legacy `.rcsv` migration above). Only calculated
-   * display values are read — no formulas, styles, or column widths —
-   * matching the documented lossy scope of `.xlsx` export.
+   * Open a `.xlsx` workbook. The tab keeps the file's handle and name, and a
+   * save writes the changed cells into that file (see `XlsxSaving`). A file
+   * that cannot be changed that way becomes a new `.rsf` tab with no file
+   * behind it. What the workbook could not take over from the file is listed
+   * once it is open.
    */
   private async openXlsxFile(file: OpenedFile): Promise<void> {
-    const result = await withBusyIfLarge(
-      file.size > LARGE_OPEN_BYTES,
-      this.core.ui,
-      t('loading.opening', { name: file.name }),
-      async () => {
-        await initCsvEngine(); // reading DEFLATE-compressed ZIP entries needs the WASM codec
-        return parseXlsxWorkbook(file.bytes);
-      },
-    );
-    if (!result.ok) {
-      const reasonKey: Record<XlsxImportError, string> = {
-        'not-a-zip': 'dialog.xlsxInvalid.notAZip',
-        'missing-workbook': 'dialog.xlsxInvalid.missingWorkbook',
-        'no-sheets': 'dialog.xlsxInvalid.noSheets',
-        'corrupt-entry': 'dialog.xlsxInvalid.corruptEntry',
-        'too-large': 'dialog.xlsxInvalid.tooLarge',
-      };
-      await this.core.ui.showMessage(
-        t('dialog.xlsxInvalid.title'),
-        t('dialog.xlsxInvalid.message', { name: file.name, reason: t(reasonKey[result.error]) }),
-      );
+    if (await this.alreadyOpen(file)) {
       return;
     }
-    const name = `${file.name.slice(0, -XLSX_EXTENSION.length)}${RSF_EXTENSION}`;
-    const doc = RsfDocument.fromSheetValues(name, result.sheets, getLocale());
-    doc.markUnsaved();
-    const tab = this.core.state.addTab(name, doc, null, true);
+    const read = await readXlsxFile(this.core.ui, file);
+    if (!read) {
+      return;
+    }
+    const { doc, losses, original } = read;
+    const name = original ? file.name : rsfNameOf(file.name);
+    doc.name = name;
+    const handle = original ? file.handle : null;
+    if (!original) {
+      doc.markUnsaved();
+    }
+    const tab = this.core.state.addTab(name, doc, handle, true);
     tab.rsfSaveExplained = true; // opened as a spreadsheet file; no explanation needed
-    this.core.ui.notify(t('notify.xlsxImported', { name }), 'info');
+    if (original) {
+      tab.xlsx = { original, accepted: new Set(), zoomed: new Set() };
+      tab.diskStamp = handle ? (file.stamp ?? null) : null;
+      tab.fileSize = file.bytes.length;
+      // The tab was shown before it knew its kind: show it again (the status bar names the kind).
+      this.core.state.emit('tabs');
+    }
+    this.core.state.setTabFreeze(tab, doc.activeSheet.view.freeze);
+    this.core.ui.notify(t(original ? 'notify.xlsxOpened' : 'notify.xlsxImported', { name }), 'info');
     await this.autoFitOnOpen(tab);
+    if (tab.xlsx) {
+      tab.xlsx.original = shownAs(tab.xlsx.original, xlsxShown(doc, tab)); // no change of the user's so far
+    }
+    if (losses.length > 0) {
+      await this.core.ui.showLossReport(importLossReport(file.name, losses, original !== null));
+    }
   }
 
   /**
@@ -520,8 +550,8 @@ export class FileOpening {
 
   /**
    * Import a `.json` file as a table: always a new `.rsf` tab, never a
-   * matching handle, for the same reason as `.xlsx` above — a `.json` file is
-   * never the save target for the resulting document. Only a top-level array
+   * matching handle, since a `.json` file is never the save target for the
+   * resulting document. Only a top-level array
    * of flat (non-nested) objects is supported (see `parseJsonWorkbook`);
    * columns are the union of every object's keys, in first-seen order.
    */
@@ -538,6 +568,7 @@ export class FileOpening {
         'not-an-array': 'dialog.jsonInvalid.notAnArray',
         'empty-array': 'dialog.jsonInvalid.emptyArray',
         'not-flat-object': 'dialog.jsonInvalid.notFlatObject',
+        'too-large': 'dialog.jsonInvalid.tooLarge',
       };
       await this.core.ui.showMessage(
         t('dialog.jsonInvalid.title'),
@@ -605,7 +636,7 @@ export class FileOpening {
         );
         continue;
       }
-      const base = file.name.replace(/\.(csv|tsv|txt)$/i, '').trim();
+      const base = tableFileBaseName(file.name).trim();
       const name = doc.uniqueSheetName(base && isValidSheetName(base) ? base : defaultSheetName());
       const sheet = this.core.state.addSheetFromValues(tab, name, csvRows(csv));
       if (sheet) {
@@ -618,8 +649,8 @@ export class FileOpening {
    * A file that is already open is never opened a second time, so two
    * copies cannot overwrite each other's saves. Open in this window: switch
    * to its tab. Open in another browser tab of the app: say so and stop.
-   * (`.xlsx` files and JSON tables are imported into new, unsaved files and
-   * never hold the original, so they are not checked.)
+   * (JSON tables are imported into new, unsaved files and never hold the
+   * original, so they are not checked.)
    */
   private async alreadyOpen(file: OpenedFile): Promise<boolean> {
     const existing = await this.findExistingTab(file);
@@ -652,7 +683,7 @@ export class FileOpening {
   }
 
   async reopen(tab: Tab): Promise<void> {
-    if (!isCsv(tab.doc)) {
+    if (!isDelimitedFile(tab.doc)) {
       return;
     }
     // The reopen dialog itself warns that unsaved edits are discarded and
@@ -706,7 +737,7 @@ export class FileOpening {
     // stays where it was.
     this.core.state.setBaseline(tab, loaded.doc);
     tab.textFile = loaded.textFile;
-    tab.fileSize = kind === 'csv' ? null : source.bytes.length;
+    tab.fileSize = isCsv(loaded.doc) ? null : source.bytes.length;
     tab.diskStamp = source.handle ? (source.stamp ?? null) : null;
     this.core.state.emit('doc');
   }
@@ -716,6 +747,17 @@ export class FileOpening {
     if (kind === 'csv') {
       const doc = await this.loadCsv(file);
       return doc ? { doc, textFile: null, encryption: null } : null;
+    }
+    if (kind === 'jsonl') {
+      const read = await loadJsonl(this.core.ui, file);
+      if (!read.ok) {
+        await this.core.ui.showMessage(
+          t('dialog.jsonlInvalid.title'),
+          t('dialog.jsonlInvalid.message', { name: file.name, reason: read.reason }),
+        );
+        return null;
+      }
+      return { doc: read.doc, textFile: null, encryption: null };
     }
     if (kind === 'rsf') {
       const loaded = await this.loadRsf(file);

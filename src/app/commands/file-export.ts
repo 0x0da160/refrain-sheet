@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * The explicit, confirmed lossy exports of a document: CSV (with encoding,
- * delimiter, quoting, line-ending and BOM choices), XLSX, and JSON; and the
+ * The explicit, confirmed lossy exports of a document: CSV and TSV (with encoding,
+ * delimiter, quoting, line-ending and BOM choices), XLSX, JSON and JSONL; and the
  * text of one Markdown, JSON, YAML or text sheet as a file of its own. The
  * source document is never modified.
  */
-import { isWorkbook } from '../../core/editor-document';
+import { initCsvEngine } from '../../core/csv/csv-engine';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import {
@@ -14,14 +16,19 @@ import {
   scanCsvExportRow,
   type CsvExportScan,
 } from '../../core/interchange/csv-export';
-import { forEachIndexSliced } from '../../core/scheduler';
-import type { NcrCellReport } from '../../core/csv/serializer';
-import { buildXlsxExport, type XlsxSheetInput } from '../../core/interchange/xlsx-export';
+import { forEachIndexSliced, type SliceOptions } from '../../core/scheduler';
+import { KEEP_SAVE_OPTIONS, type NcrCellReport } from '../../core/csv/serializer';
+import { buildXlsxExport, exportWorkbook, type XlsxExport } from '../../core/interchange/xlsx-export';
 import { buildJsonExport } from '../../core/interchange/json-export';
+import { buildJsonlExport, jsonlToJson } from '../../core/interchange/jsonl-export';
+import { tableFileBaseName, workbookFileBaseName } from '../../core/interchange/open-kind';
 import type { Tab } from '../state';
 import { saveBytesAs, type SavePickerKind } from '../file-access';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { LARGE_OP_CELLS, pct, withBusyIfLarge } from './shared';
+import { serializeTable } from './table-encoding';
+import { xlsxFont, xlsxSheetLook } from './xlsx-look';
+import { exportLossReport } from './xlsx-report';
 
 import type { FileIoCommands } from './file-io';
 
@@ -33,11 +40,47 @@ const TEXT_SHEET_FILES: Partial<Record<string, { ext: string; kind: SavePickerKi
   text: { ext: 'txt', kind: 'text' },
 };
 
+/** A CSV tab as a file of one worksheet; null when `slices` ended it early. */
+async function exportTable(
+  doc: LosslessDocument,
+  name: string,
+  tab: Tab,
+  slices: SliceOptions,
+): Promise<XlsxExport | null> {
+  const rows: string[][] = [];
+  /** Reading the rows is the first half of the work, and writing them the second. */
+  const half = (index: 0 | 1): SliceOptions => ({
+    ...slices,
+    onProgress: (done, total) => slices.onProgress?.(index * total + done, 2 * total),
+  });
+  const completed = await forEachIndexSliced(
+    doc.rowCount,
+    (r) => rows.push(Array.from({ length: doc.columnCount }, (_, c) => doc.getDisplayValue(r, c))),
+    half(0),
+  );
+  return completed
+    ? buildXlsxExport(
+        [{ name, rows, colWidths: tab.colWidths }],
+        { font: xlsxFont(doc), language: getLocale(), wrap: tab.wrapCells },
+        half(1),
+      )
+    : null;
+}
+
+/** The table a one-table export writes. */
+interface ExportTable {
+  rowCount: number;
+  columnCount: number;
+  getValue: (row: number, col: number) => string;
+  /** The exported file's name, without its extension. */
+  base: string;
+}
+
 export class FileExporting {
   constructor(private readonly core: FileIoCommands) {}
 
   /**
-   * Explicit, confirmed lossy CSV export of an RSF document. The options
+   * Explicit, confirmed lossy CSV export of a workbook or a TSV file. The options
    * dialog (encoding, line endings, BOM) doubles as the confirmation; the
    * displayed values are then validated against the chosen encoding in a
    * time-sliced scan behind the progress indicator. Unrepresentable
@@ -45,37 +88,42 @@ export class FileExporting {
    * numeric-character-reference replacement and reports the affected cells.
    * Nothing in this flow ever mutates the source document or marks it saved.
    */
-  async exportCsv(tab: Tab): Promise<boolean> {
-    if (!isWorkbook(tab.doc)) {
-      return false;
-    }
+  exportCsv(tab: Tab): Promise<boolean> {
+    return this.exportSeparated(tab, 'csv');
+  }
+
+  /** The CSV export, always separated by tabs and named `.tsv`. */
+  exportTsv(tab: Tab): Promise<boolean> {
+    return this.exportSeparated(tab, 'tsv');
+  }
+
+  private async exportSeparated(tab: Tab, format: 'csv' | 'tsv'): Promise<boolean> {
     const doc = tab.doc;
-    const sheet = await this.chooseGridSheet(tab, doc);
-    if (!sheet) {
+    const table = await this.chooseTable(tab);
+    if (!table) {
       return false;
     }
-    const sheetId = sheet.id;
-    const options = await this.core.ui.chooseExportCsv(tab.name, doc.delimiter);
+    const options =
+      format === 'tsv'
+        ? await this.core.ui.chooseExportTsv(tab.name)
+        : await this.core.ui.chooseExportCsv(tab.name, doc.delimiter);
     if (!options || tab.doc !== doc) {
       return false;
     }
-    const base = tab.name.replace(/\.(rsf|rcsv)$/i, '');
-    // A multi-worksheet workbook names the exported worksheet in the file name
-    // so several exports from one workbook do not collide.
-    const name = (doc.sheetCount > 1 ? `${base}-${sheet.name}` : base) + '.csv';
+    const name = `${table.base}.${format}`;
     const label = t('loading.exporting', { name });
-    const large = sheet.rowCount * sheet.columnCount > LARGE_OP_CELLS;
+    const large = table.rowCount * table.columnCount > LARGE_OP_CELLS;
 
     // Sliced, read-only scan of the chosen worksheet's displayed (calculated)
     // values. Aborts — producing nothing — if the tab's document changes.
     const scanValues = async (allowNcr: boolean): Promise<CsvExportScan | null> => {
       const scan = newCsvExportScan();
       const completed = await forEachIndexSliced(
-        sheet.rowCount,
+        table.rowCount,
         (r) => {
           const values: string[] = [];
-          for (let c = 0; c < sheet.columnCount; c++) {
-            values.push(doc.getSheetDisplayValue(sheetId, r, c));
+          for (let c = 0; c < table.columnCount; c++) {
+            values.push(table.getValue(r, c));
           }
           scanCsvExportRow(scan, r, values, options.encoding, allowNcr);
         },
@@ -111,7 +159,7 @@ export class FileExporting {
     const bytes = await withBusyIfLarge(large, this.core.ui, label, () =>
       buildCsvExportBytes(rows, doc.delimiter, options),
     );
-    if (!(await this.saveExport(name, bytes, 'csv', ['notify.exportedCsv', 'notify.exportedCsvDownload']))) {
+    if (!(await this.saveExport(name, bytes, format, ['notify.exportedCsv', 'notify.exportedCsvDownload']))) {
       return false;
     }
     if (ncrReports.length > 0) {
@@ -121,83 +169,57 @@ export class FileExporting {
   }
 
   /**
-   * Explicit, confirmed lossy XLSX export. Unlike CSV (which holds only one
-   * worksheet, forcing `chooseExportSheet`), XLSX natively holds several, so
-   * an RSF workbook exports every worksheet, in tab order; a CSV-kind tab —
-   * which always has exactly one sheet — exports as a single-sheet workbook.
-   * Cells carry only their calculated/display values, matching CSV export's
-   * documented conversion. Nothing in this flow ever mutates the source
-   * document or marks it saved.
+   * Explicit, confirmed XLSX export. XLSX holds several worksheets, so a
+   * workbook is written whole, in tab order, with its formulas, looks and
+   * objects as far as the format has them; what it cannot hold is listed
+   * once the file is saved. The dialog can ask for results instead of
+   * formulas. A CSV tab becomes a one-worksheet file of its text and
+   * numbers. Nothing in this flow ever mutates the source document or marks
+   * it saved.
    */
   async exportXlsx(tab: Tab): Promise<boolean> {
     const doc = tab.doc;
-    const confirmed = await this.core.ui.confirmExportXlsx(tab.name);
-    if (!confirmed || tab.doc !== doc) {
+    const choice = await this.core.ui.chooseExportXlsx(tab.name, isWorkbook(doc));
+    if (!choice || tab.doc !== doc) {
       return false;
     }
-    const base = tab.name.replace(/\.(rsf|rcsv|csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(workbookFileBaseName(tab.name));
     const name = `${base}.xlsx`;
     const label = t('loading.exporting', { name });
-
-    const plans = isWorkbook(doc)
-      ? doc.sheets.map((s) => ({
-          name: s.name,
-          rowCount: s.rowCount,
-          columnCount: s.columnCount,
-          getValue: (r: number, c: number) => doc.getSheetDisplayValue(s.id, r, c),
-        }))
-      : [
-          {
-            name: base,
-            rowCount: doc.rowCount,
-            columnCount: doc.columnCount,
-            getValue: (r: number, c: number) => doc.getDisplayValue(r, c),
-          },
-        ];
-    const totalRows = plans.reduce((sum, p) => sum + p.rowCount, 0);
-    const large = plans.reduce((sum, p) => sum + p.rowCount * p.columnCount, 0) > LARGE_OP_CELLS;
-
-    // Sliced, read-only scan of every planned worksheet's displayed
-    // (calculated) values. Aborts — producing nothing — if the tab's
-    // document changes.
-    const scanSheets = async (): Promise<XlsxSheetInput[] | null> => {
-      const sheets: XlsxSheetInput[] = [];
-      let doneRows = 0;
-      for (const plan of plans) {
-        const rows: string[][] = [];
-        const completed = await forEachIndexSliced(
-          plan.rowCount,
-          (r) => {
-            const values: string[] = [];
-            for (let c = 0; c < plan.columnCount; c++) {
-              values.push(plan.getValue(r, c));
-            }
-            rows.push(values);
-          },
-          {
-            onProgress: (done) =>
-              this.core.ui.setBusy(
-                `${label} (${pct(doneRows + done, totalRows)}%)`,
-                pct(doneRows + done, totalRows),
-              ),
-            shouldStop: () => tab.doc !== doc,
-          },
-        );
-        if (!completed || tab.doc !== doc) {
-          return null;
-        }
-        doneRows += plan.rowCount;
-        sheets.push({ name: plan.name, rows });
-      }
-      return sheets;
+    const cells = isWorkbook(doc)
+      ? doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount * sheet.columnCount, 0)
+      : doc.rowCount * doc.columnCount;
+    const slices: SliceOptions = {
+      onProgress: (done, total) => this.core.ui.setBusy(`${label} (${pct(done, total)}%)`, pct(done, total)),
+      shouldStop: () => tab.doc !== doc,
     };
-
-    const sheets = await withBusyIfLarge(large, this.core.ui, label, scanSheets);
-    if (!sheets) {
+    const made = await withBusyIfLarge(cells > LARGE_OP_CELLS, this.core.ui, label, async () => {
+      await initCsvEngine(); // compression runs in the WASM codec when available
+      return isWorkbook(doc)
+        ? exportWorkbook(doc, {
+            font: xlsxFont(doc),
+            values: choice.values,
+            look: (sheet) => xlsxSheetLook(tab, doc, sheet),
+            toPng: this.core.toPng,
+            ...slices,
+          })
+        : exportTable(doc, base, tab, slices);
+    });
+    if (!made || tab.doc !== doc) {
       return false;
     }
-    const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildXlsxExport(sheets));
-    return this.saveExport(name, bytes, 'xlsx', ['notify.exportedXlsx', 'notify.exportedXlsxDownload']);
+    if (
+      !(await this.saveExport(name, made.bytes, 'xlsx', [
+        'notify.exportedXlsx',
+        'notify.exportedXlsxDownload',
+      ]))
+    ) {
+      return false;
+    }
+    if (made.losses.length > 0) {
+      await this.core.ui.showLossReport(exportLossReport(name, made.losses));
+    }
+    return true;
   }
 
   /**
@@ -207,39 +229,35 @@ export class FileExporting {
    * an explicit choice (`chooseExportSheet`) rather than exporting every
    * worksheet. The chosen worksheet's first row supplies the JSON object
    * field names; every following row becomes one record (see
-   * `buildJsonExport`). Cells carry only their calculated/display values.
+   * `buildJsonExport`). Cells carry only their calculated/display values. A
+   * JSONL file has every value's type already, so its lines are the records.
    * Nothing in this flow ever mutates the source document or marks it saved.
    */
-  async exportJson(tab: Tab): Promise<boolean> {
+  exportJson(tab: Tab): Promise<boolean> {
+    return this.exportRecords(tab, 'json');
+  }
+
+  /** The JSON export, with one object on each line instead of one array (see `buildJsonlExport`). */
+  exportJsonl(tab: Tab): Promise<boolean> {
+    return this.exportRecords(tab, 'jsonl');
+  }
+
+  private async exportRecords(tab: Tab, format: 'json' | 'jsonl'): Promise<boolean> {
     const doc = tab.doc;
-    let rowCount: number;
-    let columnCount: number;
-    let getValue: (r: number, c: number) => string;
-    let base: string;
-
-    if (isWorkbook(doc)) {
-      const sheet = await this.chooseGridSheet(tab, doc);
-      if (!sheet) {
-        return false;
-      }
-      const sheetId = sheet.id;
-      rowCount = sheet.rowCount;
-      columnCount = sheet.columnCount;
-      getValue = (r, c) => doc.getSheetDisplayValue(sheetId, r, c);
-      base = tab.name.replace(/\.(rsf|rcsv)$/i, '') + (doc.sheetCount > 1 ? `-${sheet.name}` : '');
-    } else {
-      rowCount = doc.rowCount;
-      columnCount = doc.columnCount;
-      getValue = (r, c) => doc.getDisplayValue(r, c);
-      base = tab.name.replace(/\.(rsf|rcsv|csv|tsv|txt)$/i, '');
+    const table = await this.chooseTable(tab);
+    if (!table) {
+      return false;
     }
+    const { rowCount, columnCount, getValue } = table;
 
-    const confirmed = await this.core.ui.confirmExportJson(tab.name);
+    const confirmed = await (format === 'json'
+      ? this.core.ui.confirmExportJson(tab.name)
+      : this.core.ui.confirmExportJsonl(tab.name));
     if (!confirmed || tab.doc !== doc) {
       return false;
     }
 
-    const name = `${base}.json`;
+    const name = `${table.base}.${format}`;
     const label = t('loading.exporting', { name });
     const large = rowCount * columnCount > LARGE_OP_CELLS;
 
@@ -265,12 +283,22 @@ export class FileExporting {
       return completed && tab.doc === doc ? rows : null;
     };
 
-    const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
-    if (!rows) {
-      return false;
+    let build: () => Uint8Array;
+    if (isCsv(doc) && doc.jsonl !== null) {
+      const file = serializeTable(this.core.ui, tab, doc, KEEP_SAVE_OPTIONS, false);
+      if (!file?.ok) {
+        return false;
+      }
+      build = () => (format === 'json' ? jsonlToJson(file.bytes) : file.bytes);
+    } else {
+      const rows = await withBusyIfLarge(large, this.core.ui, label, scanRows);
+      if (!rows) {
+        return false;
+      }
+      build = () => (format === 'json' ? buildJsonExport(rows) : buildJsonlExport(rows).bytes);
     }
-    const bytes = await withBusyIfLarge(large, this.core.ui, label, () => buildJsonExport(rows));
-    return this.saveExport(name, bytes, 'json', ['notify.exportedJson', 'notify.exportedJsonDownload']);
+    const bytes = await withBusyIfLarge(large, this.core.ui, label, build);
+    return this.saveExport(name, bytes, format, ['notify.exportedJson', 'notify.exportedJsonDownload']);
   }
 
   /**
@@ -298,7 +326,37 @@ export class FileExporting {
   }
 
   /**
-   * The grid worksheet a one-worksheet export (CSV, JSON) writes. A
+   * The table a one-table export (CSV, TSV, JSON, JSONL) writes: a CSV-kind tab's
+   * own, or one worksheet of a workbook (`chooseGridSheet`), with the values
+   * as shown and the exported file's name without its extension. A workbook
+   * of several worksheets has the exported one in that name, so exports from
+   * one workbook do not collide. Null when the export stops.
+   */
+  private async chooseTable(tab: Tab): Promise<ExportTable | null> {
+    const doc = tab.doc;
+    if (!isWorkbook(doc)) {
+      return {
+        rowCount: doc.rowCount,
+        columnCount: doc.columnCount,
+        getValue: (row, col) => doc.getDisplayValue(row, col),
+        base: tableFileBaseName(tab.name),
+      };
+    }
+    const sheet = await this.chooseGridSheet(tab, doc);
+    if (!sheet) {
+      return null;
+    }
+    const base = workbookFileBaseName(tab.name);
+    return {
+      rowCount: sheet.rowCount,
+      columnCount: sheet.columnCount,
+      getValue: (row, col) => doc.getSheetDisplayValue(sheet.id, row, col),
+      base: doc.sheetCount > 1 ? `${base}-${sheet.name}` : base,
+    };
+  }
+
+  /**
+   * The grid worksheet a one-worksheet export (CSV, TSV, JSON, JSONL) writes. A
    * multi-worksheet workbook requires an explicit choice
    * (`chooseExportSheet`) — the export never silently takes the active
    * worksheet — and the dialog states that only that worksheet is written

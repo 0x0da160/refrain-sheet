@@ -7,6 +7,7 @@
  * {@link ObjectImagePort}.
  */
 import { isWorkbook } from '../../core/editor-document';
+import type { SheetImage } from '../../core/workbook/sheet-images';
 import type { SheetObject } from '../../core/workbook/sheet-objects';
 import { requestSaveHandle, saveBytes } from '../file-access';
 import { t } from '../i18n';
@@ -21,6 +22,8 @@ const MEDIA_TYPES: Record<ObjectImageFormat, string> = { png: 'image/png', svg: 
 export interface ObjectImagePort {
   /** `objects` (bottom to top) as a PNG or SVG file's bytes, or null when the browser cannot draw it. */
   render(tab: Tab, objects: readonly SheetObject[], format: ObjectImageFormat): Promise<Uint8Array | null>;
+  /** A picture of any type as a PNG file's bytes, or null when the browser cannot draw it. */
+  toPng(image: SheetImage): Promise<Uint8Array | null>;
 }
 
 /** The selected objects a picture would show: the shown ones, bottom to top. */

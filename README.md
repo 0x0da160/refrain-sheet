@@ -62,16 +62,25 @@ bundle:
 - **Byte-identical CSV preservation.** An unedited save writes the loaded
   bytes verbatim; edits reserialize only the changed field ranges, and
   deleting whole rows removes only those rows' bytes.
-  Supports UTF-8, Shift_JIS/CP932, and EUC-JP.
-- **Spreadsheet mode via RSF.** Formulas (65 functions, cross-sheet
+  Supports UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP.
+- **Spreadsheet mode via RSF.** Formulas (210 functions, cross-sheet
   references, dynamic arrays), multiple worksheets (including Markdown/
   JSON/YAML/plain-text worksheets), filtering, sorting, data validation,
   conditional formatting, cell formatting, a local read-only SQL query
   view, and in-file version history with restore/preview.
-- **Import and export.** CSV, JSON, and XLSX import; CSV, JSON, and XLSX
-  export — each an explicit, lossy (values-only) conversion. Markdown,
-  JSON, YAML, and text files also open directly in their editors and save
-  back to the same file.
+- **JSON Lines as a table.** A `.jsonl` or `.ndjson` file opens with one row
+  for each line, and a save rewrites only the values you edited.
+- **XLSX files edited in place.** A save writes what you changed (values,
+  formulas, formatting, merged cells, links, tables, column widths, comments, filters, validation and
+  formatting rules, pictures, shapes, charts, and rows, columns, and sheets
+  inserted, deleted, moved, renamed, hidden, or shown) into the `.xlsx` file and keeps the
+  rest of it, including what the app does not show (pivot tables, macros). Changes the file cannot hold are listed before saving and can be
+  kept in a new `.rsf` file.
+- **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
+  export. XLSX files keep formulas, formatting, comments, pictures, and
+  charts in both directions, and a list says what could not be kept; the
+  other exports hold values only. Markdown, JSON, YAML, and text files also
+  open directly in their editors and save back to the same file.
 - **Keyboard, mobile/touch, and accessibility support.** IME-safe editing
   from the first keystroke, full keyboard operability, ARIA labeling
   throughout, and a touch-adapted mobile layout.
@@ -191,11 +200,13 @@ tests/        core/, app/, ui/ (mirroring src/), tooling/ (scripts, workflows,
               repository rules), site/; fixtures/rsf/ is the frozen .rsf
               compatibility corpus
 bench/        reproducible performance benchmarks (npm run bench)
-scripts/      build/, check/, release/, ui-check/, bench/ and shared lib/ (npm run …)
+scripts/      build/, check/, release/, security/, ui-check/, bench/ and shared
+              lib/ (npm run …)
 site/         the separate static marketing site, plain JS (npm run build:landing)
 knowledge/    the OKF knowledge bundle (architecture, operations, formats,
               agent-loop, domains, ui, references, decisions)
-docs/         machine-checked ledgers (EOL register, Knip baseline) and
+docs/         machine-checked ledgers (EOL register, Knip baseline, security
+              reviews and accepted scan findings) and
               proposals/ (proposal and analysis records)
 design-system/  Refrain Sheet Design System (v2/ is current); the single
               source of brand artwork and design tokens for the app and the
@@ -223,22 +234,22 @@ request. Nothing outside the markers is ever machine-written.
 
 | Language     |     Files |      Blank |    Comment |        Code |
 | ------------ | --------: | ---------: | ---------: | ----------: |
-| TypeScript   |       845 |     13,139 |     26,935 |     144,729 |
-| Markdown     |       348 |     12,805 |        387 |      50,014 |
+| TypeScript   |       961 |     14,781 |     29,452 |     163,023 |
+| Markdown     |       351 |     13,032 |        465 |      50,724 |
 | Python       |         5 |      2,978 |      4,484 |      22,501 |
-| JSON         |        26 |          0 |          0 |      18,128 |
-| CSS          |        65 |      1,967 |      2,205 |      16,275 |
-| JavaScript   |        47 |        654 |      2,029 |       9,735 |
-| HTML         |        34 |        157 |        188 |       5,307 |
-| YAML         |        14 |        204 |        463 |       1,326 |
-| Rust         |         5 |        128 |        227 |       1,001 |
+| JSON         |        26 |          0 |          0 |      17,928 |
+| JavaScript   |        58 |        785 |      2,507 |      11,507 |
+| CSS          |        68 |      1,348 |      1,708 |      10,715 |
+| HTML         |        34 |        159 |        188 |       5,360 |
+| Rust         |        14 |        459 |        614 |       4,357 |
+| YAML         |        15 |        212 |        490 |       1,381 |
 | Text         |         9 |          7 |          0 |         316 |
 | SVG          |        11 |          0 |         52 |          98 |
 | Bourne Shell |         1 |         11 |         19 |          47 |
 | Dockerfile   |         1 |          8 |         26 |          40 |
 | TOML         |         2 |          4 |         34 |          25 |
 | INI          |         1 |          3 |          0 |          13 |
-| **Total**    | **1,414** | **32,065** | **37,049** | **269,555** |
+| **Total**    | **1,557** | **33,787** | **40,039** | **288,035** |
 
 <!-- code-stats:end -->
 
@@ -350,7 +361,7 @@ controls are documented in
 - The whole file is kept in memory, with a configurable safety limit
   (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
   larger files are refused with an explanation.
-- UTF-16 and ISO-2022-JP are not supported.
+- UTF-32 and ISO-2022-JP are not supported.
 - Full byte preservation applies to normal saves; explicit encoding/
   line-ending/BOM conversions and edited fields are transformed as
   documented in

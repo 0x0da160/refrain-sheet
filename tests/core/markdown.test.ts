@@ -385,4 +385,29 @@ describe('isSafeMarkdownUrl', () => {
     expect(isSafeMarkdownUrl('')).toBe(false);
     expect(isSafeMarkdownUrl('   ')).toBe(false);
   });
+
+  it('rejects a scheme behind the characters a browser leaves out of a link', () => {
+    const urls = [
+      '\u0001javascript:alert(1)',
+      '\u0000javascript:alert(1)',
+      ' \u001f\u0008javascript:alert(1)',
+      'java\tscript:alert(1)',
+      'java\nscript:alert(1)',
+      'javascript\r:alert(1)',
+      '\u001fdata:text/html,evil',
+      '\u0001',
+    ];
+    for (const url of urls) {
+      expect(isSafeMarkdownUrl(url), JSON.stringify(url)).toBe(false);
+    }
+    // A browser reads these as the safe links they look like.
+    for (const url of ['\u0001https://example.com', 'my file: notes', 'a\tb', '\u0001a']) {
+      expect(isSafeMarkdownUrl(url), JSON.stringify(url)).toBe(true);
+    }
+  });
+
+  it('keeps a link with a control character before its scheme as plain text', () => {
+    const source = '[x](\u0001javascript:alert(1))';
+    expect(parseMarkdown(source)).toEqual([{ type: 'paragraph', children: [text(source)] }]);
+  });
 });

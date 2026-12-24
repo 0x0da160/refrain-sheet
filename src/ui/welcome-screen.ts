@@ -1,29 +1,14 @@
 // SPDX-License-Identifier: MIT
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
-import {
-  BookOpen,
-  Cloud,
-  FileCode,
-  FileJson,
-  FilePenLine,
-  FilePlus,
-  FilePlus2,
-  FileSpreadsheet,
-  FileText,
-  FileType,
-  FolderClock,
-  FolderOpen,
-  NotebookText,
-  TableProperties,
-  Wallet,
-  type IconNode,
-} from 'lucide';
+import { BookOpen, Cloud, FolderOpen, NotebookText, TableProperties, Wallet, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
 import type { RecentFileChoice } from '../app/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';
-import { createIcon } from './icon';
+import { linkButton, textButton } from './components/button';
+import { choiceButton } from './components/choice';
+import { fileIcon, KIND_ICONS } from './kind-icons';
 
 /** How many recent files the home screen lists; the rest are behind "Show all". */
 const RECENT_SHOWN = 5;
@@ -113,18 +98,16 @@ export class WelcomeScreen {
   }
 
   private button(
-    className: string,
+    kind: 'primary' | 'button' | 'choice',
     command: CommandId,
     labelKey: string,
     icon: IconNode,
-    iconSize: number,
+    className = '',
   ): HTMLButtonElement {
-    const button = el('button', { className, attrs: { type: 'button' } }, [
-      createIcon(icon, 'welcome-icon', iconSize),
-      el('span', { text: t(labelKey) }),
-    ]) as HTMLButtonElement;
-    button.addEventListener('click', () => void this.commands.run(command));
-    return button;
+    const onClick = (): void => void this.commands.run(command);
+    return kind === 'choice'
+      ? choiceButton({ name: t(labelKey), icon, className, onClick })
+      : textButton({ label: t(labelKey), icon, className, primary: kind === 'primary', onClick });
   }
 
   /** Whether this build offers Google Drive here: the Open group then has its button. */
@@ -145,15 +128,19 @@ export class WelcomeScreen {
 
   /** Open: the file picker first, then Google Drive and the JSON-table import where this build has them. */
   private openGroup(drive: boolean): HTMLElement {
-    const items = [
-      this.button('welcome-action welcome-open primary', 'file.open', 'welcome.open', FolderOpen, 18),
-    ];
+    const items = [this.button('primary', 'file.open', 'welcome.open', FolderOpen, 'welcome-open')];
     if (drive) {
-      items.push(this.button('welcome-open', 'drive.open', 'welcome.openDrive', Cloud, 18));
+      items.push(this.button('button', 'drive.open', 'welcome.openDrive', Cloud, 'welcome-open'));
     }
     if (isCommandAvailable('file.importJsonTable')) {
       items.push(
-        this.button('welcome-open', 'file.importJsonTable', 'welcome.importJsonTable', TableProperties, 18),
+        this.button(
+          'button',
+          'file.importJsonTable',
+          'welcome.importJsonTable',
+          TableProperties,
+          'welcome-open',
+        ),
       );
     }
     return this.group('welcome-open-heading', 'welcome.openTitle', 'welcome-open-group', items, [
@@ -179,13 +166,7 @@ export class WelcomeScreen {
           text: t('welcome.newHere'),
           attrs: { id: 'welcome-new-here-heading' },
         }),
-        this.button(
-          'welcome-open welcome-guide',
-          'help.gettingStarted',
-          'menu.help.gettingStarted',
-          BookOpen,
-          18,
-        ),
+        this.button('choice', 'help.gettingStarted', 'menu.help.gettingStarted', BookOpen, 'welcome-guide'),
         el(
           'div',
           {
@@ -198,8 +179,8 @@ export class WelcomeScreen {
               text: t('welcome.trySample'),
               attrs: { id: 'welcome-samples-label' },
             }),
-            this.button('welcome-sample', 'help.sampleBudget', 'welcome.sampleBudget', Wallet, 16),
-            this.button('welcome-sample', 'help.sampleNotes', 'welcome.sampleNotes', NotebookText, 16),
+            this.button('choice', 'help.sampleBudget', 'welcome.sampleBudget', Wallet, 'welcome-sample'),
+            this.button('choice', 'help.sampleNotes', 'welcome.sampleNotes', NotebookText, 'welcome-sample'),
           ],
         ),
       ],
@@ -213,22 +194,24 @@ export class WelcomeScreen {
    */
   private newGroup(): HTMLElement {
     const kinds: Array<{ command: CommandId; labelKey: string; icon: IconNode; text: boolean }> = [
-      { command: 'file.new', labelKey: 'welcome.new', icon: FilePlus, text: false },
-      { command: 'file.newCsv', labelKey: 'welcome.newCsv', icon: FilePlus2, text: false },
-      { command: 'file.newMarkdown', labelKey: 'welcome.newMarkdown', icon: FilePenLine, text: true },
-      { command: 'file.newJson', labelKey: 'welcome.newJson', icon: FileJson, text: true },
-      { command: 'file.newYaml', labelKey: 'welcome.newYaml', icon: FileCode, text: true },
-      { command: 'file.newText', labelKey: 'welcome.newText', icon: FileType, text: true },
+      { command: 'file.new', labelKey: 'welcome.new', icon: KIND_ICONS.grid, text: false },
+      { command: 'file.newCsv', labelKey: 'welcome.newCsv', icon: KIND_ICONS.csv, text: false },
+      { command: 'file.newTsv', labelKey: 'welcome.newTsv', icon: KIND_ICONS.tsv, text: false },
+      { command: 'file.newJsonl', labelKey: 'welcome.newJsonl', icon: KIND_ICONS.jsonl, text: false },
+      { command: 'file.newMarkdown', labelKey: 'welcome.newMarkdown', icon: KIND_ICONS.markdown, text: true },
+      { command: 'file.newJson', labelKey: 'welcome.newJson', icon: KIND_ICONS.json, text: true },
+      { command: 'file.newYaml', labelKey: 'welcome.newYaml', icon: KIND_ICONS.yaml, text: true },
+      { command: 'file.newText', labelKey: 'welcome.newText', icon: KIND_ICONS.text, text: true },
     ];
     const items = kinds
       .filter(({ command }) => isCommandAvailable(command))
       .map(({ command, labelKey, icon, text }) =>
         this.button(
-          `welcome-new ${text ? 'welcome-text-action' : 'welcome-action'}`,
+          'choice',
           command,
           labelKey,
           icon,
-          24,
+          `choice-tile welcome-new ${text ? 'welcome-text-action' : 'welcome-action'}`,
         ),
       );
     return this.group('welcome-new-heading', 'welcome.newTitle', 'welcome-new-group', items);
@@ -246,27 +229,23 @@ export class WelcomeScreen {
       return;
     }
     entries = entries.slice().sort((a, b) => b.openedAt - a.openedAt);
-    const list = el('ul', { className: 'welcome-recent-list' });
+    const list = el('ul', { className: 'choice-list welcome-recent-list' });
     for (const entry of entries.slice(0, RECENT_SHOWN)) {
-      const button = el('button', { className: 'welcome-recent-file', attrs: { type: 'button' } }, [
-        createIcon(recentIcon(entry.name), 'welcome-icon', 16),
-        el('span', { className: 'welcome-recent-name', text: entry.name }),
-        ...(entry.where === 'drive'
-          ? [el('span', { className: 'welcome-recent-where', text: t('dialog.recentFiles.drive') })]
-          : []),
-        el('span', {
-          className: 'welcome-recent-time',
-          text: formatShortDateTime(entry.openedAt),
-        }),
-      ]);
-      button.addEventListener('click', () => void this.commands.openRecentFile(entry.id));
+      const when = formatShortDateTime(entry.openedAt);
+      const button = choiceButton({
+        name: entry.name,
+        note: entry.where === 'drive' ? `${t('dialog.recentFiles.drive')} · ${when}` : when,
+        icon: fileIcon(entry.name),
+        className: 'choice-line welcome-recent-file',
+        onClick: () => void this.commands.openRecentFile(entry.id),
+      });
       list.append(el('li', {}, [button]));
     }
-    const all = el('button', { className: 'welcome-recent-all', attrs: { type: 'button' } }, [
-      createIcon(FolderClock, 'welcome-icon', 16),
-      el('span', { text: t('welcome.recentAll') }),
-    ]);
-    all.addEventListener('click', () => void this.commands.run('file.openRecent'));
+    const all = linkButton({
+      label: t('welcome.recentAll'),
+      className: 'welcome-recent-all',
+      onClick: () => void this.commands.run('file.openRecent'),
+    });
     section.append(
       el('div', { className: 'welcome-recent-header' }, [
         el('h2', {
@@ -280,9 +259,4 @@ export class WelcomeScreen {
     );
     section.hidden = false;
   }
-}
-
-/** A recent file's icon from its name: a spreadsheet or a text file. */
-function recentIcon(name: string): IconNode {
-  return /\.(rsf|rcsv|csv|tsv|xlsx)$/i.test(name) ? FileSpreadsheet : FileText;
 }

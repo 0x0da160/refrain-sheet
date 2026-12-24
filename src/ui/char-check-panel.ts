@@ -12,7 +12,7 @@ import {
   type CharIssueGroup,
   type CharIssueKind,
 } from '../core/csv/char-check';
-import type { EncodingId } from '../core/csv/encoding';
+import { ENCODING_IDS, type EncodingId } from '../core/csv/encoding';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { isCsv } from '../core/editor-document';
 import { cellLabel } from '../core/formula';
@@ -27,8 +27,8 @@ import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { clearChildren, el } from './dom';
 import type { Grid } from './grid';
-
-const ENCODINGS: readonly EncodingId[] = ['utf-8', 'shift_jis', 'euc-jp'];
+import { textButton } from './components/button';
+import { resultRow } from './components/result-row';
 
 /** The most characters an entry shows for one kind before cutting off with "…". */
 const MAX_SHOWN_CHARS = 10;
@@ -96,7 +96,7 @@ export class CharCheckPanel {
     private readonly grid: Grid,
   ) {
     this.encodingSelect = el('select', { className: 'char-check-encoding' });
-    for (const encoding of ENCODINGS) {
+    for (const encoding of ENCODING_IDS) {
       this.encodingSelect.append(
         el('option', { text: t(`encoding.${encoding}`), attrs: { value: encoding } }),
       );
@@ -125,20 +125,16 @@ export class CharCheckPanel {
     const kindsSection = formSection(t('panel.checkChars.kinds'), [...checks, this.kindsHelp]);
     this.kindsTitle = kindsSection.querySelector('.form-section-title')!;
 
-    this.message = el('p', { className: 'comments-empty', attrs: { role: 'status' } });
+    this.message = el('p', { className: 'empty-state', attrs: { role: 'status' } });
     this.truncatedNote = el('p', { className: 'dialog-note' });
     this.truncatedNote.hidden = true;
     this.staleNote = el('p', { className: 'dialog-note', text: t('panel.checkChars.stale') });
-    this.recheckButton = el('button', {
-      className: 'panel-button',
-      text: t('panel.checkChars.recheck'),
-      attrs: { type: 'button' },
-    }) as HTMLButtonElement;
+    this.recheckButton = textButton({ label: t('panel.checkChars.recheck') });
     this.recheckButton.addEventListener('click', () => this.recheck());
     this.staleBox = el('div', { className: 'form-section' }, [this.staleNote, this.recheckButton]);
     this.staleBox.hidden = true;
 
-    this.list = el('ul', { className: 'comments-list' });
+    this.list = el('ul', { className: 'result-list' });
     this.element = el('div', {
       className: 'side-panel comments-panel char-check-panel',
       attrs: { role: 'complementary', 'aria-label': t('panel.checkChars.title') },
@@ -151,14 +147,14 @@ export class CharCheckPanel {
     });
     // The settings and the result take the form layout (D-47, D-48); the
     // list below runs edge to edge, as in Check Data.
-    const controls = el('div', { className: 'form-layout comments-controls' }, [
+    const controls = el('div', { className: 'form-layout' }, [
       encodingField,
       kindsSection,
       this.message,
       this.truncatedNote,
       this.staleBox,
     ]);
-    const body = el('div', { className: 'dialog-body' }, [controls, this.list]);
+    const body = el('div', { className: 'dialog-body dialog-body-flush' }, [controls, this.list]);
     this.element.append(this.chrome.heading, body, this.chrome.resizeHandle);
     this.element.hidden = true;
   }
@@ -185,7 +181,7 @@ export class CharCheckPanel {
     this.element.setAttribute('aria-label', t('panel.checkChars.title'));
     this.encodingLabel.textContent = t('panel.checkChars.encoding');
     this.encodingHint.textContent = t('panel.checkChars.encodingHint');
-    ENCODINGS.forEach((encoding, i) => {
+    ENCODING_IDS.forEach((encoding, i) => {
       this.encodingSelect.options[i].textContent = t(`encoding.${encoding}`);
     });
     this.kindsTitle.textContent = t('panel.checkChars.kinds');
@@ -356,32 +352,12 @@ export class CharCheckPanel {
     const kinds = cell.groups
       .map((group) => t(`panel.checkChars.kind.${group.kind}`))
       .join(t('panel.checkChars.listSeparator'));
-    const item = el(
-      'li',
-      {
-        className: 'comment-item',
-        attrs: {
-          role: 'button',
-          tabindex: '0',
-          'aria-label': t('panel.checkChars.jumpTo', { cell: ref, kinds }),
-        },
-      },
-      [
-        el('div', { className: 'comment-item-header' }, [
-          el('span', { className: 'comment-item-ref', text: ref }),
-        ]),
-        el('div', { className: 'comment-item-text', text: lines.join('\n') }),
-      ],
-    );
-    const activate = () => this.reveal(cell);
-    item.addEventListener('click', activate);
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        activate();
-      }
+    return resultRow({
+      ref,
+      content: lines.join('\n'),
+      label: t('panel.checkChars.jumpTo', { cell: ref, kinds }),
+      onOpen: () => this.reveal(cell),
     });
-    return item;
   }
 
   /** Select and show the cell: a view change only, never pushed onto the undo history. */

@@ -261,7 +261,7 @@ A tooltip is exposed as the element's description, while the label stays its nam
 If the tooltip only repeats the label, hide it from assistive technology (`aria-hidden="true"`), or screen readers announce the text twice.
 If it adds information, leave it exposed: name and description are announced as different things. If it also repeats the label, hide that part of the tooltip (`aria-hidden="true"` on it), so the description holds only the addition.
 DO NOT rely on `title` alone: it is unreachable from the keyboard and on touch.
-See `tooltip` (via `npx -y modern-web-guidance@latest retrieve "tooltip"`) for tooltips.
+See `tooltip` (via `npx -y modern-web-guidance@1.0.5 retrieve "tooltip"`) for tooltips.
 
 ## Detecting whether the text is truncated
 
@@ -391,3 +391,5 @@ Baseline status for Masks: Widely available. It's been Baseline since 2023-12-07
 Supported by: Chrome 120 (Dec 2023), Edge 120 (Dec 2023), Firefox 53 (Apr 2017), and Safari 15.4 (Mar 2022).
 
 Masks, including `mask-composite` and `mask-clip: no-clip`, are widely available. No fallback is needed.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

@@ -4,18 +4,13 @@ import {
   ArrowLeftRight,
   ChevronDown,
   ChevronRight,
-  FileCode,
+  EyeOff,
   FilePlus2,
-  FileJson,
-  FileText,
-  FileType,
   Folder,
   FolderPlus,
   Lock,
   LockOpen,
   Plus,
-  Grid3x3,
-  Table,
   type IconNode,
 } from 'lucide';
 import type { AppState } from '../app/state';
@@ -27,6 +22,7 @@ import {
   type SheetFolder,
   type SheetTreeNode,
 } from '../core/workbook/sheet-folders';
+import type { Worksheet } from '../core/workbook/worksheet';
 import { t } from '../app/i18n';
 import { showsSheetTabs } from '../app/scene';
 import { sheetKindOf, type NewSheetKind } from '../core/workbook/grid-paper';
@@ -38,6 +34,9 @@ import { editNameInPlace } from './sheet-name-field';
 import { buildSheetListResizer } from './sheet-list-resizer';
 import { folderHeaderTitle, markActiveSheet } from './sheet-bar-active';
 import { attachTabDrop } from './sheet-bar-drop';
+import { iconButton, partButton } from './components/button';
+import { KIND_ICONS } from './kind-icons';
+import { tooltipAttrs } from './tooltip';
 
 /**
  * Context-menu actions for a worksheet. Every one is also a command in the
@@ -55,14 +54,6 @@ const SHEET_KIND_LABEL_KEY: Record<NewSheetKind, string> = {
 };
 
 /** Tab icon per worksheet kind. */
-const SHEET_KIND_ICON: Record<NewSheetKind, IconNode> = {
-  grid: Table,
-  paper: Grid3x3,
-  markdown: FileText,
-  json: FileJson,
-  yaml: FileCode,
-  text: FileType,
-};
 
 /** Two clicks on one tab or folder this close together (ms) are a double-click. */
 const DOUBLE_CLICK_MS = 500;
@@ -105,6 +96,8 @@ const SHEET_MENU_ITEMS: SheetMenuDef[] = [
     ],
   },
   'separator',
+  { command: 'worksheet.hide', labelKey: 'menu.sheet.hideSheet' },
+  { command: 'worksheet.showHidden', labelKey: 'menu.sheet.showHiddenSheets' },
   { command: 'worksheet.toggleLock', labelKey: 'menu.sheet.lockSheet' },
   {
     labelKey: 'menu.sheet.moveSheet',
@@ -196,7 +189,7 @@ export class SheetBar {
     // No empty band for a CSV file or a one-sheet text file (`app/scene.ts`).
     this.element.hidden = !showsSheetTabs(doc);
     const key = isWorkbook(doc)
-      ? `rsf|${doc.sheets.map((s) => `${s.id}:${s.name}:${s.locked ? 1 : 0}:${s.tabColor ?? ''}:${s.folderId ?? ''}`).join('')}|${JSON.stringify(doc.folders)}|${[...this.closedFolders(doc)].join()}`
+      ? `rsf|${doc.sheets.map((s) => `${s.id}:${s.name}:${s.locked ? 1 : 0}:${s.hidden ? (s === doc.activeSheet ? 2 : 1) : 0}:${s.tabColor ?? ''}:${s.folderId ?? ''}`).join('')}|${JSON.stringify(doc.folders)}|${[...this.closedFolders(doc)].join()}`
       : 'csv';
     if (this.renaming && !force) {
       return;
@@ -230,29 +223,20 @@ export class SheetBar {
       doc.folders,
     );
     this.appendNodes(this.strip, doc, tree);
-    const add = el(
-      'button',
-      {
-        className: 'sheet-add',
-        attrs: { type: 'button', 'aria-label': t('sheets.add'), title: t('sheets.add') },
-      },
-      [createIcon(Plus, 'sheet-add-icon', 14)],
-    );
+    const add = iconButton({ label: t('sheets.add'), icon: Plus, small: true, className: 'sheet-add' });
     add.disabled = !this.commands.isEnabled('worksheet.add');
     add.addEventListener('click', () => void this.commands.run('worksheet.add'));
-    const folder = el(
-      'button',
-      {
-        className: 'sheet-add sheet-add-folder',
-        attrs: { type: 'button', 'aria-label': t('sheets.newFolder'), title: t('sheets.newFolder') },
-      },
-      [createIcon(FolderPlus, 'sheet-add-icon', 14)],
-    );
+    const folder = iconButton({
+      label: t('sheets.newFolder'),
+      icon: FolderPlus,
+      small: true,
+      className: 'sheet-add sheet-add-folder',
+    });
     folder.disabled = !this.commands.isEnabled('worksheet.createFolder');
     folder.addEventListener('click', () => void this.commands.run('worksheet.createFolder'));
     this.strip.append(el('div', { className: 'sheet-add-buttons', attrs: { role: 'none' } }, [add, folder]));
     this.resizer.setAttribute('aria-label', t('sheets.resize'));
-    this.resizer.title = t('sheets.resize');
+    this.resizer.dataset.tooltip = t('sheets.resize');
     this.scrollActiveIntoView();
   }
 
@@ -291,17 +275,10 @@ export class SheetBar {
     for (const node of nodes) {
       if (node.kind === 'sheet') {
         const sheet = doc.sheetById(node.id);
-        if (sheet) {
-          parent.append(
-            this.buildSheetTab(
-              sheet.id,
-              sheet.name,
-              sheetKindOf(sheet),
-              sheet.locked,
-              sheet.tabColor,
-              sheet.id === doc.activeSheetId,
-            ),
-          );
+        const active = sheet === doc.activeSheet;
+        // A hidden sheet has a tab only while it is on screen: a found cell or a link can lead to one.
+        if (sheet && (active || !sheet.hidden)) {
+          parent.append(this.buildSheetTab(sheet, active));
         }
         continue;
       }
@@ -327,15 +304,14 @@ export class SheetBar {
     open: boolean,
     holdsActive: boolean,
   ): HTMLElement {
-    const header = el(
-      'button',
+    const header = partButton(
+      'sheet-folder-header',
       {
-        className: `sheet-folder-header${holdsActive ? ' active' : ''}`,
+        className: `${holdsActive ? ' active' : ''}`,
         attrs: {
-          type: 'button',
           'data-folder-id': folder.id,
           'aria-expanded': open ? 'true' : 'false',
-          title: folderHeaderTitle(doc, folder, open, holdsActive),
+          ...tooltipAttrs(folderHeaderTitle(doc, folder, open, holdsActive)),
           ...(holdsActive ? { 'aria-current': 'true' } : {}),
         },
       },
@@ -421,15 +397,14 @@ export class SheetBar {
     this.contextMenu = ContextMenu.open(entries, x, y, { onClose: () => (this.contextMenu = null) });
   }
 
-  private buildSheetTab(
-    id: string,
-    name: string,
-    kind: NewSheetKind,
-    locked: boolean,
-    tabColor: string | undefined,
-    active: boolean,
-  ): HTMLElement {
+  private buildSheetTab(sheet: Worksheet, active: boolean): HTMLElement {
+    const { id, name, tabColor } = sheet;
+    const kind = sheetKindOf(sheet);
     const kindLabel = t(SHEET_KIND_LABEL_KEY[kind]);
+    const mark = (labelKey: string, icon: IconNode): HTMLElement =>
+      el('span', { className: 'sheet-lock', attrs: { 'aria-label': t(labelKey) } }, [
+        createIcon(icon, 'sheet-lock-icon', 12),
+      ]);
     const tabEl = el(
       'div',
       {
@@ -440,23 +415,19 @@ export class SheetBar {
           'data-sheet-id': id,
           tabindex: active ? '0' : '-1',
           'aria-selected': active ? 'true' : 'false',
-          title: t('sheets.tabTitle', { name }),
+          ...tooltipAttrs(t('sheets.tabTitle', { name })),
         },
       },
       [
         el('span', { className: 'sheet-kind', attrs: { 'aria-label': kindLabel } }, [
-          createIcon(SHEET_KIND_ICON[kind], 'sheet-kind-icon', 14),
+          createIcon(KIND_ICONS[kind], 'sheet-kind-icon', 14),
         ]),
-        ...(locked
-          ? [
-              el('span', { className: 'sheet-lock', attrs: { 'aria-label': t('sheets.locked') } }, [
-                createIcon(Lock, 'sheet-lock-icon', 12),
-              ]),
-            ]
-          : []),
+        ...(sheet.hidden ? [mark('sheets.hidden', EyeOff)] : []),
+        ...(sheet.locked ? [mark('sheets.locked', Lock)] : []),
         el('span', { className: 'sheet-label', text: name }),
       ],
     );
+    tabEl.classList.toggle('sheet-hidden', sheet.hidden);
     if (tabColor !== undefined) {
       // A document color (drawn the same in every theme), shown as a bar
       // along the tab's edge so the name stays on the theme's own colors.

@@ -41,13 +41,11 @@ describe('the notes banner', () => {
     expect(banner.element.hidden).toBe(false);
     expect(banner.element.textContent).toContain(t('leadingNotes.banner.title', { n: 3 }));
     expect(banner.element.textContent).toContain(t('leadingNotes.banner.hint', { first: 4 }));
-    expect(button(banner, 'notes-banner-remove').textContent).toBe(t('leadingNotes.banner.remove'));
-    expect(button(banner, 'notes-banner-remove').title).toBe(
+    expect(button(banner, 'banner-action').textContent).toBe(t('leadingNotes.banner.remove'));
+    expect(button(banner, 'banner-action').dataset.tooltip).toBe(
       t('leadingNotes.banner.removeTitle', { n: 3, first: 4 }),
     );
-    expect(button(banner, 'notes-banner-close').getAttribute('aria-label')).toBe(
-      t('leadingNotes.banner.close'),
-    );
+    expect(button(banner, 'banner-close').getAttribute('aria-label')).toBe(t('leadingNotes.banner.close'));
   });
 
   it('stays hidden for a file without notes and with no file open', () => {
@@ -63,7 +61,7 @@ describe('the notes banner', () => {
     const { state, banner, remove } = setup();
     const tab = state.addTab('ga4.csv', doc(GA4), null, true);
     banner.render();
-    button(banner, 'notes-banner-remove').click();
+    button(banner, 'banner-action').click();
     expect(remove).toHaveBeenCalledTimes(1);
     expect(asCsv(tab.doc).rowCount).toBe(6);
   });
@@ -81,7 +79,7 @@ describe('the notes banner', () => {
     const { state, banner } = setup();
     const first = state.addTab('ga4.csv', doc(GA4), null, true);
     banner.render();
-    button(banner, 'notes-banner-close').click();
+    button(banner, 'banner-close').click();
     expect(banner.element.hidden).toBe(true);
     state.addTab('other.csv', doc(GA4), null, true);
     banner.render();

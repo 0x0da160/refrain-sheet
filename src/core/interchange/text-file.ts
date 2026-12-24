@@ -8,14 +8,7 @@
  */
 import type { WorksheetKind } from '../workbook/worksheet';
 import { isWorkbook, type EditorDocument } from '../editor-document';
-import {
-  decodeBytes,
-  detectEncoding,
-  encodeText,
-  hasUtf8Bom,
-  UTF8_BOM,
-  type EncodingId,
-} from '../csv/encoding';
+import { decodeBytes, detectEncoding, encodeText, startsWithBom, type EncodingId } from '../csv/encoding';
 
 /** The worksheet kinds a plain-text file can open as. */
 export type TextFileKind = Exclude<WorksheetKind, 'grid'>;
@@ -97,8 +90,9 @@ export function decodeTextFile(
   kind: TextFileKind,
 ): { text: string; format: TextFileFormat; detection: ReturnType<typeof detectEncoding> } {
   const detection = detectEncoding(bytes);
-  const bom = detection.encoding === 'utf-8' && hasUtf8Bom(bytes);
-  const raw = decodeBytes(bom ? bytes.subarray(UTF8_BOM.length) : bytes, detection.encoding);
+  const bom = startsWithBom(bytes, detection.encoding);
+  // Decoding leaves out the BOM.
+  const raw = decodeBytes(bytes, detection.encoding);
   const text = raw.replace(/\r\n?/g, '\n');
   return {
     text,
@@ -126,14 +120,7 @@ export function encodeTextFile(text: string, format: TextFileFormat): Uint8Array
   }
   const lines =
     format.lineEnding === 'lf' ? text : text.replace(/\n/g, format.lineEnding === 'crlf' ? '\r\n' : '\r');
-  const body = encodeText(lines, format.encoding);
-  if (!format.bom) {
-    return body;
-  }
-  const out = new Uint8Array(UTF8_BOM.length + body.length);
-  out.set(UTF8_BOM, 0);
-  out.set(body, UTF8_BOM.length);
-  return out;
+  return encodeText((format.bom ? '\ufeff' : '') + lines, format.encoding);
 }
 
 /**

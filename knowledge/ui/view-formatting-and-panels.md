@@ -246,7 +246,9 @@ headings, field and row counts) are listed first, then the failing cells,
 filtered by rule; only `required` looks at an empty (all-space) value. Bytes
 and refused characters reuse Check Characters' round trip, so an unedited
 cell keeps its bytes in the file's own encoding. A pattern stops for its
-column after two seconds in total and says so. Counts are exact; at most
+column after ten seconds in total, or at a cell it takes too long to match
+([patterns a user or a file supplies](../operations/security-threat-model.md#patterns-a-user-or-a-file-supplies)),
+and says so. Counts are exact; at most
 1,000 cells per rule are kept and listed. The same large-file slicing and
 Check Again apply; read-only, and not in the CSV-only edition.
 
@@ -349,6 +351,30 @@ the panel is open (it redraws on each document change, through
 closes; a rule is cleared only while the panel's sheet is still the one
 shown, since clearing acts on the active sheet.
 
+## Value Types
+
+What type a value has (number, date, time, text, true/false, error) follows
+its value and its number format (`cellTypeAt` in
+`src/core/workbook/cell-types.ts`). It shows in three places, on spreadsheet
+sheets only, since every value of a CSV file is text (design system D-85; the
+owner chose the look on 2026-12-24):
+
+- **The end of the formula bar** (`src/ui/cell-hint.ts`) names the type of the
+  selected cell, unless there is something easy to miss to say instead
+  (`knowledge/domains/formula-functions-and-errors.md`). Its popover
+  (`src/ui/cell-hint-popover.ts`) says what the type is good for.
+- **An apostrophe at the start of a cell** marks text that looks like a
+  number, date or time. It is always on; Keep as Text takes it away.
+- **View > Grid Look > Color by Type** (off by default, stored on this device,
+  not in the file) gives cells the color and icon of their type
+  (`src/ui/grid/type-marks.ts`) and hides their own fill and text color
+  meanwhile; the banner above the sheet has the key and turns it off. Print
+  and Copy as Image keep the cells' own colors. Column headers show the type
+  most values of the column have, with a + when there are others
+  (`src/ui/grid/head-types.ts`): the texts above the first other value count
+  as the heading, and columns are counted in slices, only while on screen and
+  again 400 ms after the last change.
+
 ## Cell Formatting
 
 The **Format** menu's Bold/Italic/Underline/Text Color/Background
@@ -378,18 +404,45 @@ listed as the date each draws (`DATE_FORMAT_PRESETS` in
 `src/core/workbook/cell-number-format.ts`: `yyyy/mm/dd`, the Japanese
 display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
 two-digit year, US order, year and month, month and day, and the weekday
-alone). It draws a number as a date serial and text the app reads as a date
-with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
-`TEXT()`'s date codes and weekday names in the file's language; text with a
-time of day, other text, and a number that is no date keep their own
-spelling. The preview shows the selected cell's date, or today's (labelled
-Preview of today's date). It is saved as `numberFormat.dateFormat`
-([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
+alone). A cell opened from a file with another code `TEXT()` can draw
+(`yyyy/m/d`, `h:mm`) keeps it, listed after the eight. It draws a number as a
+date serial, and text typed into the cell that names a date or a time as well,
+which the format makes a number for formulas (see "Dates and times" in
+[../domains/formula-functions-and-errors.md](../domains/formula-functions-and-errors.md)),
+with `TEXT()`'s date codes and weekday names in the file's language; other
+text and a number that is no date keep their own spelling. Typing a date into
+a cell without a number format sets one. The preview shows the selected cell's
+date, or today's (labelled Preview of today's date). It is saved as
+`numberFormat.dateFormat`
+([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)).
+Its **Custom code** kind (`src/ui/dialogs/number-format.ts`) takes the format
+code of a spreadsheet file, for what the fields cannot say: another color for
+negative numbers, a unit, thousands of yen, fractions. It is chosen for a cell
+that has one, so the format of an opened file can be read and changed, and
+starts from what the fields say otherwise. A code field with a one-line
+explanation, a list of examples in the display language, each listed as what
+it makes of a number, and a preview take the place of the other fields. The
+preview shows a positive number, a negative one and zero one under another
+where the code tells them apart, in their colors. A code that cannot be read
+is said to be so under the field, and Apply waits. What is typed is written as
+files have it (`tidyFormatCode`: `0円` becomes `0"円"`, `[赤]` becomes
+`[Red]`), and as the simple format where one says the same. Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
 (Clear Formatting), and the one-step number format presets **Ctrl+Shift+1**
 (Number, 2 decimals with thousands separator), **Ctrl+Shift+4** (Currency:
 ¥ with no decimals in Japanese, $ with 2 decimals otherwise), and
 **Ctrl+Shift+5** (Percent). The presets keep the Control key on macOS,
 where Cmd+Shift+4 / 5 take screenshots.
+
+A number format changes only how a number looks. Sorting, the status bar's
+figures, SQL queries and filter conditions on numbers use the number itself
+(`src/app/state/cell-text.ts`), so `1,980円` counts as 1980; a value shown as
+a date counts as that date's text in the status bar and in SQL. A color the
+format code gives (`[Red]`) is drawn over the cell's own text color and under
+a conditional format's, on screen, in print and in Copy as Image; black
+(`[Black]`) is the usual color of text, so it can be read in the dark look.
+Where a code fills the cell (`* `, as accounting formats do), the text before
+it sits at the left edge and the rest at the right one (`fillerNode` in
+`src/ui/grid/cell-paint.ts`).
 
 Every color choice (cells, borders, conditional formats, sheet tabs, shapes,
 charts) uses one picker, `src/ui/color-picker.ts`. Its **palette** is
@@ -625,12 +678,13 @@ instead of separate popup layouts:
   cut short: it wraps to two lines at most, and a longer one shows in
   full on hover. No panel builds its own header.
 - **One form layout.** Both `openSidePanel`'s and `openDialog`'s body
-  (`.form-layout`, styled in `src/styles/form-layout.css`) stack
+  (`.form-layout`, styled in
+  `design-system/v2/app/css/components/form.css`) stack
   `formSection`s; each `formField` puts its label above a full-width
   control (`formFieldWithStatus` adds a live error line under it),
   side-by-side fields share a `formGrid` (two columns at most in a
   dialog), checkboxes/radios use `formCheck`, and every text field,
-  select, and in-body button (`.panel-button`) is the same height. The
+  select, and in-body button (`.button`) is the same height. The
   builders live in `src/ui/dialogs/form-layout.ts`. Design system 2.5.0
   (D-47 to D-51 in `design-system/v2/docs/decisions.md`) sets the rules:
   label above the control, gaps from `--label-gap`, `--stack-gap` and
@@ -669,7 +723,7 @@ instead of separate popup layouts:
 - **Settings dialog.** File > Settings… (`src/ui/dialogs/app-settings.ts`)
   is one large dialog in four categories, tabs down the left (a row on a
   phone) with a search field above them (`settings-pages.ts`): General
-  (language, theme, colors, toolbar, the previous look), Display, Editing (tips,
+  (language, theme, toolbar), Display, Editing (tips,
   Ctrl+Shift+V, growing rows while typing) and Files (fitting columns on
   open, the maximum size). The search leaves only the settings whose label,
   choices or category contain every typed word, from all categories at once;

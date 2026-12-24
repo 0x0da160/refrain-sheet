@@ -99,7 +99,7 @@ export const I18N = {
     'feat.g2': '整える・確かめる',
     'feat.g3': 'CSVのほかのファイル',
     'feat.g4': '手早く使う',
-    'feat.f1h': '数式と65の関数',
+    'feat.f1h': '数式と210の関数',
     'feat.f1p':
       'SUMIFS、XLOOKUP、FILTER、UNIQUEなど。シートをまたぐ参照にも対応しています。入力中は関数の候補と、いま入力している引数を示します。',
     'feat.f2h': '並べ替えとフィルタ',
@@ -116,7 +116,8 @@ export const I18N = {
     'feat.f6h': 'コメントと版の履歴',
     'feat.f6p': 'セルにメモを残し、前の版と比べて変わったセルを確かめ、元に戻せます。',
     'feat.f7h': 'XLSX・JSONの読み書き',
-    'feat.f7p': 'CSV・JSON・XLSXを読み込み、書き出せます（書き出しは値のみ）。',
+    'feat.f7p':
+      'CSV・JSON・XLSXを読み込み、書き出せます。XLSXは数式や書式、画像、グラフも扱います（CSVとJSONは値のみ）。',
     'feat.f8h': 'Markdownのメモ',
     'feat.f8p':
       'Markdownやテキストを、ファイルのまま開いて保存できます。Markdownは見たまま編集でき、チェックリストはクリックで印をつけられます。表示テーマは5つあり、書体や文字の大きさ、色を変えた自分のテーマも作れます。',
@@ -125,7 +126,7 @@ export const I18N = {
       '行の項目を3段まで重ね、合計・件数・平均・中央値・重複なしの件数などを並べて集計できます。日付は年や月でまとめられ、総計に対する割合も出せます。CSVのままでも使え、元の表は変わりません。',
     'feat.f10h': 'グラフ・図形・画像',
     'feat.f10p':
-      'RSFスプレッドシートに、棒・折れ線・円のグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
+      'RSFスプレッドシートに、棒・折れ線・面・円・ドーナツのグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
     'feat.f11h': '印刷・PDF',
     'feat.f11p':
       '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
@@ -161,7 +162,7 @@ export const I18N = {
       'Shift_JISの売上台帳を開いたところ。編集したセルだけが色づき、ステータスバーには文字コード・区切り文字・改行コードが表示されます。',
     'csv.f1h': '文字コードを判定して、開き直せる',
     'csv.f1p':
-      'UTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
+      'UTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPを判定して開きます。違っていたら、文字コードを指定して開き直せます。元のバイトは変わりません。',
     'csv.f2h': '保存するときに、形式を選べる',
     'csv.f2p':
       '「オプションを指定して保存」で、文字コード・BOM・改行コードを選べます。選んだ文字コードで保存できない文字があるときは、保存する前に止めて、対象のセルを知らせます。',
@@ -318,7 +319,7 @@ export const I18N = {
     'cmp.r5b': '自動で直さず、問題の位置を示して開く',
     'cmp.r6': '数式・関数・書式',
     'cmp.r6a': '豊富にそろっている',
-    'cmp.r6b': '65の関数、ピボットテーブル、グラフ。数式と書式はRSFスプレッドシートで使う',
+    'cmp.r6b': '210の関数、ピボットテーブル、グラフ。数式と書式はRSFスプレッドシートで使う',
     'cmp.r7': '使いはじめるまで',
     'cmp.r7a': 'インストールやアカウント登録が必要なことがある',
     'cmp.r7b': 'ブラウザで開くだけ。ログインもアカウント登録も不要',
@@ -339,13 +340,13 @@ export const I18N = {
       'はい。値を型推論で変換しないため、「0123」や16桁以上の番号は書かれたとおりの文字列として扱われ、保存時もそのまま書き戻されます。ただし、取り込み先のシステムがその値を受け付けるかどうかは、取り込み先の仕様で事前にご確認ください。',
     'faq.q4': 'Shift_JISのCSVが文字化けしませんか？',
     'faq.a4':
-      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、Shift_JIS / CP932、EUC-JPです。UTF-16とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
+      '開くときに文字コードを判定し、保存するときも同じ文字コードで書き戻します。判定と違う場合は、文字コードを指定して開き直せます。対応しているのはUTF-8（BOMあり／なし）、UTF-16、Shift_JIS / CP932、EUC-JPです。UTF-32とISO-2022-JPには対応しておらず、該当しそうなファイルは警告を表示したうえでベストエフォートで開きます（元のバイトは変更されません）。',
     'faq.q19': 'タブ区切り（TSV）やセミコロン区切りのファイルも開けますか？',
     'faq.a19':
-      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。',
+      '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
-      '開けます。XLSXファイルのシートの値を読み込み、新しいRSFスプレッドシートのタブとして開きます。読み込むのは計算済みの値だけで、数式・書式・結合セル・列の幅・グラフは読み込みません。日付の書式が付いたセルは、日付のシリアル値の数字になります。元のXLSXファイルは変更しません。表をXLSXファイルとして書き出すこともできます（書き出しも値のみ）。',
+      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、リンク、列の幅、テーブルの見た目、条件付き書式、コメント、画像、グラフなどを読み込みます。保存すると、値、数式、書式、セルの結合、リンク、テーブル、列の幅、コメント、フィルター、画像、図形、グラフ、行・列・シートの挿入や削除、表示と非表示の切り替えなど、変更したところだけを書き換え、マクロのように対応していないものも、ファイルにはそのまま残ります。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせし、新しいRSFファイルとして保存することもできます。表をXLSXファイルとして書き出すこともできます。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
@@ -560,7 +561,7 @@ export const I18N = {
     'review.network.firewall':
       'プロキシやファイアウォールで制限する場合、アプリを使うだけなら app.refrain-sheet.com を許可すれば足ります。Googleのホストを許可しなければ、Google ドライブ連携だけが使えなくなり、ほかの機能はそのまま使えます。',
     'review.network.links':
-      'アプリの中のリンク（「ヘルプ > このアプリについて」のWebアプリとリリース一覧へのリンクや、Markdownの文書の中のリンクなど）は、押したときにだけブラウザで開きます。',
+      'アプリの中のリンク（「ヘルプ > このアプリについて」のWebアプリとリリース一覧へのリンクや、Markdownの文書やスプレッドシートのセルの中のリンクなど）は、押したときにだけブラウザで開きます。',
     'review.network.landing':
       'この紹介ページ（refrain-sheet.com）は、アプリとは別のサイトです。アクセス解析（Google Analytics）は、ページ下部のバナーで同意したときだけ読み込みます。アプリには、アクセス解析もテレメトリーもありません。',
     'review.network.browser':
@@ -770,9 +771,9 @@ export const I18N = {
     'feat.g2': 'Tidy and check',
     'feat.g3': 'Beyond CSV',
     'feat.g4': 'Work faster',
-    'feat.f1h': 'Formulas and 65 functions',
+    'feat.f1h': 'Formulas and 210 functions',
     'feat.f1p':
-      '65 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
+      '210 functions including SUMIFS, XLOOKUP, FILTER and UNIQUE, with references across sheets. As you type, functions are suggested and the argument you are on is shown.',
     'feat.f2h': 'Sort and filter',
     'feat.f2p':
       'Narrow down to the rows you need and sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10. Works on a CSV as it is, and saving writes the same bytes as before.',
@@ -787,7 +788,8 @@ export const I18N = {
     'feat.f6h': 'Comments and version history',
     'feat.f6p': 'Leave notes on cells, see which cells changed since an earlier version, and restore it.',
     'feat.f7h': 'XLSX and JSON in and out',
-    'feat.f7p': 'Import and export CSV, JSON and XLSX (exports contain values only).',
+    'feat.f7p':
+      'Import and export CSV, JSON and XLSX. XLSX files keep formulas, formatting, pictures and charts; CSV and JSON exports contain values only.',
     'feat.f8h': 'Markdown notes',
     'feat.f8p':
       'Open and save Markdown and plain-text files as they are. Edit Markdown as it looks and tick checklist items with a click. Pick one of five display themes, or make your own with the typeface, text size and colors you like.',
@@ -796,7 +798,7 @@ export const I18N = {
       'Nest up to three row fields and set values side by side: sum, count, average, median, distinct count and more. Group dates by year or month, and show a share of the total. Works on a CSV too, and the original table is not changed.',
     'feat.f10h': 'Charts, shapes and pictures',
     'feat.f10p':
-      'In an RSF spreadsheet, make bar, line or pie charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
+      'In an RSF spreadsheet, make bar, line, area, pie or doughnut charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
       'Set a print area, choose the paper size, orientation and scale, and see how many pages it takes in the preview. To make a PDF, choose Save as PDF in the print dialog.',
@@ -832,7 +834,7 @@ export const I18N = {
       'A Shift_JIS sales ledger open in Refrain Sheet. Only the edited cell is highlighted, and the status bar shows the encoding, delimiter and line endings.',
     'csv.f1h': 'Encoding detection, and reopen with another',
     'csv.f1p':
-      'UTF-8 (with or without BOM), Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. The original bytes do not change.',
+      'UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP are detected on open. If the guess is wrong, reopen the file with the encoding you choose. The original bytes do not change.',
     'csv.f2h': 'Choose the format when you save',
     'csv.f2p':
       'Save with Options lets you pick the encoding, BOM and line endings. If the chosen encoding cannot represent a character, the save stops first and tells you which cells.',
@@ -990,7 +992,7 @@ export const I18N = {
     'cmp.r6': 'Formulas, functions, formatting',
     'cmp.r6a': 'A very wide range',
     'cmp.r6b':
-      '65 functions, pivot tables and charts. Formulas and formatting are used in an RSF spreadsheet.',
+      '210 functions, pivot tables and charts. Formulas and formatting are used in an RSF spreadsheet.',
     'cmp.r7': 'Getting started',
     'cmp.r7a': 'May need an install or an account',
     'cmp.r7b': 'Just open it in a browser — no sign-in, no account',
@@ -1011,13 +1013,13 @@ export const I18N = {
       'You don’t have to do anything. Values are never type-inferred, so "0123" or a number of 16 digits or more is handled as the text it is written as and written back unchanged on save. Whether the receiving system accepts that value depends on that system, so check its specification beforehand.',
     'faq.q4': 'Will a Shift_JIS CSV turn into garbled text?',
     'faq.a4':
-      'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), Shift_JIS / CP932 and EUC-JP. UTF-16 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
+      'No. The encoding is detected when the file opens, and the file is written back in the same encoding; if the detection is wrong, you can reopen the file with a chosen encoding. Supported encodings are UTF-8 (with or without BOM), UTF-16, Shift_JIS / CP932 and EUC-JP. UTF-32 and ISO-2022-JP are not supported; such files still open with a best-effort interpretation and a warning, and their bytes remain untouched.',
     'faq.q19': 'Can it open tab-separated (TSV) or semicolon-separated files?',
     'faq.a19':
-      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files.',
+      'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
-      'Yes. The values on its sheets are read into a new RSF spreadsheet tab. Only the calculated values are read: formulas, formatting, merged cells, column widths and charts are not, and a cell formatted as a date comes in as its date serial number. The original XLSX file is not changed. You can also export a table as an XLSX file (values only, too).',
+      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, links, column widths, table styles, conditional formatting, comments, pictures, charts and more. Saving rewrites only what you changed, such as values, formulas, formatting, merged cells, links, tables, column widths, comments, filters, pictures, shapes, charts, and inserted, deleted, hidden or shown rows, columns and sheets; anything the app does not support, such as macros, stays in the file as it was. Changes an XLSX file cannot hold are listed before you save, and you can save everything as a new RSF file instead. You can also export a table as an XLSX file.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',
@@ -1234,7 +1236,7 @@ export const I18N = {
     'review.network.firewall':
       'If you restrict traffic with a proxy or firewall, allowing app.refrain-sheet.com is enough to use the app. If the Google hosts are not allowed, only Google Drive stops working, and everything else works as before.',
     'review.network.links':
-      'Links in the app, such as those to the web app and the releases list in Help > About Refrain Sheet, or links in a Markdown document, open in the browser only when clicked.',
+      'Links in the app, such as those to the web app and the releases list in Help > About Refrain Sheet, or links in a Markdown document or in the cells of a spreadsheet, open in the browser only when clicked.',
     'review.network.landing':
       'This introduction page (refrain-sheet.com) is a separate site from the app. It loads analytics (Google Analytics) only if you accept in the banner at the bottom of the page. The app has no analytics and no telemetry.',
     'review.network.browser':

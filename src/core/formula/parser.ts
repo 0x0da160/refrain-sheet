@@ -13,7 +13,18 @@ import {
   type SpanEnd,
 } from './refs';
 import { FormulaError, MAX_PARSE_DEPTH, type Token, tokenize, type TokenType } from './tokenizer';
-import { type ErrorCode, MAX_FORMULA_LENGTH, MAX_FUNCTION_ARGS } from './value';
+import {
+  booleanValue,
+  type ErrorCode,
+  errorValue,
+  type FormulaValue,
+  makeGrid,
+  MAX_FORMULA_LENGTH,
+  MAX_FUNCTION_ARGS,
+  numberValue,
+  textValue,
+  type ValueGrid,
+} from './value';
 
 // ---------------------------------------------------------------------------
 // Parser
@@ -49,7 +60,8 @@ export type AstNode =
   | { kind: 'colrange'; fromCol: number; toCol: number; sheet?: string }
   /** Whole-row range (e.g. 1:10); bounded to the used grid at evaluation. */
   | { kind: 'rowrange'; fromRow: number; toRow: number; sheet?: string; absFrom?: true; absTo?: true }
-  | { kind: 'unary'; op: '+' | '-'; operand: AstNode }
+  /** A sign before its operand, or `%` after it (`50%` is 0.5). */
+  | { kind: 'unary'; op: '+' | '-' | '%'; operand: AstNode }
   | { kind: 'binary'; op: string; left: AstNode; right: AstNode }
   | { kind: 'call'; name: string; args: AstNode[] }
   /**
@@ -59,6 +71,8 @@ export type AstNode =
    * still means "use the default".
    */
   | { kind: 'blank' }
+  /** An array written out: `{1,2;3,4}` is two rows of two values. */
+  | { kind: 'array'; grid: ValueGrid }
   | { kind: 'error'; code: ErrorCode };
 
 /**
@@ -103,7 +117,8 @@ const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
  * their order, then the rest by name.
  *
  * A `.` counts as part of the word so the dotted names (`MODE.SNGL`,
- * `STDEV.S`, `RANK.EQ`) complete from any prefix, including after the dot.
+ * `STDEV.S`, `RANK.EQ`) complete from any prefix, including after the dot, and
+ * so do digits (`LOG10`), although such a word also reads as a cell.
  */
 export function functionCompletions(text: string, caret: number): { word: string; matches: FunctionInfo[] } {
   const empty = { word: '', matches: [] as FunctionInfo[] };
@@ -112,17 +127,16 @@ export function functionCompletions(text: string, caret: number): { word: string
   }
   // The identifier word ending at the caret.
   let start = caret;
-  while (start > 0 && /[A-Za-z.]/.test(text[start - 1])) {
+  while (start > 0 && /[A-Za-z0-9.]/.test(text[start - 1])) {
     start -= 1;
   }
-  if (start === caret) {
-    return empty; // no word before the caret
+  if (start === caret || /[0-9]/.test(text[start])) {
+    return empty; // no word before the caret, or a number
   }
   // A word is only a function prefix when it is not part of a cell reference
   // (letters immediately followed by digits, e.g. A1, or preceded by a `$`
-  // absolute marker) and not preceded by a letter/digit that would make it a
-  // longer identifier.
-  if (start > 0 && /[A-Za-z0-9$]/.test(text[start - 1])) {
+  // absolute marker).
+  if (start > 0 && text[start - 1] === '$') {
     return empty;
   }
   if (caret < text.length && /[0-9(]/.test(text[caret])) {
@@ -170,7 +184,9 @@ export function callAtCaret(text: string, caret: number): { info: FunctionInfo; 
         start -= 1;
       }
       open.push({ info: INFO_BY_NAME.get(text.slice(start, i).toUpperCase()) ?? null, argIndex: 0 });
-    } else if (ch === ')') {
+    } else if (ch === '{') {
+      open.push({ info: null, argIndex: 0 }); // a comma in an array ends no argument
+    } else if (ch === ')' || ch === '}') {
       open.pop();
     } else if (ch === ',' && open.length > 0) {
       open[open.length - 1]!.argIndex += 1;
@@ -244,8 +260,8 @@ export function signatureParameter(
 export type ParseResult = { ok: true; ast: AstNode } | { ok: false; code: ErrorCode };
 
 /**
- * Where a relative row number (one written without `$`) sits in a formula's
- * source: `[start, end)` are the offsets of its digits.
+ * Where a relative row number (one written without `$`) or a range sits in a
+ * formula's source: the offsets `[start, end)` of its digits, or of its text.
  */
 export interface RowSlot {
   start: number;
@@ -255,6 +271,16 @@ export interface RowSlot {
 /** Parse a formula string (must start with '='). Never throws. */
 export function parseFormula(src: string): ParseResult {
   return parse(src);
+}
+
+/**
+ * Whether `src` is a complete formula once names it uses are taken on trust:
+ * a function or a defined name this app does not have counts as one that
+ * another application may. It is how a formula that cannot be computed here
+ * is told from text that is no formula anywhere (the XLSX writer).
+ */
+export function isFormulaSyntax(src: string): boolean {
+  return parse(src, undefined, true).ok;
 }
 
 /**
@@ -268,7 +294,16 @@ export function parseFormulaSlots(src: string): { parsed: ParseResult; slots: Ro
   return { parsed, slots: parsed.ok ? slots : [] };
 }
 
-function parse(src: string, slots?: RowSlot[]): ParseResult {
+/** {@link parseFormula}, also reporting where in the source each range is written, with its worksheet. */
+export function parseFormulaPlaces(src: string): {
+  parsed: ParseResult;
+  places: ReadonlyMap<AstNode, RowSlot>;
+} {
+  const places = new Map<AstNode, RowSlot>();
+  return { parsed: parse(src, undefined, false, places), places };
+}
+
+function parse(src: string, slots?: RowSlot[], anyName = false, places?: Map<AstNode, RowSlot>): ParseResult {
   if (!isFormula(src)) {
     return { ok: false, code: '#ERROR!' };
   }
@@ -284,7 +319,7 @@ function parse(src: string, slots?: RowSlot[]): ParseResult {
   if (tokens.length === 0) {
     return { ok: false, code: '#ERROR!' };
   }
-  const parser = new Parser(tokens, slots);
+  const parser = new Parser(tokens, slots, anyName, places);
   try {
     const ast = parser.parseExpr(0);
     if (!parser.atEnd()) {
@@ -302,6 +337,10 @@ class Parser {
   constructor(
     private readonly tokens: Token[],
     private readonly slots?: RowSlot[],
+    /** Accept a name this app does not know (see {@link isFormulaSyntax}). */
+    private readonly anyName = false,
+    /** Filled with where each range is written (see {@link parseFormulaPlaces}). */
+    private readonly places?: Map<AstNode, RowSlot>,
   ) {}
 
   /** The node for a cell reference token, recording a relative row's place in the source. */
@@ -423,16 +462,36 @@ class Parser {
 
   private parseTerm(depth: number): AstNode {
     this.checkDepth(depth);
-    let left = this.parseFactor(depth + 1);
+    let left = this.parsePower(depth + 1);
     for (;;) {
       const token = this.peek();
       if (!token || token.type !== 'op' || (token.text !== '*' && token.text !== '/')) {
         return left;
       }
       this.next();
-      const right = this.parseFactor(depth + 1);
+      const right = this.parsePower(depth + 1);
       left = { kind: 'binary', op: token.text, left, right };
     }
+  }
+
+  /**
+   * `^`, read from left to right (`2^3^2` is 64), with a sign binding more
+   * tightly than it does (`-2^2` is 4): both as conventional spreadsheets do.
+   * It passes its own depth on, so a formula may nest as deep as it could
+   * before this operator existed.
+   */
+  private parsePower(depth: number): AstNode {
+    let left = this.parseFactor(depth);
+    while (this.nextIsOp('^')) {
+      this.next();
+      left = { kind: 'binary', op: '^', left, right: this.parseFactor(depth) };
+    }
+    return left;
+  }
+
+  private nextIsOp(text: string): boolean {
+    const token = this.peek();
+    return token !== null && token.type === 'op' && token.text === text;
   }
 
   private parseFactor(depth: number): AstNode {
@@ -442,7 +501,14 @@ class Parser {
       this.next();
       return { kind: 'unary', op: token.text as '+' | '-', operand: this.parseFactor(depth + 1) };
     }
-    return this.parsePrimary(depth + 1);
+    let node = this.parsePrimary(depth + 1);
+    // Bounded like nesting, so a long run of `%` cannot build an unboundedly deep tree.
+    for (let count = depth + 1; this.nextIsOp('%'); count++) {
+      this.checkDepth(count);
+      this.next();
+      node = { kind: 'unary', op: '%', operand: node };
+    }
+    return node;
   }
 
   /**
@@ -504,6 +570,16 @@ class Parser {
 
   private parsePrimary(depth: number): AstNode {
     this.checkDepth(depth);
+    const first = this.pos;
+    const node = this.readPrimary(depth);
+    if (this.places && /range$/.test(node.kind) && !this.places.has(node)) {
+      const { start } = this.tokens[first];
+      this.places.set(node, { start: start + 1, end: this.tokens[this.pos - 1].end + 1 });
+    }
+    return node;
+  }
+
+  private readPrimary(depth: number): AstNode {
     const token = this.next();
     switch (token.type) {
       case 'number':
@@ -521,6 +597,8 @@ class Parser {
         this.expect('rparen');
         return inner;
       }
+      case 'lbrace':
+        return this.parseArray();
       case 'sheetname':
         // A quoted worksheet name is only meaningful as a cross-sheet prefix.
         this.expect('bang');
@@ -530,6 +608,52 @@ class Parser {
       default:
         throw new FormulaError('#ERROR!');
     }
+  }
+
+  /**
+   * An array written out, after its `{`: values with `,` between columns and
+   * `;` between rows. Only values may stand in it, and its rows are of one
+   * length.
+   */
+  private parseArray(): AstNode {
+    const rows: FormulaValue[][] = [[]];
+    for (;;) {
+      rows[rows.length - 1].push(this.parseArrayValue());
+      const separator = this.next();
+      if (separator.type === 'rbrace') {
+        break;
+      }
+      if (separator.type === 'semicolon') {
+        rows.push([]);
+      } else if (separator.type !== 'comma') {
+        throw new FormulaError('#ERROR!');
+      }
+    }
+    if (rows.some((row) => row.length !== rows[0].length)) {
+      throw new FormulaError('#ERROR!');
+    }
+    return { kind: 'array', grid: makeGrid(rows) };
+  }
+
+  private parseArrayValue(): FormulaValue {
+    if (this.nextIsOp('-')) {
+      this.next();
+      return numberValue(-Number(this.expect('number').value));
+    }
+    const token = this.next();
+    switch (token.type) {
+      case 'number':
+        return numberValue(Number(token.value));
+      case 'string':
+        return textValue(String(token.value));
+      case 'error':
+        return errorValue(token.text as ErrorCode);
+      case 'ident':
+        if (/^(?:TRUE|FALSE)$/i.test(token.text)) {
+          return booleanValue(token.text.toUpperCase() === 'TRUE');
+        }
+    }
+    throw new FormulaError('#ERROR!');
   }
 
   /** An identifier: a sheet prefix, a function call, a boolean, or a reference. */
@@ -583,6 +707,9 @@ class Parser {
     if (row !== null && row.abs && followedByColon) {
       return this.parseRowRangeEnd(row);
     }
+    if (this.anyName && !followedByColon) {
+      return { kind: 'error', code: '#NAME?' };
+    }
     throw new FormulaError('#NAME?');
   }
 
@@ -619,7 +746,13 @@ class Parser {
         }
       }
     }
+    if ((name === 'TRUE' || name === 'FALSE') && args.length === 0) {
+      return { kind: 'boolean', value: name === 'TRUE' }; // `TRUE()` is another way to write it
+    }
     const fn = lookupFunction(name);
+    if (!fn && this.anyName) {
+      return { kind: 'error', code: '#NAME?' };
+    }
     if (!fn) {
       throw new FormulaError('#NAME?');
     }

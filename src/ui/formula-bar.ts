@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 import type { AppState, FormulaRefTarget } from '../app/state';
+import { isOneCell } from '../app/state/merged-cells';
 import type { Commands } from '../app/commands';
+import { textToEdit, yearChoices } from '../app/state/entered';
 import { t } from '../app/i18n';
 import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
@@ -11,6 +13,10 @@ import { el, focusOnTapWithoutRevealScroll } from './dom';
 import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
+import { CellHintButton } from './cell-hint';
+import type { CellPlace } from '../core/workbook/cell-hints';
+import { partButton } from './components/button';
+import { setTooltip } from './tooltip';
 
 /** The raw text currently being typed for a cell, before it is committed. */
 export interface FormulaLivePreview {
@@ -52,6 +58,8 @@ export class FormulaBar implements FormulaRefTarget {
   private readonly refsDescEl: HTMLElement;
   private readonly autocomplete: FormulaAutocomplete;
   private readonly ref: FormulaFieldRef;
+  /** What is easy to miss about the selected cell, at the end of the field. */
+  private readonly cellHint: CellHintButton;
   private readonly applyButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
   /** True between compositionstart and compositionend (IME is composing). */
@@ -68,7 +76,10 @@ export class FormulaBar implements FormulaRefTarget {
     /** Receives the in-progress raw text for the grid to render live while
      * typing, ahead of the commit on blur/Enter/Escape (null clears it). */
     private readonly onLiveValueChange: (preview: FormulaLivePreview | null) => void = () => undefined,
+    /** Selects the cell a hint tells of. */
+    goTo: (place: CellPlace) => void = () => undefined,
   ) {
+    this.cellHint = new CellHintButton(state, goTo);
     this.refEl = el('div', { className: 'cell-ref', attrs: { 'aria-hidden': 'true' } });
     this.textarea = el('textarea', {
       attrs: { rows: '1', spellcheck: 'false', 'aria-describedby': 'formula-hint formula-refs-desc' },
@@ -82,13 +93,25 @@ export class FormulaBar implements FormulaRefTarget {
     // ARIA-linked description (keyboard / screen readers), both controlled by
     // the editing-help preference (File > Settings, Show tips while editing).
     this.hintEl = el('span', { className: 'visually-hidden', attrs: { id: 'formula-hint' } });
-    const field = el('div', { className: 'formula-field' }, [this.textarea, this.refsDescEl]);
+    const field = el('div', { className: 'formula-field' }, [
+      this.textarea,
+      this.cellHint.element,
+      this.refsDescEl,
+    ]);
     this.applyButton = this.actionButton('apply', Check, true);
     this.cancelButton = this.actionButton('cancel', X, false);
     const actions = el('div', { className: 'formula-bar-actions' }, [this.cancelButton, this.applyButton]);
     this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, actions, this.hintEl]);
 
-    this.autocomplete = new FormulaAutocomplete(this.textarea, field, false);
+    this.autocomplete = new FormulaAutocomplete(this.textarea, field, false, {
+      days: (text) => {
+        const { doc, selection } = this.state.activeTab ?? {};
+        return doc && selection
+          ? yearChoices(doc, selection.row, selection.col, text)
+          : { days: [], taken: null };
+      },
+      apply: () => this.finish(true),
+    });
     this.ref = new FormulaFieldRef(
       this.textarea,
       () => this.autocomplete.hide(),
@@ -119,6 +142,7 @@ export class FormulaBar implements FormulaRefTarget {
     this.textarea.addEventListener('blur', () => {
       this.autocomplete.hide();
       this.commit();
+      this.autocomplete.reset();
       this.clearRefs();
     });
     this.textarea.addEventListener('focus', () => this.updateRefs());
@@ -138,17 +162,10 @@ export class FormulaBar implements FormulaRefTarget {
    * focus where it is, so the text being typed is still there to act on.
    */
   private actionButton(kind: 'apply' | 'cancel', icon: IconNode, keep: boolean): HTMLButtonElement {
-    const button = el(
-      'button',
-      {
-        className: `formula-bar-action formula-bar-${kind}`,
-        attrs: { type: 'button' },
-      },
-      [
-        createIcon(icon, 'formula-bar-action-icon', 20),
-        el('span', { className: 'formula-bar-action-label' }),
-      ],
-    );
+    const button = partButton('formula-bar-action', { className: `formula-bar-${kind}` }, [
+      createIcon(icon, 'formula-bar-action-icon', 20),
+      el('span', { className: 'formula-bar-action-label' }),
+    ]);
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.finish(keep));
     return button;
@@ -270,7 +287,7 @@ export class FormulaBar implements FormulaRefTarget {
    */
   private cellValue(): string {
     const tab = this.state.activeTab;
-    return tab?.selection ? tab.doc.getValue(tab.selection.row, tab.selection.col) : '';
+    return tab?.selection ? textToEdit(tab.doc, tab.selection.row, tab.selection.col) : '';
   }
 
   private commit(): void {
@@ -280,8 +297,9 @@ export class FormulaBar implements FormulaRefTarget {
     const tab = this.state.activeTab;
     if (!tab || !tab.selection) return;
     const { row, col } = tab.selection;
-    if (this.textarea.value !== tab.doc.getValue(row, col)) {
-      void this.commands.commitCellEdit(tab, row, col, this.textarea.value);
+    const { year } = this.autocomplete;
+    if (year !== undefined || this.textarea.value !== textToEdit(tab.doc, row, col)) {
+      void this.commands.commitCellEdit(tab, row, col, this.textarea.value, undefined, year);
     }
   }
 
@@ -296,11 +314,8 @@ export class FormulaBar implements FormulaRefTarget {
     if (this.element.hidden || document.activeElement === this.textarea) {
       return;
     }
-    const tab = this.state.activeTab;
-    if (text !== null) {
-      this.textarea.value = text;
-    } else if (tab?.selection) {
-      this.textarea.value = tab.doc.getValue(tab.selection.row, tab.selection.col);
+    if (text !== null || this.state.activeTab?.selection) {
+      this.textarea.value = text ?? this.cellValue();
     }
   }
 
@@ -318,17 +333,18 @@ export class FormulaBar implements FormulaRefTarget {
       [this.cancelButton, 'formulaBar.cancel', 'formulaBar.cancelTitle'],
     ] as const) {
       button.querySelector('.formula-bar-action-label')!.textContent = t(label);
-      button.title = t(title);
+      setTooltip(button, t(title));
     }
     // Tooltip + accessible description follow the editing-help preference.
     if (getEditHints()) {
       this.hintEl.textContent = t('formulaBar.hint');
-      this.textarea.setAttribute('title', t('formulaBar.hint'));
+      this.textarea.dataset.tooltip = t('formulaBar.hint');
     } else {
       this.hintEl.textContent = '';
-      this.textarea.removeAttribute('title');
+      delete this.textarea.dataset.tooltip;
     }
     const tab = this.state.activeTab;
+    this.cellHint.refresh(tab);
     if (!tab || !tab.selection) {
       this.refEl.textContent = '';
       this.textarea.value = '';
@@ -341,7 +357,10 @@ export class FormulaBar implements FormulaRefTarget {
     // The reference box shows the whole selection (A1, A1:B2, 1:3, A:C, or the
     // used range for Select All) — never only the active cell. Selection
     // semantics are unchanged; this is display only.
-    const range = this.state.selectedRange(tab);
+    // One merged cell goes by the address of the cell it shows.
+    const selected = this.state.selectedRange(tab);
+    const range =
+      selected && isOneCell(tab, selected) ? { top: row, left: col, bottom: row, right: col } : selected;
     this.refEl.textContent = range
       ? selectionRefLabel({
           range,
@@ -350,11 +369,11 @@ export class FormulaBar implements FormulaRefTarget {
           columnCount: tab.doc.columnCount,
         })
       : '';
-    // The formula bar always shows the raw input (the formula expression for
-    // formula cells); the grid shows the calculated value.
-    const value = tab.doc.getValue(row, col);
+    // The formula bar shows what an editor starts with (the formula
+    // expression for formula cells); the grid shows the calculated value.
+    const value = textToEdit(tab.doc, row, col);
     if (selectionChanged) {
-      this.autocomplete.hide();
+      this.autocomplete.reset();
     }
     if (document.activeElement !== this.textarea || selectionChanged) {
       this.textarea.value = value;

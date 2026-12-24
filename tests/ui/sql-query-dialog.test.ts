@@ -108,7 +108,7 @@ describe('SqlQueryDialogs.showSqlQuery', () => {
     const builder = panel.querySelector('.sql-builder')!;
     expect(query.value).toBe('SELECT * FROM data');
 
-    const boxes = builder.querySelectorAll<HTMLInputElement>('.sql-builder-columns input');
+    const boxes = builder.querySelectorAll<HTMLInputElement>('.check-list input');
     boxes[1].click();
     expect(query.value).toBe('SELECT "amount"\nFROM data');
 
@@ -126,7 +126,7 @@ describe('SqlQueryDialogs.showSqlQuery', () => {
     group.dispatchEvent(new Event('change'));
     expect(query.value.split('\n')[0]).toBe('SELECT "dept"');
     // Column choices do not apply while grouping.
-    expect(builder.querySelector<HTMLInputElement>('.sql-builder-columns input')!.disabled).toBe(true);
+    expect(builder.querySelector<HTMLInputElement>('.check-list input')!.disabled).toBe(true);
 
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await promise;

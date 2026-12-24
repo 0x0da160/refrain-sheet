@@ -97,12 +97,65 @@ typed; saving the file there drops the date format. A code this release
 cannot draw is kept, not refused, so a later release can add codes without
 a new version.
 
+A whole number format code, `numberFormat.code`, is a new optional key too. The
+keys beside it hold the nearest format the earlier releases know, so a release
+before it shows `#,##0;[Red]-#,##0` without the red and `0"kg"` without the
+unit; saving the file there drops the code.
+
 A worksheet's conditional formats, `conditionalFormats`, are a new optional
 key too (see [json-document.md](json-document.md#conditional-formats)). A
 release before it opens the worksheet without the colors, and saving the
 file there drops them. A rule of a kind or operator a reader does not know
 is skipped, not refused, so a later release can add kinds of rule without a
 new version.
+
+A worksheet's merged cells, `mergedCells`, are a new optional key as well (see
+[json-document.md](json-document.md#merged-cells)). A release before it shows
+the same cells side by side, each with its own value and look, and saving the
+file there drops the merging and nothing else.
+
+What a person hid, `hiddenRows`, `hiddenColumns` and `hidden`, are new optional
+keys too (see
+[json-document.md](json-document.md#hidden-rows-columns-and-worksheets)). A
+release before them shows those rows, columns and worksheets, and saving the
+file there drops the hiding and nothing else.
+
+The links of a worksheet's cells, `links`, are a new optional key as well (see
+[json-document.md](json-document.md#links)). A release before it shows the text
+of those cells as it looks, and saving the file there drops the links and
+nothing else.
+
+So are a worksheet's tables, `tables` (see
+[json-document.md](json-document.md#tables)). A release before it shows their
+cells with the formatting of their own, and saving the file there drops the
+look of the tables and nothing else.
+
+The types of charts that came after bars, lines and pies are the key `variant`
+beside the nearest `type`, and the places of the legend that came later are
+`legendAt` beside `legend` (see [json-document.md](json-document.md#charts)),
+since an earlier reader refuses a `type` or a `legend` it does not know. With
+`stacked` and `reverse`, they are new optional keys: a release before them shows
+an area chart as lines, a doughnut as a pie, and bars standing side by side, and
+saving the file there drops these settings and nothing else.
+
+Charts with cells in several places (`series`), and those with several types or
+two value axes (`seriesTypes`, `secondAxis`, `y2Title`), are new optional keys
+too. The values of `series` are also in `data`, as they were when the file was
+saved. A release before these keys shows them, all in the type of the chart and
+by one axis, and saving the file there leaves the chart with these values.
+
+How its axes run and what its labels say (`xAxis`, `yAxis`, `y2Axis`, `labels`,
+and `format` beside the values in `data`) are new optional keys as well. An
+earlier reader ignores them: its axes go by the values, its labels show the
+value, and saving the file there drops these settings and nothing else.
+
+The same goes for how its lines look (`lines`) and for leaving out hidden cells
+(`shownOnly`): an earlier reader draws plain lines and shows all cells.
+
+A scatter chart is the `variant` `scatter` beside the `type` `line`, and where the
+points of kept data are is `x` beside their `values`. An earlier reader shows such a
+chart as lines from left to right, one category after the other, and saving the
+file there leaves it as that.
 
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so

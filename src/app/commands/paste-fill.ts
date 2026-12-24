@@ -4,16 +4,48 @@ import { isCsv } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
+import { mergeIndex } from '../../core/workbook/merged-cells';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { SheetLinks } from '../../core/workbook/sheet-links';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Selection, Tab } from '../state';
+import {
+  broughtFormats,
+  type CellLooks,
+  type CopiedCells,
+  formatIn,
+  pastedCells,
+  styleOps,
+} from '../state/entered';
+import { linkOps, linksAfterPaste } from '../state/links';
+import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
 
-/** Everything the Flash Fill preview dialog shows before anything is applied. */
+/** What a paste is given of {@link CopiedCells}. */
+export type PastedCells = [
+  matrix: string[][],
+  origin: Selection | null,
+  links?: SheetLinks | null,
+  looks?: CellLooks,
+];
+
+/** One paste: what is pasted into which cells, but for the rows a filter hides. */
+interface Paste {
+  matrix: string[][];
+  origin: Selection | null;
+  links: SheetLinks | null;
+  looks: CellLooks | undefined;
+  at: Selection;
+  height: number;
+  width: number;
+  hidden: Set<number> | null;
+}
+
 /**
  * Paste, Insert Copied …, Fill Down / drag-fill, and Flash Fill — the
  * paste/fill/flash-fill command group. Extracted from `Commands` as a
@@ -32,7 +64,7 @@ export class PasteFillCommands {
     readonly state: AppState,
     readonly ui: NotifyPort & EditDialogsPort,
     readonly ensureRsf: (tab: Tab, reason: ConvertReason) => Promise<RsfDocument | null>,
-    readonly getCopied: () => Promise<{ matrix: string[][]; origin: Selection | null } | null>,
+    readonly getCopied: () => Promise<CopiedCells | null>,
   ) {
     this.fill = new FillCommands(this);
     this.insertCopied = new InsertCopiedCommands(this);
@@ -50,8 +82,14 @@ export class PasteFillCommands {
    * row/column structure require the explicit RSF conversion. `origin` is
    * set for app-internal pastes so relative formula references adjust like a
    * conventional spreadsheet (per tiled offset when the pattern repeats).
+   * One merged cell is a destination like any single cell, and one copied
+   * value repeated over merged cells goes only where it shows. With `links`,
+   * the ones of the cells copied in this app, the destination has these
+   * afterwards; without, it keeps its own. The `looks` of cells copied in
+   * this app give cells without a number format theirs; text from elsewhere
+   * is taken as if it had been typed (`state/entered.ts`).
    */
-  async applyPaste(tab: Tab, matrix: string[][], origin: Selection | null): Promise<boolean> {
+  async applyPaste(tab: Tab, ...[matrix, origin, links = null, looks]: PastedCells): Promise<boolean> {
     if (!tab.selection || matrix.length === 0 || matrix[0].length === 0) {
       return false;
     }
@@ -69,6 +107,7 @@ export class PasteFillCommands {
       const destRows = dest.bottom - dest.top + 1;
       const destCols = dest.right - dest.left + 1;
       if (
+        !isOneCell(tab, dest) &&
         (destRows > srcH || destCols > srcW) &&
         destRows % srcH === 0 &&
         destCols % srcW === 0 &&
@@ -109,8 +148,13 @@ export class PasteFillCommands {
     // Small pastes apply synchronously; large ones build their change list in
     // cooperative time slices behind a percentage progress label (the mutation
     // itself is then applied atomically, so an abandoned scan changes nothing).
+    const paste: Paste = { matrix, origin, links, looks, at, height, width, hidden };
     if (height * width <= LARGE_OP_CELLS) {
-      return this.applyPasteNow(tab, matrix, origin, at, height, width, hidden);
+      const changes: CellChange[] = [];
+      for (let i = 0; i < height; i++) {
+        this.buildPasteRowChanges(tab.doc, paste, i, changes);
+      }
+      return this.applyPasteChanges(tab, paste, changes);
     }
     const doc = tab.doc;
     const totalCells = height * width;
@@ -118,7 +162,7 @@ export class PasteFillCommands {
       const changes: CellChange[] = [];
       const completed = await forEachIndexSliced(
         height,
-        (i) => this.buildPasteRowChanges(doc, matrix, origin, at, width, i, changes, hidden),
+        (i) => this.buildPasteRowChanges(doc, paste, i, changes),
         {
           onProgress: (done, total) =>
             this.ui.setBusy(
@@ -135,37 +179,16 @@ export class PasteFillCommands {
       if (!completed || tab.doc !== doc) {
         return false;
       }
-      return this.applyPasteChanges(tab, at, height, width, changes, hidden);
+      return this.applyPasteChanges(tab, paste, changes);
     });
-  }
-
-  /** Build and push the paste entry (synchronous, atomic; small pastes). */
-  private applyPasteNow(
-    tab: Tab,
-    matrix: string[][],
-    origin: Selection | null,
-    at: Selection,
-    height: number,
-    width: number,
-    hidden: Set<number> | null,
-  ): boolean {
-    const changes: CellChange[] = [];
-    for (let i = 0; i < height; i++) {
-      this.buildPasteRowChanges(tab.doc, matrix, origin, at, width, i, changes, hidden);
-    }
-    return this.applyPasteChanges(tab, at, height, width, changes, hidden);
   }
 
   /** Collect the changes for one destination row of a (possibly tiled) paste. */
   private buildPasteRowChanges(
     doc: Tab['doc'],
-    matrix: string[][],
-    origin: Selection | null,
-    at: Selection,
-    width: number,
+    { matrix, origin, at, width, hidden }: Paste,
     i: number,
     changes: CellChange[],
-    hidden: Set<number> | null = null,
   ): void {
     const srcH = matrix.length;
     const srcW = matrix[0].length;
@@ -187,8 +210,12 @@ export class PasteFillCommands {
       }
       return;
     }
+    const merges = mergeIndex(srcH === 1 && srcW === 1 ? doc.activeSheet.merges : []);
     for (let j = 0; j < width; j++) {
       const col = at.col + j;
+      if (merges.covers(row, col)) {
+        continue;
+      }
       let value = matrix[i % srcH][j % srcW];
       if (origin && isFormula(value)) {
         // Each cell shifts by its offset from its own tiled source cell.
@@ -207,18 +234,12 @@ export class PasteFillCommands {
   }
 
   /** Apply prepared paste changes atomically (CSV bulk edit / RSF entry with grid growth). */
-  private applyPasteChanges(
-    tab: Tab,
-    at: Selection,
-    height: number,
-    width: number,
-    changes: CellChange[],
-    hidden: Set<number> | null = null,
-  ): boolean {
+  private applyPasteChanges(tab: Tab, paste: Paste, inputs: CellChange[]): boolean {
+    const { matrix, links, looks, at, height, width, hidden } = paste;
     const doc = tab.doc;
     let applied: boolean;
     if (isCsv(doc)) {
-      applied = this.state.bulkEdit(tab, changes, 'history.paste');
+      applied = this.state.bulkEdit(tab, inputs, 'history.paste');
     } else {
       // RSF: the grid may grow to fit the paste (atomically undoable).
       const needRows = Math.max(0, at.row + height - doc.rowCount);
@@ -242,13 +263,25 @@ export class PasteFillCommands {
           data: Array.from({ length: needCols }, () => []),
         });
       }
-      ops.push({ type: 'cells', changes });
+      const { changes, styles } = looks
+        ? {
+            changes: inputs,
+            styles: broughtFormats(doc, inputs, formatIn(looks, { top: at.row, left: at.col })),
+          }
+        : pastedCells(doc, inputs);
+      ops.push({ type: 'cells', changes }, ...styleOps(styles));
+      if (links) {
+        const area = { top: at.row, left: at.col, bottom: at.row + height - 1, right: at.col + width - 1 };
+        const block = { height: matrix.length, width: matrix[0].length };
+        ops.push(...linkOps(doc.activeSheet, linksAfterPaste(doc.activeSheet, area, links, block, hidden)));
+      }
       const entry: HistoryEntry = { label: 'history.paste', ops };
-      applied = this.state.pushEntry(tab, entry);
+      applied = this.state.pushEntry(tab, entry, changes);
     }
     if (applied) {
       this.state.setSelection(tab, at, { row: at.row + height - 1, col: at.col + width - 1 });
       this.notifyHiddenRowsSkipped(at.row, at.row + height - 1, hidden);
+      if (!looks) tellAfterPaste(this.state, this.ui, tab, inputs);
     }
     return applied;
   }

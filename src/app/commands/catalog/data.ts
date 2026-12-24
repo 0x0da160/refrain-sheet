@@ -2,12 +2,13 @@
 /** Data commands (`data.*`): clean up values, SQL query, two-tab compare, pivot table, validation, comments. */
 import type { CleanUpTool } from '../../../core/clean-up';
 import type { DiffResult } from '../../../core/diff-engine';
-import { isCsv, isWorkbook } from '../../../core/editor-document';
+import { isCsv, isDelimitedFile, isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
 import type { SqlQueryResult } from '../../../core/sql-engine';
 import type { Operation } from '../../../core/workbook/history';
 import { RsfDocument, RSF_EXTENSION } from '../../../core/workbook/rsf-document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
+import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { saveBytesAs } from '../../file-access';
 import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
@@ -73,7 +74,7 @@ function writeResultSheet(
       : undefined;
     return ctx.state.addSheetFromValues(tab, name, rows, extra)?.name ?? null;
   }
-  const base = tab.name.replace(/\.(rsf|rcsv|csv|tsv|txt)$/i, '');
+  const base = tableFileBaseName(workbookFileBaseName(tab.name));
   const fileName = `${base}-${sheetTitle}${RSF_EXTENSION}`;
   const width = Math.max(
     1,
@@ -247,7 +248,7 @@ async function exportDiffCsv(ctx: CommandContext, tab: Tab, result: DiffResult):
   if (!encoded.ok) {
     return false; // unreachable for UTF-8, kept for type-safety with encodeCsvExport's signature
   }
-  const name = `${tab.name.replace(/\.(rsf|rcsv|csv)$/i, '')}-diff.csv`;
+  const name = `${tableFileBaseName(workbookFileBaseName(tab.name))}-diff.csv`;
   try {
     await saveBytesAs(ctx.dom, name, encoded.bytes, 'csv');
     return true;
@@ -287,8 +288,9 @@ function stepsCommands(ctx: CommandContext): CsvStepsCommands {
 /** Data > Clean Up Values > Save as Steps… or Run Steps…: on a CSV file only. */
 function csvSteps(run: (ctx: CommandContext, tab: Tab) => unknown): CommandSpec {
   return {
-    ...withTab(run, (_, tab) => isCsv(tab.doc)),
-    disabledReason: (ctx) => (sceneOf(ctx.tab) === 'grid' ? t('csvSteps.csvOnly') : null),
+    ...withTab(run, (_, tab) => isDelimitedFile(tab.doc)),
+    disabledReason: (ctx) =>
+      sceneOf(ctx.tab) === 'grid' || sceneOf(ctx.tab) === 'csv' ? t('csvSteps.csvOnly') : null,
   };
 }
 
@@ -341,7 +343,7 @@ export const DATA_COMMANDS = {
   'data.checkImport': {
     ...withTab(
       (ctx) => ctx.commands.panelActions?.openImportCheck(),
-      (_, tab) => isCsv(tab.doc),
+      (_, tab) => isDelimitedFile(tab.doc),
     ),
     disabledReason: (ctx) => (sceneOf(ctx.tab) === 'none' ? null : t('panel.checkImport.csvOnly')),
   },

@@ -168,7 +168,7 @@ describe('Toasts', () => {
     toasts.notify('Deleted the sheet.', 'info', action);
     const button = toasts.element.querySelector<HTMLButtonElement>('.toast-action');
     expect(button?.textContent).toBe('Undo');
-    expect(button?.title).toBe('Ctrl+Z');
+    expect(button?.dataset.tooltip).toBe('Ctrl+Z');
     // There is time to reach the button.
     vi.advanceTimersByTime(9000);
     button?.click();

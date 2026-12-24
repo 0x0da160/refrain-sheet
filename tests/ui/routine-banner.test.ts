@@ -49,8 +49,8 @@ describe('the routine banner', () => {
     banner.render();
     expect(banner.element.hidden).toBe(false);
     expect(banner.element.textContent).toContain(t('routineBanner.title', { name: 'Monthly members' }));
-    expect(button(banner, 'routine-banner-run').textContent).toBe(t('routineBanner.run'));
-    button(banner, 'routine-banner-run').click();
+    expect(button(banner, 'banner-action').textContent).toBe(t('routineBanner.run'));
+    button(banner, 'banner-action').click();
     expect(run).toHaveBeenCalledTimes(1);
     expect(asCsv(tab.doc).getValue(1, 1)).toBe(' Ann ');
     // Used once, it goes for that file.
@@ -83,7 +83,7 @@ describe('the routine banner', () => {
     const second = state.addTab('again.csv', doc(MEMBERS), null, true);
     banner.render();
     expect(banner.element.hidden).toBe(false);
-    button(banner, 'notes-banner-close').click();
+    button(banner, 'banner-close').click();
     expect(banner.element.hidden).toBe(true);
     state.addTab('third.csv', doc(MEMBERS), null, true);
     banner.render();

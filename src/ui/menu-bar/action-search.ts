@@ -13,7 +13,7 @@
  * the field, and the arrow keys move the highlighted result
  * (`aria-activedescendant`).
  */
-import { Check, Search } from 'lucide';
+import { Check } from 'lucide';
 import type { Commands } from '../../app/commands';
 import { onLocaleChange, t } from '../../app/i18n';
 import { RECENT_ACTIONS_MAX, getRecentActions, rememberAction } from '../../app/recent-actions';
@@ -31,6 +31,7 @@ import {
   type ActionEntry,
 } from './action-index';
 import type { MenuDef } from './menu-model';
+import { searchField } from '../components/search-field';
 
 const LIST_ID = 'action-search-list';
 const SHORTCUT = 'Alt+/';
@@ -58,8 +59,9 @@ export class ActionSearch {
     private readonly shortcutLabel: (shortcut: ActionEntry['shortcut']) => string,
   ) {
     this.entries = actionEntries(menus);
-    this.input = el('input', {
-      className: 'action-search-input',
+    const { element, input } = searchField({
+      label: '',
+      className: 'search-field-bar action-search',
       attrs: {
         type: 'text',
         role: 'combobox',
@@ -68,16 +70,17 @@ export class ActionSearch {
         'aria-controls': LIST_ID,
         'aria-keyshortcuts': SHORTCUT,
         enterkeyhint: 'go',
-        spellcheck: 'false',
       },
     });
+    input.classList.add('action-search-input');
+    this.input = input;
     this.keyHint = el('kbd', { className: 'action-search-key', attrs: { 'aria-hidden': 'true' } });
-    this.element = el('div', { className: 'action-search' }, [
-      createIcon(Search, 'action-search-icon', 14),
-      this.input,
-      this.keyHint,
-    ]);
-    this.list = el('div', { className: 'action-search-list', attrs: { id: LIST_ID, role: 'listbox' } });
+    element.append(this.keyHint);
+    this.element = element;
+    this.list = el('div', {
+      className: 'floating-list action-search-list',
+      attrs: { id: LIST_ID, role: 'listbox' },
+    });
     this.list.hidden = true;
     document.body.append(this.list);
     this.wireInput();
@@ -196,7 +199,7 @@ export class ActionSearch {
     if (this.shown.length === 0) {
       this.list.append(
         el('div', {
-          className: 'action-search-note',
+          className: 'menu-note',
           text: query === '' ? t('actionSearch.hint') : t('actionSearch.none', { query }),
         }),
       );
@@ -210,7 +213,7 @@ export class ActionSearch {
           { className: 'action-search-group', attrs: { role: 'group', 'aria-labelledby': headingId } },
           [
             el('div', {
-              className: 'action-search-heading',
+              className: 'menu-heading action-search-heading',
               text: t(group.menuKey),
               attrs: { id: headingId, role: 'presentation' },
             }),
@@ -231,7 +234,7 @@ export class ActionSearch {
     const option = el(
       'div',
       {
-        className: 'action-search-option',
+        className: 'item action-search-option',
         attrs: {
           id: `${LIST_ID}-${index}`,
           role: 'option',

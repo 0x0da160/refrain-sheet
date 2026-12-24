@@ -49,8 +49,8 @@ generated:
   everything would produce. A change to one cell's input drops only the
   results that can read that cell — found from the formulas' own text, as
   every reference is written out (`src/core/workbook/recalc-dependents.ts`)
-  — and any other mutation (rows, columns, worksheets, settings) drops the
-  whole memo. So does any cell change in a workbook the narrow rule does
+  — hiding or showing rows drops the subtotals and what reads them, and any
+  other mutation (rows, columns, worksheets, settings) drops the whole memo. So does any cell change in a workbook the narrow rule does
   not cover: one holding a dynamic array, or one where a circular reference
   has been met. Recalculation stays lazy and memoized — no dependency graph
   is stored. `tests/core/recalc-incremental.test.ts` holds a long-lived
@@ -64,7 +64,8 @@ generated:
   (see [formats/rsf/index.md](../formats/rsf/index.md)).
 - **Filter = hide only, never mutate:** a filter (`src/core/workbook/filter/`) only
   computes a hidden-row set; it never deletes, reorders, or rewrites cells,
-  and formula evaluation is unaffected. The virtualized grid collapses
+  and the only formulas that notice are subtotals, which count the rows on
+  screen (`src/core/workbook/shown-rows.ts`). The virtualized grid collapses
   hidden rows to zero height in the row-height index — no DOM is
   materialized for them — and copy/fill/clear/Flash Fill/selection-stats,
   Delete Rows and keyboard navigation all skip hidden rows consistently.

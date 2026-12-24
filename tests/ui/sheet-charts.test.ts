@@ -8,8 +8,6 @@
  * settings in the grid and the object list.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { AppState, type Tab } from '../../src/app/state';
-import { Commands, type UiPort } from '../../src/app/commands';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
   chartData,
@@ -18,81 +16,10 @@ import {
   parseChartRange,
   type ChartSpec,
 } from '../../src/core/workbook/sheet-charts';
-import { validateObject, type SheetObject } from '../../src/core/workbook/sheet-objects';
-import { Grid } from '../../src/ui/grid';
+import { validateObject } from '../../src/core/workbook/sheet-objects';
 import { ObjectsPanel } from '../../src/ui/objects-panel';
 import { rsfFromTree, rsfTree } from '../rsf-single-sheet';
-
-function setup() {
-  const state = new AppState();
-  const notify = vi.fn();
-  const confirmDeleteSheet = vi.fn(async () => true);
-  const scrollObjectIntoView = vi.fn();
-  const fakes = new Map<string | symbol, unknown>([
-    ['notify', notify],
-    ['confirmConvert', vi.fn(async () => true)],
-    ['confirmDeleteSheet', confirmDeleteSheet],
-    ['scrollObjectIntoView', scrollObjectIntoView],
-  ]);
-  const ui = new Proxy({} as UiPort, {
-    get: (_target, key) => {
-      if (!fakes.has(key)) {
-        fakes.set(
-          key,
-          vi.fn(async () => null),
-        );
-      }
-      return fakes.get(key);
-    },
-  });
-  const commands = new Commands(state, ui, document);
-  const openObjects = vi.fn();
-  commands.panelActions = {
-    openComments: vi.fn(),
-    openValidationCheck: vi.fn(),
-    openCharacterCheck: vi.fn(),
-    openImportCheck: vi.fn(),
-    openPrint: vi.fn(),
-    customizeToolbar: vi.fn(),
-    customizeStatusBar: vi.fn(),
-    openObjects,
-    openActionSearch: vi.fn(),
-  };
-  const grid = new Grid(state, commands);
-  // The grid's own answer, as the shell's UI port gives it.
-  fakes.set('pinnedRowCount', (t: Tab) => grid.pinnedRowCount(t));
-  Object.defineProperty(grid.element, 'clientHeight', { value: 400, configurable: true });
-  Object.defineProperty(grid.element, 'clientWidth', { value: 800, configurable: true });
-  document.body.append(grid.element);
-  state.subscribe((e) => (e === 'selection' ? grid.refreshSelection() : grid.refresh()));
-  const doc = RsfDocument.empty('t.rsf', 8, 5);
-  doc.markSaved();
-  const tab = state.addTab('t.rsf', doc, null);
-  // Sheet1: a header row, month names down column A, two series.
-  const rows = [
-    ['', 'East', 'West'],
-    ['Jan', '10', '4'],
-    ['Feb', '=B2*2', ''],
-    ['Mar', '5', '-2'],
-  ];
-  rows.forEach((row, r) => row.forEach((v, c) => doc.setCell(r, c, v)));
-  grid.refresh();
-  return { state, grid, commands, tab, doc, notify, confirmDeleteSheet, scrollObjectIntoView, openObjects };
-}
-
-const chartObject = (chart: ChartSpec, overrides: Partial<SheetObject> = {}): SheetObject => ({
-  id: 'c1',
-  name: 'Chart 1',
-  kind: 'chart',
-  row: 0,
-  col: 4,
-  dx: 0,
-  dy: 0,
-  width: 480,
-  height: 300,
-  chart,
-  ...overrides,
-});
+import { chartObject, setup } from '../sheet-charts';
 
 describe('sheet charts: the data', () => {
   it('reads series names from the first row and categories from the first column', () => {
@@ -137,7 +64,7 @@ describe('sheet charts: the data', () => {
     const source = { sheetId: 's1', top: 0, left: 0, bottom: 1, right: 1 };
     expect(validateObject(chartObject({ type: 'pie', source }), 10, 10)).not.toBeNull();
     for (const bad of [
-      chartObject({ type: 'area' as 'bar', source }),
+      chartObject({ type: 'radar' as 'bar', source }),
       chartObject({ type: 'bar' }),
       chartObject({ type: 'bar', source, data: { categories: [], series: [] } }),
       chartObject({ type: 'bar', source: { ...source, top: 2 } }),
@@ -169,24 +96,66 @@ describe('sheet charts: the file', () => {
     expect(reopened.ok && reopened.doc.objects).toEqual([o]);
   });
 
+  const file = (chart: unknown) =>
+    rsfFromTree({
+      format: 'refrain-sheet',
+      version: 1,
+      sheets: [
+        {
+          id: 's1',
+          name: 'Sheet1',
+          rows: 3,
+          cols: 3,
+          cells: [['a']],
+          objects: [
+            { id: 'o1', name: 'C', kind: 'chart', at: 'A1', dx: 0, dy: 0, width: 10, height: 10, chart },
+          ],
+        },
+      ],
+    });
+
+  it('writes the types and places of the legend other releases do not have beside those they show', () => {
+    const { doc } = setup();
+    const source = { sheetId: doc.activeSheetId, top: 0, left: 0, bottom: 3, right: 2 };
+    const saved = (own: Partial<ChartSpec>) => {
+      const object = chartObject({ type: 'bar', source, ...own });
+      doc.setObjectsOn(undefined, [object]);
+      const reopened = RsfDocument.fromBytes(doc.toBytes(), 't.rsf');
+      expect(reopened.ok && reopened.doc.objects).toEqual([object]);
+      return { ...rsfTree(doc.toBytes()).sheets[0].objects[0].chart, source: undefined };
+    };
+    expect(saved({ type: 'horizontalBar', stacked: 'sum', reverse: true })).toEqual({
+      type: 'bar',
+      variant: 'horizontal',
+      stacked: 'sum',
+      reverse: true,
+    });
+    expect(saved({ type: 'area', legend: 'top' })).toEqual({
+      type: 'line',
+      variant: 'area',
+      legend: 'bottom',
+      legendAt: 'top',
+    });
+    expect(saved({ type: 'doughnut', legend: 'left' })).toEqual({
+      type: 'pie',
+      variant: 'doughnut',
+      legendAt: 'left',
+    });
+  });
+
+  it('takes a variant it does not have for the type it is one of', () => {
+    const read = (own: Record<string, unknown>) => {
+      const chart = { type: 'line', source: { sheet: 's1', range: 'A1:C3' }, ...own };
+      const result = RsfDocument.fromBytes(file(chart), 't.rsf');
+      return result.ok ? result.doc.objects[0].chart!.type : result.error;
+    };
+    expect(read({ variant: 'steps' })).toBe('line');
+    expect(read({ variant: 'horizontal' })).toBe('line');
+    expect(read({ variant: 1 })).toBe('bad-shape');
+    expect(read({ type: 'area' })).toBe('bad-shape');
+  });
+
   it('refuses a chart whose worksheet or range the file does not hold', () => {
-    const file = (chart: unknown) =>
-      rsfFromTree({
-        format: 'refrain-sheet',
-        version: 1,
-        sheets: [
-          {
-            id: 's1',
-            name: 'Sheet1',
-            rows: 3,
-            cols: 3,
-            cells: [['a']],
-            objects: [
-              { id: 'o1', name: 'C', kind: 'chart', at: 'A1', dx: 0, dy: 0, width: 10, height: 10, chart },
-            ],
-          },
-        ],
-      });
     const good = { type: 'bar', source: { sheet: 's1', range: 'A1:C3' } };
     expect(RsfDocument.fromBytes(file(good), 't.rsf').ok).toBe(true);
     expect(
@@ -205,6 +174,13 @@ describe('sheet charts: the file', () => {
       { ...good, data: { categories: [], series: [] } },
       { type: 'bar', data: { categories: ['a'], series: [{ values: [1, 2] }] } },
       { ...good, legend: 'left' },
+      { ...good, legend: 'right' },
+      { ...good, legendAt: 'top' },
+      { ...good, legend: 'none', legendAt: 'left' },
+      { ...good, legendAt: 'right' },
+      { ...good, stacked: 'half' },
+      { ...good, stacked: true },
+      { ...good, reverse: false },
       'bar',
     ]) {
       const result = RsfDocument.fromBytes(file(chart), 't.rsf');
@@ -343,7 +319,7 @@ describe('sheet charts: the grid and the object list', () => {
     expect(svg().querySelectorAll('path[fill="#2a78d6"]')).toHaveLength(3);
     expect(svg().querySelectorAll('path[fill="#eb6834"]')).toHaveLength(2);
     expect([...svg().querySelectorAll('text')].map((t) => t.textContent)).toContain('Sales');
-    expect(svg().querySelector('path title')?.textContent).toBe('East: Jan = 10');
+    expect(svg().querySelector('path')?.getAttribute('data-tooltip')).toBe('East: Jan = 10');
     doc.setCell(2, 2, '7');
     grid.refresh();
     expect(svg().querySelectorAll('path[fill="#eb6834"]')).toHaveLength(3);
@@ -397,5 +373,26 @@ describe('sheet charts: the grid and the object list', () => {
     expect(doc.objects[0].chart!.source).toEqual({ ...source, bottom: 2, right: 1 });
     state.undo(tab);
     expect(doc.objects[0].chart!.colors).toBeUndefined();
+    // How the series and the categories are arranged says nothing for a round chart.
+    const axes = ['chart:reverse', 'chart:xTitle', 'chart:yTitle'];
+    await set('chart:type', 'horizontalBar');
+    await set('chart:stacked', 'percent');
+    field('chart:reverse').click();
+    expect(doc.objects[0].chart).toMatchObject({ type: 'horizontalBar', stacked: 'percent', reverse: true });
+    expect(axes.map((key) => field(key)?.disabled)).toEqual([false, false, false]);
+    expect(field('chart:stacked').disabled).toBe(false);
+    await set('chart:stacked', 'none');
+    field('chart:reverse').click();
+    await set('chart:legend', 'left');
+    await set('chart:type', 'doughnut');
+    expect(axes.map((key) => field(key))).toEqual([null, null, null]);
+    expect(field('chart:stacked').disabled).toBe(true);
+    expect(doc.objects[0].chart).toEqual({
+      type: 'doughnut',
+      source: { ...source, bottom: 2, right: 1 },
+      seriesInRows: true,
+      title: 'Sales',
+      legend: 'left',
+    });
   });
 });

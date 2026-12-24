@@ -9,7 +9,7 @@
  * (and, when asked, the row ends) from the original file; a new encoding
  * rewrites the whole file.
  */
-import type { EncodingId } from './encoding';
+import { isUtf16, type EncodingId } from './encoding';
 import type { LosslessDocument } from './lossless-document';
 import type { SaveOptions } from './serializer';
 
@@ -35,7 +35,7 @@ export interface SaveEffect {
   /** Rows left out of the file; every other row keeps its bytes. */
   deletedRows: number;
   encoding: { from: EncodingId; to: EncodingId };
-  /** Whether the file starts with a UTF-8 BOM, now and after the save. */
+  /** Whether the file starts with a BOM, now and after the save. */
   bom: { from: boolean; to: boolean };
   /** The row ending every row gets, or null when no row ending changes. */
   lineEndingsTo: 'crlf' | 'lf' | 'cr' | null;
@@ -59,7 +59,10 @@ export function listCellChanges(doc: LosslessDocument, limit: number): CellChang
 export function saveEffect(doc: LosslessDocument, options: SaveOptions): SaveEffect {
   const to = options.encoding === 'keep' ? doc.encoding : options.encoding;
   const bomFrom = doc.bomLength > 0;
-  const bomTo = to === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && bomFrom));
+  // As `serializeDocument`: UTF-16 keeps the BOM it has, and gets one when it is new to the file.
+  const bomTo = isUtf16(to)
+    ? bomFrom || to !== doc.encoding
+    : to === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && bomFrom));
   return {
     editedCells: doc.editCount,
     deletedRows: doc.deletedRowCount,

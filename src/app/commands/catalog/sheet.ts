@@ -3,12 +3,21 @@
  * Sheet commands (`sheet.*`): conversion, row/column structure, filter and
  * sort, recalculation and per-workbook settings, version history, export.
  */
-import { isCsv, isWorkbook, workbookOf } from '../../../core/editor-document';
+import { isCsv, workbookOf } from '../../../core/editor-document';
 import type { RsfDocument } from '../../../core/workbook/rsf-document';
 import { formatDateTime, t } from '../../i18n';
 import type { Tab } from '../../state';
+import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
 import { hasLeadingNotes, removeLeadingNotes } from '../leading-notes';
+import {
+  hideBlocked,
+  hideSelected,
+  showAllBlocked,
+  showBlocked,
+  showEveryLine,
+  showSelected,
+} from '../hidden';
 import { isGridSurface } from '../shared';
 import type { SheetOpId } from '../worksheets';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
@@ -28,15 +37,27 @@ function sheetOp(id: SheetOpId, axis: 'row' | 'col'): CommandSpec {
   );
 }
 
+/** Hiding rows and columns or showing them again: `blocked` says why it cannot be done, or null when it can. */
+function hiding(
+  blocked: (ctx: CommandContext, tab: Tab) => string | null,
+  run: CommandSpec['run'],
+): CommandSpec {
+  return {
+    enabled: (ctx) => ctx.tab !== null && blocked(ctx, ctx.tab) === null,
+    disabledReason: (ctx) => ctx.tab && blocked(ctx, ctx.tab),
+    run,
+  };
+}
+
 /** A workbook-only command that runs against the active tab's workbook. */
 function forWorkbook(
   run: (ctx: CommandContext, tab: Tab, doc: RsfDocument) => unknown,
-  enabled?: (doc: RsfDocument) => boolean,
+  enabled?: (doc: RsfDocument, tab: Tab) => boolean,
 ): CommandSpec {
   return {
     enabled: ({ tab }) => {
       const doc = workbookOf(tab?.doc);
-      return doc !== null && (enabled?.(doc) ?? true);
+      return tab !== null && doc !== null && (enabled?.(doc, tab) ?? true);
     },
     run: (ctx) => {
       const doc = workbookOf(ctx.tab?.doc);
@@ -157,7 +178,7 @@ async function clearVersionHistory(ctx: CommandContext, _tab: Tab, doc: RsfDocum
 export const SHEET_COMMANDS = {
   'sheet.convert': withTab(
     (ctx, tab) => ctx.parts.fileIo.convertCommand(tab),
-    (_, tab) => isCsv(tab.doc),
+    (_, tab) => isCsv(tab.doc) || !!tab.xlsx,
   ),
   'sheet.insertRowAbove': sheetOp('sheet.insertRowAbove', 'row'),
   'sheet.insertRowBelow': sheetOp('sheet.insertRowBelow', 'row'),
@@ -193,6 +214,26 @@ export const SHEET_COMMANDS = {
     enabled: ({ tab }) => tab !== null && tab.selection !== null && isGridSurface(tab),
     run: (ctx) => ctx.commands.gridActions?.autoFitSelectedColumns(),
   },
+  'sheet.hideRows': hiding(
+    ({ state }, tab) => hideBlocked(state, tab, 'row'),
+    ({ tab, state, ui }) => tab && hideSelected(state, ui, tab, 'row'),
+  ),
+  'sheet.hideCols': hiding(
+    ({ state }, tab) => hideBlocked(state, tab, 'col'),
+    ({ tab, state, ui }) => tab && hideSelected(state, ui, tab, 'col'),
+  ),
+  'sheet.showRows': hiding(
+    ({ state }, tab) => showBlocked(state, tab, 'row'),
+    ({ tab, state, ui }) => tab && showSelected(state, ui, tab, 'row'),
+  ),
+  'sheet.showCols': hiding(
+    ({ state }, tab) => showBlocked(state, tab, 'col'),
+    ({ tab, state, ui }) => tab && showSelected(state, ui, tab, 'col'),
+  ),
+  'sheet.showAllHidden': hiding(
+    (_, tab) => showAllBlocked(tab),
+    ({ tab, state, ui }) => tab && showEveryLine(state, ui, tab),
+  ),
   // Filter and Sort work on a CSV tab too, on screen only: the file is saved unchanged.
   'sheet.filter': {
     enabled: hasCellSelection,
@@ -236,16 +277,24 @@ export const SHEET_COMMANDS = {
   // TEXT()'s ddd/dddd tokens, which only a spreadsheet document evaluates.
   'sheet.timezone': forWorkbook(chooseTimezone),
   'sheet.displayLanguage': forWorkbook(chooseDisplayLanguage),
-  // Version history is an RSF-only, per-file setting; a plain CSV has no
-  // container to record snapshots in.
-  'sheet.versionHistory': forWorkbook(versionHistory),
+  // Version history is an RSF-only, per-file setting; a plain CSV or an
+  // .xlsx file has no container to record snapshots in.
+  'sheet.versionHistory': forWorkbook(versionHistory, (_, tab) => !tab.xlsx),
   'sheet.clearVersionHistory': forWorkbook(clearVersionHistory, (doc) => doc.history.length > 0),
   'sheet.exportCsv': withTab(
     (ctx, tab) => ctx.commands.exportCsv(tab),
-    (_, tab) => isWorkbook(tab.doc),
+    // A CSV file is already one; a TSV or JSONL file is not.
+    (_, tab) => tableFormatOf(tab) !== 'csv',
   ),
-  // Unlike CSV (already the format for a CSV-kind tab), no tab kind is already
-  // an .xlsx or .json file, so both kinds can export to either.
+  'sheet.exportTsv': withTab(
+    (ctx, tab) => ctx.parts.fileIo.exporting.exportTsv(tab),
+    (_, tab) => tableFormatOf(tab) !== 'tsv',
+  ),
+  'sheet.exportJsonl': withTab(
+    (ctx, tab) => ctx.parts.fileIo.exporting.exportJsonl(tab),
+    (_, tab) => tableFormatOf(tab) !== 'jsonl',
+  ),
+  // No tab kind is already an .xlsx or .json file, so both kinds can export to either.
   'sheet.exportXlsx': withTab((ctx, tab) => ctx.commands.exportXlsx(tab)),
   'sheet.exportJson': withTab((ctx, tab) => ctx.commands.exportJson(tab)),
   // A Markdown, JSON, YAML or text sheet's own text, as its own file.

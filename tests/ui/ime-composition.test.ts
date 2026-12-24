@@ -236,6 +236,7 @@ describe('formula bar during composition', () => {
     expect(moveDown).not.toHaveBeenCalled();
     ta.dispatchEvent(new CompositionEvent('compositionend', { data: 'にほん' }));
     ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(commit).toHaveBeenCalledWith(expect.anything(), 0, 0, 'にほん');
+    // No formatted parts, and no year chosen for a date.
+    expect(commit).toHaveBeenCalledWith(expect.anything(), 0, 0, 'にほん', undefined, undefined);
   });
 });

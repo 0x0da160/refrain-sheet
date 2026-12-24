@@ -107,8 +107,8 @@ export function displaySettings(current: DisplayLevels): {
   // The level switch, and one block of pickers per level.
   const blocks = new Map<Level, HTMLElement>();
   for (const level of levels) {
-    const block = el('div', { className: 'settings-level-block' }, [
-      el('p', { className: 'dialog-note settings-level-scope', text: t(`dialog.settings.${level}Level`) }),
+    const block = el('div', { className: 'form-section settings-level-block' }, [
+      el('p', { className: 'dialog-note', text: t(`dialog.settings.${level}Level`) }),
       formGrid(fields[level]!.rows.map((row) => (row.classList.add('settings-item'), row))),
     ]);
     if (level === 'file') {

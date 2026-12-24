@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { encodeCsvExport } from '../../core/interchange/csv-export';
+import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { LosslessDocument } from '../../core/csv/lossless-document';
@@ -16,8 +17,11 @@ import { safeStorageSet } from '../storage';
 import { resolveWrap, resolveZoom } from './view-layers';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
+import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
 import { planAxisMove } from './axis-move';
-import { formulaRewrites, objectsSnapshots, sheetSnapshots } from './structural-rewrites';
+import { broughtFormats, type CopiedCells, formatIn, pastedCells, styleOps } from './entered';
+import { insertedLinks } from './links';
+import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -224,8 +228,7 @@ export class StructuralOpsState {
     const rewrites = formulaRewrites(doc, 'row', 'delete', index, count);
     const sheetId = doc.activeSheetId;
     return [
-      ...sheetSnapshots(doc),
-      ...objectsSnapshots(doc),
+      ...deletionSnapshots(doc, 'row', index, count),
       {
         type: 'rows',
         action: 'delete',
@@ -321,8 +324,7 @@ export class StructuralOpsState {
       sheetId,
       ops: [
         ...this.worksheets.filterShiftOpsFor(doc, 'col', 'delete', index, count),
-        ...sheetSnapshots(doc),
-        ...objectsSnapshots(doc),
+        ...deletionSnapshots(doc, 'col', index, count),
         {
           type: 'cols',
           action: 'delete',
@@ -345,7 +347,7 @@ export class StructuralOpsState {
    */
   moveAxis(tab: Tab, axis: 'row' | 'col', from: number, count: number, to: number): boolean {
     const doc = tab.doc;
-    if (!isWorkbook(doc)) {
+    if (!isWorkbook(doc) || refusesAxisMove(this.state, tab, axis, from, count, to)) {
       return false;
     }
     const entry = planAxisMove(doc, tab.colWidths, this.state.filterClearOpsFor(doc), axis, from, count, to);
@@ -359,71 +361,40 @@ export class StructuralOpsState {
    * adjusted by the same rules as Insert Rows/Columns, and relative references
    * in the inserted formulas shift by the offset from the copy origin (like a
    * paste). The structural insertion, all formula rewrites, and the inserted
-   * values form one atomic, singly-undoable history entry.
+   * values, with the copied `links` and number formats, form one atomic, singly-undoable history entry.
    */
   insertCopiedCells(
     tab: Tab,
     at: Selection,
-    matrix: string[][],
+    { matrix, origin, links, looks }: CopiedCells,
     direction: 'down' | 'right',
-    origin: Selection | null,
   ): boolean {
     const doc = tab.doc;
-    if (!isWorkbook(doc) || matrix.length === 0 || matrix[0].length === 0) {
+    if (!isWorkbook(doc) || !matrix.length || refusesInsertedCells(this.state, tab, at, matrix, direction)) {
       return false;
     }
     const height = matrix.length;
     const width = matrix[0].length;
     const sheetId = doc.activeSheetId;
     const ops: Operation[] = [...this.state.filterClearOpsFor(doc)];
+    const insert = (type: 'rows' | 'cols', index: number, count: number): void => {
+      const data = Array.from({ length: count }, () => []);
+      if (count > 0) ops.push({ type, action: 'insert', index, count, data, sheetId });
+    };
     let rewrites: { active: CellChange[]; others: Operation[] };
     if (direction === 'down') {
       rewrites = formulaRewrites(doc, 'row', 'insert', at.row, height);
-      ops.push({
-        type: 'rows',
-        action: 'insert',
-        index: at.row,
-        count: height,
-        data: Array.from({ length: height }, () => []),
-        sheetId,
-      });
-      const needCols = Math.max(0, at.col + width - doc.columnCount);
-      if (needCols > 0) {
-        ops.push({
-          type: 'cols',
-          action: 'insert',
-          index: doc.columnCount,
-          count: needCols,
-          data: Array.from({ length: needCols }, () => []),
-          sheetId,
-        });
-      }
+      insert('rows', at.row, height);
+      insert('cols', doc.columnCount, at.col + width - doc.columnCount);
     } else {
       rewrites = formulaRewrites(doc, 'col', 'insert', at.col, width);
-      ops.push({
-        type: 'cols',
-        action: 'insert',
-        index: at.col,
-        count: width,
-        data: Array.from({ length: width }, () => []),
-        sheetId,
-      });
-      const needRows = Math.max(0, at.row + height - doc.rowCount);
-      if (needRows > 0) {
-        ops.push({
-          type: 'rows',
-          action: 'insert',
-          index: doc.rowCount,
-          count: needRows,
-          data: Array.from({ length: needRows }, () => []),
-          sheetId,
-        });
-      }
+      insert('cols', at.col, width);
+      insert('rows', doc.rowCount, at.row + height - doc.rowCount);
     }
     ops.push(...rewrites.others);
     const deltaRow = origin ? at.row - origin.row : 0;
     const deltaCol = origin ? at.col - origin.col : 0;
-    const changes: CellChange[] = [...rewrites.active];
+    const inputs: CellChange[] = [];
     for (let i = 0; i < height; i++) {
       for (let j = 0; j < width; j++) {
         let value = matrix[i][j];
@@ -433,11 +404,25 @@ export class StructuralOpsState {
         if (origin && isFormula(value) && (deltaRow !== 0 || deltaCol !== 0)) {
           value = shiftFormulaRefs(value, deltaRow, deltaCol);
         }
-        changes.push({ row: at.row + i, col: at.col + j, before: '', after: value });
+        inputs.push({ row: at.row + i, col: at.col + j, before: '', after: value });
       }
     }
-    ops.push({ type: 'cells', changes, sheetId });
-    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops });
+    const { changes, styles } = looks
+      ? {
+          changes: inputs,
+          styles: broughtFormats(doc, inputs, formatIn(looks, { top: at.row, left: at.col }), true),
+        }
+      : pastedCells(doc, inputs, true);
+    ops.push(
+      { type: 'cells', changes: [...rewrites.active, ...changes], sheetId },
+      ...styleOps(styles, sheetId),
+    );
+    if (links && links.length > 0) {
+      ops.push(
+        ...insertedLinks(doc.activeSheet, direction === 'down' ? 'row' : 'col', matrix, at, links, ops),
+      );
+    }
+    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops }, changes);
     if (applied) {
       this.state.setSelection(
         tab,
@@ -525,7 +510,7 @@ export class StructuralOpsState {
     if (!isCsv(tab.doc)) {
       return isWorkbook(tab.doc) ? (tab.doc as RsfDocument) : null;
     }
-    const base = tab.name.replace(/\.(csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(tab.name);
     const name = `${base}${RSF_EXTENSION}`;
     // `prebuilt` comes from the time-sliced conversion of large documents
     // (identical content, collected with progress instead of one long loop).
@@ -554,7 +539,7 @@ export class StructuralOpsState {
     if (!isCsv(tab.doc)) {
       return null;
     }
-    const base = tab.name.replace(/\.(csv|tsv|txt)$/i, '');
+    const base = tableFileBaseName(tab.name);
     const name = `${base}${RSF_EXTENSION}`;
     const doc = prebuilt ?? RsfDocument.fromLossless(tab.doc, name, defaultSheetName(), getLocale());
     keepSortFilter(tab.doc, doc);
@@ -742,6 +727,7 @@ export class StructuralOpsState {
     }
     if (isWorkbook(tab.doc)) {
       tab.doc.displayZoom = z;
+      tab.xlsx?.zoomed.add(tab.doc.activeSheetId);
     }
     if (tab.zoom !== z) {
       tab.zoom = z;

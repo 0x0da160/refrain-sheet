@@ -4,9 +4,9 @@ import { getCsvEngine } from './csv/csv-engine';
  * Selection statistics over a rectangular grid range.
  *
  * Numeric conversion rules (documented and tested):
- * - A cell contributes to the numeric aggregates only when its *displayed*
- *   value (the computed value for formula cells) trims to a finite JavaScript
- *   number.
+ * - A cell contributes to the numeric aggregates only when its *value* (the
+ *   computed value for formula cells, without its number format) trims to a
+ *   finite JavaScript number. A number shown as a date does not.
  * - Blank cells, non-numeric text, boolean text (`TRUE`/`FALSE`), formula
  *   error codes (`#DIV/0!`, …), and non-finite values (`Infinity`, `NaN`) are
  *   ignored for numeric aggregates.
@@ -75,7 +75,7 @@ export class SelectionStatsAccumulator {
 
   constructor(
     private readonly selrange: StatsRange,
-    private readonly readDisplay: (row: number, col: number) => string,
+    private readonly readCell: (row: number, col: number) => string,
     private readonly fieldCount?: (row: number) => number,
     /**
      * Optional predicate marking rows hidden by an active filter. Hidden rows
@@ -98,11 +98,11 @@ export class SelectionStatsAccumulator {
       if (c > lastField) {
         continue; // beyond a ragged row's fields: an empty cell
       }
-      const display = this.readDisplay(r, c);
-      if (display !== '') {
+      const text = this.readCell(r, c);
+      if (text !== '') {
         this.nonEmpty += 1;
       }
-      const n = numericCellValue(display);
+      const n = numericCellValue(text);
       if (n !== null) {
         this.numbers.push(n);
       }
@@ -126,18 +126,18 @@ export class SelectionStatsAccumulator {
 }
 
 /**
- * Compute statistics over a rectangular selection. `readDisplay(row, col)`
- * returns the displayed value (already computed for formula cells).
+ * Compute statistics over a rectangular selection. `readCell(row, col)`
+ * returns the value as text (already computed for formula cells).
  * `fieldCount(row)`, when provided, bounds ragged rows so positions beyond a
  * row's fields count as empty cells.
  */
 export function computeSelectionStats(
   selrange: StatsRange,
-  readDisplay: (row: number, col: number) => string,
+  readCell: (row: number, col: number) => string,
   fieldCount?: (row: number) => number,
   isRowHidden?: (row: number) => boolean,
 ): SelectionStats {
-  const acc = new SelectionStatsAccumulator(selrange, readDisplay, fieldCount, isRowHidden);
+  const acc = new SelectionStatsAccumulator(selrange, readCell, fieldCount, isRowHidden);
   for (let r = selrange.top; r <= selrange.bottom; r++) {
     acc.scanRow(r);
   }

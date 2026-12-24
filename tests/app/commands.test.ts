@@ -1001,27 +1001,27 @@ describe('opening files by format', () => {
     );
   });
 
-  it('imports a .xlsx workbook as a new .rsf tab (never the .xlsx as a save target)', async () => {
+  it('opens a .xlsx workbook with every worksheet, under its own name and with nothing to save', async () => {
     const ui = stubUi();
     const { state, commands } = setup(ui);
     const sheets: XlsxSheetInput[] = [
       { name: 'Alpha', rows: [['a', 'b']] },
       { name: 'Beta', rows: [['c']] },
     ];
-    const bytes = buildXlsxExport(sheets);
+    const { bytes } = (await buildXlsxExport(sheets))!;
     await commands.openFiles([opened('book.xlsx', bytes)]);
     const tab = state.activeTab!;
     expect(tab.doc.kind).toBe('rsf');
-    expect(tab.name).toBe('book.rsf');
+    expect(tab.name).toBe('book.xlsx');
     expect(tab.handle).toBeNull();
-    expect(tab.doc.isDirty).toBe(true);
+    expect(tab.doc.isDirty).toBe(false);
     expect(ui.confirm).not.toHaveBeenCalled(); // the "not a CSV" prompt must not fire for .xlsx
     if (tab.doc.kind === 'rsf') {
       expect(tab.doc.sheets.map((s) => s.name)).toEqual(['Alpha', 'Beta']);
       expect(tab.doc.getSheetDisplayValue(tab.doc.sheets[0].id, 0, 0)).toBe('a');
     }
     const notes = (ui.notify as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
-    expect(notes.some((n) => typeof n === 'string' && n.includes('book.rsf'))).toBe(true);
+    expect(notes).toEqual([t('notify.xlsxOpened', { name: 'book.xlsx' })]);
   });
 
   it('reports an unreadable .xlsx without creating a tab', async () => {
@@ -1329,6 +1329,24 @@ describe('saving a new CSV file', () => {
     expect(downloads).not.toHaveBeenCalled();
   });
 
+  it('a new TSV is separated by tabs and offered as a .tsv file, also after a column is added', async () => {
+    const { disk, dialog } = withSaveDialog('sales.tsv');
+    const { state, commands } = setup(stubUi());
+    await commands.run('file.newTsv');
+    const tab = state.activeTab!;
+    expect(tab.name).toBe('untitled.tsv');
+    state.editCell(tab, 0, 0, 'item');
+    await commands.run('sheet.addColumn');
+    state.editCell(tab, 0, 1, 'a,b');
+    expect(await commands.save(tab, KEEP)).toBe(true);
+    expect(dialog.mock.calls[0][0]).toMatchObject({
+      suggestedName: 'untitled.tsv',
+      types: [{ description: 'TSV', accept: { 'text/tab-separated-values': ['.tsv'] } }],
+    });
+    expect(decodeBytes(disk.bytes(), 'utf-8')).toBe('item\ta,b\n');
+    expect(asCsv(tab.doc).delimiter).toBe('\t');
+  });
+
   it('cancelling the Save dialog saves nothing and leaves the new file unsaved', async () => {
     const dialog = vi.fn(async () => {
       throw new DOMException('The user aborted a request.', 'AbortError');
@@ -1500,6 +1518,17 @@ describe('replace all', () => {
     await commands.replaceAll(query, '$3/$2/$1');
     expect(state.activeTab!.doc.getValue(0, 0)).toBe('16/07/2026');
     expect(state.activeTab!.doc.getValue(0, 1)).toBe('02/01/2025');
+  });
+
+  it('replaces nothing when the pattern takes too long to match one of the cells', async () => {
+    const { state, commands } = setup();
+    await commands.openFiles([opened('a.csv', utf8(`aab,${'a'.repeat(3000)}\n`))]);
+    const tab = state.activeTab!;
+    state.setReadOnly(tab, false);
+    const query = compileQuery({ text: '(a+)+\\1?b', matchCase: true, regex: true });
+    expect(await commands.replaceAll(query, 'x')).toMatchObject({ count: 0, tooSlow: true });
+    expect(tab.doc.getValue(0, 0)).toBe('aab');
+    expect(tab.doc.isDirty).toBe(false);
   });
 });
 

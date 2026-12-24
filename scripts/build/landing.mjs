@@ -12,7 +12,8 @@
 //   landing/guides/…, landing/en/guides/…   How-to guides (see GUIDES)
 //
 // Also writes landing/robots.txt, sitemap.xml, llms.txt and llms-full.txt,
-// and landing/_headers (noindex on *.pages.dev hosts and on the llms files),
+// and landing/_headers (the security headers of scripts/lib/site-headers.mjs,
+// and noindex on *.pages.dev hosts and on the llms files),
 // and copies the static assets alongside the generated pages. Each page gets
 // its canonical URL, hreflang alternates and absolute OG URLs on the public
 // site, https://refrain-sheet.com/ unless another site URL is passed. Every
@@ -35,6 +36,7 @@ import { URL, fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { I18N } from '../../site/i18n.js';
 import { GUIDES, SAMPLES, sampleBytes } from '../../site/guides/catalog.js';
+import { HEADERS_FILE, headersFile, landingHeaders } from '../lib/site-headers.mjs';
 import { pageToMarkdown } from './landing-markdown.mjs';
 import { minifyCss } from './minify-css.mjs';
 
@@ -182,8 +184,9 @@ const FEATURES = {
     '表の上の # で始まる注記行（Google アナリティクス 4のレポートなど）を判別し、1回の操作で削除',
     '機種依存文字・見えない文字・半角カナ・保存する文字コードで表せない文字のチェック',
     '保存前の編集済みセルの一覧（変更前と変更後）と、その一覧のCSV書き出し',
-    'RSFスプレッドシート（65関数・複数シート・フィルタ／並べ替え・セル書式設定・XLSXエクスポート）',
-    'CSV・JSON・XLSXの読み込みと書き出し（書き出しは値のみ）',
+    'RSFスプレッドシート（210関数・複数シート・フィルタ／並べ替え・セル書式設定）',
+    'CSV・JSON・XLSXの読み込みと書き出し（XLSXは数式・書式・画像・グラフを含む。CSVとJSONは値のみ）',
+    'XLSXファイルの上書き保存（値、数式、書式など、変更したところだけを書き換え、ほかはそのまま残す）',
     '値を型推論で変換せず、先頭ゼロ・日付・長い番号を文字列のまま保持',
     '既存ファイルを既定で読み取り専用で開く保護モード',
     'データ入力規則・条件付き書式・数値の書式設定・SQLクエリの実行（クエリの作成機能つき）・比較／差分・セルコメント・コメントパネル',
@@ -212,8 +215,9 @@ const FEATURES = {
     'Detects # notes above the table (such as a Google Analytics 4 report) and removes them in one step',
     'Check Characters: platform-dependent, invisible and half-width katakana characters, and characters the save encoding cannot hold',
     'A list of edited cells, before and after, to check before saving, and an export of that list as CSV',
-    'RSF spreadsheet mode with 65 functions, multiple sheets, filtering/sorting, cell formatting and XLSX export',
-    'CSV, JSON and XLSX import and export (export writes values only)',
+    'RSF spreadsheet mode with 210 functions, multiple sheets, filtering/sorting and cell formatting',
+    'CSV, JSON and XLSX import and export (XLSX with formulas, formatting, pictures and charts; CSV and JSON exports write values only)',
+    'XLSX files saved in place (only the values, formulas and formatting you change are rewritten; the rest stays as it is)',
     'No type inference: leading zeros, dates and long IDs stay as written',
     'Protect mode that opens existing files read-only by default',
     'Data validation, conditional formatting, number formatting, SQL queries, tab comparison/diff, cell comments and a comments panel',
@@ -892,6 +896,22 @@ function llmsFullTxt() {
   ].join('\n');
 }
 
+/** The code the built pages hold inline, for their policy to name: script elements and style attributes. */
+function inlineCode() {
+  const scripts = new Set();
+  const styles = new Set();
+  for (const page of Object.values(PAGE_FILES)) {
+    for (const lang of ['ja', 'en']) {
+      const { document } = new JSDOM(readFileSync(join(landingDir, page[lang]), 'utf8')).window;
+      for (const script of document.querySelectorAll('script:not([src]):not([type="application/ld+json"])')) {
+        scripts.add(script.textContent);
+      }
+      for (const el of document.querySelectorAll('[style]')) styles.add(el.getAttribute('style'));
+    }
+  }
+  return { scripts, styles };
+}
+
 function main() {
   copyStaticAssets();
   writeSamples();
@@ -914,21 +934,25 @@ function main() {
   writeFileSync(join(landingDir, 'llms-full.txt'), llmsFullTxt(), 'utf8');
   console.warn('built llms.txt, llms-full.txt');
 
-  // Cloudflare Pages `_headers`: keep every *.pages.dev host (the project's
-  // pages.dev alias and each branch/PR preview) out of search indexes, so only
-  // the custom domain is indexed. The custom domain matches neither pattern.
-  // The llms files repeat the page for language models; they stay readable
-  // but out of search results, where they would compete with the page.
-  const headers =
-    'https://:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
-    'https://:version.:project.pages.dev/*\n  X-Robots-Tag: noindex\n\n' +
-    '/llms.txt\n  X-Robots-Tag: noindex\n\n' +
-    '/llms-full.txt\n  X-Robots-Tag: noindex\n' +
-    // The guides' sample files: saved, not shown, and not search results.
-    ['/guides/samples/*', '/en/guides/samples/*']
-      .map((path) => `\n${path}\n  Content-Disposition: attachment\n  X-Robots-Tag: noindex\n`)
-      .join('');
-  writeFileSync(join(landingDir, '_headers'), headers, 'utf8');
+  // Cloudflare Pages `_headers`: the security headers on every address, and
+  // every *.pages.dev host (the project's pages.dev alias and each branch/PR
+  // preview) kept out of search indexes, so only the custom domain is indexed.
+  // The custom domain matches neither pattern. The llms files repeat the page
+  // for language models; they stay readable but out of search results, where
+  // they would compete with the page.
+  const noindex = { 'X-Robots-Tag': 'noindex' };
+  // The guides' sample files: saved, not shown, and not search results.
+  const sample = { 'Content-Disposition': 'attachment', ...noindex };
+  const headers = headersFile([
+    ['/*', landingHeaders(inlineCode())],
+    ['https://:project.pages.dev/*', noindex],
+    ['https://:version.:project.pages.dev/*', noindex],
+    ['/llms.txt', noindex],
+    ['/llms-full.txt', noindex],
+    ['/guides/samples/*', sample],
+    ['/en/guides/samples/*', sample],
+  ]);
+  writeFileSync(join(landingDir, HEADERS_FILE), headers, 'utf8');
 
   const urls = Object.keys(PAGE_FILES)
     .filter((pageId) => !PAGE_FILES[pageId].notFound)

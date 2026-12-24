@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
+import { MAX_FORMAT_CODE_LENGTH } from '../formula/format-code';
 import { runsEqual, withoutRunKey, type TextRun } from './rich-text';
 
 /**
  * Visual, cell-level formatting: bold/italic/underline, text color, font and size, cell
- * background color, per-side borders, and a numeric display format. Purely
- * presentational — it never affects a cell's value, formula evaluation,
- * sort/filter, or CSV export. Absent keys mean "not set" (inherit the
+ * background color, per-side borders, and a numeric display format. It never
+ * changes what a cell holds, and formulas read the same from it, but for one
+ * thing: a date typed as text is a number under a date format (`typedValue`,
+ * `cell-number-format.ts`). Absent keys mean "not set" (inherit the
  * sheet's normal appearance); a style with no keys set is never stored (see
  * {@link isEmptyCellStyle}).
  *
@@ -56,9 +58,10 @@ export interface CellStyle {
  * an optional thousands separator, and (for `currency`) a symbol prefix.
  * Purely a display transform of {@link CellStyle} — like every other style
  * property it never changes the cell's underlying value, formula result,
- * sort/filter order, or CSV/XLSX export (see `knowledge/formats/rsf/index.md`). Applies
- * only to number-typed formula results; text, boolean, blank, and error
- * values render exactly as they do today regardless of this setting.
+ * sort/filter order, or CSV export (see `knowledge/formats/rsf/index.md`). Applies
+ * only to number-typed formula results; text (unless a date or a `code` says
+ * otherwise), boolean, blank, and error values render exactly as they do
+ * without it.
  */
 export type NumberFormatKind = 'number' | 'percent' | 'currency';
 
@@ -90,10 +93,28 @@ export interface NumberFormat {
    * number, so a later release may add codes without breaking this one.
    */
   dateFormat?: string;
+  /**
+   * The whole number format code (`"#,##0;[Red]-#,##0"`; see
+   * `format-code.ts`), when the fields above say only part of it. It decides
+   * what the cell shows; the rest is the nearest format a reader that
+   * predates it can draw. As with `dateFormat`, a code this release cannot
+   * read is kept as written and the cell shows the rest.
+   */
+  code?: string;
 }
 
 /** Clamp/truncate a `NumberFormat` to the bounds every writer (dialog, codec) must respect. */
 export function normalizeNumberFormat(format: NumberFormat): NumberFormat {
+  const normalized = normalizeSimpleFormat(format);
+  const { code } = format;
+  if (typeof code === 'string' && code !== '' && code.length <= MAX_FORMAT_CODE_LENGTH) {
+    normalized.code = code;
+  }
+  return normalized;
+}
+
+/** {@link normalizeNumberFormat} without the `code`. */
+function normalizeSimpleFormat(format: NumberFormat): NumberFormat {
   const { dateFormat } = format;
   if (
     format.kind === 'number' &&
@@ -123,7 +144,8 @@ export function numberFormatsEqual(a: NumberFormat | undefined, b: NumberFormat 
     a.decimals === b.decimals &&
     a.thousands === b.thousands &&
     (a.kind !== 'currency' || a.currencySymbol === b.currencySymbol) &&
-    a.dateFormat === b.dateFormat
+    a.dateFormat === b.dateFormat &&
+    a.code === b.code
   );
 }
 

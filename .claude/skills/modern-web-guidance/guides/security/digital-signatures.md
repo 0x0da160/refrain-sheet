@@ -1,6 +1,6 @@
 # Sign and verify data with WebCrypto
 
-Use the Web Cryptography API (`crypto.subtle`) to sign and verify messages, tokens, or artifacts in the browser using quantum-resistant (ML-DSA) or classical (`'ECDSA'`, `'Ed25519'`) asymmetric keys when verifiers must validate authenticity without holding a shared secret. For same-party tokens or signed session cookies, use opaque random session IDs or server-side symmetric `'HMAC'` (`'SHA-256'`) instead—symmetric MACs are already quantum-resistant and compact, whereas ML-DSA signatures (2.4–4.6 KB raw; ~3.2–6.2 KB Base64url-encoded—4.4 KB for `'ML-DSA-65'` alone) approach or exceed RFC 6265's 4,096-byte cookie limit. For establishing shared secrets and encrypting confidential payloads, see `client-side-encryption` (via `npx -y modern-web-guidance@latest retrieve "client-side-encryption"`).
+Use the Web Cryptography API (`crypto.subtle`) to sign and verify messages, tokens, or artifacts in the browser using quantum-resistant (ML-DSA) or classical (`'ECDSA'`, `'Ed25519'`) asymmetric keys when verifiers must validate authenticity without holding a shared secret. For same-party tokens or signed session cookies, use opaque random session IDs or server-side symmetric `'HMAC'` (`'SHA-256'`) instead—symmetric MACs are already quantum-resistant and compact, whereas ML-DSA signatures (2.4–4.6 KB raw; ~3.2–6.2 KB Base64url-encoded—4.4 KB for `'ML-DSA-65'` alone) approach or exceed RFC 6265's 4,096-byte cookie limit. For establishing shared secrets and encrypting confidential payloads, see `client-side-encryption` (via `npx -y modern-web-guidance@1.0.5 retrieve "client-side-encryption"`).
 
 ## 1. Choose an algorithm and generate a key pair
 
@@ -241,3 +241,5 @@ export async function verifyPayload(
       );
 }
 ```
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

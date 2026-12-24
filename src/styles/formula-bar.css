@@ -5,31 +5,25 @@
 .formula-bar {
   display: flex;
   align-items: stretch;
-  gap: var(--space-1-5);
-  padding: var(--space-0-5) var(--space-2);
-  min-height: var(--bar-h);
-  background: var(--bg-shell);
-  border-bottom: 1px solid var(--border-bar);
+  gap: var(--stroke-thin);
+  padding: 0 var(--space-2) var(--space-1);
+  min-height: calc(var(--bar-h) - 1px);
 }
 
-/* `.formula-bar`'s own `display: flex` above would otherwise win over the
-   UA stylesheet's `[hidden] { display: none }` (equal specificity, but an
-   author rule always beats a user-agent one) — set on a Markdown/JSON
-   worksheet, see `refreshSourceSheetViews`, `src/main.ts`. */
-.formula-bar[hidden] {
-  display: none;
-}
+/* The cell's name and its contents are one white field. */
 
 .formula-bar .cell-ref {
-  min-width: 90px;
+  min-width: 84px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--bg-raised);
   font-family: var(--font-ui);
   font-size: var(--text-caption);
+  box-shadow: var(--shadow-edge);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The field draws the frame, and the text area inside it is exactly as
@@ -45,17 +39,17 @@
   /* 26px at the standard 32px bar (x zoom); touch moves it with the
      bar. Never under 20px, so the compact 24px bar still shows a whole line. */
   min-height: calc(max(var(--bar-h) - 6px, 20px) * var(--sheet-zoom, 1));
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--bg-raised);
   /* The text area takes it with `font: inherit`; no rule that picks a font
      sets a line height of its own (tests/ui/grid-typography.test.ts). */
   line-height: 1.25;
+  box-shadow: var(--shadow-edge);
 }
 
 .formula-bar .formula-field:has(textarea:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .formula-bar textarea {
@@ -80,6 +74,12 @@
   outline: none;
 }
 
+/* What is easy to miss about the selected cell, after the text
+   (`src/ui/cell-hint.ts`). It stays by the first line when the field is made taller. */
+.formula-field > .cell-hint {
+  align-self: flex-start;
+}
+
 /* Discard and Apply: only a phone typing into a cell with the on-screen
    keyboard up shows them (mobile-layout.css, design system D-56). Each is an
    icon over its name, as on the action bar, since a touch screen shows no
@@ -96,21 +96,17 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: var(--target-touch);
   min-height: var(--target-touch);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-raise);
   color: var(--fg-default);
-  font: inherit;
+  padding: 0 var(--space-1);
   font-size: var(--text-min);
   line-height: 1.2;
-}
-
-.formula-bar-action-icon {
-  flex: none;
 }
 
 .formula-bar-action-label {
@@ -118,120 +114,114 @@
 }
 
 .formula-bar-apply {
-  border-color: var(--accent);
   background: var(--accent);
+  box-shadow: none;
   color: var(--accent-contrast);
 }
 
-.formula-autocomplete {
+/* Under the formula bar; `.floating` is the cell editor's, over the grid
+   (fixed to the viewport, positioned in JS) so a narrow cell never clips
+   it. Both above the docked side panels. */
+:is(.formula-autocomplete, .formula-arg-hint) {
   position: absolute;
   top: 100%;
   left: 0;
-  /* Above the dockable side panels (100), like the floating variant below. */
-  z-index: var(--z-popover);
   margin: var(--space-0-5) 0 0;
-  padding: var(--space-1);
-  list-style: none;
-  min-width: 260px;
-  max-height: 240px;
-  overflow-y: auto;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
+  z-index: var(--z-popover);
 }
 
-/* The inline cell editor's popup floats over the grid (fixed to the viewport,
-   positioned in JS) so a narrow cell never clips it. */
-.formula-autocomplete.floating {
+:is(.formula-autocomplete, .formula-arg-hint).floating {
+  position: fixed;
+  top: 0;
+}
+
+/* The years of a date typed without one, in one line (`src/ui/year-choice.ts`). */
+.year-choice {
   position: fixed;
   top: 0;
   left: 0;
-  /* Above the dockable side panels (100) so the cell editor's completion
-     list is never clipped by a panel docked at the edge it opens toward. */
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  width: max-content;
   z-index: var(--z-popover);
 }
 
-.formula-autocomplete[hidden] {
-  display: none;
+.year-choice-item {
+  width: auto;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.year-choice-day {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.year-choice-key {
+  color: var(--fg-muted);
+  padding-inline: var(--space-1);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+/* A finger needs the height, and has no Alt key. */
+@media (pointer: coarse) {
+  .year-choice-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: var(--target-touch);
+  }
+
+  .year-choice-key {
+    display: none;
+  }
+}
+
+.formula-autocomplete {
+  min-width: 260px;
+  max-height: 240px;
+  overflow-y: auto;
+  list-style: none;
 }
 
 .formula-autocomplete .ac-item {
-  display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 1px;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
 }
 
-.formula-autocomplete .ac-item.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-
-.formula-autocomplete .ac-sig {
+.ac-sig {
   font-family: var(--font-code);
   font-size: var(--text-caption);
 }
 
-.formula-autocomplete .ac-desc {
-  font-size: var(--text-caption);
+.ac-desc {
   color: var(--fg-muted);
-}
-
-.formula-autocomplete .ac-item.active .ac-desc {
-  color: var(--accent-contrast);
+  font-size: var(--text-caption);
 }
 
 /* While the caret is in a function's arguments: its signature with the
    argument being typed in bold, and its description. Placed like the
-   completion list (in flow under the formula bar, fixed under the cell
-   editor). It never takes a click, so a cell under it can still be pressed
-   to insert a reference. */
+   completion list. It never takes a click, so a cell under it can still be
+   pressed to insert a reference. */
 .formula-arg-hint {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: 1px;
   max-width: 480px;
-  margin: var(--space-0-5) 0 0;
-  padding: var(--space-1) var(--space-2);
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
   color: var(--fg-muted);
+  padding: var(--space-1) var(--space-2);
   pointer-events: none;
-}
-
-.formula-arg-hint.floating {
-  position: fixed;
-  top: 0;
-  left: 0;
-}
-
-.formula-arg-hint[hidden] {
-  display: none;
-}
-
-.formula-arg-hint .ac-sig {
-  font-family: var(--font-code);
-  font-size: var(--text-caption);
 }
 
 .formula-arg-hint .ac-arg {
   color: var(--fg-default);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-
-.formula-arg-hint .ac-desc {
-  font-size: var(--text-caption);
 }
 
 /* Editing guidance is tooltip/ARIA-only (File > Settings, Show tips while editing);

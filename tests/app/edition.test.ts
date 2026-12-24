@@ -111,6 +111,9 @@ describe('the CSV-only minimal edition', () => {
     expect(listed).not.toContain('sheet.convert');
     expect(menus.map((m) => m.labelKey)).not.toContain('menu.format');
     expect(menus.every((m) => m.items.length > 0 && tidy(m.items))).toBe(true);
+    // Both new tables sit in the File menu itself, with no submenu for one item.
+    const file = menus.find((m) => m.labelKey === 'menu.file')!.items;
+    expect(file.slice(0, 2)).toMatchObject([{ command: 'file.newCsv' }, { command: 'file.newTsv' }]);
     // The regular edition still has everything.
     setMinimalEditionForTests(false);
     expect(defaultMenus(checks).flatMap((m) => commandsIn(m.items))).toContain('data.runSqlQuery');
@@ -158,9 +161,15 @@ describe('the CSV-only minimal edition', () => {
       const bytes = utf8(text);
       return { name, bytes, handle: null, size: bytes.length };
     };
-    await commands.openFiles([file('a.rsf', 'x'), file('b.json', '{}'), file('c.md', '# x')]);
+    await commands.openFiles([
+      file('a.rsf', 'x'),
+      file('b.json', '{}'),
+      file('c.md', '# x'),
+      file('d.jsonl', '{"a":1}\n'),
+    ]);
     expect(state.tabs).toHaveLength(0);
     expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('a.rsf'), 'error');
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('d.jsonl'), 'error');
     await commands.openFiles([file('d.txt', 'a\tb\n'), file('e.tsv', 'a\tb\n')]);
     expect(state.tabs.map((t) => t.doc.kind)).toEqual(['csv', 'csv']);
   });

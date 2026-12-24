@@ -8,19 +8,18 @@ import {
   ClipboardCopy,
   ClipboardList,
   ClipboardPaste,
-  Grid3x3,
+  Link2,
   ListFilter,
-  PaintBucket,
   Table,
   type IconNode,
 } from 'lucide';
 import type { Tab } from '../../app/state';
 import type { CommandId, Commands } from '../../app/commands';
 import { t } from '../../app/i18n';
-import { ICON_BY_COMMAND } from '../command-icons';
+import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
-import { cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
+import { cellLinkItems, cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
 import type { ContextMenuEntry, ContextMenuToolbarItem } from '../context-menu';
 
 interface ContextMenuCommandDef {
@@ -67,8 +66,8 @@ const PASTE_SPECIAL: ContextMenuDef = {
  * A cell's right-click menu, grouped the way the menu bar is (#396):
  * the clipboard actions first, with Copy As and Paste Special as the same
  * submenus as Edit's; then inserting and moving cells; then Rows & Columns
- * and Filter & Sort under the Sheet menu's group labels; then comments and
- * reverting. Each group is a submenu when it has more than a couple of
+ * and Filter & Sort under the Sheet menu's group labels; then comments,
+ * links and reverting. Each group is a submenu when it has more than a couple of
  * members, so the menu stays short enough to scan.
  */
 const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
@@ -111,6 +110,11 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
       { command: 'sheet.deleteCols', labelKey: 'menu.sheet.deleteCols' },
       'separator',
       { command: 'sheet.autoFitCols', labelKey: 'menu.sheet.autoFitCols' },
+      'separator',
+      { command: 'sheet.hideRows', labelKey: 'menu.hidden.hideRows' },
+      { command: 'sheet.hideCols', labelKey: 'menu.hidden.hideCols' },
+      { command: 'sheet.showRows', labelKey: 'menu.hidden.showRows' },
+      { command: 'sheet.showCols', labelKey: 'menu.hidden.showCols' },
     ],
   },
   {
@@ -134,6 +138,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
   },
   'separator',
   { command: 'data.comment', labelKey: 'menu.data.comment' },
+  { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: fromMenuItems(cellLinkItems()) },
   { command: 'edit.revertCell', labelKey: 'menu.edit.revertCell' },
 ];
 
@@ -162,6 +167,8 @@ const COLUMN_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.insertColRight', labelKey: 'menu.sheet.insertColRight' },
   { command: 'sheet.deleteCols', labelKey: 'menu.sheet.deleteCols' },
   { command: 'sheet.autoFitCols', labelKey: 'menu.sheet.autoFitCols' },
+  { command: 'sheet.hideCols', labelKey: 'menu.hidden.hideCols' },
+  { command: 'sheet.showCols', labelKey: 'menu.hidden.showCols' },
   'separator',
   { command: 'sheet.sort', labelKey: 'menu.sheet.sort' },
   { command: 'sheet.filter', labelKey: 'menu.sheet.filter' },
@@ -182,6 +189,8 @@ const ROW_HEADER_ITEMS: ContextMenuDef[] = [
   { command: 'sheet.insertRowBelow', labelKey: 'menu.sheet.insertRowBelow' },
   { command: 'sheet.deleteRows', labelKey: 'menu.sheet.deleteRows' },
   { command: 'format.rowHeight', labelKey: 'menu.format.rowHeight' },
+  { command: 'sheet.hideRows', labelKey: 'menu.hidden.hideRows' },
+  { command: 'sheet.showRows', labelKey: 'menu.hidden.showRows' },
   'separator',
   ...headerClipboard('edit.insertCopiedRows', 'menu.edit.insertCopiedRows'),
 ];
@@ -252,40 +261,24 @@ export function formatToolbarItems(commands: Commands, tab: Tab): ContextMenuToo
   if (!isCommandAvailable('format.bold')) {
     return [];
   }
+  const item = (command: CommandId, labelKey: string): ContextMenuToolbarItem => ({
+    icon: (ICON_BY_COMMAND[command] ?? CHECKABLE_ICONS[command])!,
+    label: t(labelKey),
+    disabled: !commands.isEnabled(command),
+    disabledReason: commands.disabledReason(command),
+    onSelect: () => void commands.run(command),
+  });
   const toggle = (
     command: CommandId,
-    icon: string,
-    className: string,
     labelKey: string,
     key: 'bold' | 'italic' | 'underline',
-  ): ContextMenuToolbarItem => ({
-    icon,
-    label: t(labelKey),
-    className,
-    checked: commands.isFormatActive(tab, key),
-    disabled: !commands.isEnabled(command),
-    disabledReason: commands.disabledReason(command),
-    onSelect: () => void commands.run(command),
-  });
-  const action = (
-    command: CommandId,
-    icon: ContextMenuToolbarItem['icon'],
-    labelKey: string,
-  ): ContextMenuToolbarItem => ({
-    icon,
-    label: t(labelKey),
-    disabled: !commands.isEnabled(command),
-    disabledReason: commands.disabledReason(command),
-    onSelect: () => void commands.run(command),
-  });
+  ): ContextMenuToolbarItem => ({ ...item(command, labelKey), checked: commands.isFormatActive(tab, key) });
   return [
-    toggle('format.bold', 'B', 'icon-bold', 'menu.format.bold', 'bold'),
-    toggle('format.italic', 'I', 'icon-italic', 'menu.format.italic', 'italic'),
-    toggle('format.underline', 'U', 'icon-underline', 'menu.format.underline', 'underline'),
-    action('format.textColor', 'A', 'menu.format.textColor'),
-    // Distinct Lucide icons (#294) — the previous `▨`/`▦` hatch glyphs were
-    // nearly indistinguishable at toolbar size.
-    action('format.backgroundColor', PaintBucket, 'menu.format.backgroundColor'),
-    action('format.borders', Grid3x3, 'menu.format.borders'),
+    toggle('format.bold', 'menu.format.bold', 'bold'),
+    toggle('format.italic', 'menu.format.italic', 'italic'),
+    toggle('format.underline', 'menu.format.underline', 'underline'),
+    item('format.textColor', 'menu.format.textColor'),
+    item('format.backgroundColor', 'menu.format.backgroundColor'),
+    item('format.borders', 'menu.format.borders'),
   ];
 }

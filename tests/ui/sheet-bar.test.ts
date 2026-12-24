@@ -10,10 +10,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
 import { setLocale, t } from '../../src/app/i18n';
+import { setSheetsHidden } from '../../src/app/state/hidden-lines';
 import { getSheetTabsVertical, getSheetTabsWidth } from '../../src/app/settings';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { Dialogs } from '../../src/ui/dialogs';
 import { SheetBar } from '../../src/ui/sheet-bar';
 import { TabBar } from '../../src/ui/tab-bar';
+import { shimDialogElement } from '../dialog-shim';
 import { doc as csvDoc } from '../helpers';
 import { stubUi } from '../stub-ui';
 
@@ -77,8 +80,8 @@ describe('accessibility semantics', () => {
   it('hints that the tab can be renamed by double-click or F2', () => {
     const { bar } = setup(['Sheet1', 'Second']);
     const list = tabs(bar);
-    expect(list[0].getAttribute('title')).toBe(t('sheets.tabTitle', { name: 'Sheet1' }));
-    expect(list[1].getAttribute('title')).toBe(t('sheets.tabTitle', { name: 'Second' }));
+    expect(list[0].dataset.tooltip).toBe(t('sheets.tabTitle', { name: 'Sheet1' }));
+    expect(list[1].dataset.tooltip).toBe(t('sheets.tabTitle', { name: 'Second' }));
   });
 
   it('marks each tab with a localized, icon-only worksheet-kind indicator (#506)', () => {
@@ -207,7 +210,7 @@ describe('keyboard model', () => {
     type(field, 'b', 'Enter');
     expect(nameField(bar)).toBe(field);
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(field.title).toBe(t('sheet.error.duplicate', { name: 'b' }));
+    expect(field.dataset.tooltip).toBe(t('sheet.error.duplicate', { name: 'b' }));
     field.dispatchEvent(new FocusEvent('blur'));
     expect(nameField(bar)).toBeNull();
     expect(doc.sheets.map((s) => s.name)).toEqual(['A', 'B']);
@@ -400,6 +403,66 @@ describe('worksheet tab context menu — Lock/Unlock wording and checkmark (#541
   });
 });
 
+describe('hidden sheets', () => {
+  const names = (bar: SheetBar): string[] => tabs(bar).map((el) => el.textContent ?? '');
+
+  it('are left out of the strip, by tab and by arrow key', () => {
+    const { state, tab, doc, bar } = setup(['One', 'Two', 'Three']);
+    setSheetsHidden(state, tab, [doc.sheets[1].id], true);
+    bar.render(true);
+    expect(names(bar)).toEqual(['One', 'Three']);
+    tabs(bar)[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(doc.activeSheet.name).toBe('Three');
+    state.undo(tab);
+    bar.render(true);
+    expect(names(bar)).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('show the one that is open, as after following a formula to it', () => {
+    const { state, tab, doc, bar } = setup(['One', 'Two', 'Three']);
+    setSheetsHidden(state, tab, [doc.sheets[1].id], true);
+    state.setActiveSheet(tab, doc.sheets[1].id);
+    bar.render(true);
+    expect(names(bar)).toEqual(['One', 'Two', 'Three']);
+  });
+
+  it('are asked about by name, with the open one already picked', async () => {
+    shimDialogElement();
+    const sheets = [
+      { id: 'a', name: 'Costs' },
+      { id: 'b', name: 'Lists' },
+    ];
+    const boxes = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('dialog input')];
+    const press = (label: string): void =>
+      [...document.querySelectorAll<HTMLButtonElement>('dialog button')]
+        .find((button) => button.textContent === t(label))!
+        .click();
+    const show = (): HTMLButtonElement => document.querySelector('dialog .primary')!;
+
+    const none = new Dialogs().chooseHiddenSheets(sheets, null);
+    expect(boxes().map((box) => [box.closest('label')!.textContent, box.checked])).toEqual([
+      ['Costs', false],
+      ['Lists', false],
+    ]);
+    expect(show().disabled).toBe(true);
+    press('dialog.showSheets.selectAll');
+    expect(show().disabled).toBe(false);
+    press('dialog.showSheets.ok');
+    await expect(none).resolves.toEqual(['a', 'b']);
+
+    const open = new Dialogs().chooseHiddenSheets(sheets, 'b');
+    expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+    press('dialog.showSheets.ok');
+    await expect(open).resolves.toEqual(['b']);
+
+    // With only one to choose from, one press is enough.
+    const only = new Dialogs().chooseHiddenSheets(sheets.slice(0, 1), null);
+    expect(boxes().map((box) => box.checked)).toEqual([true]);
+    press('dialog.showSheets.cancel');
+    await expect(only).resolves.toBeNull();
+  });
+});
+
 describe('SheetBar tab colors', () => {
   it('draws a colored tab only for a worksheet that has a tab color', () => {
     const { bar, state, tab, doc } = setup(['A', 'B']);
@@ -425,6 +488,8 @@ describe('SheetBar tab colors', () => {
       t('menu.sheet.exportSheetText'),
       t('menu.sheet.deleteSheet'),
       t('menu.sheet.folders'),
+      t('menu.sheet.hideSheet'),
+      t('menu.sheet.showHiddenSheets'),
       t('menu.sheet.lockSheet'),
       t('menu.sheet.moveSheet'),
     ]);
@@ -585,7 +650,7 @@ describe('sheet folders in the strip', () => {
     expect(shown(bar)).toEqual(['A', 'Sales', 'D']);
     expect(header(bar, 'Sales').classList.contains('active')).toBe(true);
     expect(header(bar, 'Sales').getAttribute('aria-current')).toBe('true');
-    expect(header(bar, 'Sales').title).toContain('C');
+    expect(header(bar, 'Sales').dataset.tooltip).toContain('C');
     header(bar, 'Sales').click();
     expect(shown(bar)).toEqual(['A', 'Sales', 'B', '2026', 'C', 'D']);
     expect(header(bar, 'Sales').classList.contains('active')).toBe(false);

@@ -145,9 +145,9 @@ export class SheetFoldersState {
     return doc !== null && this.organize(tab, doc, 'history.ungroupFolder', (org) => ungroup(org, folderId));
   }
 
-  /** Whether deleting the folder would leave the file at least one worksheet. */
+  /** Whether deleting the folder would leave the file at least one worksheet that is shown. */
   canDeleteFolder(doc: RsfDocument, folderId: string): boolean {
-    return sheetsInFolder(doc.organization(), folderId).length < doc.sheetCount;
+    return doc.staysShown(sheetsInFolder(doc.organization(), folderId));
   }
 
   /**

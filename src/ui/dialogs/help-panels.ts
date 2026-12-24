@@ -37,6 +37,8 @@ import { keyCaps, tFormatted, tFormattedParagraph, tFormattedParagraphs } from '
 import { formSection } from './form-layout';
 import { externalLink, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
+import { emptyState } from '../components/empty-state';
+import { searchField } from '../components/search-field';
 
 /** Canonical external links (also listed at the top of README.md). */
 const SITE_URL = 'https://app.refrain-sheet.com/';
@@ -47,20 +49,24 @@ const FUNCTION_CATEGORY_ORDER: readonly FunctionCategory[] = [
   'math',
   'conditional',
   'logical',
+  'information',
   'lookup',
   'text',
   'date',
   'statistics',
+  'financial',
   'arrays',
 ];
 const FUNCTION_CATEGORY_LABEL_KEY: Record<FunctionCategory, string> = {
   math: 'dialog.formulaHelp.category.math',
   conditional: 'dialog.formulaHelp.category.conditional',
   logical: 'dialog.formulaHelp.category.logical',
+  information: 'dialog.formulaHelp.category.information',
   lookup: 'dialog.formulaHelp.category.lookup',
   text: 'dialog.formulaHelp.category.text',
   date: 'dialog.formulaHelp.category.date',
   statistics: 'dialog.formulaHelp.category.statistics',
+  financial: 'dialog.formulaHelp.category.financial',
   arrays: 'dialog.formulaHelp.category.arrays',
 };
 
@@ -213,23 +219,18 @@ export function showShortcutsPanel(): Promise<void> {
   return openSidePanel<void>(
     { title: t('dialog.shortcuts.title'), icon: Keyboard, fallback: undefined, key: 'help.shortcuts' },
     (body) => {
-      const search = el('input', {
-        className: 'shortcut-search',
-        attrs: {
-          type: 'search',
-          'data-autofocus': 'true',
-          placeholder: t('dialog.shortcuts.search'),
-          'aria-label': t('dialog.shortcuts.search'),
-        },
+      const { element: searchBox, input: search } = searchField({
+        label: t('dialog.shortcuts.search'),
+        attrs: { 'data-autofocus': 'true' },
       });
       body.append(
-        search,
+        searchBox,
         helpDetails(tFormatted('dialog.shortcuts.note'), tFormatted('dialog.shortcuts.appearanceNote')),
       );
       const mac = isMacPlatform();
       const groups: FunctionGroup[] = [];
       for (const group of SHORTCUT_GROUPS) {
-        const table = el('table', { className: 'shortcut-table' });
+        const table = el('table', { className: 'data-table shortcut-table' });
         const rows: HelpEntry[] = [];
         for (const { keys, descKey } of group.items) {
           const shown = displayShortcutKeys(keys, mac);
@@ -243,7 +244,7 @@ export function showShortcutsPanel(): Promise<void> {
         groups.push({ el: section, rows });
         body.append(section);
       }
-      const noResults = el('p', { className: 'dialog-note', text: t('dialog.shortcuts.noResults') });
+      const noResults = emptyState(t('dialog.shortcuts.noResults'));
       noResults.hidden = true;
       body.append(noResults);
       search.addEventListener('input', () => {
@@ -276,16 +277,11 @@ export function showFormulaHelpPanel(): Promise<void> {
     { title: t('dialog.formulaHelp.title'), icon: FunctionSquare, fallback: undefined, key: 'help.formula' },
     (body) => {
       body.classList.add('formula-help');
-      const search = el('input', {
-        className: 'formula-help-search',
-        attrs: {
-          type: 'search',
-          'data-autofocus': 'true',
-          placeholder: t('dialog.formulaHelp.search'),
-          'aria-label': t('dialog.formulaHelp.search'),
-        },
-      }) as HTMLInputElement;
-      body.append(tFormattedParagraph('dialog.formulaHelp.intro'), search);
+      const { element: searchBox, input: search } = searchField({
+        label: t('dialog.formulaHelp.search'),
+        attrs: { 'data-autofocus': 'true' },
+      });
+      body.append(tFormattedParagraph('dialog.formulaHelp.intro'), searchBox);
 
       const entries: HelpEntry[] = [];
       const section = (headingKey: string, ...blocks: HTMLElement[]): HTMLElement => {
@@ -298,7 +294,7 @@ export function showFormulaHelpPanel(): Promise<void> {
       const topics = topicSections(section);
       body.append(...topics.slice(0, 5), funcSection, ...topics.slice(5));
 
-      const noResults = el('p', { className: 'dialog-note', text: t('dialog.formulaHelp.noResults') });
+      const noResults = emptyState(t('dialog.formulaHelp.noResults'));
       noResults.hidden = true;
       body.append(noResults);
       search.addEventListener('input', () =>
@@ -320,7 +316,7 @@ interface FunctionGroup {
 
 type SectionBuilder = (headingKey: string, ...blocks: HTMLElement[]) => HTMLElement;
 
-const helpCode = (text: string): HTMLElement => el('code', { className: 'help-code fmt-code', text });
+const helpCode = (text: string): HTMLElement => el('code', { className: 'fmt-code', text });
 
 /** Code samples on one line, separated by spaces. */
 function helpCodeList(samples: string[]): HTMLElement {
@@ -367,6 +363,11 @@ function topicSections(section: SectionBuilder): HTMLElement[] {
       `${s}lookups`,
       ...p('dialog.formulaHelp.lookupsBody'),
       helpCodeList(['=XLOOKUP(A1,B:B,C:C,"none")', '=VLOOKUP(A1,B1:D9,3,FALSE)', '=MATCH(A1,B1:B9,0)']),
+    ),
+    section(
+      `${s}entering`,
+      ...p('dialog.formulaHelp.enteringBody'),
+      helpCodeList(['1,234', '12%', '¥1,000', '12/24', "'00123"]),
     ),
     section(
       `${s}dates`,
@@ -418,7 +419,7 @@ function functionList(): { funcSection: HTMLElement; categoryGroups: FunctionGro
       rows.push({ el: row, text: `${info.name} ${info.signature} ${desc} ${info.example}`.toLowerCase() });
     }
     const group = el('div', { className: 'help-fn-group' }, [
-      el('h4', { text: t(FUNCTION_CATEGORY_LABEL_KEY[category]) }),
+      el('h4', { className: 'form-subtitle', text: t(FUNCTION_CATEGORY_LABEL_KEY[category]) }),
       list,
     ]);
     categoryGroups.push({ el: group, rows });

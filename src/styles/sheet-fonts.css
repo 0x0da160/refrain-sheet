@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Spreadsheet fonts ----------
+   The one set of tokens the design system does not define: the faces a person
+   can choose for the sheet. */
+:root {
+  /* Selectable spreadsheet fonts (View > Spreadsheet Font). Nothing is
+     fetched from a CDN or bundled. BIZ UD Gothic (the default) is a
+     fixed-pitch face: full-width kana/kanji and half-width Latin/digits. Its
+     chain is the design system's --font-data: fixed-pitch Windows families
+     first (MS Gothic), then
+     families whose kana/kanji are still full-width but whose Latin is
+     proportional (Meiryo, Yu Gothic, Hiragino, Noto CJK), and ends in
+     sans-serif so macOS/iOS/Android never land on a Latin-only generic
+     monospace face. The UI-condensed families (Meiryo UI / Yu Gothic UI /
+     MS UI Gothic) are left out of it because their kana are narrowed. MS
+     Gothic / MS UI Gothic keep their original monospace fallback. The other
+     proportional fonts fall back through their own family and a generic
+     sans-serif instead. -mono and -system are the device's own fonts. */
+  --sheet-font-biz-ud: var(--font-data);
+  --sheet-font-ms: 'ＭＳ ゴシック', 'MS Gothic', monospace;
+  --sheet-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Roboto Mono', monospace;
+  --sheet-font-biz-udp: 'BIZ UDPGothic', 'BIZ UDPゴシック', sans-serif;
+  --sheet-font-ms-p: 'ＭＳ Ｐゴシック', 'MS PGothic', sans-serif;
+  --sheet-font-ms-ui: 'MS UI Gothic', 'ＭＳ ゴシック', 'MS Gothic', monospace;
+  --sheet-font-noto-sans-jp: 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
+  --sheet-font-meiryo-ui: 'Meiryo UI', 'Meiryo', sans-serif;
+  --sheet-font-yu-gothic-ui: 'Yu Gothic UI', 'Yu Gothic', sans-serif;
+  --sheet-font-hiragino: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+  --sheet-font-system: system-ui, sans-serif;
+
+  /* Spreadsheet: cells, column headers, numbers, formulas, editing controls.
+     The active choice is applied by overriding this on the document root
+     (see src/app/sheet-font.ts); BIZ UD Gothic is the default. */
+  --font-sheet: var(--sheet-font-biz-ud);
+}

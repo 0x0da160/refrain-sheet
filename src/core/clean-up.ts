@@ -99,13 +99,22 @@ export function zeroPad(value: string, digits: number): string {
   return length > 0 && length < digits ? '0'.repeat(digits - length) + value : value;
 }
 
-const LINE_BREAKS_AT_ENDS = /^(?:\r\n|\r|\n)+|(?:\r\n|\r|\n)+$/g;
-const LINE_BREAK_RUNS = /(?:\r\n|\r|\n)+/g;
+/** A run of line breaks: CR LF, CR and LF are all made of these two characters. */
+const LINE_BREAK_RUNS = /[\r\n]+/g;
+
+function isLineBreak(value: string, at: number): boolean {
+  const code = value.charCodeAt(at);
+  return code === 13 || code === 10;
+}
 
 /** `value` with its line breaks (CR LF, CR, or LF) removed at either end and each inner run replaced by `joinWith`. */
 export function removeLineBreaks(value: string, joinWith: string): string {
   if (!value.includes('\n') && !value.includes('\r')) {
     return value;
   }
-  return value.replace(LINE_BREAKS_AT_ENDS, '').replace(LINE_BREAK_RUNS, joinWith);
+  let start = 0;
+  let end = value.length;
+  while (start < end && isLineBreak(value, start)) start += 1;
+  while (end > start && isLineBreak(value, end - 1)) end -= 1;
+  return value.slice(start, end).replace(LINE_BREAK_RUNS, joinWith);
 }

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../core/editor-document';
-import type { CellStyle } from '../core/workbook/cell-style';
+import { mergesWithin } from '../core/workbook/merged-cells';
+import { type SheetLinks, linksWithin, withLinks, withoutLinks } from '../core/workbook/sheet-links';
+import type { Worksheet } from '../core/workbook/worksheet';
+import { inputOfValue } from '../core/workbook/entered-input';
+import { exactText, type FormulaValue } from '../core/formula/value';
 import type { CellRange, TableCopyFormat } from '../core/clipboard';
 import {
   copyRows,
@@ -11,8 +15,12 @@ import {
   rangeToTsv,
   rangeToValueMatrix,
 } from '../core/clipboard';
-import type { AppState, Selection, SelectionKind } from './state';
+import type { AppState, Selection, SelectionKind, Tab } from './state';
+import { isOneCell } from './state/merged-cells';
+import { shownLook } from './state/shown-look';
 import type { Commands } from './commands';
+import type { CopiedFormats } from './commands/format';
+import type { CopiedCells } from './state/entered';
 import { t } from './i18n';
 import { MAX_IMAGE_BYTES, SHEET_IMAGE_TYPES } from '../core/workbook/sheet-images';
 import type { ObjectClip } from '../core/workbook/object-clipboard';
@@ -36,10 +44,12 @@ export class ClipboardController {
   private internal: {
     text: string;
     matrix: string[][];
-    /** Calculated, unformatted values, for Paste Values. */
-    values: string[][];
-    /** Cell styles (null for a CSV document, which has none), for Paste Formatting. */
-    styles: Array<Array<CellStyle | null>> | null;
+    /** Calculated values, for Paste Values (null for a CSV document, whose inputs they are). */
+    values: FormulaValue[][] | null;
+    /** Cell styles and merged cells (null for a CSV document, which has none), for Paste Formatting. */
+    formats: CopiedFormats | null;
+    /** The cells' links, counted from the first one (null for a CSV document). */
+    links: SheetLinks | null;
     origin: Selection;
     kind: SelectionKind;
   } | null = null;
@@ -74,9 +84,9 @@ export class ClipboardController {
 
   /**
    * Copy the selected range, remembering raw inputs internally. Returns the
-   * TSV text. Rows hidden by an active filter are excluded (documented: a
-   * copy contains exactly the rows visible on screen; the copied visible
-   * rows form one contiguous block for pasting).
+   * TSV text. Rows hidden by an active filter are excluded: the copied
+   * rows form one contiguous block for pasting. Rows and columns a person
+   * hid are part of the range and are copied with it.
    */
   copyText(): string | null {
     const tab = this.state.activeTab;
@@ -92,18 +102,45 @@ export class ClipboardController {
       return null;
     }
     this.copiedObjects = false;
-    const text = rangeToTsv(tab.doc, range, rows);
+    const [cells, cellRows] = this.copiedCells(tab, range, rows);
+    const text = rangeToTsv(tab.doc, cells, cellRows);
     this.internal = {
       text,
-      matrix: rangeToMatrix(tab.doc, range, rows),
-      values: rangeToValueMatrix(tab.doc, range, rows),
-      styles: isWorkbook(tab.doc) ? rangeToStyleMatrix(tab.doc, range, rows) : null,
+      matrix: rangeToMatrix(tab.doc, cells, cellRows),
+      values: isWorkbook(tab.doc) ? rangeToValueMatrix(tab.doc, cells, cellRows) : null,
+      formats: isWorkbook(tab.doc)
+        ? {
+            styles: rangeToStyleMatrix(tab.doc, range, rows),
+            merges: mergesWithin(tab.doc.activeSheet.merges, range, rows),
+          }
+        : null,
+      links: isWorkbook(tab.doc) ? this.copiedLinks(tab.doc.activeSheet, cells, cellRows) : null,
       origin: { row: range.top, col: range.left },
       kind: tab.selectionKind,
     };
     this.copySourceRange = range;
     this.onCopySourceChange(range);
     return text;
+  }
+
+  /** The links of the cells a copy takes; the ones covered by merged cells have none to show. */
+  private copiedLinks({ links, merges }: Worksheet, range: CellRange, rows: number[]): SheetLinks {
+    const copied = linksWithin(links, range, rows);
+    return copied.length === 0
+      ? copied
+      : mergesWithin(merges, range, rows).reduce<SheetLinks>((now, block) => {
+          const link = now.find(({ top, left }) => top === block.top && left === block.left);
+          const { top, left } = block;
+          return link
+            ? withLinks(withoutLinks(now, block), [{ ...link, bottom: top, right: left }])
+            : withoutLinks(now, block);
+        }, copied);
+  }
+
+  /** The cells whose values a copy of `range` takes: one merged cell is copied as the one value it shows. */
+  private copiedCells(tab: Tab, range: CellRange, rows: number[]): [CellRange, number[]] {
+    const { top, left } = range;
+    return isOneCell(tab, range) ? [{ top, left, bottom: top, right: left }, [top]] : [range, rows];
   }
 
   /**
@@ -229,7 +266,9 @@ export class ClipboardController {
         return false;
       }
       event.preventDefault();
-      void this.commands.applyPaste(tab, internal.matrix, internal.origin).then(() => this.clearCopySource());
+      void this.commands
+        .applyPaste(tab, internal.matrix, internal.origin, internal.links, internal.formats?.styles)
+        .then(() => this.clearCopySource());
       return true;
     }
     event.preventDefault();
@@ -244,7 +283,8 @@ export class ClipboardController {
       return;
     }
     if (this.internal && this.internal.text === text) {
-      await this.commands.applyPaste(tab, this.internal.matrix, this.internal.origin);
+      const { matrix, origin, links, formats } = this.internal;
+      await this.commands.applyPaste(tab, matrix, origin, links, formats?.styles);
       this.clearCopySource();
       return;
     }
@@ -258,7 +298,7 @@ export class ClipboardController {
    * Prefers the internal clipboard (raw inputs + origin, so formulas adjust);
    * falls back to parsing the system clipboard text (origin unknown).
    */
-  async getCopied(): Promise<{ matrix: string[][]; origin: Selection | null } | null> {
+  async getCopied(): Promise<CopiedCells | null> {
     let text: string | null;
     try {
       text = await navigator.clipboard.readText();
@@ -266,11 +306,12 @@ export class ClipboardController {
       text = null;
     }
     if (this.internal && (text === null || text === '' || text === this.internal.text)) {
-      return { matrix: this.internal.matrix, origin: this.internal.origin };
+      const { matrix, origin, links, formats } = this.internal;
+      return { matrix, origin, links, looks: formats?.styles };
     }
     if (text !== null && text !== '') {
       const matrix = parsePastedText(text);
-      return matrix.length > 0 ? { matrix, origin: null } : null;
+      return matrix.length > 0 ? { matrix, origin: null, links: null } : null;
     }
     return null;
   }
@@ -335,7 +376,7 @@ export class ClipboardController {
     if (rows.length === 0) {
       return;
     }
-    const text = rangeToTextTable(tab.doc, range, rows, format);
+    const text = rangeToTextTable(tab.doc, ...this.copiedCells(tab, range, rows), format);
     try {
       await navigator.clipboard.writeText(text);
       this.notify(t(format.startsWith('backlog') ? 'notify.copiedBacklog' : 'notify.copiedMarkdown'), 'info');
@@ -377,7 +418,7 @@ export class ClipboardController {
     const { colWidths, rowHeight } = onScreenGeometry(tab, range);
     const blob = await renderStyledRangeToPng(
       this.dom,
-      asVisualDisplaySource(tab.doc),
+      asVisualDisplaySource(tab.doc, shownLook(this.state, tab)),
       range,
       this.state.hiddenRows(tab),
       colWidths,
@@ -426,7 +467,20 @@ export class ClipboardController {
     }
     const current = await this.internalIsCurrent();
     if (current === true && this.internal) {
-      await this.commands.applyPaste(tab, this.internal.values, null);
+      const { values, matrix } = this.internal;
+      if (values) {
+        // Without a number format: thousands separators or a currency sign are not values.
+        const text = isWorkbook(tab.doc) ? inputOfValue : exactText;
+        await this.commands.applyPaste(
+          tab,
+          values.map((row) => row.map(text)),
+          null,
+          null,
+          [[null]],
+        );
+      } else {
+        await this.commands.applyPaste(tab, matrix, null);
+      }
       this.clearCopySource();
       return;
     }
@@ -449,12 +503,12 @@ export class ClipboardController {
       return;
     }
     const current = await this.internalIsCurrent();
-    const styles = current === true ? this.internal?.styles : null;
-    if (!styles) {
+    const formats = current === true ? this.internal?.formats : null;
+    if (!formats) {
       this.notify(t('notify.noFormatsToPaste'), 'info');
       return;
     }
-    this.commands.pasteStyles(tab, styles);
+    this.commands.pasteStyles(tab, formats);
     this.clearCopySource();
   }
 
@@ -480,7 +534,8 @@ export class ClipboardController {
       return;
     }
     if (this.internal) {
-      await this.commands.applyPaste(tab, this.internal.matrix, this.internal.origin);
+      const { matrix, origin, links, formats } = this.internal;
+      await this.commands.applyPaste(tab, matrix, origin, links, formats?.styles);
       this.clearCopySource();
       return;
     }

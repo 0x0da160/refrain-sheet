@@ -12,15 +12,21 @@
  */
 import { autoAlign } from './auto-align';
 import { copyRows, type CellRange } from './clipboard';
+import type { DrawnValue } from './formula/format-draw';
 import type { FormulaValue } from './formula/value';
+import { drawnByCode, shownTextColor } from './workbook/cell-number-format';
 import {
   borderSideValue,
   resolveSharedBorder,
   type BorderSideValue,
   type CellStyle,
   type HorizontalAlign,
+  type VerticalAlign,
 } from './workbook/cell-style';
 import type { ConditionalFormatStyle } from './workbook/conditional-format';
+import { type CellEdges, edgesPast, type HiddenSpans, spanAt } from './workbook/hidden-lines';
+import { mergeIndex, type MergedRange } from './workbook/merged-cells';
+import { type JoinedCell, joinedCells } from './workbook/merged-layout';
 
 /** A cell's fully resolved visual appearance, ready to paint. */
 export interface CellVisualStyle {
@@ -37,6 +43,10 @@ export interface CellVisualStyle {
   borderLeft: BorderSideValue | null;
   /** Where the text sits across the cell. */
   align: HorizontalAlign;
+  /** Where it sits up and down, when the cell says so. */
+  verticalAlign?: VerticalAlign;
+  /** A character its number format repeats until the cell is full, and where in the text. */
+  filler: DrawnValue['fill'];
 }
 
 /** The minimal read-only surface `layoutStyledRangeForImage` needs from a document. */
@@ -48,6 +58,11 @@ export interface VisualDisplaySource {
   evaluateCell(row: number, col: number): FormulaValue;
   readonly rowCount: number;
   readonly columnCount: number;
+  /** Cells shown as one. */
+  readonly merges?: readonly MergedRange[];
+  /** Rows and columns a person hid, which the image leaves out as the sheet does. */
+  readonly hiddenRows?: HiddenSpans;
+  readonly hiddenCols?: HiddenSpans;
 }
 
 export interface StyledImageLayout {
@@ -55,7 +70,9 @@ export interface StyledImageLayout {
   matrix: string[][];
   /** Resolved per-cell appearance, same shape as `matrix`. */
   styles: CellVisualStyle[][];
-  /** Per-column pixel width, indexed from 0 (== `range.left`). */
+  /** The places that are not a cell of their own; see {@link joinedCells}. */
+  joined: ReadonlyMap<number, JoinedCell | null>;
+  /** The pixel width of each column shown, from the left. */
   colWidths: number[];
   rowHeight: number;
 }
@@ -65,28 +82,40 @@ export interface StyledImageLayout {
  * side is only painted directly on the sheet's first row/column, since every
  * other shared edge is already resolved (and painted once) from the
  * neighboring cell's opposite side. A cell with no alignment of its own
- * sits where `autoAlign` puts its value, as on screen.
+ * sits where `autoAlign` puts its value, as on screen. A merged cell ends at
+ * the `edges` of its block, and has those of its last row and column.
  */
-function resolveCellVisualStyle(source: VisualDisplaySource, row: number, col: number): CellVisualStyle {
+function resolveCellVisualStyle(
+  source: VisualDisplaySource,
+  row: number,
+  col: number,
+  edges: CellEdges,
+): CellVisualStyle {
   const style = source.getStyle(row, col);
   const conditional = source.getConditionalFormatStyle(row, col);
-  const below = row + 1 < source.rowCount ? source.getStyle(row + 1, col) : null;
-  const right = col + 1 < source.columnCount ? source.getStyle(row, col + 1) : null;
+  const lastRow = edges.bottom === row ? style : source.getStyle(edges.bottom, col);
+  const lastCol = edges.right === col ? style : source.getStyle(row, edges.right);
+  const below = edges.below < source.rowCount ? source.getStyle(edges.below, col) : null;
+  const right = edges.after < source.columnCount ? source.getStyle(row, edges.after) : null;
+  const value = source.evaluateCell(row, col);
+  const drawn = drawnByCode(value, style?.numberFormat);
   return {
     bold: !!style?.bold,
     italic: !!style?.italic,
     underline: !!style?.underline,
-    align: style?.horizontalAlign ?? autoAlign(source.evaluateCell(row, col)),
-    textColor: conditional?.textColor ?? style?.textColor ?? null,
+    align: style?.horizontalAlign ?? autoAlign(value),
+    verticalAlign: style?.verticalAlign,
+    filler: drawn?.fill ?? null,
+    textColor: shownTextColor(conditional, drawn, style) || null,
     backgroundColor: conditional?.backgroundColor ?? style?.backgroundColor ?? null,
-    borderTop: row === 0 ? borderSideValue(style, 'borderTop') : null,
-    borderLeft: col === 0 ? borderSideValue(style, 'borderLeft') : null,
+    borderTop: edges.onTop ? borderSideValue(style, 'borderTop') : null,
+    borderLeft: edges.onLeft ? borderSideValue(style, 'borderLeft') : null,
     borderBottom: resolveSharedBorder(
-      borderSideValue(style, 'borderBottom'),
+      borderSideValue(lastRow, 'borderBottom'),
       borderSideValue(below, 'borderTop'),
     ),
     borderRight: resolveSharedBorder(
-      borderSideValue(style, 'borderRight'),
+      borderSideValue(lastCol, 'borderRight'),
       borderSideValue(right, 'borderLeft'),
     ),
   };
@@ -101,15 +130,28 @@ export function layoutStyledRangeForImage(
 ): StyledImageLayout {
   const matrix: string[][] = [];
   const styles: CellVisualStyle[][] = [];
-  for (const r of copyRows(range, hidden)) {
+  const { hiddenRows = [], hiddenCols = [] } = source;
+  const rows = copyRows(range, hidden).filter((row) => !spanAt(hiddenRows, row));
+  const cols = Array.from({ length: range.right - range.left + 1 }, (_, i) => range.left + i).filter(
+    (col) => !spanAt(hiddenCols, col),
+  );
+  if (cols.length === 0) {
+    return { matrix, styles, joined: new Map(), colWidths: [], rowHeight };
+  }
+  const joined = joinedCells(mergeIndex(source.merges ?? []), rows, cols);
+  rows.forEach((r, i) => {
     const row: string[] = [];
     const styleRow: CellVisualStyle[] = [];
-    for (let c = range.left; c <= range.right; c++) {
-      row.push(source.getDisplayValue(r, c));
-      styleRow.push(resolveCellVisualStyle(source, r, c));
-    }
+    cols.forEach((c, j) => {
+      const block = joined.get(i * cols.length + j)?.block;
+      const span = block ?? { top: r, left: c, bottom: r, right: c };
+      const { top, left } = span;
+      row.push(source.getDisplayValue(top, left));
+      styleRow.push(resolveCellVisualStyle(source, top, left, edgesPast(span, hiddenRows, hiddenCols)));
+    });
     matrix.push(row);
     styles.push(styleRow);
-  }
-  return { matrix, styles, colWidths, rowHeight };
+  });
+  const widths = cols.map((col) => colWidths[col - range.left]);
+  return { matrix, styles, joined, colWidths: widths, rowHeight };
 }

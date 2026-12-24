@@ -1,0 +1,104 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Surfaces (D-63) ----------
+   A surface is set off by one thing only: a bar by its paper colour, a panel
+   by one hairline, a floating part by its shadow. */
+
+/* The bars round the sheet run together as one surface. A control on them
+   takes the bar's own hover colour. */
+:is(
+    .menu-bar,
+    .app-toolbar,
+    .tab-bar,
+    .formula-bar,
+    .find-strip,
+    .banner,
+    .sheet-bar,
+    .status-bar,
+    .source-problem-bar
+  ) {
+  --control-hover: var(--bg-shell-hover);
+
+  background-color: var(--bg-shell);
+}
+
+/* A list that opens under a field, a menu name or the pointer. */
+.floating-list {
+  border: var(--stroke-thin) solid var(--border-float);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--fg-default);
+  padding: var(--space-1);
+  z-index: var(--z-menu);
+}
+
+/* A small window beside what opened it: a colour, a column's filter, details. */
+.floating-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+  box-sizing: border-box;
+  max-width: calc(100vw - 8px);
+  border: var(--stroke-thin) solid var(--border-float);
+  border-radius: var(--radius-xl);
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--fg-default);
+  padding: var(--space-4);
+  font-size: var(--text-body);
+  z-index: var(--z-menu);
+}
+
+.floating-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-body);
+}
+
+/* Tools beside the text or the object they act on. */
+.floating-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  border: var(--stroke-thin) solid var(--border-float);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--fg-default);
+  padding: var(--space-0-5);
+}
+
+/* Set apart by room and a hairline shorter than the tools. */
+.floating-bar-divider {
+  width: var(--stroke-thin);
+  height: 18px;
+  margin: 0 var(--space-0-5);
+  background: var(--border-shell);
+}
+
+/* The name of an icon button, its key, and why it cannot be used now. */
+.app-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 20rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--inverse-bg);
+  color: var(--inverse-text);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  z-index: var(--z-tooltip);
+  pointer-events: none;
+}
+
+.app-tooltip-note {
+  color: var(--inverse-text-muted);
+}

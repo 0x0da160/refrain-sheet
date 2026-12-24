@@ -10,8 +10,9 @@ import { t } from '../../app/i18n';
 import type { ConditionalFormatRuleEntry, ConditionalFormatRuleList } from '../../app/ui-port';
 import type { ConditionalFormatRule } from '../../core/workbook/conditional-format';
 import { el } from '../dom';
-import { createIcon } from '../icon';
 import { formSection } from './form-layout';
+import { iconButton } from '../components/button';
+import { emptyState } from '../components/empty-state';
 
 /** What a rule looks for, in words: "Greater than 1000", "Duplicate values". */
 export function describeRule(rule: ConditionalFormatRule): string {
@@ -47,25 +48,23 @@ function entryRow(
   index: number,
   list: ConditionalFormatRuleList,
 ): HTMLElement {
-  const remove = el('button', {
-    className: 'panel-button panel-icon-button',
-    attrs: {
-      type: 'button',
-      'aria-label': t('dialog.conditionalFormat.removeRule', { range: entry.rangeLabel }),
-      title: t('dialog.conditionalFormat.removeRule', { range: entry.rangeLabel }),
-    },
+  const remove = iconButton({
+    label: t('dialog.conditionalFormat.removeRule', { range: entry.rangeLabel }),
+    icon: Trash2,
+    small: true,
   });
-  remove.append(createIcon(Trash2, 'panel-button-icon', 14));
   remove.addEventListener('click', () => list.remove(index));
-  const range = el('span', { className: 'cf-rule-range', text: entry.rangeLabel });
-  const text = el('span', { className: 'cf-rule-text' }, [
+  const range = el('span', { className: 'choice-name', text: entry.rangeLabel });
+  const text = el('span', { className: 'choice-text cf-rule-text' }, [
     range,
-    el('span', { text: describeRule(entry.rule) }),
+    el('span', { className: 'choice-note', text: describeRule(entry.rule) }),
   ]);
   if (entry.current) {
-    text.append(el('span', { className: 'cf-rule-current', text: t('dialog.conditionalFormat.thisRange') }));
+    text.append(
+      el('span', { className: 'badge badge-success', text: t('dialog.conditionalFormat.thisRange') }),
+    );
   }
-  return el('li', { className: entry.current ? 'cf-rule current' : 'cf-rule' }, [
+  return el('li', { className: entry.current ? 'choice cf-rule current' : 'choice cf-rule' }, [
     swatch(entry.rule),
     text,
     remove,
@@ -80,8 +79,8 @@ export function ruleListSection(list: ConditionalFormatRuleList): {
   section: HTMLElement;
   dispose: () => void;
 } {
-  const items = el('ul', { className: 'cf-rule-list' });
-  const empty = el('p', { className: 'dialog-note', text: t('dialog.conditionalFormat.noRules') });
+  const items = el('ul', { className: 'choice-list' });
+  const empty = emptyState(t('dialog.conditionalFormat.noRules'));
   const heading = el('h3', { className: 'form-section-title' });
   const section = formSection(null, [heading, items, empty]);
   section.classList.add('cf-rules');

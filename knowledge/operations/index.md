@@ -10,6 +10,10 @@ Refrain Sheet.
 - [Security supply-chain controls](security-supply-chain.md) — dependency
   policy, lockfile enforcement, npm hardening, CI permission model, Actions
   pinning, and release security controls.
+- [Security assessment](security-assessment.md) — how vulnerabilities are
+  looked for (static scan, dynamic browser attacks, AI code review,
+  live-site check), when each runs, and how a finding is rated, reported
+  privately and closed.
 - [Dependency lifecycle](dependency-lifecycle.md) — weekly patching,
   the quarterly EOL review, the full SBOM as inventory, and the
   `check:eol` gate on `docs/eol-register.json`.

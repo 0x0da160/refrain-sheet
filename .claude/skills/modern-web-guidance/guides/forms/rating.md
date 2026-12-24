@@ -9,7 +9,7 @@ Do not build a rating from radio buttons, clickable `<span>`s, or ARIA `slider` 
 
 ## Draw the stars with a mask and a gradient
 
-Define custom properties for `--star-size` (at least `3rem` so each half star is `1.5rem` / `24px`, shrinking via `clamp()` only on very narrow viewports), filled, average, and empty colors for light and dark schemes, and `--icon-star` holding a `url()` to a star icon, such as an SVG file or data URI (see `icons` (via `npx -y modern-web-guidance@latest retrieve "icons"`)). Read `--max` and `--control-value` via typed `attr()` on `.rating`, and repeat `--icon-star` with `repeat-x` as a `mask` over a hard-stop `linear-gradient` driven by `--control-value`. In forced-colors mode, override the star colors with `light-dark(CanvasText, Highlight)` for filled stars and a `color-mix()` of `CanvasText` and `Canvas` for empty stars (so contrast with `Canvas` holds in any scheme) and opt out of color adjustment (see `color` (via `npx -y modern-web-guidance@latest retrieve "color"`)).
+Define custom properties for `--star-size` (at least `3rem` so each half star is `1.5rem` / `24px`, shrinking via `clamp()` only on very narrow viewports), filled, average, and empty colors for light and dark schemes, and `--icon-star` holding a `url()` to a star icon, such as an SVG file or data URI (see `icons` (via `npx -y modern-web-guidance@1.0.5 retrieve "icons"`)). Read `--max` and `--control-value` via typed `attr()` on `.rating`, and repeat `--icon-star` with `repeat-x` as a `mask` over a hard-stop `linear-gradient` driven by `--control-value`. In forced-colors mode, override the star colors with `light-dark(CanvasText, Highlight)` for filled stars and a `color-mix()` of `CanvasText` and `Canvas` for empty stars (so contrast with `Canvas` holds in any scheme) and opt out of color adjustment (see `color` (via `npx -y modern-web-guidance@1.0.5 retrieve "color"`)).
 
 ```css
 :root {
@@ -133,7 +133,7 @@ meter.rating {
 
 Use `<input type="range" class="rating" min="0" max="5" step="0.5" value="0" aria-valuetext="Not rated">` (adjust `max` and `step` for other scales or whole-star increments) with an associated visible `<label>` and an `aria-valuetext` stating the scale (e.g. `"2.5 out of 5 stars"`, or `"Not rated"` in the unedited initial state, reporting `"0 out of 5 stars"` after interaction unless `0` explicitly represents clearing the rating). If you show a visible `<output for="...">`, set `aria-hidden="true"` on it so screen readers do not announce every change twice alongside `aria-valuetext`.
 
-Reset the range input's native styling, add a visible `:focus-visible` outline with at least 3:1 contrast (offset so it clears the stars), and size its track to `(max - min + step) * star-size` with a `step`-wide invisible thumb (see `slider` (via `npx -y modern-web-guidance@latest retrieve "slider"`)). That places the `0` zone to the left of the first star and centers every step on its visual star or half-star so native clicks select the right star without JS. Paint the stars on the separate WebKit and Firefox track pseudo-elements—clipped past the leading `0` offset—so the focus ring on the input is never clipped:
+Reset the range input's native styling, add a visible `:focus-visible` outline with at least 3:1 contrast (offset so it clears the stars), and size its track to `(max - min + step) * star-size` with a `step`-wide invisible thumb (see `slider` (via `npx -y modern-web-guidance@1.0.5 retrieve "slider"`)). That places the `0` zone to the left of the first star and centers every step on its visual star or half-star so native clicks select the right star without JS. Paint the stars on the separate WebKit and Firefox track pseudo-elements—clipped past the leading `0` offset—so the focus ring on the input is never clipped:
 
 ```css
 input[type="range"].rating {
@@ -258,3 +258,5 @@ if (!CSS.supports('width', 'attr(value type(<number>), 0)')) {
   }
 }
 ```
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

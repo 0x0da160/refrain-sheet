@@ -1,94 +1,18 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- Comments panel ----------
-   A dockable `.side-panel` (see below) like Filter/Sort/Format/SQL Query,
-   rather than a fixed always-right layout sibling of the grid (#399); this
-   rule only overrides its `.dialog-body` padding back to zero: the scope
-   and message sit in a `.form-layout` block with the panel inset, and the
-   list below runs edge to edge, each entry inset like the rest. The Check
-   Data panel shares these rules. */
+/* ---------- Panels that list places in the file ----------
+   Comments, Check Data, Check Import: a form above a list that runs edge to
+   edge (`.dialog-body-flush`, `.result-list`). Check Import also shows the
+   file rules the file breaks, above the failing cells: each finding says
+   what it is in words, on a warning's tint. */
 
-.comments-panel[hidden] {
-  display: none;
-}
-
-.comments-panel .dialog-body {
-  padding: 0;
-}
-
-.comments-controls {
-  border-bottom: 1px solid var(--border-default);
-}
-
-.comments-empty {
-  color: var(--fg-muted);
-  font-size: 0.9em;
-}
-
-.comments-empty[hidden] {
-  display: none;
-}
-
-.comments-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-}
-
-.comment-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  padding: var(--space-2) var(--inset-inline);
-  border-bottom: 1px solid var(--border-default);
-  cursor: pointer;
-}
-
-.comment-item:hover,
-.comment-item:focus-visible {
-  background: var(--bg-hover);
-}
-
-.comment-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.comment-item-header {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1-5);
-  font-family: var(--font-ui);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-}
-
-.comment-item-sheet {
-  font-family: inherit;
-  font-weight: 400;
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.comment-item-text {
-  font-size: 0.9em;
-  color: var(--fg-muted);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-}
-
-/* Check Import: the file rules the file breaks, above the failing cells.
-   Each finding says what it is in words; the tint only groups them. */
 .import-check-findings {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .import-check-findings:empty {
@@ -96,21 +20,15 @@
 }
 
 .import-check-finding {
-  padding: var(--space-1-5) var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--warning-subtle);
-  font-size: 0.9em;
+  padding: var(--space-1-5) var(--space-3);
+  line-height: var(--leading-body);
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
 
-/* Check Import: the actions on the check sheet, side by side while they fit. */
-.import-check-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-
-.import-check-actions > .panel-button {
+/* The actions on the check sheet, side by side while they fit. */
+.import-check-actions > .button {
   flex: 1 1 auto;
 }

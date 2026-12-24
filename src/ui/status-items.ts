@@ -12,6 +12,8 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { csvFormatRows, delimiterKey, lineEndingLabel } from './status-format';
+import { barButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /** What the status bar's own controls (format, zoom, full screen, Details) run. */
 export interface StatusBarCommands {
@@ -35,10 +37,10 @@ function commandItem(
   if (!commands?.isEnabled(action.command)) {
     return el('span', { className, text });
   }
-  const chip = el('button', {
+  const chip = barButton({
+    label: text,
     className: `status-chip ${className}`,
-    text,
-    attrs: { type: 'button', title: action.hint },
+    attrs: { 'data-tooltip': action.hint },
   });
   chip.addEventListener('click', () => void commands.run(action.command));
   return chip;
@@ -47,10 +49,20 @@ function commandItem(
 /**
  * The CSV format as one chip, such as "UTF-8 · Comma · CRLF": a click opens
  * File > Save with Options…, where the encoding, delimiter and line endings
- * for saving are chosen.
+ * for saving are chosen. A JSONL file has no such choice, and no delimiter.
  */
-export function csvFormatItem(doc: LosslessDocument, commands: StatusBarCommands | null): HTMLElement {
+export function csvFormatItem(
+  doc: LosslessDocument,
+  jsonl: boolean,
+  commands: StatusBarCommands | null,
+): HTMLElement {
   const encoding = `${t(`encoding.${doc.encoding}`)}${doc.encoding === 'utf-8' && doc.bomLength > 0 ? ` ${t('status.bom.yes')}` : ''}`;
+  if (jsonl) {
+    return el('span', {
+      className: 'status-format',
+      text: t('status.formatText', { encoding, lineEndings: lineEndingLabel(doc, false) }),
+    });
+  }
   const text = t('status.format', {
     encoding,
     delimiter: t(delimiterKey(doc.delimiter)),
@@ -94,7 +106,7 @@ export function editsItem(doc: LosslessDocument, commands: StatusBarCommands | n
 export function savedEditsItem(count: number): HTMLElement {
   return el(
     'span',
-    { className: 'status-saved', attrs: { role: 'status', title: t('status.savedCells.title') } },
+    { className: 'status-saved', attrs: { role: 'status', ...tooltipAttrs(t('status.savedCells.title')) } },
     [
       createIcon(Check, 'status-saved-icon', 12),
       el('span', { text: t('status.savedCells', { n: count.toLocaleString('en-US') }) }),

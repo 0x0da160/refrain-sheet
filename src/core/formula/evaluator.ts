@@ -4,7 +4,8 @@
  * accessors and hands them to the function registry. Laziness is a
  * correctness requirement (see knowledge/architecture/dependency-rules.md).
  */
-import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
+import { DEFAULT_DISPLAY_LANGUAGE } from '../workbook/display-language';
+import { boundsFor, cellReaderFor, type EvalContext, EvaluationStopped, type LeftOut } from './eval-context';
 import {
   type FnArg,
   type FnContext,
@@ -12,20 +13,23 @@ import {
   type FormulaCell,
   type GridResult,
   isGrid,
+  type Leaving,
   lookupFunction,
   type RefArea,
 } from './functions';
+import { power, sameNumber } from './functions/helpers';
 import type { AstNode } from './parser';
+import { rangeToGrid } from './range-grid';
+import { cellAt, isSeveral, overCells } from './spread';
+import { momentFromText, toNumber } from './text-number';
 import {
-  coerceToNumber,
+  booleanValue,
   coerceToText,
-  type ColumnData,
+  compareValues,
   EMPTY_VALUE,
   errorValue,
   firstError,
   type FormulaValue,
-  makeGrid,
-  MAX_RANGE_CELLS,
   MAX_TEXT_LENGTH,
   numberValue,
   scalarGrid,
@@ -35,58 +39,6 @@ import {
 // ---------------------------------------------------------------------------
 // Evaluator
 // ---------------------------------------------------------------------------
-
-export interface EvalContext {
-  /** Resolve a cell on the *current* worksheet (already computed for formula cells). */
-  getCell(row: number, col: number): FormulaValue;
-  /**
-   * Used-grid bounds. Whole-column (`A:A`) and whole-row (`1:1`) ranges are
-   * clamped to these so they cover only the actual sheet, never an unbounded
-   * space. When omitted (e.g. a bare cell context in tests) whole-column/row
-   * ranges resolve to empty.
-   */
-  rowCount?: number;
-  columnCount?: number;
-  /**
-   * Resolve a cell on another worksheet of the same workbook, for
-   * worksheet-qualified references (`Sheet1!A1`). Supplied by the workbook,
-   * which owns the shared evaluation memo and the in-progress set — that is
-   * what makes circular references detectable *across* worksheets. When this
-   * is omitted (a single-sheet context) any qualified reference is #REF!.
-   */
-  getSheetCell?(sheet: string, row: number, col: number): FormulaValue;
-  /**
-   * Used-grid bounds of another worksheet, resolved by name (case-insensitively,
-   * matching the worksheet-name uniqueness policy). Returns null when no such
-   * worksheet exists, which makes the whole reference #REF! — a deleted or
-   * unknown worksheet is never silently redirected to another one.
-   */
-  getSheetBounds?(sheet: string): { rowCount: number; columnCount: number } | null;
-  /**
-   * The wall-clock instant this recalculation pass reads, in milliseconds
-   * since the Unix epoch. Supplied by the workbook and held fixed for the
-   * whole pass so every `TODAY()` / `NOW()` in a workbook agrees. Omitted in
-   * bare test contexts, where it reads as the epoch — deliberately, so a test
-   * that forgets to set it fails loudly rather than depending on the clock.
-   */
-  nowMs?: number;
-  /**
-   * The workbook's stored display language, read by `TEXT()`'s `ddd`/`dddd`
-   * weekday-name tokens (`formula-text-format.ts`). Supplied by the workbook;
-   * omitted in bare test contexts, where it falls back to
-   * {@link DEFAULT_DISPLAY_LANGUAGE}.
-   */
-  displayLanguage?: DisplayLanguageId;
-  /**
-   * Rows `top..bottom` of one worksheet column as typed arrays (see
-   * `ColumnData`), on `sheet` or — when it is undefined — on the current
-   * worksheet; null when it cannot be supplied. Optional: without it every
-   * range is read cell by cell through {@link getCell}, which computes the
-   * same results. The workbook supplies it so a scan over a very long range
-   * does not build one value object per cell.
-   */
-  readColumn?(sheet: string | undefined, col: number, top: number, bottom: number): ColumnData | null;
-}
 
 /**
  * What one formula's evaluation carries down its tree: the row shift its
@@ -107,7 +59,11 @@ interface Frame {
 function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined): Frame {
   const nowMs = ctx.nowMs ?? 0;
   const displayLanguage = ctx.displayLanguage ?? DEFAULT_DISPLAY_LANGUAGE;
-  const fn: FnContext = cell ? { nowMs, displayLanguage, cell } : { nowMs, displayLanguage };
+  const sheet = ctx.sheetIndex ?? 0;
+  const draws = 0;
+  const fn: FnContext = cell
+    ? { nowMs, displayLanguage, sheet, draws, cell }
+    : { nowMs, displayLanguage, sheet, draws };
   return { shift, fn };
 }
 
@@ -116,7 +72,7 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
  * - arithmetic coerces numbers, booleans (1/0), empties (0), and numeric
  *   strings; other strings produce #VALUE!,
  * - division by zero produces #DIV/0!,
- * - a bare range in scalar context produces #VALUE!,
+ * - operators work a range or an array out cell by cell (see `./spread.ts`),
  * - errors propagate,
  * - references outside the sheet evaluate as empty cells.
  *
@@ -133,25 +89,15 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
  * Without it (a bare context) they are `#VALUE!`.
  */
 export function evaluateAst(ast: AstNode, ctx: EvalContext, rowShift = 0, cell?: FormulaCell): FormulaValue {
-  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
-  if (result.kind === 'range') {
-    return errorValue('#VALUE!');
-  }
-  if (result.kind === 'grid') {
-    return result.grid.cells[0]?.[0] ?? EMPTY_VALUE;
-  }
-  return result.value;
+  return settled(cellAt(evalFormula(ast, ctx, frameFor(ctx, rowShift, cell)), 0, 0));
 }
 
 /**
  * Evaluate a parsed formula, keeping an array result intact.
  *
- * Returns a {@link ValueGrid} only when the formula genuinely produced a
- * multi-cell array; a single value comes back as `null` grid with the value
- * set, so callers can spill only what needs spilling. A bare range
- * (`=A1:B2`) is **not** an array result — it is `#VALUE!`, exactly as before,
- * because implicit range-to-array promotion would change the meaning of every
- * existing formula.
+ * Returns a {@link ValueGrid} only when the result has several cells, as that
+ * of a bare range (`=A1:B2`) has; a single value comes back as `null` grid
+ * with the value set, so callers can spill only what needs spilling.
  */
 export function evaluateAstArray(
   ast: AstNode,
@@ -159,16 +105,27 @@ export function evaluateAstArray(
   rowShift = 0,
   cell?: FormulaCell,
 ): { value: FormulaValue; grid: ValueGrid | null } {
-  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
-  if (result.kind === 'range') {
-    return { value: errorValue('#VALUE!'), grid: null };
-  }
-  if (result.kind === 'grid') {
-    const grid = result.grid;
-    const top = grid.cells[0]?.[0] ?? EMPTY_VALUE;
-    return { value: top, grid: grid.rows === 1 && grid.cols === 1 ? null : grid };
-  }
-  return { value: result.value, grid: null };
+  const result = evalFormula(ast, ctx, frameFor(ctx, rowShift, cell));
+  const several = isSeveral(result) && (result.rows > 1 || result.cols > 1);
+  return {
+    value: settled(cellAt(result, 0, 0)),
+    grid: several ? { ...result, cells: result.cells.map(settledRow) } : null,
+  };
+}
+
+/** A formula's result is never blank: `=A1` with nothing in `A1` is 0. */
+const settled = (value: FormulaValue): FormulaValue => (value.type === 'empty' ? numberValue(0) : value);
+
+const settledRow = (row: readonly FormulaValue[]): readonly FormulaValue[] =>
+  row.some(({ type }) => type === 'empty') ? row.map(settled) : row;
+
+/** The whole formula; see {@link applyLast} for what is special about its last step. */
+function evalFormula(ast: AstNode, ctx: EvalContext, frame: Frame): ValueGrid | FormulaValue {
+  const sum = ast.kind === 'binary' && (ast.op === '+' || ast.op === '-');
+  return materialize(
+    sum ? evalBinary(ast.op, ast.left, ast.right, ctx, frame, applyLast) : evalNode(ast, ctx, frame),
+    ctx,
+  );
 }
 
 /**
@@ -187,7 +144,7 @@ type EvalResult =
       /** Worksheet the range belongs to, for a qualified range (`Sheet1!A1:B10`). */
       sheet?: string;
     }
-  /** A computed array, produced only by a dynamic-array function. */
+  /** A computed array. */
   | { kind: 'grid'; grid: ValueGrid };
 
 function scalar(value: FormulaValue): EvalResult {
@@ -200,34 +157,6 @@ function range(top: number, bottom: number, left: number, right: number, sheet?:
     : { kind: 'range', top, bottom, left, right, sheet };
 }
 
-/**
- * Resolve the used-grid bounds a reference should be clamped to. Returns null
- * when the reference names a worksheet that cannot be resolved (deleted,
- * renamed, or absent), which makes the whole reference #REF!.
- */
-function boundsFor(sheet: string | undefined, ctx: EvalContext): { rows: number; cols: number } | null {
-  if (sheet === undefined) {
-    return { rows: ctx.rowCount ?? 0, cols: ctx.columnCount ?? 0 };
-  }
-  const resolved = ctx.getSheetCell && ctx.getSheetBounds ? ctx.getSheetBounds(sheet) : null;
-  return resolved ? { rows: resolved.rowCount, cols: resolved.columnCount } : null;
-}
-
-/** The cell reader for a (possibly worksheet-qualified) reference. */
-function cellReaderFor(
-  sheet: string | undefined,
-  ctx: EvalContext,
-): (row: number, col: number) => FormulaValue {
-  if (sheet === undefined) {
-    return (row, col) => ctx.getCell(row, col);
-  }
-  const getSheetCell = ctx.getSheetCell;
-  if (!getSheetCell) {
-    return () => errorValue('#REF!');
-  }
-  return (row, col) => getSheetCell(sheet, row, col);
-}
-
 function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
   switch (ast.kind) {
     case 'number':
@@ -238,6 +167,8 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       return scalar({ type: 'boolean', value: ast.value });
     case 'blank':
       return scalar(EMPTY_VALUE);
+    case 'array':
+      return resultOf(ast.grid);
     case 'error':
       return scalar(errorValue(ast.code));
     case 'ref': {
@@ -282,21 +213,8 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       const bottom = Math.min(Math.max(fromRow, toRow), bounds.rows - 1);
       return range(top, bottom, 0, bounds.cols - 1, ast.sheet);
     }
-    case 'unary': {
-      const operand = asScalar(evalNode(ast.operand, ctx, frame));
-      if (operand === null) {
-        return scalar(errorValue('#VALUE!'));
-      }
-      const err = firstError(operand);
-      if (err) {
-        return scalar(err);
-      }
-      const n = coerceToNumber(operand);
-      if (n === null) {
-        return scalar(errorValue('#VALUE!'));
-      }
-      return scalar(numberValue(ast.op === '-' ? -n : n));
-    }
+    case 'unary':
+      return evalUnary(ast.op, evalNode(ast.operand, ctx, frame), ctx);
     case 'binary':
       return evalBinary(ast.op, ast.left, ast.right, ctx, frame);
     case 'call':
@@ -305,15 +223,10 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
 }
 
 /**
- * The single value an evaluation result stands for in scalar position, or null
- * when it has none.
- *
- * A range never has one — `=A1:B2 + 1` is `#VALUE!`, unchanged. A computed
- * array collapses only when it holds exactly one cell; a genuine multi-cell
- * array in an arithmetic position is `#VALUE!` rather than being broadcast,
- * because element-wise broadcasting would silently turn `=SEQUENCE(3)+1` into
- * a spilling formula and change what an existing workbook computes. This
- * limitation is documented in the help dialog and `knowledge/formats/rsf/index.md`.
+ * The single value an evaluation result stands for where a function takes
+ * one value, or null when it has none: a range or a computed array of several
+ * cells. (A function that is worked out once per cell never asks this of one;
+ * see `FunctionDef.perCell`.)
  */
 function asScalar(result: EvalResult): FormulaValue | null {
   if (result.kind === 'scalar') {
@@ -325,100 +238,77 @@ function asScalar(result: EvalResult): FormulaValue | null {
   return null;
 }
 
-const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];
-
-/**
- * Element-wise comparison of a range or array against a scalar, or against
- * another range or array of the same shape.
- *
- * This is the **only** operator that spreads over a range, and it exists
- * because `FILTER(data, range > 5)` — the way a condition is written — needs
- * it. Arithmetic deliberately does not spread: `=A1:A3 + 1` stays `#VALUE!`,
- * because making it spill would change what an existing formula does, whereas
- * `=A1:A3 > 5` is `#VALUE!` today and so has no behaviour to preserve.
- *
- * Mismatched shapes are `#VALUE!` rather than being recycled or truncated.
- */
-function compareGrids(
-  op: string,
-  left: ValueGrid | FormulaValue,
-  right: ValueGrid | FormulaValue,
-): EvalResult {
-  const leftGrid = isValueGrid(left) ? left : null;
-  const rightGrid = isValueGrid(right) ? right : null;
-  const rows = leftGrid?.rows ?? rightGrid?.rows ?? 1;
-  const cols = leftGrid?.cols ?? rightGrid?.cols ?? 1;
-  if (leftGrid && rightGrid && (leftGrid.rows !== rightGrid.rows || leftGrid.cols !== rightGrid.cols)) {
-    return scalar(errorValue('#VALUE!'));
-  }
-  const cells: FormulaValue[][] = [];
-  for (let r = 0; r < rows; r++) {
-    const row: FormulaValue[] = [];
-    for (let c = 0; c < cols; c++) {
-      const a = leftGrid ? leftGrid.cells[r][c] : (left as FormulaValue);
-      const b = rightGrid ? rightGrid.cells[r][c] : (right as FormulaValue);
-      const err = firstError(a, b);
-      row.push(err ?? evalComparison(op, a, b));
-    }
-    cells.push(row);
-  }
-  if (rows === 1 && cols === 1) {
-    return scalar(cells[0][0]);
-  }
-  return { kind: 'grid', grid: makeGrid(cells) };
-}
-
-function isValueGrid(value: ValueGrid | FormulaValue): value is ValueGrid {
-  return (value as ValueGrid).cells !== undefined;
-}
-
-/**
- * An evaluation result as either a single value or a multi-cell grid, or the
- * error that stopped it from being either.
- */
-function materialize(
-  result: EvalResult,
-  ctx: EvalContext,
-): { ok: true; value: ValueGrid | FormulaValue } | { ok: false; error: FormulaValue } {
+/** An evaluation result as a value or a grid: the cells of a range are read, or say why they cannot be. */
+function materialize(result: EvalResult, ctx: EvalContext): ValueGrid | FormulaValue {
   if (result.kind === 'scalar') {
-    return { ok: true, value: result.value };
+    return result.value;
   }
   if (result.kind === 'grid') {
-    return { ok: true, value: result.grid };
+    return result.grid;
   }
-  const grid = rangeToGrid(result, ctx);
-  return grid.ok ? { ok: true, value: grid.grid } : { ok: false, error: grid.error };
+  const read = rangeToGrid(result, ctx);
+  return read.ok ? read.grid : read.error;
 }
 
+const resultOf = (value: ValueGrid | FormulaValue): EvalResult =>
+  isSeveral(value) ? { kind: 'grid', grid: value } : scalar(value);
+
+/** A sign or `%`, once per cell of a range or an array. */
+function evalUnary(op: string, operand: EvalResult, ctx: EvalContext): EvalResult {
+  if (operand.kind === 'scalar') {
+    return scalar(applyUnary(op, operand.value));
+  }
+  const cells = materialize(operand, ctx);
+  return resultOf(overCells([cells], (row, col) => applyUnary(op, cellAt(cells, row, col))));
+}
+
+function applyUnary(op: string, operand: FormulaValue): FormulaValue {
+  if (operand.type === 'error') {
+    return operand;
+  }
+  const n = toNumber(operand);
+  if (n === null) {
+    return errorValue('#VALUE!');
+  }
+  return numberValue(op === '-' ? -n : op === '%' ? n / 100 : n);
+}
+
+/** An operator, once per cell when a side of it is a range or an array (see `./spread.ts`). */
 function evalBinary(
   op: string,
   leftAst: AstNode,
   rightAst: AstNode,
   ctx: EvalContext,
   frame: Frame,
+  apply = applyBinary,
 ): EvalResult {
-  const leftResult = evalNode(leftAst, ctx, frame);
-  const rightResult = evalNode(rightAst, ctx, frame);
-  if (COMPARISON_OPS.includes(op) && (leftResult.kind !== 'scalar' || rightResult.kind !== 'scalar')) {
-    const a = materialize(leftResult, ctx);
-    if (!a.ok) {
-      return scalar(a.error);
-    }
-    const b = materialize(rightResult, ctx);
-    if (!b.ok) {
-      return scalar(b.error);
-    }
-    return compareGrids(op, a.value, b.value);
+  const left = evalNode(leftAst, ctx, frame);
+  const right = evalNode(rightAst, ctx, frame);
+  if (left.kind === 'scalar' && right.kind === 'scalar') {
+    return scalar(apply(op, left.value, right.value));
   }
-  return scalar(evalScalarBinary(op, leftResult, rightResult));
+  const a = materialize(left, ctx);
+  const b = materialize(right, ctx);
+  return resultOf(overCells([a, b], (row, col) => apply(op, cellAt(a, row, col), cellAt(b, row, col))));
 }
 
-function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalResult): FormulaValue {
-  const left = asScalar(leftResult);
-  const right = asScalar(rightResult);
-  if (left === null || right === null) {
-    return errorValue('#VALUE!');
+/**
+ * The addition or subtraction a formula ends with. When it takes a number from
+ * one that is the same to 15 digits, only what binary numbers cannot hold is
+ * left, and the result is 0: `=0.1+0.2-0.3` is 0 and not 5.6E-17.
+ */
+function applyLast(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
+  const result = applyBinary(op, left, right);
+  if (result.type !== 'number' || result.value === 0) {
+    return result;
   }
+  const taken = toNumber(right) ?? 0;
+  return sameNumber(toNumber(left) ?? 0, op === '-' ? taken : -taken) ? numberValue(0) : result;
+}
+
+const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];
+
+function applyBinary(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
   const err = firstError(left, right);
   if (err) {
     return err;
@@ -431,8 +321,8 @@ function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalR
     const text = (coerceToText(left) ?? '') + (coerceToText(right) ?? '');
     return text.length > MAX_TEXT_LENGTH ? errorValue('#VALUE!') : { type: 'string', value: text };
   }
-  const a = coerceToNumber(left);
-  const b = coerceToNumber(right);
+  const a = toNumber(left);
+  const b = toNumber(right);
   if (a === null || b === null) {
     return errorValue('#VALUE!');
   }
@@ -448,214 +338,55 @@ function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalR
         return errorValue('#DIV/0!');
       }
       return numberValue(a / b);
+    case '^':
+      return power(a, b);
     default:
       return errorValue('#ERROR!');
   }
 }
 
 /**
- * Comparison semantics: numbers (and coercible values) compare numerically,
- * strings compare case-sensitively by code point. A number compared with a
- * non-numeric string is unequal ('=' false, '<>' true); ordering across
- * incomparable types produces #VALUE!.
+ * `=`, `<` and the others: every number is before every text, and every text
+ * before `FALSE` and `TRUE`, so any two values have an order. Text compares
+ * without regard to case, and numbers to 15 digits, so `0.1+0.2=0.3` is `TRUE`.
  */
 function evalComparison(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
-  const bool = (v: boolean): FormulaValue => ({ type: 'boolean', value: v });
-  if (left.type === 'string' && right.type === 'string') {
-    const cmp = left.value < right.value ? -1 : left.value > right.value ? 1 : 0;
-    return compareResult(op, cmp, bool);
-  }
-  const a = coerceToNumber(left);
-  const b = coerceToNumber(right);
-  if (a !== null && b !== null) {
-    return compareResult(op, a < b ? -1 : a > b ? 1 : 0, bool);
-  }
-  // Treat empty as equal to the empty string.
-  if (
-    (left.type === 'empty' && right.type === 'string') ||
-    (left.type === 'string' && right.type === 'empty')
-  ) {
-    const s = left.type === 'string' ? left.value : (right as { type: 'string'; value: string }).value;
-    const cmp = s === '' ? 0 : -1;
-    if (op === '=') return bool(cmp === 0);
-    if (op === '<>') return bool(cmp !== 0);
-    return errorValue('#VALUE!');
-  }
-  if (op === '=') {
-    return bool(false);
-  }
-  if (op === '<>') {
-    return bool(true);
-  }
-  return errorValue('#VALUE!');
-}
-
-function compareResult(op: string, cmp: number, bool: (v: boolean) => FormulaValue): FormulaValue {
+  const [a, b] = [beside(left, right), beside(right, left)];
+  const same = a.type === 'number' && b.type === 'number' && sameNumber(a.value, b.value);
+  const order = same ? 0 : compareValues(a, b);
   switch (op) {
     case '=':
-      return bool(cmp === 0);
+      return booleanValue(order === 0);
     case '<>':
-      return bool(cmp !== 0);
+      return booleanValue(order !== 0);
     case '<':
-      return bool(cmp < 0);
+      return booleanValue(order < 0);
     case '>':
-      return bool(cmp > 0);
+      return booleanValue(order > 0);
     case '<=':
-      return bool(cmp <= 0);
+      return booleanValue(order <= 0);
     case '>=':
-      return bool(cmp >= 0);
+      return booleanValue(order >= 0);
     default:
       return errorValue('#ERROR!');
   }
 }
 
 /**
- * Per-context cache of materialized range grids, so a range read by many
- * formula cells (a copied-down VLOOKUP/XLOOKUP table is the common case)
- * builds its rows×cols array once instead of once per reader. Keyed by
- * {@link EvalContext} identity rather than stored on the interface itself,
- * so the cache is invisible to (and never has to be wired up by) callers
- * that build a bare context — it simply never gets populated for them.
- *
- * The workbook is responsible for handing out one context per worksheet and
- * for keeping this cache true: it drops the context on any mutation it does
- * not follow cell by cell, and after a plain cell change it drops the ranges
- * that change can have touched ({@link dropCachedRanges}); see
- * `RecalcEngine`'s `evalContexts` field.
+ * `value` as it compares with `other`: a blank is the 0, the empty text or the
+ * `FALSE` of the other's kind, and text that is a date or a time is that one
+ * beside a number, because a date typed into a cell is kept as text here.
  */
-const rangeGridCaches = new WeakMap<EvalContext, Map<string, CachedRange>>();
-
-/** One cached range: where it is, and its grid. */
-interface CachedRange {
-  sheet: string | undefined;
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-  result: GridResult;
-}
-
-/**
- * Forget the cached range grids of `ctx` that `stale` says no longer hold
- * what their cells evaluate to (`sheet` is the worksheet name as written, or
- * undefined for the context's own worksheet). The workbook calls this for a
- * context it keeps across a change that touched only some cells.
- */
-export function dropCachedRanges(
-  ctx: EvalContext,
-  stale: (sheet: string | undefined, top: number, bottom: number, left: number, right: number) => boolean,
-): void {
-  const cache = rangeGridCaches.get(ctx);
-  if (!cache) {
-    return;
+function beside(value: FormulaValue, other: FormulaValue): FormulaValue {
+  if (value.type === 'empty') {
+    return other.type === 'string'
+      ? { type: 'string', value: '' }
+      : other.type === 'boolean'
+        ? booleanValue(false)
+        : numberValue(0);
   }
-  for (const [key, range] of cache) {
-    if (stale(range.sheet, range.top, range.bottom, range.left, range.right)) {
-      cache.delete(key);
-    }
-  }
-}
-
-/** A single-column range at least this long is also offered as a typed column. */
-const MIN_COLUMN_ROWS = 1024;
-
-/**
- * A worksheet range as a grid whose cells are read on first use.
- *
- * Reading is what it always was — every cell through the context's cell
- * reader, in row-major order — only deferred, so a function that scans the
- * range through {@link column} never pays for a value object per cell.
- * `FnArg.grid()` touches `cells` at once, which keeps every other function
- * reading its ranges exactly when it did before.
- */
-class RangeGrid implements ValueGrid {
-  private built: FormulaValue[][] | null = null;
-
-  constructor(
-    readonly rows: number,
-    readonly cols: number,
-    private readonly read: () => FormulaValue[][],
-    private readonly typed: (() => ColumnData | null) | null,
-  ) {}
-
-  get cells(): FormulaValue[][] {
-    return (this.built ??= this.read());
-  }
-
-  column(): ColumnData | null {
-    return this.typed ? this.typed() : null;
-  }
-}
-
-/**
- * Materialize a range result as a grid, bounded by {@link MAX_RANGE_CELLS}.
- *
- * An empty range — a whole-column range on a sheet with no used grid, or a
- * span entirely beyond the used bounds — becomes a 1×1 blank rather than a
- * zero-sized grid, so aggregation over it contributes nothing instead of
- * erroring.
- */
-function rangeToGrid(result: Extract<EvalResult, { kind: 'range' }>, ctx: EvalContext): GridResult {
-  const { top, bottom, left, right, sheet } = result;
-  if (bottom < top || right < left) {
-    return { ok: true, grid: scalarGrid(EMPTY_VALUE) };
-  }
-  const cellCount = (bottom - top + 1) * (right - left + 1);
-  if (cellCount > MAX_RANGE_CELLS) {
-    return { ok: false, error: errorValue('#VALUE!') };
-  }
-  const cacheKey = `${sheet ?? ''}|${top}|${bottom}|${left}|${right}`;
-  let cache = rangeGridCaches.get(ctx);
-  const cached = cache?.get(cacheKey);
-  if (cached) {
-    return cached.result;
-  }
-  if (!cache) {
-    cache = new Map();
-    rangeGridCaches.set(ctx, cache);
-  }
-  const ranges = cache;
-  const readCell = cellReaderFor(sheet, ctx);
-  const read = (): FormulaValue[][] => {
-    const cells: FormulaValue[][] = [];
-    // A cell still on the in-progress stack (a self-reference read through this
-    // range, typically caught by IFERROR) reads back as a transient #CYCLE!
-    // placeholder that is never what the cell settles to. Such a grid must not
-    // stay cached under the range's key, or a later, independent read of the
-    // same range would see the placeholder instead of the cell's real, memoized
-    // value — see the "self-referential range" regression test.
-    let sawTransientCycle = false;
-    for (let r = top; r <= bottom; r++) {
-      const row: FormulaValue[] = [];
-      for (let c = left; c <= right; c++) {
-        const value = readCell(r, c);
-        if (value.type === 'error' && value.code === '#CYCLE!') {
-          sawTransientCycle = true;
-        }
-        row.push(value);
-      }
-      cells.push(row);
-    }
-    if (sawTransientCycle && ranges.get(cacheKey) === entry) {
-      ranges.delete(cacheKey);
-    }
-    return cells;
-  };
-  const readColumn = ctx.readColumn;
-  const typed =
-    readColumn && left === right && bottom - top + 1 >= MIN_COLUMN_ROWS
-      ? () => readColumn.call(ctx, sheet, left, top, bottom)
-      : null;
-  const entry: CachedRange = {
-    sheet,
-    top,
-    bottom,
-    left,
-    right,
-    result: { ok: true, grid: new RangeGrid(bottom - top + 1, right - left + 1, read, typed) },
-  };
-  ranges.set(cacheKey, entry);
-  return entry.result;
+  const moment = value.type === 'string' && other.type === 'number' ? momentFromText(value.value) : null;
+  return moment === null ? value : numberValue(moment);
 }
 
 /**
@@ -707,8 +438,14 @@ function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
     isOmitted(): boolean {
       return node.kind === 'blank';
     },
+    isSingle(): boolean {
+      return resolve().kind === 'scalar';
+    },
     area() {
       return referenceArea(node, ctx, frame.shift);
+    },
+    leftOut(leaving) {
+      return leftOutOf(node, ctx, frame.shift, leaving);
     },
   };
 }
@@ -758,6 +495,17 @@ function referenceArea(
   return { ok: true, area: { top: rows[0], bottom: rows[1], left: cols[0], right: cols[1] } };
 }
 
+/** Which cells of the grid of a reference a subtotal does not count (see `EvalContext.leftOut`), or null. */
+function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, leaving: Leaving): LeftOut | null {
+  const named = referenceArea(node, ctx, shift);
+  if (!named?.ok || !ctx.leftOut) {
+    return null;
+  }
+  const { area } = named;
+  const leftOut = ctx.leftOut((node as { sheet?: string }).sheet, area, leaving);
+  return leftOut && ((row, col) => leftOut(area.top + row, area.left + col));
+}
+
 /**
  * Dispatch a call through the registry. The registry owns names, arity, and
  * semantics; this function owns only the plumbing between AST nodes and
@@ -778,7 +526,10 @@ function evalCall(name: string, args: AstNode[], ctx: EvalContext, frame: Frame)
   let result: FnResult;
   try {
     result = fn.call(accessors, frame.fn);
-  } catch {
+  } catch (error) {
+    if (error instanceof EvaluationStopped) {
+      throw error;
+    }
     // A function must not be able to take the whole application down. Any
     // unexpected throw (a host limit such as string length, or a bug) becomes
     // an ordinary formula error in that one cell.

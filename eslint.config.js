@@ -15,6 +15,77 @@ import prettier from 'eslint-config-prettier';
  */
 const COMPLEXITY_RATCHET = ['src/core/csv/byte-csv-parser.ts', 'src/core/workbook/rsf-codec.ts'];
 
+/**
+ * Syntax banned throughout src/ (flat config replaces a rule's options rather
+ * than merging them, so every block that sets `no-restricted-syntax` starts
+ * from this list).
+ *
+ * The HTML sinks: file content reaches the page as text, never as markup
+ * (knowledge/operations/security-threat-model.md). The offline build's
+ * Trusted Types policy refuses them at run time; this refuses them in review,
+ * for the hosted build too, which does not have that policy.
+ */
+const RESTRICTED_SYNTAX = [
+  {
+    selector: 'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML|srcdoc)$/]',
+    message: 'Never write markup: build elements with src/ui/dom.ts and set text.',
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)$/]',
+    message: 'Never parse markup: build elements with src/ui/dom.ts and set text.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
+    message: 'Never write markup: build elements with src/ui/dom.ts and set text.',
+  },
+];
+
+/**
+ * One way to make a button and one tooltip (design-system/v2/docs/decisions.md
+ * D-79, D-80), so every one of them looks and behaves alike. What they look
+ * like is checked by `npm run check:design`.
+ */
+const SHARED_PARTS = [
+  {
+    selector: "CallExpression[callee.name='el'][arguments.0.value='button']",
+    message:
+      'Make buttons with src/ui/components/button.ts (textButton, iconButton, barButton, partButton, …).',
+  },
+  {
+    selector:
+      "CallExpression[callee.name='el'] > ObjectExpression > Property[key.name='attrs'] > ObjectExpression > Property[key.name='title']",
+    message: 'Use the app’s tooltip (tooltipAttrs / setTooltip in src/ui/tooltip.ts), not the browser’s.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value='title']",
+    message: 'Use the app’s tooltip (setTooltip in src/ui/tooltip.ts), not the browser’s.',
+  },
+];
+
+/** Everything that can open a connection. Only the opt-in Drive client (src/app/drive/) may. */
+const NETWORK_APIS = [
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'WebTransport',
+  'RTCPeerConnection',
+];
+const OFFLINE = 'The application is offline; only src/app/drive/ may use the network.';
+const NETWORK_GLOBALS = NETWORK_APIS.map((name) => ({ name, message: OFFLINE }));
+const KIND_COMPARISON = {
+  selector: "BinaryExpression[operator=/^[!=]==$/][left.property.name='kind'][right.value=/^(rsf|csv)$/]",
+  message: 'Use isWorkbook()/isCsv()/workbookOf() from src/core/editor-document.ts.',
+};
+const NETWORK_MEMBERS = [
+  {
+    selector: `MemberExpression[object.name=/^(window|globalThis|self)$/][property.name=/^(${NETWORK_APIS.join('|')})$/]`,
+    message: OFFLINE,
+  },
+  { selector: "MemberExpression[property.name='sendBeacon']", message: OFFLINE },
+];
+
 export default tseslint.config(
   // `.claude/` holds agent scratch space and git worktrees (already excluded
   // from version control). Linting a checked-out worktree would lint a second
@@ -70,19 +141,33 @@ export default tseslint.config(
     rules: { complexity: 'off', 'max-lines-per-function': 'off' },
   },
   {
+    // Before the narrower blocks below, which repeat these lists.
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...NETWORK_MEMBERS],
+      'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
+    },
+  },
+  {
     // CSV vs workbook is a capability question answered in one place
     // (src/core/editor-document.ts: isWorkbook / isCsv / workbookOf /
     // activeSheetOf), never by comparing a document's `kind` directly.
     files: ['src/**/*.ts'],
     ignores: ['src/core/editor-document.ts'],
     rules: {
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...NETWORK_MEMBERS, KIND_COMPARISON],
+    },
+  },
+  {
+    files: ['src/ui/**/*.ts'],
+    ignores: ['src/ui/components/**'],
+    rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector:
-            "BinaryExpression[operator=/^[!=]==$/][left.property.name='kind'][right.value=/^(rsf|csv)$/]",
-          message: 'Use isWorkbook()/isCsv()/workbookOf() from src/core/editor-document.ts.',
-        },
+        ...RESTRICTED_SYNTAX,
+        ...NETWORK_MEMBERS,
+        KIND_COMPARISON,
+        ...SHARED_PARTS,
       ],
     },
   },
@@ -105,6 +190,7 @@ export default tseslint.config(
       ],
       'no-restricted-globals': [
         'error',
+        ...NETWORK_GLOBALS,
         ...['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'requestAnimationFrame'].map(
           (name) => ({ name, message: 'src/core is DOM-free; take the value from the app or UI layer.' }),
         ),
@@ -123,6 +209,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // The one place that talks to a server: opt-in Google Drive sync, compiled
+    // out of the offline build (knowledge/operations/security-threat-model.md).
+    files: ['src/app/drive/**/*.ts'],
+    rules: { 'no-restricted-globals': 'off' },
   },
   {
     // The landing site (`site/`) is a self-contained static marketing

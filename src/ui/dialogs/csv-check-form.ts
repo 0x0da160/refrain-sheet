@@ -23,6 +23,7 @@ import {
 } from '../../core/csv-check';
 import { cleanStepsName, CSV_STEPS_NAME_MAX, stepColumnKey, type StepColumn } from '../../core/csv-steps';
 import { CHAR_ISSUE_KINDS, type CharIssueKind } from '../../core/csv/char-check';
+import { ENCODING_IDS } from '../../core/csv/encoding';
 import { columnIndex, columnLabel } from '../../core/formula';
 import { compileQuery } from '../../core/search';
 import { callout } from '../callout';
@@ -30,6 +31,8 @@ import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { formField, formGrid, formSection } from './form-layout';
 import { atStart, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
+import { textButton } from '../components/button';
+import { Plus } from 'lucide';
 
 /** What the form starts from. */
 export interface CheckFormInput {
@@ -168,24 +171,27 @@ class ColumnCard {
     this.format = new FormatFields(rule?.format);
     this.allowed = textArea(rule?.allowed);
     this.regex = textInput(rule?.regex ?? '', { spellcheck: 'false' });
-    const remove = el('button', {
-      className: 'panel-button',
-      text: t('checkForm.removeColumn'),
-      attrs: { type: 'button' },
-    });
+    const remove = textButton({ label: t('checkForm.removeColumn') });
     remove.addEventListener('click', () => onRemove(this));
-    this.element = el('li', { className: 'check-form-column' }, [
+    this.element = el('li', { className: 'form-card' }, [
       formGrid([
         formField(t('checkForm.column.by'), this.by),
         formField(t('checkForm.column.name'), this.name),
       ]),
-      el('div', { className: 'check-form-checks' }, [required.element, unique.element, key.element]),
+      el('div', { className: 'form-choices form-choices-inline' }, [
+        required.element,
+        unique.element,
+        key.element,
+      ]),
       formGrid([
         formField(t('checkForm.maxChars'), this.maxChars),
         formField(t('checkForm.maxWidth'), this.maxWidth),
         formField(t('checkForm.maxBytes'), this.maxBytes),
       ]),
-      formField(t('checkForm.refuse'), el('div', { className: 'check-form-checks' }, refuseBoxes)),
+      formField(
+        t('checkForm.refuse'),
+        el('div', { className: 'form-choices form-choices-inline' }, refuseBoxes),
+      ),
       this.format.element,
       formField(t('checkForm.allowed'), this.allowed, t('checkForm.allowedHint')),
       formField(t('checkForm.regex'), this.regex, t('checkForm.regexHint')),
@@ -312,7 +318,7 @@ class FormatFields {
     };
     this.kind.addEventListener('change', show);
     this.digitsMode.addEventListener('change', show);
-    this.element = el('div', { className: 'check-form-format' }, [
+    this.element = el('div', { className: 'form-section' }, [
       formField(t('checkForm.format'), this.kind),
       digitsRow,
       numberRow,
@@ -371,10 +377,7 @@ class FileFields {
   constructor(file: CsvCheckSheet['file']) {
     const any: [string, string] = ['', t('checkForm.any')];
     this.encoding = select(
-      [
-        any,
-        ...(['utf-8', 'shift_jis', 'euc-jp'] as const).map((e): [string, string] => [e, t(`encoding.${e}`)]),
-      ],
+      [any, ...ENCODING_IDS.map((e): [string, string] => [e, t(`encoding.${e}`)])],
       file.encoding ?? '',
     );
     this.bom = select(
@@ -403,7 +406,7 @@ class FileFields {
     this.columnCount = countInput(file.columnCount);
     this.rowsMin = countInput(file.rows?.min);
     this.rowsMax = countInput(file.rows?.max);
-    this.headingsField = el('div', { className: 'check-form-stack' }, [
+    this.headingsField = el('div', { className: 'form-section' }, [
       formField(t('checkForm.headings'), this.headings, t('checkForm.headingsHint')),
       formField(t('checkForm.match'), this.match),
     ]);
@@ -573,16 +576,12 @@ export function editCheckSheet(input: CheckFormInput): Promise<CheckFormChoice |
       const list = el('ol', { className: 'check-form-columns' });
       const cards: ColumnCard[] = [];
       const status = el('p', {
-        className: 'csv-steps-status',
+        className: 'form-status csv-steps-status',
         attrs: { role: 'status', 'aria-live': 'polite' },
       });
       const toDevice = dialogButton(t('checkLearn.toDevice'), true, false, () => commit('device'));
       const toFile = atStart(dialogButton(t('checkLearn.toFile'), false, false, () => commit('file')));
-      const addButton = el('button', {
-        className: 'panel-button',
-        text: t('checkForm.addColumn'),
-        attrs: { type: 'button' },
-      }) as HTMLButtonElement;
+      const addButton = textButton({ label: t('checkForm.addColumn'), icon: Plus });
 
       const refresh = (): void => {
         const result = sheetOf(cleanStepsName(name.value), headerRow.input.checked, fileFields, cards);

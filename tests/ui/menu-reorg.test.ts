@@ -107,11 +107,21 @@ describe('menus by what they act on (design system D-54)', () => {
       'app.settings',
       'file.closeTab',
     ]);
+    expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.newOther'))).toEqual([
+      'file.newTsv',
+      'file.newJsonl',
+      'file.newMarkdown',
+      'file.newJson',
+      'file.newYaml',
+      'file.newText',
+    ]);
     expect(commandsIn(submenuOf(menu('menu.file').items, 'menu.file.export'))).toEqual([
       'file.saveOptions',
       'sheet.exportCsv',
+      'sheet.exportTsv',
       'sheet.exportXlsx',
       'sheet.exportJson',
+      'sheet.exportJsonl',
       'sheet.exportSheetText',
     ]);
   });
@@ -185,6 +195,7 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.view.sheetFont',
       '▸ menu.view.gridLook',
       '▸ menu.view.freeze',
+      '▸ menu.view.hiddenLines',
       'view.wrap',
       '▸ menu.markdown',
       'view.preview',
@@ -199,11 +210,19 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.stickyFirstColumn',
       'view.freezeAtSelection',
     ]);
+    expect(commandsIn(submenuOf(view, 'menu.view.hiddenLines'))).toEqual([
+      'sheet.hideRows',
+      'sheet.showRows',
+      'sheet.hideCols',
+      'sheet.showCols',
+      'sheet.showAllHidden',
+    ]);
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
       'view.bandedRows',
       'view.gridlines',
       'view.highlightRow',
       'view.highlightCol',
+      'view.typeColors',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
       'view.toolbar',
@@ -212,17 +231,24 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Insert holds what is added: rows and columns, shapes, pictures, charts, comments, links', () => {
+  it('Insert holds what is added: rows and columns, tables, shapes, pictures, charts, comments, links', () => {
     expect(outline(menu('menu.insert'))).toEqual([
       '▸ menu.sheet.rowsAndColumns',
+      'insert.table',
       '▸ menu.insert.shape',
       'insert.textBox',
       'insert.image',
       'insert.chart',
       'insert.objectList',
       'data.comment',
+      '▸ menu.insert.cellLink',
       'markdown.link',
       'markdown.table',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.insert.cellLink'))).toEqual([
+      'insert.link',
+      'insert.openLink',
+      'insert.removeLink',
     ]);
     expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.sheet.rowsAndColumns'))).toEqual([
       'sheet.insertRowAbove',
@@ -258,6 +284,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.alignTop',
       'format.alignMiddle',
       'format.alignBottom',
+      'format.mergeCells',
+      'format.unmergeCells',
     ]);
     expect(commandsIn(submenuOf(format, 'menu.format.numbers'))).toEqual([
       'format.numberFormat',
@@ -318,6 +346,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'worksheet.delete',
       '▸ menu.sheet.folders',
       '▸ menu.sheet.moveSheet',
+      'worksheet.hide',
+      'worksheet.showHidden',
       'worksheet.next',
       'worksheet.prev',
       'worksheet.toggleLock',

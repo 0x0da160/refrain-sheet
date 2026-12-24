@@ -1,305 +1,167 @@
 // SPDX-License-Identifier: MIT
 /**
- * Lossy workbook → XLSX (Excel Open XML) export.
+ * Workbook → `.xlsx` (Office Open XML) export.
  *
- * Like CSV export, this serializes only the *displayed* (calculated) values
- * of one or more worksheets — no formulas, styles, column widths, or other
- * spreadsheet-only data — and never touches the source document. Unlike CSV,
- * XLSX natively holds multiple worksheets, so a whole workbook can be
- * exported in one file with no per-sheet choice required.
+ * A workbook is written with its formulas, looks and objects, as far as the
+ * format has them; what it cannot hold is counted by kind, so the user is
+ * told ({@link exportWorkbook}). A plain table is written as text and numbers
+ * ({@link buildXlsxExport}). The source document is never changed.
  *
- * The `.xlsx` container is a ZIP archive of OOXML parts. Every entry is
- * written with the ZIP STORE method (no compression), which is fully
- * spec-valid and needs no compression codec, so this module has no
- * dependency beyond the standard `TextEncoder`. Timestamps are fixed to the
- * DOS epoch (1980-01-01) so the same input always produces byte-identical
- * output.
+ * Every timestamp in the file is fixed, so the same input always gives the
+ * same bytes.
  */
-import { cellLabel } from '../formula';
+import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
+import type { RsfDocument } from '../workbook/rsf-document';
+import type { SheetImage } from '../workbook/sheet-images';
+import type { Worksheet } from '../workbook/worksheet';
+import type { SliceOptions } from '../scheduler';
+import { type GridWriteContext, writeGrid } from './xlsx/grid-write';
+import { LossLog, XLSX_EXPORT_LOSSES, type XlsxExportLossKind, type XlsxLoss } from './xlsx/losses';
+import type { SheetLook } from './xlsx/sheet-frame';
+import { TableNames } from './xlsx/sheet-tables-write';
+import { writeTable } from './xlsx/table-write';
+import { fileSheetNames, WorkbookWriter } from './xlsx/workbook-write';
+
+export { isCanonicalNumber } from './xlsx/cell-input';
 
 export interface XlsxSheetInput {
   /** Display name for the worksheet tab; sanitized and de-duplicated on write. */
   name: string;
   /** Display values, row-major. Rows may be ragged; missing cells are blank. */
   rows: string[][];
+  /** The width of each column, px (sparse). */
+  colWidths?: readonly number[];
 }
 
-const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-
-/** XML forbids these control code points outright, even escaped. */
-// eslint-disable-next-line no-control-regex
-const XML_ILLEGAL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
-
-function escapeXmlText(text: string): string {
-  return text
-    .replace(XML_ILLEGAL_CHARS, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+export interface XlsxTableOptions {
+  /** The font of the cells. */
+  font?: string;
+  language?: DisplayLanguageId;
+  /** Long text wraps onto several lines. */
+  wrap?: boolean;
 }
 
-const EXCEL_SHEET_NAME_FORBIDDEN = /[[\]:*?/\\]/g;
-const MAX_SHEET_NAME_LENGTH = 31;
-
-/** Excel worksheet names forbid `[ ] : * ? / \` and are capped at 31 characters. */
-function sanitizeSheetName(name: string, index: number, taken: Set<string>): string {
-  let base = name.replace(EXCEL_SHEET_NAME_FORBIDDEN, '_').slice(0, MAX_SHEET_NAME_LENGTH);
-  if (base.length === 0) {
-    base = `Sheet${index + 1}`;
-  }
-  let candidate = base;
-  let suffix = 2;
-  while (taken.has(candidate.toLowerCase())) {
-    const tag = ` (${suffix})`;
-    candidate = base.slice(0, MAX_SHEET_NAME_LENGTH - tag.length) + tag;
-    suffix++;
-  }
-  taken.add(candidate.toLowerCase());
-  return candidate;
+export interface XlsxExport {
+  bytes: Uint8Array;
+  /** What the file does not hold, or holds changed. */
+  losses: XlsxLoss<XlsxExportLossKind>[];
 }
+
+/** The font of a file whose maker does not name one: on every Windows and Mac. */
+const DEFAULT_FONT = 'Arial';
 
 /**
- * A cell counts as a plain number only when its text is the exact canonical
- * decimal form Excel would display back (no leading zeros, no plus sign, no
- * exponent) — anything else (formatted numbers, leading zeros, dates) is kept
- * as text so the visible characters never change on export.
+ * An `.xlsx` file of already-scanned display values: canonical numbers as
+ * numbers, the rest as text. Null when `slices` ended it early.
  */
-const CANONICAL_NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
-
-export function isCanonicalNumber(text: string): boolean {
-  return CANONICAL_NUMBER.test(text) && Number.isFinite(Number(text)) && String(Number(text)) === text;
-}
-
-function buildSheetXml(rows: string[][]): string {
-  let maxCol = 0;
-  const rowsXml: string[] = [];
-  for (let r = 0; r < rows.length; r++) {
-    const values = rows[r];
-    const cellsXml: string[] = [];
-    for (let c = 0; c < values.length; c++) {
-      const text = values[c];
-      if (text === '') continue;
-      maxCol = Math.max(maxCol, c + 1);
-      const ref = cellLabel(r, c);
-      if (isCanonicalNumber(text)) {
-        cellsXml.push(`<c r="${ref}"><v>${text}</v></c>`);
-      } else {
-        cellsXml.push(
-          `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXmlText(text)}</t></is></c>`,
-        );
+export async function buildXlsxExport(
+  sheets: readonly XlsxSheetInput[],
+  options: XlsxTableOptions = {},
+  slices: SliceOptions = {},
+): Promise<XlsxExport | null> {
+  const { font = DEFAULT_FONT, language = DEFAULT_DISPLAY_LANGUAGE, wrap = false } = options;
+  const book = new WorkbookWriter(fileSheetNames(sheets.map((sheet) => sheet.name)), font, language);
+  const losses = new LossLog<XlsxExportLossKind>(XLSX_EXPORT_LOSSES);
+  try {
+    for (const [i, { rows, colWidths }] of sheets.entries()) {
+      const look = { colWidths, wrap, gridlines: true, font: null };
+      if (!(await writeTable(book, i, rows, look, i === 0, losses, slices))) {
+        return null;
       }
     }
-    rowsXml.push(`<row r="${r + 1}">${cellsXml.join('')}</row>`);
+    return { bytes: await book.finish(0), losses: losses.list() };
+  } finally {
+    book.dispose();
   }
-  const lastRow = Math.max(1, rows.length);
-  const lastCol = Math.max(1, maxCol);
-  const dimension = `A1:${cellLabel(lastRow - 1, lastCol - 1)}`;
-  return (
-    XML_DECLARATION +
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    `<dimension ref="${dimension}"/>` +
-    `<sheetData>${rowsXml.join('')}</sheetData>` +
-    '</worksheet>'
-  );
 }
 
-function buildWorkbookXml(names: string[]): string {
-  const sheetsXml = names
-    .map((name, i) => `<sheet name="${escapeXmlText(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-    .join('');
-  return (
-    XML_DECLARATION +
-    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
-    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    `<sheets>${sheetsXml}</sheets>` +
-    '</workbook>'
-  );
+export interface XlsxExportOptions {
+  /** The name of the font the workbook's cells show in. */
+  font: string;
+  /** Write the result of each formula instead of the formula. */
+  values: boolean;
+  /** How a worksheet is shown. */
+  look: (sheet: Worksheet) => SheetLook;
+  /** Draws a picture of a type the format does not have as PNG; null when it cannot. */
+  toPng?: (image: SheetImage) => Promise<Uint8Array | null>;
+  /** Called between slices with the rows written so far. */
+  onProgress?: (done: number, total: number) => void;
+  /** Checked between slices; true abandons the export. */
+  shouldStop?: () => boolean;
 }
 
-function buildWorkbookRelsXml(count: number): string {
-  const rels: string[] = [];
-  for (let i = 0; i < count; i++) {
-    rels.push(
-      `<Relationship Id="rId${i + 1}" ` +
-        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
-        `Target="worksheets/sheet${i + 1}.xml"/>`,
-    );
-  }
-  return (
-    XML_DECLARATION +
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    rels.join('') +
-    '</Relationships>'
-  );
-}
-
-const ROOT_RELS_XML =
-  XML_DECLARATION +
-  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-  '<Relationship Id="rId1" ' +
-  'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" ' +
-  'Target="xl/workbook.xml"/>' +
-  '</Relationships>';
-
-function buildContentTypesXml(count: number): string {
-  const overrides: string[] = [];
-  for (let i = 0; i < count; i++) {
-    overrides.push(
-      `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ` +
-        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
-    );
-  }
-  return (
-    XML_DECLARATION +
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-    '<Default Extension="xml" ContentType="application/xml"/>' +
-    '<Override PartName="/xl/workbook.xml" ' +
-    'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-    overrides.join('') +
-    '</Types>'
-  );
-}
-
-// ----- ZIP container (STORE method only) -----
-
-let crcTable: Uint32Array | null = null;
-function crc32(bytes: Uint8Array): number {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) {
-        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      }
-      crcTable[n] = c >>> 0;
+/** `doc` as an `.xlsx` file, or null when `shouldStop` ended it early. */
+export async function exportWorkbook(
+  doc: RsfDocument,
+  options: XlsxExportOptions,
+): Promise<XlsxExport | null> {
+  const losses = new LossLog<XlsxExportLossKind>(XLSX_EXPORT_LOSSES);
+  const names = fileSheetNames(doc.sheets.map((sheet) => sheet.name));
+  doc.sheets.forEach((sheet, i) => {
+    if (sheet.name !== names[i]) {
+      losses.add('sheetName', names[i]);
     }
-  }
-  let crc = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function le16(n: number): Uint8Array {
-  return new Uint8Array([n & 0xff, (n >>> 8) & 0xff]);
-}
-
-function le32(n: number): Uint8Array {
-  return new Uint8Array([n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff]);
-}
-
-function concatBytes(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((sum, p) => sum + p.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const p of parts) {
-    out.set(p, offset);
-    offset += p.length;
-  }
-  return out;
-}
-
-interface ZipEntry {
-  name: string;
-  data: Uint8Array;
-}
-
-// 1980-01-01 00:00:00, the minimum representable DOS date/time — used for
-// every entry so exporting the same document twice yields identical bytes.
-const DOS_DATE = 0x21;
-const DOS_TIME = 0x00;
-const ZIP_VERSION = 20;
-
-function buildZip(entries: ZipEntry[]): Uint8Array {
-  const textEncoder = new TextEncoder();
-  const localParts: Uint8Array[] = [];
-  const centralParts: Uint8Array[] = [];
-  let offset = 0;
-
-  for (const entry of entries) {
-    const nameBytes = textEncoder.encode(entry.name);
-    const crc = crc32(entry.data);
-    const size = entry.data.length;
-
-    const localHeader = concatBytes([
-      le32(0x04034b50),
-      le16(ZIP_VERSION),
-      le16(0), // general purpose flag
-      le16(0), // compression method: store
-      le16(DOS_TIME),
-      le16(DOS_DATE),
-      le32(crc),
-      le32(size), // compressed size
-      le32(size), // uncompressed size
-      le16(nameBytes.length),
-      le16(0), // extra field length
-      nameBytes,
-    ]);
-    localParts.push(localHeader, entry.data);
-    const localHeaderOffset = offset;
-    offset += localHeader.length + entry.data.length;
-
-    centralParts.push(
-      concatBytes([
-        le32(0x02014b50),
-        le16(ZIP_VERSION), // version made by
-        le16(ZIP_VERSION), // version needed to extract
-        le16(0), // general purpose flag
-        le16(0), // compression method: store
-        le16(DOS_TIME),
-        le16(DOS_DATE),
-        le32(crc),
-        le32(size),
-        le32(size),
-        le16(nameBytes.length),
-        le16(0), // extra field length
-        le16(0), // file comment length
-        le16(0), // disk number start
-        le16(0), // internal file attributes
-        le32(0), // external file attributes
-        le32(localHeaderOffset),
-        nameBytes,
-      ]),
-    );
-  }
-
-  const centralDirectory = concatBytes(centralParts);
-  const centralDirOffset = offset;
-
-  const eocd = concatBytes([
-    le32(0x06054b50),
-    le16(0), // disk number
-    le16(0), // disk where central directory starts
-    le16(entries.length), // central directory records on this disk
-    le16(entries.length), // total central directory records
-    le32(centralDirectory.length),
-    le32(centralDirOffset),
-    le16(0), // comment length
-  ]);
-
-  return concatBytes([...localParts, centralDirectory, eocd]);
-}
-
-/** Build a minimal, valid `.xlsx` package from already-scanned display values. */
-export function buildXlsxExport(sheets: XlsxSheetInput[]): Uint8Array {
-  const taken = new Set<string>();
-  const names = sheets.map((s, i) => sanitizeSheetName(s.name, i, taken));
-  const textEncoder = new TextEncoder();
-
-  const entries: ZipEntry[] = [
-    { name: '[Content_Types].xml', data: textEncoder.encode(buildContentTypesXml(sheets.length)) },
-    { name: '_rels/.rels', data: textEncoder.encode(ROOT_RELS_XML) },
-    { name: 'xl/workbook.xml', data: textEncoder.encode(buildWorkbookXml(names)) },
-    { name: 'xl/_rels/workbook.xml.rels', data: textEncoder.encode(buildWorkbookRelsXml(sheets.length)) },
-  ];
-  sheets.forEach((sheet, i) => {
-    entries.push({
-      name: `xl/worksheets/sheet${i + 1}.xml`,
-      data: textEncoder.encode(buildSheetXml(sheet.rows)),
-    });
   });
-
-  return buildZip(entries);
+  const ctx: GridWriteContext = {
+    doc,
+    book: new WorkbookWriter(names, options.font, doc.displayLanguage),
+    losses,
+    active: doc.shownFrom(doc.activeSheetId) ?? doc.activeSheetId,
+    values: options.values,
+    toPng: options.toPng ?? (() => Promise.resolve(null)),
+    pictures: new Map(),
+    counts: { drawing: 0, chart: 0, comments: 0, table: 0 },
+    tableNames: new TableNames(),
+  };
+  try {
+    return (await writeSheets(ctx, options))
+      ? {
+          bytes: await ctx.book.finish(
+            doc.sheetIndex(ctx.active),
+            doc.sheets.map(({ hidden }) => hidden),
+          ),
+          losses: losses.list(),
+        }
+      : null;
+  } finally {
+    ctx.book.dispose();
+  }
 }
+
+/** Write every worksheet; false when `shouldStop` ended it early. */
+async function writeSheets(
+  ctx: GridWriteContext,
+  { look: lookOf, onProgress, shouldStop }: XlsxExportOptions,
+): Promise<boolean> {
+  const { doc, losses } = ctx;
+  const total = doc.sheets.reduce((sum, sheet) => sum + sheet.rowCount, 0);
+  let done = 0;
+  for (const [i, sheet] of doc.sheets.entries()) {
+    const look = lookOf(sheet);
+    if (sheet.kind !== 'grid') {
+      losses.add('textSheet', sheet.name);
+      const lines = sheet.getValue(0, 0).split(/\r\n|\r|\n/);
+      const shown = { ...look, colWidths: [TEXT_WIDTH], text: true };
+      const selected = sheet.id === ctx.active;
+      await writeTable(
+        ctx.book,
+        i,
+        lines.map((line) => [line]),
+        shown,
+        selected,
+        losses,
+      );
+      continue;
+    }
+    const before = done;
+    const slices = { shouldStop, onProgress: (rows: number) => onProgress?.(before + rows, total) };
+    if (!(await writeGrid(ctx, sheet, i, look, slices))) {
+      return false;
+    }
+    done += sheet.rowCount;
+  }
+  return true;
+}
+
+/** The width of the one column a worksheet of text is written in, px. */
+const TEXT_WIDTH = 720;

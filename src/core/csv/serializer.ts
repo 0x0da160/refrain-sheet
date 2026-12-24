@@ -6,13 +6,17 @@ import {
   encodeText,
   decodeBytes,
   findUnrepresentableChars,
+  isUtf16,
   replaceUnrepresentableChars,
   type EncodingId,
 } from './encoding';
+import type { JsonlTable } from './jsonl';
 import type { LosslessDocument } from './lossless-document';
+import { tableBytesToUtf16 } from './utf16';
 
 export interface SaveOptions {
   encoding: 'keep' | EncodingId;
+  /** For UTF-8 only. A UTF-16 file keeps the BOM it has, and one written in UTF-16 gets one. */
   bom: 'keep' | 'add' | 'remove';
   lineEnding: 'keep' | 'crlf' | 'lf' | 'cr';
 }
@@ -86,12 +90,12 @@ function emptyRowNeedsQuotes(doc: LosslessDocument, row: number, options: SaveOp
     options.lineEnding === 'keep' &&
     !!before &&
     before.termEnd - before.termStart === 1 &&
-    doc.bytes[before.termStart] === 0x0d &&
-    doc.bytes[span.termStart] === 0x0a
+    doc.tableBytes[before.termStart] === 0x0d &&
+    doc.tableBytes[span.termStart] === 0x0a
   );
 }
 
-/** How many UTF-8 BOMs follow one another in `bytes` from `at`, up to `end`. */
+/** How many UTF-8 BOMs follow one another in the table bytes from `at`, up to `end`. */
 function bomsAt(bytes: Uint8Array, at: number, end = bytes.length): number {
   let n = 0;
   while (
@@ -117,9 +121,15 @@ function firstFieldWithoutBoms(doc: LosslessDocument, field: FieldNode, options:
   const value = doc.getValue(0, 0).replace(/^\uFEFF+/, '');
   let bytes: Uint8Array;
   if (!doc.isEdited(0, 0) && !/^[ \t]*"/.test(value)) {
-    bytes = doc.bytes.subarray(field.start + bomsAt(doc.bytes, field.start, field.end) * 3, field.end);
+    bytes = doc.tableBytes.subarray(
+      field.start + bomsAt(doc.tableBytes, field.start, field.end) * 3,
+      field.end,
+    );
   } else {
-    bytes = encodeText(needsQuoting(value, doc.delimiter) ? `"${escapeQuotes(value)}"` : value, doc.encoding);
+    bytes = encodeText(
+      needsQuoting(value, doc.delimiter) ? `"${escapeQuotes(value)}"` : value,
+      doc.tableEncoding,
+    );
   }
   return bytes.length === 0 && emptyRowNeedsQuotes(doc, 0, options) ? QUOTED_EMPTY : bytes;
 }
@@ -192,12 +202,12 @@ function buildFieldBytes(
 ): Uint8Array {
   const pieces: Uint8Array[] = [];
   if (field.quoted) {
-    pieces.push(doc.bytes.subarray(field.start, field.prefixEnd));
+    pieces.push(doc.tableBytes.subarray(field.start, field.prefixEnd));
     pieces.push(encodeText(`"${escapeQuotes(value)}"`, encoding));
     if (!field.malformed) {
       // Well-formed trailing whitespace is preserved; malformed trailing text
       // was part of the displayed value and is covered by the new value.
-      pieces.push(doc.bytes.subarray(field.suffixStart, field.end));
+      pieces.push(doc.tableBytes.subarray(field.suffixStart, field.end));
     }
   } else if (needsQuoting(value, doc.delimiter)) {
     pieces.push(encodeText(`"${escapeQuotes(value)}"`, encoding));
@@ -221,21 +231,21 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
     // Unmodified fields keep their exact textual image (quotes, whitespace,
     // escaped quotes, malformed trailing text). Undecodable bytes cannot
     // survive a re-encode and become replacement characters.
-    const image = decodeBytes(doc.bytes.subarray(field.start, field.end), doc.encoding);
+    const image = decodeBytes(doc.tableBytes.subarray(field.start, field.end), doc.tableEncoding);
     // BOM bytes at the start of a field show as nothing and are not written;
     // a value that would then start with a quote is quoted, or it would read
     // as a quoted field.
-    if (!field.quoted && bomsAt(doc.bytes, field.start, field.end) > 0 && /^[ \t]*"/.test(image)) {
+    if (!field.quoted && bomsAt(doc.tableBytes, field.start, field.end) > 0 && /^[ \t]*"/.test(image)) {
       return `"${escapeQuotes(image)}"`;
     }
     return image;
   }
   const value = doc.getValue(row, col);
   if (field.quoted) {
-    const prefix = decodeBytes(doc.bytes.subarray(field.start, field.prefixEnd), doc.encoding);
+    const prefix = decodeBytes(doc.tableBytes.subarray(field.start, field.prefixEnd), doc.tableEncoding);
     const suffix = field.malformed
       ? ''
-      : decodeBytes(doc.bytes.subarray(field.suffixStart, field.end), doc.encoding);
+      : decodeBytes(doc.tableBytes.subarray(field.suffixStart, field.end), doc.tableEncoding);
     return `${prefix}"${escapeQuotes(value)}"${suffix}`;
   }
   if (needsQuoting(value, doc.delimiter)) {
@@ -258,6 +268,8 @@ function fieldText(doc: LosslessDocument, field: FieldNode, row: number, col: nu
  *   still ends without one. Nothing else changes for the rows that remain.
  * - An explicit encoding change re-encodes the whole document while
  *   preserving quoting, whitespace, delimiters, and record structure.
+ * - A UTF-16 file is edited in its table bytes and turned back at the end;
+ *   that is one to one, so the same promises hold for it (`utf16.ts`).
  *
  * A save with deleted rows reparses its own output before returning it and
  * throws if the rows read back differently from the rows that remain (see
@@ -279,11 +291,32 @@ export function serializeDocument(
   options: SaveOptions = KEEP_SAVE_OPTIONS,
   allowNcr = false,
 ): SerializeResult {
-  const reencode = options.encoding !== 'keep' && options.encoding !== doc.encoding;
-  if (reencode) {
-    return serializeReencoded(doc, options, options.encoding as EncodingId, allowNcr);
+  if (doc.jsonl) {
+    return serializeJsonl(doc, doc.jsonl);
   }
-  return serializePatched(doc, options, allowNcr);
+  const encoding = options.encoding === 'keep' ? doc.encoding : options.encoding;
+  if (encoding !== doc.encoding) {
+    return serializeReencoded(doc, options, encoding, allowNcr);
+  }
+  // A UTF-16 file is told by its BOM, so no option takes it away or adds one.
+  return serializePatched(doc, isUtf16(encoding) ? { ...options, bom: 'keep' } : options, allowNcr);
+}
+
+/** A JSON Lines file (`jsonl.ts`): the edited values change in their lines. It has no save options. */
+function serializeJsonl(doc: LosslessDocument, jsonl: JsonlTable): SerializeResult {
+  if (!doc.isDirty) {
+    return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements: [] };
+  }
+  const bytes = jsonl.save(doc.listRecordEdits(), doc.deletedRecords());
+  if (bytes === null) {
+    throw new ReadBackError();
+  }
+  return { ok: true, bytes, mode: 'patch', ncrReplacements: [] };
+}
+
+/** The file that table bytes (`LosslessDocument.tableBytes`, edited) stand for in `encoding`. */
+function fileBytesOf(tableBytes: Uint8Array, encoding: EncodingId): Uint8Array {
+  return isUtf16(encoding) ? tableBytesToUtf16(tableBytes, encoding) : tableBytes;
 }
 
 /**
@@ -304,7 +337,7 @@ function bomReplacements(
   }
   const replacements: Replacement[] = [{ start: 0, end: doc.bomLength, bytes: NO_BYTES }];
   const first = doc.getField(0, 0);
-  if (!first || bomsAt(doc.bytes, first.start, first.end) === 0) {
+  if (!first || bomsAt(doc.tableBytes, first.start, first.end) === 0) {
     return { replacements, rewritten: false };
   }
   replacements.push({
@@ -325,14 +358,15 @@ function addLineEndingReplacements(
   for (let r = 0; r < doc.rowCount; r++) {
     const record = doc.recordSpan(r);
     if (!record || record.termStart >= record.termEnd || (dropLast && r === doc.rowCount - 1)) continue;
-    const current = doc.bytes.subarray(record.termStart, record.termEnd);
+    const current = doc.tableBytes.subarray(record.termStart, record.termEnd);
     if (current.length === target.length && current.every((b, i) => b === target[i])) continue;
     out.push({ start: record.termStart, end: record.termEnd, bytes: target });
   }
 }
 
 function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr: boolean): SerializeResult {
-  const encoding = doc.encoding;
+  // The edits go into the table bytes, which for a UTF-16 file are UTF-8.
+  const encoding = doc.tableEncoding;
   const replacements: Replacement[] = [];
   const unrepresentable: UnrepresentableCell[] = [];
   const ncrReplacements: NcrCellReport[] = [];
@@ -387,7 +421,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
   if (replacements.length === 0) {
     return { ok: true, bytes: doc.bytes, mode: 'identity', ncrReplacements };
   }
-  const bytes = applyReplacements(doc.bytes, replacements);
+  const bytes = applyReplacements(doc.tableBytes, replacements);
   if (doc.deletedRowCount > 0) {
     const bomBytes =
       options.bom === 'remove' ? 0 : options.bom === 'add' && encoding === 'utf-8' ? 3 : doc.bomLength;
@@ -397,7 +431,7 @@ function serializePatched(doc: LosslessDocument, options: SaveOptions, allowNcr:
     }
     checkSurvivors(doc, bytes, encoding, bomBytes, written, true);
   }
-  return { ok: true, bytes, mode: 'patch', ncrReplacements };
+  return { ok: true, bytes: fileBytesOf(bytes, doc.encoding), mode: 'patch', ncrReplacements };
 }
 
 /**
@@ -447,7 +481,7 @@ function checkSurvivors(
       return;
     }
     for (let i = 0; i < length; i++) {
-      if (out[start + i] !== doc.bytes[span.start + i]) {
+      if (out[start + i] !== doc.tableBytes[span.start + i]) {
         fail();
       }
     }
@@ -498,7 +532,7 @@ function serializeReencoded(
       // Only existing record terminators are rewritten; a missing final
       // newline stays missing (also after its last row was deleted).
       if (options.lineEnding === 'keep') {
-        parts.push(decodeBytes(doc.bytes.subarray(record.termStart, record.termEnd), doc.encoding));
+        parts.push(decodeBytes(doc.tableBytes.subarray(record.termStart, record.termEnd), doc.tableEncoding));
       } else {
         parts.push(options.lineEnding === 'crlf' ? '\r\n' : options.lineEnding === 'lf' ? '\n' : '\r');
       }
@@ -509,9 +543,11 @@ function serializeReencoded(
     return { ok: false, unrepresentable };
   }
 
-  const body = encodeText(parts.join(''), encoding);
+  const tableEncoding = isUtf16(encoding) ? 'utf-8' : encoding;
+  const body = encodeText(parts.join(''), tableEncoding);
   const wantBom =
-    encoding === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && doc.bomLength > 0));
+    isUtf16(encoding) ||
+    (encoding === 'utf-8' && (options.bom === 'add' || (options.bom === 'keep' && doc.bomLength > 0)));
   let out = body;
   if (wantBom) {
     out = new Uint8Array(UTF8_BOM.length + body.length);
@@ -520,7 +556,7 @@ function serializeReencoded(
   }
   if (doc.deletedRowCount > 0) {
     const editedRows = new Set(doc.listEdits().map((edit) => edit.row));
-    checkSurvivors(doc, out, encoding, wantBom ? UTF8_BOM.length : 0, editedRows, false);
+    checkSurvivors(doc, out, tableEncoding, wantBom ? UTF8_BOM.length : 0, editedRows, false);
   }
-  return { ok: true, bytes: out, mode: 'reencode', ncrReplacements };
+  return { ok: true, bytes: fileBytesOf(out, encoding), mode: 'reencode', ncrReplacements };
 }

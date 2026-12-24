@@ -67,28 +67,45 @@ export type MarkdownBlock =
       rows: MarkdownInline[][][];
     };
 
-const HEADING_RE = /^(#{1,6})\s+(.*)$/;
+// Every pattern below reads its line in time proportional to the line's
+// length, whatever the line is: two neighbouring parts never match the same
+// characters, so a long run of spaces, dashes or backticks is not tried in
+// every possible split (tests/core/markdown.test.ts, "hostile input").
+
+const HEADING_RE = /^(#{1,6})(?=\s)\s*(\S.*|)$/;
 /** A fence opener: up to three spaces of indent, three or more backticks or tildes, then an optional language. */
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})\s*(\S*)\s*$/;
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?!`)|~{3,}(?!~))\s*(?:(\S+)\s*)?$/;
 /** One line of an indented code block: four columns of indent, or a tab. */
 const CODE_INDENT_RE = /^(?: {4}|\t)/;
 const HR_RE = /^ {0,3}([-*_])(?: *\1){2,}\s*$/;
 const BLOCKQUOTE_RE = /^ {0,3}>/;
 const BLOCKQUOTE_STRIP_RE = /^ {0,3}> ?/;
-const LIST_ITEM_RE = /^ {0,3}([-*+]|\d+[.)])\s+(.*)$/;
+const LIST_ITEM_RE = /^ {0,3}([-*+]|\d+[.)])(?=\s)\s*(\S.*|)$/;
 /** A GFM task item's box at the start of a list item's text: `[ ]`, `[x]` or `[X]`, then a space or the end. */
 const TASK_RE = /^\[([ xX])\](?:[ \t]+|$)/;
 /** A GFM table delimiter row, e.g. `| --- | :-: | --: |` (alignment colons optional on either side). */
-const TABLE_DELIMITER_ROW_RE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const TABLE_DELIMITER_ROW_RE = /^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 const TABLE_DELIMITER_CELL_RE = /^:?-+:?$/;
 
 /** Schemes a rendered link's `href` may use; anything else degrades to literal text. */
 const SAFE_URL_SCHEME_RE = /^https?:|^mailto:/i;
 const HAS_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+/** What a browser ignores in front of a URL (control characters and spaces), and any other leading whitespace. */
+// eslint-disable-next-line no-control-regex -- the control characters are what it finds
+const IGNORED_URL_START_RE = /^[\s\u0000-\u001f]+/;
 
-/** True for an empty href, a relative/anchor path, or an allow-listed scheme (never `javascript:`, `data:`, etc.). */
+/**
+ * True for a relative/anchor path or an allow-listed scheme (never
+ * `javascript:`, `data:`, etc.); an empty href is not a link. The scheme is
+ * read the way a browser reads it: tabs and line breaks anywhere, and control
+ * characters and spaces in front, are not part of the URL, so none of them
+ * can hide a scheme.
+ */
 export function isSafeMarkdownUrl(href: string): boolean {
-  const trimmed = href.trim();
+  const trimmed = href
+    .replace(/[\t\n\r]/g, '')
+    .replace(IGNORED_URL_START_RE, '')
+    .trimEnd();
   if (trimmed === '') {
     return false;
   }
@@ -97,6 +114,13 @@ export function isSafeMarkdownUrl(href: string): boolean {
   }
   return SAFE_URL_SCHEME_RE.test(trimmed);
 }
+
+/**
+ * How deep quotes may nest. Real notes stay in single figures; a line of
+ * thousands of `>` would otherwise exhaust the stack here and again when the
+ * blocks are drawn. Deeper quote lines are shown as plain text.
+ */
+export const MAX_QUOTE_DEPTH = 100;
 
 /**
  * Parse Markdown source into a block AST. Never throws; malformed input degrades to plain paragraphs.
@@ -228,7 +252,11 @@ function continuesParagraph(line: string): boolean {
   );
 }
 
-function parseBlocks(lines: string[], ranges?: Array<{ start: number; end: number }>): MarkdownBlock[] {
+function parseBlocks(
+  lines: string[],
+  ranges?: Array<{ start: number; end: number }>,
+  quoteDepth = 0,
+): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
   let i = 0;
   let start = 0;
@@ -280,10 +308,21 @@ function parseBlocks(lines: string[], ranges?: Array<{ start: number; end: numbe
     if (BLOCKQUOTE_RE.test(line)) {
       const quoteLines: string[] = [];
       while (i < lines.length && BLOCKQUOTE_RE.test(lines[i])) {
-        quoteLines.push(lines[i].replace(BLOCKQUOTE_STRIP_RE, ''));
+        quoteLines.push(lines[i]);
         i++;
       }
-      blocks.push({ type: 'blockquote', children: parseBlocks(quoteLines) });
+      blocks.push(
+        quoteDepth < MAX_QUOTE_DEPTH
+          ? {
+              type: 'blockquote',
+              children: parseBlocks(
+                quoteLines.map((quoted) => quoted.replace(BLOCKQUOTE_STRIP_RE, '')),
+                undefined,
+                quoteDepth + 1,
+              ),
+            }
+          : { type: 'paragraph', children: parseInlineLines(quoteLines) },
+      );
       continue;
     }
 
@@ -375,44 +414,75 @@ function parseInlineLines(lines: string[]): MarkdownInline[] {
 // one numbered group so the winning alternative is identified by which
 // group is defined. Emphasis/code content excludes its own delimiter
 // character so a run of `**`/`*`/`_`/`` ` `` never spans past the intended
-// closing delimiter. The last alternative is a `<br>` tag, the one piece of
-// HTML the subset keeps; it captures the whole tag.
-const INLINE_TOKEN_RE =
-  /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_|`([^`]+)`|\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|(<[bB][rR]\s*\/?>)/;
+// closing delimiter. Then a `<br>` tag, the one piece of HTML the subset
+// keeps; it captures the whole tag. The last alternative is only the `[` a
+// link starts with: `LinkEnds` reads the rest of it.
+const INLINE_TOKEN_RE = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_|`([^`]+)`|(<[bB][rR]\s*\/?>)|\[/g;
+
+/** What closes a link's text and gives its address, `](address)`; the address may hold one level of parentheses. */
+const LINK_TARGET_RE = /\]\((?!\))([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)/y;
+
+/**
+ * Where the links of one text end. A link's text runs from its `[` to the
+ * next `]`, so every `[` before the same `]` has the same end: it is looked
+ * for once, not once for each `[` in a long run of them.
+ */
+class LinkEnds {
+  private close = -1;
+  private target: { href: string; end: number } | null = null;
+
+  constructor(private readonly text: string) {}
+
+  /** The link whose text starts after the `[` at `open`, or null when that `[` starts none. */
+  after(open: number): { text: string; href: string; end: number } | null {
+    if (this.close <= open) {
+      const close = this.text.indexOf(']', open + 1);
+      this.close = close < 0 ? this.text.length : close;
+      LINK_TARGET_RE.lastIndex = this.close;
+      const match = LINK_TARGET_RE.exec(this.text);
+      this.target = match ? { href: match[1], end: LINK_TARGET_RE.lastIndex } : null;
+    }
+    return this.target && { text: this.text.slice(open + 1, this.close), ...this.target };
+  }
+}
 
 function parseInline(text: string): MarkdownInline[] {
   const out: MarkdownInline[] = [];
-  let rest = text;
-  while (rest.length > 0) {
-    const match = INLINE_TOKEN_RE.exec(rest);
-    if (!match || match[0].length === 0) {
-      out.push({ type: 'text', text: rest });
-      break;
-    }
-    if (match.index > 0) {
-      out.push({ type: 'text', text: rest.slice(0, match.index) });
-    }
-    const [whole, strongA, strongB, emA, emB, code, linkText, linkHref, breakTag] = match;
+  const links = new LinkEnds(text);
+  // Where the text not yet given to `out` starts.
+  let from = 0;
+  INLINE_TOKEN_RE.lastIndex = 0;
+  for (let match = INLINE_TOKEN_RE.exec(text); match; match = INLINE_TOKEN_RE.exec(text)) {
+    const [whole, strongA, strongB, emA, emB, code, breakTag] = match;
+    let end = match.index + whole.length;
+    let token: MarkdownInline;
     if (strongA !== undefined || strongB !== undefined) {
-      out.push({ type: 'strong', children: [{ type: 'text', text: (strongA ?? strongB)! }] });
+      token = { type: 'strong', children: [{ type: 'text', text: (strongA ?? strongB)! }] };
     } else if (emA !== undefined || emB !== undefined) {
-      out.push({ type: 'em', children: [{ type: 'text', text: (emA ?? emB)! }] });
+      token = { type: 'em', children: [{ type: 'text', text: (emA ?? emB)! }] };
     } else if (code !== undefined) {
-      out.push({ type: 'code', text: code });
+      token = { type: 'code', text: code };
     } else if (breakTag !== undefined) {
-      out.push({ type: 'htmlBreak', raw: breakTag });
-    } else if (linkHref !== undefined) {
-      if (isSafeMarkdownUrl(linkHref)) {
-        out.push({
-          type: 'link',
-          href: linkHref,
-          children: [{ type: 'text', text: linkText || linkHref }],
-        });
-      } else {
-        out.push({ type: 'text', text: whole });
+      token = { type: 'htmlBreak', raw: breakTag };
+    } else {
+      const link = links.after(match.index);
+      if (!link) {
+        continue; // a plain `[`
       }
+      end = link.end;
+      token = isSafeMarkdownUrl(link.href)
+        ? { type: 'link', href: link.href, children: [{ type: 'text', text: link.text || link.href }] }
+        : { type: 'text', text: text.slice(match.index, end) };
     }
-    rest = rest.slice(match.index + whole.length);
+    if (match.index > from) {
+      out.push({ type: 'text', text: text.slice(from, match.index) });
+    }
+    out.push(token);
+    from = end;
+    INLINE_TOKEN_RE.lastIndex = end;
+  }
+  if (from < text.length) {
+    out.push({ type: 'text', text: text.slice(from) });
   }
   return out;
 }

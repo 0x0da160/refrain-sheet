@@ -19,8 +19,9 @@ import {
   type CsvSteps,
   type StepColumn,
 } from '../csv-steps';
-import { detectEncoding } from './encoding';
-import { checkImport } from './import-check';
+import { forEachIndexSliced } from '../scheduler';
+import { encodingWithUnsafeRowEnds } from './encoding';
+import { ImportCheckScan } from './import-check';
 import { LosslessDocument } from './lossless-document';
 import { KEEP_SAVE_OPTIONS, serializeDocument } from './serializer';
 import { planCsvSteps } from './steps-plan';
@@ -33,6 +34,8 @@ export type RoutineRunProblem =
   | { kind: 'columns'; columns: StepColumn[] }
   /** The file cannot delete the rows a step would (`checkRowDeletion`). */
   | { kind: 'refused'; step: number }
+  /** The pattern of a step takes too long to match some value. */
+  | { kind: 'tooSlow'; step: number }
   /** Cells hold characters the routine's encoding cannot represent, so nothing was written. */
   | { kind: 'unrepresentable'; cells: number }
   /** Reading or writing failed. */
@@ -101,7 +104,7 @@ export async function runStepsOnBytes(bytes: Uint8Array, steps: CsvSteps): Promi
     return failed({ kind: 'columns', columns: [] }, differences);
   }
   const firstDeletion = resolved.findIndex((step) => step.kind !== 'cleanUp');
-  if (firstDeletion >= 0 && detectEncoding(bytes).unsupportedCandidate !== null) {
+  if (firstDeletion >= 0 && encodingWithUnsafeRowEnds(bytes, doc.encoding) !== null) {
     // As `refusesCsvRowDeletion`: a row boundary may not be a character boundary there.
     return failed({ kind: 'refused', step: firstDeletion }, differences);
   }
@@ -111,6 +114,9 @@ export async function runStepsOnBytes(bytes: Uint8Array, steps: CsvSteps): Promi
   }
   if ('refused' in planned) {
     return failed({ kind: 'refused', step: planned.refused.step }, differences);
+  }
+  if ('tooSlow' in planned) {
+    return failed({ kind: 'tooSlow', step: planned.tooSlow }, differences);
   }
   const { changes, deletion, counts } = planned.plan;
   // Cells first, then rows, as one history entry applies a run to an open file.
@@ -145,9 +151,15 @@ export async function runStepsOnBytes(bytes: Uint8Array, steps: CsvSteps): Promi
         columnAt.set(lookup.key, lookup.index);
       }
     }
-    const found = checkImport(checked, steps.check, columnAt);
+    const scan = new ImportCheckScan(checked, steps.check, columnAt);
+    await forEachIndexSliced(checked.rowCount, (row) => scan.scanRow(row));
+    const found = scan.result();
+    // A pattern that took too long has not passed, even with no cell found to fail it.
+    const untested = found.stoppedRegex.filter(
+      (rule) => !found.failures.some((failure) => failure.kind === 'regex' && failure.columnRule === rule),
+    );
     result.check = {
-      rules: found.file.length + found.failures.length,
+      rules: found.file.length + found.failures.length + untested.length,
       cells: found.failures.reduce((n, failure) => n + failure.count, 0),
     };
   }

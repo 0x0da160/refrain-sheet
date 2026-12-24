@@ -19,6 +19,7 @@ import { callout } from '../callout';
 import { tFormatted } from '../formatted-text';
 import { formCheck, formSection } from './form-layout';
 import { dialogButton, helpDetails, openDialog } from './shared';
+import { textButton } from '../components/button';
 
 const number = (n: number): string => n.toLocaleString('en-US');
 
@@ -53,7 +54,7 @@ function columnPicker(
   relabel: () => void;
 } {
   const boxes = input.columns.map(() => checkbox(true));
-  const labels = input.columns.map(() => el('span', { className: 'filter-value-text' }));
+  const labels = input.columns.map(() => el('span', { className: 'check-row-text' }));
   const relabel = (): void => {
     input.columns.forEach((column, i) => {
       labels[i].textContent = columnText(column.letter, column.heading, headerRow.checked);
@@ -62,11 +63,10 @@ function columnPicker(
   relabel();
   const list = el(
     'div',
-    { className: 'filter-value-list', attrs: { role: 'group', 'aria-label': t('removeDuplicates.columns') } },
-    boxes.map((box, i) => el('label', { className: 'filter-value' }, [box, labels[i]])),
+    { className: 'check-list', attrs: { role: 'group', 'aria-label': t('removeDuplicates.columns') } },
+    boxes.map((box, i) => el('label', { className: 'check-row' }, [box, labels[i]])),
   );
-  const button = (key: string): HTMLButtonElement =>
-    el('button', { className: 'panel-button', text: t(key), attrs: { type: 'button' } });
+  const button = (key: string): HTMLButtonElement => textButton({ label: t(key), small: true });
   const all = button('removeDuplicates.selectAll');
   const none = button('removeDuplicates.selectNone');
   return { nodes: [el('div', { className: 'form-inline' }, [all, none]), list], boxes, all, none, relabel };

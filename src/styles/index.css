@@ -1,13 +1,25 @@
 /* SPDX-License-Identifier: MIT */
 
-/* Split by section into src/styles/ (see each files own header comment for
-   what it covers); this file is just the ordered loader. Order matters:
-   later files can override earlier ones at equal specificity, exactly as
-   when this was one file, so this list must stay in the original order. */
+/* The app's one stylesheet, in three parts:
+
+   1. The design system (design-system/v2/): the tokens, then every shared
+      part (buttons, fields, menus, dialogs, panels, tables, …) in the cascade
+      layer `components`.
+   2. The screens, one file each: where the parts stand and how big they are.
+      They are not in a layer, so they place a part without a fight over
+      specificity; what a part looks like is not theirs to say
+      (`npm run check:design`).
+   3. What changes them all: the phone's layout, then print.
+
+   Order matters inside 2 and 3: a later file can override an earlier one at
+   equal specificity. */
 @import '../../design-system/v2/foundations/css/foundations.css';
 @import '../../design-system/v2/app/css/app-tokens.css';
-@import './tokens.css';
-@import './tailwind-token-bridge.css';
+@import '../../design-system/v2/app/css/app-surfaces.css';
+@import './sheet-fonts.css';
+@import '../../design-system/v2/app/css/components.css';
+
+/* The window. */
 @import './base.css';
 @import './menu-bar.css';
 @import './tab-bar.css';
@@ -15,47 +27,40 @@
 @import './find-bar.css';
 @import './app-toolbar.css';
 @import './formula-bar.css';
-@import './protection-banner.css';
-@import './notes-banner.css';
 @import './main-row.css';
-@import './comments-panel.css';
-@import './sheet-objects.css';
+@import './status-bar.css';
+@import './welcome-screen.css';
+
+/* The sheet. */
 @import './grid.css';
+@import './formula-reference-highlight.css';
+@import './sheet-objects.css';
+@import './text-sheet.css';
+@import './source-code.css';
+@import './markdown-sheet.css';
+@import './markdown-panes.css';
+@import './markdown-themes.css';
+
+/* What opens over it or beside it. */
 @import './context-menu.css';
 @import './column-menu.css';
 @import './color-picker.css';
-@import './status-bar.css';
 @import './dialogs.css';
 @import './settings-dialog.css';
-@import './form-layout.css';
-@import './select.css';
+@import './help-panels.css';
 @import './version-preview.css';
-@import './formula-help.css';
-@import './formatted-text.css';
+@import './comments-panel.css';
 @import './sql-query-panel.css';
 @import './pivot-panel.css';
-@import './diff-panel.css';
-@import './markdown-panes.css';
-@import './markdown-sheet.css';
 @import './markdown-preview-panel.css';
-@import './markdown-themes.css';
-@import './json-sheet.css';
-@import './yaml-sheet.css';
-@import './source-code.css';
-@import './text-sheet.css';
+@import './data-tree.css';
+@import './toasts.css';
 @import './drop-overlay.css';
 @import './loading-overlay.css';
-@import './toasts.css';
-@import './update-banner.css';
+@import './viewport-debug.css';
+@import './visually-hidden.css';
+
+/* What changes them all. */
 @import './action-bar.css';
 @import './mobile-layout.css';
-@import './touch-targets.css';
-@import './visually-hidden.css';
-@import './formula-reference-highlight.css';
-@import './welcome-screen.css';
-@import './tab-bar-reorder.css';
-@import './viewport-debug.css';
-@import './motion.css';
-@import './paper-look.css';
-@import './paper-look-panels.css';
 @import './print.css';

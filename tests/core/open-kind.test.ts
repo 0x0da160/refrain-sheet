@@ -61,6 +61,6 @@ describe('sniffContentKind', () => {
   });
 
   it('lists the kinds a file can open as', () => {
-    expect(OPEN_AS_KINDS).toEqual(['csv', 'rsf', 'markdown', 'json', 'yaml', 'text']);
+    expect(OPEN_AS_KINDS).toEqual(['csv', 'jsonl', 'rsf', 'markdown', 'json', 'yaml', 'text']);
   });
 });

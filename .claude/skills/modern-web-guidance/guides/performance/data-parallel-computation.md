@@ -3,7 +3,7 @@
 When an app processes hundreds of thousands of values per step, such as a physics simulation, a matrix multiplication, or a Monte Carlo model, a JavaScript loop blocks rendering, and even Web Workers are limited by the number of CPU cores. WebGPU compute shaders run the same calculation on thousands of GPU threads in parallel.
 
 > [!NOTE]
-> To run neural network layers or custom machine learning models, including `f16` storage, see `custom-ml-model-inference` (via `npx -y modern-web-guidance@latest retrieve "custom-ml-model-inference"`).
+> To run neural network layers or custom machine learning models, including `f16` storage, see `custom-ml-model-inference` (via `npx -y modern-web-guidance@1.0.5 retrieve "custom-ml-model-inference"`).
 
 ## Choose where to run the computation
 
@@ -335,3 +335,5 @@ const wasmUrl = WebAssembly.validate(simdTest) ? 'compute-simd.wasm' : 'compute.
 ```
 
 The plain JavaScript loop shown in "WebGPU fallback" is also a valid fallback.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

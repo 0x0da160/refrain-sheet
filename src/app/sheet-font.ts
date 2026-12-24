@@ -21,7 +21,7 @@
  * proportional. Each group also has the device's own font, so there is one to
  * choose on every system. The menus and Settings list the fonts this device
  * has (`src/ui/device-fonts.ts`); a file may name another, which then shows
- * in the fallbacks declared in `styles/tailwind-token-bridge.css`.
+ * in the fallbacks declared in `styles/sheet-fonts.css`.
  */
 import { safeStorageGet, safeStorageSet } from './storage';
 
@@ -70,6 +70,13 @@ export function isMonospaceSheetFont(id: SheetFontId): boolean {
 /** The names a device may have the font under; null when every device has it. */
 export function sheetFontFamilies(id: SheetFontId): readonly string[] | null {
   return FONTS[id].families;
+}
+
+/** The font a file calls `name` (in either language, whatever its width and case), or null when it is not one of these. */
+export function sheetFontNamed(name: string): SheetFontId | null {
+  const key = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+  const wanted = key(name);
+  return SHEET_FONTS.find((id) => FONTS[id].families?.some((family) => key(family) === wanted)) ?? null;
 }
 
 /**

@@ -2,14 +2,16 @@
 /**
  * Argument readers and numeric helpers shared by the function groups.
  */
+import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
-  coerceToNumber,
   coerceToText,
   errorValue,
   flattenGrid,
   type FormulaValue,
   makeGrid,
+  numberValue,
+  scalarGrid,
   MAX_ARRAY_CELLS,
   MAX_ARRAY_COLS,
   MAX_ARRAY_ROWS,
@@ -39,7 +41,7 @@ export function numberOf(arg: FnArg): { ok: true; n: number } | { ok: false; err
   if (v.type === 'error') {
     return { ok: false, error: v };
   }
-  const n = coerceToNumber(v);
+  const n = toNumber(v);
   return n === null ? { ok: false, error: VALUE_ERR } : { ok: true, n };
 }
 
@@ -58,14 +60,17 @@ export function textOf(arg: FnArg): { ok: true; s: string } | { ok: false; error
  * omitted (`FN(a,,c)`), the coerced number otherwise. `provided` distinguishes
  * "defaulted" from "explicitly supplied", for callers where that changes
  * behaviour beyond the numeric value itself (e.g. `INDEX`'s column axis).
+ * `whenEmpty` is for a function that takes an empty slot for something else
+ * than an absent one (`MATCH(a,b,)` is `MATCH(a,b,0)`).
  */
 export function optionalNumber(
   args: readonly FnArg[],
   index: number,
   fallback: number,
+  whenEmpty = fallback,
 ): { ok: true; n: number; provided: boolean } | { ok: false; error: FormulaValue } {
   if (index >= args.length || args[index].isOmitted()) {
-    return { ok: true, n: fallback, provided: false };
+    return { ok: true, n: index < args.length ? whenEmpty : fallback, provided: false };
   }
   const n = numberOf(args[index]);
   return n.ok ? { ok: true, n: n.n, provided: true } : n;
@@ -73,15 +78,16 @@ export function optionalNumber(
 
 /**
  * Read an optional boolean argument: `fallback` when the slot is absent or
- * omitted, the coerced boolean otherwise.
+ * omitted, the coerced boolean otherwise. `whenEmpty` as in {@link optionalNumber}.
  */
 export function optionalBoolean(
   args: readonly FnArg[],
   index: number,
   fallback: boolean,
+  whenEmpty = fallback,
 ): { ok: true; b: boolean } | { ok: false; error: FormulaValue } {
   if (index >= args.length || args[index].isOmitted()) {
-    return { ok: true, b: fallback };
+    return { ok: true, b: index < args.length ? whenEmpty : fallback };
   }
   const v = args[index].value();
   if (v.type === 'error') {
@@ -92,10 +98,27 @@ export function optionalBoolean(
 }
 
 /**
- * Collect the numeric contributions of one argument, preserving the engine's
- * long-standing split: **ranges and arrays** skip blanks and non-numeric text
- * (as conventional spreadsheets do), while a **scalar** argument must be
- * numeric-coercible. Errors abort and are returned.
+ * True when an argument names cells: a range, or a single cell. What cells
+ * hold is taken as it is, and what is written in the formula itself, or worked
+ * out in it, is converted: with the text 5 in A1, `SUM(A1)` is 0 and `SUM("5")`
+ * is 5.
+ */
+export function isReference(arg: FnArg): boolean {
+  return arg.isRange() || (arg.area?.() ?? null) !== null;
+}
+
+/** An argument as a grid in which an error is a value like the others; a range that cannot be read is still one. */
+export function gridWithErrors(arg: FnArg): GridResult {
+  const read = arg.lazyGrid ? arg.lazyGrid() : gridOf(arg);
+  return read.ok || arg.isRange() ? read : { ok: true, grid: scalarGrid(read.error) };
+}
+
+/**
+ * Collect the numeric contributions of one argument. **Cells and arrays** give
+ * the numbers in them: blanks, text, `TRUE` and `FALSE` are skipped, as in
+ * conventional spreadsheets. A value of the formula's own must be
+ * numeric-coercible (`TRUE` is 1), and one left out (`SUM(1,)`) is 0.
+ * Errors abort and are returned.
  */
 export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
   const g = gridOf(arg);
@@ -103,8 +126,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
     return g.error;
   }
   const grid = g.grid;
-  const aggregate = arg.isRange() || grid.rows !== 1 || grid.cols !== 1;
-  if (aggregate) {
+  if (grid.rows !== 1 || grid.cols !== 1 || isReference(arg)) {
     for (let r = 0; r < grid.rows; r++) {
       const row = grid.cells[r];
       for (let c = 0; c < grid.cols; c++) {
@@ -114,10 +136,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
         }
         if (v.type === 'number') {
           out.push(v.value);
-        } else if (v.type === 'boolean') {
-          out.push(v.value ? 1 : 0);
         }
-        // Text and blanks inside a range or array are skipped.
       }
     }
     return null;
@@ -126,10 +145,10 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
   if (v.type === 'error') {
     return v;
   }
-  if (v.type === 'empty') {
+  if (v.type === 'empty' && !arg.isOmitted()) {
     return null;
   }
-  const n = coerceToNumber(v);
+  const n = toNumber(v);
   if (n === null) {
     return VALUE_ERR;
   }
@@ -151,7 +170,7 @@ export function collectValues(args: readonly FnArg[], out: FormulaValue[]): Form
   return null;
 }
 
-/** True when a value counts as blank for `COUNTA` / `COUNTBLANK` / `TEXTJOIN`. */
+/** True when a value counts as blank for `COUNTA` / `TEXTJOIN`. */
 export function isBlank(value: FormulaValue): boolean {
   return value.type === 'empty';
 }
@@ -186,6 +205,15 @@ export function gridOrScalar(result: FnResult): FnResult {
   return result;
 }
 
+/** What an argument is, with every cell of a range or an array. */
+export function wholeOf(arg: FnArg): FnResult {
+  if (arg.isSingle?.() !== false) {
+    return arg.value();
+  }
+  const read = gridOf(arg);
+  return read.ok ? gridOrScalar(read.grid) : read.error;
+}
+
 /** Extract a 1-D vector from a grid that is a single row or column. */
 export function vectorOf(grid: ValueGrid): { values: FormulaValue[]; vertical: boolean } | null {
   if (grid.cols === 1) {
@@ -206,14 +234,14 @@ export function vectorOf(grid: ValueGrid): { values: FormulaValue[]; vertical: b
 // ---------------------------------------------------------------------------
 
 /**
- * Sample or population standard deviation via **Welford's online algorithm**,
+ * Sample or population variance via **Welford's online algorithm**,
  * which accumulates the mean and the sum of squared deviations in one pass
  * without ever forming `sum(x²)`. The textbook `sqrt(E[x²] - E[x]²)` loses
  * catastrophically to cancellation on values of large magnitude and small
  * spread (`1e9, 1e9+1, 1e9+2` can even produce a negative variance); Welford
  * does not.
  */
-export function standardDeviation(values: readonly number[], population: boolean): number | null {
+export function variance(values: readonly number[], population: boolean): number | null {
   const n = values.length;
   const minimum = population ? 1 : 2;
   if (n < minimum) {
@@ -229,7 +257,39 @@ export function standardDeviation(values: readonly number[], population: boolean
     m2 += delta * (x - mean);
   }
   const divisor = population ? n : n - 1;
-  return Math.sqrt(m2 / divisor);
+  return m2 / divisor;
+}
+
+/** The square root of {@link variance}. */
+export function standardDeviation(values: readonly number[], population: boolean): number | null {
+  const squared = variance(values, population);
+  return squared === null ? null : Math.sqrt(squared);
+}
+
+/** Two numbers this close, relative to their size, are the same number to 15 digits. */
+export const SAME_DECIMAL = 1e-15;
+
+/** Whether two numbers are the same to 15 digits; whole numbers have to be the same to the last digit. */
+export function sameNumber(a: number, b: number): boolean {
+  return (
+    a === b ||
+    (Math.abs(a - b) <= Math.abs(a) * 1e-14 &&
+      !(Number.isSafeInteger(a) && Number.isSafeInteger(b)) &&
+      decimal(a) === decimal(b))
+  );
+}
+
+/** `value` to 15 digits: a multiple of a decimal step without the last binary digits (3 * 0.1 is 0.3). */
+export function decimal(value: number): number {
+  return Number(value.toPrecision(15));
+}
+
+/** `base ^ exponent`; `0^0` and a root of a negative number are `#NUM!`, `0^-1` is `#DIV/0!`. */
+export function power(base: number, exponent: number): FormulaValue {
+  if (base === 0 && exponent <= 0) {
+    return exponent === 0 ? NUM_ERR : DIV0_ERR;
+  }
+  return numberValue(base ** exponent);
 }
 
 /**
@@ -262,6 +322,11 @@ export function roundTo(value: number, digits: number, mode: 'half' | 'up' | 'do
   const scaled = value * factor;
   if (!Number.isFinite(scaled)) {
     return value;
+  }
+  // 4.35 * 100 is 434.99999999999994 in binary; up and down must see 435.
+  const whole = Math.round(scaled);
+  if (Math.abs(scaled - whole) <= Math.abs(scaled) * SAME_DECIMAL) {
+    return whole / factor;
   }
   let rounded: number;
   switch (mode) {

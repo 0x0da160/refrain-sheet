@@ -4,10 +4,13 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
 import type { AppState, Tab } from '../app/state';
+import { figureReader } from '../app/state/cell-text';
+import { isOneCell } from '../app/state/merged-cells';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
 import { SHEET_ZOOM_LEVELS } from '../app/settings';
 import { SAVED_NOTE_MS } from '../app/state/saved-edits';
+import { tableFormatOf } from '../app/table-format';
 import {
   getStatusAggregate,
   getStatusItemOrder,
@@ -25,7 +28,6 @@ import {
   type StatsRange,
 } from '../core/stats';
 import { el, clearChildren } from './dom';
-import { createIcon } from './icon';
 import { openAnchoredPopover } from './anchored-popover';
 import { ContextMenu } from './context-menu';
 import { LongPress } from './grid/touch-gestures';
@@ -33,6 +35,8 @@ import { aggregatesFor, aggregateText, allFigures } from './status-figures';
 import { detailTable, fileDetails, filteredRows } from './status-details';
 import { editorSizeText, formatFileSize } from './status-format';
 import { csvFormatItem, editsItem, savedEditsItem, type StatusBarCommands } from './status-items';
+import { barButton, iconButton, textButton } from './components/button';
+import { tooltipAttrs } from './tooltip';
 
 /**
  * Selections up to this many cells compute their statistics synchronously
@@ -216,7 +220,7 @@ export class StatusBar {
       'kind',
       el('span', {
         className: 'doc-kind',
-        text: t(textFile ? `status.doc.${textFile.kind}` : 'status.doc.rsf'),
+        text: t(`status.doc.${textFile?.kind ?? (tab.xlsx ? 'xlsx' : 'rsf')}`),
       }),
       placed,
     );
@@ -281,7 +285,7 @@ export class StatusBar {
         el('span', {
           className: 'status-filter',
           text: t('status.filtered', filtered),
-          attrs: { title: t('status.filteredTitle') },
+          attrs: tooltipAttrs(t('status.filteredTitle')),
         }),
         placed,
       );
@@ -293,7 +297,7 @@ export class StatusBar {
         el('span', {
           className: 'status-sort',
           text: t('status.sorted', { keys: doc.sort.keys.length }),
-          attrs: { title: t('status.sortedTitle') },
+          attrs: tooltipAttrs(t('status.sortedTitle')),
         }),
         placed,
       );
@@ -303,31 +307,36 @@ export class StatusBar {
   /** CSV status: kind, the format chip, warnings, edits, filter and sort, engine, and the selection. */
   private renderCsv(tab: Tab, doc: LosslessDocument, groups: Groups): HTMLElement[] {
     const placed: Placed[] = [];
-    this.place('kind', el('span', { className: 'doc-kind', text: t('status.doc.csv') }), placed);
-    this.place('format', csvFormatItem(doc, this.commands), placed);
+    const format = tableFormatOf(tab) ?? 'csv';
+    this.place('kind', el('span', { className: 'doc-kind', text: t(`status.doc.${format}`) }), placed);
+    this.place('format', csvFormatItem(doc, format === 'jsonl', this.commands), placed);
     this.place('size', el('span', { text: formatFileSize(doc.bytes.length) }), placed);
     if (doc.editCount > 0 || doc.deletedRowCount > 0) {
       this.place('edits', editsItem(doc, this.commands), placed);
     }
     this.placeSortFilter(tab, placed);
-    this.place(
-      'engine',
-      el('span', {
-        className: 'engine-tag',
-        text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
-        attrs: { title: t('status.engineTitle') },
-      }),
-      placed,
-    );
+    if (format !== 'jsonl') {
+      this.place(
+        'engine',
+        el('span', {
+          className: 'engine-tag',
+          text: t('status.engine', { engine: doc.engineName.toUpperCase() }),
+          attrs: tooltipAttrs(t('status.engineTitle')),
+        }),
+        placed,
+      );
+    }
     const nodes = this.arrange(placed, groups.document);
     // Warnings about the file stay in the bar whatever its width.
     if (doc.diagnostics.length > 0) {
-      const problems = el('button', { className: 'status-problems', attrs: { type: 'button' } }, [
-        createIcon(TriangleAlert, 'status-problems-icon', 12),
-        el('span', { text: t('status.problems', { n: doc.diagnostics.length }) }),
-      ]);
-      problems.addEventListener('click', this.onShowProblems);
-      groups.document.append(problems);
+      groups.document.append(
+        barButton({
+          label: t('status.problems', { n: doc.diagnostics.length }),
+          icon: TriangleAlert,
+          className: 'status-chip status-problems',
+          onClick: this.onShowProblems,
+        }),
+      );
     }
     if (doc.hasUndecodableAnywhere()) {
       groups.document.append(el('span', { className: 'warn', text: t('status.undecodable') }));
@@ -392,24 +401,17 @@ export class StatusBar {
    */
   private protection(tab: Tab): HTMLElement {
     const locked = tab.readOnly;
-    const button = el(
-      'button',
-      {
-        className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
-        attrs: {
-          type: 'button',
-          title: `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
-            locked ? 'status.protect.editTitle' : 'status.protect.protectTitle',
-          )}`,
-        },
+    return barButton({
+      label: t(locked ? 'status.protected' : 'status.editing'),
+      icon: locked ? Lock : PencilLine,
+      className: `status-chip status-protect ${locked ? 'status-protect-on' : 'status-protect-edit'}`,
+      attrs: {
+        'data-tooltip': `${t(locked ? 'status.protectedTitle' : 'status.editingTitle')} ${t(
+          locked ? 'status.protect.editTitle' : 'status.protect.protectTitle',
+        )}`,
       },
-      [
-        createIcon(locked ? Lock : PencilLine, 'status-protected-icon', 12),
-        el('span', { text: t(locked ? 'status.protected' : 'status.editing') }),
-      ],
-    );
-    button.addEventListener('click', this.onToggleProtect);
-    return button;
+      onClick: this.onToggleProtect,
+    });
   }
 
   /** "Version v1.2.3", or a bare "v1.2.3" on a phone (CSS picks one, #478). */
@@ -427,11 +429,7 @@ export class StatusBar {
   private zoomControl(tab: Tab): HTMLElement {
     const commands = this.commands!;
     const step = (id: CommandId, icon: typeof Plus, label: string): HTMLElement => {
-      const button = el('button', {
-        className: 'status-icon-button',
-        attrs: { type: 'button', 'aria-label': label, 'data-tooltip': label },
-      });
-      button.append(createIcon(icon, 'status-icon', 14));
+      const button = iconButton({ label: label, icon: icon, small: true });
       button.addEventListener('click', () => void commands.run(id));
       return button;
     };
@@ -443,7 +441,7 @@ export class StatusBar {
     const select = el(
       'select',
       {
-        className: 'status-zoom-select',
+        className: 'select-bar status-zoom-select',
         attrs: { 'aria-label': t('status.zoom'), 'data-tooltip': t('status.zoom') },
       },
       levels.map((level) => el('option', { text: `${level}%`, attrs: { value: String(level) } })),
@@ -469,11 +467,13 @@ export class StatusBar {
   private fullscreenButton(): HTMLElement {
     const on = document.fullscreenElement != null;
     const label = t(on ? 'status.exitFullscreen' : 'menu.view.fullscreen');
-    const button = el('button', {
-      className: 'status-icon-button status-fullscreen',
-      attrs: { type: 'button', 'aria-label': label, 'aria-pressed': String(on), 'data-tooltip': label },
+    const button = iconButton({
+      label: label,
+      icon: on ? Minimize : Maximize,
+      small: true,
+      className: 'status-fullscreen',
+      attrs: { 'aria-pressed': String(on) },
     });
-    button.append(createIcon(on ? Minimize : Maximize, 'status-icon', 14));
     button.addEventListener('click', () => void this.commands?.run('view.fullscreen'));
     return button;
   }
@@ -484,10 +484,10 @@ export class StatusBar {
    * way to change what the bar shows.
    */
   private detailsButton(tab: Tab): HTMLElement {
-    const button = el('button', {
+    const button = barButton({
+      label: t('status.details'),
       className: 'status-chip status-more',
-      text: t('status.details'),
-      attrs: { type: 'button', 'aria-haspopup': 'dialog' },
+      attrs: { 'aria-haspopup': 'dialog' },
     });
     button.addEventListener('click', () => {
       const madeWay = (node: HTMLElement | null): boolean =>
@@ -510,10 +510,9 @@ export class StatusBar {
           if (controls.length > 0) {
             root.append(el('div', { className: 'status-details-controls' }, controls));
           }
-          const customize = el('button', {
+          const customize = textButton({
+            label: t('menu.view.customizeStatusBar'),
             className: 'status-customize',
-            text: t('menu.view.customizeStatusBar'),
-            attrs: { type: 'button' },
           });
           customize.addEventListener('click', () => {
             close();
@@ -568,20 +567,17 @@ export class StatusBar {
       return;
     }
     const area = (range.bottom - range.top + 1) * (range.right - range.left + 1);
-    if (area <= 1) {
+    if (isOneCell(tab, range)) {
       return;
     }
     const doc = tab.doc;
-    const readDisplay = (r: number, c: number): string =>
-      isWorkbook(doc) ? doc.getDisplayValue(r, c) : doc.getValue(r, c);
+    const readCell = figureReader(doc);
     // Rows hidden by an active filter are excluded from the aggregates (the
     // stats describe the visible selection).
     const hidden = this.state.hiddenRows(tab);
     const isHidden = hidden ? (r: number): boolean => hidden.has(r) : undefined;
     if (area <= SYNC_STATS_CELL_LIMIT) {
-      region.append(
-        this.figure(computeSelectionStats(range, readDisplay, (r) => doc.fieldCount(r), isHidden)),
-      );
+      region.append(this.figure(computeSelectionStats(range, readCell, (r) => doc.fieldCount(r), isHidden)));
       return;
     }
     // Large selection: the placeholder shows at once; the scan runs in time
@@ -591,7 +587,7 @@ export class StatusBar {
       el('span', { className: 'sel-stat calculating', text: t('status.sel.calculating') }),
     ]);
     region.append(host);
-    void this.computeStatsDeferred(this.statsToken, tab, range, readDisplay, host);
+    void this.computeStatsDeferred(this.statsToken, tab, range, readCell, host);
   }
 
   /**
@@ -603,10 +599,10 @@ export class StatusBar {
     const kinds = aggregatesFor(stats);
     const chosen = getStatusAggregate();
     let kind = kinds.includes(chosen) ? chosen : kinds[0]!;
-    const chip = el('button', {
+    const chip = barButton({
+      label: aggregateText(stats, kind),
       className: 'status-chip sel-stat status-figure',
-      text: aggregateText(stats, kind),
-      attrs: { type: 'button', title: t('status.figure.title') },
+      attrs: tooltipAttrs(t('status.figure.title')),
     });
     chip.addEventListener('click', () => {
       if (this.figureHeld) {
@@ -665,7 +661,7 @@ export class StatusBar {
     token: number,
     tab: Tab,
     range: StatsRange,
-    readDisplay: (row: number, col: number) => string,
+    readCell: (row: number, col: number) => string,
     host: HTMLElement,
   ): Promise<void> {
     const doc = tab.doc;
@@ -676,7 +672,7 @@ export class StatusBar {
     const hidden = this.state.hiddenRows(tab);
     const acc = new SelectionStatsAccumulator(
       range,
-      readDisplay,
+      readCell,
       (r) => doc.fieldCount(r),
       hidden ? (r) => hidden.has(r) : undefined,
     );

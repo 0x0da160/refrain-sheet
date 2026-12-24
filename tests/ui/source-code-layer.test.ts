@@ -7,7 +7,7 @@
  * scrolling box, the gutter width, IME composition, and Enter's indentation).
  */
 import { describe, expect, it } from 'vitest';
-import { MAX_COLORED_SOURCE, SourceCodeLayer } from '../../src/ui/source-code-layer';
+import { MAX_COLORED_SOURCE, MAX_COLORED_TOKENS, SourceCodeLayer } from '../../src/ui/source-code-layer';
 import { SourceEditor } from '../../src/ui/source-editor';
 
 /** The coloured runs of line `index`, as `[class, text]`. */
@@ -116,6 +116,25 @@ describe('SourceCodeLayer', () => {
     layer.update(text);
     expect(layer.lineCount).toBe(text.split('\n').length);
     expect(layer.element.querySelector('[class*="syn-"]')).toBeNull();
+  });
+
+  it('draws one long line in time that grows with its length, and past a limit without colours', () => {
+    const layer = new SourceCodeLayer('json');
+    const line = `[${'1,'.repeat(MAX_COLORED_TOKENS / 2 - 5)}1]`;
+    const started = performance.now();
+    layer.update(line);
+    layer.setCaret(1);
+    layer.setCaret(0);
+    expect(performance.now() - started).toBeLessThan(4000);
+    expect(textOf(layer)).toBe(line);
+    expect(runs(layer, 0)[1]).toEqual(['syn-number', '1']);
+
+    const longer = `[${'1,'.repeat(MAX_COLORED_TOKENS)}1]`;
+    layer.update(longer);
+    layer.setCaret(0);
+    expect(textOf(layer)).toBe(longer);
+    expect(runs(layer, 0)).toEqual([]);
+    expect(layer.element.querySelectorAll('.code-bracket')).toHaveLength(2);
   });
 });
 

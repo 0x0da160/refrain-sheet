@@ -173,15 +173,18 @@ worker: a service worker cannot be registered from `file://` at all.
 
 ## Threat model
 
-| Trust boundary                         | Threat                                                                                        | Control                                                                                                                                                                                                                                                |
-| -------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Opened CSV / `.rsf` files              | Malicious content (formula injection, XSS, decompression bombs, malformed frames)             | Cell values always render as text (never HTML); formulas run in a sandboxed evaluator (no `eval`/`new Function`); the container and its JSON are strictly validated (identifier, version, CRC-32, types, bounds) with a 512 MiB decompression ceiling. |
-| Opened `.xlsx` files                   | Malicious ZIP/OOXML content (decompression bombs, malformed archives/XML, oversized grids)    | Only calculated/display values are read (no formulas, styles, or macros); strictly validated with a 512 MiB per-entry decompression ceiling and a bound on total materialized cells; any structural failure aborts the whole import.                   |
-| npm dependencies (direct + transitive) | Malicious package or a compromised release ("Shai-Hulud"-style postinstall worms)             | Minimal dependency count; committed lockfile; `npm ci` (never `npm install`); all install lifecycle scripts disabled; `npm audit` gate; PR dependency review.                                                                                          |
-| Rust / WASM dependencies               | Malicious or vulnerable crate                                                                 | Few, exactly-pinned (`=x.y.z`) pure-Rust crates; committed `Cargo.lock`; no build downloads; reproducible pinned toolchain.                                                                                                                            |
-| GitHub Actions                         | A compromised action stealing secrets, writing to the repo, or publishing a malicious release | Read-only default permissions; write scopes granted only to the one job that needs them; `pull_request` (never `pull_request_target`); official GitHub-maintained actions only.                                                                        |
-| Release artifacts                      | Tampering / supply-chain substitution                                                         | SHA-256 checksum, CycloneDX SBOM, signed SLSA-style build-provenance attestation, all published with the release.                                                                                                                                      |
-| Developer machine / secrets            | Leaked credentials                                                                            | No credentials ever committed; `.gitignore` blocks env files and key material; the committed `.npmrc` holds config only.                                                                                                                               |
+| Trust boundary                             | Threat                                                                                                                                          | Control                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opened CSV / `.rsf` files                  | Malicious content (formula injection, XSS, decompression bombs, malformed frames)                                                               | Cell values always render as text (never HTML); formulas run in a sandboxed evaluator (no `eval`/`new Function`); the container and its JSON are strictly validated (identifier, version, CRC-32, types, bounds) with a 512 MiB decompression ceiling.                                                                                                                                            |
+| Opened `.xlsx` files                       | Malicious ZIP/OOXML content (decompression bombs, malformed archives/XML, oversized grids)                                                      | Macros and external links are never read or run; formulas run in the same sandboxed evaluator; text, names and links render as text; XML has no DTD or external entities; a 512 MiB per-entry decompression ceiling and bounds on cells, repeated elements, pictures and the cells its rules look at; any structural failure aborts the whole import.                                             |
+| Exported and saved `.xlsx` files           | A formula that is harmless here acts when a spreadsheet application opens the file                                                              | Formulas naming a function that connects to a server or starts a program are written as their calculated values (`src/core/interchange/xlsx/formula-write.ts`), and the app says so. `HYPERLINK` becomes a fixed link in a new file and stays a formula only in an opened one. A save into an opened file keeps the macros, links and formulas it came with, and a signed file is not saved into. |
+| Links of cells in `.xlsx` and `.rsf` files | A target that runs a script or starts a program, a text that hides where a link leads, or an address a `HYPERLINK` formula makes of other cells | Only `http:`, `https:`, `mailto:` and places in the file are followed, judged after removing what a browser ignores (`src/core/link-target.ts`), and only on a press or a command; the page opens without a reference to the app; the target itself, for a formula the one it has now, is always shown beside the cell; any other target is text to read.                                         |
+| Opened Markdown, JSON and YAML files       | Script links, input built to freeze the window                                                                                                  | Links and pictures only with allowed schemes, judged after removing what a browser ignores; reading time grows with the length, not faster; bounds on nesting.                                                                                                                                                                                                                                    |
+| npm dependencies (direct + transitive)     | Malicious package or a compromised release ("Shai-Hulud"-style postinstall worms)                                                               | Minimal dependency count; committed lockfile; `npm ci` (never `npm install`); all install lifecycle scripts disabled; `npm audit` gate; PR dependency review.                                                                                                                                                                                                                                     |
+| Rust / WASM dependencies                   | Malicious or vulnerable crate                                                                                                                   | Few, exactly-pinned (`=x.y.z`) pure-Rust crates; committed `Cargo.lock`; no build downloads; reproducible pinned toolchain.                                                                                                                                                                                                                                                                       |
+| GitHub Actions                             | A compromised action stealing secrets, writing to the repo, or publishing a malicious release                                                   | Read-only default permissions; write scopes granted only to the one job that needs them; `pull_request` (never `pull_request_target`); official GitHub-maintained actions only.                                                                                                                                                                                                                   |
+| Release artifacts                          | Tampering / supply-chain substitution                                                                                                           | SHA-256 checksum, CycloneDX SBOM, signed SLSA-style build-provenance attestation, all published with the release.                                                                                                                                                                                                                                                                                 |
+| Developer machine / secrets                | Leaked credentials                                                                                                                              | No credentials ever committed; `.gitignore` blocks env files and key material; the committed `.npmrc` holds config only.                                                                                                                                                                                                                                                                          |
 
 ### The formula engine treats every input as hostile
 
@@ -214,6 +217,48 @@ evaluation is deterministic and host-independent (UTC-only dates,
 locale-independent case folding, code-point text units), and dynamic-array
 results are never persisted, so a file can never carry a pre-computed value
 that disagrees with the formula that claims to produce it.
+
+### Patterns a user or a file supplies
+
+Find & Replace, Replace in Column, and the check sheets and step files of a CSV
+take regular expressions, and a check sheet or a step file can come from
+someone else. The browser's own engine can take exponential time on a short
+pattern and cannot be stopped, so `src/core/pattern/` works out an upper
+bound of a pattern's work for each text first (`cost.ts`). Under the bound
+the browser's engine runs. Over it, a matcher that never tries the same
+step at the same place twice runs instead (`run.ts`); it gives the same
+matches and stops at a fixed amount of work. A pattern that reaches that
+limit is reported, and nothing is changed: Replace All and the steps are
+applied only after every cell has been matched.
+
+### Reading time grows with the file, not faster
+
+A file may be small and still ask for a great deal of work. The readers of
+Markdown, YAML, JSON and `.xlsx` files therefore take time in proportion to
+the input, and stop at a limit where a few bytes can name a large result:
+
+- YAML nested more than 500 levels is not checked, and block quotes in
+  Markdown stop at a fixed depth.
+- The code editor of JSON and YAML draws a line of more than 20,000 tokens
+  without colors.
+- A JSON or `.xlsx` file makes at most 20,000,000 cells, and the rules and
+  filters of one `.xlsx` file look at no more than that in total.
+
+`tests/core/hostile-cost.test.ts` holds an input for each, and the `slow`
+files of `npm run security:dynamic` open in the built application.
+
+### Response headers of the hosted sites
+
+Some protections exist only as response headers, which a `<meta>` policy
+cannot express. `scripts/lib/site-headers.mjs` is their single source. The
+hosted build and the landing build each write a `_headers` file, which the
+hosting (Cloudflare Pages) applies: no other site may show the pages in a
+frame, browsers use HTTPS only, and device features the sites do not use
+are off. The landing site also gets a full policy that allows its own
+inline scripts by hash and Google Analytics, which still loads only after
+consent. `npm run check:dist:hosted` checks the file and
+`npm run security:live` what the hosting serves. The offline build has no
+server and no such file.
 
 ### Runtime is offline by construction
 

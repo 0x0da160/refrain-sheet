@@ -8,6 +8,7 @@
  *   It has no worksheets, formulas, styles, validation or comments — those
  *   need a workbook. It can be sorted and filtered, but only on screen: the
  *   sort and filter are never saved, so the file's bytes stay the same.
+ *   A JSON Lines file opens as one too (`isDelimitedFile` tells them apart).
  * - A **workbook** (`RsfDocument`, saved as `.rsf`) holds worksheets and every
  *   spreadsheet feature.
  *
@@ -33,6 +34,15 @@ export function isWorkbook(doc: MaybeDocument): doc is RsfDocument {
 /** True for a CSV document — one byte-preserved table without workbook features. */
 export function isCsv(doc: MaybeDocument): doc is LosslessDocument {
   return doc?.kind === 'csv';
+}
+
+/**
+ * True for a CSV document whose file is CSV or TSV, not JSON Lines: only
+ * such a file has an encoding, a delimiter and line endings to choose, and
+ * is what check sheets and saved steps are about.
+ */
+export function isDelimitedFile(doc: MaybeDocument): doc is LosslessDocument {
+  return isCsv(doc) && doc.jsonl === null;
 }
 
 /**

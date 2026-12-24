@@ -8,7 +8,12 @@
  * beyond what is declared here, and reaches shared grid state through
  * `this.core`.
  */
-import type { Tab } from '../../app/state';
+import type { Selection, Tab } from '../../app/state';
+import { t } from '../../app/i18n';
+import { hiddenSpansOf, nearestShownCell, unseenCols } from '../../app/state/hidden-lines';
+import { mergesOf, shownCell } from '../../app/state/merged-cells';
+import { cellLabel } from '../../core/formula';
+import { spanAt } from '../../core/workbook/hidden-lines';
 import { centeredScrollOffset } from './center-scroll';
 import { findDataEdge } from './data-edge';
 import { pageStep } from './page-step';
@@ -19,6 +24,13 @@ import type { GridCore } from './core';
 const ARROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 export class Navigator {
+  /**
+   * The cell the last move ended in, when merged cells cover it and the
+   * selection (`shown`) went to the one that shows. The next move goes on
+   * from here, so passing through a wide title keeps to the same column.
+   */
+  private entered: { shown: Selection; row: number; col: number } | null = null;
+
   constructor(private readonly core: GridCore) {}
 
   // ----- Selection movement -----
@@ -39,13 +51,34 @@ export class Navigator {
     }
   }
 
-  /** Select a cell and scroll it into view (used by find). */
+  /** Select a cell and scroll it into view (used by find), and say so when it is in a hidden row or column. */
   reveal(row: number, col: number): void {
     const tab = this.core.state.activeTab;
     if (!tab) {
       return;
     }
     this.select(tab, row, col, true);
+    this.sayWhenHidden(tab);
+  }
+
+  /** Say so when the selected cell cannot be seen or typed into because a person hid its row or column. */
+  sayWhenHidden(tab: Tab): void {
+    const at = tab.selection;
+    if (!at || this.core.metrics.isShown(tab, at.row, at.col)) {
+      return;
+    }
+    if (spanAt(hiddenSpansOf(tab, 'row'), at.row) || unseenCols(tab)?.has(at.col)) {
+      this.core.sink.value = '';
+      this.core.state.announce?.(t('notify.cellHidden', { cell: cellLabel(at.row, at.col) }));
+    }
+  }
+
+  /** The cell typing at `cell` goes to: the one that shows, and for a whole row or column its first shown one. */
+  entryCell(tab: Tab, cell: Selection): Selection {
+    const at = shownCell(tab, cell);
+    return tab.selectionKind === 'cell' || this.core.metrics.isShown(tab, at.row, at.col)
+      ? at
+      : shownCell(tab, nearestShownCell(tab, at));
   }
 
   /** The on-screen keyboard opened or closed — see `KeyboardViewport.openChanged`. */
@@ -100,13 +133,18 @@ export class Navigator {
     const scrollLeft = this.core.element.scrollLeft;
     const idx = this.core.metrics.heightIndex(tab);
     const overlay = this.core.metrics.overlayHeight(tab);
+    const block = mergesOf(tab).at(row, col) ?? { top: row, left: col, bottom: row, right: col };
     // The height index is keyed by display slot, not document row.
-    const slot = this.core.state.sortSlot(tab, row);
+    const slot = this.core.state.sortSlot(tab, block.top);
     if (slot >= this.core.metrics.scrollRowBase(tab)) {
       const startRow = this.core.metrics.scrollRowBase(tab);
       const y = idx.offsetOf(slot) - idx.offsetOf(startRow);
-      const rowH = idx.heightOf(slot);
       const viewH = this.core.element.clientHeight - overlay;
+      // Merged cells larger than the view show their start.
+      const rowH = Math.min(
+        idx.rangeHeight(slot, slot + block.bottom - block.top + 1),
+        Math.max(viewH, idx.heightOf(slot)),
+      );
       if (y < this.core.element.scrollTop) {
         this.core.element.scrollTop = y;
       } else if (y + rowH > this.core.element.scrollTop + viewH) {
@@ -114,13 +152,16 @@ export class Navigator {
       }
     }
     const frozenCols = this.core.metrics.frozenColCount(tab);
-    if (col >= frozenCols) {
+    if (block.left >= frozenCols) {
       // Scrolled columns keep their natural x; the pinned columns cover the
       // first `frozenW` pixels of the band right of the row numbers.
       const frozenW = this.core.metrics.frozenColsWidth(tab);
-      const x = this.core.metrics.colOffset(tab, col) - frozenW;
-      const w = this.core.metrics.colWidth(tab, col);
+      const x = this.core.metrics.colOffset(tab, block.left) - frozenW;
       const viewW = this.core.element.clientWidth - this.core.metrics.overlayWidth(tab);
+      const w = Math.min(
+        this.core.metrics.cellWidth(tab, row, col),
+        Math.max(viewW, this.core.metrics.colWidth(tab, block.left)),
+      );
       if (x < this.core.element.scrollLeft) {
         this.core.element.scrollLeft = Math.max(0, x);
       } else if (x + w > this.core.element.scrollLeft + viewW) {
@@ -177,8 +218,8 @@ export class Navigator {
   /**
    * Step a document row by `delta` counting only visible *display slots*, so
    * keyboard navigation (arrows, PageUp/Down) walks the grid in the order
-   * rows actually appear on screen — skipping rows hidden by an active
-   * filter, and following an active sort's reordering — exactly like the
+   * rows actually appear on screen — skipping hidden rows, and following an
+   * active sort's reordering — exactly like the
    * rows are stacked visually. Without a filter or sort this reduces to a
    * plain clamped addition (`from`'s slot equals `from` itself).
    */
@@ -206,6 +247,49 @@ export class Navigator {
     return this.core.metrics.docRowOf(tab, slot);
   }
 
+  /** Step a column by `delta` counting only the shown ones, up to `last`: past the end, the last one shown on that side. */
+  private stepShownCol(tab: Tab, from: number, delta: number, last: number): number {
+    const hidden = unseenCols(tab);
+    if (!hidden) {
+      return Math.max(0, Math.min(last, from + delta));
+    }
+    const dir = delta > 0 ? 1 : -1;
+    let col = Math.max(0, Math.min(last, from));
+    let steps = Math.abs(delta);
+    for (let next = col + dir; steps > 0 && next >= 0 && next <= last; next += dir) {
+      if (!hidden.has(next)) {
+        col = next;
+        steps -= 1;
+      }
+    }
+    return col;
+  }
+
+  /**
+   * The cell a move by (`dRow`, `dCol`) leaves from: the selected one, or
+   * inside merged cells the last one on that side, in the row and column the
+   * selection came in by.
+   */
+  private leavingCell(tab: Tab, dRow: number, dCol: number): Selection {
+    const sel = tab.selection ?? this.core.clearedAt.get(tab) ?? { row: 0, col: 0 };
+    const block = mergesOf(tab).at(sel.row, sel.col);
+    if (!block) {
+      return sel;
+    }
+    const at = this.entered && this.entered.shown === tab.selection ? this.entered : sel;
+    return {
+      row: dRow > 0 ? block.bottom : dRow < 0 ? block.top : at.row,
+      col: dCol > 0 ? block.right : dCol < 0 ? block.left : at.col,
+    };
+  }
+
+  /** Select `to`, or the merged cells there, and remember which of them it was. */
+  private moveTo(tab: Tab, to: Selection, anchor: Selection | null, preserveTabEntryCol = false): void {
+    this.core.state.setSelection(tab, to, anchor, 'cell', preserveTabEntryCol);
+    const shown = tab.selection;
+    this.entered = shown && (shown.row !== to.row || shown.col !== to.col) ? { shown, ...to } : null;
+  }
+
   /**
    * Ctrl+Arrow: move (or, with Shift, extend) the selection to the edge of
    * the data in that direction (see `findDataEdge`). Vertical moves walk
@@ -215,30 +299,37 @@ export class Navigator {
   private jumpToDataEdge(tab: Tab, key: string, extend: boolean): void {
     const sel = tab.selection ?? this.core.clearedAt.get(tab) ?? { row: 0, col: 0 };
     const doc = tab.doc;
-    let row = sel.row;
-    let col = sel.col;
-    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const down = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
+    const across = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+    let { row, col } = this.leavingCell(tab, down, across);
+    // Merged cells hold the value they show in each of their cells.
+    const hasValue = (r: number, c: number): boolean => {
+      const at = shownCell(tab, { row: r, col: c });
+      return doc.getValue(at.row, at.col) !== '';
+    };
+    if (down === 0) {
       const last = doc.fieldCount(row) - 1;
-      const step = key === 'ArrowRight' ? 1 : -1;
       col = findDataEdge(
         Math.max(0, Math.min(col, last)),
-        (c) => (c + step >= 0 && c + step <= last ? c + step : null),
-        (c) => doc.getValue(row, c) !== '',
+        (c) => {
+          const next = this.stepShownCol(tab, c, across, last);
+          return next === c ? null : next;
+        },
+        (c) => hasValue(row, c),
       );
     } else {
-      const delta = key === 'ArrowDown' ? 1 : -1;
       row = findDataEdge(
         row,
         (r) => {
-          const next = this.stepVisibleRow(tab, r, delta);
+          const next = this.stepVisibleRow(tab, r, down);
           return next === r ? null : next;
         },
-        (r) => col < doc.fieldCount(r) && doc.getValue(r, col) !== '',
+        (r) => col < doc.fieldCount(r) && hasValue(r, col),
       );
       col = Math.max(0, Math.min(col, doc.fieldCount(row) - 1));
     }
     this.core.editing.commitEditor();
-    this.core.state.setSelection(tab, { row, col }, extend ? (tab.anchor ?? sel) : null, 'cell');
+    this.moveTo(tab, { row, col }, extend ? (tab.anchor ?? sel) : null);
     this.scrollCellIntoView(tab, row, col);
     this.core.editing.focusGrid();
   }
@@ -261,18 +352,18 @@ export class Navigator {
     entryTracking: 'tab' | 'enter' | 'reset' = 'reset',
   ): void {
     const sel = tab.selection ?? this.core.clearedAt.get(tab) ?? { row: 0, col: 0 };
-    const row = dRow === 0 ? sel.row : this.stepVisibleRow(tab, sel.row, dRow);
-    let col = entryTracking === 'enter' && tab.tabEntryCol !== null ? tab.tabEntryCol : sel.col + dCol;
-    const fieldCount = tab.doc.fieldCount(row);
-    if (col >= fieldCount) col = fieldCount - 1;
-    if (col < 0) col = 0;
+    const from = this.leavingCell(tab, dRow, dCol);
+    const row = dRow === 0 ? from.row : this.stepVisibleRow(tab, from.row, dRow);
+    const last = Math.max(0, tab.doc.fieldCount(row) - 1);
+    const col =
+      entryTracking === 'enter' && tab.tabEntryCol !== null
+        ? Math.min(tab.tabEntryCol, last)
+        : dCol === 0
+          ? Math.min(from.col, last)
+          : this.stepShownCol(tab, from.col, dCol, last);
     this.core.editing.commitEditor();
     const preserveTabEntryCol = entryTracking !== 'reset';
-    if (extend) {
-      this.core.state.setSelection(tab, { row, col }, tab.anchor ?? sel, 'cell', preserveTabEntryCol);
-    } else {
-      this.core.state.setSelection(tab, { row, col }, null, 'cell', preserveTabEntryCol);
-    }
+    this.moveTo(tab, { row, col }, extend ? (tab.anchor ?? sel) : null, preserveTabEntryCol);
     if (entryTracking === 'tab' && tab.tabEntryCol === null) {
       tab.tabEntryCol = sel.col;
     }
@@ -390,8 +481,7 @@ export class Navigator {
         const sel = tab.selection;
         if (!sel) return;
         const step = event.shiftKey ? -1 : 1;
-        const target = sel.col + step;
-        if (target < 0 || target >= tab.doc.fieldCount(sel.row)) return;
+        if (this.stepShownCol(tab, sel.col, step, tab.doc.fieldCount(sel.row) - 1) === sel.col) return;
         event.preventDefault();
         this.moveSelection(tab, 0, step, false, 'tab');
         return;

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-import { formatValue, type FormulaValue } from '../formula';
+import { exactText, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
-import { formatCellValue } from './cell-number-format';
+import { formatCellValue, readsOtherwise } from './cell-number-format';
 import type { CellStyle } from './cell-style';
 import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
 import { conditionalFormatListsEqual } from './conditional-format';
 import { validationListsEqual, type CellValidation } from './data-validation';
 import { objectListsEqual, type SheetObject } from './sheet-objects';
 import { ImageStore } from './sheet-images';
-import { followCharts } from './sheet-charts';
+import { followCharts } from './chart-follow';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import type { SheetFilter } from './filter';
 import { type CellChange, RecalcEngine } from './recalc-engine';
@@ -75,7 +75,7 @@ export class Workbook {
    * volatile-function clock, and conditional-format statistics. Every
    * mutation invalidates all of it (see {@link touch}).
    */
-  private readonly engine = new RecalcEngine(this);
+  protected readonly engine = new RecalcEngine(this);
 
   /**
    * `timezone` defaults to the browser's local zone, which is what every
@@ -424,10 +424,10 @@ export class Workbook {
     return sheet ? this.displayText(this.evaluateInSheet(sheet, row, col), sheet.getStyle(row, col)) : '';
   }
 
-  /** The computed value as plain text, without its number format: "1200", never "1,200". */
+  /** The computed value as plain text with every digit, without its number format: "1200", never "1,200". */
   getSheetPlainValue(sheetId: string, row: number, col: number): string {
     const sheet = this.sheetById(sheetId);
-    return sheet ? formatValue(this.evaluateInSheet(sheet, row, col)) : '';
+    return sheet ? exactText(this.evaluateInSheet(sheet, row, col)) : '';
   }
 
   private displayText(value: FormulaValue, style: CellStyle | null): string {
@@ -494,15 +494,15 @@ export class Workbook {
 
   /**
    * Set a worksheet's filter state (called by the history layer, so applying
-   * and clearing filters are ordinary undoable operations). Cell data, formula
-   * results, and the evaluation cache are untouched — a filter only hides rows
-   * visually — but the workbook is marked as having unsaved changes because the
-   * filter is persisted in the saved container.
+   * and clearing filters are ordinary undoable operations). It only hides rows,
+   * which only subtotals notice, but the workbook then has unsaved changes:
+   * the filter is part of the saved container.
    */
   setFilterStateOn(sheetId: string | undefined, filter: SheetFilter | null): void {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(sheet.filter !== filter)) {
       sheet.filter = filter;
+      this.engine.shownRowsChanged();
     }
   }
 
@@ -540,15 +540,14 @@ export class Workbook {
     return this.resolveSheet(sheetId).getStyle(row, col);
   }
 
-  /**
-   * Set one worksheet's cell style (called by the history layer, so applying
-   * and clearing cell formatting are ordinary undoable operations). Cell
-   * data, formula results, and the evaluation cache are untouched — a style
-   * is purely presentational — but the workbook is marked as having unsaved
-   * changes because styles are persisted in the saved container.
-   */
+  /** Set one worksheet's cell style. Formulas read only a date typed as text otherwise after that. */
   setCellStyleOn(sheetId: string | undefined, row: number, col: number, style: CellStyle | null): void {
-    this.bumpIf(this.resolveSheet(sheetId).setStyle(row, col, style));
+    const sheet = this.resolveSheet(sheetId);
+    const before = sheet.getStyle(row, col)?.numberFormat;
+    const changed = this.bumpIf(sheet.setStyle(row, col, style));
+    if (changed && readsOtherwise(sheet.getValue(row, col), before, style?.numberFormat)) {
+      this.engine.invalidate({ sheet, row, col });
+    }
   }
 
   // ----- Conditional formatting -----

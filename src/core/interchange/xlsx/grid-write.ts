@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: MIT
+/** One worksheet of the app written into an `.xlsx` file: its cells row by row, then everything around them. */
+import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../formula';
+import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
+import { redrawnDate, redraws } from '../../workbook/cell-number-format';
+import type { CellStyle } from '../../workbook/cell-style';
+import { linksOfFormulas } from '../../workbook/formula-links';
+import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
+import { spanAt } from '../../workbook/hidden-lines';
+import type { RsfDocument } from '../../workbook/rsf-document';
+import { runsForText } from '../../workbook/rich-text';
+import type { SheetImage } from '../../workbook/sheet-images';
+import { withLinks } from '../../workbook/sheet-links';
+import type { SheetObject } from '../../workbook/sheet-objects';
+import type { Worksheet } from '../../workbook/worksheet';
+import { type Area, areaLabel, LAST_ROW } from './area';
+import { arrayBlock } from './array-block';
+import { literalFormulaValue, needsQuoting } from './cell-input';
+import { chartXml } from './chart-write';
+import { commentShapes, commentsXml, type SheetComment } from './comments-write';
+import { drawingXml, type ObjectParts } from './drawing-write';
+import { autoFilter, filterArea, filteredRows } from './filter-write';
+import { formulaAt, StoredFormulas } from './formula-copies';
+import type { LossLog, XlsxExportLossKind } from './losses';
+import { FlatTables } from './flat-tables';
+import { hyperlinks } from './links-write';
+import { mergeCells } from './merges-write';
+import { conditionalFormatting, dataValidations } from './rules-write';
+import { MAX_COL_INDEX } from './sheet-read';
+import { hasFilter, type TableNames, tableXml, type WrittenTable, writtenTables } from './sheet-tables-write';
+import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
+import { argb } from './styles-write';
+import type { WorkbookWriter } from './workbook-write';
+import { tag } from './xml';
+
+export interface GridWriteContext {
+  doc: RsfDocument;
+  book: WorkbookWriter;
+  losses: LossLog<XlsxExportLossKind>;
+  /** Write each formula's result instead of the formula. */
+  values: boolean;
+  /** A picture as PNG, for the types the format does not have, or null when it cannot be drawn. */
+  toPng: (image: SheetImage) => Promise<Uint8Array | null>;
+  /** The pictures already in the file, by id: the part and, for a drawing, its original. */
+  pictures: Map<string, { bitmap: string; svg?: string } | null>;
+  /** The worksheet the file opens on: the one the app shows, or the next one when that is hidden. */
+  active: string;
+  /** Parts named so far, by kind, so every one gets a number of its own. */
+  counts: { drawing: number; chart: number; comments: number; table: number };
+  /** Gives the tables of the file their names. */
+  tableNames: TableNames;
+}
+
+/** Write worksheet `index`; false when `slices.shouldStop` ended it early. */
+export async function writeGrid(
+  ctx: GridWriteContext,
+  sheet: Worksheet,
+  index: number,
+  look: SheetLook,
+  slices: SliceOptions,
+): Promise<boolean> {
+  const writer = new GridWriter(ctx, sheet, index, look);
+  if (!(await forEachIndexSliced(writer.rowCount, (row) => writer.row(row), slices))) {
+    return false;
+  }
+  await writer.finish();
+  return true;
+}
+
+class GridWriter {
+  readonly rowCount: number;
+  private readonly columnCount: number;
+  private readonly out: SheetOutput;
+  /** The rows its filter hides. */
+  private readonly filtered: ReadonlySet<number>;
+  private readonly spills: boolean;
+  private readonly formulas: StoredFormulas;
+  /** The names of the worksheets in the file, by the ones in the app without their case. */
+  private readonly sheetNames: ReadonlyMap<string, string>;
+  /** The tables the file has as tables, and those whose cells only look like one there. */
+  private readonly tables: readonly WrittenTable[];
+  private readonly flat: FlatTables;
+  /** The names of tables' columns, which are the texts of the cells in their first rows. */
+  private readonly headers: ReadonlyMap<number, ReadonlyMap<number, string>>;
+
+  constructor(
+    private readonly ctx: GridWriteContext,
+    private readonly sheet: Worksheet,
+    private readonly index: number,
+    private readonly look: SheetLook,
+  ) {
+    const { doc, book } = ctx;
+    this.rowCount = Math.min(sheet.rowCount, LAST_ROW + 1);
+    this.columnCount = Math.min(sheet.columnCount, MAX_COL_INDEX + 1);
+    if (this.rowCount < sheet.rowCount) {
+      ctx.losses.add('rowLimit', sheet.name, this.rowCount, 0, sheet.rowCount - this.rowCount);
+    }
+    if (this.columnCount < sheet.columnCount) {
+      ctx.losses.add('columnLimit', sheet.name, 0, this.columnCount, sheet.columnCount - this.columnCount);
+    }
+    this.out = book.sheet({ font: look.font, wrap: look.wrap }, look.colWidths ?? []);
+    this.spills = doc.hasSpills(sheet.id);
+    this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
+    this.formulas = new StoredFormulas(sheet, this.nameInFile);
+    this.filtered = filteredRows(ctx.doc, sheet);
+    const written = writtenTables(sheet, doc);
+    this.tables = [...written.values()].filter((table) => table !== null);
+    const flat = sheet.tables.filter((table) => table.look && !written.get(table));
+    flat.forEach(({ top, left }) => ctx.losses.add('table', sheet.name, top, left));
+    this.flat = new FlatTables(flat, sheet, this.filtered);
+    this.headers = headerTexts(this.tables);
+  }
+
+  private readonly nameInFile = (name: string): string | null =>
+    this.sheetNames.get(name.trim().toLowerCase()) ?? null;
+
+  private isHidden(row: number): boolean {
+    return this.filtered.has(row) || spanAt(this.sheet.hiddenRows, row) !== null;
+  }
+
+  row(row: number): void {
+    const { sheet, out } = this;
+    out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.isHidden(row) });
+    const styles = sheet.rowStyles(row);
+    const headers = this.headers.get(row);
+    for (let col = 0; col < this.columnCount; col++) {
+      const input = sheet.getValue(row, col);
+      const style = this.flat.styleAt(row, col, styles?.get(col) ?? null);
+      const header = headers?.get(col);
+      if (header !== undefined) {
+        // A header cell is a text, also where the app reads it as a number.
+        out.text(col, header, style, {
+          quoted: needsQuoting(header),
+          runs: runsForText(style?.runs, header),
+        });
+        continue;
+      }
+      if (input !== '') {
+        this.cell(row, col, input, style);
+        continue;
+      }
+      const value = this.spills ? this.ctx.doc.evaluateInSheet(sheet, row, col) : EMPTY_VALUE;
+      if (value.type !== 'empty') {
+        this.plain(row, col, value, style);
+      } else if (style) {
+        out.blank(col, style);
+      }
+    }
+  }
+
+  async finish(): Promise<void> {
+    const { ctx, sheet, index, look } = this;
+    const { book, losses } = ctx;
+    const path = book.pathOf(index);
+    const lost =
+      (kind: XlsxExportLossKind) =>
+      (area: Area): void =>
+        losses.add(kind, sheet.name, area.top, area.left);
+    if (sheet.pivot) {
+      losses.add('pivotTable', sheet.name);
+    }
+    if (sheet.printArea) {
+      book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
+    }
+    const after = [
+      sheet.locked ? SHEET_LOCK : '',
+      this.filter(),
+      mergeCells(sheet.merges),
+      conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
+      dataValidations(sheet.validations, lost('validation')),
+      // `HYPERLINK` is written as its value (`formula-write.ts`), so where it leads now goes with that.
+      hyperlinks(withLinks(linksOfFormulas(ctx.doc, sheet), sheet.links), {
+        sheetName: this.nameInFile,
+        relate: (addresses) =>
+          new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),
+        lose: lost('hyperlink'),
+      }),
+    ];
+    const last = [await this.drawing(path), this.comments(path), this.tableParts(path)];
+    const data = this.out.finish({
+      tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
+      views: sheetViews(look, sheet.id === ctx.active),
+      columnCount: this.columnCount,
+      hiddenCols: sheet.hiddenCols,
+      paper: sheet.paper,
+      after: after.join(''),
+      last: last.join(''),
+    });
+    book.pack.add(path, 'worksheet', data);
+  }
+
+  // ----- Cells -----
+
+  private cell(row: number, col: number, input: string, style: CellStyle | null): void {
+    const { ctx, sheet, out } = this;
+    const typed = !isFormula(input);
+    if (
+      typed &&
+      input.length <= MAX_CELL_TEXT &&
+      (style === null || (style.runs === undefined && !redraws(style.numberFormat)))
+    ) {
+      out.input(col, input, style);
+      return;
+    }
+    const literal = typed ? null : literalFormulaValue(input);
+    if (literal) {
+      this.plain(row, col, literal, style);
+      return;
+    }
+    const value = ctx.doc.evaluateInSheet(sheet, row, col);
+    if (typed || ctx.values) {
+      this.plain(row, col, value, style, input);
+      return;
+    }
+    const formula = this.formulas.at(row, col, input);
+    if (formula === null) {
+      ctx.losses.add('formula', sheet.name, row, col);
+      this.plain(row, col, value, style);
+      return;
+    }
+    const result =
+      value.type === 'string' && value.value.length > MAX_CELL_TEXT
+        ? { ...value, value: value.value.slice(0, MAX_CELL_TEXT) }
+        : value;
+    out.formula(col, formula, result, style, this.block(row, col));
+  }
+
+  /** The range the result of an array formula fills, or undefined for any other formula. */
+  private block(row: number, col: number): string | undefined {
+    const { doc, book } = this.ctx;
+    const block = arrayBlock(doc, this.sheet, row, col);
+    if (!block) {
+      return undefined;
+    }
+    book.hasSpills = true;
+    return areaLabel(block);
+  }
+
+  /** A cell without a formula. `input` is the text it was typed as, when it has parts with looks of their own. */
+  private plain(
+    row: number,
+    col: number,
+    value: FormulaValue,
+    style: CellStyle | null,
+    input?: string,
+  ): void {
+    const { ctx, out, sheet } = this;
+    if (value.type !== 'string') {
+      out.value(col, value, style);
+      return;
+    }
+    const text = value.value;
+    // A date typed as text that the cell's format redraws is a date in the file.
+    const serial = redrawnDate(text, style?.numberFormat);
+    if (serial !== null) {
+      out.value(col, { type: 'number', value: serial }, style);
+      return;
+    }
+    if (text.length > MAX_CELL_TEXT) {
+      ctx.losses.add('longText', sheet.name, row, col);
+      out.text(col, text.slice(0, MAX_CELL_TEXT), style, { quoted: needsQuoting(text) });
+      return;
+    }
+    out.text(col, text, style, { runs: input === undefined ? null : runsForText(style?.runs, input) });
+  }
+
+  // ----- Around the cells -----
+
+  private within({ top, left, bottom, right }: Area): Area {
+    return {
+      top: Math.min(top, this.rowCount - 1),
+      left: Math.min(left, this.columnCount - 1),
+      bottom: Math.min(bottom, this.rowCount - 1),
+      right: Math.min(right, this.columnCount - 1),
+    };
+  }
+
+  private readonly display = (row: number, col: number): string =>
+    this.ctx.doc.getSheetDisplayValue(this.sheet.id, row, col);
+
+  private filter(): string {
+    const { filter } = this.sheet;
+    if (!filter || this.tables.some(({ table }) => hasFilter(this.sheet, table))) {
+      return '';
+    }
+    const area = filterArea(filter);
+    if (!area) {
+      this.ctx.losses.add('filter', this.sheet.name, filter.top, filter.left);
+      return '';
+    }
+    const clipped = this.within(area);
+    this.ctx.book.name('_xlnm._FilterDatabase', this.index, clipped, true);
+    return autoFilter(filter, clipped, this.display, this.filtered);
+  }
+
+  /** Add the part of each table, and name them. */
+  private tableParts(path: string): string {
+    const { sheet, tables, ctx } = this;
+    const { book, counts, tableNames } = ctx;
+    const parts = tables.map((written) => {
+      const { table } = written;
+      const id = (counts.table += 1);
+      const part = `xl/tables/table${id}.xml`;
+      const area = hasFilter(sheet, table) && filterArea(sheet.filter!);
+      const xml = tableXml(written, sheet, {
+        id,
+        name: tableNames.next(table.name),
+        style: table.look && book.styles.tableStyle(table.look),
+        filter: area ? autoFilter(sheet.filter!, area, this.display, this.filtered) : '',
+        formulaAt: (row, col) => {
+          const formula = ctx.values ? null : this.formulas.at(row, col, sheet.getValue(row, col));
+          return formula === null ? null : formulaAt(formula, row);
+        },
+      });
+      book.pack.add(part, 'table', xml);
+      return tag('tablePart', { 'r:id': book.pack.relate(path, 'table', part) });
+    });
+    return parts.length === 0 ? '' : tag('tableParts', { count: parts.length }, parts.join(''));
+  }
+
+  private comments(path: string): string {
+    const { book, counts } = this.ctx;
+    const comments: SheetComment[] = this.sheet
+      .collectComments()
+      .filter(([row, col]) => row < this.rowCount && col < this.columnCount)
+      .map(([row, col, text]) => ({ row, col, text }));
+    if (comments.length === 0) {
+      return '';
+    }
+    const n = (counts.comments += 1);
+    book.pack.add(`xl/comments${n}.xml`, 'comments', commentsXml(comments, book.styles.defaultFont.name));
+    book.pack.relate(path, 'comments', `xl/comments${n}.xml`);
+    const shapes = `xl/drawings/vmlDrawing${n}.vml`;
+    book.pack.add(shapes, 'vmlDrawing', new TextEncoder().encode(commentShapes(comments, this.index + 1)));
+    return tag('legacyDrawing', { 'r:id': book.pack.relate(path, 'vmlDrawing', shapes) });
+  }
+
+  private async drawing(path: string): Promise<string> {
+    const { ctx, sheet } = this;
+    const { book, counts } = ctx;
+    if (sheet.objects.length === 0) {
+      return '';
+    }
+    const part = `xl/drawings/drawing${counts.drawing + 1}.xml`;
+    const parts = new Map<SheetObject, ObjectParts>();
+    for (const object of sheet.objects) {
+      const made = await this.partsOf(object, part);
+      if (made) {
+        parts.set(object, made);
+      } else {
+        ctx.losses.add(object.kind === 'chart' ? 'chart' : 'picture', sheet.name, object.row, object.col);
+      }
+    }
+    if (parts.size === 0) {
+      return '';
+    }
+    counts.drawing += 1;
+    const sizes = {
+      colWidth: (col: number) =>
+        spanAt(sheet.hiddenCols, col) ? 0 : this.out.columnPixels(col, sheet.paper),
+      rowHeight: (row: number) =>
+        this.isHidden(row) ? 0 : (sheet.paper ?? sheet.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
+    };
+    book.pack.add(
+      part,
+      'drawing',
+      drawingXml(sheet.objects, sizes, (object) => parts.get(object) ?? null),
+    );
+    return tag('drawing', { 'r:id': book.pack.relate(path, 'drawing', part) });
+  }
+
+  /** Add the parts an object needs, or null when it cannot be written. */
+  private async partsOf(object: SheetObject, drawing: string): Promise<ObjectParts | null> {
+    const { ctx } = this;
+    const { book, doc, counts } = ctx;
+    if (object.kind === 'chart') {
+      const xml = object.chart
+        ? chartXml(doc, object.chart, (id) => book.names[doc.sheetIndex(id)] ?? null)
+        : null;
+      if (xml === null) {
+        return null;
+      }
+      const part = `xl/charts/chart${(counts.chart += 1)}.xml`;
+      book.pack.add(part, 'chart', xml);
+      return { chart: book.pack.relate(drawing, 'chart', part) };
+    }
+    if (object.kind !== 'image') {
+      return {};
+    }
+    const picture = object.image === undefined ? null : await this.picture(object.image);
+    return (
+      picture && {
+        picture: {
+          bitmap: book.pack.relate(drawing, 'image', picture.bitmap),
+          ...(picture.svg === undefined ? {} : { svg: book.pack.relate(drawing, 'image', picture.svg) }),
+        },
+      }
+    );
+  }
+
+  /** The picture `id` in the file, added the first time it is asked for. */
+  private async picture(id: string): Promise<{ bitmap: string; svg?: string } | null> {
+    const { book, doc, pictures, toPng } = this.ctx;
+    const known = pictures.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    const image = doc.images.get(id);
+    const direct = image?.type === 'image/png' || image?.type === 'image/jpeg';
+    const bytes = !image ? null : direct ? image.bytes : await toPng(image);
+    let made: { bitmap: string; svg?: string } | null = null;
+    if (image && bytes) {
+      const name = `xl/media/image${pictures.size + 1}`;
+      made = { bitmap: `${name}.${image.type === 'image/jpeg' ? 'jpeg' : 'png'}` };
+      book.pack.add(made.bitmap, 'image', bytes);
+      if (image.type === 'image/svg+xml') {
+        made.svg = `${name}.svg`;
+        book.pack.add(made.svg, 'image', image.bytes);
+      }
+    }
+    pictures.set(id, made);
+    return made;
+  }
+}
+
+/** The names of the columns of `tables`, by the rows and columns of the cells that show them. */
+function headerTexts(tables: readonly WrittenTable[]): Map<number, Map<number, string>> {
+  const texts = new Map<number, Map<number, string>>();
+  for (const { table, names } of tables.filter(({ table: { header } }) => header)) {
+    const line = texts.get(table.top) ?? new Map<number, string>();
+    names.forEach((name, i) => line.set(table.left + i, name));
+    texts.set(table.top, line);
+  }
+  return texts;
+}

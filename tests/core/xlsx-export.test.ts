@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
+import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { buildXlsxExport, type XlsxSheetInput } from '../../src/core/interchange/xlsx-export';
+import { exportBothWays } from '../xlsx-files';
 
-// ----- Minimal STORE-only ZIP reader, independent of the writer under test -----
+// ----- Minimal ZIP reader (STORE and DEFLATE), independent of the writer under test -----
 
 interface ZipEntry {
   name: string;
@@ -43,11 +45,13 @@ function parseZip(bytes: Uint8Array): Map<string, ZipEntry> {
   for (let i = 0; i < totalRecords; i++) {
     expect(view.getUint32(pos, true)).toBe(0x02014b50);
     const method = view.getUint16(pos + 10, true);
-    expect(method).toBe(0); // STORE only
+    expect([0, 8]).toContain(method); // STORE, or DEFLATE
     const declaredCrc = view.getUint32(pos + 16, true);
     const compressedSize = view.getUint32(pos + 20, true);
     const uncompressedSize = view.getUint32(pos + 24, true);
-    expect(compressedSize).toBe(uncompressedSize); // no compression, so sizes match
+    if (method === 0) {
+      expect(compressedSize).toBe(uncompressedSize);
+    }
     const nameLen = view.getUint16(pos + 28, true);
     const extraLen = view.getUint16(pos + 30, true);
     const commentLen = view.getUint16(pos + 32, true);
@@ -58,7 +62,9 @@ function parseZip(bytes: Uint8Array): Map<string, ZipEntry> {
     const localNameLen = view.getUint16(localHeaderOffset + 26, true);
     const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
     const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
-    const data = bytes.slice(dataStart, dataStart + uncompressedSize);
+    const stored = bytes.slice(dataStart, dataStart + compressedSize);
+    const data = method === 0 ? stored : new Uint8Array(inflateRawSync(stored));
+    expect(data).toHaveLength(uncompressedSize);
     expect(crc32(data)).toBe(declaredCrc);
 
     entries.set(name, { name, data, crc32: declaredCrc });
@@ -79,18 +85,30 @@ function expectWellFormedXml(xml: string): Document {
   return doc;
 }
 
+const unzip = async (sheets: XlsxSheetInput[]): Promise<Map<string, ZipEntry>> =>
+  parseZip((await exportBothWays(() => buildXlsxExport(sheets)))!.bytes);
+
+/** The text of a cell that names an entry of the shared strings part. */
+function sharedText(entries: Map<string, ZipEntry>, cell: Element | undefined): string | null {
+  expect(cell?.getAttribute('t')).toBe('s');
+  const strings = expectWellFormedXml(textOf(entries, 'xl/sharedStrings.xml')).querySelectorAll('si');
+  return strings[Number(cell?.querySelector('v')?.textContent)].textContent;
+}
+
 describe('buildXlsxExport (pure)', () => {
-  it('produces a structurally valid ZIP with every required OOXML part', () => {
+  it('produces a structurally valid ZIP with every required OOXML part', async () => {
     const sheets: XlsxSheetInput[] = [
       { name: 'Sheet1', rows: [['a', 'b']] },
       { name: 'Sheet2', rows: [['c']] },
     ];
-    const entries = parseZip(buildXlsxExport(sheets));
+    const entries = await unzip(sheets);
     expect([...entries.keys()].sort()).toEqual(
       [
         '[Content_Types].xml',
         '_rels/.rels',
         'xl/_rels/workbook.xml.rels',
+        'xl/sharedStrings.xml',
+        'xl/styles.xml',
         'xl/workbook.xml',
         'xl/worksheets/sheet1.xml',
         'xl/worksheets/sheet2.xml',
@@ -98,24 +116,24 @@ describe('buildXlsxExport (pure)', () => {
     );
   });
 
-  it('produces well-formed XML for every part', () => {
+  it('produces well-formed XML for every part', async () => {
     const sheets: XlsxSheetInput[] = [
       { name: 'One', rows: [['x', '1']] },
       { name: 'Two', rows: [['y', '2']] },
     ];
-    const entries = parseZip(buildXlsxExport(sheets));
+    const entries = await unzip(sheets);
     for (const name of entries.keys()) {
       expectWellFormedXml(textOf(entries, name));
     }
   });
 
-  it('lists worksheets in order with the given names', () => {
+  it('lists worksheets in order with the given names', async () => {
     const sheets: XlsxSheetInput[] = [
       { name: 'Alpha', rows: [['1']] },
       { name: 'Beta', rows: [['2']] },
       { name: 'Gamma', rows: [['3']] },
     ];
-    const entries = parseZip(buildXlsxExport(sheets));
+    const entries = await unzip(sheets);
     const workbook = expectWellFormedXml(textOf(entries, 'xl/workbook.xml'));
     const sheetEls = [...workbook.querySelectorAll('sheet')];
     expect(sheetEls.map((s) => s.getAttribute('name'))).toEqual(['Alpha', 'Beta', 'Gamma']);
@@ -123,14 +141,14 @@ describe('buildXlsxExport (pure)', () => {
     expect(sheetEls.map((s) => s.getAttribute('r:id'))).toEqual(['rId1', 'rId2', 'rId3']);
   });
 
-  it('sanitizes forbidden characters, truncates, and de-duplicates worksheet names', () => {
+  it('sanitizes forbidden characters, truncates, and de-duplicates worksheet names', async () => {
     const longName = 'x'.repeat(40);
     const sheets: XlsxSheetInput[] = [
       { name: 'Sales/Q1:2026', rows: [['1']] },
       { name: longName, rows: [['2']] },
       { name: 'Sales_Q1_2026', rows: [['3']] }, // collides with the sanitized first name
     ];
-    const entries = parseZip(buildXlsxExport(sheets));
+    const entries = await unzip(sheets);
     const workbook = expectWellFormedXml(textOf(entries, 'xl/workbook.xml'));
     const names = [...workbook.querySelectorAll('sheet')].map((s) => s.getAttribute('name'));
     expect(names[0]).toBe('Sales_Q1_2026');
@@ -138,15 +156,15 @@ describe('buildXlsxExport (pure)', () => {
     expect(names[2]).toBe('Sales_Q1_2026 (2)');
   });
 
-  it('supports a single-sheet workbook (the CSV-tab export shape)', () => {
-    const entries = parseZip(buildXlsxExport([{ name: 'data', rows: [['1', '2']] }]));
+  it('supports a single-sheet workbook (the CSV-tab export shape)', async () => {
+    const entries = await unzip([{ name: 'data', rows: [['1', '2']] }]);
     expect([...entries.keys()]).toContain('xl/worksheets/sheet1.xml');
     expect([...entries.keys()]).not.toContain('xl/worksheets/sheet2.xml');
   });
 
-  it('encodes canonical-decimal text as numeric cells and everything else as inline strings', () => {
+  it('encodes canonical-decimal text as numeric cells and everything else as text', async () => {
     const rows = [['42', '-3.5', '007', '1.0', 'hello', '']];
-    const entries = parseZip(buildXlsxExport([{ name: 'S', rows }]));
+    const entries = await unzip([{ name: 'S', rows }]);
     const sheet = expectWellFormedXml(textOf(entries, 'xl/worksheets/sheet1.xml'));
     const cellByRef = new Map([...sheet.querySelectorAll('c')].map((c) => [c.getAttribute('r'), c]));
 
@@ -158,46 +176,43 @@ describe('buildXlsxExport (pure)', () => {
 
     // Leading zeros, trailing ".0", and any other non-canonical numeric text
     // must stay as text so the visible characters never change.
-    expect(cellByRef.get('C1')?.getAttribute('t')).toBe('inlineStr');
-    expect(cellByRef.get('C1')?.querySelector('t')?.textContent).toBe('007');
-    expect(cellByRef.get('D1')?.getAttribute('t')).toBe('inlineStr');
-    expect(cellByRef.get('D1')?.querySelector('t')?.textContent).toBe('1.0');
+    expect(sharedText(entries, cellByRef.get('C1'))).toBe('007');
+    expect(sharedText(entries, cellByRef.get('D1'))).toBe('1.0');
 
-    expect(cellByRef.get('E1')?.getAttribute('t')).toBe('inlineStr');
-    expect(cellByRef.get('E1')?.querySelector('t')?.textContent).toBe('hello');
+    expect(sharedText(entries, cellByRef.get('E1'))).toBe('hello');
 
     // An empty cell is omitted entirely rather than written as a blank cell.
     expect(cellByRef.has('F1')).toBe(false);
   });
 
-  it('escapes XML-special characters and strips characters XML forbids outright', () => {
+  it('escapes XML-special characters and the characters XML forbids outright', async () => {
     const illegal = String.fromCharCode(0x0b); // a vertical tab: legal JS, illegal raw XML
-    const rows = [['<a & b> "quoted"', `tab\tkeep\ncontrol${illegal}drop`]];
-    const entries = parseZip(buildXlsxExport([{ name: 'S', rows }]));
+    const rows = [['<a & b> "quoted"', `tab\tkeep\ncontrol${illegal}kept`]];
+    const entries = await unzip([{ name: 'S', rows }]);
     const sheet = expectWellFormedXml(textOf(entries, 'xl/worksheets/sheet1.xml'));
     const cells = [...sheet.querySelectorAll('c')];
-    expect(cells[0].querySelector('t')?.textContent).toBe('<a & b> "quoted"');
+    expect(sharedText(entries, cells[0])).toBe('<a & b> "quoted"');
     // Tab and newline are legal XML text and survive; the control character is
-    // not legal even escaped, so it is dropped.
-    expect(cells[1].querySelector('t')?.textContent).toBe('tab\tkeep\ncontroldrop');
+    // not legal even as an entity, so it is written the way the format names one.
+    expect(sharedText(entries, cells[1])).toBe('tab\tkeep\ncontrol_x000B_kept');
   });
 
-  it('marks the used range in <dimension> and writes one <row> per sheet row', () => {
+  it('marks the used range in <dimension> and writes one <row> per sheet row', async () => {
     const rows = [
       ['1', '2', ''],
       ['', '', ''],
       ['', '', '3'],
     ];
-    const entries = parseZip(buildXlsxExport([{ name: 'S', rows }]));
+    const entries = await unzip([{ name: 'S', rows }]);
     const sheet = expectWellFormedXml(textOf(entries, 'xl/worksheets/sheet1.xml'));
     expect(sheet.querySelector('dimension')?.getAttribute('ref')).toBe('A1:C3');
     expect(sheet.querySelectorAll('row')).toHaveLength(3);
   });
 
-  it('produces byte-identical output for the same input (deterministic export)', () => {
+  it('produces byte-identical output for the same input (deterministic export)', async () => {
     const sheets: XlsxSheetInput[] = [{ name: 'S', rows: [['a', '1']] }];
-    const first = buildXlsxExport(sheets);
-    const second = buildXlsxExport(sheets);
+    const first = (await exportBothWays(() => buildXlsxExport(sheets)))!.bytes;
+    const second = (await exportBothWays(() => buildXlsxExport(sheets)))!.bytes;
     expect([...first]).toEqual([...second]);
   });
 });

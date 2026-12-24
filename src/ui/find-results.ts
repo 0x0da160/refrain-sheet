@@ -8,7 +8,7 @@
 import { t } from '../app/i18n';
 import { cellLabel } from '../core/formula';
 import { matchesInValue, type CompiledQuery } from '../core/search';
-import { el } from './dom';
+import { resultRow } from './components/result-row';
 import { markedText } from './find-marks';
 import { lineIndexOf, lineStarts, snippetAround, type FoundMatch } from './find-occurrences';
 
@@ -44,36 +44,15 @@ export function findResultRows(input: FindResultsInput): HTMLElement[] {
       ref = `${line + 1}:${match.range.start - sheetStarts[line] + 1}`;
     }
     const snippet = snippetAround(value, anchor, ranges, RESULT_TEXT_LIMIT);
-    const header: Node[] = [el('span', { className: 'find-result-ref', text: ref })];
-    if (workbook && match.sheetName !== '') {
-      header.push(el('span', { className: 'find-result-sheet', text: match.sheetName }));
-    }
-    const item = el(
-      'li',
-      {
-        className: 'find-result',
-        attrs: {
-          role: 'button',
-          tabindex: '0',
-          'aria-label':
-            workbook && match.sheetName !== ''
-              ? t('find.resultJumpSheet', { cell: ref, sheet: match.sheetName })
-              : t('find.resultJump', { cell: ref }),
-        },
-      },
-      [
-        el('div', { className: 'find-result-header' }, header),
-        el('div', { className: 'find-result-text' }, markedText(snippet.text, snippet.marks)),
-      ],
-    );
-    const activate = () => input.goTo(index);
-    item.addEventListener('click', activate);
-    item.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        activate();
-      }
+    const place = workbook && match.sheetName !== '' ? match.sheetName : undefined;
+    return resultRow({
+      ref,
+      place,
+      content: markedText(snippet.text, snippet.marks),
+      label: place
+        ? t('find.resultJumpSheet', { cell: ref, sheet: place })
+        : t('find.resultJump', { cell: ref }),
+      onOpen: () => input.goTo(index),
     });
-    return item;
   });
 }

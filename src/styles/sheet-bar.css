@@ -1,73 +1,41 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ----- Worksheet strip (worksheets inside the active RSF workbook) -----
-   Deliberately styled apart from the document tab strip above the grid: these
-   tabs sit below the grid, are shorter, and round at the bottom, so the two
-   strips never read as the same control. */
+   The tabs, like the files' above the sheet, are the design system's
+   (tab.css); a rule sets the strip off from the sheet. */
 
 .sheet-bar {
   display: flex;
   align-items: center;
   flex: none;
-  background: var(--bg-shell);
-  border-top: 1px solid var(--border-shell);
+  border-top: var(--stroke-thin) solid var(--border-shell);
   min-height: var(--bar-h);
-}
-
-.sheet-bar[hidden] {
-  display: none;
 }
 
 .sheet-strip {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--space-0-5);
-  padding: 0 var(--space-2) var(--space-0-5);
+  padding: 0 var(--space-2);
   overflow-x: auto;
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .sheet-tab {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--border-default);
-  border-top: none;
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  background: var(--bg-hover);
-  padding: var(--space-0-5) var(--space-2);
   max-width: 200px;
-  cursor: default;
-  white-space: nowrap;
+  padding: 0 var(--space-2);
 }
 
-.sheet-tab.active {
-  background: var(--bg-raised);
-  font-weight: var(--weight-bold);
-  border-bottom: 2px solid var(--accent);
-}
-
+/* The sheet's own colour, along the edge away from the grid. */
 .sheet-tab.has-color {
-  box-shadow: inset 0 -4px 0 var(--sheet-tab-color);
+  --tab-mark: inset 0 -3px 0 var(--sheet-tab-color);
 }
 
-.sheet-tab .sheet-kind {
+.sheet-tab :is(.sheet-kind, .sheet-lock) {
   display: flex;
   flex: none;
-  margin-right: var(--space-1);
-}
-
-.sheet-tab .sheet-kind-icon {
-  color: var(--fg-subtle);
-}
-
-.sheet-tab .sheet-lock {
-  display: flex;
-  flex: none;
-  margin-right: var(--space-1);
-}
-
-.sheet-tab .sheet-lock-icon {
+  margin-inline-end: var(--space-1);
   color: var(--fg-subtle);
 }
 
@@ -77,22 +45,9 @@
   white-space: nowrap;
 }
 
-.sheet-tab:focus-visible,
-.sheet-add:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.sheet-tab.dragging {
-  opacity: 0.5;
-}
-
-.sheet-tab.drop-before {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.sheet-tab.drop-after {
-  box-shadow: inset -2px 0 0 var(--accent);
+/* A hidden sheet has a tab only while it is on screen, with the crossed-out eye before its name. */
+.sheet-tab.sheet-hidden .sheet-label {
+  color: var(--fg-muted);
 }
 
 /* A document tab dragged over the strip: dropping it adds its file as a sheet. */
@@ -102,19 +57,17 @@
 
 /* ----- Sheet folders (src/core/workbook/sheet-folders.ts) -----
    A folder is a group: its header (chevron, folder icon, name) and then its
-   items. In the row, the group is outlined along its bottom edge so it reads
-   as one bracket around its tabs; beside the grid (below) its items are
-   indented instead. A closed folder shows only the header, plus the active
+   items. In the row, the group has one fill behind it; beside the grid
+   (below) its items are indented instead. A closed folder shows only the header, plus the active
    worksheet when that is inside it. */
 .sheet-folder {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--space-0-5);
   flex: none;
-  border: 1px solid var(--border-default);
-  border-top: none;
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  padding: 0 var(--space-0-5) var(--space-0-5);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-0-5);
+  background: var(--bg-shell-hover);
 }
 
 .sheet-folder-items {
@@ -128,73 +81,16 @@
 }
 
 .sheet-folder-header {
-  display: flex;
-  align-items: center;
   gap: var(--space-1);
-  border: none;
-  background: none;
-  color: var(--fg-muted);
-  padding: var(--space-0-5) var(--space-1-5);
   max-width: 200px;
-  font: inherit;
-  white-space: nowrap;
+  padding: 0 var(--space-1-5);
   cursor: pointer;
-}
-
-.sheet-folder-header:hover {
-  background: var(--bg-hover);
-}
-
-.sheet-folder-header:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.sheet-folder-header.active {
-  color: var(--fg-default);
-  font-weight: var(--weight-bold);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-.sheet-folder-header.drop-into {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.sheet-folder-header .sheet-folder-chevron,
-.sheet-folder-header .sheet-folder-icon {
-  flex: none;
-}
-
-/* The Move to Folder dialog's list of places. */
-.folder-picker {
-  display: flex;
-  flex-direction: column;
-  max-height: 50vh;
-  overflow-y: auto;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) 0;
-}
-
-.folder-picker-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding-block: var(--space-1);
-  padding-inline-end: var(--space-2);
-  cursor: pointer;
-}
-
-.folder-picker-option:hover {
-  background: var(--bg-hover);
 }
 
 /* ----- Worksheet tabs on the left (View > Sheet Tabs on the Left) -----
    `.sheet-tabs-vertical` on `#app` (a browser setting, src/ui/shell/
    refresh.ts) stands the strip as a column beside the grid instead of a row
-   under it. The tabs mirror the row look turned a quarter: attached to the
-   grid on their right edge, rounded on the left, with the tab color and the
-   active marker on the edge away from the grid. `.app-body` (or `#app`, when
+   under it, with the tab color on the edge away from the grid. `.app-body` (or `#app`, when
    the book tabs share the menu bar's row — tab-bar.css) becomes a grid so
    the strip takes its own column beside `#app-content`; in `#app`'s grid
    that is the logotype's first column, so the book tabs start after the
@@ -246,7 +142,7 @@
     width: var(--sheet-tabs-width, 180px);
     min-height: 0;
     border-top: none;
-    border-right: 1px solid var(--border-default);
+    border-right: var(--stroke-thin) solid var(--border-shell);
     padding: var(--dock-inset-top, 0) 0 var(--dock-inset-bottom, 0);
     box-sizing: border-box;
   }
@@ -256,30 +152,22 @@
      design system's sidebars use, rather than the row strip's tight tabs. */
   #app.sheet-tabs-vertical .sheet-strip {
     flex-direction: column;
+    align-items: stretch;
     gap: var(--space-1);
-    padding: var(--space-2) 0 var(--space-2) var(--space-1);
+    padding: var(--space-2) var(--space-1);
     overflow-x: hidden;
     overflow-y: auto;
     min-height: 0;
   }
 
-  #app.sheet-tabs-vertical .sheet-tab {
-    border-top: 1px solid var(--border-default);
-    border-right: none;
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
+  #app.sheet-tabs-vertical :is(.sheet-tab, .sheet-folder-header) {
     max-width: none;
     min-height: var(--control-h);
     padding: 0 var(--control-px);
-    box-sizing: border-box;
   }
 
   #app.sheet-tabs-vertical .sheet-add-buttons {
     align-self: flex-start;
-  }
-
-  #app.sheet-tabs-vertical .sheet-add {
-    min-height: var(--control-h);
-    padding: 0 var(--space-2);
   }
 
   #app.sheet-tabs-vertical .sheet-tab .sheet-label:has(.sheet-name-edit),
@@ -307,21 +195,8 @@
     outline: none;
   }
 
-  #app.sheet-tabs-vertical .sheet-tab.active {
-    border-bottom: 1px solid var(--border-default);
-    border-left: 2px solid var(--accent);
-  }
-
   #app.sheet-tabs-vertical .sheet-tab.has-color {
-    box-shadow: inset 4px 0 0 var(--sheet-tab-color);
-  }
-
-  #app.sheet-tabs-vertical .sheet-tab.drop-before {
-    box-shadow: inset 0 2px 0 var(--accent);
-  }
-
-  #app.sheet-tabs-vertical .sheet-tab.drop-after {
-    box-shadow: inset 0 -2px 0 var(--accent);
+    --tab-mark: inset 3px 0 0 var(--sheet-tab-color);
   }
 
   #app.sheet-tabs-vertical .sheet-folder,
@@ -331,74 +206,41 @@
   }
 
   #app.sheet-tabs-vertical .sheet-folder {
-    border: none;
-    border-radius: 0;
+    align-items: stretch;
+    background: transparent;
     padding: 0;
   }
 
+  /* The rule beside a folder's sheets, in line with the folder's chevron. */
   #app.sheet-tabs-vertical .sheet-folder-items {
     padding-left: var(--space-3);
-    border-left: 1px solid var(--border-default);
+    border-left: var(--stroke-thin) solid var(--border-shell);
     margin-left: var(--space-2);
   }
-
-  #app.sheet-tabs-vertical .sheet-folder-header.active {
-    box-shadow: inset 2px 0 0 var(--accent);
-  }
-
-  #app.sheet-tabs-vertical .sheet-folder-header {
-    max-width: none;
-    min-height: var(--control-h);
-    padding: 0 var(--control-px);
-  }
-}
-
-/* Icon-only buttons: no tab outline, so nothing reads as a cut-off tab. */
-.sheet-add {
-  display: flex;
-  align-items: center;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--fg-muted);
-  padding: var(--space-1) var(--space-2);
-  cursor: pointer;
-  font: inherit;
-  line-height: 1;
-}
-
-.sheet-add:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--fg-default);
-}
-
-.sheet-add:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Add Sheet and New Folder, side by side at the end of the strip. */
 .sheet-add-buttons {
   display: flex;
-  align-items: stretch;
-  gap: var(--space-0-5);
   flex: none;
+  gap: var(--space-0-5);
 }
 
 /* The field a tab's or folder's new name is typed in, in place of the name. */
 .sheet-name-edit {
   width: 12ch;
   min-width: 4ch;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--accent);
+  border: var(--stroke-thin) solid var(--border-control);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: inherit;
+  padding: 0 var(--space-1);
   font: inherit;
+  --focus-offset: -1px;
 }
 
 .sheet-name-edit[aria-invalid='true'] {
-  border-color: var(--danger-text);
+  border-color: var(--danger);
 }
 
 .sheet-folder-header.editing {
@@ -408,85 +250,4 @@
 /* The edge that sets the sheet list's width: only beside the grid. */
 .sheet-bar-resize {
   display: none;
-}
-
-.sheet-name-input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* The worksheet-kind picker in the Add-worksheet dialog (#557) — a radio
-   group of icon+label options, one per `WorksheetKind`. */
-.sheet-kind-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.sheet-kind-picker-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  cursor: pointer;
-}
-
-.sheet-kind-picker-option.selected {
-  border-color: var(--accent);
-  color: var(--accent-subtle-text);
-  background: var(--accent-subtle);
-}
-
-.sheet-kind-csv {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: var(--space-1) var(--space-2);
-  border: 1px dashed var(--border-default);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.sheet-kind-csv:hover {
-  background: var(--bg-hover);
-}
-
-.sheet-kind-picker-option input[type='radio'] {
-  /* The radio input itself is visually hidden — the pill's border/background
-     already shows selection state, matching the checked look — but it stays
-     in the DOM and keyboard/screen-reader operable. */
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-
-.dialog-error {
-  color: var(--danger-text);
-  min-height: 1.2em;
-  margin: var(--space-1) 0 0;
-}
-
-.tab .tab-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: none;
-  border-radius: var(--radius-sm);
-  padding: var(--space-0-5);
-  /* WCAG 2.5.8: 24px at least, inside the tab that is a target of its own. */
-  min-width: 24px;
-  min-height: 24px;
-  color: inherit;
-}
-
-.tab .tab-close:hover {
-  background: var(--bg-pressed);
 }

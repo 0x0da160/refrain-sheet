@@ -27,10 +27,12 @@ import {
 } from '../../core/workbook/filter';
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
-import { Filter } from 'lucide';
+import { Filter, Plus } from 'lucide';
 import { dialogButton, helpDetails } from './shared';
 import { formCheck, formSection } from './form-layout';
 import { openSidePanel } from './side-panel';
+import { textButton } from '../components/button';
+import { searchField } from '../components/search-field';
 
 export class FilterDialog {
   /**
@@ -296,11 +298,7 @@ function buildConditions(
   if (rows.length === 0) {
     addRow();
   }
-  const addBtn = el('button', {
-    className: 'panel-button',
-    text: t('dialog.filter.addCondition'),
-    attrs: { type: 'button' },
-  });
+  const addBtn = textButton({ label: t('dialog.filter.addCondition'), icon: Plus });
   addBtn.addEventListener('click', () => {
     if (rows.length < MAX_FILTER_CONDITIONS) {
       addRow();
@@ -409,7 +407,10 @@ function conditionRow(
     changed();
   });
   sync();
-  return { row, element: el('div', { className: 'filter-condition-row' }, [op, value, value2, count, unit]) };
+  return {
+    row,
+    element: el('div', { className: 'form-grid filter-condition-row' }, [op, value, value2, count, unit]),
+  };
 }
 
 /** Values shown at once in the checklist; the rest are counted, not rendered. */
@@ -422,28 +423,14 @@ const VALUE_DISPLAY_CAP = 200;
 function buildValueList(input: FilterDialogInput, body: HTMLElement): { selected: () => string[] | null } {
   const allValuesCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
   allValuesCheck.checked = input.existing?.values == null;
-  const search = el('input', {
-    attrs: {
-      type: 'search',
-      placeholder: t('dialog.filter.searchValues'),
-      'aria-label': t('dialog.filter.searchValues'),
-    },
-  }) as HTMLInputElement;
-  const selectAllBtn = el('button', {
-    className: 'panel-button',
-    text: t('dialog.filter.selectAllValues'),
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
-  const deselectAllBtn = el('button', {
-    className: 'panel-button',
-    text: t('dialog.filter.deselectAllValues'),
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
-  const valueList = el('div', { className: 'filter-value-list', attrs: { role: 'group' } });
+  const { element: searchBox, input: search } = searchField({ label: t('dialog.filter.searchValues') });
+  const selectAllBtn = textButton({ label: t('dialog.filter.selectAllValues'), small: true });
+  const deselectAllBtn = textButton({ label: t('dialog.filter.deselectAllValues'), small: true });
+  const valueList = el('div', { className: 'check-list', attrs: { role: 'group' } });
   const valuesSection = formSection(t('dialog.filter.values'), [
     formCheck(allValuesCheck, t('dialog.filter.allValues')),
-    search,
-    el('div', { className: 'form-inline' }, [selectAllBtn, deselectAllBtn]),
+    searchBox,
+    el('div', { className: 'button-row' }, [selectAllBtn, deselectAllBtn]),
     valueList,
   ]);
   if (input.valuesTruncated) {
@@ -512,12 +499,15 @@ function valueItems(
         checkedValues.delete(v);
       }
     });
-    const label = el('label', { className: 'filter-value' }, [
+    const label = el('label', { className: 'check-row' }, [
       cb,
-      el('span', { className: 'filter-value-text', text: v === '' ? t('dialog.filter.blankValue') : v }),
+      el('span', {
+        className: v === '' ? 'check-row-text check-row-blank' : 'check-row-text',
+        text: v === '' ? t('dialog.filter.blankValue') : v,
+      }),
     ]);
     if (countOf) {
-      label.append(valueCount('filter-value-count', countOf.get(v) ?? 0));
+      label.append(valueCount('check-row-count', countOf.get(v) ?? 0));
     }
     return label;
   });

@@ -26,16 +26,23 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/columnar.ts      criteria scans over typed columns (COUNTIFS, SUMIFS, …)
       ├── formula/date.ts          the UTC date-serial scale, DATEDIF
       ├── formula/text.ts          code-point-safe text helpers
-      ├── formula/text-format.ts   TEXT()'s Excel-compatible format-code subset
+      ├── formula/text-format.ts   TEXT(): plain numbers and dates, the rest through format-draw.ts
+      ├── formula/format-*.ts      number format codes: reading (code), drawing (draw, date), names
+      ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
+      ├── formula/refs.ts          A1 references and quoted worksheet names
+      ├── formula/spread.ts        one result per cell of ranges and arrays
       ↑
 formula/functions/        the function registry: one FunctionDef per function,
-                          one file per group (aggregate, logical, math, lookup,
-                          strings, dates, statistics, arrays), concatenated in
-                          a fixed order by functions/index.ts
+                          one or a few files per group (math, rounding,
+                          arithmetic, …), concatenated in a fixed order by
+                          functions/index.ts; contract.ts works a function of
+                          single values out once per cell of a range
       ↑
-formula/refs.ts, tokenizer.ts, ref-toggle.ts   references, lexing, F4 cycling
+formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling
       ↑
 formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts
+formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)
+formula/range-grid.ts     worksheet ranges as grids, read once per context
 formula/template.ts       one parsed formula for a column of filled-down copies
 formula/index.ts          the public facade re-exporting the above
       ↑
@@ -45,7 +52,10 @@ workbook/*                the workbook: recalc-engine.ts (memo, spill maps,
                           clock, cross-sheet eval) under rsf-document.ts,
                           with formula-runs.ts (filled-down formulas as
                           runs), recalc-dependents.ts (what a change
-                          reaches), cell-memo.ts and column-store.ts
+                          reaches), spill-rounds.ts (spills that read one
+                          another), deep-chains.ts (formulas nested too
+                          deeply for the call stack), cell-memo.ts and
+                          column-store.ts
 ```
 
 `tests/tooling/architecture.test.ts` enforces this ranking: a module may
@@ -68,8 +78,8 @@ Two rules keep this honest:
   the very error the formula exists to avoid.
 
 `formula/spill.ts` is pure and knows nothing about worksheets: it receives a
-`SpillSource` (dimensions, a cell reader, and the already-evaluated array
-results) and returns a placement map. `RecalcEngine` (under `RsfDocument`) owns the impure parts —
+`SpillSource` (dimensions and a cell reader) and places arrays that are
+already evaluated. `RecalcEngine` (under `RsfDocument`) owns the impure parts —
 when to rebuild, the evaluation memo, and the workbook-wide clock that
 volatile functions read.
 

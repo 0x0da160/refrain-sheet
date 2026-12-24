@@ -5,7 +5,7 @@
  * slicing itself is covered in `tests/ui/perf.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forEachIndexSliced, yieldToBrowser } from '../../src/core/scheduler';
+import { forEachIndexSliced, sliceTimer, yieldToBrowser } from '../../src/core/scheduler';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,5 +67,23 @@ describe('forEachIndexSliced with scheduler.yield()', () => {
     expect(ok).toBe(true);
     expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(scheduler.yield).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('sliceTimer', () => {
+  it('yields only once a slice has taken its time, then starts the next one', async () => {
+    let time = 0;
+    vi.stubGlobal('performance', { now: () => time });
+    const pause = sliceTimer(10);
+    expect(pause()).toBeNull();
+    time = 10;
+    const wait = pause();
+    expect(wait).not.toBeNull();
+    time = 15;
+    await wait;
+    time = 24;
+    expect(pause()).toBeNull();
+    time = 25;
+    expect(pause()).not.toBeNull();
   });
 });

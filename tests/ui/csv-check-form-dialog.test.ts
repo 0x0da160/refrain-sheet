@@ -46,7 +46,7 @@ function set(
   }
 }
 
-const cards = (dialog: Element) => Array.from(dialog.querySelectorAll('.check-form-column'));
+const cards = (dialog: Element) => Array.from(dialog.querySelectorAll('.form-card'));
 const status = (dialog: Element) => dialog.querySelector('[role="status"]')!.textContent;
 
 function input(overrides: Partial<CheckFormInput> = {}): CheckFormInput {

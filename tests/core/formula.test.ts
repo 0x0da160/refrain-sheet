@@ -178,7 +178,7 @@ describe('evaluation', () => {
     expect(display(cells, '=A1+B2')).toBe('6.5');
     expect(display(cells, '=A1+C1')).toBe('4'); // empty counts as 0
     expect(display(cells, '=A1+D1')).toBe('#VALUE!');
-    expect(display(cells, '=Z99')).toBe(''); // out-of-sheet reference behaves as an empty cell
+    expect(display(cells, '=Z99')).toBe('0'); // out-of-sheet reference behaves as an empty cell
     expect(display(cells, '=Z99+1')).toBe('1'); // ...which coerces to 0 in arithmetic
   });
 
@@ -223,13 +223,13 @@ describe('evaluation', () => {
     expect(display({}, '="a"="a"')).toBe('TRUE');
     expect(display({ A1: 'x' }, '=A1=1')).toBe('FALSE');
     expect(display({ A1: 'x' }, '=A1<>1')).toBe('TRUE');
-    expect(display({ A1: 'x' }, '=A1>1')).toBe('#VALUE!');
+    expect(display({ A1: 'x' }, '=A1>1')).toBe('TRUE');
     expect(display({ A1: '' }, '=A1=""')).toBe('TRUE');
   });
 
-  it('rejects a bare range in scalar context', () => {
-    expect(display({}, '=A1:B2')).toBe('#VALUE!');
-    expect(display({}, '=A1:B2+1')).toBe('#VALUE!');
+  it('shows the first cell of a range where only one fits', () => {
+    expect(display({ A1: '4' }, '=A1:B2')).toBe('4');
+    expect(display({ A1: '4' }, '=A1:B2+1')).toBe('5');
   });
 });
 
@@ -271,9 +271,9 @@ describe('whole-column and whole-row ranges', () => {
     expect(displayBounded(cells, '=SUM(A:A)', 0, 0)).toBe('0');
   });
 
-  it('treats a bare whole-range in scalar context as #VALUE!', () => {
-    expect(displayBounded({ A1: '1' }, '=A:A', 1, 1)).toBe('#VALUE!');
-    expect(displayBounded({ A1: '1' }, '=1:1+1', 1, 1)).toBe('#VALUE!');
+  it('gives the cells of the used grid', () => {
+    expect(displayBounded({ A1: '1' }, '=A:A', 1, 1)).toBe('1');
+    expect(displayBounded({ A1: '1' }, '=1:1+1', 1, 1)).toBe('2');
   });
 
   it('adjusts whole-column ranges on column insert/delete', () => {
@@ -336,6 +336,51 @@ describe('reference rewriting', () => {
   });
 });
 
+describe('powers, percentages and exponents', () => {
+  const value = (src: string) => formatValue(evalIn({ A1: '8', A2: '=A1%' }, src));
+
+  it('raises to a power from left to right, after signs and before products', () => {
+    expect(value('=2^3')).toBe('8');
+    expect(value('=2^3^2')).toBe('64');
+    expect(value('=-2^2')).toBe('4');
+    expect(value('=2^-1')).toBe('0.5');
+    expect(value('=3*2^2+1')).toBe('13');
+    expect(value('=A1^(1/3)')).toBe('2');
+  });
+
+  it('reports a power with no value as an error', () => {
+    expect(value('=0^0')).toBe('#NUM!');
+    expect(value('=0^-1')).toBe('#DIV/0!');
+    expect(value('=(-8)^(1/3)')).toBe('#NUM!');
+    expect(value('=10^400')).toBe('#NUM!');
+  });
+
+  it('reads % after a value as a hundredth', () => {
+    expect(value('=50%')).toBe('0.5');
+    expect(value('=A1*110%')).toBe('8.8');
+    expect(value('=200%^2')).toBe('4');
+    expect(value('=A1%%')).toBe('0.0008');
+    expect(value('=-5%')).toBe('-0.05');
+    expect(value('=A2')).toBe('0.08');
+  });
+
+  it('reads an exponent in a number, and still reads references and names', () => {
+    expect(value('=1.5E3')).toBe('1500');
+    expect(value('=2e-2')).toBe('0.02');
+    expect(value('=.5E+1')).toBe('5');
+    expect(value('=1E')).toBe('#ERROR!');
+    expect(value('=1E5A')).toBe('#ERROR!');
+    expect(shiftFormulaRefs('=E5*1E5', 1, 0)).toBe('=E6*1E5');
+  });
+
+  it('is an error when an operand is missing', () => {
+    for (const src of ['=%', '=^2', '=2^', '=2%3']) {
+      expect(parseFormula(src).ok).toBe(false);
+    }
+    expect(parseFormula(`=1${'%'.repeat(5000)}`).ok).toBe(false);
+  });
+});
+
 describe('literal coercion and formatting', () => {
   it('coerces literals like a spreadsheet', () => {
     expect(literalToValue('42')).toEqual({ type: 'number', value: 42 });
@@ -358,23 +403,30 @@ describe('function autocomplete', () => {
     functionCompletions(text, caret).matches.map((m) => m.name);
 
   it('completes a bare function-name prefix at the caret', () => {
-    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT']);
+    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ']);
     expect(names('=MOD')).toEqual(['MOD', 'MODE.SNGL']);
-    expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
+    expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
     expect(functionCompletions('=SU', 3).word).toBe('SU');
   });
 
   it('completes after operators and open parens', () => {
     expect(names('=1+SUMI')).toEqual(['SUMIF', 'SUMIFS']);
     expect(names('=IF(A1>0,SUMI')).toEqual(['SUMIF', 'SUMIFS']);
-    expect(names('=AV')).toEqual(['AVERAGE', 'AVERAGEIF', 'AVERAGEIFS']);
+    expect(names('=AV')).toEqual(['AVERAGE', 'AVEDEV', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS']);
   });
 
   it('completes the dotted statistical names from any prefix', () => {
     expect(names('=STDEV')).toEqual(['STDEV.P', 'STDEV.S']);
     expect(names('=STDEV.')).toEqual(['STDEV.P', 'STDEV.S']);
     expect(names('=STDEV.S')).toEqual(['STDEV.S']);
-    expect(names('=RANK.')).toEqual(['RANK.EQ']);
+    expect(names('=RANK.')).toEqual(['RANK.AVG', 'RANK.EQ']);
+  });
+
+  it('completes a name with digits in it, which also reads as a cell reference', () => {
+    expect(names('=LOG1')).toEqual(['LOG10']);
+    expect(names('=1+DAYS3')).toEqual(['DAYS360']);
+    expect(names('=$LOG1')).toEqual([]);
+    expect(names('=2LOG1')).toEqual([]);
   });
 
   it('does not complete completed cell references or opened calls', () => {

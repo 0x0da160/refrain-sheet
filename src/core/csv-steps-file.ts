@@ -26,7 +26,7 @@ import {
   type CsvSteps,
   type CsvStepsSaveSettings,
 } from './csv-steps';
-import type { EncodingId } from './csv/encoding';
+import { ENCODING_IDS } from './csv/encoding';
 
 /** What a steps file's `type` says, so any other JSON file is turned away. */
 export const CSV_STEPS_FILE_TYPE = 'refrain-sheet.csv-steps';
@@ -37,7 +37,6 @@ export const CSV_STEPS_FILE_MAX_BYTES = 256 * 1024;
 /** The longest heading a routine's `match` holds, in characters. */
 const MATCH_HEADING_MAX = 1024;
 
-const ENCODINGS: readonly EncodingId[] = ['utf-8', 'shift_jis', 'euc-jp'];
 const LINE_ENDINGS: ReadonlyArray<CsvStepsSaveSettings['lineEndings']> = ['crlf', 'lf', 'cr'];
 const BASE_KEYS = ['type', 'version', 'name', 'headerRow', 'steps'];
 const ROUTINE_KEYS = ['match', 'check', 'save'];
@@ -132,7 +131,7 @@ function readSave(value: unknown): CsvStepsSaveSettings | null {
     return null;
   }
   const { encoding, bom, lineEndings } = value;
-  const known = ENCODINGS.find((id) => id === encoding);
+  const known = ENCODING_IDS.find((id) => id === encoding);
   const ending = LINE_ENDINGS.find((id) => id === lineEndings);
   if (!known || !ending || typeof bom !== 'boolean' || (bom && known !== 'utf-8')) {
     return null;

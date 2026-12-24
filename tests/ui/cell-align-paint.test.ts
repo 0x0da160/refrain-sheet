@@ -2,7 +2,8 @@
 // @vitest-environment jsdom
 /**
  * A cell's alignment reaches the grid cell, in a single-line and a wrapped
- * (flex) row alike; a cell with none follows its value.
+ * (flex) row alike; a cell with none follows its value. A light fill is
+ * marked, so the dark theme can put dark text on it.
  */
 import { describe, expect, it } from 'vitest';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -38,5 +39,34 @@ describe('cell alignment on the grid', () => {
     paintCellStyle(cell, book, 0, 1);
     expect(cell.style.textAlign).toBe('');
     expect(cell.style.justifyContent).toBe('');
+  });
+});
+
+describe('a fill on the grid', () => {
+  it('is marked as light where dark text reads better on it, whichever way the cell got it', () => {
+    const book = RsfDocument.empty('book.rsf', 1, 4, 'Sheet1');
+    book.setCell(0, 2, '5');
+    book.setCellStyleOn(undefined, 0, 0, { backgroundColor: '#c6efce' });
+    book.setCellStyleOn(undefined, 0, 1, { backgroundColor: '#1f4e78' });
+    book.setConditionalFormatsOn(undefined, [
+      {
+        top: 0,
+        left: 2,
+        bottom: 0,
+        right: 2,
+        rule: {
+          kind: 'cellValue',
+          operator: 'greaterThan',
+          value1: '1',
+          style: { backgroundColor: '#ffeb9c' },
+        },
+      },
+    ]);
+    const marked = [0, 1, 2, 3].map((c) => {
+      const cell = document.createElement('div');
+      paintCellStyle(cell, book, 0, c);
+      return cell.classList.contains('light-fill');
+    });
+    expect(marked).toEqual([true, false, true, false]);
   });
 });

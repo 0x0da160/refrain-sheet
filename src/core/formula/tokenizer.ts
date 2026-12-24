@@ -18,6 +18,10 @@ export type TokenType =
   | 'rparen'
   | 'comma'
   | 'colon'
+  /** The braces of an array written out (`{1,2;3,4}`), and the `;` between its rows. */
+  | 'lbrace'
+  | 'rbrace'
+  | 'semicolon'
   /** Worksheet-reference separator `!` (as in `Sheet1!A1`). */
   | 'bang'
   /** A single-quoted worksheet name (`'Quarter 1'`); `value` is the unescaped name. */
@@ -54,9 +58,12 @@ const PUNCTUATION: ReadonlyMap<string, TokenType> = new Map([
   [',', 'comma'],
   [':', 'colon'],
   ['!', 'bang'],
+  ['{', 'lbrace'],
+  ['}', 'rbrace'],
+  [';', 'semicolon'],
 ]);
 
-const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '=', '&']);
+const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '^', '%', '=', '&']);
 
 export function tokenize(src: string): Token[] {
   const tokens: Token[] = [];
@@ -133,22 +140,37 @@ function skipDigits(src: string, j: number): number {
   return j;
 }
 
-/** `12` or `12.5` (or `12.`). */
+/**
+ * End of an exponent (`E5`, `e-3`) starting at `j`, or `j` when there is
+ * none. An `E` that runs on into a longer name is left alone.
+ */
+function skipExponent(src: string, j: number): number {
+  if (src[j] !== 'e' && src[j] !== 'E') {
+    return j;
+  }
+  const digits = src[j + 1] === '+' || src[j + 1] === '-' ? j + 2 : j + 1;
+  const end = skipDigits(src, digits);
+  return end === digits || /[A-Za-z0-9_$]/.test(src[end] ?? '') ? j : end;
+}
+
+/** `12` or `12.5` (or `12.`), with an optional exponent (`1.5E3`). */
 function scanNumber(src: string, i: number): Token {
   let j = skipDigits(src, i + 1);
   if (j < src.length && src[j] === '.') {
     j = skipDigits(src, j + 1);
   }
+  j = skipExponent(src, j);
   const text = src.slice(i, j);
   return { type: 'number', start: i, end: j, text, value: Number(text) };
 }
 
-/** `.5`; a dot without digits is an error. */
+/** `.5` (or `.5E3`); a dot without digits is an error. */
 function scanLeadingDotNumber(src: string, i: number): Token {
-  const j = skipDigits(src, i + 1);
-  if (j === i + 1) {
+  const digits = skipDigits(src, i + 1);
+  if (digits === i + 1) {
     throw new FormulaError('#ERROR!');
   }
+  const j = skipExponent(src, digits);
   const text = src.slice(i, j);
   return { type: 'number', start: i, end: j, text, value: Number(text) };
 }

@@ -31,6 +31,20 @@
       },
       "$description": "Buttons and fields in dialogs and panels"
     },
+    "control-h-sm": {
+      "$value": {
+        "value": 2,
+        "unit": "rem"
+      },
+      "$description": "A tool inside a row, a tab, a title or a message (never under --target-min)"
+    },
+    "check-size": {
+      "$value": {
+        "value": 1.125,
+        "unit": "rem"
+      },
+      "$description": "Checkbox and radio button"
+    },
     "inset": {
       "$value": {
         "value": 0.75,

@@ -26,12 +26,12 @@ export async function checkTextSheetClipboard(page) {
       JSON.stringify(['format.bold', 'edit.cut', 'edit.copy', 'edit.paste', 'markdown.source']),
     ),
   );
-  // The welcome screen's second action is "New RSF Spreadsheet".
-  await page.locator('.welcome-action').nth(1).click();
+  // The welcome screen's first new-file card is "New RSF Spreadsheet".
+  await page.locator('.welcome-action').first().click();
   await page.waitForSelector('.sheet-add', { timeout: 10_000 });
   await page.click('.sheet-add');
   await page.waitForSelector('.sheet-kind-picker', { timeout: 5_000 });
-  await page.click('label[data-kind="markdown"]');
+  await page.click('.sheet-kind-picker label:has(input[value="markdown"])');
   await page.locator('dialog[open] button.primary').click();
   // A new Markdown sheet opens in its formatted view, and the text box is hidden
   // there, so the check confirms that default and then picks the Markdown mode.

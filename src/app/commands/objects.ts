@@ -23,6 +23,7 @@ import {
 } from '../../core/workbook/object-arrange';
 import { toSquares } from '../../core/workbook/grid-paper';
 import type { AppState, Tab } from '../state';
+import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import { isPhonePortrait } from '../phone-layout';
 import type { ConvertReason, GridViewPort, NotifyPort } from '../ui-port';
@@ -135,7 +136,7 @@ export class ObjectCommands {
       return false;
     }
     let range = this.state.selectedRange(tab) ?? { top: 0, left: 0, bottom: 0, right: 0 };
-    if (range.top === range.bottom && range.left === range.right) {
+    if (isOneCell(tab, range)) {
       range = dataRegionAround(
         (r, c) => doc.getValue(r, c) !== '',
         range.top,
@@ -359,14 +360,22 @@ export class ObjectCommands {
   /** Replace the data a chart keeps (not a range) with `rows` as {@link chartDataToRows} writes them. */
   setChartData(tab: Tab, id: string, rows: readonly (readonly string[])[]): boolean {
     const o = this.objects(tab).find((x) => x.id === id);
-    if (!o?.chart?.data) {
+    // Beside cells of its own the data is only what these had when the file was saved.
+    if (!o?.chart?.data || o.chart.series) {
       return false;
     }
-    return this.update(
-      tab,
-      [{ ...o, chart: { ...o.chart, data: chartDataFromRows(rows) } }],
-      'history.editObject',
-    );
+    const { categories, series } = chartDataFromRows(rows);
+    // The rows say nothing of the number formats.
+    const was = o.chart.data.series;
+    const data = {
+      categories,
+      series: series.map((s, i) => ({
+        ...s,
+        ...(was[i]?.format ? { format: was[i].format } : {}),
+        ...(was[i]?.xFormat ? { xFormat: was[i].xFormat } : {}),
+      })),
+    };
+    return this.update(tab, [{ ...o, chart: { ...o.chart, data } }], 'history.editObject');
   }
 
   /**
@@ -385,7 +394,8 @@ export class ObjectCommands {
       this.ui.notify(t('object.locked.edit'), 'warn');
       return null;
     }
-    const rows = chartDataToRows(data, (n) => t('chart.series', { n }));
+    const { type } = o.chart;
+    const rows = chartDataToRows(data, type, (n) => t('chart.series', { n }));
     const chartSheet = doc.activeSheetId;
     const before = doc.objects;
     const name = doc.uniqueSheetName(t('object.chart.dataSheetName'));
@@ -395,6 +405,13 @@ export class ObjectCommands {
         source: { sheetId: added.id, top: 0, left: 0, bottom: rows.length - 1, right: rows[0].length - 1 },
       };
       delete chart.data;
+      delete chart.series;
+      const places = type === 'scatter' ? data.series[0]?.xFormat : undefined;
+      [places, ...data.series.map(({ format }) => format)].forEach((format, col) => {
+        for (let row = 1; format && row < rows.length; row++) {
+          added.setStyle(row, col, { numberFormat: format });
+        }
+      });
       return [
         {
           type: 'objects',

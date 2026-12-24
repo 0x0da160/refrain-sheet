@@ -61,7 +61,7 @@ The drawer is a single `<dialog>` containing a horizontal scroller, which contai
 </main>
 ```
 
-See `icons` (via `npx -y modern-web-guidance@latest retrieve "icons"`) for maintaining accessibility when using icons.
+See `icons` (via `npx -y modern-web-guidance@1.0.5 retrieve "icons"`) for maintaining accessibility when using icons.
 
 ### 2. Styles
 
@@ -427,3 +427,5 @@ Supported by: Chrome 102 (May 2022), Edge 102 (May 2022), Firefox 112 (Apr 2023)
 When the drawer [also acts as a sidebar](#implementation-for-a-drawer-that-also-acts-as-a-sidebar), it uses `popover="manual"` and implements dismissal entirely from JavaScript, so it does not depend on light-dismiss, the `popovertarget` attribute, or top-layer-managed Escape handling. Aside from top-layer promotion (`showPopover()`) and `::backdrop`, the only popover behavior it relies on is processing `autofocus` when shown.
 
 If wider browser support is needed, do not branch on feature detection — simply do not use popover at all. Drop the `popover="manual"` attribute, replace top-layer promotion with `position: fixed` and a high `z-index`, replace `::backdrop` with a sibling element styled identically (using the same `--drawer-backdrop` custom property), toggle visibility from a class instead of `showPopover()`/`hidePopover()`, and call `closeBtn.focus({preventScroll: true})` in `openDrawer()` after making the drawer visible (`preventScroll` avoids scrolling the container early). The rest of the component (scroll snap, the scroll-driven backdrop animation, the `IntersectionObserver`, and the dismissal handlers) is unchanged.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

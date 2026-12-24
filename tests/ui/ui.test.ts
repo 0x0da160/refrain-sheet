@@ -62,7 +62,7 @@ describe('grid rendering', () => {
     grid.refresh();
     const td = grid.element.querySelector('[data-row="0"][data-col="1"]')!;
     expect(td.classList.contains('edited')).toBe(true);
-    expect(td.getAttribute('title')).toBe(t('grid.originalTitle', { value: 'b' }));
+    expect(td.getAttribute('data-tooltip')).toBe(t('grid.originalTitle', { value: 'b' }));
     expect(td.textContent).toBe('changed');
   });
 
@@ -72,8 +72,8 @@ describe('grid rendering', () => {
     grid.refresh();
     const td = grid.element.querySelector('[data-row="0"][data-col="1"]')!;
     expect(td.classList.contains('malformed')).toBe(true);
-    expect(td.getAttribute('title')).toBeTruthy();
-    expect(td.getAttribute('title')).not.toBe('x');
+    expect(td.getAttribute('data-tooltip')).toBeTruthy();
+    expect(td.getAttribute('data-tooltip')).not.toBe('x');
   });
 
   it('shows an empty-state message when no file is open', () => {

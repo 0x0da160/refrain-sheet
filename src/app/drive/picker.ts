@@ -75,6 +75,8 @@ const PICKER_MIME_TYPES = [
   'text/tab-separated-values',
   'text/plain',
   'application/json',
+  'application/jsonl',
+  'application/x-ndjson',
   'application/octet-stream',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ].join(',');

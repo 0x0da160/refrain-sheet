@@ -25,9 +25,10 @@ import { foldFilterText } from '../core/workbook/filter';
 import { valueCount } from './dialogs/filter-dialog';
 import { el, focusOnOpen } from './dom';
 import { isComposingKey } from './ime';
-import { createIcon } from './icon';
 import { playOpening } from './opening-motion';
 import { positionPopup } from './popup';
+import { textButton } from './components/button';
+import { searchField } from './components/search-field';
 
 /** Values beyond this many are not rendered (mirrors the Filter panel's list cap). */
 const VALUE_DISPLAY_CAP = 200;
@@ -44,7 +45,7 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
   return new Promise((resolve) => {
     const title = input.header !== '' ? input.header : input.colLetter;
     const root = el('div', {
-      className: 'column-menu',
+      className: 'floating-card column-menu',
       attrs: {
         role: 'dialog',
         'aria-modal': 'false',
@@ -78,8 +79,8 @@ export function openColumnMenu(input: ColumnMenuInput): Promise<ColumnMenuResult
 
     // ----- Title -----
     root.append(
-      el('div', { className: 'column-menu-title' }, [
-        el('span', { className: 'column-menu-letter', text: input.colLetter }),
+      el('div', { className: 'floating-title column-menu-title' }, [
+        el('span', { className: 'badge column-menu-letter', text: input.colLetter }),
         el('span', { className: 'column-menu-header', text: title }),
       ]),
     );
@@ -166,18 +167,13 @@ function sortSection(
   const sortButton = (ascending: boolean): HTMLButtonElement => {
     const pressed = input.sorted === (ascending ? 'asc' : 'desc');
     const label = t(ascending ? 'columnMenu.sortAsc' : 'columnMenu.sortDesc');
-    const button = el('button', {
-      className: `panel-button column-menu-sort${pressed ? ' active' : ''}`,
-      attrs: { type: 'button', 'aria-pressed': pressed ? 'true' : 'false' },
+    return textButton({
+      label,
+      icon: ascending ? ArrowUpNarrowWide : ArrowDownWideNarrow,
+      className: 'column-menu-sort',
+      attrs: { 'aria-pressed': String(pressed) },
+      onClick: () => finish(pressed ? { action: 'clearSort' } : { action: 'sort', ascending }),
     });
-    button.append(
-      createIcon(ascending ? ArrowUpNarrowWide : ArrowDownWideNarrow, 'column-menu-icon', 14),
-      el('span', { text: label }),
-    );
-    button.addEventListener('click', () =>
-      finish(pressed ? { action: 'clearSort' } : { action: 'sort', ascending }),
-    );
-    return button;
   };
   const out: HTMLElement[] = [
     el(
@@ -187,7 +183,7 @@ function sortSection(
     ),
   ];
   if (input.sorted !== null) {
-    out.push(el('p', { className: 'column-menu-note', text: t('columnMenu.sortedNote') }));
+    out.push(el('p', { className: 'dialog-note', text: t('columnMenu.sortedNote') }));
   }
   return out;
 }
@@ -203,36 +199,22 @@ function footer(
   finish: (result: ColumnMenuResult | null) => void,
   apply: () => void,
 ): { foot: HTMLElement; applyBtn: HTMLButtonElement } {
-  const moreBtn = el('button', {
-    className: 'panel-button column-menu-more',
-    text: t('columnMenu.more'),
-    attrs: { type: 'button' },
-  });
-  moreBtn.prepend(createIcon(ListFilter, 'column-menu-icon', 14));
+  const moreBtn = textButton({ label: t('columnMenu.more'), icon: ListFilter });
   moreBtn.addEventListener('click', () => finish({ action: 'more' }));
-  const applyBtn = el('button', {
-    className: 'panel-button primary',
-    text: t('columnMenu.apply'),
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const applyBtn = textButton({ label: t('columnMenu.apply'), primary: true });
   applyBtn.addEventListener('click', apply);
-  const start = el('div', { className: 'column-menu-foot-start' }, [moreBtn]);
-  const foot = el('div', { className: 'column-menu-foot' }, [start]);
+  const start = el('div', { className: 'button-row' }, [moreBtn]);
+  const foot = el('div', { className: 'button-row column-menu-foot' }, [start]);
   if (input.hasColumnFilter) {
-    const clearBtn = el('button', {
-      className: 'panel-button',
-      text: t('columnMenu.clearColumn'),
-      attrs: { type: 'button' },
-    });
+    const clearBtn = textButton({ label: t('columnMenu.clearColumn') });
     clearBtn.addEventListener('click', () => finish({ action: 'clearColumn' }));
     start.append(clearBtn);
   }
-  const reapplyBtn = el('button', {
-    className: 'panel-button column-menu-more',
-    text: t('columnMenu.reapply'),
-    attrs: { type: 'button', title: t('columnMenu.reapplyTitle') },
+  const reapplyBtn = textButton({
+    label: t('columnMenu.reapply'),
+    icon: ListRestart,
+    attrs: { 'data-tooltip': t('columnMenu.reapplyTitle') },
   });
-  reapplyBtn.prepend(createIcon(ListRestart, 'column-menu-icon', 14));
   reapplyBtn.addEventListener('click', () => finish({ action: 'reapply' }));
   foot.append(reapplyBtn, applyBtn);
   return { foot, applyBtn };
@@ -257,28 +239,28 @@ function valueRows(
       }
       changed();
     });
-    const label = el('label', { className: 'column-menu-value' }, [
+    const label = el('label', { className: 'check-row' }, [
       cb,
       el('span', {
-        className: v === '' ? 'column-menu-text column-menu-blank' : 'column-menu-text',
+        className: v === '' ? 'check-row-text check-row-blank' : 'check-row-text',
         text: v === '' ? t('dialog.filter.blankValue') : v,
       }),
     ]);
     if (countOf) {
-      label.append(valueCount('column-menu-count', countOf.get(v) ?? 0));
+      label.append(valueCount('check-row-count', countOf.get(v) ?? 0));
     }
     return label;
   });
   if (matches.length > shown.length) {
     rows.push(
       el('p', {
-        className: 'column-menu-note',
+        className: 'dialog-note',
         text: t('dialog.filter.valuesMore', { n: matches.length - shown.length }),
       }),
     );
   }
   if (matches.length === 0) {
-    rows.push(el('p', { className: 'column-menu-note', text: t('columnMenu.noMatches') }));
+    rows.push(el('p', { className: 'menu-note', text: t('columnMenu.noMatches') }));
   }
   return rows;
 }
@@ -314,30 +296,19 @@ function valuesSection(
   root: HTMLElement,
   input: ColumnMenuInput,
 ): { search: HTMLInputElement; allCheck: HTMLInputElement; allLabel: HTMLElement; list: HTMLElement } {
-  const search = el('input', {
-    className: 'column-menu-search',
-    attrs: {
-      type: 'search',
-      placeholder: t('dialog.filter.searchValues'),
-      'aria-label': t('dialog.filter.searchValues'),
-    },
-  }) as HTMLInputElement;
+  const { element: searchBox, input: search } = searchField({ label: t('dialog.filter.searchValues') });
   const allCheck = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
   const allLabel = el('span');
   const list = el('div', {
-    className: 'column-menu-values',
+    className: 'check-list',
     attrs: { role: 'group', 'aria-label': t('columnMenu.valuesGroup') },
   });
-  root.append(
-    search,
-    el('label', { className: 'column-menu-value column-menu-all' }, [allCheck, allLabel]),
-    list,
-  );
+  root.append(searchBox, el('label', { className: 'check-row column-menu-all' }, [allCheck, allLabel]), list);
   if (input.valuesTruncated) {
-    root.append(el('p', { className: 'column-menu-note', text: t('dialog.filter.valuesTruncated') }));
+    root.append(el('p', { className: 'dialog-note', text: t('dialog.filter.valuesTruncated') }));
   }
   if (input.hasConditions) {
-    root.append(el('p', { className: 'column-menu-note', text: t('columnMenu.conditionsNote') }));
+    root.append(el('p', { className: 'dialog-note', text: t('columnMenu.conditionsNote') }));
   }
   return { search, allCheck, allLabel, list };
 }

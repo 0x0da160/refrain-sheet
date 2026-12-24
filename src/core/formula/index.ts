@@ -13,11 +13,15 @@
  *   expr        := comparison
  *   comparison  := additive (('=' | '<>' | '<=' | '>=' | '<' | '>') additive)*
  *   additive    := term (('+' | '-') term)*
- *   term        := factor (('*' | '/') factor)*
- *   factor      := ('+' | '-') factor | primary
- *   primary     := NUMBER | STRING | ERROR | reference
+ *   term        := power (('*' | '/') power)*
+ *   power       := factor ('^' factor)*
+ *   factor      := ('+' | '-') factor | primary '%'*
+ *   primary     := NUMBER | STRING | ERROR | reference | array
  *                | FUNC '(' [expr (',' expr)*] ')' | '(' expr ')'
  *   reference   := [sheet '!'] (ref | range | colrange | rowrange)
+ *   array       := '{' row (';' row)* '}'       (e.g. {1,2;3,4}; rows of one length)
+ *   row         := value (',' value)*
+ *   value       := ['-'] NUMBER | STRING | BOOLEAN | ERROR
  *   sheet       := NAME | "'" QUOTED "'"        (Sheet1, 'Quarter 1', 'O''Brien')
  *   ref         := ['$'] LETTERS ['$'] DIGITS   (A1, $A$1, $A1, A$1, AA10)
  *   range       := ref ':' ref                  (e.g. A1:B10, $A$1:B10)
@@ -63,12 +67,14 @@
 export {
   EMPTY_VALUE,
   errorValue,
+  exactText,
   formatValue,
   literalToValue,
   MAX_FORMULA_LENGTH,
   type FormulaValue,
   type ValueGrid,
 } from './value';
+export { valueTarget } from './linked-value';
 export {
   FUNCTION_INFOS,
   SUPPORTED_FUNCTIONS,
@@ -100,11 +106,14 @@ export {
   type AstNode,
   callAtCaret,
   functionCompletions,
+  isFormulaSyntax,
   parseFormula,
+  parseFormulaPlaces,
   type ParseResult,
   signatureParameter,
 } from './parser';
-export { type EvalContext, evaluateAst, evaluateAstArray } from './evaluator';
+export type { EvalContext } from './eval-context';
+export { evaluateAst, evaluateAstArray } from './evaluator';
 export {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,

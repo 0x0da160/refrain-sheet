@@ -8,6 +8,7 @@ import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
 import { getMaxFileSize } from '../../settings';
 import { printAreaToText } from '../../../core/workbook/print-area';
 import { t } from '../../i18n';
+import { tableFormatOf } from '../../table-format';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../../state/print-area';
 import { hasGridSelection, withTab, type CommandContext, type CommandSpec } from './types';
 
@@ -16,6 +17,8 @@ const driveAvailable = (ctx: CommandContext): boolean => ctx.commands.driveAvail
 export const FILE_COMMANDS = {
   'file.new': { run: (ctx) => ctx.commands.newDocument() },
   'file.newCsv': { run: (ctx) => ctx.commands.newCsvDocument() },
+  'file.newTsv': { run: (ctx) => ctx.parts.fileIo.creating.newTsvDocument() },
+  'file.newJsonl': { run: (ctx) => ctx.parts.fileIo.creating.newJsonlDocument() },
   'file.newMarkdown': { run: (ctx) => ctx.commands.newTextDocument('markdown') },
   'file.newJson': { run: (ctx) => ctx.commands.newTextDocument('json') },
   'file.newYaml': { run: (ctx) => ctx.commands.newTextDocument('yaml') },
@@ -40,7 +43,7 @@ export const FILE_COMMANDS = {
   },
   'file.reopen': withTab(
     (ctx, tab) => ctx.parts.fileIo.reopen(tab),
-    (_, tab) => isCsv(tab.doc),
+    (_, tab) => tableFormatOf(tab) === 'csv' || tableFormatOf(tab) === 'tsv',
   ),
   // A document read from a file as text or a CSV table; a spreadsheet file has no such reading.
   'file.reopenAs': withTab(
@@ -54,14 +57,14 @@ export const FILE_COMMANDS = {
       tab.drive && ctx.parts.drive?.available()
         ? ctx.parts.drive.encryptAndSave(tab)
         : ctx.parts.fileIo.encryptAndSave(tab),
-    // A spreadsheet file that is not encrypted yet; an encrypted file stays encrypted.
-    (_, tab) => isWorkbook(tab.doc) && !tab.encryption,
+    // An .rsf file that is not encrypted yet; an encrypted file stays encrypted.
+    (_, tab) => isWorkbook(tab.doc) && !tab.encryption && !tab.xlsx,
   ),
   'file.save': withTab((ctx, tab) => ctx.commands.save(tab, KEEP_SAVE_OPTIONS)),
   'file.saveOptions': withTab(
     (ctx, tab) => ctx.parts.fileIo.saveWithOptions(tab),
-    // Encoding/EOL/BOM options; an .rsf file has nothing to choose.
-    (_, tab) => isCsv(tab.doc),
+    // Encoding/EOL/BOM options; an .rsf or .jsonl file has nothing to choose.
+    (_, tab) => tableFormatOf(tab) === 'csv' || tableFormatOf(tab) === 'tsv',
   ),
   // The edited cells of a CSV file before and after, opened from the status
   // bar's edited-cells count. A new CSV has no original file to compare with.

@@ -5,8 +5,6 @@
 .menu-bar {
   display: flex;
   align-items: center;
-  background: var(--bg-shell);
-  border-bottom: 1px solid var(--border-bar);
   padding: 0 var(--space-1);
   min-height: var(--bar-h);
   user-select: none;
@@ -55,22 +53,6 @@
   position: relative;
 }
 
-.menu > button {
-  border: none;
-  background: none;
-  /* Height from the size tokens, not from padding, so the bar's own
-     --bar-h (which includes its 1px rule) is what sets the row height. */
-  min-height: var(--control-h);
-  padding: 0 var(--space-2);
-  cursor: default;
-  border-radius: var(--radius-sm);
-}
-
-.menu > button:hover,
-.menu > button[aria-expanded='true'] {
-  background: var(--bg-shell-hover);
-}
-
 /* Fixed positioning: the exact left/top (and a max-height when the viewport is
    shorter than the list) are written by the shared viewport-aware placer in
    src/ui/popup.ts, so a menu near a window edge flips or clamps instead of
@@ -80,188 +62,27 @@
   top: 0;
   left: 0;
   min-width: 230px;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
-  padding: var(--space-1);
-  /* Above every docked/floating surface it can open over (the dockable side
-     panels and the filter popover are 100; context menus share this layer) so a
-     menu-bar drop-down is never clipped by a panel docked at the edge it
-     opens toward. Still below the transient full-screen overlays
-     (.drop-overlay/.loading-overlay/.toasts) and below a native <dialog>,
-     which lives in the CSS top layer regardless of z-index. */
-  z-index: var(--z-menu);
 }
 
 .menu-list.submenu {
   z-index: var(--z-submenu);
 }
 
-/* Submenu affordance. The glyph is decorative (aria-hidden); the parent item
-   carries aria-haspopup/aria-expanded, which is what assistive technology
-   announces. It mirrors with the writing direction, not with the flip, so it
-   always points "further into" the menu chain. */
-.submenu-arrow::after {
-  content: '▸';
-  color: var(--fg-muted);
-}
-
-[dir='rtl'] .submenu-arrow::after {
-  content: '◂';
-}
-
-.menu-item.has-submenu[aria-expanded='true'] {
-  background: var(--bg-item-hover);
-}
-
-.menu-item {
-  display: flex;
-  width: 100%;
-  /* Height from the size tokens (32px), not from padding. */
-  min-height: calc(var(--control-h) + 4px);
-  align-items: center;
-  gap: var(--space-2);
-  border: none;
-  background: none;
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-2);
-  text-align: left;
-  cursor: default;
-}
-
-.menu-item:hover:not(:disabled),
-.menu-item:focus-visible {
-  background: var(--bg-item-hover);
-}
-
-/* Keyboard focus keeps a visible ring inside the item, as the other controls do. */
-.menu-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-/* A submenu parent with nothing usable inside is greyed the same way, but
-   it is never disabled: it still opens, so what is inside can be read
-   (src/ui/menu-availability.ts). */
-.menu-item:disabled,
-.menu-item[aria-disabled='true'] {
-  color: var(--fg-subtle);
-}
-
-.menu-item .label {
-  flex: 1;
-}
-
-.menu-item .shortcut {
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
-/* A touch screen has no keyboard to press these key combinations on, so the
-   menus and context menus leave the hints out there (Ctrl and Cmd labels). */
-@media (pointer: coarse) {
-  .menu-item .shortcut {
-    display: none;
-  }
-}
-
-.menu-item .check {
-  width: 1em;
-  display: flex;
-}
-
-.menu-item .check-icon {
-  color: var(--accent);
-}
-
-/* A plain command item's decorative leading icon (#393) — shares the
-   .check column's reserved width but stays visually subdued (text-dim)
-   rather than the checkmark's accent color, since it never indicates state. */
-.menu-item .item-icon {
-  color: var(--fg-muted);
-}
-
-.menu-separator {
-  border: none;
-  border-top: 1px solid var(--border-default);
-  margin: var(--space-1) var(--space-2);
-}
-
-.menu-heading {
-  padding: var(--space-1) var(--space-2) var(--space-0-5);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--fg-muted);
-  cursor: default;
-}
-
 /* ---------- Action search (design system D-54) ----------
    A field after the menu names, always shown on a desktop: Alt+/ (Option+/)
    puts the keyboard in it. The results list (`.action-search-list`, in
    document.body) is placed below it by src/ui/popup.ts, on the menus'
-   layer; its options use the menu items' columns: icon or check, name with
-   its place (and, greyed, why it cannot be used now), shortcut. */
+   layer. */
 .action-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-inline-start: var(--space-3);
-  padding: 0 var(--space-2);
-  width: 13rem;
-  min-height: var(--control-h);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background: var(--bg-raised);
-  color: var(--fg-muted);
-  cursor: text;
-}
-
-/* The field draws the keyboard focus ring around itself (the app's 2px
-   accent ring), so the text box inside it draws none. */
-.action-search:focus-within {
-  border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-.action-search-input:focus-visible {
-  outline: none;
-}
-
-@media (forced-colors: active) {
-  .action-search:focus-within {
-    outline-color: Highlight;
-  }
-}
-
-.action-search-icon {
   flex: none;
-}
-
-/* The text box fills the field's height, so the whole field is its target. */
-.action-search-input {
-  flex: 1;
-  align-self: stretch;
-  min-width: 0;
-  border: none;
-  background: none;
-  color: var(--fg-default);
-  font: inherit;
+  width: 13rem;
+  margin-inline-start: var(--space-3);
   font-size: var(--text-caption);
-  padding: 0;
-}
-
-.action-search-input::placeholder {
-  color: var(--fg-muted);
 }
 
 .action-search-key {
   flex: none;
   font: inherit;
-  font-size: var(--text-caption);
   color: var(--fg-muted);
 }
 
@@ -278,19 +99,6 @@
   /* --action-search-room: the room beside the field, set as it opens. */
   max-height: min(24rem, var(--action-search-room, 24rem));
   overflow-y: auto;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-float);
-  padding: var(--space-1);
-  z-index: var(--z-menu);
-}
-
-.action-search-heading {
-  padding: var(--space-1) var(--space-2) var(--space-0-5);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-bold);
-  color: var(--fg-muted);
 }
 
 .action-search-group + .action-search-group {
@@ -302,49 +110,27 @@
   font-weight: var(--weight-bold);
 }
 
-.action-search-note {
-  padding: var(--space-2);
-  color: var(--fg-muted);
-}
-
 .action-search-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: calc(var(--control-h) + 4px);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  cursor: default;
-}
-
-.action-search-option[aria-selected='true'] {
-  background: var(--bg-item-hover);
-}
-
-.action-search-option .check {
-  width: 16px;
-  display: flex;
-  flex: none;
-}
-
-.action-search-option .check-icon {
-  color: var(--accent);
-}
-
-.action-search-option .item-icon {
-  color: var(--fg-muted);
+  min-height: var(--field-h);
+  padding-block: var(--space-1);
 }
 
 .action-search-text {
-  flex: 1;
-  min-width: 0;
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-2);
+  min-width: 0;
 }
 
-.action-search-place {
+.action-search-text .label {
+  flex: none;
+  max-width: 100%;
+}
+
+.action-search-place,
+.action-search-reason {
   color: var(--fg-muted);
   font-size: var(--text-caption);
 }
@@ -353,24 +139,11 @@
    tooltip, and the reason usually says where to go instead. */
 .action-search-reason {
   flex-basis: 100%;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
   line-height: var(--leading-caption);
 }
 
-.action-search-option[aria-disabled='true'] .label {
-  color: var(--fg-subtle);
-}
-
-.action-search-option .shortcut {
-  flex: none;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-}
-
 @media (pointer: coarse) {
-  .action-search-key,
-  .action-search-option .shortcut {
+  .action-search-key {
     display: none;
   }
 }

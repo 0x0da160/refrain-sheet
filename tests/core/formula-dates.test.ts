@@ -330,8 +330,8 @@ describe('the workbook display language', () => {
 });
 
 describe('volatile functions', () => {
-  it('marks exactly TODAY and NOW as volatile', () => {
-    expect([...VOLATILE_FUNCTIONS].sort()).toEqual(['NOW', 'TODAY']);
+  it('marks exactly the clock and the random numbers as volatile', () => {
+    expect([...VOLATILE_FUNCTIONS].sort()).toEqual(['NOW', 'RAND', 'RANDBETWEEN', 'TODAY']);
   });
 
   it('agree with each other within one recalculation', () => {

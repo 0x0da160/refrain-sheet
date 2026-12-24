@@ -229,6 +229,21 @@ describe('rank conditions', () => {
   });
 });
 
+describe('a list of values', () => {
+  it('keeps the rows it chose when numbers were shown with 17 digits', () => {
+    const cells = ['0.3', '0.333333333333333', '0.0000001', '1E+21', '2', 'NaN', ''];
+    const values = ['0.30000000000000004', '0.3333333333333333', '1e-7', '1e+21', 'NaN'];
+    expect(shown(cells, [], {}, { values })).toEqual([
+      '0.3',
+      '0.333333333333333',
+      '0.0000001',
+      '1E+21',
+      'NaN',
+    ]);
+    expect(shown(cells, [], {}, { values: ['2', ''] })).toEqual(['2', '']);
+  });
+});
+
 describe('validation of the new condition kinds', () => {
   const base = { top: 0, left: 0, bottom: 4, right: 0, headerRow: true };
   const accepts = (cond: unknown, extra: Record<string, unknown> = {}) =>

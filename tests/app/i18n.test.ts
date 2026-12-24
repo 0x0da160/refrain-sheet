@@ -122,9 +122,9 @@ describe('t()', () => {
 
   it('drops the formatting marks, but never from a parameter or a sample document', () => {
     setLocale('en');
-    expect(markedTemplate('dialog.convert.note')).toContain('**The original CSV file is not changed**');
+    expect(markedTemplate('dialog.convert.note')).toContain('**The original file is not changed**');
     expect(t('dialog.convert.note')).toContain(
-      'saving creates an .rsf file. The original CSV file is not changed.',
+      'saving creates an .rsf file. The original file is not changed.',
     );
     expect(t('dialog.unsaved.messageOne', { name: '**a** `b`' })).toContain('"**a** `b`"');
     expect(t('sample.notes.text')).toBe(CATALOGS.en['sample.notes.text']);

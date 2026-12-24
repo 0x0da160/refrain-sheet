@@ -10,7 +10,10 @@ import { workbookOf } from '../../../core/editor-document';
 import type { RsfDocument } from '../../../core/workbook/rsf-document';
 import type { Tab } from '../../state';
 import { pickFiles } from '../../file-access';
+import { t } from '../../i18n';
 import { getMaxFileSize } from '../../settings';
+import { hideActiveSheet, hideSheetBlocked, showHiddenSheets } from '../hidden';
+import { shownBeside } from '../worksheets';
 import type { CommandContext, CommandSpec } from './types';
 
 /** What Add Sheet from CSV File… offers in the browser's file chooser. */
@@ -30,8 +33,10 @@ function onWorkbook(
 }
 
 const severalSheets = (doc: RsfDocument): boolean => doc.sheetCount > 1;
-const notFirst = (doc: RsfDocument): boolean => doc.sheetIndex(doc.activeSheetId) > 0;
-const notLast = (doc: RsfDocument): boolean => doc.sheetIndex(doc.activeSheetId) < doc.sheetCount - 1;
+/** Another sheet of the strip to go to: hidden ones are passed over. */
+const anotherShown = (doc: RsfDocument): boolean => doc.staysShown([doc.activeSheetId]);
+const notFirst = (doc: RsfDocument): boolean => shownBeside(doc, -1) !== null;
+const notLast = (doc: RsfDocument): boolean => shownBeside(doc, 1) !== null;
 
 export const WORKSHEET_COMMANDS = {
   'worksheet.add': onWorkbook(async ({ commands, parts }, tab) => {
@@ -77,8 +82,25 @@ export const WORKSHEET_COMMANDS = {
     ({ parts }, tab) => parts.worksheets.moveActiveWorksheet(tab, 'worksheet.moveLast'),
     notLast,
   ),
-  'worksheet.next': onWorkbook(({ parts }, tab) => parts.worksheets.cycleWorksheet(tab, 1), severalSheets),
-  'worksheet.prev': onWorkbook(({ parts }, tab) => parts.worksheets.cycleWorksheet(tab, -1), severalSheets),
+  'worksheet.next': onWorkbook(({ parts }, tab) => parts.worksheets.cycleWorksheet(tab, 1), anotherShown),
+  'worksheet.prev': onWorkbook(({ parts }, tab) => parts.worksheets.cycleWorksheet(tab, -1), anotherShown),
+  'worksheet.hide': {
+    ...onWorkbook(
+      ({ state, ui }, tab) => hideActiveSheet(state, ui, tab),
+      (doc) => hideSheetBlocked(doc) === null,
+    ),
+    disabledReason: ({ tab }) => {
+      const doc = workbookOf(tab?.doc);
+      return doc && hideSheetBlocked(doc);
+    },
+  },
+  'worksheet.showHidden': {
+    ...onWorkbook(
+      ({ state, ui }, tab) => showHiddenSheets(state, ui, tab),
+      (doc) => doc.sheets.some((sheet) => sheet.hidden),
+    ),
+    disabledReason: ({ tab }) => (workbookOf(tab?.doc) ? t('menu.sheet.showHiddenSheetsTooltip') : null),
+  },
   'worksheet.toggleLock': onWorkbook(({ state }, tab) => {
     const doc = workbookOf(tab.doc);
     if (doc) {

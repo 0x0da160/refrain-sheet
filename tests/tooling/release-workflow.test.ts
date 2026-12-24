@@ -14,6 +14,12 @@ const dependencyReview = readFileSync('.github/workflows/dependency-review.yml',
 const manualRelease = readFileSync('.github/workflows/manual-release.yml', 'utf8');
 const releaseDocs = readFileSync('.github/workflows/release-docs.yml', 'utf8');
 const wasm = readFileSync('.github/workflows/wasm.yml', 'utf8');
+/** One job of the release workflow, from its name to the next job. */
+const job = (name: string): string => {
+  const [, text] = new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`).exec(release) ?? [];
+  if (text === undefined) throw new Error(`no job ${name}`);
+  return text;
+};
 const allWorkflows = [release, ci, dependencyReview, manualRelease, releaseDocs, wasm];
 
 describe('release + Pages workflow triggers', () => {
@@ -53,6 +59,39 @@ describe('release + Pages workflow permissions and jobs', () => {
     // The release job is the only place contents:write appears.
     const writes = release.match(/contents:\s*write/g) ?? [];
     expect(writes).toHaveLength(1);
+    expect(job('release')).toMatch(/contents:\s*write/);
+  });
+
+  it('runs code of the repository and its dependencies only where the token can only read', () => {
+    expect(job('build')).toMatch(/permissions:\s*\n\s*contents:\s*read\s*\n\s*outputs:/);
+    expect(job('build')).not.toMatch(/:\s*write\b/);
+    expect(job('build')).toContain('npm ci --ignore-scripts');
+    for (const name of ['release', 'deploy-pages']) {
+      const text = job(name).replace(/^\s*#.*$/gm, '');
+      expect(text, name).toMatch(/:\s*write\b/);
+      expect(text, name).not.toMatch(/actions\/(?:checkout|setup-node|cache)@|\b(?:npm|npx|node)\b(?!\.)/);
+    }
+  });
+
+  it('publishes the files the build job made, and nothing else', () => {
+    expect(job('release')).toMatch(/^ {4}needs: build$/m);
+    const upload = /name: release-files\s+path: \|\n((?: {12}.*\n)+)/.exec(job('build'))?.[1];
+    expect(upload?.trim().split(/\s*\n\s*/)).toEqual([
+      '${{ steps.package.outputs.zip_name }}',
+      '${{ steps.package.outputs.zip_name }}.sha256',
+      '${{ steps.package.outputs.sbom_name }}',
+    ]);
+    const steps = job('release');
+    const order = [
+      'actions/download-artifact@',
+      'sha256sum -c',
+      'actions/attest-build-provenance@',
+      'gh release create',
+    ].map((text) => steps.indexOf(text));
+    expect(order[0]).toBeGreaterThan(-1);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // A digest that differs stops the job by default; nothing may turn that off.
+    expect(steps).not.toContain('digest-mismatch');
   });
 
   it('builds and uploads the built dist/ as the Pages artifact after checks', () => {
@@ -119,15 +158,15 @@ describe('CI workflow never deploys', () => {
 
 describe('hosted / offline build split', () => {
   it('release validates both artifacts before publishing either', () => {
-    const releaseJob = release.slice(0, release.indexOf('deploy-pages:'));
-    expect(releaseJob).toContain('npm run build:hosted');
-    expect(releaseJob).toContain('npm run check:dist:hosted');
-    const uploadAt = releaseJob.indexOf('actions/upload-pages-artifact');
-    const zipAt = releaseJob.indexOf('Package release ZIP');
+    const buildJob = job('build');
+    expect(buildJob).toContain('npm run build:hosted');
+    expect(buildJob).toContain('npm run check:dist:hosted');
+    const uploadAt = buildJob.indexOf('actions/upload-pages-artifact');
+    const zipAt = buildJob.indexOf('Package release ZIP');
     expect(uploadAt).toBeGreaterThan(-1);
     expect(zipAt).toBeGreaterThan(-1);
     for (const check of ['npm run check:dist\n', 'npm run check:dist:hosted']) {
-      const at = releaseJob.indexOf(check);
+      const at = buildJob.indexOf(check);
       expect(at, `${check.trim()} must run before publishing`).toBeGreaterThan(-1);
       expect(at).toBeLessThan(uploadAt);
       expect(at).toBeLessThan(zipAt);
@@ -189,12 +228,12 @@ describe('supply-chain hardening', () => {
     }
   });
 
-  it('release job produces an SBOM and a build-provenance attestation', () => {
-    const releaseJob = release.slice(0, release.indexOf('deploy-pages:'));
-    expect(releaseJob).toContain('npm run --silent sbom');
-    expect(releaseJob).toContain('actions/attest-build-provenance@');
+  it('the release has an SBOM and a build-provenance attestation', () => {
+    expect(job('build')).toContain('npm run --silent sbom');
+    expect(job('release')).toContain('actions/attest-build-provenance@');
     // The provenance permissions live on the release job only.
-    expect(releaseJob).toMatch(/attestations:\s*write/);
+    expect(job('release')).toMatch(/attestations:\s*write/);
+    expect(release.match(/attestations:\s*write/g)).toHaveLength(1);
   });
 
   it('re-checks version consistency (package.json ⇄ lockfile ⇄ tag) on release', () => {

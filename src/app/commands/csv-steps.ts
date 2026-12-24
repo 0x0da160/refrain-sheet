@@ -54,7 +54,7 @@ import {
   type CsvStepsFileProblem,
 } from '../../core/csv-steps-file';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import { isCsv } from '../../core/editor-document';
+import { isDelimitedFile } from '../../core/editor-document';
 import { columnLabel } from '../../core/formula';
 import type { Operation } from '../../core/workbook/history';
 import { loggedSteps, logStep } from '../csv-step-log';
@@ -175,7 +175,8 @@ export type CsvStepsRunOutcome =
        * a sort is on. `unsaved`: rows cannot be deleted from a file never
        * saved this way. `protected`: the user kept the file protected.
        * `refused`: the file cannot delete the rows `step` would (the notice
-       * says why). `nothing`: no step changes anything. `stopped`: the file
+       * says why). `too-slow`: the pattern of `step` takes too long to match
+       * some value. `nothing`: no step changes anything. `stopped`: the file
        * changed while the steps were planned. `not-applied`: a write guard
        * turned the result down.
        */
@@ -186,6 +187,7 @@ export type CsvStepsRunOutcome =
         | 'unsaved'
         | 'protected'
         | 'refused'
+        | 'too-slow'
         | 'nothing'
         | 'stopped'
         | 'not-applied';
@@ -249,7 +251,7 @@ export class CsvStepsCommands {
    * they were kept or written.
    */
   async save(tab: Tab): Promise<boolean> {
-    if (!isCsv(tab.doc)) {
+    if (!isDelimitedFile(tab.doc)) {
       return false;
     }
     const logged = loggedSteps(tab);
@@ -346,7 +348,7 @@ export class CsvStepsCommands {
    */
   async open(tab: Tab): Promise<CsvStepsRunOutcome | null> {
     const doc = tab.doc;
-    if (!isCsv(doc)) {
+    if (!isDelimitedFile(doc)) {
       return null;
     }
     // Asked before the dialog, so no one matches columns for a run that cannot happen.
@@ -530,6 +532,11 @@ export class CsvStepsCommands {
           this.ui.notify(t('csvSteps.run.refused', { n, step: stepTitle(step) }), 'error');
         }
         break;
+      case 'too-slow':
+        if (step) {
+          this.ui.notify(t('csvSteps.run.tooSlow', { n, step: stepTitle(step) }), 'error');
+        }
+        break;
       case 'nothing':
         this.ui.notify(t('csvSteps.run.nothing', { name: steps?.name ?? '' }), 'info');
         break;
@@ -552,7 +559,7 @@ export class CsvStepsCommands {
       throw new Error('every step needs its columns');
     }
     const doc = tab.doc;
-    if (!isCsv(doc)) {
+    if (!isDelimitedFile(doc)) {
       return { ok: false, reason: 'not-csv' };
     }
     if (doc.filter !== null) {
@@ -595,6 +602,9 @@ export class CsvStepsCommands {
     if ('refused' in planned) {
       refusesCsvRowDeletion(this.ui, doc, planned.refused.rows);
       return { ok: false, reason: 'refused', step: planned.refused.step };
+    }
+    if ('tooSlow' in planned) {
+      return { ok: false, reason: 'too-slow', step: planned.tooSlow };
     }
     const { changes, deletion, counts } = planned.plan;
     const ops: Operation[] = [];

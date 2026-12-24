@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Tables in dialogs and panels (D-82) ----------
+   Rows set apart by one hairline: no box, no shaded head. The box around it
+   (.table-frame) scrolls, not the dialog. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table :is(th, td) {
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--space-1) var(--space-2);
+  line-height: var(--leading-body);
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.data-table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.data-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.data-table thead th {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.data-table tbody th {
+  font-weight: var(--weight-regular);
+}
+
+.data-table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A total, or a cell that changed. */
+.data-table .strong,
+.data-table .strong > * {
+  font-weight: var(--weight-bold);
+}
+
+/* The rows come from the file: one line each, and the frame scrolls sideways. */
+.data-table-nowrap :is(th, td) {
+  white-space: nowrap;
+}
+
+.table-frame {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.table-frame:empty {
+  display: none;
+}
+
+/* Names on the left, values on the right. */
+.value-table {
+  border-collapse: collapse;
+  line-height: var(--leading-body);
+  text-align: start;
+}
+
+.value-table :is(th, td) {
+  padding: 3px 0;
+  vertical-align: baseline;
+}
+
+.value-table th[scope='row'] {
+  color: var(--fg-muted);
+  padding-inline-end: var(--space-4);
+  font-weight: var(--weight-regular);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.value-table td {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

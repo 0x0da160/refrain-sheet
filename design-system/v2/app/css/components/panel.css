@@ -1,0 +1,235 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Docked side panels (openSidePanel, src/ui/dialogs/side-panel.ts) ----------
+   A page beside the sheet, one hairline away from it: no shadow, because it
+   sits flush against an edge of the window. Its title, body and buttons are
+   a dialog's, at the insets of a narrow page. */
+.side-panel {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--stroke-thin) solid var(--border-shell);
+  background-color: var(--bg-raised);
+  color: var(--fg-default);
+  font-size: var(--text-body);
+  z-index: var(--z-panel);
+}
+
+/* The panel itself takes focus when none of its controls asks for it. */
+.side-panel:focus {
+  outline: none;
+}
+
+/* Part of the window's frame, like the tabs: their text size. */
+.side-panel > .side-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--inset-inline);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  cursor: default;
+}
+
+/* Icon and title: the same in every panel. */
+.side-panel-title-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: var(--weight-bold);
+}
+
+.side-panel-title-icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+/* The title is never cut short beside the buttons: it wraps, to two lines
+   at most (D-53). */
+.side-panel-title-label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* The two buttons at the end, the same in every panel: where it stands
+   (dock side and maximize), then close (×). */
+.side-panel-title-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+
+.side-panel > .dialog-body {
+  padding: var(--inset) var(--inset-inline);
+}
+
+/* A list that runs edge to edge under the panel's own controls. */
+.side-panel > .dialog-body-flush {
+  padding: 0;
+}
+
+.dialog-body-flush > .form-layout {
+  border-bottom: var(--stroke-thin) solid var(--border-shell);
+  padding: var(--inset) var(--inset-inline);
+}
+
+/* Nothing under it: no line either. */
+.dialog-body-flush > .form-layout:has(+ :is(.result-list, .tool-list):empty) {
+  border-bottom: 0;
+}
+
+.dialog-body-flush > .empty-state {
+  padding: var(--inset) var(--inset-inline);
+}
+
+/* The panel's own actions, at the end. There is no Close button: a side
+   panel closes only from its header's ×. */
+.side-panel > .dialog-buttons {
+  align-items: center;
+  padding: var(--inset) var(--inset-inline);
+}
+
+.dialog-buttons-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--button-gap);
+}
+
+.dialog-buttons-actions:empty,
+.side-panel .dialog-buttons:has(> .dialog-buttons-actions:empty) {
+  display: none;
+}
+
+/* ----- Several panels share the dock as an accordion (#598) -----
+   All but one collapse to their title bar, which opens that panel when
+   pressed. A chevron says which one is open; one hairline is between two. */
+.side-panel:has(> .side-panel-title[aria-expanded]) {
+  border-bottom-color: transparent;
+}
+
+.side-panel-title[aria-expanded] {
+  padding-inline-start: var(--space-3);
+}
+
+.side-panel-title[aria-expanded] .side-panel-title-text::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px 4px;
+  border: solid var(--fg-muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.side-panel-title[aria-expanded='true'] .side-panel-title-text::before {
+  transform: translateY(-1px) rotate(135deg);
+}
+
+.side-panel.collapsed {
+  background-color: var(--bg-shell);
+}
+
+.side-panel.collapsed > :not(.side-panel-title, .side-panel-resize-handle) {
+  display: none;
+}
+
+.side-panel.collapsed > .side-panel-title {
+  padding-block: var(--space-1);
+  cursor: pointer;
+}
+
+.side-panel.collapsed .side-panel-title-text {
+  color: var(--fg-muted);
+  font-weight: var(--weight-regular);
+}
+
+@media (hover: hover) {
+  .side-panel.collapsed > .side-panel-title:hover {
+    background-color: var(--bg-shell-hover);
+  }
+
+  .side-panel.collapsed > .side-panel-title:hover .side-panel-title-text {
+    color: var(--fg-default);
+  }
+}
+
+/* In a top/bottom dock a collapsed panel's edge is inside the stack; only
+   the expanded panel's handle sits on the dock's free edge. */
+.side-panel.collapsed:is([data-side-panel-position='top'], [data-side-panel-position='bottom'])
+  > .side-panel-resize-handle {
+  display: none;
+}
+
+/* On a phone held upright a panel is a sheet over the lower part of the
+   window: a short grip marks its top edge. */
+@media (max-width: 43.75em) and (orientation: portrait) {
+  .side-panel:not(.collapsed)[data-side-panel-position='bottom']::before {
+    content: '';
+    display: block;
+    flex: none;
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    margin-block: var(--space-1-5) 0;
+    border-radius: var(--radius-xs);
+    background: var(--border-strong);
+  }
+}
+
+/* ----- The edge that sets the panel's size -----
+   On the edge that is not docked: the opposite of `data-side-panel-position`. */
+.side-panel-resize-handle {
+  position: absolute;
+  touch-action: none;
+  z-index: 1;
+}
+
+.side-panel:is([data-side-panel-position='left'], [data-side-panel-position='right']) .side-panel-resize-handle {
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.side-panel[data-side-panel-position='left'] .side-panel-resize-handle {
+  right: 0;
+}
+
+.side-panel[data-side-panel-position='right'] .side-panel-resize-handle {
+  left: 0;
+}
+
+.side-panel:is([data-side-panel-position='top'], [data-side-panel-position='bottom']) .side-panel-resize-handle {
+  right: 0;
+  left: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.side-panel[data-side-panel-position='top'] .side-panel-resize-handle {
+  bottom: 0;
+}
+
+.side-panel[data-side-panel-position='bottom'] .side-panel-resize-handle {
+  top: 0;
+}
+
+@media (pointer: coarse) {
+  .side-panel-resize-handle::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}

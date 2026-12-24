@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: MIT
 /**
- * The format-code renderer behind `TEXT()`.
+ * The format-code renderer behind `TEXT()` and a cell's display format.
  *
- * Excel's custom number-format grammar is large: color codes, multi-section
- * conditional formats separated by `;`, fractions, scientific notation, a
- * text placeholder (`@`), and locale-specific calendars. This module renders
- * a **documented, Excel-compatible subset** of that grammar rather than a
- * second full format engine:
+ * Most codes in use are one of two plain kinds, which this module draws
+ * itself:
  *
  * - Numeric: `0` and `#,##0`, each with an optional `.` followed by one or
  *   more `0`s for a fixed decimal count, and an optional trailing `%`
  *   (`0`, `0.00`, `#,##0`, `#,##0.00`, `0%`, `0.00%`, `#,##0.00%`, ...).
  *   `#,##0` groups the integer part with thousands separators; `0` does not.
- * - Date: the tokens `yyyy`, `yy`, `mm`, `dd`, `dddd`, `ddd`, each usable at
- *   most once, joined by any of the separators `-`, `/`, `.`, or a space (for
- *   example `yyyy-mm-dd`, `yyyy/mm/dd`, `mm/dd/yyyy`, `dd.mm.yyyy`, `dddd`).
+ *   Several `0`s in the integer part pad it with zeros (`000` shows 7 as
+ *   `007`).
+ * - Date (the codes a `numberFormat.dateFormat` can hold): `yyyy`, `yy`,
+ *   `m`/`mm` (`mmm`/`mmmm`: the English month name),
+ *   `d`/`dd`, `ddd`/`dddd` (weekday), `aaa`/`aaaa` (the Japanese weekday,
+ *   `土`/`土曜日`), and the Japanese era: `g`/`gg`/`ggg` (`R`/`令`/`令和`)
+ *   with `e`/`ee` for the year in it.
+ * - Time: `h`/`hh`, `m`/`mm` (minutes when it follows an hour or comes before
+ *   seconds), `s`/`ss`, `AM/PM` or `A/P` (which makes the hours run 1–12),
+ *   and one of `[h]`, `[m]`, `[s]` for a duration that does not start again
+ *   at 24 hours (60 minutes, 60 seconds).
+ * - Between them: any of `-`, `/`, `.`, `:`, `,`, a space, the characters
+ *   `年月日時分秒()（）`, text in double quotes, and a character after `\`.
+ *   Each field is usable at most once (for example `yyyy-mm-dd`,
+ *   `yyyy/m/d h:mm`, `yyyy"年"m"月"d"日"`, `dd.mm.yyyy`, `dddd`).
  *   Matching is case-insensitive (`"YYYY-MM-DD"` and `"DDDD"` work the same
- *   as their lowercase form), matching Excel's own format-code grammar; the
- *   rendered output always uses this module's own casing regardless of the
- *   case used in the format string.
+ *   as their lowercase form); the rendered output always uses this module's
+ *   own casing regardless of the case used in the format string.
+ *
+ * Every other code goes to `format-draw.ts`: sections separated by `;`,
+ * conditions, `#` and `?`, fractions, scientific notation, text around the
+ * number, a field used twice, and the names of other languages. The grammar
+ * is in the header of `format-code.ts`.
  *
  * `dddd`/`ddd` render the weekday name in `language` — see
  * `display-language.ts`. That is a workbook-stored setting, not the live UI
@@ -31,32 +44,20 @@
  */
 
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
-import { serialToParts, weekdayOf } from './date';
+import { type CodePart, markMinutes } from './format-code';
+import { type CodeParts, drawDateParts, partsShown } from './format-date';
+import { drawWithCode, fixedDigits } from './format-draw';
+import { plainNames } from './format-names';
 
-const NUMERIC_FORMAT = /^(#,##0|0)(\.0+)?(%)?$/;
-const DATE_TOKENS = /yyyy|yy|dddd|ddd|mm|dd|[-/. ]/gi;
-const DATE_FIELD_TOKENS = new Set(['yyyy', 'yy', 'mm', 'dd', 'dddd', 'ddd']);
+export { ERAS, MONTH_NAMES } from './format-names';
 
-/**
- * Weekday names for `dddd` (full) and `ddd` (abbreviated), indexed `0`
- * (Sunday) … `6` (Saturday) — matching {@link weekdayOf}. Hardcoded here
- * rather than drawn from `src/locales/`: those catalogs belong to the
- * application's UI chrome (`src/app/i18n.ts`), a layer `src/core/` never
- * imports from, and are keyed to the *live* UI language rather than this
- * workbook-stored setting.
- */
-const WEEKDAY_NAMES: Record<DisplayLanguageId, { long: readonly string[]; short: readonly string[] }> = {
-  en: {
-    long: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-    short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  },
-  ja: {
-    long: ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'],
-    short: ['日', '月', '火', '水', '木', '金', '土'],
-  },
-};
+const NUMERIC_FORMAT = /^(#,##0|0{1,30})(\.0+)?(%)?$/;
 
-function groupThousands(digits: string): string {
+/** One piece of a date or time code: a duration, AM/PM, a field, quoted or escaped text, or a separator. */
+const DATE_TOKENS =
+  /\[(?:h{1,2}|m{1,2}|s{1,2})\]|am\/pm|a\/p|yyyy|yy|m{1,4}|d{1,4}|a{3,4}|g{1,3}|e{1,2}|h{1,2}|s{1,2}|"[^"]*"|\\[^]|[-/.:, 年月日時分秒()（）]/gi;
+
+export function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
@@ -68,78 +69,114 @@ function formatNumeric(value: number, format: string): string | null {
   const [, integerPart, decimalPart, percent] = match;
   const grouped = integerPart === '#,##0';
   const decimals = decimalPart ? decimalPart.length - 1 : 0;
-  const scaled = percent ? value * 100 : value;
-  const fixed = Math.abs(scaled).toFixed(decimals);
-  const [whole, frac] = fixed.split('.');
-  const wholeOut = grouped ? groupThousands(whole) : whole;
-  const sign = scaled < 0 ? '-' : '';
-  const body = frac === undefined ? wholeOut : `${wholeOut}.${frac}`;
+  const { whole, decimals: frac } = fixedDigits(Math.abs(value), decimals, percent ? 2 : 0);
+  const wholeOut = grouped ? groupThousands(whole) : whole.padStart(integerPart.length, '0');
+  const sign = value < 0 ? '-' : '';
+  const body = frac === '' ? wholeOut : `${wholeOut}.${frac}`;
   return `${sign}${body}${percent ? '%' : ''}`;
 }
 
+function readPiece(token: string): CodePart {
+  if (token[0] === '"') {
+    return { kind: 'text', text: token.slice(1, -1) };
+  }
+  if (token[0] === '\\') {
+    return { kind: 'text', text: token.slice(1) };
+  }
+  return /^[-/.:, 年月日時分秒()（）]$/.test(token)
+    ? { kind: 'text', text: token }
+    : { kind: 'date', field: token.toLowerCase() };
+}
+
+const fieldsOf = (parts: readonly CodePart[]): string[] =>
+  parts.flatMap((part) => (part.kind === 'date' ? [part.field] : []));
+
+/** A field's kind (`yyyy` and `yy` differ, `h` and `hh` do not), so no field is used twice. */
+function fieldKind(field: string): string {
+  if (field === 'am/pm' || field === 'a/p') {
+    return 'ampm';
+  }
+  if (/^\[/.test(field)) {
+    return 'elapsed';
+  }
+  return field === 'yyyy' || field === 'yy' || field.length > 2 ? field : field[0];
+}
+
+const parsedCodes = new Map<string, CodePart[] | null>();
+/** Codes kept parsed (a column draws one code for all its cells). */
+const MAX_PARSED_CODES = 256;
+
+/** A date or time code as its pieces, or null when it is not one this module draws. */
+function parseDateCode(format: string): CodePart[] | null {
+  const known = parsedCodes.get(format);
+  if (known !== undefined) {
+    return known;
+  }
+  const tokens = format.match(DATE_TOKENS);
+  let pieces: CodePart[] | null = null;
+  if (tokens && tokens.join('') === format) {
+    pieces = tokens.map(readPiece);
+    markMinutes(pieces);
+    const kinds = fieldsOf(pieces).map(fieldKind);
+    if (kinds.length === 0 || new Set(kinds).size !== kinds.length) {
+      pieces = null;
+    }
+  }
+  if (parsedCodes.size >= MAX_PARSED_CODES) {
+    parsedCodes.clear();
+  }
+  parsedCodes.set(format, pieces);
+  return pieces;
+}
+
+/** True when `format` is a date or time code this module draws. */
+export function isDateFormatCode(format: string): boolean {
+  return parseDateCode(format) !== null;
+}
+
+/** Whether a date or time code shows any part of the date, and any part of the time of day. */
+export const dateCodeParts = (format: string): CodeParts => partsShown(fieldsOf(parseDateCode(format) ?? []));
+
 /**
- * Render a date serial with a date format code alone (the date half of the
- * grammar above), or null when `format` is not a date code — a numeric code
- * such as `0.00` included — or `serial` is not a representable date. A cell's
- * date display format (`cell-number-format.ts`) draws through this, so it
- * reads exactly the codes `TEXT()` does.
+ * Render a date serial with a date or time format code alone (the date half
+ * of the grammar above), or null when `format` is not such a code — a numeric
+ * code such as `0.00` included — or `serial` is not a representable date. A
+ * cell's date display format (`cell-number-format.ts`) draws through this, so
+ * it reads exactly the codes `TEXT()` does.
+ *
+ * A code that shows a time of day draws the serial rounded to the nearest
+ * second, so an accumulated floating-point error cannot show 11:59 for noon.
  */
 export function formatSerialAsDate(
   serial: number,
   format: string,
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
-  const tokens = format.match(DATE_TOKENS);
-  if (!tokens || tokens.join('') !== format) {
-    return null;
-  }
-  // Matching is case-insensitive (Excel's own format codes are), so field
-  // identity and duplicate detection compare the lowercased token.
-  const fields = tokens.map((token) => token.toLowerCase()).filter((token) => DATE_FIELD_TOKENS.has(token));
-  if (fields.length === 0 || new Set(fields).size !== fields.length) {
-    return null;
-  }
-  const day = Math.floor(serial);
-  const parts = serialToParts(day);
-  if (!parts) {
-    return null;
-  }
-  const names = WEEKDAY_NAMES[language];
-  return tokens
-    .map((token) => {
-      switch (token.toLowerCase()) {
-        case 'yyyy':
-          return String(parts.year).padStart(4, '0');
-        case 'yy':
-          return String(parts.year % 100).padStart(2, '0');
-        case 'mm':
-          return String(parts.month).padStart(2, '0');
-        case 'dd':
-          return String(parts.day).padStart(2, '0');
-        case 'dddd':
-          return names.long[weekdayOf(day)!];
-        case 'ddd':
-          return names.short[weekdayOf(day)!];
-        default:
-          return token;
-      }
-    })
-    .join('');
+  const pieces = parseDateCode(format);
+  const drawn = pieces && drawDateParts(pieces, serial, { names: plainNames(language) });
+  return drawn && drawn.map((text, i) => (pieces[i].kind === 'text' ? pieces[i].text : text)).join('');
 }
 
 /**
- * Render `value` (a plain number or a date serial — the two share one scale;
- * see `formula-date.ts`) according to `format`. Returns `null` when `format`
+ * Render `value` (a text, or a plain number or a date serial — the two share
+ * one scale; see `formula-date.ts`) according to `format`. Returns `null` when `format`
  * falls outside the supported grammar, or when it is a date format and
  * `value` is not a representable date serial. `language` selects the weekday
  * name for `dddd`/`ddd` (defaults to English); it is ignored by every other
  * token.
  */
 export function formatValueAsText(
-  value: number,
+  value: number | string,
   format: string,
   language: DisplayLanguageId = DEFAULT_DISPLAY_LANGUAGE,
 ): string | null {
-  const numeric = formatNumeric(value, format);
-  return numeric !== null ? numeric : formatSerialAsDate(value, format, language);
+  if (typeof value === 'string') {
+    return drawWithCode(value, format, language)?.text ?? null;
+  }
+  return (
+    formatNumeric(value, format) ??
+    formatSerialAsDate(value, format, language) ??
+    drawWithCode(value, format, language)?.text ??
+    null
+  );
 }

@@ -6,6 +6,7 @@
 import { MAX_SHEET_NAME_LENGTH } from '../core/formula';
 import { el } from './dom';
 import { isComposingKey } from './ime';
+import { setTooltip } from './tooltip';
 
 export interface NameFieldOptions {
   /** The name shown now. */
@@ -47,7 +48,7 @@ export function editNameInPlace(label: HTMLElement, options: NameFieldOptions): 
       const problem = options.rename(input.value);
       if (problem !== null) {
         input.setAttribute('aria-invalid', 'true');
-        input.title = problem;
+        setTooltip(input, problem);
         options.announce(problem);
         return;
       }

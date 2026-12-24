@@ -13,7 +13,8 @@ import { cellKey, type VersionDiff } from '../../core/workbook/version-diff';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { el } from '../dom';
 import type { Grid } from '../grid';
-import { popoverButton } from './shared';
+import {} from './shared';
+import { textButton } from '../components/button';
 
 export interface VersionChangesBar {
   element: HTMLElement;
@@ -41,7 +42,7 @@ export function versionChangesBar(
   const show = el('input', { attrs: { type: 'checkbox' } }) as HTMLInputElement;
   show.checked = true;
   const sheetLine = el('span', { className: 'version-changes-sheet' });
-  const next = popoverButton(t('versionChanges.next'), false, () => goToNext());
+  const next = textButton({ label: t('versionChanges.next'), onClick: () => goToNext() });
   const legend = el('span', { className: 'version-changes-legend' }, [
     el('span', { className: 'version-changes-swatch diff-value', attrs: { 'aria-hidden': 'true' } }),
     t('versionChanges.legendValue'),
@@ -53,7 +54,7 @@ export function versionChangesBar(
     el('div', { className: 'version-changes-row' }, [
       sheetLine,
       next,
-      el('label', { className: 'version-changes-toggle' }, [
+      el('label', { className: 'form-check version-changes-toggle' }, [
         show,
         el('span', { text: t('versionChanges.show') }),
       ]),

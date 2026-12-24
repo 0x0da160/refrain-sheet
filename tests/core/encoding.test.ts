@@ -34,10 +34,10 @@ describe('encoding detection', () => {
     expect(detectEncoding(enc('日本語の長いテキスト,漢字とかな\n', 'euc-jp')).encoding).toBe('euc-jp');
   });
 
-  it('flags UTF-16 as an unsupported candidate', () => {
-    const utf16le = new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0x2c, 0x00, 0x62, 0x00]);
-    const detected = detectEncoding(utf16le);
-    expect(detected.unsupportedCandidate).toBe('UTF-16LE');
+  it('flags ISO-2022-JP as an unsupported candidate', () => {
+    const jis = new Uint8Array([0x1b, 0x24, 0x42, 0x46, 0x7c, 0x4b, 0x5c, 0x1b, 0x28, 0x42, 0x0a, 0x80]);
+    const detected = detectEncoding(jis);
+    expect(detected.unsupportedCandidate).toBe('ISO-2022-JP');
     expect(detected.uncertain).toBe(true);
   });
 

@@ -123,6 +123,12 @@ jobs:
       - name: Contrast check
         run: npm run check:contrast
 
+      # Keeps every screen made of the design system's parts: values come
+      # from the tokens, and a screen's stylesheet places a shared part but
+      # never restyles it — see scripts/check/design-system.mjs.
+      - name: Design system
+        run: npm run check:design
+
       # Vulnerability gate. Network-dependent (queries the advisory DB), so it
       # is one of several gates, never the only one — the lockfile-integrity
       # install, version-consistency, and clean-tree checks do not need the
@@ -230,6 +236,12 @@ jobs:
 
       - name: Validate hosted distribution
         run: npm run check:dist:hosted
+
+      # Attacks the three builds above in the same browser: script injected
+      # into the page must not run more script or connect anywhere, and hostile
+      # files of every format must stay inert (scripts/security/dynamic.mjs).
+      - name: Dynamic security check
+        run: npm run security:dynamic
 
       - name: Ensure the working tree is clean after install/build
         run: |

@@ -80,6 +80,12 @@ the same content is the same document.
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
+| `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
+| `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
+| `tables`             | array of objects | Grid only: blocks drawn as tables (below), at most 1,000. Left out when none.            |
+| `hiddenRows`         | array of strings | Grid only: rows not shown (below), `["3:5"]`. Left out when none.                        |
+| `hiddenColumns`      | array of strings | Grid only: columns not shown (below), `["C:E"]`. Left out when none.                     |
+| `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
 | `pivotTable`         | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
 | `pivot`              | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
 
@@ -117,6 +123,121 @@ or `cols` is cut to the worksheet, and one wholly outside it is dropped.
 Inserting, deleting and moving rows and columns move the area with them.
 A reader that does not know the key ignores it and prints the whole sheet,
 so the key keeps `"version": 1`.
+
+### Merged cells
+
+`mergedCells` lists the blocks of cells shown as one, set with Format >
+Alignment & Merging > Merge Cells (`src/core/workbook/merged-cells.ts`). Each
+is an A1 range spelled as `printArea` is, and the writer puts them in order of
+their first row, then their first column. The top-left cell of a block holds
+what it shows. A covered cell may still have an input and a style in `cells`
+and `styles`; they are kept and not shown. A value that is not a list, an
+entry that is not a string or is spelled any other way, or the key on a
+non-grid worksheet is `bad-shape`, and more than 200,000 entries are
+`too-large`. A block reaching past `rows` or `cols` is cut to the worksheet.
+A single cell, and a block that overlaps one before it, is dropped. A reader
+that does not know the key ignores it and shows every cell on its own, with
+the covered cells' values, so the key keeps `"version": 1`.
+
+### Links
+
+`links` lists the cells that lead somewhere, set with Insert > Cell Link
+(`src/core/workbook/sheet-links.ts`):
+
+```json
+"links": [
+  { "range": "B2:B2", "target": "https://example.com/", "tip": "Opens the site" },
+  { "range": "C2:C9", "target": "#'My Sheet'!B5" }
+]
+```
+
+`range` is an A1 range spelled as `printArea` is; each of its cells has the
+link. `target` is non-empty text of at most 8,192 characters: an address, or a
+place in the file, which starts with `#` and is written as a formula refers to
+it (without a sheet name, a place on the same worksheet). `tip` is an optional
+note of at most 2,000 characters. The writer puts the links in order of their
+first row, then their first column, and leaves an empty `tip` out. How the cells
+look is in `styles`.
+
+A value that is not a list, an entry of any other shape, a range spelled any
+other way, or the key on a non-grid worksheet is `bad-shape`; a longer text or
+more than 200,000 entries are `too-large`. A range reaching past `rows` or
+`cols` is cut to the worksheet, and one that overlaps one before it is dropped.
+**A target can be anything**, a script included. A reader opens only what it
+knows to be harmless and only when a person asks for it; see
+[../../ui/links-in-cells.md](../../ui/links-in-cells.md#what-is-opened). A
+reader that does not know the key ignores it and shows the text of the cells, so
+the key keeps `"version": 1`.
+
+### Tables
+
+`tables` lists the blocks of cells that are drawn as tables
+(`src/core/workbook/sheet-tables.ts`, read and written by
+`src/core/workbook/rsf-tables.ts`):
+
+```json
+"tables": [
+  {
+    "range": "A3:D9",
+    "name": "Sales",
+    "totals": true,
+    "rowBands": true,
+    "look": {
+      "whole": { "borderBottom": "#4472c4", "inside": { "borderTop": "#d9e2f3" } },
+      "rowBand": { "backgroundColor": "#d9e2f3", "size": 2 },
+      "header": { "bold": true, "textColor": "#ffffff", "backgroundColor": "#4472c4" }
+    }
+  }
+]
+```
+
+`range` is an A1 range spelled as `printArea` is. `name`, at most 255
+characters, is what the file it came from calls the table; nothing refers to it.
+The booleans say which parts the table has: `header` (its first row, `true` when
+left out), and `totals` (its last row), `rowBands`, `columnBands`, `firstColumn`
+and `lastColumn` (each `false` when left out).
+
+`look` gives parts of the table a style; without it the table is drawn like any
+other cells. The parts, each drawn over the ones before it, are `whole`,
+`columnBand` and `columnBandNext` (the bands of columns in turns), `rowBand` and
+`rowBandNext`, `lastColumn`, `firstColumn`, `header`, `totals`, `headerFirst`,
+`headerLast`, `totalsFirst` and `totalsLast` (the corners, with the first or last
+column). A part is written as a style of `styles` is and may have `bold`,
+`italic`, `underline`, `textColor`, `backgroundColor` and borders; those are the
+borders around the part. `inside` holds the lines between its rows (as
+`borderTop`) and between its columns (as `borderLeft`). `size`, for the four
+kinds of bands, is how many rows or columns one has, 1 to 9 (1 when left out).
+A cell's own style in `styles` is drawn over all of them.
+
+A value that is not a list, an entry or a part of any other shape, a range
+spelled any other way, or the key on a non-grid worksheet is `bad-shape`; a
+longer name or more than 1,000 entries are `too-large`. A part or a key of one
+that a reader does not know is ignored. A range reaching past `rows` or `cols`
+is cut to the worksheet, without its totals when they are cut off, and one that
+overlaps one before it is dropped. A reader that does not know the key ignores
+it and shows the cells with their own formatting, so the key keeps
+`"version": 1`.
+
+### Hidden rows, columns and worksheets
+
+`hiddenRows` and `hiddenColumns` list the rows and columns a person hid with
+View > Hidden Rows & Columns (`src/core/workbook/hidden-lines.ts`), as spans of
+1-based row numbers (`"3:5"`, a single row `"3:3"`) and of column letters in
+upper case (`"C:E"`), from the first to the last. Their cells stay in `cells`
+as they are. The rows a `filter` hides are not listed. A value that is not a
+list, an entry spelled any other way, or the key on a non-grid worksheet is
+`bad-shape`, and more than 1,000,000 entries are `too-large`. A reader puts the
+spans in order and joins those that meet, cuts them to `rows` and `cols`, and
+drops a list that would hide every row or every column. They mean nothing on
+grid paper.
+
+`hidden` is `true` for a worksheet of any kind that the sheet strip leaves out
+(Sheet > Hide Sheet); a value that is not a boolean is `bad-shape`. When every
+worksheet is hidden, a reader shows the first one, and it opens on a shown one
+when `activeSheetId` names a hidden one.
+
+A reader that does not know these keys ignores them and shows everything, so
+they keep `"version": 1`.
 
 ### Pivot table
 
@@ -230,32 +351,36 @@ Readers older than this key ignore it and use the worksheet settings.
 `styles` maps an A1 reference (`"B2"`) to a style object; a reference
 outside the grid, or a malformed one, is `bad-shape`.
 
-| Key                                                      | Type    | Meaning                                                               |
-| -------------------------------------------------------- | ------- | --------------------------------------------------------------------- |
-| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                        |
-| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                            |
-| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                              |
-| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`             |
-| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                         |
-| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat" }` |
-| `fontFamily`                                             | string  | The cell's own font, by family name                                   |
-| `fontSize`                                               | number  | The cell's own font size in points                                    |
-| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                 |
-| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                               |
-| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format             |
+| Key                                                      | Type    | Meaning                                                                       |
+| -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                                |
+| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                                    |
+| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                                      |
+| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`                     |
+| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                                 |
+| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat", "code" }` |
+| `fontFamily`                                             | string  | The cell's own font, by family name                                           |
+| `fontSize`                                               | number  | The cell's own font size in points                                            |
+| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                         |
+| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                                       |
+| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
 
 A line style or width without its border color is ignored. `numberFormat`'s
 `kind` is `number`, `percent`, or `currency`; `decimals` is an integer
 0–10; `currencySymbol` (currency only) is cut to 4 characters. Any other
 value is `bad-shape`.
 
-`dateFormat` shows the cell as a date: a code in `TEXT()`'s date grammar
-(`yyyy`, `yy`, `mm`, `dd`, `dddd`, `ddd`, joined by `-`, `/`, `.` or a space;
-`src/core/formula/text-format.ts`), such as
+`dateFormat` shows the cell as a date, a time or both: a code in `TEXT()`'s
+date grammar (the header of `src/core/formula/text-format.ts` lists it;
+releases up to 0.11.1 draw only `yyyy`, `yy`, `mm`, `dd`, `dddd` and `ddd`,
+joined by `-`, `/`, `.` or a space, and show the number for the rest), such as
 `{ "kind": "number", "decimals": 0, "thousands": false, "dateFormat": "yyyy/mm/dd" }`.
-It draws a number as a date serial (0 is 1899-12-30) and text that is a date
-alone (`2026-12-08`, `2026/12/08`, `2026年12月8日`; `src/core/date-text.ts`), with
-weekday names in the workbook's `language`; the value is unchanged. It is a
+It draws a number as a date serial (0 is 1899-12-30), with weekday names in
+the workbook's `language`. A cell whose input is text that names a date or a
+time (`2026-12-08`, `2026年12月8日`, `10:30`; `typedSerial` in
+`src/core/workbook/cell-number-format.ts`) is that number under it, for
+formulas too; the input is saved as typed, and releases up to 0.12.3 take it
+for text in formulas and draw only a date with no time of day. It is a
 string of 1–64 characters on the `number` kind only, and the writer gives it
 `decimals` 0 and `thousands` false; on another kind, empty, longer, or not a
 string, it is `bad-shape`. A reader takes `decimals` and `thousands` as 0 and
@@ -264,6 +389,18 @@ say) is not an error: it is kept as written and saved back, and the cell
 shows the number, so adding codes needs no new `version`. Readers older than
 this key ignore it and show the number with no decimals (`46372`), and date
 text as written.
+
+`code` is a whole number format code of a spreadsheet file, when the keys
+above say only part of it, such as
+`{ "kind": "number", "decimals": 0, "thousands": true, "code": "#,##0;[Red]-#,##0" }`.
+It then decides alone what the cell shows, its color and a filler (`* `)
+included; the header of `src/core/formula/format-code.ts` has the grammar.
+Weekdays and months without a language (`[$-411]`) are English in it,
+whatever the workbook's `language` is. The other keys, `dateFormat` included,
+are the nearest format without it, which readers older than this key show. It
+is a string of 1–255 characters on any kind; empty, longer, or not a string,
+it is `bad-shape`. As with `dateFormat`, a code this reader cannot read is
+kept as written and saved back, and the cell shows what the other keys say.
 
 `fontFamily` is a family name of 1–100 characters without control
 characters, `"` or `\`; `fontSize` is a half point from 6 to 96 (`10.5`).
@@ -448,38 +585,120 @@ is `bad-shape`.
 
 ### Charts
 
-A chart object's `chart` shows a bar, line or pie chart of one rectangular
-range of a grid worksheet, recalculated as its cells change.
+A chart object's `chart` shows a chart of cells of grid worksheets, recalculated
+as they change: one rectangular range, or ranges for each series.
 
-| Key            | Type   | Meaning                                                                                    |
-| -------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `type`         | string | `bar`, `line` or `pie`.                                                                    |
-| `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                        |
-| `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null] }] }`. |
-| `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                             |
-| `title`        | string | The chart's title.                                                                         |
-| `legend`       | string | `bottom` or `none`. Left out: at the right.                                                |
-| `xTitle`       | string | The category axis title (bar and line).                                                    |
-| `yTitle`       | string | The value axis title (bar and line).                                                       |
-| `colors`       | array  | `#rrggbb` (lowercase) per series (pie: per slice), in order; the rest use defaults.        |
-| `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                       |
+| Key            | Type   | Meaning                                                                                                       |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| `type`         | string | `bar`, `line` or `pie`.                                                                                       |
+| `variant`      | string | A type that came later, beside the `type` nearest to it (below).                                              |
+| `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                                           |
+| `series`       | array  | The cells of each series, where they are not one range (below).                                               |
+| `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null], "format"?: object }] }`. |
+| `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                                                |
+| `title`        | string | The chart's title.                                                                                            |
+| `legend`       | string | `bottom` or `none`. Left out: at the right.                                                                   |
+| `legendAt`     | string | `top` (with `legend` at `bottom`) or `left` (without `legend`): where the legend is.                          |
+| `xTitle`       | string | The category axis title (not in a pie or doughnut).                                                           |
+| `yTitle`       | string | The value axis title (not in a pie or doughnut).                                                              |
+| `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.                         |
+| `reverse`      | `true` | The categories, or the axis of a `scatter`, from right to left; with `horizontal` from the bottom up.         |
+| `seriesTypes`  | array  | Per series, `bar`, `line` or `area`, or `null` for the type of the chart (below).                             |
+| `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right.                    |
+| `y2Title`      | string | The title of that axis.                                                                                       |
+| `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults.                    |
+| `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                                          |
+| `lines`        | array  | Per series, how its line looks, or `null` for a plain one (below).                                            |
+| `shownOnly`    | `true` | The cells in hidden rows and columns are left out (below).                                                    |
+| `labels`       | object | What is shown there, with `dataLabels` (below).                                                               |
+| `xAxis`        | object | How the category axis is written (below).                                                                     |
+| `yAxis`        | object | How the value axis runs and is written (below).                                                               |
+| `y2Axis`       | object | The same for the second value axis.                                                                           |
 
-Exactly one of `source` and `data` is set. `source.range` is spelled as the
+`variant` is `horizontal` beside `bar` (bars that lie, the first category at the
+top), `area` or `scatter` beside `line` (`scatter`: points by numbers along both
+axes, below), and `doughnut` beside `pie` (one ring for each
+series, the first one inside; a pie shows the first series only). A `variant`
+that a reader does not know, or that is not one of its `type`, is ignored: the
+chart is shown as its `type`.
+
+Either `source` or `data` is set, not both. `source.range` is spelled as the
 writer spells it (upper case, no `$`, top-left corner first) and must lie
 inside `source.sheet`, which must be a grid worksheet of the file. `data` is
-what the chart keeps when the worksheet it showed is deleted: each series
+what the chart keeps when a worksheet it showed is deleted: each series
 has one value (a finite number or `null`) per category. Texts are at most
 255 characters; at most 50 series (and colors) and 1,000 categories.
 
-The range follows its cells: inserting or deleting rows or columns in the
+`series` stands beside `data`, which then has the values of those cells as they
+were when the file was written: a reader without `series` shows them, and one
+with it goes by the cells. Each entry is `{ "name"?, "categories"?, "values" }`.
+`name` is a range or a string (the texts of several cells are joined with
+spaces), `categories` a range or an array of strings, and `values` a range or an
+array of numbers and `null`. A range is written like `source` and is a part of
+one row or one column. The chart has as many categories as its longest series,
+with the names of the first series that has some.
+
+In a `scatter`, what other charts take for the names of the categories says where
+the points are along the axis at the bottom: the first column of `source`, whatever
+is in it, unless there is only one, or the `categories` of each series. A series
+without any has those of the first that has some. A blank one leaves the point
+out. When one of them is text, or none is a number, the points of that series are
+at 1, 2, 3 and so on. In `data`, a series can have these numbers in `x`, an array as
+long as `values`, of numbers and `null`, and their format in `xFormat`; without `x`
+they are read from `categories`. Its series are not `stacked`.
+
+`seriesTypes` says something only in a chart of bars that stand, lines or areas,
+and `secondAxis` in these and in a `scatter`. Both may be shorter or longer than
+the number of series. Only series of the chart's own type are `stacked`, in one
+stack for each axis. When all series would go by the second axis, there is only the
+first one.
+
+`yAxis` and `y2Axis` have the optional keys `min`, `max` and `step` (the lowest
+and highest value, and the distance between two grid lines, above 0; `min` is
+below `max`), `format`, `hidden` (`true`: no numbers along it) and `noLines`
+(`true`: no grid lines; only the first axis has any). Along an axis of shares, 1
+is 100%. A `step` that would make more than 200 lines counts as left out. `xAxis`
+has the same keys, all of them for the lower axis of a `scatter`. For the axis of
+categories, only `format`, where they are numbers or dates, and `hidden` say
+something.
+
+`labels` has the optional keys `series` (the numbers of the series that are
+labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
+`category`, `value` and `percent`, in this order: the name of the series, that of
+the category or the place of the point, the value, and its share, which only a pie
+or doughnut has; left out: `percent` in these, `value` in others) and `format`.
+
+An entry of `lines` has the optional keys `marker` (`circle`, `square`, `diamond`,
+`triangle`, `x`, `plus`, `star`, `dash`, `dot` or `none`; left out: `circle`),
+`dash` (`dash`, `dot`, `dashDot`, `solid`, or `none` for marks without a line; left
+out: `none` in a `scatter`, `solid` in others), `width` (in points, from 0.25 to 20;
+left out: 1.5) and `smooth` (`true`: a curve). It says something only for a series
+shown as a line or as points, and the array may be shorter or longer than the number
+of series.
+
+With `shownOnly`, a category whose cells are in a hidden row (or column, when each
+row is a series) is left out, and so is a series whose cells are in a hidden
+column (or row). Rows count as hidden when they were hidden by hand and when a
+filter hides them. The names of the series are read from hidden cells too. Beside
+`series`, `data` has the categories that were shown when the file was written,
+and `null` for each value of a series that was left out.
+
+Each `format` is a [cell's `numberFormat`](#styles), or `null` for numbers
+without one. Left out, numbers are written like the first value of the series
+(in `data`: by the `format` beside its `values`), and shares in percent.
+
+A range follows its cells: inserting or deleting rows or columns in the
 worksheet moves, grows or shrinks it (the chart itself may be on any
-worksheet). Which cells are names is read from the range, not stored: the
+worksheet). Which cells of `source` are names is read from it, not stored: the
 first row holds the series names when any of its cells (other than the
 top-left one) is text, and the first column the category names when any of
-its cells is text, or when the top-left cell is empty above series names.
+its cells is text, or when the top-left cell is empty above series names. A
+number with a date format counts as text when the cell next to it, further from
+the edge, has none.
 
-Anything else — an unknown `type` or `legend`, both or neither of `source`
-and `data`, a range spelled another way, outside its worksheet or on a
+Anything else — an unknown `type`, `legend`, `legendAt` or `stacked`, `legendAt`
+beside another `legend` than the table says, both or neither of `source`
+and `data`, `series` without `data`, a range spelled another way, outside its worksheet or on a
 worksheet the file does not hold, `text` on a chart object, or `chart` on
 another kind — is `bad-shape`. Charts arrived after `objects`, before any
 release that reads `objects`.

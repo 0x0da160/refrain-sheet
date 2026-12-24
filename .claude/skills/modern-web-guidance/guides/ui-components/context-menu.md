@@ -11,7 +11,7 @@ A Right-click Only option is only accessible when the item can first be selected
 
 ### 1. Shared foundation
 
-Follow the `menu` (via `npx -y modern-web-guidance@latest retrieve "menu"`) guide to create the content of the context menu in a popover.
+Follow the `menu` (via `npx -y modern-web-guidance@1.0.5 retrieve "menu"`) guide to create the content of the context menu in a popover.
 
 A context menu should not be reused across multiple items, and each must have a unique ID.
 
@@ -281,3 +281,5 @@ if (!(Object.hasOwn(HTMLElement.prototype, 'focusGroup'))) {
 
 - Use the `focusgroup` and `focusgroupstart` attributes, not the `focusGroup` property, which the polyfill does not add.
 - The polyfill does not notice items hidden or shown later: add `focusgroup="none"` to an item while it is hidden.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

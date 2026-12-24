@@ -8,14 +8,16 @@
  */
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
+import { tableFormatOf } from '../app/table-format';
 import { APP_VERSION_DISPLAY } from '../app/version';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../core/editor-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import type { CaretPosition } from '../core/text-editing';
 import { el } from './dom';
-import { csvFormatRows, formatFileSize } from './status-format';
+import { csvFormatRows, formatFileSize, lineEndingLabel } from './status-format';
 import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './status-items';
+import { linkButton } from './components/button';
 
 /** A name, its value, and what pressing the value does. */
 type DetailRow = readonly [label: string, value: string, action?: DetailAction];
@@ -45,8 +47,8 @@ function locationText(tab: Tab): string {
   return t(tab.fileSize !== null ? 'status.location.opened' : 'status.location.none');
 }
 
-function kindText({ doc, textFile }: Tab): string {
-  return t(textFile ? `status.doc.${textFile.kind}` : isWorkbook(doc) ? 'status.doc.rsf' : 'status.doc.csv');
+function kindText(tab: Tab): string {
+  return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf')}`);
 }
 
 /** How the file is written: nothing to say for a spreadsheet, which has one format. */
@@ -58,6 +60,10 @@ function formatRows(tab: Tab): DetailRow[] {
   }
   if (!isCsv(tab.doc)) {
     return [];
+  }
+  if (tableFormatOf(tab) === 'jsonl') {
+    const { encoding, bomLength } = tab.doc;
+    return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
   }
   return [...csvFormatRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
 }
@@ -143,10 +149,10 @@ export function detailTable(
     if (!action || !commands?.isEnabled(action.command)) {
       return el('td', { text: value });
     }
-    const button = el('button', {
+    const button = linkButton({
+      label: value,
       className: 'status-table-action',
-      text: value,
-      attrs: { type: 'button', title: action.hint },
+      attrs: { 'data-tooltip': action.hint },
     });
     button.addEventListener('click', () => {
       close();
@@ -156,7 +162,7 @@ export function detailTable(
   };
   return el(
     'table',
-    { className: 'status-table', attrs: { 'aria-label': label } },
+    { className: 'value-table status-table', attrs: { 'aria-label': label } },
     sections.map(({ title, rows }) =>
       el('tbody', {}, [
         ...(title === null

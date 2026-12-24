@@ -8,12 +8,14 @@
  * - `renderer` — `GridRenderer` (./renderer.ts)
  * - `wrap` — `WrapLayout` (./wrap-layout.ts)
  * - `cells` — `CellBuilder` (./cell-builder.ts)
+ * - `merges` — `MergeLayer` (./merge-layer.ts)
  * - `selectionView` — `SelectionView` (./selection-view.ts)
  * - `pointer` — `PointerInput` (./pointer-input.ts)
  * - `drags` — `DragOperations` (./drag-operations.ts)
  * - `autofit` — `AutoFitter` (./auto-fitter.ts)
  * - `navigation` — `Navigator` (./navigation.ts)
  * - `objects` — `ObjectLayer` (./object-layer.ts)
+ * - `linkBar` — `LinkBar` (./link-bar.ts)
  *
  * Collaborators reach each other through the core (`this.core.renderer`),
  * never by importing one another, so the import graph stays a star.
@@ -43,12 +45,16 @@ import { EditSession } from './edit-session';
 import { GridRenderer } from './renderer';
 import { WrapLayout } from './wrap-layout';
 import { CellBuilder } from './cell-builder';
+import { HeadTypes } from './head-types';
+import { MergeLayer } from './merge-layer';
 import { SelectionView } from './selection-view';
 import { PointerInput } from './pointer-input';
 import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
+import { LinkBar } from './link-bar';
 import { ObjectLayer } from './object-layer';
+import { partButton } from '../components/button';
 
 export interface RenderWindow {
   /**
@@ -85,8 +91,11 @@ export interface LayoutSignature {
   locale: string;
   /** Spreadsheet zoom percent — changing it rescales every grid metric. */
   zoom: number;
-  /** Hidden-row snapshot identity — a filter change rebuilds the window. */
+  /** Hidden rows and columns by identity: a filter change, or hiding some by hand, rebuilds the window. */
   hidden: unknown;
+  hiddenCols: unknown;
+  /** The sheet's merged cells; a change replaces the list. */
+  merges: unknown;
 }
 
 export class GridCore {
@@ -94,12 +103,15 @@ export class GridCore {
   readonly renderer: GridRenderer;
   readonly wrap: WrapLayout;
   readonly cells: CellBuilder;
+  readonly merges: MergeLayer;
+  readonly headTypes: HeadTypes;
   readonly selectionView: SelectionView;
   readonly pointer: PointerInput;
   readonly drags: DragOperations;
   readonly autofit: AutoFitter;
   readonly navigation: Navigator;
   readonly objects: ObjectLayer;
+  readonly linkBar: LinkBar;
 
   readonly element: HTMLElement;
   readonly canvas: HTMLElement;
@@ -275,15 +287,18 @@ export class GridCore {
     this.renderer = new GridRenderer(this);
     this.wrap = new WrapLayout(this);
     this.cells = new CellBuilder(this);
+    this.merges = new MergeLayer(this);
+    this.headTypes = new HeadTypes(this);
     this.selectionView = new SelectionView(this);
     this.pointer = new PointerInput(this);
     this.drags = new DragOperations(this);
     this.autofit = new AutoFitter(this);
     this.navigation = new Navigator(this);
     this.objects = new ObjectLayer(this);
+    this.linkBar = new LinkBar(this);
     this.element = el('div', {
       className: 'grid-container',
-      attrs: { tabindex: '0', role: 'grid' },
+      attrs: { tabindex: '0', role: 'grid', 'data-tooltip-slow': '' },
     });
     this.metrics = new GridMetrics(this.state, this.element, () => {
       this.wrapPassSig = null;
@@ -330,21 +345,21 @@ export class GridCore {
     this.stickyEl = el('div', { className: 'vgrid-sticky', attrs: { role: 'rowgroup' } });
     this.rowsLayer = el('div', { className: 'vgrid-rows' });
     this.emptyEl = el('div', { className: 'grid-empty' });
-    this.addRowButton = el(
-      'button',
+    this.addRowButton = partButton(
+      'sheet-grid-add',
       {
-        className: 'sheet-grid-add sheet-grid-add-row',
-        attrs: { type: 'button', 'aria-label': t('grid.addRow'), title: t('grid.addRow') },
+        className: 'sheet-grid-add-row',
+        attrs: { 'aria-label': t('grid.addRow'), 'data-tooltip': t('grid.addRow') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );
     this.addRowButton.addEventListener('click', () => void this.addAndFollow('row'));
     this.addRowAnchor = el('div', { className: 'vgrid-add-row-anchor' }, [this.addRowButton]);
-    this.addColButton = el(
-      'button',
+    this.addColButton = partButton(
+      'sheet-grid-add',
       {
-        className: 'sheet-grid-add sheet-grid-add-col',
-        attrs: { type: 'button', 'aria-label': t('grid.addColumn'), title: t('grid.addColumn') },
+        className: 'sheet-grid-add-col',
+        attrs: { 'aria-label': t('grid.addColumn'), 'data-tooltip': t('grid.addColumn') },
       },
       [createIcon(Plus, 'sheet-grid-add-icon', 14)],
     );
@@ -381,6 +396,7 @@ export class GridCore {
       this.addColAnchor,
       this.measureCell,
       this.sink,
+      this.linkBar.element,
     );
     this.element.append(this.canvas, this.editorHint, this.zoomLive);
 

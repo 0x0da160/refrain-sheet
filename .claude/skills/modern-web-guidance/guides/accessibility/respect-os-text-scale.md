@@ -48,7 +48,7 @@ Set the base text size on `body` only when the design needs a size different fro
 
 #### Fluid Typography
 
-Fluid typography MAY use viewport-relative units such as `vw`, provided that font sizes also include a font-relative component such as `rem` or `em`. For more fluid-scaling techniques, including container query units and `clamp()`, see `fluid-scaling` (via `npx -y modern-web-guidance@latest retrieve "fluid-scaling"`).
+Fluid typography MAY use viewport-relative units such as `vw`, provided that font sizes also include a font-relative component such as `rem` or `em`. For more fluid-scaling techniques, including container query units and `clamp()`, see `fluid-scaling` (via `npx -y modern-web-guidance@1.0.5 retrieve "fluid-scaling"`).
 
 Avoid sizing text exclusively with viewport units:
 
@@ -125,3 +125,5 @@ Supported by: Chrome 146 (Mar 2026) and Edge 146 (Mar 2026).
 Unsupported in: Firefox and Safari.
 
 On browsers where `<meta name="text-scale" content="scale">` is unsupported, the layout degrades gracefully. The page will display the layout at the browser's standard default base font size (typically 16px), and the user can still utilize standard manual page zoom or pinch-to-zoom options.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

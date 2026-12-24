@@ -10,7 +10,7 @@ WebGPU reduces this work in two ways that WebGL 2 doesn't support:
 The GPU still executes every draw, and the browser still translates each draw into native GPU API commands. The actual savings depend on the scene, the browser, and the device, so measure frame times before and after.
 
 > [!NOTE]
-> For calculations that don't draw to the screen, see `data-parallel-computation` (via `npx -y modern-web-guidance@latest retrieve "data-parallel-computation"`).
+> For calculations that don't draw to the screen, see `data-parallel-computation` (via `npx -y modern-web-guidance@1.0.5 retrieve "data-parallel-computation"`).
 
 ## Choose when WebGPU is faster
 
@@ -348,3 +348,5 @@ Supported by: Chrome 86 (Oct 2020), Edge 86 (Oct 2020), and Safari 15 (Sep 2021)
 Unsupported in: Firefox.
 
 When `gl.getExtension('WEBGL_multi_draw')` returns `null`, issue the draws one by one with `gl.drawElements()`, or `gl.drawElementsInstanced()` for repeated meshes.
+
+<!-- Changed by Refrain Sheet: the modern-web-guidance commands name version 1.0.5 instead of the latest one. -->

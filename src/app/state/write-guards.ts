@@ -6,9 +6,11 @@
  * returns true when the caller must stop. Undo and redo deliberately bypass
  * these: they restore inputs rather than make new ones.
  */
-import { isWorkbook } from '../../core/editor-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel } from '../../core/formula';
 import { findValidation, validationProblem } from '../../core/workbook/data-validation';
+import { mergeIndex } from '../../core/workbook/merged-cells';
+import { printAreaToText } from '../../core/workbook/print-area';
 import { sortDataTop } from '../../core/workbook/sort';
 import { t } from '../i18n';
 import type { AppState } from './index';
@@ -26,16 +28,17 @@ export class WriteGuards {
    * recalculation. Every user-initiated write path consults this and refuses,
    * pointing the user at the anchor instead. Undo and redo deliberately do
    * **not**: they restore inputs, and a derived cell's input is always empty.
+   * `sheetId` defaults to the active worksheet.
    */
   spillBlocked(
     tab: Tab,
     cells: ReadonlyArray<{ row: number; col: number }>,
+    sheetId?: string,
   ): { row: number; col: number } | null {
     const doc = tab.doc;
-    if (!isWorkbook(doc) || cells.length === 0 || !doc.hasSpills()) {
+    if (!isWorkbook(doc) || cells.length === 0 || !doc.hasSpills(sheetId)) {
       return null;
     }
-    const sheetId = doc.activeSheetId;
     for (const cell of cells) {
       if (doc.isSpillDerivedCell(sheetId, cell.row, cell.col)) {
         const anchor = doc.spillAnchorAt(sheetId, cell.row, cell.col);
@@ -49,12 +52,41 @@ export class WriteGuards {
    * Refuse a write that would land in a spill range, announcing why.
    * Returns true when the caller must stop.
    */
-  refuseSpillWrite(tab: Tab, cells: ReadonlyArray<{ row: number; col: number }>): boolean {
-    const anchor = this.spillBlocked(tab, cells);
+  refuseSpillWrite(tab: Tab, cells: ReadonlyArray<{ row: number; col: number }>, sheetId?: string): boolean {
+    const anchor = this.spillBlocked(tab, cells, sheetId);
     if (!anchor) {
       return false;
     }
     this.state.announce?.(t('notify.spillProtected', { cell: cellLabel(anchor.row, anchor.col) }));
+    return true;
+  }
+
+  /**
+   * Refuse a write that would put a value where merged cells hide it,
+   * announcing which ones. A cell they already hide a value in may change, so
+   * replacing text across a sheet works as anywhere else. `sheetId` defaults
+   * to the active worksheet. Returns true when the caller must stop.
+   */
+  refuseMergedWrite(
+    tab: Tab,
+    changes: ReadonlyArray<{ row: number; col: number; before: string | null; after: string | null }>,
+    sheetId?: string,
+  ): boolean {
+    const doc = tab.doc;
+    const merges = isWorkbook(doc) ? doc.sheetById(sheetId ?? doc.activeSheetId)?.merges : undefined;
+    if (!merges || merges.length === 0) {
+      return false;
+    }
+    const index = mergeIndex(merges);
+    const hidden = changes.find(
+      ({ row, col, before, after }) =>
+        (after ?? '') !== '' && (before ?? '') === '' && index.covers(row, col),
+    );
+    const block = hidden && index.at(hidden.row, hidden.col);
+    if (!block) {
+      return false;
+    }
+    this.state.announce?.(t('notify.mergedProtected', { range: printAreaToText(block) }));
     return true;
   }
 
@@ -130,6 +162,20 @@ export class WriteGuards {
     }
     this.state.announce?.(t('notify.sortedRangeReadOnly'));
     return true;
+  }
+
+  /**
+   * The changes that may be made: all of them, except that row 1 of a JSONL
+   * file holds the keys its lines are read by, which an edit does not rename.
+   * Leaving some out is announced.
+   */
+  withoutJsonlKeys<T extends { row: number }>(tab: Tab, changes: T[]): T[] {
+    if (!isCsv(tab.doc) || tab.doc.jsonl === null || !changes.some((change) => change.row === 0)) {
+      return changes;
+    }
+    const rest = changes.filter((change) => change.row !== 0);
+    this.state.announce?.(t(rest.length === 0 ? 'notify.jsonlKeysFixed' : 'notify.jsonlKeysKept'));
+    return rest;
   }
 
   /**

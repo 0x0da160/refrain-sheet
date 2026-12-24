@@ -24,7 +24,8 @@ export type CleanUpPreview =
       /** The first changes in reading order, each before and after. */
       sample: Array<{ cell: string; before: string; after: string }>;
     }
-  | { ok: false; error: CleanUpError; detail: string };
+  /** `patternTooSlow`: a regular expression takes too long to match some value. */
+  | { ok: false; error: CleanUpError | 'patternTooSlow'; detail: string };
 
 /**
  * Everything a Clean Up Values dialog needs. The command layer works out the

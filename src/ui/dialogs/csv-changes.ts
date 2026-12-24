@@ -24,6 +24,8 @@ import { createIcon } from '../icon';
 import { lineEndingLabel } from '../status-format';
 import { formSection } from './form-layout';
 import { dialogButton, openDialog } from './shared';
+import { linkButton, textButton } from '../components/button';
+import { tooltipAttrs } from '../tooltip';
 
 /** At most this many edited cells are listed; the count above the list is always the full one. */
 const CHANGE_LIST_LIMIT = 1000;
@@ -126,7 +128,7 @@ function valueCell(value: string): HTMLElement {
   return el('td', {
     className: 'csv-changes-value',
     text: `${chars.slice(0, VALUE_PREVIEW_CHARS).join('')}…`,
-    attrs: { title: value },
+    attrs: { 'data-tooltip': value },
   });
 }
 
@@ -145,10 +147,10 @@ export function changeList(
     const label = cellLabel(change.row, change.col);
     const where = el('th', { attrs: { scope: 'row' } });
     if (onGoTo) {
-      const button = el('button', {
+      const button = linkButton({
+        label: label,
         className: 'csv-changes-goto',
-        text: label,
-        attrs: { type: 'button', title: t('csvChanges.goTo', { cell: label }) },
+        attrs: tooltipAttrs(t('csvChanges.goTo', { cell: label })),
       });
       button.addEventListener('click', () => onGoTo(change.row, change.col));
       where.append(button);
@@ -157,7 +159,7 @@ export function changeList(
     }
     body.append(el('tr', {}, [where, valueCell(change.before), valueCell(change.after)]));
   }
-  const table = el('table', { className: 'diag-table csv-changes-table' }, [
+  const table = el('table', { className: 'data-table csv-changes-table' }, [
     el('caption', { className: 'visually-hidden', text: t('csvChanges.caption') }),
     el('thead', {}, [
       el('tr', {}, [
@@ -172,7 +174,7 @@ export function changeList(
     el(
       'div',
       {
-        className: 'csv-changes-list',
+        className: 'table-frame csv-changes-list',
         attrs: { tabindex: '0', role: 'region', 'aria-label': t('csvChanges.caption') },
       },
       [table],
@@ -199,11 +201,7 @@ export function changeList(
  */
 function exportListRow(doc: LosslessDocument, exportList: () => Promise<string | null>): HTMLElement[] {
   const status = el('p', { className: 'dialog-note', attrs: { role: 'status' } });
-  const button = el('button', {
-    className: 'panel-button',
-    text: t('csvChanges.export'),
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const button = textButton({ label: t('csvChanges.export') });
   button.addEventListener('click', () => {
     // Called inside the click: the browser's save picker needs it.
     void exportList().then((line) => {
@@ -217,7 +215,7 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
       ? `${t('csvChanges.exportHint')} ${t('csvChanges.exportNoDeleted', { n: count(doc.deletedRowCount) })}`
       : t('csvChanges.exportHint');
   return [
-    el('div', { className: 'csv-changes-export' }, [button]),
+    el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),
     status,
   ];
@@ -229,18 +227,14 @@ function exportListRow(doc: LosslessDocument, exportList: () => Promise<string |
  */
 function recordRow(doc: LosslessDocument, choose: () => void): HTMLElement[] {
   const tooMany = tooManyChangesForRecord(doc);
-  const button = el('button', {
-    className: 'panel-button',
-    text: t('csvChanges.record'),
-    attrs: { type: 'button' },
-  }) as HTMLButtonElement;
+  const button = textButton({ label: t('csvChanges.record') });
   button.disabled = tooMany;
   button.addEventListener('click', choose);
   const hint = tooMany
     ? t('csvChanges.recordTooMany', { n: count(CHANGE_RECORD_MAX_CHANGES) })
     : t('csvChanges.recordHint');
   return [
-    el('div', { className: 'csv-changes-export' }, [button]),
+    el('div', { className: 'button-row' }, [button]),
     el('p', { className: 'dialog-note', text: hint }),
   ];
 }

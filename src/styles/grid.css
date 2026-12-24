@@ -15,7 +15,13 @@
   background: var(--canvas-outside);
   color: var(--canvas-text);
   position: relative;
-  outline-offset: -2px;
+  --focus-ring: var(--canvas-focus-ring);
+  --focus-offset: var(--focus-inset);
+}
+
+/* Controls standing on the sheet: the ring in the canvas's colour, round them. */
+.grid-container > * {
+  --focus-offset: 1px;
 }
 
 .grid-container:has(> .grid-empty) {
@@ -37,6 +43,9 @@
   background: var(--canvas-bg);
   font-family: var(--font-sheet);
   font-size: calc(12px * var(--sheet-zoom, 1));
+  box-shadow:
+    0 0 0 1px var(--canvas-grid-strong),
+    var(--shadow-xs);
 }
 
 /* Stacking inside the grid canvas, bottom to top. Rows and cells create no
@@ -62,10 +71,6 @@
 .vgrid-sticky {
   position: sticky;
   z-index: 7;
-}
-
-.vgrid-sticky[hidden] {
-  display: none;
 }
 
 .vgrid-stickyrow {
@@ -121,12 +126,11 @@
 .sheet-grid-add {
   display: flex;
   align-items: center;
-  border: 1px solid var(--canvas-grid-strong);
-  background: var(--canvas-header-bg);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--canvas-header-text);
   padding: var(--space-1) var(--space-2);
   cursor: pointer;
-  font: inherit;
   line-height: 1;
   pointer-events: auto;
 }
@@ -148,16 +152,6 @@
   height: var(--grid-row-height);
   border-left: none;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-
-.sheet-grid-add:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.sheet-grid-add:focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
-  outline-offset: 1px;
 }
 
 /* Cell typography model: every row is exactly --grid-row-height tall (kept in
@@ -206,6 +200,32 @@
   white-space: pre;
   background: var(--canvas-bg);
   position: relative;
+}
+
+/* A number format that fills the cell at one place (`fillerNode` in
+   cell-paint.ts), as accounting formats do: the currency sign at the left
+   edge, the digits at the right one. Printing uses the same parts. */
+.cell-filled {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: start;
+  white-space: pre;
+}
+
+.cell-filled > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-filled > .cell-filler {
+  flex: 1 1 0;
+  text-overflow: clip;
+}
+
+.cell-filler::before {
+  content: attr(data-fill);
 }
 
 /* Off-screen probe used only to read the cell font/box metrics for wrap
@@ -486,6 +506,12 @@
     inset: -14px;
   }
 
+  .head-hidden::before {
+    content: '';
+    position: absolute;
+    inset: 0 -8px;
+  }
+
   .col-resize-handle {
     background: var(--canvas-selection-border);
     opacity: 0.35;
@@ -569,7 +595,7 @@
   border-right-color: var(--canvas-grid-strong);
   border-bottom-color: var(--canvas-grid-strong);
   color: var(--canvas-header-text);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-regular);
   text-align: center;
   user-select: none;
 }
@@ -585,6 +611,7 @@
      auto-fit measures them with canvas measureText, which cannot apply
      font-variant-numeric, so the measured and rendered widths would drift. */
   font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-regular);
 }
 
 .vcell.vrowhead.pinned {
@@ -618,6 +645,52 @@
 
 .vcell.vhead.pinned {
   color: var(--canvas-header-selected-text);
+}
+
+/* Merged cells (src/ui/grid/merge-layer.ts): a row keeps an invisible box for
+   each cell of a block, and the block is drawn once over them, in a row of
+   its own that lets everything around the block through. */
+.vcell.under-merge {
+  visibility: hidden;
+}
+
+.merge-row {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+
+.merge-row .vcell.merged {
+  position: absolute;
+  z-index: 1;
+  height: 100%;
+  pointer-events: auto;
+}
+
+/* Text over several rows sits in the middle, or starts at the top when it does
+   not fit there. Where rows wrap it starts at the top, as in any wrapped row. */
+.merge-row.sized .vcell.merged {
+  align-items: safe center;
+}
+
+/* A block that reaches across the frozen edge is drawn on each side of it, cut there. */
+.merge-cut {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+}
+
+.merge-row > .vcell.colpin,
+.merge-row > .merge-cut.colpin {
+  position: sticky;
+  flex: none;
+  z-index: 2;
+}
+
+.merge-cut.colpin-edge {
+  border-right: 1px solid var(--canvas-grid-strong);
 }
 
 /* Row/column header hover tools (see `CellBuilder.appendHeaderTools`): a
@@ -733,6 +806,80 @@
   opacity: 1;
 }
 
+/* Where rows or columns are hidden (src/ui/grid/hidden-marks.ts): a double
+   line along that edge of the header next to them, and a button on it that
+   shows them again. Always there, since nothing else says they are missing.
+   It keeps clear of a row's grip and of the column resize strip. */
+.vcell:is(.gap-before, .gap-after)::before {
+  content: '';
+  position: absolute;
+  border: 0 double var(--canvas-text-muted);
+  pointer-events: none;
+}
+
+.vhead.gap-before::before {
+  inset: 0 auto 0 0;
+  border-left-width: 3px;
+}
+
+.vhead.gap-after::before {
+  inset: 0 0 0 auto;
+  border-right-width: 3px;
+}
+
+.vrowhead.gap-before::before {
+  inset: 0 0 auto;
+  border-top-width: 3px;
+}
+
+.vrowhead.gap-after::before {
+  inset: auto 0 0;
+  border-bottom-width: 3px;
+}
+
+/* The only shown row or column, with hidden ones on both sides. */
+.vhead.gap-before.gap-after::before {
+  inset: 0;
+}
+
+.vrowhead.gap-before.gap-after::before {
+  inset: 0;
+}
+
+.head-hidden {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--canvas-text-muted);
+  cursor: pointer;
+}
+
+.head-hidden:hover {
+  color: var(--canvas-selection-border);
+}
+
+.vhead > .head-hidden {
+  inset: 0 auto 0 3px;
+}
+
+.vhead > .head-hidden-after {
+  inset: 0 8px 0 auto;
+}
+
+.vrowhead > .head-hidden {
+  inset: 0 auto 0 8px;
+}
+
+.vrowhead.gap-before > .head-hidden-after {
+  left: 26px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .grid-container:not(.moving-cols, .moving-rows, .moving-range) .vhead:hover > .head-grip,
   .grid-container:not(.moving-cols, .moving-rows, .moving-range) .vhead:hover > .head-insert,
@@ -820,63 +967,6 @@
   border-color: var(--canvas-selection-border);
 }
 
-.filter-indicator:focus-visible {
-  outline: 2px solid var(--canvas-focus-ring);
-  outline-offset: 1px;
-}
-
-/* Filter/sort status chips and dialog sections. */
-.status-filter,
-.status-sort {
-  color: var(--accent-text);
-  font-weight: var(--weight-bold);
-}
-
-.sort-key-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.filter-condition-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: var(--space-1-5);
-}
-
-.filter-value-list {
-  max-height: 200px;
-  overflow-y: auto;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-}
-
-.filter-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: 24px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filter-value-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filter-value-count {
-  flex: 0 0 auto;
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The top-left corner is an interactive "Select all cells" control (a real
    <button>, so Enter/Space and focus work natively). Reset the UA button box
    to the header-cell look and add a pointer affordance. */
@@ -905,13 +995,13 @@
 }
 
 .vcell.in-range {
-  background: var(--canvas-selection);
+  background: var(--canvas-range-fill);
 }
 
-:where(:root[data-banded-rows]) .vgrid-row.alt .vcell.in-range,
-:where(:root[data-banded-rows]) .vgrid-stickyrow.alt .vcell.in-range,
-:where(:root[data-row-highlight]) .vgrid-row.selected-row .vcell.in-range {
-  background: var(--canvas-selection);
+.vgrid-row.alt .vcell.in-range,
+.vgrid-stickyrow.alt .vcell.in-range,
+.vgrid-row.selected-row .vcell.in-range {
+  background: var(--canvas-range-fill);
 }
 
 .vcell.selected {
@@ -938,6 +1028,7 @@
 .vcell.vhead.hdr-sel {
   background: var(--canvas-header-selected-bg) !important;
   color: var(--canvas-header-selected-text);
+  font-weight: var(--weight-bold);
 }
 
 /* Whole-row / whole-column selections emphasize their headers further. */
@@ -989,6 +1080,117 @@
   pointer-events: none;
 }
 
+/* A text that looks like a number or a date, which formulas pass over: a small
+   apostrophe at the start of the cell, the sign that makes digits a text
+   (`paintCellType` in src/ui/grid/type-marks.ts). Such a cell has no formula,
+   so the mark of one never needs its place. */
+.vcell.looks-otherwise::before {
+  content: "'";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(1px * var(--sheet-zoom, 1));
+  color: var(--type-text);
+  font-size: 1.3em;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* View > Color by Type: the color and the icon of its type on every cell,
+   instead of its own fill. The tint is a layer over the background, so a
+   selection still shows. The text keeps clear of the icon, and so does the
+   cell that wrapped text is measured in. */
+.type-colors .vcell:not(.vhead, .vrowhead) {
+  padding-inline-end: calc(16px * var(--sheet-zoom, 1));
+}
+
+.type-colors .vcell.icon-first {
+  padding-inline: calc(16px * var(--sheet-zoom, 1)) calc(6px * var(--sheet-zoom, 1));
+}
+
+[data-celltype] {
+  --type: var(--type-text);
+  --type-fill: var(--type-text-fill);
+}
+
+[data-celltype='number'] {
+  --type: var(--type-number);
+  --type-fill: var(--type-number-fill);
+}
+
+:is([data-celltype='date'], [data-celltype='time']) {
+  --type: var(--type-date);
+  --type-fill: var(--type-date-fill);
+}
+
+[data-celltype='boolean'] {
+  --type: var(--type-boolean);
+  --type-fill: var(--type-boolean-fill);
+}
+
+[data-celltype='error'] {
+  --type: var(--type-error);
+  --type-fill: var(--type-error-fill);
+}
+
+.vcell[data-celltype] {
+  background-image: linear-gradient(var(--type-fill), var(--type-fill)) !important;
+}
+
+.cell-type-icon {
+  color: var(--type);
+}
+
+.vcell > .cell-type-icon {
+  position: absolute;
+  inset-block-start: calc(50% - 6px * var(--sheet-zoom, 1));
+  inset-inline-end: calc(2px * var(--sheet-zoom, 1));
+  width: calc(12px * var(--sheet-zoom, 1));
+  height: calc(12px * var(--sheet-zoom, 1));
+  pointer-events: none;
+}
+
+.vcell.icon-first > .cell-type-icon {
+  inset-inline: calc(2px * var(--sheet-zoom, 1)) auto;
+}
+
+/* The type of most values in a column, in its header; a + says that it holds
+   other types too. The strip at the edge that resizes the column stays free. */
+.head-type {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(6px * var(--sheet-zoom, 1));
+  display: flex;
+  align-items: center;
+  color: var(--canvas-header-text);
+  pointer-events: none;
+}
+
+.head-type > .cell-type-icon {
+  width: calc(12px * var(--sheet-zoom, 1));
+  height: calc(12px * var(--sheet-zoom, 1));
+}
+
+/* The key above the sheet: the same colors and icons with their names. */
+.type-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type-key-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(var(--type-fill), var(--type-fill)) var(--canvas-bg);
+  color: var(--canvas-text);
+  padding: 0 var(--space-1-5);
+}
+
 /* Error cells stay clear without relying on color or italic alone: the cell
    text is the literal error code (e.g. #DIV/0!) and it is bold. */
 .vcell.cell-error {
@@ -999,6 +1201,13 @@
 
 .vcell.cell-error::before {
   border-bottom-color: var(--canvas-error-text);
+}
+
+/* The dark theme's light text cannot be read on a light fill, so a cell with one
+   and no text colour of its own has dark text (`paintCellStyle` in
+   `ui/grid/cell-paint.ts`). */
+[data-theme='dark'] .vcell.light-fill {
+  color: var(--brand-ink);
 }
 
 /* Cell/range formatting (Format menu, RSF only). Placed after `.formula` and
@@ -1037,6 +1246,18 @@
     var(--canvas-row-alt) 6px,
     var(--canvas-row-alt) 12px
   );
+}
+
+/* The range's outer edge (src/ui/grid/range-outline.ts), drawn in the
+     cells' own grid lines: the fill alone left its end hard to see. A user's
+     own cell border is an inline style, hence !important. */
+
+.vcell.range-edge-below {
+  border-bottom-color: var(--canvas-selection-border) !important;
+}
+
+.vcell.range-edge-after {
+  border-right-color: var(--canvas-selection-border) !important;
 }
 
 /* The grid's permanent keyboard target: a visually hidden textarea that keeps
@@ -1140,19 +1361,6 @@
 .rich-text-toolbar {
   position: fixed;
   z-index: var(--z-menu);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: var(--space-1);
-  border: 1px solid var(--border-float);
-  border-radius: var(--radius-lg);
-  background: var(--bg-raised);
-  color: var(--fg-default);
-  box-shadow: var(--shadow-float);
-}
-
-.rich-text-toolbar[hidden] {
-  display: none;
 }
 
 /* The recent and the ready-made colors: buttons of the toolbar like the others. */
@@ -1161,70 +1369,85 @@
   display: contents;
 }
 
-.rich-toolbar-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.rich-toolbar-button:hover {
-  background: var(--bg-item-hover);
-}
-
-.rich-toolbar-button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
-
-.rich-toolbar-swatch {
-  width: 14px;
-  height: 14px;
-  border: 1px solid rgb(0 0 0 / 25%);
-  border-radius: 50%;
-}
-
-/* "Same as the cell": an empty swatch with a diagonal line. */
-.rich-toolbar-swatch.auto {
-  background: linear-gradient(135deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%);
-}
-
-.rich-toolbar-custom {
-  width: 28px;
-  height: 28px;
-  padding: 1px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
-
 .rich-toolbar-fonts {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
-.rich-toolbar-select {
-  height: 28px;
+.rich-text-toolbar .select-bar {
   max-width: 150px;
-  padding: 0 4px;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-caption);
 }
 
-.rich-toolbar-divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 3px;
-  background: var(--border-default);
+/* A pinned row or column casts a shadow over what scrolls under it, instead
+   of a thick rule. More contrast asked for: the rule stays. */
+@media not ((prefers-contrast: more) or (forced-colors: active)) {
+  .vgrid-sticky:not(.auto) .vgrid-stickyrow:last-child {
+    border-bottom: 1px solid var(--canvas-grid-strong);
+    box-shadow: var(--shadow-frozen-below);
+  }
+
+  .vcell.colpin-edge {
+    border-right: 1px solid var(--canvas-grid-strong);
+    box-shadow: var(--shadow-frozen-after);
+    clip-path: inset(0 -8px 0 0);
+  }
+
+  /* A shadow hardly shows on a dark sheet: its line is stronger there. */
+  [data-theme='dark'] .vgrid-sticky:not(.auto) .vgrid-stickyrow:last-child {
+    border-bottom-color: var(--border-strong);
+  }
+
+  [data-theme='dark'] .vcell.colpin-edge {
+    border-right-color: var(--border-strong);
+  }
+
+  .vcell.colpin-edge.edited {
+    box-shadow:
+      inset 2px 0 0 var(--canvas-edited-mark),
+      var(--shadow-frozen-after);
+  }
+}
+
+/* ---------- The link of the active cell (src/ui/grid/link-bar.ts) ----------
+   A small bar at a corner of the cell. It scrolls with the sheet, over its panes. */
+.cell-link-bar {
+  position: absolute;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+}
+
+/* The cell is being typed into: the text has the room. */
+.cell-editor ~ .cell-link-bar {
+  display: none;
+}
+
+/* One line; the start of an address says where it leads. As high as the
+   buttons beside it, also where there are none, so a finger can press it. */
+.cell-link-goal {
+  display: block;
+  line-height: var(--control-h);
+  min-width: 0;
+  max-width: 22em;
+  margin: 0 var(--space-1-5);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Forced colors: the selection stays visible in the system palette (the cues
+   that are not colors carry the meaning: outline patterns, marks, bold error
+   text). */
+@media (forced-colors: active) {
+  .vcell.selected,
+  .vcell.anchor {
+    outline-color: Highlight;
+  }
+
+  /* The gradients of the moving copy-source border are not reliable there:
+     a still dashed border instead. */
+  .copy-source-outline {
+    border: 2px dashed Highlight;
+    background: none;
+    animation: none;
+  }
 }

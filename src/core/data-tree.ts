@@ -7,7 +7,8 @@
  * rounded). DOM-free; nothing is evaluated or fetched. A text with a syntax
  * error has no tree (null): the sheets show that error themselves.
  */
-import { isAlias, isMap, isScalar, isSeq, parseAllDocuments } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq } from 'yaml';
+import { duplicateYamlKey, readYaml } from './yaml-documents';
 
 /**
  * One value: an object, a list, or a plain value with its text as written.
@@ -229,12 +230,12 @@ export function yamlTree(text: string): DataNode[] | null {
   if (text.trim() === '') {
     return [];
   }
-  const docs = parseAllDocuments(text);
-  if (!Array.isArray(docs) || docs.some((doc) => doc.errors.length > 0)) {
+  const read = readYaml(text);
+  if ('tooDeepAt' in read || read.errors.length > 0 || read.documents.some(duplicateYamlKey)) {
     return null;
   }
   try {
-    return docs.map((doc) => {
+    return read.documents.map((doc) => {
       const at = doc.range ? doc.range[0] : 0;
       return fromYaml(doc.contents, text, 0, { from: at, to: at });
     });

@@ -63,10 +63,12 @@ describe('formula help / autocomplete / evaluator share one source of truth', ()
       'math',
       'conditional',
       'logical',
+      'information',
       'lookup',
       'text',
       'date',
       'statistics',
+      'financial',
       'arrays',
     ]);
     for (const info of FUNCTION_INFOS) {

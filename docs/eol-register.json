@@ -40,6 +40,21 @@
       "support": "Rolling; must equal the wasm-bindgen crate version. Maintained at github.com/wasm-bindgen/wasm-bindgen.",
       "plan": null
     },
+    "generic:gitleaks@8": {
+      "eol": null,
+      "support": "Rolling; scans the git history for secrets (npm run security:scan). On 8.30.1, pinned with checksums in scripts/security/tools.json.",
+      "plan": null
+    },
+    "generic:osv-scanner@2": {
+      "eol": null,
+      "support": "Rolling; matches both lockfiles against OSV.dev (npm run security:scan). On 2.8.0, pinned with checksums in scripts/security/tools.json.",
+      "plan": null
+    },
+    "generic:zizmor@1": {
+      "eol": null,
+      "support": "Rolling; scans .github/ (npm run security:scan). On 1.33.1, pinned with checksums in scripts/security/tools.json; new audits arrive only with an update.",
+      "plan": null
+    },
     "cargo:wasm-bindgen@0.2": {
       "eol": null,
       "support": "Rolling; pinned exactly (=) to match wasm-bindgen-cli.",
@@ -138,12 +153,6 @@
       "plan": null
     },
     "npm:sharp@0.35": { "eol": null, "support": "Rolling (0.x: each minor may break).", "plan": null },
-    "npm:tailwindcss@4": { "eol": null, "support": "Current major.", "plan": null },
-    "npm:@tailwindcss/vite@4": {
-      "eol": null,
-      "support": "Released with tailwindcss; keep on the same version.",
-      "plan": null
-    },
     "npm:@types/sql.js@1": { "eol": null, "support": "Type definitions; follow sql.js.", "plan": null },
     "github:actions/checkout@7": { "eol": null, "support": "Current major (node24 runtime).", "plan": null },
     "github:actions/setup-node@7": {
@@ -153,6 +162,11 @@
     },
     "github:actions/cache@6": { "eol": null, "support": "Current major (node24 runtime).", "plan": null },
     "github:actions/upload-artifact@7": {
+      "eol": null,
+      "support": "Current major (node24 runtime).",
+      "plan": null
+    },
+    "github:actions/download-artifact@8": {
       "eol": null,
       "support": "Current major (node24 runtime).",
       "plan": null

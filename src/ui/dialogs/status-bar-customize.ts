@@ -14,10 +14,11 @@ import {
 import { el } from '../dom';
 import { tFormatted } from '../formatted-text';
 import { createIcon } from '../icon';
-import { installTooltips } from '../tooltip';
 import { dialogButton, helpDetails } from './shared';
 import { openSidePanel } from './side-panel';
 import { formSection } from './form-layout';
+import { iconButton } from '../components/button';
+import { emptyState } from '../components/empty-state';
 
 type Groups = Record<StatusItemPlace, StatusItemId[]>;
 
@@ -61,7 +62,7 @@ export function customizeStatusBar(onChange: () => void): Promise<null> {
     (body, buttons) => {
       const list = (place: StatusItemPlace): HTMLElement =>
         el('ol', {
-          className: 'toolbar-customize-list status-customize-list',
+          className: 'tool-list status-customize-list',
           attrs: { 'data-place': place, 'aria-label': t(`dialog.statusBar.place.${place}`) },
         });
       const lists: Record<StatusItemPlace, HTMLElement> = {
@@ -90,20 +91,12 @@ export function customizeStatusBar(onChange: () => void): Promise<null> {
           const ids = groups[place];
           lists[place].replaceChildren(
             ...ids.map((id, i) => itemRow({ groups, place, id, i, count: ids.length, lists, save })),
-            ...(ids.length === 0
-              ? [
-                  el('li', {
-                    className: 'dialog-note status-customize-empty',
-                    text: t('dialog.statusBar.empty'),
-                  }),
-                ]
-              : []),
+            ...(ids.length === 0 ? [emptyState(t('dialog.statusBar.empty'), 'li')] : []),
           );
         }
       };
 
       draw();
-      installTooltips(body);
       body.append(
         el('p', { className: 'dialog-note', text: t('dialog.statusBar.note') }),
         ...STATUS_ITEM_PLACES.map((place) =>
@@ -142,18 +135,15 @@ function moved(groups: Groups, id: StatusItemId, target: DropTarget): Groups {
 function itemRow({ groups, place, id, i, count, lists, save }: RowContext): HTMLElement {
   const label = t(`dialog.statusBar.item.${id}`);
   const tool = (icon: typeof ArrowUp, text: string, control: string, to: number, off: boolean) => {
-    const button = el('button', {
-      className: 'toolbar-customize-tool',
-      attrs: {
-        type: 'button',
-        title: text,
-        'aria-label': `${text}: ${label}`,
-        'data-control': control,
-      },
-    }) as HTMLButtonElement;
-    button.append(createIcon(icon, 'toolbar-customize-icon', 14));
+    const button = iconButton({
+      label: `${text}: ${label}`,
+      tooltip: text,
+      icon,
+      small: true,
+      attrs: { 'data-control': control },
+      onClick: () => save(moved(groups, id, { place, index: to }), id, control),
+    });
     button.disabled = off;
-    button.addEventListener('click', () => save(moved(groups, id, { place, index: to }), id, control));
     return button;
   };
   const select = el(
@@ -175,17 +165,17 @@ function itemRow({ groups, place, id, i, count, lists, save }: RowContext): HTML
     save(moved(groups, id, { place: to, index: groups[to].length }), id, 'place');
   });
   const grip = el('span', {
-    className: 'toolbar-customize-grip',
+    className: 'tool-row-grip',
     attrs: { 'aria-hidden': 'true', 'data-tooltip': t('dialog.toolbar.drag') },
   });
-  grip.append(createIcon(GripVertical, 'toolbar-customize-icon', 14));
+  grip.append(createIcon(GripVertical, 'item-icon', 14));
   grip.addEventListener('pointerdown', (event) =>
     dragItem(lists, event, (target) => save(moved(groups, id, target), id)),
   );
-  return el('li', { className: 'toolbar-customize-row', attrs: { 'data-item': id } }, [
+  return el('li', { className: 'tool-row', attrs: { 'data-item': id } }, [
     grip,
     el('span', {
-      className: 'toolbar-customize-label',
+      className: 'tool-row-name',
       text: label,
       attrs: { tabindex: '-1', 'data-control': 'label' },
     }),
@@ -210,16 +200,13 @@ function dragItem(
   }
   event.preventDefault();
   const grip = event.currentTarget as HTMLElement;
-  const row = grip.closest<HTMLElement>('.toolbar-customize-row')!;
+  const row = grip.closest<HTMLElement>('.tool-row')!;
   grip.setPointerCapture?.(event.pointerId);
   row.classList.add('dragging');
   const startY = event.clientY;
   let target: DropTarget | null = null;
   const marks = (): HTMLElement[] =>
-    Object.values(lists).flatMap((list) => [
-      list,
-      ...list.querySelectorAll<HTMLElement>('.toolbar-customize-row'),
-    ]);
+    Object.values(lists).flatMap((list) => [list, ...list.querySelectorAll<HTMLElement>('.tool-row')]);
   const clearMarks = (): void => {
     for (const node of marks()) {
       node.classList.remove('drop-before', 'drop-after', 'drop-into');
@@ -236,9 +223,7 @@ function dragItem(
       }
     }
     const place = best!.place;
-    const rows = [...lists[place].querySelectorAll<HTMLElement>('.toolbar-customize-row')].filter(
-      (r) => r !== row,
-    );
+    const rows = [...lists[place].querySelectorAll<HTMLElement>('.tool-row')].filter((r) => r !== row);
     const index = rows.findIndex((r) => {
       const box = r.getBoundingClientRect();
       return y < box.top + box.height / 2;
@@ -250,9 +235,7 @@ function dragItem(
     if (!target) {
       return;
     }
-    const rows = [...lists[target.place].querySelectorAll<HTMLElement>('.toolbar-customize-row')].filter(
-      (r) => r !== row,
-    );
+    const rows = [...lists[target.place].querySelectorAll<HTMLElement>('.tool-row')].filter((r) => r !== row);
     if (rows.length === 0) {
       lists[target.place].classList.add('drop-into');
     } else if (target.index < rows.length) {

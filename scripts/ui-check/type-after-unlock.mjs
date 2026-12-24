@@ -34,7 +34,7 @@ export async function checkTypeAfterUnlock(page) {
   await page.click(cell(1, 1));
   await page.keyboard.type('first');
   await page.keyboard.press('Enter');
-  const asking = page.locator('.protection-banner.protection-banner-attention');
+  const asking = page.locator('.protection-banner.banner-attention');
   try {
     await asking.waitFor({ timeout: 5_000 });
   } catch {

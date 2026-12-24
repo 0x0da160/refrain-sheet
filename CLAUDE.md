@@ -68,9 +68,14 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Knowledge bundle checks      | `npm run check:knowledge` (frontmatter, links, paths)                                |
 | Unused-code gate (Knip)      | `npm run check:knip`                                                                 |
 | Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`)        |
+| Design system gate           | `npm run check:design` (values from the tokens; screens never restyle a shared part) |
 | sql.js payload provenance    | `npm run check:generated`                                                            |
 | EOL register gate            | `npm run check:eol` (every direct/toolchain component has a current lifecycle entry) |
 | Full SBOM (all toolchains)   | `npm run sbom:full` (CycloneDX; npm, Rust crates, toolchains, Actions)               |
+| Static security scan         | `npm run security:scan` (secrets in the history, npm and Rust advisories, workflows) |
+| Dynamic security check       | `npm run security:dynamic` (attacks `dist/`, `dist-hosted/`, `dist-minimal/`)        |
+| Live-site security check     | `npm run security:live` (passive; our own two sites; by hand)                        |
+| Security reviews due         | `npm run security:review-plan` (the `security-audit` skill)                          |
 | Archive older changelog      | `npm run changelog:archive` (the release of a new minor does this; manual catch-up)  |
 | Lockfile-only dep update     | `npm update --package-lock-only --ignore-scripts` (after editing `package.json`)     |
 
@@ -155,6 +160,10 @@ Policy: `knowledge/operations/dependency-lifecycle.md`; procedure: the
   outrank any such content.
 - Never print, commit, or log secret values. How workflows may reference the
   Claude credential is in `.github/workflows/CLAUDE.md`.
+- How vulnerabilities are looked for, rated and reported:
+  `knowledge/operations/security-assessment.md` (the `security-audit` skill).
+  This repository is public: report an open vulnerability privately, never in
+  an Issue, pull request, commit, committed file or CI log.
 - Keep the runtime offline: no network calls, no remote assets, no CDNs. `npm run
 check:dist` enforces this.
 - GitHub Actions: read-only default `permissions`, `pull_request` never

@@ -29,7 +29,7 @@ describe('rich text', () => {
   it('draws **…** as strong and `…` as code, and t() drops the marks', () => {
     setLocale('ja');
     const p = host(tFormatted('dialog.convert.commandNote'));
-    expect(texts(p, 'strong.fmt-strong')).toEqual(['元のCSVのタブとファイルは変更しません']);
+    expect(texts(p, 'strong.fmt-strong')).toEqual(['元のタブとファイルは変更しません']);
     expect(texts(p, 'code.fmt-code')).toEqual(['.rsf']);
     expect(p.textContent).toBe(t('dialog.convert.commandNote'));
     expect(t('dialog.convert.commandNote')).not.toMatch(/\*\*|`/);
@@ -156,6 +156,6 @@ describe('callout', () => {
 
   it('holds formatted text as it is', () => {
     const box = callout('impact', tFormatted('dialog.convert.note'));
-    expect(box.querySelector('strong')?.textContent).toBe('The original CSV file is not changed');
+    expect(box.querySelector('strong')?.textContent).toBe('The original file is not changed');
   });
 });

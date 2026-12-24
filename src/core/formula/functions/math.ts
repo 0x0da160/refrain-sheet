@@ -4,6 +4,7 @@
  */
 import { numberValue, type ValueGrid } from '../value';
 import {
+  collectNumbers,
   DIV0_ERR,
   gridOf,
   NUM_ERR,
@@ -13,7 +14,7 @@ import {
   sameShape,
   VALUE_ERR,
 } from './helpers';
-import { functionGroup, type FunctionDef } from './contract';
+import { EACH, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -31,6 +32,7 @@ for (const [name, mode] of [
     signature: `${name}(number, num_digits)`,
     example: `=${name}(A1, 2)`,
     category: 'math',
+    perCell: EACH,
     call: (args) => {
       const n = numberOf(args[0]);
       if (!n.ok) {
@@ -53,6 +55,7 @@ def({
   signature: 'ABS(number)',
   example: '=ABS(A1)',
   category: 'math',
+  perCell: EACH,
   call: (args) => {
     const n = numberOf(args[0]);
     return n.ok ? numberValue(Math.abs(n.n)) : n.error;
@@ -66,6 +69,7 @@ def({
   signature: 'MOD(number, divisor)',
   example: '=MOD(A1, 3)',
   category: 'math',
+  perCell: EACH,
   call: (args) => {
     const a = numberOf(args[0]);
     if (!a.ok) {
@@ -81,6 +85,26 @@ def({
     // Spreadsheet MOD takes the sign of the divisor, unlike JavaScript's `%`
     // which takes the sign of the dividend: MOD(-3, 2) is 1, not -1.
     return numberValue(a.n - b.n * Math.floor(a.n / b.n));
+  },
+});
+
+def({
+  name: 'PRODUCT',
+  minArgs: 1,
+  maxArgs: Infinity,
+  signature: 'PRODUCT(number1, …)',
+  example: '=PRODUCT(A1:A5)',
+  category: 'math',
+  call: (args) => {
+    const numbers: number[] = [];
+    for (const arg of args) {
+      const err = collectNumbers(arg, numbers);
+      if (err) {
+        return err;
+      }
+    }
+    // No number at all is 0, as it is for SUM, MIN and MAX.
+    return numberValue(numbers.length === 0 ? 0 : numbers.reduce((a, b) => a * b, 1));
   },
 });
 
@@ -115,10 +139,9 @@ def({
           if (v.type === 'error') {
             return v;
           }
-          // A number counts as itself and TRUE/FALSE as 1/0, as booleans do
-          // inside SUM's ranges, so a comparison such as (A1:A5="x") works as
-          // a condition. Text and blanks count as 0.
-          product *= v.type === 'number' ? v.value : v.type === 'boolean' ? (v.value ? 1 : 0) : 0;
+          // Anything but a number counts as 0, TRUE and FALSE too: a condition
+          // is multiplied in, or turned into numbers with --(A1:A5="x").
+          product *= v.type === 'number' ? v.value : 0;
         }
         total += product;
       }

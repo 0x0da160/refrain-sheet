@@ -6,7 +6,8 @@ sources:
   - resource: ../../README.md
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
-  - resource: ../../src/styles/tailwind-token-bridge.css
+  - resource: ../../src/styles/index.css
+  - resource: ../../scripts/check/design-system.mjs
   - resource: ../../design-system/v2/docs/migration.md
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
@@ -75,7 +76,7 @@ paints it.
 ## The semantic token system
 
 The theme is a **semantic CSS custom-property system** taken from the
-Refrain Sheet Design System v2 (`design-system/v2/`, currently 3.0.0), whose generated
+Refrain Sheet Design System v2 (`design-system/v2/`, currently 4.0.0), whose generated
 token CSS `src/styles/index.css` loads first: `foundations.css` holds the shell
 colours (`--bg-*`, `--fg-*`, `--border-*`, `--accent-*`, status colours,
 `--inverse-*`, `--overlay`, `--shadow-*`) for light and dark, and
@@ -86,8 +87,7 @@ dialogs, panels) and the Markdown/JSON/YAML/text source editors use only
 shell tokens, so in Hybrid the editors go dark with the OS and only the grid
 stays light — mixing the two sets is what would make text unreadable in
 Hybrid. `npm run check:contrast` checks
-the text/background pairs the app composes, in all three themes and in
-both looks (below). Every
+the text/background pairs the app composes, in all three themes. Every
 surface (app background, menus, dialogs, buttons, grid background,
 alternating rows, grid lines, headers, cell/muted text, active cell and
 selected range, formula-reference highlights, dirty/edited indicators,
@@ -98,62 +98,67 @@ and warnings are never signaled by color alone (see
 [accessibility.md](accessibility.md) for the specific non-color cues each
 one pairs with).
 
-For how `src/styles/` is physically split by section, loaded via
-`src/styles/index.css`'s ordered `@import` list, and bridged to Tailwind utility
-classes for non-grid surfaces, see
-[../architecture/module-boundaries.md](../architecture/module-boundaries.md)'s
-styling-architecture paragraph — that mechanical detail is not repeated
-here.
+How `src/styles/` is split and loaded, beside the design system's parts, is
+in [../architecture/module-boundaries.md](../architecture/module-boundaries.md)'s
+styling paragraph and not repeated here.
 
-## The look, "paper"
+## The one look
 
-The app opens in the "paper" look: `src/app/appearance.ts` sets
-`data-look="paper"` on the document root, beside the theme (design system
-D-63, D-69). **File > Settings… > General > Use the previous look** takes it
-off again (`refrain-csv-html.previousLook`), until a later version removes
-the previous look. The 0.11.0 key `paperLook` is not read: it said "off" for
-everyone who had saved Settings once, whether they had tried the look or not.
-All of this is display state in `localStorage`: it never touches a document.
+The app has one look in every theme (design system D-63, D-69, D-78).
+The previous look, its setting and the root's `data-look` attribute are gone;
+their keys in `localStorage` are removed at start-up.
 
-- **Colours and shadows are tokens.** Components name what a surface is for
-  (`--bg-shell`, `--bg-shell-hover`, `--bg-item-hover`, `--bg-fill`,
+- **A part is defined once.** `design-system/v2/app/css/components/` has one
+  file per kind of part, and the app loads those very files; the design
+  system's page (`design-system/v2/app/docs/design-system.html`) shows them
+  too, so the page cannot differ from the app. A screen's own file in
+  `src/styles/` places a part and never restyles it. To change how something
+  looks, change the part, for every screen.
+- **Colours and shadows are tokens** named for what a surface is for:
+  `--bg-shell`, `--bg-shell-hover`, `--bg-item-hover`, `--bg-fill`,
   `--border-bar`, `--border-shell`, `--border-float`, `--edge`,
   `--shadow-raise`, `--shadow-float`, `--shadow-modal`,
-  `--shadow-frozen-below`, `--shadow-frozen-after`). `paperLook` in
-  `design-system/v2/tools/source/app.mjs` lists what the look changes from
-  the previous one's values. A new component uses these names, so it fits
-  every look and theme.
-- **Shapes that differ** are in `src/styles/paper-look.css` (the window, the
-  home screen, the sheet) and `paper-look-panels.css` (menus, dialogs,
-  panels, help), loaded after every component's file and nested under
-  `[data-look='paper']`. When this look is the only one, their rules move
-  into the components' files.
-- **What it does.** The bars are one paper-coloured surface with two rules
-  across the window (above and below the sheet); menus and dialogs are set
-  off by a three-layer shadow instead of an outline; the frozen rows and
-  columns cast a shadow; a selected range has an outline
-  (`src/ui/grid/range-outline.ts`); the accent colour is left to the
-  selection, the primary button and the brand.
-- **Three ways to show a state**, in every component. What is in front (a
+  `--shadow-frozen-below`, `--shadow-frozen-after`. A new part uses these
+  names, so it fits every theme.
+- **One thing sets a surface off.** The bars are one paper-coloured surface
+  with two rules across the window (above and below the sheet); a panel has
+  one hairline; menus, small windows and dialogs have a three-layer shadow
+  and no outline; the frozen rows and columns cast a shadow; a selected range
+  has an outline (`src/ui/grid/range-outline.ts`). The accent colour is left
+  to the selection, the primary button and the brand.
+- **Three ways to show a state**, in every part. What is in front (a
   tab, a closed folder that holds the sheet in front, a level in Settings) is
   a white card: `--bg-raised` with `--shadow-raise`. What is chosen or would
   be taken (a category, a line of a list, a chip) is a neutral fill:
   `--bg-fill` or `--bg-item-hover`. A button that is pressed in is a tint
   without a line: `--accent-subtle`. No thick line at the start of a row.
+- **What every part shares** is set once, on the elements themselves, in
+  `design-system/v2/app/css/components/base.css` (D-80): the focus ring, the
+  disabled look, the tint of a press, and `[hidden]`.
+- **Four kinds of button** by where it stands (D-79): `.button` in a dialog,
+  a panel or a small window, `.icon-button` for an icon alone, `.bar-button`
+  for words on a bar, `.link-button` in running text. `src/ui/components/button.ts`
+  makes them.
+- **One tooltip** (`src/ui/tooltip.ts`): never the browser's `title`.
+- **One icon per kind of file or sheet** (`src/ui/kind-icons.ts`, D-83): in
+  the menus, the tabs, the home screen, Add Sheet and Reopen As.
 - **Parts that fold** share one chevron: right when closed, down when open.
   Side panels that share a side have it too; the closed ones take the bars'
   surface and muted text.
-- **Checking it.** `npm run ui:catalog -- --look light,previous` captures
-  looks side by side; `--help` lists the names.
+- **The gate.** `npm run check:design` (`scripts/check/design-system.mjs`,
+  D-84) fails on a value written out where a token exists, on text under
+  12px, on a screen that restyles a part or a shared state, and on a part the
+  app no longer uses. What cannot follow a rule is listed there with its
+  reason. `npm run ui:catalog -- --compare <label>` shows a change on every
+  screen side by side.
 
 ## Motion
 
-Motion only shows where something came from (design system D-64), in both
-looks. Colours change over `--duration-fast` (120ms). A menu or a small
+Motion only shows where something came from (design system D-64). Colours change over `--duration-fast` (120ms). A menu or a small
 window opened with the pointer grows from where it was pressed, and a dialog
 fades in, over `--duration-open` (140ms); `playOpening` in
-`src/ui/opening-motion.ts` sets `data-opening` and `src/styles/motion.css`
-holds the keyframes. Nothing moves when the keyboard opened it, in a
+`src/ui/opening-motion.ts` sets `data-opening`, and the design system's
+`components/motion.css` holds the keyframes. Nothing moves when the keyboard opened it, in a
 submenu, or on the way from one open menu to the next, and closing is
 immediate. A surface can be pressed while it appears
 (`scripts/ui-check/opening.mjs` checks that). With `prefers-reduced-motion`
@@ -171,7 +176,6 @@ properties, used everywhere outside the grid instead of scattered literals
   `--space-3` (12), `--space-4` (16), `--space-6` (24), in rem so they
   follow the browser's font size. Every non-grid `padding`, `margin`, and
   `gap` uses this scale; 1px hairline offsets are the only literals left.
-  Tailwind classes read it too, e.g. `gap-(--space-2)`.
 - **Corner radius** goes by what the part is (design system D-62), not by its
   size: `--radius-sm` (4px) an item in a menu or a list, `--radius-md` (6px)
   a button or a field, `--radius-lg` (8px) a menu, a list or a card,
@@ -390,7 +394,7 @@ conventions say: a **number or a date on the right**, so the digits of a
 column line up; **TRUE/FALSE and error values in the middle**; any other text
 on the left. It applies to spreadsheets and CSV files alike and is display
 only: no CSV byte or RSF key changes, and an alignment the person chooses
-(Format > Text Alignment, or the toolbar) always wins.
+(Format > Alignment & Merging, or the toolbar) always wins.
 
 - **A number** is what the rest of the app counts as one (`literalToValue`:
   the status bar's sum, sorting, filters and formulas), so a value on the

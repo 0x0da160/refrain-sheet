@@ -151,7 +151,7 @@ describe('Version history: Preview action', () => {
     expect(document.querySelector('.version-preview-dialog')).not.toBeNull();
 
     const closeBtn = document.querySelector<HTMLButtonElement>(
-      '.version-preview-dialog .markdown-preview-panel-close',
+      '.version-preview-dialog .version-preview-close',
     )!;
     closeBtn.click();
 
@@ -170,9 +170,7 @@ describe('Version history: Preview action', () => {
     // newest-first display order).
     (buttons()[0] as HTMLButtonElement).click();
     expect(cellText(previewDialog(), 0, 0)).toBe('second');
-    document
-      .querySelector<HTMLButtonElement>('.version-preview-dialog .markdown-preview-panel-close')!
-      .click();
+    document.querySelector<HTMLButtonElement>('.version-preview-dialog .version-preview-close')!.click();
     expect(document.querySelector('.version-preview-dialog')).toBeNull();
 
     (buttons()[2] as HTMLButtonElement).click();

@@ -56,9 +56,8 @@ single rationale doc:
   "Virtualization (visible window + overscan), in-place repaint unless a
   layout input changed" — a `LayoutSignature`-gated repaint
   (`src/ui/grid/index.ts`), not a virtual-DOM reconciliation pass. This is the
-  same reason `module-boundaries.md` gives for excluding the grid from the
-  Tailwind CSS migration: "to keep its rendering path unaffected." A
-  component framework's render/diff cycle is a different, coarser-grained
+  same reason the grid never took the utility classes the other screens used
+  until the design system's own parts replaced them. A component framework's render/diff cycle is a different, coarser-grained
   model than a hand-tuned repaint keyed on exactly which layout inputs
   changed, for the one surface in the app (a virtualized spreadsheet grid,
   potentially tens of thousands of visible cells) where that distinction is

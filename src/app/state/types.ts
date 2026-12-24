@@ -9,6 +9,8 @@ import type { TextFileFormat } from '../../core/interchange/text-file';
 import type { RsfEncryptionSession } from '../../core/workbook/rsf-encryption';
 import type { PrintArea } from '../../core/print-layout';
 import type { PivotLink } from '../../core/pivot';
+import type { XlsxOriginal } from '../../core/interchange/xlsx-edit';
+import type { XlsxEditLossKind } from '../../core/interchange/xlsx/losses';
 
 export interface Selection {
   row: number;
@@ -36,6 +38,16 @@ export interface FormulaRefTarget {
   beginRef(): void;
   setRef(text: string): void;
   endRef(): void;
+}
+
+/** The `.xlsx` file a tab was opened from, which saving writes the changes back into. */
+export interface XlsxLink {
+  /** The file as it was opened or last saved. */
+  original: XlsxOriginal;
+  /** What the user already chose to save without, so that it is not asked again with every save. */
+  accepted: Set<XlsxEditLossKind>;
+  /** The worksheets, by id, whose zoom the user has set since the file was opened. */
+  zoomed: Set<string>;
 }
 
 export interface Tab {
@@ -146,6 +158,12 @@ export interface Tab {
    * every other tab.
    */
   textFile: TextFileFormat | null;
+  /**
+   * Set when the tab was opened from an `.xlsx` file: a save writes the changes
+   * into that file and leaves the rest of it as it is (see
+   * `core/interchange/xlsx-edit.ts`).
+   */
+  xlsx?: XlsxLink | null;
   /**
    * The size in bytes of the file this tab was opened from or last saved to
    * (on disk, as a download, or on Google Drive), for the status bar. Null

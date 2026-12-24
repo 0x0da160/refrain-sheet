@@ -21,6 +21,7 @@ import {
   ClipboardCopy,
   ClipboardPaste,
   Cloud,
+  EyeOff,
   FileCog,
   FileDown,
   FilePenLine,
@@ -31,24 +32,32 @@ import {
   Grid3x3,
   Hash,
   History,
+  Link2,
   Pin,
   Search,
   Shapes,
   ShieldCheck,
   SwatchBook,
-  Table,
+  Rows3,
   Type as TypeIcon,
   ZoomIn,
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
-import { isCommandAvailable } from '../../app/edition';
+import { isCommandAvailable, isMinimalEdition } from '../../app/edition';
 import { pruneItems } from './prune';
 import { getShiftPasteMode, type ShiftPasteMode } from '../../app/settings';
 import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import type { MenuChecks, MenuDef, MenuItemDef } from './menu-model';
 import { markdownFormatItems, markdownInsertItems, markdownViewItems } from './markdown-items';
 import { sourceFormatItems } from './source-items';
-import { barItems, freezeItems, gridLookItems, sheetFontItems, zoomItems } from './view-items';
+import {
+  barItems,
+  freezeItems,
+  gridLookItems,
+  hiddenLineItems,
+  sheetFontItems,
+  zoomItems,
+} from './view-items';
 
 /** Menu shortcut labels name Cmd instead of Ctrl on macOS. */
 const IS_MAC = isMacPlatform();
@@ -113,10 +122,16 @@ function fileMenu(checks: MenuChecks): MenuDef {
     items: [
       { labelKey: 'menu.file.new', command: 'file.new' },
       { labelKey: 'menu.file.newCsv', command: 'file.newCsv' },
+      // The CSV-only edition has no other new file, so its New TSV needs no submenu.
+      ...(isMinimalEdition() ? [{ labelKey: 'menu.file.newTsv', command: 'file.newTsv' } as const] : []),
       {
         labelKey: 'menu.file.newOther',
         icon: FileText,
         submenu: [
+          ...(isMinimalEdition()
+            ? []
+            : [{ labelKey: 'menu.file.newOther.tsv', command: 'file.newTsv' } as const]),
+          { labelKey: 'menu.file.newJsonl', command: 'file.newJsonl' },
           { labelKey: 'menu.file.newMarkdown', command: 'file.newMarkdown' },
           { labelKey: 'menu.file.newJson', command: 'file.newJson' },
           { labelKey: 'menu.file.newYaml', command: 'file.newYaml' },
@@ -193,6 +208,7 @@ function viewMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.view.sheetFont', icon: TypeIcon, submenu: sheetFontItems(checks) },
       { labelKey: 'menu.view.gridLook', icon: Grid3x3, submenu: gridLookItems(checks) },
       { labelKey: 'menu.view.freeze', icon: Pin, submenu: freezeItems(checks) },
+      { labelKey: 'menu.view.hiddenLines', icon: EyeOff, submenu: hiddenLineItems() },
       'separator',
       {
         // On a Markdown/JSON/YAML/text worksheet it wraps the editor's long lines.
@@ -219,12 +235,22 @@ function viewMenu(checks: MenuChecks): MenuDef {
   };
 }
 
-/** Insert: what is added to the sheet — rows and columns, shapes, pictures, charts, comments, links. */
+/** Insert > Cell Link, and the same in a cell's right-click menu. */
+export function cellLinkItems(): MenuItemDef[] {
+  return [
+    { labelKey: 'menu.insert.setLink', command: 'insert.link' },
+    { labelKey: 'menu.insert.openLink', command: 'insert.openLink' },
+    { labelKey: 'menu.insert.removeLink', command: 'insert.removeLink' },
+  ];
+}
+
+/** Insert: what is added to the sheet — rows and columns, tables, shapes, pictures, charts, comments, links. */
 function insertMenu(): MenuDef {
   return {
     labelKey: 'menu.insert',
     items: [
-      { labelKey: 'menu.sheet.rowsAndColumns', icon: Table, submenu: rowsAndColumnsItems() },
+      { labelKey: 'menu.sheet.rowsAndColumns', icon: Rows3, submenu: rowsAndColumnsItems() },
+      { labelKey: 'menu.insert.table', command: 'insert.table' },
       'separator',
       // Shapes, pictures and charts go on a spreadsheet sheet of an RSF
       // file, at the selected cell. Arranging, deleting and saving them as
@@ -245,6 +271,7 @@ function insertMenu(): MenuDef {
       { labelKey: 'menu.insert.objectList', command: 'insert.objectList' },
       'separator',
       { labelKey: 'menu.data.comment', command: 'data.comment' },
+      { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: cellLinkItems() },
       ...markdownInsertItems(),
     ],
   };
@@ -377,6 +404,9 @@ function sheetMenu(checks: MenuChecks): MenuDef {
         ],
       },
       'separator',
+      { labelKey: 'menu.sheet.hideSheet', command: 'worksheet.hide' },
+      { labelKey: 'menu.sheet.showHiddenSheets', command: 'worksheet.showHidden' },
+      'separator',
       { labelKey: 'menu.sheet.nextSheet', command: 'worksheet.next', shortcut: 'Ctrl+Alt+PageDown' },
       { labelKey: 'menu.sheet.prevSheet', command: 'worksheet.prev', shortcut: 'Ctrl+Alt+PageUp' },
       'separator',
@@ -500,8 +530,10 @@ function exportItems(): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.file.saveOptions', command: 'file.saveOptions', shortcut: 'Ctrl+Shift+S' },
     { labelKey: 'menu.sheet.exportCsv', command: 'sheet.exportCsv' },
+    { labelKey: 'menu.sheet.exportTsv', command: 'sheet.exportTsv' },
     { labelKey: 'menu.sheet.exportXlsx', command: 'sheet.exportXlsx' },
     { labelKey: 'menu.sheet.exportJson', command: 'sheet.exportJson' },
+    { labelKey: 'menu.sheet.exportJsonl', command: 'sheet.exportJsonl' },
     'separator',
     { labelKey: 'menu.sheet.exportSheetText', command: 'sheet.exportSheetText' },
   ];
@@ -599,7 +631,7 @@ function revertItems(): MenuItemDef[] {
   ];
 }
 
-/** Format > Text Alignment: across, then up and down. */
+/** Format > Alignment & Merging: across, up and down, then cells shown as one. */
 function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     {
@@ -623,6 +655,9 @@ function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
       command: `format.align${align[0]!.toUpperCase()}${align.slice(1)}` as CommandId,
       checked: () => checks.verticalAlignActive?.(align) ?? false,
     })),
+    'separator',
+    { labelKey: 'menu.format.mergeCells', command: 'format.mergeCells' },
+    { labelKey: 'menu.format.unmergeCells', command: 'format.unmergeCells' },
   ];
 }
 

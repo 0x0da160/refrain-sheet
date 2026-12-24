@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { embedChartData } from '../../core/workbook/sheet-charts';
+import { embedChartData } from '../../core/workbook/chart-follow';
 import { activeSheetOf, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import {
   findValidation,
@@ -9,13 +9,18 @@ import {
 } from '../../core/workbook/data-validation';
 import {
   computeHiddenRows,
+  filteredRowsOf,
   filtersEqual,
+  setFilteredRows,
   shiftFilter,
   shiftHiddenRows,
   validateFilter,
   type SheetFilter,
 } from '../../core/workbook/filter';
+import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
+import { firstCell } from './hidden-lines';
+import { placeRewrites } from './links';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
@@ -52,19 +57,9 @@ export class WorksheetsState {
   constructor(private readonly state: AppState) {}
 
   /**
-   * Hidden-row snapshots per filter object. A filter's hidden set is computed
-   * when the filter is applied/edited/restored (documented snapshot
-   * semantics: editing cells afterwards does not re-evaluate the filter —
-   * Data > Reapply Filter does). Filter objects are
-   * immutable, so a WeakMap keyed by them caches undo/redo restores for free
-   * and releases the sets with their filters.
-   */
-  private readonly hiddenRowsCache = new WeakMap<SheetFilter, Set<number>>();
-
-  /**
    * The hidden data rows of a tab's active filter, or null when nothing is
    * filtered. Computed once per filter object (snapshot semantics — see
-   * {@link hiddenRowsCache}); the filter-apply command seeds this with its
+   * `core/workbook/filter/filtered-rows.ts`); the filter-apply command seeds this with its
    * time-sliced result via {@link seedHiddenRows} so large filters never
    * compute twice.
    */
@@ -73,17 +68,17 @@ export class WorksheetsState {
     if (doc.filter === null) {
       return null;
     }
-    let hidden = this.hiddenRowsCache.get(doc.filter);
-    if (!hidden) {
-      hidden = computeHiddenRows(doc.filter, filterSourceOf(doc));
-      this.hiddenRowsCache.set(doc.filter, hidden);
+    const known = filteredRowsOf(doc.filter);
+    const hidden = known ?? computeHiddenRows(doc.filter, filterSourceOf(doc));
+    if (!known) {
+      setFilteredRows(doc.filter, hidden);
     }
     return hidden;
   }
 
   /** Pre-store a filter's hidden-row set (computed with slicing/progress). */
   seedHiddenRows(filter: SheetFilter, hidden: Set<number>): void {
-    this.hiddenRowsCache.set(filter, hidden);
+    setFilteredRows(filter, hidden);
   }
 
   /** True when a row is hidden by the tab's active filter. */
@@ -151,11 +146,8 @@ export class WorksheetsState {
     const shifted = shiftFilter(filter, axis, action, index, count);
     const after = shifted ? validateFilter(shifted.filter, rows, cols) : null;
     if (after !== null && shifted !== null && !shifted.dropped) {
-      const hidden = this.hiddenRowsCache.get(filter) ?? computeHiddenRows(filter, filterSourceOf(doc));
-      this.hiddenRowsCache.set(
-        after,
-        axis === 'row' ? shiftHiddenRows(hidden, action, index, count) : hidden,
-      );
+      const hidden = filteredRowsOf(filter) ?? computeHiddenRows(filter, filterSourceOf(doc));
+      setFilteredRows(after, axis === 'row' ? shiftHiddenRows(hidden, action, index, count) : hidden);
     }
     return [{ type: 'filter', before: filter, after, sheetId: doc.activeSheetId }];
   }
@@ -167,7 +159,7 @@ export class WorksheetsState {
   }
 
   /**
-   * Display-order snapshots per sort object (mirrors {@link hiddenRowsCache}):
+   * Display-order snapshots per sort object (as a filter's hidden rows are kept):
    * computed once when the sort is applied/edited, seeded by the time-sliced
    * apply command via {@link seedSortOrder} so large sorts never compute
    * twice. Sort objects are immutable, so a WeakMap keyed by them releases the
@@ -188,9 +180,7 @@ export class WorksheetsState {
     }
     let order = this.sortOrderCache.get(doc.sort);
     if (!order) {
-      order = computeSortOrder(doc.sort, doc.rowCount, this.hiddenRows(tab), (r, c) =>
-        doc.getDisplayValue(r, c),
-      );
+      order = computeSortOrder(doc.sort, doc.rowCount, this.hiddenRows(tab), sortReader(doc));
       this.sortOrderCache.set(doc.sort, order);
     }
     return order;
@@ -373,7 +363,7 @@ export class WorksheetsState {
   adoptActiveSheetView(tab: Tab, doc: RsfDocument): void {
     const sheet = doc.activeSheet;
     const view = sheet.view;
-    tab.selection = view.selection ?? (sheet.rowCount > 0 ? { row: 0, col: 0 } : null);
+    tab.selection = view.selection ?? firstCell(doc);
     tab.anchor = view.anchor;
     tab.selectionKind = view.selectionKind;
     // Zoom and wrap are layered (worksheet > file > browser); the worksheet
@@ -398,6 +388,19 @@ export class WorksheetsState {
     this.saveSheetView(tab, doc);
     if (doc.setActiveSheetId(sheetId)) {
       this.adoptActiveSheetView(tab, doc);
+    }
+  }
+
+  /**
+   * Hide a worksheet from the strip or show it again, for `AppState.applySheetOp`:
+   * one that is shown again becomes the active one, and in place of an active
+   * one that is hidden the next shown one does.
+   */
+  applyVisibility(tab: Tab, doc: RsfDocument, sheetId: string, hidden: boolean): void {
+    doc.setSheetHidden(sheetId, hidden);
+    const next = hidden && doc.activeSheetId === sheetId ? doc.shownFrom(sheetId) : hidden ? null : sheetId;
+    if (next !== null) {
+      this.activateSheet(tab, doc, next);
     }
   }
 
@@ -605,6 +608,7 @@ export class WorksheetsState {
         ops.push({ type: 'cells', changes, sheetId: target.id });
       }
     }
+    ops.push(...placeRewrites(doc, (formula) => renameSheetInFormula(formula, before, name)));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');
@@ -652,7 +656,7 @@ export class WorksheetsState {
    * Delete several worksheets, then apply `extra` (a folder deletion's
    * organize step), as one atomic, undoable operation, with the same
    * #REF! rule as {@link deleteSheet}. Refused when it would leave no
-   * worksheet.
+   * worksheet that is shown.
    */
   deleteSheets(
     tab: Tab,
@@ -662,7 +666,7 @@ export class WorksheetsState {
     label: string,
   ): boolean {
     const doomed = doc.sheets.filter((sheet) => ids.includes(sheet.id));
-    if (doomed.length >= doc.sheetCount || (doomed.length === 0 && extra.length === 0)) {
+    if (!doc.staysShown(ids) || (doomed.length === 0 && extra.length === 0)) {
       return false;
     }
     // Invalidate references first (while the worksheets still exist), then

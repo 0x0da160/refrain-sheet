@@ -18,15 +18,16 @@
  */
 import type { CheckColumnRule, CheckFormat, CsvCheckSheet } from '../csv-check';
 import { stepColumnKey, type StepColumn } from '../csv-steps';
+import { PatternTooSlow, SafePattern } from '../pattern';
 import { MAX_PATTERN_LENGTH } from '../search';
 import type { DelimiterId } from './byte-csv-parser';
 import { CharKindFinder, type CharIssueGroup } from './char-check';
-import { encodeText, type EncodingId } from './encoding';
+import { encodeText, isUtf16, type EncodingId } from './encoding';
 
 /** The most cells listed for one rule, and the most rows listed for a field count; the counts cover all. */
 export const MAX_IMPORT_CHECK_CELLS = 1000;
 /** How long the cells of one column may take to test against its regular expression, in all. */
-const REGEX_TIME_BUDGET_MS = 2000;
+const REGEX_TIME_BUDGET_MS = 10_000;
 
 /** What a check reads: a CSV document (`LosslessDocument`) or a stand-in. */
 export interface ImportCheckSource {
@@ -165,14 +166,19 @@ export function halfWidthCount(value: string): number {
  */
 export class ByteCounter {
   private readonly lengths = new Map<number, number>();
+  private readonly utf16: boolean;
 
-  constructor(private readonly encoding: EncodingId) {}
+  constructor(private readonly encoding: EncodingId) {
+    this.utf16 = isUtf16(encoding);
+  }
 
   count(value: string): number {
     let count = 0;
     for (const ch of value) {
       const cp = ch.codePointAt(0)!;
-      if (cp < 0x80) {
+      if (this.utf16) {
+        count += ch.length * 2;
+      } else if (cp < 0x80) {
         count += 1;
       } else if (this.encoding === 'utf-8') {
         count += cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
@@ -235,12 +241,12 @@ export function formatTest(format: CheckFormat): (value: string) => boolean {
  * A rule's regular expression, made to match the whole value, or null when
  * it cannot be made (the check sheet reader already refuses those).
  */
-function wholeValueRegex(source: string): RegExp | null {
+function wholeValueRegex(source: string): SafePattern | null {
   if (source.length === 0 || source.length > MAX_PATTERN_LENGTH) {
     return null;
   }
   try {
-    return new RegExp(`^(?:${source})$`);
+    return new SafePattern(`^(?:${source})$`);
   } catch {
     return null;
   }
@@ -273,9 +279,9 @@ class Bucket {
 export class ColumnValueTests {
   private readonly formatOk: ((value: string) => boolean) | null;
   private readonly allowed: ReadonlySet<string> | null;
-  private readonly regex: RegExp | null;
+  private readonly regex: SafePattern | null;
   private regexTime = 0;
-  /** The pattern took more than its time budget and is no longer tested. */
+  /** The pattern took too long, for one value or in all, and is no longer tested. */
   regexStopped = false;
 
   constructor(
@@ -327,18 +333,27 @@ export class ColumnValueTests {
     if (this.allowed && !this.allowed.has(value)) {
       failures.push({ kind: 'allowed' });
     }
-    if (this.regex && !this.regexStopped) {
-      const started = Date.now();
-      const matches = this.regex.test(value);
-      this.regexTime += Date.now() - started;
-      if (!matches) {
-        failures.push({ kind: 'regex' });
-      }
-      if (this.regexTime > REGEX_TIME_BUDGET_MS) {
-        this.regexStopped = true;
-      }
+    if (this.regex && !this.regexStopped && !this.matches(this.regex, value)) {
+      failures.push({ kind: 'regex' });
     }
     return failures;
+  }
+
+  /** Whether `value` matches the pattern, or true for a value that takes too long to tell. */
+  private matches(regex: SafePattern, value: string): boolean {
+    const started = Date.now();
+    try {
+      return regex.test(value);
+    } catch (err) {
+      if (err instanceof PatternTooSlow) {
+        this.regexStopped = true;
+        return true;
+      }
+      throw err;
+    } finally {
+      this.regexTime += Date.now() - started;
+      this.regexStopped ||= this.regexTime > REGEX_TIME_BUDGET_MS;
+    }
   }
 }
 

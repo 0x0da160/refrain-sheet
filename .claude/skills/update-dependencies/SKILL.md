@@ -31,7 +31,8 @@ For toolchains, look up the current release of Node.js
 gives LTS/EOL dates), Rust stable
 (`https://static.rust-lang.org/dist/channel-rust-stable.toml`), wasm-pack
 (tags of `github.com/rustwasm/wasm-pack`), wasm-bindgen (tags of
-`github.com/wasm-bindgen/wasm-bindgen`), rustup, and each `actions/*` major
+`github.com/wasm-bindgen/wasm-bindgen`), rustup, the security scanners pinned in
+`scripts/security/tools.json` (version and both SHA-256 sums), and each `actions/*` major
 (`git ls-remote --tags https://github.com/actions/<name>`; check the new
 major's `action.yml` `runs.using` and its README's breaking changes).
 

@@ -15,9 +15,9 @@
  */
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import {
-  UTF8_BOM,
   encodeText,
   findUnrepresentableChars,
+  isUtf16,
   replaceUnrepresentableChars,
   type EncodingId,
 } from '../csv/encoding';
@@ -30,7 +30,7 @@ type CsvQuoteStyle = 'minimal' | 'always';
 
 export interface CsvExportOptions {
   encoding: EncodingId;
-  /** Prepend a UTF-8 BOM. Only applicable to UTF-8; ignored for other encodings. */
+  /** Prepend a UTF-8 BOM. A choice for UTF-8 only: UTF-16 always gets its BOM, the other encodings have none. */
   bom: boolean;
   lineEnding: CsvLineEnding;
   /** `keep` uses the source document's own delimiter; otherwise overrides it. */
@@ -115,7 +115,7 @@ function csvField(text: string, delimiter: DelimiterId, quoteStyle: CsvQuoteStyl
  * Join scanned rows into CSV text and encode it. `documentDelimiter` is used
  * unless `options.delimiter` overrides it. The selected line ending
  * terminates every record (including the last); the BOM is applied exactly
- * as requested and only for UTF-8.
+ * as requested for UTF-8, and always for UTF-16.
  */
 export function buildCsvExportBytes(
   rows: string[][],
@@ -129,14 +129,9 @@ export function buildCsvExportBytes(
     parts.push(row.map((v) => csvField(v, delimiter, options.quoteStyle)).join(delimiter));
     parts.push(eol);
   }
-  const body = encodeText(parts.join(''), options.encoding);
-  if (!(options.bom && options.encoding === 'utf-8')) {
-    return body;
-  }
-  const out = new Uint8Array(UTF8_BOM.length + body.length);
-  out.set(UTF8_BOM, 0);
-  out.set(body, UTF8_BOM.length);
-  return out;
+  const bom = isUtf16(options.encoding) || (options.bom && options.encoding === 'utf-8');
+  // As a character, the BOM is encoded like the rest of the text.
+  return encodeText((bom ? '\ufeff' : '') + parts.join(''), options.encoding);
 }
 
 export type CsvExportResult =

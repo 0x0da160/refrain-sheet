@@ -11,7 +11,8 @@ import type { RsfDocument } from '../core/workbook/rsf-document';
 import { chartData } from '../core/workbook/sheet-charts';
 import { bytesToBase64, type SheetImage } from '../core/workbook/sheet-images';
 import { isLineKind, objectDefaults, type SheetObject } from '../core/workbook/sheet-objects';
-import { buildChartSvg, type ChartWords } from './chart-view';
+import type { ChartWords } from './chart-parts';
+import { buildChartSvg } from './chart-view';
 import { el } from './dom';
 import { fontSizeCss } from './font-choices';
 import { svgNode } from './svg';
@@ -230,5 +231,6 @@ export function drawObject(book: RsfDocument, o: SheetObject, box: ObjectBox, zo
 
 /** A chart object's drawing, `w` × `h` pixels at `zoom`. */
 export function chartSvg(book: RsfDocument, o: SheetObject, w: number, h: number, zoom: number): SVGElement {
-  return buildChartSvg(o.chart!, chartData(book, o.chart!), w, h, zoom, CHART_WORDS);
+  const words = { ...CHART_WORDS, language: book.displayLanguage };
+  return buildChartSvg(o.chart!, chartData(book, o.chart!), w, h, zoom, words);
 }

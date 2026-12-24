@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: MIT */
+
+/* ---------- Parts that fold (src/ui/components/disclosure.ts) ----------
+   One chevron for all of them. The summary is as quiet as a form's label;
+   what opens has no box of its own. */
+details:not([class^='md-']) > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  min-height: var(--control-h-sm);
+  border-radius: var(--radius-sm);
+  color: var(--fg-default);
+  list-style: none;
+  cursor: pointer;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px 4px;
+  border: solid var(--fg-muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+details[open] > summary::before {
+  transform: translateY(-1px) rotate(135deg);
+}
+
+.disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+  padding-top: var(--space-2);
+}
+
+/* Background a person does not need in order to decide (helpDetails). */
+.dialog-help > summary {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+}
+
+.dialog-help > p {
+  border-inline-start: var(--stroke-thin) solid var(--border-shell);
+  margin-inline-start: 4px;
+  padding-inline-start: var(--space-3);
+}
+
+.dialog-help > p + p {
+  padding-top: var(--space-1-5);
+}
+
+@media (hover: hover) {
+  details > summary:hover {
+    color: var(--fg-default);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details > summary::before {
+    transition: none;
+  }
+}

@@ -103,7 +103,7 @@ describe('the rule list', () => {
     clear.click();
     expect(list.remove).toHaveBeenCalledWith(0);
     expect(rows()).toEqual([]);
-    expect(document.querySelector<HTMLElement>('.cf-rules .dialog-note')!.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('.cf-rules .empty-state')!.hidden).toBe(false);
     set([
       {
         rangeLabel: 'B1:B9',

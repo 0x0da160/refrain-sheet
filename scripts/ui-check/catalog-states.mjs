@@ -25,6 +25,11 @@
 // used. Keep ids kebab-case and stable: a before/after comparison pairs images
 // by id.
 
+/* The page.evaluate() callbacks below run in the browser, not in Node. */
+/* global DataTransfer, DragEvent, File, URL */
+
+import { zip } from '../lib/zip.mjs';
+
 /** The groups, in the order the gallery shows them. */
 export const GROUPS = ['documents', 'menus', 'submenus', 'context-menus', 'toolbar', 'dialogs'];
 
@@ -126,6 +131,57 @@ async function addPaperSheet(app) {
   await app.press('Enter');
 }
 
+/** Exports the spreadsheet as an XLSX file, opens that file, and lets it be edited. */
+async function openXlsxFile(app) {
+  await app.page.evaluate(() => {
+    // Without the browser's save dialog the file is downloaded, and passes by here.
+    globalThis.showSaveFilePicker = undefined;
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => {
+      globalThis.exportedXlsx = blob;
+      return create(blob);
+    };
+  });
+  await app.command('sheet.exportXlsx');
+  await app.click('dialog[open] .dialog-buttons button.primary');
+  await app.page.waitForFunction(() => globalThis.exportedXlsx);
+  await editDropped(app, 'price-list.xlsx');
+}
+
+/** Opens the XLSX file made in the page under this name, and lets it be edited. */
+async function editDropped(app, fileName) {
+  await app.page.evaluate((name) => {
+    const data = new DataTransfer();
+    data.items.add(new File([globalThis.exportedXlsx], name));
+    globalThis.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  }, fileName);
+  await app.page.locator('.tab-bar', { hasText: fileName }).waitFor();
+  await app.command('file.toggleProtect');
+  await app.select(1, 0, 1, 0);
+}
+
+/** Opens an XLSX file with an array formula, which the app itself does not write. */
+async function openArrayFile(app) {
+  const rels = (type, target) =>
+    `<Relationships><Relationship Id="r1" Type="x/${type}" Target="${target}"/></Relationships>`;
+  const cell = (at, value, formula = '') => `<c r="${at}">${formula}<v>${value}</v></c>`;
+  const bytes = zip({
+    '_rels/.rels': rels('officeDocument', 'xl/workbook.xml'),
+    'xl/workbook.xml': '<workbook><sheets><sheet name="Totals" sheetId="1" r:id="r1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': rels('worksheet', 'worksheets/sheet1.xml'),
+    'xl/worksheets/sheet1.xml':
+      `<worksheet><sheetData><row r="1">${cell('A1', 5)}${cell('B1', 2, '<f t="array" ref="B1:B3">SORT(A1:A3)</f>')}</row>` +
+      `<row r="2">${cell('A2', 2)}${cell('B2', 3)}</row><row r="3">${cell('A3', 3)}${cell('B3', 5)}</row></sheetData></worksheet>`,
+  });
+  await app.page.evaluate(
+    (data) => {
+      globalThis.exportedXlsx = new Uint8Array(data);
+    },
+    [...bytes],
+  );
+  await editDropped(app, 'totals.xlsx');
+}
+
 /** Two folders of sheets: one of two sheets, closed, and an open one with the sheet shown. */
 async function sheetFolders(app) {
   const newFolder = async () => {
@@ -162,6 +218,13 @@ const dialog = (id, title, commandId, doc = 'rsf') => ({
 export const STATES = [
   // Documents and the grid.
   { id: 'home', group: 'documents', title: 'Home screen, nothing open', doc: 'home' },
+  {
+    id: 'xlsx',
+    group: 'documents',
+    title: 'An XLSX file, just opened',
+    doc: 'rsf',
+    act: openXlsxFile,
+  },
   {
     id: 'sample-budget',
     group: 'documents',
@@ -232,6 +295,28 @@ export const STATES = [
     act: (app) => app.select(7, 4),
   },
   {
+    id: 'rsf-type-colors',
+    group: 'documents',
+    title: 'Cells and column headers coloured by type',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.command('view.typeColors');
+      await app.page.waitForSelector('.head-type');
+    },
+  },
+  {
+    id: 'rsf-value-type',
+    group: 'documents',
+    title: 'The type of the selected value',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.page.locator('.cell-hint').click();
+      await app.page.waitForSelector('.cell-hint-popover');
+    },
+  },
+  {
     id: 'rsf-frozen-panes',
     group: 'documents',
     title: 'Frozen rows and columns, scrolled both ways',
@@ -264,6 +349,17 @@ export const STATES = [
     act: async (app) => {
       await app.select(9, 4);
       await app.type('=SU');
+    },
+  },
+  {
+    id: 'rsf-year-choice',
+    group: 'documents',
+    title: 'Typing a date without a year: the years on offer',
+    doc: 'rsf',
+    typing: true,
+    act: async (app) => {
+      await app.select(9, 1);
+      await app.type('1/5');
     },
   },
   {
@@ -667,6 +763,118 @@ export const STATES = [
   dialog('display-language', 'Display language of the sheet', 'sheet.displayLanguage'),
   dialog('version-history', 'Version history', 'sheet.versionHistory'),
   dialog('chart', 'Chart inserted', 'insert.chart'),
+  {
+    id: 'chart-arranged',
+    group: 'dialogs',
+    title: 'Chart of bars that lie in stacks, each a share of its row, with the legend at the top',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      for (const [key, value] of [
+        ['type', 'horizontalBar'],
+        ['stacked', 'percent'],
+        ['legend', 'top'],
+      ]) {
+        await app.page.locator(`[data-focus-key="chart:${key}"]`).selectOption(value);
+      }
+    },
+  },
+  {
+    id: 'chart-mixed',
+    group: 'dialogs',
+    title: 'Chart of two ranges, with a line by an axis of its own at the right',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('type:1').selectOption('line');
+      await field('axis:1').selectOption('right');
+      await field(app.size === 'phone' ? 'axis:1' : 'range').scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: 'chart-lines',
+    group: 'dialogs',
+    title: 'Looks of the lines of a chart that leaves out hidden cells',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('shownOnly').check();
+      await field('type:0').selectOption('line');
+      await field('type:1').selectOption('line');
+      await field('line:0:marker').selectOption('diamond');
+      await field('line:0:smooth').check();
+      await field('line:1:dash').selectOption('dash');
+      await field('line:1:marker').selectOption('none');
+      // Wider than a line can be: it stays in the field, with what is wrong.
+      await field('line:1:width').fill('40');
+      await field('line:1:width').press('Tab');
+      await field('line:0:marker').scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: 'chart-scatter',
+    group: 'dialogs',
+    title: 'A scatter chart, with limits for both of its axes',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('type').selectOption('scatter');
+      await field('range').fill('D1:D7,E1:E7,D1:D7');
+      await field('range').press('Tab');
+      await field('line:0:dash').selectOption('solid');
+      await field('line:1:marker').selectOption('diamond');
+      await field('xAxis:min').fill('2');
+      await field('xAxis:min').press('Tab');
+      // Below the lower limit: it stays in the field, with what is wrong.
+      await field('xAxis:max').fill('1');
+      await field('xAxis:max').press('Tab');
+      await field('xAxis:min').scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: 'chart-axes',
+    group: 'dialogs',
+    title: 'Limits and numbers of the axes of a chart, and its labels',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('axis:1').selectOption('right');
+      await field('yAxis:max').fill('40');
+      await field('yAxis:max').press('Tab');
+      await field('dataLabels').check();
+      await field('labels:series:1').uncheck();
+      await field('labels:parts:category').check();
+      // A limit that cannot be: it stays in the field, with what is wrong.
+      await field('yAxis:min').fill('50');
+      await field('yAxis:min').press('Tab');
+      await field(app.size === 'phone' ? 'yAxis:step' : 'labels:format').scrollIntoViewIfNeeded();
+    },
+  },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),
@@ -680,6 +888,19 @@ export const STATES = [
   ),
   dialog('borders', 'Borders from the menu (a popover under the active cell)', 'format.borders'),
   dialog('number-format', 'Number format (a popover under the active cell)', 'format.numberFormat'),
+  {
+    id: 'number-format-code',
+    group: 'dialogs',
+    title: 'Number format with a format code, previewed above 0, below 0 and at 0',
+    doc: 'rsf',
+    typing: true,
+    act: async (app) => {
+      await app.command('format.numberFormat');
+      await app.page.locator('#format-number-kind').selectOption('code');
+      await app.page.locator('#format-number-code').fill('#,##0"円";[Red]-#,##0"円"');
+    },
+  },
+  dialog('table', 'Table (a popover under the active cell)', 'insert.table'),
   dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
   {
     id: 'conditional-format-rules',
@@ -718,6 +939,48 @@ export const STATES = [
   dialog('rename-sheet', 'Rename the sheet', 'worksheet.rename'),
   dialog('tab-color', 'Sheet tab colour', 'worksheet.tabColor'),
   dialog('convert', 'Convert the file', 'sheet.convert', 'csv'),
+  dialog('export-xlsx', 'Export an XLSX file', 'sheet.exportXlsx'),
+  dialog('export-xlsx-csv', 'Export a CSV file as an XLSX file', 'sheet.exportXlsx', 'csv'),
+  {
+    id: 'loss-report',
+    group: 'dialogs',
+    title: 'What an exported XLSX file could not hold',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(1, 6, 1, 6);
+      await app.paste('=COUNTIF(SORT(A2:A6),"りんご")');
+      // Without the browser's save dialog, the file is downloaded.
+      await app.page.evaluate(() => Object.assign(globalThis, { showSaveFilePicker: undefined }));
+      await app.command('sheet.exportXlsx');
+      await app.click('dialog[open] .dialog-buttons button.primary');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
+  {
+    id: 'xlsx-save',
+    group: 'dialogs',
+    title: 'Saving an XLSX file with a change it cannot be given',
+    doc: 'rsf',
+    act: async (app) => {
+      await openXlsxFile(app);
+      await app.command('worksheet.newFolder');
+      await app.press('Enter');
+      await app.press('Control+s');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
+  {
+    id: 'xlsx-save-moved',
+    group: 'dialogs',
+    title: 'Saving an XLSX file after a row was inserted inside an array formula',
+    doc: 'rsf',
+    act: async (app) => {
+      await openArrayFile(app);
+      await app.command('sheet.insertRowAbove');
+      await app.press('Control+s');
+      await app.page.waitForSelector('.loss-report-table');
+    },
+  },
   {
     id: 'reopen-as',
     group: 'dialogs',

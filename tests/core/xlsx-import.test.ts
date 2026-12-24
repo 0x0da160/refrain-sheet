@@ -2,8 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
 import { rsfDeflate } from '../../src/generated/refrain_csv_core';
-import { parseXlsxWorkbook } from '../../src/core/interchange/xlsx-import';
 import { buildXlsxExport, type XlsxSheetInput } from '../../src/core/interchange/xlsx-export';
+import { importBothWays } from '../xlsx-files';
 
 // ----- Minimal ZIP writer, independent of the reader under test -----
 // (STORE and DEFLATE methods, with hooks to inject corruption for negative tests.)
@@ -199,8 +199,26 @@ function inlineCell(ref: string, text: string): string {
   return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(text)}</t></is></c>`;
 }
 
-describe('parseXlsxWorkbook: round trip with this app’s own export', () => {
-  it('reads back a single-sheet workbook produced by buildXlsxExport', () => {
+/** What the imported worksheets show, or the error. */
+async function readShown(
+  bytes: Uint8Array,
+): Promise<{ ok: true; sheets: Array<{ name: string; rows: string[][] }> } | { ok: false; error: string }> {
+  const result = await importBothWays(bytes, 'book.rsf');
+  if (!result.ok) return result;
+  const { doc } = result;
+  return {
+    ok: true,
+    sheets: doc.sheets.map((sheet) => ({
+      name: sheet.name,
+      rows: Array.from({ length: sheet.rowCount }, (_, r) =>
+        Array.from({ length: sheet.columnCount }, (_, c) => doc.getSheetDisplayValue(sheet.id, r, c)),
+      ),
+    })),
+  };
+}
+
+describe('importXlsx: round trip with this app’s own export', () => {
+  it('reads back a single-sheet workbook produced by buildXlsxExport', async () => {
     const sheets: XlsxSheetInput[] = [
       {
         name: 'Sheet1',
@@ -210,7 +228,7 @@ describe('parseXlsxWorkbook: round trip with this app’s own export', () => {
         ],
       },
     ];
-    const result = parseXlsxWorkbook(buildXlsxExport(sheets));
+    const result = await readShown((await buildXlsxExport(sheets))!.bytes);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets).toHaveLength(1);
@@ -221,12 +239,12 @@ describe('parseXlsxWorkbook: round trip with this app’s own export', () => {
     ]);
   });
 
-  it('reads back every worksheet, in order, from a multi-sheet workbook', () => {
+  it('reads back every worksheet, in order, from a multi-sheet workbook', async () => {
     const sheets: XlsxSheetInput[] = [
       { name: 'Alpha', rows: [['x1', 'y1']] },
       { name: 'Beta', rows: [['x2']] },
     ];
-    const result = parseXlsxWorkbook(buildXlsxExport(sheets));
+    const result = await readShown((await buildXlsxExport(sheets))!.bytes);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets.map((s) => s.name)).toEqual(['Alpha', 'Beta']);
@@ -235,8 +253,8 @@ describe('parseXlsxWorkbook: round trip with this app’s own export', () => {
   });
 });
 
-describe('parseXlsxWorkbook: cell types and shared/inline strings', () => {
-  it('reads numeric, shared-string, inline-string, formula-string, boolean, error, and date cells', () => {
+describe('importXlsx: cell types and shared/inline strings', () => {
+  it('reads numeric, shared-string, inline-string, formula-string, boolean, error, and date cells', async () => {
     const sharedStrings = sharedStringsXml(['shared hello']);
     const sheet = sheetXml(
       row(1, numCell('A1', '42') + typedCell('B1', 's', '0') + inlineCell('C1', 'inline text')) +
@@ -249,7 +267,7 @@ describe('parseXlsxWorkbook: cell types and shared/inline strings', () => {
       storeEntry('xl/sharedStrings.xml', sharedStrings),
       storeEntry('xl/worksheets/sheet1.xml', sheet),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const rows = result.sheets[0].rows;
@@ -258,7 +276,7 @@ describe('parseXlsxWorkbook: cell types and shared/inline strings', () => {
     expect(rows[2]).toEqual(['#DIV/0!', '2026-01-01', '']);
   });
 
-  it('resolves worksheet parts through workbook.xml.rels, independent of sheet order', () => {
+  it('resolves worksheet parts through workbook.xml.rels, independent of sheet order', async () => {
     // "Second" is listed first in the workbook but its part is sheet2.xml;
     // resolution must follow the relationship, not positional numbering.
     const zip = writeZip([
@@ -270,7 +288,7 @@ describe('parseXlsxWorkbook: cell types and shared/inline strings', () => {
       storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1, numCell('A1', '1')))),
       storeEntry('xl/worksheets/sheet2.xml', sheetXml(row(1, numCell('A1', '2')))),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets.map((s) => s.name)).toEqual(['Second', 'First']);
@@ -278,26 +296,26 @@ describe('parseXlsxWorkbook: cell types and shared/inline strings', () => {
     expect(result.sheets[1].rows).toEqual([['1']]);
   });
 
-  it('falls back to positional sheetN.xml when workbook.xml.rels is absent', () => {
+  it('falls back to positional sheetN.xml when workbook.xml.rels is absent', async () => {
     const zip = writeZip([
       storeEntry('xl/workbook.xml', workbookXml(['Only'])),
       storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1, numCell('A1', '7')))),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets[0].rows).toEqual([['7']]);
   });
 });
 
-describe('parseXlsxWorkbook: DEFLATE-compressed entries (WASM engine)', () => {
+describe('importXlsx: DEFLATE-compressed entries (WASM engine)', () => {
   beforeAll(async () => {
     await initCsvEngine();
     setCsvEngineForTesting('wasm');
   });
   afterAll(() => setCsvEngineForTesting('js'));
 
-  it('reads a workbook whose parts are DEFLATE-compressed, like a real Excel/LibreOffice file', () => {
+  it('reads a workbook whose parts are DEFLATE-compressed, like a real Excel/LibreOffice file', async () => {
     const zip = writeZip([
       deflateEntry('xl/workbook.xml', workbookXml(['Sheet1'])),
       deflateEntry('xl/_rels/workbook.xml.rels', workbookRelsXml(['worksheets/sheet1.xml'])),
@@ -306,81 +324,81 @@ describe('parseXlsxWorkbook: DEFLATE-compressed entries (WASM engine)', () => {
         sheetXml(row(1, numCell('A1', '99') + inlineCell('B1', 'hi'))),
       ),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sheets[0].rows).toEqual([['99', 'hi']]);
   });
 });
 
-describe('parseXlsxWorkbook: malformed input is rejected, never partially imported', () => {
-  it('rejects bytes that are not a ZIP archive at all', () => {
-    const result = parseXlsxWorkbook(new TextEncoder().encode('not a zip file'));
+describe('importXlsx: malformed input is rejected, never partially imported', () => {
+  it('rejects bytes that are not a ZIP archive at all', async () => {
+    const result = await readShown(new TextEncoder().encode('not a zip file'));
     expect(result).toEqual({ ok: false, error: 'not-a-zip' });
   });
 
-  it('rejects a ZIP missing xl/workbook.xml', () => {
+  it('rejects a ZIP missing xl/workbook.xml', async () => {
     const zip = writeZip([storeEntry('readme.txt', 'nothing useful here')]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'missing-workbook' });
   });
 
-  it('rejects a workbook with no worksheets', () => {
+  it('rejects a workbook with no worksheets', async () => {
     const zip = writeZip([storeEntry('xl/workbook.xml', workbookXml([]))]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'no-sheets' });
   });
 
-  it('rejects a workbook whose worksheet part is missing', () => {
+  it('rejects a workbook whose worksheet part is missing', async () => {
     const zip = writeZip([storeEntry('xl/workbook.xml', workbookXml(['Sheet1']))]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'corrupt-entry' });
   });
 
-  it('rejects a worksheet entry whose bytes were corrupted (CRC-32 mismatch)', () => {
+  it('rejects a worksheet entry whose bytes were corrupted (CRC-32 mismatch)', async () => {
     const sheet = storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1, numCell('A1', '1'))));
     sheet.compressedData = sheet.compressedData.slice();
     sheet.compressedData[sheet.compressedData.length - 1] ^= 0xff; // flip a byte, CRC now stale
     const zip = writeZip([storeEntry('xl/workbook.xml', workbookXml(['Sheet1'])), sheet]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'corrupt-entry' });
   });
 
-  it('rejects a shared-string index out of range', () => {
+  it('rejects a shared-string index out of range', async () => {
     const zip = writeZip([
       storeEntry('xl/workbook.xml', workbookXml(['Sheet1'])),
       storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1, typedCell('A1', 's', '0')))),
       // no xl/sharedStrings.xml part at all: index 0 is out of range.
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'corrupt-entry' });
   });
 
-  it('rejects a cell reference beyond the Excel column limit', () => {
+  it('rejects a cell reference beyond the Excel column limit', async () => {
     const zip = writeZip([
       storeEntry('xl/workbook.xml', workbookXml(['Sheet1'])),
       storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1, numCell('ZZZZ1', '1')))),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'corrupt-entry' });
   });
 
-  it('rejects a declared uncompressed size beyond the decompression-bomb guard', () => {
+  it('rejects a declared uncompressed size beyond the decompression-bomb guard', async () => {
     const wb = storeEntry('xl/workbook.xml', workbookXml(['Sheet1']));
     wb.declaredUncompressedSize = 1024 * 1024 * 1024; // 1 GiB, well past the 512 MiB guard
     const zip = writeZip([wb]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'missing-workbook' });
   });
 
-  it('rejects a workbook whose materialized grid would exceed the total-cell guard', () => {
+  it('rejects a workbook whose materialized grid would exceed the total-cell guard', async () => {
     // A single cell near the edge of Excel's own grid (row 1,048,576, column T)
     // is enough to force a ~21M-cell dense array if not caught before allocating.
     const zip = writeZip([
       storeEntry('xl/workbook.xml', workbookXml(['Sheet1'])),
       storeEntry('xl/worksheets/sheet1.xml', sheetXml(row(1_048_576, numCell('T1048576', '1')))),
     ]);
-    const result = parseXlsxWorkbook(zip);
+    const result = await readShown(zip);
     expect(result).toEqual({ ok: false, error: 'too-large' });
   });
 });

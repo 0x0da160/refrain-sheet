@@ -2,7 +2,8 @@
 /**
  * How a floating surface appears (design system D-64): a menu or a small
  * window opened with the pointer grows from where the pointer pressed, a
- * dialog fades in. The timing and the look are in `styles/motion.css`.
+ * dialog fades in. The timing and the look are in the design
+ * system's `components/motion.css`.
  *
  * What a person opens over and over must not make them wait, so nothing
  * moves when the keyboard opened it, and callers leave out a submenu and a

@@ -498,3 +498,94 @@ technique with focusing what opened, and `view-formatting-and-panels.md`
 covers the color picker's two palettes, the Details table and the fixed
 height of Settings. The design system (3.0.0) records the decisions as D-69
 to D-77.
+
+**XLSX with formulas, looks and objects in `domains/`.**
+`import-export-and-conversion.md` describes what an `.xlsx` file keeps in each
+direction, the check of formulas against the results stored in the file, and
+the lists of what a conversion leaves out; it no longer calls the format
+"values only". `operations/security-threat-model.md` names the controls for
+the parts now read, `operations/performance-principles.md` has the
+measurement, and `ui/column-resize-and-autofit.md` says that a file's own
+column widths are kept.
+
+**`operations/security-assessment.md` added.** How the project looks for its
+own vulnerabilities: a static scan (`npm run security:scan`), attacks on the
+built application in a browser (`npm run security:dynamic`), an AI code review
+driven by a ledger of review units (`docs/security-review.json` and the
+`security-audit` skill), and a passive check of the live sites
+(`npm run security:live`); with the severity scale and the rule that an open
+finding is reported privately. `security-supply-chain.md` points to it and
+describes the weekly scan job.
+
+**The cells of `.xlsx` files in Rust.** `operations/performance-principles.md` has a
+section on what moved to the Rust core, why, and the measurements before and
+after; the entry that called XLSX parsing a candidate not adopted is gone.
+`architecture/system-overview.md` and `domains/import-export-and-conversion.md`
+name the new modules and the TypeScript ones used without WebAssembly.
+
+**Limits against slow input, and response headers in `operations/`.**
+`security-threat-model.md` gains three sections: how a regular expression
+that a user or a file supplies is kept from freezing the window
+(`src/core/pattern/`), the limits that keep reading time in proportion to the
+file, and the response headers of the hosted sites
+(`scripts/lib/site-headers.mjs`); its table adds the exported `.xlsx` files
+and the opened text files. `security-supply-chain.md` describes the release
+workflow's three jobs, and `domains/import-export-and-conversion.md` says
+which formulas an export writes as values.
+
+**Saving into an `.xlsx` file.** `domains/import-export-and-conversion.md` has a
+section on how a save changes the opened file in place, what it does not write,
+and which files open as a new `.rsf` instead; XLSX import no longer follows the
+"import to a new tab" pattern. `architecture/system-overview.md` names the link a
+tab keeps to its file, and `operations/security-threat-model.md` covers files that
+are saved into.
+
+## 2026-12-23
+
+**One set of parts and one look in `ui/`.** `theming-and-visual-system.md`
+no longer describes two looks: it says where a part's look is defined, the
+four kinds of button, the shared states, the one tooltip and the gate
+(`npm run check:design`). `architecture/module-boundaries.md` describes the
+split between the design system's parts and the screens that place them, now
+that Tailwind is gone, and `decisions/no-ui-framework.md` follows it.
+`accessibility.md` says how the parts reach touch sizes by their tokens, and
+`editing-and-ime.md`, `view-formatting-and-panels.md` and
+`ui-writing-and-wording.md` drop the previous look and the files that moved.
+The design system (4.0.0) records the decisions as D-78 to D-84.
+
+**Rows, columns and sheets saved into an `.xlsx` file.** In
+`domains/import-export-and-conversion.md`, the section on saving into the opened
+file says how a change of places is written before the cells are, what follows a
+formula's rules and what stays with its cells, and what still stands in the way.
+
+**Merged cells.** `ui/merged-cells.md` is new: the rule that no value is hidden
+or deleted without a word, and what follows from it for selecting, writing,
+copying, moving, sorting, printing and saving. `formats/rsf/json-document.md` and
+`compatibility.md` describe the optional key `mergedCells`.
+
+## 2026-12-24
+
+**Hidden rows, columns and sheets.** `ui/hidden-rows-columns-and-sheets.md` is
+new: hiding only takes something out of sight, the app always says that it is
+hidden, and it is something else than what a filter leaves out.
+`formats/rsf/json-document.md` and `compatibility.md` describe the optional keys
+`hiddenRows`, `hiddenColumns` and `hidden`.
+
+**Links in cells.** `ui/links-in-cells.md` is new: which links are opened and
+which are only shown, why the bar is at a corner of the cell, and what follows a
+link and what it follows. `operations/security-threat-model.md` has them as a way
+in, and `formats/rsf/json-document.md` and `compatibility.md` describe the
+optional key `links`.
+
+**Tables.** `ui/tables.md` is new: a table is a look over its cells and never
+writes to them, so whatever shows a cell asks for its shown look and whatever
+changes one asks for its own. `formats/rsf/json-document.md` and
+`compatibility.md` describe the optional key `tables`.
+
+**Making and changing tables.** `ui/tables.md` says how Insert > Table… finds the
+cells of a new table and what its looks are made of, and what a changed table of
+an `.xlsx` file means for the formulas that name it.
+
+**Subtotals.** `domains/formula-functions-and-errors.md` has a section on
+`SUBTOTAL`, the one function whose result changes when rows are hidden or shown:
+who says which rows those are, and when that is worked out.

@@ -30,15 +30,15 @@ describe('UpdateBanner', () => {
     const banner = new UpdateBanner(() => undefined);
     banner.show(t('update.ready'));
     expect(banner.element.hidden).toBe(false);
-    expect(part(banner, '.update-banner-message').textContent).toBe(t('update.ready'));
-    expect(part(banner, '.update-banner-action').textContent).toBe(t('update.reload'));
-    expect(part(banner, '.update-banner-close').getAttribute('aria-label')).toBe(t('toast.close'));
+    expect(part(banner, '.toast-message').textContent).toBe(t('update.ready'));
+    expect(part(banner, '.button').textContent).toBe(t('update.reload'));
+    expect(part(banner, '.icon-button').getAttribute('aria-label')).toBe(t('toast.close'));
   });
 
   it('shows text as text, never as markup', () => {
     const banner = new UpdateBanner(() => undefined);
     banner.show('<img src="x" onerror="alert(1)">');
-    expect(part(banner, '.update-banner-message').textContent).toBe('<img src="x" onerror="alert(1)">');
+    expect(part(banner, '.toast-message').textContent).toBe('<img src="x" onerror="alert(1)">');
     expect(banner.element.querySelector('img')).toBeNull();
   });
 
@@ -46,14 +46,14 @@ describe('UpdateBanner', () => {
     const banner = new UpdateBanner(() => undefined);
     banner.show(t('update.ready'));
     banner.show(t('update.unsaved'));
-    expect(part(banner, '.update-banner-message').textContent).toBe(t('update.unsaved'));
+    expect(part(banner, '.toast-message').textContent).toBe(t('update.unsaved'));
   });
 
   it('runs its action and stays visible, so the shell can explain the outcome', () => {
     const onAction = vi.fn();
     const banner = new UpdateBanner(onAction);
     banner.show(t('update.ready'));
-    part<HTMLButtonElement>(banner, '.update-banner-action').click();
+    part<HTMLButtonElement>(banner, '.button').click();
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(banner.element.hidden).toBe(false);
   });
@@ -62,7 +62,7 @@ describe('UpdateBanner', () => {
     const onAction = vi.fn();
     const banner = new UpdateBanner(onAction);
     banner.show(t('update.ready'));
-    part<HTMLButtonElement>(banner, '.update-banner-close').click();
+    part<HTMLButtonElement>(banner, '.icon-button').click();
     expect(banner.element.hidden).toBe(true);
     expect(onAction).not.toHaveBeenCalled();
   });

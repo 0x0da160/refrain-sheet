@@ -10,7 +10,10 @@
  * `this.core`.
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { Tab } from '../../app/state';
+import type { Selection, Tab } from '../../app/state';
+import { textToEdit, yearChoices } from '../../app/state/entered';
+import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
+import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import { getAutoGrowCells, getEditHints } from '../../app/settings';
 import { dateStampKeyOf, localDateStamp } from '../../app/shortcuts';
@@ -20,7 +23,7 @@ import { extractFormulaRefs } from '../../core/formula';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from '../formula-autocomplete';
 import { isComposingKey } from '../ime';
 import { MAX_WRAP_LINES } from './geometry';
-import { createSink, richFormatKeyOf } from './dom-support';
+import { createSink, richFormatKeyOf, typedEntry } from './dom-support';
 import { ValidationPicker } from '../validation-picker';
 import { RichCellEditor } from '../rich-cell-editor';
 import type { GridCore } from './core';
@@ -225,6 +228,7 @@ export class EditSession {
       this.core.state.announce?.(t('notify.paperCells'));
       return;
     }
+    ({ row, col } = this.core.navigation.entryCell(tab, { row, col }));
     // Not for `initial === ''`, the type-to-edit path, where the sink is
     // deliberately already focused and mid-keystroke/IME-composition (#487).
     if (initial !== '') {
@@ -233,6 +237,7 @@ export class EditSession {
     this.core.navigation.select(tab, row, col, true);
     const cell = this.core.pointer.cellAt(row, col);
     if (!cell) {
+      this.core.navigation.sayWhenHidden(tab);
       return;
     }
     const input = this.core.sink;
@@ -241,27 +246,28 @@ export class EditSession {
     // wrapping inside the cell box (see `editorWidth`).
     input.classList.toggle('nowrap', !this.core.state.wrapCells);
     input.setAttribute('aria-label', t('formulaBar.label'));
-    // Editing-help tooltip (preference-controlled): a native title for the
+    // Editing-help tooltip (preference-controlled): a tooltip for the
     // mouse plus an ARIA description for keyboard/screen-reader users.
     // Attribute-only changes — the value, caret, and any live IME
     // composition are untouched.
     if (getEditHints()) {
-      input.setAttribute('title', t('formulaBar.hint'));
+      input.dataset.tooltip = t('formulaBar.hint');
       this.core.editorHint.textContent = t('formulaBar.hint');
       input.setAttribute('aria-describedby', 'grid-editor-hint');
     } else {
-      input.removeAttribute('title');
+      delete input.dataset.tooltip;
       input.removeAttribute('aria-describedby');
     }
     this.placeSinkOverCell(cell);
-    if (initial !== null && initial !== '') {
-      input.value = initial;
-    } else if (initial === null) {
-      input.value = tab.doc.getValue(row, col);
+    if (initial !== '') {
+      input.value = initial ?? textToEdit(tab.doc, row, col);
     }
     // Autocomplete and pointer references, identical to the formula bar. The
     // popup floats (position: fixed) so the narrow cell never clips it.
-    const autocomplete = new FormulaAutocomplete(input, document.body, true);
+    const autocomplete = new FormulaAutocomplete(input, document.body, true, {
+      days: (text) => yearChoices(tab.doc, row, col, text),
+      apply: () => this.finishEditing(true) && this.dismissKeyboard(),
+    });
     // Pointer-entered references rewrite the field without an input event, so
     // the highlight refresh hooks the reference writer directly.
     const updateRefs = () =>
@@ -280,8 +286,7 @@ export class EditSession {
     const prevRefTarget = this.core.state.formulaRefTarget;
     this.core.state.formulaRefTarget = ref;
     // The dropdown of allowed values for a `list`-kind data-validation rule
-    // covering this cell, or null when none applies (including CSV
-    // documents, where `validationAt` always returns null).
+    // covering this cell, or null when none applies (always so for a CSV document).
     const rule = this.core.commands.validationAt(tab, row, col);
     const pickerValues = rule?.rule.kind === 'list' ? rule.rule.values : null;
     const picker = new ValidationPicker(input, document.body);
@@ -293,7 +298,7 @@ export class EditSession {
             {
               input,
               container: this.core.canvas,
-              cellStyle: () => (isWorkbook(tab.doc) ? tab.doc.getStyle(row, col) : null),
+              cellStyle: () => shownLook(this.core.state, tab)(row, col),
               navigationKey: (event) => this.editorNavigationKey(event),
               focusLeft: () => this.commitEditor(),
               textChanged: () => {
@@ -316,7 +321,8 @@ export class EditSession {
       picker,
       pickerValues,
       rich,
-      grow: getAutoGrowCells(),
+      // Merged cells over several rows have room of their own.
+      grow: getAutoGrowCells() && isOneRowTall(tab, row, col),
     };
     if (initial !== '') {
       // Editing starts: let the on-screen keyboard up (see `focusSinkSilently`).
@@ -327,10 +333,7 @@ export class EditSession {
       // Never select-all here: that would silently replace the whole cell on
       // the next keystroke. Land the caret at the click position when known,
       // otherwise at the end of the text.
-      const pos =
-        caretOffset === undefined
-          ? input.value.length
-          : Math.max(0, Math.min(caretOffset, input.value.length));
+      const pos = Math.max(0, Math.min(caretOffset ?? Infinity, input.value.length));
       input.setSelectionRange(pos, pos);
     } else if (!this.core.composing && initial !== '') {
       input.setSelectionRange(input.value.length, input.value.length);
@@ -462,9 +465,8 @@ export class EditSession {
     if (!editor) {
       return;
     }
-    const runs = editor.rich?.runs();
+    const entry = typedEntry(editor);
     const { row, col } = editor;
-    const value = editor.input.value;
     const doc = tab.doc;
     this.core.state.warnBlocked?.(tab, 'book', () => {
       if (this.core.state.activeTab !== tab || tab.doc !== doc) {
@@ -473,7 +475,7 @@ export class EditSession {
       if (this.core.editor) {
         this.closeEditor(false);
       }
-      void this.core.commands.commitCellEdit(tab, row, col, value, runs);
+      void this.core.commands.commitCellEdit(tab, row, col, ...entry);
       move();
     });
   }
@@ -517,7 +519,7 @@ export class EditSession {
     if (!editor || !tab || this.core.composing) {
       return;
     }
-    const lines = editor.grow ? this.liveEditLines(tab, editor.col, editor.input.value) : 1;
+    const lines = editor.grow ? this.liveEditLines(tab, editor, editor.input.value) : 1;
     const current = this.core.editGrowth;
     if (lines <= 1 && current === null) {
       return; // single-line, as it has always been
@@ -547,12 +549,12 @@ export class EditSession {
    * shows. With wrapping off, only the text's own line breaks count: a long
    * line is shown clipped, as a non-wrapping cell shows it.
    */
-  private liveEditLines(tab: Tab, col: number, value: string): number {
+  private liveEditLines(tab: Tab, { row, col }: Selection, value: string): number {
     const measurer = this.core.state.wrapCells ? this.core.wrap.buildWrapMeasurer() : null;
     if (measurer === null) {
       return countExplicitLines(value, MAX_WRAP_LINES);
     }
-    const contentWidth = this.core.metrics.colWidth(tab, col) - measurer.chrome;
+    const contentWidth = this.core.metrics.cellWidth(tab, row, col) - measurer.chrome;
     return countVisualLines(value, measurer.measure, contentWidth, MAX_WRAP_LINES);
   }
 
@@ -595,7 +597,8 @@ export class EditSession {
     // The editor's 2px border on each side, and room for the caret after the last character.
     const needed = longest + measurer.chrome + EDITOR_CARET_ROOM;
     let width = rect.width;
-    for (let col = editor.col + 1; width < needed && col < tab.doc.columnCount; col++) {
+    const last = mergesOf(tab).at(editor.row, editor.col)?.right ?? editor.col;
+    for (let col = last + 1; width < needed && col < tab.doc.columnCount; col++) {
       width += this.core.metrics.colWidth(tab, col);
     }
     // Past the last column there is no boundary to stop at.
@@ -663,7 +666,7 @@ export class EditSession {
     this.core.sink.classList.remove('nowrap');
     this.core.sink.value = '';
     this.core.sink.setAttribute('aria-label', t('grid.label'));
-    this.core.sink.removeAttribute('title');
+    delete this.core.sink.dataset.tooltip;
     this.core.sink.removeAttribute('aria-describedby');
     this.positionSink();
   }
@@ -707,13 +710,11 @@ export class EditSession {
     }
     this.core.editor = null;
     const tab = this.core.state.activeTab;
-    // Read the formatted field first: it writes its text back to the input.
-    const runs = editor.rich?.runs();
-    const value = editor.input.value;
+    const entry = typedEntry(editor);
     this.disposeEditor(editor);
     this.demoteSink();
     if (tab && tab.doc === this.core.lastDoc) {
-      void this.core.commands.commitCellEdit(tab, editor.row, editor.col, value, runs);
+      void this.core.commands.commitCellEdit(tab, editor.row, editor.col, ...entry);
     }
     // After the commit, which writes the cell before its first await, so the
     // formula bar reads the new value rather than flashing the old one. (A

@@ -1,30 +1,27 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Main toolbar (src/ui/app-toolbar.ts) ----------
-   One row of icon buttons above the formula bar; scrolls sideways on a
-   narrow screen rather than wrapping. */
+   One row of icon buttons above the formula bar; it scrolls sideways on a
+   narrow screen rather than wrapping. The groups are set apart by room, not
+   by a rule. */
 
 .app-toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 1px var(--space-2);
+  gap: var(--space-0-5);
   min-height: var(--bar-h);
   overflow-x: auto;
-  background: var(--bg-shell);
-  border-bottom: 1px solid var(--border-bar);
+  color: var(--fg-muted);
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption);
 }
 
-.app-toolbar[hidden],
 #app.welcome-mode .app-toolbar {
   display: none;
 }
 
-/* Phone width: no wrap. The buttons stay on one row and the bar scrolls
-   sideways (the base rule above), so the toolbar takes one row of the screen. */
-
-/* Touch: a larger tap area around each 28px icon. It is drawn in the
-   toolbar's own padding, so the bar keeps its height at every width. */
+/* Touch: a larger tap area around each icon. It is drawn in the toolbar's
+   own padding, so the bar keeps its height at every width. */
 @media (pointer: coarse) {
   .app-toolbar-button {
     position: relative;
@@ -37,70 +34,31 @@
   }
 }
 
-.app-toolbar-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-default);
-  cursor: pointer;
-}
-
-.app-toolbar-button:hover {
-  background: var(--bg-shell-hover);
-}
-
-.app-toolbar-button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
-}
-
-.app-toolbar-button[aria-disabled='true'] {
-  color: var(--fg-subtle);
-  cursor: default;
-}
-
-.app-toolbar-button[aria-disabled='true']:hover {
-  background: transparent;
-}
-
 .app-toolbar-divider {
   flex: none;
-  width: 1px;
-  height: 18px;
-  margin: 0 var(--space-1);
-  background: var(--border-default);
+  width: var(--space-1-5);
 }
 
 .app-toolbar-spacer {
   flex: 1;
 }
 
-/* The scene's main commands show their name beside the icon (D-52). */
-.app-toolbar-button.app-toolbar-named {
-  gap: var(--space-1);
-  width: auto;
+/* The scene's main commands and Rearrange show their name beside the icon
+   (D-52). An icon is one step quieter than the text on the other bars. */
+.app-toolbar .bar-button {
   padding-inline: var(--space-1-5) var(--space-2);
-  font: inherit;
-  font-size: var(--text-caption);
-  white-space: nowrap;
 }
 
 /* A phone keeps every button an icon, so more of them fit before the bar
    scrolls; the name stays in the tooltip and the accessible name. */
 @media (max-width: 43.75em) {
-  .app-toolbar-button.app-toolbar-named {
-    width: 28px;
+  .app-toolbar .bar-button {
+    justify-content: center;
+    width: var(--control-h);
     padding: 0;
   }
 
-  .app-toolbar-name {
+  .app-toolbar .button-label {
     display: none;
   }
 }
@@ -115,12 +73,10 @@
   flex-wrap: wrap;
   align-content: flex-start;
   min-width: 0;
-  height: 18px;
+  height: var(--leading-caption);
   overflow: hidden;
   margin-inline: var(--space-2);
-  color: var(--fg-muted);
-  font-size: var(--text-caption);
-  line-height: 18px;
+  line-height: var(--leading-caption);
   white-space: nowrap;
 }
 
@@ -130,167 +86,23 @@
   height: 100%;
 }
 
-/* "Rearrange": its name beside the icon, wider than a phone. */
-.app-toolbar-button.app-toolbar-customize {
-  gap: var(--space-1);
-  width: auto;
-  padding-inline: var(--space-1-5);
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: var(--text-caption);
-  white-space: nowrap;
-}
-
-.app-toolbar-button.app-toolbar-customize:hover {
-  color: var(--fg-default);
-}
-
-/* A phone shows Rearrange as an icon too, as the named buttons above, so a
-   CSV file's bar fits without scrolling; the name stays in the tooltip and
-   the accessible name. */
-@media (max-width: 43.75em) {
-  .app-toolbar-button.app-toolbar-customize {
-    width: 28px;
-    padding: 0;
-  }
-
-  .app-toolbar-customize-label {
-    display: none;
-  }
-}
-
-/* View > Customize Toolbar… (src/ui/dialogs/toolbar-customize.ts). */
-.toolbar-customize-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.toolbar-customize-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-1);
-  border-radius: var(--radius-sm);
-}
-
-.toolbar-customize-row:hover {
-  background: var(--bg-item-hover);
-}
-
-.toolbar-customize-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.toolbar-customize-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg-default);
-  cursor: pointer;
-}
-
-.toolbar-customize-tool:hover:not(:disabled) {
-  border-color: var(--border-default);
-}
-
-.toolbar-customize-tool:disabled {
-  color: var(--fg-subtle);
-  cursor: default;
-}
-
-.toolbar-customize-add {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-1);
-}
-
-/* The app's own tooltip (src/ui/tooltip.ts), styled like the design
-   system's .rs-tooltip: inverse colors, caption text, above everything. */
-.app-tooltip {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  max-inline-size: 20rem;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-caption);
-  line-height: var(--leading-caption);
-  color: var(--inverse-text);
-  background-color: var(--inverse-bg);
-  border-radius: var(--radius-sm);
-  z-index: var(--z-tooltip);
-  pointer-events: none;
-  white-space: normal;
-}
-
-.app-tooltip[hidden] {
-  display: none;
-}
-
-.app-tooltip-note {
-  color: var(--inverse-text-muted);
-}
-
-/* Customize Toolbar: the grip that drags a row to a new place. */
-.toolbar-customize-grip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 24px;
-  color: var(--fg-subtle);
-  cursor: grab;
-  touch-action: none;
-}
-
-.toolbar-customize-row.dragging {
-  position: relative;
-  z-index: 1;
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-float);
-}
-
-.toolbar-customize-row.dragging .toolbar-customize-grip {
-  cursor: grabbing;
-}
-
-.toolbar-customize-row.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-
-.toolbar-customize-row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
 /* View > Customize Status Bar… (src/ui/dialogs/status-bar-customize.ts):
    one list per place, each a drop target even when empty. */
 .status-customize-list {
-  min-height: 28px;
+  min-height: var(--control-h);
   border-radius: var(--radius-sm);
-}
-
-.status-customize-list.drop-into {
-  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .status-customize-list select {
   flex: none;
-  max-width: 9em;
+  /* The longest place in either language, so the arrows line up in every row. */
+  width: 9.5em;
+  height: var(--control-h);
 }
 
-.status-customize-empty {
-  padding: var(--space-1);
+/* A phone has no room to spare: the item's name comes first. */
+@media (max-width: 43.75em) {
+  .status-customize-list select {
+    width: auto;
+  }
 }

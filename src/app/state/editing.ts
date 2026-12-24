@@ -7,11 +7,16 @@
  * applied, and a committed line break turns wrapping on inside the same entry.
  */
 import { isCsv, isWorkbook } from '../../core/editor-document';
+import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
 import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
 import { objectListsEqual } from '../../core/workbook/sheet-objects';
+import { spansEqual } from '../../core/workbook/hidden-lines';
+import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreasEqual } from '../../core/workbook/print-area';
+import { linksEqual } from '../../core/workbook/sheet-links';
+import { tablesEqual } from '../../core/workbook/sheet-tables';
 import { pivotLinksEqual } from '../../core/pivot';
 import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
@@ -20,8 +25,31 @@ import type { StructuralOpsState } from './structural-ops';
 import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';
 import { deleteColWidths, insertColWidths } from './col-widths';
+import { leaveHidden } from './hidden-lines';
+import { emptiedLinks, formulaLinkLooks } from './links';
 import { setPivotLinkOn } from './pivot-links';
 import type { WriteGuards } from './write-guards';
+
+/**
+ * `entry` with every change to a worksheet naming the one it is made to: the
+ * active one, when its command did not say. Without the name, undoing it
+ * after another worksheet was selected would change that one instead.
+ */
+function onActiveSheet({ doc }: Tab, entry: HistoryEntry): HistoryEntry {
+  if (!isWorkbook(doc)) {
+    return entry;
+  }
+  const sheetId = doc.activeSheetId;
+  const names = (op: Operation): boolean =>
+    op.type === 'sheets' || op.type === 'csvStructure' || op.type === 'csvRows' || op.sheetId !== undefined;
+  return entry.ops.every(names)
+    ? entry
+    : {
+        ...entry,
+        sheetId: entry.sheetId ?? sheetId,
+        ops: entry.ops.map((op) => (names(op) ? op : { ...op, sheetId })),
+      };
+}
 
 export class EditingState {
   constructor(
@@ -44,7 +72,7 @@ export class EditingState {
       }
       const before = tab.doc.isEdited(row, col) ? tab.doc.getValue(row, col) : null;
       const after = value === field.value ? null : value;
-      if (before === after) {
+      if (before === after || this.guards.withoutJsonlKeys(tab, [{ row }]).length === 0) {
         return false;
       }
       const changes = [{ row, col, before, after }];
@@ -67,15 +95,17 @@ export class EditingState {
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, [{ row, col }]) ||
       this.guards.refuseSortedWrite(tab, [{ row, col }]) ||
+      this.guards.refuseMergedWrite(tab, [{ row, col, before, after: value }]) ||
       this.guards.refuseInvalidWrite(tab, [{ row, col, after: value }])
     ) {
       return false;
     }
     const sheetId = tab.doc.activeSheetId;
     const changes = [{ row, col, before, after: value }];
-    this.applyChange(tab, changes[0], 'after', sheetId);
-    const ops: Operation[] = [{ type: 'cells', changes, sheetId }];
+    const ops = this.withLinksOf(tab, [{ type: 'cells', changes, sheetId }]);
+    this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, changes, ops, sheetId);
+    this.appendDateFormats(tab, changes, ops, sheetId);
     tab.history.push({ label, ops, sheetId });
     this.state.emit('doc');
     return true;
@@ -83,7 +113,7 @@ export class EditingState {
 
   /** Apply several cell changes as one atomic, singly-undoable operation. */
   bulkEdit(tab: Tab, changes: CellChange[], label: string): boolean {
-    const effective = changes.filter((c) => c.before !== c.after);
+    let effective = changes.filter((c) => c.before !== c.after);
     if (effective.length === 0) {
       return false;
     }
@@ -93,24 +123,34 @@ export class EditingState {
       this.guards.refuseLockedSheetWrite(tab, retry) ||
       this.guards.refusePaperWrite(tab) ||
       this.guards.refuseSpillWrite(tab, effective) ||
+      this.guards.refuseMergedWrite(tab, effective) ||
       this.guards.refuseSortedWrite(tab, effective) ||
       this.guards.refuseInvalidWrite(tab, effective)
     ) {
       return false;
     }
-    const sheetId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : undefined;
-    for (const change of effective) {
-      this.applyChange(tab, change, 'after', sheetId);
+    effective = this.guards.withoutJsonlKeys(tab, effective);
+    if (effective.length === 0) {
+      return false;
     }
-    const ops: Operation[] = [{ type: 'cells', changes: effective, ...(sheetId ? { sheetId } : {}) }];
+    const sheetId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : undefined;
+    const edit: Operation = { type: 'cells', changes: effective, ...(sheetId ? { sheetId } : {}) };
+    const ops = this.withLinksOf(tab, [edit]);
+    this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, effective, ops, sheetId);
+    this.appendDateFormats(tab, effective, ops, sheetId);
     tab.history.push({ label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
     return true;
   }
 
-  /** Push and apply a prebuilt multi-op entry atomically. */
-  pushEntry(tab: Tab, entry: HistoryEntry): boolean {
+  /**
+   * Push and apply a prebuilt multi-op entry atomically. `entered` are the
+   * cells that hold what the person typed, pasted or filled afterwards: dates
+   * among them get their formats ({@link appendDateFormats}).
+   */
+  pushEntry(tab: Tab, prebuilt: HistoryEntry, entered: readonly CellChange[] = []): boolean {
+    const entry = onActiveSheet(tab, prebuilt);
     const nonEmpty = entry.ops.some((op) => {
       if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
         return op.changes.length > 0;
@@ -133,6 +173,18 @@ export class EditingState {
       if (op.type === 'printArea') {
         return !printAreasEqual(op.before, op.after);
       }
+      if (op.type === 'merges') {
+        return !mergesEqual(op.before, op.after);
+      }
+      if (op.type === 'links') {
+        return !linksEqual(op.before, op.after);
+      }
+      if (op.type === 'tables') {
+        return !tablesEqual(op.before, op.after);
+      }
+      if (op.type === 'hiddenLines') {
+        return !spansEqual(op.before, op.after);
+      }
       if (op.type === 'pivot') {
         return !pivotLinksEqual(op.before, op.after);
       }
@@ -147,10 +199,19 @@ export class EditingState {
     if (!nonEmpty) {
       return false;
     }
-    const retry = (): void => void this.pushEntry(tab, entry);
+    const retry = (): void => void this.pushEntry(tab, entry, entered);
     if (this.guards.refuseReadOnlyWrite(tab, retry) || this.refusesOps(tab, entry.ops, retry)) {
       return false;
     }
+    for (const op of entry.ops) {
+      if (op.type === 'cells') {
+        op.changes = this.guards.withoutJsonlKeys(tab, op.changes);
+      }
+    }
+    if (entry.ops.every((op) => op.type === 'cells' && op.changes.length === 0)) {
+      return false;
+    }
+    entry.ops = this.withLinksOf(tab, entry.ops);
     // Applied before the entry is recorded so the automatic wrap enable — which
     // is decided from the *committed* values — can join the same entry and
     // therefore undo together with the edit that caused it.
@@ -161,6 +222,7 @@ export class EditingState {
         break;
       }
     }
+    this.appendDateFormats(tab, entered, entry.ops, entry.sheetId);
     tab.history.push(entry);
     this.state.clampSelection(tab);
     this.state.emit('doc');
@@ -175,14 +237,17 @@ export class EditingState {
    * range, block by block). The steps undo and redo together; a step a guard
    * refuses rolls back the ones already applied and changes nothing.
    */
-  pushSteps(tab: Tab, label: string, sheetId: string | undefined, steps: Array<() => Operation[]>): boolean {
-    const retry = (): void => void this.pushSteps(tab, label, sheetId, steps);
+  pushSteps(tab: Tab, label: string, onSheet: string | undefined, steps: Array<() => Operation[]>): boolean {
+    const retry = (): void => void this.pushSteps(tab, label, onSheet, steps);
     if (this.guards.refuseReadOnlyWrite(tab, retry)) {
       return false;
     }
     const ops: Operation[] = [];
+    let sheetId = onSheet;
     for (const step of steps) {
-      const stepOps = step();
+      const entry = onActiveSheet(tab, { label, sheetId, ops: step() });
+      const stepOps = entry.ops;
+      sheetId = entry.sheetId;
       if (this.refusesOps(tab, stepOps, retry)) {
         this.applyEntry(tab, { label, sheetId, ops }, 'before');
         return false;
@@ -221,8 +286,15 @@ export class EditingState {
       }
     }
     // Structural operations (row/column insert and delete) move a spill's
-    // anchor rather than writing into it, so only the cell writes are checked.
+    // anchor rather than writing into it, so only the cell writes are checked,
+    // and not those after one: they name cells by where they are by then.
+    // Nor are merged cells looked up for these, or after a change of the
+    // merged cells: what makes such an entry has looked at them itself.
+    let moved = false;
+    let placed = false;
     for (const op of ops) {
+      moved ||= (op.type === 'rows' || op.type === 'cols') && !growsAtEnd(tab, op);
+      placed ||= moved || op.type === 'merges';
       if (
         (op.type === 'cells' || op.type === 'styles') &&
         op.changes.length > 0 &&
@@ -232,7 +304,8 @@ export class EditingState {
       }
       if (
         op.type === 'cells' &&
-        (this.guards.refuseSpillWrite(tab, op.changes) ||
+        ((!moved && this.guards.refuseSpillWrite(tab, op.changes, op.sheetId)) ||
+          (!placed && this.guards.refuseMergedWrite(tab, op.changes, op.sheetId)) ||
           this.guards.refuseSortedWrite(tab, op.changes) ||
           this.guards.refuseInvalidWrite(tab, op.changes))
       ) {
@@ -306,6 +379,35 @@ export class EditingState {
     return entry;
   }
 
+  /** `ops` with what they do to the links of the cells they empty, and to the look of formulas that are links. */
+  private withLinksOf(tab: Tab, ops: Operation[]): Operation[] {
+    const links = [...emptiedLinks(tab, ops), ...formulaLinkLooks(tab, ops)];
+    return links.length > 0 ? [...ops, ...links] : ops;
+  }
+
+  /**
+   * Give the cells of a worksheet that now hold a date or a time the number
+   * format of it (see `entered-format.ts`), as a part of the same entry.
+   */
+  private appendDateFormats(
+    tab: Tab,
+    cells: readonly CellChange[],
+    ops: Operation[],
+    sheetId: string | undefined,
+  ): void {
+    const { doc } = tab;
+    const sheet = isWorkbook(doc) ? (sheetId === undefined ? doc.activeSheet : doc.sheetById(sheetId)) : null;
+    if (!isWorkbook(doc) || sheet?.kind !== 'grid') {
+      return;
+    }
+    const changes = enteredFormats(doc, sheet, cells);
+    if (changes.length > 0) {
+      const op: Operation = { type: 'styles', changes, sheetId };
+      ops.push(op);
+      this.applyOp(tab, op, 'after');
+    }
+  }
+
   private applyEntry(tab: Tab, entry: HistoryEntry, direction: 'before' | 'after'): void {
     const ops = direction === 'after' ? entry.ops : [...entry.ops].reverse();
     for (const op of ops) {
@@ -323,6 +425,7 @@ export class EditingState {
     if (entry.sheetId !== undefined && isWorkbook(doc) && doc.sheetById(entry.sheetId)) {
       this.worksheetsState.activateSheet(tab, doc, entry.sheetId);
     }
+    leaveHidden(tab, entry);
   }
 
   private applyOp(
@@ -518,6 +621,9 @@ export class EditingState {
       case 'tabColor':
         doc.setTabColor(op.sheetId, forward ? op.after : op.before);
         return;
+      case 'visibility':
+        this.worksheetsState.applyVisibility(tab, doc, op.sheetId, forward ? op.after : op.before);
+        return;
       case 'organize':
         doc.applyOrganization(forward ? op.after : op.before);
         return;
@@ -538,14 +644,32 @@ export class EditingState {
   }
 }
 
+/** Whether the operation only adds rows or columns past the last ones of the active sheet, moving nothing. */
+const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>): boolean =>
+  op.action === 'insert' && op.index >= (op.type === 'rows' ? tab.doc.rowCount : tab.doc.columnCount);
+
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
- * its filter, data-validation rules, conditional formats, objects or print
- * area — to its `before` or `after` value.
+ * its filter, data-validation rules, conditional formats, objects, print
+ * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
   doc: RsfDocument,
-  op: Extract<Operation, { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' }>,
+  op: Extract<
+    Operation,
+    {
+      type:
+        | 'filter'
+        | 'validations'
+        | 'conditionalFormats'
+        | 'objects'
+        | 'printArea'
+        | 'merges'
+        | 'links'
+        | 'tables'
+        | 'hiddenLines';
+    }
+  >,
   direction: 'before' | 'after',
 ): void {
   const pick = <T>(swap: { before: T; after: T }): T => (direction === 'after' ? swap.after : swap.before);
@@ -565,5 +689,23 @@ function applySwapOp(
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
       return;
+    case 'links':
+      doc.setLinksOn(op.sheetId, pick(op));
+      return;
+    case 'tables':
+      doc.setTablesOn(op.sheetId, pick(op));
+      return;
+    case 'hiddenLines':
+      doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));
+      return;
+    case 'merges': {
+      doc.setMergesOn(op.sheetId, pick(op));
+      // A sorted sheet shows its rows in another order, which would take these blocks apart.
+      const sheet = op.sheetId === undefined ? doc.activeSheet : doc.sheetById(op.sheetId);
+      if (sheet?.sort && mergeSplitBySort(sheet.merges, sheet.sort)) {
+        sheet.sort = null;
+      }
+      return;
+    }
   }
 }

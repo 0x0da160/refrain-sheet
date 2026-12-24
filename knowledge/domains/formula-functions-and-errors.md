@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 65-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT and width conversion), dates as numbers, and the full error code list.
+description: The 69-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT and width conversion), dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/formula-functions.ts
@@ -24,7 +24,7 @@ are deliberate, not accidental.
 
 ## Function inventory
 
-All 65 functions, grouped as they appear in the offline help
+All 69 functions, grouped as they appear in the offline help
 (**Help > Formula and Function Help**). `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
@@ -36,11 +36,11 @@ test enforces this.
 | Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK`                                                                   |
 | Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS`                                                              |
 | Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `NOT` `IFERROR`                                                                              |
-| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD` `SUMPRODUCT`                                                                      |
+| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD` `PRODUCT` `SUMPRODUCT` `SUBTOTAL`                                                 |
 | Lookup and reference       | `XLOOKUP` `VLOOKUP` `INDEX` `MATCH` `ROW` `COLUMN`                                                                          |
 | Text                       | `LEFT` `RIGHT` `MID` `LEN` `TRIM` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `UPPER` `LOWER` `TEXT` `TEXTSPLIT` `ASC` `JIS` |
 | Date and time              | `TODAY` `NOW` `DATE` `YEAR` `MONTH` `DAY` `DATEDIF` `EDATE` `EOMONTH`                                                       |
-| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `RANK.EQ`                                                                          |
+| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `RANK.EQ`                                                          |
 | Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SEQUENCE`                                                                                         |
 
 Dynamic-array functions (`FILTER`, `UNIQUE`, `SORT`, `SEQUENCE`,
@@ -78,6 +78,32 @@ condition is written as its own argument —
 `(A1:A9="Tokyo")*C1:C9` is `#VALUE!`. Counting a boolean as 1 is a
 deliberate difference from conventional spreadsheets, which count it as 0
 here and need `--(…)` to convert it.
+
+## The rows on screen (`SUBTOTAL`)
+
+`=SUBTOTAL(9, B2:B20)` adds up the rows that are shown
+(`src/core/formula/functions/subtotal.ts`). The first argument says what to
+do: 1 `AVERAGE`, 2 `COUNT`, 3 `COUNTA`, 4 `MAX`, 5 `MIN`, 6 `PRODUCT`,
+7 `STDEV.S`, 8 `STDEV.P`, 9 `SUM`, 10 `VAR.S`, 11 `VAR.P`. Each does with the
+cells that are counted what the function of that name does with a range.
+
+- Rows a filter hides are never counted. Rows a person hid are not counted
+  when 100 is added to the number (`109`). Hidden columns are.
+- A cell whose formula calls `SUBTOTAL` is not counted by another one, so a
+  grand total can cover the totals of its groups. An error in a cell that is
+  not counted does not matter.
+- The other arguments are references. Anything else, and any other number,
+  is `#VALUE!`.
+- It is the one function whose result changes without a cell changing. A
+  filter or hiding rows by hand recomputes the formulas that call it and what
+  reads them (`RecalcEngine.shownRowsChanged`), and the clock of `TODAY` stays
+  where it is.
+- What a filter hides is what it hid when it was applied
+  (`workbook/filter/filtered-rows.ts`). In a file just opened nobody has worked
+  that out yet, so the engine does before the first formula is evaluated, once
+  a formula of the workbook asks (`workbook/shown-rows.ts`).
+- Turning on a filter, and Reapply, do not take the subtotals under a list
+  for its data.
 
 ## Cell positions (`ROW`, `COLUMN`)
 

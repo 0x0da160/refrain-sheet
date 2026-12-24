@@ -69,7 +69,7 @@ export function readOperand(
   if (text === undefined || text.trim() === '') {
     return null;
   }
-  const translated = translateFormula(text.trim().replace(/^=/, ''), scope, 0);
+  const translated = translateFormula(text.trim().replace(/^=/, ''), scope, 0, 0);
   const parsed = translated.ok ? parseFormula(translated.src) : null;
   if (!parsed?.ok) {
     return null;

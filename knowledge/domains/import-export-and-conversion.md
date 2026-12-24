@@ -117,8 +117,11 @@ the ordinary to the TypeScript reader; without WebAssembly that one reads all.
   only that literal (`="00123"`, `=TRUE`, `=#N/A`; `xlsx/cell-input.ts`), and
   the export writes the plain typed cell again. A date stays a serial number
   with a date format.
-- **Defined names and shared formulas** are written out: a name becomes the
+- **Defined names, tables and shared formulas** are written out: a name or a
+  part of a table (`Sales[Qty]`, or `[@Qty]` in the table itself) becomes the
   range it stands for, and a shared formula the formula of each cell.
+- **The filter comes before the check**, and the rows hidden by hand with it:
+  the stored result of a `SUBTOTAL` counts the rows the file shows.
 - **Looks are not repeated** when they equal the app's defaults, so an
   ordinary file does not fill the workbook with styles.
 
@@ -141,6 +144,9 @@ themes.
   workbook. Each worksheet part is copied with those `<c>` elements replaced
   (`xlsx/sheet-patch.ts`). The archive keeps every other entry byte for byte
   (`xlsx/zip-patch.ts`).
+- **Results follow.** The stored results of the formulas that read a changed
+  cell are written again (`xlsx/changed-results.ts`), and those of the subtotals
+  when rows are hidden or shown.
 - **A look is a difference.** What the user changed about a cell's look
   (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
   as a new format at the end of the list (`xlsx/style-patch.ts`). So the settings the

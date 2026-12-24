@@ -3,7 +3,7 @@
  * Statistical functions.
  */
 import { numberValue } from '../value';
-import { collectNumbers, DIV0_ERR, NA_ERR, NUM_ERR, numberOf, standardDeviation } from './helpers';
+import { collectNumbers, DIV0_ERR, NA_ERR, NUM_ERR, numberOf, standardDeviation, variance } from './helpers';
 import { functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
@@ -67,8 +67,9 @@ def({
   },
 });
 
-for (const name of ['STDEV.S', 'STDEV.P'] as const) {
-  const population = name === 'STDEV.P';
+for (const name of ['STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P'] as const) {
+  const population = name.endsWith('.P');
+  const spread = name.startsWith('VAR') ? variance : standardDeviation;
   def({
     name,
     minArgs: 1,
@@ -84,8 +85,8 @@ for (const name of ['STDEV.S', 'STDEV.P'] as const) {
           return err;
         }
       }
-      const result = standardDeviation(numbers, population);
-      // STDEV.S needs at least two values and STDEV.P at least one; anything
+      const result = spread(numbers, population);
+      // A sample needs at least two values and a population at least one; anything
       // less is #DIV/0!, the conventional error for an empty divisor.
       return result === null ? DIV0_ERR : numberValue(result);
     },

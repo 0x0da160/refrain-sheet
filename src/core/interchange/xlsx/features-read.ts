@@ -2,8 +2,9 @@
 /**
  * What an imported worksheet has beside its cells: its view, protection,
  * comments, rules, filter, print area, links and objects, added once the workbook
- * exists and its formulas are settled.
+ * exists and, but for the filter, its formulas are settled.
  */
+import { setFilteredRows } from '../../workbook/filter';
 import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
 import { clipPrintArea } from '../../workbook/print-area';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../../workbook/rsf-view';
@@ -120,14 +121,26 @@ export function addMerges({ sheet, builder }: Omit<LoadedSheet, 'places'>, losse
   }
 }
 
-/** Add every worksheet's features to `ctx.doc`. */
+/** The cells of `sheets` with the results the file stores for them. */
+const storedCells = (doc: RsfDocument, sheets: readonly LoadedSheet[]): StoredCells =>
+  new StoredCells(doc, new Map(sheets.map(({ sheet, builder }) => [sheet, builder.stored])));
+
+/** Add every worksheet's filter and hidden rows, which formulas can count by. */
+export function addFilters(doc: RsfDocument, losses: LossLog, sheets: readonly LoadedSheet[]): void {
+  const cells = storedCells(doc, sheets);
+  const budget = new ScanBudget();
+  for (const loaded of sheets) {
+    addFilter(losses, loaded, cells, budget);
+  }
+  // Reading them may have computed formulas that are still to be settled.
+  doc.recalculate();
+}
+
+/** Add every worksheet's other features to `ctx.doc`. */
 export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[]): void {
   const pictures = new Map<SheetImage, string>();
   const budget = new ScanBudget();
-  const cells = new StoredCells(
-    ctx.doc,
-    new Map(sheets.map(({ sheet, builder }) => [sheet, builder.stored])),
-  );
+  const cells = storedCells(ctx.doc, sheets);
   for (const loaded of sheets) {
     const { sheet, builder, source, comments } = loaded;
     const { parts } = builder;
@@ -152,7 +165,6 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     sheet.conditionalFormats = readConditionalFormats(parts, rules);
     sheet.validations = readValidations(parts, rules);
     addTables(sheet, loaded.tables, ctx.losses);
-    addFilter(ctx, loaded, cells, budget);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
     addLinks(ctx, loaded);
@@ -188,7 +200,7 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
 
 /** The worksheet's filter, or its first table's, and what is hidden: rows it does not account for are so by hand. */
 function addFilter(
-  ctx: FeatureContext,
+  losses: LossLog,
   { sheet, builder, tables }: LoadedSheet,
   cells: StoredCells,
   budget: ScanBudget,
@@ -196,13 +208,16 @@ function addFilter(
   const node =
     builder.parts.get('autoFilter')?.[0] ?? tables.find(({ filter }) => filter !== undefined)?.filter;
   const hidden = builder.hiddenRows(sheet);
-  const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses: ctx.losses, budget });
+  const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses, budget });
   sheet.filter = filter;
+  if (filter) {
+    setFilteredRows(filter, new Set(hides));
+  }
   builder.hide(sheet, hides);
   // A worksheet of the app has one filter: what the others hide stays hidden, as if by hand.
   for (const { filter: other, area } of tables) {
     if (other !== node && childrenOf(other, 'filterColumn').some(({ children }) => children.length > 0)) {
-      ctx.losses.add('filter', sheet.name, area.top, area.left);
+      losses.add('filter', sheet.name, area.top, area.left);
     }
   }
 }

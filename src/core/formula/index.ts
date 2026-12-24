@@ -106,7 +106,8 @@ export {
   type ParseResult,
   signatureParameter,
 } from './parser';
-export { type EvalContext, evaluateAst, evaluateAstArray } from './evaluator';
+export type { EvalContext } from './eval-context';
+export { evaluateAst, evaluateAstArray } from './evaluator';
 export {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,

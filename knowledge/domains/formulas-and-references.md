@@ -19,7 +19,7 @@ plain CSV documents have no formula concept.
 ## Syntax
 
 A cell whose input begins with `=` is a formula. The grid shows the computed
-value; the formula bar shows the underlying expression. 65 functions are
+value; the formula bar shows the underlying expression. 69 functions are
 supported (see
 [formula-functions-and-errors.md](formula-functions-and-errors.md)), plus
 operators `+ - * /`, the power `^` (from left to right, after a sign:

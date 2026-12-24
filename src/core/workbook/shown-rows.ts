@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What a subtotal counts: the cells of a range in rows that are on screen and
+ * that are not subtotals themselves (see `functions/subtotal.ts`).
+ */
+import type { LeftOut } from '../formula/eval-context';
+import type { RefArea } from '../formula/functions';
+import { computeHiddenRows, filteredRowsOf, setFilteredRows } from './filter';
+import { type FilteredWorkbook, workbookFilterSource } from './filter-source';
+import { hiddenLines } from './hidden-lines';
+import type { Worksheet } from './worksheet';
+
+/** Which cells of `area` a subtotal leaves out; null when it counts them all (see `EvalContext.leftOut`). */
+export function leftOutOf(sheet: Worksheet, area: RefArea, byHand: boolean): LeftOut | null {
+  const filtered = sheet.filter ? filteredRowsOf(sheet.filter) : undefined;
+  const hidden = byHand && sheet.hiddenRows.length > 0 ? hiddenLines(sheet.hiddenRows) : undefined;
+  const { formulas } = sheet;
+  const subtotals = new Set<number>();
+  for (let col = area.left; col <= Math.min(area.right, sheet.columnCount - 1); col++) {
+    if (formulas.runsBetween(col, area.top, area.bottom).some(({ template }) => template.subtotal)) {
+      subtotals.add(col);
+    }
+  }
+  if (!filtered?.size && !hidden && subtotals.size === 0) {
+    return null;
+  }
+  return (row, col) =>
+    (filtered?.has(row) ?? false) ||
+    (hidden?.has(row) ?? false) ||
+    (subtotals.has(col) && (formulas.runAt(row, col)?.template.subtotal ?? false));
+}
+
+/**
+ * Work out what the filters hide that nobody has asked yet, as in a file just
+ * opened, when a formula of the workbook counts the rows on screen. A
+ * subtotal such a filter itself reads counts every row meanwhile. Returns
+ * whether there was one, after which nothing computed before holds.
+ */
+export function learnFilteredRows(workbook: FilteredWorkbook): boolean {
+  const unknown = workbook.sheets.filter(({ filter }) => filter && !filteredRowsOf(filter));
+  const counts = (sheet: Worksheet): boolean =>
+    sheet.formulas.runs().some((column) => column.some(({ template }) => template.subtotal));
+  if (unknown.length === 0 || !workbook.sheets.some(counts)) {
+    return false;
+  }
+  const found = unknown.map((sheet) =>
+    computeHiddenRows(sheet.filter!, workbookFilterSource(workbook, sheet)),
+  );
+  unknown.forEach(({ filter }, i) => setFilteredRows(filter!, found[i]));
+  return true;
+}

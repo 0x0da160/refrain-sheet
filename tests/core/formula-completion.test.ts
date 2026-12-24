@@ -12,7 +12,7 @@ const names = (text: string): string[] => functionCompletions(text, text.length)
 
 describe('completion order', () => {
   it('puts the common functions first, then the rest by name', () => {
-    expect(names('=SU')).toEqual(['SUM', 'SUMIF', 'SUBSTITUTE', 'SUMIFS', 'SUMPRODUCT']);
+    expect(names('=SU')).toEqual(['SUM', 'SUMIF', 'SUBSTITUTE', 'SUBTOTAL', 'SUMIFS', 'SUMPRODUCT']);
     expect(names('=C')).toEqual(['COUNT', 'COUNTA', 'COUNTIF', 'CONCAT', 'COLUMN', 'COUNTBLANK', 'COUNTIFS']);
     expect(names('=I')).toEqual(['IF', 'IFERROR', 'INDEX', 'IFS']);
   });

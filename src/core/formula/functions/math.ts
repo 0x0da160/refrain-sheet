@@ -4,6 +4,7 @@
  */
 import { numberValue, type ValueGrid } from '../value';
 import {
+  collectNumbers,
   DIV0_ERR,
   gridOf,
   NUM_ERR,
@@ -81,6 +82,26 @@ def({
     // Spreadsheet MOD takes the sign of the divisor, unlike JavaScript's `%`
     // which takes the sign of the dividend: MOD(-3, 2) is 1, not -1.
     return numberValue(a.n - b.n * Math.floor(a.n / b.n));
+  },
+});
+
+def({
+  name: 'PRODUCT',
+  minArgs: 1,
+  maxArgs: Infinity,
+  signature: 'PRODUCT(number1, …)',
+  example: '=PRODUCT(A1:A5)',
+  category: 'math',
+  call: (args) => {
+    const numbers: number[] = [];
+    for (const arg of args) {
+      const err = collectNumbers(arg, numbers);
+      if (err) {
+        return err;
+      }
+    }
+    // No number at all is 0, as it is for SUM, MIN and MAX.
+    return numberValue(numbers.length === 0 ? 0 : numbers.reduce((a, b) => a * b, 1));
   },
 });
 

@@ -22,6 +22,7 @@ import type { RsfDocument } from '../workbook/rsf-document';
 import type { Worksheet } from '../workbook/worksheet';
 import { formatValue, isFormula } from '../formula';
 import type { XlsxImportResult } from './xlsx-import';
+import { changesResults } from './xlsx/changed-results';
 import {
   type BaseSheet,
   type CellMap,
@@ -188,7 +189,7 @@ export async function planXlsxEdit(
     return null;
   }
   const held = moves ? heldNow(original.held, collected) : original.held;
-  const retyped = moves || [...edits.values()].some(({ cells }) => cells.size > 0);
+  const retyped = moves || changesResults(doc, edits);
   if (retyped) {
     addHeld(edits, sheets, held);
   }

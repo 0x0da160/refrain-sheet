@@ -41,6 +41,7 @@ import { TEXT_FUNCTIONS } from './strings';
 import { DATE_FUNCTIONS } from './dates';
 import { STATISTICS_FUNCTIONS } from './statistics';
 import { ARRAY_FUNCTIONS } from './arrays';
+import { SUBTOTAL_FUNCTIONS } from './subtotal';
 
 export {
   type FnArg,
@@ -61,6 +62,7 @@ export {
 /** Every definition, in the order the groups register them. */
 const DEFS: readonly FunctionDef[] = [
   ...AGGREGATE_FUNCTIONS,
+  ...SUBTOTAL_FUNCTIONS,
   ...LOGICAL_FUNCTIONS,
   ...MATH_FUNCTIONS,
   ...LOOKUP_FUNCTIONS,

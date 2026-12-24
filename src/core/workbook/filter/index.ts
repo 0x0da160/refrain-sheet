@@ -4,7 +4,8 @@
  * shapes, bounds, validation and equality are in `model.ts` (which also
  * documents what each kind of condition means), the row matcher in
  * `match.ts`, the number/date/text readers in `values.ts`, and moving a
- * filter with inserted and deleted rows and columns in `shift.ts`.
+ * filter with inserted and deleted rows and columns in `shift.ts`; the rows
+ * a filter hides are kept in `filtered-rows.ts`.
  */
 export {
   FILTER_DATE_OPS,
@@ -30,4 +31,5 @@ export {
 } from './model';
 export { foldFilterText, parseFilterDate, parseFilterNumber } from './values';
 export { compileFilter, computeHiddenRows } from './match';
+export { filteredRowsOf, setFilteredRows } from './filtered-rows';
 export { filterAfterRowBlocksDeleted, shiftFilter, shiftHiddenRows } from './shift';

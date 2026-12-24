@@ -71,6 +71,7 @@ const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
   COUNTIFS: (i) => i % 2 === 0,
   'RANK.EQ': (i) => i === 1,
   ROW: () => true,
+  SUBTOTAL: (i) => i > 0,
   SUMIF: (i) => i !== 1,
   SUMIFS: (i) => i === 0 || i % 2 === 1,
 };

@@ -23,7 +23,7 @@ import {
   literalToValue,
   type EvalContext,
 } from '../formula';
-import { dropCachedRanges } from '../formula/evaluator';
+import { dropCachedRanges } from '../formula/range-grid';
 import {
   buildSpillMap,
   cellKey,
@@ -48,6 +48,7 @@ import type { DisplayLanguageId } from './display-language';
 import type { FormulaRun } from './formula-runs';
 import { mergeIndex } from './merged-cells';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
+import { leftOutOf, learnFilteredRows } from './shown-rows';
 import { timeZoneOffsetMs } from './timezone';
 import type { Worksheet } from './worksheet';
 
@@ -63,6 +64,10 @@ export interface RecalcHost {
   readonly displayLanguage: DisplayLanguageId;
   /** The workbook's revision counter, which keys the conditional-format statistics cache. */
   readonly revisionCounter: number;
+  /** A cell's text as it is displayed, which filters read. */
+  getSheetDisplayValue(sheetId: string, row: number, col: number): string;
+  /** {@link RecalcEngine.evaluate}, for them as well. */
+  evaluateInSheet(sheet: Worksheet, row: number, col: number): FormulaValue;
 }
 
 /** One cell whose input changed: the only kind of mutation the engine can follow narrowly. */
@@ -111,6 +116,10 @@ export class RecalcEngine {
   private changes: CellChange[] = [];
   /** When the latest of {@link changes} was made: the instant the clock advances to. */
   private changedAt = 0;
+  /** True when rows were hidden or shown since the last evaluation, which subtotals count by. */
+  private rowsChanged = false;
+  /** False when an evaluation has to look at the above first ({@link prepare}). */
+  private ready = false;
   /**
    * True once an evaluation met a circular reference since the memo was last
    * dropped whole. What a cell on a cycle shows depends on which cell was
@@ -179,9 +188,19 @@ export class RecalcEngine {
     if (change && this.changes.length < MAX_TRACKED_CHANGES) {
       this.changes.push(change);
       this.changedAt = Date.now();
+      this.ready = false;
     } else {
       this.recalculate();
     }
+  }
+
+  /**
+   * Rows were hidden or shown, by a filter or by hand: drop what the formulas
+   * that count the rows on screen can change. The clock stays where it is.
+   */
+  shownRowsChanged(): void {
+    this.rowsChanged = true;
+    this.ready = false;
   }
 
   /**
@@ -200,8 +219,24 @@ export class RecalcEngine {
     this.evalContexts = new Map();
     this.columns = new Map();
     this.changes = [];
+    this.rowsChanged = false;
+    this.ready = false;
     this.sawCycle = false;
     this.spillMaps = null;
+  }
+
+  /** Apply what was recorded since the last evaluation, and find out what filters hide if a formula asks. */
+  private prepare(): void {
+    // Finding out evaluates cells itself.
+    this.ready = true;
+    if (this.changes.length > 0 || this.rowsChanged) {
+      this.settle();
+    }
+    this.ready = true;
+    if (learnFilteredRows(this.host)) {
+      this.dropAll(this.clockMs);
+      this.ready = true;
+    }
   }
 
   /**
@@ -216,14 +251,17 @@ export class RecalcEngine {
    * no circular reference seen (see {@link sawCycle}); and no formula outside
    * the run index. Volatile formulas are handled inside it: each one counts
    * as changed on every mutation, which is what "the clock advances on any
-   * mutation" means.
+   * mutation" means. So does each one that counts the rows on screen when
+   * those changed.
    */
   private settle(): void {
-    const changes = this.changes;
+    const { changes, rowsChanged } = this;
     this.changes = [];
+    this.rowsChanged = false;
+    const clock = changes.length > 0 ? this.changedAt : this.clockMs;
     if (!this.spillMaps) {
       // Nothing has been evaluated since everything was last dropped.
-      this.dropAll(this.changedAt);
+      this.dropAll(clock);
       return;
     }
     let narrow = !this.sawCycle;
@@ -239,7 +277,7 @@ export class RecalcEngine {
         !sheet.formulas.hasStrays && isEmptySpillMap(this.spillMaps.get(sheet.id) ?? EMPTY_SPILL_MAP);
       for (const column of narrow ? sheet.formulas.runs() : []) {
         for (const run of column) {
-          if (run.template.volatile) {
+          if ((run.template.volatile && changes.length > 0) || (run.template.subtotal && rowsChanged)) {
             changed.push({ sheet, top: run.start, bottom: run.end, left: run.col, right: run.col });
           }
         }
@@ -254,11 +292,11 @@ export class RecalcEngine {
         )
       : null;
     if (!reached) {
-      this.dropAll(this.changedAt);
+      this.dropAll(clock);
       return;
     }
     const stale = changed.concat(reached);
-    this.clockMs = this.changedAt;
+    this.clockMs = clock;
     for (const [sheet, ctx] of this.evalContexts) {
       ctx.nowMs = this.nowFor();
       dropCachedRanges(ctx, (name, top, bottom, left, right) => {
@@ -282,7 +320,7 @@ export class RecalcEngine {
       }
     }
     if (this.spillsIn(stale)) {
-      this.dropAll(this.changedAt);
+      this.dropAll(clock);
     }
   }
 
@@ -341,8 +379,8 @@ export class RecalcEngine {
    * recursing forever.
    */
   evaluate(sheet: Worksheet, row: number, col: number): FormulaValue {
-    if (this.changes.length > 0) {
-      this.settle();
+    if (!this.ready) {
+      this.prepare();
     }
     return this.read(sheet, row, col);
   }
@@ -492,6 +530,10 @@ export class RecalcEngine {
         const target = name === undefined ? sheet : this.host.sheetByName(name);
         return target ? this.columnOf(target, col, top, bottom) : null;
       },
+      leftOut: (name, area, byHand) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        return target ? leftOutOf(target, area, byHand) : null;
+      },
     };
     this.evalContexts.set(sheet, ctx);
     return ctx;
@@ -533,8 +575,8 @@ export class RecalcEngine {
 
   /** {@link spillFor} for a caller outside evaluation: recorded changes are applied first. */
   private settledSpillFor(sheet: Worksheet): SpillMap {
-    if (this.changes.length > 0) {
-      this.settle();
+    if (!this.ready) {
+      this.prepare();
     }
     return this.spillFor(sheet);
   }

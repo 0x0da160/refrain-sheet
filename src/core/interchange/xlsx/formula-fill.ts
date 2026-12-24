@@ -91,7 +91,7 @@ export class FormulaReader {
     if (key !== null && formula.text === '') {
       return this.copyOfShared(key, row, col);
     }
-    const result = translateFormula(formula.text, this.scope, row);
+    const result = translateFormula(formula.text, this.scope, row, col);
     if (key !== null) {
       this.shared.set(key, { row, col, result, fills: new Map() });
     }
@@ -103,7 +103,7 @@ export class FormulaReader {
    * one read here for its column, copied down to `row`.
    */
   readFilled(text: string, filled: boolean, row: number, col: number): FormulaTranslation {
-    const translate = (): FormulaTranslation => translateFormula(text.slice(1), this.scope, row);
+    const translate = (): FormulaTranslation => translateFormula(text.slice(1), this.scope, row, col);
     const fill = this.columns[col];
     if (filled && fill) {
       return fill.at(row, text, translate);

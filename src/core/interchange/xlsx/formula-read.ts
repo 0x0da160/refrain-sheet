@@ -57,6 +57,8 @@ export interface FormulaScope {
   definedName(name: string): string | null;
   /** A table by name. */
   table(name: string): TableInfo | null;
+  /** The table a cell of the worksheet is in, which its formula need not name (`[Amount]`). */
+  tableAt(row: number, col: number): TableInfo | null;
 }
 
 type FormulaFailure =
@@ -88,12 +90,16 @@ const RENAMED: Readonly<Record<string, string>> = {
   RANK: 'RANK.EQ',
   STDEV: 'STDEV.S',
   STDEVP: 'STDEV.P',
+  VAR: 'VAR.S',
+  VARP: 'VAR.P',
 };
 
 const STORAGE_PREFIX = /^(?:_xlfn\.|_xlws\.|_xludf\.)+/i;
 const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
+/** What follows a link to another file (`[1]Sheet!A1`, `[1]!Name`), but not the brackets of a table. */
+const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FC]/uy;
 /** Names inside names: enough for real workbooks, and a bound against a name that names itself. */
 const MAX_NAME_DEPTH = 8;
 
@@ -103,13 +109,24 @@ const MAX_NAME_DEPTH = 8;
  */
 const nameValues = new WeakMap<FormulaScope, Map<string, string | FormulaFailure>>();
 
+/** Whether the brackets that end at `end` in `src` are a link to another file and not a table's. */
+export function isLink(src: string, end: number): boolean {
+  LINKED.lastIndex = end;
+  return LINKED.test(src);
+}
+
 /**
  * Translate the formula `src` (as in `<f>`, without the leading `=`) of the
- * cell at `row`.
+ * cell at `row`, `col`.
  */
-export function translateFormula(src: string, scope: FormulaScope, row: number): FormulaTranslation {
+export function translateFormula(
+  src: string,
+  scope: FormulaScope,
+  row: number,
+  col: number,
+): FormulaTranslation {
   try {
-    const formula = sortOrderFromFile(`=${new Translator(scope, row).run(src, 0)}`);
+    const formula = sortOrderFromFile(`=${new Translator(scope, row, col).run(src, 0)}`);
     return formula !== null && formula.length <= MAX_FORMULA_LENGTH
       ? { ok: true, src: formula }
       : { ok: false, reason: 'unsupported' };
@@ -128,6 +145,7 @@ class Translator {
   constructor(
     private readonly scope: FormulaScope,
     private readonly row: number,
+    private readonly col: number,
   ) {}
 
   run(src: string, depth: number): string {
@@ -168,7 +186,13 @@ class Translator {
         continue;
       }
       if (ch === '[') {
-        throw new Untranslatable(/^\[\d+\]/.test(src.slice(i, i + 12)) ? 'external' : 'unsupported');
+        const end = closingBracket(src, i);
+        if (isLink(src, end)) {
+          throw new Untranslatable('external');
+        }
+        out += this.cellsOf(this.scope.tableAt(this.row, this.col), src.slice(i + 1, end - 1));
+        i = end;
+        continue;
       }
       if (ch === '{' || ch === '@') {
         throw new Untranslatable('unsupported');
@@ -205,7 +229,7 @@ class Translator {
         }
       } else if (next === '[') {
         const end = closingBracket(src, i);
-        out += this.tableReference(word, src.slice(i + 1, end - 1));
+        out += this.cellsOf(this.scope.table(word), src.slice(i + 1, end - 1));
         i = end;
       } else {
         out += this.word(word, next === ':' || src[i - word.length - 1] === ':', depth);
@@ -236,7 +260,7 @@ class Translator {
     }
     const table = this.scope.table(word);
     if (table) {
-      return this.tableReference(word, '');
+      return this.cellsOf(table, '');
     }
     return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
   }
@@ -290,9 +314,8 @@ class Translator {
       : `(${text})`;
   }
 
-  /** The cells a structured reference names: `spec` is what stands between the outer brackets. */
-  private tableReference(name: string, spec: string): string {
-    const table = this.scope.table(name);
+  /** The cells of `table` a structured reference names: `spec` is what stands between the outer brackets. */
+  private cellsOf(table: TableInfo | null, spec: string): string {
     if (!table) {
       throw new Untranslatable('unsupported');
     }

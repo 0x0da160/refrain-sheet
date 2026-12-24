@@ -14,11 +14,21 @@
  *
  * Which cells are names and which are values is read from the one range
  * itself (see {@link headingsOf}): the first row holds the series names when
- * any of its cells is text, and the first column the category names when
- * any of its cells is text.
+ * any of its cells is text or a date, and the first column the category
+ * names likewise. Names are written as their cells show them.
  */
-import { cellLabel, formatValue, parseRef, type FormulaValue } from '../formula';
-import { normalizeHexColor } from './cell-style';
+import { cellLabel, parseRef, type FormulaValue } from '../formula';
+import { formatCellValue, showsDates } from './cell-number-format';
+import { normalizeHexColor, type NumberFormat } from './cell-style';
+import {
+  axisValid,
+  type ChartAxis,
+  type ChartLabels,
+  isRising,
+  type LabelPart,
+  labelsValid,
+} from './chart-axes';
+import type { DisplayLanguageId } from './display-language';
 
 export const CHART_TYPES = ['bar', 'horizontalBar', 'line', 'area', 'pie', 'doughnut'] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
@@ -41,8 +51,11 @@ export interface ChartSource {
 /** What a chart shows: category names and, per series, a name and one value per category. */
 export interface ChartData {
   categories: string[];
-  /** `name` null: the series has no name of its own ("Series 1"…). A value null: no number there. */
-  series: Array<{ name: string | null; values: Array<number | null> }>;
+  /**
+   * `name` null: the series has no name of its own ("Series 1"…). A value
+   * null: no number there. `format`: the one of the first cell with a number.
+   */
+  series: Array<{ name: string | null; values: Array<number | null>; format?: NumberFormat }>;
 }
 
 /** Where one series has its cells, each a part of one row or column, or what it has in their place. */
@@ -92,8 +105,13 @@ export interface ChartSpec {
   y2Title?: string;
   /** `#rrggbb` per series (round charts: per slice), in order; left out or short: the default colors. */
   colors?: string[];
-  /** Show each value next to its bar, point or slice. */
+  /** Show each value next to its bar, point or slice, as `labels` says. */
   dataLabels?: true;
+  labels?: ChartLabels;
+  /** The axis of the categories ({@link ChartNames}), that of the values, and the second one of these. */
+  xAxis?: ChartAxis;
+  yAxis?: ChartAxis;
+  y2Axis?: ChartAxis;
 }
 
 export const isMixed = (type: ChartType): type is MixedType => MIXED_TYPES.includes(type as MixedType);
@@ -115,6 +133,25 @@ export const seriesOn = (spec: ChartSpec, count: number, isSecond: boolean): num
 /** How the series of `type` are stacked: those of the chart's own type only. */
 export const stackOf = (spec: ChartSpec, type: ChartType): ChartSpec['stacked'] =>
   type === spec.type ? spec.stacked : undefined;
+
+/** Whether the value axis that `series` go by shows shares of 0 to 1. */
+export const hasShares = (spec: ChartSpec, series: readonly number[]): boolean =>
+  spec.stacked === 'percent' && series.some((i) => seriesType(spec, i) === spec.type);
+
+/** What is set for the first value axis, or the second one. */
+export const valueAxisOf = ({ yAxis, y2Axis }: ChartSpec, isSecond: boolean): ChartAxis =>
+  (isSecond ? y2Axis : yAxis) ?? {};
+
+/** What the labels at the values of the series number `index` say: nothing when it has none. */
+export function labelPartsOf({ type, dataLabels, labels = {} }: ChartSpec, index: number): LabelPart[] {
+  if (!dataLabels || labels.series?.includes(index) === false) {
+    return [];
+  }
+  const parts = labels.parts ?? [isRound(type) ? 'percent' : 'value'];
+  // Only the values of a round chart are shares of a whole.
+  const own = isRound(type) ? parts : parts.filter((part) => part !== 'percent');
+  return own.length > 0 ? own : ['value'];
+}
 
 /** Whether the first and the last category of a chart of `count` series are at the edges: with areas, but no bars. */
 export function reachesEdges(spec: ChartSpec, count: number): boolean {
@@ -243,20 +280,18 @@ function dataValid(d: ChartData): boolean {
         (s.name === null || text(s.name)) &&
         Array.isArray(s.values) &&
         s.values.length === n &&
-        s.values.every(isValue),
+        s.values.every(isValue) &&
+        axisValid({ format: s.format }),
     )
   );
 }
 
 function mixValid({ seriesTypes, secondAxis }: ChartSpec): boolean {
-  const list = <T>(value: T[] | undefined, test: (item: T, i: number) => boolean): boolean =>
-    value === undefined || (Array.isArray(value) && value.length <= MAX_CHART_SERIES && value.every(test));
+  const isType = (type: MixedType | null): boolean => type === null || MIXED_TYPES.includes(type);
   return (
-    list(seriesTypes, (type) => type === null || MIXED_TYPES.includes(type)) &&
-    list(
-      secondAxis,
-      (n, i) => Number.isInteger(n) && n < MAX_CHART_SERIES && n > (i === 0 ? -1 : secondAxis![i - 1]),
-    )
+    (seriesTypes === undefined ||
+      (Array.isArray(seriesTypes) && seriesTypes.length <= MAX_CHART_SERIES && seriesTypes.every(isType))) &&
+    (secondAxis === undefined || isRising(secondAxis, MAX_CHART_SERIES))
   );
 }
 
@@ -280,6 +315,10 @@ export function chartSpecValid(spec: ChartSpec): boolean {
     optional(spec.yTitle, text) &&
     optional(spec.y2Title, text) &&
     mixValid(spec) &&
+    optional(spec.labels, (labels) => labelsValid(labels, MAX_CHART_SERIES)) &&
+    optional(spec.xAxis, axisValid) &&
+    optional(spec.yAxis, axisValid) &&
+    optional(spec.y2Axis, axisValid) &&
     optional(spec.legend, (l) => l !== ('right' as string) && CHART_LEGENDS.includes(l)) &&
     optional(spec.stacked, (s) => CHART_STACKS.includes(s)) &&
     optional(
@@ -360,15 +399,36 @@ export function parseChartRange(text: string): Omit<ChartSource, 'sheetId'> | nu
 
 // ----- The data a chart shows -----
 
+/** A worksheet, as far as a chart looks at it: how its cells are to be written. */
+export interface ChartSheet {
+  getStyle(row: number, col: number): { numberFormat?: NumberFormat } | null;
+}
+
 /** What a chart reads its cells through (a `Workbook`). */
-export interface ChartCells<S> {
+export interface ChartCells<S extends ChartSheet> {
+  readonly displayLanguage: DisplayLanguageId;
   sheetById(id: string): S | null;
   evaluateInSheet(sheet: S, row: number, col: number): FormulaValue;
 }
 
-function isText(value: FormulaValue): boolean {
-  return value.type === 'string' && value.value.trim() !== '';
+/** One cell of a chart: its value, and how it is written. */
+export interface ChartCell {
+  value: FormulaValue;
+  format?: NumberFormat;
 }
+
+export const chartCell = <S extends ChartSheet>(
+  book: ChartCells<S>,
+  sheet: S | null,
+  row: number,
+  col: number,
+): ChartCell =>
+  sheet
+    ? { value: book.evaluateInSheet(sheet, row, col), format: sheet.getStyle(row, col)?.numberFormat }
+    : { value: { type: 'empty' } };
+
+const isText = ({ value }: ChartCell): boolean => value.type === 'string' && value.value.trim() !== '';
+const isDate = ({ value, format }: ChartCell): boolean => value.type === 'number' && showsDates(format);
 
 /** Which of the cells of a block are names. */
 export interface ChartHeadings {
@@ -380,11 +440,11 @@ export interface ChartHeadings {
 
 /**
  * The headings in a block of `rows` × `cols` cells whose series run down the
- * columns: the first row when any of its cells is text, and the first column
- * likewise, or when the corner above it is empty.
+ * columns: the first row when any of its cells is text, or a date over what
+ * is none, and the first column likewise, or when the corner above it is empty.
  */
 export function headingsOf(
-  at: (row: number, col: number) => FormulaValue,
+  at: (row: number, col: number) => ChartCell,
   rows: number,
   cols: number,
 ): ChartHeadings {
@@ -392,23 +452,23 @@ export function headingsOf(
   const colCount = Math.min(cols, MAX_CHART_SERIES + 1);
   let names = false;
   for (let c = 0; c < colCount && rows > 1 && !names; c++) {
-    names = (c > 0 || cols === 1) && isText(at(0, c));
+    names = (c > 0 || cols === 1) && (isText(at(0, c)) || (isDate(at(0, c)) && !isDate(at(1, c))));
   }
   let categories = false;
   for (let r = names ? 1 : 0; r < rowCount && cols > 1 && !categories; r++) {
-    categories = isText(at(r, 0));
+    categories = isText(at(r, 0)) || (isDate(at(r, 0)) && !isDate(at(r, 1)));
   }
   // An empty corner above text names is a label too.
-  return { names, categories: categories || (names && cols > 1 && at(0, 0).type === 'empty') };
+  return { names, categories: categories || (names && cols > 1 && at(0, 0).value.type === 'empty') };
 }
 
 /**
  * The categories and series a chart shows now: the values of its cells, or
  * its kept `data`. Null when its worksheet is gone.
  */
-export function chartData<S>(book: ChartCells<S>, spec: ChartSpec): ChartData | null {
+export function chartData<S extends ChartSheet>(book: ChartCells<S>, spec: ChartSpec): ChartData | null {
   if (spec.series) {
-    return seriesData(book, spec.series, spec.type === 'pie' ? 1 : spec.series.length);
+    return seriesData(book, spec, spec.series);
   }
   if (spec.data) {
     return spec.data;
@@ -421,59 +481,91 @@ export function chartData<S>(book: ChartCells<S>, spec: ChartSpec): ChartData | 
   // Series run down the columns: read [series][point] either way.
   const rows = spec.seriesInRows ? source.right - source.left + 1 : source.bottom - source.top + 1;
   const cols = spec.seriesInRows ? source.bottom - source.top + 1 : source.right - source.left + 1;
-  const at = (r: number, c: number): FormulaValue =>
+  const at = (r: number, c: number): ChartCell =>
     spec.seriesInRows
-      ? book.evaluateInSheet(sheet, source.top + c, source.left + r)
-      : book.evaluateInSheet(sheet, source.top + r, source.left + c);
+      ? chartCell(book, sheet, source.top + c, source.left + r)
+      : chartCell(book, sheet, source.top + r, source.left + c);
   const headings = headingsOf(at, rows, cols);
   const first = headings.names ? 1 : 0;
-  const categories = Array.from({ length: Math.min(rows - first, MAX_CHART_CATEGORIES) }, (_, i) =>
-    headings.categories ? nameOf(at(first + i, 0)) : String(i + 1),
-  );
+  const count = Math.min(rows - first, MAX_CHART_CATEGORIES);
+  const down = (c: number): ChartCell[] => Array.from({ length: count }, (_, i) => at(first + i, c));
   const series: ChartData['series'] = [];
   for (let c = headings.categories ? 1 : 0; c < cols && series.length < MAX_CHART_SERIES; c++) {
-    series.push({
-      name: headings.names ? nameOf(at(0, c)) : null,
-      values: categories.map((_, i) => numberOf(at(first + i, c))),
-    });
+    series.push({ name: headings.names ? nameOf(at(0, c), book) : null, ...valuesOf(down(c)) });
   }
-  return { categories, series };
+  return {
+    categories: headings.categories
+      ? down(0).map((cell) => categoryOf(cell, book, spec))
+      : Array.from({ length: count }, (_, i) => String(i + 1)),
+    series,
+  };
 }
 
-const nameOf = (value: FormulaValue): string => formatValue(value).slice(0, MAX_CHART_TEXT);
-const numberOf = (value: FormulaValue): number | null =>
+/** What `cell` says, as it shows it. */
+const nameOf = ({ value, format }: ChartCell, book: { displayLanguage: DisplayLanguageId }): string =>
+  formatCellValue(value, format, book.displayLanguage).slice(0, MAX_CHART_TEXT);
+
+/** The name of a category: a number or a date as the axis writes them, when that has a format of its own. */
+export function categoryOf(
+  cell: ChartCell,
+  book: { displayLanguage: DisplayLanguageId },
+  { xAxis }: Pick<ChartSpec, 'xAxis'>,
+): string {
+  const isOwn = xAxis?.format !== undefined && cell.value.type === 'number';
+  return nameOf(isOwn ? { value: cell.value, format: xAxis.format ?? undefined } : cell, book);
+}
+
+const numberOf = ({ value }: ChartCell): number | null =>
   value.type === 'number' && Number.isFinite(value.value) ? value.value : null;
 
+/** The values of a series in `cells`, and how the first of them is written. */
+function valuesOf(cells: readonly ChartCell[]): Pick<ChartData['series'][number], 'values' | 'format'> {
+  const format = cells.find((cell) => numberOf(cell) !== null)?.format;
+  return { values: cells.map(numberOf), ...(format ? { format } : {}) };
+}
+
 /**
- * What series with cells of their own show: as many categories as the longest
- * has values, named by the first that has names. Only the first `shown` count.
+ * What the series `all`, with cells of their own, show: as many categories as
+ * the longest has values, named by the first that has names. In a pie only
+ * the first series counts.
  */
-function seriesData<S>(book: ChartCells<S>, all: readonly ChartSeries[], shown: number): ChartData {
-  const cellsOf = ({ sheetId, top, left, bottom, right }: ChartSource): FormulaValue[] => {
+function seriesData<S extends ChartSheet>(
+  book: ChartCells<S>,
+  spec: ChartSpec,
+  all: readonly ChartSeries[],
+): ChartData {
+  const cellsOf = ({ sheetId, top, left, bottom, right }: ChartSource): ChartCell[] => {
     const sheet = book.sheetById(sheetId);
     const count = Math.min(Math.max(bottom - top, right - left) + 1, MAX_CHART_CATEGORIES);
     const down = bottom > top;
     return sheet
       ? Array.from({ length: count }, (_, i) =>
-          book.evaluateInSheet(sheet, top + (down ? i : 0), left + (down ? 0 : i)),
+          chartCell(book, sheet, top + (down ? i : 0), left + (down ? 0 : i)),
         )
       : [];
   };
+  const named = (own: ChartSource): string =>
+    cellsOf(own)
+      .map((cell) => nameOf(cell, book))
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, MAX_CHART_TEXT);
   const read = all.map(({ name, categories, values }) => ({
-    name: isSource(name)
-      ? cellsOf(name).map(nameOf).filter(Boolean).join(' ').slice(0, MAX_CHART_TEXT)
-      : name,
-    categories: isSource(categories) ? cellsOf(categories).map(nameOf) : categories,
-    values: isSource(values) ? cellsOf(values).map(numberOf) : values,
+    name: isSource(name) ? named(name) : name,
+    categories: isSource(categories)
+      ? cellsOf(categories).map((cell) => categoryOf(cell, book, spec))
+      : categories,
+    ...(isSource(values) ? valuesOf(cellsOf(values)) : { values }),
   }));
-  const lengths = read.slice(0, shown).map((s) => Math.max(s.values.length, s.categories?.length ?? 0));
-  const count = Math.max(0, ...lengths);
+  const shown = read.slice(0, spec.type === 'pie' ? 1 : read.length);
+  const count = Math.max(0, ...shown.map((s) => Math.max(s.values.length, s.categories?.length ?? 0)));
   const names = read.find((s) => s.categories !== undefined)?.categories;
   return {
     categories: Array.from({ length: count }, (_, i) => names?.[i] ?? String(i + 1)),
-    series: read.map(({ name, values }) => ({
+    series: read.map(({ name, values, format }) => ({
       name: name || null,
       values: Array.from({ length: count }, (_, i) => values[i] ?? null),
+      ...(format ? { format } : {}),
     })),
   };
 }

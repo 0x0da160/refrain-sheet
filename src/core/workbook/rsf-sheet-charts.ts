@@ -10,9 +10,12 @@
  * Releases that know only some types and places of the legend refuse a file
  * with another one, so `type` and `legend` have the nearest they know, and
  * the keys `variant` and `legendAt`, which they ignore, have the rest.
- * Likewise `data` has the values of the cells that `series` names.
+ * Likewise `data` has the values of the cells that `series` names, and
+ * `dataLabels` says that there are labels, whatever `labels` has them say.
  */
 import { cellLabel, parseRef } from '../formula';
+import type { ChartAxis, ChartLabels } from './chart-axes';
+import { numberFormatFromJson, numberFormatToJson } from './rsf-cell-style';
 import {
   chartRangeLabel,
   chartSourceFits,
@@ -33,6 +36,10 @@ const PLAIN_KEYS = [
   ...(['seriesInRows', 'title', 'legend', 'xTitle', 'yTitle', 'colors', 'dataLabels'] as const),
   ...(['stacked', 'reverse', 'seriesTypes', 'secondAxis', 'y2Title'] as const),
 ];
+/** The settings that have some of their own, a number format among them, and the others of these. */
+const NESTED_KEYS = ['labels', 'xAxis', 'yAxis', 'y2Axis'] as const;
+const LABEL_KEYS = ['series', 'parts'] as const;
+const AXIS_KEYS = ['min', 'max', 'step', 'hidden', 'noLines'] as const;
 /** The types that not every release knows: the one they are shown as there, and what `variant` says of them. */
 const VARIANTS: ReadonlyArray<readonly [ChartType, shownAs: ChartType, variant: string]> = [
   ['horizontalBar', 'bar', 'horizontal'],
@@ -64,6 +71,7 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
       series: spec.data.series.map((s) => ({
         ...(s.name !== null ? { name: s.name } : {}),
         values: s.values.slice(),
+        ...(s.format ? { format: numberFormatToJson(s.format) } : {}),
       })),
     };
   }
@@ -75,6 +83,35 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
     }
   }
   if (legendAt) out.legendAt = legendAt;
+  for (const key of NESTED_KEYS) {
+    if (spec[key]) out[key] = settingsToJson(spec[key]);
+  }
+  return out;
+}
+
+/** What is set for an axis or the labels, its number format as cells have theirs. */
+function settingsToJson(settings: ChartAxis | ChartLabels): { [key: string]: Json } {
+  const { format, ...rest } = settings;
+  const out: { [key: string]: Json } = {};
+  for (const [key, value] of Object.entries(rest) as Array<[string, Json]>) {
+    out[key] = Array.isArray(value) ? value.slice() : value;
+  }
+  if (format !== undefined) out.format = format && numberFormatToJson(format);
+  return out;
+}
+
+function settingsFromJson(
+  value: unknown,
+  keys: typeof LABEL_KEYS | typeof AXIS_KEYS,
+  fail: Fail,
+): ChartAxis & ChartLabels {
+  const out: { [key: string]: unknown } = {};
+  const entry = object(value, fail);
+  for (const key of keys) {
+    if (entry[key] !== undefined) out[key] = entry[key];
+  }
+  const { format } = entry;
+  if (format !== undefined) out.format = format && numberFormatFromJson(format, fail);
   return out;
 }
 
@@ -128,8 +165,12 @@ function dataFromJson(value: unknown, fail: Fail): ChartData {
   return {
     categories: categories as string[],
     series: series.map((raw: unknown) => {
-      const { name, values } = object(raw, fail);
-      return { name: name === undefined ? null : (name as string), values: values as Array<number | null> };
+      const { name, values, format } = object(raw, fail);
+      return {
+        name: name === undefined ? null : (name as string),
+        values: values as Array<number | null>,
+        ...(format === undefined ? {} : { format: numberFormatFromJson(format, fail) }),
+      };
     }),
   };
 }
@@ -145,6 +186,11 @@ export function chartFromJson(value: unknown, fail: Fail): ChartSpec {
   for (const key of PLAIN_KEYS) {
     if (entry[key] !== undefined) {
       (spec as unknown as Record<string, unknown>)[key] = entry[key];
+    }
+  }
+  for (const key of NESTED_KEYS) {
+    if (entry[key] !== undefined) {
+      spec[key] = settingsFromJson(entry[key], key === 'labels' ? LABEL_KEYS : AXIS_KEYS, fail);
     }
   }
   const legend = legendFromJson(entry, fail);

@@ -8,6 +8,7 @@ import { type AstNode, isFormula, literalToValue, parseFormula } from '../../for
 import type { FormulaValue } from '../../formula/value';
 import type { CellMemo } from '../../workbook/cell-memo';
 import { formatCellValue } from '../../workbook/cell-number-format';
+import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { Area } from './area';
@@ -22,6 +23,10 @@ export class StoredCells {
     /** Each worksheet's stored formula results. */
     private readonly stored: ReadonlyMap<Worksheet, CellMemo<FormulaValue>>,
   ) {}
+
+  get displayLanguage(): DisplayLanguageId {
+    return this.doc.displayLanguage;
+  }
 
   sheetById(id: string): Worksheet | null {
     return this.doc.sheetById(id);

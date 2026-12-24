@@ -51,6 +51,13 @@ export const axisNumber = (ids: readonly string[], axes: readonly string[]): num
     axes.findIndex((id) => ids.includes(id)),
   );
 
+/** The id of the axis of the categories: that of the first plot, those with series first, by the first of the axes `values`. */
+export function namesAxis(plots: readonly PlotAxes[], values: readonly string[]): string | undefined {
+  const own = [...plots.filter(({ count }) => count > 0), ...plots];
+  const first = own.find(({ ids }) => axisNumber(ids, values) === 0);
+  return first?.ids.find((id) => !values.includes(id));
+}
+
 /** Whether `area` is more than a part of one row or column. */
 export const isTable = ({ top, left, bottom, right }: Area): boolean => top !== bottom && left !== right;
 

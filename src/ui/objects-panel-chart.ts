@@ -2,8 +2,9 @@
 /**
  * The chart settings in the objects panel (`objects-panel.ts`): the chart's
  * type, the worksheet and ranges it shows, whether series run down the
- * columns or across the rows and are stacked, its titles, legend and data
- * labels, and what each series has of its own (`objects-panel-chart-series.ts`).
+ * columns or across the rows and are stacked, its title and legend, what each
+ * series has of its own (`objects-panel-chart-series.ts`), and its axes and
+ * labels (`objects-panel-chart-axes.ts`).
  * Each change hands the whole new chart to `apply`, one undoable step
  * through the panel.
  */
@@ -15,15 +16,20 @@ import {
   CHART_TYPES,
   chartDataToRows,
   isRound,
-  MAX_CHART_TEXT,
-  seriesOn,
   type ChartSpec,
   without,
 } from '../core/workbook/sheet-charts';
-import { formCheck, formField, formSection } from './dialogs/form-layout';
+import { formField, formSection } from './dialogs/form-layout';
 import { el } from './dom';
 import { textButton } from './components/button';
-import { type ChartPanelContext, input, rangeField, select, withSetting } from './objects-panel-chart-fields';
+import { axesSection, labelsSection, titleField } from './objects-panel-chart-axes';
+import {
+  type ChartPanelContext,
+  checkedField,
+  input,
+  select,
+  withSetting,
+} from './objects-panel-chart-fields';
 import { seriesFields } from './objects-panel-chart-series';
 
 /** `spec` with the cells `own` in place of the cells or the data it has. */
@@ -72,7 +78,7 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
   );
   const fields = [
     formField(t('panel.objects.chart.sheet'), sheet),
-    rangeField(t('panel.objects.chart.range'), range, pointAt),
+    checkedField(t('panel.objects.chart.range'), range, pointAt),
     ...(!isKept && shown === null
       ? [el('p', { className: 'dialog-note', text: t('panel.objects.chart.apart') })]
       : []),
@@ -112,29 +118,7 @@ function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
   ];
 }
 
-function textField(
-  ctx: ChartPanelContext,
-  key: 'title' | 'xTitle' | 'yTitle' | 'y2Title',
-  disabled: boolean,
-): HTMLElement {
-  const box = input('text', `chart:${key}`, ctx.spec[key] ?? '', disabled, (value) =>
-    ctx.apply(withSetting(ctx.spec, key, value.trim() === '' ? undefined : value.slice(0, MAX_CHART_TEXT))),
-  );
-  box.maxLength = MAX_CHART_TEXT;
-  return formField(t(`panel.objects.chart.${key}`), box);
-}
-
-function checkField(ctx: ChartPanelContext, key: 'reverse' | 'dataLabels', disabled: boolean): HTMLElement {
-  const box = el('input', {
-    attrs: { type: 'checkbox', 'data-focus-key': `chart:${key}` },
-  }) as HTMLInputElement;
-  box.checked = ctx.spec[key] === true;
-  box.disabled = disabled;
-  box.addEventListener('change', () => ctx.apply(withSetting(ctx.spec, key, box.checked ? true : undefined)));
-  return formCheck(box, t(`panel.objects.chart.${key}`));
-}
-
-export function chartSection(ctx: ChartPanelContext): HTMLElement {
+export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
   const { spec, disabled } = ctx;
   const type = select(
     'chart:type',
@@ -159,21 +143,16 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     (value) =>
       ctx.apply(withSetting(spec, 'stacked', value === 'none' ? undefined : (value as ChartSpec['stacked']))),
   );
-  const count = ctx.data?.series.length ?? 0;
-  const hasSecond = seriesOn(spec, count, true).length > 0;
-  return formSection(t('panel.objects.chart'), [
-    formField(t('panel.objects.chart.type'), type),
-    formField(t('panel.objects.chart.stacked'), stacked),
-    ...dataFields(ctx),
-    textField(ctx, 'title', disabled),
-    el('div', { className: 'form-grid form-grid-pair' }, [
-      textField(ctx, 'xTitle', disabled || isRound(spec.type)),
-      textField(ctx, 'yTitle', disabled || isRound(spec.type)),
-      ...(hasSecond ? [textField(ctx, 'y2Title', disabled)] : []),
+  return [
+    formSection(t('panel.objects.chart'), [
+      formField(t('panel.objects.chart.type'), type),
+      formField(t('panel.objects.chart.stacked'), stacked),
+      ...dataFields(ctx),
+      titleField(ctx, 'title'),
+      formField(t('panel.objects.chart.legend'), legend),
+      ...seriesFields(ctx),
     ]),
-    checkField(ctx, 'reverse', disabled || isRound(spec.type)),
-    formField(t('panel.objects.chart.legend'), legend),
-    checkField(ctx, 'dataLabels', disabled),
-    ...seriesFields(ctx),
-  ]);
+    ...axesSection(ctx),
+    labelsSection(ctx),
+  ];
 }

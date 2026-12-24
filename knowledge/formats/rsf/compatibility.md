@@ -144,6 +144,11 @@ too. The values of `series` are also in `data`, as they were when the file was
 saved. A release before these keys shows them, all in the type of the chart and
 by one axis, and saving the file there leaves the chart with these values.
 
+How its axes run and what its labels say (`xAxis`, `yAxis`, `y2Axis`, `labels`,
+and `format` beside the values in `data`) are new optional keys as well. An
+earlier reader ignores them: its axes go by the values, its labels show the
+value, and saving the file there drops these settings and nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

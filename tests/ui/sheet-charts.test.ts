@@ -374,17 +374,19 @@ describe('sheet charts: the grid and the object list', () => {
     state.undo(tab);
     expect(doc.objects[0].chart!.colors).toBeUndefined();
     // How the series and the categories are arranged says nothing for a round chart.
-    const arrangement = ['chart:stacked', 'chart:reverse', 'chart:xTitle', 'chart:yTitle'];
+    const axes = ['chart:reverse', 'chart:xTitle', 'chart:yTitle'];
     await set('chart:type', 'horizontalBar');
     await set('chart:stacked', 'percent');
     field('chart:reverse').click();
     expect(doc.objects[0].chart).toMatchObject({ type: 'horizontalBar', stacked: 'percent', reverse: true });
-    expect(arrangement.map((key) => field(key).disabled)).toEqual([false, false, false, false]);
+    expect(axes.map((key) => field(key)?.disabled)).toEqual([false, false, false]);
+    expect(field('chart:stacked').disabled).toBe(false);
     await set('chart:stacked', 'none');
     field('chart:reverse').click();
     await set('chart:legend', 'left');
     await set('chart:type', 'doughnut');
-    expect(arrangement.map((key) => field(key).disabled)).toEqual([true, true, true, true]);
+    expect(axes.map((key) => field(key))).toEqual([null, null, null]);
+    expect(field('chart:stacked').disabled).toBe(true);
     expect(doc.objects[0].chart).toEqual({
       type: 'doughnut',
       source: { ...source, bottom: 2, right: 1 },

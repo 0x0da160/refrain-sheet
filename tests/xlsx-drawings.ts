@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
+import { type ChartAxis, shareFormat, WHOLE_SHARES } from '../src/core/workbook/chart-axes';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
 import {
   chartColor,
   chartData,
   type ChartSource,
   type ChartSpec,
+  hasShares,
   isRound,
   mapSources,
+  labelPartsOf,
   onSecondAxis,
+  seriesOn,
   seriesType,
 } from '../src/core/workbook/sheet-charts';
 import { objectDefaults, type SheetObject } from '../src/core/workbook/sheet-objects';
@@ -232,16 +236,39 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   const types = isPie ? [] : entries.map((_, i) => seriesType(chart, i));
   // Only the series of its own type are in stacks, and only then the type of a chart of several says something.
   const isStack = chart.stacked !== undefined && types.includes(chart.type);
+  const shown = data?.series.slice(0, chart.type === 'pie' ? 1 : undefined) ?? [];
+  const labels = shown.map((_, i) => labelPartsOf(chart, i));
+  const first = labels.find((parts) => parts.length > 0);
+  const isShare = first?.includes('percent') && !first.includes('value');
+  const format = chart.labels?.format;
+  // What is said of an axis that the chart does not have, or of labels it does not show.
+  const without = [
+    ...(isPie ? ['xTitle', 'yTitle', 'reverse', 'xAxis', 'yAxis'] : []),
+    ...(isPie || second.length === 0 ? ['y2Title', 'y2Axis'] : []),
+  ];
+  // Nothing set is as good as no settings, and the app has no lines for the second axis.
+  const { xAxis = {}, yAxis = {}, y2Axis = {} } = chart;
+  // Shares are in whole percents without a format too.
+  const written = (axis: ChartAxis, isSecond: boolean): ChartAxis => {
+    const isUsual = JSON.stringify(axis.format) === JSON.stringify(WHOLE_SHARES);
+    return isUsual && hasShares(chart, seriesOn(chart, entries.length, isSecond))
+      ? { ...axis, format: undefined }
+      : axis;
+  };
   return {
     ...ranges,
+    xAxis,
+    yAxis: written(yAxis, false),
+    y2Axis: { ...written(y2Axis, true), noLines: undefined },
     ...(series
       ? { data: undefined, series: series.map((ser) => ({ ...(names && { categories: names }), ...ser })) }
       : {}),
     // It has the first series only.
     ...(series && chart.type === 'pie' ? { series: series.slice(0, 1) } : {}),
     ...(entries.length < 2 ? { legend: undefined } : {}),
-    ...(isPie ? { xTitle: undefined, yTitle: undefined, reverse: undefined } : {}),
-    ...(isPie || second.length === 0 ? { y2Title: undefined } : {}),
+    ...Object.fromEntries(without.map((key) => [key, undefined])),
+    dataLabels: undefined,
+    labels: first && { parts: labels, format: isShare ? shareFormat(first, format) : format },
     ...(isPie || isStack ? {} : { type: types[0] ?? chart.type }),
     ...(isStack ? {} : { stacked: undefined }),
     secondAxis: isPie ? [] : second,

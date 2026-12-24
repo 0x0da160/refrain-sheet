@@ -364,11 +364,14 @@ export class ObjectCommands {
     if (!o?.chart?.data || o.chart.series) {
       return false;
     }
-    return this.update(
-      tab,
-      [{ ...o, chart: { ...o.chart, data: chartDataFromRows(rows) } }],
-      'history.editObject',
-    );
+    const { categories, series } = chartDataFromRows(rows);
+    // The rows say nothing of the number formats.
+    const was = o.chart.data.series;
+    const data = {
+      categories,
+      series: series.map((s, i) => (was[i]?.format ? { ...s, format: was[i].format } : s)),
+    };
+    return this.update(tab, [{ ...o, chart: { ...o.chart, data } }], 'history.editObject');
   }
 
   /**
@@ -398,6 +401,11 @@ export class ObjectCommands {
       };
       delete chart.data;
       delete chart.series;
+      data.series.forEach(({ format }, i) => {
+        for (let row = 1; format && row < rows.length; row++) {
+          added.setStyle(row, i + 1, { numberFormat: format });
+        }
+      });
       return [
         {
           type: 'objects',

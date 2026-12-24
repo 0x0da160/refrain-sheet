@@ -689,6 +689,66 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // How the axes of a chart run and are written, and what its labels say
+    // (`xAxis`, `yAxis`, `y2Axis`, `labels`), and the number formats of the
+    // data it keeps (`data.series[].format`).
+    file: 'chart-axes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                data: {
+                  categories: ['a', 'b'],
+                  series: [
+                    {
+                      name: 'Sales',
+                      values: [1000, null],
+                      format: { kind: 'currency', decimals: 0, thousands: true, currencySymbol: '¥' },
+                    },
+                    { name: 'Rate', values: [0.5, 0.25] },
+                  ],
+                },
+                secondAxis: [1],
+                dataLabels: true,
+                labels: {
+                  series: [1],
+                  parts: ['series', 'value'],
+                  format: { kind: 'percent', decimals: 1, thousands: false },
+                },
+                xAxis: {
+                  hidden: true,
+                  format: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy-mm' },
+                },
+                yAxis: { min: -500, max: 2000, step: 250, format: null, noLines: true },
+                y2Axis: {
+                  max: 1,
+                  format: { kind: 'percent', decimals: 0, thousands: false, code: '0%;[Red]-0%' },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).

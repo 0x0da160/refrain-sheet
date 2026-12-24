@@ -3,6 +3,7 @@
 import {
   chartData,
   type ChartCells,
+  type ChartSheet,
   type ChartSource,
   chartSourceFits,
   type ChartSpec,
@@ -97,7 +98,7 @@ export function showsSheet(objects: readonly Spanned[], sheetIds: readonly strin
  * worksheets are about to be deleted), its objects before and after every
  * such chart keeps the data it shows now instead.
  */
-export function embedChartData<T extends Spanned, S>(
+export function embedChartData<T extends Spanned, S extends ChartSheet>(
   sheets: ReadonlyArray<{ id: string; objects: readonly T[] }>,
   sheetIds: readonly string[],
   book: ChartCells<S>,
@@ -111,7 +112,7 @@ export function embedChartData<T extends Spanned, S>(
     }));
 }
 
-function keepChartData<T extends Spanned, S>(
+function keepChartData<T extends Spanned, S extends ChartSheet>(
   objects: readonly T[],
   sheetIds: readonly string[],
   book: ChartCells<S>,
@@ -130,7 +131,7 @@ function keepChartData<T extends Spanned, S>(
  * (never expected: deleting a worksheet keeps its charts' data) keeps no data
  * instead, so the file never names a range the reader would reject.
  */
-export function settleCharts<S>(
+export function settleCharts<S extends ChartSheet>(
   sheets: ReadonlyArray<{
     id: string;
     kind?: string;

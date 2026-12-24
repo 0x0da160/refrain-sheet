@@ -7,9 +7,11 @@
  */
 import { quoteSheetName } from '../formula';
 import {
+  chartCell,
   type ChartCells,
   chartRangeLabel,
   type ChartSeries,
+  type ChartSheet,
   type ChartSource,
   chartSourceFits,
   type ChartSpec,
@@ -81,7 +83,7 @@ function split(strip: ChartSource, isDown: boolean): { first: ChartSource; rest:
  * other where they are as wide as each other but not as high. Null when they
  * are neither.
  */
-export function chartOfRanges<S>(
+export function chartOfRanges<S extends ChartSheet>(
   book: ChartCells<S>,
   ranges: readonly ChartSource[],
 ): Pick<ChartSpec, 'source'> | Pick<ChartSpec, 'series'> | null {
@@ -108,10 +110,7 @@ export function chartOfRanges<S>(
   const { names, categories } = headingsOf(
     (i, n) => {
       const { sheetId, top, left } = strips[n];
-      const sheet = book.sheetById(sheetId);
-      return sheet
-        ? book.evaluateInSheet(sheet, isDown ? top + i : top, isDown ? left : left + i)
-        : { type: 'empty' };
+      return chartCell(book, book.sheetById(sheetId), isDown ? top + i : top, isDown ? left : left + i);
     },
     length,
     strips.length,

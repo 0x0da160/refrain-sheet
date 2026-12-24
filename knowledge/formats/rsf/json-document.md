@@ -585,26 +585,30 @@ is `bad-shape`.
 A chart object's `chart` shows a chart of cells of grid worksheets, recalculated
 as they change: one rectangular range, or ranges for each series.
 
-| Key            | Type   | Meaning                                                                                    |
-| -------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `type`         | string | `bar`, `line` or `pie`.                                                                    |
-| `variant`      | string | A type that came later, beside the `type` nearest to it (below).                           |
-| `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                        |
-| `series`       | array  | The cells of each series, where they are not one range (below).                            |
-| `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null] }] }`. |
-| `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                             |
-| `title`        | string | The chart's title.                                                                         |
-| `legend`       | string | `bottom` or `none`. Left out: at the right.                                                |
-| `legendAt`     | string | `top` (with `legend` at `bottom`) or `left` (without `legend`): where the legend is.       |
-| `xTitle`       | string | The category axis title (not in a pie or doughnut).                                        |
-| `yTitle`       | string | The value axis title (not in a pie or doughnut).                                           |
-| `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.      |
-| `reverse`      | `true` | The categories from right to left, or with `horizontal` from the bottom up.                |
-| `seriesTypes`  | array  | Per series, `bar`, `line` or `area`, or `null` for the type of the chart (below).          |
-| `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right. |
-| `y2Title`      | string | The title of that axis.                                                                    |
-| `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults. |
-| `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                       |
+| Key            | Type   | Meaning                                                                                                       |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| `type`         | string | `bar`, `line` or `pie`.                                                                                       |
+| `variant`      | string | A type that came later, beside the `type` nearest to it (below).                                              |
+| `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                                           |
+| `series`       | array  | The cells of each series, where they are not one range (below).                                               |
+| `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null], "format"?: object }] }`. |
+| `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                                                |
+| `title`        | string | The chart's title.                                                                                            |
+| `legend`       | string | `bottom` or `none`. Left out: at the right.                                                                   |
+| `legendAt`     | string | `top` (with `legend` at `bottom`) or `left` (without `legend`): where the legend is.                          |
+| `xTitle`       | string | The category axis title (not in a pie or doughnut).                                                           |
+| `yTitle`       | string | The value axis title (not in a pie or doughnut).                                                              |
+| `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.                         |
+| `reverse`      | `true` | The categories from right to left, or with `horizontal` from the bottom up.                                   |
+| `seriesTypes`  | array  | Per series, `bar`, `line` or `area`, or `null` for the type of the chart (below).                             |
+| `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right.                    |
+| `y2Title`      | string | The title of that axis.                                                                                       |
+| `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults.                    |
+| `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                                          |
+| `labels`       | object | What is shown there, with `dataLabels` (below).                                                               |
+| `xAxis`        | object | How the category axis is written (below).                                                                     |
+| `yAxis`        | object | How the value axis runs and is written (below).                                                               |
+| `y2Axis`       | object | The same for the second value axis.                                                                           |
 
 `variant` is `horizontal` beside `bar` (bars that lie, the first category at the
 top), `area` beside `line`, and `doughnut` beside `pie` (one ring for each
@@ -633,12 +637,32 @@ lines or areas. Both may be shorter or longer than the number of series. Only
 series of the chart's own type are `stacked`, in one stack for each axis. When
 all series would go by the second axis, there is only the first one.
 
+`yAxis` and `y2Axis` have the optional keys `min`, `max` and `step` (the lowest
+and highest value, and the distance between two grid lines, above 0; `min` is
+below `max`), `format`, `hidden` (`true`: no numbers along it) and `noLines`
+(`true`: no grid lines; only the first axis has any). Along an axis of shares, 1
+is 100%. A `step` that would make more than 200 lines counts as left out. `xAxis`
+has the same keys, of which `format`, for categories that are numbers or dates, and
+`hidden` say something for the axis of the categories.
+
+`labels` has the optional keys `series` (the numbers of the series that are
+labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
+`category`, `value` and `percent`, in this order: the name of the series, that of
+the category, the value, and its share, which only a pie or doughnut has; left
+out: `percent` in these, `value` in others) and `format`.
+
+Each `format` is a [cell's `numberFormat`](#styles), or `null` for numbers
+without one. Left out, numbers are written like the first value of the series
+(in `data`: by the `format` beside its `values`), and shares in percent.
+
 A range follows its cells: inserting or deleting rows or columns in the
 worksheet moves, grows or shrinks it (the chart itself may be on any
 worksheet). Which cells of `source` are names is read from it, not stored: the
 first row holds the series names when any of its cells (other than the
 top-left one) is text, and the first column the category names when any of
-its cells is text, or when the top-left cell is empty above series names.
+its cells is text, or when the top-left cell is empty above series names. A
+number with a date format counts as text when the cell next to it, further from
+the edge, has none.
 
 Anything else — an unknown `type`, `legend`, `legendAt` or `stacked`, `legendAt`
 beside another `legend` than the table says, both or neither of `source`

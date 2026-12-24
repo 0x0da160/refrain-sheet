@@ -29,7 +29,7 @@ import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { clearChildren, el, focusOnOpen } from './dom';
 import { fontSizeSelect } from './font-choices';
 import type { Grid } from './grid';
-import { chartSection } from './objects-panel-chart';
+import { chartSections } from './objects-panel-chart';
 import { isPhonePortrait } from '../app/phone-layout';
 import { isComposingKey } from './ime';
 import { iconButton, partButton, textButton } from './components/button';
@@ -408,10 +408,11 @@ export class ObjectsPanel {
     const doc = tab.doc;
     if (o.chart && isWorkbook(doc)) {
       sections.push(
-        chartSection({
+        ...chartSections({
           spec: o.chart,
           data: chartData(doc, o.chart),
           sheets: doc.sheets,
+          language: doc.displayLanguage,
           ofRanges: (ranges) => chartOfRanges(doc, ranges),
           disabled: editLocked,
           apply: (chart) => this.update(tab, o, { ...o, chart }, 'history.editObject'),

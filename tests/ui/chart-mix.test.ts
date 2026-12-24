@@ -17,9 +17,8 @@ import {
   chartSpecValid,
 } from '../../src/core/workbook/sheet-charts';
 import { buildChartSvg } from '../../src/ui/chart-view';
-import { ObjectsPanel } from '../../src/ui/objects-panel';
 import { rsfFromTree, rsfTree } from '../rsf-single-sheet';
-import { chartObject, setup } from '../sheet-charts';
+import { chartObject, openSettings, setup } from '../sheet-charts';
 
 const DATA: ChartData = {
   categories: ['Jan', 'Feb', 'Mar'],
@@ -257,29 +256,8 @@ describe('charts with cells of each series', () => {
 });
 
 describe('the settings of such charts in the object list', () => {
-  function open(chart: (id: string) => ChartSpec) {
-    const app = setup();
-    const { state, commands, grid, tab, doc } = app;
-    doc.setObjectsOn(undefined, [chartObject(chart(doc.activeSheetId))]);
-    const panel = new ObjectsPanel(state, commands, grid);
-    document.body.append(panel.element);
-    state.subscribe(() => panel.render());
-    panel.open();
-    state.objectSelection.select(tab, ['c1']);
-    const field = (key: string) =>
-      panel.element.querySelector<HTMLInputElement>(`[data-focus-key="${key}"]`)!;
-    const set = async (key: string, value: string) => {
-      field(key).value = value;
-      field(key).dispatchEvent(new Event('change'));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    };
-    const problem = () =>
-      [...panel.element.querySelectorAll<HTMLElement>('.dialog-error')].filter((own) => !own.hidden).length;
-    return { ...app, id: doc.activeSheetId, field, set, problem, now: () => doc.objects[0].chart! };
-  }
-
   it('take several ranges, and say when they do not go together', async () => {
-    const { id, field, set, problem, now } = open((sheetId) => ({
+    const { id, field, set, problem, now } = openSettings((sheetId) => ({
       type: 'bar',
       source: { sheetId, top: 0, left: 0, bottom: 3, right: 2 },
       seriesInRows: true,
@@ -297,7 +275,7 @@ describe('the settings of such charts in the object list', () => {
   });
 
   it('change the cells of one series', async () => {
-    const { id, field, set, problem, now } = open((sheetId) => ({
+    const { id, field, set, problem, now } = openSettings((sheetId) => ({
       type: 'line',
       series: [{ values: strip(sheetId, 1) }, { values: strip(sheetId, 2, 2, 3) }],
     }));
@@ -312,7 +290,7 @@ describe('the settings of such charts in the object list', () => {
   });
 
   it('set the type and the axis of one series, and leave one on the left', async () => {
-    const { field, set, now } = open((sheetId) => ({
+    const { field, set, now } = openSettings((sheetId) => ({
       type: 'bar',
       source: { sheetId, top: 0, left: 0, bottom: 3, right: 2 },
     }));

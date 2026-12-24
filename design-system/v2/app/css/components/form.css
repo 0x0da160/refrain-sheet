@@ -82,6 +82,11 @@
   align-items: end;
 }
 
+/* Below what is wrong with one of them, the others would be out of line. */
+.form-grid:has(.dialog-error:not([hidden])) {
+  align-items: start;
+}
+
 /* In a dialog, side-by-side fields take two columns at most. */
 dialog .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));

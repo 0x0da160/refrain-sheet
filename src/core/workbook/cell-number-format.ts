@@ -186,7 +186,7 @@ export function formatCellValue(
 }
 
 /** Whether `format` shows numbers as dates or times. */
-const showsDates = (format: NumberFormat | undefined): boolean =>
+export const showsDates = (format: NumberFormat | undefined): boolean =>
   format?.code !== undefined && readFormatCode(format.code)
     ? readFormatCode(format.code)?.numbers[0]?.kind === 'date'
     : format?.dateFormat !== undefined;

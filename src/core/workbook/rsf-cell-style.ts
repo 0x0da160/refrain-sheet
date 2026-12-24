@@ -37,6 +37,25 @@ function fontToJson(format: RunFormat, out: { [key: string]: Json }): void {
   if (format.fontSize !== undefined) out.fontSize = format.fontSize;
 }
 
+/** A number format's JSON object, of a cell or of what shows cells. */
+export function numberFormatToJson(f: NumberFormat): { [key: string]: Json } {
+  const format: { [key: string]: Json } = { kind: f.kind, decimals: f.decimals, thousands: f.thousands };
+  if (f.kind === 'currency' && f.currencySymbol !== undefined) {
+    format.currencySymbol = f.currencySymbol;
+  }
+  if (f.kind === 'number' && f.dateFormat !== undefined) {
+    format.dateFormat = f.dateFormat;
+  }
+  if (f.code !== undefined) {
+    format.code = f.code;
+  }
+  return format;
+}
+
+/** The number format {@link numberFormatToJson} wrote; fails on any other value. */
+export const numberFormatFromJson = (value: unknown, fail: Fail): NumberFormat =>
+  new Reader(fail).numberFormat(value);
+
 /**
  * A style's JSON object. `input` is the cell's text: rich-text runs are
  * written only while they still spell it out (stale runs are dropped here,
@@ -62,18 +81,7 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     if (width && width !== DEFAULT_BORDER_WIDTH) out[BORDER_WIDTH_KEY[side]] = width;
   }
   if (style.numberFormat) {
-    const f = style.numberFormat;
-    const format: { [key: string]: Json } = { kind: f.kind, decimals: f.decimals, thousands: f.thousands };
-    if (f.kind === 'currency' && f.currencySymbol !== undefined) {
-      format.currencySymbol = f.currencySymbol;
-    }
-    if (f.kind === 'number' && f.dateFormat !== undefined) {
-      format.dateFormat = f.dateFormat;
-    }
-    if (f.code !== undefined) {
-      format.code = f.code;
-    }
-    out.numberFormat = format;
+    out.numberFormat = numberFormatToJson(style.numberFormat);
   }
   fontToJson(style, out);
   if (style.horizontalAlign) out.horizontalAlign = style.horizontalAlign;

@@ -4,13 +4,17 @@
  * lie, series next to or on top of each other, and categories that run the
  * other way. The plots and the axes stay the file's own.
  */
-import { type ChartSpec, seriesOn, stackOf } from '../../workbook/sheet-charts';
+import type { ChartAxis } from '../../workbook/chart-axes';
+import type { DisplayLanguageId } from '../../workbook/display-language';
+import { type ChartSpec, stackOf, valueAxisOf } from '../../workbook/sheet-charts';
 import type { Plot, PlotArea } from './chart-plots';
 import {
   barDirection,
   crossBetween,
   directionOf,
+  GRID_LINES,
   grouping,
+  namesFormat,
   STACKED_OVERLAP,
   val,
   valueFormat,
@@ -54,23 +58,33 @@ interface Change {
   /** Whether the axis of the categories runs the other way. */
   isReversed: boolean;
   fitting: Fitting;
+  language: DisplayLanguageId;
 }
 
 /**
  * Arrange the plots and axes of `area`, of a chart that is `before`, as `now`
  * says. Series of another type or axis go to their plots after that.
  */
-export function arrange(area: PlotArea, before: Counted, now: Counted, fitting: Fitting): void {
+export function arrange(
+  area: PlotArea,
+  before: Counted,
+  now: Counted,
+  fitting: Fitting,
+  language: DisplayLanguageId,
+): void {
   const change: Change = {
     before,
     now,
     isTurned: canTurn(before.spec, now.spec, []) && before.spec.type !== now.spec.type,
     isReversed: directionOf(before.spec) !== directionOf(now.spec),
     fitting,
+    language,
   };
   area.changeAxes(({ name, xml }) => {
     const id = attrOf(pieceOf(xml, 'axId') ?? '', 'val') ?? '';
-    return axisOf(xml, name === 'valAx' ? area.valueAxes.indexOf(id) : null, change);
+    const n = name === 'valAx' ? area.valueAxes.indexOf(id) : null;
+    const axis = axisOf(xml, n, change);
+    return id === area.namesAxis ? namesOf(axis, change) : axis;
   });
   for (const plot of area.plots.filter(({ isKnown }) => isKnown)) {
     area.changePlot(plot, (own) => {
@@ -128,10 +142,62 @@ function axisOf(xml: string, n: number | null, change: Change): string {
     return axis;
   }
   const of = (own: (chart: Counted) => string): string | null => (own(before) === own(now) ? null : own(now));
-  const format = of(({ spec, count }) => valueFormat(spec, seriesOn(spec, count, n > 0)));
+  const formatOf = ({ spec, count }: Counted): string => valueFormat(spec, count, n > 0, change.language);
+  // Shares without a format of their own may be written in more than one way in the file.
+  const isOther = of((chart) => `${valueAxisOf(chart.spec, n > 0).format === undefined} ${formatOf(chart)}`);
   const between = of(({ spec, count }) => crossBetween(spec, count));
-  if (format) axis = onChild(axis, AXIS_ORDER, 'numFmt', () => fitting.child(format));
-  return between ? onChild(axis, AXIS_ORDER, 'crossBetween', () => fitting.child(between)) : axis;
+  if (isOther) axis = onChild(axis, AXIS_ORDER, 'numFmt', () => fitting.child(formatOf(now)));
+  if (between) axis = onChild(axis, AXIS_ORDER, 'crossBetween', () => fitting.child(between));
+  const [was, is] = [before, now].map(({ spec }) => valueAxisOf(spec, n > 0));
+  return limited(shown(axis, was, is, 'nextTo', fitting), was, is, fitting);
+}
+
+/** The axis `xml` of the categories with its names shown, and its numbers written, as they are now. */
+function namesOf(xml: string, { before, now, fitting, language }: Change): string {
+  const [was, is] = [before, now].map(({ spec }) => spec.xAxis ?? {});
+  const [old, format] = [before, now].map(({ spec }) => namesFormat(spec, language));
+  const axis = old === format ? xml : onChild(xml, AXIS_ORDER, 'numFmt', () => fitting.child(format));
+  return shown(axis, was, is, 'low', fitting);
+}
+
+/** The axis `xml` with or without what stands along it, at `place`. */
+function shown(xml: string, was: ChartAxis, is: ChartAxis, place: string, fitting: Fitting): string {
+  if (was.hidden === is.hidden) {
+    return xml;
+  }
+  const axis = onChild(xml, AXIS_ORDER, 'delete', () => fitting.child(val('delete', is.hidden === true)));
+  return is.hidden
+    ? axis
+    : onChild(axis, AXIS_ORDER, 'tickLblPos', (own) =>
+        own !== null && attrOf(own, 'val') !== 'none'
+          ? { name: 'tickLblPos', xml: own }
+          : fitting.child(val('tickLblPos', place)),
+      );
+}
+
+/** The value axis `xml` with the limits, the step and the lines it has now. */
+function limited(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): string {
+  const set = (own: string, order: readonly string[], name: string, before?: number, now?: number): string =>
+    before === now
+      ? own
+      : onChild(own, order, name, () => (now === undefined ? null : fitting.child(val(name, now))));
+  let axis = xml;
+  if (was.min !== is.min || was.max !== is.max) {
+    axis = onChild(axis, AXIS_ORDER, 'scaling', (own) => ({
+      name: 'scaling',
+      xml: set(
+        set(own ?? fitting.fit('<c:scaling/>'), SCALING_ORDER, 'max', was.max, is.max),
+        SCALING_ORDER,
+        'min',
+        was.min,
+        is.min,
+      ),
+    }));
+  }
+  axis = set(axis, AXIS_ORDER, 'majorUnit', was.step, is.step);
+  return was.noLines === is.noLines
+    ? axis
+    : onChild(axis, AXIS_ORDER, 'majorGridlines', () => (is.noLines ? null : fitting.child(GRID_LINES)));
 }
 
 const unturned = (title: string): string => {

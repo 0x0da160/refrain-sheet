@@ -19,7 +19,13 @@ import {
 import { colorField } from './color-picker';
 import { formField } from './dialogs/form-layout';
 import { el } from './dom';
-import { type ChartPanelContext, input, rangeField, select } from './objects-panel-chart-fields';
+import {
+  type ChartPanelContext,
+  checkedField,
+  input,
+  select,
+  seriesNames,
+} from './objects-panel-chart-fields';
 
 const pairs = (note: string, fields: HTMLElement[]): HTMLElement[] =>
   fields.length === 0
@@ -28,10 +34,6 @@ const pairs = (note: string, fields: HTMLElement[]): HTMLElement[] =>
         el('p', { className: 'dialog-note', text: note }),
         el('div', { className: 'form-grid form-grid-pair' }, fields),
       ];
-
-/** The names of the series, as the chart shows them. */
-const seriesNames = ({ data }: ChartPanelContext): string[] =>
-  (data?.series ?? []).slice(0, MAX_CHART_SERIES).map((s, i) => s.name || t('chart.series', { n: i + 1 }));
 
 /** One color per series (round charts: per slice), named as the chart names it. */
 function colorFields(ctx: ChartPanelContext): HTMLElement[] {
@@ -92,7 +94,7 @@ function cellFields(ctx: ChartPanelContext, names: readonly string[]): HTMLEleme
     const alone: ChartSpec = { type: spec.type, ...(isSource(values) ? { source: values } : {}) };
     const here = firstSheet(alone) ?? firstSheet(spec) ?? '';
     const box = input('text', `chart:cells:${i}`, chartRangesText(alone, sheets) ?? '', disabled, () => {});
-    return rangeField(names[i], box, () => {
+    return checkedField(names[i], box, () => {
       const ranges = readChartRanges(box.value, sheets, here);
       const own = ranges?.length === 1 ? ranges[0] : null;
       if (!own || (own.top !== own.bottom && own.left !== own.right)) {

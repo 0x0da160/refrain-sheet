@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** What the chart settings in the objects panel are made of (`objects-panel-chart.ts`). */
-import type { ChartData, ChartSource, ChartSpec } from '../core/workbook/sheet-charts';
+import { t } from '../app/i18n';
+import type { DisplayLanguageId } from '../core/workbook/display-language';
+import {
+  type ChartData,
+  type ChartSource,
+  type ChartSpec,
+  MAX_CHART_SERIES,
+} from '../core/workbook/sheet-charts';
 import { formFieldWithStatus } from './dialogs/form-layout';
 import { el } from './dom';
 
@@ -20,6 +27,8 @@ export interface ChartPanelContext {
   ofRanges: (ranges: readonly ChartSource[]) => Pick<ChartSpec, 'source' | 'series'> | null;
   /** The file's worksheets, in tab order. */
   sheets: readonly ChartSheet[];
+  /** The language of the file, in which it shows dates. */
+  language: DisplayLanguageId;
   disabled: boolean;
   apply: (spec: ChartSpec) => void;
   /** Replace the data the chart keeps (rows as `chartDataToRows` writes them). */
@@ -74,8 +83,12 @@ export function input(
   return box;
 }
 
-/** A field for cells. Each change runs `apply`, which gives back what is wrong with the text, if something is. */
-export function rangeField(label: string, box: HTMLInputElement, apply: () => string | null): HTMLElement {
+/** The names of the series, as the chart shows them. */
+export const seriesNames = ({ data }: ChartPanelContext): string[] =>
+  (data?.series ?? []).slice(0, MAX_CHART_SERIES).map((s, i) => s.name || t('chart.series', { n: i + 1 }));
+
+/** A field whose changes run `apply`, which gives back what is wrong with its text, if something is. */
+export function checkedField(label: string, box: HTMLInputElement, apply: () => string | null): HTMLElement {
   const status = el('p', { className: 'dialog-error', attrs: { role: 'alert' } });
   status.hidden = true;
   box.spellcheck = false;

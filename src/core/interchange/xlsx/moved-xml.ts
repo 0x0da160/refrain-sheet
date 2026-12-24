@@ -7,7 +7,7 @@
  */
 import { type Area, areaLabel, readArea, readAreas } from './area';
 import { areaAfter, type SheetSteps } from './axis-steps';
-import { type FormulaMover, readFileFormula } from './file-refs';
+import type { FormulaMover } from './file-refs';
 import { putTogether, takeApart, withAttr } from './raw-xml';
 import { escapeXml, XmlScanner } from './xml';
 
@@ -199,18 +199,25 @@ export function mapExtensions(
 /** How far the cell a formula is written for now is from the one it was written for, by their places in the file. */
 export type Shift = readonly [down: number, right: number];
 
-/** A formula after the change. */
+/** A formula after the change; `at` is the cell of the file it is written for, where that says something. */
 export const movedFormula = (
   text: string,
   { formulas, home }: Moves,
   [down, right]: Shift = [0, 0],
-): string => formulas.move(readFileFormula(text), home, down, right);
+  at: readonly [row: number, col: number] = [-1, -1],
+): string => formulas.move(formulas.read(text, home, ...at), home, down, right);
 
 /** The formulas in the elements of `xml` with one of these names after the change. */
-export function formulasIn(xml: string, names: readonly string[], moves: Moves, shift?: Shift): string {
+export function formulasIn(
+  xml: string,
+  names: readonly string[],
+  moves: Moves,
+  shift?: Shift,
+  at?: readonly [row: number, col: number],
+): string {
   const rewrite = (element: string): string => {
     const text = innerText(element);
-    const now = movedFormula(text, moves, shift);
+    const now = movedFormula(text, moves, shift, at);
     return now === text ? element : withText(element, now);
   };
   return mapElements(xml, new Map(names.map((name) => [name, rewrite])));

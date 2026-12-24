@@ -230,9 +230,10 @@ describe('menus by what they act on (design system D-54)', () => {
     ]);
   });
 
-  it('Insert holds what is added: rows and columns, shapes, pictures, charts, comments, links', () => {
+  it('Insert holds what is added: rows and columns, tables, shapes, pictures, charts, comments, links', () => {
     expect(outline(menu('menu.insert'))).toEqual([
       '▸ menu.sheet.rowsAndColumns',
+      'insert.table',
       '▸ menu.insert.shape',
       'insert.textBox',
       'insert.image',

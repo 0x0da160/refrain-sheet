@@ -581,3 +581,7 @@ optional key `links`.
 writes to them, so whatever shows a cell asks for its shown look and whatever
 changes one asks for its own. `formats/rsf/json-document.md` and
 `compatibility.md` describe the optional key `tables`.
+
+**Making and changing tables.** `ui/tables.md` says how Insert > Table… finds the
+cells of a new table and what its looks are made of, and what a changed table of
+an `.xlsx` file means for the formulas that name it.

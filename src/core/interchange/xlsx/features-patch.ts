@@ -18,8 +18,7 @@ import type { FilteredRows } from './hidden-change';
 import type { XlsxEditLossKind } from './losses';
 import { patchLinks } from './links-write';
 import { patchMerges } from './merges-write';
-import type { NewHeader } from './moved-table';
-import { attrOf, onTag } from './moved-xml';
+import { areaIn, attrOf, onTag } from './moved-xml';
 import { patchObjects, type PictureParts } from './objects-patch';
 import type { ObjectEdit, ObjectPlaces } from './drawing-patch';
 import type { SheetSizes } from './drawing-write';
@@ -32,7 +31,8 @@ import type { SheetGeometry } from './sheet-geometry';
 import { endOfCells, SheetTail } from './sheet-tail';
 import type { StylePatcher } from './style-patch';
 import type { StyleSheet } from './styles-read';
-import type { TableParts } from './tables-patch';
+import type { TablesEdit } from './table-changes';
+import type { TableCells, TableParts } from './tables-patch';
 import type { SheetName } from './workbook-patch';
 import type { BookSheet } from './workbook-read';
 import { XmlScanner } from './xml';
@@ -49,7 +49,7 @@ export interface FeatureEdit {
   printArea?: true;
   merges?: true;
   links?: true;
-  tables?: true;
+  tables?: TablesEdit;
   lock?: true;
 }
 
@@ -84,8 +84,8 @@ export interface FeatureChange {
   merged: Area[] | null;
   /** Where the objects are in the drawing now, when any of them changed. */
   places: ObjectPlaces | null;
-  /** What header cells of new tables have to hold. */
-  headers: NewHeader[];
+  /** What the cells of tables have to hold. */
+  tables: TableCells;
 }
 
 /** Make `edit` to the parts of `ctx.patch`, all but the worksheet's own and the workbook's. */
@@ -106,11 +106,12 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     patchLock(tail, prefix, sheet.locked, () => lose('lock'));
   }
   // Before the filter, which may be the one of a table.
-  const headers = edit.tables
-    ? ctx.tables.add({
+  const tables = edit.tables
+    ? ctx.tables.apply({
         ...{ tail, path, root, doc, sheet, styles, formulaAt: ctx.formulaAt, lose: lost('table') },
+        edit: edit.tables,
       })
-    : [];
+    : { headers: [], totals: [] };
   const filter = edit.filter
     ? patchFilter(tail, edit.filter.before, { patch, path, prefix, doc, sheet })
     : null;
@@ -121,7 +122,10 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
     const formula = filter.own && absoluteArea(fileName, filter.own);
     names.push({ name: '_xlnm._FilterDatabase', sheet: index, formula, hidden: true });
   }
-  const merged = edit.merges ? patchMerges(tail, prefix, sheet) : null;
+  const pack = patch.view();
+  const taken = edit.merges ? pack.partsOfType(path, 'table') : [];
+  const areas = taken.flatMap((part) => areaIn(pack.text(part) ?? '<table/>', 'ref') ?? []);
+  const merged = edit.merges ? patchMerges(tail, prefix, sheet, areas, lost('tableMerged')) : null;
   if (edit.conditionalFormats) {
     const sheetByName = (name: string): Worksheet | null => doc.sheetByName(name);
     const formats = { prefix, scope, read, styles, sheetByName };
@@ -171,7 +175,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         lose: ({ row, col }) => lose('object', row, col),
       })
     : null;
-  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, headers };
+  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, tables };
 }
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */

@@ -31,6 +31,7 @@ import type { RemoveDuplicatesChoice, RemoveDuplicatesDialogInput } from './remo
 import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { ExportDialogsPort } from './export-port';
 import type { LinkDialogPort } from './link-port';
+import type { TableDialogPort } from './table-port';
 import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 
 export type * from './conditional-format-port';
@@ -40,6 +41,7 @@ export type * from './remove-duplicates-port';
 export type * from './csv-steps-port';
 export type * from './export-port';
 export type * from './link-port';
+export type * from './table-port';
 export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from './commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from './commands/diff';
@@ -108,6 +110,7 @@ export type ConvertReason =
   | 'conditionalFormat'
   | 'comment'
   | 'link'
+  | 'table'
   | 'move';
 
 /**
@@ -507,7 +510,7 @@ export interface EditDialogsPort {
 }
 
 /** Rules attached to a range: filter, sort, data validation, conditional formatting, cell comments and links. */
-export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort {
+export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, TableDialogPort {
   /**
    * The accessible filter dialog for one column: conditions, AND/OR join,
    * the bounded searchable value list, and the header-row setting. Resolves

@@ -44,8 +44,17 @@ function isUnseen(area: Area, { rowCount, columnCount }: Worksheet): boolean {
   return shown === null || cellCount(shown) === 1;
 }
 
-/** Have the part hold the merged cells of `sheet`, and return where they are in it now. */
-export function patchMerges(tail: SheetTail, prefix: string, sheet: Worksheet): Area[] {
+/**
+ * Have the part hold the merged cells of `sheet`, and return where they are
+ * in it now. The format has none over `tables`, so `lose` is told of those.
+ */
+export function patchMerges(
+  tail: SheetTail,
+  prefix: string,
+  sheet: Worksheet,
+  tables: readonly Area[],
+  lose: (block: Area) => void,
+): Area[] {
   const merges = mergeIndex(sheet.merges);
   const kept = new Set<MergedRange>();
   const areas: Area[] = [];
@@ -71,7 +80,9 @@ export function patchMerges(tail: SheetTail, prefix: string, sheet: Worksheet): 
     });
   for (const block of merges.ranges) {
     const area = kept.has(block) ? null : inFormat(block);
-    if (area) {
+    if (area && tables.some((table) => overlaps(table, area))) {
+      lose(area);
+    } else if (area) {
       areas.push(area);
       children.push({ name: 'mergeCell', xml: prefixed(mergeCell(area), prefix) });
     }

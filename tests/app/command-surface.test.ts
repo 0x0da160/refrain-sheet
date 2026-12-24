@@ -152,6 +152,7 @@ const COMMAND_IDS: readonly CommandId[] = [
   'insert.textBox',
   'insert.image',
   'insert.chart',
+  'insert.table',
   'insert.link',
   'insert.openLink',
   'insert.removeLink',

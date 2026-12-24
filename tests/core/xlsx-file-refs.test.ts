@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AxisStep, SheetSteps } from '../../src/core/interchange/xlsx/axis-steps';
 import {
   FormulaMover,
-  type LostColumns,
+  type TableFates,
   readFileFormula,
   type SheetFate,
 } from '../../src/core/interchange/xlsx/file-refs';
@@ -19,8 +19,8 @@ const FATES: Record<string, SheetFate> = {
   mar: { name: 'März', steps: NONE },
 };
 
-const mover = (fates = FATES, lost?: LostColumns): FormulaMover =>
-  new FormulaMover((name) => fates[name.toLowerCase()], lost);
+const mover = (fates = FATES, tables?: TableFates): FormulaMover =>
+  new FormulaMover((name) => fates[name.toLowerCase()], tables);
 const moved = (text: string, home = 'S'): string => mover().move(readFileFormula(text), home);
 
 describe('formulas of an .xlsx file after a change of places', () => {
@@ -70,9 +70,9 @@ describe('formulas of an .xlsx file after a change of places', () => {
   });
 
   it('writes #REF! for tables, and for columns of them, that are gone', () => {
-    const lost: LostColumns = new Map<string, ReadonlySet<string> | 'all'>([
-      ['sales', 'all'],
-      ['stock', new Set(['price [€]'])],
+    const lost: TableFates = new Map([
+      ['sales', { lost: 'all' as const }],
+      ['stock', { lost: new Set(['price [€]']) }],
     ]);
     const read = readFileFormula(
       "SUM(Sales[Qty])+SUM(stock[Price '[€']])+SUM(Stock[[#All],[Qty]])+ROWS(sales)",
@@ -81,6 +81,81 @@ describe('formulas of an .xlsx file after a change of places', () => {
       'SUM(#REF!)+SUM(#REF!)+SUM(Stock[[#All],[Qty]])+ROWS(#REF!)',
     );
     expect(mover(FATES, lost).reaches(read, 'jan')).toBe(true);
+  });
+
+  it('calls the columns of tables what they are called now', () => {
+    const names = [
+      ['qty', 'Pieces'],
+      ['price [€]', "Unit's price, #1"],
+      ['unit', 'x_1 個'],
+    ] as const;
+    const tables: TableFates = new Map([['stock', { lost: new Set<string>(), renamed: new Map(names) }]]);
+    const now = (text: string): string => {
+      const own = mover(FATES, tables);
+      expect(own.reaches(own.read(text, 'jan'), 'jan'), text).toBe(
+        own.move(own.read(text, 'jan'), 'jan') !== text,
+      );
+      return own.move(own.read(text, 'jan'), 'jan');
+    };
+    expect(now('SUM(stock[Qty])+Stock[[#This Row],[QTY]]*2')).toBe(
+      'SUM(stock[Pieces])+Stock[[#This Row],[Pieces]]*2',
+    );
+    expect(now('SUM(Stock[[Unit]:[Qty]])+Stock[@Unit]')).toBe(
+      'SUM(Stock[[x_1 個]:[Pieces]])+Stock[[#This Row],[x_1 個]]',
+    );
+    expect(now("SUM(Stock[Price '[€']])")).toBe("SUM(Stock[[Unit''s price, '#1]])");
+    for (const text of ['Other[Qty]', 'Stock[[#Totals],[Note]]', 'Stock[#All]', '"Stock[Qty]"', 'Stock']) {
+      expect(now(text), text).toBe(text);
+    }
+  });
+
+  it('names the cells of a table that is only cells now', () => {
+    const cells = {
+      ...{ sheet: 'S', top: 1, left: 0, bottom: 4, right: 2, headerRows: 1, totalRows: 1 },
+      columns: new Map([
+        ['item', 0],
+        ['qty', 1],
+        ['price', 2],
+      ]),
+    };
+    const own = mover(FATES, new Map([['sales', { lost: 'all' as const, cells }]]));
+    const now = (text: string, home: string, row?: number): string =>
+      own.move(own.read(text, home, row), home);
+    // Rows go down by what FATES inserts on the worksheet S.
+    const still = mover({}, new Map([['sales', { lost: 'all' as const, cells }]]));
+    const plain = (text: string, home: string, row?: number): string =>
+      still.move(still.read(text, home, row), home);
+    expect(plain('SUM(Sales[Qty])', 'S')).toBe('SUM($B$3:$B$4)');
+    expect(plain('SUM(sales[[Qty]:[Price]])+ROWS(Sales)', 'Jan')).toBe('SUM(S!$B$3:$C$4)+ROWS(S!$A$3:$C$4)');
+    expect(plain('Sales[[#This Row],[Qty]]*Sales[[#Totals],[Price]]', 's', 2)).toBe('$B3*$C$5');
+    expect(plain('COUNTA(Sales[#Headers])&Sales[[#All],[Item]]', 'S')).toBe('COUNTA($A$2:$C$2)&$A$2:$A$5');
+    // Where it names nothing there is nothing to put in its place.
+    expect(plain('Sales[[#This Row],[Qty]]+Sales[Gone]', 'S', 9)).toBe('#REF!+#REF!');
+    expect(now('SUM(Sales[Qty])', 'Jan')).toBe(own.move(own.read('SUM(S!$B$3:$B$4)', 'Jan'), 'Jan'));
+  });
+
+  it('names the table a formula is in where that has no name and would not be right', () => {
+    const area = { top: 1, left: 0, bottom: 4, right: 2 };
+    const home = { name: 'Sales', sheet: 'S', area, stays: (row: number) => row < 4 };
+    const fate = { lost: new Set(['note']), renamed: new Map([['qty', 'Pieces']]), home };
+    const own = mover({}, new Map([['sales', fate]]));
+    const now = (text: string, row = 2, col = 1, sheet = 's'): string =>
+      own.move(own.read(text, sheet, row, col), sheet);
+    expect(now('SUBTOTAL(109,[Qty])')).toBe('SUBTOTAL(109,Sales[Pieces])');
+    expect(now('[@Qty]*[[#This Row],[Price]]')).toBe(
+      'Sales[[#This Row],[Pieces]]*Sales[[#This Row],[Price]]',
+    );
+    expect(now('SUM([Note])+1')).toBe('SUM(#REF!)+1');
+    // All is well with the other columns, but not in a cell that is out of the table now.
+    expect(now('SUM([Price])')).toBe('SUM([Price])');
+    expect(now('SUM([Price])', 4)).toBe('SUM(Sales[Price])');
+    // Brackets that are a link to another file, and cells that are in no table.
+    for (const text of ['[1]S!A3+[1]!Qty', '"[Qty]"', "[1]'S'!A3"]) {
+      expect(now(text, 4), text).toBe(text);
+    }
+    expect(now('SUM([Qty])', 5)).toBe('SUM([Qty])');
+    expect(now('SUM([Qty])', 2, 3)).toBe('SUM([Qty])');
+    expect(now('SUM([Qty])', 2, 1, 'T')).toBe('SUM([Qty])');
   });
 
   it('tells what the change reaches', () => {

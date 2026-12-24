@@ -58,14 +58,16 @@ export function readLayout(pack: XlsxPackage, path: string, xml: string): SheetL
   for (const part of pack.partsOfType(path, 'table')) {
     readTable(pack, part, layout);
   }
-  for (const part of pack.partsOfType(path, 'pivottable')) {
-    const node = pack.xml(part)?.children.find((child) => child.name === 'location');
-    const area = readArea(node?.attrs.ref);
-    if (area) {
-      layout.pivots.push(area);
-    }
-  }
+  layout.pivots.push(...pivotAreas(pack, path));
   return layout;
+}
+
+/** The cells of the pivot tables on the worksheet part at `path`. */
+export function pivotAreas(pack: XlsxPackage, path: string): Area[] {
+  return pack.partsOfType(path, 'pivottable').flatMap((part) => {
+    const node = pack.xml(part)?.children.find((child) => child.name === 'location');
+    return readArea(node?.attrs.ref) ?? [];
+  });
 }
 
 function readTable(pack: XlsxPackage, part: string, { tables, tableHeads }: SheetLayout): void {

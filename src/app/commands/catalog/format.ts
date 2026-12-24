@@ -16,7 +16,7 @@ import { hasCellSelection, hasSelection, sceneOf, type CommandContext, type Comm
  * paper's squares take no formatting, and picked shapes are formatted in
  * their own panel rather than the cell under them.
  */
-function formattingBlocked(ctx: CommandContext): string | null {
+export function formattingBlocked(ctx: CommandContext): string | null {
   switch (sceneOf(ctx.tab)) {
     case 'none':
       return null;

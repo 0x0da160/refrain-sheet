@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 /**
- * An `.xlsx` file whose worksheets, rows and columns changed places, before
- * anything else in it changes: every part that names cells or worksheets
- * names the same ones as before, where they are now. The cells' contents and
+ * An `.xlsx` file whose worksheets, rows, columns and tables changed places,
+ * before anything else in it changes: every part that names cells, worksheets
+ * or tables names the same ones as before, where they are now. The cells' contents and
  * looks are written afterwards, into what this makes (`edit-write.ts`).
  *
  * Where a change would take something apart that the format keeps in one
- * piece (merged cells, an array, a table's header, a pivot table), nothing is
+ * piece (merged cells, an array, a table of a query, a pivot table), nothing is
  * changed and the places are reported.
  */
 import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
-import { type Area, readArea } from './area';
-import { areaAfter, edgeAfter, NO_STEPS, type SheetSteps } from './axis-steps';
+import { type Area, areaLabel, overlaps, readArea } from './area';
+import { areaAfter, edgeAfter, NO_STEPS, pointAfter, type SheetSteps } from './axis-steps';
 import { movedCaches } from './chart-cache';
-import { FormulaMover, type SheetFate } from './file-refs';
+import { FormulaMover, type SheetFate, type TableFate } from './file-refs';
 import type { XlsxEditBlockKind } from './losses';
 import { movedBook } from './moved-book';
 import type { CellNews } from './moved-cells';
 import { anchors, linksIn, movedVml } from './moved-drawing';
 import { brokenRanges, moveSheetPart } from './moved-sheet';
 import { movedFilter } from './moved-sheet-elements';
-import { movedTable, type NewHeader, planTable, type TablePlan } from './moved-table';
+import { movedTable, type NewHeader } from './moved-table';
 import {
   about,
   areaIn,
@@ -36,7 +36,9 @@ import {
 } from './moved-xml';
 import type { PackagePatch } from './package-patch';
 import { takeApart, withAttr } from './raw-xml';
-import { readLayout } from './sheet-layout';
+import { pivotAreas, readLayout } from './sheet-layout';
+import type { TablesNow } from './table-changes';
+import { planTables, type TableMove } from './table-moves';
 import type { Book } from './workbook-read';
 import { XML_DECLARATION } from './xml';
 
@@ -51,6 +53,8 @@ export interface SheetPlace {
   readonly steps: SheetSteps;
   /** The size it had in the app when the file was read, if the user has changed its merged cells since. */
   readonly remerged?: { readonly rows: number; readonly cols: number };
+  /** What the app has of the tables the file has there. */
+  readonly tables?: TablesNow;
 }
 
 /** What the workbook shows now, as far as the file needs to know. */
@@ -63,12 +67,15 @@ export interface Shown {
   columnWidth(): number;
 }
 
+/** Told of a table that stays as it is, where the app has it. */
+type KeptTable = (place: number, row: number, col: number) => void;
+
 /** Told of what stands in the way, at a cell of the worksheet at `place` now, or by the name of one that is gone. */
 export type Report = (kind: XlsxEditBlockKind, place: number | string, row: number, col: number) => void;
 
 /** What the new places ask of the cells written next, by the worksheet's place. */
 export interface Rearranged {
-  /** Header cells of new table columns. */
+  /** Header cells of table columns that are new, or called something else. */
   headers: ReadonlyMap<number, readonly NewHeader[]>;
   /** Formulas with names or tables, by cell, as they are in the file now. */
   indirect: ReadonlyMap<number, ReadonlyMap<number, ReadonlyMap<number, string>>>;
@@ -81,15 +88,10 @@ export async function rearrange(
   places: readonly SheetPlace[],
   shown: Shown,
   report: Report,
+  keptTable: KeptTable,
 ): Promise<Rearranged | null> {
-  const work = new Rearranging(patch, book, places, shown, report);
+  const work = new Rearranging(patch, book, places, shown, report, keptTable);
   return (await work.run()) && !patch.failed ? work : null;
-}
-
-interface TableMove {
-  part: string;
-  xml: string;
-  plan: TablePlan;
 }
 
 class Rearranging implements Rearranged {
@@ -97,13 +99,15 @@ class Rearranging implements Rearranged {
   readonly indirect = new Map<number, Map<number, Map<number, string>>>();
   private readonly tables = new Map<number, TableMove[]>();
   private readonly spilled = new Map<number, readonly Area[]>();
-  private readonly lost: Map<string, ReadonlySet<string> | 'all'> = new Map();
+  private readonly tableFates = new Map<string, TableFate>();
   private readonly fates = new Map<string, SheetFate>();
   private readonly formulas: FormulaMover;
   private readonly unfiltered = new Set<number>();
   /** Parts already changed: some are related to several others. */
   private readonly seen = new Set<string>();
   private blocked = false;
+  /** The ids of the tables and the worksheets that slicers and timelines filter. */
+  private readonly sliced: { tableId: ReadonlySet<string>; tabId: ReadonlySet<string> };
 
   constructor(
     private readonly patch: PackagePatch,
@@ -111,13 +115,15 @@ class Rearranging implements Rearranged {
     private readonly places: readonly SheetPlace[],
     private readonly shown: Shown,
     private readonly tell: Report,
+    private readonly keptTable: KeptTable,
   ) {
     const byFrom = new Map(places.map((place) => [place.from, place]));
     book.sheets.forEach(({ fileName }, i) => {
       const place = byFrom.get(i);
       this.fates.set(fileName.toLowerCase(), { name: place?.name ?? null, steps: place?.steps ?? NO_STEPS });
     });
-    this.formulas = new FormulaMover((name) => this.fates.get(name.toLowerCase()), this.lost);
+    this.formulas = new FormulaMover((name) => this.fates.get(name.toLowerCase()), this.tableFates);
+    this.sliced = slicedIds(patch, book);
   }
 
   async run(): Promise<boolean> {
@@ -138,13 +144,15 @@ class Rearranging implements Rearranged {
       if (isMoved(steps)) {
         this.check(place, path, xml, steps);
       }
+      this.checkTables(place, path);
     }
     const kept = new Set(places.map(({ from }) => from));
     const removed = book.sheets.filter((_, i) => !kept.has(i));
     for (const { path } of removed) {
       for (const part of pack.partsOfType(path, 'table')) {
         const { tag } = takeApart(pack.text(part) ?? '<table/>');
-        this.lost.set((attrOf(tag, 'displayName') ?? attrOf(tag, 'name') ?? '').toLowerCase(), 'all');
+        const name = attrOf(tag, 'displayName') ?? attrOf(tag, 'name') ?? '';
+        this.tableFates.set(name.toLowerCase(), { lost: 'all' });
       }
     }
     this.checkSlicers(removed.map(({ path }) => path));
@@ -185,47 +193,46 @@ class Rearranging implements Rearranged {
     broken.arrays.forEach((area) => this.report('arrayMoved', place, area));
     broken.pivots.forEach((area) => this.report('pivotMoved', place, area));
     this.spilled.set(place, broken.spilled);
-    const tables: TableMove[] = [];
-    for (const part of pack.partsOfType(path, 'table')) {
-      const source = pack.source(part);
-      const area = source === null ? null : areaIn(takeApart(source).tag, 'ref');
-      const plan =
-        source === null
-          ? null
-          : planTable(source, steps, (row, col) => this.shown.textAt(place, row, col), this.shown.columnName);
-      if (source === null || !plan) {
-        this.report('tableMoved', place, area ?? { top: 0, left: 0 });
-        continue;
-      }
-      tables.push({ part, xml: source, plan });
-      if (!plan.area) {
-        this.lost.set(plan.name, 'all');
-      } else if (plan.lost.size > 0) {
-        this.lost.set(plan.name, plan.lost);
-      }
-      this.headers.set(place, [...(this.headers.get(place) ?? []), ...plan.headers]);
+  }
+
+  private checkTables(place: number, path: string): void {
+    const pack = this.patch.base;
+    const { steps, tables: now } = this.places[place];
+    const { sliced, shown, book } = this;
+    const parts = pack.partsOfType(path, 'table').map((part) => [part, pack.source(part)] as const);
+    const sheet = book.sheets[this.places[place].from!].fileName;
+    const moves = planTables(parts, {
+      sheet,
+      steps,
+      texts: { columnName: shown.columnName, textAt: (row, col) => shown.textAt(place, row, col) },
+      now,
+      taken: pivotAreas(pack, path).flatMap((area) => areaAfter(steps, area) ?? []),
+      isHeld: (part) => sliced.tableId.has(attrOf(takeApart(pack.text(part) ?? '<table/>').tag, 'id') ?? ''),
+      lose: ({ top, left }) => this.keptTable(place, top, left),
+      block: (at) => this.report('tableMoved', place, at),
+    });
+    for (const { table, plan } of moves) {
+      const stays = (row: number, col: number): boolean => {
+        const [down, right] = [pointAfter(steps.rows, row, 'rows'), pointAfter(steps.cols, col, 'cols')];
+        const at = down !== null && right !== null && { top: down, left: right, bottom: down, right };
+        return at !== false && plan.area !== null && overlaps(plan.area, at);
+      };
+      const home = { name: table.title, sheet, area: table.area, stays };
+      this.tableFates.set(plan.name, { ...plan.fate, home });
     }
-    this.tables.set(place, tables);
+    this.headers.set(
+      place,
+      moves.flatMap(({ plan }) => plan.headers),
+    );
+    this.tables.set(place, moves);
   }
 
   /** The buttons to filter a table or a pivot table by, whose cells or columns are gone. */
   private checkSlicers(removed: readonly string[]): void {
-    const { patch, book, places } = this;
+    const { patch, book, places, sliced } = this;
     const pack = patch.base;
-    const caches = ['slicercache', 'timelinecache']
-      .flatMap((type) => pack.partsOfType(book.path, type))
-      .map((part) => pack.text(part) ?? '');
-    if (caches.length === 0) {
-      return;
-    }
-    const idsIn = (pattern: RegExp): Set<string> =>
-      new Set(caches.flatMap((text) => [...text.matchAll(pattern)].map(([, id]) => id)));
-    const used = {
-      tableId: idsIn(/\stableId\s*=\s*["']([^"']*)["']/g),
-      tabId: idsIn(/\stabId\s*=\s*["']([^"']*)["']/g),
-    };
-    const uses = (attr: keyof typeof used, id: string | null | undefined): boolean =>
-      used[attr].has(id ?? '');
+    const uses = (attr: keyof typeof sliced, id: string | null | undefined): boolean =>
+      sliced[attr].has(id ?? '');
     const root = pack.xml(book.path);
     const sheetIds = root?.children.find(({ name }) => name === 'sheets')?.children ?? [];
     book.sheets.forEach(({ path, index, fileName }) => {
@@ -243,7 +250,8 @@ class Rearranging implements Rearranged {
     places.forEach((_, place) => {
       for (const { xml, plan } of this.tables.get(place) ?? []) {
         const { tag } = takeApart(xml);
-        if (plan.lost.size > 0 && uses('tableId', attrOf(tag, 'id'))) {
+        const { lost } = plan.fate;
+        if ((lost === 'all' || lost.size > 0) && uses('tableId', attrOf(tag, 'id'))) {
           this.report('slicerMoved', place, areaIn(tag, 'ref') ?? { top: 0, left: 0 });
         }
       }
@@ -336,7 +344,8 @@ class Rearranging implements Rearranged {
 
   /** Where the data of a pivot table is. */
   private movedCache(xml: string): string {
-    return mapTags(xml, (name, tag) => {
+    return mapTags(xml, (name, own) => {
+      const tag = name === 'worksheetSource' ? this.untabled(own) : own;
       const sheet = name === 'worksheetSource' && attrOf(tag, 'id') === null ? attrOf(tag, 'sheet') : null;
       const fate = sheet === null ? undefined : this.fates.get(sheet.toLowerCase());
       if (!fate || fate.name === null) {
@@ -347,6 +356,14 @@ class Rearranging implements Rearranged {
       const placed = now === null || now === ref ? tag : withAttr(tag, 'ref', now);
       return fate.name === sheet ? placed : withAttr(placed, 'sheet', fate.name);
     });
+  }
+
+  /** The source of a pivot table that was a table and is only its cells now. */
+  private untabled(tag: string): string {
+    const table = this.tableFates.get(attrOf(tag, 'name')?.toLowerCase() ?? '')?.cells;
+    return table
+      ? withAttr(withAttr(withAttr(tag, 'name', undefined), 'ref', areaLabel(table)), 'sheet', table.sheet)
+      : tag;
   }
 
   // ----- The workbook -----
@@ -404,6 +421,20 @@ class Rearranging implements Rearranged {
       'worksheet',
     );
   }
+}
+
+/** The tables and worksheets, by their ids, that the buttons to filter by are for. */
+function slicedIds(patch: PackagePatch, book: Book): { tableId: Set<string>; tabId: Set<string> } {
+  const pack = patch.base;
+  const caches = ['slicercache', 'timelinecache']
+    .flatMap((type) => pack.partsOfType(book.path, type))
+    .map((part) => pack.text(part) ?? '');
+  const idsIn = (pattern: RegExp): Set<string> =>
+    new Set(caches.flatMap((text) => [...text.matchAll(pattern)].map(([, id]) => id)));
+  return {
+    tableId: idsIn(/\stableId\s*=\s*["']([^"']*)["']/g),
+    tabId: idsIn(/\stabId\s*=\s*["']([^"']*)["']/g),
+  };
 }
 
 const isMoved = ({ rows, cols }: SheetSteps): boolean => rows.length > 0 || cols.length > 0;

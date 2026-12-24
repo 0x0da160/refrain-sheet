@@ -4,11 +4,16 @@
  * placing its drawings: the same whether the worksheet is being opened or
  * changes are being saved into it, so that an object stays where it is.
  */
+import type { DisplayLanguageId } from '../../workbook/display-language';
 import { Axis } from './axis';
 import { changedLines, eachLine, type HiddenChange, hiddenNow, type RowVisibility } from './hidden-change';
+import type { XlsxPackage } from './package';
+import { APP_COL_WIDTH } from './sheet-frame';
 import { MAX_COL_INDEX, MAX_ROW_INDEX, readRoot, readRow, type RawRow } from './sheet-read';
 import { endOfCells } from './sheet-tail';
-import { PX_PER_POINT, widthToPixels } from './sizes';
+import { digitWidth, EXTRA_PADDING, pixelsToWidth, PX_PER_POINT, widthToPixels } from './sizes';
+import { readStyles } from './styles-read';
+import type { Book } from './workbook-read';
 import { boolAttr, childrenOf, numAttr, parseXml, type XmlNode, XmlScanner } from './xml';
 
 /** Rows and columns in the file's own pixels. */
@@ -176,4 +181,11 @@ export function readGeometry(xml: string, digit: number, change: SizeChange = {}
   );
   const rows = { heights, hidden, listed: hidesOtherRows(usual) ? listed : null };
   return layOut(usual, [...columns, ...changed], rows, digit);
+}
+
+/** The width of a column the app gives no width, in the unit of the file that `pack` is. */
+export function usualColumnWidth(pack: XlsxPackage, book: Book, language: DisplayLanguageId): number {
+  const path = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
+  const { family, size } = readStyles(pack.xml(path), null, language).defaultFont;
+  return pixelsToWidth(APP_COL_WIDTH - EXTRA_PADDING, digitWidth(family, size));
 }

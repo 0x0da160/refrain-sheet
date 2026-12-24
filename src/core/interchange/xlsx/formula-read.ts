@@ -296,35 +296,56 @@ class Translator {
     if (!table) {
       throw new Untranslatable('unsupported');
     }
-    const { items, from, to } = readTableSpec(spec);
-    const column = (label: string | null, fallback: number): number => {
-      if (label === null) {
-        return fallback;
-      }
-      const index = table.columns.get(label.toLowerCase());
-      if (index === undefined) {
-        throw new Untranslatable('unsupported');
-      }
-      return table.left + index;
-    };
-    const left = column(from, table.left);
-    const right = column(to ?? from, table.right);
     const prefix = table.sheet === this.scope.sheet ? '' : `${quoteSheetName(table.sheet)}!`;
-    if (items.has('#this row')) {
-      if (this.row < table.top || this.row > table.bottom) {
-        throw new Untranslatable('unsupported');
-      }
-      const cell = (col: number): string => `$${columnLabel(col)}${this.row + 1}`;
-      return prefix + (left === right ? cell(left) : `${cell(left)}:${cell(right)}`);
+    return prefix + tableCells(table, spec, this.row);
+  }
+}
+
+/**
+ * The cells of `table` a structured reference in the row `row` names, as a
+ * reference without the worksheet; `spec` is what stands between the outer
+ * brackets. Throws when it names none.
+ */
+function tableCells(table: TableInfo, spec: string, row: number): string {
+  const { items, from, to } = readTableSpec(spec);
+  const column = (label: string | null, fallback: number): number => {
+    if (label === null) {
+      return fallback;
     }
-    const rows = tableRows(table, items);
-    if (!rows) {
+    const index = table.columns.get(label.toLowerCase());
+    if (index === undefined) {
       throw new Untranslatable('unsupported');
     }
-    const cell = (col: number, row: number): string => `$${columnLabel(col)}$${row + 1}`;
-    const start = cell(left, rows[0]);
-    const end = cell(right, rows[1]);
-    return prefix + (start === end ? start : `${start}:${end}`);
+    return table.left + index;
+  };
+  const left = column(from, table.left);
+  const right = column(to ?? from, table.right);
+  if (items.has('#this row')) {
+    if (row < table.top || row > table.bottom) {
+      throw new Untranslatable('unsupported');
+    }
+    const cell = (col: number): string => `$${columnLabel(col)}${row + 1}`;
+    return left === right ? cell(left) : `${cell(left)}:${cell(right)}`;
+  }
+  const rows = tableRows(table, items);
+  if (!rows) {
+    throw new Untranslatable('unsupported');
+  }
+  const cell = (col: number, line: number): string => `$${columnLabel(col)}$${line + 1}`;
+  const start = cell(left, rows[0]);
+  const end = cell(right, rows[1]);
+  return start === end ? start : `${start}:${end}`;
+}
+
+/** {@link tableCells}, or null when the reference names none. */
+export function cellsOfTable(table: TableInfo, spec: string, row: number): string | null {
+  try {
+    return tableCells(table, spec, row);
+  } catch (err) {
+    if (err instanceof Untranslatable) {
+      return null;
+    }
+    throw err;
   }
 }
 

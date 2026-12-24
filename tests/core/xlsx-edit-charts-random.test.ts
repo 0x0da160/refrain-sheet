@@ -8,7 +8,7 @@ import { hideLines, showLines } from '../../src/app/state/hidden-lines';
 import { cellLabel } from '../../src/core/formula';
 import type { NumberFormat } from '../../src/core/workbook/cell-style';
 import { type ChartAxis, LABEL_PARTS } from '../../src/core/workbook/chart-axes';
-import { type ChartLine, tidyLines } from '../../src/core/workbook/chart-lines';
+import { linesFor, type LineLook } from '../../src/core/workbook/chart-lines';
 import {
   CHART_LEGENDS,
   CHART_TYPES,
@@ -28,6 +28,9 @@ import {
   DRAWING_NS,
   oneCell,
   openDrawing,
+  pointAxes,
+  points,
+  pointSeries,
   RED,
   sameObjects,
   secondAxes,
@@ -87,6 +90,14 @@ const PARTS = [
       secondAxes(TITLE),
     { after: LEGEND },
   ),
+  // Points, those of one series and of two by two axes.
+  chartPart(points(pointSeries(0, FILL)) + pointAxes(axes(TITLE, TITLE)), { after: LEGEND }),
+  chartPart(
+    points(pointSeries(0, LABELS)) +
+      bySecond(points(pointSeries(1, FILL))) +
+      pointAxes(axes(TITLE) + secondAxes(TITLE)),
+    { after: LEGEND },
+  ),
   // The axis of the categories is that of both plots, and the cells of the series are not in one range.
   chartPart(
     other('areaChart', apart(series(0, FILL))) +
@@ -133,9 +144,9 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     const isNumber = /^\d+$/.test(doc.getValue(row, col));
     book.type({ [cellLabel(row, col)]: isNumber && next(3) === 0 ? 'text' : String(next(100)) });
   };
-  const pick = <K extends keyof ChartLine>(key: K, all: ReadonlyArray<ChartLine[K]>): Pick<ChartLine, K> => {
+  const pick = <K extends keyof LineLook>(key: K, all: ReadonlyArray<LineLook[K]>): Pick<LineLook, K> => {
     const value = all[next(all.length)];
-    return (value === undefined ? {} : { [key]: value }) as Pick<ChartLine, K>;
+    return (value === undefined ? {} : { [key]: value }) as Pick<LineLook, K>;
   };
   // An object is at the top of a hidden row in the file, wherever it is in one in the app.
   const freeRow = (): number => {
@@ -172,7 +183,7 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
         ...(next(2) ? { noLines: true } : {}),
         ...format(),
       };
-      set(next(3) === 0 ? { y2Axis: axis } : { yAxis: axis });
+      set({ [(['xAxis', 'yAxis', 'yAxis', 'y2Axis'] as const)[next(4)]]: axis });
     },
     () => set({ type: CHART_TYPES[next(CHART_TYPES.length)] }),
     () => set({ stacked: ([undefined, 'sum', 'percent'] as const)[next(3)] }),
@@ -181,6 +192,11 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     () => count > 0 && chart && replace(withSecondAxis(chart, count, next(count), next(3) > 0)),
     () => set({ y2Title: TEXTS[next(4)] }),
     () => chart?.series && set({ series: chart.series.map((own) => ({ ...own, values: cells() })) }),
+    // Points at places of their own.
+    () =>
+      chart?.series &&
+      chart.type === 'scatter' &&
+      set({ series: chart.series.map((own) => ({ ...own, categories: cells() })) }),
     () =>
       chart?.series &&
       set({
@@ -193,13 +209,18 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
       set({ source: { ...chart.source, ...from(), bottom: 3 + next(3), right: 2 + next(2) } }),
     () => chart?.source && set({ seriesInRows: next(2) === 0 ? undefined : true }),
     () => {
-      const look = (): ChartLine => ({
+      const look = (): LineLook => ({
         ...pick('marker', [undefined, 'none', 'square', 'x', 'star', 'dot']),
         ...pick('dash', [undefined, 'none', 'dash', 'dot', 'dashDot']),
         ...pick('width', [undefined, 0.25, 2.25, 6]),
         ...pick('smooth', [undefined, true]),
       });
-      set({ lines: tidyLines(Array.from({ length: next(4) }, () => (next(3) ? look() : null))) });
+      set({
+        lines: linesFor(
+          chart?.type ?? 'bar',
+          Array.from({ length: next(4) }, () => (next(3) ? look() : null)),
+        ),
+      });
     },
     () => set({ shownOnly: next(3) === 0 ? undefined : true }),
     () => {

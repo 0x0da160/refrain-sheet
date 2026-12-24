@@ -31,7 +31,18 @@ export const canTurn = (before: ChartSpec, now: ChartSpec, plots: readonly strin
   isBars(before) && isBars(now) && plots.every((name) => BAR_PLOTS.includes(name));
 
 const PLOT_ORDER = [
-  ...['barDir', 'grouping', 'varyColors', 'ser', 'dLbls', 'gapWidth', 'overlap', 'serLines', 'dropLines'],
+  ...[
+    'scatterStyle',
+    'barDir',
+    'grouping',
+    'varyColors',
+    'ser',
+    'dLbls',
+    'gapWidth',
+    'overlap',
+    'serLines',
+    'dropLines',
+  ],
   ...['hiLowLines', 'upDownBars', 'marker', 'smooth', 'gapDepth', 'shape', 'axId', 'extLst'],
 ];
 export const AXIS_ORDER = [
@@ -82,9 +93,12 @@ export function arrange(
   };
   area.changeAxes(({ name, xml }) => {
     const id = attrOf(pieceOf(xml, 'axId') ?? '', 'val') ?? '';
-    const n = name === 'valAx' ? area.valueAxes.indexOf(id) : null;
+    const isPlaces = area.placeAxes.includes(id);
+    const n = name === 'valAx' && !isPlaces ? area.valueAxes.indexOf(id) : null;
     const axis = axisOf(xml, n, change);
-    return id === area.namesAxis ? namesOf(axis, change) : axis;
+    const isFirst = id === area.namesAxis;
+    const own = isFirst ? namesOf(axis, change) : axis;
+    return isPlaces ? placesOf(own, isFirst, change) : own;
   });
   for (const plot of area.plots.filter(({ isKnown }) => isKnown)) {
     area.changePlot(plot, (own) => {
@@ -160,6 +174,14 @@ function namesOf(xml: string, { before, now, fitting, language }: Change): strin
   return shown(axis, was, is, 'low', fitting);
 }
 
+/** The axis `xml` of the places of points with the limits it has now, and the first one with its lines too. */
+function placesOf(xml: string, isFirst: boolean, { before, now, fitting }: Change): string {
+  const [was, is] = [before, now].map(({ spec: { xAxis = {} } }): ChartAxis =>
+    isFirst ? xAxis : { min: xAxis.min, max: xAxis.max },
+  );
+  return limited(xml, was, is, fitting);
+}
+
 /** The axis `xml` with or without what stands along it, at `place`. */
 function shown(xml: string, was: ChartAxis, is: ChartAxis, place: string, fitting: Fitting): string {
   if (was.hidden === is.hidden) {
@@ -175,7 +197,7 @@ function shown(xml: string, was: ChartAxis, is: ChartAxis, place: string, fittin
       );
 }
 
-/** The value axis `xml` with the limits, the step and the lines it has now. */
+/** The axis `xml`, which shows numbers, with the limits, the step and the lines it has now. */
 function limited(xml: string, was: ChartAxis, is: ChartAxis, fitting: Fitting): string {
   const set = (own: string, order: readonly string[], name: string, before?: number, now?: number): string =>
     before === now

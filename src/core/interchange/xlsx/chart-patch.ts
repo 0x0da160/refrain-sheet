@@ -9,6 +9,7 @@ import {
   chartColor,
   type ChartSource,
   type ChartSpec,
+  hasSides,
   isMixed,
   isRound,
   isSource,
@@ -23,7 +24,7 @@ import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, isPartOnSheet, overlaps, readArea } from './area';
 import { arrange, AXIS_ORDER, canTurn } from './chart-arrange';
 import { withReference } from './chart-cache';
-import { innermost } from './chart-layout';
+import { innermost, POINT_PARTS } from './chart-layout';
 import { colored, markerIn, withLine } from './chart-lines';
 import { LABEL_FLAGS, labelFormat } from './chart-numbers';
 import { hasDepth, isAxis, isPlot, numberIn, type Plot, PlotArea, type PlotKind } from './chart-plots';
@@ -51,7 +52,7 @@ const TITLE_ORDER = ['tx', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
 const LEGEND_ORDER = ['legendPos', 'legendEntry', 'layout', 'overlay', 'spPr', 'txPr', 'extLst'];
 const SERIES_ORDER = [
   ...['idx', 'order', 'tx', 'spPr', 'invertIfNegative', 'pictureOptions', 'marker', 'explosion', 'dPt'],
-  ...['dLbls', 'trendline', 'errBars', 'cat', 'val', 'smooth', 'shape', 'extLst'],
+  ...['dLbls', 'trendline', 'errBars', 'cat', 'val', 'xVal', 'yVal', 'smooth', 'shape', 'extLst'],
 ];
 const LABELS_ORDER = [
   ...['dLbl', 'delete', 'numFmt', 'spPr', 'txPr', 'dLblPos', 'showLegendKey', 'showVal', 'showCatName'],
@@ -146,8 +147,11 @@ class ChartPatcher {
           names.some(hasDepth) && this.own.series.some((_, i) => this.moves(i))
         : this.differs('type') && !(canTurn(before, now, names) && this.own.valueAxes.length < 2);
     this.isRestored = this.differs('shownOnly');
+    // The first column of one range is where points are, whatever is in it.
+    const isRearranged = !!now.source && (before.type === 'scatter') !== (now.type === 'scatter');
     this.isReread =
       this.differs('source', 'series', 'seriesInRows') ||
+      isRearranged ||
       (before.series === undefined && now.series === undefined && this.differs('data'));
   }
 
@@ -169,7 +173,7 @@ class ChartPatcher {
 
   /** Whether the series number `i` of the file goes to another plot. */
   private moves(i: number): boolean {
-    if (!isMixed(this.now.type) || i >= this.count || i >= this.series.length) {
+    if (!hasSides(this.now.type) || i >= this.count || i >= this.series.length) {
       return false;
     }
     const was = this.kindOf(this.before, this.count, i);
@@ -288,7 +292,7 @@ class ChartPatcher {
   private plotFor(i: number, like: Plot): Plot {
     const { own: area, now, fitting } = this;
     const known = area.plots.filter(({ isKnown }) => isKnown);
-    if (!isMixed(now.type)) {
+    if (!hasSides(now.type)) {
       return known[known.length - 1];
     }
     const kind = this.kindOf(now, this.series.length, i);
@@ -326,8 +330,7 @@ class ChartPatcher {
 
   /** The series `xml` written anew, number `i` of the chart, as one of the plot `plot`, which may be of another type. */
   private seriesOf(plot: string, xml: string, i: number): string {
-    const isLine = plot.startsWith('line');
-    if (isMixed(this.now.type)) {
+    if (hasSides(this.now.type)) {
       return xml;
     }
     const { tag, children } = takeApart(xml);
@@ -335,7 +338,7 @@ class ChartPatcher {
       ({ name }) => name !== 'spPr' && (name !== 'invertIfNegative' || plot.startsWith('bar')),
     );
     const color = solid(chartColor(this.now, i));
-    const look = `<c:spPr>${isLine ? `<a:ln w="19050" cap="rnd">${color}<a:round/></a:ln>` : color}</c:spPr>`;
+    const look = `<c:spPr>${color}</c:spPr>`;
     return putTogether({ tag, children: withChild(kept, SERIES_ORDER, ['spPr'], this.fitting.child(look)) });
   }
 
@@ -344,8 +347,10 @@ class ChartPatcher {
    * the file with those it has now, or a new one with those of the file.
    */
   private withCells(xml: string, source: string, isOfFile = true): string {
-    return SOURCES.reduce((now, name) => {
-      const piece = pieceOf(source, name);
+    return SOURCES.reduce((now, part) => {
+      const name = partName(now, part);
+      const known = pieceOf(source, partName(source, part));
+      const piece = known && renamed(known, name);
       return onChild(now, SERIES_ORDER, name, (own) => {
         if (piece === null) {
           return name === 'tx' && own !== null && this.isTitle(own) ? { name, xml: own } : null;
@@ -353,8 +358,8 @@ class ChartPatcher {
         if (own === null) {
           return { name, xml: piece };
         }
-        const isSame = isOfFile && isSameCells(xml, source, name);
-        const isKept = (isSame && !this.isRestored) || (isOfFile && isSameNames(xml, source, name));
+        const isSame = isOfFile && isSameCells(xml, source, part);
+        const isKept = (isSame && !this.isRestored) || (isOfFile && isSameNames(xml, source, part));
         return { name, xml: isKept ? own : withReference(own, piece, isSame) };
       });
     }, xml);
@@ -387,7 +392,7 @@ class ChartPatcher {
     if (!isNew(i)) {
       return xml;
     }
-    if (!plot.startsWith('line')) {
+    if (!plot.startsWith('line') && !plot.startsWith('scatter')) {
       return onChild(xml, SERIES_ORDER, 'spPr', (own) => this.filled(own, i));
     }
     const color = solid(chartColor(now, i));
@@ -410,7 +415,7 @@ class ChartPatcher {
   /** The series `xml` of `plot`, number `i` of the chart, with the line it has now, when it is one. */
   private lined(xml: string, i: number, { type }: Plot): string {
     const { before, now, fitting } = this;
-    return type === 'line' && seriesType(now, i) === 'line'
+    return ['line', 'scatter'].includes(type) && seriesType(now, i) === type
       ? withLine(xml, [lineOf(before, i), lineOf(now, i)], solid(chartColor(now, i)), SERIES_ORDER, fitting)
       : xml;
   }
@@ -553,10 +558,25 @@ const POINT_ORDER = [
 const childOf = ({ children }: RawElement, name: string): string | undefined =>
   children.find((own) => own.name === name)?.xml;
 
+/** Whether the series `xml` is one of points. Most have no such text at all, which takes less than reading them. */
+const isOfPoints = (xml: string): boolean =>
+  xml.includes(POINT_PARTS.val) && pieceOf(xml, POINT_PARTS.val) !== null;
+
+/** What the part `name` is called in the series `xml`: one of points has names of its own. */
+const partName = (xml: string, name: SourceName): string =>
+  (isOfPoints(xml) ? POINT_PARTS[name] : undefined) ?? name;
+
+/** The element `xml` under the name `name`. */
+function renamed(xml: string, name: string): string {
+  const { tag, children } = takeApart(xml);
+  return putTogether({ tag: tag.replace(/^(<(?:[^\s/>:]+:)?)[^\s/>]+/, `$1${name}`), children });
+}
+
 /** The reference to the cells that the part `name` of the series `xml` is in, or an empty text. */
 const formulaIn = (xml: string, name: SourceName): string =>
-  ['strRef', 'numRef', 'multiLvlStrRef'].map((ref) => textIn(xml, name, ref, 'f')).find((f) => f !== '') ??
-  '';
+  ['strRef', 'numRef', 'multiLvlStrRef']
+    .map((ref) => textIn(xml, partName(xml, name), ref, 'f'))
+    .find((f) => f !== '') ?? '';
 
 /** The cells that the part `name` of the series `xml` is in; null when it names none, or more than one range. */
 function areaIn(xml: string, name: SourceName): Area | null {
@@ -577,7 +597,7 @@ function isSameCells(a: string, b: string, name: SourceName): boolean {
 /** Whether the names of the categories of two series are in the same cells, with groups around them in `a`. */
 const isSameNames = (a: string, b: string, name: SourceName): boolean =>
   name === 'cat' &&
-  textIn(a, 'cat', 'multiLvlStrRef', 'f') !== '' &&
+  textIn(a, partName(a, 'cat'), 'multiLvlStrRef', 'f') !== '' &&
   JSON.stringify(areaIn(a, 'cat')) === JSON.stringify(areaIn(b, 'cat'));
 
 /** The chart `chart` without what only plots with depth have. */

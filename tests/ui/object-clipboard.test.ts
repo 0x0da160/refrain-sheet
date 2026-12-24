@@ -213,7 +213,7 @@ describe('object clipboard: the data a chart keeps', () => {
   };
 
   it('writes the data as rows and reads rows back', () => {
-    const rows = chartDataToRows(kept, (n) => `Series ${n}`);
+    const rows = chartDataToRows(kept, 'bar', (n) => `Series ${n}`);
     expect(rows).toEqual([
       ['', 'East', 'Series 2'],
       ['Q1', '1', '2.5'],

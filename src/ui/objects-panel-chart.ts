@@ -18,6 +18,7 @@ import {
   chartDataToRows,
   isRound,
   type ChartSpec,
+  type ChartType,
   without,
 } from '../core/workbook/sheet-charts';
 import { formField, formSection } from './dialogs/form-layout';
@@ -39,6 +40,22 @@ import { seriesFields } from './objects-panel-chart-series';
 function withCells(spec: ChartSpec, own: Pick<ChartSpec, 'source' | 'series'>): ChartSpec {
   const rest = without(spec, 'source', 'series', 'data');
   return { ...(own.source ? rest : without(rest, 'seriesInRows')), ...own };
+}
+
+/**
+ * The chart as one of `type`. The first of several ranges says where points
+ * are, and in other charts it is a series like the others when it has numbers,
+ * as it is within one range.
+ */
+function retyped({ spec, sheets, ofRanges }: ChartPanelContext, type: ChartType): ChartSpec {
+  const next = { ...spec, type };
+  const text = spec.series ? chartRangesText(spec, sheets) : null;
+  if (text === null || (type === 'scatter') === (spec.type === 'scatter')) {
+    return next;
+  }
+  const ranges = readChartRanges(text, sheets, firstSheet(spec) ?? '');
+  const own = ranges && ofRanges(ranges, type);
+  return own ? withCells(next, own) : next;
 }
 
 /** The worksheet and ranges: picking both points the chart at those cells (again). */
@@ -65,7 +82,7 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
       return null;
     }
     const ranges = readChartRanges(range.value, grids, sheet.value);
-    const own = ranges && ctx.ofRanges(ranges);
+    const own = ranges && ctx.ofRanges(ranges, spec.type);
     if (own) ctx.apply(withCells(spec, own));
     return own ? null : t('panel.objects.chart.rangeError');
   };
@@ -104,7 +121,8 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
  * another file), editable as tab-separated text, and the way back to cells.
  */
 function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
-  const rows = ctx.spec.data ? chartDataToRows(ctx.spec.data, (n) => t('chart.series', { n })) : [];
+  const { data, type } = ctx.spec;
+  const rows = data ? chartDataToRows(data, type, (n) => t('chart.series', { n })) : [];
   const text = el('textarea', {
     className: 'objects-chart-data',
     attrs: { rows: '5', spellcheck: 'false', wrap: 'off', 'data-focus-key': 'chart:data' },
@@ -122,7 +140,7 @@ function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
   toSheet.addEventListener('click', () => ctx.dataToSheet());
   return [
     el('p', { className: 'dialog-note', text: t('panel.objects.chart.keptNote') }),
-    formField(t('panel.objects.chart.data'), text),
+    formField(t(`panel.objects.chart.${type === 'scatter' ? 'dataOfPoints' : 'data'}`), text),
     toSheet,
   ];
 }
@@ -134,7 +152,7 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
     CHART_TYPES.map((value): [string, string] => [value, t(`panel.objects.chart.type.${value}`)]),
     spec.type,
     disabled,
-    (value) => ctx.apply({ ...spec, type: value as ChartSpec['type'] }),
+    (value) => ctx.apply(retyped(ctx, value as ChartType)),
   );
   const legend = select(
     'chart:legend',
@@ -148,7 +166,7 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
     'chart:stacked',
     ['none', ...CHART_STACKS].map((value) => [value, t(`panel.objects.chart.stacked.${value}`)]),
     spec.stacked ?? 'none',
-    disabled || isRound(spec.type),
+    disabled || isRound(spec.type) || spec.type === 'scatter',
     (value) =>
       ctx.apply(withSetting(spec, 'stacked', value === 'none' ? undefined : (value as ChartSpec['stacked']))),
   );

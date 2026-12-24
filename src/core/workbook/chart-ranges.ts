@@ -15,6 +15,7 @@ import {
   type ChartSource,
   chartSourceFits,
   type ChartSpec,
+  type ChartType,
   headingsOf,
   isSource,
   MAX_CHART_SERIES,
@@ -79,13 +80,14 @@ function split(strip: ChartSource, isDown: boolean): { first: ChartSource; rest:
 }
 
 /**
- * The cells of a chart that shows `ranges` side by side, or one below the
+ * The cells of a chart of `type` that shows `ranges` side by side, or one below the
  * other where they are as wide as each other but not as high. Null when they
  * are neither.
  */
 export function chartOfRanges<S extends ChartSheet>(
   book: ChartCells<S>,
   ranges: readonly ChartSource[],
+  type: ChartType,
 ): Pick<ChartSpec, 'source'> | Pick<ChartSpec, 'series'> | null {
   if (ranges.length === 1) {
     return { source: ranges[0] };
@@ -114,6 +116,7 @@ export function chartOfRanges<S extends ChartSheet>(
     },
     length,
     strips.length,
+    type,
   );
   const valuesOf = (strip: ChartSource): ChartSource => (names ? split(strip, isDown).rest : strip);
   const series = strips.slice(categories ? 1 : 0).map((strip): ChartSeries => ({

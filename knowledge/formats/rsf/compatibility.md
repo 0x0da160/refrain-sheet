@@ -152,6 +152,11 @@ value, and saving the file there drops these settings and nothing else.
 The same goes for how its lines look (`lines`) and for leaving out hidden cells
 (`shownOnly`): an earlier reader draws plain lines and shows all cells.
 
+A scatter chart is the `variant` `scatter` beside the `type` `line`, and where the
+points of kept data are is `x` beside their `values`. An earlier reader shows such a
+chart as lines from left to right, one category after the other, and saving the
+file there leaves it as that.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

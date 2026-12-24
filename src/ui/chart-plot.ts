@@ -6,10 +6,13 @@
  * hairlines. One chart may have series of all three, and a second value axis
  * at the right for some of them. A chart lies on its side or runs backwards
  * by where {@link Plot.at} puts a value, and is drawn the same otherwise.
- * What is set for an axis by hand may leave out some of the values.
+ * What is set for an axis by hand may leave out some of the values. The
+ * points of a scatter chart are the marks of such lines, placed by an axis
+ * of numbers in place of the names of categories.
  */
-import { WHOLE_SHARES } from '../core/workbook/chart-axes';
-import { type ChartLine, lineOf } from '../core/workbook/chart-lines';
+import type { NumberFormat } from '../core/workbook/cell-style';
+import { type ChartAxis, WHOLE_SHARES } from '../core/workbook/chart-axes';
+import { type LineLook, lineOf } from '../core/workbook/chart-lines';
 import {
   chartColor,
   type ChartData,
@@ -32,6 +35,7 @@ import {
   label,
   labelTexts,
   onMark,
+  placeName,
   seriesName,
   titled,
   widthOf,
@@ -71,10 +75,12 @@ interface Plot {
   /** The width of one category's band. */
   band: number;
   size: number;
-  /** The point of the value `v` of series `si` at `place`, counted in bands from where the categories begin. */
+  /** The point of the value `v` of series `si` at `place` ({@link placeOf}). */
   at(si: number, place: number, v: number): [x: number, y: number];
   /** The value of the axis of series `si` that is nearest to `v`. */
   within(si: number, v: number): number;
+  /** Whether that point is within the axes. */
+  shows(si: number, place: number, v: number): boolean;
   /** Where lines go that the axes may cut off. */
   lined: SVGElement;
 }
@@ -113,8 +119,9 @@ function marksOf(spec: ChartSpec, data: ChartData): Drawing['marks'] {
       const type = seriesType(spec, si);
       const isStacked = inStack.includes(si);
       const goesOn = type === 'area' || (type === 'line' && isStacked);
-      marks[si] = data.series[si].values.map((value, i) => {
-        if (value === null && !goesOn) {
+      const { values, x } = data.series[si];
+      marks[si] = values.map((value, i) => {
+        if ((value === null && !goesOn) || (type === 'scatter' && x?.[i] == null)) {
           return null;
         }
         if (!isStacked) {
@@ -138,27 +145,55 @@ interface AxisScale extends Omit<Scale, 'along'> {
   along(v: number, length: number): number;
 }
 
-/** The first value axis, or the second one; `along` gives the distance of a value from its low end when it is `length` long. */
+/** The least and the greatest of `values` and zero; without zero for points that are all far from it. */
+function endsOf(values: readonly number[], isPoints: boolean): [lo: number, hi: number] {
+  const lo = values.reduce((least, v) => Math.min(least, v), Infinity);
+  const hi = values.reduce((most, v) => Math.max(most, v), -Infinity);
+  const isFar = lo * hi > 0 && hi > lo && hi - lo < Math.max(Math.abs(lo), Math.abs(hi)) / 6;
+  return isPoints && isFar ? [lo, hi] : [Math.min(0, lo), Math.max(0, hi)];
+}
+
+/** The first value axis, or the second one. */
 function scaleOf(drawing: Drawing, isSecond: boolean, size: number): AxisScale {
   const { spec, data, marks, words } = drawing;
   const series = seriesOn(spec, marks.length, isSecond);
-  const axis = valueAxisOf(spec, isSecond);
-  let [lo, hi] = [0, 0];
-  for (const mark of series.flatMap((si) => marks[si])) {
-    lo = Math.min(lo, mark?.to ?? 0);
-    hi = Math.max(hi, mark?.to ?? 0);
-  }
+  const values = series.flatMap((si) => marks[si].flatMap((mark) => (mark ? [mark.to] : [])));
   // Without a format of its own, an axis is written as the cells of its first series.
   const usual = hasShares(spec, series) ? WHOLE_SHARES : data.series[series[0]]?.format;
+  const rooms = series.map((si) => roomForLabels(drawing, si, size));
+  const room = [0, 1].map((end) => Math.max(0, ...rooms.map((own) => own[end])));
+  const ends = endsOf(values, spec.type === 'scatter');
+  return numbered(ends, valueAxisOf(spec, isSecond), usual, room, size, words);
+}
+
+/** The axis that says where the points of a scatter chart are. */
+function placesScale({ spec, data, marks, words }: Drawing, size: number): AxisScale {
+  const places = data.series.flatMap(({ x = [] }, si) =>
+    x.filter((v, i): v is number => v !== null && marks[si][i] !== null),
+  );
+  return numbered(endsOf(places, true), spec.xAxis, data.series[0].xFormat, [0, 0], size, words);
+}
+
+/**
+ * An axis of numbers from `lo` to `hi`, as far as `axis` does not say
+ * otherwise, written like `usual` when it has no format. At its low and high
+ * ends is `room` for other things; `along` gives the distance of a value from
+ * its low end when it is `length` long.
+ */
+function numbered(
+  [lo, hi]: readonly [number, number],
+  axis: ChartAxis = {},
+  usual: NumberFormat | undefined,
+  [low, high]: readonly number[],
+  size: number,
+  words: ChartWords,
+): AxisScale {
   const format = axis.format === undefined ? usual : axis.format;
   const written = (v: number): string => formatNumber(v, format, words).trim();
   // Shares may add up to a hair more than all.
   const lines = axisLines(Number(lo.toPrecision(12)), Number(hi.toPrecision(12)), axis, written);
   const { from, to } = lines;
   const named = axis.hidden ? (): string => '' : written;
-  const rooms = series.map((si) => roomForLabels(drawing, si, size));
-  const low = Math.max(0, ...rooms.map(([own]) => own));
-  const high = Math.max(0, ...rooms.map(([, own]) => own));
   return {
     ...lines,
     named,
@@ -176,8 +211,9 @@ function axes(drawing: Drawing): Plot {
   const second = seriesOn(spec, data.series.length, true);
   const own = scaleOf(drawing, false, size);
   const other = second.length > 0 ? scaleOf(drawing, true, size) : null;
+  const lower = spec.type === 'scatter' ? placesScale(drawing, size) : null;
   const isNameless = spec.xAxis?.hidden === true;
-  const nameW = isNameless ? 0 : Math.max(0, ...data.categories.map((name) => widthOf(name, size)));
+  const nameW = isNameless || lower ? 0 : Math.max(0, ...data.categories.map((name) => widthOf(name, size)));
   // From the outside in: a title at the left and one below, then what stands along the axes.
   const [leftTitle, lowTitle] = lies ? [spec.xTitle, spec.yTitle] : [spec.yTitle, spec.xTitle];
   const rightTitle = other ? spec.y2Title : undefined;
@@ -187,18 +223,11 @@ function axes(drawing: Drawing): Plot {
   const bottom = f.y + f.h - (lowTitle ? titleH : 0) - (isLowEmpty ? 2 * z : titleH);
   const top = f.y + size / 2;
   // The last value under the axis needs room for its half.
-  const beside = other ? other.width + 6 * z + (rightTitle ? titleH : 0) : lies ? own.width / 2 : 0;
+  const last = (lies ? own.width : (lower?.width ?? 0)) / 2;
+  const beside = other ? other.width + 6 * z + (rightTitle ? titleH : 0) : last;
   const width = Math.max(1, f.x + f.w - left - beside);
   const height = Math.max(1, bottom - top);
-  const turned = (text: string, x: number): void => {
-    const y = f.y + (bottom - f.y) / 2;
-    svg.append(label(fit(text, bottom - f.y, size), x, y, size, { transform: `rotate(-90 ${x} ${y})` }));
-  };
-  if (leftTitle) turned(leftTitle, f.x + size);
-  if (rightTitle) turned(rightTitle, f.x + f.w - 3 * z);
-  if (lowTitle) {
-    svg.append(label(fit(lowTitle, f.w, size), left + width / 2, f.y + f.h, size));
-  }
+  axisTitles(f, [leftTitle, rightTitle, lowTitle], { left, width, bottom }, size);
   const count = Math.max(1, data.categories.length);
   const band = (lies ? height : width) / count;
   const place = (scale: AxisScale): Scale => ({
@@ -207,23 +236,27 @@ function axes(drawing: Drawing): Plot {
   });
   const [first, next] = [place(own), other && place(other)];
   const area = { left, top, width, height };
+  const places = lower && across(lower, left, width, spec.reverse === true);
+  if (places) gridlines(f, places, { lies: true, isPlain: spec.xAxis?.noLines === true, ...area }, size);
   gridlines(f, first, { lies, isPlain: spec.yAxis?.noLines === true, ...area }, size);
-  if (next) {
-    for (const v of next.lines) {
-      const look = { 'text-anchor': 'start' };
-      svg.append(label(next.named(v), left + width + 6 * z, next.along(v) + size * 0.35, size, look));
-    }
-  }
+  if (next) numbersBeside(f, next, left + width, size);
   const scale = (si: number): Scale => (next && second.includes(si) ? next : first);
   const at: Plot['at'] = (si, from, v) => {
-    const across = (spec.reverse ? count - from : from) * band;
     const along = scale(si).along(v);
-    return lies ? [along, top + across] : [left + across, along];
+    if (places) {
+      return [places.along(from), along];
+    }
+    const beside = (spec.reverse ? count - from : from) * band;
+    return lies ? [along, top + beside] : [left + beside, along];
   };
   const within: Plot['within'] = (si, v) => Math.min(scale(si).to, Math.max(scale(si).from, v));
-  const isCut = drawing.marks.some((all, si) => all.some((mark) => mark && within(si, mark.to) !== mark.to));
-  const plot: Plot = { lies, band, size, at, within, lined: isCut ? cutTo(f, area) : svg };
-  if (!isNameless) {
+  const shows: Plot['shows'] = (si, place, v) =>
+    within(si, v) === v && (!places || (place >= places.from && place <= places.to));
+  const isCut = drawing.marks.some((all, si) =>
+    all.some((mark, i) => mark && !shows(si, placeOf(drawing, si, i), mark.to)),
+  );
+  const plot: Plot = { lies, band, size, at, within, shows, lined: isCut ? cutTo(f, area) : svg };
+  if (!isNameless && !places) {
     categoryNames(drawing, plot, {
       x: f.x + (leftTitle ? titleH : 0),
       left,
@@ -233,6 +266,36 @@ function axes(drawing: Drawing): Plot {
   }
   return plot;
 }
+
+/** The titles at the left, at the right and below, around a plot that ends at `bottom`. */
+function axisTitles(
+  { svg, z, x: from, y, w, h }: Frame,
+  [leftTitle, rightTitle, lowTitle]: ReadonlyArray<string | undefined>,
+  { left, width, bottom }: Record<'left' | 'width' | 'bottom', number>,
+  size: number,
+): void {
+  const turned = (text: string, x: number): void => {
+    const middle = y + (bottom - y) / 2;
+    const look = { transform: `rotate(-90 ${x} ${middle})` };
+    svg.append(label(fit(text, bottom - y, size), x, middle, size, look));
+  };
+  if (leftTitle) turned(leftTitle, from + size);
+  if (rightTitle) turned(rightTitle, from + w - 3 * z);
+  if (lowTitle) svg.append(label(fit(lowTitle, w, size), left + width / 2, y + h, size));
+}
+
+/** The numbers of the second value axis, right of `x`, where the plot ends. */
+function numbersBeside({ svg, z }: Frame, { lines, named, along }: Scale, x: number, size: number): void {
+  for (const v of lines) {
+    svg.append(label(named(v), x + 6 * z, along(v) + size * 0.35, size, { 'text-anchor': 'start' }));
+  }
+}
+
+/** The axis `own` of the places of points from `left` on, or from the other end of `width` when it is turned. */
+const across = (own: AxisScale, left: number, width: number, isTurned: boolean): Scale => ({
+  ...own,
+  along: (v) => left + (isTurned ? width - own.along(v, width) : own.along(v, width)),
+});
 
 /** A part of the picture that shows nothing outside the plot, but a line along its edge whole. */
 function cutTo({ svg, z }: Frame, { left, top, width, height }: PlotArea): SVGElement {
@@ -297,7 +360,7 @@ function categoryNames(
     if (i % every !== 0) {
       return;
     }
-    const [x, y] = at(0, placeOf(drawing, i), 0);
+    const [x, y] = at(0, placeOf(drawing, 0, i), 0);
     if (lies) {
       const text = fit(name, left - 6 * z - from, size);
       svg.append(label(text, left - 6 * z, y + size * 0.35, size, { 'text-anchor': 'end' }));
@@ -331,16 +394,24 @@ function roomForLabels(drawing: Drawing, si: number, size: number): [low: number
   return [isBar(type) && values.some(([v]) => v < 0) ? room : 0, room];
 }
 
-/** Where category `i` is: in the middle of its band, but areas go from edge to edge. */
-function placeOf({ spec, data }: Drawing, i: number): number {
+/**
+ * Where the value `i` of the series `si` is: in the middle of the band of its
+ * category, counted in bands from where these begin, but areas go from edge
+ * to edge. A point is at a number of the lower axis.
+ */
+function placeOf({ spec, data }: Drawing, si: number, i: number): number {
+  if (spec.type === 'scatter') {
+    return data.series[si].x?.[i] ?? 0;
+  }
   const count = data.categories.length;
   return reachesEdges(spec, data.series.length) && count > 1 ? (i / (count - 1)) * count : i + 0.5;
 }
 
-function tip({ data, words }: Drawing, si: number, i: number, { value, share }: Mark): string {
+function tip({ spec, data, words }: Drawing, si: number, i: number, { value, share }: Mark): string {
   const part = share === null ? '' : ` (${formatShare(share)})`;
   const written = formatNumber(value!, data.series[si].format, words).trim();
-  return `${seriesName(data, si, words)}: ${data.categories[i]} = ${written}${part}`;
+  const place = placeName(spec, data, si, i, words);
+  return `${seriesName(data, si, words)}: ${spec.type === 'scatter' ? `(${place}, ${written})` : `${place} = ${written}${part}`}`;
 }
 
 /**
@@ -455,8 +526,9 @@ function lines(drawing: Drawing, plot: Plot, series: readonly number[]): void {
   const { svg, z } = f;
   const isArea = (si: number): boolean => seriesType(spec, si) === 'area';
   // An area has its values where the pointer finds them, without a marker.
-  const lookOf = (si: number): ChartLine => (isArea(si) ? { marker: 'none' } : lineOf(spec, si));
-  const pointAt = (si: number, i: number, v: number): [number, number] => plot.at(si, placeOf(drawing, i), v);
+  const lookOf = (si: number): LineLook => (isArea(si) ? { marker: 'none' } : lineOf(spec, si));
+  const pointAt = (si: number, i: number, v: number): [number, number] =>
+    plot.at(si, placeOf(drawing, si, i), v);
   for (const si of series) {
     const own = marks[si];
     const color = chartColor(spec, si);
@@ -480,7 +552,7 @@ function lines(drawing: Drawing, plot: Plot, series: readonly number[]): void {
   }
   for (const si of series) {
     marks[si].forEach((mark, i) => {
-      if (mark?.value == null || plot.within(si, mark.to) !== mark.to) {
+      if (mark?.value == null || !plot.shows(si, placeOf(drawing, si, i), mark.to)) {
         return;
       }
       const { marker } = lookOf(si);
@@ -506,6 +578,6 @@ export function cartesian(spec: ChartSpec, data: ChartData, f: Frame, words: Cha
   // Areas are behind the bars, and lines before them.
   lines(drawing, plot, of('area'));
   bars(drawing, plot);
-  lines(drawing, plot, of('line'));
+  lines(drawing, plot, [...of('line'), ...of('scatter')]);
   f.svg.append(labels);
 }

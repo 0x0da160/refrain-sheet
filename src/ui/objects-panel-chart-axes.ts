@@ -11,13 +11,13 @@ import {
   WHOLE_SHARES,
 } from '../core/workbook/chart-axes';
 import {
+  type ChartType,
   hasShares,
   isRound,
   labelPartsOf,
   MAX_CHART_SERIES,
   MAX_CHART_TEXT,
   seriesOn,
-  valueAxisOf,
 } from '../core/workbook/sheet-charts';
 import { textButton } from './components/button';
 import { formField, formSection } from './dialogs/form-layout';
@@ -36,12 +36,12 @@ import {
 
 type TitleKey = 'title' | 'xTitle' | 'yTitle' | 'y2Title';
 
-export function titleField(ctx: ChartPanelContext, key: TitleKey): HTMLElement {
+export function titleField(ctx: ChartPanelContext, key: TitleKey, label: string = key): HTMLElement {
   const box = input('text', `chart:${key}`, ctx.spec[key] ?? '', ctx.disabled, (value) =>
     ctx.apply(withSetting(ctx.spec, key, value.trim() === '' ? undefined : value.slice(0, MAX_CHART_TEXT))),
   );
   box.maxLength = MAX_CHART_TEXT;
-  return formField(t(`panel.objects.chart.${key}`), box);
+  return formField(t(`panel.objects.chart.${label}`), box);
 }
 
 /** `own` without the settings that are undefined; undefined when none are left. */
@@ -74,14 +74,18 @@ function formatField(
   return formField(t('panel.objects.chart.format'), button);
 }
 
-/** The limits, lines and numbers of a value axis. */
-function valueAxis(ctx: ChartPanelContext, isSecond: boolean, name: string): HTMLElement {
+/** The limits, lines and numbers of an axis of values, or of the places of points; `fields` go before these. */
+function valueAxis(
+  ctx: ChartPanelContext,
+  key: 'xAxis' | 'yAxis' | 'y2Axis',
+  name: string,
+  fields: HTMLElement[],
+): HTMLElement {
   const { spec, data, disabled } = ctx;
-  const key = isSecond ? 'y2Axis' : 'yAxis';
-  const axis = valueAxisOf(spec, isSecond);
-  const series = seriesOn(spec, data?.series.length ?? 0, isSecond);
+  const axis = spec[key] ?? {};
+  const series = seriesOn(spec, data?.series.length ?? 0, key === 'y2Axis');
   // Shares are 0 to 1, and set in percent.
-  const isShares = hasShares(spec, series);
+  const isShares = key !== 'xAxis' && hasShares(spec, series);
   const unit = isShares ? 100 : 1;
   const set = (own: Partial<ChartAxis>): void =>
     ctx.apply(withSetting(spec, key, tidied({ ...axis, ...own })));
@@ -109,10 +113,11 @@ function valueAxis(ctx: ChartPanelContext, isSecond: boolean, name: string): HTM
     });
   };
   const own = data?.series[series[0]];
-  const sample = isShares ? 0.5 : (own?.values.find((value) => value !== null) ?? 1000);
+  const shown = key === 'xAxis' ? data?.series[0]?.x : own?.values;
+  const sample = isShares ? 0.5 : (shown?.find((value) => value !== null) ?? 1000);
   const format = axis.format === undefined && isShares ? WHOLE_SHARES : axis.format;
   return fieldGroup(name, [
-    titleField(ctx, isSecond ? 'y2Title' : 'yTitle'),
+    ...fields,
     fieldPairs([
       limit('min'),
       limit('max'),
@@ -122,7 +127,7 @@ function valueAxis(ctx: ChartPanelContext, isSecond: boolean, name: string): HTM
     checkField(`${key}:numbers`, t('panel.objects.chart.showNumbers'), !axis.hidden, disabled, (isOn) =>
       set({ hidden: isOn ? undefined : true }),
     ),
-    ...(isSecond
+    ...(key === 'y2Axis'
       ? []
       : [
           checkField(`${key}:lines`, t('panel.objects.chart.showLines'), !axis.noLines, disabled, (isOn) =>
@@ -138,23 +143,41 @@ export function axesSection(ctx: ChartPanelContext): HTMLElement[] {
   if (isRound(spec.type)) {
     return [];
   }
+  const isScatter = spec.type === 'scatter';
   const hasSecond = seriesOn(spec, data?.series.length ?? 0, true).length > 0;
-  const names = fieldGroup(t('panel.objects.chart.axis.names'), [
-    titleField(ctx, 'xTitle'),
-    checkField('reverse', t('panel.objects.chart.reverse'), spec.reverse === true, disabled, (isOn) =>
-      ctx.apply(withSetting(spec, 'reverse', isOn ? true : undefined)),
-    ),
-    checkField('xAxis:names', t('panel.objects.chart.showNames'), !spec.xAxis?.hidden, disabled, (isOn) =>
-      ctx.apply(
-        withSetting(spec, 'xAxis', tidied({ ...spec.xAxis, hidden: isOn ? undefined : (true as const) })),
+  const reverse = checkField(
+    'reverse',
+    t(`panel.objects.chart.${isScatter ? 'xReverse' : 'reverse'}`),
+    spec.reverse === true,
+    disabled,
+    (isOn) => ctx.apply(withSetting(spec, 'reverse', isOn ? true : undefined)),
+  );
+  const names = (): HTMLElement =>
+    fieldGroup(t('panel.objects.chart.axis.names'), [
+      titleField(ctx, 'xTitle'),
+      reverse,
+      checkField('xAxis:names', t('panel.objects.chart.showNames'), !spec.xAxis?.hidden, disabled, (isOn) =>
+        ctx.apply(
+          withSetting(spec, 'xAxis', tidied({ ...spec.xAxis, hidden: isOn ? undefined : (true as const) })),
+        ),
       ),
-    ),
-  ]);
+    ]);
+  const lower = isScatter
+    ? valueAxis(ctx, 'xAxis', t('panel.objects.chart.axis.x'), [
+        titleField(ctx, 'xTitle', 'axis.xTitle'),
+        reverse,
+      ])
+    : names();
+  const first = hasSecond ? 'leftValues' : isScatter ? 'y' : 'values';
   return [
     formSection(t('panel.objects.chart.axes'), [
-      names,
-      valueAxis(ctx, false, t(`panel.objects.chart.axis.${hasSecond ? 'leftValues' : 'values'}`)),
-      ...(hasSecond ? [valueAxis(ctx, true, t('panel.objects.chart.axis.rightValues'))] : []),
+      lower,
+      valueAxis(ctx, 'yAxis', t(`panel.objects.chart.axis.${first}`), [
+        titleField(ctx, 'yTitle', isScatter && !hasSecond ? 'axis.yTitle' : 'yTitle'),
+      ]),
+      ...(hasSecond
+        ? [valueAxis(ctx, 'y2Axis', t('panel.objects.chart.axis.rightValues'), [titleField(ctx, 'y2Title')])]
+        : []),
     ]),
   ];
 }
@@ -180,6 +203,12 @@ function someOf<T extends string | number>(
   ]);
 }
 
+/** What a part of a label is called: a point has two numbers. */
+const partLabel = (type: ChartType, part: LabelPart): string =>
+  type === 'scatter' && part !== 'series'
+    ? `labelParts.${part === 'category' ? 'x' : 'y'}`
+    : `labelParts.${part}`;
+
 /** Whether the chart has labels at its values, at which, and what they say. */
 export function labelsSection(ctx: ChartPanelContext): HTMLElement {
   const { spec, data, disabled } = ctx;
@@ -204,7 +233,10 @@ export function labelsSection(ctx: ChartPanelContext): HTMLElement {
       someOf(
         'labels:parts',
         t('panel.objects.chart.labelParts'),
-        all.map((part): [LabelPart, string] => [part, t(`panel.objects.chart.labelParts.${part}`)]),
+        all.map((part): [LabelPart, string] => [
+          part,
+          t(`panel.objects.chart.${partLabel(spec.type, part)}`),
+        ]),
         parts,
         disabled,
         (now) => set({ parts: now.join() === usual.join() ? undefined : now }),

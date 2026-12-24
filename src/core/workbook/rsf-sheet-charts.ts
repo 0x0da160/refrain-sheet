@@ -46,6 +46,7 @@ const LINE_KEYS = ['marker', 'dash', 'width', 'smooth'] as const;
 const VARIANTS: ReadonlyArray<readonly [ChartType, shownAs: ChartType, variant: string]> = [
   ['horizontalBar', 'bar', 'horizontal'],
   ['area', 'line', 'area'],
+  ['scatter', 'line', 'scatter'],
   ['doughnut', 'pie', 'doughnut'],
 ];
 /** The places of the legend that not every release knows, and where it is there. */
@@ -74,6 +75,8 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
         ...(s.name !== null ? { name: s.name } : {}),
         values: s.values.slice(),
         ...(s.format ? { format: numberFormatToJson(s.format) } : {}),
+        ...(s.x ? { x: s.x.slice() } : {}),
+        ...(s.xFormat ? { xFormat: numberFormatToJson(s.xFormat) } : {}),
       })),
     };
   }
@@ -124,8 +127,7 @@ function linesFromJson(value: unknown, fail: Fail): Array<ChartLine | null> {
   }
   return value.map((own: unknown): ChartLine | null => {
     const entry = own === null ? null : object(own, fail);
-    // A line without gaps is what one is where nothing is set.
-    const known = LINE_KEYS.filter((key) => entry?.[key] !== undefined && entry[key] !== 'solid');
+    const known = LINE_KEYS.filter((key) => entry?.[key] !== undefined);
     return entry && Object.fromEntries(known.map((key) => [key, entry[key]]));
   });
 }
@@ -180,11 +182,13 @@ function dataFromJson(value: unknown, fail: Fail): ChartData {
   return {
     categories: categories as string[],
     series: series.map((raw: unknown) => {
-      const { name, values, format } = object(raw, fail);
+      const { name, values, format, x, xFormat } = object(raw, fail);
       return {
         name: name === undefined ? null : (name as string),
         values: values as Array<number | null>,
         ...(format === undefined ? {} : { format: numberFormatFromJson(format, fail) }),
+        ...(x === undefined ? {} : { x: x as Array<number | null> }),
+        ...(xFormat === undefined ? {} : { xFormat: numberFormatFromJson(xFormat, fail) }),
       };
     }),
   };

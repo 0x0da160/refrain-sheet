@@ -788,6 +788,68 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // Scatter charts (`variant: 'scatter'`): one of a range, with limits for
+    // the axis of its places, and one that keeps them (`x`, `xFormat`).
+    file: 'chart-scatter.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                xAxis: { min: -5, max: 45, step: 10, noLines: true },
+                lines: [{ dash: 'solid', smooth: true }],
+              },
+            },
+            {
+              id: 'o2',
+              name: 'Chart 2',
+              kind: 'chart',
+              row: 3,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'scatter',
+                data: {
+                  categories: ['1', '2', '3'],
+                  series: [
+                    {
+                      name: 'Trial',
+                      values: [30, 10, 20],
+                      x: [2.5, 10, null],
+                      xFormat: { kind: 'number', decimals: 1, thousands: false },
+                    },
+                    { name: 'Check', values: [5, null, -5], x: [4, 6, 8] },
+                  ],
+                },
+                secondAxis: [1],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).

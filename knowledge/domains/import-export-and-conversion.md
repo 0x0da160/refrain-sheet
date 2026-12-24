@@ -196,9 +196,11 @@ themes.
     for them. A series that becomes bars, a line or an area, or goes by the other
     value axis, moves to the plot for that (`xlsx/chart-plots.ts`), which is made
     when there is none, and a plot or axis nobody uses any more goes. Only a change
-    between a round chart or bars that lie and another type makes the plots and axes
-    anew. The limits, the number formats and the labels (`xlsx/chart-numbers.ts`)
-    are changes to the axes and series that are there. What is linked to the format
+    between a round chart, a scatter chart or bars that lie and another type makes
+    the plots and axes anew. Where points are (`xVal`) takes the place of the names of
+    categories (`cat`) then, and the other way round. The limits, the number formats
+    and the labels (`xlsx/chart-numbers.ts`) are changes to the axes and series that
+    are there. What is linked to the format
     of the cells stays linked, until a format is set. The looks of a line
     (`xlsx/chart-lines.ts`) are changes to its outline and marks, which keep what the
     app does not have, such as arrows and shadows.
@@ -211,6 +213,13 @@ themes.
     data from it. Otherwise each series keeps ranges of its own, and the values the
     file has stored only where the app cannot follow the cells. Of categories in
     groups the app shows the innermost names, and the groups stay in the file.
+  - A scatter chart has two axes of numbers (`valAx`): the first one its plots name
+    is the lower one, whatever its position (`axPos`) says. Whether a series has a
+    line, marks or a curve is read from the series, since the style of the plot
+    (`scatterStyle`) can say something else. Bars or lines beside points in one
+    chart are not read, and neither is a second lower axis that is shown. As the trend
+    lines and error bars of any chart, they stay in the file and are listed as left
+    out.
 - **Charts follow their cells.** A chart part stores the values of the cells it
   shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
   also in charts the app does not have, and when rows or columns are hidden or

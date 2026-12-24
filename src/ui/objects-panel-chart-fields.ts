@@ -6,6 +6,7 @@ import {
   type ChartData,
   type ChartSource,
   type ChartSpec,
+  type ChartType,
   MAX_CHART_SERIES,
 } from '../core/workbook/sheet-charts';
 import { formCheck, formFieldWithStatus } from './dialogs/form-layout';
@@ -23,8 +24,8 @@ export interface ChartPanelContext {
   spec: ChartSpec;
   /** What the chart shows now (null: nothing). */
   data: ChartData | null;
-  /** What a chart of these ranges shows, or null when they do not go together. */
-  ofRanges: (ranges: readonly ChartSource[]) => Pick<ChartSpec, 'source' | 'series'> | null;
+  /** What a chart of this type and these ranges shows, or null when they do not go together. */
+  ofRanges: (ranges: readonly ChartSource[], type: ChartType) => Pick<ChartSpec, 'source' | 'series'> | null;
   /** The file's worksheets, in tab order. */
   sheets: readonly ChartSheet[];
   /** The language of the file, in which it shows dates. */

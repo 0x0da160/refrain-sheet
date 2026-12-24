@@ -7,7 +7,7 @@
  * legend is shown for two or more series (round charts: slices), and every
  * mark carries its value in a tooltip. Text is set with `textContent` only.
  */
-import { type ChartLine, lineOf } from '../core/workbook/chart-lines';
+import { type LineLook, lineOf } from '../core/workbook/chart-lines';
 import {
   chartColor,
   type ChartData,
@@ -39,7 +39,7 @@ interface LegendEntry {
   name: string;
   color: string;
   /** How its line looks, when the legend shows that. */
-  line?: ChartLine;
+  line?: LineLook;
 }
 
 /** The card, title and legend; returns what is left for the plot. */
@@ -259,9 +259,10 @@ export function buildChartSvg(
     return f.svg;
   }
   const names = isRound(spec.type) ? data.categories : data.series.map((_, i) => seriesName(data, i, words));
-  // Lines are shown as they look when one of them has a look of its own.
-  const isLine = names.map((_, i) => seriesType(spec, i) === 'line');
-  const hasLooks = spec.lines?.some((line, i) => line && isLine[i]) === true;
+  // Lines are shown as they look when one of them has a look of its own, and points always.
+  const isScatter = spec.type === 'scatter';
+  const isLine = names.map((_, i) => isScatter || seriesType(spec, i) === 'line');
+  const hasLooks = isScatter || spec.lines?.some((line, i) => line && isLine[i]) === true;
   const entries = names.map((name, i): LegendEntry => ({
     name,
     color: chartColor(spec, i),

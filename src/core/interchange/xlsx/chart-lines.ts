@@ -4,7 +4,7 @@
  * read from a series, written for a new one, and changed in one of the file,
  * of which everything else stays.
  */
-import { type ChartLine, LINE_WIDTH, MAX_LINE_WIDTH, MIN_LINE_WIDTH } from '../../workbook/chart-lines';
+import { type LineLook, LINE_WIDTH, MAX_LINE_WIDTH, MIN_LINE_WIDTH } from '../../workbook/chart-lines';
 import { attrOf, onTag } from './moved-xml';
 import { FILLS, type Fitting, LINE_ORDER, SHAPE_ORDER } from './object-patch';
 import { onChild, pieceOf, putTogether, type RawChild, takeApart, withAttr } from './raw-xml';
@@ -12,23 +12,23 @@ import { boolAttr, child, numAttr, tag, type XmlNode } from './xml';
 
 /** How many of the units of the format a point is. */
 const UNITS = 12700;
-const DASHES: Readonly<Record<NonNullable<Exclude<ChartLine['dash'], 'none'>>, string>> = {
+const DASHES: Readonly<Record<NonNullable<Exclude<LineLook['dash'], 'none'>>, string>> = {
   dash: 'dash',
   dot: 'sysDot',
   dashDot: 'dashDot',
 };
 /** The marks that series get by themselves, one after the other. */
-const AUTOMATIC: ReadonlyArray<ChartLine['marker']> = [
+const AUTOMATIC: ReadonlyArray<LineLook['marker']> = [
   ...(['diamond', 'square', 'triangle', 'x', 'star', undefined, 'plus', 'dot', 'dash'] as const),
 ];
 /** The marks that are lines only, which are drawn in the color of the outline. */
-const OPEN: ReadonlyArray<ChartLine['marker']> = ['x', 'plus', 'star'];
+const OPEN: ReadonlyArray<LineLook['marker']> = ['x', 'plus', 'star'];
 
 const MARKER_ORDER = ['symbol', 'size', 'spPr', 'extLst'];
 const DASH_NAMES = ['prstDash', 'custDash'];
 
 const val = (name: string, value: string | number): string => tag(`c:${name}`, { val: value });
-const isOpen = ({ marker }: ChartLine): boolean => OPEN.includes(marker);
+const isOpen = ({ marker }: LineLook): boolean => OPEN.includes(marker);
 
 // ----- Reading -----
 
@@ -41,7 +41,7 @@ export const isSet = (node: XmlNode | undefined, name: string, isUsual: boolean)
   return flag === undefined ? isUsual : boolAttr(flag.attrs.val, true);
 };
 
-function dashOf(line: XmlNode | undefined): ChartLine['dash'] {
+function dashOf(line: XmlNode | undefined): LineLook['dash'] {
   if (child(line, 'noFill')) {
     return 'none';
   }
@@ -52,20 +52,21 @@ function dashOf(line: XmlNode | undefined): ChartLine['dash'] {
   return /dot$/i.test(preset) ? (/dash/i.test(preset) ? 'dashDot' : 'dot') : 'dash';
 }
 
-function markerOf(series: XmlNode, plot: XmlNode, isLater: boolean): ChartLine['marker'] {
+function markerOf(series: XmlNode, plot: XmlNode, isLater: boolean): LineLook['marker'] {
   const symbol = child(child(series, 'marker'), 'symbol')?.attrs.val ?? 'auto';
   if (symbol !== 'auto') {
     const known = AUTOMATIC.find((marker) => marker === symbol);
     return symbol === 'none' ? symbol : known;
   }
   const index = numAttr(child(series, 'idx')?.attrs.val) ?? 0;
-  // Lines with depth have no marks.
-  const isMarked = plot.name === 'lineChart' && isSet(plot, 'marker', isLater);
+  // Points are marked anyway, and lines with depth never.
+  const isMarked =
+    plot.name === 'scatterChart' || (plot.name === 'lineChart' && isSet(plot, 'marker', isLater));
   return isMarked ? AUTOMATIC[index % AUTOMATIC.length] : 'none';
 }
 
 /** How the line `series` of `plot` looks; `isLater` tells what a file means that does not say. */
-export function readLine(series: XmlNode, plot: XmlNode, isLater: boolean): ChartLine {
+export function readLine(series: XmlNode, plot: XmlNode, isLater: boolean): LineLook {
   const line = child(child(series, 'spPr'), 'ln');
   const units = numAttr(line?.attrs.w);
   const points = units === null ? LINE_WIDTH : Math.round((units / UNITS) * 100) / 100;
@@ -80,14 +81,14 @@ export function readLine(series: XmlNode, plot: XmlNode, isLater: boolean): Char
 
 // ----- Writing -----
 
-const widthOf = ({ width = LINE_WIDTH }: ChartLine): number => Math.round(width * UNITS);
+const widthOf = ({ width = LINE_WIDTH }: LineLook): number => Math.round(width * UNITS);
 
-const dashXml = ({ dash }: ChartLine): string | null =>
+const dashXml = ({ dash }: LineLook): string | null =>
   dash && dash !== 'none' ? tag('a:prstDash', { val: DASHES[dash] }) : null;
 
 const NO_FILL = '<a:noFill/>';
 
-function markerXml(look: ChartLine, color: string): string {
+function markerXml(look: LineLook, color: string): string {
   if (look.marker === 'none') {
     return `<c:marker>${val('symbol', 'none')}</c:marker>`;
   }
@@ -98,11 +99,11 @@ function markerXml(look: ChartLine, color: string): string {
 }
 
 /** The looks of a new line, filled with `color`. */
-export const lineXml = (look: ChartLine, color: string): string =>
+export const lineXml = (look: LineLook, color: string): string =>
   `<c:spPr><a:ln w="${widthOf(look)}" cap="rnd">${look.dash === 'none' ? NO_FILL : color}${dashXml(look) ?? ''}` +
   `<a:round/></a:ln></c:spPr>${markerXml(look, color)}`;
 
-export const smoothXml = ({ smooth }: ChartLine): string => val('smooth', smooth ? 1 : 0);
+export const smoothXml = ({ smooth }: LineLook): string => val('smooth', smooth ? 1 : 0);
 
 // ----- Changing -----
 
@@ -112,8 +113,8 @@ const hasChild = (xml: string, name: string): boolean =>
 /** The line `known` of the looks of a series, which was `was`, as `is`. */
 function relined(
   known: string | null,
-  was: ChartLine,
-  is: ChartLine,
+  was: LineLook,
+  is: LineLook,
   color: string,
   fitting: Fitting,
 ): RawChild {
@@ -136,8 +137,8 @@ function relined(
 /** The marks `known` of a series, which were those of `was`, as `is` has them. */
 function remarked(
   known: string | null,
-  was: ChartLine,
-  is: ChartLine,
+  was: LineLook,
+  is: LineLook,
   color: string,
   fitting: Fitting,
 ): RawChild {
@@ -157,7 +158,7 @@ function remarked(
 /** The line series `xml` of a file, which looks like `was`, as `is`; `order` is that of what a series has. */
 export function withLine(
   xml: string,
-  [was, is]: readonly [was: ChartLine, is: ChartLine],
+  [was, is]: readonly [was: LineLook, is: LineLook],
   color: string,
   order: readonly string[],
   fitting: Fitting,

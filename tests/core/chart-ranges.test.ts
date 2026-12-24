@@ -33,7 +33,7 @@ const at = (top: number, left: number, bottom: number, right: number, sheetId = 
 /** The chart that the ranges in `text` make up. */
 function chartOf(doc: RsfDocument, text: string): ChartSpec | null {
   const ranges = readChartRanges(text, doc.sheets, 's1');
-  const own = ranges && chartOfRanges(doc, ranges);
+  const own = ranges && chartOfRanges(doc, ranges, 'bar');
   return own && { type: 'bar', ...own };
 }
 

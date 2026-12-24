@@ -8,7 +8,8 @@
  */
 import { formatCellNumber } from '../../workbook/cell-number-format';
 import type { NumberFormat } from '../../workbook/cell-style';
-import { tidyLines } from '../../workbook/chart-lines';
+import { linesFor } from '../../workbook/chart-lines';
+import { type Places, placesIn, placesOf, spread } from '../../workbook/chart-points';
 import {
   categoryOf,
   cellsShown,
@@ -23,6 +24,7 @@ import {
   type ChartSpec,
   chartSpecValid,
   type ChartType,
+  hasSides,
   isMixed,
   isRound,
   isStripHidden,
@@ -34,9 +36,26 @@ import {
 } from '../../workbook/sheet-charts';
 import { cellCount } from './area';
 import { readOperand, type SheetArea, type StoredCells } from './cell-reader';
-import { axisNumber, innermost, inOrder, isTable, namesAxis, PLOTS, valueAxes } from './chart-layout';
+import {
+  axisNumber,
+  innermost,
+  inOrder,
+  isTable,
+  namesAxis,
+  PLOTS,
+  POINT_PARTS,
+  readPlots,
+  valueAxes,
+} from './chart-layout';
 import { isSet, readLine } from './chart-lines';
-import { readLabels, readNames, readValueAxis, type ReadingChart } from './chart-numbers';
+import {
+  isBackwards,
+  isHidden,
+  readLabels,
+  readNames,
+  readValueAxis,
+  type ReadingChart,
+} from './chart-numbers';
 import { drawingColor, type Palette } from './color';
 import type { FormulaScope } from './formula-read';
 import { readNumberFormat } from './number-format';
@@ -61,6 +80,8 @@ interface Series {
   valueArea: SheetArea | null;
   /** The number format stored with the values, for those the app has no cells for. */
   format: NumberFormat | null;
+  /** In a scatter chart, where the values are. */
+  places: Places;
   /** Its cells, or what the file has stored where the app cannot follow them. */
   cells: ChartSeries;
   /** Whether that is so for none of the cells the file names. */
@@ -74,11 +95,13 @@ interface Plot {
   stacked: ChartSpec['stacked'];
   /** The number of its value axis: 0, or 1 for the second one. */
   axis: number;
+  /** The axis of the places of points. */
+  lower?: XmlNode;
 }
 
 /**
- * Read a chart, or null when the app has no chart like it (a scatter plot, a
- * radar chart, …). `exact` is false when some of what it shows was left out.
+ * Read a chart, or null when the app has no chart like it (a radar chart, a
+ * bubble chart, …). `exact` is false when some of what it shows was left out.
  */
 export function readChart(
   root: XmlNode | null,
@@ -95,24 +118,26 @@ export function readChart(
     return null;
   }
   const { plots, axes, names } = plotsOf(area, nodes);
-  const { type, stacked, isMix } = leadOf(plots);
+  const { type, stacked, isMix, isTogether } = leadOf(plots);
   const known = inOrder(
     plots.flatMap((plot) => childrenOf(plot.node, 'ser').map((node) => ({ node, plot }))),
     ({ node }) => numAttr(child(node, 'order')?.attrs.val),
   );
   const shown = known.slice(0, MAX_CHART_SERIES);
   const { own: numbers, exact: hasNumbers } = numbersOf(names, axes, leadOf(plots), shown, ctx);
-  const all = shown.map(({ node }) => readSeries(node, ctx, numbers));
-  const block = blockOf(all, ctx, numbers);
+  const all = shown.map(({ node, plot }) => readSeries(node, plot.type, ctx, numbers));
+  const block = blockOf(all, type, ctx, numbers);
   // A pie shows the first series only, there as in the app, but may have the cells of more.
   const series = type === 'pie' ? all.slice(0, 1) : all;
-  const data = dataOf(series);
+  const data = dataOf(series, type);
   const exact =
     hasNumbers &&
     known.length > 0 &&
     known.length === all.length &&
-    (nodes.length === 1 || isMix) &&
+    plots.length === nodes.length &&
+    isTogether &&
     nodes.every(({ name }) => PLOTS[name]?.[1]) &&
+    !known.some(hasExtras) &&
     plots.every((own) => own.axis < 2 && own.stacked === (own.type === type ? stacked : undefined)) &&
     // Data the chart keeps for itself no longer follows the cells it came from.
     (block !== null || series.every((s) => s.isFollowed));
@@ -121,7 +146,7 @@ export function readChart(
     ...(block ?? (series.some(hasCells) ? { series: series.map((s) => s.cells) } : { data })),
     ...(ctx.shownOnly && series.some(hasCells) ? { shownOnly: true } : {}),
     ...arrangement(type, stacked, names),
-    ...(isMix ? mixture(type, shown) : {}),
+    ...(isMix || type === 'scatter' ? mixture(type, shown) : {}),
     ...decoration(chart, type, series.length),
     ...axisTitles(names, axes, type),
     ...numbers,
@@ -130,10 +155,13 @@ export function readChart(
   if (colors.some((color, i) => color !== chartColor(spec, i))) {
     spec.colors = colors;
   }
-  const lines = tidyLines(
+  const lines = linesFor(
+    type,
     known
       .slice(0, series.length)
-      .map(({ node, plot }) => (plot.type === 'line' ? readLine(node, plot.node, ctx.isLater) : null)),
+      .map(({ node, plot }) =>
+        ['line', 'scatter'].includes(plot.type) ? readLine(node, plot.node, ctx.isLater) : null,
+      ),
   );
   if (lines) {
     spec.lines = lines;
@@ -144,6 +172,10 @@ export function readChart(
   }
   return chartSpecValid(spec) ? { spec, exact } : null;
 }
+
+/** Whether a series has a trend line or error bars, which the app does not draw. */
+const hasExtras = ({ node }: { node: XmlNode }): boolean =>
+  ['trendline', 'errBars'].some((name) => child(node, name) !== undefined);
 
 const hasCells = ({ cells }: Series): boolean => sourcesOf({ type: 'bar', series: [cells] }).length > 0;
 
@@ -156,9 +188,14 @@ function plotsOf(
   area: XmlNode,
   nodes: readonly XmlNode[],
 ): { plots: Plot[]; axes: XmlNode[]; names: XmlNode | undefined } {
-  const own = nodes.filter(({ name }) => PLOTS[name]);
+  const isRead = readPlots(nodes.map(({ name }) => name));
+  const own = nodes.filter((_, i) => isRead[i]);
   const all = childrenOf(area, 'valAx');
-  const known = own.map((node) => ({ ids: idsOf(node), count: childrenOf(node, 'ser').length }));
+  const known = own.map((node) => ({
+    name: node.name,
+    ids: idsOf(node),
+    count: childrenOf(node, 'ser').length,
+  }));
   const ids = valueAxes(known, all.flatMap(idsOf));
   const id = namesAxis(known, ids) ?? '';
   const plots = own.map((node): Plot => {
@@ -169,21 +206,30 @@ function plotsOf(
       type: type === 'bar' && child(node, 'barDir')?.attrs.val === 'bar' ? 'horizontalBar' : type,
       stacked: isRound(type) ? undefined : CHART_STACKS.find((stack) => GROUPINGS[stack] === grouping),
       axis: axisNumber(idsOf(node), ids),
+      ...(type === 'scatter' ? { lower: all.find((axis) => idsOf(axis).includes(idsOf(node)[0])) } : {}),
     };
   });
   return {
     plots,
     axes: ids.map((value) => all.find((axis) => idsOf(axis).includes(value))!),
-    names: area.children.find((axis) => ['catAx', 'dateAx'].includes(axis.name) && idsOf(axis).includes(id)),
+    names: area.children.find(
+      (axis) => ['catAx', 'dateAx', 'valAx'].includes(axis.name) && idsOf(axis).includes(id),
+    ),
   };
 }
 
-/** The type of the chart, how it stacks series, and whether it can have all of `plots`, each with its own type and axis. */
-function leadOf(plots: readonly Plot[]): Pick<Plot, 'type' | 'stacked'> & { isMix: boolean } {
+/**
+ * The type of the chart, how it stacks series, whether each series has a type
+ * of its own, and whether the chart can have all of `plots`.
+ */
+function leadOf(
+  plots: readonly Plot[],
+): Pick<Plot, 'type' | 'stacked'> & Record<'isMix' | 'isTogether', boolean> {
   const isMix = plots.every(({ type }) => isMixed(type));
   // Only the series of the type of the chart are in stacks.
   const { type, stacked } = (isMix ? plots.find((own) => own.stacked) : undefined) ?? plots[0];
-  return { type, stacked, isMix };
+  const isTogether = isMix || plots.length === 1 || plots.every((own) => own.type === 'scatter');
+  return { type, stacked, isMix, isTogether };
 }
 
 /** What of `series`, those of a chart of `type`, is of another type or goes by the second value axis. */
@@ -215,9 +261,8 @@ function arrangement(
   if (isRound(type)) {
     return {};
   }
-  const isBackwards = child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
   // Bars that lie begin at the bottom in the format, and at the top in the app.
-  const reverse = isBackwards !== (type === 'horizontalBar');
+  const reverse = isBackwards(axis) !== (type === 'horizontalBar');
   return { ...(stacked ? { stacked } : {}), ...(reverse ? { reverse } : {}) };
 }
 
@@ -253,9 +298,14 @@ function numbersOf(
       stacked === 'percent' && shown.some(({ plot }) => plot.axis === n && plot.type === type);
     return readValueAxis(axes[n], n > 0, hasShares, reading);
   });
-  const { format, ...xAxis } = readNames(names, reading);
+  const isScatter = type === 'scatter';
+  const places = isScatter ? readValueAxis(names, false, false, reading) : null;
+  const { format, ...xAxis } = places?.own ?? readNames(names, reading);
   // Without a format, the names are as they would be anyway, unless the cells have one.
-  const isOwn = format || (format === null && shown.some(({ node }) => formatIn(numbersFor(node), ctx)));
+  const isOwn =
+    format ||
+    (format === null &&
+      (isScatter || shown.some(({ node, plot }) => formatIn(numbersFor(node, plot.type), ctx))));
   const set = <T extends object>(key: keyof Numbers, own: T): Numbers =>
     Object.keys(own).length > 0 ? { [key]: own } : {};
   return {
@@ -263,48 +313,59 @@ function numbersOf(
       ...labels.own,
       ...set('xAxis', isOwn ? { ...xAxis, format } : xAxis),
       ...set('yAxis', first.own),
-      ...(isMixed(type) ? set('y2Axis', second.own) : {}),
+      ...(hasSides(type) ? set('y2Axis', second.own) : {}),
     },
-    exact: labels.exact && first.exact && second.exact,
+    exact:
+      [labels, first, second, places].every((own) => own?.exact !== false) &&
+      !axes.slice(0, 2).some(isBackwards) &&
+      !shown.some(({ plot }) => plot.lower && plot.lower !== names && !isHidden(plot.lower, ctx.isLater)),
   };
 }
 
 // ----- Data -----
 
-/** What the series `node` has stored of its categories, when these are numbers. */
-function numbersFor(node: XmlNode): XmlNode | undefined {
-  const cat = child(node, 'cat');
+/** The categories of the series `node`, or its values, which a series of points has under other names. */
+const partIn = (node: XmlNode, name: 'cat' | 'val', type: ChartType): XmlNode | undefined =>
+  child(node, type === 'scatter' ? POINT_PARTS[name] : name);
+
+/** What the series `node` of a plot of `type` has stored of its categories, when these are numbers. */
+function numbersFor(node: XmlNode, type: ChartType): XmlNode | undefined {
+  const cat = partIn(node, 'cat', type);
   return child(child(cat, 'numRef'), 'numCache') ?? child(cat, 'numLit');
 }
 
-function readSeries(node: XmlNode, ctx: ChartContext, numbers: Numbers): Series {
+function readSeries(node: XmlNode, type: ChartType, ctx: ChartContext, numbers: Numbers): Series {
   const tx = child(node, 'tx');
   const nameRef = child(tx, 'strRef');
   const nameArea = areaOf(nameRef, ctx);
-  const cat = child(node, 'cat');
+  const cat = partIn(node, 'cat', type);
   const catRef = child(cat, 'strRef') ?? child(cat, 'numRef') ?? child(cat, 'multiLvlStrRef');
-  const val = child(node, 'val');
+  const val = partIn(node, 'val', type);
   const valueArea = areaOf(child(val, 'numRef'), ctx);
   const allCategories = areaOf(catRef, ctx);
   const categoryArea = allCategories && innermost(allCategories, valueArea);
   const names = cachedPoints(child(nameRef, 'strCache'));
-  const numbered = numbersFor(node);
+  const numbered = numbersFor(node, type);
   const labels = cachedPoints(child(catRef, 'strCache') ?? child(cat, 'strLit') ?? numbered);
   const store = child(child(val, 'numRef'), 'numCache') ?? child(val, 'numLit');
   const values = cachedPoints(store);
   const textOf = (cell: ChartCell): string => categoryOf(cell, ctx.cells, {});
   const categoryText = (cell: ChartCell): string => categoryOf(cell, ctx.cells, numbers);
+  const categoryCells = categoryArea && cellsOf(categoryArea, 'categories', ctx);
   const shown = {
     name: nameArea
       ? nameFrom(cellsOf(nameArea, 'name', ctx).map(textOf))
       : (child(tx, 'v')?.text ?? (names ? nameFrom(names) : null)),
-    categories: categoryArea
-      ? cellsOf(categoryArea, 'categories', ctx).map(categoryText)
+    categories: categoryCells
+      ? categoryCells.map(categoryText)
       : (labels?.map((label) => writtenAs(label ?? '', numbered, numbers, ctx)) ?? null),
     values: valueArea
       ? cellsOf(valueArea, 'values', ctx).map(numberOf)
       : (values?.map((v) => numAttr(v)) ?? []),
   };
+  // The app has the numbers themselves in place of cells it cannot follow, and not as they are written.
+  const kept = type === 'scatter' ? { ...shown, categories: labels?.map((n) => n ?? '') ?? null } : shown;
+  const xFormat = formatIn(numbered, ctx);
   const found = [nameArea, categoryArea, valueArea].map((area) => area && stripOf(area, ctx));
   const refs = [nameRef, catRef, child(val, 'numRef')];
   return {
@@ -314,7 +375,12 @@ function readSeries(node: XmlNode, ctx: ChartContext, numbers: Numbers): Series 
     ...shown,
     valueArea,
     format: formatIn(store, ctx),
-    cells: seriesCells(shown, found),
+    places: categoryCells
+      ? placesIn(categoryCells)
+      : labels
+        ? { x: placesOf(labels.map((n) => n ?? '')), ...(xFormat ? { xFormat } : {}) }
+        : {},
+    cells: seriesCells(kept, found),
     isFollowed:
       !(allCategories && isTable(allCategories)) &&
       refs.every((ref, i) => found[i] !== null || !hasReference(ref)),
@@ -422,15 +488,19 @@ function cellsOf(area: SheetArea, part: SeriesPart, ctx: ChartContext): ChartCel
 
 const numberOf = ({ value }: ChartCell): number | null => (value.type === 'number' ? value.value : null);
 
-function dataOf(series: readonly Series[]): ChartData {
+function dataOf(series: readonly Series[], type: ChartType): ChartData {
   const count = Math.max(0, ...series.map((s) => Math.max(s.values.length, s.categories?.length ?? 0)));
-  const names = series.find((s) => s.categories !== null)?.categories;
+  const first = series.find((s) => s.categories !== null);
+  const names = first?.categories;
+  const placed = ({ places }: Series): Places =>
+    spread(places.x ? places : (first?.places ?? { x: placesOf(new Array<string>(count).fill('')) }), count);
   return {
     categories: Array.from({ length: count }, (_, i) => cut(names?.[i] ?? String(i + 1))),
     series: series.map((s) => ({
       name: s.name === null ? null : cut(s.name),
       values: Array.from({ length: count }, (_, i) => s.values[i] ?? null),
       ...(s.format ? { format: s.format } : {}),
+      ...(type === 'scatter' ? placed(s) : {}),
     })),
   };
 }
@@ -438,10 +508,11 @@ function dataOf(series: readonly Series[]): ChartData {
 /** The one block of cells holding every series, when the app reads the same data from it. */
 function blockOf(
   series: readonly Series[],
+  type: ChartType,
   ctx: ChartContext,
   { xAxis }: Numbers,
 ): Pick<ChartSpec, 'source' | 'seriesInRows'> | null {
-  const data = dataOf(series);
+  const data = dataOf(series, type);
   const areas = series.flatMap((s) => [s.nameArea, s.categoryArea, s.valueArea]).filter((a) => a !== null);
   const values = series.map((s) => s.valueArea);
   const sheet = areas.length > 0 ? ctx.cells.sheetByName(areas[0].sheet) : null;
@@ -462,7 +533,8 @@ function blockOf(
   for (const seriesInRows of inRows ? [true, false] : [false, true]) {
     const candidate = { source, ...(seriesInRows ? { seriesInRows: true as const } : {}) };
     const { shownOnly } = ctx;
-    const read = chartData(ctx.cells, { type: 'bar', ...candidate, xAxis, shownOnly });
+    const as = type === 'scatter' ? type : 'bar';
+    const read = chartData(ctx.cells, { type: as, ...candidate, xAxis, shownOnly });
     if (read && sameData(read, data, series)) {
       return candidate;
     }
@@ -473,19 +545,21 @@ function blockOf(
 /**
  * Whether the app reads the file's data from a block. Category names count
  * only when the file has them, and the name of a series that is in no cell
- * not when it is the only one: it shows as the title.
+ * not when it is the only one: it shows as the title. A file whose cells are
+ * all hidden has no points, where the app has empty ones.
  */
 function sameData(read: ChartData, data: ChartData, series: readonly Series[]): boolean {
   const named = series.some((s) => s.categories !== null);
   const isTitle = series.length === 1 && series[0].nameArea === null;
   return (
-    read.categories.length === data.categories.length &&
+    (read.categories.length === data.categories.length || data.categories.length === 0) &&
     read.series.length === data.series.length &&
     (!named || read.categories.every((c, i) => c === data.categories[i])) &&
     read.series.every(
       (s, i) =>
         (isTitle || (s.name ?? '') === (data.series[i].name ?? '')) &&
-        s.values.every((v, j) => v === data.series[i].values[j]),
+        s.values.every((v, j) => v === (data.series[i].values[j] ?? null)) &&
+        (s.x ?? []).every((v, j) => v === data.series[i].x?.[j]),
     )
   );
 }
@@ -528,7 +602,7 @@ function axisTitles(
   return {
     ...(x ? { xTitle: cut(x) } : {}),
     ...(y ? { yTitle: cut(y) } : {}),
-    ...(y2 && isMixed(type) ? { y2Title: cut(y2) } : {}),
+    ...(y2 && hasSides(type) ? { y2Title: cut(y2) } : {}),
   };
 }
 

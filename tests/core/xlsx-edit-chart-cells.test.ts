@@ -184,16 +184,16 @@ describe('the values a chart stores of its cells', () => {
   });
 
   it('change in charts of kinds the app does not have, and in those on other worksheets', async () => {
-    const scatter = (second: number): string =>
-      `<c:scatterChart><c:scatterStyle val="lineMarker"/>${ser(
+    const bubbles = (second: number): string =>
+      `<c:bubbleChart>${ser(
         `<c:xVal>${ref('T!$B$2:$B$5', 'General', [10, 20, 30, 40])}</c:xVal>` +
           `<c:yVal>${ref('T!$C$2:$C$5', 'General', [45, second, 35, 30])}</c:yVal>`,
-      )}</c:scatterChart>`;
-    const book = await openChart(chartPart(scatter(40)));
+      )}</c:bubbleChart>`;
+    const book = await openChart(chartPart(bubbles(40)));
     book.select(1);
     book.type({ C3: '41' });
     const file = await book.save();
-    expect(file.part(CHART)).toBe(chartPart(scatter(41)));
+    expect(file.part(CHART)).toBe(chartPart(bubbles(41)));
     expect(file.changed()).toEqual(['xl/worksheets/sheet2.xml', CHART]);
   });
 });

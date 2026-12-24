@@ -73,9 +73,21 @@ export function seriesName(data: ChartData, i: number, words: ChartWords): strin
   return data.series[i].name || words.series(i + 1);
 }
 
+/** What the value `i` of the series `si` is for: its category, or where a point is, in `format` unless that is left out. */
+export function placeName(
+  { type }: ChartSpec,
+  { categories, series }: ChartData,
+  si: number,
+  i: number,
+  words: ChartWords,
+  format: NumberFormat | null | undefined = series[si].xFormat,
+): string {
+  return type === 'scatter' ? formatNumber(series[si].x?.[i] ?? 0, format, words).trim() : categories[i];
+}
+
 /** What the label at the value `i` of the series `si` says, `parts` of it. A part beside others stands by itself. */
 export function labelTexts(
-  { labels }: ChartSpec,
+  spec: ChartSpec,
   data: ChartData,
   si: number,
   i: number,
@@ -83,10 +95,11 @@ export function labelTexts(
   parts: readonly LabelPart[],
   words: ChartWords,
 ): string[] {
+  const { labels } = spec;
   const { values, format } = data.series[si];
   const texts: Record<LabelPart, () => string> = {
     series: () => seriesName(data, si, words),
-    category: () => data.categories[i],
+    category: () => placeName(spec, data, si, i, words, labels?.format),
     value: () =>
       formatNumber(values[i] ?? 0, labels?.format === undefined ? format : labels.format, words).trim(),
     percent: () =>

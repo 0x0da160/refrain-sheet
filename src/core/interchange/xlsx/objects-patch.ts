@@ -141,7 +141,15 @@ function changeChart(
   const xml = patch.view().source(part);
   const fresh = chartXml(doc, now, sheetName);
   const sheetOf = ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId);
-  const own = xml === null ? null : patchChart(xml, before, now, { fresh, sheetOf, strict: patch.isStrict });
+  const own =
+    xml === null
+      ? null
+      : patchChart(xml, before, now, {
+          fresh,
+          sheetOf,
+          strict: patch.isStrict,
+          language: doc.displayLanguage,
+        });
   if (own === xml) {
     return own !== null;
   }

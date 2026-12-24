@@ -159,12 +159,16 @@ describe('the looks of the series saved into an .xlsx file', () => {
   });
 
   it('writes the values next to the bars, and takes them away', async () => {
+    // The number format of labels that were not shown is not known in the app, which writes them as the cells.
+    const format = '<c:numFmt formatCode="0.0" sourceLinked="0"/>';
     const own =
-      '<c:dLbls><c:numFmt formatCode="0.0" sourceLinked="0"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>';
+      '<c:dLbls>' +
+      format +
+      '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>';
     const book = await openChart(chartPart(bars(series(0, own + TREND) + series(1, TREND)) + axes()));
     set(book, { dataLabels: true });
     const xml = (await saved(book)).part(CHART);
-    expect(xml).toContain(own.replace('showVal val="0"', 'showVal val="1"') + TREND);
+    expect(xml).toContain(own.replace(format, '').replace('showVal val="0"', 'showVal val="1"') + TREND);
     expect(count(xml, `<c:showBubbleSize val="0"/></c:dLbls>${TREND}`)).toBe(2);
     set(book, { dataLabels: undefined });
     expect((await saved(book)).part(CHART)).toBe(

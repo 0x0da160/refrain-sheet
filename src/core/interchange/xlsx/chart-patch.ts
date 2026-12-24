@@ -12,17 +12,20 @@ import {
   isMixed,
   isRound,
   isSource,
+  labelPartsOf,
   MAX_CHART_SERIES,
   onSecondAxis,
   seriesType,
 } from '../../workbook/sheet-charts';
+import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, isPartOnSheet, overlaps, readArea } from './area';
 import { arrange, AXIS_ORDER, canTurn } from './chart-arrange';
 import { withReference } from './chart-cache';
 import { innermost } from './chart-layout';
+import { LABEL_FLAGS, labelFormat } from './chart-numbers';
 import { hasDepth, isAxis, isPlot, numberIn, type Plot, PlotArea, type PlotKind } from './chart-plots';
-import { legendPlace, legendXml, solid, titleXml, val } from './chart-write';
+import { labelsXml, legendPlace, legendXml, solid, titleXml, val } from './chart-write';
 import { attrOf, innerText, mapElements, onTag, textIn } from './moved-xml';
 import { FILLS, Fitting, LINE_ORDER, SHAPE_ORDER } from './object-patch';
 import {
@@ -75,6 +78,7 @@ interface ChartNow {
   /** The worksheet that has the cells `source`. */
   sheetOf(source: ChartSource): Pick<Worksheet, 'rowCount' | 'columnCount'> | null;
   strict: boolean;
+  language: DisplayLanguageId;
 }
 
 /**
@@ -85,14 +89,14 @@ export function patchChart(
   xml: string,
   before: ChartSpec,
   now: ChartSpec,
-  { fresh, sheetOf, strict }: ChartNow,
+  { fresh, sheetOf, strict, language }: ChartNow,
 ): string | null {
   const own = takeApart(xml);
   const chart = childOf(own, 'chart');
   if (fresh === null || chart === undefined) {
     return before === now ? xml : null;
   }
-  const patcher = new ChartPatcher(before, now, chart, fresh, new Fitting(own.tag, strict));
+  const patcher = new ChartPatcher(before, now, chart, fresh, new Fitting(own.tag, strict), language);
   patcher.compare(sheetOf);
   if (before === now && !patcher.isMadeOver) {
     return xml;
@@ -124,6 +128,7 @@ class ChartPatcher {
     chart: string,
     fresh: string,
     private readonly fitting: Fitting,
+    private readonly language: DisplayLanguageId,
   ) {
     this.fresh = takeApart(childOf(takeApart(fresh), 'chart')!);
     this.freshArea = new PlotArea(childOf(this.fresh, 'plotArea')!);
@@ -204,12 +209,12 @@ class ChartPatcher {
     const settled = within(chart, 'plotArea', (own) => {
       let area = isOtherType ? this.otherPlots(own) : this.samePlots();
       if (isOtherType || this.differs('xTitle')) {
-        area = this.axisTitle(area, ['catAx', 'dateAx'], 0, now.xTitle);
+        area = this.axisTitle(area, null, now.xTitle);
       }
       if (isOtherType || this.differs('yTitle')) {
-        area = this.axisTitle(area, ['valAx'], 0, now.yTitle);
+        area = this.axisTitle(area, 0, now.yTitle);
       }
-      return isOtherType || this.differs('y2Title') ? this.axisTitle(area, ['valAx'], 1, now.y2Title) : area;
+      return isOtherType || this.differs('y2Title') ? this.axisTitle(area, 1, now.y2Title) : area;
     });
     return this.legend(this.title(isOtherType ? withoutDepth(settled) : settled));
   }
@@ -220,12 +225,14 @@ class ChartPatcher {
   private samePlots(): string {
     const { own: area, isReread, series: fresh } = this;
     const { highest } = area;
+    const hasOtherLabels = this.differs('dataLabels', 'labels');
     const moved: Array<{ i: number; xml: string; plot: Plot }> = [];
     arrange(
       area,
       { spec: this.before, count: this.count },
       { spec: this.now, count: fresh.length },
       this.fitting,
+      this.language,
     );
     area.series.forEach((ser, i) => {
       const { plot, own } = ser;
@@ -237,7 +244,7 @@ class ChartPatcher {
         return;
       }
       let xml = isReread ? this.withCells(own.xml, fresh[i]) : own.xml;
-      if (this.differs('dataLabels')) xml = this.labels(xml, fresh[i] ?? fresh[0]);
+      if (hasOtherLabels) xml = this.labels(xml, i, childOf(plot.element, 'dLbls'));
       const hasMarkers = plot.element.children.some((mark) => mark.name === 'marker' && isOn(mark.xml));
       own.xml = this.colors(xml, i, plot.name, hasMarkers);
       if (this.moves(i)) {
@@ -250,7 +257,7 @@ class ChartPatcher {
         });
       }
     });
-    if (this.differs('dataLabels')) {
+    if (hasOtherLabels) {
       for (const { isKnown, element } of area.plots) {
         if (isKnown) element.children = element.children.filter(({ name }) => name !== 'dLbls');
       }
@@ -409,22 +416,38 @@ class ChartPatcher {
     return out;
   }
 
-  /** The series `xml` with or without the values next to it; `like` is one that has them as they are to be. */
-  private labels(xml: string, like: string | undefined): string {
-    if (!this.now.dataLabels) {
-      return onChild(xml, SERIES_ORDER, 'dLbls', () => null);
-    }
-    const made = pieceOf(like ?? '<c:ser/>', 'dLbls');
-    return onChild(xml, SERIES_ORDER, 'dLbls', (own) =>
-      own === null || takeApart(own).children.some(({ name }) => name === 'delete')
-        ? made === null
-          ? null
-          : { name: 'dLbls', xml: made }
-        : {
-            name: 'dLbls',
-            xml: onChild(own, LABELS_ORDER, 'showVal', () => this.fitting.child(val('showVal', true))),
-          },
-    );
+  /**
+   * The series `xml`, number `i` of the chart, with the labels it has now, or
+   * none. Those it has, or else the ones `ofPlot` that count for all series
+   * of its plot, stay in their looks.
+   */
+  private labels(xml: string, i: number, ofPlot: string | undefined): string {
+    const { now, language, fitting } = this;
+    const parts = labelPartsOf(now, i);
+    const made = parts.length === 0 ? '' : labelsXml(now, i, language);
+    return onChild(xml, SERIES_ORDER, 'dLbls', (own) => {
+      const known = own ?? ofPlot;
+      if (made === '') {
+        return null;
+      }
+      if (known === undefined || takeApart(known).children.some(({ name }) => name === 'delete')) {
+        return fitting.child(made);
+      }
+      const flags = Object.values(LABEL_FLAGS).reduce(
+        (all, name) => onChild(all, LABELS_ORDER, name, () => fitting.child(pieceOf(made, name)!)),
+        known,
+      );
+      const format = pieceOf(made, 'numFmt');
+      const old = labelPartsOf(this.before, i);
+      // The app does not know the format of labels that were not shown.
+      const isOther = old.length === 0 || labelFormat(this.before, old, language) !== (format ?? '');
+      return {
+        name: 'dLbls',
+        xml: isOther
+          ? onChild(flags, LABELS_ORDER, 'numFmt', () => (format === null ? null : fitting.child(format)))
+          : flags,
+      };
+    });
   }
 
   // ----- Titles and legend -----
@@ -446,13 +469,12 @@ class ChartPatcher {
     );
   }
 
-  /** The plot area `area` with the title `text` at an axis: the first one of `names`, or number `n` of the values. */
-  private axisTitle(area: string, names: readonly string[], n: number, text: string | undefined): string {
+  /** The plot area `area` with the title `text` at its value axis number `n`, or at that of the categories. */
+  private axisTitle(area: string, n: number | null, text: string | undefined): string {
     const { tag, children } = takeApart(area);
-    const id = new PlotArea(area).valueAxes[n];
-    const isIt = ({ name, xml }: RawChild): boolean =>
-      name !== 'valAx' || attrOf(pieceOf(xml, 'axId') ?? '', 'val') === id;
-    const [axis] = names.flatMap((name) => children.find((own) => own.name === name && isIt(own)) ?? []);
+    const { valueAxes, namesAxis } = new PlotArea(area);
+    const id = n === null ? namesAxis : valueAxes[n];
+    const axis = children.find((own) => isAxis(own) && attrOf(pieceOf(own.xml, 'axId') ?? '', 'val') === id);
     if (axis) {
       axis.xml = onChild(axis.xml, AXIS_ORDER, 'title', (own) => this.titled(own, text, 1000));
     }

@@ -13,6 +13,7 @@ import {
   type ChartCells,
   chartData,
   type ChartData,
+  type ChartSheet,
   chartSourceFits,
   type ChartSpec,
   sourcesOf,
@@ -36,12 +37,12 @@ export interface ObjectClip {
 /** A pasted copy on the sheet it came from is moved this far (px at 100%) so both show. */
 const PASTE_OFFSET = 10;
 
-interface ClipSource<S> extends ChartCells<S> {
+interface ClipSource<S extends ChartSheet> extends ChartCells<S> {
   readonly images: ImageStore;
 }
 
 /** A copy of `objects` (of worksheet `sheetId` of `book`). */
-export function copyObjects<S>(
+export function copyObjects<S extends ChartSheet>(
   book: ClipSource<S>,
   sheetId: string,
   objects: readonly SheetObject[],

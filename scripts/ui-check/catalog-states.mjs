@@ -767,6 +767,31 @@ export const STATES = [
       await field(app.size === 'phone' ? 'axis:1' : 'range').scrollIntoViewIfNeeded();
     },
   },
+  {
+    id: 'chart-axes',
+    group: 'dialogs',
+    title: 'Limits and numbers of the axes of a chart, and its labels',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('axis:1').selectOption('right');
+      await field('yAxis:max').fill('40');
+      await field('yAxis:max').press('Tab');
+      await field('dataLabels').check();
+      await field('labels:series:1').uncheck();
+      await field('labels:parts:category').check();
+      // A limit that cannot be: it stays in the field, with what is wrong.
+      await field('yAxis:min').fill('50');
+      await field('yAxis:min').press('Tab');
+      await field(app.size === 'phone' ? 'yAxis:step' : 'labels:format').scrollIntoViewIfNeeded();
+    },
+  },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),

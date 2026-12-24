@@ -231,5 +231,6 @@ export function drawObject(book: RsfDocument, o: SheetObject, box: ObjectBox, zo
 
 /** A chart object's drawing, `w` × `h` pixels at `zoom`. */
 export function chartSvg(book: RsfDocument, o: SheetObject, w: number, h: number, zoom: number): SVGElement {
-  return buildChartSvg(o.chart!, chartData(book, o.chart!), w, h, zoom, CHART_WORDS);
+  const words = { ...CHART_WORDS, language: book.displayLanguage };
+  return buildChartSvg(o.chart!, chartData(book, o.chart!), w, h, zoom, words);
 }

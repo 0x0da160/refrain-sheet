@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cellLabel } from '../../src/core/formula';
+import type { NumberFormat } from '../../src/core/workbook/cell-style';
+import { type ChartAxis, LABEL_PARTS } from '../../src/core/workbook/chart-axes';
 import {
   CHART_LEGENDS,
   CHART_TYPES,
@@ -119,6 +121,10 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     return { sheetId: doc.activeSheetId, top, left, bottom: top + 1 + next(2), right: left };
   };
   const from = (): { top: number; left: number } => ({ top: next(2), left: next(2) });
+  const format = (): { format?: NumberFormat | null } =>
+    [{}, { format: null }, { format: { kind: 'percent' as const, decimals: next(3), thousands: false } }][
+      next(3)
+    ];
   const typed = (): void => {
     const [row, col] = [next(6), 1 + next(2)];
     // A name stays or goes: the title a chart takes from its only series follows the name in the file only.
@@ -134,6 +140,29 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
       set({ legend: legend === 'right' ? undefined : legend });
     },
     () => set({ dataLabels: next(2) === 0 ? undefined : true }),
+    () => {
+      const parts = LABEL_PARTS.filter(() => next(2) === 0);
+      const some = Array.from({ length: count }, (_, i) => i).filter(() => next(2) === 0);
+      const labels = {
+        ...(parts.length > 0 ? { parts } : {}),
+        ...(some.length > 0 ? { series: some } : {}),
+        ...format(),
+      };
+      set({ dataLabels: true, labels });
+    },
+    () => set({ xAxis: { ...(next(2) ? { hidden: true } : {}) } }),
+    () => {
+      const [min, step] = [next(20) - 10, 1 + next(5)];
+      const axis: ChartAxis = {
+        ...(next(2) ? { min } : {}),
+        ...(next(2) ? { max: min + step * 4.5 } : {}),
+        ...(next(2) ? { step } : {}),
+        ...(next(2) ? { hidden: true } : {}),
+        ...(next(2) ? { noLines: true } : {}),
+        ...format(),
+      };
+      set(next(3) === 0 ? { y2Axis: axis } : { yAxis: axis });
+    },
     () => set({ type: CHART_TYPES[next(CHART_TYPES.length)] }),
     () => set({ stacked: ([undefined, 'sum', 'percent'] as const)[next(3)] }),
     () => set({ reverse: next(2) === 0 ? undefined : true }),

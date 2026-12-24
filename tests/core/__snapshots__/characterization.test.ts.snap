@@ -33,6 +33,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "redrawnDate",
     "redraws",
     "shownTextColor",
+    "showsDates",
     "sortText",
     "valueText",
   ],

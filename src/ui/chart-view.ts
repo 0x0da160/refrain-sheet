@@ -7,7 +7,13 @@
  * legend is shown for two or more series (round charts: slices), and every
  * mark carries its value in a tooltip. Text is set with `textContent` only.
  */
-import { chartColor, type ChartData, type ChartSpec, isRound } from '../core/workbook/sheet-charts';
+import {
+  chartColor,
+  type ChartData,
+  type ChartSpec,
+  isRound,
+  labelPartsOf,
+} from '../core/workbook/sheet-charts';
 import {
   type ChartWords,
   fit,
@@ -16,6 +22,7 @@ import {
   type Frame,
   INK,
   label,
+  labelTexts,
   onMark,
   seriesName,
   SURFACE,
@@ -127,7 +134,7 @@ function round(spec: ChartSpec, data: ChartData, f: Frame, words: ChartWords): v
   const hole = isPie ? 0 : radius * (count > 1 ? HOLES.more : HOLES.one);
   for (let i = 0; i < count; i++) {
     const [from, to] = [i, i + 1].map((n) => hole + ((radius - hole) * n) / count);
-    ring(spec, data, f, i, from, to, count > 1 ? `${seriesName(data, i, words)}: ` : '');
+    ring(spec, data, f, i, from, to, count > 1 ? `${seriesName(data, i, words)}: ` : '', words);
   }
 }
 
@@ -140,8 +147,10 @@ function ring(
   inner: number,
   outer: number,
   named: string,
+  words: ChartWords,
 ): void {
-  const values = data.series[si]?.values ?? [];
+  const { values = [], format } = data.series[si] ?? {};
+  const parts = labelPartsOf(spec, si);
   const total = values.reduce<number>((sum, v) => sum + (v !== null && v > 0 ? v : 0), 0);
   if (total <= 0 || outer <= 0) {
     return;
@@ -166,17 +175,23 @@ function ring(
           : `M${cx},${cy} L${point(a1, outer)} ${arc(outer, a2, 1)} Z`;
     const parted = { stroke: SURFACE, 'stroke-width': 2 * z, 'stroke-linejoin': 'round' };
     const slice = svgNode('path', { d, fill: chartColor(spec, i), 'fill-rule': 'evenodd', ...parted });
-    svg.append(titled(slice, `${named}${data.categories[i]} = ${formatNumber(v)} (${formatShare(share)})`));
+    const value = formatNumber(v, format, words).trim();
+    svg.append(titled(slice, `${named}${data.categories[i]} = ${value} (${formatShare(share)})`));
     const size = 11 * z;
     // Where the slice is wide enough for it.
     const middle = inner > 0 ? (inner + outer) / 2 : outer * 0.62;
     const isWide = share * Math.PI * 2 > 0.25 && (inner === 0 || outer - inner > size * 1.5);
-    if (spec.dataLabels && isWide) {
+    if (parts.length > 0 && isWide) {
       const [lx, ly] = point((a1 + a2) / 2, middle)
         .split(',')
         .map(Number);
       const look = { 'font-weight': 600, ...onMark(z) };
-      svg.append(label(formatShare(share), lx, ly + 4 * z, size, look));
+      // One part under the other, each as long as the slice has room for.
+      const room = Math.max(share * Math.PI * 2 * middle, (outer - inner) * 0.7, size * 3);
+      labelTexts(spec, data, si, i, share, parts, words).forEach((text, line, all) => {
+        const y = ly + 4 * z + (line - (all.length - 1) / 2) * size * 1.2;
+        svg.append(label(fit(text, room, size), lx, y, size, look));
+      });
     }
   });
 }

@@ -7,6 +7,7 @@ import { RsfDocument } from '../src/core/workbook/rsf-document';
 import type { ChartSpec } from '../src/core/workbook/sheet-charts';
 import type { SheetObject } from '../src/core/workbook/sheet-objects';
 import { Grid } from '../src/ui/grid';
+import { ObjectsPanel } from '../src/ui/objects-panel';
 
 export function setup() {
   const state = new AppState();
@@ -78,3 +79,28 @@ export const chartObject = (chart: ChartSpec, overrides: Partial<SheetObject> = 
   chart,
   ...overrides,
 });
+
+/** The app with a chart of its worksheet, whose settings are open in the object list. */
+export function openSettings(chart: (sheetId: string) => ChartSpec) {
+  const app = setup();
+  const { state, commands, grid, tab, doc } = app;
+  doc.setObjectsOn(undefined, [chartObject(chart(doc.activeSheetId))]);
+  const panel = new ObjectsPanel(state, commands, grid);
+  document.body.append(panel.element);
+  state.subscribe(() => panel.render());
+  panel.open();
+  state.objectSelection.select(tab, ['c1']);
+  const field = (key: string) => panel.element.querySelector<HTMLInputElement>(`[data-focus-key="${key}"]`)!;
+  const set = async (key: string, value: string) => {
+    field(key).value = value;
+    field(key).dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const click = async (key: string) => {
+    field(key).click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const problem = () =>
+    [...panel.element.querySelectorAll<HTMLElement>('.dialog-error')].filter((own) => !own.hidden).length;
+  return { ...app, id: doc.activeSheetId, field, set, click, problem, now: () => doc.objects[0].chart! };
+}

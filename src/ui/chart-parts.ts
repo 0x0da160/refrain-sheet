@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** What every kind of chart is drawn with (`chart-view.ts`, `chart-plot.ts`): its inks, texts and marks. */
-import type { ChartData } from '../core/workbook/sheet-charts';
+import { formatCellNumber } from '../core/workbook/cell-number-format';
+import type { NumberFormat } from '../core/workbook/cell-style';
+import { type LabelPart, shareFormat } from '../core/workbook/chart-axes';
+import type { DisplayLanguageId } from '../core/workbook/display-language';
+import type { ChartData, ChartSpec } from '../core/workbook/sheet-charts';
 import { svgNode } from './svg';
 
 export const SURFACE = '#ffffff';
@@ -11,6 +15,8 @@ const INK_SOFT = '#595959';
 export interface ChartWords {
   series: (n: number) => string;
   noData: string;
+  /** The language weekdays are written in, when it is not the usual one. */
+  language?: DisplayLanguageId;
 }
 
 /** The chart's picture, and the area left in it after the title and legend. */
@@ -31,7 +37,12 @@ export function titled(element: SVGElement, tip: string): SVGElement {
 }
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-export const formatNumber = (n: number): string => numberFormat.format(n);
+/** `n` in `format`, or plainly when there is none. */
+export const formatNumber = (
+  n: number,
+  format: NumberFormat | null | undefined,
+  { language }: ChartWords,
+): string => (format ? formatCellNumber(n, format, language) : numberFormat.format(n));
 /** A share of a whole, 1 for all of it. */
 export const formatShare = (share: number): string => `${Math.round(share * 1000) / 10}%`;
 
@@ -60,4 +71,28 @@ export const onMark = (z: number): Look => ({
 
 export function seriesName(data: ChartData, i: number, words: ChartWords): string {
   return data.series[i].name || words.series(i + 1);
+}
+
+/** What the label at the value `i` of the series `si` says, `parts` of it. A part beside others stands by itself. */
+export function labelTexts(
+  { labels }: ChartSpec,
+  data: ChartData,
+  si: number,
+  i: number,
+  share: number,
+  parts: readonly LabelPart[],
+  words: ChartWords,
+): string[] {
+  const { values, format } = data.series[si];
+  const texts: Record<LabelPart, () => string> = {
+    series: () => seriesName(data, si, words),
+    category: () => data.categories[i],
+    value: () =>
+      formatNumber(values[i] ?? 0, labels?.format === undefined ? format : labels.format, words).trim(),
+    percent: () =>
+      labels?.format === undefined && !parts.includes('value')
+        ? formatShare(share)
+        : formatNumber(share, shareFormat(parts, labels?.format), words),
+  };
+  return parts.map((part) => texts[part]());
 }

@@ -5,7 +5,7 @@
  * the rest stays the file's own.
  */
 import type { ChartType } from '../../workbook/sheet-charts';
-import { axisNumber, inOrder, PLOTS, valueAxes } from './chart-layout';
+import { axisNumber, inOrder, namesAxis, PLOTS, valueAxes } from './chart-layout';
 import { attrOf, onTag } from './moved-xml';
 import { putTogether, type RawChild, type RawElement, takeApart, withAttr, within } from './raw-xml';
 import { numAttr } from './xml';
@@ -48,6 +48,8 @@ export class PlotArea {
   readonly series: readonly PlotSeries[];
   /** The ids of the axes of the values, in order. */
   readonly valueAxes: readonly string[];
+  /** The id of the axis of the categories. */
+  readonly namesAxis: string | undefined;
   /** The ids of the axes of the plots of each value axis. */
   private readonly ids = new Map<number, readonly string[]>();
 
@@ -59,10 +61,12 @@ export class PlotArea {
     this.after = children.slice(Math.max(0, first)).filter((own) => !isPlot(own));
     const plots = children.filter(isPlot).map(({ name, xml: own }) => ({ name, element: takeApart(own) }));
     const known = plots.filter(({ name }) => PLOTS[name]);
+    const axes = known.map(({ element }) => ({ ids: idsOf(element), count: seriesOf(element).length }));
     this.valueAxes = valueAxes(
-      known.map(({ element }) => ({ ids: idsOf(element), count: seriesOf(element).length })),
+      axes,
       children.filter(({ name }) => name === 'valAx').flatMap(({ xml: own }) => idsOf(takeApart(own))),
     );
+    this.namesAxis = namesAxis(axes, this.valueAxes);
     this.plots = plots.map((plot) => ({
       ...plot,
       type: typeOf(plot),

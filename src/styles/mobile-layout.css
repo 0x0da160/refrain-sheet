@@ -120,6 +120,13 @@
     display: flex;
   }
 
+  /* It tells of the value from before the text being typed. */
+  :root[data-keyboard-open]
+    #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)
+    .cell-hint {
+    display: none;
+  }
+
   /* Two whole lines of the text, so a long value wraps where it can be read. */
   :root[data-keyboard-open]
     #app:has(.grid-sink:focus, .rich-cell-editor:focus-within, .formula-bar textarea:focus)

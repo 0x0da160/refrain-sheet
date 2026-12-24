@@ -518,6 +518,13 @@ function createFormulaBar(state: AppState, commands: Commands, grid: Grid): Form
     moveSelectionDown,
     (refs) => grid.setFormulaRefs(refs),
     (preview) => grid.setFormulaLivePreview(preview),
+    ({ sheet, row, col }) => {
+      const tab = state.activeTab;
+      if (tab) {
+        state.setActiveSheet(tab, sheet.id);
+        grid.reveal(row, col);
+      }
+    },
   );
   grid.addKeyboardEditField(formulaBar.element);
   grid.onEditorTextChange((text) => formulaBar.showEditorText(text));

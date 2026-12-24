@@ -371,6 +371,32 @@ in the same undoable step:
 - Paste Values keeps the kind of each value: a text that would be read as a
   number is quoted.
 
+## What the app points out
+
+Results follow the rules other spreadsheets have, also where those are easy
+to misread. The owner decided on 2026-12-24 to keep such results and to say
+so on screen instead (`src/core/workbook/cell-hints.ts` finds them,
+`src/ui/cell-hint.ts` shows them at the end of the formula bar for the
+selected cell, `src/app/commands/cell-hints.ts` has the notices and the
+steps):
+
+- **Numbers stored as text in a summed range.** `SUM` and the like pass over
+  text. The hint counts the texts `toNumber` reads as a number, date or time
+  in the ranges a formula names as arguments (`SUM(A1:A9)`, the third
+  argument of `SUMIF`), each cell once. It does not follow ranges inside
+  other calculations (`SUM(FILTER(…))`), and it does not test the conditions
+  of `SUMIFS` or the hidden rows of `SUBTOTAL`. The count runs in slices and
+  only for the selected cell, or once after a formula is typed.
+- **An approximate match nobody asked for**: `VLOOKUP` and `HLOOKUP` with
+  three arguments, `MATCH` with two. An empty last argument (`VLOOKUP(a,b,2,)`,
+  `MATCH(a,b,)`) is `FALSE` or 0 there, so those search for exact matches.
+- **Numbers that do not look as typed**: zeros in front, and whole numbers
+  whose last digits are lost, in cells without a number format. The cell
+  keeps the typed input, so it can become text (`="00123"`) at any time.
+
+A new hint needs a result that is right by the rules and commonly taken for
+something else, and a way out. Hints never change a result by themselves.
+
 ## Dates and times
 
 A date is a **number**, not a separate kind of value:

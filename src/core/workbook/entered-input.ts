@@ -17,7 +17,7 @@
  * `entered-format.ts` gives it its format.
  */
 import { formatSerialAsDate } from '../formula/text-format';
-import { momentFromText, plainText } from '../formula/text-number';
+import { momentFromText, numberFromText, plainText } from '../formula/text-number';
 import { exactText, formatValue, type FormulaValue, parseNumericText } from '../formula/value';
 import { shownParts } from './cell-number-format';
 import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell-style';
@@ -96,6 +96,29 @@ export function inputOfValue(value: FormulaValue): string {
   }
 }
 
+/**
+ * What a cell with the number format `own` gets when the text it holds is made
+ * the number, date or time it stands for; null when it stands for none, or
+ * when a formula works the text out.
+ */
+export function numberOfText(
+  input: string,
+  own: NumberFormat | undefined,
+  year: number,
+): EnteredInput | null {
+  const [, inside] = /^="((?:[^"]|"")*)"$/.exec(input) ?? [];
+  if (inside === undefined && input.startsWith('=')) {
+    return null;
+  }
+  const text = inside?.replace(/""/g, '"') ?? input;
+  const entered = enteredInput(text, own?.code === '@' ? undefined : own, { year, typed: false });
+  if (entered || parseNumericText(text) !== null || momentFromText(text) !== null) {
+    return entered ?? { input: text };
+  }
+  const number = numberFromText(text);
+  return number === null ? null : { input: String(number) };
+}
+
 /** `12/24` or `12月24日`, with a time or without one, as a day of `year`. */
 function shortDate(text: string, own: NumberFormat | undefined, year: number): EnteredInput | null {
   const inKanji = SHORT_DATE_IN_KANJI.exec(text);
@@ -138,11 +161,10 @@ function amount(text: string, own: NumberFormat | undefined, wide: boolean): Ent
   const digits = canonical(whole.replace(/,/g, ''), decimals);
   const input = (signs === '-' && Number(digits) !== 0 ? '-' : '') + (isPercent ? hundredth(digits) : digits);
   if (!grouped && !currencySymbol && !isPercent) {
-    return own?.kind === 'percent' && Math.abs(Number(input)) >= 1
-      ? { input: hundredth(input) }
-      : wide
-        ? { input }
-        : null;
+    if (own?.kind === 'percent' && Math.abs(Number(input)) >= 1) {
+      return { input: hundredth(input) };
+    }
+    return wide ? { input: keptZeros(text, input) } : null;
   }
   const places = { decimals: Math.min(decimals.length, MAX_NUMBER_FORMAT_DECIMALS) };
   if (isPercent) {
@@ -159,6 +181,9 @@ function amount(text: string, own: NumberFormat | undefined, wide: boolean): Ent
     ? { input, numberFormat: { kind: 'currency', ...places, thousands, currencySymbol } }
     : { input };
 }
+
+/** A number typed in full-width digits, with the zeros in front that the usual digits would keep as well. */
+const keptZeros = (text: string, input: string): string => (/^[-+]?0\d/.test(text) ? text : input);
 
 /** Digits as a number is written: no zeros in front of it, and none behind its decimals. */
 function canonical(whole: string, decimals: string): string {

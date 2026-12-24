@@ -30,6 +30,7 @@ import { FilterCommands } from './filter';
 import type { GridActionsPort } from './grid-actions-port';
 import { FormatCommands, type CopiedFormats } from './format';
 import { LinkCommands } from './links';
+import { tellAfterTyping } from './cell-hints';
 import { TableCommands } from './tables';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
@@ -456,9 +457,11 @@ export class Commands {
       : typedInput(tab.doc, row, col, value);
     const { format } = this.parts;
     const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
-    return styled
+    const isDone = styled
       ? format.editCellWithStyle(tab, row, col, input, styled.before, styled.after)
       : this.state.editCell(tab, row, col, input);
+    if (isDone) tellAfterTyping(this.state, this.ui, tab, row, col);
+    return isDone;
   }
 
   /**

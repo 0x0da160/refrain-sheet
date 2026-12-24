@@ -356,8 +356,8 @@ for (const name of ['VLOOKUP', 'HLOOKUP'] as const) {
       if (line > (vertical ? cols : rows)) {
         return REF_ERR;
       }
-      // Approximate is the default, matching conventional spreadsheets.
-      const approximateArg = optionalBoolean(args, 3, true);
+      // Approximate is the default, matching conventional spreadsheets; `VLOOKUP(a,b,2,)` is exact.
+      const approximateArg = optionalBoolean(args, 3, true, false);
       if (!approximateArg.ok) {
         return approximateArg.error;
       }
@@ -412,7 +412,7 @@ def({
     if (!vector) {
       return VALUE_ERR;
     }
-    const matchTypeArg = optionalNumber(args, 2, 1);
+    const matchTypeArg = optionalNumber(args, 2, 1, 0);
     if (!matchTypeArg.ok) {
       return matchTypeArg.error;
     }

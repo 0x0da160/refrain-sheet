@@ -60,14 +60,17 @@ export function textOf(arg: FnArg): { ok: true; s: string } | { ok: false; error
  * omitted (`FN(a,,c)`), the coerced number otherwise. `provided` distinguishes
  * "defaulted" from "explicitly supplied", for callers where that changes
  * behaviour beyond the numeric value itself (e.g. `INDEX`'s column axis).
+ * `whenEmpty` is for a function that takes an empty slot for something else
+ * than an absent one (`MATCH(a,b,)` is `MATCH(a,b,0)`).
  */
 export function optionalNumber(
   args: readonly FnArg[],
   index: number,
   fallback: number,
+  whenEmpty = fallback,
 ): { ok: true; n: number; provided: boolean } | { ok: false; error: FormulaValue } {
   if (index >= args.length || args[index].isOmitted()) {
-    return { ok: true, n: fallback, provided: false };
+    return { ok: true, n: index < args.length ? whenEmpty : fallback, provided: false };
   }
   const n = numberOf(args[index]);
   return n.ok ? { ok: true, n: n.n, provided: true } : n;
@@ -75,15 +78,16 @@ export function optionalNumber(
 
 /**
  * Read an optional boolean argument: `fallback` when the slot is absent or
- * omitted, the coerced boolean otherwise.
+ * omitted, the coerced boolean otherwise. `whenEmpty` as in {@link optionalNumber}.
  */
 export function optionalBoolean(
   args: readonly FnArg[],
   index: number,
   fallback: boolean,
+  whenEmpty = fallback,
 ): { ok: true; b: boolean } | { ok: false; error: FormulaValue } {
   if (index >= args.length || args[index].isOmitted()) {
-    return { ok: true, b: fallback };
+    return { ok: true, b: index < args.length ? whenEmpty : fallback };
   }
   const v = args[index].value();
   if (v.type === 'error') {

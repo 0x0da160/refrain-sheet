@@ -53,7 +53,7 @@ export function startApp(): void {
   const ui = createUiPort({
     dialogs,
     toasts,
-    undoAction: (tab) => undoAction(state, tab, () => grid?.focusGridSilently()),
+    undoAction: (tab, instead) => undoAction(state, tab, () => grid?.focusGridSilently(), instead),
     loadingOverlay,
     findBar: () => findBar!,
     grid: () => grid!,

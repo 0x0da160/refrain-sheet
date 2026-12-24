@@ -22,6 +22,7 @@ import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { ConvertReason } from '../commands';
 import { LARGE_OP_CELLS, pct, withBusy } from './shared';
+import { tellAfterPaste } from './cell-hints';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
 
@@ -280,6 +281,7 @@ export class PasteFillCommands {
     if (applied) {
       this.state.setSelection(tab, at, { row: at.row + height - 1, col: at.col + width - 1 });
       this.notifyHiddenRowsSkipped(at.row, at.row + height - 1, hidden);
+      if (!looks) tellAfterPaste(this.state, this.ui, tab, inputs);
     }
     return applied;
   }

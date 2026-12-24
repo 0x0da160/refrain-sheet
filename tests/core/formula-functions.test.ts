@@ -482,6 +482,18 @@ describe('lookup and reference', () => {
     expect(evaluate('=MATCH("cid",A1:A4,7)', table)).toBe('#VALUE!');
   });
 
+  it('look for the nearest value without a last argument, and for the value itself with an empty one', () => {
+    const rising = { A1: '10', A2: '20', A3: '30', B1: 'a', B2: 'b', B3: 'c' };
+    expect(evaluate('=VLOOKUP(25,A1:B3,2)', rising)).toBe('b');
+    expect(evaluate('=VLOOKUP(25,A1:B3,2,)', rising)).toBe('#N/A');
+    expect(evaluate('=VLOOKUP(20,A1:B3,2,)', rising)).toBe('b');
+    expect(evaluate('=MATCH(25,A1:A3)', rising)).toBe('2');
+    expect(evaluate('=MATCH(25,A1:A3,)', rising)).toBe('#N/A');
+    const across = { A1: '10', B1: '20', A2: 'x', B2: 'y' };
+    expect(evaluate('=HLOOKUP(15,A1:B2,2)', across)).toBe('x');
+    expect(evaluate('=HLOOKUP(15,A1:B2,2,)', across)).toBe('#N/A');
+  });
+
   it('INDEX addresses cells, rows, and columns', () => {
     expect(evaluate('=INDEX(A1:C4,2,3)', table)).toBe('y');
     expect(evaluate('=INDEX(A1:A4,3)', table)).toBe('cid');

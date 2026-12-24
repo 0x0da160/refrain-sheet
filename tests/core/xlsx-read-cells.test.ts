@@ -208,7 +208,8 @@ describe('cells read from an .xlsx file', () => {
     expect(book.shown('A4')).toBe('10');
     expect(book.input('A4')).toContain('$B$2:$B$3');
     expect(book.input('B4')).toContain('$B$2:$B$3');
-    expect(book.losses).toEqual(['table: 1 at Data!A1', 'definedName: 2']);
+    expect(book.first.tables).toMatchObject([{ name: 'Orders', bottom: 2, right: 1 }]);
+    expect(book.losses).toEqual(['definedName: 2']);
   });
 
   it('reads sheet views, sizes, the tab color, the print area and protection', async () => {

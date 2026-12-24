@@ -15,18 +15,16 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
-import { contrastRatio } from '../../core/markdown-theme';
+import { isLightFill } from '../../core/markdown-theme';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { CellLook } from '../../core/workbook/sheet-tables';
 import { paintFont } from '../font-choices';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
 export function cssBorder(border: BorderSideValue | null): string {
   return border ? `${BORDER_WIDTH_PX[border.width]}px ${border.lineStyle} ${border.color}` : '';
 }
-
-/** Whether dark text reads better than light text on `fill`. */
-const isLight = (fill: string): boolean => contrastRatio(fill, '#000000') >= contrastRatio(fill, '#ffffff');
 
 /** Human-readable explanation of a malformed field's structural problem(s). */
 export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: number): string {
@@ -70,6 +68,9 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * `edges` ends the block a merged cell covers: its bottom and right edges are
  * those of the block's last row and column. Next to hidden rows or columns the
  * neighbor is the first one shown past them.
+ *
+ * `look` is how each cell of the sheet looks, its tables drawn
+ * (`app/state/shown-look.ts`).
  */
 export function paintCellStyle(
   cell: HTMLElement,
@@ -77,8 +78,9 @@ export function paintCellStyle(
   row: number,
   col: number,
   edges: CellEdges = edgesPast({ top: row, left: col, bottom: row, right: col }),
+  look: CellLook = (r, c) => doc.getStyle(r, c),
 ): void {
-  const style = doc.getStyle(row, col);
+  const style = look(row, col);
   const conditional = doc.getConditionalFormatStyle(row, col);
   cell.classList.toggle('cell-bold', !!style?.bold);
   cell.classList.toggle('cell-italic', !!style?.italic);
@@ -89,11 +91,11 @@ export function paintCellStyle(
   const fill = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
   cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
   cell.style.backgroundColor = fill;
-  cell.classList.toggle('light-fill', fill !== '' && isLight(fill));
-  const lastRow = edges.bottom === row ? style : doc.getStyle(edges.bottom, col);
-  const lastCol = edges.right === col ? style : doc.getStyle(row, edges.right);
-  const below = edges.below < doc.rowCount ? doc.getStyle(edges.below, col) : null;
-  const right = edges.after < doc.columnCount ? doc.getStyle(row, edges.after) : null;
+  cell.classList.toggle('light-fill', fill !== '' && isLightFill(fill));
+  const lastRow = edges.bottom === row ? style : look(edges.bottom, col);
+  const lastCol = edges.right === col ? style : look(row, edges.right);
+  const below = edges.below < doc.rowCount ? look(edges.below, col) : null;
+  const right = edges.after < doc.columnCount ? look(row, edges.after) : null;
   const top = edges.onTop ? borderSideValue(style, 'borderTop') : null;
   const left = edges.onLeft ? borderSideValue(style, 'borderLeft') : null;
   const bottom = resolveSharedBorder(

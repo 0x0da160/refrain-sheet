@@ -93,7 +93,7 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 
 What is read: values, formulas, number and date formats, fonts, colors,
 borders, alignment, wrapping, text with parts of its own font, column widths
-and row heights, merged cells, links, hidden rows, columns and worksheets, frozen panes,
+and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
@@ -102,7 +102,7 @@ into the app's cells. The cells and shared strings are read by the Rust core
 the ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold
-  (tables, macros, a link that leads nowhere, …) is counted by kind with its first place
+  (macros, a filter's unknown condition, a link that leads nowhere, …) is counted by kind with its first place
   (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
   gets a kind there and a line in both locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
@@ -133,8 +133,8 @@ failure aborting the whole import).
 
 Unlike the export, which builds a new file from what the app knows, a save
 (`src/core/interchange/xlsx-edit.ts`) changes the bytes the file was opened
-with, so what the app does not show is still there: tables, pivot tables,
-macros, themes.
+with, so what the app does not show is still there: pivot tables, macros,
+themes.
 
 - **Only what changed.** The undo history says which cells to compare
   (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
@@ -220,6 +220,13 @@ macros, themes.
   stands for. The format has room for 65,530 links on a worksheet, addresses of
   2,079 characters and notes of 255; what is past that is listed. See
   [../ui/links-in-cells.md](../ui/links-in-cells.md).
+- **Tables** of the file keep their part and move with their rows and columns
+  (`xlsx/moved-table.ts`). A worksheet the file does not have yet gets its tables
+  as parts of its own (`xlsx/tables-patch.ts`), under names no other table or
+  defined name has. A look the file has a style for goes by that style's name;
+  another one is added to the styles part. The header cells of these tables are
+  written as texts, since a column goes by the text of its header. See
+  [../ui/tables.md](../ui/tables.md).
 - **Hidden rows and columns** are written where hiding changed
   (`xlsx/hidden-change.ts`), and a filter's rows where it was applied again. A
   row the file hides because of its filter counts as the filter's in the app, so

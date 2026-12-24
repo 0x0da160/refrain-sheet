@@ -23,6 +23,7 @@ import { VersionHistory } from './version-history';
 import { spansEqual, tidySpans, type HiddenSpans } from './hidden-lines';
 import { mergesEqual, tidyMerges, type MergedRange } from './merged-cells';
 import { linksEqual, type SheetLinks, tidyLinks } from './sheet-links';
+import { type SheetTables, tablesEqual, tidyTables } from './sheet-tables';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
@@ -375,6 +376,14 @@ export class RsfDocument extends Workbook {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(!linksEqual(sheet.links, links))) {
       sheet.links = tidyLinks(links, sheet.rowCount, sheet.columnCount);
+    }
+  }
+
+  /** Replace a worksheet's tables (persisted, so this marks the file changed). */
+  setTablesOn(sheetId: string | undefined, tables: SheetTables): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!tablesEqual(sheet.tables, tables))) {
+      sheet.tables = tidyTables(tables, sheet.rowCount, sheet.columnCount);
     }
   }
 

@@ -120,6 +120,11 @@ The links of a worksheet's cells, `links`, are a new optional key as well (see
 of those cells as it looks, and saving the file there drops the links and
 nothing else.
 
+So are a worksheet's tables, `tables` (see
+[json-document.md](json-document.md#tables)). A release before it shows their
+cells with the formatting of their own, and saving the file there drops the
+look of the tables and nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

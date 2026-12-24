@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
- * the user changed it: comments, the filter, merged cells, links, data validation,
+ * the user changed it: comments, the filter, tables, merged cells, links, data validation,
  * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
@@ -18,6 +18,7 @@ import type { FilteredRows } from './hidden-change';
 import type { XlsxEditLossKind } from './losses';
 import { patchLinks } from './links-write';
 import { patchMerges } from './merges-write';
+import type { NewHeader } from './moved-table';
 import { attrOf, onTag } from './moved-xml';
 import { patchObjects, type PictureParts } from './objects-patch';
 import type { ObjectEdit, ObjectPlaces } from './drawing-patch';
@@ -31,6 +32,7 @@ import type { SheetGeometry } from './sheet-geometry';
 import { endOfCells, SheetTail } from './sheet-tail';
 import type { StylePatcher } from './style-patch';
 import type { StyleSheet } from './styles-read';
+import type { TableParts } from './tables-patch';
 import type { SheetName } from './workbook-patch';
 import type { BookSheet } from './workbook-read';
 import { XmlScanner } from './xml';
@@ -47,6 +49,7 @@ export interface FeatureEdit {
   printArea?: true;
   merges?: true;
   links?: true;
+  tables?: true;
   lock?: true;
 }
 
@@ -64,6 +67,9 @@ export interface FeatureContext {
   geometry(filter: FilteredRows | null): SheetGeometry;
   shown: SheetSizes;
   pictures: PictureParts;
+  tables: TableParts;
+  /** The formula of a cell as the file has it; null when it has only its result. */
+  formulaAt(row: number, col: number): string | null;
   /** The name in the file of a worksheet, by its id. */
   sheetName(id: string): string | null;
   lose(kind: XlsxEditLossKind, row?: number, col?: number): void;
@@ -78,6 +84,8 @@ export interface FeatureChange {
   merged: Area[] | null;
   /** Where the objects are in the drawing now, when any of them changed. */
   places: ObjectPlaces | null;
+  /** What header cells of new tables have to hold. */
+  headers: NewHeader[];
 }
 
 /** Make `edit` to the parts of `ctx.patch`, all but the worksheet's own and the workbook's. */
@@ -97,6 +105,12 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
   if (edit.lock) {
     patchLock(tail, prefix, sheet.locked, () => lose('lock'));
   }
+  // Before the filter, which may be the one of a table.
+  const headers = edit.tables
+    ? ctx.tables.add({
+        ...{ tail, path, root, doc, sheet, styles, formulaAt: ctx.formulaAt, lose: lost('table') },
+      })
+    : [];
   const filter = edit.filter
     ? patchFilter(tail, edit.filter.before, { patch, path, prefix, doc, sheet })
     : null;
@@ -157,7 +171,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
         lose: ({ row, col }) => lose('object', row, col),
       })
     : null;
-  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places };
+  return { tail: { from: tail.from, text: tail.text() }, filter, names, merged, places, headers };
 }
 
 /** Lock the worksheet or unlock it, which is not done when that takes a password. */

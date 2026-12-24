@@ -6,6 +6,7 @@
 // what reading one takes now and far below what it took, so a slow machine
 // does not fail the test and the old behaviour does.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sheetLook } from '../../src/app/state/shown-look';
 import { removeLineBreaks } from '../../src/core/clean-up';
 import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
 import { yamlTree } from '../../src/core/data-tree';
@@ -266,6 +267,46 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     const { shown, losses } = opened(await read(cells, { after }));
     expect([shown('A1'), shown('B1')]).toEqual(['5', '301']);
     expect(losses).toContainEqual(expect.stringMatching(/^formulaUnsupported: 300 /));
+  });
+
+  it('draws tables over a million rows with thousands of them hidden', async () => {
+    const COLUMNS = 15;
+    const hidden = times(20_000, (i) => `<row r="${2 * i + 2}" hidden="1"/>`);
+    const cells = `<sheetData>${hidden}<row r="1000000"><c r="A1000000"><v>1</v></c></row></sheetData>`;
+    const parts = Object.fromEntries(
+      Array.from({ length: COLUMNS }, (_, i) => {
+        const col = String.fromCharCode(65 + i);
+        const table = `<table id="${i + 1}" displayName="T${i}" ref="${col}1:${col}1000000"><tableStyleInfo name="TableStyleMedium2" showRowStripes="1"/></table>`;
+        return [`xl/tables/t${i}.xml`, table];
+      }),
+    );
+    const rels = Object.keys(parts).map((_, i): [string, string, string] => [
+      `t${i}`,
+      'table',
+      `../tables/t${i}.xml`,
+    ]);
+    const { first } = opened(await read({ xml: cells, rels }, { parts }));
+    expect(first.tables).toHaveLength(COLUMNS);
+    const look = await inTime(() => {
+      const cell = sheetLook(first);
+      return Array.from({ length: COLUMNS }, (_, col) => cell(999_999, col));
+    });
+    expect(look.every((style) => style?.borderBottom !== undefined)).toBe(true);
+  });
+
+  it('reads a format once however many parts of a look have it', async () => {
+    const N = 30_000;
+    const styles =
+      `<dxfs><dxf><border>${'<top style="thin"/>'.repeat(N)}</border></dxf></dxfs>` +
+      `<tableStyles><tableStyle name="Own">${'<tableStyleElement type="headerRow" dxfId="0"/>'.repeat(N)}</tableStyle></tableStyles>`;
+    const table = '<table id="1" displayName="T" ref="A1:B2"><tableStyleInfo name="Own"/></table>';
+    const { first } = opened(
+      await read(
+        { rels: [['t', 'table', '../tables/t.xml']] },
+        { styles, parts: { 'xl/tables/t.xml': table } },
+      ),
+    );
+    expect(first.tables[0].look).toHaveProperty('header');
   });
 
   it('works out the fonts inside one long text once for all the cells that hold it', async () => {

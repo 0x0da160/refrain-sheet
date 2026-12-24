@@ -22,10 +22,12 @@ import { isCsv, isWorkbook } from '../core/editor-document';
 import type { AppState, Tab } from '../app/state';
 import { resolveGridLook, resolveWrap } from '../app/state/view-layers';
 import { hiddenLinesOn } from '../app/state/hidden-lines';
+import { sheetLook, shownLook } from '../app/state/shown-look';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../app/state/print-area';
 import { type MergedRange, type MergeIndex, mergeIndex } from '../core/workbook/merged-cells';
 import { joinedCells } from '../core/workbook/merged-layout';
 import { type HiddenSpans, pastHidden, spanAt } from '../core/workbook/hidden-lines';
+import type { CellBlock } from '../core/workbook/range-index';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import type { Worksheet } from '../core/workbook/worksheet';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../core/workbook/print-area';
@@ -259,7 +261,7 @@ function collectParts(
       : active
         ? printAreaHere
         : sheet.printArea && clipPrintArea(sheet.printArea, sheet.rowCount, sheet.columnCount);
-    const used = extentWithObjects(extentWithMerges(sheet), shown);
+    const used = extentWithObjects(extentWithBlocks(sheet), shown);
     const area = printArea(used, active ? (selection ?? own) : own);
     if (!area) {
       continue;
@@ -284,7 +286,7 @@ function collectParts(
       rowHeights: sheet.rowHeights,
       value: (r, c) => doc.getSheetDisplayValue(sheet.id, r, c),
       input: (r, c) => sheet.getValue(r, c),
-      style: (r, c) => sheet.getStyle(r, c),
+      style: active ? shownLook(state, tab) : sheetLook(sheet),
       conditional: (r, c) => doc.getConditionalFormatStyleOn(sheet.id, r, c),
       autoAlign: (r, c) => autoAlign(doc.evaluateInSheet(sheet, r, c)),
       merges: mergeIndex(sheet.merges),
@@ -315,15 +317,16 @@ function extentWithObjects(
   );
 }
 
-/** Rows and columns past the used cells that merged cells make a print go on for: not those of whole columns. */
-const MAX_MERGED_REACH = 1000;
+/** Rows and columns past the used cells that a block of them makes a print go on for: not those of whole columns. */
+const MAX_REACH = 1000;
 
-/** The used cells grown to hold the merged cells that start in them, whose last cells are often blank. */
-function extentWithMerges(sheet: Worksheet): { rows: number; cols: number } {
+/** The used cells grown to hold the merged cells and tables that start in them, whose last cells are often blank. */
+function extentWithBlocks(sheet: Worksheet): { rows: number; cols: number } {
   const { rows, cols } = sheet.usedExtent();
-  return sheet.merges.reduce(
+  const blocks: readonly CellBlock[] = [...sheet.merges, ...sheet.tables.filter(({ look }) => look)];
+  return blocks.reduce(
     (at, { top, left, bottom, right }) =>
-      top < rows && left < cols && bottom < rows + MAX_MERGED_REACH && right < cols + MAX_MERGED_REACH
+      top < rows && left < cols && bottom < rows + MAX_REACH && right < cols + MAX_REACH
         ? { rows: Math.max(at.rows, bottom + 1), cols: Math.max(at.cols, right + 1) }
         : at,
     { rows, cols },

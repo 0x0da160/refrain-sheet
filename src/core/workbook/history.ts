@@ -8,6 +8,7 @@ import type { PrintArea } from '../print-layout';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet-links';
+import type { SheetTables } from './sheet-tables';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet-folders';
 import type { SheetObject } from './sheet-objects';
@@ -190,6 +191,12 @@ export type Operation =
    */
   | { type: 'links'; before: SheetLinks; after: SheetLinks; sheetId?: string }
   /**
+   * Swap a worksheet's whole list of tables. Like `validations`, a structural
+   * entry carries a snapshot ahead of a deletion or move, so undo puts back
+   * tables the deletion shrank or removed.
+   */
+  | { type: 'tables'; before: SheetTables; after: SheetTables; sheetId?: string }
+  /**
    * Swap the rows or columns a person hid on a worksheet. Like `validations`,
    * a structural entry carries a snapshot ahead of a deletion or move, so
    * undo hides the rows or columns it brings back again.
@@ -276,6 +283,7 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'printArea' ||
       op.type === 'merges' ||
       op.type === 'links' ||
+      op.type === 'tables' ||
       op.type === 'hiddenLines'
     ) {
       return op.before === op.after;

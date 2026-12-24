@@ -28,7 +28,9 @@ import { type BookContext, noTotals, SheetBuilder } from './xlsx/sheet-build';
 import { type RawSheet, readSheetPart } from './xlsx/sheet-read';
 import { scanSharedStrings, scanSheetPart } from './xlsx/sheet-scan';
 import { readSharedStrings, type SharedString } from './xlsx/strings-read';
+import { type ReadTable, readSheetTables } from './xlsx/sheet-tables-read';
 import { readStyles } from './xlsx/styles-read';
+import { tableLooks } from './xlsx/table-styles';
 import { type Book, type BookSheet, readBook } from './xlsx/workbook-read';
 
 export type XlsxImportError =
@@ -61,6 +63,7 @@ interface ReadSheet {
   builder: SheetBuilder;
   comments: ReadComment[];
   objects: ReadObject[];
+  tables: ReadTable[];
 }
 
 /**
@@ -103,8 +106,11 @@ async function readWorkbook(
   if (!strings) {
     return fail('corrupt-entry');
   }
+  const stylesXml = relatedXml(pack, book, 'styles');
+  const styles = readStyles(stylesXml, relatedXml(pack, book, 'theme'), language);
+  const lookOf = tableLooks(stylesXml, styles.palette);
   const context: BookContext = {
-    styles: readStyles(relatedXml(pack, book, 'styles'), relatedXml(pack, book, 'theme'), language),
+    styles,
     language,
     date1904: book.date1904,
     staleResults: book.staleResults,
@@ -119,7 +125,7 @@ async function readWorkbook(
     if (typeof sheet === 'string') {
       return fail(sheet);
     }
-    read.push(sheet);
+    read.push({ ...sheet, tables: readSheetTables(pack, source.path, lookOf) });
   }
 
   const values = sizeSheets(read);
@@ -207,7 +213,7 @@ async function readSheet(
   source: BookSheet,
   context: BookContext,
   strings: readonly SharedString[],
-): Promise<ReadSheet | XlsxImportError> {
+): Promise<Omit<ReadSheet, 'tables'> | XlsxImportError> {
   const { losses, styles } = context;
   const cells = await readCells(pack, source, context, strings);
   if (typeof cells === 'string') {

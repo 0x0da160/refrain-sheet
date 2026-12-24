@@ -24,6 +24,7 @@
  */
 import { isWorkbook, type EditorDocument } from '../core/editor-document';
 import type { CellRange } from '../core/clipboard';
+import { isLightFill } from '../core/markdown-theme';
 import { literalToValue } from '../core/formula/value';
 import { BORDER_WIDTH_PX, type BorderSideValue, type VerticalAlign } from '../core/workbook/cell-style';
 import {
@@ -33,6 +34,7 @@ import {
   type VisualDisplaySource,
 } from '../core/screenshot-layout';
 import { countVisualLines, rowHeightForLines, wrapVisualLines } from '../core/text-wrap';
+import type { CellLook } from '../core/workbook/sheet-tables';
 import type { Tab } from './state';
 import { hiddenLinesOn } from './state/hidden-lines';
 
@@ -69,12 +71,15 @@ export function onScreenGeometry(
   return { colWidths, rowHeight: Math.round(DEFAULT_ROW_HEIGHT * zoom) };
 }
 
-/** What the active sheet of `doc` shows; a plain CSV document carries no per-cell styling. */
-export function asVisualDisplaySource(doc: EditorDocument): VisualDisplaySource {
+/**
+ * What the active sheet of `doc` shows, its cells looking as `look` says (`shownLook`);
+ * a plain CSV document carries no per-cell styling.
+ */
+export function asVisualDisplaySource(doc: EditorDocument, look?: CellLook): VisualDisplaySource {
   if (isWorkbook(doc)) {
     return {
       getDisplayValue: (row, col) => doc.getDisplayValue(row, col),
-      getStyle: (row, col) => doc.getStyle(row, col),
+      getStyle: look ?? ((row, col) => doc.getStyle(row, col)),
       getConditionalFormatStyle: (row, col) => doc.getConditionalFormatStyle(row, col),
       evaluateCell: (row, col) => doc.evaluateCell(row, col),
       rowCount: doc.rowCount,
@@ -98,6 +103,8 @@ interface GridAppearance {
   fontFamily: string;
   fontSize: string;
   textColor: string;
+  /** The same on a light fill, which the dark look's light text could not be read on. */
+  textOnLight: string;
   cellBg: string;
   gridLine: string;
 }
@@ -115,6 +122,7 @@ function sampleGridAppearance(doc: Document): GridAppearance {
     fontFamily: FALLBACK_FONT_FAMILY,
     fontSize: FALLBACK_FONT_SIZE,
     textColor: FALLBACK_TEXT_COLOR,
+    textOnLight: FALLBACK_TEXT_COLOR,
     cellBg: FALLBACK_CELL_BG,
     gridLine: FALLBACK_GRID_LINE,
   };
@@ -131,10 +139,14 @@ function sampleGridAppearance(doc: Document): GridAppearance {
   probe.style.top = '0';
   canvasEl.append(probe);
   const computed = view.getComputedStyle(probe);
+  probe.classList.add('light-fill');
+  const textOnLight = computed.color || fallback.textOnLight;
+  probe.classList.remove('light-fill');
   const appearance: GridAppearance = {
     fontFamily: computed.fontFamily || fallback.fontFamily,
     fontSize: computed.fontSize || fallback.fontSize,
     textColor: computed.color || fallback.textColor,
+    textOnLight,
     cellBg: computed.backgroundColor || fallback.cellBg,
     gridLine: computed.borderRightColor || fallback.gridLine,
   };
@@ -204,7 +216,9 @@ function paintCellText(
   ctx.rect(x, y, w, h);
   ctx.clip();
   ctx.font = cellFont(appearance, style);
-  const color = style.textColor ?? appearance.textColor;
+  const { backgroundColor: fill } = style;
+  const usual = fill && isLightFill(fill) ? appearance.textOnLight : appearance.textColor;
+  const color = style.textColor ?? usual;
   ctx.fillStyle = color;
   const contentWidth = w - CELL_PADDING_X * 2;
   // Where a line of `width` starts, for the cell's alignment.

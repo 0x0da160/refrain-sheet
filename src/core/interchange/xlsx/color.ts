@@ -156,6 +156,10 @@ function sheetColorOf(attrs: Readonly<Record<string, string>>, palette: Palette)
   return hex === undefined ? null : `#${withTint(hex, tint)}`;
 }
 
+/** A color of the theme, by its place in {@link Palette.theme}, with a tint. */
+export const themeColor = (palette: Palette, place: number, tint = 0): string =>
+  `#${withTint(palette.theme[place], tint)}`;
+
 /** Whether a text color element is only the window's own: automatic, or the theme's or palette's black. */
 export function isAutomaticText(node: XmlNode, palette: Palette): boolean {
   const { rgb, theme, indexed, tint } = node.attrs;

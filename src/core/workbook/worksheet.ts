@@ -6,6 +6,7 @@ import type { CellValidation } from './data-validation';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetLinks } from './sheet-links';
+import type { SheetTables } from './sheet-tables';
 import type { SheetObject } from './sheet-objects';
 import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
 import type { PrintArea } from '../print-layout';
@@ -108,6 +109,13 @@ export class Worksheet {
    * insertion and deletion. Treat the list as immutable, like {@link merges}.
    */
   links: SheetLinks = [];
+
+  /**
+   * Tables: blocks of cells drawn as one, none overlapping another (see
+   * `sheet-tables.ts`). Persisted in the RSF container (`tables`), changed
+   * and moved like {@link links}.
+   */
+  tables: SheetTables = [];
 
   /**
    * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
@@ -732,7 +740,7 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area, merges, links, hidden
+   * folder, paper, pivot, validations, conditional formats, print area, merges, links, tables, hidden
    * rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
@@ -754,6 +762,7 @@ export class Worksheet {
     copy.printArea = this.printArea;
     copy.merges = this.merges;
     copy.links = this.links;
+    copy.tables = this.tables;
     copy.hiddenRows = this.hiddenRows;
     copy.hiddenCols = this.hiddenCols;
     copy.objects = this.objects.slice();

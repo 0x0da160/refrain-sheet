@@ -24,6 +24,7 @@ import type { Tab } from '../../app/state';
 import { linkAt } from '../../app/state/links';
 import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
+import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { shownTarget } from '../../core/link-target';
@@ -427,7 +428,7 @@ export class CellBuilder {
       const conditionalColor = isWorkbook(doc)
         ? doc.getConditionalFormatStyle(row, col)?.textColor
         : undefined;
-      const spans = richTextNodes(rich, isWorkbook(doc) ? doc.getStyle(row, col) : null, conditionalColor);
+      const spans = richTextNodes(rich, shownLook(this.core.state, tab)(row, col), conditionalColor);
       // One wrapper, so a wrapped row's flex cell lays the parts out as one
       // run of text rather than as side-by-side flex items.
       const body = el('span', { className: 'rich-text-body' }, spans);
@@ -484,7 +485,8 @@ export class CellBuilder {
         );
       }
       setTooltip(cell, titleParts.join('\n'));
-      paintCellStyle(cell, doc, row, col, this.core.metrics.edgesOf(tab, spanOf(cell)));
+      const edges = this.core.metrics.edgesOf(tab, spanOf(cell));
+      paintCellStyle(cell, doc, row, col, edges, shownLook(this.core.state, tab));
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
         // switched off for a plain part.

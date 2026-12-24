@@ -14,6 +14,7 @@ import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
 import { tidySpans } from './hidden-lines';
 import { tidyMerges } from './merged-cells';
 import { tidyLinks } from './sheet-links';
+import { tidyTables } from './sheet-tables';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
 
@@ -51,6 +52,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   sheet.printArea = entry.printArea ?? null;
   sheet.merges = entry.mergedCells ?? [];
   sheet.links = entry.links ?? [];
+  sheet.tables = entry.tables ?? [];
   sheet.hiddenRows = entry.hiddenRows ?? [];
   sheet.hiddenCols = entry.hiddenColumns ?? [];
   sheet.hidden = entry.hidden === true;
@@ -151,6 +153,10 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   const links = tidyLinks(sheet.links, sheet.rowCount, sheet.columnCount);
   if (links.length > 0 && sheet.kind === 'grid') {
     entry.links = links;
+  }
+  const tables = tidyTables(sheet.tables, sheet.rowCount, sheet.columnCount);
+  if (tables.length > 0 && sheet.kind === 'grid') {
+    entry.tables = tables;
   }
   Object.assign(entry, hiddenToData(sheet));
   if (sheet.paper !== undefined && sheet.kind === 'grid') {

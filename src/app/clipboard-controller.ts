@@ -15,6 +15,7 @@ import {
 } from '../core/clipboard';
 import type { AppState, Selection, SelectionKind, Tab } from './state';
 import { isOneCell } from './state/merged-cells';
+import { shownLook } from './state/shown-look';
 import type { Commands } from './commands';
 import type { CopiedFormats } from './commands/format';
 import type { CopiedCells } from './commands/paste-fill';
@@ -414,7 +415,7 @@ export class ClipboardController {
     const { colWidths, rowHeight } = onScreenGeometry(tab, range);
     const blob = await renderStyledRangeToPng(
       this.dom,
-      asVisualDisplaySource(tab.doc),
+      asVisualDisplaySource(tab.doc, shownLook(this.state, tab)),
       range,
       this.state.hiddenRows(tab),
       colWidths,

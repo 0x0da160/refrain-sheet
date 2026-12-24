@@ -576,3 +576,8 @@ which are only shown, why the bar is at a corner of the cell, and what follows a
 link and what it follows. `operations/security-threat-model.md` has them as a way
 in, and `formats/rsf/json-document.md` and `compatibility.md` describe the
 optional key `links`.
+
+**Tables.** `ui/tables.md` is new: a table is a look over its cells and never
+writes to them, so whatever shows a cell asks for its shown look and whatever
+changes one asks for its own. `formats/rsf/json-document.md` and
+`compatibility.md` describe the optional key `tables`.

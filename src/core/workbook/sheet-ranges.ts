@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything a worksheet keeps by the cells it reaches over (validation
- * rules, conditional formats, the print area, merged cells, links, hidden rows and columns, and objects),
+ * rules, conditional formats, the print area, merged cells, links, tables, hidden rows
+ * and columns, and objects),
  * moved together when rows or columns are inserted or deleted.
  */
 import {
@@ -16,6 +17,7 @@ import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
 import type { PrintArea } from '../print-layout';
 import { shiftLinksForDelete, shiftLinksForInsert, type SheetLinks } from './sheet-links';
 import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './sheet-objects';
+import { shiftTablesForDelete, shiftTablesForInsert, type SheetTables } from './sheet-tables';
 
 interface RangeHolder {
   validations: CellValidation[];
@@ -23,6 +25,7 @@ interface RangeHolder {
   printArea: PrintArea | null;
   merges: readonly MergedRange[];
   links: SheetLinks;
+  tables: SheetTables;
   hiddenRows: HiddenSpans;
   hiddenCols: HiddenSpans;
   objects: SheetObject[];
@@ -40,6 +43,7 @@ export function shiftRangesForInsert(
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
   sheet.links = shiftLinksForInsert(sheet.links, axis, at, count);
+  sheet.tables = shiftTablesForInsert(sheet.tables, axis, at, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForInsert(sheet[lines], at, count);
   sheet.objects = shiftObjectsForInsert(sheet.objects, axis, at, count);
@@ -58,6 +62,7 @@ export function shiftRangesForDelete(
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
   sheet.links = shiftLinksForDelete(sheet.links, axis, index, count);
+  sheet.tables = shiftTablesForDelete(sheet.tables, axis, index, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForDelete(sheet[lines], index, count, left);
   sheet.objects = shiftObjectsForDelete(sheet.objects, axis, index, count, left);

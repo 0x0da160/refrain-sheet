@@ -4,12 +4,14 @@
  * are listed by name, and the names are the texts in its header row: a new
  * column needs a name, which goes into its header cell too.
  */
+import { staysInTable } from '../../workbook/sheet-tables';
 import { type Area, areaLabel } from './area';
 import { type Axis, AxisMap, pointAfter, type SheetSteps, stretchAfter } from './axis-steps';
 import { movedSort } from './moved-sheet-elements';
 import { areaIn, attrOf, formulasIn, mapChildren, mapElements, mapTags, type Moves } from './moved-xml';
 import { putTogether, takeApart, withAttr } from './raw-xml';
-import { escapeXString, numAttr } from './xml';
+import { inAttribute } from './sheet-tables-write';
+import { numAttr } from './xml';
 
 /** The header cell of a new column of a table, which holds the column's name. */
 export interface NewHeader {
@@ -108,20 +110,13 @@ type Span = [low: number, high: number];
 
 /** The cells of a table: a row or column moved to another place in it, its edges included, stays in it. */
 function tableAfter(steps: SheetSteps, area: Area, hasHeader: boolean, hasTotals: boolean): Area | null {
-  /** `before` and `behind` tell whether there is a place in the table before the first and behind the last. */
   const along = (axis: Axis, whole: Span, before: boolean, behind: boolean): Span | null =>
     steps[axis].reduce<Span | null>((span, step) => {
       if (!span) {
         return null;
       }
-      const [low, high] = span;
-      const stays =
-        step.kind === 'move' &&
-        step.at >= low &&
-        step.at + step.count - 1 <= high &&
-        step.to >= (before ? low : low + 1) &&
-        step.to <= (behind ? high + 1 : high);
-      return stays ? span : stretchAfter([step], low, high, axis);
+      const stays = step.kind === 'move' && staysInTable(...span, step, before, behind);
+      return stays ? span : stretchAfter([step], ...span, axis);
     }, whole);
   const rows = along('rows', [area.top, area.bottom], !hasHeader, !hasTotals);
   const cols = rows && along('cols', [area.left, area.right], true, true);
@@ -188,8 +183,8 @@ function withColumns(xml: string, columns: TablePlan['columns'], known: readonly
     if (from >= 0) {
       return { name: 'tableColumn', xml: known[from] };
     }
-    const text = escapeXString(name).replace(/\n/g, '_x000a_');
-    return { name: 'tableColumn', xml: `<${prefix}tableColumn id="${next++}" name="${text}"/>` };
+    const xml = `<${prefix}tableColumn id="${next++}" name="${inAttribute(name)}"/>`;
+    return { name: 'tableColumn', xml };
   });
   return mapElements(
     xml,

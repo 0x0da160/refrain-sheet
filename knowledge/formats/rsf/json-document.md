@@ -82,6 +82,7 @@ the same content is the same document.
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
 | `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
+| `tables`             | array of objects | Grid only: blocks drawn as tables (below), at most 1,000. Left out when none.            |
 | `hiddenRows`         | array of strings | Grid only: rows not shown (below), `["3:5"]`. Left out when none.                        |
 | `hiddenColumns`      | array of strings | Grid only: columns not shown (below), `["C:E"]`. Left out when none.                     |
 | `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
@@ -167,6 +168,55 @@ knows to be harmless and only when a person asks for it; see
 [../../ui/links-in-cells.md](../../ui/links-in-cells.md#what-is-opened). A
 reader that does not know the key ignores it and shows the text of the cells, so
 the key keeps `"version": 1`.
+
+### Tables
+
+`tables` lists the blocks of cells that are drawn as tables
+(`src/core/workbook/sheet-tables.ts`, read and written by
+`src/core/workbook/rsf-tables.ts`):
+
+```json
+"tables": [
+  {
+    "range": "A3:D9",
+    "name": "Sales",
+    "totals": true,
+    "rowBands": true,
+    "look": {
+      "whole": { "borderBottom": "#4472c4", "inside": { "borderTop": "#d9e2f3" } },
+      "rowBand": { "backgroundColor": "#d9e2f3", "size": 2 },
+      "header": { "bold": true, "textColor": "#ffffff", "backgroundColor": "#4472c4" }
+    }
+  }
+]
+```
+
+`range` is an A1 range spelled as `printArea` is. `name`, at most 255
+characters, is what the file it came from calls the table; nothing refers to it.
+The booleans say which parts the table has: `header` (its first row, `true` when
+left out), and `totals` (its last row), `rowBands`, `columnBands`, `firstColumn`
+and `lastColumn` (each `false` when left out).
+
+`look` gives parts of the table a style; without it the table is drawn like any
+other cells. The parts, each drawn over the ones before it, are `whole`,
+`columnBand` and `columnBandNext` (the bands of columns in turns), `rowBand` and
+`rowBandNext`, `lastColumn`, `firstColumn`, `header`, `totals`, `headerFirst`,
+`headerLast`, `totalsFirst` and `totalsLast` (the corners, with the first or last
+column). A part is written as a style of `styles` is and may have `bold`,
+`italic`, `underline`, `textColor`, `backgroundColor` and borders; those are the
+borders around the part. `inside` holds the lines between its rows (as
+`borderTop`) and between its columns (as `borderLeft`). `size`, for the four
+kinds of bands, is how many rows or columns one has, 1 to 9 (1 when left out).
+A cell's own style in `styles` is drawn over all of them.
+
+A value that is not a list, an entry or a part of any other shape, a range
+spelled any other way, or the key on a non-grid worksheet is `bad-shape`; a
+longer name or more than 1,000 entries are `too-large`. A part or a key of one
+that a reader does not know is ignored. A range reaching past `rows` or `cols`
+is cut to the worksheet, without its totals when they are cut off, and one that
+overlaps one before it is dropped. A reader that does not know the key ignores
+it and shows the cells with their own formatting, so the key keeps
+`"version": 1`.
 
 ### Hidden rows, columns and worksheets
 

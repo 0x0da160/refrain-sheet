@@ -15,6 +15,7 @@ import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { linksEqual } from '../../core/workbook/sheet-links';
+import { tablesEqual } from '../../core/workbook/sheet-tables';
 import { pivotLinksEqual } from '../../core/pivot';
 import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
@@ -170,6 +171,9 @@ export class EditingState {
       }
       if (op.type === 'links') {
         return !linksEqual(op.before, op.after);
+      }
+      if (op.type === 'tables') {
+        return !tablesEqual(op.before, op.after);
       }
       if (op.type === 'hiddenLines') {
         return !spansEqual(op.before, op.after);
@@ -613,7 +617,7 @@ const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>)
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
  * its filter, data-validation rules, conditional formats, objects, print
- * area, merged cells, links or hidden rows and columns — to its `before` or `after` value.
+ * area, merged cells, links, tables or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
   doc: RsfDocument,
@@ -628,6 +632,7 @@ function applySwapOp(
         | 'printArea'
         | 'merges'
         | 'links'
+        | 'tables'
         | 'hiddenLines';
     }
   >,
@@ -652,6 +657,9 @@ function applySwapOp(
       return;
     case 'links':
       doc.setLinksOn(op.sheetId, pick(op));
+      return;
+    case 'tables':
+      doc.setTablesOn(op.sheetId, pick(op));
       return;
     case 'hiddenLines':
       doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));

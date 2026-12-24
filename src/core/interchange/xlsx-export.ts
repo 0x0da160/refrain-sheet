@@ -18,6 +18,7 @@ import type { SliceOptions } from '../scheduler';
 import { type GridWriteContext, writeGrid } from './xlsx/grid-write';
 import { LossLog, XLSX_EXPORT_LOSSES, type XlsxExportLossKind, type XlsxLoss } from './xlsx/losses';
 import type { SheetLook } from './xlsx/sheet-frame';
+import { TableNames } from './xlsx/sheet-tables-write';
 import { writeTable } from './xlsx/table-write';
 import { fileSheetNames, WorkbookWriter } from './xlsx/workbook-write';
 
@@ -109,7 +110,8 @@ export async function exportWorkbook(
     values: options.values,
     toPng: options.toPng ?? (() => Promise.resolve(null)),
     pictures: new Map(),
-    counts: { drawing: 0, chart: 0, comments: 0 },
+    counts: { drawing: 0, chart: 0, comments: 0, table: 0 },
+    tableNames: new TableNames(),
   };
   try {
     return (await writeSheets(ctx, options))

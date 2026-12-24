@@ -20,10 +20,12 @@ import { drawingXml, type ObjectParts } from './drawing-write';
 import { autoFilter, filterArea, filteredRows } from './filter-write';
 import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
+import { FlatTables } from './flat-tables';
 import { hyperlinks } from './links-write';
 import { mergeCells } from './merges-write';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
+import { hasFilter, type TableNames, tableXml, type WrittenTable, writtenTables } from './sheet-tables-write';
 import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from './sheet-frame';
 import { argb } from './styles-write';
 import type { WorkbookWriter } from './workbook-write';
@@ -42,7 +44,9 @@ export interface GridWriteContext {
   /** The worksheet the file opens on: the one the app shows, or the next one when that is hidden. */
   active: string;
   /** Parts named so far, by kind, so every one gets a number of its own. */
-  counts: { drawing: number; chart: number; comments: number };
+  counts: { drawing: number; chart: number; comments: number; table: number };
+  /** Gives the tables of the file their names. */
+  tableNames: TableNames;
 }
 
 /** Write worksheet `index`; false when `slices.shouldStop` ended it early. */
@@ -71,6 +75,11 @@ class GridWriter {
   private readonly formulas: StoredFormulas;
   /** The names of the worksheets in the file, by the ones in the app without their case. */
   private readonly sheetNames: ReadonlyMap<string, string>;
+  /** The tables the file has as tables, and those whose cells only look like one there. */
+  private readonly tables: readonly WrittenTable[];
+  private readonly flat: FlatTables;
+  /** The names of tables' columns, which are the texts of the cells in their first rows. */
+  private readonly headers: ReadonlyMap<number, ReadonlyMap<number, string>>;
 
   constructor(
     private readonly ctx: GridWriteContext,
@@ -92,6 +101,12 @@ class GridWriter {
     this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
     this.formulas = new StoredFormulas(sheet, this.nameInFile);
     this.filtered = filteredRows(ctx.doc, sheet);
+    const written = writtenTables(sheet, doc);
+    this.tables = [...written.values()].filter((table) => table !== null);
+    const flat = sheet.tables.filter((table) => table.look && !written.get(table));
+    flat.forEach(({ top, left }) => ctx.losses.add('table', sheet.name, top, left));
+    this.flat = new FlatTables(flat, sheet, this.filtered);
+    this.headers = headerTexts(this.tables);
   }
 
   private readonly nameInFile = (name: string): string | null =>
@@ -105,9 +120,19 @@ class GridWriter {
     const { sheet, out } = this;
     out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.isHidden(row) });
     const styles = sheet.rowStyles(row);
+    const headers = this.headers.get(row);
     for (let col = 0; col < this.columnCount; col++) {
       const input = sheet.getValue(row, col);
-      const style = styles?.get(col) ?? null;
+      const style = this.flat.styleAt(row, col, styles?.get(col) ?? null);
+      const header = headers?.get(col);
+      if (header !== undefined) {
+        // A header cell is a text, also where the app reads it as a number.
+        out.text(col, header, style, {
+          quoted: needsQuoting(header),
+          runs: runsForText(style?.runs, header),
+        });
+        continue;
+      }
       if (input !== '') {
         this.cell(row, col, input, style);
         continue;
@@ -148,7 +173,7 @@ class GridWriter {
         lose: lost('hyperlink'),
       }),
     ];
-    const last = [await this.drawing(path), this.comments(path)];
+    const last = [await this.drawing(path), this.comments(path), this.tableParts(path)];
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
       views: sheetViews(look, sheet.id === ctx.active),
@@ -254,7 +279,7 @@ class GridWriter {
 
   private filter(): string {
     const { filter } = this.sheet;
-    if (!filter) {
+    if (!filter || this.tables.some(({ table }) => hasFilter(this.sheet, table))) {
       return '';
     }
     const area = filterArea(filter);
@@ -265,6 +290,31 @@ class GridWriter {
     const clipped = this.within(area);
     this.ctx.book.name('_xlnm._FilterDatabase', this.index, clipped, true);
     return autoFilter(filter, clipped, this.display, this.filtered);
+  }
+
+  /** Add the part of each table, and name them. */
+  private tableParts(path: string): string {
+    const { sheet, tables, ctx } = this;
+    const { book, counts, tableNames } = ctx;
+    const parts = tables.map((written) => {
+      const { table } = written;
+      const id = (counts.table += 1);
+      const part = `xl/tables/table${id}.xml`;
+      const area = hasFilter(sheet, table) && filterArea(sheet.filter!);
+      const xml = tableXml(written, sheet, {
+        id,
+        name: tableNames.next(table.name),
+        style: table.look && book.styles.tableStyle(table.look),
+        filter: area ? autoFilter(sheet.filter!, area, this.display, this.filtered) : '',
+        formulaAt: (row, col) => {
+          const formula = ctx.values ? null : this.formulas.at(row, col, sheet.getValue(row, col));
+          return formula === null ? null : formulaAt(formula, row);
+        },
+      });
+      book.pack.add(part, 'table', xml);
+      return tag('tablePart', { 'r:id': book.pack.relate(path, 'table', part) });
+    });
+    return parts.length === 0 ? '' : tag('tableParts', { count: parts.length }, parts.join(''));
   }
 
   private comments(path: string): string {
@@ -370,4 +420,15 @@ class GridWriter {
     pictures.set(id, made);
     return made;
   }
+}
+
+/** The names of the columns of `tables`, by the rows and columns of the cells that show them. */
+function headerTexts(tables: readonly WrittenTable[]): Map<number, Map<number, string>> {
+  const texts = new Map<number, Map<number, string>>();
+  for (const { table, names } of tables.filter(({ table: { header } }) => header)) {
+    const line = texts.get(table.top) ?? new Map<number, string>();
+    names.forEach((name, i) => line.set(table.left + i, name));
+    texts.set(table.top, line);
+  }
+  return texts;
 }

@@ -477,6 +477,10 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Whether dark text reads better than light text on `fill`. */
+export const isLightFill = (fill: string): boolean =>
+  contrastRatio(fill, '#000000') >= contrastRatio(fill, '#ffffff');
+
 /** A pair of colours a theme draws one on the other, and the contrast it needs. */
 export interface MarkdownContrastPair {
   fg: MarkdownColorRole;

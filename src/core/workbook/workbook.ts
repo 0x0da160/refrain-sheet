@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { formatValue, type FormulaValue } from '../formula';
+import { exactText, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
 import { formatCellValue } from './cell-number-format';
 import type { CellStyle } from './cell-style';
@@ -424,10 +424,10 @@ export class Workbook {
     return sheet ? this.displayText(this.evaluateInSheet(sheet, row, col), sheet.getStyle(row, col)) : '';
   }
 
-  /** The computed value as plain text, without its number format: "1200", never "1,200". */
+  /** The computed value as plain text with every digit, without its number format: "1200", never "1,200". */
   getSheetPlainValue(sheetId: string, row: number, col: number): string {
     const sheet = this.sheetById(sheetId);
-    return sheet ? formatValue(this.evaluateInSheet(sheet, row, col)) : '';
+    return sheet ? exactText(this.evaluateInSheet(sheet, row, col)) : '';
   }
 
   private displayText(value: FormulaValue, style: CellStyle | null): string {

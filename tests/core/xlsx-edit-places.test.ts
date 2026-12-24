@@ -255,7 +255,7 @@ describe('formulas of several cells whose rows or columns moved', () => {
     // Moved away from where its result was, it leaves nothing there.
     const away = await saved(book, (now) => moveRows(now, 0, 1, 4));
     expect(away.cells()).toContain('<c r="B4" cm="1"><f t="array" ref="B4');
-    expect(away.cells()).toContain('<row r="3"><c r="A3"><v>2</v></c><c r="B3" s="0"/></row>');
+    expect(away.cells()).toContain('<row r="3"><c r="A3"><v>2</v></c><c r="B3"/></row>');
   });
 });
 

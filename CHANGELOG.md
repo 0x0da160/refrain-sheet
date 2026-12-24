@@ -77,12 +77,16 @@ really is internal, rather than inventing an entry to satisfy it.
 - Comparisons in formulas now work the way other spreadsheets do, so results can change in files you already have:
   - `=`, `<`, `>` and the others ignore the case of letters: `="apple"="Apple"` is `TRUE`. Use `EXACT` to tell them apart. `SORT` ignores it too.
   - Numbers are compared to 15 digits, so `=0.1+0.2=0.3` is `TRUE`.
-  - `<` and `>` between a number and text no longer show `#VALUE!`: numbers come before text, and text before `FALSE` and `TRUE`.
-- Dates, times and numbers written as text can be used in calculations. With `2026-12-24` in A1, `=A1+7`, `=YEAR(A1)` and `=A1<TODAY()` work without `DATEVALUE`, and so do `="1,234"+1` and `=COUNTIF(A1:A9, ">=2026-12-01")`. Before, they showed `#VALUE!` or counted nothing.
+  - `<` and `>` between a number and text no longer show `#VALUE!`: numbers come before text, and text before `FALSE` and `TRUE`. A text is never equal to a number: `="5"=5` is `FALSE`.
+- Results are shown and joined to text with 15 digits: `=0.1+0.2` shows 0.3 and no longer 0.30000000000000004. Very large and very small numbers are written as `1E+21` and no longer `1e+21`. Calculations, Paste Values and the export as CSV keep every digit, and whole numbers are shown in full up to 2^53, which has 16 digits.
+- A formula that gives a blank cell shows 0, such as `=A1` with nothing in A1. Before, it showed nothing. To show nothing, write `=IF(A1="", "", A1)`.
+- `=0.1+0.2-0.3` and similar sums whose result should be 0 are now exactly 0, and no longer a number such as 5.6E-17.
+- Dates, times and numbers written as text can be used in calculations. With `2026-12-24` in A1, `=A1+7`, `=YEAR(A1)` and `=A1<TODAY()` work without `DATEVALUE`, and so do `="1,234"+1` and `=COUNTIF(A1:A9, ">=2026-12-01")`. Before, the first ones showed `#VALUE!`, and a date in a criterion matched only text written the same way.
 - In formulas, `SORT` also takes 1 and -1 for the order, `TEXT` leaves text that is not a number as it is, wildcards in lookups match only text, and `TRUE()` and `FALSE()` can be written with parentheses.
 
 ### Fixed
 
+- `FILTER` with one condition works for a source of one row, such as a table with a single row. Before, it showed `#VALUE!`.
 - Sorting, the figures in the status bar and SQL queries now use the numbers in cells however their number format shows them. Before, a column shown as `1,234` was sorted as text, and its sum was missing or wrong.
 - Numbers shown with decimals are rounded from the digits you see: 1.005 with two decimals is 1.01, as `ROUND` gives, and no longer 1.00.
 - Rows and columns can be inserted above or beside a formula that fills several cells and reads the rows it stands in. The insertion was refused before.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { DelimiterId } from '../csv/byte-csv-parser';
 import type { LosslessDocument } from '../csv/lossless-document';
-import { formatValue, isValidSheetName, sheetNameKey } from '../formula';
+import { exactText, isValidSheetName, sheetNameKey } from '../formula';
 import { APP_NAME, APP_VERSION } from '../app-identity';
 import { isEmptyGridLook, type GridLookLayer } from '../grid-look';
 import { DEFAULT_DISPLAY_LANGUAGE, isValidDisplayLanguage, type DisplayLanguageId } from './display-language';
@@ -704,7 +704,7 @@ export class RsfDocument extends Workbook {
       return '';
     }
     return valuesToCsvText(sheet.rowCount, sheet.columnCount, delimiter, (r, c) =>
-      formatValue(this.evaluateInSheet(sheet, r, c)),
+      exactText(this.evaluateInSheet(sheet, r, c)),
     );
   }
 

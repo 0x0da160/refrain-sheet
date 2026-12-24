@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { rangeToValueMatrix } from '../../src/core/clipboard';
 import { FUNCTION_INFOS, SUPPORTED_FUNCTIONS } from '../../src/core/formula';
 import type { DisplayLanguageId } from '../../src/core/workbook/display-language';
 
@@ -167,7 +168,7 @@ describe('counting and conditional aggregation', () => {
   });
 
   it('AVERAGEIF and AVERAGEIFS report #DIV/0! when nothing qualifies', () => {
-    expect(evaluate('=AVERAGEIF(C1:C5,"x",B1:B5)', data)).toBe('2.6666666666666665');
+    expect(evaluate('=AVERAGEIF(C1:C5,"x",B1:B5)', data)).toBe('2.66666666666667');
     expect(evaluate('=AVERAGEIF(C1:C5,"none",B1:B5)', data)).toBe('#DIV/0!');
     expect(evaluate('=AVERAGEIFS(B1:B5,C1:C5,"y")', data)).toBe('3.5');
     expect(evaluate('=AVERAGEIFS(B1:B5,C1:C5,"none")', data)).toBe('#DIV/0!');
@@ -677,6 +678,90 @@ describe('value model and coercion', () => {
     expect(evaluate('=COUNT(A1:A3)', { A1: '2', A3: '4' })).toBe('2');
   });
 
+  it('writes a number with 15 digits, and an exponent where it would be too long', () => {
+    for (const [formula, shown] of [
+      ['=0.1+0.2', '0.3'],
+      ['=1/3', '0.333333333333333'],
+      ['=2/3', '0.666666666666667'],
+      ['=-2/3', '-0.666666666666667'],
+      ['=LEN(1/3)', '17'],
+      ['=(0.1+0.2)&""', '0.3'],
+      ['=PI()&""', '3.14159265358979'],
+      ['=1234567.8901234567', '1234567.89012346'],
+      ['=123456789012345.6', '123456789012346'],
+      ['=999999.9999999999', '1000000'],
+      // Up to 20 characters without an exponent.
+      ['=1/8100', '0.000123456790123457'],
+      ['=1/81000', '1.23456790123457E-05'],
+      ['=1E-7', '0.0000001'],
+      ['=1E-18', '0.000000000000000001'],
+      ['=1E-19', '1E-19'],
+      ['=-1E-19', '-1E-19'],
+      ['=1.5E19', '15000000000000000000'],
+      ['=1E20', '1E+20'],
+      ['=1.5E+300', '1.5E+300'],
+      ['=1.5E-300', '1.5E-300'],
+      // A whole number keeps its digits, up to 2^53.
+      ['=1234567890123456', '1234567890123456'],
+      ['=2^53+2', '9007199254740990'],
+      ['=-0', '0'],
+    ]) {
+      expect(evaluate(formula), formula).toBe(shown);
+    }
+  });
+
+  it('keeps every digit of a number where it is stored or exported', () => {
+    const doc = sheet({ A1: '=0.1+0.2', A2: '=1/3', A3: '1.50' });
+    expect(['A1', 'A2', 'A3'].map((ref) => at(doc, ref))).toEqual(['0.3', '0.333333333333333', '1.5']);
+    expect(rangeToValueMatrix(doc, { top: 0, left: 0, bottom: 2, right: 0 })).toEqual([
+      ['0.30000000000000004'],
+      ['0.3333333333333333'],
+      ['1.5'],
+    ]);
+    expect(doc.exportCsv().split('\n')[1]).toMatch(/^0\.3333333333333333,/);
+    expect(evaluate('=A1*3=1', { A1: '=1/3' })).toBe('TRUE');
+  });
+
+  it('leaves nothing of a last subtraction of the same number', () => {
+    expect(evaluate('=0.1+0.2-0.3')).toBe('0');
+    expect(evaluate('=-0.3+(0.1+0.2)')).toBe('0');
+    expect(evaluate('=A1-A2', { A1: '=1.1*3', A2: '3.3' })).toBe('0');
+    expect(evaluate('=SUM(A1:A2-0.3)', { A1: '=0.1+0.2', A2: '0.3' })).toBe('5.55111512312578E-17');
+    expect(evaluate('=1*(0.1+0.2-0.3)')).toBe('5.55111512312578E-17');
+    expect(evaluate('=1.000000000001-1')).toBe('1.00008890058234E-12');
+    expect(evaluate('=1E-300-1E-301')).toBe('9E-301');
+    expect(evaluate('=9007199254740991-9007199254740990')).toBe('1');
+  });
+
+  it('filters a single row by one condition', () => {
+    const cells = { A1: 'x', B1: '5', A2: 'y', B2: '6' };
+    expect(evaluate('=TEXTJOIN(",",TRUE,FILTER(A1:B1,A1="x"))', cells)).toBe('x,5');
+    expect(evaluate('=TEXTJOIN(",",TRUE,FILTER(A1:B1,A1="y"))', cells)).toBe('#CALC!');
+    expect(evaluate('=TEXTJOIN(",",TRUE,FILTER(A1:A2,A1="x"))', cells)).toBe('#VALUE!');
+    expect(evaluate('=TEXTJOIN(",",TRUE,FILTER(A1:B2,TRUE))', cells)).toBe('#VALUE!');
+  });
+
+  it('shows 0 for a result that is a blank cell', () => {
+    for (const formula of [
+      '=A1',
+      '=IF(TRUE,A1)',
+      '=IFERROR(A1,9)',
+      '=INDEX(A1:A3,2)',
+      '=CHOOSE(1,A1)',
+      '=Z99',
+    ]) {
+      expect(evaluate(formula), formula).toBe('0');
+    }
+    expect(evaluate('=A1&""')).toBe('');
+    expect(evaluate('=IF(A1="","none",A1)')).toBe('none');
+    expect(evaluate('=ISBLANK(A1)')).toBe('TRUE');
+    expect(evaluate('=COUNT(B1:B2)', { B1: '=A1' })).toBe('1');
+    const doc = sheet({ A1: '1', A3: '3', C1: '=A1:B3' });
+    expect(['C1', 'C2', 'C3', 'D1'].map((ref) => at(doc, ref))).toEqual(['1', '0', '3', '0']);
+    // Inside a formula a blank stays one.
+    expect(evaluate('=COUNTBLANK(TRANSPOSE(A1:B1))', { A1: '1' })).toBe('1');
+  });
+
   it('reads numbers, dates and times written as text where a number is needed', () => {
     const cells = { A1: '2026-01-02', A2: '10:30', A3: '=" 5 "', A4: '1,234', A5: '50%', A6: 'apple' };
     for (const [formula, shown] of [
@@ -787,7 +872,7 @@ describe('value model and coercion', () => {
     // Exponent notation is not formula syntax, but a cell may hold it and the
     // literal reader parses it — which is how a value big enough to overflow
     // gets into a formula at all.
-    expect(evaluate('=A1*1', { A1: '1e308' })).toBe('1e+308');
+    expect(evaluate('=A1*1', { A1: '1e308' })).toBe('1E+308');
     expect(evaluate('=A1*10', { A1: '1e308' })).toBe('#NUM!');
     expect(evaluate('=A1*A1', { A1: '1e308' })).toBe('#NUM!');
   });

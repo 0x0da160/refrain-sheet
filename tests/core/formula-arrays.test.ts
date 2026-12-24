@@ -89,8 +89,8 @@ describe('functions of single values', () => {
 
 describe('SORT by an array of columns', () => {
   answers(`
-    SORT(A1:C3,{3,1},{TRUE,FALSE}) → 2||x / 1||x / 3|5|y
-    SORT(A1:C3,{3,1},FALSE) → 3|5|y / 2||x / 1||x
+    SORT(A1:C3,{3,1},{TRUE,FALSE}) → 2|0|x / 1|0|x / 3|5|y
+    SORT(A1:C3,{3,1},FALSE) → 3|5|y / 2|0|x / 1|0|x
     SORT(A1:C3,{3,1},{TRUE,FALSE,TRUE}) → #VALUE!
     SORT(A1:C3,{3,9}) → #VALUE!
   `);

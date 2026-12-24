@@ -84,6 +84,16 @@ and the lookups use the same order (`compareValues` in
 - Beside a number, text that is a date or a time is that date
   (`=A1<DATE(2027,1,1)`), because a date typed into a cell is kept as text.
 
+## What a formula gives in the end
+
+- A result is never blank: `=A1` with nothing in `A1` is 0, and so are blank
+  cells of an array result (`settled` in `src/core/formula/evaluator.ts`).
+  Inside a formula they are still blank, so `=IF(A1="", "", A1)` shows nothing
+  and `=A1&""` is an empty text.
+- When the last step of a formula is `+` or `-` and takes a number from one
+  that is the same to 15 digits, the result is exactly 0: `=0.1+0.2-0.3` is 0.
+  Within a formula the tiny rest stays, as in `=1*(0.1+0.2-0.3)`.
+
 ## Text where a number is needed
 
 Arithmetic, and a function that takes one number, read a number, date or time

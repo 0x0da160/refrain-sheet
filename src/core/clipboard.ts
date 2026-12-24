@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { CellStyle } from './workbook/cell-style';
-import { formatValue, type FormulaValue } from './formula/value';
+import { exactText, type FormulaValue } from './formula/value';
 
 /** A normalized rectangular cell range (inclusive bounds). */
 export interface CellRange {
@@ -111,7 +111,7 @@ export function rangeToValueMatrix(
   for (const r of rowList) {
     const row: string[] = [];
     for (let c = range.left; c <= range.right; c++) {
-      row.push(doc.evaluateCell ? formatValue(doc.evaluateCell(r, c)) : doc.getValue(r, c));
+      row.push(doc.evaluateCell ? exactText(doc.evaluateCell(r, c)) : doc.getValue(r, c));
     }
     out.push(row);
   }

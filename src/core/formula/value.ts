@@ -293,13 +293,42 @@ export function parseNumericText(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** The most digits a number is written with, unless it is a whole number that is exact. */
+const TEXT_DIGITS = 15;
+/** The most characters of a number, without its sign, before it is written with an exponent. */
+const MAX_PLAIN_LENGTH = 20;
+
 /**
- * Render a number the way the grid shows it: the shortest decimal string that
- * round-trips. This is `String(n)` — JavaScript already guarantees the
- * shortest round-tripping form — with the exponent spelling left as-is.
+ * A number as text, the way the grid shows it and `&` joins it: rounded to 15
+ * digits, so `0.1+0.2` is `0.3`, and with an exponent (`1E+21`, `1.5E-07`)
+ * where it would need more than 20 characters without one. A whole number up
+ * to 2^53 keeps every digit, because it may be an identifier.
  */
 export function numberToText(value: number): string {
-  return String(value);
+  const shortest = String(value);
+  if (Number.isSafeInteger(value) || (shortest.length <= TEXT_DIGITS && !shortest.includes('e'))) {
+    return shortest;
+  }
+  const [mantissa, power] = Math.abs(value)
+    .toExponential(TEXT_DIGITS - 1)
+    .split('e');
+  const digits = mantissa.replace('.', '').replace(/0+$/, '');
+  return (value < 0 ? '-' : '') + (plainNumber(digits, Number(power)) ?? withExponent(digits, Number(power)));
+}
+
+/** `0.digits` times ten to the `power + 1` in full, or null when that is too long. */
+function plainNumber(digits: string, power: number): string | null {
+  const whole =
+    power < 0 ? '0' : digits.slice(0, power + 1).padEnd(Math.min(power, MAX_PLAIN_LENGTH) + 1, '0');
+  const decimals =
+    power < 0 ? '0'.repeat(Math.min(-power - 1, MAX_PLAIN_LENGTH)) + digits : digits.slice(power + 1);
+  const text = decimals === '' ? whole : `${whole}.${decimals}`;
+  return text.length > MAX_PLAIN_LENGTH ? null : text;
+}
+
+function withExponent(digits: string, power: number): string {
+  const mantissa = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits;
+  return `${mantissa}E${power < 0 ? '-' : '+'}${String(Math.abs(power)).padStart(2, '0')}`;
 }
 
 /** Coerce to text per the module's documented rules, or null for an error. */
@@ -332,6 +361,14 @@ export function coerceToBoolean(value: FormulaValue): boolean | null {
     case 'error':
       return null;
   }
+}
+
+/**
+ * A value as text that reads back as the same value: a number with every
+ * digit it has. For what is stored, exported or counted, not shown.
+ */
+export function exactText(value: FormulaValue): string {
+  return value.type === 'number' ? String(value.value) : formatValue(value);
 }
 
 /** Render a formula value for display in the grid. */

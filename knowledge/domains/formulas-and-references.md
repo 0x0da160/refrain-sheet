@@ -107,3 +107,14 @@ Formula cells are shown upright, never italic (italic hurts CJK legibility).
 They are differentiated by a subtle green tint and a small non-italic
 corner marker; error cells show the literal error code (e.g. `#DIV/0!`) in
 bold, so the state is clear without relying on color or italic.
+
+A number is shown, and joined to text by `&`, with 15 digits (`numberToText` in
+`src/core/formula/value.ts`): `=0.1+0.2` is `0.3` and `=1/3` is
+`0.333333333333333`. Where that would take more than 20 characters it has an
+exponent, `1E+20` or `1.23456790123457E-05`. A whole number up to 2^53 keeps every
+digit, because it may be an identifier.
+
+Only what is shown is rounded. Calculations, Paste Values, the export as CSV,
+queries, and values saved into `.xlsx` files have every digit (`exactText`). Up to
+0.12.3 up to 17 digits were shown, so a filter's list of values saved then is
+matched in both forms.

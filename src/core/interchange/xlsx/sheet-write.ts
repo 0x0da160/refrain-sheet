@@ -83,7 +83,7 @@ export class SheetWriter implements SheetOutput {
       plainNumber: isPlain(value, style, shown),
     });
     if (value.type === 'number') {
-      this.fitNumber(col, shown, style);
+      this.fitNumber(col, value.value, shown, style);
     }
     this.push(col, s, `${attrs({ t: typeOf(value) })}>${cached(value)}</c>`);
   }
@@ -119,7 +119,7 @@ export class SheetWriter implements SheetOutput {
       plainNumber: isPlain(result, style, shown),
     });
     if (result.type === 'number') {
-      this.fitNumber(col, shown, style);
+      this.fitNumber(col, result.value, shown, style);
     } else {
       this.fitText(col, shown, style);
     }
@@ -169,8 +169,8 @@ export class SheetWriter implements SheetOutput {
 
   // ----- Sizes -----
 
-  private fitNumber(col: number, shown: string, style: CellStyle | null): void {
-    this.widths.fitNumber(col, numberUnits(shown, style), style);
+  private fitNumber(col: number, value: number, shown: string, style: CellStyle | null): void {
+    this.widths.fitNumber(col, numberUnits(style?.numberFormat ? shown : String(value), style), style);
     this.grow(1, style);
   }
 

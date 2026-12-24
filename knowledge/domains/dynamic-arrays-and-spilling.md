@@ -111,6 +111,10 @@ hides rows of the sheet you are looking at and is saved with the file
 (see `../../README.md`'s "Filtering (RSF)" section). Filtering a sheet does
 not change what `FILTER` returns.
 
+Its conditions have one value for each row or column. One value alone is taken
+for a source of one row, such as a table that has only one, and is `#VALUE!`
+for several rows, where it is most likely a mistyped range.
+
 ## Bounds and the container format
 
 The formula-evaluation bounds that keep a hostile spill from hanging the

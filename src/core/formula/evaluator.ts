@@ -89,7 +89,7 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
  * Without it (a bare context) they are `#VALUE!`.
  */
 export function evaluateAst(ast: AstNode, ctx: EvalContext, rowShift = 0, cell?: FormulaCell): FormulaValue {
-  return cellAt(materialize(evalNode(ast, ctx, frameFor(ctx, rowShift, cell)), ctx), 0, 0);
+  return settled(cellAt(evalFormula(ast, ctx, frameFor(ctx, rowShift, cell)), 0, 0));
 }
 
 /**
@@ -105,9 +105,27 @@ export function evaluateAstArray(
   rowShift = 0,
   cell?: FormulaCell,
 ): { value: FormulaValue; grid: ValueGrid | null } {
-  const result = materialize(evalNode(ast, ctx, frameFor(ctx, rowShift, cell)), ctx);
+  const result = evalFormula(ast, ctx, frameFor(ctx, rowShift, cell));
   const several = isSeveral(result) && (result.rows > 1 || result.cols > 1);
-  return { value: cellAt(result, 0, 0), grid: several ? result : null };
+  return {
+    value: settled(cellAt(result, 0, 0)),
+    grid: several ? { ...result, cells: result.cells.map(settledRow) } : null,
+  };
+}
+
+/** A formula's result is never blank: `=A1` with nothing in `A1` is 0. */
+const settled = (value: FormulaValue): FormulaValue => (value.type === 'empty' ? numberValue(0) : value);
+
+const settledRow = (row: readonly FormulaValue[]): readonly FormulaValue[] =>
+  row.some(({ type }) => type === 'empty') ? row.map(settled) : row;
+
+/** The whole formula; see {@link applyLast} for what is special about its last step. */
+function evalFormula(ast: AstNode, ctx: EvalContext, frame: Frame): ValueGrid | FormulaValue {
+  const sum = ast.kind === 'binary' && (ast.op === '+' || ast.op === '-');
+  return materialize(
+    sum ? evalBinary(ast.op, ast.left, ast.right, ctx, frame, applyLast) : evalNode(ast, ctx, frame),
+    ctx,
+  );
 }
 
 /**
@@ -262,15 +280,30 @@ function evalBinary(
   rightAst: AstNode,
   ctx: EvalContext,
   frame: Frame,
+  apply = applyBinary,
 ): EvalResult {
   const left = evalNode(leftAst, ctx, frame);
   const right = evalNode(rightAst, ctx, frame);
   if (left.kind === 'scalar' && right.kind === 'scalar') {
-    return scalar(applyBinary(op, left.value, right.value));
+    return scalar(apply(op, left.value, right.value));
   }
   const a = materialize(left, ctx);
   const b = materialize(right, ctx);
-  return resultOf(overCells([a, b], (row, col) => applyBinary(op, cellAt(a, row, col), cellAt(b, row, col))));
+  return resultOf(overCells([a, b], (row, col) => apply(op, cellAt(a, row, col), cellAt(b, row, col))));
+}
+
+/**
+ * The addition or subtraction a formula ends with. When it takes a number from
+ * one that is the same to 15 digits, only what binary numbers cannot hold is
+ * left, and the result is 0: `=0.1+0.2-0.3` is 0 and not 5.6E-17.
+ */
+function applyLast(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
+  const result = applyBinary(op, left, right);
+  if (result.type !== 'number' || result.value === 0) {
+    return result;
+  }
+  const taken = toNumber(right) ?? 0;
+  return sameNumber(toNumber(left) ?? 0, op === '-' ? taken : -taken) ? numberValue(0) : result;
 }
 
 const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];

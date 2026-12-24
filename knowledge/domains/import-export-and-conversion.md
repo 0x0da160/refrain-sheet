@@ -241,8 +241,8 @@ themes.
   [../ui/hidden-rows-columns-and-sheets.md](../ui/hidden-rows-columns-and-sheets.md).
 - **What stands in the way of any write** (`XLSX_EDIT_BLOCKS`): a change that
   takes apart what the format keeps in one piece, such as merged cells, a fixed
-  array, a table and its header row, or a pivot table. The dialog names the
-  place, and only offers the `.rsf` file.
+  array, a table whose columns come from a query, or a pivot table. The dialog
+  names the place, and only offers the `.rsf` file.
 - **A file that cannot be changed this way** opens as a new `.rsf` tab instead,
   and is never written: one that counts dates from 1904, a signed one, and an
   archive that is damaged, encrypted, or too large for the plain ZIP format.

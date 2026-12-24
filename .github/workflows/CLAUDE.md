@@ -31,6 +31,8 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
   transform, echo, or log it.
 - **Merges and deploys stay human.** No workflow merges; Pages deploys only
   from the tag-triggered `release.yml`.
-- `tests/tooling/release-workflow.test.ts` and `tests/tooling/release-staged-files.test.ts`
-  assert release invariants. See `knowledge/operations/releasing.md` and
+- **Logic lives in scripts.** A step that decides something calls a script with
+  tests (`scripts/release/eligibility.mjs`), so a `run:` stays a few commands.
+- `tests/tooling/release/` asserts release invariants. See
+  `knowledge/operations/releasing.md` and
   `knowledge/operations/security-supply-chain.md`.

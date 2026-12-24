@@ -5,8 +5,7 @@
 //
 //   npx knip
 //
-// See docs/knip-baseline.md for the classified baseline report and the
-// reasoning behind every ignore below.
+// CI runs it through `npm run check:knip`, which fails on any finding.
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
@@ -45,7 +44,7 @@
   "ignoreBinaries": [
     // A system tool, not an npm package: scripts/release/code-stats.mjs (and
     // scripts/release/index.mjs, which calls it) run `cloc`, installed from the
-    // Ubuntu archive by manual-release.yml and release-docs.yml.
+    // Ubuntu archive by manual-release.yml.
     "cloc",
   ],
   "vitest": {

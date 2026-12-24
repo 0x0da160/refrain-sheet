@@ -4,9 +4,9 @@ import type { Commands } from '../../app/commands';
 import type { CellRange } from '../../core/clipboard';
 import type { FormulaRefRange } from '../../core/formula';
 import type { WrapMeasure } from '../../core/text-wrap';
-import type { SheetObject } from '../../core/workbook/sheet-objects';
+import type { SheetObject } from '../../core/workbook/sheet/objects';
 import type { FormulaLivePreview } from '../formula-bar';
-import type { FindHighlight } from '../find-marks';
+import type { FindHighlight } from '../find/marks';
 import {
   autoFitWidth,
   planAutoFit,
@@ -92,9 +92,7 @@ export class Grid {
 
   /**
    * Test seam: install a deterministic text measurer so wrapping can be
-   * exercised without a real 2D canvas (jsdom returns none). Pass null to
-   * restore canvas-based measurement. Also clears cached heights so the next
-   * render re-measures with the new measurer.
+   * exercised without a real 2D canvas (jsdom returns none).
    */
   setTextMeasurer(measure: WrapMeasure | null): void {
     return this.core.wrap.setTextMeasurer(measure);
@@ -141,11 +139,8 @@ export class Grid {
 
   /**
    * Set (or clear, with `null`) the range to outline as a copy source — an
-   * animated "marching ants" border so the origin of an in-progress copy
-   * stays visible while the user picks where to paste it. Purely a view
-   * concern (`main.ts` drives it from `ClipboardController`), not part of
-   * `Tab`/`AppState`: it never affects selection, is never persisted, and is
-   * cleared independently of the selection itself.
+   * animated "marching ants" border so the origin of an in-progress copy stays
+   * visible while the user picks where to paste it.
    */
   setCopySource(range: CellRange | null): void {
     return this.core.selectionView.setCopySource(range);
@@ -175,27 +170,15 @@ export class Grid {
 
   // ----- Formula-reference highlighting -----
 
-  /**
-   * Highlight the given referenced ranges while a formula is being edited
-   * (formula bar or inline editor). The highlight is fully separate from the
-   * ordinary selection/active-cell rendering: it uses its own `fref-*`
-   * classes, cycling through four visually distinct color + border-pattern
-   * pairs (solid/dashed/dotted/double — never color alone). Pass an empty
-   * array to clear. Only the currently rendered (virtualized) cells are
-   * touched; a floating status note appears when a referenced range extends
-   * beyond the rendered viewport.
-   */
+  /** Highlight the given referenced ranges while a formula is being edited (formula bar or inline editor). */
   setFormulaRefs(refs: FormulaRefRange[]): void {
     return this.core.cells.setFormulaRefs(refs);
   }
 
   /**
-   * Render the formula bar's in-progress raw text on the active cell,
-   * ahead of the actual commit — mirrors how the grid's own inline editor
-   * already shows uncommitted text live. Pass `null` to restore the cell's
-   * committed value. Only repaints the previous and new preview cells (not
-   * a full window repaint), and never touches a cell under an open inline
-   * editor, which already renders its own live text.
+   * Render the formula bar's in-progress raw text on the active cell, ahead of
+   * the actual commit — mirrors how the grid's own inline editor already shows
+   * uncommitted text live.
    */
   setFormulaLivePreview(preview: FormulaLivePreview | null): void {
     return this.core.cells.setFormulaLivePreview(preview);
@@ -213,26 +196,12 @@ export class Grid {
 
   /**
    * Auto-fit a column to the *measured* pixel width of its displayed values
-   * (header included) under the active sheet font. Measurement uses
-   * `CanvasRenderingContext2D.measureText` configured from the computed style
-   * of a rendered cell, so font family/size/weight/style and letter spacing
-   * are exact; cell padding and borders are read from the computed style and
-   * added separately. Formula cells contribute their calculated display
-   * values, never their hidden formula source. The result can be narrower or
-   * wider than the current width — auto-fit both grows and shrinks, and no
-   * measurement is cached across invocations (so edits, recalculation, font,
-   * or locale changes are always reflected).
-   *
-   * Large sheets: all materialized (visible + overscan) rows are measured
-   * plus an evenly spaced sample of off-screen rows (values are read from the
-   * document — nothing extra is rendered). When the fit is based on a sample
-   * the user is told so.
+   * (header included) under the active sheet font.
    */
   /**
    * Insert > Rows & Columns > Auto-Fit Column Width: fit every column
-   * intersecting the current selection (whole-column selections, Select All,
-   * or any cell range). Each column is measured independently, so columns
-   * can shrink and grow on their own.
+   * intersecting the current selection (whole-column selections, Select All, or
+   * any cell range).
    */
   autoFitSelectedColumns(): Promise<void> {
     return this.core.autofit.autoFitSelectedColumns();
@@ -294,18 +263,7 @@ export class Grid {
 
   // ----- Editing -----
 
-  /**
-   * Open the inline cell editor by promoting the permanent sink textarea in
-   * place. `initial === null` edits the current value (the raw formula
-   * expression for formula cells); the caret lands at `caretOffset` when
-   * given (double-click: the clicked position) or at the end of the text
-   * otherwise (F2: a common convention). `initial === ''` opens an **empty**
-   * editor for type-to-edit — the sink already has focus and may already be
-   * receiving the initiating keystroke or IME composition, so its value,
-   * caret, and focus are deliberately left untouched (touching them would
-   * abort the composition). Any other `initial` seeds the editor. The editor
-   * is a `<textarea>`, so it holds multi-line values (Alt+Enter).
-   */
+  /** Open the inline cell editor by promoting the permanent sink textarea in place. */
   openEditor(tab: Tab, row: number, col: number, initial: string | null, caretOffset?: number): void {
     return this.core.editing.openEditor(tab, row, col, initial, caretOffset);
   }
@@ -326,11 +284,9 @@ export class Grid {
   }
 
   /**
-   * Discard any in-progress inline edit without committing it, tearing down
-   * the autocomplete popup, the IME sink promotion, the formula-reference
-   * capture, and the reference highlights. Called when the active worksheet or
-   * document changes so an editor opened on one worksheet can never commit its
-   * text into another.
+   * Discard any in-progress inline edit without committing it, tearing down the
+   * autocomplete popup, the IME sink promotion, the formula-reference capture,
+   * and the reference highlights.
    */
   cancelEditing(): void {
     return this.core.editing.cancelEditing();
@@ -342,14 +298,9 @@ export class Grid {
   }
 
   /**
-   * Tear down this instance's own external resources: the resize observer
-   * and the `refIndicator` live region, which is appended directly to
-   * `document.body` rather than into `this.element`. The app's single
-   * long-lived `Grid` (constructed once in `main.ts`) never calls this — it
-   * lives for the whole session — but a second, short-lived instance (the
-   * read-only version-history preview, `src/ui/dialogs/version-preview.ts`)
-   * must call it on close so a series of opens doesn't accumulate observers
-   * and orphaned DOM nodes.
+   * Tear down this instance's own external resources: the resize observer and
+   * the `refIndicator` live region, which is appended directly to
+   * `document.body` rather than into `this.element`.
    */
   dispose(): void {
     return this.core.dispose();

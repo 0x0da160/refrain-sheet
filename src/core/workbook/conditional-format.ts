@@ -3,9 +3,9 @@
  * Conditional formatting: rules that change a cell's *display* background/text
  * color based on its computed value — never the value itself, formula
  * results, sort/filter order, or CSV export (see Format > Cell styling,
- * `cell-style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
+ * `src/core/workbook/cell/style.ts`). Mirrors `data-validation.ts`: a worksheet's rules
  * (`Worksheet.conditionalFormats`) are saved in the RSF container (the
- * worksheet's `conditionalFormats` key, `rsf-conditional-formats.ts`),
+ * worksheet's `conditionalFormats` key, `src/core/rsf/conditional-formats.ts`),
  * changed only through undoable history entries, and shifted with row and
  * column insertion, deletion and moves exactly like a validation rule's
  * range. A worksheet may carry several rules at once (the dialog keeps one
@@ -19,7 +19,7 @@
  *    each numeric value falls between the range's minimum and maximum.
  *
  * Everything here is pure and DOM-free; evaluation reads already-computed
- * `FormulaValue`s (see `formula-value.ts`) supplied by the caller, so this
+ * `FormulaValue`s (see `src/core/formula/value.ts`) supplied by the caller, so this
  * module never evaluates a formula itself.
  */
 import { formatValue, type FormulaValue } from '../formula/value';

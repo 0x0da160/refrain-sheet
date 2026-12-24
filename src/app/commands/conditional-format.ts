@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import {
   conditionalFormatRangesEqual,
   validateConditionalFormat,
@@ -7,7 +7,7 @@ import {
 } from '../../core/workbook/conditional-format';
 import { cellLabel } from '../../core/formula';
 import type { CellRange } from '../../core/clipboard';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConditionalFormatDialogInput, ConditionalFormatDialogResult, ConvertReason } from '../commands';
@@ -15,10 +15,7 @@ import { applyWhileOpen } from './shared';
 
 /**
  * Conditional-formatting commands for RSF spreadsheet documents: the dialog
- * flow for applying or clearing a rule on the selected range. Extracted from
- * `Commands` as a cohesive slice, mirroring `ValidationCommands`
- * (`src/app/commands/data-validation.ts`) — `Commands` still exposes the same
- * public methods, delegating to an instance of this class. This is the
+ * flow for applying or clearing a rule on the selected range. This is the
  * `Commands`-layer dispatch code, distinct from (and a consumer of) the pure
  * logic in `src/core/workbook/conditional-format.ts`.
  *

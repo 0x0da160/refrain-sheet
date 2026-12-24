@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Make a check sheet from this file (docs/proposals/csv-check-sheets.md,
+ * Make a check sheet from this file (knowledge/formats/csv-check-sheets.md,
  * decision 6): the rules the open CSV file meets now, read from it without
  * changing it, as a draft the user reads and trims before keeping it.
  * Deterministic, never guessed by AI: the same file always gives the same
@@ -26,8 +26,8 @@ import {
   type CheckColumnRule,
   type CheckFormat,
   type CsvCheckSheet,
-} from '../csv-check';
-import { stepColumnKey, type StepColumn } from '../csv-steps';
+} from './check';
+import { stepColumnKey, type StepColumn } from './steps';
 import type { DelimiterId } from './byte-csv-parser';
 import { CHAR_ISSUE_KINDS, CharKindFinder, type CharIssueKind } from './char-check';
 import type { EncodingId } from './encoding';

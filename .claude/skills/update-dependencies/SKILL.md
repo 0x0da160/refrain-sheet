@@ -59,10 +59,10 @@ Move these **together, in one commit**:
 
 | What                       | Where                                                                                                |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rust channel               | `rust-toolchain.toml`, `Dockerfile` (`RUST_TOOLCHAIN`)                                               |
-| rustup-init + SHA-256      | `Dockerfile`                                                                                         |
-| wasm-pack + SHA-256        | `Dockerfile`, `.github/workflows/wasm.yml`, `.claude/hooks/session-start.sh`                         |
-| wasm-bindgen-cli + SHA-256 | same three files; must equal the `wasm-bindgen` crate in `wasm/Cargo.toml`                           |
+| Rust channel               | `rust-toolchain.toml`                                                                                |
+| rustup-init + SHA-256      | `wasm/toolchain.env`                                                                                 |
+| wasm-pack + SHA-256        | `wasm/toolchain.env`                                                                                 |
+| wasm-bindgen-cli + SHA-256 | `wasm/toolchain.env`; must equal the `wasm-bindgen` crate in `wasm/Cargo.toml`                       |
 | Crates (`=x.y.z` pins)     | `wasm/Cargo.toml`, then `cd wasm && cargo update`; versions in `THIRD-PARTY-NOTICES.md` and comments |
 
 Record each SHA-256 from the file you downloaded, and compare it with the
@@ -73,7 +73,7 @@ wasm-bindgen `.sha256sum`). Then:
 npm run test:rust
 npm run build:wasm                      # rebuild the embedded payload
 git add src/generated && npm run build:wasm && git diff --quiet -- src/generated   # reproducible?
-npx vitest run tests/core/rsf-fixtures.test.ts tests/core/wasm-engine.test.ts tests/core/rsf-codec.test.ts
+npx vitest run tests/core/rsf/fixtures.test.ts tests/core/csv/wasm-engine.test.ts tests/core/rsf/codec.test.ts
 ```
 
 The frozen `.rsf` fixtures pin the codecs' output byte-for-byte: if a codec
@@ -87,7 +87,7 @@ upgrade changes it, stop and raise it — do not regenerate fixtures.
 - Debian base image: a release still in regular security support.
 - Actions: official `actions/*` on a major tag; any other action by full
   SHA (`.github/workflows/CLAUDE.md`).
-- `release.yml`, `manual-release.yml`, `release-docs.yml` are high-risk
+- `release.yml` and `manual-release.yml` are high-risk
   (root `CLAUDE.md`): do not change them in this flow — write or update a
   dated `plan` in the register and ask the user for approval.
 

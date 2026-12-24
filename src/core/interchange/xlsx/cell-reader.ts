@@ -6,14 +6,14 @@
  */
 import { type AstNode, isFormula, parseFormula } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
-import type { CellMemo } from '../../workbook/cell-memo';
-import { formatCellValue, typedValue } from '../../workbook/cell-number-format';
+import type { CellMemo } from '../../workbook/cell/memo';
+import { formatCellValue, typedValue } from '../../workbook/cell/number-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { Area } from './area';
 import { literalFormulaValue } from './cell-input';
-import { type FormulaScope, translateFormula } from './formula-read';
+import { type FormulaScope, translateFormula } from './read/formula';
 
 const EMPTY: FormulaValue = { type: 'empty' };
 

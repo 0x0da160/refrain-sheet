@@ -15,7 +15,7 @@
  * | array     | {@link ValueGrid} | A rectangular block, only where arrays are allowed |
  *
  * Date and time values are **not** a separate kind: they are numbers on the
- * serial scale documented in `formula-date.ts`. That keeps the value model
+ * serial scale documented in `date.ts`. That keeps the value model
  * small and makes `=A1+7` (a week later) work without special cases, at the
  * cost of dates displaying as their serial number — see the known-limitations
  * note in `knowledge/formats/rsf/index.md`.

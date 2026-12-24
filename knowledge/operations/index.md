@@ -1,7 +1,7 @@
 # Operations
 
-Security policy, supply-chain controls, and performance engineering for
-Refrain Sheet.
+Security policy, supply-chain controls, releases, communication, and
+performance engineering for Refrain Sheet.
 
 - [Security threat model](security-threat-model.md) — the offline-by-design
   guarantee, the Google Drive sync exception's exact scope, the trust
@@ -17,6 +17,11 @@ Refrain Sheet.
 - [Dependency lifecycle](dependency-lifecycle.md) — weekly patching,
   the quarterly EOL review, the full SBOM as inventory, and the
   `check:eol` gate on `docs/eol-register.json`.
+- [Releasing](releasing.md) — how a version is released from the Actions UI
+  or a checkout, what each path refuses, and why a merge never releases by
+  itself.
+- [Bilingual communication](bilingual-communication.md) — English first,
+  then Japanese, in every human-facing message an agent writes.
 - [Performance principles](performance-principles.md) — the responsiveness
   principles, the "what is optimized where" map, and the deliberate
   non-optimizations (including the WASM-offload candidates survey from

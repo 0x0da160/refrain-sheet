@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 
 /* ---------- Find and Replace ----------
-   The panel (`.side-panel`, src/ui/find-bar.ts) is a form and a list of
+   The panel (`.side-panel`, src/ui/find/bar.ts) is a form and a list of
    results, both the design system's; the small bar above the table
-   (src/ui/find-strip.ts) is a bar. Here are only the marks on the text that
+   (src/ui/find/strip.ts) is a bar. Here are only the marks on the text that
    was found and what is where on the bar. */
 
 /* The results run edge to edge. */
@@ -38,7 +38,7 @@ mark.find-hit-current {
   box-shadow: 0 0 0 1.5px var(--canvas-find-current);
 }
 
-/* ---------- The small find bar (src/ui/find-strip.ts) ----------
+/* ---------- The small find bar (src/ui/find/strip.ts) ----------
    What Ctrl+F opens (design system D-53): one row above the table, so it
    narrows nothing and covers no cell. A field with where the find is,
    Previous and Next, then Replace and Find All, which widens it into the

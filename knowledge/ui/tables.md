@@ -3,19 +3,19 @@ type: ui-concept
 title: Tables
 description: What a table of a worksheet is, how its look is put together from parts and drawn under the cells' own formatting, how a person makes, changes and removes one, what inserting, deleting, moving, sorting and hiding do with it, and how files keep it.
 sources:
-  - resource: ../../src/core/workbook/sheet-tables.ts
-  - resource: ../../src/core/workbook/table-look.ts
-  - resource: ../../src/core/workbook/table-patterns.ts
-  - resource: ../../src/core/workbook/table-edit.ts
+  - resource: ../../src/core/workbook/sheet/tables.ts
+  - resource: ../../src/core/workbook/table/look.ts
+  - resource: ../../src/core/workbook/table/patterns.ts
+  - resource: ../../src/core/workbook/table/edit.ts
   - resource: ../../src/app/commands/tables.ts
   - resource: ../../src/ui/table-popover.ts
   - resource: ../../src/app/state/shown-look.ts
   - resource: ../../src/core/interchange/xlsx/table-styles.ts
-  - resource: ../../src/core/interchange/xlsx/sheet-tables-read.ts
-  - resource: ../../src/core/interchange/xlsx/sheet-tables-write.ts
-  - resource: ../../src/core/interchange/xlsx/tables-patch.ts
+  - resource: ../../src/core/interchange/xlsx/read/sheet-tables.ts
+  - resource: ../../src/core/interchange/xlsx/write/sheet-tables.ts
+  - resource: ../../src/core/interchange/xlsx/patch/tables.ts
   - resource: ../../src/core/interchange/xlsx/table-moves.ts
-  - resource: ../../src/core/interchange/xlsx/moved-table.ts
+  - resource: ../../src/core/interchange/xlsx/move/table.ts
 status: stable
 ---
 
@@ -62,12 +62,13 @@ they are, and each of the three is one undo step.
   whole rows or columns stand for their filled part; anything else is taken as it
   is selected. The first row counts as a header when it holds only texts. Both are
   only a first guess, which the popover shows and lets a person change.
-- **What it looks like.** The app offers four patterns (`table-patterns.ts`),
-  told apart by where fills and lines are, in the nine hues of the color picker.
-  They are its own, not the names an `.xlsx` file knows. A sample in the
-  popover shows the pattern, the hue and the parts that are on, in the colors the
-  document will have. White is only put on tones it can be read on, and a pattern
-  without a fill sets no text color, because the sheet under it can be dark.
+- **What it looks like.** The app offers four patterns
+  (`src/core/workbook/table/patterns.ts`), told apart by where fills and lines
+  are, in the nine hues of the color picker. They are its own, not the names an
+  `.xlsx` file knows. A sample in the popover shows the pattern, the hue and the
+  parts that are on, in the colors the document will have. White is only put on
+  tones it can be read on, and a pattern without a fill sets no text color,
+  because the sheet under it can be dark.
 - **A look that came with a file** stays until another one is chosen; the list
   then starts with "Keep the current look".
 - **The filter over a table goes along with it.** When its cells or its totals
@@ -106,8 +107,9 @@ reported.
 - **An opened file** keeps the tables it has as they are, moved with their rows
   and columns ([import-export-and-conversion.md](../domains/import-export-and-conversion.md)).
   A new table is added to it, named by a style the file already has when one
-  looks the same (`tables-patch.ts`). A changed one keeps its part, with only what
-  changed written into it. One that was removed is taken out of the file.
+  looks the same (`src/core/interchange/xlsx/patch/tables.ts`). A changed one
+  keeps its part, with only what changed written into it. One that was removed
+  is taken out of the file.
 
 ### A table of the file that changed
 

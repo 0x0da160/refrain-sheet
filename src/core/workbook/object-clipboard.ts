@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Copying sheet objects (shapes, pictures and charts, see `sheet-objects.ts`)
+ * Copying sheet objects (shapes, pictures and charts, see `src/core/workbook/sheet/objects.ts`)
  * and pasting them onto a worksheet of the same file or of another one.
  *
  * A copy keeps the objects as they were, the pictures they show, and the
@@ -18,10 +18,10 @@ import {
   type ChartSpec,
   sourcesOf,
   withKeptData,
-} from './sheet-charts';
+} from './sheet/charts';
 import { nextGroupId } from './object-arrange';
-import type { ImageStore, SheetImageEntry } from './sheet-images';
-import { MAX_OBJECT_EXTENT, nextObjectId, type SheetObject } from './sheet-objects';
+import type { ImageStore, SheetImageEntry } from './sheet/images';
+import { MAX_OBJECT_EXTENT, nextObjectId, type SheetObject } from './sheet/objects';
 
 export interface ObjectClip {
   /** The file the objects came from (compared by identity). */

@@ -32,7 +32,7 @@ import { el } from '../dom';
 import { onKeyboardOpenChange, onKeyboardResize } from '../popup';
 import type { FormulaAutocomplete, FormulaFieldRef } from '../formula-autocomplete';
 import type { FormulaLivePreview } from '../formula-bar';
-import type { FindHighlight } from '../find-marks';
+import type { FindHighlight } from '../find/marks';
 import { createIcon } from '../icon';
 import { EdgeAutoScroller } from './auto-scroll';
 import { createSink } from './dom-support';
@@ -53,7 +53,7 @@ import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
 import { LinkBar } from './link-bar';
-import { ObjectLayer } from './object-layer';
+import { ObjectLayer } from './objects/layer';
 import { partButton } from '../components/button';
 
 export interface RenderWindow {
@@ -504,7 +504,7 @@ export class GridCore {
    * Tear down this instance's own external resources: the resize observer
    * and the `refIndicator` live region, which is appended directly to
    * `document.body` rather than into `this.element`. The app's single
-   * long-lived `Grid` (constructed once in `main.ts`) never calls this — it
+   * long-lived `Grid` (constructed once by the app shell) never calls this — it
    * lives for the whole session — but a second, short-lived instance (the
    * read-only version-history preview, `src/ui/dialogs/version-preview.ts`)
    * must call it on close so a series of opens doesn't accumulate observers

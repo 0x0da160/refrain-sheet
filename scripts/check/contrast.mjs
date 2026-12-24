@@ -2,7 +2,7 @@
 // WCAG AA contrast gate for the colours the app actually renders.
 //
 // The app's colours come from the Refrain Sheet Design System
-// (design-system/v2/): foundations.css holds the shell colours (bg-*,
+// (design-system/): foundations.css holds the shell colours (bg-*,
 // fg-*, border-*, accent-*, …) for light and dark, and app-tokens.css adds the
 // canvas colours (the grid) and the hybrid theme — a dark
 // shell around a light canvas. src/styles/index.css loads both, and src/app/theme.ts
@@ -15,7 +15,7 @@
 // theme. Every pair targets AA body text (4.5:1): each is real rendered text,
 // not a large heading or a decorative border.
 //
-// The design system's own build (design-system/v2/tools/build.mjs --check)
+// The design system's own build (design-system/tools/build.mjs --check)
 // audits the pairs its components use; this gate covers how the app uses the
 // tokens today.
 //
@@ -26,13 +26,18 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FOUNDATIONS = 'design-system/v2/foundations/css/foundations.css';
-const APP_TOKENS = 'design-system/v2/app/css/app-tokens.css';
+const FOUNDATIONS = 'design-system/foundations/css/foundations.css';
+const APP_TOKENS = 'design-system/app/css/app-tokens.css';
 const CODE_EDITOR = 'src/styles/source-code.css';
 
 // ---------- sRGB hex -> WCAG relative luminance ----------
 
-/** `#RRGGBB` (or `#RGB`) to linear-light sRGB channels, each 0-1. */
+/**
+ * `#RRGGBB` (or `#RGB`) to linear-light sRGB channels, each 0-1.
+ *
+ * @param {string} hex
+ * @returns {[number, number, number]}
+ */
 export function hexToLinearSrgb(hex) {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) {
@@ -45,13 +50,24 @@ export function hexToLinearSrgb(hex) {
   });
 }
 
-/** WCAG relative luminance of an opaque hex colour. */
+/**
+ * WCAG relative luminance of an opaque hex colour.
+ *
+ * @param {string} hex
+ * @returns {number}
+ */
 export function relativeLuminance(hex) {
   const [r, g, b] = hexToLinearSrgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG 2 contrast ratio between two opaque hex colours. */
+/**
+ * WCAG 2 contrast ratio between two opaque hex colours.
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
 export function contrastRatio(a, b) {
   const l1 = relativeLuminance(a);
   const l2 = relativeLuminance(b);
@@ -62,6 +78,10 @@ export function contrastRatio(a, b) {
 /**
  * What `color` looks like on `base`: an opaque hex colour is itself, and a
  * tint (`rgb(244 244 235 / 0.07)`) is mixed into the opaque hex below it.
+ *
+ * @param {string} color
+ * @param {string} base
+ * @returns {string}
  */
 export function paintedOn(color, base) {
   const tint = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(color.trim());
@@ -85,6 +105,10 @@ export function paintedOn(color, base) {
  * the longer `:root, [data-theme="light"], [data-theme="hybrid"]` list. Throws
  * if no rule matches, so a renamed block fails loudly here rather than
  * silently checking nothing.
+ *
+ * @param {string} css
+ * @param {string} selector
+ * @returns {Map<string, string>}
  */
 export function extractBlockTokens(css, selector) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -120,6 +144,9 @@ export function extractBlockTokens(css, selector) {
  * palette's primitives. A map from each `syntax-*` token to the primitive it
  * names (`syntax-key` → `blue-300`), read from that rule so it cannot drift.
  * Throws if the rule is gone or names no syntax colour.
+ *
+ * @param {string} css
+ * @returns {Map<string, string>}
  */
 export function hybridEditorSyntax(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -322,7 +349,7 @@ function main() {
 }
 
 // Only run when executed directly (`node scripts/check/contrast.mjs`), not
-// when imported for its exported functions (see tests/tooling/check-contrast.test.ts).
+// when imported for its exported functions (see tests/tooling/check/contrast.test.ts).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main();
 }

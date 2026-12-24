@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** How a tab shows its worksheets, as an `.xlsx` file is given it (`core/interchange/xlsx-export.ts`, `xlsx-edit.ts`). */
+/**
+ * How a tab shows its worksheets, as an `.xlsx` file is given it
+ * (`src/core/interchange/xlsx/export.ts`, `src/core/interchange/xlsx/edit.ts`).
+ */
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
 import type { SheetShown } from '../../core/interchange/xlsx/edit-collect';
-import type { SheetLook } from '../../core/interchange/xlsx/sheet-frame';
+import type { SheetLook } from '../../core/interchange/xlsx/sheet/frame';
 import type { DisplayLanguageId } from '../../core/workbook/display-language';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { getLocale } from '../i18n';
 import {

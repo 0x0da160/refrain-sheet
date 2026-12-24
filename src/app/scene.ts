@@ -2,7 +2,7 @@
 /**
  * The scene: what kind of document is in front of the user, decided from the
  * active document and its active worksheet (design system D-52). Each scene
- * has its own toolbar (saved per scene in `toolbar-prefs.ts`) and decides
+ * has its own toolbar (saved per scene in `src/app/prefs/toolbar.ts`) and decides
  * which of the bands around the sheet show: the toolbar, the formula bar and
  * the worksheet tabs.
  *

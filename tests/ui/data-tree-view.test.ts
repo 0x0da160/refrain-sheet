@@ -9,7 +9,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '../../src/app/i18n';
-import { jsonTree, type DataNode } from '../../src/core/data-tree';
+import { jsonTree, type DataNode } from '../../src/core/source/data-tree';
 import { DataTreeView, type DataTreeTarget } from '../../src/ui/data-tree-view';
 
 function show(view: DataTreeView, json: string): void {

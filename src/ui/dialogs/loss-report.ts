@@ -4,7 +4,7 @@
  * what, how many, and where the first one is. Shown after the file is open
  * or written, and only when there is something to tell.
  */
-import type { LossReport } from '../../app/ui-port';
+import type { LossReport } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { el } from '../dom';
 import { formattedParagraph } from '../formatted-text';

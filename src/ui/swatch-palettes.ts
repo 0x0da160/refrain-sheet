@@ -11,7 +11,7 @@
  * before, and without, a stylesheet. tests/ui/document-colors.test.ts keeps
  * the two equal.
  */
-import type { SwatchPaletteId } from '../app/color-prefs';
+import type { SwatchPaletteId } from '../app/prefs/color';
 
 /** The hues of every palette, in the order they are shown. */
 export const SWATCH_HUES = [

@@ -2,7 +2,7 @@
 import { ArrowDown, ArrowUp, GripVertical, Settings2, X } from 'lucide';
 import { t } from '../../app/i18n';
 import type { DocumentScene } from '../../app/scene';
-import { setToolbarItems } from '../../app/toolbar-prefs';
+import { setToolbarItems } from '../../app/prefs/toolbar';
 import { chosenToolbarCommands, sceneName, toolbarLabel, type ToolbarCommand } from '../app-toolbar';
 import { el } from '../dom';
 import { createIcon } from '../icon';

@@ -2,7 +2,7 @@
 /**
  * Keyboard shortcut routing.
  *
- * Design goals (see README "Keyboard shortcuts"):
+ * Design goals:
  *
  * - **Never fight the browser, OS, or assistive technology.** Application
  *   shortcuts never take the keys a page cannot or must not override: new
@@ -32,7 +32,7 @@
  *   entry.
  *
  * This module is a pure function so shortcut routing is unit-testable without a
- * DOM. `main.ts` computes the context and calls `preventDefault()` + runs the
+ * DOM. `src/ui/shell/input.ts` computes the context and calls `preventDefault()` + runs the
  * command only when a command is returned and the event is cancelable.
  */
 import { dateStamp, type DateStampKind } from '../core/date-stamp';
@@ -396,8 +396,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    // Keys of a selected shape, image or chart (`ui/grid/object-layer.ts`)
-    // and of its settings panel (`ui/objects-panel.ts`).
+    // Keys of a selected shape, image or chart (`src/ui/grid/objects/layer.ts`)
+    // and of its settings panel (`src/ui/objects-panel/index.ts`).
     titleKey: 'shortcut.group.objects',
     items: [
       { keys: ['Tab', 'Shift+Tab'], descKey: 'shortcut.objectNext' },
@@ -422,7 +422,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    // Keys of the Markdown sheet's formatted view (`ui/markdown-visual.ts`);
+    // Keys of the Markdown sheet's formatted view (`src/ui/markdown/visual.ts`);
     // Bold and Italic are under Formatting.
     titleKey: 'shortcut.group.markdown',
     items: [

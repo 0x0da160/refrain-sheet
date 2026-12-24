@@ -3,7 +3,7 @@
 /* ---------- Base page layout ----------
    Box model and the one-viewport app frame. What every button, field and
    focused part looks like is the design system's
-   (design-system/v2/app/css/components/). */
+   (design-system/app/css/components/). */
 
 * {
   box-sizing: border-box;

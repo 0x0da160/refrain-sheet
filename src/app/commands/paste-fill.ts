@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, EditDialogsPort } from '../ui-port';
+import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv } from '../../core/editor-document';
 import type { CellRange } from '../../core/clipboard';
 import { isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import type { SheetLinks } from '../../core/workbook/sheet-links';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { SheetLinks } from '../../core/workbook/sheet/links';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Selection, Tab } from '../state';
 import {
@@ -48,10 +48,7 @@ interface Paste {
 
 /**
  * Paste, Insert Copied …, Fill Down / drag-fill, and Flash Fill — the
- * paste/fill/flash-fill command group. Extracted from `Commands` as a
- * cohesive slice (see issue #130, following the composition pattern
- * `FileIoCommands` established for issue #68) — `Commands` still exposes the
- * same public/private methods, delegating to an instance of this class.
+ * paste/fill/flash-fill command group.
  */
 export class PasteFillCommands {
   /** Fill Down, drag-fill (AutoFill), and Flash Fill. */
@@ -305,65 +302,26 @@ export class PasteFillCommands {
   /**
    * Edit > Insert Copied > Insert Copied Cells…: insert the most recently
    * copied range at the selection, shifting existing cells right (whole
-   * columns) or down (whole rows). Structural insertion is a spreadsheet
-   * operation, so a plain CSV document requires the explicit RSF conversion
-   * first (the confirmation dialog explains why); declining leaves the
-   * document untouched.
+   * columns) or down (whole rows).
    */
   insertCopiedCells(tab: Tab): Promise<boolean> {
     return this.insertCopied.insertCopiedCells(tab);
   }
 
-  /**
-   * Edit > Insert Copied > Insert Copied Rows / Insert Copied Columns. The
-   * documented, user-visible rule (also stated by the completion
-   * notification): copied rows are inserted as whole rows **above** the
-   * selection's top row; copied columns are inserted as whole columns **to
-   * the left of** the selection's left column. Copied cells keep their
-   * source columns (rows) when the copy origin is known — i.e. for in-app copies; a system-clipboard range of
-   * unknown origin starts at column A (row 1). Existing rows/columns shift
-   * without data loss; formula references adjust exactly like Insert
-   * Rows/Columns, and relative references inside the inserted formulas shift
-   * by their offset from the copied location. Structural insertion is a
-   * spreadsheet operation, so a plain CSV document asks for the explicit RSF
-   * conversion first; declining (or an aborted preparation) leaves the
-   * document untouched. The whole insertion is one atomic, undoable entry,
-   * and large ranges run behind the percentage progress indicator.
-   */
+  /** Edit > Insert Copied > Insert Copied Rows / Insert Copied Columns. */
   insertCopiedAxis(tab: Tab, axis: 'rows' | 'cols'): Promise<boolean> {
     return this.insertCopied.insertCopiedAxis(tab, axis);
   }
 
   /**
    * Fill Down: the top row of the current selection is copied into the rows
-   * below it (within the selection). Requires a selection spanning at least
-   * two rows.
+   * below it (within the selection).
    */
   fillDown(tab: Tab): Promise<boolean> {
     return this.fill.fillDown(tab);
   }
 
-  /**
-   * Fill a source range into a destination range that extends it downward
-   * and/or rightward. The source pattern tiles into the destination; relative
-   * formula references are adjusted by each cell's offset from its tiled
-   * source cell. Filling is a spreadsheet-only operation, so a plain CSV must
-   * be explicitly converted to RSF first (it modifies multiple cells and may
-   * extend the grid). The whole fill — including any grid growth — is one
-   * atomic, undoable operation. Absolute/mixed `$` reference components stay
-   * fixed while relative components shift (handled by `shiftFormulaRefs`).
-   *
-   * **Numeric series (AutoFill):** a purely vertical (or purely horizontal)
-   * fill whose seed lane holds **two or more** numeric values forming an
-   * arithmetic progression continues that series in the fill direction
-   * (`1, 2, 3` → `4, 5, 6`; `2, 4` → `6, 8`; `10, 7` → `4, 1`), per column
-   * (or per row) independently, at the seeds' own decimal precision.
-   * Documented fallbacks: a single seed copies its value; formulas always
-   * use reference translation (never series inference); non-numeric, mixed,
-   * or non-linear seeds keep the plain tiling behavior — ambiguity is never
-   * guessed at. Rows hidden by an active filter are never modified (the
-   * series continues across them so the visible sequence stays consecutive).
-   */
+  /** Fill a source range into a destination range that extends it downward and/or rightward. */
   applyFill(tab: Tab, source: CellRange, dest: CellRange): Promise<boolean> {
     return this.fill.applyFill(tab, source, dest);
   }
@@ -372,17 +330,7 @@ export class PasteFillCommands {
    * Flash Fill: infer a deterministic text transformation of nearby source
    * columns from the examples the user already typed into the target column,
    * preview it, and — only after explicit confirmation — apply it as one
-   * atomic, undoable operation. RSF-only: on a plain CSV document the
-   * explicit-conversion dialog explains that structural multi-cell
-   * operations require converting to RSF and offers to do so right there
-   * (`ensureRsf`, reason `'fill'`, same as Fill Down/Fill Range below);
-   * declining leaves the document unchanged. The candidate agreement scan
-   * runs in cooperative time slices with honest progress for large blocks;
-   * cancellation (preview rejection, tab/document change while yielding, no
-   * reliable pattern) always leaves the document untouched. Non-empty target
-   * cells below the examples are never overwritten silently: any overwrite
-   * is counted, called out in the preview, and requires the same explicit
-   * confirmation.
+   * atomic, undoable operation.
    */
   flashFill(tab: Tab): Promise<boolean> {
     return this.fill.flashFill(tab);

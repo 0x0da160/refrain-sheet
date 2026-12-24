@@ -27,6 +27,20 @@ import {
   summaryRows,
 } from './million-rows-data.mjs';
 
+/** @typedef {import('./million-rows-data.mjs').DemoTotals} DemoTotals */
+
+/**
+ * @typedef {object} DemoManifest
+ * @property {number} rows
+ * @property {number} seed
+ * @property {Record<string, { rows?: number; cols?: number; formulas: number }>} sheets
+ * @property {number} nonEmptyCells
+ * @property {number} jsonBytes
+ * @property {string} jsonSha256
+ * @property {number} fileBytes
+ * @property {{ all: DemoTotals; byDepartment: Record<string, DemoTotals>; byCategory: Record<string, DemoTotals> }} expected
+ */
+
 /** One worksheet's JSON text, its rows streamed so no row-array of the whole sheet is built. */
 function sheetJson(head, rowCount, cols, rowAt, widths) {
   const parts = [`{"id":${JSON.stringify(head.id)},"name":${JSON.stringify(head.name)},"kind":"grid"`];
@@ -87,7 +101,12 @@ function buildBody(data) {
   return { body: Buffer.concat(buffers), summaryFormulas: countFormulas(summary) };
 }
 
-/** The `.rsf` container around a JSON body (see rsf-codec.ts's header comment). */
+/**
+ * The `.rsf` container around a JSON body (see src/core/rsf/codec.ts's header comment).
+ *
+ * @param {Uint8Array} body
+ * @returns {Uint8Array}
+ */
 export function packRsf(body) {
   const header = Buffer.alloc(20);
   header.writeUInt32LE(0x184d2a5a, 0); // skippable-frame magic
@@ -111,6 +130,10 @@ function expectedTotals(data) {
  * The demo workbook for `rows` data rows: the `.rsf` file's bytes and the
  * manifest describing it (counts, the JSON document's SHA-256, and the totals
  * a correct application must display).
+ *
+ * @param {number} rows
+ * @param {number} seed
+ * @returns {{ file: Uint8Array; manifest: DemoManifest }}
  */
 export function buildDemoWorkbook(rows, seed) {
   const data = buildRows(rows, seed);

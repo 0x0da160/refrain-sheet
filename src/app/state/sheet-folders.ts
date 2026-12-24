@@ -8,14 +8,14 @@
  * deleting a worksheet (`WorksheetsState.deleteSheets`).
  */
 import { isWorkbook } from '../../core/editor-document';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import {
   folderSubtree,
   normalizeOrganization,
   placeAtEndOf,
   sheetsInFolder,
   type SheetOrganization,
-} from '../../core/workbook/sheet-folders';
+} from '../../core/workbook/sheet/folders';
 import type { AppState } from './index';
 import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';

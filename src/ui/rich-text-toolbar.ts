@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Bold, Eraser, Italic, Underline, type IconNode } from 'lucide';
 import { t } from '../app/i18n';
-import { getRecentColors, getSwatchPalette, rememberColor } from '../app/color-prefs';
+import { getRecentColors, getSwatchPalette, rememberColor } from '../app/prefs/color';
 import { ensureSwatchList } from './document-colors';
 import { el } from './dom';
 import { fontFamilySelect, fontSizeSelect } from './font-choices';

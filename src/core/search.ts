@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { getCsvEngine } from './csv/csv-engine';
+import { getCsvEngine } from './csv/engine';
 import { PatternTooSlow, SafePattern, type PatternMatch } from './pattern';
 
 /** The document surface search needs; satisfied by CSV and RSF documents. */

@@ -10,7 +10,7 @@
  * an entry is decompressed only when it is asked for, never past the size it
  * declares, and its CRC-32 must match.
  */
-import { crc32Next, deflateRaw, getRsfCodec, inflateRaw, type ZipData } from '../../csv/csv-engine';
+import { crc32Next, deflateRaw, getRsfCodec, inflateRaw, type ZipData } from '../../csv/engine';
 import { sliceTimer } from '../../scheduler';
 
 const EOCD_SIGNATURE = 0x06054b50;

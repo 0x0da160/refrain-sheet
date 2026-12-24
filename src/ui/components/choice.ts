@@ -3,7 +3,7 @@
  * A thing to choose that needs an icon or a line about it: a kind of sheet,
  * a file, a type of file (design system D-82). A list of plain names is a
  * `<select>`, a few short ones `formSegments`. Styles: `.choice` in
- * `design-system/v2/app/css/components/choice.css`.
+ * `design-system/app/css/components/choice.css`.
  */
 import type { IconNode } from 'lucide';
 import { el } from '../dom';

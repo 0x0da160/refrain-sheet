@@ -11,9 +11,9 @@
  * carries a real accessible name since nothing else does.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import iconUrl from '../../design-system/v2/foundations/icons/app-icon-1024.svg';
-import logotypeUrl from '../../design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal.svg';
-import logotypeDarkUrl from '../../design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg';
+import iconUrl from '../../design-system/foundations/icons/app-icon-1024.svg';
+import logotypeUrl from '../../design-system/foundations/logo/refrain-sheet-logotype-horizontal.svg';
+import logotypeDarkUrl from '../../design-system/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg';
 import {
   appIconUrl,
   appLogotypeUrl,

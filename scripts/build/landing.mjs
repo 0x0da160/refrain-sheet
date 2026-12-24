@@ -50,11 +50,11 @@ const STATIC_ASSETS = ['main.js', 'consent.js', 'assets'];
 // Brand artwork comes straight from the design-system masters (no copy is kept
 // under site/): landing path -> master path.
 const BRAND_ASSETS = {
-  'favicon.svg': 'design-system/v2/foundations/icons/favicon.svg',
+  'favicon.svg': 'design-system/foundations/icons/favicon.svg',
   'assets/refrain-sheet-logotype-horizontal.svg':
-    'design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal.svg',
+    'design-system/foundations/logo/refrain-sheet-logotype-horizontal.svg',
   'assets/refrain-sheet-logotype-horizontal-reverse.svg':
-    'design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg',
+    'design-system/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg',
 };
 
 // The design-system stylesheets site/styles.css is written against: the
@@ -63,12 +63,12 @@ const BRAND_ASSETS = {
 // D-42, D-59), the
 // landing-only brand tokens, and the brand `rb-` components. They are
 // prepended to styles.css so the site still ships one stylesheet with no
-// @import. Regenerate them with design-system/v2/tools/build.mjs.
+// @import. Regenerate them with design-system/tools/build.mjs.
 const DESIGN_SYSTEM_CSS = [
-  'design-system/v2/foundations/css/foundations.css',
-  'design-system/v2/app/css/app-tokens.css',
-  'design-system/v2/brand/css/brand-tokens.css',
-  'design-system/v2/brand/css/brand.css',
+  'design-system/foundations/css/foundations.css',
+  'design-system/app/css/app-tokens.css',
+  'design-system/brand/css/brand-tokens.css',
+  'design-system/brand/css/brand.css',
 ];
 
 // The app's own UI strings. The page's drawn demos and the hero figure
@@ -862,7 +862,7 @@ function llmsTxt() {
     '',
     '## Documentation',
     '',
-    `- [README](${REPO}#readme): What the app does, browser support, and how to build it`,
+    `- [README](${REPO}#readme): What the app does, its limits, and browser support`,
     `- [Changelog](${REPO}/blob/main/CHANGELOG.md): What changed in each release`,
     `- [CSV preservation guarantee](${REPO}/blob/main/knowledge/domains/csv-preservation-guarantee.md): Exactly which bytes a save keeps, and the documented exceptions`,
     `- [RSF file format](${REPO}/blob/main/knowledge/formats/rsf/index.md): The specification of the spreadsheet file format`,

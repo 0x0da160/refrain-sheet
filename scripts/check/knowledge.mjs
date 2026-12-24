@@ -11,18 +11,17 @@
 // Frontmatter rules, one per kind of file:
 //   1. knowledge/index.md (the bundle root, exactly one) — must have
 //      frontmatter with a non-empty `okf_version`.
-//   2. Every other index.md, and every log.md (domain/sub-bundle indexes
-//      and the bundle log) — reserved: must NOT start with a frontmatter
-//      block at all.
+//   2. Every other index.md (domain/sub-bundle indexes) — reserved: must NOT
+//      start with a frontmatter block at all.
 //   3. Every other knowledge/**/*.md file — a concept file: must start with
 //      frontmatter that parses as YAML and has a non-empty `type`.
 //
-// Plus reference checks on every file except the append-only log.md (which
-// may name files that have since been removed):
+// Plus reference checks on every file:
 //   4. every relative Markdown link resolves to an existing file,
 //   5. every backticked repository path (`src/…`, `scripts/…`, …) outside the
 //      frontmatter exists,
-//   6. a concept whose `stale_after` date has passed is reported as a GitHub
+//   6. every relative `sources` entry in the frontmatter names an existing file,
+//   7. a concept whose `stale_after` date has passed is reported as a GitHub
 //      warning annotation (not a failure — a date alone must not turn an
 //      unrelated pull request red), so the numbers get re-measured.
 //
@@ -67,6 +66,13 @@ function checkReferences(full, label) {
   }
   for (const [, path] of body.matchAll(REPO_PATH_RE)) {
     if (!existsSync(join(root, path))) fail(label, `names a repository path that does not exist: ${path}`);
+  }
+}
+
+function checkSources(doc, full, label) {
+  for (const { resource } of doc.sources ?? []) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(resource)) continue;
+    if (!existsSync(resolve(dirname(full), resource))) fail(label, `source does not exist: ${resource}`);
   }
 }
 
@@ -127,6 +133,7 @@ function checkConcept(full, label) {
     fail(label, 'frontmatter `type` is missing or empty');
     return;
   }
+  checkSources(doc, full, label);
   checkStaleAfter(doc, label);
   ok(label, `type=${doc.type}`);
 }
@@ -159,12 +166,12 @@ function main() {
     const base = full.split('/').pop();
     if (full === BUNDLE_ROOT_INDEX) {
       checkBundleRoot(full, label);
-    } else if (base === 'index.md' || base === 'log.md') {
+    } else if (base === 'index.md') {
       checkReserved(full, label);
     } else {
       checkConcept(full, label);
     }
-    if (base !== 'log.md') checkReferences(full, label);
+    checkReferences(full, label);
   }
 
   if (failures > 0) {

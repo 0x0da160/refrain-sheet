@@ -18,7 +18,7 @@
       "eol": "2027-04-29",
       "support": "Upstream supports only the newest stable (6-week cadence). Project policy: never more than four releases behind stable; 1.104 is due 2027-04-29. On 1.100.1 since 2026-12-11.",
       "plan": {
-        "action": "Bump rust-toolchain.toml, the Dockerfile and the session hook to the current stable at the next quarterly review; rebuild the WASM payload (npm run build:wasm).",
+        "action": "Bump rust-toolchain.toml to the current stable at the next quarterly review; rebuild the WASM payload (npm run build:wasm).",
         "due": "2027-03-13"
       }
     },

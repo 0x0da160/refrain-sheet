@@ -4,12 +4,12 @@
  * (ECMA-376 lists what each is made of), in the colors of the file's theme,
  * and those the file's styles part describes.
  */
-import type { CellStyle } from '../../workbook/cell-style';
-import { partStyle } from '../../workbook/rsf-tables';
-import { MAX_BAND_SIZE, type TableLook, type TablePart, type TablePartName } from '../../workbook/table-look';
+import type { CellStyle } from '../../workbook/cell/style';
+import { partStyle } from '../../rsf/tables';
+import { MAX_BAND_SIZE, type TableLook, type TablePart, type TablePartName } from '../../workbook/table/look';
 import { type Palette, sheetColor, themeColor } from './color';
 import { flagElement } from './package';
-import { LINES, readBorders, readFont } from './styles-read';
+import { LINES, readBorders, readFont } from './read/styles';
 import { child, childrenOf, numAttr, type XmlNode } from './xml';
 
 /** The parts of a look by the names the format has for them, each over the ones before it. */

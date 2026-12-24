@@ -3,16 +3,15 @@ type: ui-concept
 title: Theming and the visual system
 description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
   - resource: ../../src/styles/index.css
   - resource: ../../scripts/check/design-system.mjs
-  - resource: ../../design-system/v2/docs/migration.md
+  - resource: ../../design-system/docs/migration.md
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
   - resource: ../../src/core/auto-align.ts
-  - resource: ../../src/core/markdown-theme.ts
+  - resource: ../../src/core/markdown/theme.ts
   - resource: ../../src/app/markdown-theme.ts
   - resource: ../../src/styles/markdown-themes.css
   - resource: ../../src/ui/dialogs/markdown-theme-editor.ts
@@ -39,15 +38,6 @@ generated:
   (`src/app/theme.ts` sets the design system's `data-theme="hybrid"`: a
   dark shell around a light canvas). **Hybrid is the default for new users**
   (`DEFAULT_THEME` in `src/app/theme.ts`).
-
-> `README.md`'s "Theme (light / dark)" section describes only System
-> default / Light / Dark, says new users start on System default, and does
-> not mention Hybrid at all. This contradicts `src/app/theme.ts` (a fourth
-> `'hybrid'` choice, `DEFAULT_THEME = 'hybrid'`) and multiple CHANGELOG
-> entries (`#363` introducing Hybrid, `#393` making it the new-user
-> default). Hybrid is documented here from the code and CHANGELOG directly,
-> per this domain's grounding rule; the README gap is flagged rather than
-> silently resolved, for a maintainer to reconcile.
 
 The choice is persisted in `localStorage` and never transmitted anywhere.
 The selected spreadsheet font (below) applies unchanged in every theme, and
@@ -76,8 +66,8 @@ paints it.
 ## The semantic token system
 
 The theme is a **semantic CSS custom-property system** taken from the
-Refrain Sheet Design System v2 (`design-system/v2/`, currently 4.0.0), whose generated
-token CSS `src/styles/index.css` loads first: `foundations.css` holds the shell
+Refrain Sheet Design System (`design-system/`), whose generated token CSS
+`src/styles/index.css` loads first: `foundations.css` holds the shell
 colours (`--bg-*`, `--fg-*`, `--border-*`, `--accent-*`, status colours,
 `--inverse-*`, `--overlay`, `--shadow-*`) for light and dark, and
 `app-tokens.css` adds the **canvas** colours (`--canvas-*`, `--state-*`,
@@ -108,9 +98,9 @@ The app has one look in every theme (design system D-63, D-69, D-78).
 The previous look, its setting and the root's `data-look` attribute are gone;
 their keys in `localStorage` are removed at start-up.
 
-- **A part is defined once.** `design-system/v2/app/css/components/` has one
+- **A part is defined once.** `design-system/app/css/components/` has one
   file per kind of part, and the app loads those very files; the design
-  system's page (`design-system/v2/app/docs/design-system.html`) shows them
+  system's page (`design-system/app/docs/design-system.html`) shows them
   too, so the page cannot differ from the app. A screen's own file in
   `src/styles/` places a part and never restyles it. To change how something
   looks, change the part, for every screen.
@@ -133,7 +123,7 @@ their keys in `localStorage` are removed at start-up.
   `--bg-fill` or `--bg-item-hover`. A button that is pressed in is a tint
   without a line: `--accent-subtle`. No thick line at the start of a row.
 - **What every part shares** is set once, on the elements themselves, in
-  `design-system/v2/app/css/components/base.css` (D-80): the focus ring, the
+  `design-system/app/css/components/base.css` (D-80): the focus ring, the
   disabled look, the tint of a press, and `[hidden]`.
 - **Four kinds of button** by where it stands (D-79): `.button` in a dialog,
   a panel or a small window, `.icon-button` for an icon alone, `.bar-button`
@@ -241,7 +231,7 @@ same icon everywhere; submenu parents carry their own icon.
 A Markdown sheet's formatted view and its preview are documents to read, so
 they take a **display theme** of their own (View > Markdown), apart from the
 app's Light/Dark/Hybrid theme. A theme is data, not a stylesheet:
-`MarkdownThemeSettings` (`src/core/markdown-theme.ts`) holds the body and
+`MarkdownThemeSettings` (`src/core/markdown/theme.ts`) holds the body and
 heading typefaces (Gothic, UD Gothic, Mincho, Monospace: system fonts only,
 since the app is offline), the text size, line height, letter spacing, the
 gap between blocks, the line length in `ic` (0 fills the view), the heading
@@ -249,7 +239,7 @@ scale and mark (plain, a rule under, a bar beside), how tables (boxed
 cells, lines between rows, banded rows), emphasis (italic, or Japanese
 emphasis dots) and links (underlined, or underlined on hover) look, whether
 it follows the app's look or is always light or dark, and nine colours for
-each look. `src/ui/markdown-theme-style.ts` writes it onto the two views
+each look. `src/ui/markdown/theme-style.ts` writes it onto the two views
 (`.md-doc`) as `--md-*` custom properties and `data-md-*` attributes, and
 `src/styles/markdown-themes.css` draws everything from those. Colours are
 `light-dark()` pairs, and a theme that is always light or dark sets
@@ -263,7 +253,7 @@ large headings with a rule, 56ic lines), **Book** (Mincho body with Gothic
 headings, warm paper, emphasis dots, 38ic lines, 1.9 line height) and
 **High Contrast** (BIZ UD Gothic, 120% text, ruled headings, black on
 white or white on black). Their colours all come from the design system's
-palette, and `tests/core/markdown-theme.test.ts` holds them to 7:1 for
+palette, and `tests/core/markdown/theme.test.ts` holds them to 7:1 for
 body text, 4.5:1 for other text on the page and on code, and 3:1 for
 marks. Every built-in theme underlines links, because the link blues stand
 out from the body text by less than 3:1 (WCAG 1.4.1). Themes chosen before
@@ -278,7 +268,7 @@ is set, so the view's no-wrap setting (Alt+Z) still works. At phone width
 the text is one size step smaller, never under 16px, and headings take
 three quarters of their scale. The line heights sit in rules of their own,
 since no rule that sets a typeface may set a line height
-(`tests/ui/grid-typography.test.ts`).
+(`tests/ui/grid/typography.test.ts`).
 
 **The editor** (View > Markdown > Edit Display Themes…,
 `src/ui/dialogs/markdown-theme-editor.ts`) is a side panel (D-46): each

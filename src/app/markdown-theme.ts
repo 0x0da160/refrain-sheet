@@ -4,7 +4,7 @@
  * own themes. Per-browser preferences kept in `localStorage` only, never in
  * a file: a theme changes how Markdown is shown, not the Markdown text. The
  * themes themselves (built-in settings, validation, the theme file format)
- * are `src/core/markdown-theme.ts`.
+ * are `src/core/markdown/theme.ts`.
  */
 import {
   BUILT_IN_MARKDOWN_THEMES,
@@ -15,7 +15,7 @@ import {
   type BuiltInMarkdownTheme,
   type MarkdownThemeSettings,
   type MarkdownThemeSpec,
-} from '../core/markdown-theme';
+} from '../core/markdown/theme';
 import { t } from './i18n';
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from './storage';
 

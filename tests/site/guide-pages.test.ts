@@ -6,13 +6,13 @@
 // really does: the encoding the app detects, the line endings, the problems
 // it lists and what a save keeps are checked here with the app's own CSV
 // reader and serializer (brand guidelines D-59: the page's facts are the
-// app's). `fs` is declared ambiently in tests/node-shims.d.ts.
+// app's). `fs` is declared ambiently in tests/support/node-shims.d.ts.
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { GUIDES, SAMPLES, sampleBytes, sampleText, type Sample } from '../../site/guides/catalog.js';
 import { digitsOnlyLength, zeroPad } from '../../src/core/clean-up';
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
-import { doc, saved } from '../helpers';
+import { doc, saved } from '../support/helpers';
 
 const LANGS = ['ja', 'en'] as const;
 type Lang = (typeof LANGS)[number];

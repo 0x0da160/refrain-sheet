@@ -3,7 +3,7 @@
  * Asked before a save into an `.xlsx` file that would leave changes out: which
  * ones, and whether to save the others alone or everything as an `.rsf` file.
  */
-import type { XlsxSaveQuestion } from '../../app/ui-port';
+import type { XlsxSaveQuestion } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { callout } from '../callout';
 import { tFormatted, tFormattedParagraph } from '../formatted-text';

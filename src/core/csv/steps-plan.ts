@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * What saved steps (docs/proposals/csv-steps.md) would do to a CSV file,
+ * What saved steps (knowledge/formats/csv-steps.md) would do to a CSV file,
  * worked out before anything is written. Each step sees the values the
  * steps before it would leave and skips the rows they would delete, but the
  * document is not touched: the result is one set of cell changes and one
@@ -19,7 +19,7 @@
  * after it then start at the first row after the notes, which is their row 1.
  */
 import { makeCleaner } from '../clean-up';
-import type { ResolvedCsvStep } from '../csv-steps';
+import type { ResolvedCsvStep } from './steps';
 import { PatternTooSlow } from '../pattern';
 import { forEachIndexSliced } from '../scheduler';
 import type { CellChange } from '../workbook/history';

@@ -1,12 +1,13 @@
 # docs/
 
-Four kinds of file live here. Deeper, durable knowledge belongs in
+Ledgers that scripts check, archives, and images. Durable knowledge belongs in
 [`knowledge/`](../knowledge/index.md), not here.
 
-| Location                                                               | What it holds                                                              | Kept current by                                                       |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [`eol-register.json`](eol-register.json), [`eol-plan.md`](eol-plan.md) | Lifecycle (EOL) register and the plan derived from it                      | `npm run check:eol`, the `update-dependencies` skill                  |
-| [`knip-baseline.md`](knip-baseline.md)                                 | Classified unused-code baseline                                            | `npm run check:knip`, the `cleanup-audit` skill                       |
-| [`changelog/`](changelog/)                                             | Archived `CHANGELOG.md` sections, one file per minor series                | `npm run changelog:archive`                                           |
-| [`proposals/`](proposals/)                                             | Proposals, drafts and gap analyses, each with a **Status** line at the top | Hand-maintained; move an adopted decision into `knowledge/decisions/` |
-| [`ad-banners/`](ad-banners/)                                           | Display-ad banners for the landing page (PNG, 1x and 2x)                   | `npm run build:ad-banners -- --fonts <dir>`                           |
+| Location                                                               | What it holds                                                            | Kept current by                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| [`eol-register.json`](eol-register.json), [`eol-plan.md`](eol-plan.md) | Lifecycle (EOL) register and the plan derived from it                    | `npm run check:eol`, the `update-dependencies` skill       |
+| [`security-review.json`](security-review.json)                         | Which code each AI security review covers, and when it was last reviewed | `npm run security:review-plan`, the `security-audit` skill |
+| [`security-accepted.json`](security-accepted.json)                     | Scanner findings reviewed and accepted, each with its reason             | `npm run security:scan`                                    |
+| [`changelog/`](changelog/)                                             | Archived `CHANGELOG.md` sections, one file per minor series              | The release that starts a new minor series                 |
+| [`backlog.md`](backlog.md)                                             | Ideas written down but not built                                         | By hand: remove an idea in the pull request that builds it |
+| [`readme/`](readme/)                                                   | The demo shown in the README                                             | `scripts/build/capture-landing-screenshots.mjs`            |

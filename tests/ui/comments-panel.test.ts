@@ -3,18 +3,18 @@
 /**
  * The right-side comments panel: sheet-scope vs. workbook-scope listing,
  * click-to-jump (including cross-worksheet navigation), and the plain-CSV
- * explanation. Mirrors `find-bar.test.ts` and `sheet-bar.test.ts`.
+ * explanation. Mirrors `tests/ui/find/bar.test.ts` and `tests/ui/sheet-bar/sheet-bar.test.ts`.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { t } from '../../src/app/i18n';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { CommentsPanel } from '../../src/ui/comments-panel';
 import { Grid } from '../../src/ui/grid';
-import { doc as csvDoc, dockSidePanel, openSidePanelPlacementMenu } from '../helpers';
+import { doc as csvDoc, dockSidePanel, openSidePanelPlacementMenu } from '../support/helpers';
 import { closeAllContextMenus } from '../../src/ui/context-menu';
-import { stubUi } from '../stub-ui';
+import { stubUi } from '../support/stub-ui';
 
 const noopUi = stubUi();
 

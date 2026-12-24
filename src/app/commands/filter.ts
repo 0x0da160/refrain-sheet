@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { isWorkbook, sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
 import {
   compileFilter,
@@ -58,14 +58,11 @@ interface ScanEntry {
 }
 
 /**
- * Filtering commands (RSF documents and CSV tables alike): the hidden-row query,
- * the filter dialog flow, applying/clearing a filter, and moving a selection
- * off a row a freshly-applied filter just hid. Extracted from `Commands` as a
- * cohesive slice (see issue #68's extraction pattern, established by
- * `src/app/commands/file-io.ts`) — `Commands` still exposes the same public
- * methods, delegating to an instance of this class. This is the `Commands`-
- * layer dispatch code, distinct from (and a consumer of) the pure filter
- * logic in `src/core/workbook/filter/`.
+ * Filtering commands (RSF documents and CSV tables alike): the hidden-row
+ * query, the filter dialog flow, applying/clearing a filter, and moving a
+ * selection off a row a freshly-applied filter just hid. This is the
+ * `Commands`-layer dispatch code, distinct from (and a consumer of) the pure
+ * filter logic in `src/core/workbook/filter/`.
  */
 export class FilterCommands {
   /**

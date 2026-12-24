@@ -8,16 +8,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sheetLook } from '../../src/app/state/shown-look';
 import { removeLineBreaks } from '../../src/core/clean-up';
-import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/csv-engine';
-import { yamlTree } from '../../src/core/data-tree';
+import { initCsvEngine, setCsvEngineForTesting } from '../../src/core/csv/engine';
+import { yamlTree } from '../../src/core/source/data-tree';
 import { parseJsonWorkbook } from '../../src/core/interchange/json-import';
-import { importXlsx, type XlsxImportResult } from '../../src/core/interchange/xlsx-import';
+import { importXlsx, type XlsxImportResult } from '../../src/core/interchange/xlsx/import';
 import { MAX_QUOTE_DEPTH, parseMarkdown } from '../../src/core/markdown';
-import { validateJson, validateYaml } from '../../src/core/source-validation';
-import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet-objects';
-import { imageSize, sniffImageType } from '../../src/core/workbook/sheet-images';
-import { setObjects } from '../xlsx-drawings';
-import { OpenXlsx } from '../xlsx-edits';
+import { validateJson, validateYaml } from '../../src/core/source/validation';
+import { MAX_SHEET_OBJECTS } from '../../src/core/workbook/sheet/objects';
+import { imageSize, sniffImageType } from '../../src/core/workbook/sheet/images';
+import { setObjects } from '../support/xlsx-drawings';
+import { OpenXlsx } from '../support/xlsx-edits';
 import {
   opened,
   readCellsInScript,
@@ -27,7 +27,7 @@ import {
   type TestBook,
   type TestSheet,
   xlsxFile,
-} from '../xlsx-files';
+} from '../support/xlsx-files';
 
 const LIMIT_MS = 4000;
 

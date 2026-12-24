@@ -19,15 +19,15 @@ import {
   typedAddress,
 } from '../../core/link-target';
 import type { Operation } from '../../core/workbook/history';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import { type LinkGoal, sameGoal, withLinks } from '../../core/workbook/sheet-links';
+import type { RsfDocument } from '../../core/rsf/document';
+import { type LinkGoal, sameGoal, withLinks } from '../../core/workbook/sheet/links';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import { goalAt, linkAt, linkOps, linksOf, linksOutside } from '../state/links';
 import { mergesOf, shownCell } from '../state/merged-cells';
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import type { ConvertReason } from '../commands';
-import type { GridActionsPort } from './grid-actions-port';
+import type { GridActionsPort } from '../ports/grid-actions-port';
 
 /** Follow `address` in a tab of its own, which learns nothing of this one. */
 function openAddress(dom: Document, address: string): void {

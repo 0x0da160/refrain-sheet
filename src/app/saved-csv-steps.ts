@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Saved steps kept on this device (docs/proposals/csv-steps.md): each set
+ * Saved steps kept on this device (knowledge/formats/csv-steps.md): each set
  * under its name, in `localStorage`, as the text of a steps file, so what is
  * kept here reads back through the same checks as a steps file someone sends
  * (`parseCsvStepsFile`). A stored set that no longer reads is left out, not
@@ -11,8 +11,8 @@
  * session only, as the SQL dialog's saved queries are: steps hold headings
  * and search text, which may be private. A steps file is the durable copy.
  */
-import type { CsvSteps } from '../core/csv-steps';
-import { parseCsvStepsFile, serializeCsvSteps } from '../core/csv-steps-file';
+import type { CsvSteps } from '../core/csv/steps';
+import { parseCsvStepsFile, serializeCsvSteps } from '../core/csv/steps-file';
 import {
   safeStorageGet,
   safeStorageRemove,

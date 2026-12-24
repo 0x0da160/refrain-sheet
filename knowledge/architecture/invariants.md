@@ -2,8 +2,6 @@
 type: architecture-concept
 title: Key invariants
 description: The behavioral guarantees — CSV byte preservation, atomic undo history, RSF container safety, and others — that tests and code review exist to protect.
-sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -21,7 +19,7 @@ generated:
   deleted rows parses its own output and refuses to return bytes that
   read back differently. No performance or refactoring change may
   normalize or reserialize unaffected content (guarded by identity, fuzz
-  and row-deletion property tests: `tests/core/csv-row-deletion*.test.ts`).
+  and row-deletion property tests: `tests/core/csv/row-deletion*.test.ts`).
 - **Atomic history:** every user-visible mutation is exactly one
   `HistoryEntry`; undo/redo replays entries in reverse/forward order.
   Structural edits bundle their formula-reference rewrites into the same
@@ -53,7 +51,7 @@ generated:
   other mutation (rows, columns, worksheets, settings) drops the whole memo. So does any cell change in a workbook the narrow rule does
   not cover: one holding a dynamic array, or one where a circular reference
   has been met. Recalculation stays lazy and memoized — no dependency graph
-  is stored. `tests/core/recalc-incremental.test.ts` holds a long-lived
+  is stored. `tests/core/workbook/recalc-incremental.test.ts` holds a long-lived
   workbook against a freshly built one after every step.
 - **RSF container safety:** magic/version are validated as a pair, the body
   CRC is checked, decompression is bounded by the declared length (512 MiB
@@ -82,7 +80,8 @@ generated:
   metrics (row height, header width, wrap line box) and drives the CSS via
   inline custom properties set from those same values, so the element
   height and CSS line box cannot diverge at any zoom level
-  (`tests/ui/zoom-alignment.test.ts`). Column widths are stored at 100% zoom.
+  (`tests/ui/grid/zoom-alignment.test.ts`). Column widths are stored at 100%
+  zoom.
 - **Deterministic Flash Fill:** pattern inference (`src/core/flash-fill.ts`)
   is a bounded, deterministic search over closed data structures — no
   network, no model, no dynamic code — and a fill is proposed only when
@@ -91,7 +90,7 @@ generated:
 - **Formula index:** `RsfDocument` maintains a per-row formula-cell count in
   parallel with the data so formula enumeration skips formula-free rows;
   consistency with the data is enforced by a property-based test
-  (`tests/core/formula-index.test.ts`).
+  (`tests/core/formula/index-functions.test.ts`).
 - **Offline runtime:** no runtime network access of any kind — no CDNs,
   remote fonts, analytics, or fetches. `npm run check:dist` asserts the
   production bundle is self-contained (verified passing as of this
@@ -99,7 +98,7 @@ generated:
 - **IME safety:** the grid's keyboard target is a persistent hidden sink
   textarea that is promoted in place into the cell editor, so composition
   never starts in a non-editable element and no printable character is
-  ever synthesized from `keydown` (`tests/ui/ime-composition.test.ts`).
+  ever synthesized from `keydown` (`tests/ui/grid/ime-composition.test.ts`).
 - **Single version source:** `package.json` is the only place the app
   version is written; `src/core/app-identity.ts` imports it (and
   `src/app/version.ts` derives the display form from that), and

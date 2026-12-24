@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Brand artwork has a single source: the vendored Refrain Sheet Design System
- * masters (design-system/v2/foundations/). The app imports them directly
+ * masters (design-system/foundations/). The app imports them directly
  * (src/ui/app-icon.ts), vite.config.ts emits the favicon from its master, and
  * scripts/build/landing.mjs copies the landing site's favicon and logotypes
  * from theirs at build time. No copy is committed, so none can drift; this
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const masters = import.meta.glob(
-  ['../../design-system/v2/foundations/icons/*.svg', '../../design-system/v2/foundations/logo/*.svg'],
+  ['../../design-system/foundations/icons/*.svg', '../../design-system/foundations/logo/*.svg'],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 

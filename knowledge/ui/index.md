@@ -53,8 +53,7 @@ it.
   model of the two independent tab strips: drag reorder, keyboard
   equivalents, roving tabindex, dirty indicators, and the close-tab flow.
 - [Mobile and touch](mobile-and-touch.md) — touch drag gestures, on-screen-
-  keyboard suppression, and phone-width layout adaptations, grounded in code
-  and tests rather than the (touch-thin) README.
+  keyboard suppression, and phone-width layout adaptations.
 - [Accessibility](accessibility.md) — keyboard-only operability, ARIA
   labeling, focus management, and never signaling state by color alone.
 - [Theming and the visual system](theming-and-visual-system.md) — System/

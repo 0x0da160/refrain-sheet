@@ -3,7 +3,8 @@ type: ui-concept
 title: Find, Replace, and Go to Cell
 description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, and RSF's workbook-wide search scope.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/core/search.ts
+  - resource: ../../src/ui/find/bar.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -15,7 +16,7 @@ generated:
 ## Opening Find and Replace
 
 **Ctrl+F / Cmd+F** opens the **small find bar** above the table
-(`src/ui/find-strip.ts`, design system D-53): one row under the formula bar,
+(`src/ui/find/strip.ts`, design system D-53): one row under the formula bar,
 so it narrows nothing and covers no cell. It holds the find field, where
 the find is ("3 of 12"; "No matches"; a short "Check the search text" for
 a query that cannot run, with the reason as its tooltip), Find Previous and
@@ -71,8 +72,7 @@ the panel.
 - **Safeguard against catastrophic backtracking:** patterns are limited to
   **1024 characters**, and a search stops with a warning if it exceeds a
   time budget. This mirrors the same bounded-search discipline the formula
-  engine's wildcard matcher uses (see `README.md`'s "Criteria" section for
-  formulas) — regex is never allowed to hang the UI on adversarial input.
+  engine's wildcard matcher uses (`src/core/formula/criteria.ts`) — regex is never allowed to hang the UI on adversarial input.
 
 ## Replace vs. Replace All
 
@@ -90,7 +90,7 @@ match, where a grid treats each cell as one.
 A Markdown worksheet opens in its formatted view, which does not show the
 text as text. Opening the panel, or moving to an occurrence, switches such a
 worksheet to its Markdown text (`showTextForFind` in
-`src/ui/markdown-sheet.ts`) without opening its preview panel, which would
+`src/ui/markdown/sheet.ts`) without opening its preview panel, which would
 collapse the find panel in the shared dock. Closing the panel or leaving the
 worksheet switches it back, unless the user picked a mode while the panel
 was open.

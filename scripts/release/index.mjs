@@ -114,6 +114,9 @@ function parseArgs(argv) {
  * changelog and its per-series archives (`docs/changelog/<MAJOR.MINOR>.md`,
  * written when a new series starts), and the README (code statistics) may be
  * staged, and package.json must be among them.
+ *
+ * @param {string} staged
+ * @returns {boolean}
  */
 export function isStagedFilesAllowed(staged) {
   const stagedFiles = staged.split('\n').filter(Boolean).sort();

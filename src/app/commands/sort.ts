@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { sortFilterOwnerOf } from '../../core/editor-document';
 import {
   computeSortOrder,
@@ -18,20 +18,18 @@ import type { SortDialogInput, SortDialogResult } from '../commands';
 import { applyWhileOpen, LARGE_OP_CELLS, withBusyIfLarge } from './shared';
 
 /**
- * Sorting commands (RSF documents and CSV tables alike): the sort dialog flow and
- * applying/clearing a sort. Extracted from `Commands` as a cohesive slice,
- * mirroring `FilterCommands` (`src/app/commands/filter.ts`) — `Commands`
- * still exposes the same public methods, delegating to an instance of this
- * class. This is the `Commands`-layer dispatch code, distinct from (and a
- * consumer of) the pure sort logic in `src/core/workbook/sort.ts`.
+ * Sorting commands (RSF documents and CSV tables alike): the sort dialog flow
+ * and applying/clearing a sort. This is the `Commands`-layer dispatch code,
+ * distinct from (and a consumer of) the pure sort logic in
+ * `src/core/workbook/sort.ts`.
  *
  * Unlike filtering in a workbook, a sort is session-only view state (see
- * `Worksheet.sort`, and `LosslessDocument.sort` for a CSV table):
- * applying or clearing it is a direct state change, not a `HistoryEntry` — it
- * is never undoable and never marks the document dirty, exactly like the
- * live selection. Editing a cell inside the sorted range is refused by
- * `AppState` (`refuseSortedWrite`) while the sort is active; clearing the
- * sort always restores editing.
+ * `Worksheet.sort`, and `LosslessDocument.sort` for a CSV table): applying or
+ * clearing it is a direct state change, not a `HistoryEntry` — it is never
+ * undoable and never marks the document dirty, exactly like the live selection.
+ * Editing a cell inside the sorted range is refused by `AppState`
+ * (`refuseSortedWrite`) while the sort is active; clearing the sort always
+ * restores editing.
  */
 export class SortCommands {
   constructor(

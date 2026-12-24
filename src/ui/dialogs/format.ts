@@ -17,7 +17,7 @@ import {
   type BorderLineStyle,
   type BorderSide,
   type BorderWidth,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import type {
   CellValueOperator,
   CellValueRule,
@@ -186,10 +186,8 @@ const BORDER_WIDTH_LABEL_KEY: Record<BorderWidth, string> = {
 };
 
 /**
- * The Text Color / Background Color / Borders / Conditional Formatting dialogs for
- * cell formatting (Format menu). Extracted as a cohesive slice, mirroring
- * `SheetOpsDialogs` — `Dialogs` still implements the same `UiPort` surface,
- * delegating to an instance of this class.
+ * The Text Color, Background Color, Borders and Conditional Formatting dialogs
+ * for cell formatting (Format menu).
  */
 export class FormatDialogs {
   /**

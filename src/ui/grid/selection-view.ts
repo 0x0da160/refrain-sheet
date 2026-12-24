@@ -191,7 +191,7 @@ export class SelectionView {
    * Set (or clear, with `null`) the range to outline as a copy source — an
    * animated "marching ants" border so the origin of an in-progress copy
    * stays visible while the user picks where to paste it. Purely a view
-   * concern (`main.ts` drives it from `ClipboardController`), not part of
+   * concern (`src/ui/shell/surfaces.ts` drives it from `ClipboardController`), not part of
    * `Tab`/`AppState`: it never affects selection, is never persisted, and is
    * cleared independently of the selection itself.
    */

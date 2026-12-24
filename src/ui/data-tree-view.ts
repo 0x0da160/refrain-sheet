@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The JSON and YAML sheets' preview: the text's structure as a tree
- * (`core/data-tree.ts`) instead of a second copy of the text. Each object and
+ * (`src/core/source/data-tree.ts`) instead of a second copy of the text. Each object and
  * list is a row that opens and closes, with its key and how many items it
  * holds; each plain value is a row with its key and the value as written,
  * coloured by kind as in the text. A list's items are keyed by their position.
@@ -23,7 +23,7 @@
  */
 import { ChevronRight } from 'lucide';
 import { t } from '../app/i18n';
-import type { DataNode, DataPathStep } from '../core/data-tree';
+import type { DataNode, DataPathStep } from '../core/source/data-tree';
 import { el } from './dom';
 import { createIcon } from './icon';
 import { barButton, linkButton } from './components/button';

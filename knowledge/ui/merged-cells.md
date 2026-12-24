@@ -8,7 +8,7 @@ sources:
   - resource: ../../src/app/state/merged-cells.ts
   - resource: ../../src/app/commands/merged-cells.ts
   - resource: ../../src/ui/grid/merge-layer.ts
-  - resource: ../../src/core/interchange/xlsx/merges-write.ts
+  - resource: ../../src/core/interchange/xlsx/write/merges.ts
 status: stable
 ---
 
@@ -75,4 +75,5 @@ exporting and saving `.xlsx` files is in
 Blocks in a file never overlap in the app: one that overlaps an earlier one is
 reported and left unmerged. A worksheet holds at most 200,000 blocks, and the
 work for finding, growing and tidying them stays close to linear in their
-number however a file lays them out (`tests/core/merged-cells.test.ts`).
+number however a file lays them out
+(`tests/core/workbook/merged-cells.test.ts`).

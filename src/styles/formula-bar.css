@@ -42,7 +42,7 @@
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: var(--bg-raised);
   /* The text area takes it with `font: inherit`; no rule that picks a font
-     sets a line height of its own (tests/ui/grid-typography.test.ts). */
+     sets a line height of its own (tests/ui/grid/typography.test.ts). */
   line-height: 1.25;
   box-shadow: var(--shadow-edge);
 }

@@ -12,7 +12,7 @@
 // `driveConfigured()` is false, every command is disabled, and none of the
 // Google scripts is ever fetched.
 
-import type { NotifyPort, FileDialogsPort } from '../ui-port';
+import type { NotifyPort, FileDialogsPort } from '../ports/ui-port';
 import { isCsv } from '../../core/editor-document';
 import type { AppState, Tab } from '../state';
 import { editsToSave } from '../state/saved-edits';

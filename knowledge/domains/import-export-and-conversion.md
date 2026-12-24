@@ -3,14 +3,13 @@ type: domain-concept
 title: Import, export, and conversion
 description: What formats import (CSV, JSON Lines, JSON array-of-flat-objects, XLSX) and export (CSV, TSV, JSON, JSON Lines, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
 sources:
-  - resource: ../../README.md
   - resource: ../../CHANGELOG.md
   - resource: ../../src/core/interchange/csv-export.ts
   - resource: ../../src/core/interchange/json-import.ts
   - resource: ../../src/core/interchange/json-export.ts
-  - resource: ../../src/core/interchange/xlsx-import.ts
-  - resource: ../../src/core/interchange/xlsx-edit.ts
-  - resource: ../../src/core/interchange/xlsx-export.ts
+  - resource: ../../src/core/interchange/xlsx/import.ts
+  - resource: ../../src/core/interchange/xlsx/edit.ts
+  - resource: ../../src/core/interchange/xlsx/export.ts
   - resource: ../../src/core/interchange/text-file.ts
   - resource: ../../src/app/launch-files.ts
 status: stable
@@ -80,7 +79,7 @@ does, and the app says what a conversion leaves out.
   document shaped that way is rejected with a typed error (`invalid-json`,
   `not-an-array`, `empty-array`, `not-flat-object`) rather than being
   silently flattened or dropped.
-- **XLSX** (`src/core/interchange/xlsx-import.ts`): an arbitrary, untrusted
+- **XLSX** (`src/core/interchange/xlsx/import.ts`): an arbitrary, untrusted
   `.xlsx` (a ZIP archive of OOXML parts) becomes a workbook with everything
   the app's own model can hold; see [XLSX import](#xlsx-import) below. The tab
   stays linked to the file, and a save writes into it; see
@@ -96,10 +95,11 @@ borders, alignment, wrapping, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
-part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
-into the app's cells. The cells and shared strings are read by the Rust core
-(`wasm/src/xlsx_read.rs` through `xlsx/sheet-scan.ts`), which hands anything out of
-the ordinary to the TypeScript reader; without WebAssembly that one reads all.
+part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
+turns a worksheet part into the app's cells. The cells and shared strings are
+read by the Rust core (`wasm/src/xlsx_read.rs` through
+`src/core/interchange/xlsx/sheet/scan.ts`), which hands anything out of the
+ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold
   (macros, a filter's unknown condition, a link that leads nowhere, …) is counted by kind with its first place
@@ -148,71 +148,77 @@ failure aborting the whole import).
 ### Saving into an `.xlsx` file
 
 Unlike the export, which builds a new file from what the app knows, a save
-(`src/core/interchange/xlsx-edit.ts`) changes the bytes the file was opened
+(`src/core/interchange/xlsx/edit.ts`) changes the bytes the file was opened
 with, so what the app does not show is still there: pivot tables, macros,
 themes.
 
 - **Only what changed.** The undo history says which cells to compare
   (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
   workbook. Each worksheet part is copied with those `<c>` elements replaced
-  (`xlsx/sheet-patch.ts`). The archive keeps every other entry byte for byte
-  (`xlsx/zip-patch.ts`).
+  (`src/core/interchange/xlsx/patch/sheet.ts`). The archive keeps every other
+  entry byte for byte (`src/core/interchange/xlsx/patch/zip.ts`).
 - **Results follow.** The stored results of the formulas that read a changed
   cell are written again (`xlsx/changed-results.ts`), and those of the subtotals
   when rows are hidden or shown.
 - **A look is a difference.** What the user changed about a cell's look
   (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
-  as a new format at the end of the list (`xlsx/style-patch.ts`). So the settings the
-  app does not have (strikethrough, theme fonts, diagonal lines, indents) stay,
-  and no format another cell uses ever changes.
+  as a new format at the end of the list
+  (`src/core/interchange/xlsx/patch/style.ts`). So the settings the app does not
+  have (strikethrough, theme fonts, diagonal lines, indents) stay, and no format
+  another cell uses ever changes.
 - **How a worksheet is shown** is compared with how it was when the file was
   opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,
-  and the tab's color (`xlsx/sheet-head-patch.ts`). The zoom is written when the
-  user set it. The wrap button, the sort order and what only this browser is set to are
-  not written, and not listed.
+  and the tab's color (`src/core/interchange/xlsx/patch/sheet-head.ts`). The
+  zoom is written when the user set it. The wrap button, the sort order and what
+  only this browser is set to are not written, and not listed.
 - **What a worksheet has beside its cells** is changed the same way
-  (`xlsx/features-patch.ts`): a rule, a comment or a filter column the user did
-  not touch keeps its own words, which can say more than the app knows.
-  - Rules (`xlsx/rules-patch.ts`): each rule of the app is matched with the one
-    of the file it was read from. New conditional formats get the priority the
-    app shows them with, and the later ones make room. Where validations
-    overlap, the later one keeps the cells, as in the app.
-  - Comments (`xlsx/comments-patch.ts`): an edited note keeps the runs its text
-    still starts with, such as the author's name in bold. An edited thread
-    becomes a note, and is listed.
-  - The filter (`xlsx/filter-patch.ts`) goes to the worksheet, or to a table when
-    it covers one, with the rows it hides and the name the format reserves for
-    its range.
-  - The print area is a name of the workbook (`xlsx/workbook-patch.ts`). A lock
-    keeps what the file allows on a protected worksheet, and one with a password
-    is not taken off.
-  - Pictures, shapes, and charts (`xlsx/objects-patch.ts`): the import notes where
+  (`src/core/interchange/xlsx/patch/features.ts`): a rule, a comment or a filter
+  column the user did not touch keeps its own words, which can say more than the
+  app knows.
+  - Rules (`src/core/interchange/xlsx/patch/rules.ts`): each rule of the app is
+    matched with the one of the file it was read from. New conditional formats
+    get the priority the app shows them with, and the later ones make room.
+    Where validations overlap, the later one keeps the cells, as in the app.
+  - Comments (`src/core/interchange/xlsx/patch/comments.ts`): an edited note
+    keeps the runs its text still starts with, such as the author's name in
+    bold. An edited thread becomes a note, and is listed.
+  - The filter (`src/core/interchange/xlsx/patch/filter.ts`) goes to the
+    worksheet, or to a table when it covers one, with the rows it hides and the
+    name the format reserves for its range.
+  - The print area is a name of the workbook
+    (`src/core/interchange/xlsx/patch/workbook.ts`). A lock keeps what the file
+    allows on a protected worksheet, and one with a password is not taken off.
+  - Pictures, shapes, and charts
+    (`src/core/interchange/xlsx/patch/object-list.ts`): the import notes where
     each object is in the drawing part, and the element there is changed in
-    place (`xlsx/drawing-patch.ts` for what is where, `xlsx/object-patch.ts` for one
-    object), so shadows, gradients, and fonts stay. A group is taken apart and
-    made again only when other objects are in it. Something that stands in for
-    what the app cannot read can be moved, but its content is not changed.
-  - A chart (`xlsx/chart-patch.ts`) keeps its part: the settings that changed are
-    written into it, and its series are kept by their order. Bars that lie down or
-    stand up, stacks and categories in the other order are changes to the plot and
-    axes the file has (`xlsx/chart-arrange.ts`). In the format, bars that lie begin
-    at the bottom, and in the app at the top, so `reverse` is the other way round
-    for them. A series that becomes bars, a line or an area, or goes by the other
-    value axis, moves to the plot for that (`xlsx/chart-plots.ts`), which is made
-    when there is none, and a plot or axis nobody uses any more goes. Only a change
-    between a round chart, a scatter chart or bars that lie and another type makes
-    the plots and axes anew. Where points are (`xVal`) takes the place of the names of
-    categories (`cat`) then, and the other way round. The limits, the number formats
-    and the labels (`xlsx/chart-numbers.ts`) are changes to the axes and series that
-    are there. What is linked to the format
+    place (`src/core/interchange/xlsx/patch/drawing.ts` for what is where,
+    `src/core/interchange/xlsx/patch/object.ts` for one object), so shadows,
+    gradients, and fonts stay. A group is taken apart and made again only when
+    other objects are in it. Something that stands in for what the app cannot
+    read can be moved, but its content is not changed.
+  - A chart (`src/core/interchange/xlsx/chart/patch.ts`) keeps its part: the
+    settings that changed are written into it, and its series are kept by their
+    order. Bars that lie down or stand up, stacks and categories in the other
+    order are changes to the plot and axes the file has
+    (`src/core/interchange/xlsx/chart/arrange.ts`). In the format, bars that lie
+    begin at the bottom, and in the app at the top, so `reverse` is the other
+    way round for them. A series that becomes bars, a line or an area, or goes
+    by the other value axis, moves to the plot for that
+    (`src/core/interchange/xlsx/chart/plots.ts`), which is made when there is
+    none, and a plot or axis nobody uses any more goes. Only a change between a
+    round chart, a scatter chart or bars that lie and another type makes the
+    plots and axes anew. Where points are (`xVal`) takes the place of the names
+    of categories (`cat`) then, and the other way round. The limits, the number
+    formats and the labels (`src/core/interchange/xlsx/chart/numbers.ts`) are
+    changes to the axes and series that are there. What is linked to the format
     of the cells stays linked, until a format is set. The looks of a line
-    (`xlsx/chart-lines.ts`) are changes to its outline and marks, which keep what the
-    app does not have, such as arrows and shadows.
+    (`src/core/interchange/xlsx/chart/lines.ts`) are changes to its outline and
+    marks, which keep what the app does not have, such as arrows and shadows.
   - What a chart leaves unsaid depends on the release that wrote the file: a line
     without `c:smooth` is a curve, one without `c:marker` has marks, an axis
     without `c:delete` is not shown and `c:plotVisOnly` holds, except in a file of
-    the 2007 release (`isOfExcel2007` in `xlsx/features-read.ts`), which means the
-    opposite.
+    the 2007 release (`isOfExcel2007` in
+    `src/core/interchange/xlsx/read/features.ts`), which means the opposite.
   - The import takes a chart's cells as one range where the app reads the file's
     data from it. Otherwise each series keeps ranges of its own, and the values the
     file has stored only where the app cannot follow the cells. Of categories in
@@ -225,10 +231,11 @@ themes.
     lines and error bars of any chart, they stay in the file and are listed as left
     out.
 - **Charts follow their cells.** A chart part stores the values of the cells it
-  shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
-  also in charts the app does not have, and when rows or columns are hidden or
-  shown, since a chart that leaves out hidden cells has no values for them. The
-  import goes by the cells, not by the stored values.
+  shows. They are written again when the cells change
+  (`src/core/interchange/xlsx/chart/cache.ts`), also in charts the app does not
+  have, and when rows or columns are hidden or shown, since a chart that leaves
+  out hidden cells has no values for them. The import goes by the cells, not by
+  the stored values.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of
@@ -249,37 +256,41 @@ themes.
   history says how (`xlsx/history-places.ts`), as steps for each axis
   (`xlsx/axis-steps.ts`). `xlsx/rearrange.ts` rewrites every part that names
   cells or worksheets so that it names the same ones where they are now: the
-  worksheet itself (`xlsx/moved-sheet.ts`, `xlsx/moved-cells.ts`), formulas
-  everywhere (`xlsx/file-refs.ts`), names and the sheet list
-  (`xlsx/moved-book.ts`), tables, drawings, comments, charts, and pivot tables and
-  their sources. The result is a package that differs from the file only by the
-  move (`xlsx/package-patch.ts`), and the changed cells are written into that.
-  Rows and columns added past the end are only new cells.
+  worksheet itself (`src/core/interchange/xlsx/move/sheet.ts`,
+  `src/core/interchange/xlsx/move/cells.ts`), formulas everywhere
+  (`xlsx/file-refs.ts`), names and the sheet list
+  (`src/core/interchange/xlsx/move/book.ts`), tables, drawings, comments,
+  charts, and pivot tables and their sources. The result is a package that
+  differs from the file only by the move
+  (`src/core/interchange/xlsx/patch/package.ts`), and the changed cells are
+  written into that. Rows and columns added past the end are only new cells.
 - **What follows a formula and what follows a range.** A formula's reference
   behaves as it does in the app, since both use the same rules
   (`src/core/formula/ref-scan.ts`). A range that belongs to a thing (merged
   cells, a rule, a print area) stays with its cells instead, and is split
   where they part.
-- **Merged cells** are written as a difference too (`xlsx/merges-write.ts`):
-  the file's `<mergeCells>` keeps the blocks nobody touched, in their order and
-  spelling, also ones the app does not show (whole columns, or an overlap).
-  See [../ui/merged-cells.md](../ui/merged-cells.md).
-- **Links** keep the element the file has for them (`xlsx/links-write.ts`): a
-  new place or note is written into it, another address gets a new element, and
-  a relationship no link has any more is taken out, so that a removed address is
-  not left in the file. A place named by a defined name is read as the cells it
-  stands for. The format has room for 65,530 links on a worksheet, addresses of
-  2,079 characters and notes of 255; what is past that is listed. See
+- **Merged cells** are written as a difference too
+  (`src/core/interchange/xlsx/write/merges.ts`): the file's `<mergeCells>` keeps
+  the blocks nobody touched, in their order and spelling, also ones the app does
+  not show (whole columns, or an overlap). See
+  [../ui/merged-cells.md](../ui/merged-cells.md).
+- **Links** keep the element the file has for them
+  (`src/core/interchange/xlsx/write/links.ts`): a new place or note is written
+  into it, another address gets a new element, and a relationship no link has
+  any more is taken out, so that a removed address is not left in the file. A
+  place named by a defined name is read as the cells it stands for. The format
+  has room for 65,530 links on a worksheet, addresses of 2,079 characters and
+  notes of 255; what is past that is listed. See
   [../ui/links-in-cells.md](../ui/links-in-cells.md).
 - **Tables** of the file keep their part and move with their rows and columns
-  (`xlsx/moved-table.ts`). One the user made larger or smaller, moved or took
-  away is changed there too (`xlsx/table-moves.ts`), and every formula that names
-  it or its columns follows (`xlsx/file-refs.ts`). New tables get parts of their
-  own (`xlsx/tables-patch.ts`), under names no other table or defined name has. A
-  look the file has a style for goes by that style's name; another one is added
-  to the styles part. A column goes by the text of its header, so typing another
-  header renames it, and header cells are written as texts. See
-  [../ui/tables.md](../ui/tables.md).
+  (`src/core/interchange/xlsx/move/table.ts`). One the user made larger or
+  smaller, moved or took away is changed there too (`xlsx/table-moves.ts`), and
+  every formula that names it or its columns follows (`xlsx/file-refs.ts`). New
+  tables get parts of their own (`src/core/interchange/xlsx/patch/tables.ts`),
+  under names no other table or defined name has. A look the file has a style
+  for goes by that style's name; another one is added to the styles part. A
+  column goes by the text of its header, so typing another header renames it,
+  and header cells are written as texts. See [../ui/tables.md](../ui/tables.md).
 - **Hidden rows and columns** are written where hiding changed
   (`xlsx/hidden-change.ts`), and a filter's rows where it was applied again. A
   row the file hides because of its filter counts as the filter's in the app, so
@@ -358,27 +369,28 @@ with no value, and columns with neither a name nor a value, are left out.
 ### XLSX
 
 **File > Export > Export as XLSX…** writes a `.xlsx` (Office Open XML) ZIP
-archive (`src/core/interchange/xlsx-export.ts`; one `*-write.ts` module per
-part in `src/core/interchange/xlsx/`). XLSX natively holds multiple
+archive (`src/core/interchange/xlsx/export.ts`; one module per
+part in `src/core/interchange/xlsx/write/`). XLSX natively holds multiple
 worksheets, so a whole workbook exports in one file with no per-sheet choice.
 The rows are written and compressed by the Rust core (`wasm/src/xlsx_write.rs`
-through `xlsx/sheet-core-write.ts`), or by `xlsx/sheet-write.ts` without WebAssembly;
-the XML is the same from both.
+through `src/core/interchange/xlsx/write/sheet-core.ts`), or by
+`src/core/interchange/xlsx/write/sheet.ts` without WebAssembly; the XML is the
+same from both.
 
 - **A workbook** is written with its formulas and their results, number
   formats, styles, sizes, frozen panes, filters, conditional formatting, data
   validation, comments, pictures, shapes and charts. The dialog can write the
   results instead of the formulas. A formula the format or other applications
   do not have becomes its value, and so does one naming a function that
-  connects to a server or starts a program there (`xlsx/formula-write.ts`):
-  it is only text here, but would act when that application opens the file.
-  `HYPERLINK` acts on a press only, but another application may follow what this
-  one does not. Its cell gets the value and, when the app follows the address, a
-  link that stays as it is (`src/core/workbook/formula-links.ts`).
-  `SORT` takes its order as `TRUE` and `FALSE` or as `1` and `-1`, and a file has
-  `1` and `-1` only, so an order worked out by a formula is written inside an
-  `IF`. A `SORT` with more than one pair of column and order is written as its
-  value (`xlsx/sort-order.ts`).
+  connects to a server or starts a program there
+  (`src/core/interchange/xlsx/write/formula.ts`): it is only text here, but
+  would act when that application opens the file. `HYPERLINK` acts on a press
+  only, but another application may follow what this one does not. Its cell gets
+  the value and, when the app follows the address, a link that stays as it is
+  (`src/core/workbook/formula-links.ts`). `SORT` takes its order as `TRUE` and
+  `FALSE` or as `1` and `-1`, and a file has `1` and `-1` only, so an order
+  worked out by a formula is written inside an `IF`. A `SORT` with more than one
+  pair of column and order is written as its value (`xlsx/sort-order.ts`).
   The file asks the application that opens it
   to calculate once (`fullCalcOnLoad`).
 - **A CSV file** is written as one worksheet of values. A cell is a number
@@ -397,7 +409,7 @@ the XML is the same from both.
 The export flow never mutates the source document and never marks it saved.
 Import and export share the meaning of a cell (`xlsx/cell-input.ts`), so a
 workbook written and read back is the same workbook apart from what the list
-names (`tests/core/xlsx-round-trip.test.ts`).
+names (`tests/core/interchange/xlsx/round-trip.test.ts`).
 
 ## Unrepresentable-character handling on export
 

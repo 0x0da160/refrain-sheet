@@ -2,7 +2,7 @@
 
 /* The app's one stylesheet, in three parts:
 
-   1. The design system (design-system/v2/): the tokens, then every shared
+   1. The design system (design-system/): the tokens, then every shared
       part (buttons, fields, menus, dialogs, panels, tables, …) in the cascade
       layer `components`.
    2. The screens, one file each: where the parts stand and how big they are.
@@ -13,11 +13,11 @@
 
    Order matters inside 2 and 3: a later file can override an earlier one at
    equal specificity. */
-@import '../../design-system/v2/foundations/css/foundations.css';
-@import '../../design-system/v2/app/css/app-tokens.css';
-@import '../../design-system/v2/app/css/app-surfaces.css';
+@import '../../design-system/foundations/css/foundations.css';
+@import '../../design-system/app/css/app-tokens.css';
+@import '../../design-system/app/css/app-surfaces.css';
 @import './sheet-fonts.css';
-@import '../../design-system/v2/app/css/components.css';
+@import '../../design-system/app/css/components.css';
 
 /* The window. */
 @import './base.css';

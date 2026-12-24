@@ -3,11 +3,10 @@ type: ui-concept
 title: Editing and IME safety
 description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, function suggestions and the argument hint, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/ui/grid/index.ts
-  - resource: ../../tests/ui/ime-composition.test.ts
-  - resource: ../../src/ui/protection-banner.ts
-  - resource: ../../tests/ui/protection-banner.test.ts
+  - resource: ../../tests/ui/grid/ime-composition.test.ts
+  - resource: ../../src/ui/banners/protection.ts
+  - resource: ../../tests/ui/banners/protection.test.ts
   - resource: ../../src/ui/formula-autocomplete.ts
 status: stable
 generated:
@@ -51,9 +50,7 @@ by the `:` character, so it is Ctrl+Shift+; on a US layout and Ctrl+: on a
 Japanese one; Ctrl+Shift+; on a Japanese layout produces `+`, which stays
 the browser's zoom-in (`src/app/shortcuts.ts` `dateStampKeyOf`). Both surfaces stay in sync with the active cell and
 behave identically for formula autocomplete and pointer-entered references
-(see [selection-and-navigation.md](selection-and-navigation.md) and the
-formula-editing behavior documented in `README.md`'s "Formula autocomplete
-and pointer references" section).
+(see [selection-and-navigation.md](selection-and-navigation.md)).
 
 ## Editing a protected file
 
@@ -62,7 +59,7 @@ so it cannot be changed by mistake; a new blank document starts editable.
 While a file is protected, a banner above the table says so ("Opened with
 protection on", or "Protection is on" once the person has turned it on
 again themselves) with a **Start Editing** button that turns protection off
-(`src/ui/protection-banner.ts`). The protection chip in the status bar, the
+(`src/ui/banners/protection.ts`). The protection chip in the status bar, the
 lock on the document tab and File > Protect File say the same thing.
 
 Nothing about protection is a modal dialog any more:
@@ -228,8 +225,8 @@ synthesized from `keydown`, composition never starts in a non-editable
 element" — is recorded as an invariant in
 [../architecture/invariants.md](../architecture/invariants.md) (see its "IME
 safety" bullet); that file is the durable guarantee tests protect, this file
-is how it reads from the keyboard. `tests/ui/ime-composition.test.ts` covers
-composition detection (`isComposing` / `keyCode` 229 / a tracked flag),
+is how it reads from the keyboard. `tests/ui/grid/ime-composition.test.ts`
+covers composition detection (`isComposing` / `keyCode` 229 / a tracked flag),
 typing opening an empty editor without synthesizing the key or calling
 `preventDefault`, Enter/Esc belonging to the IME while composing, the editor
 surviving a rerender mid-composition, and the formula bar's own composition

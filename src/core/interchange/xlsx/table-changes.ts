@@ -4,12 +4,12 @@
  * read: which table of the app each one of the file is now, and which ones
  * the file does not have.
  */
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import { sameRange } from '../../workbook/range-index';
-import type { SheetTable, SheetTables } from '../../workbook/sheet-tables';
-import { looksEqual } from '../../workbook/table-look';
+import type { SheetTable, SheetTables } from '../../workbook/sheet/tables';
+import { looksEqual } from '../../workbook/table/look';
 import type { Worksheet } from '../../workbook/worksheet';
-import { tableFits } from './sheet-tables-write';
+import { tableFits } from './write/sheet-tables';
 
 /** What the user made of a table of the file. */
 export interface TableChange {

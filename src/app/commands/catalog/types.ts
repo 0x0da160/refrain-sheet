@@ -6,12 +6,12 @@
  * id up here instead of switching over it three times.
  *
  * Presentation (menu placement, icon, shortcut label) stays in the UI layer,
- * which the app layer never imports; `tests/app/command-catalog.test.ts`
+ * which the app layer never imports; `tests/app/commands/catalog.test.ts`
  * checks that every catalog id is reachable from the UI and localized.
  */
 import { isWorkbook } from '../../../core/editor-document';
 import type { AppState, Tab } from '../../state';
-import type { UiPort } from '../../ui-port';
+import type { UiPort } from '../../ports/ui-port';
 import type { CleanUpCommands } from '../clean-up';
 import type { ConditionalFormatCommands } from '../conditional-format';
 import type { CommentCommands } from '../comment';

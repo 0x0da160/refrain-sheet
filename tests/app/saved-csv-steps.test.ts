@@ -14,8 +14,8 @@ import {
   saveCsvSteps,
   savedCsvStepsPersist,
 } from '../../src/app/saved-csv-steps';
-import type { CsvSteps } from '../../src/core/csv-steps';
-import { serializeCsvSteps } from '../../src/core/csv-steps-file';
+import type { CsvSteps } from '../../src/core/csv/steps';
+import { serializeCsvSteps } from '../../src/core/csv/steps-file';
 
 const KEY = 'refrain-csv-html.csvSteps';
 

@@ -8,8 +8,8 @@
  *
  * Work is linear in the stored cells and styles of both versions.
  */
-import { cellStylesEqual, type CellStyle } from './cell-style';
-import type { RsfWorkbookData, RsfWorksheetData } from './rsf-codec';
+import { cellStylesEqual, type CellStyle } from './cell/style';
+import type { RsfWorkbookData, RsfWorksheetData } from '../rsf/codec';
 
 /** How one cell changed: its input (value or formula), or only its formatting. */
 type CellChangeKind = 'value' | 'format';

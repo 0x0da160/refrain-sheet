@@ -11,8 +11,8 @@ import { Commands, type UiPort } from '../../src/app/commands';
 import { applyGridLook, getBrowserGridLook, setBrowserGridLook } from '../../src/app/grid-look';
 import { resolveGridLook } from '../../src/app/state/view-layers';
 import { DEFAULT_GRID_LOOK, resolveGridLook as resolveLayers } from '../../src/core/grid-look';
-import { decodeRsfWorkbook, rsfJsonText } from '../../src/core/workbook/rsf-codec';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { decodeRsfWorkbook, rsfJsonText } from '../../src/core/rsf/codec';
+import { RsfDocument } from '../../src/core/rsf/document';
 
 beforeEach(() => {
   localStorage.clear();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { CellStyle } from './cell-style';
+import type { CellStyle } from './cell/style';
 import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
@@ -7,11 +7,11 @@ import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
-import type { SheetLinks } from './sheet-links';
-import type { SheetTables } from './sheet-tables';
+import type { SheetLinks } from './sheet/links';
+import type { SheetTables } from './sheet/tables';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
-import type { SheetOrganization } from './sheet-folders';
-import type { SheetObject } from './sheet-objects';
+import type { SheetOrganization } from './sheet/folders';
+import type { SheetObject } from './sheet/objects';
 import type { Worksheet } from './worksheet';
 
 /**
@@ -161,7 +161,7 @@ export type Operation =
       sheetId?: string;
     }
   /**
-   * Swap a worksheet's whole object list (shapes; see `sheet-objects.ts`).
+   * Swap a worksheet's whole object list (shapes; see `src/core/workbook/sheet/objects.ts`).
    * Like `validations`, a structural entry carries a snapshot (`before` and
    * `after` the list as it was) ahead of a deletion or move, so undo puts
    * back objects the deletion moved.
@@ -210,7 +210,7 @@ export type Operation =
     }
   /**
    * Delete or restore whole rows of a plain CSV document, keeping every
-   * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
+   * other byte of the file (knowledge/domains/csv-preservation-guarantee.md). `records`
    * are record numbers in the file as opened, ascending, so the operation
    * stays valid whatever the visible row numbers become. `delete` deletes
    * them when applied and restores them when undone; `restore` (Discard All

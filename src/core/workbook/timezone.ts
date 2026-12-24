@@ -2,7 +2,7 @@
 /**
  * IANA timezone-name handling for the per-workbook timezone setting.
  *
- * Every conversion in `formula-date.ts` is deliberately UTC-only, so a
+ * Every conversion in `src/core/formula/date.ts` is deliberately UTC-only, so a
  * workbook's stored serials always mean the same instant regardless of the
  * machine that computes them. The *wall-clock instant* `TODAY()`/`NOW()`
  * read, though, is shifted by the workbook's own stored timezone (see

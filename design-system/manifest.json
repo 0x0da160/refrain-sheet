@@ -1,0 +1,103 @@
+{
+  "name": "Refrain Sheet Design System",
+  "version": "4.1.1",
+  "released": "2026-12-24",
+  "supersedes": "1.0.0",
+  "layers": {
+    "foundations": {
+      "purpose": "Shared by brand and app",
+      "css": "foundations/css/foundations.css",
+      "docs": "foundations/docs/foundations.html",
+      "themes": [
+        "light",
+        "dark"
+      ]
+    },
+    "app": {
+      "purpose": "Application UI",
+      "requires": "foundations",
+      "css": [
+        "app/css/app-tokens.css",
+        "app/css/app-surfaces.css",
+        "app/css/components.css"
+      ],
+      "components": [
+        "banner",
+        "base",
+        "button",
+        "choice",
+        "dialog",
+        "disclosure",
+        "field",
+        "form",
+        "list",
+        "menu",
+        "motion",
+        "panel",
+        "select",
+        "surface",
+        "tab",
+        "table",
+        "text",
+        "toast"
+      ],
+      "docs": "app/docs/design-system.html",
+      "themes": [
+        "light",
+        "dark",
+        "hybrid"
+      ]
+    },
+    "brand": {
+      "purpose": "Landing site, documentation, store listings",
+      "requires": "foundations",
+      "css": "brand/css/refrain-brand.css",
+      "docs": "brand/docs/brand-guidelines.html"
+    }
+  },
+  "source": "tools/source/*.mjs",
+  "build": "node design-system/tools/build.mjs [--check]",
+  "targets": {
+    "primary": "Windows 11 / Chrome",
+    "supported": [
+      "iOS Safari",
+      "Android Chrome",
+      "macOS Safari",
+      "Firefox"
+    ]
+  },
+  "fonts": {
+    "webfonts": 0,
+    "ui": "\"BIZ UDPGothic\", \"Yu Gothic UI\", \"Meiryo UI\", \"Meiryo\", \"Yu Gothic\", \"MS UI Gothic\", \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Noto Sans JP\", \"Noto Sans CJK JP\", sans-serif",
+    "data": "\"BIZ UDGothic\", \"BIZ UDゴシック\", \"MS Gothic\", \"ＭＳ ゴシック\", \"Meiryo\", \"Yu Gothic\", \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Noto Sans JP\", \"Noto Sans CJK JP\", sans-serif",
+    "code": "\"BIZ UDGothic\", \"Consolas\", \"SFMono-Regular\", \"Menlo\", monospace",
+    "available_weights": [
+      400,
+      700
+    ],
+    "min_size_px": 12
+  },
+  "color": {
+    "space": "OKLCH",
+    "delivery": "sRGB hex",
+    "document_swatches": 128
+  },
+  "tokens_format": "Design Tokens Format Module 2025.10",
+  "accessibility": {
+    "standard": "WCAG 2.2 AA",
+    "contrast": {
+      "foundations": {
+        "checks": 94,
+        "pass": 94
+      },
+      "app": {
+        "checks": 303,
+        "pass": 303
+      },
+      "brand": {
+        "checks": 8,
+        "pass": 8
+      }
+    }
+  }
+}

@@ -14,20 +14,20 @@
  */
 import { isFormula } from '../../formula';
 import type { PrintArea } from '../../print-layout';
-import { cellStylesEqual, type CellStyle } from '../../workbook/cell-style';
+import { cellStylesEqual, type CellStyle } from '../../workbook/cell/style';
 import { conditionalFormatListsEqual } from '../../workbook/conditional-format';
 import { validationListsEqual } from '../../workbook/data-validation';
 import { filtersEqual } from '../../workbook/filter';
-import type { CommentChange } from './comments-patch';
+import type { CommentChange } from './patch/comments';
 import type { HistoryEntry, Operation } from '../../workbook/history';
 import type { HiddenSpans } from '../../workbook/hidden-lines';
 import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
-import type { RsfDocument } from '../../workbook/rsf-document';
-import type { SheetOrganization } from '../../workbook/sheet-folders';
-import { objectListsEqual, wholePixels } from '../../workbook/sheet-objects';
-import type { SheetTables } from '../../workbook/sheet-tables';
+import type { RsfDocument } from '../../rsf/document';
+import type { SheetOrganization } from '../../workbook/sheet/folders';
+import { objectListsEqual, wholePixels } from '../../workbook/sheet/objects';
+import type { SheetTables } from '../../workbook/sheet/tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
 import {
@@ -42,8 +42,8 @@ import {
   rulesNow,
   tablesNow,
 } from './history-places';
-import type { ObjectPlaces } from './drawing-patch';
-import type { FeatureEdit } from './features-patch';
+import type { ObjectPlaces } from './patch/drawing';
+import type { FeatureEdit } from './patch/features';
 import { type HiddenChange, hiddenChange } from './hidden-change';
 import type { LossLog, XlsxEditLossKind } from './losses';
 import { hasTableNews, refilters, type TablesEdit, tablesEdit } from './table-changes';

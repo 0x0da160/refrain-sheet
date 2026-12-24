@@ -18,7 +18,7 @@
  * `eslint.config.js` forbids comparing `kind` with `'rsf'`/`'csv'` elsewhere.
  */
 import type { LosslessDocument } from './csv/lossless-document';
-import type { RsfDocument } from './workbook/rsf-document';
+import type { RsfDocument } from './rsf/document';
 import type { Worksheet } from './workbook/worksheet';
 
 /** Either document kind; the shared editing surface is common to both. */

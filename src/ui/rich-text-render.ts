@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { CellStyle } from '../core/workbook/cell-style';
+import type { CellStyle } from '../core/workbook/cell/style';
 import type { TextRun } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { paintFont } from './font-choices';

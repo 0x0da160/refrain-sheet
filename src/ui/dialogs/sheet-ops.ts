@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { RangeMoveConfirmInput, WorkbookReplaceConfirmInput } from '../../app/commands';
-import type { ColorDialogResult, SheetNameResult } from '../../app/ui-port';
+import type { ColorDialogResult, SheetNameResult } from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { MAX_SHEET_NAME_LENGTH } from '../../core/formula';
 import type { AddSheetKind } from '../../core/workbook/grid-paper';
@@ -63,12 +63,9 @@ function kindPicker(
 }
 
 /**
- * Sheet/range/filter dialogs: the column-filter popover, insert-shift
- * direction prompt, sheet name/move/delete prompts, and the range-move/
- * replace-all confirmations. Extracted from `Dialogs` as a cohesive slice
- * (see issue #181, following the `FileIoDialogs` split from #133) —
- * `Dialogs` still implements the same `UiPort` dialog surface, delegating to
- * an instance of this class.
+ * Sheet/range/filter dialogs: the column-filter popover, insert-shift direction
+ * prompt, sheet name/move/delete prompts, and the range-move/replace-all
+ * confirmations.
  */
 export class SheetOpsDialogs {
   /**

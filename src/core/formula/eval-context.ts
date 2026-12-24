@@ -43,7 +43,7 @@ export interface EvalContext {
   nowMs?: number;
   /**
    * The workbook's stored display language, read by `TEXT()`'s `ddd`/`dddd`
-   * weekday-name tokens (`formula-text-format.ts`). Supplied by the workbook;
+   * weekday-name tokens (`text-format.ts`). Supplied by the workbook;
    * omitted in bare test contexts, where it falls back to
    * {@link DEFAULT_DISPLAY_LANGUAGE}.
    */

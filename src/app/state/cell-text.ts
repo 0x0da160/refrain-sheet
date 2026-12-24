@@ -5,7 +5,7 @@
  * it; a CSV cell has no format and is its own text.
  */
 import { type EditorDocument, isWorkbook } from '../../core/editor-document';
-import { sortText, valueText } from '../../core/workbook/cell-number-format';
+import { sortText, valueText } from '../../core/workbook/cell/number-format';
 
 type ReadCell = (row: number, col: number) => string;
 

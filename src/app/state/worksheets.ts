@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { embedChartData } from '../../core/workbook/chart-follow';
+import { embedChartData } from '../../core/workbook/chart/follow';
 import { activeSheetOf, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import {
   findValidation,
@@ -27,12 +27,7 @@ import {
   renameSheetInFormula,
 } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
-import {
-  MAX_WORKSHEETS,
-  NEW_DOC_COLS,
-  NEW_DOC_ROWS,
-  type RsfDocument,
-} from '../../core/workbook/rsf-document';
+import { MAX_WORKSHEETS, NEW_DOC_COLS, NEW_DOC_ROWS, type RsfDocument } from '../../core/rsf/document';
 import { computeSortOrder, sortsEqual, type SheetSort } from '../../core/workbook/sort';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { PAPER_COLUMNS, PAPER_ROWS, PAPER_SQUARE } from '../../core/workbook/grid-paper';
@@ -44,14 +39,10 @@ type SheetOps = (sheet: Worksheet) => Operation[];
 
 /**
  * Row filtering and worksheet lifecycle operations on RSF spreadsheet
- * documents/workbooks — hidden-row computation, filter set/clear, and
- * worksheet add/rename/duplicate/delete/reorder/activate. Extracted from
- * `AppState` as a cohesive slice (see issue #180, following the composition
- * pattern `StructuralOpsState` established in issue #179) — `AppState` still
- * exposes the same public methods, delegating to an instance of this class.
- * `activateSheet` and `adoptActiveSheetView` are also called back into by
- * `AppState` itself, from the undo/redo and sheet-op replay paths that stay
- * there.
+ * documents/workbooks — hidden-row computation, filter set/clear, and worksheet
+ * add/rename/duplicate/delete/reorder/activate. `activateSheet` and
+ * `adoptActiveSheetView` are also called back into by `AppState` itself, from
+ * the undo/redo and sheet-op replay paths that stay there.
  */
 export class WorksheetsState {
   constructor(private readonly state: AppState) {}

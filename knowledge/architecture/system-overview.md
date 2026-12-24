@@ -2,8 +2,6 @@
 type: architecture-concept
 title: System overview
 description: The four architectural layers, command flow, document/workbook data flow, the WASM boundary, the SQL engine, and long-running-operation slicing.
-sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -33,7 +31,7 @@ from the layers below it, never above — see
 │   encoding, validation, serializer, RSF codec, scheduler      │
 ├───────────────────────────────────────────────────────────────┤
 │ Infrastructure                                                │
-│   csv/csv-engine.ts (WASM bridge + JS fallback), generated/   │
+│   core/csv/engine.ts (WASM bridge + JS fallback), generated/  │
 │   (embedded WASM + glue), wasm/ (Rust crate), build scripts   │
 └───────────────────────────────────────────────────────────────┘
 ```
@@ -58,11 +56,11 @@ input surface ─▶ resolveShortcut / menu / context menu
    busy UI)     events)              fallback)
 ```
 
-`UiPort` (`src/app/ui-port.ts`, together with every dialog's input/result
+`UiPort` (`src/app/ports/ui-port.ts`, together with every dialog's input/result
 types) is an interface, not a concrete class: the command layer drives
 dialogs, notifications, and the busy indicator only through this port, which
-keeps the whole layer unit-testable without a DOM (`tests/app/commands.test.ts`,
-`tests/app/progress.test.ts`).
+keeps the whole layer unit-testable without a DOM
+(`tests/app/commands/commands.test.ts`, `tests/app/commands/progress.test.ts`).
 
 ## Data flow and document kinds
 
@@ -80,12 +78,12 @@ Two document kinds share one duck-typed editing surface (`EditorDocument`):
   formulas evaluate lazily with memoization; a cell change invalidates the
   results that can read that cell, any other mutation all of them (see
   [invariants.md](invariants.md)). Saved as a `.rsf` file — a JSON document compressed with
-  Zstandard (`src/core/workbook/rsf-codec.ts`; spec in
+  Zstandard (`src/core/rsf/codec.ts`; spec in
   [formats/rsf/index.md](../formats/rsf/index.md)); the binary format of
   releases up to 0.8.x (and `.rcsv`) is refused with an explanation.
   An opened `.xlsx` file is one too, with a link to its file (`Tab.xlsx`): a save
   writes the changed cells into that file's bytes
-  (`src/core/interchange/xlsx-edit.ts`; see
+  (`src/core/interchange/xlsx/edit.ts`; see
   [Saving into an `.xlsx` file](../domains/import-export-and-conversion.md#saving-into-an-xlsx-file)).
 
 ### Workbooks and worksheets
@@ -137,7 +135,7 @@ The menu bar (`src/ui/menu-bar/`) and `ContextMenu` can both open a submenu
 inside a submenu, but the menu bar's eight menus (File, Edit, View, Insert,
 Format, Data, Sheet, Help, grouped by what a command acts on) go no deeper
 than one submenu and hold at most 12 items each (design system D-54;
-`tests/ui/menu-reorg.test.ts` checks both, and the D-58 rule that a group
+`tests/ui/menu-bar/menus.test.ts` checks both, and the D-58 rule that a group
 between separators has icons on all its items or on none). The app's own
 settings (language, theme, colors, editing tips, fitting columns on open)
 are in File > Settings…, not in the menus. The action search after the
@@ -146,7 +144,7 @@ menu names (Alt+/) indexes the same menu model; see
 
 ## The WASM boundary
 
-`src/core/csv/csv-engine.ts` is the only module that touches the generated
+`src/core/csv/engine.ts` is the only module that touches the generated
 bindings, exposing these narrow interfaces:
 
 - `CsvEngine` — parsing, delimiter sniffing, serialization planning/apply,
@@ -160,14 +158,14 @@ bindings, exposing these narrow interfaces:
 
 The WASM binary is embedded as Base64 and instantiated locally (no fetch —
 this is what keeps `file://` working). A pure-TypeScript fallback with
-byte-exact, parity-tested semantics (`tests/core/wasm-engine.test.ts`) is used
-when WebAssembly is unavailable. There are no Web Workers: the engine is
+byte-exact, parity-tested semantics (`tests/core/csv/wasm-engine.test.ts`) is
+used when WebAssembly is unavailable. There are no Web Workers: the engine is
 synchronous, and long scans are time-sliced on the main thread instead (see
 below).
 
 ## The SQL query engine
 
-`src/core/sql-engine.ts` provides local, read-only SQL analysis (Data > Run
+`src/core/sql/engine.ts` provides local, read-only SQL analysis (Data > Run
 SQL Query…), executed by [sql.js](https://github.com/sql-js/sql.js) (SQLite
 compiled to WebAssembly), embedded the same way as the Rust core (Base64,
 `scripts/build/embed-sqljs.mjs` → `src/generated/sqljs-wasm-payload.ts`) and
@@ -191,7 +189,7 @@ for this first iteration (see the file's header comment for the exact scope
 and why).
 
 The panel's **Build a Query** section (`src/ui/dialogs/sql-builder.ts`) is
-only a way to write that same query: `src/core/sql-builder.ts` turns the
+only a way to write that same query: `src/core/sql/builder.ts` turns the
 chosen columns, conditions (all or any), one group-by column with
 COUNT/SUM/AVG/MIN/MAX totals, sort and limit into a `SELECT … FROM data`
 string, with every column double-quoted and every typed value a quoted
@@ -222,10 +220,10 @@ yield between slices), applied uniformly by the command layer:
 
 ## Where to add things
 
-| You want to…                      | Put the logic in…                                  | Wire it via…                                     |
-| --------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
-| Add a new user command            | a `CommandSpec` in `src/app/commands/catalog/`     | menu-bar/shortcut tables; `enabled` for state    |
-| Add a document operation          | `LosslessDocument` / `RsfDocument` + `AppState`    | a `HistoryEntry` so it is atomically undoable    |
-| Add a heavy scan                  | a pure function in `src/core/`                     | `forEachIndexSliced` + the busy/progress rules   |
-| Add a dialog                      | `Dialogs` + a `UiPort` method                      | called from the command layer only               |
-| Accelerate a byte-level primitive | `wasm/src/` + a JS fallback in `csv/csv-engine.ts` | parity tests in `tests/core/wasm-engine.test.ts` |
+| You want to…                      | Put the logic in…                                       | Wire it via…                                         |
+| --------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
+| Add a new user command            | a `CommandSpec` in `src/app/commands/catalog/`          | menu-bar/shortcut tables; `enabled` for state        |
+| Add a document operation          | `LosslessDocument` / `RsfDocument` + `AppState`         | a `HistoryEntry` so it is atomically undoable        |
+| Add a heavy scan                  | a pure function in `src/core/`                          | `forEachIndexSliced` + the busy/progress rules       |
+| Add a dialog                      | `Dialogs` + a `UiPort` method                           | called from the command layer only                   |
+| Accelerate a byte-level primitive | `wasm/src/` + a JS fallback in `src/core/csv/engine.ts` | parity tests in `tests/core/csv/wasm-engine.test.ts` |

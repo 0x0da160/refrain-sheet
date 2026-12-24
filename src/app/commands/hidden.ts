@@ -6,7 +6,7 @@
  */
 import { isWorkbook, workbookOf } from '../../core/editor-document';
 import { countHidden, type HiddenSpans } from '../../core/workbook/hidden-lines';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import {
@@ -21,7 +21,7 @@ import {
   showLines,
   type LineAxis,
 } from '../state/hidden-lines';
-import type { NotifyPort, WorksheetDialogsPort } from '../ui-port';
+import type { NotifyPort, WorksheetDialogsPort } from '../ports/ui-port';
 import { offerEditAccess } from './shared';
 
 /** The first and last selected row, or column. */

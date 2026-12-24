@@ -3,7 +3,7 @@
  * An `.xlsx` file whose worksheets, rows, columns and tables changed places,
  * before anything else in it changes: every part that names cells, worksheets
  * or tables names the same ones as before, where they are now. The cells' contents and
- * looks are written afterwards, into what this makes (`edit-write.ts`).
+ * looks are written afterwards, into what this makes (`src/core/interchange/xlsx/write/edit.ts`).
  *
  * Where a change would take something apart that the format keeps in one
  * piece (merged cells, an array, a table of a query, a pivot table), nothing is
@@ -12,15 +12,15 @@
 import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
 import { type Area, areaLabel, overlaps, readArea } from './area';
 import { areaAfter, edgeAfter, NO_STEPS, pointAfter, type SheetSteps } from './axis-steps';
-import { movedCaches } from './chart-cache';
+import { movedCaches } from './chart/cache';
 import { FormulaMover, type SheetFate, type TableFate } from './file-refs';
 import type { XlsxEditBlockKind } from './losses';
-import { movedBook } from './moved-book';
-import type { CellNews } from './moved-cells';
-import { anchors, linksIn, movedVml } from './moved-drawing';
-import { brokenRanges, moveSheetPart } from './moved-sheet';
-import { movedFilter } from './moved-sheet-elements';
-import { movedTable, type NewHeader } from './moved-table';
+import { movedBook } from './move/book';
+import type { CellNews } from './move/cells';
+import { anchors, linksIn, movedVml } from './move/drawing';
+import { brokenRanges, moveSheetPart } from './move/sheet';
+import { movedFilter } from './move/sheet-elements';
+import { movedTable, type NewHeader } from './move/table';
 import {
   about,
   areaIn,
@@ -33,13 +33,13 @@ import {
   rangesAfter,
   type Rewrite,
   withText,
-} from './moved-xml';
-import type { PackagePatch } from './package-patch';
+} from './move/xml';
+import type { PackagePatch } from './patch/package';
 import { takeApart, withAttr } from './raw-xml';
-import { pivotAreas, readLayout } from './sheet-layout';
+import { pivotAreas, readLayout } from './sheet/layout';
 import type { TablesNow } from './table-changes';
 import { planTables, type TableMove } from './table-moves';
-import type { Book } from './workbook-read';
+import type { Book } from './read/workbook';
 import { XML_DECLARATION } from './xml';
 
 const WORKSHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';

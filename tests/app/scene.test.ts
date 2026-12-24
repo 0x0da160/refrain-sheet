@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { SCENES, sceneBands, sceneOfDocument, showsSheetTabs } from '../../src/app/scene';
 import { LosslessDocument } from '../../src/core/csv/lossless-document';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 
 const csv = () => LosslessDocument.fromBytes(new TextEncoder().encode('a,b\n1,2\n'));
 

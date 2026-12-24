@@ -7,7 +7,7 @@
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import { LosslessDocument } from '../../core/csv/lossless-document';
 import { isValidSheetName } from '../../core/formula';
-import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../core/workbook/rsf-document';
+import { RsfDocument, NEW_DOC_ROWS, NEW_DOC_COLS, RSF_EXTENSION } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { getLocale, t } from '../i18n';

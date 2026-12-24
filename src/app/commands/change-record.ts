@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Save and Make Change Record… in the edited-cells list
- * (docs/proposals/csv-change-record.md, decision 3): ask for the note and
+ * (knowledge/formats/csv-change-record.md, decision 3): ask for the note and
  * whether the values go in, save the file as File > Save does, and offer
  * the change record of that save, one HTML file a checker opens in any
  * browser (`src/core/csv/change-record-html.ts`).
@@ -32,8 +32,8 @@ import { loggedSteps } from '../csv-step-log';
 import { saveBytesAs } from '../file-access';
 import { getLocale, t } from '../i18n';
 import type { Tab } from '../state';
-import type { UiPort } from '../ui-port';
-import { stepTitle } from './csv-steps';
+import type { UiPort } from '../ports/ui-port';
+import { stepTitle } from './csv/steps';
 
 /** What making a record needs from the command layer. */
 export interface ChangeRecordDeps {

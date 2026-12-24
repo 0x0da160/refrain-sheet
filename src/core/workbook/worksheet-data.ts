@@ -2,19 +2,19 @@
 /**
  * The mapping between a live {@link Worksheet} and its persisted record in the
  * `.rsf` container (`RsfWorksheetData`, defined and validated by
- * `rsf-codec.ts`), and a worksheet's values-only CSV text. Every optional key is written only when it carries
- * information, so a worksheet without styles, comments, filters, locks or
- * display settings produces exactly the record earlier releases wrote.
+ * `src/core/rsf/codec.ts`), and a worksheet's values-only CSV text. Every optional key
+ * is written only when it carries information, so a worksheet without styles, comments,
+ * filters, locks or display settings produces exactly the record earlier releases wrote.
  */
 import { isEmptyGridLook } from '../grid-look';
 import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
 import { MAX_CONDITIONAL_FORMAT_RULES, validateConditionalFormat } from './conditional-format';
-import type { RsfWorksheetData } from './rsf-codec';
-import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
+import type { RsfWorksheetData } from '../rsf/codec';
+import { MAX_SHEET_OBJECTS, validateObject } from './sheet/objects';
 import { tidySpans } from './hidden-lines';
 import { tidyMerges } from './merged-cells';
-import { tidyLinks } from './sheet-links';
-import { tidyTables } from './sheet-tables';
+import { tidyLinks } from './sheet/links';
+import { tidyTables } from './sheet/tables';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
 

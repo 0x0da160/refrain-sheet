@@ -5,7 +5,7 @@
  * the format or what else is in the file does not allow the change.
  */
 import { sameRange } from '../../workbook/range-index';
-import { hasData } from '../../workbook/table-edit';
+import { hasData } from '../../workbook/table/edit';
 import { type Area, overlaps } from './area';
 import type { SheetSteps } from './axis-steps';
 import {
@@ -16,7 +16,7 @@ import {
   readFileTable,
   type TablePlan,
   type TableTexts,
-} from './moved-table';
+} from './move/table';
 import { isReshaped, type TableChange, type TablesNow } from './table-changes';
 
 /** A table of the file, and what becomes of it. */

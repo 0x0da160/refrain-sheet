@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { positionPopup } from '../../src/ui/popup';
 import { ContextMenu, closeAllContextMenus } from '../../src/ui/context-menu';
 import { defaultMenus, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
-import { stubMenuChecks } from '../stub-menu-checks';
+import { stubMenuChecks } from '../support/stub-menu-checks';
 
 function sizedMenu(width: number, height: number): HTMLElement {
   const node = document.createElement('div');

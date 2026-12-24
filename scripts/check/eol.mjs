@@ -32,13 +32,26 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSbom, collectInventory } from '../release/sbom.mjs';
 
+/**
+ * @typedef {object} EolRegister
+ * @property {string} [reviewed]
+ * @property {number} [reviewIntervalDays]
+ * @property {number} [warnWithinDays]
+ * @property {Record<string, { eol?: string | null; support?: string; plan?: { action?: string; due?: string } | null }>} [components]
+ */
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DAY = 24 * 60 * 60 * 1000;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const toTime = (iso) => Date.parse(`${iso}T00:00:00Z`);
 
-/** `<ecosystem>:<name>@<cycle>` for every direct/toolchain component of a CycloneDX SBOM built by scripts/release/sbom.mjs. */
+/**
+ * `<ecosystem>:<name>@<cycle>` for every direct/toolchain component of a CycloneDX SBOM built by scripts/release/sbom.mjs.
+ *
+ * @param {unknown} sbom
+ * @returns {Map<string, Set<string>>}
+ */
 export function trackedKeys(sbom) {
   const keys = new Map();
   for (const c of sbom.components) {
@@ -60,6 +73,11 @@ export function trackedKeys(sbom) {
  * `failures` are structural (the register does not describe the SBOM),
  * `overdue` are date-driven (EOL passed or near without a plan, plan or
  * review date missed), `warnings` list the open plans.
+ *
+ * @param {EolRegister} register
+ * @param {Map<string, Set<string>>} tracked
+ * @param {string} today
+ * @returns {{ failures: string[]; overdue: string[]; warnings: string[] }}
  */
 export function evaluateEol(register, tracked, today) {
   const failures = [];

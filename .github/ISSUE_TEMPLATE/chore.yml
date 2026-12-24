@@ -1,7 +1,7 @@
 name: 保守作業 / Chore
 description: リファクタ・ドキュメント・テスト・ツールなどの保守作業 / Maintenance work (refactor, docs, tests, tooling) with clear scope
 title: '[Chore]: '
-labels: ['agent:triage', 'type:chore']
+labels: ['type:chore']
 body:
   - type: markdown
     attributes:
@@ -9,8 +9,8 @@ body:
         日本語でも英語でも構いません。翻訳は不要です。
         You may write in Japanese or English — no translation required.
 
-        タイトルだけで説明できる場合は、以下の項目はすべて省略できます。不足があればClaudeが質問します。
-        If the title alone explains it, every field below is optional. Claude asks when something is missing.
+        タイトルだけで説明できる場合は、以下の項目はすべて省略できます。
+        If the title alone explains it, every field below is optional.
 
         機密情報・認証情報・トークンは記載しないでください。/ Do not include secrets, credentials, or tokens.
 

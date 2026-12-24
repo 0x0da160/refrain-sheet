@@ -12,6 +12,8 @@
 
 import { createHash } from 'node:crypto';
 
+/** @typedef {Readonly<Record<string, string>>} Headers */
+
 export const HEADERS_FILE = '_headers';
 
 /** Device features no page of ours asks for. A script that got in could not ask either. */

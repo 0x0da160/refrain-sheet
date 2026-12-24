@@ -8,7 +8,7 @@
  * list-values field) — to 16px, not just `input`/`select`.
  */
 import { describe, expect, it } from 'vitest';
-import { readBundledCss } from '../helpers';
+import { readBundledCss } from '../support/helpers';
 
 const css = readBundledCss();
 

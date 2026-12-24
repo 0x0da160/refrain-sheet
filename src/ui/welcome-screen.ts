@@ -2,7 +2,7 @@
 import { isCommandAvailable, isMinimalEdition } from '../app/edition';
 import { BookOpen, Cloud, FolderOpen, NotebookText, TableProperties, Wallet, type IconNode } from 'lucide';
 import type { CommandId, Commands } from '../app/commands';
-import type { RecentFileChoice } from '../app/ui-port';
+import type { RecentFileChoice } from '../app/ports/ui-port';
 import { formatShortDateTime, t } from '../app/i18n';
 import { createAppLogotype } from './app-icon';
 import { el, clearChildren } from './dom';

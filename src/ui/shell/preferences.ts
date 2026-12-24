@@ -8,14 +8,14 @@
 import { applyGridLook } from '../../app/grid-look';
 import { getLocale, initLocale } from '../../app/i18n';
 import { listRecentFiles } from '../../app/recent-files';
-import { forgetRetiredPreferences } from '../../app/retired-prefs';
+import { forgetRetiredPreferences } from '../../app/prefs/retired';
 import { applySheetFont, getSheetFont } from '../../app/sheet-font';
 import { getSqlHistory } from '../../app/sql-queries';
 import { resolveGridLook } from '../../app/state/view-layers';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
 import { applyTheme, getTheme } from '../../app/theme';
-import { initCsvEngine } from '../../core/csv/csv-engine';
-import { initSqlEngine } from '../../core/sql-engine';
+import { initCsvEngine } from '../../core/csv/engine';
+import { initSqlEngine } from '../../core/sql/engine';
 import { initAppIcons } from '../app-icon';
 import { installOpeningMotion } from '../opening-motion';
 import { installKeyboardViewportFix } from '../popup';

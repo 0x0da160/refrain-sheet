@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A change record (変更票, docs/proposals/csv-change-record.md): what one save
+ * A change record (変更票, knowledge/formats/csv-change-record.md): what one save
  * of a CSV file changed, with the SHA-256 hash of the file before and after
  * the save, so someone who checks the file can tell that the files in hand
  * are the ones the record describes. This module holds the record itself and

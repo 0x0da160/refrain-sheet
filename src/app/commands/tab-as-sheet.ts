@@ -3,18 +3,18 @@
  * Adding a document tab to a workbook as a sheet. A CSV table becomes a grid
  * sheet; a Markdown, JSON, YAML or plain-text document becomes a sheet of its
  * kind. A tab dropped on the worksheet strip of a workbook is added this way
- * (see `ui/sheet-bar-drop.ts`).
+ * (see `src/ui/sheet-bar/drop.ts`).
  */
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook, type EditorDocument } from '../../core/editor-document';
 import { isValidSheetName } from '../../core/formula';
 import { tableFileBaseName } from '../../core/interchange/open-kind';
 import { textFileBaseName, type TextFileKind } from '../../core/interchange/text-file';
-import { MAX_WORKSHEETS } from '../../core/workbook/rsf-document';
+import { MAX_WORKSHEETS } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { defaultSheetName } from '../state/defaults';
 import { t } from '../i18n';
-import type { UiPort } from '../ui-port';
+import type { UiPort } from '../ports/ui-port';
 
 /** The rows of a CSV table as text, row by row: the form a new sheet takes (see `RsfDocument.fromLossless`). */
 export function csvRows(csv: LosslessDocument): string[][] {

@@ -6,10 +6,10 @@
 // app screen takes its labels from the app's own locale files and its
 // colours from the design tokens, so it cannot drift from the real app
 // unnoticed, and the hero figure's byte counts are what the app really saves.
-// `fs` is declared ambiently in tests/node-shims.d.ts (no @types/node needed).
+// `fs` is declared ambiently in tests/support/node-shims.d.ts (no @types/node needed).
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { doc, enc, saved } from '../helpers';
+import { doc, enc, saved } from '../support/helpers';
 
 const PAGES = [
   'site/template.html',

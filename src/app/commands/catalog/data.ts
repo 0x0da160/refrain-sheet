@@ -4,24 +4,24 @@ import type { CleanUpTool } from '../../../core/clean-up';
 import type { DiffResult } from '../../../core/diff-engine';
 import { isCsv, isDelimitedFile, isWorkbook } from '../../../core/editor-document';
 import type { PivotLink, PivotRequest } from '../../../core/pivot';
-import type { SqlQueryResult } from '../../../core/sql-engine';
+import type { SqlQueryResult } from '../../../core/sql/engine';
 import type { Operation } from '../../../core/workbook/history';
-import { RsfDocument, RSF_EXTENSION } from '../../../core/workbook/rsf-document';
+import { RsfDocument, RSF_EXTENSION } from '../../../core/rsf/document';
 import { DEFAULT_CSV_EXPORT_OPTIONS, encodeCsvExport } from '../../../core/interchange/csv-export';
 import { tableFileBaseName, workbookFileBaseName } from '../../../core/interchange/open-kind';
 import { saveBytesAs } from '../../file-access';
 import { getLocale, t } from '../../i18n';
 import { pivotLinkOn, setPivotLinkOn } from '../../state/pivot-links';
 import type { Tab } from '../../state';
-import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ui-port';
-import { CsvStepsCommands } from '../csv-steps';
-import { CsvStepsBatchCommands } from '../csv-steps-batch';
+import type { PivotCreateOutcome, PivotPreviewOutcome } from '../../ports/ui-port';
+import { CsvStepsCommands } from '../csv/steps';
+import { CsvStepsBatchCommands } from '../csv/steps-batch';
 import type { PivotSheet, PivotSource } from '../pivot';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 /**
  * Data > Run SQL Query…: open the local, read-only SQL query panel. See
- * `src/core/sql-engine.ts` for the query engine and its documented scope.
+ * `src/core/sql/engine.ts` for the query engine and its documented scope.
  */
 function showSqlQuery(ctx: CommandContext, tab: Tab): Promise<void> {
   const { ui, parts } = ctx;
@@ -107,7 +107,7 @@ function writeSqlResult(ctx: CommandContext, tab: Tab, result: SqlQueryResult): 
  * Data > Pivot Table…: open the pivot table panel. On a pivot table sheet it
  * opens with that sheet's settings, and Update This Sheet rebuilds the sheet
  * from its source. Anywhere else it summarizes the active table, and Create in
- * New Sheet puts the summary into a new sheet (see `src/core/pivot.ts`). While
+ * New Sheet puts the summary into a new sheet (see `src/core/pivot/index.ts`). While
  * it is open the panel previews the summary as the settings change; the
  * fields it read for that are let go when it closes.
  */
@@ -307,7 +307,7 @@ export const DATA_COMMANDS = {
     run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, 'zeroPad'),
   },
   'data.replaceInColumn': cleanUp('replace'),
-  // Saved steps: a CSV file only, as Remove Duplicate Rows (docs/proposals/csv-steps.md).
+  // Saved steps: a CSV file only, as Remove Duplicate Rows (knowledge/formats/csv-steps.md).
   'data.saveSteps': csvSteps((ctx, tab) => stepsCommands(ctx).save(tab)),
   'data.runSteps': csvSteps((ctx, tab) => stepsCommands(ctx).open(tab)),
   // Files picked from disk, not an open tab, so it runs with none open (csv-check-sheets.md, PR 7).

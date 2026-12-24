@@ -19,7 +19,7 @@
  * logged as a step and announced, rather than replayed by the guard later.
  */
 import { digitsOnlyLength, makeCleaner, type CleanUpOptions, type CleanUpTool } from '../../core/clean-up';
-import { stepColumnsOf } from '../../core/csv-steps';
+import { stepColumnsOf } from '../../core/csv/steps';
 import type { CellRange } from '../../core/clipboard';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { cellLabel, columnLabel, isFormula } from '../../core/formula';
@@ -30,7 +30,7 @@ import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
 import { isOneCell } from '../state/merged-cells';
-import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { CleanUpPreview, NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import { headingsOf, LARGE_OP_CELLS, offerEditAccess, pct, withBusyIfLarge } from './shared';
 
 /** How many changes the dialog shows before and after. */

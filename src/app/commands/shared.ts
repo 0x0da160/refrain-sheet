@@ -2,7 +2,7 @@
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { AppState, Tab } from '../state';
-import type { NotifyPort } from '../ui-port';
+import type { NotifyPort } from '../ports/ui-port';
 
 /** The file extension of a CSV document. */
 export const CSV_EXTENSION = '.csv';

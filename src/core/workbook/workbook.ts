@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 import { exactText, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
-import { formatCellValue, readsOtherwise } from './cell-number-format';
-import type { CellStyle } from './cell-style';
+import { formatCellValue, readsOtherwise } from './cell/number-format';
+import type { CellStyle } from './cell/style';
 import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
 import { conditionalFormatListsEqual } from './conditional-format';
 import { validationListsEqual, type CellValidation } from './data-validation';
-import { objectListsEqual, type SheetObject } from './sheet-objects';
-import { ImageStore } from './sheet-images';
-import { followCharts } from './chart-follow';
+import { objectListsEqual, type SheetObject } from './sheet/objects';
+import { ImageStore } from './sheet/images';
+import { followCharts } from './chart/follow';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import type { SheetFilter } from './filter';
 import { type CellChange, RecalcEngine } from './recalc-engine';
-import type { SheetFolder, SheetOrganization } from './sheet-folders';
-import { SheetRegistry } from './sheet-registry';
+import type { SheetFolder, SheetOrganization } from './sheet/folders';
+import { SheetRegistry } from './sheet/registry';
 import type { SheetSort } from './sort';
 import { isValidTimeZone, localTimeZone } from './timezone';
 import { Worksheet } from './worksheet';
@@ -243,7 +243,7 @@ export class Workbook {
     return this.touchIf(this.registry.move(id, toIndex));
   }
 
-  // ----- Sheet folders (sheet-folders.ts) -----
+  // ----- Sheet folders (src/core/workbook/sheet/folders.ts) -----
 
   /** The folders, in the order they were created. Change them with {@link applyOrganization}. */
   protected folderList: SheetFolder[] = [];
@@ -412,7 +412,7 @@ export class Workbook {
   /**
    * The computed display value (formula results, error codes, or the
    * literal), drawn through the cell's `numberFormat` when it has one
-   * (`formatCellValue`, `cell-number-format.ts`).
+   * (`formatCellValue`, `src/core/workbook/cell/number-format.ts`).
    */
   getDisplayValue(row: number, col: number): string {
     return this.displayText(this.evaluateCell(row, col), this.activeSheet.getStyle(row, col));
@@ -600,7 +600,7 @@ export class Workbook {
 
   // ----- Objects (shapes and images) -----
 
-  /** The pictures image objects show (every sheet's; see `sheet-images.ts`). */
+  /** The pictures image objects show (every sheet's; see `src/core/workbook/sheet/images.ts`). */
   readonly images = new ImageStore();
 
   /** The active worksheet's objects, bottom to top. */

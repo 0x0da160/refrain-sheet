@@ -36,10 +36,10 @@ import { APP_HEADERS, HEADERS_FILE, headersFile } from './scripts/lib/site-heade
  * knowledge/operations/security-threat-model.md can never reach the offline artifact or the release ZIP.
  */
 /** The favicon master; the build emits it as dist/favicon.svg (no copy is kept in the repo). */
-const FAVICON_MASTER = 'design-system/v2/foundations/icons/favicon.svg';
+const FAVICON_MASTER = 'design-system/foundations/icons/favicon.svg';
 
 /** The brand's icon masters. The hosted build copies only the ones its manifest names. */
-const BRAND_ICON_DIR = 'design-system/v2/foundations/icons';
+const BRAND_ICON_DIR = 'design-system/foundations/icons';
 const BRAND_MANIFEST = `${BRAND_ICON_DIR}/site.webmanifest`;
 
 /** Every file under `dir`, as forward-slashed paths relative to it, sorted. */

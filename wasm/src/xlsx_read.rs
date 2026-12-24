@@ -2,7 +2,7 @@
 //! Reads the two parts of an `.xlsx` file that can hold millions of elements:
 //! a worksheet's cells and the shared strings.
 //!
-//! The JavaScript side (`src/core/interchange/xlsx/sheet-scan.ts`) has a full
+//! The JavaScript side (`src/core/interchange/xlsx/sheet/scan.ts`) has a full
 //! reader of the same parts, and this one is built to give the same result or
 //! none. It understands what spreadsheet applications write for ordinary
 //! cells. A cell or a string it does not (rich text, an array formula, an ISO

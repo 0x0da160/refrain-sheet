@@ -24,7 +24,7 @@ import {
   savedCsvChecksPersist,
 } from '../app/saved-csv-checks';
 import type { AppState } from '../app/state';
-import type { CsvCheckSheet } from '../core/csv-check';
+import type { CsvCheckSheet } from '../core/csv/check';
 import { CheckLearner } from '../core/csv/learn-check';
 import type { LosslessDocument } from '../core/csv/lossless-document';
 import { isDelimitedFile } from '../core/editor-document';
@@ -35,8 +35,8 @@ import {
   confirmDeleteCheck,
   type LearnCheckChoice,
   type LearnCheckInput,
-} from './dialogs/csv-check-learn';
-import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dialogs/csv-check-form';
+} from './dialogs/csv/check-learn';
+import { editCheckSheet, type CheckFormChoice, type CheckFormInput } from './dialogs/csv/check-form';
 import { formField, formSection } from './dialogs/form-layout';
 import { helpDetails } from './dialogs/shared';
 import { el } from './dom';

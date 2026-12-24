@@ -11,16 +11,16 @@ import { Commands } from '../../src/app/commands';
 import { fixImportCells } from '../../src/app/commands/import-fix';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
 import { getSavedCsvChecks, saveCsvCheck } from '../../src/app/saved-csv-checks';
-import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv-check';
+import { serializeCsvCheckSheet, type CheckColumnRule, type CsvCheckSheet } from '../../src/core/csv/check';
 import { checkSheetFromDraft, proposalStartsChosen } from '../../src/core/csv/learn-check';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
-import type { CheckFormInput } from '../../src/ui/dialogs/csv-check-form';
-import type { LearnCheckInput } from '../../src/ui/dialogs/csv-check-learn';
+import { RsfDocument } from '../../src/core/rsf/document';
+import type { CheckFormInput } from '../../src/ui/dialogs/csv/check-form';
+import type { LearnCheckInput } from '../../src/ui/dialogs/csv/check-learn';
 import { ImportCheckPanel, type FixCells } from '../../src/ui/import-check-panel';
 import type { CheckSheetIo } from '../../src/ui/import-check-sheets';
 import { Grid } from '../../src/ui/grid';
-import { doc } from '../helpers';
-import { stubUi } from '../stub-ui';
+import { doc } from '../support/helpers';
+import { stubUi } from '../support/stub-ui';
 
 const locale = getLocale();
 beforeEach(() => {

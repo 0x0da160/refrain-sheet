@@ -55,7 +55,7 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-/* ----- Sheet folders (src/core/workbook/sheet-folders.ts) -----
+/* ----- Sheet folders (src/core/workbook/sheet/folders.ts) -----
    A folder is a group: its header (chevron, folder icon, name) and then its
    items. In the row, the group has one fill behind it; beside the grid
    (below) its items are indented instead. A closed folder shows only the header, plus the active

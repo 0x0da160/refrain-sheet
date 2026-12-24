@@ -9,7 +9,7 @@ import {
   type DiffResult,
   type DiffRow,
 } from '../../src/core/diff-engine';
-import type { SqlTable } from '../../src/core/sql-engine';
+import type { SqlTable } from '../../src/core/sql/engine';
 
 const baseline: SqlTable = {
   headers: ['order_id', 'amount', 'status'],

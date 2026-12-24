@@ -12,7 +12,7 @@ import {
   type FieldNode,
   type ParsedIndex,
 } from './byte-csv-parser';
-import { getCsvEngine } from './csv-engine';
+import { getCsvEngine } from './engine';
 import {
   decodeBytes,
   decodesCleanly,
@@ -60,7 +60,7 @@ const FIELD_CACHE_LIMIT = 100_000;
  * parse. Every public row number is a *visible* row — the rows that remain,
  * numbered from 0 — so callers never see a deleted row. Edits are keyed by
  * the original record, so an edit in a deleted row comes back when the row
- * is restored (see docs/proposals/csv-row-deletion.md).
+ * is restored (see knowledge/domains/csv-preservation-guarantee.md).
  *
  * Structure comes from the byte-level engine (Rust/WASM, with a JS fallback)
  * as flat offset arrays; cell values are decoded lazily so files with

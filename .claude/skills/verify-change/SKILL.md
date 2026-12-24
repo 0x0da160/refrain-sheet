@@ -12,24 +12,15 @@ This skill never modifies code to make checks pass.
 
 Run in this order. The list mirrors `ci.yml` (its Static checks, Test, and Build and browser
 check jobs), so a change that passes here should pass CI. `CLAUDE.md` requires at least
-format, lint, build, test, `check:dist`, `check:versions`, `check:knip` and `check:layout`;
-the other rows are what CI runs on top of that. Report nothing as passed unless it actually ran.
+`check`, `build`, `test` and `check:dist`; the other rows are what CI runs on top of that. Report
+nothing as passed unless it actually ran.
 
 | Step                  | Command                                               | When                                       |
 | --------------------- | ----------------------------------------------------- | ------------------------------------------ |
-| Format                | `npm run format:check`                                | always                                     |
-| Lint                  | `npm run lint`                                        | always                                     |
+| Static checks         | `npm run check`                                       | always                                     |
 | Type-check + build    | `npm run build`                                       | always                                     |
 | Unit tests            | `npm run test`                                        | always                                     |
 | Self-contained dist   | `npm run check:dist`                                  | always                                     |
-| Version consistency   | `npm run check:versions`                              | always                                     |
-| Unused code (Knip)    | `npm run check:knip`                                  | always                                     |
-| Layout and naming     | `npm run check:layout`                                | always                                     |
-| Generated payloads    | `npm run check:generated`                             | always                                     |
-| Knowledge bundle      | `npm run check:knowledge`                             | always                                     |
-| Colour contrast       | `npm run check:contrast`                              | always                                     |
-| Design system         | `npm run check:design`                                | always                                     |
-| EOL register          | `npm run check:eol`                                   | always (date-driven findings too)          |
 | Production audit      | `npm run audit:ci`                                    | always (network-dependent)                 |
 | Changelog entry       | `npm run check:changelog`                             | pull requests only (see below)             |
 | Browser check         | `npm run ui:check`                                    | always, after the build (needs a Chromium) |
@@ -58,9 +49,10 @@ as root and leaves root-owned build artifacts (e.g. `dist/`) that make a later n
   never as Passed, and apply its rule by hand: if the change touches `src/` or `wasm/src/`
   (`git diff --name-only origin/main...HEAD`), `CHANGELOG.md` needs an entry under
   `[Unreleased]`, or the pull request title or description needs `Changelog: not-needed`.
-- **`check:eol`** is date-driven. An overdue EOL, plan, or quarterly review is reported even
-  though the change did not cause it; pull-request CI shows it as a warning
-  (`--overdue-as-warning`) and the weekly maintenance run fails on it.
+- **`check`** runs format, lint and every other static check side by side
+  (`scripts/check/index.mjs`) and names the ones that failed; run just those again while fixing.
+  Its `check:eol` is date-driven: an overdue EOL, plan, or quarterly review is printed as a warning
+  even though the change did not cause it, and the weekly `scheduled-checks.yml` run fails on it.
 - **Browser checks** (`ui:check`, `ui:check:minimal`, `security:dynamic`) open the built files in headless
   Chromium. CI installs it with `npx --no-install playwright install --with-deps chromium`;
   the Docker image already has it. With no usable browser, mark them

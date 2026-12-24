@@ -19,7 +19,7 @@
  * document row a neighboring slot displays).
  *
  * Sort state is session-only — it is intentionally **not** persisted in the
- * RSF container (it never reaches `rsf-codec.ts`), so it carries none of the
+ * RSF container (it never reaches `src/core/rsf/codec.ts`), so it carries none of the
  * versioned binary-format risk a saved feature would. It behaves like the
  * document's live selection: remembered per worksheet while the tab is open,
  * reset when the worksheet's structure changes underneath it.
@@ -63,8 +63,8 @@ export function sortDataTop(sort: SheetSort): number {
 }
 
 /**
- * Parse a displayed value as a finite number, or null. Mirrors
- * `filterNumericValue` so "numeric" means the same thing everywhere.
+ * Parse a displayed value as a finite number, or null (blank
+ * text is not a number).
  */
 function sortNumericValue(display: string): number | null {
   const trimmed = display.trim();

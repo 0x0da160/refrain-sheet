@@ -9,8 +9,8 @@
  * a step that Save as Steps can keep, unless on the whole column it would
  * change cells the fix left alone.
  */
-import type { CsvCheckSheet } from '../../core/csv-check';
-import { stepColumnsOf, type CsvStep } from '../../core/csv-steps';
+import type { CsvCheckSheet } from '../../core/csv/check';
+import { stepColumnsOf, type CsvStep } from '../../core/csv/steps';
 import type { ImportCheckRuleKind } from '../../core/csv/import-check';
 import { fixTools, ImportFixScan, type ImportFixPlan } from '../../core/csv/import-fix';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
@@ -21,7 +21,7 @@ import type { CellChange } from '../../core/workbook/history';
 import { entryAddedSince, logStep } from '../csv-step-log';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
-import type { CsvStepsDialogsPort, NotifyPort } from '../ui-port';
+import type { CsvStepsDialogsPort, NotifyPort } from '../ports/ui-port';
 import { headingsOf, LARGE_OP_CELLS, pct, warnProtectedAndOfferUnlock, withBusyIfLarge } from './shared';
 
 /** One failing rule of the Check Import panel, to fix. */

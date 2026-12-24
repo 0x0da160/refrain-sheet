@@ -20,7 +20,7 @@ import {
 import { drawWithCode, showsDay } from '../../core/formula/format-draw';
 import { partsToSerial } from '../../core/formula/date';
 import { numberFormatCode, readNumberFormat } from '../../core/interchange/xlsx/number-format';
-import { DATE_FORMAT_PRESETS, formatCellNumber } from '../../core/workbook/cell-number-format';
+import { DATE_FORMAT_PRESETS, formatCellNumber } from '../../core/workbook/cell/number-format';
 import {
   MAX_CURRENCY_SYMBOL_LENGTH,
   MAX_NUMBER_FORMAT_DECIMALS,
@@ -28,7 +28,7 @@ import {
   NUMBER_FORMAT_KINDS,
   type NumberFormat,
   type NumberFormatKind,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../../core/workbook/display-language';
 import { openFormPopover, popoverPlacement } from '../anchored-popover';
 import { textButton } from '../components/button';

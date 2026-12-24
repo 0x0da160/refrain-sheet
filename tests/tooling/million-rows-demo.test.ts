@@ -4,8 +4,8 @@
 // generator's own arithmetic says — that agreement is what lets the browser
 // benchmark tell a correct result from a fast wrong one.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initCsvEngine } from '../../src/core/csv/csv-engine';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { initCsvEngine } from '../../src/core/csv/engine';
+import { RsfDocument } from '../../src/core/rsf/document';
 import {
   aggregate,
   buildRows,

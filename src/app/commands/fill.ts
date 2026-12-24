@@ -15,7 +15,7 @@ import {
 import { cellLabel, columnLabel, isFormula, shiftFormulaRefs } from '../../core/formula';
 import type { CellChange, HistoryEntry, Operation } from '../../core/workbook/history';
 import { forEachIndexSliced } from '../../core/scheduler';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Tab } from '../state';
 import { broughtFormats, formatIn, styleOps } from '../state/entered';
 import { t } from '../i18n';

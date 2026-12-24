@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heights';
-import { cellStylesEqual, type CellStyle } from './cell-style';
+import { cellStylesEqual, type CellStyle } from './cell/style';
 import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
-import type { SheetLinks } from './sheet-links';
-import type { SheetTables } from './sheet-tables';
-import type { SheetObject } from './sheet-objects';
-import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
+import type { SheetLinks } from './sheet/links';
+import type { SheetTables } from './sheet/tables';
+import type { SheetObject } from './sheet/objects';
+import { shiftRangesForDelete, shiftRangesForInsert } from './sheet/ranges';
 import type { PrintArea } from '../print-layout';
 import type { PivotRecord } from '../pivot';
 import type { SheetFilter } from './filter';
@@ -78,7 +78,7 @@ export class Worksheet {
   validations: CellValidation[] = [];
 
   /**
-   * Shapes over the grid, bottom to top (see `sheet-objects.ts`). Persisted
+   * Shapes over the grid, bottom to top (see `src/core/workbook/sheet/objects.ts`). Persisted
    * in the RSF container (`objects`), changed only through undoable history
    * entries, and moved with row/column insertion and deletion. Treat the
    * array and its objects as immutable: a change replaces the whole list.
@@ -104,7 +104,7 @@ export class Worksheet {
 
   /**
    * Links of cells to addresses and to places in this file, none overlapping
-   * another (see `sheet-links.ts`). Persisted in the RSF container (`links`),
+   * another (see `src/core/workbook/sheet/links.ts`). Persisted in the RSF container (`links`),
    * changed only through undoable history entries, and moved with row/column
    * insertion and deletion. Treat the list as immutable, like {@link merges}.
    */
@@ -112,7 +112,7 @@ export class Worksheet {
 
   /**
    * Tables: blocks of cells drawn as one, none overlapping another (see
-   * `sheet-tables.ts`). Persisted in the RSF container (`tables`), changed
+   * `src/core/workbook/sheet/tables.ts`). Persisted in the RSF container (`tables`), changed
    * and moved like {@link links}.
    */
   tables: SheetTables = [];
@@ -172,7 +172,7 @@ export class Worksheet {
    * password — that blocks this worksheet's own cell edits and structural
    * changes (see `AppState`'s `refuseLockedSheetWrite`); every other
    * worksheet in the workbook stays editable. Persisted in the RSF container
-   * (body version 13+, see `src/core/workbook/rsf-codec.ts`).
+   * (body version 13+, see `src/core/rsf/codec.ts`).
    */
   locked = false;
 
@@ -192,7 +192,7 @@ export class Worksheet {
 
   /**
    * The id of the sheet folder this worksheet is in, or `undefined` for the
-   * top level (see `sheet-folders.ts`). Persisted as the worksheet's `folder`.
+   * top level (see `src/core/workbook/sheet/folders.ts`). Persisted as the worksheet's `folder`.
    */
   folderId: string | undefined = undefined;
 
@@ -204,7 +204,7 @@ export class Worksheet {
    */
   paper: number | undefined = undefined;
   /**
-   * Set on a pivot table sheet (see `src/core/pivot.ts`): the fields, size and
+   * Set on a pivot table sheet (see `src/core/pivot/index.ts`): the fields, size and
    * cell fingerprint it was built with. Persisted as the worksheet's `pivot`.
    */
   pivot: PivotRecord | undefined = undefined;
@@ -228,7 +228,7 @@ export class Worksheet {
   /**
    * Sparse cell-level annotations (see {@link ../cell-comment}), keyed
    * row-major like `styles`. Persisted in the RSF container (body version
-   * 11+, see `src/core/workbook/rsf-codec.ts`) and reindexed on row/column
+   * 11+, see `src/core/rsf/codec.ts`) and reindexed on row/column
    * insert/delete the same way `styles` is, so a comment keeps following the
    * cell it was attached to.
    */
@@ -464,7 +464,7 @@ export class Worksheet {
     return this.styles.cellCount;
   }
 
-  // ----- Cell comments (see cell-comment.ts) -----
+  // ----- Cell comments (see src/core/workbook/cell/comment.ts) -----
 
   /** The comment on one cell, or `null` when it carries none. */
   getComment(row: number, col: number): string | null {

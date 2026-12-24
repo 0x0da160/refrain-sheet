@@ -37,15 +37,17 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   encoding change) can shift file sizes across the whole benchmark suite —
   re-run `npm run bench` if `npm run test:rust` alone would not catch that.
 - The `.xlsx` modules have a TypeScript twin in `src/core/interchange/xlsx/`
-  (`sheet-read.ts`, `sheet-write.ts`), used without WebAssembly, and both have to
-  give the same result. Change them together; `tests/core/xlsx-rust-parity.test.ts`
-  and every test that goes through `tests/xlsx-files.ts` compare them.
+  (`src/core/interchange/xlsx/read/sheet.ts`,
+  `src/core/interchange/xlsx/write/sheet.ts`), used without WebAssembly, and
+  both have to give the same result. Change them together;
+  `tests/core/interchange/xlsx/rust-parity.test.ts` and every test that goes
+  through `tests/support/xlsx-files.ts` compare them.
 
 ## Toolchain notes specific to this crate
 
 - **No C/C++ toolchain.** `wasm32-unknown-unknown` cannot link `cc`-based
   crates. This is why compression uses `ruzstd` (`.rsf`), `miniz_oxide`
-  (DEFLATE, to read `.xlsx`) and `src/deflate.rs` (DEFLATE, to write its cells) —
+  (DEFLATE, to read `.xlsx`) and `wasm/src/deflate.rs` (DEFLATE, to write its cells) —
   pure Rust — instead of `zstd`/`flate2`'s C bindings. `lz4_flex` is still compiled in but no longer used since `.rsf`
   became Zstandard-only (#602); removing it needs a `build:wasm` rebuild — do not reach for a
   C-backed crate here, even one that looks simpler.
@@ -59,8 +61,8 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   that isn't followed by `build:wasm` has no effect on the running app —
   `npm run build` alone does not rebuild it.
 - **The build is reproducible, and CI checks it.** With the toolchain pinned
-  in the root `rust-toolchain.toml` (1.100.1), wasm-pack 0.15.1, and
-  wasm-bindgen-cli 0.2.130, `build:wasm` is byte-deterministic across
+  in the root `rust-toolchain.toml` and wasm-pack and wasm-bindgen-cli in
+  `wasm/toolchain.env`, `build:wasm` is byte-deterministic across
   machines: `scripts/build/wasm.mjs` remaps the cargo home in the paths rustc
   embeds, so a different home directory cannot change the binary.
   `.github/workflows/wasm.yml` runs `test:rust`, rebuilds, and fails if
@@ -68,7 +70,7 @@ in-app way to recover. Before changing anything under `wasm/src/`:
   exactly those versions (the Docker image has them, and so does a
   Claude Code on the web session via `.claude/hooks/session-start.sh`) and
   commit the result.
-  The frozen `.rsf` fixtures (`tests/core/rsf-fixtures.test.ts`) pin the codecs'
+  The frozen `.rsf` fixtures (`tests/core/rsf/fixtures.test.ts`) pin the codecs'
   compressed output byte-for-byte on the JS side.
 - `wasm-opt` is deliberately disabled in the release profile (see the comment
   in `Cargo.toml`) so the build never needs to download binaryen; don't

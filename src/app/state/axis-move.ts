@@ -14,15 +14,15 @@ import {
   type RangedRule,
 } from '../../core/workbook/data-validation';
 import { moveConditionalFormats } from '../../core/workbook/conditional-format';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { Worksheet } from '../../core/workbook/worksheet';
-import { showsSheet } from '../../core/workbook/chart-follow';
+import { showsSheet } from '../../core/workbook/chart/follow';
 import {
   moveObjects,
   shiftObjectsForDelete,
   shiftObjectsForInsert,
   type SheetObject,
-} from '../../core/workbook/sheet-objects';
+} from '../../core/workbook/sheet/objects';
 import { moveSpans, shiftSpansForDelete, shiftSpansForInsert } from '../../core/workbook/hidden-lines';
 import { moveMerges, shiftMergesForDelete, shiftMergesForInsert } from '../../core/workbook/merged-cells';
 import { rowHeightsAt } from '../../core/workbook/row-heights';
@@ -37,8 +37,8 @@ import {
   shiftLinksForDelete,
   shiftLinksForInsert,
   withPlaces,
-} from '../../core/workbook/sheet-links';
-import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet-tables';
+} from '../../core/workbook/sheet/links';
+import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet/tables';
 import { colWidthsAt } from './col-widths';
 import { placeRewrites } from './links';
 

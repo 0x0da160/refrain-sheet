@@ -1,3 +1,5 @@
 * text=auto eol=lf
 src/generated/* linguist-generated=true
 *.rsf binary
+.claude/skills/yomiyasu/** linguist-vendored
+.claude/skills/modern-web-guidance/** linguist-vendored

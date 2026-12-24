@@ -7,7 +7,7 @@
  */
 import { Trash2 } from 'lucide';
 import { t } from '../../app/i18n';
-import type { ConditionalFormatRuleEntry, ConditionalFormatRuleList } from '../../app/ui-port';
+import type { ConditionalFormatRuleEntry, ConditionalFormatRuleList } from '../../app/ports/ui-port';
 import type { ConditionalFormatRule } from '../../core/workbook/conditional-format';
 import { el } from '../dom';
 import { formSection } from './form-layout';

@@ -11,7 +11,7 @@ import type {
   RemoveDuplicatesChoice,
   RemoveDuplicatesDialogInput,
   RemoveDuplicatesPreview,
-} from '../../app/ui-port';
+} from '../../app/ports/ui-port';
 import { t } from '../../app/i18n';
 import { Undo2 } from 'lucide';
 import { el } from '../dom';

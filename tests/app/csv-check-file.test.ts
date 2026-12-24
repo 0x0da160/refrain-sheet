@@ -17,7 +17,7 @@ import {
   CSV_CHECK_FILE_MAX_BYTES,
   parseCsvCheckFile,
   serializeCsvCheckSheet,
-} from '../../src/core/csv-check';
+} from '../../src/core/csv/check';
 
 const locale = getLocale();
 beforeEach(() => setLocale('en'));

@@ -6,7 +6,7 @@
  * form field, and the popover the toolbar and right-click menu open.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRecentColors } from '../../src/app/color-prefs';
+import { getRecentColors } from '../../src/app/prefs/color';
 import { setLocale, t } from '../../src/app/i18n';
 import { noteInvoker } from '../../src/ui/anchored-popover';
 import {

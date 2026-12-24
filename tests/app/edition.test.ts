@@ -13,7 +13,7 @@ import { isCommandAvailable, setMinimalEditionForTests } from '../../src/app/edi
 import { KEEP_SAVE_OPTIONS } from '../../src/core/csv/serializer';
 import { defaultMenus, type MenuChecks, type MenuDef, type MenuItemDef } from '../../src/ui/menu-bar/menus';
 import { contextMenuEntries } from '../../src/ui/grid/context-menu-items';
-import { utf8 } from '../helpers';
+import { utf8 } from '../support/helpers';
 
 function stubUi(): UiPort {
   const target: Record<string | symbol, unknown> = {

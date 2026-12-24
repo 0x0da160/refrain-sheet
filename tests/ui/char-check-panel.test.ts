@@ -8,11 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { getLocale, setLocale, t } from '../../src/app/i18n';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import { CharCheckPanel } from '../../src/ui/char-check-panel';
 import { Grid } from '../../src/ui/grid';
-import { doc, enc } from '../helpers';
-import { stubUi } from '../stub-ui';
+import { doc, enc } from '../support/helpers';
+import { stubUi } from '../support/stub-ui';
 
 const locale = getLocale();
 beforeEach(() => {

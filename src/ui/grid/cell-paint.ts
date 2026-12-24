@@ -13,14 +13,14 @@ import {
   type BorderSideValue,
   type HorizontalAlign,
   type VerticalAlign,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { DrawnValue } from '../../core/formula/format-draw';
-import { drawnByCode, shownTextColor } from '../../core/workbook/cell-number-format';
-import { isLightFill } from '../../core/markdown-theme';
+import { drawnByCode, shownTextColor } from '../../core/workbook/cell/number-format';
+import { isLightFill } from '../../core/markdown/theme';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
-import type { CellLook } from '../../core/workbook/sheet-tables';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { CellLook } from '../../core/workbook/sheet/tables';
 import { el } from '../dom';
 import { paintFont } from '../font-choices';
 

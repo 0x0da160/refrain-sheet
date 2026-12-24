@@ -175,7 +175,7 @@ class CharClassifier {
 
 /**
  * Every kind of character a value holds, for a check sheet's `refuse`
- * (`src/core/csv-check.ts`). Unlike a check, which lists each character
+ * (`src/core/csv/check.ts`). Unlike a check, which lists each character
  * under the first kind it fits, a character counts here for every kind it
  * fits, so refusing only the characters an encoding cannot hold still finds
  * an invisible one that encoding cannot hold either.

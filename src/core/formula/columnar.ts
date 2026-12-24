@@ -22,7 +22,7 @@
  * whose formulas share their period and category criteria tests each of
  * those against the data once, not once per formula.
  *
- * `tests/core/formula-columnar.test.ts` checks the agreement on random data.
+ * `tests/core/formula/columnar.test.ts` checks the agreement on random data.
  */
 import { type Criterion, matchesCriterion } from './criteria';
 import {

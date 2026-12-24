@@ -3,15 +3,15 @@ type: ui-concept
 title: Links in cells
 description: What a link of a cell can lead to, which links the app opens and which it only shows, how a person follows, sets and removes one, and what editing, copying, moving and files do with it.
 sources:
-  - resource: ../../src/core/workbook/sheet-links.ts
+  - resource: ../../src/core/workbook/sheet/links.ts
   - resource: ../../src/core/link-target.ts
   - resource: ../../src/core/workbook/formula-links.ts
   - resource: ../../src/app/state/links.ts
   - resource: ../../src/app/commands/links.ts
   - resource: ../../src/ui/grid/link-bar.ts
   - resource: ../../src/ui/link-popover.ts
-  - resource: ../../src/core/interchange/xlsx/links-read.ts
-  - resource: ../../src/core/interchange/xlsx/links-write.ts
+  - resource: ../../src/core/interchange/xlsx/read/links.ts
+  - resource: ../../src/core/interchange/xlsx/write/links.ts
 status: stable
 ---
 

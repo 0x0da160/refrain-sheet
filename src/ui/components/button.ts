@@ -12,7 +12,7 @@
  * - {@link partButton}: a pressable part that is not a button to look at (an
  *   item of a menu, a tab, a color, a handle on the sheet).
  *
- * Their styles are `design-system/v2/app/css/components/button.css`.
+ * Their styles are `design-system/app/css/components/button.css`.
  */
 import type { IconNode } from 'lucide';
 import { el, type ElOptions } from '../dom';

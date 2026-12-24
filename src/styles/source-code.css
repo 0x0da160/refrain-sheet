@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
-/* ---------- The JSON and YAML worksheets' code editor (`ui/source-editor.ts`
-   with a language, `ui/source-code-layer.ts`) ----------
+/* ---------- The JSON and YAML worksheets' code editor (`src/ui/source/editor.ts`
+   with a language, `src/ui/source/code-layer.ts`) ----------
    One scrolling box holds a stack of three: the find highlights at the
    bottom, the drawn text (colours, line numbers, the caret's line, the
    bracket pair, the error) in the middle, and the textarea on top, whose own
@@ -46,7 +46,7 @@
 }
 
 /* The face on its own: a line's height never depends on the font chosen
-   (as for the grid, see grid-typography.test.ts). */
+   (as for the grid, see tests/ui/grid/typography.test.ts). */
 .source-code-scroller {
   font-family: var(--text-sheet-font, var(--font-code));
 }

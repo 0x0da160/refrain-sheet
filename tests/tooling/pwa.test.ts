@@ -24,7 +24,7 @@ const ORIGIN = 'https://app.refrain-sheet.com';
 const BASE = `${ORIGIN}/`;
 const VERSION = '0123456789abcdef';
 const CURRENT_CACHE = `${CACHE_PREFIX}${VERSION}`;
-const BRAND_ICON_DIR = 'design-system/v2/foundations/icons';
+const BRAND_ICON_DIR = 'design-system/foundations/icons';
 
 describe('selectPrecacheList', () => {
   it('keeps each path once, sorted', () => {

@@ -3,7 +3,6 @@ type: architecture-concept
 title: Formula engine dependency rules
 description: The formula engine's internal, acyclic module graph, its two governing rules, and why there is no WASM formula evaluator or worker.
 sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
   - resource: ../../src/core/formula/value.ts
   - resource: ../../src/core/formula/functions/index.ts
   - resource: ../../src/core/formula/index.ts
@@ -49,12 +48,12 @@ formula/index.ts          the public facade re-exporting the above
 formula/spill.ts          dynamic-array placement (pure; takes a SpillSource)
       ↑
 workbook/*                the workbook: recalc-engine.ts (memo, spill maps,
-                          clock, cross-sheet eval) under rsf-document.ts,
+                          clock, cross-sheet eval) under rsf/document.ts,
                           with formula-runs.ts (filled-down formulas as
                           runs), recalc-dependents.ts (what a change
                           reaches), spill-rounds.ts (spills that read one
                           another), deep-chains.ts (formulas nested too
-                          deeply for the call stack), cell-memo.ts and
+                          deeply for the call stack), cell/memo.ts and
                           column-store.ts
 ```
 

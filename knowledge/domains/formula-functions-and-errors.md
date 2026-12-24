@@ -3,12 +3,11 @@ type: domain-concept
 title: Formula functions and errors
 description: The 210-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
-  - resource: ../../README.md
-  - resource: ../../src/core/formula-functions.ts
-  - resource: ../../src/core/formula-criteria.ts
-  - resource: ../../src/core/formula-date.ts
-  - resource: ../../src/core/formula-text.ts
-  - resource: ../../src/core/formula-value.ts
+  - resource: ../../src/core/formula/functions/index.ts
+  - resource: ../../src/core/formula/criteria.ts
+  - resource: ../../src/core/formula/date.ts
+  - resource: ../../src/core/formula/text.ts
+  - resource: ../../src/core/formula/value.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -381,7 +380,7 @@ in the same undoable step:
 
 Results follow the rules other spreadsheets have, also where those are easy
 to misread. The owner decided on 2026-12-24 to keep such results and to say
-so on screen instead (`src/core/workbook/cell-hints.ts` finds them,
+so on screen instead (`src/core/workbook/cell/hints.ts` finds them,
 `src/ui/cell-hint.ts` shows them at the end of the formula bar for the
 selected cell, `src/app/commands/cell-hints.ts` has the notices and the
 steps):
@@ -397,7 +396,7 @@ steps):
   three arguments, `MATCH` with two. An empty last argument (`VLOOKUP(a,b,2,)`,
   `MATCH(a,b,)`) is `FALSE` or 0 there, so those search for exact matches.
 - **Texts that look like a number, date or time** (`1,234` or `2026/12/24`
-  from a CSV file, `="35"`): `lookalikeAt` in `src/core/workbook/cell-types.ts`.
+  from a CSV file, `="35"`): `lookalikeAt` in `src/core/workbook/cell/types.ts`.
   Codes a number would change (`00123`, 16 digits or more), `(1)`, results of
   formulas and cells with the format `@` are left alone; keeping such a text
   as it is sets that format. See "Value types" in
@@ -486,7 +485,7 @@ A date is a **number**, not a separate kind of value:
   English, as they are in the spreadsheet files such codes come from.
 - **A date typed into a cell is text that a date format makes a number.** The
   cell keeps what was typed (`2026-12-24`, `10:30`), and under a format of
-  dates or times `typedValue` (`src/core/workbook/cell-number-format.ts`)
+  dates or times `typedValue` (`src/core/workbook/cell/number-format.ts`)
   gives formulas its serial, so `SUM`, `MAX`, `COUNT` and `ISNUMBER` count it.
   Without one it is text, as in an imported CSV: `=A1+7` still reads it, a
   function over a range passes over it. This is the only way a format changes

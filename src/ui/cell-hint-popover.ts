@@ -24,10 +24,10 @@ import {
   type ChangedNumber,
   changedNumber,
   type TextNumbers,
-} from '../core/workbook/cell-hints';
-import { type CellType, lookalikeAt } from '../core/workbook/cell-types';
+} from '../core/workbook/cell/hints';
+import { type CellType, lookalikeAt } from '../core/workbook/cell/types';
 import { isKeptValue } from '../core/workbook/entered-input';
-import type { RsfDocument } from '../core/workbook/rsf-document';
+import type { RsfDocument } from '../core/rsf/document';
 import { openFormPopover } from './anchored-popover';
 import { callout } from './callout';
 import type { CellHint } from './cell-hint';

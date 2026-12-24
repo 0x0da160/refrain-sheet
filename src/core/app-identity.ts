@@ -7,7 +7,7 @@ import { version } from '../../package.json';
  * The version string is read from `package.json` at build time (bundlers
  * tree-shake the JSON named import down to the string), so the release
  * version is defined in exactly one place. It lives in the core layer because
- * `rsf-document.ts` writes both values into saved `.rsf` metadata, and core
+ * `src/core/rsf/document.ts` writes both values into saved `.rsf` metadata, and core
  * must never import from `src/app/`; `src/app/version.ts` builds the display
  * form on top of it for the About dialog and the status bar.
  */

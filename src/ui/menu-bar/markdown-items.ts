@@ -7,7 +7,7 @@
  * system D-52, D-54).
  */
 import type { CommandId } from '../../app/commands';
-import { BUILT_IN_MARKDOWN_THEMES } from '../../core/markdown-theme';
+import { BUILT_IN_MARKDOWN_THEMES } from '../../core/markdown/theme';
 import type { MenuChecks, MenuItemDef } from './menu-model';
 
 type MarkdownState = ReturnType<NonNullable<MenuChecks['markdown']>>;

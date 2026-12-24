@@ -35,11 +35,14 @@ export function workbookFileBaseName(name: string): string {
 /** What a file's first bytes say it is, when they say it: an RSF file, an XLSX workbook, or a JSON document. */
 export type ContentKind = 'rsf' | 'xlsx' | 'json';
 
-/** The skippable-frame magic that begins every `.rsf` file: 0x184D2A5A, little-endian (see `rsf-codec.ts`). */
+/**
+ * The skippable-frame magic that begins every `.rsf` file: 0x184D2A5A, little-endian
+ * (see `src/core/rsf/codec.ts`).
+ */
 const RSF_MAGIC: readonly number[] = [0x5a, 0x2a, 0x4d, 0x18];
 /** The local-file-header signature "PK\x03\x04" that begins every ZIP archive, and so every `.xlsx` file. */
 const ZIP_MAGIC: readonly number[] = [0x50, 0x4b, 0x03, 0x04];
-/** The part every XLSX workbook has (see `xlsx-import.ts`). */
+/** The part every XLSX workbook has (see `src/core/interchange/xlsx/import.ts`). */
 const XLSX_WORKBOOK_PART = 'xl/workbook.xml';
 /** UTF-8 byte-order mark. */
 const UTF8_BOM: readonly number[] = [0xef, 0xbb, 0xbf];

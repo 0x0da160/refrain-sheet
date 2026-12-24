@@ -17,9 +17,8 @@ export type DiffRunOutcome = { ok: true; result: DiffResult } | { ok: false; err
  * Local, read-only two-tab compare: pick a baseline tab and a current tab
  * (both already open), pick key column(s), and classify every row as
  * added/modified/deleted/unchanged/key_invalid. See `src/core/diff-engine.ts`
- * for the engine and docs/proposals/csv-diff-review.md for the product scope
- * this first slice deliberately stays within (no rule engine, templates,
- * approvals, or audit export yet).
+ * for the engine. There is deliberately no rule engine, template, approval,
+ * or audit export.
  *
  * Each tab's *active worksheet* (or its whole CSV) is read via
  * `SqlCommands.readTable` — the same adapter the SQL query panel uses —

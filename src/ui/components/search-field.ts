@@ -3,7 +3,7 @@
  * The one search field (design system D-81): a field that narrows what is
  * below it, with the search icon at its start. `input` is the text box, to
  * listen to and to focus. Styles: `.search-field` in
- * `design-system/v2/app/css/components/field.css`.
+ * `design-system/app/css/components/field.css`.
  */
 import { Search } from 'lucide';
 import { el } from '../dom';

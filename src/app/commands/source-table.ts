@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
-import { valueText } from '../../core/workbook/cell-number-format';
+import { valueText } from '../../core/workbook/cell/number-format';
 import type { Tab } from '../state';
 
 /** A table read from a tab for analysis: the header row, then the data rows. */

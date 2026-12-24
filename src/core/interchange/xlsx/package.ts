@@ -5,7 +5,7 @@
  * content as text or as an XML tree. Relationships to anything outside the
  * file are reported as external and never followed.
  */
-import type { ZipData } from '../../csv/csv-engine';
+import type { ZipData } from '../../csv/engine';
 import { boolAttr, childrenOf, parseXml, type XmlNode } from './xml';
 import { ZipArchive, type ZipPart } from './zip';
 

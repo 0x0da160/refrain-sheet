@@ -25,11 +25,11 @@ miniz_oxide = "=0.9.1"
 # ruzstd provides a pure-Rust Zstandard encoder (ruzstd::encoding) and decoder
 # (ruzstd::decoding); no libzstd / C toolchain. Pinned for reproducible builds.
 # 0.9.x needs Rust 1.87+ (rust-toolchain.toml). The frozen .rsf fixtures
-# (tests/core/rsf-fixtures.test.ts) pin the encoder's output byte-for-byte, so a
+# (tests/core/rsf/fixtures.test.ts) pin the encoder's output byte-for-byte, so a
 # bump that changes the compressed bytes fails there before it can ship.
 # Moved to 0.9.1. It changes the compressed bytes, so the frozen fixtures keep
 # their 0.9.0 output for the decode check, and the 0.9.1 output is pinned by
-# the ruzstd-0-9-1 fixtures (see tests/core/rsf-fixtures.test.ts).
+# the ruzstd-0-9-1 fixtures (see tests/core/rsf/fixtures.test.ts).
 ruzstd = "=0.9.1"
 # lz4_flex: pure-Rust LZ4 with the Frame format (frame feature, default on).
 lz4_flex = "=0.14.2"
@@ -47,6 +47,6 @@ lto = true
 codegen-units = 1
 
 # wasm-opt is disabled so the Docker/CI build never downloads binaryen at
-# build time; the size cost is small and documented in the README.
+# build time; the size cost is small.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false

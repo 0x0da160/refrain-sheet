@@ -12,6 +12,10 @@
 // knowledge/operations/security-threat-model.md states the policy.
 import { createHash } from 'node:crypto';
 
+/** @typedef {{ src: string; [key: string]: unknown }} BrandIcon */
+
+/** @typedef {{ icons: BrandIcon[]; [key: string]: unknown }} BrandManifest */
+
 /** The worker script, at the hosted root so its scope covers the whole app. */
 export const SERVICE_WORKER_FILE = 'sw.js';
 

@@ -25,7 +25,7 @@ export const MAX_WRAP_LINES = 12;
 /** Row count above which the off-screen wrap-measure pass shows a busy label. */
 export const WRAP_PASS_BUSY_ROWS = 4000;
 /** Default column width. Cell padding (6px left/right, 3px top/bottom at 100%
- * zoom, scaled with it) lives in `.vcell` in virtualized-grid.css and sits
+ * zoom, scaled with it) lives in `.vcell` in `src/styles/grid.css` and sits
  * inside the grid line, so a default cell's content box is 91 x 17 px. */
 export const COL_WIDTH = 104;
 export const MIN_COL_WIDTH = 40;

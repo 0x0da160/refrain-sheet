@@ -10,7 +10,7 @@ import {
   type SheetLook,
   textLines,
   textPoints,
-} from './sheet-frame';
+} from './sheet/frame';
 
 /** The height the text of a row needs, in points; `now` is how the app shows the worksheet. */
 export function heightNeeded(

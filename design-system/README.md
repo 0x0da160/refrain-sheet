@@ -1,14 +1,10 @@
 # Refrain Sheet Design System
 
-| ディレクトリ | 状態 |
-| --- | --- |
-| [v2/](v2/) | **現行（4.0.0）。** 新しい作業はここだけを参照する |
+アプリと LP が読み込むトークン、部品、ロゴとアイコンの、唯一の置き場所です。今の版は
+`manifest.json` の `version`、変更の記録は `CHANGELOG.md` にあります。以前のメジャー版は Git の履歴に
+あります（`design-system/docs/decisions.md` の D-87）。
 
-ディレクトリはメジャー版ごとに 1 つです。マイナー版とパッチ版は同じディレクトリを更新し、
-`v2/VERSION` と `v2/CHANGELOG.md` に記録します（`v2/docs/decisions.md` の D-27）。
-旧版の `1.0.0/` は削除しました。中身は Git 履歴のリリース v0.9.9（コミット `6024f16`）にあります。
-
-v2 は 3 つの層でできています。ブランドガイドラインも同じ版番号を使います。
+3 つの層でできています。ブランドガイドラインも同じ版番号を使います。
 
 | 層 | 対象 | 説明書 | CSS |
 | --- | --- | --- | --- |
@@ -17,9 +13,9 @@ v2 は 3 つの層でできています。ブランドガイドラインも同�
 | アプリ `app/` | アプリ UI | `app/docs/design-system.html` | `app/css/app-tokens.css`・`app-surfaces.css`・`components.css` |
 
 - 説明書はブラウザで直接開けます（ネットワーク不要）。
-- 判断の根拠：`v2/docs/decisions.md`、調査：`v2/docs/research.md`、
-  アプリと LP への適用の記録：`v2/docs/migration.md`
-- 値の変更：`v2/tools/source/*.mjs` を編集して `node design-system/v2/tools/build.mjs` を実行する。
+- 判断の根拠：`design-system/docs/decisions.md`、調査：`design-system/docs/research.md`、
+  アプリと LP への適用の記録：`design-system/docs/migration.md`
+- 値の変更：`tools/source/*.mjs` を編集して `node design-system/tools/build.mjs` を実行する。
   `--check` を付けると、生成物が最新であること・コントラスト監査・色リテラルの検出を検証する。
 
 ## アプリの見た目を変えるとき
@@ -28,8 +24,8 @@ v2 は 3 つの層でできています。ブランドガイドラインも同�
 
 | 変えたいもの | 直す場所 |
 | --- | --- |
-| 色・文字・寸法・影・時間の値 | `v2/tools/source/*.mjs`（生成し直す） |
-| 部品の見た目と状態 | `v2/app/css/components/<部品>.css` |
+| 色・文字・寸法・影・時間の値 | `tools/source/*.mjs`（生成し直す） |
+| 部品の見た目と状態 | `app/css/components/<部品>.css` |
 | 部品の要素、読み上げの名前、ツールチップ | `src/ui/components/` |
 | 部品を置く場所と大きさ、グリッドと文書の見た目 | `src/styles/` |
 

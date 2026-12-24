@@ -3,8 +3,7 @@ type: architecture-concept
 title: Module boundaries
 description: The inward-only dependency rule between UI, app, core, and infrastructure, what each layer may and may not do, and how the rule is enforced.
 sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
-  - resource: ../../src/core/workbook/rsf-document.ts
+  - resource: ../../src/core/rsf/document.ts
   - resource: ../../src/core/app-identity.ts
 status: stable
 generated:
@@ -32,7 +31,7 @@ The rules that diagram implies:
   supplies DOM-dependent measurement.
 - **Styling is the design system's parts plus where they stand.** What a
   part looks like is written once, in the Refrain Sheet Design System
-  (`design-system/v2/`): the generated tokens
+  (`design-system/`): the generated tokens
   (`foundations/css/foundations.css`, `app/css/app-tokens.css` and
   `app/css/app-surfaces.css`, the single source of every colour, spacing,
   radius, shadow, time and layer value) and one hand-written file per kind of
@@ -54,7 +53,7 @@ The inward-only rule has no exceptions and is enforced mechanically:
 `src/ui/`; `tests/tooling/architecture.test.ts` fails on any runtime import cycle
 in `src/`. The application identity that `.rsf` metadata records
 (`APP_NAME`, `APP_VERSION`) lives in `src/core/app-identity.ts` for this
-reason — it was previously imported by `rsf-document.ts` from
+reason — it was previously imported by `src/core/rsf/document.ts` from
 `src/app/version.ts`, the tree's only `core/` → `app/` import.
 
 ## Layout and naming
@@ -66,12 +65,21 @@ The directory structure itself is part of the contract, enforced by
   helpers, it becomes `x/index.ts` plus siblings (`src/app/commands/`,
   `src/app/state/`, `src/ui/grid/`, `src/ui/dialogs/`), so a directory's
   entry point is always its `index.ts`.
+- A folder says the area, so a file name does not repeat it: `csv/check.ts`,
+  not `csv-check.ts`. Five files of one folder that begin with the same word
+  are an area of their own and fail the check until they get a folder.
+- The interfaces the command layer needs from outside are in
+  `src/app/ports/`, and keep `-port` in their names: a file there names what is
+  on the other side.
 - Stylesheets are named after the UI module they style
   (`src/ui/tab-bar.ts` → `src/styles/tab-bar.css`) and are all loaded, in
   order, by `src/styles/index.css`.
-- Tests mirror the layer they exercise: `tests/core/`, `tests/app/`,
-  `tests/ui/`, plus `tests/tooling/` (scripts, workflows, repository rules)
-  and `tests/site/` (the landing site). Scripts are grouped by role:
+- Tests mirror `src/`: the test of `src/core/csv/check.ts` is
+  `tests/core/csv/check.test.ts`, and a test of several modules stands in the
+  folder they share. Beside `tests/core/`, `tests/app/` and `tests/ui/` there
+  are `tests/tooling/` (scripts, workflows, repository rules), `tests/site/`
+  (the landing site), `tests/support/` (shared helpers) and `tests/fixtures/`.
+- Scripts are grouped by role:
   `scripts/build/`, `scripts/check/`, `scripts/release/`, `scripts/lib/`,
   `scripts/ui-check/`, `scripts/bench/`.
 - File names are kebab-case; generated output lives in `src/generated/`.

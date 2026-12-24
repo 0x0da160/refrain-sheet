@@ -10,7 +10,7 @@
  * items each (separators and headings not counted) and at most one level of
  * submenus. Within a group between separators, either every plain item has
  * an icon or none does, and a group with check marks has none (D-58).
- * `tests/ui/menu-reorg.test.ts` holds them to it.
+ * `tests/ui/menu-bar/menus.test.ts` holds them to it.
  */
 import {
   AlignCenter,
@@ -454,7 +454,7 @@ function helpMenu(): MenuDef {
  * cells it would change (`src/app/commands/clean-up.ts`), and Remove
  * Duplicate Rows on a CSV file (`src/app/commands/remove-duplicates.ts`),
  * then saving those steps and running them on another CSV file
- * (`src/app/commands/csv-steps.ts`).
+ * (`src/app/commands/csv/steps.ts`).
  */
 function cleanUpItems(): Array<MenuItemDef | 'separator'> {
   return [
@@ -465,7 +465,7 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.data.removeDuplicateRows', command: 'sheet.removeDuplicateRows' },
     { labelKey: 'menu.data.removeLeadingNotes', command: 'sheet.removeLeadingNotes' },
     'separator',
-    // The tools above, done to one CSV file, saved and run again on the next (docs/proposals/csv-steps.md).
+    // The tools above, done to one CSV file, saved and run again on the next (knowledge/formats/csv-steps.md).
     { labelKey: 'menu.data.saveSteps', command: 'data.saveSteps' },
     { labelKey: 'menu.data.runSteps', command: 'data.runSteps' },
     // The same steps on several files picked from disk, each result a new file.

@@ -2,8 +2,8 @@
 
 All notable user-visible changes to Refrain Sheet are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and the project uses [Semantic Versioning](https://semver.org/) (see README
-§ "Versioning policy").
+and the project uses [Semantic Versioning](https://semver.org/) (see
+[CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Maintaining this file
 
@@ -13,13 +13,13 @@ user would notice). Purely internal changes (CI, tests, refactors, tooling,
 repository-meta issues with no user-visible effect) do not need an entry.
 
 Releases file those entries automatically: `npm run release` (and therefore
-the **Manual release recovery** workflow, which runs it) moves everything
+the manual release workflow, which runs it) moves everything
 under `Unreleased` into a new `## [X.Y.Z] - date` section inside the release
 commit itself, leaving a fresh, empty `Unreleased` above it
 (`scripts/release/changelog.mjs`). A release that only contained internal changes
 has nothing to file and gets no section. If a release was ever cut without
-that step, run the **Release docs** workflow by hand: it files the pending
-entries under the current, already-tagged version and opens a pull request.
+that step, `node scripts/release/changelog.mjs sync` files the pending
+entries under the current, already-tagged version.
 
 This file keeps only the current minor series. The release commit that
 starts a new minor series moves the previous series' sections, unchanged,

@@ -10,10 +10,10 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { AppState, type Tab } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
-import { RsfDocument } from '../../src/core/workbook/rsf-document';
+import { RsfDocument } from '../../src/core/rsf/document';
 import type { Worksheet } from '../../src/core/workbook/worksheet';
 import { YamlSheetView } from '../../src/ui/yaml-sheet';
-import { stubUi } from '../stub-ui';
+import { stubUi } from '../support/stub-ui';
 
 /** An app state with one open workbook tab whose active worksheet is a YAML worksheet. */
 function setup(ui: UiPort = stubUi()): {

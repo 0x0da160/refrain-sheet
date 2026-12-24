@@ -2,7 +2,7 @@
 /**
  * The links of cells as the rest of the app meets them: which cell has one,
  * and what becomes of them when cells are emptied, pasted or moved. The links
- * themselves are `src/core/workbook/sheet-links.ts`.
+ * themselves are `src/core/workbook/sheet/links.ts`.
  *
  * A cell that gets a link here also gets the look of one, unless its text has
  * a color or an underline of its own, and loses that look with the link.
@@ -17,12 +17,12 @@ import {
   type CellStyle,
   type CellStylePatch,
   cellStylesEqual,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import { formulaTarget } from '../../core/workbook/formula-links';
 import type { Operation, StyleChange } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
 import { overlap, type RangeIndex } from '../../core/workbook/range-index';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import {
   blocksOf,
   type CellOf,
@@ -36,7 +36,7 @@ import {
   withoutLinkedAreas,
   withoutLinks,
   withPlaces,
-} from '../../core/workbook/sheet-links';
+} from '../../core/workbook/sheet/links';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { shownCell } from './merged-cells';
 import type { Selection, Tab } from './types';

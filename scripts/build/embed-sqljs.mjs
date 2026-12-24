@@ -13,7 +13,7 @@
 // The sql.js JS runtime itself (dist/sql-wasm.js) is imported directly from
 // the `sql.js` package, like any other npm dependency (see
 // knowledge/architecture/index.md "The SQL query engine") — only the WASM binary needs
-// embedding, and `src/core/sql-engine.ts` always instantiates it from these
+// embedding, and `src/core/sql/engine.ts` always instantiates it from these
 // decoded bytes via the `wasmBinary` config option, never `locateFile()`.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -35,7 +35,7 @@ writeFileSync(
     `// The compiled sql.js (SQLite) WebAssembly binary (${wasmBytes.length} bytes),\n` +
     `// embedded as Base64 so the distribution needs no separate .wasm asset and\n` +
     `// no network access. Decoded and instantiated locally at runtime — see\n` +
-    `// src/core/sql-engine.ts.\n` +
+    `// src/core/sql/engine.ts.\n` +
     `export const SQLJS_WASM_BYTE_LENGTH = ${wasmBytes.length};\n` +
     `export const SQLJS_WASM_BASE64 =\n  '${base64}';\n`,
 );

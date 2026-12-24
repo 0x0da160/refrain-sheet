@@ -10,15 +10,9 @@
  * rows differ from the original bytes, as when the file is saved after a
  * run. The original bytes are never changed.
  */
-import { lookUpCheckColumns } from '../csv-check';
-import { routineDifferences, saveOptionsFor, type RoutineDifference } from '../csv-routine';
-import {
-  lookUpColumns,
-  removesLeadingNotes,
-  resolveCsvSteps,
-  type CsvSteps,
-  type StepColumn,
-} from '../csv-steps';
+import { lookUpCheckColumns } from './check';
+import { routineDifferences, saveOptionsFor, type RoutineDifference } from './routine';
+import { lookUpColumns, removesLeadingNotes, resolveCsvSteps, type CsvSteps, type StepColumn } from './steps';
 import { forEachIndexSliced } from '../scheduler';
 import { encodingWithUnsafeRowEnds } from './encoding';
 import { ImportCheckScan } from './import-check';

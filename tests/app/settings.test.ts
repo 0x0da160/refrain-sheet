@@ -18,7 +18,7 @@ import {
   getAutoGrowCells,
   setAutoGrowCells,
 } from '../../src/app/settings';
-import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../stub-ui';
+import { stubUi as sharedStubUi, PLAIN_CSV_EXPORT } from '../support/stub-ui';
 
 const MIB = 1024 * 1024;
 

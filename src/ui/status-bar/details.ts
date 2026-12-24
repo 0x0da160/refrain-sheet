@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The tables the status bar opens: Details, everything about the file in one
+ * place (design system D-75), and every figure for the selected range. Each
+ * row is a name and its value, so a value is found by running down the names;
+ * Details gathers its rows under File, Format and Contents. A row that opens
+ * something (the edited cells) has a button for its value.
+ */
+import { t } from '../../app/i18n';
+import type { AppState, Tab } from '../../app/state';
+import { tableFormatOf } from '../../app/table-format';
+import { APP_VERSION_DISPLAY } from '../../app/version';
+import type { LosslessDocument } from '../../core/csv/lossless-document';
+import { isCsv, isWorkbook } from '../../core/editor-document';
+import type { RsfDocument } from '../../core/rsf/document';
+import type { CaretPosition } from '../../core/text-editing';
+import { el } from '../dom';
+import { csvFormatRows, formatFileSize, lineEndingLabel } from './format';
+import { reviewEditsAction, type DetailAction, type StatusBarCommands } from './items';
+import { linkButton } from '../components/button';
+
+/** A name, its value, and what pressing the value does. */
+type DetailRow = readonly [label: string, value: string, action?: DetailAction];
+
+export interface DetailSection {
+  /** None for the last few rows, which are not about the file. */
+  title: string | null;
+  rows: readonly DetailRow[];
+}
+
+const count = (n: number): string => n.toLocaleString('en-US');
+
+/** Rows shown of all rows the filter covers. */
+export function filteredRows(state: AppState, tab: Tab): { shown: number; total: number } | null {
+  const { filter } = tab.doc;
+  if (filter === null) {
+    return null;
+  }
+  const dataTop = filter.headerRow ? filter.top + 1 : filter.top;
+  const total = Math.max(0, filter.bottom - dataTop + 1);
+  return { shown: total - (state.hiddenRows(tab)?.size ?? 0), total };
+}
+
+function locationText(tab: Tab): string {
+  if (tab.drive) return t('status.location.drive');
+  if (tab.handle) return t('status.location.local');
+  return t(tab.fileSize !== null ? 'status.location.opened' : 'status.location.none');
+}
+
+function kindText(tab: Tab): string {
+  return t(`status.doc.${tab.textFile?.kind ?? tableFormatOf(tab) ?? (tab.xlsx ? 'xlsx' : 'rsf')}`);
+}
+
+/** How the file is written: nothing to say for a spreadsheet, which has one format. */
+function formatRows(tab: Tab): DetailRow[] {
+  if (tab.textFile) {
+    // Opened from a text file: Save writes back in this encoding and these line endings.
+    const { encoding, bom, lineEnding } = tab.textFile;
+    return csvFormatRows({ encoding, bom, lineEnding: lineEnding.toUpperCase() });
+  }
+  if (!isCsv(tab.doc)) {
+    return [];
+  }
+  if (tableFormatOf(tab) === 'jsonl') {
+    const { encoding, bomLength } = tab.doc;
+    return csvFormatRows({ encoding, bom: bomLength > 0, lineEnding: lineEndingLabel(tab.doc, true) });
+  }
+  return [...csvFormatRows(tab.doc), [t('status.detail.engine'), tab.doc.engineName.toUpperCase()] as const];
+}
+
+function editRows(doc: LosslessDocument): DetailRow[] {
+  const action = reviewEditsAction();
+  const rows: DetailRow[] = [];
+  if (doc.editCount > 0) {
+    rows.push([t('status.detail.edits'), count(doc.editCount), action]);
+  }
+  if (doc.deletedRowCount > 0) {
+    rows.push([t('status.detail.deletedRows'), count(doc.deletedRowCount), action]);
+  }
+  return rows;
+}
+
+/** What is in the sheet shown: a text sheet's lines and characters, or a grid's cells and view. */
+function contentRows(state: AppState, tab: Tab, caret: CaretPosition | null): DetailRow[] {
+  const { doc } = tab;
+  const book: RsfDocument | null = isWorkbook(doc) ? doc : null;
+  const rows: DetailRow[] = [];
+  if (book && !tab.textFile) {
+    rows.push([t('status.detail.sheets'), count(book.sheetCount)]);
+  }
+  if (caret) {
+    return [
+      ...rows,
+      [t('status.detail.lines'), count(caret.lines)],
+      [t('status.detail.chars'), count(caret.chars)],
+    ];
+  }
+  rows.push([
+    t('status.detail.gridSize'),
+    t('status.gridSize', { rows: count(doc.rowCount), cols: count(doc.columnCount) }),
+  ]);
+  const formulas = book?.countFormulaCells() ?? 0;
+  if (formulas > 0) {
+    rows.push([t('status.detail.formulas'), count(formulas)]);
+  }
+  const filtered = filteredRows(state, tab);
+  if (filtered) {
+    rows.push([
+      t('status.detail.filter'),
+      t('status.detail.filterValue', { shown: count(filtered.shown), total: count(filtered.total) }),
+    ]);
+  }
+  if (doc.sort !== null) {
+    rows.push([t('status.detail.sort'), t('status.detail.sortValue', { keys: doc.sort.keys.length })]);
+  }
+  return isCsv(doc) ? [...rows, ...editRows(doc)] : rows;
+}
+
+/** Everything Details says about `tab`; `caret` is a text sheet's caret, null for a grid. */
+export function fileDetails(state: AppState, tab: Tab, caret: CaretPosition | null): DetailSection[] {
+  const { doc } = tab;
+  const size = isCsv(doc) ? doc.bytes.length : tab.fileSize;
+  const sections: DetailSection[] = [
+    {
+      title: t('status.group.document'),
+      rows: [
+        [t('status.detail.name'), tab.name],
+        [t('status.detail.location'), locationText(tab)],
+        [t('status.detail.kind'), kindText(tab)],
+        ...(size === null ? [] : [[t('status.detail.size'), formatFileSize(size)] as const]),
+        ...(doc.isDirty ? [[t('status.detail.changes'), t('status.unsaved')] as const] : []),
+      ],
+    },
+    { title: t('status.detail.format'), rows: formatRows(tab) },
+    { title: t('status.detail.contents'), rows: contentRows(state, tab, caret) },
+    { title: null, rows: [[t('status.detail.version'), APP_VERSION_DISPLAY]] },
+  ];
+  return sections.filter(({ rows }) => rows.length > 0);
+}
+
+/** `sections` as one table of two columns, named `label`. Pressing a row's button calls `close` first. */
+export function detailTable(
+  label: string,
+  sections: readonly DetailSection[],
+  commands: StatusBarCommands | null = null,
+  close: () => void = () => {},
+): HTMLTableElement {
+  const valueCell = (value: string, action: DetailAction | undefined): HTMLElement => {
+    if (!action || !commands?.isEnabled(action.command)) {
+      return el('td', { text: value });
+    }
+    const button = linkButton({
+      label: value,
+      className: 'status-table-action',
+      attrs: { 'data-tooltip': action.hint },
+    });
+    button.addEventListener('click', () => {
+      close();
+      void commands.run(action.command);
+    });
+    return el('td', {}, [button]);
+  };
+  return el(
+    'table',
+    { className: 'value-table status-table', attrs: { 'aria-label': label } },
+    sections.map(({ title, rows }) =>
+      el('tbody', {}, [
+        ...(title === null
+          ? []
+          : [
+              el('tr', {}, [
+                el('th', {
+                  className: 'status-table-heading',
+                  text: title,
+                  attrs: { colspan: '2', scope: 'rowgroup' },
+                }),
+              ]),
+            ]),
+        ...rows.map(([name, value, action]) =>
+          el('tr', {}, [el('th', { text: name, attrs: { scope: 'row' } }), valueCell(value, action)]),
+        ),
+      ]),
+    ),
+  );
+}

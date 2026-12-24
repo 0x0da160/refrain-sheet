@@ -6,7 +6,7 @@
  *
  * - "No color", when the choice can be removed;
  * - the colors chosen recently and the favorites (kept in this browser, see
- *   `app/color-prefs.ts`);
+ *   `src/app/prefs/color.ts`);
  * - the colors already used in this file, to keep a file consistent;
  * - a palette of nine hues in seven steps, white and black: the standard one
  *   or a vivid one, switched beside its heading and remembered in this browser
@@ -27,9 +27,9 @@ import {
   SWATCH_PALETTES,
   toggleFavoriteColor,
   type SwatchPaletteId,
-} from '../app/color-prefs';
+} from '../app/prefs/color';
 import { t } from '../app/i18n';
-import { normalizeHexColor } from '../core/workbook/cell-style';
+import { normalizeHexColor } from '../core/workbook/cell/style';
 import { openAnchoredPopover } from './anchored-popover';
 import { CSS_NAMED_COLORS } from './css-named-colors';
 import { formSegments } from './dialogs/form-layout';

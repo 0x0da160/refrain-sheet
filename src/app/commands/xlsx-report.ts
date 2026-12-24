@@ -8,7 +8,7 @@ import {
 } from '../../core/interchange/xlsx/losses';
 import { quoteSheetName } from '../../core/formula';
 import { t } from '../i18n';
-import type { LossReport } from '../ui-port';
+import type { LossReport } from '../ports/ui-port';
 
 /** `Sheet1!B3`, the worksheet's name, or the whole file. */
 function placeOf({ sheet, cell }: Pick<XlsxLoss, 'sheet' | 'cell'>): string {

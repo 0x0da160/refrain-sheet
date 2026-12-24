@@ -3,13 +3,13 @@ import { isCsv } from '../../core/editor-document';
 import type { Tab } from '../../app/state';
 import type { ConvertReason } from '../../app/commands';
 import { formatShortDateTime, t } from '../../app/i18n';
-import type { RecentFileChoice, XlsxExportChoice } from '../../app/ui-port';
+import type { RecentFileChoice, XlsxExportChoice } from '../../app/ports/ui-port';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
 import type { CsvExportOptions, CsvLineEnding } from '../../core/interchange/csv-export';
 import { ENCODING_IDS, WRITTEN_ENCODING_IDS, type EncodingId } from '../../core/csv/encoding';
 import { OPEN_AS_KINDS, type OpenAsKind } from '../../core/interchange/open-kind';
 import { cellLabel } from '../../core/formula';
-import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/workbook/rsf-encryption';
+import { checkNewRsfPassword, PASSWORD_MIN_CHARACTERS } from '../../core/rsf/encryption';
 import { setSuppressHistoryCapWarning } from '../../app/settings';
 import { storageSharedWithOtherLocalFiles } from '../../app/storage';
 import {
@@ -22,7 +22,7 @@ import type { LosslessDocument } from '../../core/csv/lossless-document';
 import { callout } from '../callout';
 import { el } from '../dom';
 import { tFormatted, tFormattedParagraph } from '../formatted-text';
-import { changeList, saveEffectList } from './csv-changes';
+import { changeList, saveEffectList } from './csv/changes';
 import { formCheck, formField, formGrid, formSection } from './form-layout';
 import { atStart, cellList, dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { choiceButton } from '../components/choice';
@@ -53,11 +53,8 @@ function editedCellsDetails(doc: LosslessDocument): HTMLElement[] {
 
 /**
  * File I/O and CSV/RSF conversion dialogs: save options, encoding/delimiter
- * reopen, RSF/CSV/XLSX/JSON save and export, and the NCR/unrepresentable-character
- * warnings that accompany them. Extracted from `Dialogs` as a cohesive slice
- * (see issue #133, mirroring `FileIoCommands` in `src/app/commands/file-io.ts`)
- * — `Dialogs` still implements the same `UiPort` dialog surface, delegating to
- * an instance of this class.
+ * reopen, RSF/CSV/XLSX/JSON save and export, and the
+ * NCR/unrepresentable-character warnings that accompany them.
  */
 export class FileIoDialogs {
   /**

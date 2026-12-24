@@ -2,9 +2,9 @@
 
 /* ---------- What is laid out in one dialog only ----------
    The dialogs, their forms, tables, choices and buttons are the design
-   system's (design-system/v2/app/css/components/). */
+   system's (design-system/app/css/components/). */
 
-/* What a CSV save changes (`csv-changes.ts`): one line per fact, its label
+/* What a CSV save changes (`src/ui/dialogs/csv/changes.ts`): one line per fact, its label
    above its value, as the form fields are laid out (D-47). */
 .csv-save-effect {
   display: grid;
@@ -73,7 +73,7 @@
   background: var(--warning-subtle);
 }
 
-/* Saved steps (`csv-steps.ts`): each step's tool, then its settings. A
+/* Saved steps (`src/app/commands/csv/steps.ts`): each step's tool, then its settings. A
    search text or heading is the user's own, so it keeps its spaces and a
    long one wraps. */
 .csv-steps-list {
@@ -99,7 +99,7 @@
   margin-block-start: var(--space-1);
 }
 
-/* Make from This File (`csv-check-learn.ts`): each rule the file meets, with
+/* Make from This File (`src/ui/dialogs/csv/check-learn.ts`): each rule the file meets, with
    its checkbox, the file's first and then each column's under its name. A
    heading or value is the user's own, so a long one wraps. */
 .check-learn-list,
@@ -121,7 +121,7 @@
   margin-block-end: var(--space-1);
 }
 
-/* Edit a check sheet (`csv-check-form.ts`): one card per column. */
+/* Edit a check sheet (`src/ui/dialogs/csv/check-form.ts`): one card per column. */
 .check-form-columns {
   display: grid;
   gap: var(--space-3);

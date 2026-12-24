@@ -3,7 +3,7 @@
 import type { AstNode } from '../../formula';
 import { lookupFunction } from '../../formula/functions';
 import { canSpill } from '../../formula/spill';
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import type { Area } from './area';
 

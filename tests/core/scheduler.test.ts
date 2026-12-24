@@ -2,7 +2,7 @@
 /**
  * How the time-slicer yields to the browser: through `scheduler.yield()` where
  * the browser has it, else a `setTimeout(0)` macrotask (Safari, Node). The
- * slicing itself is covered in `tests/ui/perf.test.ts`.
+ * slicing itself is covered in `tests/ui/grid/perf.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forEachIndexSliced, sliceTimer, yieldToBrowser } from '../../src/core/scheduler';

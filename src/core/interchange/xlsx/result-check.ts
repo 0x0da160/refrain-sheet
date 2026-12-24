@@ -15,11 +15,11 @@ import type { FormulaValue, ValueGrid } from '../../formula/value';
 import { cellKey, EMPTY_SPILL_MAP, type SpillAnchor, type SpillMap } from '../../formula/spill';
 import { yieldToBrowser } from '../../scheduler';
 import type { FormulaRun } from '../../workbook/formula-runs';
-import type { RsfDocument } from '../../workbook/rsf-document';
+import type { RsfDocument } from '../../rsf/document';
 import type { Worksheet } from '../../workbook/worksheet';
 import { inputOf } from './cell-input';
 import type { LossLog } from './losses';
-import type { ArrayBlock, SheetBuilder } from './sheet-build';
+import type { ArrayBlock, SheetBuilder } from './sheet/build';
 
 export interface CheckedSheet {
   sheet: Worksheet;

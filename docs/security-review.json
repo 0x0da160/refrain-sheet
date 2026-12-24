@@ -13,15 +13,11 @@
       "paths": [
         "src/core/csv/",
         "src/core/interchange/",
-        "src/core/csv-check.ts",
-        "src/core/csv-steps*",
-        "src/core/csv-routine.ts",
-        "src/core/workbook/rsf-*",
-        "src/core/workbook/zstd-frame.ts",
+        "src/core/rsf/",
         "src/core/workbook/history-delta.ts",
-        "src/core/workbook/sheet-images.ts",
-        "src/core/workbook/sheet-charts.ts",
-        "src/core/workbook/sheet-objects.ts"
+        "src/core/workbook/sheet/images.ts",
+        "src/core/workbook/sheet/charts.ts",
+        "src/core/workbook/sheet/objects.ts"
       ],
       "last": {
         "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
@@ -51,17 +47,17 @@
       "tier": 1,
       "look": "Markdown, JSON and YAML: link schemes, nesting depth, regular expressions, alias expansion.",
       "paths": [
-        "src/core/markdown*",
-        "src/core/data-syntax.ts",
-        "src/core/data-tree.ts",
-        "src/core/json-format.ts",
-        "src/core/source-validation.ts",
-        "src/core/syntax-highlight.ts",
-        "src/core/yaml-documents.ts",
+        "src/core/markdown/",
+        "src/core/source/data-syntax.ts",
+        "src/core/source/data-tree.ts",
+        "src/core/source/json-format.ts",
+        "src/core/source/validation.ts",
+        "src/core/source/syntax-highlight.ts",
+        "src/core/source/yaml-documents.ts",
         "src/core/pattern/",
-        "src/ui/markdown-render.ts",
-        "src/ui/markdown-popovers.ts",
-        "src/ui/markdown-visual*"
+        "src/ui/markdown/render.ts",
+        "src/ui/markdown/popovers.ts",
+        "src/ui/markdown/visual*"
       ],
       "last": {
         "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
@@ -84,7 +80,7 @@
       "id": "encryption",
       "tier": 1,
       "look": "Password protection: key derivation cost, unique nonces, authenticated failure, no key or password kept or logged.",
-      "paths": ["src/core/workbook/rsf-encrypt*", "wasm/src/crypto.rs"],
+      "paths": ["src/core/rsf/encrypt*", "wasm/src/crypto.rs"],
       "last": {
         "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
         "date": "2026-12-22",
@@ -200,7 +196,7 @@
       "id": "sql",
       "tier": 2,
       "look": "Queries the user types: what the engine can reach, limits on work and results, how names are quoted.",
-      "paths": ["src/core/sql-*", "src/app/sql-queries.ts", "src/app/commands/sql.ts", "src/ui/dialogs/sql*"],
+      "paths": ["src/core/sql/", "src/app/sql-queries.ts", "src/app/commands/sql.ts", "src/ui/dialogs/sql*"],
       "last": {
         "commit": "70db198727ea3071d8e9f196c2d4d73c8af6934a",
         "date": "2026-12-22",
@@ -316,6 +312,14 @@
     },
     {
       "path": "README.md",
+      "why": "Text."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "why": "Text."
+    },
+    {
+      "path": "SECURITY.md",
       "why": "Text."
     },
     {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The edge on the right of the sheet list when the sheet tabs stand down the
- * left side (`sheet-bar.ts`): drag it, or focus it and use the arrow keys,
+ * left side (`src/ui/sheet-bar/index.ts`): drag it, or focus it and use the arrow keys,
  * to change the list's width; a double-click goes back to the standard
  * width. The width is a browser setting (`getSheetTabsWidth`), shown as
  * `--sheet-tabs-width` on the list.

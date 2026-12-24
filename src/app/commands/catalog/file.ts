@@ -3,7 +3,7 @@
 import { isCsv, isWorkbook } from '../../../core/editor-document';
 import { KEEP_SAVE_OPTIONS } from '../../../core/csv/serializer';
 import { makeChangeRecord } from '../change-record';
-import { exportChangeList } from '../csv-change-export';
+import { exportChangeList } from '../csv/change-export';
 import { fileSystemAccessAvailable, pickFiles } from '../../file-access';
 import { getMaxFileSize } from '../../settings';
 import { printAreaToText } from '../../../core/workbook/print-area';

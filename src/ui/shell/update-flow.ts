@@ -8,7 +8,7 @@
 import { t } from '../../app/i18n';
 import { startOfflineSupport, type OfflineSupport } from '../../app/offline-support';
 import type { AppState } from '../../app/state';
-import { UpdateBanner } from '../update-banner';
+import { UpdateBanner } from '../banners/update';
 import { hasUnsavedChanges } from './input';
 import type { Surfaces } from './surfaces';
 

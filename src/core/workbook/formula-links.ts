@@ -6,8 +6,8 @@
  */
 import { valueTarget } from '../formula';
 import { linkPlace, openableAddress } from '../link-target';
-import type { RsfDocument } from './rsf-document';
-import { blocksOf, type CellOf, linkIndex, MAX_LINK_TARGET, type SheetLink } from './sheet-links';
+import type { RsfDocument } from '../rsf/document';
+import { blocksOf, type CellOf, linkIndex, MAX_LINK_TARGET, type SheetLink } from './sheet/links';
 import type { Worksheet } from './worksheet';
 
 const CALLS_LINK = /\bHYPERLINK\s*\(/i;

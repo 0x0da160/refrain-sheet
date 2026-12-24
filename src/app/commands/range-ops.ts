@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, EditDialogsPort } from '../ui-port';
+import type { NotifyPort, EditDialogsPort } from '../ports/ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { type CellRange, rangeContains } from '../../core/clipboard';
 import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
-import { linksAfterRangeMove } from '../../core/workbook/sheet-links';
-import { tablesAfterRangeMove } from '../../core/workbook/sheet-tables';
+import { linksAfterRangeMove } from '../../core/workbook/sheet/links';
+import { tablesAfterRangeMove } from '../../core/workbook/sheet/tables';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
 import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
@@ -40,12 +40,9 @@ const NOTHING_REPLACED: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skip
 
 /**
  * Moving a selected range (RSF worksheets only) and Find/Replace All (single
- * sheet and workbook-wide). Extracted from `Commands` as a cohesive slice
- * (see issue #68's extraction pattern, established by
- * `src/app/commands/file-io.ts`) — `Commands` still exposes the same public
- * methods, delegating to an instance of this class. This is the `Commands`-
- * layer dispatch code, distinct from (and a consumer of) the pure planning
- * logic in `src/core/workbook/range-move.ts` and `src/core/search.ts`.
+ * sheet and workbook-wide). This is the `Commands`-layer dispatch code,
+ * distinct from (and a consumer of) the pure planning logic in
+ * `src/core/workbook/range-move.ts` and `src/core/search.ts`.
  */
 export class RangeOpsCommands {
   constructor(

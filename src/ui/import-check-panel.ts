@@ -5,8 +5,8 @@ import type { ImportFixRequest } from '../app/commands/import-fix';
 import { LARGE_OP_CELLS, pct } from '../app/commands/shared';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
-import { lookUpCheckColumns, type CsvCheckSheet } from '../core/csv-check';
-import type { ColumnLookup, StepColumn } from '../core/csv-steps';
+import { lookUpCheckColumns, type CsvCheckSheet } from '../core/csv/check';
+import type { ColumnLookup, StepColumn } from '../core/csv/steps';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import {
   ImportCheckScan,
@@ -27,7 +27,7 @@ import {
   showDockedPanel,
   type SidePanelChrome,
 } from './dialogs/side-panel';
-import { formatText } from './dialogs/csv-check-learn';
+import { formatText } from './dialogs/csv/check-learn';
 import { formField, formSection } from './dialogs/form-layout';
 import { CheckSheetChooser, type CheckSheetIo } from './import-check-sheets';
 import { clearChildren, el } from './dom';

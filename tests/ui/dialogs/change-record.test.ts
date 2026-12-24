@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+/**
+ * The dialogs of Save and Make Change Record… (`src/ui/dialogs/change-record.ts`)
+ * and its button in the edited-cells list (`src/ui/dialogs/csv/changes.ts`).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getLocale, setLocale, t } from '../../../src/app/i18n';
+import { AppState } from '../../../src/app/state';
+import { CHANGE_RECORD_MAX_CHANGES } from '../../../src/core/csv/change-record';
+import { Dialogs } from '../../../src/ui/dialogs';
+import { shimDialogElement } from '../../support/dialog-shim';
+import { doc } from '../../support/helpers';
+
+function openDialog(): HTMLDialogElement {
+  const dialogs = document.querySelectorAll('dialog');
+  return dialogs[dialogs.length - 1];
+}
+
+function button(root: Element, label: string): HTMLButtonElement {
+  const found = Array.from(root.querySelectorAll('button')).find((b) => b.textContent === label);
+  if (!found) throw new Error(`button "${label}" not found`);
+  return found;
+}
+
+function checkbox(root: Element, label: string): HTMLInputElement {
+  const found = Array.from(root.querySelectorAll('label.form-check')).find((l) => l.textContent === label);
+  if (!found) throw new Error(`checkbox "${label}" not found`);
+  return found.querySelector('input')!;
+}
+
+const locale = getLocale();
+beforeEach(() => {
+  document.body.textContent = '';
+  setLocale('en');
+  shimDialogElement();
+});
+afterEach(() => setLocale(locale));
+
+describe('Save and Make Change Record… in the edited-cells list', () => {
+  it('closes the list with the choice, only when asked from the status bar', async () => {
+    const csv = doc('a,b\n1,2\n');
+    csv.setValue(1, 1, '3');
+    const tab = new AppState().addTab('data.csv', csv, null);
+    const choice = new Dialogs().reviewCsvChanges(
+      tab,
+      vi.fn(async () => null),
+    );
+    const dialog = openDialog();
+    expect(dialog.textContent).toContain(t('csvChanges.recordHint'));
+    button(dialog, 'Save and Make Change Record…').click();
+    await expect(choice).resolves.toEqual({ kind: 'record' });
+
+    void new Dialogs().reviewCsvChanges(tab);
+    expect(Array.from(openDialog().querySelectorAll('button')).map((b) => b.textContent)).not.toContain(
+      'Save and Make Change Record…',
+    );
+  });
+
+  it('turns the button off for a change too large for a record, and says why', () => {
+    const rows = CHANGE_RECORD_MAX_CHANGES + 1;
+    const csv = doc('x\n'.repeat(rows));
+    for (let row = 0; row < rows; row++) csv.setValue(row, 0, 'y');
+    const tab = new AppState().addTab('data.csv', csv, null);
+    void new Dialogs().reviewCsvChanges(
+      tab,
+      vi.fn(async () => null),
+    );
+    const dialog = openDialog();
+    expect(button(dialog, 'Save and Make Change Record…').disabled).toBe(true);
+    expect(dialog.textContent).toContain('more than 100,000 edited cells and deleted rows');
+  });
+});
+
+describe('the change record dialogs', () => {
+  it('asks for a note, the heading row and the values, and warns that the values are private', async () => {
+    const answer = new Dialogs().askChangeRecord('members.csv');
+    const dialog = openDialog();
+    expect(dialog.textContent).toContain('members.csv is saved first');
+    expect(dialog.textContent).toContain('treat it with the same care as the CSV file');
+    expect(dialog.textContent).toContain('It does not show who made it');
+    const note = dialog.querySelector('textarea')!;
+    expect(note.maxLength).toBe(2000);
+    note.value = 'Ticket 42\nchecked by Tanaka';
+    button(dialog, 'Save and Make Record').click();
+    await expect(answer).resolves.toEqual({
+      note: 'Ticket 42\nchecked by Tanaka',
+      values: true,
+      headingRow: true,
+    });
+  });
+
+  it('leaves out the values and the headings together, and Cancel saves nothing', async () => {
+    const dialogs = new Dialogs();
+    const answer = dialogs.askChangeRecord('members.csv');
+    const dialog = openDialog();
+    const headingRow = checkbox(dialog, 'Row 1 holds headings');
+    const leaveOut = checkbox(dialog, 'Leave out the values');
+    leaveOut.checked = true;
+    leaveOut.dispatchEvent(new Event('change'));
+    expect(headingRow.disabled).toBe(true);
+    button(dialog, 'Save and Make Record').click();
+    await expect(answer).resolves.toEqual({ note: '', values: false, headingRow: false });
+
+    const cancelled = dialogs.askChangeRecord('members.csv');
+    button(openDialog(), 'Cancel').click();
+    await expect(cancelled).resolves.toBeNull();
+  });
+
+  it('saves the record from its own click and says where it went, staying open', async () => {
+    const write = vi.fn(async () => 'Saved the change record as members.change.html.');
+    const closed = new Dialogs().offerChangeRecord('members.csv', 'members.change.html', write);
+    const dialog = openDialog();
+    expect(dialog.textContent).toContain(
+      'members.csv was saved. Save its change record, members.change.html,',
+    );
+    button(dialog, 'Save Change Record…').click();
+    expect(write).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(dialog.querySelector('[role="status"]')?.textContent).toBe(
+        'Saved the change record as members.change.html.',
+      ),
+    );
+    expect(dialog.open).toBe(true);
+    button(dialog, t('dialog.close')).click();
+    await expect(closed).resolves.toBeUndefined();
+  });
+
+  it('is in Japanese with the Japanese catalog', () => {
+    setLocale('ja');
+    void new Dialogs().askChangeRecord('会員.csv');
+    const dialog = openDialog();
+    expect(dialog.querySelector('.dialog-title')?.textContent).toBe('変更票を作る');
+    expect(button(dialog, '保存して変更票を作る')).toBeTruthy();
+  });
+});

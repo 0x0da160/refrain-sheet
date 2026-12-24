@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { dateStampKeyOf, localDateStamp } from '../app/shortcuts';
-import type { CellStyle } from '../core/workbook/cell-style';
+import type { CellStyle } from '../core/workbook/cell/style';
 import {
   charFormats,
   clearFormats,

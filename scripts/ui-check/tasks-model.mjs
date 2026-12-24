@@ -5,6 +5,16 @@
 // tests/tooling/ui-tasks.test.ts can check it.
 
 /**
+ * @typedef {object} RecordedAction
+ * @property {'click' | 'key' | 'type' | 'select' | 'choose'} kind
+ * @property {string} [target]
+ * @property {string} [keys]
+ * @property {string} [text]
+ * @property {string} [value]
+ * @property {boolean} [panel] Whether a side panel was open once the action was done.
+ */
+
+/**
  * Keystroke-level model operator times, in seconds (Card, Moran and Newell):
  * K a key press (an average typist), P pointing with the mouse, B a button
  * press or release, H moving a hand between keyboard and mouse, M deciding
@@ -12,7 +22,12 @@
  */
 export const KLM = { K: 0.28, P: 1.1, B: 0.1, H: 0.4, M: 1.35 };
 
-/** Counts the steps of a list of recorded actions. */
+/**
+ * Counts the steps of a list of recorded actions.
+ *
+ * @param {RecordedAction[]} actions
+ * @returns {{ clicks: number; keys: number; typed: number; total: number }}
+ */
 export function countSteps(actions) {
   let clicks = 0;
   let keys = 0;
@@ -32,6 +47,10 @@ export function countSteps(actions) {
  * <select> option); each key or typed string is M + K per key, except that
  * the Enter or Tab ending what was just typed needs no M. Changing hands adds
  * H, except on a touch screen.
+ *
+ * @param {RecordedAction[]} actions
+ * @param {{ touch?: boolean }} [options]
+ * @returns {number[]}
  */
 export function actionSeconds(actions, { touch = false } = {}) {
   const times = [];
@@ -62,7 +81,13 @@ export function actionSeconds(actions, { touch = false } = {}) {
 
 const tenths = (seconds) => Math.round(seconds * 10) / 10;
 
-/** The keystroke-level model estimate of the whole task, in seconds (see {@link actionSeconds}). */
+/**
+ * The keystroke-level model estimate of the whole task, in seconds (see {@link actionSeconds}).
+ *
+ * @param {RecordedAction[]} actions
+ * @param {{ touch?: boolean }} [options]
+ * @returns {number}
+ */
 export function estimateSeconds(actions, options = {}) {
   return tenths(actionSeconds(actions, options).reduce((a, b) => a + b, 0));
 }
@@ -73,6 +98,10 @@ export function estimateSeconds(actions, options = {}) {
  * open (`panel` on the action before it), the steps those actions take, and
  * whether a panel is still open when the task ends. Popovers, menus and the
  * small find bar leave the table as it is and do not count.
+ *
+ * @param {RecordedAction[]} actions
+ * @param {{ touch?: boolean }} [options]
+ * @returns {{ seconds: number; steps: number; openAtEnd: boolean }}
  */
 export function panelTime(actions, options = {}) {
   const times = actionSeconds(actions, options);

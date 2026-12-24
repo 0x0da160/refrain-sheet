@@ -36,7 +36,7 @@ vi.mock('../../src/app/drive/client', async (importOriginal) => {
 
 import { AppState } from '../../src/app/state';
 import { Commands, type UiPort } from '../../src/app/commands';
-import type { RecentFileChoice } from '../../src/app/ui-port';
+import type { RecentFileChoice } from '../../src/app/ports/ui-port';
 import { MemoryRecentFilesStore, recordRecentFile, setRecentFilesStore } from '../../src/app/recent-files';
 import {
   listRecentDriveFiles,
@@ -46,7 +46,7 @@ import {
 import { MAX_RECENT_FILES } from '../../src/app/recent-files';
 import { setLocale } from '../../src/app/i18n';
 import { FileIoDialogs } from '../../src/ui/dialogs/file-io';
-import { shimDialogElement } from '../dialog-shim';
+import { shimDialogElement } from '../support/dialog-shim';
 
 function stubUi(overrides: Partial<UiPort> = {}): UiPort {
   return new Proxy(

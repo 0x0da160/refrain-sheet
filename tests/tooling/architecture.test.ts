@@ -107,7 +107,7 @@ describe('src/ architecture', () => {
     // or a lower rank, so the value model never learns about functions and
     // the function registry never learns about the parser or the workbook.
     const rank = (file: string): number | null => {
-      const m = /\/src\/core\/(formula\/.*|workbook\/(?:rsf-document|workbook|recalc-engine)\.ts)$/.exec(
+      const m = /\/src\/core\/(formula\/.*|rsf\/document\.ts|workbook\/(?:workbook|recalc-engine)\.ts)$/.exec(
         file,
       );
       if (!m) return null;
@@ -126,7 +126,7 @@ describe('src/ architecture', () => {
       )
         return 4;
       if (path === 'formula/spill.ts') return 5;
-      if (path.startsWith('workbook/')) return 6;
+      if (/^(rsf|workbook)\//.test(path)) return 6;
       throw new Error(`unranked formula-engine module: ${path}`);
     };
     const violations: string[] = [];

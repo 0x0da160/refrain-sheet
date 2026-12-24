@@ -29,12 +29,27 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * @typedef {object} InventoryComponent
+ * @property {string} name
+ * @property {string} version
+ * @property {string} cycle
+ * @property {'npm' | 'cargo' | 'github' | 'generic'} ecosystem
+ * @property {'direct' | 'toolchain' | 'transitive'} scope
+ * @property {boolean} [dev]
+ * @property {string} [license]
+ * @property {string[]} sources
+ */
+
 const defaultRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /**
  * The lifecycle "cycle" a version belongs to — the unit an upstream supports
  * or retires. SemVer majors for >=1, `0.minor` below 1 (where every minor
  * may break), and a bare major for runtimes pinned by major (`24`, `v7`).
+ *
+ * @param {string} version
+ * @returns {string}
  */
 export function cycleOf(version) {
   const m = /^v?(\d+)(?:\.(\d+))?/.exec(String(version));
@@ -70,12 +85,14 @@ function parseCargoDirectDeps(text) {
   return names;
 }
 
+/** The workflows and the composite actions they use. */
 function workflowFiles(root) {
-  const dir = join(root, '.github', 'workflows');
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
-    .sort()
-    .map((f) => ({ path: `.github/workflows/${f}`, text: readFileSync(join(dir, f), 'utf8') }));
+  return ['.github/workflows', '.github/actions'].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .filter((f) => /\.ya?ml$/.test(f))
+      .sort()
+      .map((f) => ({ path: `${dir}/${f}`, text: readText(root, `${dir}/${f}`) })),
+  );
 }
 
 /**
@@ -83,6 +100,9 @@ function workflowFiles(root) {
  *   { name, version, cycle, ecosystem: npm|cargo|github|generic, scope, dev?, sources[] }
  * `sources` lists the committed files that pin it, so a reviewer (or
  * check:eol's message) can see where to change it.
+ *
+ * @param {string} [root]
+ * @returns {{ name: string; version: string; components: InventoryComponent[] }}
  */
 export function collectInventory(root = defaultRoot) {
   const components = [];
@@ -153,7 +173,6 @@ export function collectInventory(root = defaultRoot) {
       sources: ['Dockerfile'],
     });
   }
-  const arg = (name) => new RegExp(`^ARG ${name}=(\\S+)`, 'm').exec(dockerfile)?.[1];
   const rustChannel = /^channel = "([^"]+)"/m.exec(readText(root, 'rust-toolchain.toml'))?.[1];
   if (rustChannel) {
     const [maj, min] = rustChannel.split('.');
@@ -166,20 +185,16 @@ export function collectInventory(root = defaultRoot) {
       sources: ['rust-toolchain.toml'],
     });
   }
-  for (const [name, argName] of [
+  const wasmTools = readText(root, 'wasm/toolchain.env');
+  for (const [name, variable] of [
     ['rustup', 'RUSTUP_VERSION'],
     ['wasm-pack', 'WASM_PACK_VERSION'],
     ['wasm-bindgen-cli', 'WASM_BINDGEN_VERSION'],
   ]) {
-    const v = arg(argName);
-    if (v)
-      add({
-        name,
-        version: v.replace(/^v/, ''),
-        ecosystem: 'generic',
-        scope: 'toolchain',
-        sources: ['Dockerfile'],
-      });
+    const version = new RegExp(`^${variable}=(\\S+)`, 'm').exec(wasmTools)?.[1];
+    if (version) {
+      add({ name, version, ecosystem: 'generic', scope: 'toolchain', sources: ['wasm/toolchain.env'] });
+    }
   }
 
   // ----- Security scanners npm run security:scan downloads -----
@@ -222,7 +237,21 @@ function purlOf(c) {
   return `pkg:generic/${c.name}@${c.version}`;
 }
 
-/** The inventory as a CycloneDX 1.5 BOM (no timestamp or serial, so output is reproducible). */
+/**
+ * The inventory as a CycloneDX 1.5 BOM (no timestamp or serial, so output is reproducible).
+ *
+ * @param {ReturnType<typeof collectInventory>} inventory
+ * @returns {{
+ *   bomFormat: 'CycloneDX';
+ *   specVersion: string;
+ *   components: Array<{
+ *     name: string;
+ *     version: string;
+ *     purl: string;
+ *     properties: Array<{ name: string; value: string }>;
+ *   }>;
+ * }}
+ */
 export function buildSbom(inventory) {
   return {
     bomFormat: 'CycloneDX',

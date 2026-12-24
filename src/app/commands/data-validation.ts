@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, RangeDialogsPort } from '../ui-port';
+import type { NotifyPort, RangeDialogsPort } from '../ports/ui-port';
 import {
   findColumnValidation,
   replacesValidation,
@@ -8,27 +8,24 @@ import {
   type CellValidation,
 } from '../../core/workbook/data-validation';
 import { cellLabel, columnLabel } from '../../core/formula';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import type { AppState, Tab } from '../state';
 import { t } from '../i18n';
 import type { ConvertReason, DataValidationDialogInput, DataValidationDialogResult } from '../commands';
 import { applyWhileOpen } from './shared';
 
 /**
- * Data-validation commands for RSF spreadsheet documents: the dialog flow
- * for applying or clearing a rule on the selected range, and the query used
- * by the grid to show a value picker. Extracted from `Commands` as a
- * cohesive slice, mirroring `SortCommands` (`src/app/commands/sort.ts`) —
- * `Commands` still exposes the same public methods, delegating to an
- * instance of this class. This is the `Commands`-layer dispatch code,
+ * Data-validation commands for RSF spreadsheet documents: the dialog flow for
+ * applying or clearing a rule on the selected range, and the query used by the
+ * grid to show a value picker. This is the `Commands`-layer dispatch code,
  * distinct from (and a consumer of) the pure logic in
  * `src/core/workbook/data-validation.ts`.
  *
  * A worksheet's rules are saved with the file (see `Worksheet.validations`):
  * applying or clearing one is an undoable `HistoryEntry` that marks the
- * document changed. Writing a value that violates the rule covering its cell is refused
- * by `AppState` (`refuseInvalidWrite`), the same way `refuseSortedWrite`
- * protects a sorted range.
+ * document changed. Writing a value that violates the rule covering its cell is
+ * refused by `AppState` (`refuseInvalidWrite`), the same way
+ * `refuseSortedWrite` protects a sorted range.
  */
 export class ValidationCommands {
   constructor(

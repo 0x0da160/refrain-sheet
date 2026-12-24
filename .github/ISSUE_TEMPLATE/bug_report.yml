@@ -1,7 +1,7 @@
 name: バグ報告 / Bug report
 description: 不具合を報告する / Report a defect with clear reproduction and acceptance criteria
 title: '[Bug]: '
-labels: ['agent:triage', 'type:bug']
+labels: ['type:bug']
 body:
   - type: markdown
     attributes:
@@ -9,8 +9,8 @@ body:
         日本語でも英語でも構いません。翻訳は不要です。
         You may write in Japanese or English — no translation required.
 
-        タイトルだけで説明できる場合は、以下の項目はすべて省略できます。不足があればClaudeが質問します。
-        If the title alone explains it, every field below is optional. Claude asks when something is missing.
+        タイトルだけで説明できる場合は、以下の項目はすべて省略できます。
+        If the title alone explains it, every field below is optional.
 
         機密情報・認証情報・トークンは記載しないでください。/ Do not include secrets, credentials, or tokens.
 

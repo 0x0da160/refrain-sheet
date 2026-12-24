@@ -67,52 +67,24 @@ A change to the RSF binary format or the `wasm/` codecs also needs `npm run test
 **Title:** one English line in the imperative, sentence case, no trailing period, in the style of
 `git log --no-merges --format=%s -10 origin/main`. The body carries the Japanese.
 
-**Body:** `## English`, then `## 日本語`, each with the same five sections. The repository has no
-pull request template; `CLAUDE.md` defines these sections.
+**Body:** fill in `.github/pull_request_template.md`: `## English`, then `## 日本語`, each with the
+same five sections. What goes where:
 
-```markdown
-## English
-
-### Summary
-
-What changed and why, in a few sentences. Quote the request in the requester's own words.
-
-### Files Changed
-
-- `path/to/file`: what changed in it.
-
-### Verification
-
-Where it ran (native or Docker, Node and npm versions) and on which commit, then the table
-from `verify-change`.
-
-### Linked Issue
-
-Closes #<n> (or: None. Requested interactively.)
-
-### Human Actions Required
-
-Each thing a human must do before or after the merge, or: None.
-
-## 日本語
-
-### 概要
-
-### 変更ファイル
-
-### 検証
-
-### 関連 Issue
-
-### 人間の対応が必要な事項
-```
+- **Summary / 概要:** what changed and why, in a few sentences. Quote the request in the
+  requester's own words.
+- **Files Changed / 変更ファイル:** `path/to/file`, then what changed in it.
+- **Verification / 検証:** where it ran (native or Docker, Node and npm versions) and on which
+  commit, then the table from `verify-change`.
+- **Linked Issue / 関連 Issue:** `Closes #<n>`, or: None. Requested interactively.
+- **Human Actions Required / 人間の対応が必要な事項:** each thing a human must do before or after
+  the merge, or: None.
 
 - **The opt-out is deliberate.** Add the `Changelog: not-needed` line, at the end of the English
-  section, only when step 2 calls for it. It switches a CI gate off, so it is not part of the
-  skeleton above.
+  section, only when step 2 calls for it. It switches a CI gate off, so the template only
+  describes it.
 - **Same content in both languages.** If the English says "may", "not verified" or "assumed",
   the Japanese says so too. Neither side carries a fact or a caveat the other leaves out
-  (`knowledge/agent-loop/bilingual-communication.md`).
+  (`knowledge/operations/bilingual-communication.md`).
 - **Do not translate** code, commands, paths, identifiers, label or secret names, URLs, raw logs
   or error messages. Summarize long output once and link to it instead of printing it twice. In
   the Japanese Verification table keep the commands and translate only the result words: Passed,

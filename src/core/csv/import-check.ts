@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Data > Validation > Check Import…: a CSV file checked against a check
- * sheet (`src/core/csv-check.ts`), the rules another system sets for the
+ * sheet (`src/core/csv/check.ts`), the rules another system sets for the
  * files it imports. Read-only: it never changes the document.
  *
  * File rules are checked once: the encoding, byte order mark, line endings
@@ -16,8 +16,8 @@
  * file does not have is a finding of its own, and that column's rules are
  * not checked.
  */
-import type { CheckColumnRule, CheckFormat, CsvCheckSheet } from '../csv-check';
-import { stepColumnKey, type StepColumn } from '../csv-steps';
+import type { CheckColumnRule, CheckFormat, CsvCheckSheet } from './check';
+import { stepColumnKey, type StepColumn } from './steps';
 import { PatternTooSlow, SafePattern } from '../pattern';
 import { MAX_PATTERN_LENGTH } from '../search';
 import type { DelimiterId } from './byte-csv-parser';

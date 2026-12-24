@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { literalToValue } from '../../src/core/formula/value';
 import { layoutStyledRangeForImage, type VisualDisplaySource } from '../../src/core/screenshot-layout';
-import type { CellStyle } from '../../src/core/workbook/cell-style';
+import type { CellStyle } from '../../src/core/workbook/cell/style';
 import type { ConditionalFormatStyle } from '../../src/core/workbook/conditional-format';
 import type { HiddenSpans } from '../../src/core/workbook/hidden-lines';
 import type { MergedRange } from '../../src/core/workbook/merged-cells';

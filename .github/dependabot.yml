@@ -10,7 +10,7 @@
 # - A major upgrade also needs its new cycle in docs/eol-register.json
 #   (`npm run check:eol`), which CI enforces.
 # - The Rust toolchain (rust-toolchain.toml), wasm-pack and wasm-bindgen-cli
-#   are pinned with checksums in several files and are bumped together by
+#   (wasm/toolchain.env) are pinned with checksums and are bumped together by
 #   hand (the update-dependencies skill), so the wasm-bindgen crate, which
 #   must equal wasm-bindgen-cli, is excluded here. A Cargo update changes
 #   the embedded WASM: rebuild it with `npm run build:wasm` on the pull
@@ -60,7 +60,8 @@ updates:
       prefix: 'deps(wasm)'
 
   - package-ecosystem: github-actions
-    directory: /
+    # `/` covers .github/workflows/ only; a composite action is named itself.
+    directories: [/, /.github/actions/setup]
     schedule:
       interval: weekly
       day: monday

@@ -1,6 +1,6 @@
 ---
 name: triage-dependencies
-description: Read the latest Dependency maintenance run and the open Dependabot pull requests, then report what needs a human — security advisories first, then patch/minor groups, then majors, then EOL dates coming due. Read-only; never merges, approves, comments, or pushes.
+description: Read the latest Scheduled checks run and the open Dependabot pull requests, then report what needs a human — security advisories first, then patch/minor groups, then majors, then EOL dates coming due. Read-only; never merges, approves, comments, or pushes.
 ---
 
 # Skill: triage-dependencies
@@ -10,13 +10,13 @@ whether anything is wrong with the dependencies. It finds the work, sorts it, an
 needs from a human. It changes nothing: `update-dependencies` makes changes, and a human reviews and
 merges.
 
-`CLAUDE.md` treats an open Dependabot pull request or a failing `maintenance.yml` run as work, not
+`CLAUDE.md` treats an open Dependabot pull request or a failing `scheduled-checks.yml` run as work, not
 background noise, and asks for patch/minor pull requests to be reviewed and merged within the week.
 The policy is in `knowledge/operations/dependency-lifecycle.md`.
 
 ## 1. Read the weekly run
 
-Find the latest runs of the "Dependency maintenance" workflow (`.github/workflows/maintenance.yml`) on
+Find the latest runs of the "Scheduled checks" workflow (`.github/workflows/scheduled-checks.yml`) on
 `main`, with the session's GitHub access (the GitHub tools or `gh`): the latest scheduled run and any
 manual run after it.
 

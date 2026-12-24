@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { NotifyPort, FormatDialogsPort } from '../ui-port';
+import type { NotifyPort, FormatDialogsPort } from '../ports/ui-port';
 import { isWorkbook } from '../../core/editor-document';
 import {
   applyCellStylePatch,
@@ -13,7 +13,7 @@ import {
   type NumberFormat,
   type HorizontalAlign,
   type VerticalAlign,
-} from '../../core/workbook/cell-style';
+} from '../../core/workbook/cell/style';
 import { borderPresetPatch } from '../../core/workbook/border-presets';
 import { dateFromText, momentFromText } from '../../core/formula/text-number';
 import type { CellRange } from '../../core/clipboard';
@@ -24,7 +24,7 @@ import {
   withoutMerges,
   type MergedRange,
 } from '../../core/workbook/merged-cells';
-import type { RsfDocument } from '../../core/workbook/rsf-document';
+import type { RsfDocument } from '../../core/rsf/document';
 import { remapRuns, runsEqual, runsForText, type TextRun } from '../../core/workbook/rich-text';
 import type { AppState, Tab } from '../state';
 import { announceSplit, isOneCell, mergesOf } from '../state/merged-cells';
@@ -82,17 +82,15 @@ const CLEAR_PATCH: CellStylePatch = {
 
 /**
  * Cell-/range-level visual formatting for RSF worksheets: bold, italic,
- * underline, text color, font and size, background color, per-side borders, and a numeric
- * display format. Extracted from `Commands` as a cohesive slice (the pattern
- * `RangeOpsCommands` established) — `Commands` still exposes the same public
- * methods, delegating to an instance of this class.
+ * underline, text color, font and size, background color, per-side borders, and
+ * a numeric display format.
  *
  * Every change applies to the current selection as one atomic, undoable
- * `styles` history operation (see `src/core/workbook/history.ts`). Styling is purely
- * presentational: it never touches cell values, formula results, sort, or
- * filter, so it is applied even to cells inside a sorted range or a spill
- * (unlike a value write, which those refuse). Rows hidden by an active
- * filter are skipped, matching every other range operation.
+ * `styles` history operation (see `src/core/workbook/history.ts`). Styling is
+ * purely presentational: it never touches cell values, formula results, sort,
+ * or filter, so it is applied even to cells inside a sorted range or a spill
+ * (unlike a value write, which those refuse). Rows hidden by an active filter
+ * are skipped, matching every other range operation.
  */
 export class FormatCommands {
   constructor(

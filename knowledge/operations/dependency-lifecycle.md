@@ -8,7 +8,7 @@ sources:
   - resource: ../../docs/eol-register.json
   - resource: ../../docs/eol-plan.md
   - resource: ../../.github/dependabot.yml
-  - resource: ../../.github/workflows/maintenance.yml
+  - resource: ../../.github/workflows/scheduled-checks.yml
 status: stable
 generated:
   by: claude-code
@@ -24,10 +24,10 @@ end of life is caught before it arrives_.
 
 ## Two cadences
 
-| Cadence       | What                                                                                                                                                                                                                                               | Driven by                                                                                                                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Weekly**    | Patch and minor updates of npm packages, Cargo crates, GitHub Actions and the Docker base image; any security advisory as soon as it is known (do not wait for the week).                                                                          | Dependabot (`.github/dependabot.yml`: grouped patch/minor PRs, a 3-day cooldown after each release) and `.github/workflows/maintenance.yml` (full `npm audit`, `npm outdated` summary, full SBOM artifact). |
-| **Quarterly** | The EOL review: every entry of `docs/eol-register.json` re-checked against upstream, majors that are due taken (or planned with a date), `docs/eol-plan.md` rewritten, `reviewed` bumped. Also the Rust toolchain, wasm-pack and wasm-bindgen-cli. | `npm run check:eol` fails once `reviewed` is older than `reviewIntervalDays` (92).                                                                                                                          |
+| Cadence       | What                                                                                                                                                                                                                                               | Driven by                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Weekly**    | Patch and minor updates of npm packages, Cargo crates, GitHub Actions and the Docker base image; any security advisory as soon as it is known (do not wait for the week).                                                                          | Dependabot (`.github/dependabot.yml`: grouped patch/minor PRs, a 3-day cooldown after each release) and `.github/workflows/scheduled-checks.yml` (full `npm audit`, `npm outdated` summary, full SBOM artifact). |
+| **Quarterly** | The EOL review: every entry of `docs/eol-register.json` re-checked against upstream, majors that are due taken (or planned with a date), `docs/eol-plan.md` rewritten, `reviewed` bumped. Also the Rust toolchain, wasm-pack and wasm-bindgen-cli. | `npm run check:eol` fails once `reviewed` is older than `reviewIntervalDays` (92).                                                                                                                               |
 
 Majors are not deferred by default: take a major when its ecosystem
 supports it (peers, engines) and the full verification suite passes. When
@@ -64,22 +64,23 @@ note, and an optional `plan` (`action` + `due`). `npm run check:eol`
 
 The first rule is structural and blocks pull requests (ci.yml). The other
 three depend on the date, not on the change, so pull-request CI reports
-them as warnings (`--overdue-as-warning`) and the weekly maintenance run
+them as warnings (`--overdue-as-warning`) and the weekly `scheduled-checks.yml` run
 fails on them. The session-start hook runs the check with `--no-fail`, so
 every Claude Code session starts knowing what is overdue.
 
 ## Rules that are easy to get wrong
 
-- **Pinned together:** the Rust channel lives in `rust-toolchain.toml`, the
-  `Dockerfile`, `.claude/hooks/session-start.sh` (via the toml) and
-  `.github/workflows/wasm.yml`; wasm-pack and wasm-bindgen-cli versions and
-  SHA-256 sums in the last three. The `wasm-bindgen` crate must equal
+- **Pinned together:** the Rust channel lives in `rust-toolchain.toml`; the
+  rustup, wasm-pack and wasm-bindgen-cli versions and SHA-256 sums in
+  `wasm/toolchain.env`. The Docker image, `.github/workflows/wasm.yml` and the
+  session-start hook all install from those two files with
+  `scripts/build/install-wasm-tools.sh`. The `wasm-bindgen` crate must equal
   wasm-bindgen-cli. Change them in one commit and rebuild the payload
   (`npm run build:wasm`); wasm.yml proves byte-reproducibility.
 - **Generated payloads:** a `sql.js` bump needs `npm run build:sqljs`
   (`check:generated`); a Cargo bump needs `npm run build:wasm`. The frozen
   `.rsf` fixtures pin the codecs' compressed output, so a codec upgrade
-  that changes the bytes is caught by `tests/core/rsf-fixtures.test.ts`.
+  that changes the bytes is caught by `tests/core/rsf/fixtures.test.ts`.
 - **Lockfile-only resolution:** agents do not run `npm install`; edit
   `package.json`, then `npm update --package-lock-only --ignore-scripts`,
   then `npm ci --ignore-scripts`. The committed `.npmrc` sets
@@ -110,8 +111,8 @@ every Claude Code session starts knowing what is overdue.
   `npm update <alias> --package-lock-only --ignore-scripts`. The SBOM tracks an
   alias under its real package name (`npm:typescript@7`,
   `npm:@typescript/typescript6@6`).
-- **Release and deploy workflows** (`release.yml`, `manual-release.yml`,
-  `release-docs.yml`) are high-risk: their action and Node.js upgrades are
+- **Release and deploy workflows** (`release.yml`,
+  `manual-release.yml`) are high-risk: their action and Node.js upgrades are
   planned in the register and need human approval.
 - **Notices:** `THIRD-PARTY-NOTICES.md` records exact versions of runtime
   dependencies and linked crates (`tests/tooling/third-party-notices.test.ts`).

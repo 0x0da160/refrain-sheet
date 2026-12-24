@@ -10,9 +10,9 @@
  * still be chosen either way.
  */
 
-import { getSwatchPalette } from '../app/color-prefs';
+import { getSwatchPalette } from '../app/prefs/color';
 import { isWorkbook, type EditorDocument } from '../core/editor-document';
-import { BORDER_SIDES, normalizeHexColor } from '../core/workbook/cell-style';
+import { BORDER_SIDES, normalizeHexColor } from '../core/workbook/cell/style';
 import { el } from './dom';
 import { SWATCH_COLORS } from './swatch-palettes';
 

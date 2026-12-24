@@ -12,15 +12,17 @@ const release = readFileSync('.github/workflows/release.yml', 'utf8');
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const dependencyReview = readFileSync('.github/workflows/dependency-review.yml', 'utf8');
 const manualRelease = readFileSync('.github/workflows/manual-release.yml', 'utf8');
-const releaseDocs = readFileSync('.github/workflows/release-docs.yml', 'utf8');
 const wasm = readFileSync('.github/workflows/wasm.yml', 'utf8');
+const scheduledChecks = readFileSync('.github/workflows/scheduled-checks.yml', 'utf8');
+/** The install step every workflow but the release ones shares. */
+const setup = readFileSync('.github/actions/setup/action.yml', 'utf8');
 /** One job of the release workflow, from its name to the next job. */
 const job = (name: string): string => {
   const [, text] = new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`).exec(release) ?? [];
   if (text === undefined) throw new Error(`no job ${name}`);
   return text;
 };
-const allWorkflows = [release, ci, dependencyReview, manualRelease, releaseDocs, wasm];
+const allWorkflows = [release, ci, dependencyReview, manualRelease, wasm, scheduledChecks, setup];
 
 describe('release + Pages workflow triggers', () => {
   it('triggers only on version tags — never on branches or pull requests', () => {
@@ -148,8 +150,10 @@ describe('CI workflow never deploys', () => {
     expect(ci).toMatch(/^permissions:\s*\n\s*contents:\s*read\s*$/m);
     expect(ci).not.toMatch(/:\s*write\b/); // no permission is granted write in CI
     // Install disables lifecycle scripts; the security/consistency gates run.
-    expect(ci).toContain('npm ci --ignore-scripts');
-    expect(ci).toContain('npm run check:versions');
+    expect(ci).toContain('uses: $/.github/actions/setup');
+    expect(setup).toContain('npm ci --ignore-scripts');
+    expect(ci).toMatch(/npm run check$/m);
+    expect(readFileSync('scripts/check/index.mjs', 'utf8')).toContain("'check:versions'");
     expect(ci).toContain('npm run audit:ci');
     // A clean-tree assertion guards against drifting lockfiles / stray output.
     expect(ci).toContain('git status --porcelain');
@@ -202,7 +206,7 @@ describe('hosted / offline build split', () => {
 
 describe('supply-chain hardening', () => {
   it('never installs with lifecycle scripts enabled (no bare `npm ci`)', () => {
-    for (const wf of [release, ci]) {
+    for (const wf of allWorkflows) {
       // Every `npm ci` must carry --ignore-scripts.
       const bare = wf.match(/npm ci(?! --ignore-scripts)/g) ?? [];
       expect(bare).toHaveLength(0);
@@ -270,16 +274,7 @@ describe('dependency-review workflow', () => {
   });
 });
 
-describe('release docs (CHANGELOG.md + code statistics)', () => {
-  it('never runs on push or merge — only by hand', () => {
-    expect(releaseDocs).toMatch(/^on:\s*\n\s*workflow_dispatch:\s*$/m);
-    expect(releaseDocs).not.toMatch(/^\s*(push|pull_request|schedule):/m);
-    expect(releaseDocs).toMatch(/^permissions:\s*\n\s*contents:\s*read\s*$/m);
-    // It proposes a pull request; it never pushes to main.
-    expect(releaseDocs).toContain('chore/release-docs');
-    expect(releaseDocs).not.toMatch(/push[^\n]*\bmain\b/);
-  });
-
+describe('release commit (CHANGELOG.md + code statistics)', () => {
   it('the manual release installs cloc so the release commit carries the code statistics', () => {
     const bump = manualRelease.slice(manualRelease.indexOf('\n  bump:'));
     expect(bump).toContain('apt-get install -y --no-install-recommends cloc');
@@ -294,8 +289,18 @@ describe('release docs (CHANGELOG.md + code statistics)', () => {
 });
 
 describe('CI job layout', () => {
+  it('runs every check:* script, in `npm run check` or in a step of its own', () => {
+    const scripts = Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts as object);
+    const checks = scripts.filter((name) => name.startsWith('check:'));
+    const together = readFileSync('scripts/check/index.mjs', 'utf8');
+    expect(checks.length).toBeGreaterThan(10);
+    for (const name of checks) {
+      expect(together.includes(`['${name}'`) || ci.includes(`npm run ${name}\n`), name).toBe(true);
+    }
+  });
+
   it('keeps an aggregate `ci` job that requires every other job', () => {
-    expect(ci).toMatch(/^ {2}ci:\s*\n\s*needs:\s*\[checks, test, build\]/m);
+    expect(ci).toMatch(/^ {2}ci:\s*\n\s*name: ci\s*\n\s*needs:\s*\[checks, test, build\]/m);
     expect(ci).toMatch(/--shard=\$\{\{ matrix\.shard \}\}\/2/);
   });
 });

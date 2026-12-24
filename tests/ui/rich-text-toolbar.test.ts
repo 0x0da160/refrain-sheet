@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /** The toolbar over text selected in the cell editor: its ready-made and recent text colors. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rememberColor, setSwatchPalette } from '../../src/app/color-prefs';
+import { rememberColor, setSwatchPalette } from '../../src/app/prefs/color';
 import { setLocale } from '../../src/app/i18n';
 import { RichTextToolbar } from '../../src/ui/rich-text-toolbar';
 import { swatchColor } from '../../src/ui/swatch-palettes';

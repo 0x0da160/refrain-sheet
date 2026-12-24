@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * The size of a range, and a cell's address as text.
+ * The size of a range, a cell's address as text, and values that lead somewhere.
  */
+import { linkedValue } from '../linked-value';
 import { columnLabel, MAX_REF_COLUMN, MAX_REF_ROW, quoteSheetName } from '../refs';
-import { numberValue } from '../value';
-import { type FunctionDef, functionGroup } from './contract';
-import { gridOf, VALUE_ERR } from './helpers';
+import { numberValue, textValue } from '../value';
+import { EACH, type FunctionDef, functionGroup } from './contract';
+import { gridOf, textOf, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = functionGroup();
@@ -34,6 +35,27 @@ for (const name of ['ROWS', 'COLUMNS'] as const) {
     },
   });
 }
+
+def({
+  name: 'HYPERLINK',
+  minArgs: 1,
+  maxArgs: 2,
+  signature: 'HYPERLINK(link, [text])',
+  example: '=HYPERLINK("https://example.com/", "Example")',
+  category: 'lookup',
+  perCell: EACH,
+  call: ([link, text]) => {
+    const target = textOf(link);
+    if (!target.ok) {
+      return target.error;
+    }
+    const shown = text ? text.value() : textValue(target.s);
+    // A blank cell is 0 as a result, as it is for any other formula that gives one.
+    return shown.type === 'error'
+      ? shown
+      : linkedValue(shown.type === 'empty' ? numberValue(0) : shown, target.s);
+  },
+});
 
 const texts = valueFunctionGroup();
 

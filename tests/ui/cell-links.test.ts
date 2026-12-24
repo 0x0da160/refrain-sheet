@@ -192,6 +192,36 @@ describe('the bar beside a cell with a link', () => {
   });
 });
 
+describe('the bar beside a cell whose formula leads somewhere', () => {
+  it('shows and follows the address the formula has now, which is changed in the formula', () => {
+    const { bar, select, buttons, state, tab, cell, run } = open({ C3: WEB });
+    state.editCell(tab, 1, 1, `=HYPERLINK("${WEB}?q="&A1, "My bank")`);
+    select('B2');
+    const link = bar.querySelector('a')!;
+    expect([bar.hidden, link.textContent, link.getAttribute('href'), link.rel]).toEqual([
+      false,
+      `${WEB}?q=a1`,
+      `${WEB}?q=a1`,
+      'noopener noreferrer',
+    ]);
+    expect(buttons()).toEqual([]);
+    expect(cell('B2').dataset.tooltip).toContain(t('grid.linkTitle', { target: `${WEB}?q=a1` }));
+    state.editCell(tab, 0, 0, 'b');
+    expect(bar.querySelector('a')!.textContent).toBe(`${WEB}?q=b`);
+    select('C3');
+    expect(buttons()).toEqual([t('linkBar.edit'), t('linkBar.remove')]);
+    state.editCell(tab, 1, 1, '=HYPERLINK("#A5", "Down")');
+    select('B2');
+    bar.querySelector('button')!.click();
+    expect(run).toHaveBeenCalledWith('insert.openLink');
+    state.editCell(tab, 1, 1, '=HYPERLINK("javascript:alert(1)", "Press")');
+    expect(bar.querySelector('a, button')).toBeNull();
+    expect(bar.textContent).toBe('javascript:alert(1)');
+    state.editCell(tab, 1, 1, '="none"');
+    expect(bar.hidden).toBe(true);
+  });
+});
+
 describe('the popover that asks where a link leads', () => {
   const input = (more: Partial<LinkDialogInput> = {}): LinkDialogInput => ({
     cellLabel: 'B2',

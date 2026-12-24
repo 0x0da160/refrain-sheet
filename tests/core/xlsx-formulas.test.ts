@@ -197,6 +197,15 @@ describe('formulas written to a file', () => {
     expect(write(src)).toBeNull();
   });
 
+  it('writes HYPERLINK, and nothing else that connects, only where that is allowed', () => {
+    const allowed = (src: string): string | null => storedFormula(src, () => null, true);
+    expect(allowed('=IF(A1>0,hyperlink("https://example.com/?"&A1,"x"),1)')).toBe(
+      'IF(A1>0,HYPERLINK("https://example.com/?"&A1,"x"),1)',
+    );
+    expect(allowed('=HYPERLINK(WEBSERVICE("https://example.com/"))')).toBeNull();
+    expect(allowed('=_xlfn.HYPERLINK("https://example.com/")')).toBeNull();
+  });
+
   it('comes back as it was', () => {
     for (const src of [
       '=IF(AND(A1>0,B1<>""),TEXT(A1,"yyyy/mm/dd"),"なし")',

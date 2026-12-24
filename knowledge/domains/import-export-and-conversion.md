@@ -201,7 +201,9 @@ themes.
   formula cells (`calcChain.xml`) is taken out when a formula comes or goes,
   since it has to be exact and is made again when missing. Shared formulas are
   handed over or written out when their first cell changes; array formulas keep
-  the cells they fill.
+  the cells they fill. `HYPERLINK` is written as a formula here, unlike in a new
+  file: the file has formulas of its own, and copying or moving one must not
+  end it.
 - **What is not written** is counted by kind (`XLSX_EDIT_LOSSES`) and listed in
   a dialog before the file is written: a worksheet's folder, what the
   format has no way to say (a filter over part of a table, a choice with a comma
@@ -336,6 +338,9 @@ the XML is the same from both.
   do not have becomes its value, and so does one naming a function that
   connects to a server or starts a program there (`xlsx/formula-write.ts`):
   it is only text here, but would act when that application opens the file.
+  `HYPERLINK` acts on a press only, but another application may follow what this
+  one does not. Its cell gets the value and, when the app follows the address, a
+  link that stays as it is (`src/core/workbook/formula-links.ts`).
   `SORT` says its order with `TRUE` and `FALSE` here and with `1` and `-1` in the
   file, and by more than one column it is written as its value
   (`xlsx/sort-order.ts`).

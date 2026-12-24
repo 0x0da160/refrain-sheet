@@ -420,7 +420,11 @@ export class EditWriter {
       tail: null,
       now: null,
       stale: [],
-      formulas: new StoredFormulas(sheet, (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null),
+      formulas: new StoredFormulas(
+        sheet,
+        (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null,
+        true,
+      ),
       headers: new Map(),
       totals: [],
     };

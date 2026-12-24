@@ -6,6 +6,9 @@
  *
  * A cell that gets a link here also gets the look of one, unless its text has
  * a color or an underline of its own, and loses that look with the link.
+ *
+ * A formula with `HYPERLINK` gives its cells links too. They are the formula's
+ * and not the cells', so they are read from its result and kept nowhere.
  */
 import type { CellRange } from '../../core/clipboard';
 import { isWorkbook } from '../../core/editor-document';
@@ -15,6 +18,7 @@ import {
   type CellStylePatch,
   cellStylesEqual,
 } from '../../core/workbook/cell-style';
+import { formulaTarget } from '../../core/workbook/formula-links';
 import type { Operation, StyleChange } from '../../core/workbook/history';
 import { mergeIndex } from '../../core/workbook/merged-cells';
 import { overlap, type RangeIndex } from '../../core/workbook/range-index';
@@ -43,7 +47,7 @@ const goalOf = ({ target, tip }: LinkGoal): LinkGoal => (tip === undefined ? { t
 export const linksOf = ({ doc }: Pick<Tab, 'doc'>): RangeIndex<SheetLink> =>
   linkIndex(isWorkbook(doc) ? doc.activeSheet.links : []);
 
-/** The link of the cell shown at `row`, `col`, or null. */
+/** The link the cell shown at `row`, `col` has of its own, or null. */
 export function linkAt(tab: Pick<Tab, 'doc'>, row: number, col: number): SheetLink | null {
   const links = linksOf(tab);
   if (links.ranges.length === 0) {
@@ -52,6 +56,23 @@ export function linkAt(tab: Pick<Tab, 'doc'>, row: number, col: number): SheetLi
   const cell = shownCell(tab, { row, col });
   return links.at(cell.row, cell.col);
 }
+
+/** Where the formula that fills the cell shown at `row`, `col` says with `HYPERLINK` that it leads, or null. */
+function formulaGoal({ doc, name }: Pick<Tab, 'doc' | 'name'>, at: Selection): LinkGoal | null {
+  if (!isWorkbook(doc)) {
+    return null;
+  }
+  const { row, col } = shownCell({ doc }, at);
+  const target = formulaTarget(doc, doc.activeSheet, row, col);
+  // `[Name.xlsx]Sheet1!A1` is a place in this file when that is its name.
+  const own = `[${name}]`;
+  const isHere = target?.slice(0, own.length).toLowerCase() === own.toLowerCase();
+  return target === null ? null : { target: isHere ? `#${target.slice(own.length)}` : target };
+}
+
+/** Where the cell shown at `row`, `col` leads: by a link of its own, or else by its formula. */
+export const goalAt = (tab: Pick<Tab, 'doc' | 'name'>, row: number, col: number): LinkGoal | null =>
+  linkAt(tab, row, col) ?? formulaGoal(tab, { row, col });
 
 // ----- The look of a link -----
 
@@ -171,6 +192,38 @@ export function emptiedLinks({ doc }: Pick<Tab, 'doc'>, ops: readonly Operation[
     }
   }
   return [...emptied].flatMap(([sheet, areas]) => linkOps(sheet, withoutLinkedAreas(sheet.links, areas)));
+}
+
+const STARTS_WITH_LINK = /^=\s*HYPERLINK\s*\(/i;
+
+/**
+ * The look of a link for the cells that `ops` give a formula starting with
+ * `HYPERLINK`, and its end for those that lose one. Nothing where `ops` do
+ * more than fill cells: they say themselves how the cells look then.
+ */
+export function formulaLinkLooks({ doc }: Pick<Tab, 'doc'>, ops: readonly Operation[]): Operation[] {
+  if (!isWorkbook(doc)) {
+    return [];
+  }
+  const looks: Operation[] = [];
+  for (const op of ops) {
+    if (op.type !== 'cells') {
+      return [];
+    }
+    const sheet = doc.sheetById(op.sheetId ?? doc.activeSheetId);
+    const changes: StyleChange[] = [];
+    for (const { row, col, before, after } of sheet ? op.changes : []) {
+      const linked = STARTS_WITH_LINK.test(after ?? '');
+      if (linked !== STARTS_WITH_LINK.test(before ?? '') && linkIndex(sheet!.links).at(row, col) === null) {
+        const cell = { top: row, left: col, bottom: row, right: col };
+        changes.push(...lookChanges(sheet!, cell, () => true, linked));
+      }
+    }
+    if (changes.length > 0) {
+      looks.push({ type: 'styles', changes, sheetId: sheet!.id });
+    }
+  }
+  return looks;
 }
 
 /** `links`, counted from the first cell of a copied block, where that is put at `at`. */

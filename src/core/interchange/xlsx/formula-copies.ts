@@ -51,24 +51,30 @@ export class StoredFormulas {
     private readonly sheet: Worksheet,
     /** The name a worksheet has in the file, or null when the workbook has none by that name. */
     private readonly sheetName: (name: string) => string | null,
+    /** Whether `HYPERLINK` may be written (see {@link storedFormula}). */
+    private readonly mayLink = false,
   ) {}
+
+  private stored(input: string): string | null {
+    return storedFormula(input, this.sheetName, this.mayLink);
+  }
 
   /** The formula `input` of the cell at `row`, `col`, or null when the format cannot hold it. */
   at(row: number, col: number, input: string): StoredFormula | null {
     const run = this.sheet.formulas.runAt(row, col);
     if (!run || run.start === run.end) {
-      return storedFormula(input, this.sheetName);
+      return this.stored(input);
     }
     const known = this.known[col];
     if (known?.run !== run) {
-      const first = storedFormula(input, this.sheetName);
+      const first = this.stored(input);
       this.known[col] = { run, first, row, copies: null, settled: first === null };
       return first;
     }
     if (known.copies && row >= known.row && reaches(known.copies, row)) {
       return known.copies;
     }
-    const own = storedFormula(input, this.sheetName);
+    const own = this.stored(input);
     if (!known.settled) {
       known.settled = true;
       known.copies = own === null ? null : copiesOf(known, row, own);

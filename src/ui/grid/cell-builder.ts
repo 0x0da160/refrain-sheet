@@ -21,7 +21,7 @@ import {
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
-import { linkAt } from '../../app/state/links';
+import { goalAt } from '../../app/state/links';
 import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
 import { shownLook } from '../../app/state/shown-look';
@@ -479,7 +479,7 @@ export class CellBuilder {
       if (comment !== null) {
         titleParts.push(t('grid.commentTitle', { comment }));
       }
-      const link = linkAt(tab, row, col);
+      const link = goalAt(tab, row, col);
       if (link) {
         // Where it leads as well as its note, which can say anything.
         titleParts.push(

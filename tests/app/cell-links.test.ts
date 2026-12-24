@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClipboardController } from '../../src/app/clipboard-controller';
 import type { LinkDialogInput, LinkDialogResult } from '../../src/app/ui-port';
-import { linkAt, LINK_LOOK } from '../../src/app/state/links';
+import { goalAt, linkAt, LINK_LOOK } from '../../src/app/state/links';
 import type { CellRange } from '../../src/core/clipboard';
 import { parsePrintArea, printAreaToText } from '../../src/core/workbook/print-area';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
@@ -339,5 +339,63 @@ describe('what other changes do to links', () => {
     expect(back.ok && linksToJson(back.doc.activeSheet.links)).toEqual([
       { range: 'B2:B2', target: WEB, tip: 'Note' },
     ]);
+  });
+});
+
+describe('a formula with HYPERLINK', () => {
+  const FORMULA = `=HYPERLINK("${WEB}?q="&A1, "Search")`;
+
+  it('gets the look of a link when it is typed, as one undo step, and loses it with the formula', () => {
+    const { state, tab, look, doc } = open(4, 3);
+    state.editCell(tab, 1, 1, FORMULA);
+    expect(look('B2')).toEqual(LINK_LOOK);
+    state.editCell(tab, 1, 1, FORMULA.replace('Search', 'Find'));
+    expect(look('B2')).toEqual(LINK_LOOK);
+    state.editCell(tab, 1, 1, 'text');
+    expect(look('B2')).toBeNull();
+    state.undo(tab);
+    expect(look('B2')).toEqual(LINK_LOOK);
+    state.undo(tab);
+    state.undo(tab);
+    expect([look('B2'), doc.getValue(1, 1)]).toEqual([null, 'b2']);
+  });
+
+  it('keeps the look a cell has of its own, and that of its own link', () => {
+    const { state, tab, look, doc } = open(4, 3, `C3=${WEB}`);
+    doc.setCellStyleOn(undefined, 1, 1, { textColor: '#ff0000' });
+    state.editCell(tab, 1, 1, FORMULA);
+    expect(look('B2')).toEqual({ textColor: '#ff0000' });
+    state.editCell(tab, 2, 2, FORMULA);
+    expect(look('C3')).toBeNull();
+  });
+
+  it('leads where it says, by the command for links', async () => {
+    const sheet = open(4, 3);
+    const opened: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      opened.push(this.href);
+    });
+    sheet.state.editCell(sheet.tab, 1, 1, FORMULA);
+    await sheet.run('insert.openLink', 'B2');
+    expect(opened).toEqual([`${WEB}?q=a1`]);
+    for (const target of ['#A4:B4', '[T.RSF]Sheet1!A4:B4']) {
+      sheet.state.editCell(sheet.tab, 1, 1, `=HYPERLINK("${target}", "Down")`);
+      await sheet.run('insert.openLink', 'B2');
+      expect(sheet.selected()).toBe('A4:B4');
+    }
+    sheet.state.editCell(sheet.tab, 1, 1, '=HYPERLINK("javascript:alert(1)", "Press")');
+    await sheet.run('insert.openLink', 'B2');
+    expect(opened).toHaveLength(1);
+    expect(sheet.notify).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+
+  it('gives way to a link of the cell', async () => {
+    const sheet = open(4, 3);
+    sheet.state.editCell(sheet.tab, 1, 1, FORMULA);
+    expect(goalAt(sheet.tab, 1, 1)).toEqual({ target: `${WEB}?q=a1` });
+    await sheet.set('B2', `${WEB}own`);
+    expect(goalAt(sheet.tab, 1, 1)?.target).toBe(`${WEB}own`);
+    expect(sheet.doc.getValue(1, 1)).toBe(FORMULA);
   });
 });

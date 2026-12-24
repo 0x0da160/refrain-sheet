@@ -396,7 +396,7 @@ export class StructuralOpsState {
     ops.push(...rewrites.others);
     const deltaRow = origin ? at.row - origin.row : 0;
     const deltaCol = origin ? at.col - origin.col : 0;
-    const changes: CellChange[] = [...rewrites.active];
+    const pasted: CellChange[] = [];
     for (let i = 0; i < height; i++) {
       for (let j = 0; j < width; j++) {
         let value = matrix[i][j];
@@ -406,16 +406,16 @@ export class StructuralOpsState {
         if (origin && isFormula(value) && (deltaRow !== 0 || deltaCol !== 0)) {
           value = shiftFormulaRefs(value, deltaRow, deltaCol);
         }
-        changes.push({ row: at.row + i, col: at.col + j, before: '', after: value });
+        pasted.push({ row: at.row + i, col: at.col + j, before: '', after: value });
       }
     }
-    ops.push({ type: 'cells', changes, sheetId });
+    ops.push({ type: 'cells', changes: [...rewrites.active, ...pasted], sheetId });
     if (links && links.length > 0) {
       ops.push(
         ...insertedLinks(doc.activeSheet, direction === 'down' ? 'row' : 'col', matrix, at, links, ops),
       );
     }
-    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops });
+    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops }, pasted);
     if (applied) {
       this.state.setSelection(
         tab,

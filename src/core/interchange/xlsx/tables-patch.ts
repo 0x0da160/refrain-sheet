@@ -5,8 +5,7 @@
  * file has a table style for goes by the name of that one, so a copied
  * worksheet has the style of the one it was copied from.
  */
-import { literalToValue } from '../../formula';
-import { dateTextSerial } from '../../workbook/cell-number-format';
+import { dateTextSerial, typedValue } from '../../workbook/cell-number-format';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { sameRange } from '../../workbook/range-index';
 import type { SheetTable, SheetTables } from '../../workbook/sheet-tables';
@@ -125,10 +124,7 @@ export class TableParts {
       }
       if (hasTotals && hasNewTotals(change)) {
         this.patch.edit(part, (xml) =>
-          withTotals(xml, (i) => {
-            const [row, col] = [now.bottom, now.left + i];
-            return columnTotal(sheet.getValue(row, col), () => formulaAt(row, col));
-          }),
+          withTotals(xml, (i) => columnTotal(sheet, now.bottom, now.left + i, formulaAt)),
         );
         done.push({ ...now, top: now.bottom });
       }
@@ -171,9 +167,12 @@ export class TableParts {
       const all = [...children, ...parts.map((xml) => ({ name: 'tablePart', xml }))];
       tail.set('tableParts', [putTogether({ tag: withAttr(tag, 'count', all.length), children: all })]);
     }
-    const readsAsText = (name: string): boolean =>
-      literalToValue(name).type === 'string' && dateTextSerial(name) === null;
-    return headers.filter(({ row, col, name }) => sheet.getValue(row, col) !== name || !readsAsText(name));
+    // The cells of the names hold text in the file, a date typed there included.
+    const readsAsText = ({ row, col, name }: NewHeader): boolean =>
+      sheet.getValue(row, col) === name &&
+      dateTextSerial(name) === null &&
+      typedValue(name, () => sheet.getStyle(row, col)?.numberFormat).type === 'string';
+    return headers.filter((header) => !readsAsText(header));
   }
 
   /** The name of a table style that looks like `look`, added when the file has none. */

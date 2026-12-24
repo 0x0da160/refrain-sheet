@@ -116,7 +116,11 @@ the ordinary to the TypeScript reader; without WebAssembly that one reads all.
   text such as `00123`, booleans and error values come in as a formula that is
   only that literal (`="00123"`, `=TRUE`, `=#N/A`; `xlsx/cell-input.ts`), and
   the export writes the plain typed cell again. A date stays a serial number
-  with a date format.
+  with a date format, and text that reads as a date comes in without the date
+  format of its cell, which would make it a number.
+- **Dates typed into cells are written as dates**: a serial number in a cell
+  with a date format (`typedSerial`), both by an export and by saving into the
+  opened file.
 - **Defined names, tables and shared formulas** are written out: a name or a
   part of a table (`Sales[Qty]`, or `[@Qty]` in the table itself) becomes the
   range it stands for, and a shared formula the formula of each cell. A range

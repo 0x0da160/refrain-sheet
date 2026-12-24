@@ -82,7 +82,7 @@ and the lookups use the same order (`compareValues` in
   `TRUE`. Whole numbers up to 2^53 count to their last digit.
 - A blank cell is equal to 0, to `""` and to `FALSE`.
 - Beside a number, text that is a date or a time is that date
-  (`=A1<DATE(2027,1,1)`), because a date typed into a cell is kept as text.
+  (`=A1<DATE(2027,1,1)`), because in a cell without a date format it is text.
 
 ## What a formula gives in the end
 
@@ -408,9 +408,33 @@ A date is a **number**, not a separate kind of value:
   for. A reversed range or an unknown unit is an error, not a guess.
 - **Dates display as their serial number** unless the cell has a date
   format: **Format > Number Format > Number Format…**'s Date kind draws the
-  serial with `TEXT()`'s date codes (`yyyy/mm/dd` and seven others), and
-  also redraws text that is a date alone (`2026/12/08`). Its Custom code kind
-  takes any other. The value stays the serial (or the text), so formulas see
-  it unchanged; `TEXT()` gives the same spelling as a value, except that
-  plain `ddd` and `dddd` in a cell's custom code are English, as they are in
-  the spreadsheet files such codes come from.
+  serial with `TEXT()`'s date codes (`yyyy/mm/dd` and seven others), and its
+  Custom code kind takes any other. `TEXT()` gives the same spelling as a
+  value, except that plain `ddd` and `dddd` in a cell's custom code are
+  English, as they are in the spreadsheet files such codes come from.
+- **A date typed into a cell is text that a date format makes a number.** The
+  cell keeps what was typed (`2026-12-24`, `10:30`), and under a format of
+  dates or times `typedValue` (`src/core/workbook/cell-number-format.ts`)
+  gives formulas its serial, so `SUM`, `MAX`, `COUNT` and `ISNUMBER` count it.
+  Without one it is text, as in an imported CSV: `=A1+7` still reads it, a
+  function over a range passes over it. This is the only way a format changes
+  what formulas read, so `setCellStyleOn` drops the results that read the cell
+  when it does (`readsOtherwise`). A format has to show the date the text
+  names, or the time of a date with one, and a time alone stays text under a
+  format that shows the day.
+- **Entering a date gives the cell its format**
+  (`src/core/workbook/entered-format.ts`), in the same undoable step. Text
+  typed, pasted or filled into a cell without a number format gets the date
+  format that draws it exactly as it was typed; when there is none
+  (`2026/1/05`), or the text only might be a date (`12/24`, `2026/12`), it
+  stays text. A format the cell has stays, except one of dates that cannot
+  show what was typed. A formula gets the format of the dates it works on
+  (`=A1+7`, `=MAX(A1:A9)`, `=IF(A1="","",A1+7)`) or a plain one (`=TODAY()`,
+  `=DATE(…)`); `=SUM` over times gets `[h]:mm`, two dates apart are a plain
+  number of days, and a formula that fills several cells gets none. What tells
+  is the formula, never its result. The header cells of a table stay text, and
+  nothing is formatted when a file is opened.
+- **A date that is only passed on keeps its spelling.** The number of a typed
+  date carries its text (`written` in `FormulaValue`), so `=A1` or
+  `=SORT(A1:A9)` shows `2026-12-24` in cells without a number format. Any
+  calculation drops it, and `&` joins the serial, as other spreadsheets do.

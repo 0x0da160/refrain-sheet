@@ -317,7 +317,7 @@ describe('FormatCommands.promptNumberFormat with dates', () => {
     state.setSelection(tab, { row: 0, col: 1 }, null);
     await commands.promptNumberFormat(tab);
     expect(choose).toHaveBeenLastCalledWith(null, null, {
-      sample: null,
+      sample: DEC_16 + 10.5 / 24,
       language: 'ja',
       text: '2026/12/16 10:30',
     });

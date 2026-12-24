@@ -4,9 +4,10 @@ import { runsEqual, withoutRunKey, type TextRun } from './rich-text';
 
 /**
  * Visual, cell-level formatting: bold/italic/underline, text color, font and size, cell
- * background color, per-side borders, and a numeric display format. Purely
- * presentational — it never affects a cell's value, formula evaluation,
- * sort/filter, or CSV export. Absent keys mean "not set" (inherit the
+ * background color, per-side borders, and a numeric display format. It never
+ * changes what a cell holds, and formulas read the same from it, but for one
+ * thing: a date typed as text is a number under a date format (`typedValue`,
+ * `cell-number-format.ts`). Absent keys mean "not set" (inherit the
  * sheet's normal appearance); a style with no keys set is never stored (see
  * {@link isEmptyCellStyle}).
  *

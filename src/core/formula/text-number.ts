@@ -43,8 +43,11 @@ const TIME_AT_END =
 /** Longer than any date with a time; longer text is not looked at. */
 const MAX_LENGTH = 64;
 
+const ASCII = /^[ -~]*$/;
+
 /** `text` with half-width letters, digits and marks, and no space around it. */
-const plain = (text: string): string => convertWidth(text, 'half', 'keep').replace('￥', '¥').trim();
+const plain = (text: string): string =>
+  (ASCII.test(text) ? text : convertWidth(text, 'half', 'keep').replace('￥', '¥')).trim();
 
 /** The number `text` stands for, or null when it is not written as one. */
 export function numberFromText(text: string): number | null {
@@ -65,13 +68,19 @@ export function numberFromText(text: string): number | null {
   return Number.isFinite(size) ? (inBrackets || before === '-' || after === '-' ? -size : size) : null;
 }
 
-/** The day and the time of day `text` names, each null when it is not there; null when either is not one. */
-function readMoment(text: string): { day: number | null; time: number | null } | null {
+/** A date, a time of day or both, as parts of a serial number; null for the part the text does not name. */
+interface Moment {
+  day: number | null;
+  time: number | null;
+}
+
+/** The day and the time of day `text` names, or null when it names neither or something else as well. */
+export function readMoment(text: string): Moment | null {
   const written = plain(text);
   if (written.length > MAX_LENGTH || !/\d/.test(written)) {
     return null;
   }
-  const match = TIME_AT_END.exec(written);
+  const match = /[:時]/.test(written) ? TIME_AT_END.exec(written) : null;
   const time = match && timeOf(match);
   const date = (match ? written.slice(0, match.index) + match[1] : written).trim();
   const day = date === '' ? null : dateOf(date);

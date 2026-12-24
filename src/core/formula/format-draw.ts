@@ -404,10 +404,23 @@ export function drawWithCode(
   return { text: sign + text, color, fill: fill && { ...fill, at: fill.at + sign.length } };
 }
 
-/** Whether a code shows numbers as dates, with at least one part of the day itself (`h:mm` has none). */
-export function showsDay(code: string): boolean {
-  const first = readFormatCode(code)?.numbers[0];
-  return (
-    first?.kind === 'date' && first.parts.some((part) => part.kind === 'date' && !isTimeField(part.field))
-  );
+/** Which parts of a date serial a code shows. */
+export interface CodeParts {
+  /** The day, or a part of it. */
+  date: boolean;
+  /** The time of day or a duration, or a part of it. */
+  time: boolean;
 }
+
+/** Which parts of a date a code shows numbers as (`h:mm` shows no day); neither for a code of numbers. */
+export function codeParts(code: string): CodeParts {
+  const first = readFormatCode(code)?.numbers[0];
+  const isTime =
+    first?.kind === 'date'
+      ? first.parts.flatMap((part) => (part.kind === 'date' ? [isTimeField(part.field)] : []))
+      : [];
+  return { date: isTime.includes(false), time: isTime.includes(true) };
+}
+
+/** Whether a code shows numbers as dates, with at least one part of the day itself (`h:mm` has none). */
+export const showsDay = (code: string): boolean => codeParts(code).date;

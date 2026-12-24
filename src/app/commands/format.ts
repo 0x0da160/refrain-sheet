@@ -15,9 +15,9 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import { borderPresetPatch } from '../../core/workbook/border-presets';
-import { dateTextSerial } from '../../core/workbook/cell-number-format';
+import { dateFromText, momentFromText } from '../../core/formula/text-number';
 import type { CellRange } from '../../core/clipboard';
-import type { Operation, StyleChange } from '../../core/workbook/history';
+import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import {
   mergesAfterRangeMove,
   tidyMerges,
@@ -210,10 +210,11 @@ export class FormatCommands {
     }
     const current = doc.getStyle(range.top, range.left)?.numberFormat ?? null;
     const value = doc.evaluateCell(range.top, range.left);
-    const sample = value.type === 'number' ? value.value : null;
-    // A date format also redraws a date written as text, so its preview shows that date.
-    const dateSample = value.type === 'string' ? dateTextSerial(value.value) : sample;
-    const text = value.type === 'string' ? value.value : undefined;
+    // A date typed as text is a number under a date format alone, so only the preview of those shows it.
+    const typed = value.type === 'number' && !doc.isFormulaCell(range.top, range.left);
+    const text = value.type === 'string' ? value.value : typed ? value.written : undefined;
+    const sample = value.type === 'number' && text === undefined ? value.value : null;
+    const dateSample = text === undefined ? sample : dateFromText(text) && momentFromText(text);
     const dates = { sample: dateSample, language: doc.displayLanguage, text };
     return applyWhileOpen<NumberFormatDialogResult>(
       () => this.ui.chooseNumberFormat(current, sample, dates),
@@ -431,15 +432,13 @@ export class FormatCommands {
     const sheetId = doc.activeSheetId;
     const previous = doc.getValue(row, col);
     const ops: Operation[] = [];
-    if (previous !== value) {
-      ops.push({ type: 'cells', changes: [{ row, col, before: previous, after: value }], sheetId });
+    const changes: CellChange[] = previous === value ? [] : [{ row, col, before: previous, after: value }];
+    if (changes.length > 0) {
+      ops.push({ type: 'cells', changes, sheetId });
     }
     ops.push({ type: 'styles', changes: [{ row, col, before, after }], sheetId });
-    return this.state.pushEntry(tab, {
-      label: previous !== value ? 'history.editCell' : 'history.formatText',
-      sheetId,
-      ops,
-    });
+    const label = changes.length > 0 ? 'history.editCell' : 'history.formatText';
+    return this.state.pushEntry(tab, { label, sheetId, ops }, changes);
   }
 
   /** Remove every style property from the selection (values are untouched). */

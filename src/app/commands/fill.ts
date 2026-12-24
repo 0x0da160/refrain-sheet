@@ -142,7 +142,7 @@ export class FillCommands {
     const changes = fillChanges(doc, source, dest, srcValues, hidden);
     ops.push({ type: 'cells', changes });
     const entry: HistoryEntry = { label: 'history.fill', ops };
-    const applied = this.core.state.pushEntry(tab, entry);
+    const applied = this.core.state.pushEntry(tab, entry, changes);
     if (applied) {
       this.core.state.setSelection(
         tab,

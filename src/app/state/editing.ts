@@ -7,6 +7,7 @@
  * applied, and a committed line break turns wrapping on inside the same entry.
  */
 import { isCsv, isWorkbook } from '../../core/editor-document';
+import { enteredFormats } from '../../core/workbook/entered-format';
 import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
 import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
@@ -104,6 +105,7 @@ export class EditingState {
     const ops = this.withLinksOf(tab, [{ type: 'cells', changes, sheetId }]);
     this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, changes, ops, sheetId);
+    this.appendDateFormats(tab, changes, ops, sheetId);
     tab.history.push({ label, ops, sheetId });
     this.state.emit('doc');
     return true;
@@ -136,13 +138,18 @@ export class EditingState {
     const ops = this.withLinksOf(tab, [edit]);
     this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, effective, ops, sheetId);
+    this.appendDateFormats(tab, effective, ops, sheetId);
     tab.history.push({ label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
     return true;
   }
 
-  /** Push and apply a prebuilt multi-op entry atomically. */
-  pushEntry(tab: Tab, prebuilt: HistoryEntry): boolean {
+  /**
+   * Push and apply a prebuilt multi-op entry atomically. `entered` are the
+   * cells that hold what the person typed, pasted or filled afterwards: dates
+   * among them get their formats ({@link appendDateFormats}).
+   */
+  pushEntry(tab: Tab, prebuilt: HistoryEntry, entered: readonly CellChange[] = []): boolean {
     const entry = onActiveSheet(tab, prebuilt);
     const nonEmpty = entry.ops.some((op) => {
       if (op.type === 'cells' || op.type === 'styles' || op.type === 'comments') {
@@ -192,7 +199,7 @@ export class EditingState {
     if (!nonEmpty) {
       return false;
     }
-    const retry = (): void => void this.pushEntry(tab, entry);
+    const retry = (): void => void this.pushEntry(tab, entry, entered);
     if (this.guards.refuseReadOnlyWrite(tab, retry) || this.refusesOps(tab, entry.ops, retry)) {
       return false;
     }
@@ -215,6 +222,7 @@ export class EditingState {
         break;
       }
     }
+    this.appendDateFormats(tab, entered, entry.ops, entry.sheetId);
     tab.history.push(entry);
     this.state.clampSelection(tab);
     this.state.emit('doc');
@@ -375,6 +383,29 @@ export class EditingState {
   private withLinksOf(tab: Tab, ops: Operation[]): Operation[] {
     const links = [...emptiedLinks(tab, ops), ...formulaLinkLooks(tab, ops)];
     return links.length > 0 ? [...ops, ...links] : ops;
+  }
+
+  /**
+   * Give the cells of a worksheet that now hold a date or a time the number
+   * format of it (see `entered-format.ts`), as a part of the same entry.
+   */
+  private appendDateFormats(
+    tab: Tab,
+    cells: readonly CellChange[],
+    ops: Operation[],
+    sheetId: string | undefined,
+  ): void {
+    const { doc } = tab;
+    const sheet = isWorkbook(doc) ? (sheetId === undefined ? doc.activeSheet : doc.sheetById(sheetId)) : null;
+    if (!isWorkbook(doc) || sheet?.kind !== 'grid') {
+      return;
+    }
+    const changes = enteredFormats(doc, sheet, cells);
+    if (changes.length > 0) {
+      const op: Operation = { type: 'styles', changes, sheetId };
+      ops.push(op);
+      this.applyOp(tab, op, 'after');
+    }
   }
 
   private applyEntry(tab: Tab, entry: HistoryEntry, direction: 'before' | 'after'): void {

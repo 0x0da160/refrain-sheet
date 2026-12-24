@@ -6,6 +6,7 @@
  * text of its own is none the format can have.
  */
 import { isFormula, literalToValue, parseRefEx } from '../../formula';
+import { typedValue } from '../../workbook/cell-number-format';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetTable } from '../../workbook/sheet-tables';
 import { filteredPart, hasData } from '../../workbook/table-edit';
@@ -149,16 +150,19 @@ export const inAttribute = (text: string): string => escapeXString(text).replace
 
 /** What a table says of the cell of a column in its totals row: the attributes and the element of its formula. */
 export function columnTotal(
-  input: string,
-  formulaAt: () => string | null,
+  sheet: Worksheet,
+  row: number,
+  col: number,
+  formulaAt: TablePartOptions['formulaAt'],
 ): { label?: string; fn?: string; formula: string } {
+  const input = sheet.getValue(row, col);
   if (isFormula(input)) {
-    const formula = formulaAt();
+    const formula = formulaAt(row, col);
     return formula === null
       ? { formula: '' }
       : { fn: 'custom', formula: tag('totalsRowFormula', {}, escapeXString(formula)) };
   }
-  const isLabel = input !== '' && literalToValue(input).type === 'string';
+  const isLabel = typedValue(input, () => sheet.getStyle(row, col)?.numberFormat).type === 'string';
   return { ...(isLabel ? { label: input } : {}), formula: '' };
 }
 
@@ -185,7 +189,7 @@ export function tableXml(
     if (!totals) {
       return `${start}/>`;
     }
-    const total = columnTotal(sheet.getValue(bottom, left + i), () => options.formulaAt(bottom, left + i));
+    const total = columnTotal(sheet, bottom, left + i, options.formulaAt);
     const label = total.label === undefined ? '' : ` totalsRowLabel="${inAttribute(total.label)}"`;
     const fn = total.fn === undefined ? '' : ` totalsRowFunction="${total.fn}"`;
     return total.formula === ''

@@ -10,19 +10,24 @@
  * as in the files it comes from; `[$-411]` and the like ask for others.
  *
  * A number format with a `dateFormat` shows the value as a date. It draws a
- * number as a date serial, and also text the app already reads as a
- * date with no time of day (`2026/12/08`, `2026年12月8日`; see
- * `date-text.ts`), since that is how most dates arrive in a CSV. The value
- * itself never changes.
+ * number as a date serial. What is typed into a cell stays the text it is
+ * (`2026/12/08`, `10:30`), since that is how most dates arrive in a CSV, but
+ * under a date format that text **is** the date it names ({@link typedValue}):
+ * formulas get its serial, and the cell shows it as the format says. This is
+ * the one way a format changes what formulas read. A formula's text result is
+ * no date for other formulas; a date format redraws it when it is a date with
+ * no time of day (see `date-text.ts`).
  */
 import type { NumberFormat } from './cell-style';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import { parseDateOnlyText } from '../date-text';
 import { partsToSerial } from '../formula/date';
 import { readFormatCode } from '../formula/format-code';
-import { type DrawnValue, drawWithCode, showsDay } from '../formula/format-draw';
+import { type CodeParts, codeParts, type DrawnValue, drawWithCode } from '../formula/format-draw';
+import { isFormula } from '../formula/refs';
+import { readMoment } from '../formula/text-number';
 import { dateCodeParts, formatSerialAsDate, formatValueAsText } from '../formula/text-format';
-import { exactText, formatValue, numberToText, type FormulaValue } from '../formula/value';
+import { exactText, formatValue, literalToValue, numberToText, type FormulaValue } from '../formula/value';
 
 /**
  * The date codes Format > Number Format… offers, in its order. A file may
@@ -130,21 +135,93 @@ export function dateTextSerial(text: string): number | null {
   return parts ? partsToSerial(parts.year, parts.month, parts.day) : null;
 }
 
+const NO_PARTS: CodeParts = { date: false, time: false };
+/** What {@link shownParts} found out; a column's cells share their format, and formulas read them all. */
+const partsOf = new WeakMap<NumberFormat, CodeParts>();
+
+/** Whether `format` shows a part of the date, and a part of the time of day; neither for a format of numbers. */
+export function shownParts(format: NumberFormat | undefined): CodeParts {
+  if (!format) {
+    return NO_PARTS;
+  }
+  let parts = partsOf.get(format);
+  if (!parts) {
+    const { code } = format;
+    const simple = dateCode(format);
+    parts =
+      code !== undefined && readFormatCode(code)
+        ? codeParts(code)
+        : simple === undefined
+          ? NO_PARTS
+          : dateCodeParts(simple);
+    partsOf.set(format, parts);
+  }
+  return parts;
+}
+
 /**
  * The serial of text `format` redraws as a date: a date alone, under a
  * format that shows the day. Null when the text keeps its own spelling.
  */
 export function redrawnDate(text: string, format: NumberFormat | undefined): number | null {
-  if (!format) {
+  // A format for the time of day alone would hide the date the text names.
+  return shownParts(format).date ? dateTextSerial(text) : null;
+}
+
+/** The longest text that can name a date and a time, and a digit, which every one of them has. */
+const MAX_MOMENT_LENGTH = 64;
+const DIGIT = /[\d０-９]/;
+
+/**
+ * The serial that typed text stands for in a cell with `format`, or null when
+ * it is text there. The format has to show the date the text names, or the
+ * time of day of a date with one; and a time alone is no date, so a format
+ * that shows the day leaves it the text it is.
+ */
+function typedSerial(text: string, format: NumberFormat | undefined): number | null {
+  const shows = shownParts(format);
+  if (!shows.date && !shows.time) {
     return null;
   }
-  // A format for the time of day alone would hide the date the text names.
-  const code = dateCode(format);
-  const shows =
-    format.code !== undefined && readFormatCode(format.code)
-      ? showsDay(format.code)
-      : code !== undefined && dateCodeParts(code).date;
-  return shows ? dateTextSerial(text) : null;
+  const moment = readMoment(text);
+  if (!moment) {
+    return null;
+  }
+  const { day, time } = moment;
+  const shown = day === null ? !shows.date : shows.date || time !== null;
+  return shown ? (day ?? 0) + (time ?? 0) : null;
+}
+
+/**
+ * The serial a file whose own format is one of dates holds for typed text:
+ * what formulas read here, or the date alone that `format` would not show.
+ */
+export function serialInFile(text: string, format: NumberFormat | undefined): number | null {
+  return typedSerial(text, format) ?? dateTextSerial(text);
+}
+
+/** What a cell with `format` holds when `input`, which is no formula, is typed into it. */
+export function typedValue(input: string, format: () => NumberFormat | undefined): FormulaValue {
+  const value = literalToValue(input);
+  if (value.type !== 'string' || input.length > MAX_MOMENT_LENGTH || !DIGIT.test(input)) {
+    return value;
+  }
+  const serial = typedSerial(input, format());
+  return serial === null ? value : { type: 'number', value: serial, written: input };
+}
+
+/** Whether formulas read a cell that holds `input` otherwise after its format changed. */
+export function readsOtherwise(
+  input: string,
+  before: NumberFormat | undefined,
+  after: NumberFormat | undefined,
+): boolean {
+  const [was, now] = [shownParts(before), shownParts(after)];
+  return (
+    (was.date !== now.date || was.time !== now.time) &&
+    !isFormula(input) &&
+    typedValue(input, () => before).type !== typedValue(input, () => after).type
+  );
 }
 
 /**
@@ -208,10 +285,11 @@ export function valueText(
 
 /**
  * A cell as text to sort by: a number however it is shown, dates included
- * (a date written as text counts as one where its format redraws it), or
- * the text itself.
+ * (a formula's text counts as one where the format redraws it), or the text
+ * itself.
  */
 export function sortText(value: FormulaValue, format: NumberFormat | undefined): string {
-  const serial = value.type === 'string' ? redrawnDate(value.value, format) : null;
-  return serial === null ? exactText(value) : String(serial);
+  const number =
+    value.type === 'number' ? value.value : value.type === 'string' ? redrawnDate(value.value, format) : null;
+  return number === null ? exactText(value) : String(number);
 }

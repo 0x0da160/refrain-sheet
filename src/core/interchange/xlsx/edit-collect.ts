@@ -559,7 +559,9 @@ function changedStyles(sheet: Worksheet, before: SheetBefore, cells: CellMap<str
   before.forEachAdded(sheet, (row, col) => {
     const after = sheet.getStyle(row, col);
     if (after !== null) {
-      setCell(out, row, col, { before: null, after, added: true });
+      // A date typed there brings its number format, and stands in its row as other typed cells do.
+      const isOnlyFormat = after.numberFormat !== undefined && Object.keys(after).length === 1;
+      setCell(out, row, col, { before: null, after, ...(isOnlyFormat ? {} : { added: true }) });
     }
   });
   return out;

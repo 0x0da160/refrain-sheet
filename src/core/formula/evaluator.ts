@@ -13,9 +13,11 @@ import {
   type FormulaCell,
   type GridResult,
   isGrid,
+  type Leaving,
   lookupFunction,
   type RefArea,
 } from './functions';
+import { power } from './functions/helpers';
 import type { AstNode } from './parser';
 import { rangeToGrid } from './range-grid';
 import {
@@ -55,7 +57,11 @@ interface Frame {
 function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined): Frame {
   const nowMs = ctx.nowMs ?? 0;
   const displayLanguage = ctx.displayLanguage ?? DEFAULT_DISPLAY_LANGUAGE;
-  const fn: FnContext = cell ? { nowMs, displayLanguage, cell } : { nowMs, displayLanguage };
+  const sheet = ctx.sheetIndex ?? 0;
+  const draws = 0;
+  const fn: FnContext = cell
+    ? { nowMs, displayLanguage, sheet, draws, cell }
+    : { nowMs, displayLanguage, sheet, draws };
   return { shift, fn };
 }
 
@@ -375,14 +381,6 @@ function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalR
   }
 }
 
-/** `base ^ exponent`; `0^0` and a root of a negative number are `#NUM!`, `0^-1` is `#DIV/0!`. */
-function power(base: number, exponent: number): FormulaValue {
-  if (base === 0 && exponent <= 0) {
-    return errorValue(exponent === 0 ? '#NUM!' : '#DIV/0!');
-  }
-  return numberValue(base ** exponent);
-}
-
 /**
  * Comparison semantics: numbers (and coercible values) compare numerically,
  * strings compare case-sensitively by code point. A number compared with a
@@ -491,8 +489,8 @@ function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
     area() {
       return referenceArea(node, ctx, frame.shift);
     },
-    leftOut(byHand) {
-      return leftOutOf(node, ctx, frame.shift, byHand);
+    leftOut(leaving) {
+      return leftOutOf(node, ctx, frame.shift, leaving);
     },
   };
 }
@@ -543,13 +541,13 @@ function referenceArea(
 }
 
 /** Which cells of the grid of a reference a subtotal does not count (see `EvalContext.leftOut`), or null. */
-function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, byHand: boolean): LeftOut | null {
+function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, leaving: Leaving): LeftOut | null {
   const named = referenceArea(node, ctx, shift);
   if (!named?.ok || !ctx.leftOut) {
     return null;
   }
   const { area } = named;
-  const leftOut = ctx.leftOut((node as { sheet?: string }).sheet, area, byHand);
+  const leftOut = ctx.leftOut((node as { sheet?: string }).sheet, area, leaving);
   return leftOut && ((row, col) => leftOut(area.top + row, area.left + col));
 }
 

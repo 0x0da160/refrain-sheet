@@ -8,6 +8,7 @@ import {
   compareValues,
   equalityKey,
   flattenGrid,
+  foldCase,
   type FormulaValue,
   makeGrid,
   MAX_ARRAY_COLS,
@@ -31,7 +32,7 @@ import {
   VALUE_ERR,
   vectorOf,
 } from './helpers';
-import { functionGroup, type FunctionDef } from './contract';
+import { type FnArg, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -215,6 +216,84 @@ function findExactIndexed(
 
 // ----- Priority B: lookup and reference -----
 
+/** How `XLOOKUP` and `XMATCH` compare (0 exact, 2 wildcards, -1 or 1 the next below or above) and from which end. */
+interface SearchModes {
+  readonly match: number;
+  readonly reverse: boolean;
+}
+
+/**
+ * The match mode at `index` of `args` and the search mode after it. An
+ * unsupported one is refused rather than silently downgraded to a different
+ * search: 2 and -2, which search by halving, are not implemented.
+ */
+function searchModes(
+  args: readonly FnArg[],
+  index: number,
+): ({ ok: true } & SearchModes) | { ok: false; error: FormulaValue } {
+  const match = optionalNumber(args, index, 0);
+  if (!match.ok) {
+    return match;
+  }
+  const search = optionalNumber(args, index + 1, 1);
+  if (!search.ok) {
+    return search;
+  }
+  const [matchMode, searchMode] = [Math.trunc(match.n), Math.trunc(search.n)];
+  return [-1, 0, 1, 2].includes(matchMode) && (searchMode === 1 || searchMode === -1)
+    ? { ok: true, match: matchMode, reverse: searchMode === -1 }
+    : { ok: false, error: VALUE_ERR };
+}
+
+/** The 0-based place of `needle` in one row or column, or -1. */
+function findInVector(
+  grid: ValueGrid,
+  { values, vertical }: { values: readonly FormulaValue[]; vertical: boolean },
+  needle: FormulaValue,
+  { match, reverse }: SearchModes,
+): number {
+  if (match === 2) {
+    // Wildcard mode still needs `findExact`'s linear scan; the plain exact
+    // one never compiles a wildcard pattern, so it always qualifies for the
+    // cached index (see `findExactIndexed`).
+    return findExact(values, needle, true, reverse);
+  }
+  const selector = vertical ? 'xlookup:col0' : 'xlookup:row0';
+  const exact = findExactIndexed(grid, selector, values.length, (i) => values[i], needle, reverse);
+  return exact >= 0 || match === 0 ? exact : findNearest(values, needle, match === 1 ? 1 : -1, reverse);
+}
+
+/**
+ * The place of the value closest to `needle` among those above it
+ * (`direction` 1) or below it (-1), in any order; -1 when there is none. Of
+ * equal ones the first is taken, or the last with `reverse`.
+ */
+function findNearest(
+  values: readonly FormulaValue[],
+  needle: FormulaValue,
+  direction: 1 | -1,
+  reverse: boolean,
+): number {
+  let best = -1;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (!comparableKinds(v, needle) || compareFolded(v, needle) * direction <= 0) {
+      continue;
+    }
+    const closer = best === -1 ? -1 : compareFolded(v, values[best]) * direction;
+    if (closer < 0 || (closer === 0 && reverse)) {
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** {@link compareValues} without regard to case, as the lookups compare text. */
+function compareFolded(a: FormulaValue, b: FormulaValue): number {
+  const fold = (v: FormulaValue): FormulaValue => (v.type === 'string' ? textValue(foldCase(v.value)) : v);
+  return compareValues(fold(a), fold(b));
+}
+
 def({
   name: 'XLOOKUP',
   minArgs: 3,
@@ -240,23 +319,9 @@ def({
     if (!vector) {
       return VALUE_ERR; // lookup_array must be a single row or column
     }
-    // Supported modes only; an unsupported one is refused rather than
-    // silently downgraded to a different search.
-    const matchModeArg = optionalNumber(args, 4, 0);
-    if (!matchModeArg.ok) {
-      return matchModeArg.error;
-    }
-    const matchMode = Math.trunc(matchModeArg.n);
-    if (matchMode !== 0 && matchMode !== 2) {
-      return VALUE_ERR; // -1 / 1 (approximate) are not implemented
-    }
-    const searchModeArg = optionalNumber(args, 5, 1);
-    if (!searchModeArg.ok) {
-      return searchModeArg.error;
-    }
-    const searchMode = Math.trunc(searchModeArg.n);
-    if (searchMode !== 1 && searchMode !== -1) {
-      return VALUE_ERR; // 2 / -2 (binary search) are not implemented
+    const modes = searchModes(args, 4);
+    if (!modes.ok) {
+      return modes.error;
     }
     // The return array must line up with the lookup array along the search
     // axis; the other axis may be wider, which is what lets XLOOKUP return a
@@ -265,20 +330,7 @@ def({
     if (along !== vector.values.length) {
       return VALUE_ERR;
     }
-    // Wildcard mode still needs `findExact`'s linear scan; the plain exact
-    // mode (0) never compiles a wildcard pattern, so it always qualifies for
-    // the cached index (see `findExactIndexed`).
-    const index =
-      matchMode === 2
-        ? findExact(vector.values, needle, true, searchMode === -1)
-        : findExactIndexed(
-            lookupGrid.grid,
-            vector.vertical ? 'xlookup:col0' : 'xlookup:row0',
-            vector.values.length,
-            (i) => vector.values[i],
-            needle,
-            searchMode === -1,
-          );
+    const index = findInVector(lookupGrid.grid, vector, needle, modes);
     if (index < 0) {
       return args.length > 3 && !args[3].isOmitted() ? args[3].value() : NA_ERR;
     }
@@ -289,66 +341,70 @@ def({
   },
 });
 
-def({
-  name: 'VLOOKUP',
-  minArgs: 3,
-  maxArgs: 4,
-  signature: 'VLOOKUP(lookup, table, col_index, [range_lookup])',
-  example: '=VLOOKUP(A1, B1:D10, 3, FALSE)',
-  category: 'lookup',
-  call: (args) => {
-    const needle = args[0].value();
-    if (needle.type === 'error') {
-      return needle;
-    }
-    const table = gridOf(args[1]);
-    if (!table.ok) {
-      return table.error;
-    }
-    const colArg = numberOf(args[2]);
-    if (!colArg.ok) {
-      return colArg.error;
-    }
-    const col = Math.trunc(colArg.n);
-    if (col < 1) {
-      return VALUE_ERR;
-    }
-    if (col > table.grid.cols) {
-      return REF_ERR;
-    }
-    // Approximate is the default, matching conventional spreadsheets.
-    const approximateArg = optionalBoolean(args, 3, true);
-    if (!approximateArg.ok) {
-      return approximateArg.error;
-    }
-    const approximate = approximateArg.b;
-    // The exact, non-wildcard case (the common one — approximate defaults to
-    // true, but FALSE range_lookup is the idiomatic exact-match call) never
-    // needs the `firstColumn` copy at all: the cached index reads
-    // `table.grid` directly, so a table shared by many VLOOKUP cells builds
-    // its index once instead of paying an O(rows) copy *and* scan per cell.
-    let index: number;
-    if (approximate || isWildcardNeedle(needle)) {
-      const firstColumn: FormulaValue[] = [];
-      for (let r = 0; r < table.grid.rows; r++) {
-        firstColumn.push(table.grid.cells[r][0]);
+for (const name of ['VLOOKUP', 'HLOOKUP'] as const) {
+  const vertical = name === 'VLOOKUP';
+  def({
+    name,
+    minArgs: 3,
+    maxArgs: 4,
+    signature: `${name}(lookup, table, ${vertical ? 'col' : 'row'}_index, [range_lookup])`,
+    example: vertical ? '=VLOOKUP(A1, B1:D10, 3, FALSE)' : '=HLOOKUP(A1, B1:J3, 2, FALSE)',
+    category: 'lookup',
+    call: (args) => {
+      const needle = args[0].value();
+      if (needle.type === 'error') {
+        return needle;
       }
-      index = approximate
-        ? findApproximate(firstColumn, needle, 1)
-        : findExact(firstColumn, needle, true, false);
-    } else {
-      index = findExactIndexed(
-        table.grid,
-        'vlookup:col0',
-        table.grid.rows,
-        (r) => table.grid.cells[r][0],
-        needle,
-        false,
-      );
-    }
-    return index < 0 ? NA_ERR : table.grid.cells[index][col - 1];
-  },
-});
+      const table = gridOf(args[1]);
+      if (!table.ok) {
+        return table.error;
+      }
+      const indexArg = numberOf(args[2]);
+      if (!indexArg.ok) {
+        return indexArg.error;
+      }
+      const { rows, cols, cells } = table.grid;
+      const line = Math.trunc(indexArg.n);
+      if (line < 1) {
+        return VALUE_ERR;
+      }
+      if (line > (vertical ? cols : rows)) {
+        return REF_ERR;
+      }
+      // Approximate is the default, matching conventional spreadsheets.
+      const approximateArg = optionalBoolean(args, 3, true);
+      if (!approximateArg.ok) {
+        return approximateArg.error;
+      }
+      const approximate = approximateArg.b;
+      const count = vertical ? rows : cols;
+      const first = (i: number): FormulaValue => (vertical ? cells[i][0] : cells[0][i]);
+      // The exact, non-wildcard case (the common one — approximate defaults to
+      // true, but FALSE range_lookup is the idiomatic exact-match call) never
+      // needs a copy of the first column or row at all: the cached index reads
+      // the table's grid directly, so a table shared by many lookups builds
+      // its index once instead of paying a copy *and* a scan per cell.
+      let index: number;
+      if (approximate || isWildcardNeedle(needle)) {
+        const searched = Array.from({ length: count }, (_v, i) => first(i));
+        index = approximate ? findApproximate(searched, needle, 1) : findExact(searched, needle, true, false);
+      } else {
+        index = findExactIndexed(
+          table.grid,
+          vertical ? 'vlookup:col0' : 'hlookup:row0',
+          count,
+          first,
+          needle,
+          false,
+        );
+      }
+      if (index < 0) {
+        return NA_ERR;
+      }
+      return vertical ? cells[index][line - 1] : cells[line - 1][index];
+    },
+  });
+}
 
 def({
   name: 'MATCH',
@@ -392,6 +448,72 @@ def({
               false,
             );
     return index < 0 ? NA_ERR : numberValue(index + 1);
+  },
+});
+
+def({
+  name: 'XMATCH',
+  minArgs: 2,
+  maxArgs: 4,
+  signature: 'XMATCH(lookup, lookup_array, [match_mode], [search_mode])',
+  example: '=XMATCH(A1, B1:B10)',
+  category: 'lookup',
+  call: (args) => {
+    const needle = args[0].value();
+    if (needle.type === 'error') {
+      return needle;
+    }
+    const g = gridOf(args[1]);
+    if (!g.ok) {
+      return g.error;
+    }
+    const vector = vectorOf(g.grid);
+    if (!vector) {
+      return VALUE_ERR;
+    }
+    const modes = searchModes(args, 2);
+    if (!modes.ok) {
+      return modes.error;
+    }
+    const index = findInVector(g.grid, vector, needle, modes);
+    return index < 0 ? NA_ERR : numberValue(index + 1);
+  },
+});
+
+def({
+  name: 'LOOKUP',
+  minArgs: 2,
+  maxArgs: 3,
+  signature: 'LOOKUP(lookup, lookup_vector, [result_vector])',
+  example: '=LOOKUP(A1, B1:B10, C1:C10)',
+  category: 'lookup',
+  call: (args) => {
+    const needle = args[0].value();
+    if (needle.type === 'error') {
+      return needle;
+    }
+    const searched = gridOf(args[1]);
+    if (!searched.ok) {
+      return searched.error;
+    }
+    const results = args.length > 2 && !args[2].isOmitted() ? gridOf(args[2]) : searched;
+    if (!results.ok) {
+      return results.error;
+    }
+    // A block is searched along its longer side, and gives its last row or
+    // column when no other range is given for the results.
+    const { rows, cols, cells } = searched.grid;
+    const across = cols > rows;
+    const keys = across ? cells[0] : cells.map((line) => line[0]);
+    const index = findApproximate(keys, needle, 1);
+    if (index < 0) {
+      return NA_ERR;
+    }
+    if (results === searched) {
+      return across ? cells[rows - 1][index] : cells[index][cols - 1];
+    }
+    const vector = vectorOf(results.grid);
+    return vector ? (vector.values[index] ?? NA_ERR) : NA_ERR;
   },
 });
 
@@ -460,7 +582,7 @@ for (const name of ['ROW', 'COLUMN'] as const) {
     example: `=${name}()`,
     category: 'lookup',
     dynamic: true,
-    spillsOnlyForRange: true,
+    spreadsOver: () => true,
     call: (args, ctx) => {
       const rows = name === 'ROW';
       if (args.length === 0 || args[0].isOmitted()) {

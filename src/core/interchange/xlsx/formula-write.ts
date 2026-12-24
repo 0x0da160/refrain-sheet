@@ -35,7 +35,8 @@ const FUTURE = new Set(
   (
     'ACOT ACOTH AGGREGATE ARABIC ARRAYTOTEXT BASE BINOM.DIST BINOM.INV BITAND BITLSHIFT BITOR BITRSHIFT BITXOR ' +
     'CEILING.MATH CHOOSECOLS CHOOSEROWS CONCAT COT COVARIANCE.P COVARIANCE.S DAYS DECIMAL DROP EXPAND ' +
-    'FLOOR.MATH FORMULATEXT HSTACK IFNA IFS ISFORMULA ISOWEEKNUM MAXIFS MINIFS MODE.MULT MODE.SNGL NORM.DIST ' +
+    'FLOOR.MATH FORECAST.LINEAR FORMULATEXT HSTACK IFNA IFS ISFORMULA ISOWEEKNUM MAXIFS MINIFS MODE.MULT ' +
+    'MODE.SNGL NORM.DIST ' +
     'NORM.INV NORM.S.DIST NORM.S.INV NUMBERVALUE PERCENTILE.EXC PERCENTILE.INC PERCENTRANK.EXC ' +
     'PERCENTRANK.INC QUARTILE.EXC QUARTILE.INC RANDARRAY RANK.AVG RANK.EQ SEQUENCE SHEET SHEETS SORTBY ' +
     'STDEV.P STDEV.S SWITCH TAKE TEXTAFTER TEXTBEFORE TEXTJOIN TEXTSPLIT TOCOL TOROW UNICHAR UNICODE UNIQUE ' +
@@ -69,6 +70,9 @@ const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
   COUNTBLANK: () => true,
   COUNTIF: (i) => i === 0,
   COUNTIFS: (i) => i % 2 === 0,
+  MAXIFS: (i) => i === 0 || i % 2 === 1,
+  MINIFS: (i) => i === 0 || i % 2 === 1,
+  'RANK.AVG': (i) => i === 1,
   'RANK.EQ': (i) => i === 1,
   ROW: () => true,
   SUBTOTAL: (i) => i > 0,
@@ -77,7 +81,7 @@ const CELL_ARGUMENTS: Readonly<Record<string, (index: number) => boolean>> = {
 };
 const CELLS = new Set(['ref', 'range', 'colrange', 'rowrange', 'error', 'blank']);
 /** Functions whose result can be cells. */
-const GIVES_CELLS = new Set(['IF', 'IFS', 'INDEX', 'SWITCH', 'XLOOKUP']);
+const GIVES_CELLS = new Set(['CHOOSE', 'IF', 'IFS', 'INDEX', 'SWITCH', 'XLOOKUP']);
 
 /**
  * `src` (with its `=`) as the text of an `<f>` element, or null when the

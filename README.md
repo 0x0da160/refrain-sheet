@@ -63,7 +63,7 @@ bundle:
   bytes verbatim; edits reserialize only the changed field ranges, and
   deleting whole rows removes only those rows' bytes.
   Supports UTF-8, UTF-16, Shift_JIS/CP932, and EUC-JP.
-- **Spreadsheet mode via RSF.** Formulas (69 functions, cross-sheet
+- **Spreadsheet mode via RSF.** Formulas (209 functions, cross-sheet
   references, dynamic arrays), multiple worksheets (including Markdown/
   JSON/YAML/plain-text worksheets), filtering, sorting, data validation,
   conditional formatting, cell formatting, a local read-only SQL query

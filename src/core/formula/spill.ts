@@ -113,8 +113,8 @@ export function isEmptySpillMap(map: SpillMap): boolean {
  * Static, cheap test for whether a parsed formula could return an array.
  *
  * Only calls to functions the registry marks `dynamic` can — and of those
- * marked `spillsOnlyForRange`, only a call given a range — so a workbook full
- * of ordinary `SUM` or `ROW()` formulas costs one AST walk per formula and no
+ * with `spreadsOver`, only a call given a range there — so a workbook full of
+ * ordinary `SUM` or `ROW()` formulas costs one AST walk per formula and no
  * evaluation at all. The walk is conservative: it says yes whenever a dynamic
  * function appears anywhere, even somewhere its result would be collapsed to
  * a scalar.
@@ -125,23 +125,28 @@ export function canSpill(ast: AstNode): boolean {
   switch (ast.kind) {
     case 'call': {
       const fn = lookupFunction(ast.name);
-      if (fn?.dynamic === true && (fn.spillsOnlyForRange !== true || ast.args.some(isRangeNode))) {
-        return true;
-      }
-      return ast.args.some(canSpill);
+      return (fn?.dynamic === true && !fn.spreadsOver) || spreads(ast) || ast.args.some(canSpill);
     }
     case 'unary':
       return canSpill(ast.operand);
     case 'binary':
-      // A comparison against a range is the one operator that spreads
-      // element-wise, so `=A1:A3>5` really can produce an array.
-      if (COMPARISON_OPS.has(ast.op) && (isRangeNode(ast.left) || isRangeNode(ast.right))) {
-        return true;
-      }
-      return canSpill(ast.left) || canSpill(ast.right);
+      return spreads(ast) || canSpill(ast.left) || canSpill(ast.right);
     default:
       return false;
   }
+}
+
+/**
+ * Whether the call or operator `ast` is itself given a range and worked out
+ * for each of its cells. A comparison is the one operator that is, so
+ * `=A1:A3>5` really can produce an array.
+ */
+export function spreads(ast: AstNode): boolean {
+  if (ast.kind === 'binary') {
+    return COMPARISON_OPS.has(ast.op) && (isRangeNode(ast.left) || isRangeNode(ast.right));
+  }
+  const over = ast.kind === 'call' && lookupFunction(ast.name)?.spreadsOver;
+  return over ? ast.args.some((arg, i) => over(i) && isRangeNode(arg)) : false;
 }
 
 const COMPARISON_OPS = new Set(['=', '<>', '<', '>', '<=', '>=']);

@@ -365,3 +365,44 @@ export function matchWildcard(pattern: WildcardPattern, subject: string): boolea
   }
   return pi === length;
 }
+
+/**
+ * Where a compiled pattern first matches in `subject` at or after the code
+ * point `from`, case-insensitively, as a 0-based code-point position; -1 when
+ * it does not. The pattern may stop before the text does.
+ *
+ * The parts between the `*`s are looked for one after the other. Once the
+ * first is found, a later place for it cannot help the others, so nothing is
+ * tried twice and the work is bounded as {@link matchWildcard}'s is.
+ */
+export function findWildcard(pattern: WildcardPattern, subject: string, from: number): number {
+  const text = Array.from(subject, foldCase);
+  const { chars, kinds } = pattern;
+  let first = -1;
+  let at = from;
+  for (let start = 0; start <= kinds.length;) {
+    let end = start;
+    while (end < kinds.length && kinds[end] !== WildcardKind.Run) {
+      end += 1;
+    }
+    const matchesAt = (position: number): boolean => {
+      for (let i = start; i < end; i++) {
+        if (kinds[i] === WildcardKind.Literal && chars[i] !== text[position + i - start]) {
+          return false;
+        }
+      }
+      return true;
+    };
+    const last = text.length - (end - start);
+    while (at <= last && !matchesAt(at)) {
+      at += 1;
+    }
+    if (at > last) {
+      return -1;
+    }
+    first = first === -1 ? at : first;
+    at += end - start;
+    start = end + 1;
+  }
+  return first;
+}

@@ -113,9 +113,9 @@ describe('src/ architecture', () => {
       if (!m) return null;
       const path = m[1];
       if (path === 'formula/value.ts') return 0;
-      if (/^formula\/(columnar|criteria|date|text|text-format)\.ts$/.test(path)) return 1;
+      if (/^formula\/(columnar|criteria|date|refs|text|text-format|text-number)\.ts$/.test(path)) return 1;
       if (path.startsWith('formula/functions/')) return 2;
-      if (/^formula\/(refs|tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
+      if (/^formula\/(tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
       if (
         /^formula\/(parser|eval-context|range-grid|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(path)
       )

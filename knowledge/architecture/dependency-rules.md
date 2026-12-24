@@ -27,13 +27,16 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/date.ts          the UTC date-serial scale, DATEDIF
       ├── formula/text.ts          code-point-safe text helpers
       ├── formula/text-format.ts   TEXT()'s Excel-compatible format-code subset
+      ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
+      ├── formula/refs.ts          A1 references and quoted worksheet names
       ↑
 formula/functions/        the function registry: one FunctionDef per function,
-                          one file per group (aggregate, logical, math, lookup,
-                          strings, dates, statistics, arrays), concatenated in
-                          a fixed order by functions/index.ts
+                          one or a few files per group (math, rounding,
+                          arithmetic, …), concatenated in a fixed order by
+                          functions/index.ts; per-cell.ts works a function of
+                          single values out once per cell of a range
       ↑
-formula/refs.ts, tokenizer.ts, ref-toggle.ts   references, lexing, F4 cycling
+formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling
       ↑
 formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts
 formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)

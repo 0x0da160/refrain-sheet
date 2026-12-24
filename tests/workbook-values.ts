@@ -95,3 +95,35 @@ export function differences(got: readonly string[], want: readonly string[], lim
   }
   return out;
 }
+
+/**
+ * What `formula` shows next to `rows`, on a worksheet that has room for what
+ * it spills: each line of cells joined by `|`, without the empty ones after
+ * the last value.
+ */
+export function shownBy(formula: string, rows: readonly (readonly string[])[] = []): string[] {
+  const width = Math.max(0, ...rows.map((row) => row.length)) + 1;
+  const doc = RsfDocument.empty('t.rsf', rows.length + 40, width + 40);
+  rows.forEach((row, r) => row.forEach((input, c) => doc.setCell(r, c, input)));
+  doc.setCell(0, width, formula);
+  const lines = Array.from({ length: doc.rowCount }, (_line, r) =>
+    Array.from({ length: doc.columnCount - width }, (_cell, c) => doc.getDisplayValue(r, width + c))
+      .join('|')
+      .replace(/\|+$/, ''),
+  );
+  while (lines.length > 1 && lines[lines.length - 1] === '') {
+    lines.pop();
+  }
+  return lines;
+}
+
+/** Formulas and what they show, one pair per line of `table`: `SUM(1,2) → 3`. */
+export function formulaTable(table: string): Array<[formula: string, shown: string]> {
+  return table
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [formula, shown] = line.trim().split(' → ');
+      return [`=${formula}`, shown];
+    });
+}

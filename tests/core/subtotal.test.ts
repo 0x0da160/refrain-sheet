@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * `SUBTOTAL` and what it counts: the rows on screen, and never another
- * subtotal. The workbook has to recalculate it when rows are hidden or shown,
+ * `SUBTOTAL` and `AGGREGATE`, and what they count: the rows on screen, and
+ * never another subtotal. The workbook has to recalculate it when rows are hidden or shown,
  * and has to know what a filter hides before the first formula asks.
  */
 import { describe, expect, it } from 'vitest';
@@ -167,6 +167,49 @@ describe('SUBTOTAL', () => {
   });
 });
 
+describe('AGGREGATE', () => {
+  it.each([
+    ['=AGGREGATE(9,6,A1:A5)', 'number 13'],
+    ['=AGGREGATE(9,2,A1:A5)', 'number 6'],
+    ['=AGGREGATE(9,4,A1:A5)', 'error #DIV/0!'],
+    ['=AGGREGATE(9,0,A1:A5)', 'error #DIV/0!'],
+    ['=AGGREGATE(9,,A1,A3)', 'number 4'],
+    ['=AGGREGATE(4,6,A1:A5)', 'number 7'],
+    ['=AGGREGATE(12,2,A1:A5)', 'number 2'],
+    ['=AGGREGATE(13,2,A1,A1,A5)', 'number 1'],
+    ['=AGGREGATE(14,2,A1:A5,1)', 'number 3'],
+    ['=AGGREGATE(15,6,A1:A5,2)', 'number 2'],
+    ['=AGGREGATE(16,2,A1:A5,0.5)', 'number 2'],
+    ['=AGGREGATE(17,2,A1:A5,1)', 'number 1.5'],
+    ['=AGGREGATE(18,2,A1:A5,0.5)', 'number 2'],
+    ['=AGGREGATE(19,2,A1:A5,2)', 'number 2'],
+    ['=AGGREGATE(14,6,SEQUENCE(9),2)', 'number 8'],
+    ['=AGGREGATE(14,6,A1:A5)', 'error #VALUE!'],
+    ['=AGGREGATE(9,6,SEQUENCE(9))', 'error #VALUE!'],
+    ['=AGGREGATE(9,8,A1:A5)', 'error #VALUE!'],
+    ['=AGGREGATE(20,6,A1:A5,1)', 'error #VALUE!'],
+    ['=AGGREGATE(0,6,A1:A5)', 'error #VALUE!'],
+  ])('%s is %s', (formula, shown) => {
+    const { doc } = book([['1', formula], ['=1/0'], ['3'], ['=SUBTOTAL(9,A1,A3)+3'], ['2']]);
+    expect(shows(doc, 0, 1)).toBe(shown);
+  });
+
+  it('leaves out hidden rows only when told to', () => {
+    const { doc, sheet } = book([...SALES, ['=AGGREGATE(9,5,B2:B6)', '=AGGREGATE(9,4,B2:B6)']]);
+    const totals = (): string[] => [shows(doc, 6, 0), shows(doc, 6, 1)];
+    expect(totals()).toEqual(['number 150', 'number 150']);
+    doc.setHiddenLinesOn(sheet.id, 'row', [{ from: 1, to: 2 }]);
+    expect(totals()).toEqual(['number 120', 'number 150']);
+    doc.setFilterState(keeping(['a'], 0, 5));
+    expect(totals()).toEqual(['number 80', 'number 150']);
+  });
+
+  it('is not counted by a subtotal, nor counts one', () => {
+    const { doc } = book([['1'], ['=AGGREGATE(9,0,A1)'], ['=SUBTOTAL(9,A1:A2)'], ['=AGGREGATE(9,0,A1:A3)']]);
+    expect([2, 3].map((row) => shows(doc, row, 0))).toEqual(['number 1', 'number 1']);
+  });
+});
+
 describe('a workbook with subtotals, changed step by step', () => {
   it.each([1, 2, 3])('shows what recalculating everything shows (seed %i)', (seed) => {
     const rand = seededRandom(seed);
@@ -182,7 +225,7 @@ describe('a workbook with subtotals, changed step by step', () => {
       doc.setCell(r, 0, pick(rand, ['a', 'b', 'c']));
       doc.setCell(r, 1, String(row()));
       doc.setCell(r, 2, `=SUBTOTAL(103,A$1:A${r + 1})`);
-      doc.setCell(r, 3, `=B${r + 1}*2`);
+      doc.setCell(r, 3, r % 7 === 0 ? `=AGGREGATE(9,${r % 8},B$1:B${r + 1})` : `=B${r + 1}*2`);
     }
     const steps: Array<() => void> = [
       () => doc.setCell(row(), 1, pick(rand, ['1', '2.5', 'x', '', `=SUBTOTAL(${number()},${range('D')})`])),

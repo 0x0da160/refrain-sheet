@@ -60,12 +60,21 @@ export interface FnArg {
    */
   area?(): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null;
   /**
-   * Which cells of {@link grid}, by their row and column in it, a subtotal
-   * does not count when the argument is a reference: those in rows a filter
-   * hides, those that are subtotals themselves and, `byHand`, those in rows a
-   * person hid. Null when it counts them all. Absent on hand-built arguments.
+   * Which cells of {@link grid}, by their row and column in it, are of the
+   * kinds in `leaving` when the argument is a reference; null when none is.
+   * Absent on hand-built arguments.
    */
-  leftOut?(byHand: boolean): ((row: number, col: number) => boolean) | null;
+  leftOut?(leaving: Leaving): ((row: number, col: number) => boolean) | null;
+}
+
+/** The kinds of cells a subtotal does not count. */
+export interface Leaving {
+  /** Cells in rows a filter hides. */
+  readonly filtered: boolean;
+  /** Cells in rows a person hid. */
+  readonly byHand: boolean;
+  /** Cells that are subtotals themselves. */
+  readonly subtotals: boolean;
 }
 
 /** A rectangle of cells a reference names: 0-based, inclusive bounds. */
@@ -95,6 +104,10 @@ export interface FnContext {
    * weekday-name tokens. See `display-language.ts`.
    */
   readonly displayLanguage: DisplayLanguageId;
+  /** Which worksheet of the workbook the formula is on (see `random.ts`). */
+  readonly sheet?: number;
+  /** How many random numbers this evaluation has drawn so far; `random.ts` counts them here. */
+  draws?: number;
   /**
    * The cell the formula being evaluated is in, read by `ROW()` and
    * `COLUMN()`. Absent where evaluation has no cell (a bare test context).
@@ -104,7 +117,16 @@ export interface FnContext {
 
 /** Coarse grouping for the formula-help table (autocomplete ignores this). */
 export type FunctionCategory =
-  'math' | 'conditional' | 'logical' | 'lookup' | 'text' | 'date' | 'statistics' | 'arrays';
+  | 'math'
+  | 'conditional'
+  | 'logical'
+  | 'information'
+  | 'lookup'
+  | 'text'
+  | 'date'
+  | 'statistics'
+  | 'financial'
+  | 'arrays';
 
 export interface FunctionDef {
   readonly name: string;
@@ -129,11 +151,12 @@ export interface FunctionDef {
   /** True when the function can return a grid (a dynamic array). */
   readonly dynamic?: boolean;
   /**
-   * With `dynamic`: a grid comes back only when an argument is written as a
-   * range (`ROW(A1:A3)`), so a call without one (`ROW()`, `ROW(A1)`) is not a
-   * possible spill and `canSpill` need not evaluate it.
+   * With `dynamic`: a grid comes back only when one of the arguments this
+   * accepts, by their index, is a grid itself (`ROW(A1:A3)`), so a call that
+   * has no range there (`ROW()`, `ROW(A1)`) is not a possible spill and
+   * `canSpill` need not evaluate it.
    */
-  readonly spillsOnlyForRange?: boolean;
+  readonly spreadsOver?: (argument: number) => boolean;
   readonly call: (args: readonly FnArg[], ctx: FnContext) => FnResult;
 }
 

@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 69-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT and width conversion), dates as numbers, and the full error code list.
+description: The 209-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/formula-functions.ts
@@ -24,30 +24,34 @@ are deliberate, not accidental.
 
 ## Function inventory
 
-All 69 functions, grouped as they appear in the offline help
-(**Help > Formula and Function Help**). `[square brackets]` mark optional
+All 209 functions, grouped by what they are for; the offline help
+(**Help > Formula and Function Help**) lists them under ten headings. `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
 evaluator, so documented functions cannot drift from implemented ones — a
 test enforces this.
 
-| Group                      | Functions                                                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK`                                                                   |
-| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS`                                                              |
-| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `NOT` `IFERROR`                                                                              |
-| Math and rounding          | `ROUND` `ROUNDUP` `ROUNDDOWN` `ABS` `MOD` `PRODUCT` `SUMPRODUCT` `SUBTOTAL`                                                 |
-| Lookup and reference       | `XLOOKUP` `VLOOKUP` `INDEX` `MATCH` `ROW` `COLUMN`                                                                          |
-| Text                       | `LEFT` `RIGHT` `MID` `LEN` `TRIM` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `UPPER` `LOWER` `TEXT` `TEXTSPLIT` `ASC` `JIS` |
-| Date and time              | `TODAY` `NOW` `DATE` `YEAR` `MONTH` `DAY` `DATEDIF` `EDATE` `EOMONTH`                                                       |
-| Statistics                 | `MEDIAN` `MODE.SNGL` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `RANK.EQ`                                                          |
-| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SEQUENCE`                                                                                         |
+| Group                      | Functions                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK` `SUBTOTAL` `AGGREGATE`                                                                                                                                                                                                                    |
+| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS` `MAXIFS` `MINIFS`                                                                                                                                                                                                                    |
+| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `XOR` `NOT` `IFERROR` `IFNA`                                                                                                                                                                                                                                         |
+| Kinds of value             | `ISBLANK` `ISNUMBER` `ISTEXT` `ISNONTEXT` `ISLOGICAL` `ISERROR` `ISERR` `ISNA` `ISEVEN` `ISODD` `N` `T` `NA`                                                                                                                                                                                        |
+| Rounding                   | `ROUND` `ROUNDUP` `ROUNDDOWN` `INT` `TRUNC` `CEILING` `FLOOR` `CEILING.MATH` `FLOOR.MATH` `MROUND` `EVEN` `ODD`                                                                                                                                                                                     |
+| Math                       | `ABS` `SIGN` `MOD` `QUOTIENT` `PRODUCT` `SUMPRODUCT` `SUMSQ` `POWER` `SQRT` `EXP` `LN` `LOG` `LOG10` `GCD` `LCM` `FACT` `COMBIN` `PERMUT` `RAND` `RANDBETWEEN`                                                                                                                                      |
+| Trigonometry               | `PI` `SIN` `COS` `TAN` `ASIN` `ACOS` `ATAN` `ATAN2` `RADIANS` `DEGREES`                                                                                                                                                                                                                             |
+| Lookup and reference       | `XLOOKUP` `VLOOKUP` `HLOOKUP` `LOOKUP` `INDEX` `MATCH` `XMATCH` `CHOOSE` `ROW` `COLUMN` `ROWS` `COLUMNS` `ADDRESS`                                                                                                                                                                                  |
+| Text                       | `LEFT` `RIGHT` `MID` `LEN` `FIND` `SEARCH` `TEXTBEFORE` `TEXTAFTER` `TEXTSPLIT` `TRIM` `CLEAN` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `REPT` `UPPER` `LOWER` `PROPER` `EXACT` `TEXT` `FIXED` `VALUE` `NUMBERVALUE` `CHAR` `CODE` `UNICHAR` `UNICODE` `ASC` `JIS` `LENB` `LEFTB` `RIGHTB` `MIDB` |
+| Date and time              | `TODAY` `NOW` `DATE` `TIME` `YEAR` `MONTH` `DAY` `HOUR` `MINUTE` `SECOND` `DATEVALUE` `TIMEVALUE` `DATEDIF` `DAYS` `DAYS360` `YEARFRAC` `EDATE` `EOMONTH` `WEEKDAY` `WEEKNUM` `ISOWEEKNUM` `WORKDAY` `WORKDAY.INTL` `NETWORKDAYS` `NETWORKDAYS.INTL`                                                |
+| Statistics                 | `MEDIAN` `MODE.SNGL` `LARGE` `SMALL` `RANK.EQ` `RANK.AVG` `PERCENTILE.INC` `PERCENTILE.EXC` `QUARTILE.INC` `QUARTILE.EXC` `TRIMMEAN` `GEOMEAN` `HARMEAN` `AVERAGEA` `MAXA` `MINA` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `AVEDEV` `DEVSQ` `FREQUENCY`                                                  |
+| Two lists of numbers       | `CORREL` `RSQ` `COVARIANCE.P` `COVARIANCE.S` `SLOPE` `INTERCEPT` `FORECAST.LINEAR`                                                                                                                                                                                                                  |
+| Financial                  | `PMT` `IPMT` `PPMT` `PV` `FV` `NPER` `RATE` `NPV` `XNPV` `IRR` `XIRR` `SLN`                                                                                                                                                                                                                         |
+| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SORTBY` `SEQUENCE` `TRANSPOSE` `VSTACK` `HSTACK` `TAKE` `DROP` `CHOOSEROWS` `CHOOSECOLS` `TOCOL` `TOROW`                                                                                                                                                                  |
 
-Dynamic-array functions (`FILTER`, `UNIQUE`, `SORT`, `SEQUENCE`,
-`TEXTSPLIT`, plus `XLOOKUP`/`INDEX`/`IFERROR` when asked for a whole row or
-column and `ROW`/`COLUMN` when given a range of several rows or columns)
-are covered in depth in
-[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md).
+Functions that return arrays are covered in depth in
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md), and so are
+the ones that take one value per argument (`INT`, `FIND`, `ISNUMBER`,
+`WEEKDAY`, …), which are worked out for each cell when they are given a range.
 
 ## Choosing among cases (`IFS`, `SWITCH`)
 
@@ -79,7 +83,7 @@ condition is written as its own argument —
 deliberate difference from conventional spreadsheets, which count it as 0
 here and need `--(…)` to convert it.
 
-## The rows on screen (`SUBTOTAL`)
+## The rows on screen (`SUBTOTAL`, `AGGREGATE`)
 
 `=SUBTOTAL(9, B2:B20)` adds up the rows that are shown
 (`src/core/formula/functions/subtotal.ts`). The first argument says what to
@@ -89,14 +93,21 @@ cells that are counted what the function of that name does with a range.
 
 - Rows a filter hides are never counted. Rows a person hid are not counted
   when 100 is added to the number (`109`). Hidden columns are.
-- A cell whose formula calls `SUBTOTAL` is not counted by another one, so a
+- A cell whose formula calls either function is not counted by `SUBTOTAL`, so a
   grand total can cover the totals of its groups. An error in a cell that is
   not counted does not matter.
 - The other arguments are references. Anything else, and any other number,
   is `#VALUE!`.
-- It is the one function whose result changes without a cell changing. A
-  filter or hiding rows by hand recomputes the formulas that call it and what
-  reads them (`RecalcEngine.shownRowsChanged`), and the clock of `TODAY` stays
+- `AGGREGATE(function_num, options, …)` has the same functions, then 12
+  `MEDIAN`, 13 `MODE.SNGL`, and with an argument after the cells 14 `LARGE`,
+  15 `SMALL`, 16 `PERCENTILE.INC`, 17 `QUARTILE.INC`, 18 `PERCENTILE.EXC`,
+  19 `QUARTILE.EXC`. Its options say what is not counted: 0 subtotals (cells
+  that call `SUBTOTAL` or `AGGREGATE`), 1 hidden rows too, 2 errors too,
+  3 all of these; 4 nothing, 5 hidden rows, 6 errors, 7 hidden rows and
+  errors. A row a filter hides is a hidden row here, so 0 and 4 count it.
+- These two are the only functions whose result changes without a cell
+  changing. A filter or hiding rows by hand recomputes the formulas that call
+  them and what reads them (`RecalcEngine.shownRowsChanged`), and the clock of `TODAY` stays
   where it is.
 - What a filter hides is what it hid when it was applied
   (`workbook/filter/filtered-rows.ts`). In a file just opened nobody has worked
@@ -118,6 +129,8 @@ cells that are counted what the function of that name does with a range.
   reference. Anything not written as a reference — `ROW(5)`, or the result
   of another function — is `#VALUE!`; no function here returns a
   reference.
+- `ROWS` and `COLUMNS` give the size of a reference or an array, and
+  `ADDRESS` a reference as text.
 
 ## Errors
 
@@ -127,8 +140,10 @@ type or shape), `#DIV/0!`, `#REF!` (deleted or invalid reference),
 [formulas-and-references.md](formulas-and-references.md)), `#N/A` (lookup
 found nothing), `#NUM!` (out of range or not a finite number), `#SPILL!` (a
 dynamic array cannot write its result), and `#CALC!` (a dynamic array
-produced no values). Errors propagate through every operator and function
-except `IFERROR`.
+produced no values). Errors propagate through every operator and function,
+except those that ask about errors: `IFERROR`, `IFNA` (which replaces only
+`#N/A`), the `IS…` functions and `AGGREGATE` with an option that leaves
+errors out.
 
 ## Criteria (`COUNTIF`, `SUMIF`, and friends)
 
@@ -154,14 +169,14 @@ A criterion is a value, or text beginning with a comparison operator:
 
 ## Lookups
 
-- `XLOOKUP` supports exact matching (`match_mode` 0, the default) and
-  wildcard matching (2), searching first-to-last (`search_mode` 1, the
-  default) or last-to-first (-1). The approximate modes (-1, 1) and the
-  binary-search modes (2, -2) are **not implemented** and report
-  `#VALUE!` — they are refused rather than silently downgraded to a
-  different search.
-- `VLOOKUP` and `MATCH` do offer approximate matching. It assumes the
-  lookup column is sorted ascending (descending for `MATCH` with
+- `XLOOKUP` and `XMATCH` match exactly (`match_mode` 0, the default), exactly
+  or the next smaller (-1) or larger (1) value there is, in any order, or by
+  wildcards (2). They search first-to-last (`search_mode` 1, the default) or
+  last-to-first (-1). The binary-search modes (2, -2) are **not implemented**
+  and report `#VALUE!` — they are refused rather than silently downgraded to
+  a different search.
+- `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` offer approximate matching. It
+  assumes the lookup column (for `HLOOKUP`, row) is sorted ascending (descending for `MATCH` with
   `match_type` -1); the scan is linear and forward, so unsorted input
   yields a defined but not meaningful answer, never a hang.
 - Nothing found is `#N/A`, unless `XLOOKUP`'s `if_not_found` argument is
@@ -209,6 +224,44 @@ Kanji, hiragana and every other character are kept, and the punctuation
 `「」。、` stays full-width under `ASC`, as in Clean Up. The table is fixed
 in the code rather than asked of the host, so the result is the same on
 every machine.
+
+`FIND` and `SEARCH` count code points as well; `SEARCH` ignores case and
+knows the wildcards of the criteria. `LENB`, `LEFTB`, `RIGHTB` and `MIDB`
+count bytes the way Japanese text is counted: 1 for ASCII and half-width
+katakana, 2 for every other character. A character cut in half becomes a
+space. `CHAR` and `CODE` use Windows-1252 on every machine, and `UNICHAR` and
+`UNICODE` any character.
+
+`VALUE`, `NUMBERVALUE`, `DATEVALUE` and `TIMEVALUE` read numbers, dates and
+times written as text (`src/core/formula/text-number.ts`), full-width digits
+included. A date has its year first (`2026-12-24`, `2026/12/24`,
+`2026年12月24日`, `令和8年12月24日`) or its month by name (`24 December 2026`).
+`1/2/26` is `#VALUE!`: which number is the month depends on the country.
+Other functions do not read dates out of text, so `=YEAR("2026-12-24")` is
+`#VALUE!` and `=YEAR(DATEVALUE("2026-12-24"))` is 2026.
+
+## Rounding
+
+`CEILING`, `FLOOR`, `MROUND`, `ROUNDUP` and `ROUNDDOWN` see a number to 15
+digits, so a multiple of a decimal step stays one although it has no exact
+binary form: `=ROUNDDOWN(4.35, 2)` is 4.35. `CEILING` and `FLOOR` with a
+number above 0 and a step below 0 are `#NUM!`, and so is `MROUND` with two
+different signs. `INT` rounds down and `TRUNC` towards 0.
+
+## Random numbers
+
+`RAND` and `RANDBETWEEN` are volatile, as `TODAY` is. The number comes from
+the clock of the recalculation and the formula's cell
+(`src/core/formula/functions/random.ts`), so everything that reads the cell
+sees the same one until the workbook recalculates. They are not for
+passwords or other secrets.
+
+## Money over time
+
+`PMT`, `PV`, `FV`, `NPER`, `RATE`, `IPMT` and `PPMT` share the usual sign
+convention: money received is above 0, money paid below. `RATE`, `IRR` and
+`XIRR` search for the rate; when there is none, or it is not found within a
+fixed number of steps, the result is `#NUM!`.
 
 ## Dates and times
 
@@ -259,6 +312,13 @@ A date is a **number**, not a separate kind of value:
   after 31 January 2024 is 29 February 2024. `EOMONTH` gives the last day
   of the month that many months away. Both drop the time of day, truncate
   the month count toward zero, and work in UTC like `DATE`.
+- `WEEKDAY` and `WEEKNUM` take the usual type numbers for the first day of
+  the week (1 Sunday, 2 Monday, 11 to 17); `ISOWEEKNUM`, and `WEEKNUM` with
+  21, number weeks as ISO 8601 does. `WORKDAY` and `NETWORKDAYS` leave out
+  Saturdays, Sundays and the holidays listed, and their `.INTL` forms other
+  days off, by number or as seven digits from Monday (`"0000011"`). Text among
+  the holidays that is not a number is `#VALUE!`, so a date typed as text is
+  not passed over unnoticed.
 - `DATEDIF` supports `"Y"`, `"M"`, `"D"`, `"YM"`, `"YD"`, and `"MD"`. `YD`
   and `MD` advance the start date to its last anniversary on or before the
   end date, so they never return the negative values Excel's `MD` is known

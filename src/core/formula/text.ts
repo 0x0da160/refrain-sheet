@@ -278,22 +278,25 @@ function foldKeepingLength(text: string): string {
 }
 
 /**
- * `text` cut at every occurrence of any of `delimiters`, left to right; an
- * empty delimiter is ignored. Where two delimiters are found at the same position the
- * longer one is used. The pieces between them are returned in order,
- * including empty ones, so n delimiters found make n + 1 pieces.
+ * Where any of `delimiters` occurs in `text`, left to right, as the start
+ * and end of each; an empty delimiter is ignored. Where two are found at the
+ * same position the longer one is used.
  *
  * Matching is literal — a delimiter is never compiled as a pattern — and
  * `ignoreCase` compares a locale-independent lower case of both sides. Each
  * delimiter's search moves only forward through the text, so the work is
  * bounded by the text's length times the number of delimiters.
  */
-export function splitText(text: string, delimiters: readonly string[], ignoreCase: boolean): string[] {
+export function findDelimiters(
+  text: string,
+  delimiters: readonly string[],
+  ignoreCase: boolean,
+): Array<readonly [start: number, end: number]> {
   const subject = ignoreCase ? foldKeepingLength(text) : text;
   const needles = ignoreCase ? delimiters.map(foldKeepingLength) : delimiters;
   // An empty delimiter would match everywhere without moving on: never used.
   const next = needles.map((needle) => (needle === '' ? -1 : subject.indexOf(needle)));
-  const pieces: string[] = [];
+  const found: Array<readonly [number, number]> = [];
   let from = 0;
   for (;;) {
     let best = -1;
@@ -313,11 +316,102 @@ export function splitText(text: string, delimiters: readonly string[], ignoreCas
       }
     }
     if (best === -1) {
-      break;
+      return found;
     }
-    pieces.push(text.slice(from, next[best]));
     from = next[best] + needles[best].length;
+    found.push([next[best], from]);
+  }
+}
+
+/**
+ * `text` cut at every place {@link findDelimiters} finds. The pieces between
+ * them are returned in order, including empty ones, so n delimiters found
+ * make n + 1 pieces.
+ */
+export function splitText(text: string, delimiters: readonly string[], ignoreCase: boolean): string[] {
+  const pieces: string[] = [];
+  let from = 0;
+  for (const [start, end] of findDelimiters(text, delimiters, ignoreCase)) {
+    pieces.push(text.slice(from, start));
+    from = end;
   }
   pieces.push(text.slice(from));
   return pieces;
+}
+
+// ---------------------------------------------------------------------------
+// Finding
+// ---------------------------------------------------------------------------
+
+/** The UTF-16 offset of the code point at 0-based position `index`, or -1 past the end of `text`. */
+function offsetOf(text: string, index: number): number {
+  let offset = 0;
+  for (let i = 0; i < index; i++) {
+    if (offset >= text.length) {
+      return -1;
+    }
+    offset += text.codePointAt(offset)! > 0xffff ? 2 : 1;
+  }
+  return offset;
+}
+
+/**
+ * Where `find` first occurs in `text`, from the code point at `from` on, as
+ * a 0-based code-point position; -1 when it does not. Empty text is found
+ * where the search starts, the end of `text` included.
+ */
+export function findText(text: string, find: string, from: number, ignoreCase: boolean): number {
+  const start = offsetOf(text, from);
+  if (start === -1) {
+    return -1;
+  }
+  const at = ignoreCase
+    ? foldKeepingLength(text).indexOf(foldKeepingLength(find), start)
+    : text.indexOf(find, start);
+  return at === -1 ? -1 : codePointLength(text.slice(0, at));
+}
+
+// ---------------------------------------------------------------------------
+// Bytes
+// ---------------------------------------------------------------------------
+
+/**
+ * How many bytes a character takes where Japanese text is stored with one or
+ * two bytes a character: letters, digits and half-width katakana one, the
+ * rest two for each UTF-16 unit.
+ */
+function byteWidth(ch: string): number {
+  const code = ch.codePointAt(0)!;
+  return code <= 0xff || (code >= HALF_KANA_FIRST && code <= HALF_SEMI_VOICED_MARK) ? 1 : 2 * ch.length;
+}
+
+export function byteLength(text: string): number {
+  let bytes = 0;
+  for (const ch of text) {
+    bytes += byteWidth(ch);
+  }
+  return bytes;
+}
+
+/**
+ * `count` bytes of `text` from the 0-based byte `start` on. Each byte of a
+ * character that is cut is a space, so the result is as long as asked for.
+ */
+export function sliceBytes(text: string, start: number, count: number): string {
+  const end = start + count;
+  let out = '';
+  let at = 0;
+  for (const ch of text) {
+    const next = at + byteWidth(ch);
+    if (at >= start && next <= end) {
+      out += ch;
+    } else {
+      out += ' '.repeat(Math.max(0, Math.min(next, end) - Math.max(at, start)));
+    }
+    at = next;
+    if (at >= end) {
+      break;
+    }
+  }
+  return out;
 }

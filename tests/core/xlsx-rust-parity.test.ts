@@ -187,7 +187,7 @@ describe('an imported file', () => {
       ...Array.from({ length: 6 }, () => pick(cells)),
       `<c><f>A${r + 1}*2+$B$1</f><v>${r}</v></c>`,
       r === 0
-        ? '<c><f t="shared" ref="H1:H2500" si="0">_xlfn.IFNA(A1,0)</f><v>1</v></c>'
+        ? '<c><f t="shared" ref="H1:H2500" si="0">_xlfn.ARABIC(A1)</f><v>1</v></c>'
         : '<c><f t="shared" si="0"/><v>1</v></c>',
     ]);
     const { doc } = await readBook({

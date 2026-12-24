@@ -69,7 +69,7 @@ const WEEKDAY_NAMES: Record<DisplayLanguageId, { long: readonly string[]; short:
   },
 };
 
-const MONTH_NAMES: readonly string[] = [
+export const MONTH_NAMES: readonly string[] = [
   'January',
   'February',
   'March',
@@ -85,7 +85,7 @@ const MONTH_NAMES: readonly string[] = [
 ];
 
 /** The Japanese eras a serial can fall in, newest first, each with its first day as `yyyymmdd`. */
-const ERAS: ReadonlyArray<{ from: number; year: number; names: readonly [string, string, string] }> = [
+export const ERAS: ReadonlyArray<{ from: number; year: number; names: readonly [string, string, string] }> = [
   { from: 20190501, year: 2019, names: ['R', '令', '令和'] },
   { from: 19890108, year: 1989, names: ['H', '平', '平成'] },
   { from: 19261225, year: 1926, names: ['S', '昭', '昭和'] },
@@ -98,7 +98,7 @@ function eraOf(parts: DateParts): (typeof ERAS)[number] {
   return ERAS.find((era) => day >= era.from) ?? ERAS[ERAS.length - 1];
 }
 
-function groupThousands(digits: string): string {
+export function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 

@@ -440,4 +440,39 @@ for (const name of ['SUMIFS', 'AVERAGEIFS'] as const) {
   });
 }
 
+for (const [name, pick] of [
+  ['MAXIFS', maxOf],
+  ['MINIFS', minOf],
+] as const) {
+  const which = name === 'MAXIFS' ? 'max' : 'min';
+  def({
+    name,
+    minArgs: 3,
+    maxArgs: Infinity,
+    signature: `${name}(${which}_range, range1, criterion1, …)`,
+    example: `=${name}(C1:C10, A1:A10, ">10", B1:B10, "yes")`,
+    category: 'conditional',
+    call: (args) => {
+      const values = scanRangeOf(args[0]);
+      if (!values.ok) {
+        return values.error;
+      }
+      const { grid } = values.range;
+      const pairs = readCriteriaPairs(args, 1, grid);
+      if (!pairs.ok) {
+        return pairs.error;
+      }
+      const numbers: number[] = [];
+      const error = scanCriteria(pairs.pairs, (r, c) => {
+        const v = grid.cells[r][c];
+        if (v.type === 'number') {
+          numbers.push(v.value);
+        }
+        return v.type === 'error' ? v : null;
+      });
+      return error ?? numberValue(numbers.length === 0 ? 0 : pick(numbers));
+    },
+  });
+}
+
 export const AGGREGATE_FUNCTIONS: readonly FunctionDef[] = defs;

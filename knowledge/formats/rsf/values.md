@@ -76,8 +76,8 @@ and never propagates — only the engine creates error values.
 
 ## Volatile formulas
 
-`TODAY()` and `NOW()` depend on the clock rather than on cells. The clock
-the whole workbook reads advances at exactly three moments:
+`TODAY()`, `NOW()`, `RAND()` and `RANDBETWEEN()` depend on the clock rather
+than on cells. The clock the whole workbook reads advances at exactly three moments:
 
 1. when the workbook is created or loaded,
 2. on any mutation (which invalidates the evaluation memo anyway),

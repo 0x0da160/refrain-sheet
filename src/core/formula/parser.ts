@@ -104,7 +104,8 @@ const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
  * their order, then the rest by name.
  *
  * A `.` counts as part of the word so the dotted names (`MODE.SNGL`,
- * `STDEV.S`, `RANK.EQ`) complete from any prefix, including after the dot.
+ * `STDEV.S`, `RANK.EQ`) complete from any prefix, including after the dot, and
+ * so do digits (`LOG10`), although such a word also reads as a cell.
  */
 export function functionCompletions(text: string, caret: number): { word: string; matches: FunctionInfo[] } {
   const empty = { word: '', matches: [] as FunctionInfo[] };
@@ -113,17 +114,16 @@ export function functionCompletions(text: string, caret: number): { word: string
   }
   // The identifier word ending at the caret.
   let start = caret;
-  while (start > 0 && /[A-Za-z.]/.test(text[start - 1])) {
+  while (start > 0 && /[A-Za-z0-9.]/.test(text[start - 1])) {
     start -= 1;
   }
-  if (start === caret) {
-    return empty; // no word before the caret
+  if (start === caret || /[0-9]/.test(text[start])) {
+    return empty; // no word before the caret, or a number
   }
   // A word is only a function prefix when it is not part of a cell reference
   // (letters immediately followed by digits, e.g. A1, or preceded by a `$`
-  // absolute marker) and not preceded by a letter/digit that would make it a
-  // longer identifier.
-  if (start > 0 && /[A-Za-z0-9$]/.test(text[start - 1])) {
+  // absolute marker).
+  if (start > 0 && text[start - 1] === '$') {
     return empty;
   }
   if (caret < text.length && /[0-9(]/.test(text[caret])) {

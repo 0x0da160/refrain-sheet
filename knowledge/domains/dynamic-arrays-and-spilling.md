@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Dynamic arrays and spilling
-description: Spill anchors and derived cells, the #SPILL! error, placement order when spills compete, why only the anchor formula is ever saved, and how arithmetic vs. comparisons interact with spilled ranges.
+description: Spill anchors and derived cells, the #SPILL! error, placement order when spills compete, why only the anchor formula is ever saved, and which operators and functions are worked out for each cell of a range.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/spill.ts
@@ -13,9 +13,12 @@ generated:
 
 # Dynamic arrays and spilling
 
-`FILTER`, `UNIQUE`, `SORT`, and `SEQUENCE` return a whole rectangle of
-values. `XLOOKUP`, `INDEX`, and `IFERROR` can too, when asked for a whole
-row or column. See
+`FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE`, `TEXTSPLIT`, `FREQUENCY`
+and the functions that give cells another shape (`TRANSPOSE`, `VSTACK`,
+`HSTACK`, `TAKE`, `DROP`, `CHOOSEROWS`, `CHOOSECOLS`, `TOCOL`, `TOROW`)
+return a whole rectangle of values. `XLOOKUP`, `INDEX`, `CHOOSE`, `IFERROR`
+and `IFNA` can too, when asked for a whole row or column, and so can the
+functions of single values below. See
 [formula-functions-and-errors.md](formula-functions-and-errors.md) for the
 rest of the function inventory.
 
@@ -53,11 +56,26 @@ stale derived value can ever be written to a file. See
 [undo-redo-and-history.md](undo-redo-and-history.md) for how this
 interacts with the atomic history model.
 
-## Arithmetic vs. comparisons
+## Comparisons and functions of single values spread, arithmetic does not
 
 Arithmetic does not spread over an array: `=SEQUENCE(3)+1` is `#VALUE!`,
 not three numbers. **Comparisons do**, because that is how a condition is
 written: `=FILTER(A1:C9, B1:B9>5)` works as expected.
+
+A function that takes one value per argument is worked out for each cell of a
+range as well, if it was made with `valueFunctionGroup`
+(`src/core/formula/functions/per-cell.ts`): `=FILTER(A1:C9,
+ISNUMBER(SEARCH("x", A1:A9)))` keeps the rows with an x. Several ranges must
+have one shape, or the result is `#VALUE!`, and a single value goes with every
+cell. Older functions (`LEN`, `ROUND`, `LEFT`, `YEAR`, `IF` and others) still
+take one value only.
+
+The registry says which arguments spread (`FunctionDef.spreadsOver`), so
+`canSpill` need not evaluate `=INT(A1)` or `=LARGE(A1:A9, 1)`. The `.xlsx`
+writer reads the same thing to mark a formula such as
+`=SUM(INT(A1:A9))` as an array formula (`interchange/xlsx/array-block.ts`);
+without the mark, a program reading the file would take only the cell of the
+range beside the formula.
 
 ## `FILTER()` vs. Data > Filter
 

@@ -84,9 +84,16 @@ class Untranslatable extends Error {
 
 /** Older names for functions the app has under the current one, with the same arguments and results. */
 const RENAMED: Readonly<Record<string, string>> = {
+  'CEILING.PRECISE': 'CEILING.MATH',
   CONCATENATE: 'CONCAT',
+  COVAR: 'COVARIANCE.P',
   DBCS: 'JIS',
+  'FLOOR.PRECISE': 'FLOOR.MATH',
+  FORECAST: 'FORECAST.LINEAR',
+  'ISO.CEILING': 'CEILING.MATH',
   MODE: 'MODE.SNGL',
+  PERCENTILE: 'PERCENTILE.INC',
+  QUARTILE: 'QUARTILE.INC',
   RANK: 'RANK.EQ',
   STDEV: 'STDEV.S',
   STDEVP: 'STDEV.P',

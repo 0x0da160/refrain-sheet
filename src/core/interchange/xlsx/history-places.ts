@@ -35,6 +35,12 @@ import {
   shiftObjectsForDelete,
   shiftObjectsForInsert,
 } from '../../workbook/sheet-objects';
+import {
+  moveTables,
+  type SheetTables,
+  shiftTablesForDelete,
+  shiftTablesForInsert,
+} from '../../workbook/sheet-tables';
 import type { Axis, AxisStep } from './axis-steps';
 
 /** One change of places. */
@@ -118,31 +124,37 @@ export const rulesNow = <T extends RangedRule>(
         );
   }, rules);
 
-export const mergesNow = (
-  merges: readonly MergedRange[],
-  sheetId: string,
-  changes: readonly PlaceChange[],
-): readonly MergedRange[] =>
-  axisChanges(sheetId, changes).reduce((now, { axis, step }) => {
-    const side = axis === 'rows' ? 'row' : 'col';
-    const { at, count } = step;
-    return step.kind === 'move'
-      ? moveMerges(now, side, at, count, step.to)
-      : (step.kind === 'insert' ? shiftMergesForInsert : shiftMergesForDelete)(now, side, at, count);
-  }, merges);
+type Side = 'row' | 'col';
+type Shift<T> = (value: T, side: Side, at: number, count: number) => T;
 
-export const printAreaNow = (
-  area: PrintArea | null,
-  sheetId: string,
-  changes: readonly PlaceChange[],
-): PrintArea | null =>
-  axisChanges(sheetId, changes).reduce<PrintArea | null>((now, { axis, step }) => {
-    const side = axis === 'rows' ? 'row' : 'col';
-    const { at, count } = step;
-    return step.kind === 'move'
-      ? movePrintArea(now, side, at, count, step.to)
-      : (step.kind === 'insert' ? shiftPrintAreaForInsert : shiftPrintAreaForDelete)(now, side, at, count);
-  }, area);
+/** What becomes of something over the cells of a worksheet, by what an insertion, a deletion and a move make of it. */
+const following =
+  <T>(
+    insert: Shift<T>,
+    remove: Shift<T>,
+    move: (value: T, side: Side, at: number, count: number, to: number) => T,
+  ) =>
+  (value: T, sheetId: string, changes: readonly PlaceChange[]): T =>
+    axisChanges(sheetId, changes).reduce((now, { axis, step }) => {
+      const side = axis === 'rows' ? 'row' : 'col';
+      const { at, count } = step;
+      return step.kind === 'move'
+        ? move(now, side, at, count, step.to)
+        : (step.kind === 'insert' ? insert : remove)(now, side, at, count);
+    }, value);
+
+/** The merged cells, the tables and the print area of the worksheet `sheetId` after `changes`. */
+export const mergesNow = following<readonly MergedRange[]>(
+  shiftMergesForInsert,
+  shiftMergesForDelete,
+  moveMerges,
+);
+export const tablesNow = following<SheetTables>(shiftTablesForInsert, shiftTablesForDelete, moveTables);
+export const printAreaNow = following<PrintArea | null>(
+  shiftPrintAreaForInsert,
+  shiftPrintAreaForDelete,
+  movePrintArea,
+);
 
 /** The objects of the worksheet `sheetId` after `changes`: a chart follows the cells it shows, wherever they are. */
 export const objectsNow = (

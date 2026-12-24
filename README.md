@@ -74,7 +74,7 @@ bundle:
   formulas, formatting, merged cells, links, column widths, comments, filters, validation and
   formatting rules, pictures, shapes, charts, and rows, columns, and sheets
   inserted, deleted, moved, renamed, hidden, or shown) into the `.xlsx` file and keeps the
-  rest of it, including what the app does not show (tables, macros). Changes the file cannot hold are listed before saving and can be
+  rest of it, including what the app does not show (pivot tables, macros). Changes the file cannot hold are listed before saving and can be
   kept in a new `.rsf` file.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and

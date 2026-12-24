@@ -28,6 +28,7 @@ import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetOrganization } from '../../workbook/sheet-folders';
 import type { CellRect } from '../../workbook/recalc-dependents';
 import { objectListsEqual, wholePixels } from '../../workbook/sheet-objects';
+import { tablesEqual } from '../../workbook/sheet-tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
 import {
@@ -40,6 +41,7 @@ import {
   type PlaceChange,
   printAreaNow,
   rulesNow,
+  tablesNow,
 } from './history-places';
 import type { ObjectPlaces } from './drawing-patch';
 import type { FeatureEdit } from './features-patch';
@@ -181,7 +183,7 @@ interface First<T> {
 
 type Ranged = Extract<
   Operation,
-  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' }
+  { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' | 'tables' }
 >;
 type RangedOf<K extends Ranged['type']> = First<Extract<Ranged, { type: K }>['before']>;
 
@@ -202,6 +204,7 @@ class SheetBefore {
   readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
   merges?: RangedOf<'merges'>;
+  tables?: RangedOf<'tables'>;
   /** Whether any link may be another one than in the file; the file's own are compared when it is written. */
   links = false;
   /** Its size at the time of the entry looked at. */
@@ -221,6 +224,7 @@ class SheetBefore {
         objects: none,
         printArea: { value: null, since: 0 },
         merges: none,
+        tables: none,
         links: true,
       });
     }
@@ -288,6 +292,9 @@ class SheetBefore {
         break;
       case 'merges':
         if (op.before !== op.after) this.merges ??= { value: op.before, since };
+        break;
+      case 'tables':
+        if (op.before !== op.after) this.tables ??= { value: op.before, since };
         break;
       case 'links':
         this.links ||= op.before !== op.after;
@@ -616,6 +623,9 @@ function changedFeatures(
   }
   if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
     edit.merges = true;
+  }
+  if (changed(before.tables, tablesNow, (known) => tablesEqual(known, sheet.tables))) {
+    edit.tables = true;
   }
   if (before.links) {
     edit.links = true;

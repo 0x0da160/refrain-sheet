@@ -15,7 +15,9 @@ import {
 import type { ConditionalFormatStyle } from '../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { RunFormat, TextRun } from '../../workbook/rich-text';
+import { looksEqual, type TableLook, type TablePart } from '../../workbook/table-look';
 import { numberFormatCode } from './number-format';
+import { PART_TYPES } from './table-styles';
 import { attrs, SPREADSHEET_NS, tag } from './xml';
 
 /** How a worksheet draws a cell that says nothing about it. */
@@ -105,6 +107,8 @@ export class StyleTable {
   private readonly codes = new Pool();
   private readonly cells = new Pool();
   private readonly differential = new Pool();
+  /** The looks of tables, each by its place in the list with its elements. */
+  private readonly tables: Array<{ look: TableLook; elements: string }> = [];
   /** The index already given to a style object, by how the cell uses it. */
   private readonly known = new Map<SheetDefaults, Map<CellStyle | null, Array<number | undefined>>>();
 
@@ -138,6 +142,15 @@ export class StyleTable {
     return this.differential.add(differentialFormat(style));
   }
 
+  /** The name of the table style that looks like `look`. */
+  tableStyle(look: TableLook): string {
+    let at = this.tables.findIndex((known) => looksEqual(known.look, look));
+    if (at < 0) {
+      at = this.tables.push({ look, elements: tableElements(look, (dxf) => this.differential.add(dxf)) }) - 1;
+    }
+    return tableStyleName(at + 1);
+  }
+
   /** The font of cells that name none on a worksheet. */
   fontOf(sheet: SheetDefaults): BaseFont {
     return { name: sheet.font ?? this.defaultFont.name, size: this.defaultFont.size };
@@ -157,8 +170,20 @@ export class StyleTable {
       this.cells.xml('cellXfs') +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       tag('dxfs', { count: this.differential.items.length }, this.differential.items.join('')) +
+      this.tableStyles() +
       '</styleSheet>'
     );
+  }
+
+  private tableStyles(): string {
+    const { tables } = this;
+    return tables.length === 0
+      ? ''
+      : tag(
+          'tableStyles',
+          { count: tables.length },
+          tables.map(({ elements }, i) => tableStyleElement(tableStyleName(i + 1), elements)).join(''),
+        );
   }
 
   private cellFormat(style: CellStyle, sheet: SheetDefaults, plainNumber: boolean, quoted: boolean): string {
@@ -270,11 +295,59 @@ function borderElement(style: CellStyle): string {
 /** The looks of a conditional format, as a `<dxf>`. */
 export function differentialFormat({ textColor, backgroundColor }: ConditionalFormatStyle): string {
   const font = textColor === undefined ? '' : `<font>${tag('color', { rgb: argb(textColor) })}</font>`;
-  // Unlike a cell's, a differential solid fill keeps its color in bgColor.
-  const color = backgroundColor === undefined ? '' : attrs({ rgb: argb(backgroundColor) });
-  const fill =
-    color === ''
-      ? ''
-      : `<fill><patternFill patternType="solid"><fgColor${color}/><bgColor${color}/></patternFill></fill>`;
-  return `<dxf>${font}${fill}</dxf>`;
+  return `<dxf>${font}${differentialFill(backgroundColor)}</dxf>`;
+}
+
+/** The fill of a differential format. Unlike a cell's, a solid one keeps its color in bgColor. */
+function differentialFill(fill: string | undefined): string {
+  if (fill === undefined) {
+    return '';
+  }
+  const color = attrs({ rgb: argb(fill) });
+  return `<fill><patternFill patternType="solid"><fgColor${color}/><bgColor${color}/></patternFill></fill>`;
+}
+
+// ----- Tables -----
+
+/** What the looks of tables are called that the app gives a file. */
+export const tableStyleName = (number: number): string => `Table Look ${number}`;
+
+/** A table style from the elements of its parts. */
+export const tableStyleElement = (name: string, elements: string): string =>
+  tag('tableStyle', { name, pivot: '0', count: elements.split('<tableStyleElement').length - 1 }, elements);
+
+/** The parts of `look` as the elements of a table style; `add` takes a differential format and gives its index. */
+export const tableElements = (look: TableLook, add: (dxf: string) => number): string =>
+  PART_TYPES.flatMap(([name, type]) => {
+    const part = look[name];
+    const size = part?.size === undefined || part.size === 1 ? undefined : part.size;
+    return part ? [tag('tableStyleElement', { type, size, dxfId: add(partFormat(part)) })] : [];
+  }).join('');
+
+/** One part of the look of a table, as a `<dxf>`. */
+function partFormat({ style, inside }: TablePart): string {
+  const { bold, italic, underline, textColor, backgroundColor } = style;
+  const font =
+    (bold ? '<b/>' : '') +
+    (italic ? '<i/>' : '') +
+    (underline ? '<u/>' : '') +
+    (textColor === undefined ? '' : tag('color', { rgb: argb(textColor) }));
+  const line = (name: string, from: CellStyle | undefined, side: (typeof BORDER_SIDES)[number]): string => {
+    const value = borderSideValue(from, side);
+    return value ? borderLine(name, value) : '';
+  };
+  const borders =
+    line('left', style, 'borderLeft') +
+    line('right', style, 'borderRight') +
+    line('top', style, 'borderTop') +
+    line('bottom', style, 'borderBottom') +
+    line('vertical', inside, 'borderLeft') +
+    line('horizontal', inside, 'borderTop');
+  return (
+    '<dxf>' +
+    (font === '' ? '' : `<font>${font}</font>`) +
+    differentialFill(backgroundColor) +
+    (borders === '' ? '' : `<border>${borders}</border>`) +
+    '</dxf>'
+  );
 }

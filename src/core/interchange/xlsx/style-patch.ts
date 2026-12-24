@@ -8,6 +8,7 @@
 import type { BorderSide } from '../../workbook/cell-style';
 import type { ConditionalFormatStyle } from '../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
+import type { TableLook } from '../../workbook/table-look';
 import type { FormatChange } from './format-change';
 import { numberFormatCode, type ReadNumberFormat, readNumberFormat } from './number-format';
 import {
@@ -34,6 +35,8 @@ import {
   GRAY_FILL,
   NO_FILL,
   STANDARD_FORMATS,
+  tableElements,
+  tableStyleElement,
 } from './styles-write';
 import type { StyleSheet } from './styles-read';
 import { numAttr, tag, XmlScanner } from './xml';
@@ -52,7 +55,7 @@ const LISTS = [
   'colors',
   'extLst',
 ] as const;
-type ListName = 'numFmts' | 'fonts' | 'fills' | 'borders' | 'cellXfs' | 'dxfs';
+type ListName = 'numFmts' | 'fonts' | 'fills' | 'borders' | 'cellXfs' | 'dxfs' | 'tableStyles';
 
 const FONT_ORDER = [
   'b',
@@ -203,21 +206,22 @@ export class StylePatcher {
           )
         : null;
     };
-    const [numFmts, fonts, fills, borders, cellXfs, dxfs] = [
+    const [numFmts, fonts, fills, borders, cellXfs, dxfs, tableStyles] = [
       list('numFmts', ''),
       list('fonts', '<font/>'),
       list('fills', NO_FILL),
       list('borders', '<border/>'),
       list('cellXfs', '<xf/>'),
       list('dxfs', ''),
+      list('tableStyles', ''),
     ];
-    return numFmts && fonts && fills && borders && cellXfs && dxfs
+    return numFmts && fonts && fills && borders && cellXfs && dxfs && tableStyles
       ? new StylePatcher(
           src,
           prefix,
           rootTo,
           elements,
-          { numFmts, fonts, fills, borders, cellXfs, dxfs },
+          { numFmts, fonts, fills, borders, cellXfs, dxfs, tableStyles },
           styles,
           language,
         )
@@ -247,6 +251,13 @@ export class StylePatcher {
   /** The differential format for the looks of a conditional format. */
   differentialIndex(style: ConditionalFormatStyle): number {
     return this.lists.dxfs.add(prefixed(differentialFormat(style), this.prefix));
+  }
+
+  /** Add a table style called `name` that looks like `look`. */
+  addTableStyle(name: string, look: TableLook): void {
+    const { dxfs, tableStyles } = this.lists;
+    const elements = tableElements(look, (dxf) => dxfs.add(prefixed(dxf, this.prefix)));
+    tableStyles.add(prefixed(tableStyleElement(name, elements), this.prefix));
   }
 
   /** The part with the formats added, or null when there are none. */

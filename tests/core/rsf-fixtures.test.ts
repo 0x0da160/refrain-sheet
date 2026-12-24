@@ -840,6 +840,65 @@ const legacyCases: FixtureCase[] = [
       ],
     },
   },
+  {
+    // Tables (`tables`): one with a look for its parts, bands of two rows and
+    // lines between its rows, and one that is drawn like any other cells.
+    file: 'tables.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 8,
+          columnCount: 6,
+          cells: [
+            ...['品目', '個数', '金額'].map((name, col): [number, number, string] => [1, col, name]),
+            [1, 4, '担当'],
+            [2, 0, 'りんご'],
+            [2, 1, '3'],
+            [2, 2, '360'],
+            [3, 0, 'みかん'],
+            [3, 1, '10'],
+            [3, 2, '500'],
+            [4, 0, '合計'],
+            [4, 2, '=SUM(C3:C4)'],
+          ],
+          styles: [[2, 0, { backgroundColor: '#ffff99' }]],
+          tables: [
+            {
+              ...{ top: 1, left: 0, bottom: 4, right: 2 },
+              name: '売上表',
+              ...{ header: true, totals: true, rowBands: true, columnBands: false },
+              ...{ firstColumn: true, lastColumn: false },
+              look: {
+                whole: {
+                  style: {
+                    ...{ textColor: '#1f3864', borderTop: '#4472c4', borderBottom: '#4472c4' },
+                    ...{ borderBottomStyle: 'dashed', borderBottomWidth: 'medium' },
+                  },
+                  inside: { borderTop: '#d9e2f3' },
+                },
+                rowBand: { style: { backgroundColor: '#d9e2f3' }, size: 2 },
+                firstColumn: { style: { bold: true } },
+                header: { style: { bold: true, textColor: '#ffffff', backgroundColor: '#4472c4' } },
+                totals: { style: { italic: true, underline: true } },
+              },
+            },
+            {
+              ...{ top: 1, left: 4, bottom: 3, right: 4 },
+              ...{ header: false, totals: false, rowBands: false, columnBands: false },
+              ...{ firstColumn: false, lastColumn: false },
+              look: null,
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 /**

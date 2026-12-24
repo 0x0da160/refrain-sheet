@@ -4,7 +4,7 @@
  * worksheet carries besides the rows themselves: the formula rewrites on
  * every worksheet, the looks and comments a deletion takes with its cells,
  * and snapshots of what it shrinks (validation rules, the print area,
- * merged cells, links, hidden rows and columns, objects and charts) so undo puts them back. Used by `StructuralOpsState`.
+ * merged cells, links, tables, hidden rows and columns, objects and charts) so undo puts them back. Used by `StructuralOpsState`.
  */
 import { adjustFormulaForAxis, sheetNameKey } from '../../core/formula';
 import type { CellChange, CommentChange, Operation, StyleChange } from '../../core/workbook/history';
@@ -143,14 +143,14 @@ function clearedLooks(doc: RsfDocument, axis: 'row' | 'col', index: number, coun
 
 /**
  * The active worksheet's data-validation rules, conditional formats, print
- * area, merged cells, links and hidden rows and columns as they are, placed ahead of
- * a deletion so undo restores what it shrank or removed (see the
- * `validations`, `conditionalFormats`, `printArea`, `merges`, `links` and
- * `hiddenLines` operations).
+ * area, merged cells, links, tables and hidden rows and columns as they are, placed
+ * ahead of a deletion so undo restores what it shrank or removed (see the
+ * `validations`, `conditionalFormats`, `printArea`, `merges`, `links`,
+ * `tables` and `hiddenLines` operations).
  */
 function sheetSnapshots(doc: RsfDocument): Operation[] {
   const { validations: rules, conditionalFormats: formats, printArea: area, merges } = doc.activeSheet;
-  const { links, hiddenRows: rows, hiddenCols: cols } = doc.activeSheet;
+  const { links, tables, hiddenRows: rows, hiddenCols: cols } = doc.activeSheet;
   const sheetId = doc.activeSheetId;
   return [
     { type: 'validations', before: rules, after: rules, sheetId },
@@ -158,6 +158,7 @@ function sheetSnapshots(doc: RsfDocument): Operation[] {
     { type: 'printArea', before: area, after: area, sheetId },
     { type: 'merges', before: merges, after: merges, sheetId },
     { type: 'links', before: links, after: links, sheetId },
+    { type: 'tables', before: tables, after: tables, sheetId },
     { type: 'hiddenLines', axis: 'row', before: rows, after: rows, sheetId },
     { type: 'hiddenLines', axis: 'col', before: cols, after: cols, sheetId },
   ];

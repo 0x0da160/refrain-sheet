@@ -53,6 +53,7 @@ import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
 import { richStrings } from './strings-read';
 import { StylePatcher } from './style-patch';
 import { readStyles, type StyleSheet } from './styles-read';
+import { TableParts } from './tables-patch';
 import {
   recalculatedOnOpening,
   type SheetName,
@@ -65,6 +66,10 @@ import { type Book, type BookSheet, readBook } from './workbook-read';
 import { patchZip } from './zip-patch';
 
 type Write = (format: number) => CellWrite;
+
+const textCell =
+  (value: string): Write =>
+  () => ({ kind: 'value', value: { type: 'string', value } });
 
 /**
  * Formulas the file could not be given, so that it has their results only, by
@@ -89,6 +94,8 @@ interface SheetPlan {
   /** Where formulas may come to something else now. */
   stale: Area[];
   formulas: StoredFormulas;
+  /** The texts of cells that name the columns of new tables. */
+  headers: CellMap<string>;
 }
 
 /** How much is looked at to find the formulas that read changed cells. */
@@ -103,6 +110,7 @@ export class EditWriter {
   /** Where the objects are in the drawings that change. */
   readonly places = new Map<Worksheet, ObjectPlaces>();
   private readonly pictures: PictureParts;
+  private readonly tables: TableParts;
   private readonly plans = new Map<Worksheet, SheetPlan>();
   private readonly stylesPath: string;
   private readonly read: StyleSheet;
@@ -141,6 +149,7 @@ export class EditWriter {
     this.inFile = new Map(sheets.map((sheet, i) => [sheet, book.sheets[i]]));
     const parts = book.sheets.map(({ path }) => path);
     this.pictures = new PictureParts(doc.images, parts, toPng);
+    this.tables = new TableParts(patch, book);
     this.fileNames = new Map(
       sheets.map((sheet, i) => [sheet.name.trim().toLowerCase(), book.sheets[i].fileName]),
     );
@@ -261,8 +270,7 @@ export class EditWriter {
         } else if (input !== '' && input !== name) {
           this.losses.add('tableHeader', sheet.name, row, col);
         }
-        const content: Write = () => ({ kind: 'value', value: { type: 'string', value: name } });
-        setCell(plan!.writes, row, col, { ...plan!.writes.get(row)?.get(col), content });
+        setCell(plan!.writes, row, col, { ...plan!.writes.get(row)?.get(col), content: textCell(name) });
       }
     }
     return true;
@@ -338,7 +346,7 @@ export class EditWriter {
     const { hiddenCols } = plan.head;
     const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
     const { family, size } = this.read.defaultFont;
-    const { tail, filter, names, merged, places } = await patchFeatures(edit, {
+    const { tail, filter, names, merged, places, headers } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -346,7 +354,7 @@ export class EditWriter {
       scope: this.scopeOf(sheet),
       xml,
       read: this.read,
-      styles: edit.conditionalFormats ? this.patchedStyles() : null,
+      styles: edit.conditionalFormats || edit.tables ? this.patchedStyles() : null,
       geometry: (filtered) =>
         readGeometry(xml, digitWidth(family, size), {
           ...{ widths: plan.head.widths, heights: plan.heights, hiddenCols },
@@ -358,6 +366,11 @@ export class EditWriter {
           rows.has(row) ? 0 : (sheet.paper ?? now?.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
       },
       pictures: this.pictures,
+      tables: this.tables,
+      formulaAt: (row, col) => {
+        const stored = plan.formulas.at(row, col, sheet.getValue(row, col));
+        return stored && formulaAt(stored, row);
+      },
       sheetName: (id) => this.nameInFile(id),
       lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
     });
@@ -367,6 +380,7 @@ export class EditWriter {
       plan.head = { ...plan.head, filtered: filter.filtered };
     }
     this.names.push(...names);
+    headers.forEach(({ row, col, name }) => setCell(plan.headers, row, col, name));
     if (merged) {
       plan.layout.merged = merged;
     }
@@ -399,6 +413,7 @@ export class EditWriter {
       now: null,
       stale: [],
       formulas: new StoredFormulas(sheet, (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null),
+      headers: new Map(),
     };
     this.plans.set(sheet, plan);
     return plan;
@@ -454,6 +469,10 @@ export class EditWriter {
     const { sheet } = plan;
     if (input === '') {
       return this.filled(sheet, row, col);
+    }
+    const name = plan.headers.get(row)?.get(col);
+    if (name !== undefined) {
+      return textCell(name);
     }
     if (!isFormula(input)) {
       return this.typed(sheet, row, col, input);

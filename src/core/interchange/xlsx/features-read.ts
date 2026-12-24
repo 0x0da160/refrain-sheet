@@ -24,6 +24,7 @@ import type { LossLog } from './losses';
 import type { XlsxPackage } from './package';
 import { readConditionalFormats, readValidations, type RuleContext, validationNodes } from './rules-read';
 import { ScanBudget } from './scan-budget';
+import { addTables, type ReadTable } from './sheet-tables-read';
 import type { SheetBuilder } from './sheet-build';
 import { MAX_COL_INDEX } from './sheet-read';
 import type { StyleSheet } from './styles-read';
@@ -37,6 +38,7 @@ export interface LoadedSheet {
   builder: SheetBuilder;
   comments: readonly ReadComment[];
   objects: readonly ReadObject[];
+  tables: readonly ReadTable[];
   /** Where each object the app has is in the drawing, once they are added. */
   places: Map<string, string>;
 }
@@ -52,8 +54,8 @@ export interface FeatureContext {
 /** Rows a rule for blank cells keeps on the worksheet (a form to fill in). */
 const MAX_RULE_ROWS = 1000;
 
-/** How many rows and columns comments, objects and rules for blank cells need. */
-export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objects'>): {
+/** How many rows and columns comments, objects, tables and rules for blank cells need. */
+export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objects' | 'tables'>): {
   rows: number;
   cols: number;
 } {
@@ -75,7 +77,8 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
     );
   }
   const linked = hyperlinksIn(sheet.builder.parts).flatMap(({ attrs }) => readArea(attrs.ref) ?? []);
-  for (const { top, left, bottom, right } of [...mergedAreas(sheet.builder.parts), ...linked]) {
+  const tables = sheet.tables.map(({ area }) => area);
+  for (const { top, left, bottom, right } of [...mergedAreas(sheet.builder.parts), ...linked, ...tables]) {
     // A block of whole rows or columns goes as far as the rest does.
     reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
   }
@@ -148,6 +151,7 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     };
     sheet.conditionalFormats = readConditionalFormats(parts, rules);
     sheet.validations = readValidations(parts, rules);
+    addTables(sheet, loaded.tables, ctx.losses);
     addFilter(ctx, loaded, cells, budget);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
@@ -185,21 +189,21 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
 /** The worksheet's filter, or its first table's, and what is hidden: rows it does not account for are so by hand. */
 function addFilter(
   ctx: FeatureContext,
-  { sheet, builder, source }: LoadedSheet,
+  { sheet, builder, tables }: LoadedSheet,
   cells: StoredCells,
   budget: ScanBudget,
 ): void {
-  const tables = ctx.pack.partsOfType(source.path, 'table').flatMap((part) => ctx.pack.xml(part) ?? []);
   const node =
-    builder.parts.get('autoFilter')?.[0] ??
-    tables.map((table) => child(table, 'autoFilter')).find((filter) => filter !== undefined);
+    builder.parts.get('autoFilter')?.[0] ?? tables.find(({ filter }) => filter !== undefined)?.filter;
   const hidden = builder.hiddenRows(sheet);
   const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses: ctx.losses, budget });
   sheet.filter = filter;
   builder.hide(sheet, hides);
-  for (const table of tables) {
-    const area = readArea(table.attrs.ref);
-    ctx.losses.add('table', sheet.name, area?.top ?? 0, area?.left ?? 0);
+  // A worksheet of the app has one filter: what the others hide stays hidden, as if by hand.
+  for (const { filter: other, area } of tables) {
+    if (other !== node && childrenOf(other, 'filterColumn').some(({ children }) => children.length > 0)) {
+      ctx.losses.add('filter', sheet.name, area.top, area.left);
+    }
   }
 }
 

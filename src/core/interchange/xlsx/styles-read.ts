@@ -56,7 +56,7 @@ export interface StyleSheet {
 }
 
 /** Excel's line styles as the app's line style and width. */
-const LINES: Readonly<Record<string, readonly [BorderLineStyle, BorderWidth]>> = {
+export const LINES: Readonly<Record<string, readonly [BorderLineStyle, BorderWidth]>> = {
   hair: ['dotted', 'thin'],
   thin: ['solid', 'thin'],
   medium: ['solid', 'medium'],
@@ -79,7 +79,7 @@ const SIDES: ReadonlyArray<readonly [string, BorderSide]> = [
   ['left', 'borderLeft'],
 ];
 
-interface FontInfo {
+export interface FontInfo {
   format: RunFormat;
   family: string | null;
   size: number | null;
@@ -92,7 +92,7 @@ function fontSizeOf(node: XmlNode | undefined): number | null {
   return size === null ? null : normalizeFontSize(Math.max(6, Math.min(96, Math.round(size * 2) / 2)));
 }
 
-function readFont(node: XmlNode | undefined, palette: Palette): FontInfo {
+export function readFont(node: XmlNode | undefined, palette: Palette): FontInfo {
   const format: RunFormat = {};
   if (flagElement(child(node, 'b'))) format.bold = true;
   if (flagElement(child(node, 'i'))) format.italic = true;
@@ -127,7 +127,11 @@ function readFill(node: XmlNode | undefined, palette: Palette): { color: string 
   return { color: first, exact: stops.length === 0 };
 }
 
-function readBorders(node: XmlNode | undefined, palette: Palette, style: CellStyle): { diagonal: boolean } {
+export function readBorders(
+  node: XmlNode | undefined,
+  palette: Palette,
+  style: CellStyle,
+): { diagonal: boolean } {
   for (const [name, side] of SIDES) {
     // `start` and `end` are the names Strict files use for left and right.
     const strict = name === 'left' ? 'start' : name === 'right' ? 'end' : name;

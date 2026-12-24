@@ -18,6 +18,7 @@ const CONTENT_TYPES = {
   sharedStrings: `${SHEET_ML}.sharedStrings+xml`,
   sheetMetadata: `${SHEET_ML}.sheetMetadata+xml`,
   comments: `${SHEET_ML}.comments+xml`,
+  table: `${SHEET_ML}.table+xml`,
   drawing: 'application/vnd.openxmlformats-officedocument.drawing+xml',
   chart: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml',
   /** Typed by its extension instead ({@link EXTENSIONS}). */

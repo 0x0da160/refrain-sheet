@@ -38,6 +38,7 @@ import {
   shiftLinksForInsert,
   withPlaces,
 } from '../../core/workbook/sheet-links';
+import { moveTables, shiftTablesForDelete, shiftTablesForInsert } from '../../core/workbook/sheet-tables';
 import { colWidthsAt } from './col-widths';
 import { placeRewrites } from './links';
 
@@ -71,7 +72,7 @@ function chartedSnapshots(doc: RsfDocument, sheetId: string): Operation[] {
  * styles/comments (so undoing the delete gets them back), deleting the
  * source span, inserting it at the destination, and restoring its styles
  * and comments there. Data-validation rules, conditional formats, objects,
- * the print area, merged cells, links and hidden rows or columns move the same way. `leading` (e.g. the filter-clear operations) goes
+ * the print area, merged cells, links, tables and hidden rows or columns move the same way. `leading` (e.g. the filter-clear operations) goes
  * first.
  */
 export function planAxisMove(
@@ -176,7 +177,7 @@ export function planAxisMove(
 
 /**
  * The moved worksheet's data-validation rules, conditional formats, objects,
- * print area, merged cells, links (`links`, with the places they lead to already moved) and hidden rows or
+ * print area, merged cells, links (`links`, with the places they lead to already moved), tables and hidden rows or
  * columns: as they stand, restored first on undo (`snapshot`), and,
  * after the insert, put where their rows or columns went (`placed`; its
  * `before` is where the delete and insert alone leave them).
@@ -189,7 +190,7 @@ function rangedOps(
   count: number,
   to: number,
 ): { snapshot: Operation[]; placed: Operation[] } {
-  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges } = sheet;
+  const { id: sheetId, validations: rules, conditionalFormats: formats, objects, merges, tables } = sheet;
   const area = sheet.printArea;
   const lines = axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols;
   const dest = to > from ? to - count : to;
@@ -201,6 +202,7 @@ function rangedOps(
       { type: 'printArea', before: area, after: area, sheetId },
       { type: 'merges', before: merges, after: merges, sheetId },
       { type: 'links', before: sheet.links, after: links, sheetId },
+      { type: 'tables', before: tables, after: tables, sheetId },
       { type: 'hiddenLines', axis, before: lines, after: lines, sheetId },
     ],
     placed: [
@@ -238,6 +240,12 @@ function rangedOps(
         type: 'links',
         before: shiftLinksForInsert(shiftLinksForDelete(links, axis, from, count), axis, dest, count),
         after: moveLinks(links, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'tables',
+        before: shiftTablesForInsert(shiftTablesForDelete(tables, axis, from, count), axis, dest, count),
+        after: moveTables(tables, axis, from, count, to),
         sheetId,
       },
       {

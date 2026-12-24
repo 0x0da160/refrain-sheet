@@ -6,6 +6,7 @@ import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
 import { linksAfterRangeMove } from '../../core/workbook/sheet-links';
+import { tablesAfterRangeMove } from '../../core/workbook/sheet-tables';
 import { moveTarget, planRangeMove, validateMove, type RangeMovePlan } from '../../core/workbook/range-move';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
@@ -188,8 +189,8 @@ export class RangeOpsCommands {
    * an explicit confirmation that states the range and how many cells it would
    * replace. Large moves plan in cooperative time slices behind honest progress
    * and abandon the plan (touching nothing) if the document, worksheet, or
-   * selection moves underneath them. Merged cells and links go along, replacing the ones
-   * they land on; a move that would take some apart is refused.
+   * selection moves underneath them. Merged cells, links and whole tables go
+   * along, replacing the ones they land on; a move that would take some apart is refused.
    */
   async moveRange(tab: Tab, source: CellRange, deltaRow: number, deltaCol: number): Promise<boolean> {
     const doc = tab.doc;
@@ -246,6 +247,12 @@ export class RangeOpsCommands {
       { type: 'merges', before: sheet.merges, after: merged.merges, sheetId },
       { type: 'cells', changes: plan.changes, sheetId },
       ...linkOps(sheet, linksAfterRangeMove(sheet.links, source, target.range)),
+      {
+        type: 'tables',
+        before: sheet.tables,
+        after: tablesAfterRangeMove(sheet.tables, source, target.range),
+        sheetId,
+      },
     ];
     for (const [otherId, changes] of plan.otherSheetChanges) {
       ops.push({ type: 'cells', changes, sheetId: otherId });

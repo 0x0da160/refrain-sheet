@@ -12,6 +12,7 @@
 import { isWorkbook } from '../../core/editor-document';
 import type { Selection, Tab } from '../../app/state';
 import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
+import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import { getAutoGrowCells, getEditHints } from '../../app/settings';
 import { dateStampKeyOf, localDateStamp } from '../../app/shortcuts';
@@ -283,8 +284,7 @@ export class EditSession {
     const prevRefTarget = this.core.state.formulaRefTarget;
     this.core.state.formulaRefTarget = ref;
     // The dropdown of allowed values for a `list`-kind data-validation rule
-    // covering this cell, or null when none applies (including CSV
-    // documents, where `validationAt` always returns null).
+    // covering this cell, or null when none applies (always so for a CSV document).
     const rule = this.core.commands.validationAt(tab, row, col);
     const pickerValues = rule?.rule.kind === 'list' ? rule.rule.values : null;
     const picker = new ValidationPicker(input, document.body);
@@ -296,7 +296,7 @@ export class EditSession {
             {
               input,
               container: this.core.canvas,
-              cellStyle: () => (isWorkbook(tab.doc) ? tab.doc.getStyle(row, col) : null),
+              cellStyle: () => shownLook(this.core.state, tab)(row, col),
               navigationKey: (event) => this.editorNavigationKey(event),
               focusLeft: () => this.commitEditor(),
               textChanged: () => {

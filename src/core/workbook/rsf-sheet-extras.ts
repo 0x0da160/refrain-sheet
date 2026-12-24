@@ -38,7 +38,9 @@ import { isPaperSquare } from './grid-paper';
 import { spanToText, tidySpans, type HiddenSpan, type HiddenSpans } from './hidden-lines';
 import { MAX_MERGED_RANGES, tidyMerges, type MergedRange } from './merged-cells';
 import { linksFromJson, linksToJson } from './rsf-links';
+import { tablesFromJson, tablesToJson } from './rsf-tables';
 import type { SheetLinks } from './sheet-links';
+import type { SheetTables } from './sheet-tables';
 import { clampRowHeight } from './row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from './print-area';
 import type { PrintArea } from '../print-layout';
@@ -98,6 +100,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   mergedCells?: readonly MergedRange[];
   /** Links of cells, top to bottom and left to right; none overlaps another (`rsf-links.ts`). */
   links?: SheetLinks;
+  /** Tables, top to bottom and left to right; none overlaps another (`rsf-tables.ts`). */
+  tables?: SheetTables;
   /** The rows and columns a person hid, as spans in order; never all of them. */
   hiddenRows?: HiddenSpans;
   hiddenColumns?: HiddenSpans;
@@ -136,6 +140,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.links && sheet.links.length > 0) {
     out.links = linksToJson(sheet.links);
+  }
+  if (sheet.tables && sheet.tables.length > 0) {
+    out.tables = tablesToJson(sheet.tables);
   }
   if (sheet.hiddenRows && sheet.hiddenRows.length > 0) {
     out.hiddenRows = sheet.hiddenRows.map((span) => spanToText(span, 'row'));
@@ -206,14 +213,7 @@ export function sheetExtrasFromJson(
       out.printArea = clipped;
     }
   }
-  const merges = gridList(value.mergedCells, sheet, fail, mergedCellsFromJson);
-  if (merges) {
-    out.mergedCells = merges;
-  }
-  const links = gridList(value.links, sheet, fail, linksFromJson);
-  if (links) {
-    out.links = links;
-  }
+  Object.assign(out, blocksFromJson(value, sheet, fail));
   Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));
   // `pivotTable` holds every setting; the first release's `pivot` is still read, and the newer key wins.
   if (value.pivot !== undefined || value.pivotTable !== undefined) {
@@ -224,6 +224,22 @@ export function sheetExtrasFromJson(
     out.pivot = value.pivotTable === undefined ? first : pivotFromJson(value.pivotTable, fail);
   }
   return out;
+}
+
+/** The worksheet's lists of blocks of cells: `mergedCells`, `links` and `tables`. */
+function blocksFromJson(
+  value: { [key: string]: unknown },
+  sheet: { kind?: string; rowCount: number; columnCount: number },
+  fail: Fail,
+): Pick<RsfSheetExtras, 'mergedCells' | 'links' | 'tables'> {
+  const mergedCells = gridList(value.mergedCells, sheet, fail, mergedCellsFromJson);
+  const links = gridList(value.links, sheet, fail, linksFromJson);
+  const tables = gridList(value.tables, sheet, fail, tablesFromJson);
+  return {
+    ...(mergedCells ? { mergedCells } : {}),
+    ...(links ? { links } : {}),
+    ...(tables ? { tables } : {}),
+  };
 }
 
 /**

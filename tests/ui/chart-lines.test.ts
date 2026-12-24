@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hideLines, showLines } from '../../src/app/state/hidden-lines';
-import { type ChartLine, linesValid, MARKERS, tidyLines } from '../../src/core/workbook/chart-lines';
+import { type ChartLine, linesValid, linesFor, MARKERS } from '../../src/core/workbook/chart-lines';
 import { setFilteredRows, type SheetFilter } from '../../src/core/workbook/filter';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import {
@@ -105,17 +105,17 @@ describe('a line of a chart', () => {
 
 describe('the settings of lines', () => {
   it('are what is not as usual', () => {
-    expect(tidyLines([{ width: 1.5 }, { marker: undefined, dash: 'dash' }, null, {}])).toEqual([
+    expect(linesFor('line', [{ width: 1.5 }, { marker: undefined, dash: 'dash' }, null, {}])).toEqual([
       null,
       { dash: 'dash' },
     ]);
-    expect(tidyLines([{}, null])).toBeUndefined();
+    expect(linesFor('line', [{}, null])).toBeUndefined();
   });
 
   it('have to be known', () => {
     const isValid = (line: unknown): boolean => linesValid([line as ChartLine], 5);
     expect([null, {}, { marker: 'x', dash: 'none', width: 20, smooth: true }].every(isValid)).toBe(true);
-    for (const own of [1, [], { marker: 'circle' }, { dash: 'solid' }, { width: 0 }, { smooth: false }]) {
+    for (const own of [1, [], { marker: 'circle' }, { dash: 'long' }, { width: 0 }, { smooth: false }]) {
       expect([own, isValid(own)]).toEqual([own, false]);
     }
     expect(linesValid([null, null], 1)).toBe(false);
@@ -247,7 +247,7 @@ describe('the lines and hidden cells of a chart in an .rsf file', () => {
       return result.ok ? result.doc.objects[0].chart!.lines : result.error;
     };
     expect(read([{ marker: 'x', glow: 3 }])).toEqual([{ marker: 'x' }]);
-    expect(read([{ marker: 'x', dash: 'solid' }])).toEqual([{ marker: 'x' }]);
+    expect(read([{ marker: 'x', dash: 'solid' }])).toEqual([{ marker: 'x', dash: 'solid' }]);
     for (const own of ['x', {}, [1], [{ marker: 'heart' }], [{ width: '2' }], [{ smooth: 1 }]]) {
       expect([own, read(own)]).toEqual([own, 'bad-shape']);
     }

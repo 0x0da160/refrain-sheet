@@ -2,7 +2,7 @@
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
 import { type ChartAxis, shareFormat, WHOLE_SHARES } from '../src/core/workbook/chart-axes';
-import { lineOf, tidyLines } from '../src/core/workbook/chart-lines';
+import { linesFor, lineOf } from '../src/core/workbook/chart-lines';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
 import {
   chartColor,
@@ -99,14 +99,19 @@ export const chartFrame = (name: string, rel: string): string =>
   '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic>' +
   `<a:graphicData uri="${DRAWING_NS}/chart"><c:chart xmlns:c="${DRAWING_NS}/chart" r:id="${rel}"/></a:graphicData></a:graphic></xdr:graphicFrame>`;
 
+/** A reference to cells of the test file with what they have. */
+const cache = (kind: 'str' | 'num', range: string, list: ReadonlyArray<string | number>): string =>
+  `<c:${kind}Ref><c:f>S!${range}</c:f><c:${kind}Cache>${kind === 'num' ? '<c:formatCode>General</c:formatCode>' : ''}` +
+  `<c:ptCount val="${list.length}"/>${list.map((v, at) => `<c:pt idx="${at}"><c:v>${v}</c:v></c:pt>`).join('')}` +
+  `</c:${kind}Cache></c:${kind}Ref>`;
+const COLUMNS = [
+  ['B', 'First', [10, 20, 30, 40]],
+  ['C', 'Second', [45, 40, 35, 30]],
+] as const;
+
 /** What a series of a chart says of the cells it shows, those of the test file: its name, then the rest. */
 function cellsOf(i: number): [name: string, rest: string] {
-  const [column, title, values] =
-    i === 0 ? ['B', 'First', [10, 20, 30, 40]] : ['C', 'Second', [45, 40, 35, 30]];
-  const cache = (kind: 'str' | 'num', range: string, list: ReadonlyArray<string | number>): string =>
-    `<c:${kind}Ref><c:f>S!${range}</c:f><c:${kind}Cache>${kind === 'num' ? '<c:formatCode>General</c:formatCode>' : ''}` +
-    `<c:ptCount val="${list.length}"/>${list.map((v, at) => `<c:pt idx="${at}"><c:v>${v}</c:v></c:pt>`).join('')}` +
-    `</c:${kind}Cache></c:${kind}Ref>`;
+  const [column, title, values] = COLUMNS[i === 0 ? 0 : 1];
   return [
     `<c:tx>${cache('str', `$${column}$1`, [title])}</c:tx>`,
     `<c:cat>${cache('str', '$A$2:$A$5', ['n1', 'n2', 'n3', 'n4'])}</c:cat>` +
@@ -118,6 +123,16 @@ function cellsOf(i: number): [name: string, rest: string] {
 export const series = (i: number, look = '', after = ''): string => {
   const [name, rest] = cellsOf(i);
   return `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${name}${look}${rest}${after}</c:ser>`;
+};
+
+/** The series number `i` of a scatter chart: the numbers of one column of the test file over those of the other. */
+export const pointSeries = (i: number, look = '', after = ''): string => {
+  const [[x, , places], [y, title, values]] = i === 0 ? COLUMNS : [COLUMNS[1], COLUMNS[0]];
+  return (
+    `<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx>${cache('str', `$${y}$1`, [title])}</c:tx>${look}` +
+    `<c:xVal>${cache('num', `$${x}$2:$${x}$5`, places)}</c:xVal>` +
+    `<c:yVal>${cache('num', `$${y}$2:$${y}$5`, values)}</c:yVal>${after}</c:ser>`
+  );
 };
 
 /** Two axes, with `x` in the one of the categories and `y` in the one of the values. */
@@ -142,6 +157,14 @@ export const secondAxes = (y = ''): string =>
 /** A plot by the second axes. */
 export const bySecond = (own: string): string =>
   own.replace('axId val="1"', 'axId val="3"').replace('axId val="2"', 'axId val="4"');
+
+/** The axes `own` for points, both with numbers. */
+export const pointAxes = (own = axes()): string => own.replace(/(<\/?c:)catAx>/g, '$1valAx>');
+
+/** A plot of points with these series. */
+export const points = (own = pointSeries(0)): string =>
+  '<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>' +
+  `${own}<c:axId val="1"/><c:axId val="2"/></c:scatterChart>`;
 
 /** A plot of bars with these series. */
 export const bars = (own = series(0) + series(1)): string =>
@@ -237,7 +260,8 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   const second = entries.flatMap((_, i) => (onSecondAxis(chart, entries.length, i) ? [i] : []));
   const types = isPie ? [] : entries.map((_, i) => seriesType(chart, i));
   // Only the series of its own type are in stacks, and only then the type of a chart of several says something.
-  const isStack = chart.stacked !== undefined && types.includes(chart.type);
+  const isScatter = chart.type === 'scatter';
+  const isStack = chart.stacked !== undefined && types.includes(chart.type) && !isScatter;
   const shown = data?.series.slice(0, chart.type === 'pie' ? 1 : undefined) ?? [];
   const labels = shown.map((_, i) => labelPartsOf(chart, i));
   const first = labels.find((parts) => parts.length > 0);
@@ -250,6 +274,8 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   ];
   // Nothing set is as good as no settings, and the app has no lines for the second axis.
   const { xAxis = {}, yAxis = {}, y2Axis = {} } = chart;
+  // The names of categories have no limits and lines, and text has no format of numbers.
+  const isText = JSON.stringify(chartData(doc, { ...chart, xAxis: undefined })) === JSON.stringify(data);
   // Shares are in whole percents without a format too.
   const written = (axis: ChartAxis, isSecond: boolean): ChartAxis => {
     const isUsual = JSON.stringify(axis.format) === JSON.stringify(WHOLE_SHARES);
@@ -259,7 +285,7 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
   };
   return {
     ...ranges,
-    xAxis,
+    xAxis: isScatter ? xAxis : { hidden: xAxis.hidden, format: isText ? undefined : xAxis.format },
     yAxis: written(yAxis, false),
     y2Axis: { ...written(y2Axis, true), noLines: undefined },
     ...(series
@@ -276,7 +302,10 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
     secondAxis: isPie ? [] : second,
     seriesTypes: types,
     colors: entries.map((_, i) => chartColor(chart, i)),
-    lines: tidyLines(types.map((type, i) => (type === 'line' ? lineOf(chart, i) : null))),
+    lines: linesFor(
+      chart.type,
+      types.map((type, i) => (['line', 'scatter'].includes(type) ? lineOf(chart, i) : null)),
+    ),
     // Without cells there is nothing to leave out.
     shownOnly: sourcesOf(chart).length > 0 ? chart.shownOnly : undefined,
   };

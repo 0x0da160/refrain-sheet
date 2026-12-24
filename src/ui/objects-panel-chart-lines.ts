@@ -2,14 +2,14 @@
 /** How each line of a chart looks, in the objects panel (`objects-panel-chart.ts`). */
 import { t } from '../app/i18n';
 import {
-  type ChartLine,
+  type LineLook,
   LINE_DASHES,
   LINE_WIDTH,
   lineOf,
   MARKERS,
   MAX_LINE_WIDTH,
   MIN_LINE_WIDTH,
-  tidyLines,
+  linesFor,
 } from '../core/workbook/chart-lines';
 import { MAX_CHART_SERIES, seriesType } from '../core/workbook/sheet-charts';
 import { formField, formSection } from './dialogs/form-layout';
@@ -29,17 +29,17 @@ import {
 function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElement {
   const { spec, disabled } = ctx;
   const look = lineOf(spec, i);
-  const set = (own: ChartLine): void => {
-    const lines = Array.from({ length: MAX_CHART_SERIES }, (_, n) => spec.lines?.[n] ?? null);
+  const set = (own: LineLook): void => {
+    const lines = Array.from({ length: MAX_CHART_SERIES }, (_, n) => lineOf(spec, n));
     lines[i] = { ...look, ...own };
-    ctx.apply(withSetting(spec, 'lines', tidyLines(lines)));
+    ctx.apply(withSetting(spec, 'lines', linesFor(spec.type, lines)));
   };
   const dash = select(
     `chart:line:${i}:dash`,
     ['solid', ...LINE_DASHES, 'none'].map((value) => [value, t(`panel.objects.chart.dash.${value}`)]),
     look.dash ?? 'solid',
     disabled,
-    (value) => set({ dash: value === 'solid' ? undefined : (value as ChartLine['dash']) }),
+    (value) => set({ dash: value === 'solid' ? undefined : (value as LineLook['dash']) }),
   );
   const width = input(
     'number',
@@ -54,7 +54,7 @@ function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElemen
     [...MARKERS, 'none'].map((value) => [value, t(`panel.objects.chart.marker.${value}`)]),
     look.marker ?? 'circle',
     disabled,
-    (value) => set({ marker: value === 'circle' ? undefined : (value as ChartLine['marker']) }),
+    (value) => set({ marker: value === 'circle' ? undefined : (value as LineLook['marker']) }),
   );
   return fieldGroup(name, [
     fieldPairs([
@@ -79,10 +79,11 @@ function lineFields(ctx: ChartPanelContext, name: string, i: number): HTMLElemen
   ]);
 }
 
-/** The lines of a chart that has some. */
+/** The lines of a chart that has some, or its points. */
 export function linesSection(ctx: ChartPanelContext): HTMLElement[] {
   const lines = seriesNames(ctx).flatMap((name, i) =>
-    seriesType(ctx.spec, i) === 'line' ? [lineFields(ctx, name, i)] : [],
+    ['line', 'scatter'].includes(seriesType(ctx.spec, i)) ? [lineFields(ctx, name, i)] : [],
   );
-  return lines.length > 0 ? [formSection(t('panel.objects.chart.lines'), lines)] : [];
+  const title = ctx.spec.type === 'scatter' ? 'pointsAndLines' : 'lines';
+  return lines.length > 0 ? [formSection(t(`panel.objects.chart.${title}`), lines)] : [];
 }

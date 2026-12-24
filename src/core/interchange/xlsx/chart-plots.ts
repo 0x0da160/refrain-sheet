@@ -5,7 +5,7 @@
  * the rest stays the file's own.
  */
 import type { ChartType } from '../../workbook/sheet-charts';
-import { axisNumber, inOrder, namesAxis, PLOTS, valueAxes } from './chart-layout';
+import { axisNumber, inOrder, namesAxis, PLOTS, readPlots, valueAxes } from './chart-layout';
 import { attrOf, onTag } from './moved-xml';
 import { putTogether, type RawChild, type RawElement, takeApart, withAttr, within } from './raw-xml';
 import { numAttr } from './xml';
@@ -15,9 +15,9 @@ export const isPlot = ({ name }: RawChild): boolean => name.endsWith('Chart');
 export const hasDepth = (name: string): boolean => name.endsWith('3DChart');
 
 /** What stands before the series of a plot. */
-const BEFORE_SERIES = new Set(['barDir', 'grouping', 'varyColors']);
+const BEFORE_SERIES = new Set(['scatterStyle', 'barDir', 'grouping', 'varyColors']);
 /** Plots of one axis from the back to the front. */
-const FROM_BACK: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line'];
+const FROM_BACK: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line', 'scatter'];
 
 /** Which plot a series is in: one for its type and the number of its value axis. */
 export interface PlotKind {
@@ -48,8 +48,10 @@ export class PlotArea {
   readonly series: readonly PlotSeries[];
   /** The ids of the axes of the values, in order. */
   readonly valueAxes: readonly string[];
-  /** The id of the axis of the categories. */
+  /** The id of the axis of the categories, or of the places of points. */
   readonly namesAxis: string | undefined;
+  /** The ids of all axes of places of points. */
+  readonly placeAxes: readonly string[];
   /** The ids of the axes of the plots of each value axis. */
   private readonly ids = new Map<number, readonly string[]>();
 
@@ -59,9 +61,19 @@ export class PlotArea {
     this.tag = tag;
     this.before = children.slice(0, Math.max(0, first)).filter((own) => !isPlot(own));
     this.after = children.slice(Math.max(0, first)).filter((own) => !isPlot(own));
-    const plots = children.filter(isPlot).map(({ name, xml: own }) => ({ name, element: takeApart(own) }));
-    const known = plots.filter(({ name }) => PLOTS[name]);
-    const axes = known.map(({ element }) => ({ ids: idsOf(element), count: seriesOf(element).length }));
+    const drawn = children.filter(isPlot);
+    const isRead = readPlots(drawn.map(({ name }) => name));
+    const plots = drawn.map(({ name, xml: own }, i) => ({
+      name,
+      element: takeApart(own),
+      isKnown: isRead[i],
+    }));
+    const known = plots.filter(({ isKnown }) => isKnown);
+    const axes = known.map(({ name, element }) => ({
+      name,
+      ids: idsOf(element),
+      count: seriesOf(element).length,
+    }));
     this.valueAxes = valueAxes(
       axes,
       children.filter(({ name }) => name === 'valAx').flatMap(({ xml: own }) => idsOf(takeApart(own))),
@@ -71,8 +83,10 @@ export class PlotArea {
       ...plot,
       type: typeOf(plot),
       axis: axisNumber(idsOf(plot.element), this.valueAxes),
-      isKnown: PLOTS[plot.name] !== undefined,
     }));
+    this.placeAxes = this.plots.flatMap(({ type, element }) =>
+      type === 'scatter' ? idsOf(element).slice(0, 1) : [],
+    );
     for (const { axis, element } of this.plots) {
       if (!this.ids.has(axis)) this.ids.set(axis, idsOf(element));
     }

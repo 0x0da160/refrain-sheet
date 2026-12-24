@@ -14,7 +14,19 @@ export const PLOTS: Readonly<Record<string, readonly [ChartType, boolean]>> = {
   pieChart: ['pie', true],
   pie3DChart: ['pie', false],
   doughnutChart: ['doughnut', true],
+  scatterChart: ['scatter', true],
 };
+
+const isPoints = (name: string): boolean => PLOTS[name]?.[0] === 'scatter';
+
+/** Those of the plots called `names` that the app reads together: points have no other plots beside them. */
+export const readPlots = (names: readonly string[]): boolean[] => {
+  const first = names.find((name) => PLOTS[name]) ?? '';
+  return names.map((name) => PLOTS[name] !== undefined && isPoints(name) === isPoints(first));
+};
+
+/** What a series of points calls its places and its values, which others call its categories and values. */
+export const POINT_PARTS: Readonly<Record<string, string>> = { cat: 'xVal', val: 'yVal' };
 
 /** `series`, as they stand in the file, in the order the chart has them. `orderOf` gives the number the file has. */
 export function inOrder<T>(series: readonly T[], orderOf: (series: T) => number | null): T[] {
@@ -28,7 +40,8 @@ export function inOrder<T>(series: readonly T[], orderOf: (series: T) => number 
 }
 
 interface PlotAxes {
-  /** The ids of its axes. */
+  name: string;
+  /** The ids of its axes: that of the categories or of the places of points, and that of the values. */
   ids: readonly string[];
   /** How many series it has. */
   count: number;
@@ -37,11 +50,13 @@ interface PlotAxes {
 /**
  * The value axes that `plots` go by, in order: that of the first plot that
  * has series, which is the chart's own, and then the second one. `all` are
- * the ids of the axes that show values.
+ * the ids of the axes that show numbers, one of which has the places of points.
  */
 export function valueAxes(plots: readonly PlotAxes[], all: readonly string[]): string[] {
   const own = [...plots.filter(({ count }) => count > 0), ...plots];
-  return [...new Set(own.flatMap(({ ids }) => ids.filter((id) => all.includes(id))))];
+  const isValues = ({ name, ids }: PlotAxes, id: string): boolean =>
+    all.includes(id) && !(isPoints(name) && id === ids[0]);
+  return [...new Set(own.flatMap((plot) => plot.ids.filter((id) => isValues(plot, id))))];
 }
 
 /** The number, in the order of `valueAxes`, of the one that a plot with the axes `ids` goes by. */

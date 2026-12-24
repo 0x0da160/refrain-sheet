@@ -88,7 +88,7 @@ export interface ReadingChart {
 const isOn = (node: XmlNode | undefined, name: string): boolean => isSet(node, name, false);
 
 /** Whether the numbers or names along an axis are not shown. */
-const isHidden = (axis: XmlNode, isLater: boolean): boolean =>
+export const isHidden = (axis: XmlNode, isLater: boolean): boolean =>
   isSet(axis, 'delete', isLater) || child(axis, 'tickLblPos')?.attrs.val === 'none';
 
 export function readNames(axis: XmlNode | undefined, { language, isLater }: ReadingChart): ChartNames {
@@ -98,6 +98,9 @@ export function readNames(axis: XmlNode | undefined, { language, isLater }: Read
     ...(format === undefined ? {} : { format }),
   };
 }
+
+export const isBackwards = (axis: XmlNode | undefined): boolean =>
+  child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
 
 const hasLines = (axis: XmlNode): boolean => {
   const lines = child(axis, 'majorGridlines');
@@ -128,11 +131,7 @@ export function readValueAxis(
     // The app has no lines for the second axis.
     ...(isSecond || hasLines(axis) ? {} : { noLines: true }),
   };
-  const exact =
-    !child(scaling, 'logBase') &&
-    child(scaling, 'orientation')?.attrs.val !== 'maxMin' &&
-    !child(axis, 'dispUnits');
-  return { own, exact };
+  return { own, exact: !child(scaling, 'logBase') && !child(axis, 'dispUnits') };
 }
 
 // ----- Labels -----

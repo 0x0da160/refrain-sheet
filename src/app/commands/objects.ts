@@ -369,7 +369,11 @@ export class ObjectCommands {
     const was = o.chart.data.series;
     const data = {
       categories,
-      series: series.map((s, i) => (was[i]?.format ? { ...s, format: was[i].format } : s)),
+      series: series.map((s, i) => ({
+        ...s,
+        ...(was[i]?.format ? { format: was[i].format } : {}),
+        ...(was[i]?.xFormat ? { xFormat: was[i].xFormat } : {}),
+      })),
     };
     return this.update(tab, [{ ...o, chart: { ...o.chart, data } }], 'history.editObject');
   }
@@ -390,7 +394,8 @@ export class ObjectCommands {
       this.ui.notify(t('object.locked.edit'), 'warn');
       return null;
     }
-    const rows = chartDataToRows(data, (n) => t('chart.series', { n }));
+    const { type } = o.chart;
+    const rows = chartDataToRows(data, type, (n) => t('chart.series', { n }));
     const chartSheet = doc.activeSheetId;
     const before = doc.objects;
     const name = doc.uniqueSheetName(t('object.chart.dataSheetName'));
@@ -401,9 +406,10 @@ export class ObjectCommands {
       };
       delete chart.data;
       delete chart.series;
-      data.series.forEach(({ format }, i) => {
+      const places = type === 'scatter' ? data.series[0]?.xFormat : undefined;
+      [places, ...data.series.map(({ format }) => format)].forEach((format, col) => {
         for (let row = 1; format && row < rows.length; row++) {
-          added.setStyle(row, i + 1, { numberFormat: format });
+          added.setStyle(row, col, { numberFormat: format });
         }
       });
       return [

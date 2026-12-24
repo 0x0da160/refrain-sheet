@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** The lines of a chart, straight or curved, and what stands at their values (`chart-plot.ts`). */
-import { type ChartLine, LINE_WIDTH } from '../core/workbook/chart-lines';
+import { type LineLook, LINE_WIDTH } from '../core/workbook/chart-lines';
 import { SURFACE } from './chart-parts';
 import { svgNode } from './svg';
 
@@ -29,7 +29,7 @@ export function pathThrough(points: readonly Point[], smooth = false): string {
 /** A line along the path `d`; nothing when it is not to be drawn. */
 export function lineNode(
   d: string,
-  { dash, width = LINE_WIDTH }: ChartLine,
+  { dash, width = LINE_WIDTH }: LineLook,
   color: string,
   z: number,
 ): Node[] {
@@ -56,7 +56,7 @@ const SHAPES = {
 } as const;
 
 /** What stands at the point `at` of a line: a circle, unless another mark or none is set. */
-export function markNode(marker: ChartLine['marker'], [cx, cy]: Point, color: string, z: number): SVGElement {
+export function markNode(marker: LineLook['marker'], [cx, cy]: Point, color: string, z: number): SVGElement {
   const ringed = { fill: color, stroke: SURFACE, 'stroke-width': 2 * z };
   if (marker === undefined) {
     return svgNode('circle', { cx, cy, r: 4 * z, ...ringed });

@@ -413,7 +413,7 @@ export class ObjectsPanel {
           data: chartData(doc, o.chart),
           sheets: doc.sheets,
           language: doc.displayLanguage,
-          ofRanges: (ranges) => chartOfRanges(doc, ranges),
+          ofRanges: (ranges, type) => chartOfRanges(doc, ranges, type),
           disabled: editLocked,
           apply: (chart) => this.update(tab, o, { ...o, chart }, 'history.editObject'),
           editData: (rows) => this.commands.objectActions.setChartData(tab, o.id, rows),

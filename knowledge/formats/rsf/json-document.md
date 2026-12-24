@@ -599,7 +599,7 @@ as they change: one rectangular range, or ranges for each series.
 | `xTitle`       | string | The category axis title (not in a pie or doughnut).                                                           |
 | `yTitle`       | string | The value axis title (not in a pie or doughnut).                                                              |
 | `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.                         |
-| `reverse`      | `true` | The categories from right to left, or with `horizontal` from the bottom up.                                   |
+| `reverse`      | `true` | The categories, or the axis of a `scatter`, from right to left; with `horizontal` from the bottom up.         |
 | `seriesTypes`  | array  | Per series, `bar`, `line` or `area`, or `null` for the type of the chart (below).                             |
 | `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right.                    |
 | `y2Title`      | string | The title of that axis.                                                                                       |
@@ -613,7 +613,8 @@ as they change: one rectangular range, or ranges for each series.
 | `y2Axis`       | object | The same for the second value axis.                                                                           |
 
 `variant` is `horizontal` beside `bar` (bars that lie, the first category at the
-top), `area` beside `line`, and `doughnut` beside `pie` (one ring for each
+top), `area` or `scatter` beside `line` (`scatter`: points by numbers along both
+axes, below), and `doughnut` beside `pie` (one ring for each
 series, the first one inside; a pie shows the first series only). A `variant`
 that a reader does not know, or that is not one of its `type`, is ignored: the
 chart is shown as its `type`.
@@ -634,31 +635,43 @@ array of numbers and `null`. A range is written like `source` and is a part of
 one row or one column. The chart has as many categories as its longest series,
 with the names of the first series that has some.
 
-`seriesTypes` and `secondAxis` say something only in a chart of bars that stand,
-lines or areas. Both may be shorter or longer than the number of series. Only
-series of the chart's own type are `stacked`, in one stack for each axis. When
-all series would go by the second axis, there is only the first one.
+In a `scatter`, what other charts take for the names of the categories says where
+the points are along the axis at the bottom: the first column of `source`, whatever
+is in it, unless there is only one, or the `categories` of each series. A series
+without any has those of the first that has some. A blank one leaves the point
+out. When one of them is text, or none is a number, the points of that series are
+at 1, 2, 3 and so on. In `data`, a series can have these numbers in `x`, an array as
+long as `values`, of numbers and `null`, and their format in `xFormat`; without `x`
+they are read from `categories`. Its series are not `stacked`.
+
+`seriesTypes` says something only in a chart of bars that stand, lines or areas,
+and `secondAxis` in these and in a `scatter`. Both may be shorter or longer than
+the number of series. Only series of the chart's own type are `stacked`, in one
+stack for each axis. When all series would go by the second axis, there is only the
+first one.
 
 `yAxis` and `y2Axis` have the optional keys `min`, `max` and `step` (the lowest
 and highest value, and the distance between two grid lines, above 0; `min` is
 below `max`), `format`, `hidden` (`true`: no numbers along it) and `noLines`
 (`true`: no grid lines; only the first axis has any). Along an axis of shares, 1
 is 100%. A `step` that would make more than 200 lines counts as left out. `xAxis`
-has the same keys, of which `format`, for categories that are numbers or dates, and
-`hidden` say something for the axis of the categories.
+has the same keys, all of them for the lower axis of a `scatter`. For the axis of
+categories, only `format`, where they are numbers or dates, and `hidden` say
+something.
 
 `labels` has the optional keys `series` (the numbers of the series that are
 labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
 `category`, `value` and `percent`, in this order: the name of the series, that of
-the category, the value, and its share, which only a pie or doughnut has; left
-out: `percent` in these, `value` in others) and `format`.
+the category or the place of the point, the value, and its share, which only a pie
+or doughnut has; left out: `percent` in these, `value` in others) and `format`.
 
 An entry of `lines` has the optional keys `marker` (`circle`, `square`, `diamond`,
 `triangle`, `x`, `plus`, `star`, `dash`, `dot` or `none`; left out: `circle`),
-`dash` (`dash`, `dot`, `dashDot`, `none` for marks without a line, or `solid`, which
-is the same as left out), `width` (in points, from 0.25 to 20; left out: 1.5) and `smooth` (`true`: a curve). It says
-something only for a series shown as a line, and the array may be shorter or
-longer than the number of series.
+`dash` (`dash`, `dot`, `dashDot`, `solid`, or `none` for marks without a line; left
+out: `none` in a `scatter`, `solid` in others), `width` (in points, from 0.25 to 20;
+left out: 1.5) and `smooth` (`true`: a curve). It says something only for a series
+shown as a line or as points, and the array may be shorter or longer than the number
+of series.
 
 With `shownOnly`, a category whose cells are in a hidden row (or column, when each
 row is a series) is left out, and so is a series whose cells are in a hidden

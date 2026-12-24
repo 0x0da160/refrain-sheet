@@ -794,6 +794,30 @@ export const STATES = [
     },
   },
   {
+    id: 'chart-scatter',
+    group: 'dialogs',
+    title: 'A scatter chart, with limits for both of its axes',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('type').selectOption('scatter');
+      await field('range').fill('D1:D7,E1:E7,D1:D7');
+      await field('range').press('Tab');
+      await field('line:0:dash').selectOption('solid');
+      await field('line:1:marker').selectOption('diamond');
+      await field('xAxis:min').fill('2');
+      await field('xAxis:min').press('Tab');
+      // Below the lower limit: it stays in the field, with what is wrong.
+      await field('xAxis:max').fill('1');
+      await field('xAxis:max').press('Tab');
+      await field('xAxis:min').scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: 'chart-axes',
     group: 'dialogs',
     title: 'Limits and numbers of the axes of a chart, and its labels',

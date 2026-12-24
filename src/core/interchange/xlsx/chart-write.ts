@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** A chart as a chart part, as `chart-read.ts` reads it back: each series names its own cells. */
 import {
+  categoryOf,
   cellsShown,
+  type ChartCell,
   chartCell,
   type ChartCells,
   chartColor,
@@ -24,6 +26,7 @@ import {
   stackOf,
   valueAxisOf,
 } from '../../workbook/sheet-charts';
+import type { ChartAxis } from '../../workbook/chart-axes';
 import { lineOf } from '../../workbook/chart-lines';
 import type { NumberFormat } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
@@ -31,6 +34,7 @@ import { cellCount } from './area';
 import { lineXml, smoothXml } from './chart-lines';
 import { axisFormat, codeOf, LABEL_FLAGS, labelFormat } from './chart-numbers';
 import { GROUPINGS, LEGEND_PLACES } from './chart-read';
+import { POINT_PARTS } from './chart-layout';
 import { absoluteArea } from './sheet-frame';
 import { DRAWING_NS, escapeXml, tag } from './xml';
 
@@ -45,8 +49,8 @@ interface SeriesCells {
   count: number;
   /** The same of the categories. */
   names: number;
-  /** What is in the cells of the categories when these are all numbers or dates. */
-  numbers: StoredNumbers | null;
+  /** What is in the cells of the categories: numbers or dates when all are, else texts. */
+  stored: StoredNumbers | string[];
 }
 
 interface StoredNumbers {
@@ -116,14 +120,23 @@ function seriesCells<S extends ChartSheet>(
   const valuesIn = (own: ChartSource | readonly unknown[]): number =>
     isSource(own) && isStripHidden(book, own, spec) ? 0 : countOf(own);
   // Most series have the same categories.
-  const known = new Map<string, StoredNumbers | null>();
-  const numbersOf = (own: unknown): StoredNumbers | null => {
+  const known = new Map<string, SeriesCells['stored']>();
+  const storedIn = (own: unknown): SeriesCells['stored'] => {
     const at = reference(own);
     if (at !== null && !known.has(at)) {
+      const { sheetId } = own as ChartSource;
       const cells = cellsShown(book, own as ChartSource, spec, lines).slice(0, data.categories.length);
-      known.set(at, numbersIn(book, own as ChartSource, cells));
+      const sheet = book.sheetById(sheetId);
+      known.set(
+        at,
+        storedAs(
+          book,
+          spec,
+          cells.map(([row, col]) => chartCell(book, sheet, row, col)),
+        ),
+      );
     }
-    return at === null ? null : known.get(at)!;
+    return at === null ? [] : known.get(at)!;
   };
   if (!spec.series) {
     return spec.source && sheetName(spec.source.sheetId) !== null
@@ -133,7 +146,7 @@ function seriesCells<S extends ChartSheet>(
           values: reference(values),
           count: valuesIn(values),
           names: countOf(values),
-          numbers: numbersOf(categories),
+          stored: storedIn(categories),
         }))
       : [];
   }
@@ -145,25 +158,23 @@ function seriesCells<S extends ChartSheet>(
     values: reference(values),
     count: valuesIn(values),
     names: countOf(categories ?? names ?? []),
-    numbers: numbersOf(categories ?? names),
+    stored: storedIn(categories ?? names),
   }));
 }
 
-/** The numbers in the cells `places` of `source`, and how these are written; null when one of them is something else. */
-function numbersIn<S extends ChartSheet>(
-  book: ChartCells<S>,
-  source: ChartSource,
-  places: ReadonlyArray<readonly [row: number, col: number]>,
-): StoredNumbers | null {
-  const sheet = book.sheetById(source.sheetId);
-  const cells = places.map(([row, col]) => chartCell(book, sheet, row, col));
+/** The numbers in `cells`, and how these are written; the texts they show when one of them is something else. */
+function storedAs(
+  book: { displayLanguage: DisplayLanguageId },
+  spec: ChartSpec,
+  cells: readonly ChartCell[],
+): SeriesCells['stored'] {
   const first = cells.find(({ value }) => value.type === 'number');
   return first && cells.every(({ value }) => value.type === 'number' || value.type === 'empty')
     ? {
         values: cells.map(({ value }) => (value.type === 'number' ? value.value : null)),
         format: first.format,
       }
-    : null;
+    : cells.map((cell) => categoryOf(cell, book, spec));
 }
 
 /** Where each series of a chart of one range has its cells, going by what `chartData` took for headings. */
@@ -178,7 +189,9 @@ function blockCells(
   const along = inRows ? right - left : bottom - top;
   const named = data.series.some((s) => s.name !== null) ? 1 : 0;
   const labelled =
-    across - data.series.length === 1 || (across > data.series.length && data.categories[0] !== '1');
+    (spec.type === 'scatter' && across > 1) ||
+    across - data.series.length === 1 ||
+    (across > data.series.length && data.categories[0] !== '1');
   const area = ([from, to]: readonly [number, number], at: number): ChartSource =>
     inRows
       ? { sheetId, top: top + at, bottom: top + at, left: left + from, right: left + to }
@@ -212,20 +225,37 @@ function seriesXml({ spec, data, cells: all, language }: Chart, i: number): stri
   const { categories } = data;
   // Numbers in place of names are what a chart shows by itself.
   const isNumbered = spec.source !== undefined || (spec.series !== undefined && !spec.series.some(hasNames));
+  const kept = seriesType(spec, i) === 'scatter' ? keptPlaces(spec, data, i) : categories;
   const cat = cells?.categories
-    ? cells.numbers
-      ? `<c:cat><c:numRef>${formula(cells.categories)}<c:numCache>${numbersXml(cells.numbers, cells.names)}</c:numCache></c:numRef></c:cat>`
-      : `<c:cat><c:strRef>${formula(cells.categories)}<c:strCache>${strings(categories.slice(0, cells.names), cells.names)}</c:strCache></c:strRef></c:cat>`
-    : isNumbered || categories.length === 0
+    ? Array.isArray(cells.stored)
+      ? `<c:strRef>${formula(cells.categories)}<c:strCache>${strings(cells.stored, cells.names)}</c:strCache></c:strRef>`
+      : `<c:numRef>${formula(cells.categories)}<c:numCache>${numbersXml(cells.stored, cells.names)}</c:numCache></c:numRef>`
+    : isNumbered || kept.length === 0
       ? ''
-      : `<c:cat><c:strLit>${strings(categories)}</c:strLit></c:cat>`;
+      : isTexts(kept)
+        ? `<c:strLit>${strings(kept)}</c:strLit>`
+        : `<c:numLit>${numbersXml({ values: kept, format: data.series[i].xFormat }, kept.length)}</c:numLit>`;
+  const isPoints = seriesType(spec, i) === 'scatter';
+  const isLined = isPoints || seriesType(spec, i) === 'line';
+  const part = (own: 'cat' | 'val', xml: string): string =>
+    `<c:${isPoints ? POINT_PARTS[own] : own}>${xml}</c:${isPoints ? POINT_PARTS[own] : own}>`;
   const value = cells?.values
     ? `<c:numRef>${formula(cells.values)}<c:numCache>${numbers}</c:numCache></c:numRef>`
     : `<c:numLit>${numbers}</c:numLit>`;
   return (
     `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, categories.length)}${labelsXml(spec, i, language)}` +
-    `${cat}<c:val>${value}</c:val>${seriesType(spec, i) === 'line' ? smoothXml(lineOf(spec, i)) : ''}</c:ser>`
+    `${cat === '' ? '' : part('cat', cat)}${part('val', value)}${isLined ? smoothXml(lineOf(spec, i)) : ''}</c:ser>`
   );
+}
+
+const isTexts = (own: ReadonlyArray<string | number | null>): own is string[] => typeof own[0] === 'string';
+
+/** Where the points of the series number `i` are that has no cells for this: the numbers, or the texts it has. */
+function keptPlaces({ series }: ChartSpec, data: ChartData, i: number): string[] | Array<number | null> {
+  const own = series?.[i].categories ?? series?.find(hasNames)?.categories;
+  const isCounted =
+    Array.isArray(own) && own.some((text) => text.trim() !== '' && !Number.isFinite(Number(text)));
+  return isCounted ? own : (data.series[i].x ?? []);
 }
 
 const hasNames = ({ categories }: ChartSeries): boolean => categories !== undefined;
@@ -245,6 +275,7 @@ function seriesLook(spec: ChartSpec, i: number, categories: number): string {
   }
   switch (seriesType(spec, i)) {
     case 'line':
+    case 'scatter':
       return lineXml(lineOf(spec, i), color);
     case 'area':
       return `<c:spPr>${color}</c:spPr>`;
@@ -331,12 +362,12 @@ export const namesFormat = (
   linked?: NumberFormat,
 ): string => axisFormat(xAxis, false, linked, language);
 
-/** How the bars stand in their part of the axis: areas reach from one edge to the other. */
+/** How the bars stand in their part of the axis: areas reach from one edge to the other, and points are not in parts. */
 export const crossBetween = (spec: ChartSpec, count: number): string =>
-  val('crossBetween', reachesEdges(spec, count) ? 'midCat' : 'between');
+  val('crossBetween', spec.type === 'scatter' || reachesEdges(spec, count) ? 'midCat' : 'between');
 
 /** The types of the plots of one value axis, those drawn over the others last. */
-const PLOT_TYPES: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line'];
+const PLOT_TYPES: readonly ChartType[] = ['area', 'bar', 'horizontalBar', 'line', 'scatter'];
 
 function plotXml(spec: ChartSpec, type: ChartType, series: string, axes: (typeof AXES)[number]): string {
   const stacked = stackOf(spec, type);
@@ -347,6 +378,8 @@ function plotXml(spec: ChartSpec, type: ChartType, series: string, axes: (typeof
       return `<c:lineChart>${own}${val('marker', true)}${ids}</c:lineChart>`;
     case 'area':
       return `<c:areaChart>${own}${ids}</c:areaChart>`;
+    case 'scatter':
+      return `<c:scatterChart>${val('scatterStyle', 'lineMarker')}${val('varyColors', false)}${series}${ids}</c:scatterChart>`;
     default: {
       const apart = val('gapWidth', 60) + (stacked ? STACKED_OVERLAP : '');
       return `<c:barChart>${barDirection(spec)}${own}${apart}${ids}</c:barChart>`;
@@ -379,8 +412,7 @@ export const GRID_LINES = `<c:majorGridlines><c:spPr><a:ln w="9525">${solid('#e6
 function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): string {
   const { categories, values } = AXES[isSecond ? 1 : 0];
   const count = data.series.length;
-  const { min, max, step, hidden, noLines } = valueAxisOf(spec, isSecond);
-  const limits = (max === undefined ? '' : val('max', max)) + (min === undefined ? '' : val('min', min));
+  const { hidden, noLines } = valueAxisOf(spec, isSecond);
   const lies = spec.type === 'horizontalBar';
   const line = `<c:spPr><a:ln w="9525">${solid('#c8c8c8')}</a:ln></c:spPr>`;
   const start = (own: number, runs: string, isHidden: boolean, position: string): string =>
@@ -392,17 +424,34 @@ function axisPair({ spec, data, cells, language }: Chart, isSecond: boolean): st
   // The values stand at the left or below, which is where the categories end when they run backwards. The
   // second ones are at the other side.
   const crosses = (directionOf(spec) === 'minMax') !== isSecond ? 'autoZero' : 'max';
+  const valueAxis = (): string =>
+    `<c:valAx>${start(values, val('orientation', 'minMax') + limitsXml(valueAxisOf(spec, isSecond)), hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
+    (isSecond || noLines ? '' : GRID_LINES) +
+    title(isSecond ? spec.y2Title : spec.yTitle) +
+    `${valueFormat(spec, count, isSecond, language, data)}${end(categories, 'nextTo', crosses)}` +
+    `${crossBetween(spec, count)}${stepXml(valueAxisOf(spec, isSecond))}</c:valAx>`;
   const isNameless = isSecond || spec.xAxis?.hidden === true;
-  const linked = cells.find((own) => own.numbers)?.numbers?.format;
+  const numbers = cells.flatMap(({ stored }) => (Array.isArray(stored) ? [] : [stored]));
+  const linked = numbers[0]?.format ?? data.series[0]?.xFormat;
+  if (spec.type === 'scatter') {
+    // Both axes of points show numbers. The second lower one, which is not shown, runs like the first.
+    return (
+      `<c:valAx>${start(categories, val('orientation', directionOf(spec)) + limitsXml(spec.xAxis), isNameless, 'b')}` +
+      (isSecond || spec.xAxis?.noLines ? '' : GRID_LINES) +
+      title(isSecond ? undefined : spec.xTitle) +
+      `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
+      `${crossBetween(spec, count)}${stepXml(spec.xAxis)}</c:valAx>${valueAxis()}`
+    );
+  }
   return (
     `<c:catAx>${start(categories, val('orientation', directionOf(spec)), isNameless, lies ? 'l' : 'b')}` +
     title(isSecond ? undefined : spec.xTitle) +
     `${namesFormat(spec, language, linked)}${end(values, 'low', 'autoZero')}` +
-    `${val('auto', false)}${val('lblAlgn', 'ctr')}${val('lblOffset', 100)}</c:catAx>` +
-    `<c:valAx>${start(values, val('orientation', 'minMax') + limits, hidden === true, lies ? 'b' : isSecond ? 'r' : 'l')}` +
-    (isSecond || noLines ? '' : GRID_LINES) +
-    title(isSecond ? spec.y2Title : spec.yTitle) +
-    `${valueFormat(spec, count, isSecond, language, data)}${end(categories, 'nextTo', crosses)}` +
-    `${crossBetween(spec, count)}${step === undefined ? '' : val('majorUnit', step)}</c:valAx>`
+    `${val('auto', false)}${val('lblAlgn', 'ctr')}${val('lblOffset', 100)}</c:catAx>${valueAxis()}`
   );
 }
+
+const limitsXml = ({ min, max }: ChartAxis = {}): string =>
+  (max === undefined ? '' : val('max', max)) + (min === undefined ? '' : val('min', min));
+
+const stepXml = ({ step }: ChartAxis = {}): string => (step === undefined ? '' : val('majorUnit', step));

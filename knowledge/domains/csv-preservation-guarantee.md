@@ -3,7 +3,6 @@ type: domain-concept
 title: CSV preservation guarantee
 description: The Refrain principle, byte-identical unedited saves, minimal-diff edits, deleting whole rows, the guarantee's documented exceptions, encoding detection/support, opening structurally invalid CSV, and the CSV-injection warning.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/core/csv/lossless-document.ts
   - resource: ../../src/core/csv/serializer.ts
   - resource: ../../src/core/csv/save-preview.ts

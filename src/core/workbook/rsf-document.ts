@@ -57,7 +57,7 @@ export const RSF_LEGACY_EXTENSION = '.rcsv';
 
 /**
  * Default dimensions of a blank spreadsheet created by File > New: a small
- * but usable grid (documented in the README). The virtualized grid keeps this
+ * but usable grid. The virtualized grid keeps this
  * cheap, and rows/columns can be inserted or deleted afterwards.
  */
 export const NEW_DOC_ROWS = 100;

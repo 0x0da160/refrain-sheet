@@ -6,7 +6,6 @@ sources:
   - resource: ../../src/ui/shell/tab-row-fit.ts
   - resource: ../../src/app/recent-files.ts
   - resource: ../../tests/ui/tab-row-fit.test.ts
-  - resource: ../../README.md
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -83,9 +82,7 @@ their own row at the top.
   Try a sample (the budget spreadsheet or the Markdown notes), left out of
   the minimal edition), a **New** group (Spreadsheet, CSV, Markdown, JSON, YAML,
   Plain Text — the same kinds as File > New), and the
-  drop hint (`src/ui/welcome-screen.ts`); see
-  `README.md`'s "The initial screen" section for what state is cleared
-  versus what application-level preference persists across that boundary.
+  drop hint (`src/ui/welcome-screen.ts`).
 
 ## Worksheet strip (below the grid)
 

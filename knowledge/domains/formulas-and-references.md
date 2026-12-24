@@ -3,7 +3,6 @@ type: domain-concept
 title: Formulas and references
 description: Formula syntax, the four A1-style reference forms, whole-column/row ranges, cross-sheet references and quoting, what worksheet lifecycle changes do to references, and circular-reference detection.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/core/formula/index.ts
 status: stable
 generated:

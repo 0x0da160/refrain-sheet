@@ -319,6 +319,14 @@
       "why": "Text."
     },
     {
+      "path": "CONTRIBUTING.md",
+      "why": "Text."
+    },
+    {
+      "path": "SECURITY.md",
+      "why": "Text."
+    },
+    {
       "path": "LICENSE",
       "why": "Text."
     },

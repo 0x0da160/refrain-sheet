@@ -3,7 +3,6 @@ type: domain-concept
 title: Version history and snapshots
 description: Per-file on-by-default snapshot recording on every successful save that changed something, the retained-snapshot cap and its custom/unlimited override, Restore vs. read-only Preview, and Clear Version History.
 sources:
-  - resource: ../../README.md
   - resource: ../../CHANGELOG.md
 status: stable
 generated:

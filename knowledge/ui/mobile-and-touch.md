@@ -1,7 +1,7 @@
 ---
 type: ui-concept
 title: Mobile and touch
-description: Touch drag gestures, on-screen-keyboard suppression rules, and phone-width layout adaptations, grounded in code and tests rather than the (touch-thin) README.
+description: Touch drag gestures, on-screen-keyboard suppression rules, and phone-width layout adaptations.
 sources:
   - resource: ../../tests/ui/grid-touch.test.ts
   - resource: ../../tests/ui/mobile-input-focus.test.ts
@@ -36,13 +36,11 @@ generated:
 
 # Mobile and touch
 
-`README.md` barely mentions touch, so this file is grounded directly in
-`src/ui/`, `src/styles/mobile-layout.css`, and the mobile/touch test suite
+How the app behaves under a finger and on a phone's width: `src/ui/`,
+`src/styles/mobile-layout.css`, and the mobile and touch test suites
 (`tests/ui/grid-touch.test.ts`, `tests/ui/mobile-input-focus.test.ts`,
 `tests/ui/phone-actions.test.ts`, `tests/ui/mobile-zoom.test.ts`,
-`tests/ui/side-panel-mobile-dock.test.ts`). Where a behavior is not confirmed
-by one of these, it is either omitted here or explicitly caveated — nothing
-below is inferred from the README's touch-thin prose alone.
+`tests/ui/side-panel-mobile-dock.test.ts`).
 
 ## Touch drag gestures on the grid
 

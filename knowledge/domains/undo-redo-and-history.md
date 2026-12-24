@@ -3,7 +3,6 @@ type: domain-concept
 title: Undo/redo and history
 description: What a person experiences pressing Ctrl+Z — one HistoryEntry per user-visible mutation, what rides bundled into a single entry, and what is deliberately not undoable (Sort).
 sources:
-  - resource: ../../README.md
   - resource: ../../src/core/workbook/history.ts
   - resource: ../../src/app/state/editing.ts
 status: stable
@@ -86,8 +85,7 @@ one step:
   CSV file, undoing or redoing a row deletion drops it too, and so does
   Discard All Edits when it brings rows back (which also clears a filter).
 
-See the README's "Undo / Redo" and "Sorting (RSF)" sections for the full
-behavioral detail this file summarizes, and
+See
 [`../architecture/invariants.md`](../architecture/invariants.md) for the
 "Sort = display order only, never mutate" and "Atomic history" guarantees
 that make the above true.

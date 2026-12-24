@@ -3,7 +3,6 @@ type: domain-concept
 title: Import, export, and conversion
 description: What formats import (CSV, JSON Lines, JSON array-of-flat-objects, XLSX) and export (CSV, TSV, JSON, JSON Lines, XLSX), what each conversion keeps and how the user is told what it does not, and unrepresentable-character handling on export.
 sources:
-  - resource: ../../README.md
   - resource: ../../CHANGELOG.md
   - resource: ../../src/core/interchange/csv-export.ts
   - resource: ../../src/core/interchange/json-import.ts

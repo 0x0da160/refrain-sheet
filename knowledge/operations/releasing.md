@@ -62,6 +62,21 @@ releases at once (both paths share the `production-release` concurrency group,
 and a release in progress is never cancelled). The bump type is never read from
 Issue or PR text, comments, commits, or labels.
 
+## Releasing from a checkout
+
+Needs only Node.js and git:
+
+```sh
+npm run release -- patch             # 0.2.4 -> 0.2.5 (or minor, major)
+npm run release -- v1.4.0            # an explicit version
+npm run release -- patch --dry-run   # run every check, change nothing
+npm run release -- patch --yes       # no confirmation prompt
+```
+
+It prints the exact plan and asks for `yes` before it changes anything. It
+refuses a detached HEAD, a dirty tree, any branch but `main`, and a branch
+behind its upstream, and it never force-pushes or overwrites a tag.
+
 ## If a release was interrupted
 
 If the version-bump commit and tag exist but the GitHub Release does not,
@@ -78,3 +93,9 @@ documentation and CI changes. A published Release, tag or Pages deployment also
 has no non-destructive rollback, so nothing publishes one unattended.
 
 To stop releases entirely, disable `release.yml` in the Actions tab.
+
+## GitHub Pages
+
+`release.yml`'s `deploy-pages` job publishes the hosted build. It needs one
+repository setting, made once: **Settings → Pages → Build and deployment →
+Source** is **GitHub Actions**.

@@ -3,7 +3,8 @@ type: ui-concept
 title: Selection and navigation
 description: Selecting cells, rows, columns, and ranges; the four visually distinct selection roles; Select All; Go to Cell; and the cell-reference box.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/ui/grid/navigation.ts
+  - resource: ../../src/ui/grid/selection-view.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

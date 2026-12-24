@@ -3,7 +3,6 @@ type: ui-concept
 title: Editing and IME safety
 description: Inline cell editing, the formula bar as a second edit surface, multi-line editing, function suggestions and the argument hint, editing a protected file through the protection banner, and the user-facing flow behind the IME-safe hidden "sink" textarea.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/ui/grid/index.ts
   - resource: ../../tests/ui/ime-composition.test.ts
   - resource: ../../src/ui/protection-banner.ts
@@ -51,9 +50,7 @@ by the `:` character, so it is Ctrl+Shift+; on a US layout and Ctrl+: on a
 Japanese one; Ctrl+Shift+; on a Japanese layout produces `+`, which stays
 the browser's zoom-in (`src/app/shortcuts.ts` `dateStampKeyOf`). Both surfaces stay in sync with the active cell and
 behave identically for formula autocomplete and pointer-entered references
-(see [selection-and-navigation.md](selection-and-navigation.md) and the
-formula-editing behavior documented in `README.md`'s "Formula autocomplete
-and pointer references" section).
+(see [selection-and-navigation.md](selection-and-navigation.md)).
 
 ## Editing a protected file
 

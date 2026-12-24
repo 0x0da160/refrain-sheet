@@ -3,7 +3,8 @@ type: ui-concept
 title: Find, Replace, and Go to Cell
 description: The small find bar Ctrl+F opens, the Find and Replace side panel it widens into, Find Next / Find All with its result list, match case, bounded regex mode, Replace vs Replace All, occurrence search and highlights in text worksheets, and RSF's workbook-wide search scope.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/core/search.ts
+  - resource: ../../src/ui/find-bar.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -71,8 +72,7 @@ the panel.
 - **Safeguard against catastrophic backtracking:** patterns are limited to
   **1024 characters**, and a search stops with a warning if it exceeds a
   time budget. This mirrors the same bounded-search discipline the formula
-  engine's wildcard matcher uses (see `README.md`'s "Criteria" section for
-  formulas) — regex is never allowed to hang the UI on adversarial input.
+  engine's wildcard matcher uses (`src/core/formula/criteria.ts`) — regex is never allowed to hang the UI on adversarial input.
 
 ## Replace vs. Replace All
 

@@ -3,7 +3,9 @@ type: ui-concept
 title: Accessibility
 description: Keyboard-only operability, ARIA labeling, focus management, never signaling state by color alone, and forced-colors/high-contrast support.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/app/shortcuts.ts
+  - resource: ../../src/ui/grid/index.ts
+  - resource: ../../src/ui/dom.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -24,8 +26,8 @@ editing, find/replace, and dialogs. Concretely:
 
 - Every command reachable from a menu is also reachable by keyboard
   shortcut, context menu, or direct grid interaction — shortcuts are
-  optional accelerators, never the only path to a command (see
-  `README.md`'s "Keyboard shortcuts" section).
+  optional accelerators, never the only path to a command
+  (`src/app/shortcuts.ts`).
 - The worksheet strip uses **roving tabindex**, so a whole strip is a single tab stop and arrow keys move
   within it (see [tabs-and-worksheet-strip.md](tabs-and-worksheet-strip.md)).
 - The top-left corner "Select all cells" control is focusable and
@@ -150,8 +152,7 @@ box under 28 px (and reading the toolbar's `::before` as its hit area).
   formula references are exposed to assistive technologies as an
   accessible description of the formula field, not only as a visual
   highlight (see
-  [copy-paste-fill-and-flash-fill.md](copy-paste-fill-and-flash-fill.md)
-  and `README.md`'s "Formula-reference highlighting" section).
+  [copy-paste-fill-and-flash-fill.md](copy-paste-fill-and-flash-fill.md)).
 - The top-left corner "Select all cells" control has a **localized
   accessible name** (English and Japanese) and exposes its pressed state
   via `aria-pressed`.

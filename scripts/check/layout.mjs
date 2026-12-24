@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Repository layout and naming gate.
 //
-// The directory structure is documented in README.md ("Project layout") and
+// The directory structure is documented in CONTRIBUTING.md ("Project layout") and
 // knowledge/architecture/module-boundaries.md. Nothing kept it from eroding —
 // a new file could land under a one-off name or in the wrong place and the
 // structure would drift one pull request at a time. This script is the check.

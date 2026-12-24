@@ -1,9 +1,8 @@
-# Require one of the structured forms so triage and the agent loop always receive a
-# labeled Issue with a title; body fields are optional and filled in as needed.
-# Security issues must be reported privately, never as a public issue (see
-# knowledge/operations/security-supply-chain.md).
+# Every issue starts from a form, so it arrives with a title and a type label;
+# the fields themselves are optional. Vulnerabilities are reported privately
+# (SECURITY.md), never as a public issue.
 blank_issues_enabled: false
 contact_links:
-  - name: セキュリティ報告 / Security disclosure
-    url: https://github.com/0x0da160/refrain-sheet/blob/main/knowledge/operations/security-supply-chain.md
-    about: 脆弱性は公開Issueにせず、knowledge/operations/security-supply-chain.md の手順で非公開に報告してください。 / Report vulnerabilities privately per knowledge/operations/security-supply-chain.md — not as a public issue.
+  - name: 脆弱性の報告 / Report a vulnerability
+    url: https://github.com/0x0da160/refrain-sheet/security/advisories/new
+    about: 公開の Issue にせず、ここから非公開で報告してください。 / Report it here, privately, not as a public issue.

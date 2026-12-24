@@ -3,7 +3,6 @@ type: domain-concept
 title: Dynamic arrays and spilling
 description: Spill anchors and derived cells, the #SPILL! error, placement order when spills compete, why only the anchor formula is ever saved, and which operators and functions are worked out for each cell of a range.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/core/formula/spill.ts
 status: stable
 generated:
@@ -122,7 +121,7 @@ take arrays anyway (`SUMPRODUCT`, `LOOKUP`, `AGGREGATE`, the first argument of
 `FILTER()` is not the **Data > Filter** command. The function computes a
 new list into empty cells and leaves the source untouched; the command
 hides rows of the sheet you are looking at and is saved with the file
-(see `../../README.md`'s "Filtering (RSF)" section). Filtering a sheet does
+(see [../ui/view-formatting-and-panels.md](../ui/view-formatting-and-panels.md)). Filtering a sheet does
 not change what `FILTER` returns.
 
 Its conditions have one value for each row or column. One value alone is taken

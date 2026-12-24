@@ -4,9 +4,7 @@ User-facing/product behavior of Refrain Sheet: what a person experiences
 editing a CSV or an RSF spreadsheet, independent of how it is implemented.
 This complements `architecture/` (the code-level model), `formats/rsf/` (the
 `.rsf` file spec), and `operations/` (security and performance) —
-each concept below links out to those instead of repeating them. Migrated
-from `README.md`, cross-checked against `src/core/`; see that file for
-anything not yet split into a concept here.
+each concept below links out to those instead of repeating them.
 
 - [CSV preservation guarantee](csv-preservation-guarantee.md) — the Refrain
   principle, byte-identical unedited saves, minimal-diff edits, deleting

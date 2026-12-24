@@ -3,7 +3,8 @@ type: ui-concept
 title: Column resize and auto-fit
 description: Manual drag-resize, double-click and multi-column auto-fit, what auto-fit actually measures, and the virtualized sampling strategy for huge sheets.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/ui/grid/auto-fitter.ts
+  - resource: ../../src/ui/grid/autofit.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

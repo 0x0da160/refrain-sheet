@@ -3,7 +3,9 @@ type: ui-concept
 title: Copy, paste, fill, and Flash Fill
 description: Clipboard formats, pattern-repeat paste tiling, Insert Copied Cells/Rows/Columns, the fill handle and numeric-series AutoFill, moving a selected range, and Flash Fill's safe-transformation preview/refusal model.
 sources:
-  - resource: ../../README.md
+  - resource: ../../src/app/clipboard-controller.ts
+  - resource: ../../src/app/commands/paste-fill.ts
+  - resource: ../../src/app/commands/fill.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

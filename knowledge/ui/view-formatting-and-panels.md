@@ -3,7 +3,6 @@ type: ui-concept
 title: View, formatting, and dockable panels
 description: Filter, Sort, Clean Up Values, Data Validation, Conditional Formatting, and Cell Formatting as a functional group — what's saved vs session-only — plus the shared dockable-panel chrome those and other panels use.
 sources:
-  - resource: ../../README.md
   - resource: ../../CHANGELOG.md
   - resource: ../../src/ui/dialogs/shared.ts
   - resource: ../../src/ui/dialogs/side-panel.ts
@@ -60,13 +59,6 @@ All five are **RSF only** — on a plain CSV document each explains that it
 requires converting to RSF first and changes nothing (see
 [../formats/index.md](../formats/index.md) for the CSV → RSF conversion
 model).
-
-> `README.md`'s own "Limitations" section still says "Sorting and filtering
-> are not available in this version," which contradicts the detailed
-> Filtering (RSF) and Sorting (RSF) sections earlier in the same document —
-> an apparent stale leftover from before those features shipped. This is
-> flagged here as an honest discrepancy in the source document, not silently
-> resolved or hidden.
 
 ## Filter
 

@@ -213,8 +213,8 @@ export class AppState {
   /**
    * Best-effort match for "the same file is already open": same name and
    * byte-identical original content. Strict file identity is not always
-   * detectable through browser file APIs (see README). Only CSV documents
-   * keep original bytes to compare.
+   * detectable through browser file APIs. Only CSV documents keep
+   * original bytes to compare.
    */
   findTabForFile(name: string, bytes: Uint8Array): Tab | null {
     for (const tab of this.tabs) {

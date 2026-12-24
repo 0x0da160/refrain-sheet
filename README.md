@@ -29,9 +29,7 @@ CSVのフィールド値だけを編集し、区切り文字、引用符、空�
 BOM、不正なCSV領域などを可能な限り保持します。
 
 [`CHANGELOG.md`](CHANGELOG.md) tracks notable user-visible changes by version.
-The version is defined in `package.json` and surfaced through the app
-(**Help > About / Keyboard Shortcuts** shows it), the metadata written into
-saved `.rsf` files, and the release artifact name.
+**Help > About** shows the version you are running.
 
 ## Detailed knowledge
 
@@ -71,11 +69,12 @@ bundle:
 - **JSON Lines as a table.** A `.jsonl` or `.ndjson` file opens with one row
   for each line, and a save rewrites only the values you edited.
 - **XLSX files edited in place.** A save writes what you changed (values,
-  formulas, formatting, merged cells, links, tables, column widths, comments, filters, validation and
-  formatting rules, pictures, shapes, charts, and rows, columns, and sheets
-  inserted, deleted, moved, renamed, hidden, or shown) into the `.xlsx` file and keeps the
-  rest of it, including what the app does not show (pivot tables, macros). Changes the file cannot hold are listed before saving and can be
-  kept in a new `.rsf` file.
+  formulas, formatting, merged cells, links, tables, column widths, comments,
+  filters, validation and formatting rules, pictures, shapes, charts, and
+  rows, columns, and sheets inserted, deleted, moved, renamed, hidden, or
+  shown) into the `.xlsx` file and keeps the rest of it, including what the
+  app does not show (pivot tables, macros). Changes the file cannot hold are
+  listed before saving and can be kept in a new `.rsf` file.
 - **Import and export.** CSV, TSV, JSON, JSON Lines, and XLSX import and
   export. XLSX files keep formulas, formatting, comments, pictures, and
   charts in both directions, and a list says what could not be kept; the
@@ -105,9 +104,10 @@ from untrusted sources in spreadsheet software.
 
 The build output is completely static and self-contained:
 
-1. Get `dist/` (build it yourself or download a release ZIP).
-2. Open `dist/index.html` (or `index.html` inside the extracted ZIP)
-   directly in a browser — double-click it or press Ctrl+O in the browser.
+1. Download a [release](https://github.com/0x0da160/refrain-sheet/releases/) ZIP and
+   extract it (or [build it yourself](CONTRIBUTING.md)).
+2. Open its `index.html` directly in a browser — double-click it or press
+   Ctrl+O in the browser.
 
 There is no dev server requirement, no backend, no browser extension, no
 CDN, and no network access of any kind. The bundle is a classic (non-module)
@@ -123,99 +123,44 @@ source anywhere) blocks all outgoing connections.
 | Overwrite save (File System Access API) | ✔ (with permission prompt) | ✘ → download save | ✘ → download save |
 | Writable handle from drag & drop        | ✔                          | ✘                 | ✘                 |
 
-## Development
+## Security policy
 
-Requirements: Node.js 22.22.2+, 24.15.0+ or 26+ (`engines` in `package.json`; CI
-and Docker use 24) and npm, or Docker.
+All input — CSV content, filenames, search terms, regular expressions,
+`localStorage` data — is treated as untrusted; cell content is never
+interpreted as HTML or executable code (no `innerHTML`/`eval`/
+`new Function`); `.rsf` files hold inert data only, validated and bounded
+on load; the Rust/WebAssembly core is embedded and never fetched from a
+network; and the application makes no network connections at runtime
+(this covers the CSV editor itself — the separate marketing landing page
+may load consent-gated analytics). The full threat model, dependency
+policy, lockfile policy, CI permission model, and release security
+controls are documented in
+[knowledge/operations/index.md](knowledge/operations/index.md).
 
-```sh
-npm ci --ignore-scripts  # install exact locked deps, no lifecycle scripts
-npm run dev             # Vite dev server (development only; the product itself needs no server)
-npm run build           # type-check + production build into dist/
-npm run test            # vitest (unit, property-based/fuzz, jsdom UI tests)
-npm run test:rust       # cargo test (Rust/WASM core)
-npm run bench           # performance benchmarks — see knowledge/operations/performance-measurements.md
-npm run lint            # eslint
-npm run format          # prettier --write
-npm run format:check    # prettier --check
-npm run check:versions  # package.json ⇄ package-lock.json consistency
-npm run check:dist      # assert dist/ is self-contained (embedded WASM, no network)
-npm run check:knowledge # OKF frontmatter validation for knowledge/
-npm run ui:check        # load dist/ in headless Chromium, fail on render/console errors
-npm run ui:catalog      # capture every screen at 4 sizes, 2 languages, 3 looks; check and compare runs
-npm run ui:tasks        # measure the steps and time of 12 representative tasks in the built app
-npm run audit:ci        # production-dependency vulnerability gate
-npm run release -- patch   # one-command release (see "Cutting a release")
-```
+Found a vulnerability? Report it privately, as [SECURITY.md](SECURITY.md)
+describes, not in a public issue.
 
-The committed `.npmrc` sets `ignore-scripts=true`, so `npm ci` alone already
-skips dependency lifecycle scripts; the explicit flag above documents the
-intent for environments without the repo `.npmrc`.
+## Limitations
 
-`npm run ui:check` needs Chromium's browser binary, which `--ignore-scripts`
-deliberately does not fetch automatically; the Docker image (below) already
-has it, but a local (non-Docker) run needs a one-time
-`npx playwright install --with-deps chromium` first.
+- Plain CSV editing preserves bytes and offers no formulas or structural
+  changes; those require an explicit conversion to a `.rsf` **spreadsheet
+  document** (see [Features](#features)).
+- The whole file is kept in memory, with a configurable safety limit
+  (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
+  larger files are refused with an explanation.
+- UTF-32 and ISO-2022-JP are not supported.
+- Full byte preservation applies to normal saves; explicit encoding/
+  line-ending/BOM conversions and edited fields are transformed as
+  documented in
+  [knowledge/domains/csv-preservation-guarantee.md](knowledge/domains/csv-preservation-guarantee.md).
 
-### Docker
+## Contributing
 
-A reproducible environment is provided via `Dockerfile` + `compose.yaml`
-(dependencies live in a named volume, never in the host tree):
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setting up, the project layout, the
+checks, and pull requests. Bug reports and ideas are welcome as
+[issues](https://github.com/0x0da160/refrain-sheet/issues), in English or Japanese.
 
-```sh
-docker compose run --rm app npm ci --ignore-scripts
-docker compose run --rm app npm run format:check
-docker compose run --rm app npm run lint
-docker compose run --rm app npm run test
-docker compose run --rm app npm run build   # writes dist/ to the host
-docker compose run --rm app npm run ui:check  # headless Chromium is preinstalled in the image
-docker compose up dev                       # dev server on http://localhost:5173
-```
-
-### Architecture and project layout
-
-The code is organized in strict layers — core/domain (`src/core/`, fully
-DOM-independent), application (`src/app/`), UI (`src/ui/`), and
-infrastructure (the WASM bridge, generated bindings, and build scripts) —
-with dependencies flowing inward only, and every user command dispatching
-through a single typed command layer. The full engineering map (layer
-diagram, command/data flow, the WASM boundary, and the invariants every
-change must preserve) is documented in
-[knowledge/architecture/index.md](knowledge/architecture/index.md).
-
-```text
-src/
-  core/       lossless CSV document model, RSF workbook/worksheet model +
-              file codec, the formula engine — DOM-independent, unit-tested
-  app/        state/ (tabs & app state), commands/ (the typed command layer)
-              and its UI contract (ui-port.ts), file access, settings, i18n
-  ui/         menu bar, grid/, formula bar, dialogs/, status bar
-  styles/     hand-written CSS, one file per UI module, loaded in order by
-              styles/index.css
-  locales/    en.json, ja.json (identical key sets)
-  generated/  generated: embedded WASM (Base64) + wasm-bindgen glue
-wasm/         Rust crate compiled to WebAssembly (CSV core, compression,
-              stats/search primitives); toolchain pinned by rust-toolchain.toml
-tests/        core/, app/, ui/ (mirroring src/), tooling/ (scripts, workflows,
-              repository rules), site/; fixtures/rsf/ is the frozen .rsf
-              compatibility corpus
-bench/        reproducible performance benchmarks (npm run bench)
-scripts/      build/, check/, release/, security/, ui-check/, bench/ and shared
-              lib/ (npm run …)
-site/         the separate static marketing site, plain JS (npm run build:landing)
-knowledge/    the OKF knowledge bundle (architecture, operations, formats,
-              domains, ui, references, decisions)
-docs/         machine-checked ledgers (EOL register, security reviews and
-              accepted scan findings), older changelogs, and the backlog
-design-system/  Refrain Sheet Design System (v2/ is current); the single
-              source of brand artwork and design tokens for the app and the
-              landing site
-```
-
-Menu actions, keyboard shortcuts, context menus, and drag & drop all pass
-through the single command layer in `src/app/commands/index.ts`.
-
-### Code statistics
+## Code statistics
 
 Measured with [`cloc`](https://github.com/AlDanial/cloc) over the whole
 repository, excluding `node_modules`, `dist`, `build`, `coverage`, and
@@ -250,120 +195,6 @@ machine-written.
 | **Total**    | **1,771** | **37,477** | **44,775** | **333,040** |
 
 <!-- code-stats:end -->
-
-### Tests
-
-`npm run test` runs the full unit, property-based/fuzz, and jsdom UI test
-suite under `tests/`: byte-identical CSV preservation, the formula engine,
-the RSF codec (round-trip, WASM/JS parity), UI behavior (keyboard
-routing, IME safety, selection, drag interactions), and deterministic
-responsiveness-regression tests. See the individual files under `tests/`
-for what each suite covers.
-
-## CI and releases
-
-- **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to
-  `main`: install, version-consistency, format, lint, tests, build,
-  `check:dist`, a dependency-vulnerability gate, and a clean-tree
-  assertion. On pull requests it also runs the changelog gate
-  (`check:changelog`), which fails a PR that changes `src/` or
-  `wasm/src/` without an entry in [CHANGELOG.md](CHANGELOG.md) (or
-  `Changelog: not-needed` in the PR description for a purely internal
-  change). CI is entirely read-only and needs no secrets, so fork PRs run
-  safely.
-- **Dependency review** and **code statistics** run as separate,
-  read-only workflows on pull requests and pushes to `main` respectively.
-- **Releases and deployment** (`.github/workflows/release.yml`) run only
-  when a strict semantic-version tag `v<major>.<minor>.<patch>` is
-  pushed, publishing both a GitHub Release (ZIP + SHA-256 + CycloneDX SBOM
-  - signed build-provenance attestation) and the GitHub Pages site.
-    Pushes to `main`, pull requests, and malformed or non-version tags never
-    release or deploy.
-
-The full CI permission model, Actions-pinning policy, and release
-security controls are documented in
-[knowledge/operations/security-supply-chain.md](knowledge/operations/security-supply-chain.md).
-
-### Versioning policy
-
-The application version follows **Semantic Versioning** and is defined in
-exactly one place, `package.json`; `src/core/app-identity.ts` imports it, so no
-app-visible string hard-codes a number. `npm run check:versions` fails if
-`package.json` and `package-lock.json` drift apart, and CI runs it on every
-push. The internal Rust/WASM core crate (`wasm/Cargo.toml`) has its own
-independent version and is intentionally not tied to the app version.
-
-[`CHANGELOG.md`](CHANGELOG.md) records what changed in each version. A pull
-request that changes user-visible behavior adds an entry under its
-`Unreleased` section; cutting a release retitles that section to the new
-version and date. The file holds only the current minor series; older series
-are archived, unchanged, in [`docs/changelog/`](docs/changelog/) by the
-release commit that starts a new minor series (`npm run changelog:archive`
-does the same by hand).
-
-### Cutting a release (`npm run release`)
-
-A single checked-in Node script, [`scripts/release/index.mjs`](./scripts/release/index.mjs),
-performs the whole release safely and requires no globally installed tools
-beyond Node + git:
-
-```sh
-npm run release -- patch        # 0.2.4 -> 0.2.5
-npm run release -- minor        # 0.2.4 -> 0.3.0
-npm run release -- major        # 0.2.4 -> 1.0.0
-npm run release -- v1.4.0       # an explicit target version
-npm run release -- patch --yes  # skip the confirmation prompt (CI/non-interactive)
-npm run release -- patch --dry-run   # run every check, change nothing
-```
-
-It validates the repository state and branch (`main` only), runs the
-**full** required checks (including Rust tests and a security audit),
-computes the new version, synchronizes `package.json` +
-`package-lock.json`, then creates and pushes the release commit and an
-annotated tag — which is what triggers the GitHub Actions release
-workflow. It prints the exact plan and requires typing `yes` before any
-mutation (unless `--yes` is passed), refuses to run from a detached HEAD,
-a dirty tree, or a branch behind its upstream, and never force-pushes or
-overwrites tags.
-
-### GitHub Pages deployment
-
-Once CI and the production build succeed, the release workflow's
-`deploy-pages` job publishes the same `dist/` to GitHub Pages at
-`https://<owner>.github.io/<repository>/`, using the official
-`actions/configure-pages`/`upload-pages-artifact`/`deploy-pages` actions
-and no repository secrets. **One-time repository setting:** in
-**Settings → Pages → Build and deployment → Source**, choose **GitHub
-Actions** — without it the deployment step has no Pages site to publish
-to.
-
-## Security policy
-
-All input — CSV content, filenames, search terms, regular expressions,
-`localStorage` data — is treated as untrusted; cell content is never
-interpreted as HTML or executable code (no `innerHTML`/`eval`/
-`new Function`); `.rsf` files hold inert data only, validated and bounded
-on load; the Rust/WebAssembly core is embedded and never fetched from a
-network; and the application makes no network connections at runtime
-(this covers the CSV editor itself — the separate marketing landing page
-may load consent-gated analytics). The full threat model, dependency
-policy, lockfile policy, CI permission model, and release security
-controls are documented in
-[knowledge/operations/index.md](knowledge/operations/index.md).
-
-## Limitations
-
-- Plain CSV editing preserves bytes and offers no formulas or structural
-  changes; those require an explicit conversion to a `.rsf` **spreadsheet
-  document** (see [Features](#features)).
-- The whole file is kept in memory, with a configurable safety limit
-  (**512 MiB** by default, adjustable from 16 MiB to 2 GiB in Settings);
-  larger files are refused with an explanation.
-- UTF-32 and ISO-2022-JP are not supported.
-- Full byte preservation applies to normal saves; explicit encoding/
-  line-ending/BOM conversions and edited fields are transformed as
-  documented in
-  [knowledge/domains/csv-preservation-guarantee.md](knowledge/domains/csv-preservation-guarantee.md).
 
 ## License
 

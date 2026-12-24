@@ -862,7 +862,7 @@ function llmsTxt() {
     '',
     '## Documentation',
     '',
-    `- [README](${REPO}#readme): What the app does, browser support, and how to build it`,
+    `- [README](${REPO}#readme): What the app does, its limits, and browser support`,
     `- [Changelog](${REPO}/blob/main/CHANGELOG.md): What changed in each release`,
     `- [CSV preservation guarantee](${REPO}/blob/main/knowledge/domains/csv-preservation-guarantee.md): Exactly which bytes a save keeps, and the documented exceptions`,
     `- [RSF file format](${REPO}/blob/main/knowledge/formats/rsf/index.md): The specification of the spreadsheet file format`,

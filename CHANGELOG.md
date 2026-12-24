@@ -2,8 +2,8 @@
 
 All notable user-visible changes to Refrain Sheet are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and the project uses [Semantic Versioning](https://semver.org/) (see README
-§ "Versioning policy").
+and the project uses [Semantic Versioning](https://semver.org/) (see
+[CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Maintaining this file
 

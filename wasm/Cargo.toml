@@ -47,6 +47,6 @@ lto = true
 codegen-units = 1
 
 # wasm-opt is disabled so the Docker/CI build never downloads binaryen at
-# build time; the size cost is small and documented in the README.
+# build time; the size cost is small.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false

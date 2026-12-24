@@ -3,7 +3,6 @@ type: ui-concept
 title: Theming and the visual system
 description: System/Light/Dark/Hybrid themes, live prefers-color-scheme tracking, the Markdown display themes and their editor, spreadsheet font choice, vertical text centering, the automatic alignment of numbers and dates, and conditional row-height wrapping.
 sources:
-  - resource: ../../README.md
   - resource: ../../src/app/theme.ts
   - resource: ../../CHANGELOG.md
   - resource: ../../src/styles/index.css
@@ -39,15 +38,6 @@ generated:
   (`src/app/theme.ts` sets the design system's `data-theme="hybrid"`: a
   dark shell around a light canvas). **Hybrid is the default for new users**
   (`DEFAULT_THEME` in `src/app/theme.ts`).
-
-> `README.md`'s "Theme (light / dark)" section describes only System
-> default / Light / Dark, says new users start on System default, and does
-> not mention Hybrid at all. This contradicts `src/app/theme.ts` (a fourth
-> `'hybrid'` choice, `DEFAULT_THEME = 'hybrid'`) and multiple CHANGELOG
-> entries (`#363` introducing Hybrid, `#393` making it the new-user
-> default). Hybrid is documented here from the code and CHANGELOG directly,
-> per this domain's grounding rule; the README gap is flagged rather than
-> silently resolved, for a maintainer to reconcile.
 
 The choice is persisted in `localStorage` and never transmitted anywhere.
 The selected spreadsheet font (below) applies unchanged in every theme, and

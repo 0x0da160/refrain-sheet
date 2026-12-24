@@ -2,7 +2,7 @@
 /**
  * Keyboard shortcut routing.
  *
- * Design goals (see README "Keyboard shortcuts"):
+ * Design goals:
  *
  * - **Never fight the browser, OS, or assistive technology.** Application
  *   shortcuts never take the keys a page cannot or must not override: new

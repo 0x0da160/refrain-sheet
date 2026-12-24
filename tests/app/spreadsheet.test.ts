@@ -167,6 +167,31 @@ describe('copy / paste', () => {
     expect(tab.doc.getValue(1, 3)).toBe('');
   });
 
+  it('Paste Values keeps the kind of each value, and gives a CSV file plain text', async () => {
+    const { state, commands, tab } = await converted('a,b,c,d\n1,2,3,4\n');
+    for (const [col, input] of ['="00123"', '=1=1', '="12/24"', '=NA()'].entries()) {
+      state.editCell(tab, 0, col, input);
+    }
+    state.setSelection(tab, { row: 0, col: 3 }, { row: 0, col: 0 });
+    const clip = new ClipboardController(state, commands, () => undefined, document);
+    clip.copyText();
+    const csv = state.addTab('b.csv', doc('1,2,3,4\n'), null);
+    vi.stubGlobal('navigator', { clipboard: { readText: async () => Promise.reject(new Error('blocked')) } });
+    try {
+      state.setSelection(csv, { row: 0, col: 0 }, null);
+      await clip.pasteValuesViaApi();
+      state.activateTab(tab.id);
+      state.setSelection(tab, { row: 1, col: 0 }, null);
+      await clip.pasteValuesViaApi();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const row = (from: typeof tab, at: number): string[] =>
+      [0, 1, 2, 3].map((col) => from.doc.getValue(at, col));
+    expect(row(csv, 0)).toEqual(['00123', 'TRUE', '12/24', '#N/A']);
+    expect(row(tab, 1)).toEqual(['="00123"', '=TRUE', '="12/24"', '=#N/A']);
+  });
+
   it('Paste Formatting copies styles only, as one undo step', async () => {
     const { state, commands, tab } = await converted('a,b\nc,d\n');
     state.setSelection(tab, { row: 0, col: 0 }, null);

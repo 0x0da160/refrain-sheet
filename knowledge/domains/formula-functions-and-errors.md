@@ -337,6 +337,40 @@ convention: money received is above 0, money paid below. `RATE`, `IRR` and
 `XIRR` search for the rate; when there is none, or it is not found within a
 fixed number of steps, the result is `#NUM!`.
 
+## What typed text becomes
+
+Text typed into a cell of a spreadsheet, or pasted from elsewhere, is read
+once, when it is entered (`src/core/workbook/entered-input.ts`, called by
+`src/app/state/entered.ts`). The cell then holds the plain input, so nothing
+else has to know these spellings, and a number format that shows it as typed,
+in the same undoable step:
+
+| Typed                        | Input                       | Number format        |
+| ---------------------------- | --------------------------- | -------------------- |
+| `1,234.5`                    | `1234.5`                    | thousands separators |
+| `12.5%`                      | `0.125`                     | percentage           |
+| `¥1,000`, `$5`, `€1`, `£1`   | `1000`, `5`, `1`, `1`       | currency             |
+| `(1,234)`, `(¥5)`            | `-1234`, `-5`               | as above             |
+| `１２３`                     | `123`                       | none                 |
+| `12/24`, `12月24日`          | `2026/12/24` (of this year) | `m/d`, `m月d日`      |
+| `true`, `False`              | `=TRUE`, `=FALSE`           | none                 |
+| `'00123` (typed, not pasted) | `="00123"`                  | none                 |
+
+- A number format the cell has stays, except that `12%` makes any other a
+  percentage, and `¥1,000` a plain number format one of currency.
+- In a cell of percentages, a number from 1 up is one (12 is 12%), and the
+  editors show the percentage (`editedText`).
+- In a cell of text (code `@`), and after an apostrophe, what would be read
+  is quoted (`="00123"`), as an import does with such text.
+- **Differences on purpose.** Numbers with hyphens (`1-2`, `03-04`) and a
+  number alone in brackets (`(1)`) stay text: they are addresses, part numbers
+  and items of a list far more often than dates and negative amounts.
+- Not read: an entry of a cell that chooses from a list, the header of a
+  table, rich text, a CSV file, and what a file holds when it is opened.
+- Closing an editor with the text it opened with changes nothing.
+- Paste Values keeps the kind of each value: a text that would be read as a
+  number is quoted.
+
 ## Dates and times
 
 A date is a **number**, not a separate kind of value:
@@ -426,14 +460,17 @@ A date is a **number**, not a separate kind of value:
   (`src/core/workbook/entered-format.ts`), in the same undoable step. Text
   typed, pasted or filled into a cell without a number format gets the date
   format that draws it exactly as it was typed; when there is none
-  (`2026/1/05`), or the text only might be a date (`12/24`, `2026/12`), it
-  stays text. A format the cell has stays, except one of dates that cannot
+  (`2026/1/05`), or the text is a year and a month with a hyphen (`2026-12`),
+  it stays text. A format the cell has stays, except one of dates that cannot
   show what was typed. A formula gets the format of the dates it works on
   (`=A1+7`, `=MAX(A1:A9)`, `=IF(A1="","",A1+7)`) or a plain one (`=TODAY()`,
   `=DATE(…)`); `=SUM` over times gets `[h]:mm`, two dates apart are a plain
   number of days, and a formula that fills several cells gets none. What tells
   is the formula, never its result. The header cells of a table stay text, and
   nothing is formatted when a file is opened.
+- **A day without a year is one of this year** when it is typed or pasted
+  (`12/24`, `12月24日`): the cell gets `2026/12/24` and a format that shows it
+  as typed. See "What typed text becomes" below.
 - **A date that is only passed on keeps its spelling.** The number of a typed
   date carries its text (`written` in `FormulaValue`), so `=A1` or
   `=SORT(A1:A9)` shows `2026-12-24` in cells without a number format. Any

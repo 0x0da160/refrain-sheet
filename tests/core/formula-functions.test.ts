@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { rangeToValueMatrix } from '../../src/core/clipboard';
+import { exactText } from '../../src/core/formula/value';
 import { FUNCTION_INFOS, SUPPORTED_FUNCTIONS } from '../../src/core/formula';
 import type { DisplayLanguageId } from '../../src/core/workbook/display-language';
 
@@ -713,11 +714,8 @@ describe('value model and coercion', () => {
   it('keeps every digit of a number where it is stored or exported', () => {
     const doc = sheet({ A1: '=0.1+0.2', A2: '=1/3', A3: '1.50' });
     expect(['A1', 'A2', 'A3'].map((ref) => at(doc, ref))).toEqual(['0.3', '0.333333333333333', '1.5']);
-    expect(rangeToValueMatrix(doc, { top: 0, left: 0, bottom: 2, right: 0 })).toEqual([
-      ['0.30000000000000004'],
-      ['0.3333333333333333'],
-      ['1.5'],
-    ]);
+    const values = rangeToValueMatrix(doc, { top: 0, left: 0, bottom: 2, right: 0 }, [0, 1, 2]);
+    expect(values.flat().map(exactText)).toEqual(['0.30000000000000004', '0.3333333333333333', '1.5']);
     expect(doc.exportCsv().split('\n')[1]).toMatch(/^0\.3333333333333333,/);
     expect(evaluate('=A1*3=1', { A1: '=1/3' })).toBe('TRUE');
   });

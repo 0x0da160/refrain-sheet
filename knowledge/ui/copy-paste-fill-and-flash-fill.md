@@ -31,6 +31,14 @@ empty and is pasted from the internal clipboard.
   of its dimensions is an exact multiple of the copied block's, the block
   tiles to fill the whole selection (references adjust per tile);
   otherwise the block is pasted once.
+- **Number formats go along.** A cell without a number format takes that of
+  the copied cell, because an input such as `0.12` says little without the
+  format that shows 12%. The rest of the look stays behind (Paste Formatting
+  brings it). A fill, a move and Insert Copied Cells do the same
+  (`broughtFormats` in `src/app/state/entered.ts`).
+- Text copied elsewhere is taken as if it had been typed (see "What typed
+  text becomes" in
+  [../domains/formula-functions-and-errors.md](../domains/formula-functions-and-errors.md)).
 - In an RSF spreadsheet, a paste that reaches past the grid **grows it**
   (undoably, as part of the paste itself). A byte-preserving CSV never
   gains rows or columns silently — such pastes require the explicit RSF
@@ -69,8 +77,9 @@ Cmd+Shift+V** (while the grid has focus) runs one of them:
   (RSF) document, because the system clipboard carries text only; it is
   disabled on a CSV document.
 - **Paste Values Only** pastes the copied cells' calculated values: formula
-  results instead of formulas, and numbers without their number format.
-  Text copied from another app is already plain values and is pasted as-is.
+  results instead of formulas, and numbers without their number format. Text
+  stays text, also when it looks like a number (`="00123"`).
+  Text copied from another app is pasted as by Paste.
   **Default for Ctrl+Shift+V** (owner decision, 2026-09-26).
 
 Spreadsheets disagree on what Ctrl+Shift+V does, so **File > Settings…**

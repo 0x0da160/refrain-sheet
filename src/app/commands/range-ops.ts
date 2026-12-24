@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, EditDialogsPort } from '../ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
-import type { CellRange } from '../../core/clipboard';
+import { type CellRange, rangeContains } from '../../core/clipboard';
 import { cellLabel, columnLabel, parseRef } from '../../core/formula';
 import type { CellChange, Operation } from '../../core/workbook/history';
 import { mergesAfterRangeMove } from '../../core/workbook/merged-cells';
@@ -13,6 +13,7 @@ import { forEachIndexSliced, yieldToBrowser } from '../../core/scheduler';
 import { PatternTooSlow } from '../../core/pattern';
 import { replaceAllInValue, type CompiledQuery, type SearchScope } from '../../core/search';
 import type { AppState, Tab } from '../state';
+import { broughtFormats, styleOps } from '../state/entered';
 import { linkOps, linksOutside } from '../state/links';
 import { announceSplit } from '../state/merged-cells';
 import { t } from '../i18n';
@@ -242,10 +243,16 @@ export class RangeOpsCommands {
         return false;
       }
     }
+    const formats = broughtFormats(doc, plan.changes, (row, col) =>
+      rangeContains(target.range, row, col)
+        ? doc.getStyle(row - deltaRow, col - deltaCol)?.numberFormat
+        : undefined,
+    );
     const ops: Operation[] = [
       ...this.state.filterClearOpsFor(doc),
       { type: 'merges', before: sheet.merges, after: merged.merges, sheetId },
       { type: 'cells', changes: plan.changes, sheetId },
+      ...styleOps(formats, sheetId),
       ...linkOps(sheet, linksAfterRangeMove(sheet.links, source, target.range)),
       {
         type: 'tables',

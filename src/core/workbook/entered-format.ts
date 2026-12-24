@@ -4,8 +4,9 @@
  *
  * - A date or a time gets the date format that shows it just as it was
  *   typed, which also makes it a number for formulas (`typedValue`). Text
- *   that no format shows the same way (`2026/1/05`), and text that only might
- *   be a date (`12/24`, `2026/12`), stays text.
+ *   that no format shows the same way (`2026/1/05`), and a year and a month
+ *   with a hyphen (`2026-12`), which is as likely a number of something, stays
+ *   text. `entered-input.ts` gives a day without a year (`12/24`) this one.
  * - A formula whose result is a date or a time (`=TODAY()`, `=A1+7`,
  *   `=MAX(A1:A9)`) gets the format of the dates it works on, or a plain one.
  *   What tells is the formula and the formats of the cells it reads, never
@@ -47,9 +48,10 @@ const DATE_CODES = [
   'd-mmm-yyyy',
   'mmm d, yyyy',
   'mmmm d, yyyy',
+  ...['yyyy/m', 'yyyy/mm', 'yyyy年m月', 'yyyy年mm月'],
 ];
 /** How times of day are written; after a date, too. */
-const TIME_CODES = ['h:mm', 'hh:mm', 'h:mm:ss', 'hh:mm:ss', 'h:mm AM/PM', 'h:mm:ss AM/PM'];
+export const TIME_CODES = ['h:mm', 'hh:mm', 'h:mm:ss', 'hh:mm:ss', 'h:mm AM/PM', 'h:mm:ss AM/PM'];
 /** Times that only stand alone: durations from 24 hours up, and times in kanji. */
 const LONE_TIME_CODES = [
   ...TIME_CODES,
@@ -269,7 +271,7 @@ const formatOn = (sheet: Worksheet, { row, col }: Cell): NumberFormat | undefine
   sheet.getStyle(row, col)?.numberFormat;
 
 /** Whether a cell names a column of a table, which is always text. */
-const isHeader = (sheet: Worksheet, { row, col }: Cell): boolean =>
+export const isTableHeader = (sheet: Worksheet, { row, col }: Cell): boolean =>
   sheet.tables.some(({ header, top, left, right }) => header && row === top && col >= left && col <= right);
 
 /** The formats a formula on `sheet` reads when its references are `shift` rows further down than written. */
@@ -334,7 +336,7 @@ export function enteredFormats(book: EnteredIn, sheet: Worksheet, cells: readonl
     }
     const own = formatOn(sheet, cell);
     const isText = typedValue(input, () => own).type === 'string';
-    const format = isText && (!own || dated(own)) && !isHeader(sheet, cell) ? formatOfText(input) : null;
+    const format = isText && (!own || dated(own)) && !isTableHeader(sheet, cell) ? formatOfText(input) : null;
     if (format) {
       found.set(keyOf(cell), format);
     }
@@ -342,7 +344,7 @@ export function enteredFormats(book: EnteredIn, sheet: Worksheet, cells: readonl
   const formatAt = (on: Worksheet, cell: Cell): NumberFormat | undefined =>
     (on === sheet ? found.get(keyOf(cell)) : undefined) ?? formatOn(on, cell);
   for (const cell of formulas) {
-    if (formatOn(sheet, cell) || isHeader(sheet, cell)) {
+    if (formatOn(sheet, cell) || isTableHeader(sheet, cell)) {
       continue;
     }
     const { row, col } = cell;

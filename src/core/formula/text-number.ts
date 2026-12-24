@@ -46,7 +46,7 @@ const MAX_LENGTH = 64;
 const ASCII = /^[ -~]*$/;
 
 /** `text` with half-width letters, digits and marks, and no space around it. */
-const plain = (text: string): string =>
+export const plainText = (text: string): string =>
   (ASCII.test(text) ? text : convertWidth(text, 'half', 'keep').replace('￥', '¥')).trim();
 
 /** The number `text` stands for, or null when it is not written as one. */
@@ -54,7 +54,7 @@ export function numberFromText(text: string): number | null {
   if (PLAIN_NUMBER.test(text)) {
     return Number(text);
   }
-  const written = plain(text);
+  const written = plainText(text);
   const inBrackets = IN_BRACKETS.exec(written);
   const match = NUMBER.exec(inBrackets ? inBrackets[1] : written);
   if (!match) {
@@ -76,7 +76,7 @@ interface Moment {
 
 /** The day and the time of day `text` names, or null when it names neither or something else as well. */
 export function readMoment(text: string): Moment | null {
-  const written = plain(text);
+  const written = plainText(text);
   if (written.length > MAX_LENGTH || !/\d/.test(written)) {
     return null;
   }

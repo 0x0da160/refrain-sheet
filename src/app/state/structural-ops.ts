@@ -19,9 +19,9 @@ import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
 import { planAxisMove } from './axis-move';
+import { broughtFormats, type CopiedCells, formatIn, pastedCells, styleOps } from './entered';
 import { insertedLinks } from './links';
 import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
-import type { SheetLinks } from '../../core/workbook/sheet-links';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -361,15 +361,13 @@ export class StructuralOpsState {
    * adjusted by the same rules as Insert Rows/Columns, and relative references
    * in the inserted formulas shift by the offset from the copy origin (like a
    * paste). The structural insertion, all formula rewrites, and the inserted
-   * values, with the copied `links`, form one atomic, singly-undoable history entry.
+   * values, with the copied `links` and number formats, form one atomic, singly-undoable history entry.
    */
   insertCopiedCells(
     tab: Tab,
     at: Selection,
-    matrix: string[][],
+    { matrix, origin, links, looks }: CopiedCells,
     direction: 'down' | 'right',
-    origin: Selection | null,
-    links: SheetLinks | null = null,
   ): boolean {
     const doc = tab.doc;
     if (!isWorkbook(doc) || !matrix.length || refusesInsertedCells(this.state, tab, at, matrix, direction)) {
@@ -396,7 +394,7 @@ export class StructuralOpsState {
     ops.push(...rewrites.others);
     const deltaRow = origin ? at.row - origin.row : 0;
     const deltaCol = origin ? at.col - origin.col : 0;
-    const pasted: CellChange[] = [];
+    const inputs: CellChange[] = [];
     for (let i = 0; i < height; i++) {
       for (let j = 0; j < width; j++) {
         let value = matrix[i][j];
@@ -406,16 +404,25 @@ export class StructuralOpsState {
         if (origin && isFormula(value) && (deltaRow !== 0 || deltaCol !== 0)) {
           value = shiftFormulaRefs(value, deltaRow, deltaCol);
         }
-        pasted.push({ row: at.row + i, col: at.col + j, before: '', after: value });
+        inputs.push({ row: at.row + i, col: at.col + j, before: '', after: value });
       }
     }
-    ops.push({ type: 'cells', changes: [...rewrites.active, ...pasted], sheetId });
+    const { changes, styles } = looks
+      ? {
+          changes: inputs,
+          styles: broughtFormats(doc, inputs, formatIn(looks, { top: at.row, left: at.col }), true),
+        }
+      : pastedCells(doc, inputs, true);
+    ops.push(
+      { type: 'cells', changes: [...rewrites.active, ...changes], sheetId },
+      ...styleOps(styles, sheetId),
+    );
     if (links && links.length > 0) {
       ops.push(
         ...insertedLinks(doc.activeSheet, direction === 'down' ? 'row' : 'col', matrix, at, links, ops),
       );
     }
-    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops }, pasted);
+    const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops }, changes);
     if (applied) {
       this.state.setSelection(
         tab,

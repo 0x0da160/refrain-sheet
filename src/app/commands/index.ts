@@ -20,6 +20,7 @@ import { RemoveDuplicatesCommands } from './remove-duplicates';
 import { CommentCommands } from './comment';
 import { ConditionalFormatCommands } from './conditional-format';
 import { ValidationCommands } from './data-validation';
+import { type CopiedCells, typedInput } from '../state/entered';
 import { FileIoCommands } from './file-io';
 import type { NewTextFileKind } from './new-documents';
 import { addSheetFromTab } from './tab-as-sheet';
@@ -40,7 +41,7 @@ import { SqlCommands, type SqlRunOutcome } from './sql';
 import { DiffCommands } from './diff';
 import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
-import { type CopiedCells, type PastedCells, PasteFillCommands } from './paste-fill';
+import { type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ui-port';
@@ -437,7 +438,8 @@ export class Commands {
    *
    * `runs` is the cell's rich text from the cell editor (null clears it);
    * when left out, formatted parts carry over through the edit (see
-   * `FormatCommands.styleForEdit`).
+   * `FormatCommands.styleForEdit`). Text without them that is a number, a
+   * short date or a truth value is taken as one (`state/entered.ts`).
    */
   async commitCellEdit(
     tab: Tab,
@@ -449,11 +451,14 @@ export class Commands {
     if (isCsv(tab.doc) && isFormula(value)) {
       await this.ensureRsf(tab, 'formula');
     }
-    const styled = this.parts.format.styleForEdit(tab, row, col, value, runs);
-    if (styled) {
-      return this.parts.format.editCellWithStyle(tab, row, col, value, styled.before, styled.after);
-    }
-    return this.state.editCell(tab, row, col, value);
+    const { input, look } = runs?.length
+      ? { input: value, look: null }
+      : typedInput(tab.doc, row, col, value);
+    const { format } = this.parts;
+    const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
+    return styled
+      ? format.editCellWithStyle(tab, row, col, input, styled.before, styled.after)
+      : this.state.editCell(tab, row, col, input);
   }
 
   /**

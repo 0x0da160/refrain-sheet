@@ -9,7 +9,11 @@ import type { Selection, Tab } from '../state';
 import { t } from '../i18n';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy } from './shared';
 
-import type { CopiedCells, PasteFillCommands } from './paste-fill';
+import type { CopiedCells } from '../state/entered';
+import type { PasteFillCommands } from './paste-fill';
+
+/** The inputs to insert, and where they were copied while their references are still to be shifted. */
+type PreparedCells = Pick<CopiedCells, 'matrix' | 'origin'>;
 
 export class InsertCopiedCommands {
   constructor(private readonly core: PasteFillCommands) {}
@@ -51,7 +55,7 @@ export class InsertCopiedCommands {
     const hadFilter = doc.filter !== null;
     const hadSort = doc.sort !== null;
     const run = (): boolean =>
-      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin, copied.links);
+      this.core.state.insertCopiedCells(tab, at, { ...copied, ...prepared }, direction);
     const applied = large ? await withBusy(this.core.ui, t('loading.inserting'), run) : run();
     if (applied && hadFilter && doc.filter === null) {
       this.core.ui.notify(t('notify.filterClearedByStructure'), 'info');
@@ -115,7 +119,7 @@ export class InsertCopiedCommands {
     const hadFilter = doc.filter !== null;
     const hadSort = doc.sort !== null;
     const run = (): boolean =>
-      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin, copied.links);
+      this.core.state.insertCopiedCells(tab, at, { ...copied, ...prepared }, direction);
     const applied = large ? await withBusy(this.core.ui, t('loading.inserting'), run) : run();
     if (applied && hadFilter && doc.filter === null) {
       this.core.ui.notify(t('notify.filterClearedByStructure'), 'info');
@@ -146,10 +150,10 @@ export class InsertCopiedCommands {
    */
   private async prepareCopiedMatrix(
     tab: Tab,
-    copied: Omit<CopiedCells, 'links'>,
+    copied: PreparedCells,
     at: Selection,
     labelKey: string,
-  ): Promise<Omit<CopiedCells, 'links'> | null> {
+  ): Promise<PreparedCells | null> {
     const { matrix, origin } = copied;
     const height = matrix.length;
     const width = matrix[0].length;

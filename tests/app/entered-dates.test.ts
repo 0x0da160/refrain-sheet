@@ -77,7 +77,17 @@ describe('dates and times typed into cells', () => {
   });
 
   it.each([
-    ...['12/24', '2026/12', '1/2/26', '2026/1/05', '2026-02-30', '25:61', '3:1', '1900-01-15', '1850-01-01'],
+    ...[
+      '2026-12',
+      '12/24/26',
+      '1/2/26',
+      '2026/1/05',
+      '2026-02-30',
+      '25:61',
+      '3:1',
+      '1900-01-15',
+      '1850-01-01',
+    ],
     ...['2026-12-24T10:30:00Z', 'Version 2026-12-24', 'R8.12.24', 'abc', '令和', '2026年12月24日(木)'],
   ])('leaves %s the text it is', async (text) => {
     const { type, code, shown, doc } = sheet();
@@ -175,7 +185,7 @@ describe('dates pasted and filled', () => {
     await type({ A3: '2026-12-24', B3: '=A3+1' });
     look('B3', null);
     state.setSelection(tab, { row: 0, col: 0 });
-    state.insertCopiedCells(tab, { row: 0, col: 0 }, [['2026-12-01']], 'down', null);
+    state.insertCopiedCells(tab, { row: 0, col: 0 }, { matrix: [['2026-12-01']], origin: null }, 'down');
     expect([input('B4'), code('B4'), code('A1')]).toEqual(['=A4+1', undefined, 'yyyy-mm-dd']);
     expect(commands).toBeDefined();
   });

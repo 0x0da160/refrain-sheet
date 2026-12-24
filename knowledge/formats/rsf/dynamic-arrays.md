@@ -45,11 +45,12 @@ Applied in row-major order with first claim winning:
 Failing any of these blocks the anchor: it shows `#SPILL!` and writes
 **nothing at all**, never a partial rectangle.
 
-A dynamic-array formula reads other spills' derived cells as **blank**.
-All anchors are evaluated before any is placed, so the result cannot
-depend on the order two spills appear in and a spill cannot feed itself.
-Ordinary formulas see spilled values normally. To chain arrays, reference
-the anchor cell.
+Every formula sees spilled values, dynamic-array formulas included. The
+result does not depend on the order two spills appear in, and a spill that
+feeds itself is `#CYCLE!`; see
+[`../../domains/dynamic-arrays-and-spilling.md`](../../domains/dynamic-arrays-and-spilling.md).
+Versions up to 0.12 take the cells that other spills fill as blank in a
+dynamic-array formula.
 
 ## Bounds and validation added for formulas
 
@@ -66,6 +67,8 @@ an untrusted `.rsf` file cannot hang the tab or exhaust memory:
 | Spill anchors per worksheet          | 512                          |
 | Spilled cells per worksheet          | 1,000,000                    |
 | Cells read to work out one array     | 200,000,000                  |
+| Cells of spills evaluated again      | 10,000,000                   |
+| Formulas nested on the call stack    | 64, up to 256                |
 | Text result length                   | 32,767                       |
 | Criteria string length               | 512                          |
 | Criteria pairs per call              | 32                           |
@@ -73,7 +76,11 @@ an untrusted `.rsf` file cannot hang the tab or exhaust memory:
 | Delimiters per `TEXTSPLIT`           | 32                           |
 
 Once a worksheet has more arrays than it can place, the filled-down copies of
-a formula that gave one are not evaluated: they show `#SPILL!`.
+a formula that gave one are not evaluated: they show `#SPILL!`. So do spills
+that read one another and still change after that many cells.
+
+A chain of formulas may be of any length. One that would be nested more deeply
+than that is evaluated first, on its own (`src/core/workbook/deep-chains.ts`).
 
 Exceeding a bound produces an ordinary formula error (`#NUM!`, `#VALUE!`,
 or `#SPILL!`) in that one cell. A function that throws unexpectedly is

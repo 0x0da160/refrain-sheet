@@ -26,7 +26,8 @@ vi.mock('../../src/core/workbook/recalc-dependents', async (importOriginal) => {
     ...actual,
     formulaCellsReading: (...args: Parameters<typeof actual.formulaCellsReading>) => {
       const reached = actual.formulaCellsReading(...args);
-      if (reached) {
+      // The formulas that fill cells ask it too, with a budget of their own (spill-rounds.ts).
+      if (reached && args[3] === 2_000_000) {
         narrow.followed += 1;
       }
       return reached;

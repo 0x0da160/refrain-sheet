@@ -167,6 +167,8 @@ export interface ValueGrid {
    * object per cell.
    */
   column?(): ColumnData | null;
+  /** One of the cells, without reading the others from the worksheet. */
+  one?(row: number, col: number): FormulaValue;
 }
 
 /** What `kinds[i]` of a {@link ColumnData} says the cell holds. */

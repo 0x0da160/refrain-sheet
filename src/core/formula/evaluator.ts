@@ -5,7 +5,7 @@
  * correctness requirement (see knowledge/architecture/dependency-rules.md).
  */
 import { DEFAULT_DISPLAY_LANGUAGE } from '../workbook/display-language';
-import { boundsFor, cellReaderFor, type EvalContext, type LeftOut } from './eval-context';
+import { boundsFor, cellReaderFor, type EvalContext, EvaluationStopped, type LeftOut } from './eval-context';
 import {
   type FnArg,
   type FnContext,
@@ -526,7 +526,10 @@ function evalCall(name: string, args: AstNode[], ctx: EvalContext, frame: Frame)
   let result: FnResult;
   try {
     result = fn.call(accessors, frame.fn);
-  } catch {
+  } catch (error) {
+    if (error instanceof EvaluationStopped) {
+      throw error;
+    }
     // A function must not be able to take the whole application down. Any
     // unexpected throw (a host limit such as string length, or a bug) becomes
     // an ordinary formula error in that one cell.

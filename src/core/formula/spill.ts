@@ -46,12 +46,9 @@
  *
  * ## What a spilling formula can see
  *
- * A dynamic-array formula reads derived cells as **blank**. Anchors are all
- * evaluated before any of them is placed, so the answer cannot depend on the
- * order two spills happen to sit in, and there is no way to build a spill that
- * feeds itself. Ordinary formulas — `SUM`, `IF`, everything that is not itself
- * an array formula — see spilled values normally. To chain one dynamic array
- * into another, reference the *anchor* cell.
+ * Every formula sees spilled values, a spilling one those of the others too.
+ * `workbook/spill-rounds.ts` works them out in rounds, so that the answer
+ * does not depend on the order two spills happen to sit in.
  */
 
 import type { AstNode } from './parser';
@@ -178,7 +175,7 @@ export function canSpill(ast: AstNode): boolean {
   }
 }
 
-/** What the spill builder needs from a worksheet. */
+/** What placing arrays needs to know of a worksheet. */
 export interface SpillSource {
   readonly rowCount: number;
   readonly columnCount: number;
@@ -186,84 +183,103 @@ export interface SpillSource {
   getValue(row: number, col: number): string;
   /** Whether merged cells hide the cell. */
   isCovered(row: number, col: number): boolean;
-  /**
-   * Every formula cell that {@link canSpill} accepts, in row-major order,
-   * already evaluated to its array result — or null when this evaluation did
-   * not produce one (a scalar, or an error).
-   */
-  listArrayResults(): ArrayResult[];
 }
 
 /**
- * Place every array result on the worksheet, resolving collisions by the
- * documented rules. Pure: it reads the source and returns a new map.
+ * What came of placing an array: its cells are filled, or it has no room whatever the
+ * other arrays do, or none next to those placed before it.
  */
-export function buildSpillMap(source: SpillSource): SpillMap {
-  const results = source.listArrayResults();
-  if (results.length === 0) {
-    return EMPTY_SPILL_MAP;
-  }
-  const anchors = new Map<string, SpillAnchor>();
-  const derived = new Map<string, string>();
-  const blocked = new Set<string>();
-  let placedCells = 0;
-  let considered = 0;
+export type Placed = 'filled' | 'blocked' | 'taken';
 
-  for (const entry of results) {
-    if (entry.grid === null) {
-      continue;
+/**
+ * The arrays of one worksheet, placed one after the other by the documented
+ * rules. Placed again, a formula leaves the cells it filled before.
+ */
+export class SpillPlacement implements SpillMap {
+  readonly anchors = new Map<string, SpillAnchor>();
+  readonly derived = new Map<string, string>();
+  readonly blocked = new Set<string>();
+  /** Cells the arrays placed come to, those of the formulas included. */
+  private cells = 0;
+
+  constructor(private readonly source: SpillSource) {}
+
+  /** Place what a formula gives, or null when it gives no array. */
+  place({ row, col, grid }: ArrayResult): Placed | null {
+    const key = cellKey(row, col);
+    const before = this.anchors.get(key);
+    if (before && grid && grid !== 'no room' && sameSize(before.grid, grid)) {
+      this.anchors.set(key, { ...before, grid });
+      return 'filled';
     }
-    const key = cellKey(entry.row, entry.col);
-    considered += 1;
-    if (considered > MAX_SPILL_ANCHORS || entry.grid === 'no room') {
-      blocked.add(key);
-      continue;
+    this.remove(key);
+    if (!grid) {
+      return null;
     }
-    const bottom = entry.row + entry.grid.rows - 1;
-    const right = entry.col + entry.grid.cols - 1;
+    const place = this.roomFor(row, col, grid);
+    if (place !== 'filled' || grid === 'no room') {
+      this.blocked.add(key);
+      return place;
+    }
+    const anchor = { row, col, bottom: row + grid.rows - 1, right: col + grid.cols - 1, grid };
+    this.anchors.set(key, anchor);
+    this.cells += grid.rows * grid.cols;
+    forEachFilled(anchor, (r, c) => {
+      this.derived.set(cellKey(r, c), key);
+      return true;
+    });
+    return 'filled';
+  }
+
+  private roomFor(row: number, col: number, grid: ValueGrid | 'no room'): Placed {
+    if (grid === 'no room' || this.anchors.size + this.blocked.size >= MAX_SPILL_ANCHORS) {
+      return 'taken';
+    }
+    const { source } = this;
+    const bottom = row + grid.rows - 1;
+    const right = col + grid.cols - 1;
     if (bottom >= source.rowCount || right >= source.columnCount) {
-      blocked.add(key);
-      continue;
+      return 'blocked';
     }
-    if (placedCells + entry.grid.rows * entry.grid.cols > MAX_SPILL_CELLS) {
-      blocked.add(key);
-      continue;
+    if (this.cells + grid.rows * grid.cols > MAX_SPILL_CELLS) {
+      return 'taken';
     }
-    let clear = true;
-    for (let r = entry.row; r <= bottom && clear; r++) {
-      for (let c = entry.col; c <= right; c++) {
-        const target = cellKey(r, c);
-        if (r === entry.row && c === entry.col) {
-          continue; // the anchor holds the formula itself
-        }
-        if (
-          source.getValue(r, c) !== '' ||
-          source.isCovered(r, c) ||
-          derived.has(target) ||
-          anchors.has(target)
-        ) {
-          clear = false;
-          break;
-        }
+    let place: Placed = 'filled';
+    forEachFilled({ row, col, bottom, right }, (r, c) => {
+      const key = cellKey(r, c);
+      if (source.getValue(r, c) !== '' || source.isCovered(r, c)) {
+        place = 'blocked';
+      } else if (this.derived.has(key)) {
+        place = 'taken';
+      }
+      return place === 'filled';
+    });
+    return place;
+  }
+
+  private remove(key: string): void {
+    this.blocked.delete(key);
+    const anchor = this.anchors.get(key);
+    if (anchor) {
+      this.anchors.delete(key);
+      this.cells -= anchor.grid.rows * anchor.grid.cols;
+      forEachFilled(anchor, (r, c) => this.derived.delete(cellKey(r, c)));
+    }
+  }
+}
+
+const sameSize = (a: ValueGrid, b: ValueGrid): boolean => a.rows === b.rows && a.cols === b.cols;
+
+/** Go through the cells an array fills, the formula's own left out, while `visit` says to go on. */
+function forEachFilled(
+  { row, col, bottom, right }: Omit<SpillAnchor, 'grid'>,
+  visit: (row: number, col: number) => boolean,
+): void {
+  for (let r = row; r <= bottom; r++) {
+    for (let c = r === row ? col + 1 : col; c <= right; c++) {
+      if (!visit(r, c)) {
+        return;
       }
     }
-    if (!clear) {
-      blocked.add(key);
-      continue;
-    }
-    anchors.set(key, { row: entry.row, col: entry.col, bottom, right, grid: entry.grid });
-    for (let r = entry.row; r <= bottom; r++) {
-      for (let c = entry.col; c <= right; c++) {
-        if (r === entry.row && c === entry.col) {
-          continue;
-        }
-        derived.set(cellKey(r, c), key);
-      }
-    }
-    placedCells += entry.grid.rows * entry.grid.cols;
   }
-  if (anchors.size === 0 && blocked.size === 0) {
-    return EMPTY_SPILL_MAP;
-  }
-  return { anchors, derived, blocked };
 }

@@ -101,3 +101,9 @@ export function cellReaderFor(
   }
   return (row, col) => getSheetCell(sheet, row, col);
 }
+
+/**
+ * Thrown by a reader of cells to end the evaluation of the formula that
+ * reads, which is no error of the formula: functions let it pass.
+ */
+export class EvaluationStopped extends Error {}

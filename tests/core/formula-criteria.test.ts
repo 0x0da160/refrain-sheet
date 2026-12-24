@@ -80,26 +80,49 @@ describe('criteria matching', () => {
   });
 
   it('handles booleans and blanks per the documented rules', () => {
-    expect(matches(1, bool(true))).toBe(true);
-    expect(matches(0, bool(false))).toBe(true);
+    expect(matches(1, bool(true))).toBe(false);
+    expect(matches('TRUE', bool(true))).toBe(true);
+    expect(matches('<>TRUE', bool(false))).toBe(true);
+    expect(matches('>0', bool(true))).toBe(false);
     expect(matches('', blank)).toBe(true);
     expect(matches('=', blank)).toBe(true);
     expect(matches('<>', blank)).toBe(false);
     expect(matches('<>', num(1))).toBe(true);
+    // An empty text is not a blank cell, except for "".
+    expect(matches('', text(''))).toBe(true);
+    expect(matches('=', text(''))).toBe(false);
+    expect(matches('<>', text(''))).toBe(true);
+    const zero = parseCriterion(blank);
+    expect(zero.ok && matchesCriterion(num(0), zero.criterion)).toBe(true);
+    expect(zero.ok && matchesCriterion(blank, zero.criterion)).toBe(false);
     expect(matches('apple', blank)).toBe(false);
     expect(matches('>0', blank)).toBe(false);
   });
 
-  it('never matches an error cell', () => {
+  it('matches an error cell by its code, and with whatever leaves out something else', () => {
+    expect(matches('#DIV/0!', err)).toBe(true);
+    expect(matches('#N/A', err)).toBe(false);
+    expect(matches('<>#DIV/0!', err)).toBe(false);
+    expect(matches('<>apple', err)).toBe(true);
     expect(matches('>0', err)).toBe(false);
-    expect(matches('<>', err)).toBe(false);
+    expect(matches('<>', err)).toBe(true);
     expect(matches('', err)).toBe(false);
+    expect(matches('*', err)).toBe(false);
   });
 
-  it('a numeric criterion matches numbers, not numeric-looking text', () => {
+  it('a numeric criterion matches numbers, and text that reads as the number', () => {
     expect(matches(10, num(10))).toBe(true);
     expect(matches('10', num(10))).toBe(true);
-    expect(matches('10', text('10'))).toBe(false);
+    expect(matches('10', text('10'))).toBe(true);
+    expect(matches('<>10', text('10'))).toBe(false);
+    expect(matches('10', text('10 apples'))).toBe(false);
+  });
+
+  it('a wildcard matches text alone, and one with ~ before it is an ordinary character', () => {
+    expect(matches('1*', text('12'))).toBe(true);
+    expect(matches('1*', num(12))).toBe(false);
+    expect(matches('a~*b', text('a*b'))).toBe(true);
+    expect(matches('a~*b', text('aab'))).toBe(false);
   });
 });
 

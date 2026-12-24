@@ -36,18 +36,22 @@
  * string; error → not text (the error propagates).
  *
  * **To boolean** ({@link coerceToBoolean}) — boolean → itself; number → false
- * only when zero; blank → false; text → *not a boolean* (`#VALUE!`), matching
- * conventional spreadsheets, which never read `"TRUE"` as a boolean in a
- * logical position; error → not a boolean.
+ * only when zero; blank → false; the text `TRUE` or `FALSE`, in any case → that
+ * boolean, and any other text → *not a boolean* (`#VALUE!`); error → not a
+ * boolean.
  *
- * **Blanks inside ranges** are skipped by aggregation (`SUM`, `AVERAGE`,
- * `COUNT`, `MEDIAN`, …) and are *not* treated as zero. A blank used directly
- * in arithmetic (`=A1+1` with `A1` empty) is zero, as above. This is the
- * conventional spreadsheet split and the two rules are deliberately different.
+ * **Cells are not converted by aggregation** (`SUM`, `AVERAGE`, `COUNT`,
+ * `MEDIAN`, …): it takes the numbers in them and passes over blanks, text and
+ * booleans, in a single cell as in a range. What the formula itself holds is
+ * converted (`SUM("5", TRUE)` is 6), and so is a cell used directly in
+ * arithmetic (`=A1+1` with `A1` empty is 1). This is the conventional
+ * spreadsheet split and the two rules are deliberately different.
  *
  * **Errors** propagate through every operator and function unless the function
- * documents that it inspects them — today only `IFERROR`, which is why it must
- * evaluate its first argument without the caller collapsing errors first.
+ * documents that it inspects them (`IFERROR`), counts them (`COUNTA`) or
+ * passes over them (`COUNT`, and a range that criteria are tested on), which is
+ * why those must evaluate an argument without the caller collapsing errors
+ * first.
  *
  * Nothing here touches the DOM, the network, `eval`, or `new Function`.
  */
@@ -330,13 +334,7 @@ export function coerceToText(value: FormulaValue): string | null {
   }
 }
 
-/**
- * Coerce to a boolean per the module's documented rules, or null.
- *
- * Text never coerces — not even `"TRUE"`. Conventional spreadsheets reject it
- * in a logical position, and accepting it would make `=AND(A1)` depend on
- * whether a cell holds the *word* TRUE or the boolean.
- */
+/** Coerce to a boolean per the module's documented rules, or null. */
 export function coerceToBoolean(value: FormulaValue): boolean | null {
   switch (value.type) {
     case 'boolean':
@@ -346,6 +344,7 @@ export function coerceToBoolean(value: FormulaValue): boolean | null {
     case 'empty':
       return false;
     case 'string':
+      return /^true$/i.test(value.value) ? true : /^false$/i.test(value.value) ? false : null;
     case 'error':
       return null;
   }

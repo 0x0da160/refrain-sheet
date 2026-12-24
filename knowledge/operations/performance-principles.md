@@ -63,7 +63,7 @@ progress.
 | Find-as-you-type counts                                          | 120 ms debounce + wall-clock search budget (partial results instead of a freeze)                                                                                     | `src/ui/find-bar.ts`, `src/core/search.ts`                                                                          |
 | Formula recalculation                                            | Lazy evaluation with memoization; only displayed cells are computed; a cell change drops only the results that can read it                                           | `src/core/workbook/recalc-engine.ts`, `recalc-dependents.ts`                                                        |
 | Filled-down formulas                                             | Consecutive copies of one formula share a single parsed tree, evaluated with a row shift; membership is decided by exact text                                        | `src/core/formula/template.ts`, `src/core/workbook/formula-runs.ts`                                                 |
-| `COUNTIFS` / `SUMIFS` / `AVERAGEIFS` over long columns           | Typed column copies and one cached bit mask per (column, criterion); sums added in row order; columns holding an error scanned position by position                  | `src/core/formula/columnar.ts`, `src/core/workbook/column-store.ts`                                                 |
+| `COUNTIFS` / `SUMIFS` / `AVERAGEIFS` over long columns           | Typed column copies and one cached bit mask per (column, criterion); sums added in row order                                                                         | `src/core/formula/columnar.ts`, `src/core/workbook/column-store.ts`                                                 |
 | Formula-cell enumeration                                         | Per-row formula index (built lazily, maintained by every mutator) so the status-bar count and reference-rewrite scan skip formula-free rows                          | `src/core/workbook/rsf-document.ts` (`formulaPerRow`)                                                               |
 | `.rsf` save / open                                               | JSON + WASM Zstandard + CRC-32 behind the busy indicator; decompression bounded by the header length (512 MiB ceiling)                                               | `src/core/workbook/rsf-codec.ts`, `wasm/src/compress.rs`                                                            |
 | `.xlsx` cells, both directions                                   | Rust inflates and reads, or writes and compresses, a worksheet in chunks; only plain cells cross as numbers and joined text, and TypeScript decides anything unusual | `wasm/src/xlsx_read.rs`, `wasm/src/xlsx_write.rs`, `src/core/interchange/xlsx/sheet-scan.ts`, `sheet-core-write.ts` |
@@ -173,7 +173,7 @@ moved into the Rust core.
 - **`SUMIFS`/`COUNTIFS`/wildcard criteria matching**
   (`src/core/formula/functions/index.ts`, `src/core/formula/criteria.ts`) — the
   closest real candidate (~166–244 ms per 100,000 cells measured), but the
-  values are `FormulaValue`s with error-propagation semantics, so only the
+  values are `FormulaValue`s of several kinds, errors included, so only the
   comparison core could move to Rust while type dispatch stayed in JS —
   the same evaluator-language-split risk that keeps formula evaluation
   itself JS-only. **Revisit only if profiling shows a specific

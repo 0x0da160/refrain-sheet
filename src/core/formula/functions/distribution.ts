@@ -10,6 +10,7 @@ import {
   collectNumbers,
   DIV0_ERR,
   gridOf,
+  isReference,
   NA_ERR,
   NUM_ERR,
   numberOf,
@@ -148,12 +149,12 @@ for (const [name, reduce] of [
         if (!read.ok) {
           return read.error;
         }
-        const single = !arg.isRange() && read.grid.rows * read.grid.cols === 1;
+        const single = !isReference(arg) && read.grid.rows * read.grid.cols === 1;
         for (const value of flattenGrid(read.grid)) {
           if (value.type === 'error') {
             return value;
           }
-          if (value.type === 'empty') {
+          if (value.type === 'empty' && !arg.isOmitted()) {
             continue;
           }
           // A text given by itself has to be a number, as for AVERAGE.

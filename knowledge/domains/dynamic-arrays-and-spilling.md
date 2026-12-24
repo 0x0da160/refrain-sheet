@@ -76,9 +76,9 @@ the rows that meet both conditions.
   With one condition they give the chosen argument whole, and never evaluate
   the others. A blank cell they pass on in an array counts as 0.
 - `SUM`, `AVERAGE`, `COUNT` and the others that add up or count leave out
-  text, `TRUE` and `FALSE` in an array, so `AVERAGE(IF(A1:A9="x", B1:B9))`
-  takes the rows with an x only, and `COUNT` leaves out errors in one too. In a
-  range of cells `TRUE` and `FALSE` count as 1 and 0.
+  text, `TRUE` and `FALSE` in an array, as they do in cells, so
+  `AVERAGE(IF(A1:A9="x", B1:B9))` takes the rows with an x only, and `COUNT`
+  leaves out errors too.
 - `{1,2;3,4}` is an array written out: `,` between columns, `;` between rows,
   numbers, text, `TRUE`, `FALSE` and errors in it.
 - One array that would read more than 200,000,000 cells, such as 20,000

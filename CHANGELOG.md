@@ -68,7 +68,12 @@ really is internal, rather than inventing an entry to satisfy it.
 ### Changed
 
 - Charts write numbers as the cells they show, such as `¥1,000` or `25%`, and dates in the first column or row are the names of the categories. Before, numbers had no format, and dates were a series of their own.
-- In an array that a formula works out, `SUM`, `AVERAGE`, `COUNT`, `MIN`, `MAX`, `MEDIAN` and similar functions now leave out `TRUE` and `FALSE`, so `=AVERAGE(IF(A1:A9="x", B1:B9))` takes only the rows with an x. To count the cells that meet a condition, write `=SUM(--(A1:A9>3))`, `=SUMPRODUCT(--(A1:A9>3))` or `=COUNTIF(A1:A9, ">3")`; `=SUM(A1:A9>3)` is now 0. `TRUE` and `FALSE` in cells still count as 1 and 0.
+- Sums, counts and averages now treat cells the way other spreadsheets do, so results can change in files you already have:
+  - `SUM`, `AVERAGE`, `COUNT`, `MIN`, `MAX`, `MEDIAN` and similar functions take only the numbers in cells and in arrays. `TRUE` and `FALSE` there no longer count as 1 and 0, and a single cell with text is passed over like one in a range; before, `=SUM(A1)` showed `#VALUE!` for it. To count the cells that meet a condition, write `=SUM(--(A1:A9>3))` or `=COUNTIF(A1:A9, ">3")`.
+  - `SUMPRODUCT` takes `TRUE` as 0. Write a condition as `=SUMPRODUCT(--(A1:A9="x"), B1:B9)` or `=SUMPRODUCT((A1:A9="x")*B1:B9)`.
+  - `COUNT`, and `COUNTIF`, `SUMIF` and the other functions with criteria, no longer stop at an error in the range. `=COUNTIF(A1:A9, "#N/A")` counts the cells with that error.
+  - In criteria, `TRUE` no longer matches 1, `"*"` counts only text, 5 also matches the text 5, `"="` leaves out empty texts, and a blank cell given as the criterion means 0.
+  - `IF`, `AND`, `OR` and `NOT` read the texts `TRUE` and `FALSE`; before, they showed `#VALUE!`.
 
 ### Fixed
 

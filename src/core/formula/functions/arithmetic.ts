@@ -2,9 +2,9 @@
 /**
  * Powers, logarithms, whole-number arithmetic and trigonometry.
  */
-import { numberValue } from '../value';
-import { type FunctionDef, functionGroup } from './contract';
-import { collectNumbers, decimal, DIV0_ERR, NUM_ERR, power } from './helpers';
+import { type FormulaValue, numberValue } from '../value';
+import { type FnArg, type FunctionDef, functionGroup } from './contract';
+import { collectNumbers, decimal, DIV0_ERR, isReference, NUM_ERR, power, VALUE_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();
@@ -158,7 +158,7 @@ for (const [name, reduce] of ofMany) {
     call: (args) => {
       const numbers: number[] = [];
       for (const arg of args) {
-        const error = collectNumbers(arg, numbers);
+        const error = collectNumbers(arg, numbers) ?? (name === 'SUMSQ' ? null : notANumber(arg));
         if (error) {
           return error;
         }
@@ -166,6 +166,11 @@ for (const [name, reduce] of ofMany) {
       return numberValue(reduce(numbers));
     },
   });
+}
+
+/** `#VALUE!` for a cell with a text, which a divisor or a multiple cannot leave out as a sum can. */
+function notANumber(arg: FnArg): FormulaValue | null {
+  return !arg.isRange() && isReference(arg) && arg.value().type === 'string' ? VALUE_ERR : null;
 }
 
 function wholeNumbers(

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Routines (docs/proposals/csv-check-sheets.md, decision 9): saved steps
+ * Routines (knowledge/formats/csv-check-sheets.md, decision 9): saved steps
  * that also hold the shape of the file they are for (`match`), the check
  * sheet it must pass and how it is saved (`src/core/csv-steps.ts`). This
  * module compares a routine with a file: whether the file is of its shape,

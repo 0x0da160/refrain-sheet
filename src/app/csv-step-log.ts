@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The steps done to an open CSV file that could be saved as steps
- * (docs/proposals/csv-steps.md, "save afterwards"): each Clean Up Values
+ * (knowledge/formats/csv-steps.md, "save afterwards"): each Clean Up Values
  * tool, Remove Duplicate Rows and Remove Notes Above Table that changed the
  * file, each tool of Check Import's Fix Cells, and each step of a
  * saved-steps run, in the order they were done. A step leaves the list when

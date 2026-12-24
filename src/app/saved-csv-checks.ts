@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Check sheets kept on this device (docs/proposals/csv-check-sheets.md,
+ * Check sheets kept on this device (knowledge/formats/csv-check-sheets.md,
  * decision 7), kept like saved steps (`saved-csv-steps.ts`): each under its
  * name, in `localStorage`, as the text of a check sheet file, so what is
  * kept here reads back through the same checks as a check sheet file

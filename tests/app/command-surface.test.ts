@@ -3,9 +3,8 @@
 /**
  * Characterization of the command surface: for every command id and a fixed
  * set of tab situations, what `isEnabled` and `disabledReason` answer. The
- * snapshot is the behaviour the command layer had before it was restructured
- * (docs/proposals/structural-refactoring-plan.md, R0); any change to it must
- * be a deliberate, reviewed behaviour change.
+ * snapshot is the behaviour the command layer had before it was restructured;
+ * any change to it must be a deliberate, reviewed behaviour change.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';

@@ -113,7 +113,7 @@ export function dockSidePanel(panel: Element, position: 'top' | 'right' | 'botto
  * What saving `source` without the records in `deleted` (original numbering)
  * should give, built from the record spans alone — not from the serializer or
  * its planner, so it can check them. `source` has no deleted rows. Follows
- * docs/proposals/csv-row-deletion.md: the BOM, then every other record with
+ * knowledge/domains/csv-preservation-guarantee.md: the BOM, then every other record with
  * its own line ending; when the file had no final newline and its last
  * record is deleted, the new last row loses its line ending, unless that row
  * is empty.

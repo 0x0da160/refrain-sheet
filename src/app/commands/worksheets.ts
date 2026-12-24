@@ -458,7 +458,7 @@ export class WorksheetCommands {
    * CSV document directly, skipping the RSF conversion prompt entirely —
    * there is no on-disk byte layout to protect yet (#479). Delete Rows edits
    * any CSV directly too: it removes whole rows and keeps every other byte
-   * (docs/proposals/csv-row-deletion.md). Every other command on a CSV tab
+   * (knowledge/domains/csv-preservation-guarantee.md). Every other command on a CSV tab
    * still goes through `ensureRsf`, which asks first.
    */
   async runSheetOp(tab: Tab, id: SheetOpId): Promise<void> {

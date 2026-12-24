@@ -4,7 +4,7 @@ title: Dynamic arrays and spilling
 description: Spill anchors and derived cells, the #SPILL! error, placement order when spills compete, why only the anchor formula is ever saved, and which operators and functions are worked out for each cell of a range.
 sources:
   - resource: ../../README.md
-  - resource: ../../src/core/spill.ts
+  - resource: ../../src/core/formula/spill.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

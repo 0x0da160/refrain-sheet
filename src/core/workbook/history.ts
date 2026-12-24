@@ -210,7 +210,7 @@ export type Operation =
     }
   /**
    * Delete or restore whole rows of a plain CSV document, keeping every
-   * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
+   * other byte of the file (knowledge/domains/csv-preservation-guarantee.md). `records`
    * are record numbers in the file as opened, ascending, so the operation
    * stays valid whatever the visible row numbers become. `delete` deletes
    * them when applied and restores them when undone; `restore` (Discard All

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Save and Make Change Record… in the edited-cells list
- * (docs/proposals/csv-change-record.md, decision 3): ask for the note and
+ * (knowledge/formats/csv-change-record.md, decision 3): ask for the note and
  * whether the values go in, save the file as File > Save does, and offer
  * the change record of that save, one HTML file a checker opens in any
  * browser (`src/core/csv/change-record-html.ts`).

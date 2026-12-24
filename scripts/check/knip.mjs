@@ -7,12 +7,17 @@
 // reported, so the list can never go stale and silently cover a future
 // regression under the same name.
 //
-// DEFERRED holds findings that are known, classified, and intentionally left
-// in place pending explicit human review (see docs/knip-baseline.md). They
-// are listed one by one (file + issue type + name) rather than through a
-// per-file knip.jsonc ignore, so a *new* unused export in the same file is
-// still caught. Never add an entry here to make CI pass: classify the
-// finding in docs/knip-baseline.md first (the cleanup-audit skill).
+// Knip's "unused export" means unused in *other files*: most findings are used
+// inside their own file, so the fix is dropping `export`, not the code. Delete
+// something only after reading every mention of its name in the whole
+// repository, strings and lookup tables included; a doc comment is not a use.
+// Anything the RSF format, the wasm/ codecs, or saved data depends on is a
+// human's decision.
+//
+// DEFERRED holds findings left in place for that decision, one by one (file +
+// issue type + name) rather than through a per-file knip.jsonc ignore, so a
+// *new* unused export in the same file is still caught. Give each entry a
+// comment saying why it stays; never add one to make CI pass.
 
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -20,9 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** `<file>|<issue type>|<name>` — each needs a docs/knip-baseline.md entry. */
-// Empty: every finding is resolved. Add an entry only after classifying it
-// in docs/knip-baseline.md (the cleanup-audit skill).
+/** `<file>|<issue type>|<name>`. */
 const DEFERRED = new Set([]);
 
 const run = spawnSync('npx', ['--no-install', 'knip', '--no-progress', '--reporter', 'json'], {
@@ -59,11 +62,9 @@ for (const key of resolved) {
 }
 if (unexpected.length || resolved.length) {
   console.error(
-    'check-knip: verify each new finding (docs/knip-baseline.md, cleanup-audit skill) — delete dead code, ' +
-      'fix the Knip config for a real usage Knip cannot see, or classify it for human review.',
+    'check-knip: verify each new finding — unexport or delete dead code, or fix the Knip config for a ' +
+      'real usage Knip cannot see (the header of scripts/check/knip.mjs says how).',
   );
   process.exit(1);
 }
-console.warn(
-  `check-knip: ok: only the ${DEFERRED.size} deferred findings remain (see docs/knip-baseline.md)`,
-);
+console.warn(`check-knip: ok: no unused code (${DEFERRED.size} deferred)`);

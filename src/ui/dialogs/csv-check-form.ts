@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Check Import > Edit… and Make by Hand…: a check sheet in a form
- * (docs/proposals/csv-check-sheets.md, decision 6). Every rule of the
+ * (knowledge/formats/csv-check-sheets.md, decision 6). Every rule of the
  * format (`src/core/csv-check.ts`) has a field; an empty field leaves its
  * rule out. What the form makes is read back through the same checks as a
  * check sheet file, so the form can never keep a check sheet a file could

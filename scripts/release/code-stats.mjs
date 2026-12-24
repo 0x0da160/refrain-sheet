@@ -20,9 +20,9 @@
 // The output is intentionally free of timestamps, commit hashes, cloc version
 // numbers, and elapsed times. Those change on every run, which would make the
 // generated diff non-empty even when the code has not changed at all — and the
-// whole point of its callers (scripts/release/index.mjs, which folds the table into
-// every release commit, and .github/workflows/release-docs.yml) is that the
-// file changes only when there IS a real difference.
+// whole point of its caller (scripts/release/index.mjs, which folds the table into
+// every release commit) is that the file changes only when there IS a real
+// difference.
 //
 // Table formatting matches what Prettier produces for Markdown tables (padded
 // cells, right-aligned numeric columns), so the rewritten README still passes

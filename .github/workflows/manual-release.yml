@@ -12,8 +12,7 @@ name: Manual release recovery
 #
 # The release commit also carries the CHANGELOG.md section for the new version
 # (the `[Unreleased]` entries, filed by scripts/release/changelog.mjs) and the refreshed
-# README.md code statistics (scripts/release/code-stats.mjs + cloc). Both can be caught
-# up by hand with the `Release docs` workflow.
+# README.md code statistics (scripts/release/code-stats.mjs + cloc).
 #
 # The full check suite runs once, in the validate job's documented dry run. The
 # bump job reuses that result only while `main` is still the commit it ran on
@@ -37,7 +36,7 @@ name: Manual release recovery
 #
 # NOTE ON `dry_run`: the input defaults to `false`, so the box must be ticked to
 # get a validation-only run. Run it that way first — see
-# knowledge/agent-loop/budget-rollback-and-release.md § Manual release recovery.
+# knowledge/operations/releasing.md § Releasing from the Actions UI.
 #
 # NOTE ON `pr_number` and `use_latest_merged_pr`: the release source is ALWAYS one
 # specific merged pull request. That is the authorization and the audit trail, and

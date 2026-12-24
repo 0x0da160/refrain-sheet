@@ -465,7 +465,7 @@ function cleanUpItems(): Array<MenuItemDef | 'separator'> {
     { labelKey: 'menu.data.removeDuplicateRows', command: 'sheet.removeDuplicateRows' },
     { labelKey: 'menu.data.removeLeadingNotes', command: 'sheet.removeLeadingNotes' },
     'separator',
-    // The tools above, done to one CSV file, saved and run again on the next (docs/proposals/csv-steps.md).
+    // The tools above, done to one CSV file, saved and run again on the next (knowledge/formats/csv-steps.md).
     { labelKey: 'menu.data.saveSteps', command: 'data.saveSteps' },
     { labelKey: 'menu.data.runSteps', command: 'data.runSteps' },
     // The same steps on several files picked from disk, each result a new file.

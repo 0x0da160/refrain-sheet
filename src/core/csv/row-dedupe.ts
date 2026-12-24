@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Finding the rows of a CSV table that repeat an earlier row, for Remove
- * Duplicate Rows (docs/proposals/csv-row-deletion.md, decision D4). The rows
+ * Duplicate Rows (knowledge/domains/csv-preservation-guarantee.md). The rows
  * found are deleted like any others (the `csvRows` history operation), so
  * the bytes of every row that stays are kept; this only chooses which go.
  *

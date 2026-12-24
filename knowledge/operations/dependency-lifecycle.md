@@ -110,8 +110,8 @@ every Claude Code session starts knowing what is overdue.
   `npm update <alias> --package-lock-only --ignore-scripts`. The SBOM tracks an
   alias under its real package name (`npm:typescript@7`,
   `npm:@typescript/typescript6@6`).
-- **Release and deploy workflows** (`release.yml`, `manual-release.yml`,
-  `release-docs.yml`) are high-risk: their action and Node.js upgrades are
+- **Release and deploy workflows** (`release.yml`,
+  `manual-release.yml`) are high-risk: their action and Node.js upgrades are
   planned in the register and need human approval.
 - **Notices:** `THIRD-PARTY-NOTICES.md` records exact versions of runtime
   dependencies and linked crates (`tests/tooling/third-party-notices.test.ts`).

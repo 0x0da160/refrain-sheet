@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * A hand-written, dependency-free row-diff engine for comparing two tables
- * shaped like `sql-engine.ts`'s `SqlTable` (a header row plus string rows) —
- * see docs/proposals/csv-diff-review.md for the product background and
- * knowledge/architecture/index.md "The SQL query engine" for why this, like the SQL
+ * shaped like `sql-engine.ts`'s `SqlTable` (a header row plus string rows).
+ * See knowledge/architecture/system-overview.md "The SQL query engine" for why this, like the SQL
  * engine, carries no new dependency (a WASM RDB was evaluated and rejected
  * there for the same CSP/module-loading/dependency-count reasons).
  *

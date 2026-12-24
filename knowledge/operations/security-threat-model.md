@@ -5,7 +5,6 @@ description: The offline-by-design guarantee, the Google Drive sync exception's 
 sources:
   - resource: ../../src/app/recent-files.ts
   - resource: ../../src/app/launch-files.ts
-  - resource: docs/security.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

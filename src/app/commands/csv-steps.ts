@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Saved steps on an open CSV file (docs/proposals/csv-steps.md): Data >
+ * Saved steps on an open CSV file (knowledge/formats/csv-steps.md): Data >
  * Clean Up Values > Save as Steps… and Run Steps….
  *
  * Saving picks from the steps done to the file (`../csv-step-log.ts`) and
@@ -21,7 +21,7 @@
  * last time.
  *
  * Steps saved with the file's headings, a check sheet or save settings are a
- * routine (docs/proposals/csv-check-sheets.md, decision 9): Run Steps shows
+ * routine (knowledge/formats/csv-check-sheets.md, decision 9): Run Steps shows
  * first the routine whose headings the file has, and what differs from last
  * time; after the run it offers to save in the routine's settings and opens
  * Check Import with its check sheet.

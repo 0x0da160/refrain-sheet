@@ -236,7 +236,7 @@ CSV-only edition (the `data.` group).
 **Data > Validation > Check Import…** is the same kind of panel for a CSV
 file checked against a check sheet (`src/ui/import-check-panel.ts`,
 `src/core/csv/import-check.ts`; the format is `src/core/csv-check.ts` and
-`docs/proposals/csv-check-sheets.md`): the rules of the system the file is
+`knowledge/formats/csv-check-sheets.md`): the rules of the system the file is
 imported into. Open Check Sheet… reads a `.check.json` file as untrusted
 data (`src/app/csv-check-file.ts`); it stays chosen for every CSV tab until
 another is opened. Columns are found by heading as steps find them; one the

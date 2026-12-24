@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Run Steps on Several Files (docs/proposals/csv-check-sheets.md, the
- * seventh pull request): a set of saved steps shown in full, the files to run it on and where
+ * Run Steps on Several Files (knowledge/formats/csv-check-sheets.md,
+ * decision 10): a set of saved steps shown in full, the files to run it on and where
  * the results go, then what happened to each file. The command layer picks
  * the files, runs the steps and writes the results
  * (`src/app/commands/csv-steps-batch.ts`); these dialogs only show them and

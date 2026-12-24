@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 /**
  * Delete Rows on a CSV file that has a file behind it
- * (docs/proposals/csv-row-deletion.md): no conversion prompt, one undo step,
+ * (knowledge/domains/csv-preservation-guarantee.md): no conversion prompt, one undo step,
  * only the rows a filter shows, a sort cleared with its notice, refusals
  * that say why, Discard All Edits bringing the rows back, the save safety
  * net, and the CSV-only edition.

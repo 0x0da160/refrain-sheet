@@ -12,7 +12,6 @@ const release = readFileSync('.github/workflows/release.yml', 'utf8');
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const dependencyReview = readFileSync('.github/workflows/dependency-review.yml', 'utf8');
 const manualRelease = readFileSync('.github/workflows/manual-release.yml', 'utf8');
-const releaseDocs = readFileSync('.github/workflows/release-docs.yml', 'utf8');
 const wasm = readFileSync('.github/workflows/wasm.yml', 'utf8');
 /** One job of the release workflow, from its name to the next job. */
 const job = (name: string): string => {
@@ -20,7 +19,7 @@ const job = (name: string): string => {
   if (text === undefined) throw new Error(`no job ${name}`);
   return text;
 };
-const allWorkflows = [release, ci, dependencyReview, manualRelease, releaseDocs, wasm];
+const allWorkflows = [release, ci, dependencyReview, manualRelease, wasm];
 
 describe('release + Pages workflow triggers', () => {
   it('triggers only on version tags — never on branches or pull requests', () => {
@@ -270,16 +269,7 @@ describe('dependency-review workflow', () => {
   });
 });
 
-describe('release docs (CHANGELOG.md + code statistics)', () => {
-  it('never runs on push or merge — only by hand', () => {
-    expect(releaseDocs).toMatch(/^on:\s*\n\s*workflow_dispatch:\s*$/m);
-    expect(releaseDocs).not.toMatch(/^\s*(push|pull_request|schedule):/m);
-    expect(releaseDocs).toMatch(/^permissions:\s*\n\s*contents:\s*read\s*$/m);
-    // It proposes a pull request; it never pushes to main.
-    expect(releaseDocs).toContain('chore/release-docs');
-    expect(releaseDocs).not.toMatch(/push[^\n]*\bmain\b/);
-  });
-
+describe('release commit (CHANGELOG.md + code statistics)', () => {
   it('the manual release installs cloc so the release commit carries the code statistics', () => {
     const bump = manualRelease.slice(manualRelease.indexOf('\n  bump:'));
     expect(bump).toContain('apt-get install -y --no-install-recommends cloc');

@@ -204,10 +204,9 @@ scripts/      build/, check/, release/, security/, ui-check/, bench/ and shared
               lib/ (npm run …)
 site/         the separate static marketing site, plain JS (npm run build:landing)
 knowledge/    the OKF knowledge bundle (architecture, operations, formats,
-              agent-loop, domains, ui, references, decisions)
-docs/         machine-checked ledgers (EOL register, Knip baseline, security
-              reviews and accepted scan findings) and
-              proposals/ (proposal and analysis records)
+              domains, ui, references, decisions)
+docs/         machine-checked ledgers (EOL register, security reviews and
+              accepted scan findings), older changelogs, and the backlog
 design-system/  Refrain Sheet Design System (v2/ is current); the single
               source of brand artwork and design tokens for the app and the
               landing site

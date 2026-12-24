@@ -90,7 +90,7 @@ This file complements, and does not override,
 [accessibility.md](accessibility.md) (ARIA, focus, non-colour cues), the
 [IP risk policy](../decisions/ip-risk-policy.md) (dialog wording is
 something we deliberately write ourselves), and
-[bilingual-communication.md](../agent-loop/bilingual-communication.md)
+[bilingual-communication.md](../operations/bilingual-communication.md)
 (which governs agent-authored GitHub text, not in-app strings).
 
 ---

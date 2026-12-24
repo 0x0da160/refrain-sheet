@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * What saved steps (docs/proposals/csv-steps.md) would do to a CSV file,
+ * What saved steps (knowledge/formats/csv-steps.md) would do to a CSV file,
  * worked out before anything is written. Each step sees the values the
  * steps before it would leave and skips the rows they would delete, but the
  * document is not touched: the result is one set of cell changes and one

@@ -3,7 +3,6 @@ type: operations-concept
 title: Performance measurements
 description: How to reproduce the benchmark suite, and the measured numbers for a specific revision. Time-sensitive — re-run before relying on the numbers for a new decision.
 sources:
-  - resource: docs/performance.md (migrated content; file removed after migration — see knowledge/log.md)
   - resource: ../../bench/perf.bench.ts
 status: stable
 stale_after: 2027-03-21T12:02:03Z

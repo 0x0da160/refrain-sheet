@@ -3,7 +3,6 @@ type: architecture-concept
 title: Formula engine dependency rules
 description: The formula engine's internal, acyclic module graph, its two governing rules, and why there is no WASM formula evaluator or worker.
 sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
   - resource: ../../src/core/formula/value.ts
   - resource: ../../src/core/formula/functions/index.ts
   - resource: ../../src/core/formula/index.ts

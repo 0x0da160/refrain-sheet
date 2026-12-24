@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The routine banner above the table (docs/proposals/csv-check-sheets.md,
+ * The routine banner above the table (knowledge/formats/csv-check-sheets.md,
  * decision 9). When a CSV file is opened whose headings a routine kept on
  * this device holds (saved steps with the headings of the file they are
  * for), the banner names the routine and offers Run Steps

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * A change record as the HTML file a person opens (decisions 1, 4, 5 and 7
- * of docs/proposals/csv-change-record.md). Its tables are written into the
+ * of knowledge/formats/csv-change-record.md). Its tables are written into the
  * HTML, so it reads and prints with scripts off; its one script checks
  * dropped files against the two hashes (`change-record-page.ts`).
  *

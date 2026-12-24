@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Check sheets for CSV files (docs/proposals/csv-check-sheets.md): the rules
+ * Check sheets for CSV files (knowledge/formats/csv-check-sheets.md): the rules
  * a CSV file must meet before another system imports it, such as an
  * accounting service's import spec, kept under a name so every month's file
  * can be checked against the same rules without changing it.

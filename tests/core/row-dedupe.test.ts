@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Finding duplicate rows of a CSV table (`src/core/csv/row-dedupe.ts`,
- * decision D4 in docs/proposals/csv-row-deletion.md): exact current text,
+ * knowledge/domains/csv-preservation-guarantee.md): exact current text,
  * the first in file order kept, missing is not empty, blank rows and rows
  * with undecodable bytes never deleted, and agreement with a plain
  * reference on random tables.

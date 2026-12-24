@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Characterization of the events `AppState` emits for a scripted session
- * (docs/proposals/structural-refactoring-plan.md, R0). Every UI surface
- * re-renders from these events, so splitting the state into stores must keep
+ * Characterization of the events `AppState` emits for a scripted session.
+ * Every UI surface re-renders from these events, so splitting the state into stores must keep
  * the same events in the same order.
  */
 import { describe, expect, it, vi } from 'vitest';

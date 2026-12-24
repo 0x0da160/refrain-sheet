@@ -4,11 +4,11 @@ title: Formula functions and errors
 description: The 210-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
-  - resource: ../../src/core/formula-functions.ts
-  - resource: ../../src/core/formula-criteria.ts
-  - resource: ../../src/core/formula-date.ts
-  - resource: ../../src/core/formula-text.ts
-  - resource: ../../src/core/formula-value.ts
+  - resource: ../../src/core/formula/functions/index.ts
+  - resource: ../../src/core/formula/criteria.ts
+  - resource: ../../src/core/formula/date.ts
+  - resource: ../../src/core/formula/text.ts
+  - resource: ../../src/core/formula/value.ts
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

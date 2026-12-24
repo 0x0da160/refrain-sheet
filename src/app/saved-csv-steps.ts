@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Saved steps kept on this device (docs/proposals/csv-steps.md): each set
+ * Saved steps kept on this device (knowledge/formats/csv-steps.md): each set
  * under its name, in `localStorage`, as the text of a steps file, so what is
  * kept here reads back through the same checks as a steps file someone sends
  * (`parseCsvStepsFile`). A stored set that no longer reads is left out, not

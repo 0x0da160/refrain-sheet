@@ -9,8 +9,7 @@
 // entries collected under `[Unreleased]` become `## [1.2.3] - <date>` and a
 // fresh, empty `[Unreleased]` heading is left above them.
 //
-// `sync` is the manual catch-up used by `.github/workflows/release-docs.yml`:
-// when the current package.json version is already tagged but has no section
+// `sync` is the manual catch-up: when the current package.json version is already tagged but has no section
 // yet (a release cut before this automation existed, or cut by hand), the
 // pending entries are filed under that version, dated by its tag. Otherwise
 // the entries belong to the next release and `sync` leaves the file alone.

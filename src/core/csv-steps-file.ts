@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The steps file (docs/proposals/csv-steps.md and, for routines,
- * docs/proposals/csv-check-sheets.md): saved steps as JSON text, written by
+ * The steps file (knowledge/formats/csv-steps.md and, for routines,
+ * knowledge/formats/csv-check-sheets.md): saved steps as JSON text, written by
  * Save as Steps and read back by Run Steps and from this device.
  *
  * Versions: 1 holds the steps; 2 adds Remove Notes Above Table; 3 makes the

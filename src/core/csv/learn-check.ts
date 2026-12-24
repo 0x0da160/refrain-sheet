@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Make a check sheet from this file (docs/proposals/csv-check-sheets.md,
+ * Make a check sheet from this file (knowledge/formats/csv-check-sheets.md,
  * decision 6): the rules the open CSV file meets now, read from it without
  * changing it, as a draft the user reads and trims before keeping it.
  * Deterministic, never guessed by AI: the same file always gives the same

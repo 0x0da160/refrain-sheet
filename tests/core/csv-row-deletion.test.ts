@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Deleting whole rows from a plain CSV: every byte outside the deleted rows
-// stays as it was (docs/proposals/csv-row-deletion.md). Example-based; the
+// stays as it was (knowledge/domains/csv-preservation-guarantee.md). Example-based; the
 // properties are in csv-row-deletion-fuzz.test.ts.
 import { describe, expect, it } from 'vitest';
 import { UTF8_BOM } from '../../src/core/csv/encoding';

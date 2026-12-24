@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @vitest-environment jsdom
 /**
- * Routines through the command layer (docs/proposals/csv-check-sheets.md,
+ * Routines through the command layer (knowledge/formats/csv-check-sheets.md,
  * decision 9): Save as Steps keeps the file's headings, a check sheet kept
  * on this device and save settings with the steps when asked; Run Steps
  * shows first the routine whose headings the file has, says what differs

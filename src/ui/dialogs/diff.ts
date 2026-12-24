@@ -109,10 +109,8 @@ function diffControls(body: HTMLElement, input: DiffDialogInput): DiffControls {
  * added/modified/deleted/unchanged/key_invalid. Compare and Export Diff as
  * CSV sit in the footer, and the panel stays open so a comparison can be
  * adjusted and run again. Nothing here mutates either source document —
- * see `src/core/diff-engine.ts` for the engine and
- * docs/proposals/csv-diff-review.md for the scope this first slice
- * deliberately stays within (results render as a plain, non-virtualized
- * table).
+ * see `src/core/diff-engine.ts` for the engine. The results are a plain,
+ * non-virtualized table.
  */
 export class DiffDialogs {
   showDiff(input: DiffDialogInput): Promise<void> {

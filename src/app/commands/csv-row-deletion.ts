@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The checks before whole rows of a CSV file are deleted in place (Delete
- * Rows, Remove Duplicate Rows; docs/proposals/csv-row-deletion.md), and the
+ * Rows, Remove Duplicate Rows; knowledge/domains/csv-preservation-guarantee.md), and the
  * notice that says why a deletion is refused. The deletion itself is the
  * `csvRows` history operation (`StructuralOpsState.deleteRowBlocks`).
  */

@@ -2,8 +2,6 @@
 type: architecture-concept
 title: System overview
 description: The four architectural layers, command flow, document/workbook data flow, the WASM boundary, the SQL engine, and long-running-operation slicing.
-sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

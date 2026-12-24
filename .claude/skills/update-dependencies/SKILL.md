@@ -87,7 +87,7 @@ upgrade changes it, stop and raise it — do not regenerate fixtures.
 - Debian base image: a release still in regular security support.
 - Actions: official `actions/*` on a major tag; any other action by full
   SHA (`.github/workflows/CLAUDE.md`).
-- `release.yml`, `manual-release.yml`, `release-docs.yml` are high-risk
+- `release.yml` and `manual-release.yml` are high-risk
   (root `CLAUDE.md`): do not change them in this flow — write or update a
   dated `plan` in the register and ask the user for approval.
 

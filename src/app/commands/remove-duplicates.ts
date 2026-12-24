@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Remove Duplicate Rows… on a CSV file (docs/proposals/csv-row-deletion.md,
- * decision D4): the rows that repeat an earlier row in the chosen columns
- * are deleted in one undoable step, the first of each kept. Which rows match
+ * Remove Duplicate Rows… on a CSV file
+ * (knowledge/domains/csv-preservation-guarantee.md): the rows that repeat an
+ * earlier row in the chosen columns are deleted in one undoable step, the first of each kept. Which rows match
  * is decided in `src/core/csv/row-dedupe.ts`; the deletion is the same one
  * Delete Rows makes, so every row that stays keeps its bytes. With a filter
  * on, only the rows it shows are compared and deleted, and the count the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Routines (docs/proposals/csv-check-sheets.md, decision 9): saved steps
+ * Routines (knowledge/formats/csv-check-sheets.md, decision 9): saved steps
  * that also hold the headings of the file they are for, a check sheet and
  * save settings. The steps file holds them as version 3, read as untrusted
  * data like the rest of it; a routine is offered for a file whose headings

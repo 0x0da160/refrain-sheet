@@ -21,8 +21,7 @@ still governs; this adds only what is specific to `src/core/`.
   would misread needs a new document `version`, never a reinterpretation
   of an old key. `tests/core/rsf-fixtures.test.ts` must stay
   green: never edit or regenerate an existing file under `tests/fixtures/rsf/`.
-  Add a new fixture instead. The Knip findings in the codec and document are
-  deferred for human review (`docs/knip-baseline.md`); leave them alone.
+  Add a new fixture instead.
 - **Formula engine.** Keep the module graph in
   `knowledge/architecture/dependency-rules.md` acyclic
   (`formula/value` ← helpers ← `formula/functions/` ← `formula/index` ←

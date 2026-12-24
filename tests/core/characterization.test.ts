@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Characterization snapshots for the structural refactoring
- * (docs/proposals/structural-refactoring-plan.md, R0):
+ * Characterization snapshots of the core:
  *
  * - every function-help example evaluated through a real workbook over a
  *   fixed data block, so moving the formula engine or the workbook's

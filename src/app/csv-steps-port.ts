@@ -2,7 +2,7 @@
 /**
  * The saved-steps dialogs' side of `UiPort` (`./ui-port.ts`): Data > Clean
  * Up Values > Save as Steps… and Run Steps…, and the result of a run
- * (docs/proposals/csv-steps.md). The command layer reads and writes the
+ * (knowledge/formats/csv-steps.md). The command layer reads and writes the
  * steps; the dialogs only show them and collect the user's choices. Types
  * only, re-exported from `ui-port.ts`.
  */
@@ -31,7 +31,7 @@ export interface CsvStepsSaveItem {
 
 /**
  * What Save as Steps can keep with the steps to make them a routine
- * (docs/proposals/csv-check-sheets.md, decision 9).
+ * (knowledge/formats/csv-check-sheets.md, decision 9).
  */
 export interface CsvStepsRoutineOptions {
   /**

@@ -307,7 +307,7 @@ export const DATA_COMMANDS = {
     run: ({ tab, parts }) => tab && parts.cleanUp.open(tab, 'zeroPad'),
   },
   'data.replaceInColumn': cleanUp('replace'),
-  // Saved steps: a CSV file only, as Remove Duplicate Rows (docs/proposals/csv-steps.md).
+  // Saved steps: a CSV file only, as Remove Duplicate Rows (knowledge/formats/csv-steps.md).
   'data.saveSteps': csvSteps((ctx, tab) => stepsCommands(ctx).save(tab)),
   'data.runSteps': csvSteps((ctx, tab) => stepsCommands(ctx).open(tab)),
   // Files picked from disk, not an open tab, so it runs with none open (csv-check-sheets.md, PR 7).

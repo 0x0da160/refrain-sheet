@@ -2,7 +2,7 @@
 /**
  * What deleting rows of a byte-preserving document does to its bytes: whether
  * the bytes that remain read as the rows that remain, and which ranges go
- * (see docs/proposals/csv-row-deletion.md). `LosslessDocument` keeps the
+ * (see knowledge/domains/csv-preservation-guarantee.md). `LosslessDocument` keeps the
  * flags; these functions only read them.
  */
 import type { RecordSpan } from './lossless-document';

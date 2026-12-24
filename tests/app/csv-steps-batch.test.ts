@@ -2,8 +2,8 @@
 // @vitest-environment jsdom
 /**
  * Run Steps on Several Files through the command layer
- * (`src/app/commands/csv-steps-batch.ts`; docs/proposals/csv-check-sheets.md,
- * the seventh pull request): the files picked are never changed, each result is a new
+ * (`src/app/commands/csv-steps-batch.ts`; knowledge/formats/csv-check-sheets.md,
+ * decision 10): the files picked are never changed, each result is a new
  * file in the folder chosen (one already there is skipped, never replaced,
  * and the folder the files came from is refused) or a download, and every
  * file is listed with what happened to it.

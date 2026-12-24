@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Data > Clean Up Values > Run Steps on Several Files…
- * (docs/proposals/csv-check-sheets.md, the seventh pull request): saved steps, or a
+ * (knowledge/formats/csv-check-sheets.md, decision 10): saved steps, or a
  * routine, run on several CSV files at once, away from any open tab. Each
  * file is read as opening it would read it, and the steps run on it only
  * when every column they name is found (no one is there to choose); the

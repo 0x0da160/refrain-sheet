@@ -20,9 +20,8 @@
 //   5. Scripts live in a role directory under scripts/, never at its top level.
 //   6. No TypeScript source file under src/ is longer than MAX_SOURCE_LINES,
 //      except the files in LINE_BUDGET, each capped at its recorded size. The
-//      budget is a ratchet (docs/proposals/structural-refactoring-plan.md):
-//      a listed file may shrink but never grow, and an entry is removed once
-//      its file fits the limit, so the list only ever gets shorter.
+//      budget is a ratchet: a listed file may shrink but never grow, and an
+//      entry is removed once its file fits the limit.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';

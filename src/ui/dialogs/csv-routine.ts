@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Routines in the saved-steps dialogs (docs/proposals/csv-check-sheets.md,
+ * Routines in the saved-steps dialogs (knowledge/formats/csv-check-sheets.md,
  * decision 9): the part of Save as Steps that keeps the file's headings, a
  * check sheet and save settings with the steps, and the words the dialogs
  * use for a routine and for what a file does differently from it. Headings

@@ -255,7 +255,7 @@
 <section id="imagery"><div class="wrap">
   <h2>画像</h2>
   <ul>
-    <li><b>画面は実物だけ。</b>LP やストアの画面は、実際のアプリから <code>scripts/capture-landing-screenshots.mjs</code> で撮影します。架空の UI を描き起こしたり、実際にない機能を合成したりしません。</li>
+    <li><b>画面は実物だけ。</b>LP やストアの画面は、実際のアプリから <code>scripts/build/capture-landing-screenshots.mjs</code> で撮影します。架空の UI を描き起こしたり、実際にない機能を合成したりしません。</li>
     <li><b>例外 1：LP の機能の節の動くデモ。</b>操作の流れを見せるアニメーションに限り、実物の画面を HTML・SVG・CSS で描き起こせます。デモは 2 つまでで、切り替えのボタンで 1 つずつ見せ、場面の見出しのボタンでその場面に止められるようにします。実物から離れないように、次を守ります。
       <ul>
         <li><b>実物の値で描く。</b>色・書体・寸法はアプリのトークン（<code>app/css/app-tokens.css</code> と共通基盤）を使い、手で値を決めません。</li>
@@ -333,7 +333,7 @@
       <tr><td><code>brand/tokens/brand.tokens.json</code></td><td>DTCG 2025.10 形式</td><td>生成物</td></tr>
     </tbody>
   </table></div>
-  <p>LP（<code>site/</code>）には適用済みです。<code>scripts/build-landing.mjs</code> が共通基盤とブランドのトークンを <code>site/styles.css</code> の前に連結します。
+  <p>LP（<code>site/</code>）には適用済みです。<code>scripts/build/landing.mjs</code> が共通基盤とブランドのトークンを <code>site/styles.css</code> の前に連結します。
     暗い部分には <code>data-theme="dark"</code>、ページ全体には <code>data-theme="light"</code> を付けます。詳細は <code>docs/migration.md</code> の「LP への適用」にあります。</p>
 </div></section>
 </main>

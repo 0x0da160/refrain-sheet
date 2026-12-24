@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The saved-steps dialogs (docs/proposals/csv-steps.md): Data > Clean Up
+ * The saved-steps dialogs (knowledge/formats/csv-steps.md): Data > Clean Up
  * Values > Save as Steps… and Run Steps…, and what a run did. Every step is
  * shown in full before it is saved or run: its tool, each setting (a search
  * text or pattern exactly as written) and its columns. The command layer

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Saved steps for a CSV file (docs/proposals/csv-steps.md): the Data >
+ * Saved steps for a CSV file (knowledge/formats/csv-steps.md): the Data >
  * Clean Up Values tools, Remove Duplicate Rows and Remove Notes Above Table,
  * run on one file, kept with their settings so the same steps can run again
  * on next month's file of the same shape.

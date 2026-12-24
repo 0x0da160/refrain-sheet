@@ -23,7 +23,7 @@ import {
 } from '../../src/core/csv-check';
 import { MAX_PATTERN_LENGTH } from '../../src/core/search';
 
-/** The check sheet sketched in docs/proposals/csv-check-sheets.md. */
+/** The check sheet sketched in knowledge/formats/csv-check-sheets.md. */
 const sketch = {
   type: 'refrain-sheet.csv-check',
   version: 1,

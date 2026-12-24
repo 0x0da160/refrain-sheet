@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Folders for Run Steps on Several Files (docs/proposals/csv-check-sheets.md,
- * the seventh pull request): every CSV file in a folder the user picks, read one at a
+ * Folders for Run Steps on Several Files (knowledge/formats/csv-check-sheets.md,
+ * decision 10): every CSV file in a folder the user picks, read one at a
  * time, and a folder the results are written into as new files. A file
  * that is already there is never replaced. Only browsers with the File
  * System Access API's folder picker (Chrome, Edge) can do this; elsewhere

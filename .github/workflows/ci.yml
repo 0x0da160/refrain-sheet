@@ -72,7 +72,7 @@ jobs:
 
       # Every knowledge/ concept file (see knowledge/index.md) must carry
       # parseable OKF v0.2 frontmatter with a non-empty `type`; the bundle's
-      # reserved index.md/log.md files must carry none; relative links and
+      # reserved index.md files must carry none; relative links and
       # backticked repository paths must resolve — see
       # scripts/check/knowledge.mjs.
       - name: Knowledge bundle checks
@@ -105,7 +105,7 @@ jobs:
       # Unused exports/files/dependencies (Knip). Fails on any finding not on
       # scripts/check/knip.mjs's explicit, human-review-pending DEFERRED list,
       # and on a deferred entry that has since been resolved — see
-      # docs/knip-baseline.md.
+      # scripts/check/knip.mjs.
       - name: Unused code
         run: npm run check:knip
 

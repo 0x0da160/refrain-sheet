@@ -181,7 +181,7 @@ export class StructuralOpsState {
 
   /**
    * Delete whole rows of a CSV file that has a file behind it, keeping every
-   * other byte (docs/proposals/csv-row-deletion.md): one `csvRows` entry,
+   * other byte (knowledge/domains/csv-preservation-guarantee.md): one `csvRows` entry,
    * whatever the number of blocks. False, changing nothing, when the
    * deletion is refused (`checkRowDeletion`); the command checks first and
    * says why. A filter moves with its rows, as in a workbook.

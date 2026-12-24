@@ -2,8 +2,6 @@
 type: operations-concept
 title: Performance principles
 description: The responsiveness principles, the "what is optimized where" map, and the deliberate non-optimizations, including the WASM-offload candidates surveyed in Issue #408.
-sources:
-  - resource: docs/performance.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

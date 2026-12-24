@@ -18,15 +18,12 @@ do not read this whole bundle to make a local change.
 - [Architecture](architecture/index.md) — layers, dependency direction, the
   formula engine's internal structure, and cross-cutting invariants.
 - [Operations](operations/index.md) — security threat model and
-  supply-chain controls, and performance principles and measurements.
-- [Formats](formats/index.md) — the `.rsf` file specification: the
+  supply-chain controls, releasing, bilingual communication, and performance
+  principles and measurements.
+- [Formats](formats/index.md) — the CSV steps, check-sheet and
+  change-record files, and the `.rsf` file specification: the
   Zstandard container, the JSON document, cross-sheet formulas, the value
   model, dynamic arrays, and versioning/compatibility.
-- [Agent loop](agent-loop/index.md) — the GitHub Issue-driven engineering
-  loop: lifecycle, autonomous execution policy, bilingual communication,
-  smartphone-first operation, notifications, configuration/permissions,
-  budget/rollback/release, and a clearly-marked roadmap of features that
-  are designed but **not** enabled.
 - [Domains](domains/index.md) — user-facing spreadsheet/CSV-editor behavior:
   the preservation guarantee, workbook/worksheet lifecycle, formulas and
   references, the function and error inventory, dynamic arrays, undo/redo,
@@ -43,7 +40,3 @@ do not read this whole bundle to make a local change.
   records for choices not already anchored to a domain concept file above:
   why the UI layer uses no framework, and the IP risk policy for an
   Excel-familiar feel with original expression.
-
-This bundle is the canonical home of the former `docs/*.md` architecture,
-security, performance, RSF-format, and agent-operations documents.
-`knowledge/log.md` records its history; you do not need it for a change.

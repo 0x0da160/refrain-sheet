@@ -68,8 +68,7 @@ fields only, rather than reserializing the whole document.
 
 ## Deleting whole rows
 
-**Delete Rows** works on a CSV file directly, with no conversion prompt
-(design: [`docs/proposals/csv-row-deletion.md`](../../docs/proposals/csv-row-deletion.md)).
+**Delete Rows** works on a CSV file directly, with no conversion prompt.
 The saved file is the original bytes with exactly the deleted records'
 bytes removed — each from its first byte through its line ending — so
 every remaining row keeps its bytes, line ending, quoting, whitespace and
@@ -94,6 +93,13 @@ character: while the open-time detector flags an unsupported encoding
 (`encodingWithUnsafeRowEnds` in `encoding.ts`). As a safety net, a save with deleted rows parses
 its own output and writes nothing if the rows would not read back as the
 rows that remain (`checkSurvivors` in `serializer.ts`).
+
+Whole records are safe to remove because the parser starts every record from the
+same state, looking ahead only past a lone CR, and because in every supported
+encoding a record boundary is a character boundary. The property tests
+(`tests/core/csv-row-deletion-fuzz.test.ts`) compare a save with the original
+records sliced by an oracle that uses neither the serializer nor the planner, and
+the planner rejects overlapping or backward ranges with an error.
 
 The rows a filter hides are never deleted, one Undo brings every deleted
 row back, and **Discard All Edits** restores deleted rows as well as

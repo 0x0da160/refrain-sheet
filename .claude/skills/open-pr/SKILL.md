@@ -112,7 +112,7 @@ Each thing a human must do before or after the merge, or: None.
   skeleton above.
 - **Same content in both languages.** If the English says "may", "not verified" or "assumed",
   the Japanese says so too. Neither side carries a fact or a caveat the other leaves out
-  (`knowledge/agent-loop/bilingual-communication.md`).
+  (`knowledge/operations/bilingual-communication.md`).
 - **Do not translate** code, commands, paths, identifiers, label or secret names, URLs, raw logs
   or error messages. Summarize long output once and link to it instead of printing it twice. In
   the Japanese Verification table keep the commands and translate only the result words: Passed,

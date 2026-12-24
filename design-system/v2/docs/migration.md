@@ -128,7 +128,7 @@ v1.0.0 のディレクトリは削除しました（Git 履歴のリリース v0
 
 ## 6. LP への適用（`site/`）— 適用済み（2026-09-26）
 
-`scripts/build-landing.mjs` が `foundations/css/foundations.css` と `brand/css/brand-tokens.css` を
+`scripts/build/landing.mjs` が `foundations/css/foundations.css` と `brand/css/brand-tokens.css` を
 `site/styles.css` の前に連結して、1 枚のスタイルシートとして書き出します（`@import` は使いません）。
 `site/styles.css` の独自トークンと色の直書きはなくなりました。暗い部分（`.dark`・`.panel-dark`・クッキー同意）は
 `data-theme="dark"` で共通トークンを暗い値に切り替え、`<html>` には `data-theme="light"` を付けて、OS のダークモードでも LP は明るいままにしています。
@@ -257,7 +257,7 @@ LP の余白トークンは、名前も値も共通基盤と同じです（`--sp
 
 | 項目 | アプリ | LP |
 | --- | --- | --- |
-| ディレクトリ（D-27） | `src/styles.css` などのパスを `design-system/v2/` に | `scripts/build-landing.mjs` のパスを同じく |
+| ディレクトリ（D-27） | `src/styles.css` などのパスを `design-system/v2/` に | `scripts/build/landing.mjs` のパスを同じく |
 | 密度（D-28） | トークンの値が変わるだけ。comfortable のバーと入力欄が 40 → 36px、状態バーが 32 → 28px。上下の余白だけに `--inset` を使う書き方は、そのまま新しい規則どおり | — |
 | タッチ（D-29） | スマートフォン配置の 44 / 40 / 36px の直書きを `--target-touch` と `--target-touch-dense` に。36px だった文書タブの閉じるボタンと状態バーの詳細ボタンは 40px に | ボタンの 44px は `--target-touch` と同じ値（変更なし） |
 | ブレークポイント（D-30） | `700px` / `701px` を `43.75em` に（CSS・`matchMedia`・テスト） | 47.5em → 43.75em、55em → 56.25em |

@@ -2,8 +2,6 @@
 type: operations-concept
 title: Security supply-chain controls
 description: Dependency policy, lockfile enforcement, npm hardening, CI permission model, Actions pinning, and release security controls.
-sources:
-  - resource: docs/security.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5
@@ -90,16 +88,6 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   rule and never where a finding is.
   Dependabot (`.github/dependabot.yml`) proposes weekly update pull
   requests that go through the same CI and review as any other.
-- **`release-docs.yml`** (`workflow_dispatch` only) holds
-  `contents: write` and `pull-requests: write`, but never writes to `main`
-  directly — it pushes a rolling `chore/release-docs` branch (with an
-  explicit `--force-with-lease=<ref>:<sha>`, so the branch is only ever
-  advanced from where this workflow itself left it) and opens a PR reviewed
-  like any other. It installs no npm dependencies: `cloc` comes from the
-  signed Ubuntu archive, and the only scripts it executes are the committed
-  `scripts/release/changelog.mjs` and `scripts/release/code-stats.mjs`. Releases normally
-  update the same two files inside the release commit (`scripts/release/index.mjs`),
-  so this is a manual catch-up only.
 - **`release.yml`** is the only workflow that writes to the repository
   **without review**, and only on a pushed strict-SemVer tag. Its three
   jobs keep running code apart from writing. The `build` job installs,
@@ -116,8 +104,8 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   after checkout, and passes the tag to scripts through `env:`, never by
   expanding `${{ … }}` inside `run:`.
 - **Checkout tokens** stay in `.git/config` only in jobs that push or
-  fetch through `origin` (`manual-release.yml`'s validate and bump jobs,
-  `release-docs.yml`); each such checkout says why and carries
+  fetch through `origin` (`manual-release.yml`'s validate and bump jobs);
+  each such checkout says why and carries
   `# zizmor: ignore[artipacked]`. Every other checkout sets
   `persist-credentials: false`.
 - **No `pull_request_target`** anywhere.
@@ -130,9 +118,7 @@ exception for first-party actions.
 
 **Any third-party (non-`actions/*`) action MUST be pinned to a full commit
 SHA**, not a mutable tag, with the release it corresponds to kept visible as
-a trailing comment. No third-party action is currently in use: the only one,
-`anthropics/claude-code-action`, left with the Issue-driven agent-loop
-workflows (see [the agent loop index](../agent-loop/index.md)).
+a trailing comment. No third-party action is currently in use.
 
 ## Release security controls
 

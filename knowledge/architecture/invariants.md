@@ -2,8 +2,6 @@
 type: architecture-concept
 title: Key invariants
 description: The behavioral guarantees — CSV byte preservation, atomic undo history, RSF container safety, and others — that tests and code review exist to protect.
-sources:
-  - resource: docs/architecture.md (migrated content; file removed after migration — see knowledge/log.md)
 status: stable
 generated:
   by: claude-code/claude-sonnet-5

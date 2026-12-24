@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Property-based tests for deleting rows from a plain CSV
-// (docs/proposals/csv-row-deletion.md, "Test approach"). The saved bytes are
+// (knowledge/domains/csv-preservation-guarantee.md). The saved bytes are
 // checked against `bytesWithoutRecords`, an oracle built from record spans
 // alone, for arbitrary bytes and CSV-flavoured text under every supported
 // encoding and delimiter.

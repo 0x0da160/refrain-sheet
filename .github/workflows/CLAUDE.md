@@ -16,19 +16,15 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
   `wasm.yml` (Rust/WASM changes), `maintenance.yml` (weekly: full audit,
   EOL gate, full SBOM, static security scan), `manual-release.yml` → `release.yml`
   (releases; the release commit also files the CHANGELOG.md section and the
-  README code statistics), and the manual-only `release-docs.yml`. Don't add
+  README code statistics). Don't add
   a workflow that runs on every push or merge unless it gates something; a
   rarely useful job belongs in a manual (`workflow_dispatch`) workflow or in
   the release.
-- **The Claude credential** (only if an agent workflow is ever restored — the
-  Issue-driven ones were removed; see `knowledge/agent-loop/index.md`) is
-  referenced only as `secrets.CLAUDE_CODE_OAUTH_TOKEN` or
-  `secrets.ANTHROPIC_API_KEY`, chosen by the non-secret variable
-  `CLAUDE_AUTH_METHOD`, never transformed, echoed, or logged, and never both
-  in one action invocation.
+- **Secrets:** no workflow uses a repository secret. If one is ever needed,
+  reference it only as `secrets.<NAME>` in the step that uses it, and never
+  transform, echo, or log it.
 - **Merges and deploys stay human.** No workflow merges; Pages deploys only
   from the tag-triggered `release.yml`.
 - `tests/tooling/release-workflow.test.ts` and `tests/tooling/release-staged-files.test.ts`
-  assert release invariants. See
-  `knowledge/agent-loop/configuration-and-permissions.md` and
+  assert release invariants. See `knowledge/operations/releasing.md` and
   `knowledge/operations/security-supply-chain.md`.

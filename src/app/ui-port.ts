@@ -6,6 +6,7 @@
  * which is what keeps the app layer from importing the UI layer. Re-exported
  * from `commands.ts` for existing importers.
  */
+import type { NoticeStep } from './commands/cell-hints';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';
 import type { MarkdownBlockKind } from '../core/markdown-block-kinds';
 import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../core/workbook/cell-style';
@@ -363,9 +364,9 @@ export interface NotifyPort {
   showLossReport(report: LossReport): Promise<void>;
   /**
    * Show a notice. With `undoable`, the change it reports (that tab's latest) can be undone from the
-   * notice itself until something else changes.
+   * notice itself until something else changes; `instead` puts another button in the place of Undo.
    */
-  notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab): void;
+  notify(text: string, kind: 'info' | 'warn' | 'error', undoable?: Tab, instead?: NoticeStep): void;
   /**
    * Show or hide the busy/loading indicator. `label` is already-localized
    * text describing the current operation; `null` hides the indicator.

@@ -4,6 +4,7 @@
  * toasts, the busy overlay, the find bar, and the protection banner. The command layer never
  * imports the UI; it only ever sees this object.
  */
+import type { NoticeStep } from '../../app/commands/cell-hints';
 import type { UiPort } from '../../app/commands';
 import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
@@ -23,7 +24,7 @@ export interface UiPortParts {
   dialogs: Dialogs;
   toasts: Toasts;
   /** The toast button that undoes `tab`'s latest change. */
-  undoAction: (tab: Tab) => ToastAction;
+  undoAction: (tab: Tab, instead?: NoticeStep) => ToastAction;
   loadingOverlay: LoadingOverlay;
   /**
    * Late-bound: the find bar itself needs the command layer (for Replace
@@ -107,7 +108,8 @@ export function createUiPort({
     confirm: (title, message, ok, cancel) => dialogs.confirm(title, message, ok, cancel),
     showLossReport: (report) => dialogs.showLossReport(report),
     showMessage: (title, message) => dialogs.showMessage(title, message),
-    notify: (text, kind, undoable) => toasts.notify(text, kind, undoable ? undoAction(undoable) : null),
+    notify: (text, kind, undoable, instead) =>
+      toasts.notify(text, kind, undoable ? undoAction(undoable, instead) : null),
     openFindBar: (replaceMode) => (replaceMode ? findBar().open(true) : findBar().find()),
     findNext: (direction) => findBar().next(direction),
     confirmReplaceAllWorkbook: (input) => dialogs.confirmReplaceAllWorkbook(input),

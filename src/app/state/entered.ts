@@ -10,7 +10,7 @@ import { isFormula } from '../../core/formula';
 import { applyCellStylePatch, type CellStyle, type NumberFormat } from '../../core/workbook/cell-style';
 import { findValidation } from '../../core/workbook/data-validation';
 import { isTableHeader } from '../../core/workbook/entered-format';
-import { editedText, type EnteredInput, enteredInput } from '../../core/workbook/entered-input';
+import { editedText, type EnteredInput, enteredInput, numberOfText } from '../../core/workbook/entered-input';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { SheetLinks } from '../../core/workbook/sheet-links';
@@ -96,6 +96,29 @@ export function pastedCells(doc: RsfDocument, changes: CellChange[], areNew = fa
     }
   }
   return cells;
+}
+
+/** The texts in `cells` as the numbers they stand for; what a formula works out stays. */
+export function textsAsNumbers(doc: RsfDocument, cells: readonly Selection[]): EnteredCells {
+  const made: EnteredCells = { changes: [], styles: [] };
+  const year = new Date().getFullYear();
+  for (const { row, col } of cells) {
+    const before = doc.getValue(row, col);
+    const look = doc.getStyle(row, col);
+    const number = numberOfText(before, look?.numberFormat, year);
+    if (!number) {
+      continue;
+    }
+    // A cell of text (`@`) would take the number for text again.
+    const numberFormat = number.numberFormat ?? (look?.numberFormat?.code === '@' ? null : undefined);
+    if (number.input !== before) {
+      made.changes.push({ row, col, before, after: number.input });
+    }
+    if (numberFormat !== undefined) {
+      made.styles.push({ row, col, before: look, after: applyCellStylePatch(look, { numberFormat }) });
+    }
+  }
+  return made;
 }
 
 const withFormat = (

@@ -74,6 +74,12 @@
   outline: none;
 }
 
+/* What is easy to miss about the selected cell, after the text
+   (`src/ui/cell-hint.ts`). It stays by the first line when the field is made taller. */
+.formula-field > .cell-hint {
+  align-self: flex-start;
+}
+
 /* Discard and Apply: only a phone typing into a cell with the on-screen
    keyboard up shows them (mobile-layout.css, design system D-56). Each is an
    icon over its name, as on the action bar, since a touch screen shows no

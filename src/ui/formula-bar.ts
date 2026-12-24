@@ -13,6 +13,8 @@ import { el, focusOnTapWithoutRevealScroll } from './dom';
 import { createIcon } from './icon';
 import { FormulaAutocomplete, FormulaFieldRef, isRefToggleKey } from './formula-autocomplete';
 import { isComposingKey } from './ime';
+import { CellHintButton } from './cell-hint';
+import type { CellPlace } from '../core/workbook/cell-hints';
 import { partButton } from './components/button';
 import { setTooltip } from './tooltip';
 
@@ -56,6 +58,8 @@ export class FormulaBar implements FormulaRefTarget {
   private readonly refsDescEl: HTMLElement;
   private readonly autocomplete: FormulaAutocomplete;
   private readonly ref: FormulaFieldRef;
+  /** What is easy to miss about the selected cell, at the end of the field. */
+  private readonly cellHint: CellHintButton;
   private readonly applyButton: HTMLButtonElement;
   private readonly cancelButton: HTMLButtonElement;
   /** True between compositionstart and compositionend (IME is composing). */
@@ -72,7 +76,10 @@ export class FormulaBar implements FormulaRefTarget {
     /** Receives the in-progress raw text for the grid to render live while
      * typing, ahead of the commit on blur/Enter/Escape (null clears it). */
     private readonly onLiveValueChange: (preview: FormulaLivePreview | null) => void = () => undefined,
+    /** Selects the cell a hint tells of. */
+    goTo: (place: CellPlace) => void = () => undefined,
   ) {
+    this.cellHint = new CellHintButton(state, goTo);
     this.refEl = el('div', { className: 'cell-ref', attrs: { 'aria-hidden': 'true' } });
     this.textarea = el('textarea', {
       attrs: { rows: '1', spellcheck: 'false', 'aria-describedby': 'formula-hint formula-refs-desc' },
@@ -86,7 +93,11 @@ export class FormulaBar implements FormulaRefTarget {
     // ARIA-linked description (keyboard / screen readers), both controlled by
     // the editing-help preference (File > Settings, Show tips while editing).
     this.hintEl = el('span', { className: 'visually-hidden', attrs: { id: 'formula-hint' } });
-    const field = el('div', { className: 'formula-field' }, [this.textarea, this.refsDescEl]);
+    const field = el('div', { className: 'formula-field' }, [
+      this.textarea,
+      this.cellHint.element,
+      this.refsDescEl,
+    ]);
     this.applyButton = this.actionButton('apply', Check, true);
     this.cancelButton = this.actionButton('cancel', X, false);
     const actions = el('div', { className: 'formula-bar-actions' }, [this.cancelButton, this.applyButton]);
@@ -323,6 +334,7 @@ export class FormulaBar implements FormulaRefTarget {
       delete this.textarea.dataset.tooltip;
     }
     const tab = this.state.activeTab;
+    this.cellHint.refresh(tab);
     if (!tab || !tab.selection) {
       this.refEl.textContent = '';
       this.textarea.value = '';

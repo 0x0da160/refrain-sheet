@@ -244,11 +244,10 @@ describe("the guides' sample files", () => {
   it('edit-csv-in-onedrive: the edit the page suggests changes that cell and nothing else', () => {
     for (const lang of LANGS) {
       const s = sample('edit-csv-in-onedrive', lang);
-      const [sku, before, after] = [
+      const [file, before, after, sku] = [
         ...page('edit-csv-in-onedrive', lang).querySelectorAll('.howto-steps code'),
-      ]
-        .map((code) => code.textContent!)
-        .sort((a, b) => b.length - a.length || Number(b) - Number(a));
+      ].map((code) => code.textContent!);
+      expect(file).toBe(s.file);
       const edited = doc(sampleBytes(s));
       expect([edited.getValue(1, 0), edited.getValue(1, 3)], lang).toEqual([sku, before]);
       edited.setValue(1, 3, after);

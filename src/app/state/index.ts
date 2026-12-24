@@ -344,8 +344,8 @@ export class AppState {
   }
 
   /** Push and apply a prebuilt multi-op entry atomically. */
-  pushEntry(tab: Tab, entry: HistoryEntry): boolean {
-    return this.editing.pushEntry(tab, entry);
+  pushEntry(tab: Tab, entry: HistoryEntry, entered: readonly CellChange[] = []): boolean {
+    return this.editing.pushEntry(tab, entry, entered);
   }
 
   revertCell(tab: Tab, row: number, col: number): boolean {

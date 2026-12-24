@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { exactText, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
-import { formatCellValue } from './cell-number-format';
+import { formatCellValue, readsOtherwise } from './cell-number-format';
 import type { CellStyle } from './cell-style';
 import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
 import { conditionalFormatListsEqual } from './conditional-format';
@@ -540,15 +540,14 @@ export class Workbook {
     return this.resolveSheet(sheetId).getStyle(row, col);
   }
 
-  /**
-   * Set one worksheet's cell style (called by the history layer, so applying
-   * and clearing cell formatting are ordinary undoable operations). Cell
-   * data, formula results, and the evaluation cache are untouched — a style
-   * is purely presentational — but the workbook is marked as having unsaved
-   * changes because styles are persisted in the saved container.
-   */
+  /** Set one worksheet's cell style. Formulas read only a date typed as text otherwise after that. */
   setCellStyleOn(sheetId: string | undefined, row: number, col: number, style: CellStyle | null): void {
-    this.bumpIf(this.resolveSheet(sheetId).setStyle(row, col, style));
+    const sheet = this.resolveSheet(sheetId);
+    const before = sheet.getStyle(row, col)?.numberFormat;
+    const changed = this.bumpIf(sheet.setStyle(row, col, style));
+    if (changed && readsOtherwise(sheet.getValue(row, col), before, style?.numberFormat)) {
+      this.engine.invalidate({ sheet, row, col });
+    }
   }
 
   // ----- Conditional formatting -----

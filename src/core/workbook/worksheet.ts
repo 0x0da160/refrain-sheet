@@ -221,9 +221,7 @@ export class Worksheet {
   /**
    * Sparse cell-level visual formatting (bold/italic/underline, colors,
    * borders — see {@link CellStyle}), keyed row-major so row insert/delete
-   * (the common structural edit) only needs to touch the outer map. Purely
-   * presentational: it never affects a cell's value, formula evaluation, sort
-   * or filter, or CSV export.
+   * (the common structural edit) only needs to touch the outer map.
    */
   private styles = new SparseCellMap<CellStyle>();
 

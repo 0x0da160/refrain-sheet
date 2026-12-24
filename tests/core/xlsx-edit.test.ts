@@ -93,6 +93,44 @@ describe('saving into an .xlsx file: values', () => {
     );
   });
 
+  it('writes dates and times typed into cells without a format as dates, with formats of their own', async () => {
+    const book = await sheetOf(rowsXml([['<c><v>1</v></c>', '<c><f>MAX(A:A)</f><v>1</v></c>']]), {
+      styles: '<cellXfs count="1"><xf/></cellXfs>',
+    });
+    const typed = { A2: '2026-12-24', A3: '10:30', A4: '2026/1/5 9:30', B2: '=A2+7', B3: 'text' };
+    expect(await book.type(typed).losses()).toEqual([]);
+    const saved = await book.save();
+    expect(saved.cells()).toBe(
+      '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>MAX(A:A)</f><v>46380</v></c></row>' +
+        '<row r="2"><c r="A2" s="1"><v>46380</v></c><c r="B2" s="1"><f>A2+7</f><v>46387</v></c></row>' +
+        '<row r="3"><c r="A3" s="2"><v>0.4375</v></c><c r="B3" t="inlineStr"><is><t>text</t></is></c></row>' +
+        '<row r="4"><c r="A4" s="3"><v>46027.395833333336</v></c></row>',
+    );
+    const styles = saved.part('xl/styles.xml');
+    expect([...styles.matchAll(/formatCode="([^"]*)"/g)].map(([, code]) => code)).toEqual([
+      ...['yyyy-mm-dd', 'h:mm', 'yyyy/m/d h:mm'],
+    ]);
+    expect(styles).not.toContain('<alignment');
+    const back = await saved.back();
+    expect(['A2', 'A3', 'A4', 'B2'].map((cell) => back.shown(cell))).toEqual([
+      ...['2026-12-24', '10:30', '2026/1/5 9:30', '2026-12-31'],
+    ]);
+  });
+
+  it('writes a time typed over text as a time, and nothing once that is taken back', async () => {
+    const book = await sheetOf(rowsXml([['<c t="inlineStr"><is><t>10:30</t></is></c>']]), {
+      styles: '<cellXfs count="1"><xf/></cellXfs>',
+    });
+    expect(book.doc.evaluateCell(0, 0).type).toBe('string');
+    const { bytes } = book.original;
+    book.type({ A1: '12:00' });
+    expect(book.doc.evaluateCell(0, 0).type).toBe('number');
+    book.state.undo(book.tab);
+    expect((await book.save()).bytes).toBe(bytes);
+    book.type({ A1: '12:00' });
+    expect((await book.save()).cells()).toBe('<row r="1"><c r="A1" s="1"><v>0.5</v></c></row>');
+  });
+
   it('keeps the spaces and line breaks of a text', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>']]));
     const saved = await book.type({ A1: ' a\n b ' }).save();

@@ -15,18 +15,12 @@
  * mutation, and any workbook the narrow rule does not cover, drops
  * everything.
  */
-import {
-  errorValue,
-  evaluateAst,
-  evaluateAstArray,
-  isFormula,
-  literalToValue,
-  type EvalContext,
-} from '../formula';
+import { errorValue, evaluateAst, evaluateAstArray, isFormula, type EvalContext } from '../formula';
 import { dropCachedRanges } from '../formula/range-grid';
 import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
-import type { ColumnData, FormulaValue, ValueGrid } from '../formula/value';
+import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from '../formula/value';
 import { CellMemo } from './cell-memo';
+import { typedValue } from './cell-number-format';
 import { ColumnStore } from './column-store';
 import {
   colorScaleColor,
@@ -408,8 +402,8 @@ export class RecalcEngine {
     const input = sheet.getValue(row, col);
     if (!isFormula(input)) {
       return input === ''
-        ? (this.derivedValue(sheet, row, col) ?? literalToValue(input))
-        : literalToValue(input);
+        ? (this.derivedValue(sheet, row, col) ?? EMPTY_VALUE)
+        : typedValue(input, () => sheet.getStyle(row, col)?.numberFormat);
     }
     if (this.building?.beforeFormula(sheet, row, col)) {
       return this.circular();

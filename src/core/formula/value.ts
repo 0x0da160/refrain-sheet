@@ -102,7 +102,12 @@ export const ERROR_CODES: readonly ErrorCode[] = [
 // ---------------------------------------------------------------------------
 
 export type FormulaValue =
-  | { type: 'number'; value: number }
+  /**
+   * `written` is the text of the cell a date or time was typed into. The
+   * number goes on with it wherever it is only passed on (`=A1`, `SORT`), and
+   * shows that way in a cell without a number format.
+   */
+  | { type: 'number'; value: number; written?: string }
   | { type: 'string'; value: string }
   | { type: 'boolean'; value: boolean }
   | { type: 'empty' }
@@ -367,17 +372,18 @@ export function coerceToBoolean(value: FormulaValue): boolean | null {
 
 /**
  * A value as text that reads back as the same value: a number with every
- * digit it has. For what is stored, exported or counted, not shown.
+ * digit it has, a date as it was typed. For what is stored, exported or
+ * counted, not shown.
  */
 export function exactText(value: FormulaValue): string {
-  return value.type === 'number' ? String(value.value) : formatValue(value);
+  return value.type === 'number' ? (value.written ?? String(value.value)) : formatValue(value);
 }
 
 /** Render a formula value for display in the grid. */
 export function formatValue(value: FormulaValue): string {
   switch (value.type) {
     case 'number':
-      return numberToText(value.value);
+      return value.written ?? numberToText(value.value);
     case 'string':
       return value.value;
     case 'boolean':

@@ -261,7 +261,7 @@ export class PasteFillCommands {
         ops.push(...linkOps(doc.activeSheet, linksAfterPaste(doc.activeSheet, area, links, block, hidden)));
       }
       const entry: HistoryEntry = { label: 'history.paste', ops };
-      applied = this.state.pushEntry(tab, entry);
+      applied = this.state.pushEntry(tab, entry, changes);
     }
     if (applied) {
       this.state.setSelection(tab, at, { row: at.row + height - 1, col: at.col + width - 1 });

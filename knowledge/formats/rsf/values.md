@@ -21,9 +21,10 @@ rectangular **array**. Coercion rules are stated exhaustively in
 
 Dates are **not** a separate value kind; they are numbers on the serial
 scale below. That is why `=A1+7` means "a week later" with no special
-case, and why a date displays as its serial number: this container stores
-no per-cell number formats, so there is nothing to render a serial as a
-calendar date.
+case, and why a date displays as its serial number in a cell without a date
+format (`numberFormat.dateFormat` or `code`; see
+[json-document.md](json-document.md#styles)). A date typed as text is a number
+in a cell with one, and text in a cell without.
 
 ## The error set
 

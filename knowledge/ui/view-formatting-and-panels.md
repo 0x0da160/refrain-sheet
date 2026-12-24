@@ -381,12 +381,15 @@ listed as the date each draws (`DATE_FORMAT_PRESETS` in
 display's first choice; `yyyy-mm-dd`, the English one's; with the weekday,
 two-digit year, US order, year and month, month and day, and the weekday
 alone). A cell opened from a file with another code `TEXT()` can draw
-(`yyyy/m/d`, `h:mm`) keeps it, listed after the eight. It draws a number as a date serial and text the app reads as a date
-with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
-`TEXT()`'s date codes and weekday names in the file's language; text with a
-time of day, other text, and a number that is no date keep their own
-spelling. The preview shows the selected cell's date, or today's (labelled
-Preview of today's date). It is saved as `numberFormat.dateFormat`
+(`yyyy/m/d`, `h:mm`) keeps it, listed after the eight. It draws a number as a
+date serial, and text typed into the cell that names a date or a time as well,
+which the format makes a number for formulas (see "Dates and times" in
+[../domains/formula-functions-and-errors.md](../domains/formula-functions-and-errors.md)),
+with `TEXT()`'s date codes and weekday names in the file's language; other
+text and a number that is no date keep their own spelling. Typing a date into
+a cell without a number format sets one. The preview shows the selected cell's
+date, or today's (labelled Preview of today's date). It is saved as
+`numberFormat.dateFormat`
 ([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)).
 Its **Custom code** kind (`src/ui/dialogs/number-format.ts`) takes the format
 code of a spreadsheet file, for what the fields cannot say: another color for

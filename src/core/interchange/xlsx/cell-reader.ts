@@ -4,10 +4,10 @@
  * formula's stored result where it has one, so reading a rule's range or a
  * chart's series never starts a recalculation of the whole workbook.
  */
-import { type AstNode, isFormula, literalToValue, parseFormula } from '../../formula';
+import { type AstNode, isFormula, parseFormula } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
 import type { CellMemo } from '../../workbook/cell-memo';
-import { formatCellValue } from '../../workbook/cell-number-format';
+import { formatCellValue, typedValue } from '../../workbook/cell-number-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { Worksheet } from '../../workbook/worksheet';
@@ -46,7 +46,7 @@ export class StoredCells {
     }
     const input = sheet.getValue(row, col);
     if (!isFormula(input)) {
-      return literalToValue(input);
+      return typedValue(input, () => sheet.getStyle(row, col)?.numberFormat);
     }
     return (
       this.stored.get(sheet)?.get(row, col) ??

@@ -6,7 +6,7 @@
  */
 import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula } from '../../formula';
 import { sliceTimer } from '../../scheduler';
-import { dateTextSerial } from '../../workbook/cell-number-format';
+import { dateTextSerial, readsOtherwise, serialInFile } from '../../workbook/cell-number-format';
 import { hiddenLines, spanAt } from '../../workbook/hidden-lines';
 import { runsEqual, runsForText } from '../../workbook/rich-text';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
@@ -324,7 +324,10 @@ export class EditWriter {
       const runs = runsForText(after?.runs, input);
       if (!runsEqual(before?.runs, after?.runs) || (runs && change?.font)) {
         edit.content = this.typed(sheet, row, col, input);
-      } else if (change?.number !== undefined && dateTextSerial(input) !== null) {
+      } else if (
+        change?.number !== undefined &&
+        (dateTextSerial(input) !== null || readsOtherwise(input, before?.numberFormat, after?.numberFormat))
+      ) {
         edit.content = this.typed(sheet, row, col, input); // a date is a number only in a date format
       } else if (change?.font) {
         edit.retext = this.typed(sheet, row, col, input);
@@ -534,7 +537,8 @@ export class EditWriter {
     const runs = value === read ? runsForText(style?.runs, input) : null;
     return (format) => {
       const number = this.numberOf(format);
-      const serial = value.type === 'string' && number?.isDate ? dateTextSerial(value.value) : null;
+      const serial =
+        value.type === 'string' && number?.isDate ? serialInFile(value.value, style?.numberFormat) : null;
       if (serial !== null) {
         return { kind: 'value', value: { type: 'number', value: serial } };
       }

@@ -4,19 +4,20 @@
  * that are not subtotals themselves (see `functions/subtotal.ts`).
  */
 import type { LeftOut } from '../formula/eval-context';
-import type { RefArea } from '../formula/functions';
+import type { Leaving, RefArea } from '../formula/functions';
 import { computeHiddenRows, filteredRowsOf, setFilteredRows } from './filter';
 import { type FilteredWorkbook, workbookFilterSource } from './filter-source';
 import { hiddenLines } from './hidden-lines';
 import type { Worksheet } from './worksheet';
 
 /** Which cells of `area` a subtotal leaves out; null when it counts them all (see `EvalContext.leftOut`). */
-export function leftOutOf(sheet: Worksheet, area: RefArea, byHand: boolean): LeftOut | null {
-  const filtered = sheet.filter ? filteredRowsOf(sheet.filter) : undefined;
-  const hidden = byHand && sheet.hiddenRows.length > 0 ? hiddenLines(sheet.hiddenRows) : undefined;
+export function leftOutOf(sheet: Worksheet, area: RefArea, leaving: Leaving): LeftOut | null {
+  const filtered = leaving.filtered && sheet.filter ? filteredRowsOf(sheet.filter) : undefined;
+  const hidden = leaving.byHand && sheet.hiddenRows.length > 0 ? hiddenLines(sheet.hiddenRows) : undefined;
   const { formulas } = sheet;
   const subtotals = new Set<number>();
-  for (let col = area.left; col <= Math.min(area.right, sheet.columnCount - 1); col++) {
+  const lastCol = leaving.subtotals ? Math.min(area.right, sheet.columnCount - 1) : -1;
+  for (let col = area.left; col <= lastCol; col++) {
     if (formulas.runsBetween(col, area.top, area.bottom).some(({ template }) => template.subtotal)) {
       subtotals.add(col);
     }

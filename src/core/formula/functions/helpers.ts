@@ -10,6 +10,7 @@ import {
   flattenGrid,
   type FormulaValue,
   makeGrid,
+  numberValue,
   MAX_ARRAY_CELLS,
   MAX_ARRAY_COLS,
   MAX_ARRAY_ROWS,
@@ -238,6 +239,22 @@ export function standardDeviation(values: readonly number[], population: boolean
   return squared === null ? null : Math.sqrt(squared);
 }
 
+/** Two numbers this close, relative to their size, are the same number to 15 digits. */
+export const SAME_DECIMAL = 1e-15;
+
+/** `value` to 15 digits: a multiple of a decimal step without the last binary digits (3 * 0.1 is 0.3). */
+export function decimal(value: number): number {
+  return Number(value.toPrecision(15));
+}
+
+/** `base ^ exponent`; `0^0` and a root of a negative number are `#NUM!`, `0^-1` is `#DIV/0!`. */
+export function power(base: number, exponent: number): FormulaValue {
+  if (base === 0 && exponent <= 0) {
+    return exponent === 0 ? NUM_ERR : DIV0_ERR;
+  }
+  return numberValue(base ** exponent);
+}
+
 /**
  * Round `value` to `digits` decimal places with the given rounding direction.
  *
@@ -268,6 +285,11 @@ export function roundTo(value: number, digits: number, mode: 'half' | 'up' | 'do
   const scaled = value * factor;
   if (!Number.isFinite(scaled)) {
     return value;
+  }
+  // 4.35 * 100 is 434.99999999999994 in binary; up and down must see 435.
+  const whole = Math.round(scaled);
+  if (Math.abs(scaled - whole) <= Math.abs(scaled) * SAME_DECIMAL) {
+    return whole / factor;
   }
   let rounded: number;
   switch (mode) {

@@ -4,7 +4,7 @@
  * on, and the workbook around it.
  */
 import type { DisplayLanguageId } from '../workbook/display-language';
-import type { RefArea } from './functions';
+import type { Leaving, RefArea } from './functions';
 import { type ColumnData, errorValue, type FormulaValue } from './value';
 
 export interface EvalContext {
@@ -48,6 +48,8 @@ export interface EvalContext {
    * {@link DEFAULT_DISPLAY_LANGUAGE}.
    */
   displayLanguage?: DisplayLanguageId;
+  /** Which worksheet of the workbook this is, so `RAND()` differs between two of them. */
+  sheetIndex?: number;
   /**
    * Rows `top..bottom` of one worksheet column as typed arrays (see
    * `ColumnData`), on `sheet` or — when it is undefined — on the current
@@ -58,12 +60,12 @@ export interface EvalContext {
    */
   readColumn?(sheet: string | undefined, col: number, top: number, bottom: number): ColumnData | null;
   /**
-   * Which cells of `area` a subtotal does not count, on `sheet` or, when it
-   * is undefined, on the current worksheet: rows a filter hides, cells that
-   * are subtotals themselves and, `byHand`, rows a person hid. Null when it
-   * counts them all. Without it (a bare context) every cell counts.
+   * Which cells of `area` are of the kinds in `leaving`, which a subtotal
+   * does not count, on `sheet` or, when it is undefined, on the current
+   * worksheet. Null when it counts them all. Without it (a bare context)
+   * every cell counts.
    */
-  leftOut?(sheet: string | undefined, area: RefArea, byHand: boolean): LeftOut | null;
+  leftOut?(sheet: string | undefined, area: RefArea, leaving: Leaving): LeftOut | null;
 }
 
 /** Whether the cell at a worksheet row and column is left out. */

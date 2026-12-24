@@ -526,13 +526,14 @@ export class RecalcEngine {
       // instant it is handed — see that module's "Timezone policy".
       nowMs: this.nowFor(),
       displayLanguage: this.host.displayLanguage,
+      sheetIndex: this.host.sheets.indexOf(sheet),
       readColumn: (name, col, top, bottom) => {
         const target = name === undefined ? sheet : this.host.sheetByName(name);
         return target ? this.columnOf(target, col, top, bottom) : null;
       },
-      leftOut: (name, area, byHand) => {
+      leftOut: (name, area, leaving) => {
         const target = name === undefined ? sheet : this.host.sheetByName(name);
-        return target ? leftOutOf(target, area, byHand) : null;
+        return target ? leftOutOf(target, area, leaving) : null;
       },
     };
     this.evalContexts.set(sheet, ctx);

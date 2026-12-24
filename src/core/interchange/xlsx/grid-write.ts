@@ -18,7 +18,7 @@ import { chartXml } from './chart-write';
 import { commentShapes, commentsXml, type SheetComment } from './comments-write';
 import { drawingXml, type ObjectParts } from './drawing-write';
 import { autoFilter, filterArea, filteredRows } from './filter-write';
-import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
+import { formulaAt, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
 import { FlatTables } from './flat-tables';
 import { hyperlinks } from './links-write';
@@ -219,13 +219,13 @@ class GridWriter {
       value.type === 'string' && value.value.length > MAX_CELL_TEXT
         ? { ...value, value: value.value.slice(0, MAX_CELL_TEXT) }
         : value;
-    out.formula(col, formula, result, style, this.block(row, col, formula));
+    out.formula(col, formula, result, style, this.block(row, col));
   }
 
   /** The range the result of an array formula fills, or undefined for any other formula. */
-  private block(row: number, col: number, formula: StoredFormula): string | undefined {
+  private block(row: number, col: number): string | undefined {
     const { doc, book } = this.ctx;
-    const block = arrayBlock(doc, this.sheet, row, col, () => formulaAt(formula, row));
+    const block = arrayBlock(doc, this.sheet, row, col);
     if (!block) {
       return undefined;
     }

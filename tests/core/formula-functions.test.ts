@@ -336,13 +336,17 @@ describe('lookup and reference', () => {
     expect(evaluate('=XLOOKUP("zoe",A1:A4,B1:B4,"none")', table)).toBe('none');
   });
 
-  it('XLOOKUP supports wildcard mode and reverse search only', () => {
+  it('XLOOKUP supports wildcards, the next value above or below, and reverse search', () => {
     expect(evaluate('=XLOOKUP("b*",A1:A4,B1:B4,,2)', table)).toBe('20');
     const dupes = { ...table, A3: 'bob' };
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,-1)', dupes)).toBe('30');
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,1)', dupes)).toBe('20');
+    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,-1)', table)).toBe('20');
+    expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,-1)', table)).toBe('bob');
+    expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,1)', table)).toBe(evaluate('=A3', table));
+    expect(evaluate('=XLOOKUP(5,B1:B4,A1:A4,,-1)', table)).toBe('#N/A');
     // Unsupported modes are refused, never silently downgraded.
-    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,-1)', table)).toBe('#VALUE!');
+    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,3)', table)).toBe('#VALUE!');
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,2)', table)).toBe('#VALUE!');
   });
 

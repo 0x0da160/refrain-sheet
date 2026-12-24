@@ -403,23 +403,30 @@ describe('function autocomplete', () => {
     functionCompletions(text, caret).matches.map((m) => m.name);
 
   it('completes a bare function-name prefix at the caret', () => {
-    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT']);
+    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ']);
     expect(names('=MOD')).toEqual(['MOD', 'MODE.SNGL']);
-    expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
+    expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
     expect(functionCompletions('=SU', 3).word).toBe('SU');
   });
 
   it('completes after operators and open parens', () => {
     expect(names('=1+SUMI')).toEqual(['SUMIF', 'SUMIFS']);
     expect(names('=IF(A1>0,SUMI')).toEqual(['SUMIF', 'SUMIFS']);
-    expect(names('=AV')).toEqual(['AVERAGE', 'AVERAGEIF', 'AVERAGEIFS']);
+    expect(names('=AV')).toEqual(['AVERAGE', 'AVEDEV', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS']);
   });
 
   it('completes the dotted statistical names from any prefix', () => {
     expect(names('=STDEV')).toEqual(['STDEV.P', 'STDEV.S']);
     expect(names('=STDEV.')).toEqual(['STDEV.P', 'STDEV.S']);
     expect(names('=STDEV.S')).toEqual(['STDEV.S']);
-    expect(names('=RANK.')).toEqual(['RANK.EQ']);
+    expect(names('=RANK.')).toEqual(['RANK.AVG', 'RANK.EQ']);
+  });
+
+  it('completes a name with digits in it, which also reads as a cell reference', () => {
+    expect(names('=LOG1')).toEqual(['LOG10']);
+    expect(names('=1+DAYS3')).toEqual(['DAYS360']);
+    expect(names('=$LOG1')).toEqual([]);
+    expect(names('=2LOG1')).toEqual([]);
   });
 
   it('does not complete completed cell references or opened calls', () => {

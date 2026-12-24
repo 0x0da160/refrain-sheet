@@ -204,8 +204,8 @@ describe('saving into an .xlsx file: formulas', () => {
 
   it('stores no result for a function the app does not have', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>']]));
-    const saved = await book.type({ B1: '=IFNA(A1,0)' }).save();
-    expect(saved.cells()).toContain('<c r="B1"><f>_xlfn.IFNA(A1,0)</f></c>');
+    const saved = await book.type({ B1: '=ARABIC(A1)' }).save();
+    expect(saved.cells()).toContain('<c r="B1"><f>_xlfn.ARABIC(A1)</f></c>');
   });
 
   it('writes only the result of a formula other applications do not have, and keeps it up', async () => {
@@ -320,6 +320,28 @@ describe('saving into an .xlsx file: formulas of several cells', () => {
     );
     const back = await saved.back();
     expect([back.input('B1'), back.input('B3'), back.shown('B3')]).toEqual(['=SORT(A1:A3,1,FALSE)', '', '1']);
+  });
+
+  it.each([
+    ['=SUM(INT(A1:A2))', true],
+    ['=SUM(ROW(A1:A2))', true],
+    ['=COUNT(SEARCH("?",A1:A2))', true],
+    ['=OR(A1:A2>2)', true],
+    ['=SUM(TRANSPOSE(A1:A2))', true],
+    ['=ROWS(UNIQUE(A1:A2))', true],
+    // One value per argument, or lists that are read whole.
+    ['=INT(A1)', false],
+    ['=LARGE(A1:A2,1)', false],
+    ['=NETWORKDAYS(A1,A2,A1:A2)', false],
+    ['=SUM(CHOOSE(1,A1:A2,A2))', false],
+    ['=SUMPRODUCT(INT(A1:A2))', false],
+    ['=INDEX(A1:A2,2)', false],
+  ])('marks %s as an array formula: %s', async (formula, marked) => {
+    const book = await sheetOf(rowsXml([['<c><v>1</v></c>'], ['<c><v>3</v></c>']]));
+    const saved = await book.type({ B1: formula }).save();
+    expect(saved.cells().replace(' t="b"', '')).toContain(
+      `<c r="B1"><f${marked ? ' t="array" ref="B1"' : ''}>`,
+    );
   });
 
   it('lets an array formula that follows its result grow and shrink', async () => {

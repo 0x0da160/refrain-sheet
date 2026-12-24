@@ -43,7 +43,7 @@ const book = (table = tableXml('B2:D4'), more: Partial<TestBook> = {}): TestBook
         ]) + '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
       rels: [['rId1', 'table', '../tables/table1.xml']],
     },
-    { name: 'T', xml: rowsXml([[f('SUM(Sales[Twice])', 6), f('ROWS(Total)', 2)]]) },
+    { name: 'T', xml: rowsXml([[f('SUM(Sales[Twice])', 6), f('AREAS(Total)', 2)]]) },
   ],
   after: '<definedNames><definedName name="Total">Sales[[Qty]:[Twice]]</definedName></definedNames>',
   ...more,

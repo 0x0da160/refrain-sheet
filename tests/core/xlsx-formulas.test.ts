@@ -49,6 +49,13 @@ describe('formulas read from a file', () => {
     ['CONCATENATE(A1,"x")', '=CONCAT(A1,"x")'],
     ['RANK(A1,A$1:A$9)', '=RANK.EQ(A1,A$1:A$9)'],
     ['VAR(A1:A9)+VARP(A1:A9)', '=VAR.S(A1:A9)+VAR.P(A1:A9)'],
+    ['PERCENTILE(A1:A9,0.9)-QUARTILE(A1:A9,1)', '=PERCENTILE.INC(A1:A9,0.9)-QUARTILE.INC(A1:A9,1)'],
+    [
+      'FORECAST(3,A1:A9,B1:B9)+COVAR(A1:A9,B1:B9)',
+      '=FORECAST.LINEAR(3,A1:A9,B1:B9)+COVARIANCE.P(A1:A9,B1:B9)',
+    ],
+    ['_xlfn.CEILING.PRECISE(A1)&_xlfn.FLOOR.PRECISE(A1,2)', '=CEILING.MATH(A1)&FLOOR.MATH(A1,2)'],
+    ['_xlfn._xlws.SORTBY(A1:A3,B1:B3)', '=SORTBY(A1:A3,B1:B3)'],
     ["'Set up'!B1*2", "='Set up'!B1*2"],
     ['売上!B1*2', "='売上'!B1*2"],
     ['A1&"[Book2]x!"', '=A1&"[Book2]x!"'],
@@ -135,6 +142,12 @@ describe('formulas written to a file', () => {
     ['=#CYCLE!', '#NUM!'],
     ['=1e5', '100000'],
     ['=SUBTOTAL(9,A1:A3)', 'SUBTOTAL(9,A1:A3)'],
+    ['=AGGREGATE(9,6,A1:A3)', '_xlfn.AGGREGATE(9,6,A1:A3)'],
+    ['=IFNA(FIND("a",A1),0)', '_xlfn.IFNA(FIND("a",A1),0)'],
+    ['=SORTBY(A1:A3,B1:B3)', '_xlfn.SORTBY(A1:A3,B1:B3)'],
+    ['=TOCOL(VSTACK(A1:B2,D1:E2))', '_xlfn.TOCOL(_xlfn.VSTACK(A1:B2,D1:E2))'],
+    ['=NETWORKDAYS.INTL(A1,B1)+WORKDAY(A1,2)', 'NETWORKDAYS.INTL(A1,B1)+WORKDAY(A1,2)'],
+    ['=PERCENTILE.EXC(A1:A9,0.5)-LARGE(A1:A9,1)', '_xlfn.PERCENTILE.EXC(A1:A9,0.5)-LARGE(A1:A9,1)'],
   ])('%s', (src, expected) => {
     expect(write(src)).toBe(expected);
   });

@@ -49,20 +49,24 @@ const FUNCTION_CATEGORY_ORDER: readonly FunctionCategory[] = [
   'math',
   'conditional',
   'logical',
+  'information',
   'lookup',
   'text',
   'date',
   'statistics',
+  'financial',
   'arrays',
 ];
 const FUNCTION_CATEGORY_LABEL_KEY: Record<FunctionCategory, string> = {
   math: 'dialog.formulaHelp.category.math',
   conditional: 'dialog.formulaHelp.category.conditional',
   logical: 'dialog.formulaHelp.category.logical',
+  information: 'dialog.formulaHelp.category.information',
   lookup: 'dialog.formulaHelp.category.lookup',
   text: 'dialog.formulaHelp.category.text',
   date: 'dialog.formulaHelp.category.date',
   statistics: 'dialog.formulaHelp.category.statistics',
+  financial: 'dialog.formulaHelp.category.financial',
   arrays: 'dialog.formulaHelp.category.arrays',
 };
 

@@ -493,7 +493,7 @@ export class EditWriter {
       return this.resultOnly(sheet, row, col, input, value);
     }
     const formula = formulaAt(stored, row);
-    const block = arrayBlock(doc, sheet, row, col, () => formula);
+    const block = arrayBlock(doc, sheet, row, col);
     if (block && (block.bottom > row || block.right > col)) {
       if (!this.canFill(plan.layout, block)) {
         return this.resultOnly(sheet, row, col, input, value);

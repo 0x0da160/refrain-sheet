@@ -20,10 +20,10 @@ import {
 } from '../../core/link-target';
 import type { Operation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
-import { type LinkGoal, sameGoal, type SheetLink, withLinks } from '../../core/workbook/sheet-links';
+import { type LinkGoal, sameGoal, withLinks } from '../../core/workbook/sheet-links';
 import { t } from '../i18n';
 import type { AppState, Tab } from '../state';
-import { linkAt, linkOps, linksOf, linksOutside } from '../state/links';
+import { goalAt, linkAt, linkOps, linksOf, linksOutside } from '../state/links';
 import { mergesOf, shownCell } from '../state/merged-cells';
 import type { NotifyPort, RangeDialogsPort } from '../ui-port';
 import type { ConvertReason } from '../commands';
@@ -47,9 +47,9 @@ export class LinkCommands {
     private readonly grid: () => GridActionsPort | null,
   ) {}
 
-  /** The link of the active cell, or null. */
-  activeLink(tab: Tab): SheetLink | null {
-    return tab.selection && linkAt(tab, tab.selection.row, tab.selection.col);
+  /** Where the active cell leads, by a link of its own or by its formula, or null. */
+  activeGoal(tab: Tab): LinkGoal | null {
+    return tab.selection && goalAt(tab, tab.selection.row, tab.selection.col);
   }
 
   /** Ask where the active cell's link leads, and set, change or remove it. */
@@ -126,7 +126,7 @@ export class LinkCommands {
 
   /** Follow the active cell's link. */
   open(tab: Tab): boolean {
-    const link = this.activeLink(tab);
+    const link = this.activeGoal(tab);
     if (!link || !isWorkbook(tab.doc)) {
       return false;
     }

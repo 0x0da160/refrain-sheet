@@ -25,7 +25,7 @@ import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';
 import { deleteColWidths, insertColWidths } from './col-widths';
 import { leaveHidden } from './hidden-lines';
-import { emptiedLinks } from './links';
+import { emptiedLinks, formulaLinkLooks } from './links';
 import { setPivotLinkOn } from './pivot-links';
 import type { WriteGuards } from './write-guards';
 
@@ -371,9 +371,9 @@ export class EditingState {
     return entry;
   }
 
-  /** `ops` with what they do to the links of the cells they empty. */
+  /** `ops` with what they do to the links of the cells they empty, and to the look of formulas that are links. */
   private withLinksOf(tab: Tab, ops: Operation[]): Operation[] {
-    const links = emptiedLinks(tab, ops);
+    const links = [...emptiedLinks(tab, ops), ...formulaLinkLooks(tab, ops)];
     return links.length > 0 ? [...ops, ...links] : ops;
   }
 

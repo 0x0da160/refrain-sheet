@@ -11,6 +11,12 @@
  * program there: the app does neither, so nobody has seen it happen here, and
  * a formula that came in with a CSV file would first do it in the file's next
  * reader.
+ *
+ * `HYPERLINK` is between the two. It acts only on a press, and the app shows
+ * where it leads, but another application may follow what this one does not.
+ * So a new file gets the value and, where the app follows it, a link that
+ * stays as it is (`grid-write.ts`), and only a file that is edited in place,
+ * which has formulas of its own, gets the formula.
  */
 import {
   type AstNode,
@@ -86,9 +92,14 @@ const GIVES_CELLS = new Set(['CHOOSE', 'IF', 'IFS', 'INDEX', 'SWITCH', 'XLOOKUP'
 /**
  * `src` (with its `=`) as the text of an `<f>` element, or null when the
  * format cannot hold it. `sheetName` gives the name a worksheet has in the
- * file, or null when the workbook has none by that name.
+ * file, or null when the workbook has none by that name. `mayLink` allows
+ * `HYPERLINK`.
  */
-export function storedFormula(src: string, sheetName: (name: string) => string | null): string | null {
+export function storedFormula(
+  src: string,
+  sheetName: (name: string) => string | null,
+  mayLink = false,
+): string | null {
   const parsed = parseFormula(src);
   if (parsed.ok ? !allowed(parsed.ast, 0) : !isFormulaSyntax(src)) {
     return null;
@@ -108,7 +119,7 @@ export function storedFormula(src: string, sheetName: (name: string) => string |
   let out = '';
   let at = 1; // after the `=`
   for (let i = 1; i < tokens.length; i++) {
-    const written = writeToken(tokens, i, sheetName);
+    const written = writeToken(tokens, i, sheetName, mayLink);
     if (written === null) {
       return null;
     }
@@ -151,6 +162,7 @@ function writeToken(
   tokens: readonly Token[],
   i: number,
   sheetName: (name: string) => string | null,
+  mayLink: boolean,
 ): string | null {
   const token = tokens[i];
   const next = tokens[i + 1]?.type;
@@ -161,7 +173,7 @@ function writeToken(
     case 'ident':
       return next === 'bang'
         ? quotedName(token.text, sheetName)
-        : writeWord(token.text, next === 'lparen', inSpan);
+        : writeWord(token.text, next === 'lparen', inSpan, mayLink);
     case 'number':
       // A row of a whole-row range stays as it is; `1.` and `1e5` are written the plain way.
       return inSpan
@@ -185,10 +197,11 @@ function reachesOut(name: string): boolean {
 }
 
 /** A function name, a reference, TRUE or FALSE. */
-function writeWord(word: string, isCall: boolean, inSpan: boolean): string | null {
+function writeWord(word: string, isCall: boolean, inSpan: boolean, mayLink: boolean): string | null {
   const name = word.toUpperCase();
   if (isCall) {
-    return NAMES_VARIABLES.test(name) || reachesOut(name.replace(STORAGE_PREFIX, ''))
+    return NAMES_VARIABLES.test(name) ||
+      (reachesOut(name.replace(STORAGE_PREFIX, '')) && !(mayLink && name === 'HYPERLINK'))
       ? null
       : WORKSHEET_FUTURE.has(name)
         ? `_xlfn._xlws.${name}`

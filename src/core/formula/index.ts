@@ -73,6 +73,7 @@ export {
   type FormulaValue,
   type ValueGrid,
 } from './value';
+export { valueTarget } from './linked-value';
 export {
   FUNCTION_INFOS,
   SUPPORTED_FUNCTIONS,

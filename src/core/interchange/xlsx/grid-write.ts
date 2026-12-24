@@ -4,11 +4,13 @@ import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../formula';
 import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
 import { redrawnDate, redraws } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
+import { linksOfFormulas } from '../../workbook/formula-links';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
 import { spanAt } from '../../workbook/hidden-lines';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { runsForText } from '../../workbook/rich-text';
 import type { SheetImage } from '../../workbook/sheet-images';
+import { withLinks } from '../../workbook/sheet-links';
 import type { SheetObject } from '../../workbook/sheet-objects';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, areaLabel, LAST_ROW } from './area';
@@ -166,7 +168,8 @@ class GridWriter {
       mergeCells(sheet.merges),
       conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
       dataValidations(sheet.validations, lost('validation')),
-      hyperlinks(sheet.links, {
+      // `HYPERLINK` is written as its value (`formula-write.ts`), so where it leads now goes with that.
+      hyperlinks(withLinks(linksOfFormulas(ctx.doc, sheet), sheet.links), {
         sheetName: this.nameInFile,
         relate: (addresses) =>
           new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * The small bar beside the active cell when it has a link (Insert > Cell
- * Link): where the link leads, which a press follows, and buttons to change
- * it and to take it off. The address is shown as the file has it, so a
+ * Link) or its formula makes one (`HYPERLINK`): where the link leads, which a
+ * press follows, and buttons to change it and to take it off, but for the one
+ * of a formula, which is changed in the formula. The address is shown as the file has it, so a
  * person sees where a press goes before it does; one that is not followed
  * (`openableAddress`) is text to read only.
  *
@@ -14,10 +15,10 @@
 import { Pencil, Unlink } from 'lucide';
 import { getLocale, t } from '../../app/i18n';
 import type { Tab } from '../../app/state';
-import { linkAt } from '../../app/state/links';
+import { goalAt, linkAt } from '../../app/state/links';
 import { isOneCell } from '../../app/state/merged-cells';
 import { linkPlace, openableAddress, shownTarget } from '../../core/link-target';
-import type { SheetLink } from '../../core/workbook/sheet-links';
+import { type LinkGoal, sameGoal } from '../../core/workbook/sheet-links';
 import { noteInvoker } from '../anchored-popover';
 import { iconButton, linkButton } from '../components/button';
 import { clearChildren, el } from '../dom';
@@ -31,7 +32,7 @@ const MAX_FREE_ROW = 48;
 export class LinkBar {
   readonly element: HTMLElement;
   /** What the bar was filled for; the same again only places it. */
-  private filled: { link: SheetLink; doc: unknown; readOnly: boolean; locale: string } | null = null;
+  private filled: { link: LinkGoal; doc: unknown; editable: boolean; locale: string } | null = null;
 
   constructor(private readonly core: GridCore) {
     this.element = el('div', { className: 'floating-bar cell-link-bar', attrs: { role: 'toolbar' } });
@@ -46,16 +47,18 @@ export class LinkBar {
   /** Show the bar for the selected cell, put it where that cell now is, or hide it. */
   refresh(tab: Tab | null): void {
     const cell = tab && this.cellOf(tab);
-    const link = cell && linkAt(tab, tab.selection!.row, tab.selection!.col);
+    const link = cell && goalAt(tab, tab.selection!.row, tab.selection!.col);
     this.element.hidden = !link;
     if (!link) {
       return;
     }
-    const { doc, readOnly } = tab;
+    const { doc, readOnly, selection } = tab;
+    const editable = !readOnly && linkAt(tab, selection!.row, selection!.col) !== null;
     const [locale, was] = [getLocale(), this.filled];
-    if (was?.link !== link || was.doc !== doc || was.readOnly !== readOnly || was.locale !== locale) {
-      this.filled = { link, doc, readOnly, locale };
-      this.fill(link, readOnly);
+    const isSame = was !== null && sameGoal(was.link, link) && was.doc === doc;
+    if (!isSame || was.editable !== editable || was.locale !== locale) {
+      this.filled = { link, doc, editable, locale };
+      this.fill(link, editable);
     }
     this.place(cell);
   }
@@ -70,11 +73,11 @@ export class LinkBar {
     return pointer.cellAt(range.top, range.left);
   }
 
-  private fill(link: SheetLink, readOnly: boolean): void {
+  private fill(link: LinkGoal, editable: boolean): void {
     clearChildren(this.element);
     this.element.setAttribute('aria-label', t('linkBar.label'));
     this.element.append(this.goal(link));
-    if (!readOnly) {
+    if (editable) {
       this.element.append(
         iconButton({ label: t('linkBar.edit'), icon: Pencil, onClick: (event) => this.edit(event) }),
         iconButton({
@@ -98,7 +101,7 @@ export class LinkBar {
   }
 
   /** Where the link leads: an address or a place to press, or text when it is not followed. */
-  private goal({ target }: SheetLink): HTMLElement {
+  private goal({ target }: LinkGoal): HTMLElement {
     const text = shownTarget(target);
     const attrs = { 'data-tooltip': text };
     if (linkPlace(target)) {

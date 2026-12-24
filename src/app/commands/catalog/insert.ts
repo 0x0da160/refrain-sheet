@@ -82,7 +82,7 @@ export const INSERT_COMMANDS = {
   },
   'insert.openLink': withTab(
     ({ parts }, tab) => parts.links.open(tab),
-    ({ parts }, tab) => parts.links.activeLink(tab) !== null,
+    ({ parts }, tab) => parts.links.activeGoal(tab) !== null,
   ),
   'insert.removeLink': withTab(
     ({ parts }, tab) => parts.links.remove(tab),

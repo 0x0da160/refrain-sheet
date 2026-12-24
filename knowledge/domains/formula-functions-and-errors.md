@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 209-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
+description: The 210-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
   - resource: ../../README.md
   - resource: ../../src/core/formula-functions.ts
@@ -24,7 +24,7 @@ are deliberate, not accidental.
 
 ## Function inventory
 
-All 209 functions, grouped by what they are for; the offline help
+All 210 functions, grouped by what they are for; the offline help
 (**Help > Formula and Function Help**) lists them under ten headings. `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
@@ -40,7 +40,7 @@ test enforces this.
 | Rounding                   | `ROUND` `ROUNDUP` `ROUNDDOWN` `INT` `TRUNC` `CEILING` `FLOOR` `CEILING.MATH` `FLOOR.MATH` `MROUND` `EVEN` `ODD`                                                                                                                                                                                     |
 | Math                       | `ABS` `SIGN` `MOD` `QUOTIENT` `PRODUCT` `SUMPRODUCT` `SUMSQ` `POWER` `SQRT` `EXP` `LN` `LOG` `LOG10` `GCD` `LCM` `FACT` `COMBIN` `PERMUT` `RAND` `RANDBETWEEN`                                                                                                                                      |
 | Trigonometry               | `PI` `SIN` `COS` `TAN` `ASIN` `ACOS` `ATAN` `ATAN2` `RADIANS` `DEGREES`                                                                                                                                                                                                                             |
-| Lookup and reference       | `XLOOKUP` `VLOOKUP` `HLOOKUP` `LOOKUP` `INDEX` `MATCH` `XMATCH` `CHOOSE` `ROW` `COLUMN` `ROWS` `COLUMNS` `ADDRESS`                                                                                                                                                                                  |
+| Lookup and reference       | `XLOOKUP` `VLOOKUP` `HLOOKUP` `LOOKUP` `INDEX` `MATCH` `XMATCH` `CHOOSE` `ROW` `COLUMN` `ROWS` `COLUMNS` `ADDRESS` `HYPERLINK`                                                                                                                                                                      |
 | Text                       | `LEFT` `RIGHT` `MID` `LEN` `FIND` `SEARCH` `TEXTBEFORE` `TEXTAFTER` `TEXTSPLIT` `TRIM` `CLEAN` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `REPT` `UPPER` `LOWER` `PROPER` `EXACT` `TEXT` `FIXED` `VALUE` `NUMBERVALUE` `CHAR` `CODE` `UNICHAR` `UNICODE` `ASC` `JIS` `LENB` `LEFTB` `RIGHTB` `MIDB` |
 | Date and time              | `TODAY` `NOW` `DATE` `TIME` `YEAR` `MONTH` `DAY` `HOUR` `MINUTE` `SECOND` `DATEVALUE` `TIMEVALUE` `DATEDIF` `DAYS` `DAYS360` `YEARFRAC` `EDATE` `EOMONTH` `WEEKDAY` `WEEKNUM` `ISOWEEKNUM` `WORKDAY` `WORKDAY.INTL` `NETWORKDAYS` `NETWORKDAYS.INTL`                                                |
 | Statistics                 | `MEDIAN` `MODE.SNGL` `LARGE` `SMALL` `RANK.EQ` `RANK.AVG` `PERCENTILE.INC` `PERCENTILE.EXC` `QUARTILE.INC` `QUARTILE.EXC` `TRIMMEAN` `GEOMEAN` `HARMEAN` `AVERAGEA` `MAXA` `MINA` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `AVEDEV` `DEVSQ` `FREQUENCY`                                                  |
@@ -131,6 +131,17 @@ cells that are counted what the function of that name does with a range.
   reference.
 - `ROWS` and `COLUMNS` give the size of a reference or an array, and
   `ADDRESS` a reference as text.
+
+## Links (`HYPERLINK`)
+
+- The result is the second argument, a number included, or else the address.
+  A blank cell there is 0, and an error in either argument is the result.
+- Where the value leads is kept beside it (`formula/linked-value.ts`), so
+  nothing else about it is special. `IF`, `IFERROR`, `INDEX` and others that
+  hand a value on hand on where it leads; `&` and others that make a new one
+  do not.
+- What a cell does with it is in
+  [links-in-cells.md](../ui/links-in-cells.md#links-of-formulas).
 
 ## Errors
 

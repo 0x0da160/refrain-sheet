@@ -243,6 +243,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "sheetNameNeedsQuoting",
     "shiftFormulaRefs",
     "signatureParameter",
+    "valueTarget",
   ],
   "formula-criteria": [
     "compileWildcard",
@@ -604,6 +605,7 @@ exports[`recalculation corpus > evaluates every non-volatile function example id
   "HLOOKUP =HLOOKUP(A1, B1:J3, 2, FALSE)": "#N/A",
   "HOUR =HOUR(A1)": "0",
   "HSTACK =HSTACK(A1:A3, C1:C3)": "0",
+  "HYPERLINK =HYPERLINK("https://example.com/", "Example")": "Example",
   "IF =IF(A1>10, "big", "small")": "small",
   "IFERROR =IFERROR(A1/B1, 0)": "0",
   "IFNA =IFNA(VLOOKUP(A1, B1:D10, 3, FALSE), "none")": "none",

@@ -5,6 +5,7 @@ description: What a link of a cell can lead to, which links the app opens and wh
 sources:
   - resource: ../../src/core/workbook/sheet-links.ts
   - resource: ../../src/core/link-target.ts
+  - resource: ../../src/core/workbook/formula-links.ts
   - resource: ../../src/app/state/links.ts
   - resource: ../../src/app/commands/links.ts
   - resource: ../../src/ui/grid/link-bar.ts
@@ -80,6 +81,23 @@ and other applications show the same. Links of a file look as the file says.
 They are kept as blocks of cells with the same target, so a filled column is one
 entry. Only grid worksheets draw them; print and Copy as Image show the text
 with its look.
+
+## Links of formulas
+
+A formula with `HYPERLINK` gives its cell a link too, and one that fills several
+cells gives each its own (`src/core/workbook/formula-links.ts`). It is read from
+the result when it is asked for and kept nowhere, so it always leads where the
+formula says now. A link of the cell itself goes before it, and a cell that only
+refers to such a cell has none.
+
+- What is opened is the same. Besides `#Sheet1!B5`, a place in a file of this
+  file's name (`[Book.xlsx]Sheet1!B5`) is one in this file.
+- **An address can be made of the values of other cells**, which whoever gets
+  the press then learns. So here too the bar and the tooltip show the address
+  itself, as it is now, and nothing is opened without a press.
+- The bar has no buttons to edit or remove it: that is done in the formula.
+- A cell gets the look of a link when a formula that starts with `HYPERLINK` is
+  put into it, under the rules above, and loses it with the formula.
 
 ## In files
 

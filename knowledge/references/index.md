@@ -24,7 +24,7 @@ For the knowledge bundle's own domains, start at
     CHANGELOG entry, and open a bilingual pull request that meets the
     `CLAUDE.md` contract.
   - [`triage-dependencies`](../../.claude/skills/triage-dependencies/SKILL.md)
-    — read the weekly maintenance run and the open Dependabot pull requests,
+    — read the weekly scheduled checks run and the open Dependabot pull requests,
     and report what needs a human (read-only).
   - [`update-dependencies`](../../.claude/skills/update-dependencies/SKILL.md)
     — patch dependencies and toolchains, and run the quarterly EOL review

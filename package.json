@@ -18,6 +18,7 @@
     "build:wasm": "node scripts/build/wasm.mjs",
     "build:sqljs": "node scripts/build/embed-sqljs.mjs",
     "build:landing": "node scripts/build/landing.mjs",
+    "check": "node scripts/check/index.mjs",
     "check:dist": "node scripts/check/dist.mjs",
     "check:dist:hosted": "node scripts/check/dist.mjs --dir dist-hosted --mode hosted",
     "check:dist:minimal": "node scripts/check/dist.mjs --dir dist-minimal",

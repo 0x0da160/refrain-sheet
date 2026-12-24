@@ -16,41 +16,26 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
 
-# Rust toolchain (pinned) with the wasm32 target, plus wasm-pack and
-# wasm-bindgen-cli (pinned). These three versions are exactly what makes
-# `npm run build:wasm` byte-reproducible; keep them in sync with
-# rust-toolchain.toml and .github/workflows/wasm.yml, which verifies the
-# committed payload against a rebuild with the same versions. Every download
+# The pinned WASM toolchain (rust-toolchain.toml, wasm/toolchain.env): rustup
+# here, the rest by the script every other environment also uses. Every download
 # is checked against a recorded SHA-256 before it runs (no `curl | sh`).
 # gcc/libc are required to build proc-macro crates for the host; git lets the
 # one-command release script (scripts/release/index.mjs) run inside the container.
-ARG RUSTUP_VERSION=1.29.3
-ARG RUSTUP_INIT_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
-ARG RUST_TOOLCHAIN=1.100.1
-ARG WASM_PACK_VERSION=v0.15.1
-ARG WASM_PACK_SHA256=410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2
-ARG WASM_BINDGEN_VERSION=0.2.130
-ARG WASM_BINDGEN_SHA256=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+COPY rust-toolchain.toml /opt/toolchain/
+COPY wasm/toolchain.env /opt/toolchain/wasm/
+COPY scripts/build/install-wasm-tools.sh /opt/toolchain/scripts/build/
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gcc git libc6-dev \
     && rm -rf /var/lib/apt/lists/* \
+    && . /opt/toolchain/wasm/toolchain.env \
     && cd /tmp \
     && curl --proto '=https' --tlsv1.2 -sSfLo rustup-init \
        "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
     && echo "${RUSTUP_INIT_SHA256}  rustup-init" | sha256sum -c - \
     && chmod +x rustup-init \
-    && ./rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_TOOLCHAIN}" --target wasm32-unknown-unknown \
-    && curl --proto '=https' --tlsv1.2 -sSfLO \
-       "https://github.com/rustwasm/wasm-pack/releases/download/${WASM_PACK_VERSION}/wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
-    && echo "${WASM_PACK_SHA256}  wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz" | sha256sum -c - \
-    && tar -xzf "wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl.tar.gz" -C /usr/local/cargo/bin --strip-components=1 \
-       "wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl/wasm-pack" \
-    && curl --proto '=https' --tlsv1.2 -sSfLO \
-       "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
-    && echo "${WASM_BINDGEN_SHA256}  wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" | sha256sum -c - \
-    && tar -xzf "wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" -C /usr/local/cargo/bin --strip-components=1 \
-       "wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen" \
-    && rm -rf /tmp/rustup-init /tmp/*.tar.gz \
+    && ./rustup-init -y --no-modify-path --profile minimal --default-toolchain none \
+    && rm rustup-init \
+    && /opt/toolchain/scripts/build/install-wasm-tools.sh /usr/local/cargo/bin \
     && chmod -R a+rwX /usr/local/rustup /usr/local/cargo
 
 WORKDIR /app

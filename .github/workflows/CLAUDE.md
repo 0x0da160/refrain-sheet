@@ -11,15 +11,21 @@ permissions, triggers, or secrets is high-risk: get human approval first.**
 - **Pinning:** official `actions/*` pinned to a major tag; every third-party
   action pinned to a full commit SHA with a version comment. A downloaded
   tool is pinned by version and verified against a recorded SHA-256
-  (see `wasm.yml`), never `curl | sh`.
+  (see `scripts/build/install-wasm-tools.sh`), never `curl | sh`.
 - **Workflows in use:** `ci.yml` and `dependency-review.yml` (pull requests),
-  `wasm.yml` (Rust/WASM changes), `maintenance.yml` (weekly: full audit,
+  `wasm.yml` (Rust/WASM changes), `scheduled-checks.yml` (weekly: full audit,
   EOL gate, full SBOM, static security scan), `manual-release.yml` → `release.yml`
   (releases; the release commit also files the CHANGELOG.md section and the
   README code statistics). Don't add
   a workflow that runs on every push or merge unless it gates something; a
   rarely useful job belongs in a manual (`workflow_dispatch`) workflow or in
   the release.
+- **Shared steps:** `.github/actions/setup` installs Node.js and the locked
+  dependencies; CI's static checks are `npm run check`, so a new gate is added
+  to `scripts/check/index.mjs`, not to `ci.yml`. The release workflows keep
+  their own steps.
+- **Names:** a workflow's `name` matches its file name, and every job has a
+  `name`.
 - **Secrets:** no workflow uses a repository secret. If one is ever needed,
   reference it only as `secrets.<NAME>` in the step that uses it, and never
   transform, echo, or log it.

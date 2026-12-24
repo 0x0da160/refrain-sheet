@@ -11,30 +11,16 @@ on:
 permissions:
   contents: read
 
-# Supersede, don't queue. Pushing several commits to the same pull request in
-# quick succession used to leave every older run going to completion, holding
-# runners and delaying the run that actually matters. Grouping by ref makes a
-# newer commit cancel the stale run for that same ref.
-#
-# `github.ref` is already unique per pull request (`refs/pull/<n>/merge`), so it
-# needs no separate PR key. Cancellation is deliberately limited to
-# `pull_request`: on a push to `main` each commit keeps its own CI result and
-# its `refrain-sheet-dist` artifact, rather than a fast second merge erasing the
-# first commit's only verification signal.
+# A newer commit on a pull request cancels the run of the older one
+# (`github.ref` is unique per pull request). A push to `main` never cancels:
+# each commit there keeps its own result and its `refrain-sheet-dist` artifact.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Action-pinning policy (see knowledge/operations/security-supply-chain.md): only official GitHub-maintained
-# actions/* are used here, pinned to a major version tag. Any third-party (non
-# actions/*) action MUST instead be pinned to a full commit SHA. There are
-# currently no third-party actions in this workflow.
-
-# Three jobs run in parallel instead of one long serial job: the static gates,
-# the unit tests (split into two shards, since they are CPU-bound and the
-# longest step), and the two builds with their distribution and browser
-# checks. Each job pays one cached dependency install, a few seconds, to cut the
-# wall-clock time roughly in half.
+# The static checks, the unit tests (in two shards, the longest step) and the
+# builds with their browser checks run in parallel. Each pays one cached
+# dependency install, a few seconds.
 
 jobs:
   checks:
@@ -49,91 +35,23 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+      - uses: $/.github/actions/setup
 
-      # `npm ci --ignore-scripts` reproduces node_modules strictly from the
-      # committed lockfile and fails if package.json and package-lock.json
-      # disagree, so it doubles as lockfile-integrity validation, while
-      # blocking dependency lifecycle scripts (a primary supply-chain vector).
-      - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+      # Formatting, lint, unused code, layout, versions, knowledge, EOL
+      # register, design system and the rest: the list, and why each is there,
+      # is in scripts/check/index.mjs.
+      - name: Static checks
+        run: npm run check
 
-      - name: Version consistency
-        run: npm run check:versions
-
-      # The committed sql.js payload (src/generated/sqljs-wasm-payload.ts) must
-      # be the installed sql.js binary. The Rust payload is verified by
-      # rebuilding it in wasm.yml.
-      - name: Generated payload provenance
-        run: npm run check:generated
-
-      # Every knowledge/ concept file (see knowledge/index.md) must carry
-      # parseable OKF v0.2 frontmatter with a non-empty `type`; the bundle's
-      # reserved index.md files must carry none; relative links and
-      # backticked repository paths must resolve — see
-      # scripts/check/knowledge.mjs.
-      - name: Knowledge bundle checks
-        run: npm run check:knowledge
-
-      # Every direct dependency and toolchain in the full SBOM must have a
-      # lifecycle entry in docs/eol-register.json (scripts/check/eol.mjs).
-      # Date-driven findings (EOL passed, a plan or the quarterly review
-      # overdue) annotate the run here instead of blocking unrelated pull
-      # requests; the weekly maintenance.yml run fails on them.
-      - name: EOL register
-        run: npm run check:eol -- --overdue-as-warning
-
-      # CHANGELOG.md stopped being updated for nine releases because nothing
-      # asked for it (Issue #178). This fails a pull request that changes
-      # application source without a changelog entry; a genuinely internal
-      # change says so with `Changelog: not-needed` in its description. Only
-      # meaningful on `pull_request` — there is no pull request to inspect on a
-      # push, and the gate already ran before the merge.
+      # Fails a pull request that changes application source without a
+      # CHANGELOG.md entry; an internal change says `Changelog: not-needed` in
+      # its description. A push has no pull request to inspect.
       - name: Changelog entry
         if: github.event_name == 'pull_request'
         run: npm run check:changelog
 
-      - name: Check formatting
-        run: npm run format:check
-
-      - name: Lint
-        run: npm run lint
-
-      # Unused exports/files/dependencies (Knip). Fails on any finding not on
-      # scripts/check/knip.mjs's explicit, human-review-pending DEFERRED list,
-      # and on a deferred entry that has since been resolved — see
-      # scripts/check/knip.mjs.
-      - name: Unused code
-        run: npm run check:knip
-
-      # File naming and placement (kebab-case names, tests/<area>/,
-      # scripts/<role>/, no file beside a same-named directory, every
-      # stylesheet loaded by src/styles/index.css) — see
-      # scripts/check/layout.mjs.
-      - name: Repository layout
-        run: npm run check:layout
-
-      # Verifies the design-system colour tokens the app loads
-      # (design-system/v2, generated CSS) meet WCAG AA contrast for every
-      # text/background pair that composes in the UI, in every theme — see
-      # scripts/check/contrast.mjs.
-      - name: Contrast check
-        run: npm run check:contrast
-
-      # Keeps every screen made of the design system's parts: values come
-      # from the tokens, and a screen's stylesheet places a shared part but
-      # never restyles it — see scripts/check/design-system.mjs.
-      - name: Design system
-        run: npm run check:design
-
-      # Vulnerability gate. Network-dependent (queries the advisory DB), so it
-      # is one of several gates, never the only one — the lockfile-integrity
-      # install, version-consistency, and clean-tree checks do not need the
-      # network. Fails the build on a known high/critical advisory in a
-      # production dependency.
+      # Fails on a known high or critical advisory in a production dependency.
+      # Asks the npm registry, so it is never the only gate.
       - name: Audit production dependencies
         run: npm run audit:ci
 
@@ -150,13 +68,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+      - uses: $/.github/actions/setup
 
       - name: Test
         run: npm run test -- --shard=${{ matrix.shard }}/2
@@ -182,13 +94,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+      - uses: $/.github/actions/setup
 
       - name: Build
         run: npm run build
@@ -259,9 +165,9 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Keeps the single `ci` check name that branch protection and reviewers have
-  # always looked at: it passes only when every job above passed.
+  # One check to look at: it passes only when every job above passed.
   ci:
+    name: ci
     needs: [checks, test, build]
     if: always()
     runs-on: ubuntu-latest

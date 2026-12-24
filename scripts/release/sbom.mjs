@@ -85,12 +85,14 @@ function parseCargoDirectDeps(text) {
   return names;
 }
 
+/** The workflows and the composite actions they use. */
 function workflowFiles(root) {
-  const dir = join(root, '.github', 'workflows');
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
-    .sort()
-    .map((f) => ({ path: `.github/workflows/${f}`, text: readFileSync(join(dir, f), 'utf8') }));
+  return ['.github/workflows', '.github/actions'].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .filter((f) => /\.ya?ml$/.test(f))
+      .sort()
+      .map((f) => ({ path: `${dir}/${f}`, text: readText(root, `${dir}/${f}`) })),
+  );
 }
 
 /**
@@ -171,7 +173,6 @@ export function collectInventory(root = defaultRoot) {
       sources: ['Dockerfile'],
     });
   }
-  const arg = (name) => new RegExp(`^ARG ${name}=(\\S+)`, 'm').exec(dockerfile)?.[1];
   const rustChannel = /^channel = "([^"]+)"/m.exec(readText(root, 'rust-toolchain.toml'))?.[1];
   if (rustChannel) {
     const [maj, min] = rustChannel.split('.');
@@ -184,20 +185,16 @@ export function collectInventory(root = defaultRoot) {
       sources: ['rust-toolchain.toml'],
     });
   }
-  for (const [name, argName] of [
+  const wasmTools = readText(root, 'wasm/toolchain.env');
+  for (const [name, variable] of [
     ['rustup', 'RUSTUP_VERSION'],
     ['wasm-pack', 'WASM_PACK_VERSION'],
     ['wasm-bindgen-cli', 'WASM_BINDGEN_VERSION'],
   ]) {
-    const v = arg(argName);
-    if (v)
-      add({
-        name,
-        version: v.replace(/^v/, ''),
-        ecosystem: 'generic',
-        scope: 'toolchain',
-        sources: ['Dockerfile'],
-      });
+    const version = new RegExp(`^${variable}=(\\S+)`, 'm').exec(wasmTools)?.[1];
+    if (version) {
+      add({ name, version, ecosystem: 'generic', scope: 'toolchain', sources: ['wasm/toolchain.env'] });
+    }
   }
 
   // ----- Security scanners npm run security:scan downloads -----

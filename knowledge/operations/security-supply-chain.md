@@ -80,7 +80,7 @@ The committed `.npmrc` applies to every npm invocation in the repo:
   introduces a high/critical-severity or disallowed-license dependency.
   Uses `pull_request`, not `pull_request_target`, so untrusted PR code
   never runs with secrets or write access.
-- **`maintenance.yml`** (weekly schedule + `workflow_dispatch`) is
+- **`scheduled-checks.yml`** (weekly schedule + `workflow_dispatch`) is
   read-only: the full `npm audit`, the date-driven EOL gate, and the full
   SBOM as an artifact — see [dependency-lifecycle.md](dependency-lifecycle.md);
   and, in a job of its own, `npm run security:scan` over the git history,

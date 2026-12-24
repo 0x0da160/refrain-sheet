@@ -1,0 +1,19 @@
+name: Set up Node.js and the dependencies
+description: Installs the Node.js line CI uses and the exact locked npm dependencies, without their lifecycle scripts.
+
+# Used as `$/.github/actions/setup`, which is this file at the commit the workflow
+# runs. Run it after actions/checkout: npm reads the lockfile from the work tree.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+
+    # Reproduces node_modules strictly from the lockfile, and fails if
+    # package.json and package-lock.json disagree. Lifecycle scripts, a primary
+    # supply-chain vector, never run.
+    - name: Install dependencies (no lifecycle scripts)
+      shell: bash
+      run: npm ci --ignore-scripts

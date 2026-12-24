@@ -39,45 +39,47 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 
 ## Confirmed commands
 
-| Purpose                      | Command                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------ |
-| Install (strict, no scripts) | `npm ci --ignore-scripts`                                                            |
-| Format check                 | `npm run format:check`                                                               |
-| Format write                 | `npm run format`                                                                     |
-| Lint                         | `npm run lint`                                                                       |
-| Type-check + build           | `npm run build` (`tsc --noEmit && vite build`)                                       |
-| Unit tests                   | `npm run test`                                                                       |
-| Unit tests with coverage     | `npm run test:coverage` (fails below the floor in `vite.config.ts`)                  |
-| Rust tests                   | `npm run test:rust`                                                                  |
-| Rebuild embedded WASM        | `npm run build:wasm` (only when `wasm/` changes)                                     |
-| Build the landing site       | `npm run build:landing` (on https://refrain-sheet.com/; `-- <url>` for another site) |
-| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `ad-banners/`)          |
-| Render landing share images  | `npm run build:og-image -- --fonts <dir>` (after `build:landing`; → `site/assets/`)  |
-| Self-contained dist check    | `npm run check:dist`                                                                 |
-| Build the minimal edition    | `npm run build:minimal` (CSV-only edition → `dist-minimal/`; `src/app/edition.ts`)   |
-| Minimal dist check           | `npm run check:dist:minimal`                                                         |
-| Minimal edition UI check     | `npm run ui:check:minimal` (needs `dist/` and `dist-minimal/`; same saved bytes)     |
-| Version consistency          | `npm run check:versions`                                                             |
-| Headless-browser UI check    | `npm run ui:check` (requires `dist/`; confirms the built app loads; CI runs it)      |
-| Screen catalog               | `npm run ui:catalog -- [--state <ids>] [--compare <label>]` (needs `dist/`)          |
-| UI task measurements         | `npm run ui:tasks -- [--label <name>] [--compare <label>]` (needs `dist/`)           |
-| Million-row demo workbook    | `npm run bench:million-rows:generate -- --rows 1000000` (→ `bench/data/`, untracked) |
-| Million-row browser bench    | `npm run bench:million-rows -- --rows 1000000 --label <name>` (needs `dist/`)        |
-| Changelog gate (PR CI only)  | `npm run check:changelog`                                                            |
-| Production dependency audit  | `npm run audit:ci`                                                                   |
-| Knowledge bundle checks      | `npm run check:knowledge` (frontmatter, links, paths)                                |
-| Unused-code gate (Knip)      | `npm run check:knip`                                                                 |
-| Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`)        |
-| Design system gate           | `npm run check:design` (values from the tokens; screens never restyle a shared part) |
-| sql.js payload provenance    | `npm run check:generated`                                                            |
-| EOL register gate            | `npm run check:eol` (every direct/toolchain component has a current lifecycle entry) |
-| Full SBOM (all toolchains)   | `npm run sbom:full` (CycloneDX; npm, Rust crates, toolchains, Actions)               |
-| Static security scan         | `npm run security:scan` (secrets in the history, npm and Rust advisories, workflows) |
-| Dynamic security check       | `npm run security:dynamic` (attacks `dist/`, `dist-hosted/`, `dist-minimal/`)        |
-| Live-site security check     | `npm run security:live` (passive; our own two sites; by hand)                        |
-| Security reviews due         | `npm run security:review-plan` (the `security-audit` skill)                          |
-| Archive older changelog      | `npm run changelog:archive` (the release of a new minor does this; manual catch-up)  |
-| Lockfile-only dep update     | `npm update --package-lock-only --ignore-scripts` (after editing `package.json`)     |
+| Purpose                      | Command                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| Install (strict, no scripts) | `npm ci --ignore-scripts`                                                                 |
+| Format check                 | `npm run format:check`                                                                    |
+| Format write                 | `npm run format`                                                                          |
+| Lint                         | `npm run lint`                                                                            |
+| Type-check + build           | `npm run build` (`tsc --noEmit && vite build`)                                            |
+| Unit tests                   | `npm run test`                                                                            |
+| Unit tests with coverage     | `npm run test:coverage` (fails below the floor in `vite.config.ts`)                       |
+| Rust tests                   | `npm run test:rust`                                                                       |
+| Rebuild embedded WASM        | `npm run build:wasm` (only when `wasm/` changes)                                          |
+| Build the landing site       | `npm run build:landing` (on https://refrain-sheet.com/; `-- <url>` for another site)      |
+| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `ad-banners/`)               |
+| Render landing share images  | `npm run build:og-image -- --fonts <dir>` (after `build:landing`; → `site/assets/`)       |
+| All static checks (as CI)    | `npm run check` (`scripts/check/index.mjs`: format, lint and every `check:*` below)       |
+| Self-contained dist check    | `npm run check:dist`                                                                      |
+| Build the minimal edition    | `npm run build:minimal` (CSV-only edition → `dist-minimal/`; `src/app/edition.ts`)        |
+| Minimal dist check           | `npm run check:dist:minimal`                                                              |
+| Minimal edition UI check     | `npm run ui:check:minimal` (needs `dist/` and `dist-minimal/`; same saved bytes)          |
+| Version consistency          | `npm run check:versions`                                                                  |
+| Headless-browser UI check    | `npm run ui:check` (requires `dist/`; confirms the built app loads; CI runs it)           |
+| Screen catalog               | `npm run ui:catalog -- [--state <ids>] [--compare <label>]` (needs `dist/`)               |
+| UI task measurements         | `npm run ui:tasks -- [--label <name>] [--compare <label>]` (needs `dist/`)                |
+| Million-row demo workbook    | `npm run bench:million-rows:generate -- --rows 1000000` (→ `bench/data/`, untracked)      |
+| Million-row browser bench    | `npm run bench:million-rows -- --rows 1000000 --label <name>` (needs `dist/`)             |
+| Changelog gate (PR CI only)  | `npm run check:changelog`                                                                 |
+| Production dependency audit  | `npm run audit:ci`                                                                        |
+| Knowledge bundle checks      | `npm run check:knowledge` (frontmatter, links, paths)                                     |
+| Unused-code gate (Knip)      | `npm run check:knip`                                                                      |
+| Files named in comments      | `npm run check:references` (every path or file name in a comment, workflow or doc exists) |
+| Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`)             |
+| Design system gate           | `npm run check:design` (values from the tokens; screens never restyle a shared part)      |
+| sql.js payload provenance    | `npm run check:generated`                                                                 |
+| EOL register gate            | `npm run check:eol` (every direct/toolchain component has a current lifecycle entry)      |
+| Full SBOM (all toolchains)   | `npm run sbom:full` (CycloneDX; npm, Rust crates, toolchains, Actions)                    |
+| Static security scan         | `npm run security:scan` (secrets in the history, npm and Rust advisories, workflows)      |
+| Dynamic security check       | `npm run security:dynamic` (attacks `dist/`, `dist-hosted/`, `dist-minimal/`)             |
+| Live-site security check     | `npm run security:live` (passive; our own two sites; by hand)                             |
+| Security reviews due         | `npm run security:review-plan` (the `security-audit` skill)                               |
+| Archive older changelog      | `npm run changelog:archive` (the release of a new minor does this; manual catch-up)       |
+| Lockfile-only dep update     | `npm update --package-lock-only --ignore-scripts` (after editing `package.json`)          |
 
 Do not invent commands. If a needed command does not exist, stop and say so.
 
@@ -118,8 +120,8 @@ Do not invent commands. If a needed command does not exist, stop and say so.
 
 ## Required verification before opening a PR
 
-Run and report, honestly, at minimum: `format:check`, `lint`, `build`, `test`,
-`check:dist`, `check:versions`, `check:knip`, `check:layout`. Add `test:rust` (and `build:wasm`)
+Run and report, honestly, at minimum: `check` (format, lint and every other
+static check), `build`, `test`, `check:dist`. Add `test:rust` (and `build:wasm`)
 when `wasm/` changes. Never claim a command passed if it was not executed; never
 hide a failure.
 
@@ -140,19 +142,19 @@ Policy: `knowledge/operations/dependency-lifecycle.md`; procedure: the
   every Monday; review and merge them within the week. A security advisory
   is patched as soon as it is known, not at the next batch. An agent
   session that meets an open Dependabot pull request or a failing
-  `maintenance.yml` run treats it as work, not background noise.
+  `scheduled-checks.yml` run treats it as work, not background noise.
 - **Review EOL quarterly.** `docs/eol-register.json` is reviewed at least
   every 92 days against the full SBOM: upstream EOL dates re-checked, due
   majors taken or planned with a date, `docs/eol-plan.md` rewritten,
   `reviewed` bumped. `npm run check:eol` fails when the review, a planned
-  action, or an EOL date is overdue (weekly in `maintenance.yml`; as a
+  action, or an EOL date is overdue (weekly in `scheduled-checks.yml`; as a
   warning on pull requests), and the session-start hook prints any such
   finding — **address it or raise it with the user before other work.**
 - **Every major upgrade updates the register** (new `<ecosystem>:<name>@<cycle>`
   key, old one removed) in the same pull request; CI rejects a mismatch.
-- The Rust channel, wasm-pack and wasm-bindgen-cli (versions + SHA-256) move
-  together across `rust-toolchain.toml`, the `Dockerfile`, `wasm.yml` and
-  `.claude/hooks/session-start.sh`, followed by `npm run build:wasm`.
+- The Rust channel (`rust-toolchain.toml`) and wasm-pack and wasm-bindgen-cli
+  (`wasm/toolchain.env`, versions + SHA-256) move together, followed by
+  `npm run build:wasm`.
 - Upgrades touching the release/deploy workflows stay high-risk (below):
   record them as a dated `plan` and get human approval.
 

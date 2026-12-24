@@ -119,8 +119,8 @@ describe('the committed configuration', () => {
   });
 
   it('keeps public CI logs to counts, and the scan read-only', () => {
-    const maintenance = readFileSync('.github/workflows/maintenance.yml', 'utf8');
-    expect(maintenance).toContain('npm run security:scan -- --summary-only');
-    expect(maintenance).not.toMatch(/^\s*(contents|actions|security-events): write/m);
+    const scheduled = readFileSync('.github/workflows/scheduled-checks.yml', 'utf8');
+    expect(scheduled).toContain('npm run security:scan -- --summary-only');
+    expect(scheduled).not.toMatch(/^\s*(contents|actions|security-events): write/m);
   });
 });

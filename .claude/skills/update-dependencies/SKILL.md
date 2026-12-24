@@ -59,10 +59,10 @@ Move these **together, in one commit**:
 
 | What                       | Where                                                                                                |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Rust channel               | `rust-toolchain.toml`, `Dockerfile` (`RUST_TOOLCHAIN`)                                               |
-| rustup-init + SHA-256      | `Dockerfile`                                                                                         |
-| wasm-pack + SHA-256        | `Dockerfile`, `.github/workflows/wasm.yml`, `.claude/hooks/session-start.sh`                         |
-| wasm-bindgen-cli + SHA-256 | same three files; must equal the `wasm-bindgen` crate in `wasm/Cargo.toml`                           |
+| Rust channel               | `rust-toolchain.toml`                                                                                |
+| rustup-init + SHA-256      | `wasm/toolchain.env`                                                                                 |
+| wasm-pack + SHA-256        | `wasm/toolchain.env`                                                                                 |
+| wasm-bindgen-cli + SHA-256 | `wasm/toolchain.env`; must equal the `wasm-bindgen` crate in `wasm/Cargo.toml`                       |
 | Crates (`=x.y.z` pins)     | `wasm/Cargo.toml`, then `cd wasm && cargo update`; versions in `THIRD-PARTY-NOTICES.md` and comments |
 
 Record each SHA-256 from the file you downloaded, and compare it with the

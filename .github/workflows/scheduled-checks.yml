@@ -1,4 +1,4 @@
-name: Dependency maintenance
+name: Scheduled checks
 
 # Weekly supply-chain health check (knowledge/operations/dependency-lifecycle.md).
 # Dependabot (.github/dependabot.yml) proposes the patch/minor updates; this
@@ -10,7 +10,7 @@ name: Dependency maintenance
 #   - Advisories in the whole npm tree (dev tooling included), which the
 #     pull-request gate (`audit:ci`) deliberately limits to production.
 #
-# A second job, security-scan, looks where no pull request does: secrets in the
+# The second job looks where no pull request does: secrets in the
 # whole git history, new advisories for npm packages and Rust crates already in
 # use, and mistakes in the workflows (npm run security:scan; see
 # knowledge/operations/security-assessment.md).
@@ -28,14 +28,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: maintenance
+  group: scheduled-checks
   cancel-in-progress: false
 
-# Action-pinning policy (see knowledge/operations/security-supply-chain.md):
-# only official GitHub-maintained actions/*, pinned to a major version tag.
-
 jobs:
-  maintenance:
+  dependencies:
+    name: Dependencies and end of life
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -43,13 +41,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies (no lifecycle scripts)
-        run: npm ci --ignore-scripts
+      - uses: $/.github/actions/setup
 
       - name: Full SBOM
         run: npm run sbom:full
@@ -78,6 +70,7 @@ jobs:
         run: npm audit --audit-level=moderate
 
   security-scan:
+    name: Security scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

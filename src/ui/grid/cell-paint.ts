@@ -15,10 +15,13 @@ import {
   type VerticalAlign,
 } from '../../core/workbook/cell-style';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
+import type { DrawnValue } from '../../core/formula/format-draw';
+import { drawnByCode, shownTextColor } from '../../core/workbook/cell-number-format';
 import { isLightFill } from '../../core/markdown-theme';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { CellLook } from '../../core/workbook/sheet-tables';
+import { el } from '../dom';
 import { paintFont } from '../font-choices';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
@@ -63,7 +66,8 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
  * Formatting…, `conditional-format.ts`) overrides the cell's own
  * background/text color — the same "computed appearance wins" precedence
  * every mainstream spreadsheet uses — but never its bold/italic/underline
- * or borders, which conditional formatting cannot set.
+ * or borders, which conditional formatting cannot set. A color the number
+ * format gives the value (`[Red]`) comes between the two.
  *
  * `edges` ends the block a merged cell covers: its bottom and right edges are
  * those of the block's last row and column. Next to hidden rows or columns the
@@ -82,14 +86,15 @@ export function paintCellStyle(
 ): void {
   const style = look(row, col);
   const conditional = doc.getConditionalFormatStyle(row, col);
+  const value = doc.evaluateCell(row, col);
   cell.classList.toggle('cell-bold', !!style?.bold);
   cell.classList.toggle('cell-italic', !!style?.italic);
   cell.classList.toggle('cell-underline', !!style?.underline);
   paintFont(cell, style);
-  paintAlign(cell, style?.horizontalAlign ?? autoAlign(doc.evaluateCell(row, col)));
+  paintAlign(cell, style?.horizontalAlign ?? autoAlign(value));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
   const fill = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
-  cell.style.color = conditional?.textColor ?? style?.textColor ?? '';
+  cell.style.color = shownTextColor(conditional, drawnByCode(value, style?.numberFormat), style);
   cell.style.backgroundColor = fill;
   cell.classList.toggle('light-fill', fill !== '' && isLightFill(fill));
   const lastRow = edges.bottom === row ? style : look(edges.bottom, col);
@@ -110,6 +115,27 @@ export function paintCellStyle(
   cell.style.borderLeft = cssBorder(left);
   cell.style.borderBottom = cssBorder(bottom);
   cell.style.borderRight = cssBorder(rightSide);
+}
+
+/** Enough of a filler for the widest column; what does not fit is cut. */
+const FILLER_LENGTH = 400;
+
+/**
+ * Text whose number format fills the cell at one place (`*x`): the text
+ * before it on the left, the text after it on the right, and the character
+ * repeated between them. The repeated characters are drawn by the
+ * stylesheet, so they are no part of the cell's text.
+ */
+export function fillerNode({ text }: DrawnValue, fill: NonNullable<DrawnValue['fill']>): HTMLElement {
+  const filler = el('span', { className: 'cell-filler', attrs: { 'aria-hidden': 'true' } });
+  if (fill.text.trim() !== '') {
+    filler.dataset.fill = fill.text.repeat(FILLER_LENGTH);
+  }
+  return el('span', { className: 'cell-filled' }, [
+    el('span', { text: text.slice(0, fill.at) }),
+    filler,
+    el('span', { text: text.slice(fill.at) }),
+  ]);
 }
 
 /** Where the text sits up and down a wrapped or sized row's flex cell (the middle is the CSS default). */

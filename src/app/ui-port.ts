@@ -346,6 +346,8 @@ export interface NumberFormatDatePreview {
   sample: number | null;
   /** The workbook's language for weekday names (`TEXT()`'s, File > This File > Date and Weekday Language…). */
   language: DisplayLanguageId;
+  /** The cell's text, when it holds one. */
+  text?: string;
 }
 
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
@@ -594,13 +596,11 @@ export interface FormatDialogsPort {
     onApply?: ApplyHandler<BordersDialogResult>,
   ): Promise<BordersDialogResult | null>;
   /**
-   * The Number Format dialog: kind (number/percent/currency/date), decimal
-   * places, thousands separator, (for currency) a symbol and (for a date) a
-   * date code, preselected from `current` (null when the selection has
-   * none, or is mixed). A preview shows `sample` (the top-left selected
-   * cell's number, null when it holds none) in the chosen format, or for a
-   * date `dates.sample`, in `dates.language`. Resolves with the chosen
-   * format, `'clear'` to remove it, or null when closed (nothing changes).
+   * The Number Format dialog: number, percent, currency or date with their
+   * fields, or a format code, preselected from `current` (null: none, or
+   * mixed). It previews `sample` (the top-left selected cell's number) or
+   * `dates` in the format. Resolves with the chosen format, `'clear'` to
+   * remove it, or null when closed (nothing changes).
    */
   chooseNumberFormat(
     current: NumberFormat | null,

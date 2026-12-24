@@ -3,12 +3,17 @@
  * Number format codes (`#,##0;[Red]-#,##0`, `[$-411]ggge"年"m"月"d"日"`) to and
  * from a cell's {@link NumberFormat}.
  *
- * The app draws a smaller set of formats than the codes can express, so
- * reading one also says for which values the result looks the same
- * ({@link ReadNumberFormat.exact}): `#,##0;[Red]-#,##0` is exact for every
- * number that is not negative. The importer counts the others and tells the
- * person.
+ * A code becomes the simple format that says the same (`#,##0.00`, a date in
+ * the app's own codes), which the dialog, older releases and other parts of
+ * the app understand. When no simple format says all of it
+ * (`#,##0;[Red]-#,##0`), the nearest one carries the code itself, and the
+ * cell shows what the code says. Only a code the app cannot draw loses
+ * something; reading one also says for which values the result looks the
+ * same ({@link ReadNumberFormat.exact}), and the importer counts the others
+ * and tells the person.
  */
+import { type FormatCode, readFormatCode } from '../../formula/format-code';
+import { drawWithCode, showsDay } from '../../formula/format-draw';
 import { dateCodeParts, isDateFormatCode } from '../../formula/text-format';
 import {
   MAX_CURRENCY_SYMBOL_LENGTH,
@@ -32,8 +37,15 @@ export interface ReadNumberFormat {
   isText?: boolean;
 }
 
+/** A code as a simple format, and whether that says everything the code does. */
+interface SimpleFormat extends Omit<ReadNumberFormat, 'textExact'> {
+  whole: boolean;
+}
+
 const always = (): boolean => true;
 const never = (): boolean => false;
+/** What a code without digits of its own (`General"個"`) looks like without the code. */
+const NEAREST: NumberFormat = { kind: 'number', decimals: 2, thousands: false };
 const GENERAL: ReadNumberFormat = { format: null, isDate: false, exact: always, textExact: true };
 
 // ----- Built-in formats -----
@@ -66,12 +78,6 @@ const BUILT_IN: Readonly<Record<number, string>> = {
   34: 'yyyy"年"m"月"',
   35: 'm"月"d"日"',
   36: '[$-411]ge.m.d',
-  37: '#,##0;-#,##0',
-  38: '#,##0;[Red]-#,##0',
-  39: '#,##0.00;-#,##0.00',
-  40: '#,##0.00;[Red]-#,##0.00',
-  41: '_ * #,##0_ ;_ * -#,##0_ ;_ * "-"_ ;_ @_ ',
-  43: '_ * #,##0.00_ ;_ * -#,##0.00_ ;_ * "-"??_ ;_ @_ ',
   45: 'mm:ss',
   46: '[h]:mm:ss',
   47: 'mm:ss.0',
@@ -88,27 +94,43 @@ const BUILT_IN: Readonly<Record<number, string>> = {
   58: '[$-411]ggge"年"m"月"d"日"',
 };
 
-/** The ids whose format is the system's own short date or currency, by the language the workbook opens in. */
+/**
+ * The ids whose format follows the system's own short date, currency and way
+ * to show a negative number, by the language the workbook opens in. Files
+ * usually spell these codes out, which then counts instead.
+ */
 const BUILT_IN_LOCAL: Readonly<Record<DisplayLanguageId, Readonly<Record<number, string>>>> = {
   ja: {
-    5: '"¥"#,##0;-"¥"#,##0',
-    6: '"¥"#,##0;[Red]-"¥"#,##0',
-    7: '"¥"#,##0.00;-"¥"#,##0.00',
-    8: '"¥"#,##0.00;[Red]-"¥"#,##0.00',
+    5: '"¥"#,##0;"¥"\\-#,##0',
+    6: '"¥"#,##0;[Red]"¥"\\-#,##0',
+    7: '"¥"#,##0.00;"¥"\\-#,##0.00',
+    8: '"¥"#,##0.00;[Red]"¥"\\-#,##0.00',
     14: 'yyyy/m/d',
     22: 'yyyy/m/d h:mm',
+    37: '#,##0;-#,##0',
+    38: '#,##0;[Red]-#,##0',
+    39: '#,##0.00;-#,##0.00',
+    40: '#,##0.00;[Red]-#,##0.00',
+    41: '_ * #,##0_ ;_ * -#,##0_ ;_ * "-"_ ;_ @_ ',
     42: '_ "¥"* #,##0_ ;_ "¥"* -#,##0_ ;_ "¥"* "-"_ ;_ @_ ',
+    43: '_ * #,##0.00_ ;_ * -#,##0.00_ ;_ * "-"??_ ;_ @_ ',
     44: '_ "¥"* #,##0.00_ ;_ "¥"* -#,##0.00_ ;_ "¥"* "-"??_ ;_ @_ ',
   },
   en: {
-    5: '"$"#,##0;-"$"#,##0',
-    6: '"$"#,##0;[Red]-"$"#,##0',
-    7: '"$"#,##0.00;-"$"#,##0.00',
-    8: '"$"#,##0.00;[Red]-"$"#,##0.00',
+    5: '"$"#,##0_);("$"#,##0)',
+    6: '"$"#,##0_);[Red]("$"#,##0)',
+    7: '"$"#,##0.00_);("$"#,##0.00)',
+    8: '"$"#,##0.00_);[Red]("$"#,##0.00)',
     14: 'm/d/yyyy',
     22: 'm/d/yyyy h:mm',
-    42: '_ "$"* #,##0_ ;_ "$"* -#,##0_ ;_ "$"* "-"_ ;_ @_ ',
-    44: '_ "$"* #,##0.00_ ;_ "$"* -#,##0.00_ ;_ "$"* "-"??_ ;_ @_ ',
+    37: '#,##0_);(#,##0)',
+    38: '#,##0_);[Red](#,##0)',
+    39: '#,##0.00_);(#,##0.00)',
+    40: '#,##0.00_);[Red](#,##0.00)',
+    41: '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)',
+    42: '_("$"* #,##0_);_("$"* (#,##0);_("$"* "-"_);_(@_)',
+    43: '_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)',
+    44: '_("$"* #,##0.00_);_("$"* (#,##0.00);_("$"* "-"??_);_(@_)',
   },
 };
 
@@ -131,7 +153,20 @@ interface Section {
   bare: string;
   color: boolean;
   condition: boolean;
+  /** Has a gap (`_x`) or a filler (`*x`). */
+  spacing: boolean;
+  /** Has something between brackets that is none of the above, such as `[DBNum1]`. */
+  other: boolean;
 }
+
+const emptySection = (): Section => ({
+  pieces: [],
+  bare: '',
+  color: false,
+  condition: false,
+  spacing: false,
+  other: false,
+});
 
 const COLOR_NAME =
   /^(?:black|blue|cyan|green|magenta|red|white|yellow|黒|青|水|緑|紫|赤|白|黄|(?:colou?r|色)\s*\d+)$/i;
@@ -142,7 +177,7 @@ const MAX_CODE_LENGTH = 1024;
 /** Split a code at the `;`s outside quotes, brackets and escapes, and each section into its pieces. */
 function readSections(code: string): Section[] {
   const sections: Section[] = [];
-  let section: Section = { pieces: [], bare: '', color: false, condition: false };
+  let section = emptySection();
   const literal = (text: string): void => void section.pieces.push({ literal: true, text });
   const bare = (text: string): void => {
     section.pieces.push({ literal: false, text });
@@ -158,10 +193,9 @@ function readSections(code: string): Section[] {
     } else if (ch === '\\' || ch === '!') {
       i += 1;
       literal(code[i] ?? '');
-    } else if (ch === '_') {
-      i += 1; // a gap as wide as the next character: only spacing
-    } else if (ch === '*') {
-      i += 1; // the next character repeated to fill the cell: only spacing
+    } else if (ch === '_' || ch === '*') {
+      i += 1; // a gap as wide as the next character, or that character repeated to fill the cell
+      section.spacing = true;
     } else if (ch === '[') {
       const end = code.indexOf(']', i);
       const inside = code.slice(i + 1, end < 0 ? code.length : end);
@@ -169,16 +203,19 @@ function readSections(code: string): Section[] {
       if (/^(?:h+|m+|s+)$/i.test(inside)) {
         bare(`[${inside.toLowerCase()}]`);
       } else if (inside[0] === '$') {
-        const symbol = inside.slice(1).replace(/-[0-9A-Fa-f]*$/, '');
+        const [symbol] = inside.slice(1).split('-', 1);
         if (symbol !== '') literal(symbol);
+        section.other ||= /gannen/i.test(inside);
       } else if (/^[<>=]/.test(inside)) {
         section.condition = true;
       } else if (COLOR_NAME.test(inside)) {
         section.color = true;
+      } else {
+        section.other = true;
       }
     } else if (ch === ';') {
       sections.push(section);
-      section = { pieces: [], bare: '', color: false, condition: false };
+      section = emptySection();
     } else {
       bare(ch);
     }
@@ -208,16 +245,54 @@ export function readNumberFormat(code: string, language: DisplayLanguageId): Rea
   if (code.length > MAX_CODE_LENGTH) {
     return { format: null, isDate: false, exact: never, textExact: true };
   }
-  const sections = readSections(systemDateCode(code, language) ?? code);
-  const [first] = sections;
+  const text = systemDateCode(code, language) ?? code;
+  const sections = readSections(text);
+  const read = readFormatCode(text);
+  const { whole, ...simple } = readSimple(sections, read, language);
   const textExact = textShownPlainly(sections);
+  if (!read || (whole && textExact && !sections.slice(3).some(isDecorated))) {
+    return { ...simple, textExact };
+  }
+  return {
+    ...simple,
+    format: normalizeNumberFormat({ ...(simple.format ?? NEAREST), code: text }),
+    exact: simple.isDate ? drawnDates(text) : always,
+    // A date format leaves text cells alone, its section for text included.
+    textExact: textExact || !simple.isDate,
+  };
+}
+
+/** Which numbers a code for dates shows as the file has them: below 0 only with a section of their own. */
+function drawnDates(code: string): (value: number) => boolean {
+  const first = showsDay(code) ? FIRST_SAME_DAY : 0;
+  return (value) => (value < 0 ? drawWithCode(value, code, 'en') !== null : value >= first);
+}
+
+function readSimple(
+  sections: readonly Section[],
+  read: FormatCode | null,
+  language: DisplayLanguageId,
+): SimpleFormat {
+  const [first] = sections;
   if (first.bare.includes('@')) {
-    return { format: null, isDate: false, exact: always, textExact, isText: true };
+    const whole = sections.length === 1 && !isDecorated(first);
+    return { format: null, isDate: false, exact: always, isText: true, whole };
   }
   if (isDateSection(first)) {
-    return { ...readDateSection(first, language), textExact };
+    const date = readDateSection(first, language);
+    const alone = !read || (read.numbers.length === 1 && namesFit(first, read, language));
+    return { ...date, whole: date.whole && alone };
   }
-  return { ...readNumberSections(sections), textExact };
+  return readNumberSections(sections);
+}
+
+/** Whether the names in a date are the ones the app draws without a code: weekdays in its own language, the rest in English. */
+function namesFit(section: Section, read: FormatCode, language: DisplayLanguageId): boolean {
+  const own = (read.numbers[0].language ?? 'en').split('-', 1)[0];
+  return (
+    (own === language || !/d{3}/i.test(section.bare)) &&
+    (own === 'en' || !/m{3}|a\/p|am\/pm/i.test(section.bare))
+  );
 }
 
 /** Whether the section a text value uses shows it as it is. */
@@ -229,6 +304,8 @@ function textShownPlainly(sections: readonly Section[]): boolean {
   );
 }
 
+const isDecorated = ({ spacing, color, other }: Section): boolean => spacing || color || other;
+
 function isDateSection(section: Section): boolean {
   if (/^\s*(?:General|G\/標準)/i.test(section.bare)) {
     return false;
@@ -237,12 +314,11 @@ function isDateSection(section: Section): boolean {
 }
 
 const DATE_WORD = /am\/pm|a\/p|\[[hms]+\]|y+|m+|d+|h+|s+|a+|g+|e+|r+|\.0+|[^]/gi;
+/** 1900-03-01: before it the two calendars differ by the day that never was; below 0 there is no date. */
+const FIRST_SAME_DAY = 61;
 const PLAIN_LITERAL = /^[-/.:, ()（）]$/;
 
-function readDateSection(
-  section: Section,
-  language: DisplayLanguageId,
-): Pick<ReadNumberFormat, 'format' | 'isDate' | 'exact'> {
+function readDateSection(section: Section, language: DisplayLanguageId): SimpleFormat {
   let code = '';
   let exact = !section.condition && !section.color;
   for (const piece of joinBare(section.pieces)) {
@@ -268,8 +344,8 @@ function readDateSection(
   return {
     format: normalizeNumberFormat({ kind: 'number', decimals: 0, thousands: false, dateFormat: code }),
     isDate: true,
-    // Before 1900-03-01 the two calendars differ by the day that never was; below 0 there is no date.
-    exact: exact ? (value) => value >= (date ? 61 : 0) : never,
+    exact: exact ? (value) => value >= (date ? FIRST_SAME_DAY : 0) : never,
+    whole: exact && !section.spacing && !section.other,
   };
 }
 
@@ -331,22 +407,32 @@ interface NumberSection {
   minDigits: number;
 }
 
-function readNumberSections(
-  sections: readonly Section[],
-): Pick<ReadNumberFormat, 'format' | 'isDate' | 'exact'> {
+function readNumberSections(sections: readonly Section[]): SimpleFormat {
   const positive = readNumberSection(sections[0]);
   const exactFor = (value: number): boolean =>
     positive.exact && (positive.minDigits <= 1 || Math.abs(value) >= 10 ** (positive.minDigits - 1));
   const conditional = sections.some((s) => s.condition);
   const negativeExact = sections.length < 2 || sameButForSign(sections[1], positive);
   const zeroExact = sections.length < 3 || sameSection(sections[2], positive);
+  const signFirst = sections.length < 2 || splitNumber(sections[1].pieces).prefix.startsWith('-');
+  const unspaced = sections.slice(0, 3).every((s) => !s.spacing && !s.other && !/\s/.test(textOf(s)));
   return {
     format: positive.format,
     isDate: false,
     exact: (value) =>
       !conditional && exactFor(value) && (value < 0 ? negativeExact : value !== 0 || zeroExact),
+    whole:
+      !conditional &&
+      positive.exact &&
+      positive.minDigits <= 1 &&
+      negativeExact &&
+      signFirst &&
+      zeroExact &&
+      unspaced,
   };
 }
+
+const textOf = (section: Section): string => section.pieces.map((piece) => piece.text).join('');
 
 function readNumberSection(section: Section): NumberSection {
   const { prefix, core, suffix } = splitNumber(section.pieces);
@@ -446,6 +532,9 @@ const quoted = (text: string): string =>
 
 /** The number format code that draws numbers as `format` does. `language` is the one weekdays show in. */
 export function numberFormatCode(format: NumberFormat, language: DisplayLanguageId): string {
+  if (format.code !== undefined && readFormatCode(format.code)) {
+    return format.code;
+  }
   if (format.kind === 'number' && format.dateFormat !== undefined) {
     return isDateFormatCode(format.dateFormat) ? dateFormatCode(format.dateFormat, language) : 'General';
   }

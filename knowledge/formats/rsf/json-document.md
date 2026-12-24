@@ -351,19 +351,19 @@ Readers older than this key ignore it and use the worksheet settings.
 `styles` maps an A1 reference (`"B2"`) to a style object; a reference
 outside the grid, or a malformed one, is `bad-shape`.
 
-| Key                                                      | Type    | Meaning                                                               |
-| -------------------------------------------------------- | ------- | --------------------------------------------------------------------- |
-| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                        |
-| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                            |
-| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                              |
-| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`             |
-| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                         |
-| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat" }` |
-| `fontFamily`                                             | string  | The cell's own font, by family name                                   |
-| `fontSize`                                               | number  | The cell's own font size in points                                    |
-| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                 |
-| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                               |
-| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format             |
+| Key                                                      | Type    | Meaning                                                                       |
+| -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `bold`, `italic`, `underline`                            | boolean | Text emphasis.                                                                |
+| `textColor`, `backgroundColor`                           | string  | `#rrggbb`.                                                                    |
+| `borderTop`, `borderRight`, `borderBottom`, `borderLeft` | string  | Border color, `#rrggbb`.                                                      |
+| `border…Style`                                           | string  | `solid` (default, left out), `dashed`, `dotted`, `double`                     |
+| `border…Width`                                           | string  | `thin` (default, left out), `medium`, `thick`                                 |
+| `numberFormat`                                           | object  | `{ "kind", "decimals", "thousands", "currencySymbol", "dateFormat", "code" }` |
+| `fontFamily`                                             | string  | The cell's own font, by family name                                           |
+| `fontSize`                                               | number  | The cell's own font size in points                                            |
+| `horizontalAlign`                                        | string  | `left`, `center` or `right`; absent follows the value                         |
+| `verticalAlign`                                          | string  | `top` or `bottom`; absent is the middle                                       |
+| `runs`                                                   | array   | Rich text: parts of the cell's text with their own format                     |
 
 A line style or width without its border color is ignored. `numberFormat`'s
 `kind` is `number`, `percent`, or `currency`; `decimals` is an integer
@@ -386,6 +386,18 @@ say) is not an error: it is kept as written and saved back, and the cell
 shows the number, so adding codes needs no new `version`. Readers older than
 this key ignore it and show the number with no decimals (`46372`), and date
 text as written.
+
+`code` is a whole number format code of a spreadsheet file, when the keys
+above say only part of it, such as
+`{ "kind": "number", "decimals": 0, "thousands": true, "code": "#,##0;[Red]-#,##0" }`.
+It then decides alone what the cell shows, its color and a filler (`* `)
+included; the header of `src/core/formula/format-code.ts` has the grammar.
+Weekdays and months without a language (`[$-411]`) are English in it,
+whatever the workbook's `language` is. The other keys, `dateFormat` included,
+are the nearest format without it, which readers older than this key show. It
+is a string of 1–255 characters on any kind; empty, longer, or not a string,
+it is `bad-shape`. As with `dateFormat`, a code this reader cannot read is
+kept as written and saved back, and the cell shows what the other keys say.
 
 `fontFamily` is a family name of 1–100 characters without control
 characters, `"` or `\`; `fontSize` is a half point from 6 to 96 (`10.5`).

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
+import { valueText } from '../../core/workbook/cell-number-format';
 import type { Tab } from '../state';
 
 /** A table read from a tab for analysis: the header row, then the data rows. */
@@ -18,9 +19,10 @@ export interface SourceTable {
  * its own cap, to detect and report an excess. A worksheet's used range is
  * read, not its fully allocated grid.
  *
- * Every cell reads as its computed display value, except that the cells of
- * `plainColumn` (when not null) read as plain values (see
- * `RsfDocument.getSheetPlainValue`): a formatted amount is then its number.
+ * Every cell reads as its computed value, dates as they are shown and
+ * amounts as their numbers (`valueText`); the cells of `plainColumn` (when
+ * not null) read as plain values (see `RsfDocument.getSheetPlainValue`),
+ * dates included.
  */
 export function readSourceTable(
   tab: Tab,
@@ -37,7 +39,13 @@ export function readSourceTable(
     const { rows: totalRows, cols: columnCount } = sheet.usedExtent();
     const readRow = (r: number): string[] =>
       Array.from({ length: columnCount }, (_, c) =>
-        c === plainColumn ? doc.getSheetPlainValue(sheet.id, r, c) : doc.getSheetDisplayValue(sheet.id, r, c),
+        c === plainColumn
+          ? doc.getSheetPlainValue(sheet.id, r, c)
+          : valueText(
+              doc.evaluateInSheet(sheet, r, c),
+              sheet.getStyle(r, c)?.numberFormat,
+              doc.displayLanguage,
+            ),
       );
     const headers = totalRows > 0 ? readRow(0) : [];
     const rows: string[][] = [];

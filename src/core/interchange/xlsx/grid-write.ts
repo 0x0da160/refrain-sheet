@@ -2,7 +2,7 @@
 /** One worksheet of the app written into an `.xlsx` file: its cells row by row, then everything around them. */
 import { EMPTY_VALUE, type FormulaValue, isFormula } from '../../formula';
 import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
-import { dateTextSerial, formatCellText } from '../../workbook/cell-number-format';
+import { redrawnDate, redraws } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
 import { spanAt } from '../../workbook/hidden-lines';
@@ -194,7 +194,7 @@ class GridWriter {
     if (
       typed &&
       input.length <= MAX_CELL_TEXT &&
-      (style === null || (style.runs === undefined && style.numberFormat?.dateFormat === undefined))
+      (style === null || (style.runs === undefined && !redraws(style.numberFormat)))
     ) {
       out.input(col, input, style);
       return;
@@ -248,9 +248,7 @@ class GridWriter {
     }
     const text = value.value;
     // A date typed as text that the cell's format redraws is a date in the file.
-    const format = style?.numberFormat;
-    const serial =
-      format && formatCellText(text, format, ctx.doc.displayLanguage) !== null ? dateTextSerial(text) : null;
+    const serial = redrawnDate(text, style?.numberFormat);
     if (serial !== null) {
       out.value(col, { type: 'number', value: serial }, style);
       return;

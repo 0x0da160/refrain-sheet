@@ -17,6 +17,7 @@ import {
   validateFilter,
   type SheetFilter,
 } from '../../core/workbook/filter';
+import { sortReader } from './cell-text';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
 import { placeRewrites } from './links';
@@ -179,9 +180,7 @@ export class WorksheetsState {
     }
     let order = this.sortOrderCache.get(doc.sort);
     if (!order) {
-      order = computeSortOrder(doc.sort, doc.rowCount, this.hiddenRows(tab), (r, c) =>
-        doc.getDisplayValue(r, c),
-      );
+      order = computeSortOrder(doc.sort, doc.rowCount, this.hiddenRows(tab), sortReader(doc));
       this.sortOrderCache.set(doc.sort, order);
     }
     return order;

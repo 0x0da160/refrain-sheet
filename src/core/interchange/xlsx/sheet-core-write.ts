@@ -10,7 +10,7 @@
  */
 import type { XlsxSheetWriter, XlsxStringsWriter } from '../../../generated/refrain_csv_core';
 import type { FormulaValue } from '../../formula/value';
-import { formatCellNumber, formatCellValue } from '../../workbook/cell-number-format';
+import { formatCellNumber, formatCellValue, redraws } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { TextRun } from '../../workbook/rich-text';
@@ -89,8 +89,8 @@ const SHOWN_SHIFT = 16;
 interface Look {
   /** Its number there. */
   index: number;
-  /** Its numbers may be drawn as dates, which is worked out here. */
-  isDate: boolean;
+  /** Its numbers may be drawn as dates or with a code, which is worked out here. */
+  redraws: boolean;
 }
 
 const encoder = new TextEncoder();
@@ -116,7 +116,7 @@ export class CoreSheetWriter implements SheetOutput {
   /** The style of each look, by its number. */
   private readonly styleOf: Array<CellStyle | null> = [];
   private lastStyle: CellStyle | null | undefined;
-  private lastLook: Look = { index: 0, isDate: false };
+  private lastLook: Look = { index: 0, redraws: false };
   private readonly formulas = new Map<FormulaCopies, number>();
   private lastCopies: FormulaCopies | null = null;
   private lastFormula = 0;
@@ -157,7 +157,7 @@ export class CoreSheetWriter implements SheetOutput {
 
   value(col: number, value: PlainValue, style: CellStyle | null): void {
     const look = this.look(style);
-    const flags = look.isDate ? this.fitted(col, value, style) : 0;
+    const flags = look.redraws ? this.fitted(col, value, style) : 0;
     const stored = value.type === 'error' ? storedError(value.code) : '';
     const result = stored === '' ? resultOf(value) : Result.Error;
     this.put(Kind.Value | result | flags | (col << 16), look.index, 0, stored.length);
@@ -193,8 +193,8 @@ export class CoreSheetWriter implements SheetOutput {
     block?: string,
   ): void {
     const look = this.look(style);
-    // A date format may redraw text, which then takes other room than it does as it is.
-    if (typeof formula === 'string' || block !== undefined || (look.isDate && result.type === 'string')) {
+    // A date format or a code may redraw text, which then takes other room than it does as it is.
+    if (typeof formula === 'string' || block !== undefined || (look.redraws && result.type === 'string')) {
       const flags = this.fitted(col, result, style);
       const shown = flags === 0 ? this.shown(result, style) : '';
       const made = formulaCell(formulaAt(formula, this.row), result, block);
@@ -203,7 +203,7 @@ export class CoreSheetWriter implements SheetOutput {
       this.add(made);
       return;
     }
-    const flags = look.isDate ? this.fitted(col, result, style) : 0;
+    const flags = look.redraws ? this.fitted(col, result, style) : 0;
     const text = result.type === 'string' ? result.value : '';
     const error = result.type === 'error' ? result.code : '';
     const stored = resultOf(result) === Result.Error ? storedError(error) : '';
@@ -239,7 +239,7 @@ export class CoreSheetWriter implements SheetOutput {
     }
     let look = this.looks.get(style);
     if (!look) {
-      look = { index: this.styleOf.push(style) - 1, isDate: style?.numberFormat?.dateFormat !== undefined };
+      look = { index: this.styleOf.push(style) - 1, redraws: redraws(style?.numberFormat) };
       this.looks.set(style, look);
       const size = style?.fontSize ?? FONT_SIZE;
       this.core.addLook(size, ColumnWidths.half(style), style?.numberFormat !== undefined);

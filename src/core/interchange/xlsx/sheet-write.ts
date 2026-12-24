@@ -211,6 +211,7 @@ export function isPlain(value: FormulaValue, style: CellStyle | null, shown: str
   return (
     value.type === 'number' &&
     style?.numberFormat?.dateFormat !== undefined &&
+    style.numberFormat.code === undefined &&
     shown === numberToText(value.value)
   );
 }

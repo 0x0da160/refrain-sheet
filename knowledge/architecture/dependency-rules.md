@@ -26,7 +26,8 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/columnar.ts      criteria scans over typed columns (COUNTIFS, SUMIFS, …)
       ├── formula/date.ts          the UTC date-serial scale, DATEDIF
       ├── formula/text.ts          code-point-safe text helpers
-      ├── formula/text-format.ts   TEXT()'s Excel-compatible format-code subset
+      ├── formula/text-format.ts   TEXT(): plain numbers and dates, the rest through format-draw.ts
+      ├── formula/format-*.ts      number format codes: reading (code), drawing (draw, date), names
       ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
       ├── formula/refs.ts          A1 references and quoted worksheet names
       ├── formula/spread.ts        one result per cell of ranges and arrays

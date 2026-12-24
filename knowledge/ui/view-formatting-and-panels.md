@@ -387,12 +387,35 @@ with no time of day (`2026/12/08`, `2026年12月8日`, `date-text.ts`), with
 time of day, other text, and a number that is no date keep their own
 spelling. The preview shows the selected cell's date, or today's (labelled
 Preview of today's date). It is saved as `numberFormat.dateFormat`
-([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)). Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
+([../formats/rsf/json-document.md](../formats/rsf/json-document.md#styles)).
+Its **Custom code** kind (`src/ui/dialogs/number-format.ts`) takes the format
+code of a spreadsheet file, for what the fields cannot say: another color for
+negative numbers, a unit, thousands of yen, fractions. It is chosen for a cell
+that has one, so the format of an opened file can be read and changed, and
+starts from what the fields say otherwise. A code field with a one-line
+explanation, a list of examples in the display language, each listed as what
+it makes of a number, and a preview take the place of the other fields. The
+preview shows a positive number, a negative one and zero one under another
+where the code tells them apart, in their colors. A code that cannot be read
+is said to be so under the field, and Apply waits. What is typed is written as
+files have it (`tidyFormatCode`: `0円` becomes `0"円"`, `[赤]` becomes
+`[Red]`), and as the simple format where one says the same. Keyboard shortcuts: **Ctrl+B / Ctrl+I / Ctrl+U**, **Ctrl+\\**
 (Clear Formatting), and the one-step number format presets **Ctrl+Shift+1**
 (Number, 2 decimals with thousands separator), **Ctrl+Shift+4** (Currency:
 ¥ with no decimals in Japanese, $ with 2 decimals otherwise), and
 **Ctrl+Shift+5** (Percent). The presets keep the Control key on macOS,
 where Cmd+Shift+4 / 5 take screenshots.
+
+A number format changes only how a number looks. Sorting, the status bar's
+figures, SQL queries and filter conditions on numbers use the number itself
+(`src/app/state/cell-text.ts`), so `1,980円` counts as 1980; a value shown as
+a date counts as that date's text in the status bar and in SQL. A color the
+format code gives (`[Red]`) is drawn over the cell's own text color and under
+a conditional format's, on screen, in print and in Copy as Image; black
+(`[Black]`) is the usual color of text, so it can be read in the dark look.
+Where a code fills the cell (`* `, as accounting formats do), the text before
+it sits at the left edge and the rest at the right one (`fillerNode` in
+`src/ui/grid/cell-paint.ts`).
 
 Every color choice (cells, borders, conditional formats, sheet tabs, shapes,
 charts) uses one picker, `src/ui/color-picker.ts`. Its **palette** is

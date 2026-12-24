@@ -97,6 +97,11 @@ typed; saving the file there drops the date format. A code this release
 cannot draw is kept, not refused, so a later release can add codes without
 a new version.
 
+A whole number format code, `numberFormat.code`, is a new optional key too. The
+keys beside it hold the nearest format the earlier releases know, so a release
+before it shows `#,##0;[Red]-#,##0` without the red and `0"kg"` without the
+unit; saving the file there drops the code.
+
 A worksheet's conditional formats, `conditionalFormats`, are a new optional
 key too (see [json-document.md](json-document.md#conditional-formats)). A
 release before it opens the worksheet without the colors, and saving the

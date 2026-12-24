@@ -109,6 +109,27 @@ describe('the look of a cell', () => {
     expect(styles.map((_, col) => back.first.getStyle(0, col))).toEqual(styles);
   });
 
+  it('is shown with the number format codes of the file, which stay as they are', async () => {
+    const book = await sheetOf(rowsXml([['<c s="1"><v>1.25</v></c>', '<c><v>-1980</v></c>']]));
+    expect(book.doc.getDisplayValue(0, 0)).toBe('1.3kg');
+    const numberFormat = {
+      kind: 'number',
+      decimals: 0,
+      thousands: true,
+      code: '#,##0"円";[Red]-#,##0"円"',
+    } as const;
+    book.type({ A1: '2.5' });
+    look(book, { A1: (style) => ({ ...style, bold: true }), B1: () => ({ numberFormat }) });
+    expect(await book.losses()).toEqual([]);
+    const saved = await book.save();
+    expect(added(saved, 'numFmts')).toBe(
+      '<numFmt numFmtId="171" formatCode="#,##0&quot;円&quot;;[Red]-#,##0&quot;円&quot;"/>',
+    );
+    const back = await saved.back();
+    expect([back.shown('A1'), back.shown('B1')]).toEqual(['2.5kg', '-1,980円']);
+    expect(back.first.getStyle(0, 1)).toEqual({ numberFormat });
+  });
+
   it('is written once for all cells that get the same, and one the file has is used again', async () => {
     const plain = '<c s="2"><v>1</v></c>';
     const book = await sheetOf(rowsXml([[plain, plain, plain], ['<c><v>1</v></c>']]));

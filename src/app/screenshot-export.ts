@@ -196,9 +196,24 @@ function underlineLine(
   ctx.stroke();
 }
 
-function paintCellText(
+/** `text` with the character its number format repeats, as often as `width` has room for. */
+function filled(
   ctx: CanvasRenderingContext2D,
   text: string,
+  filler: CellVisualStyle['filler'],
+  width: number,
+): string {
+  if (!filler) {
+    return text;
+  }
+  const free = width - ctx.measureText(text).width;
+  const times = Math.floor(free / Math.max(1, ctx.measureText(filler.text).width));
+  return text.slice(0, filler.at) + filler.text.repeat(Math.max(0, times)) + text.slice(filler.at);
+}
+
+function paintCellText(
+  ctx: CanvasRenderingContext2D,
+  value: string,
   style: CellVisualStyle,
   appearance: GridAppearance,
   x: number,
@@ -208,7 +223,7 @@ function paintCellText(
   rowHeight: number,
   wrapLineHeight: number | null,
 ): void {
-  if (text === '') {
+  if (value === '' && !style.filler) {
     return;
   }
   ctx.save();
@@ -221,6 +236,7 @@ function paintCellText(
   const color = style.textColor ?? usual;
   ctx.fillStyle = color;
   const contentWidth = w - CELL_PADDING_X * 2;
+  const text = filled(ctx, value, style.filler, contentWidth);
   // Where a line of `width` starts, for the cell's alignment.
   const startX = (width: number): number => {
     const free = Math.max(0, contentWidth - width);

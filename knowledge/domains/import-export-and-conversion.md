@@ -123,6 +123,12 @@ the ordinary to the TypeScript reader; without WebAssembly that one reads all.
   where a formula takes one value (`A:A*2`) becomes the cell it means there,
   unless it is in an array formula (see
   [dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)).
+- **Number format codes are shown as they are** (`xlsx/number-format.ts`):
+  colors, conditions, sections, units, fractions, Japanese digits and gaps. A
+  code a simple format says as well becomes that one; any other is kept with
+  the cell and written back unchanged by an export. Only a code the app cannot
+  read, such as one for the Hijri calendar, is shown in the nearest format and
+  reported.
 - **The filter comes before the check**, and the rows hidden by hand with it:
   the stored result of a `SUBTOTAL` counts the rows the file shows.
 - **Looks are not repeated** when they equal the app's defaults, so an

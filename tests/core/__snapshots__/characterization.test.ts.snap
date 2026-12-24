@@ -26,9 +26,15 @@ exports[`core export surface > keeps every core module exporting the same names 
   "cell-number-format": [
     "DATE_FORMAT_PRESETS",
     "dateTextSerial",
+    "drawnByCode",
     "formatCellNumber",
     "formatCellText",
     "formatCellValue",
+    "redrawnDate",
+    "redraws",
+    "shownTextColor",
+    "sortText",
+    "valueText",
   ],
   "cell-style": [
     "BORDER_LINE_STYLES",

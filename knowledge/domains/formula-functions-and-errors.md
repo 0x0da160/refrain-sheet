@@ -286,17 +286,26 @@ A date is a **number**, not a separate kind of value:
   behavior. `TODAY()`/`NOW()` are volatile: they change only when the
   workbook is edited or **Data > Recalculate** is chosen — there is
   deliberately no background recalculation timer.
-- **`TEXT()`'s date format codes** support years (`yyyy`, `yy`), months
-  (`m`, `mm`, `mmm`, `mmmm`), days (`d`, `dd`), weekdays (`ddd`, `dddd`,
-  and the Japanese `aaa`, `aaaa`), the Japanese era (`g`–`ggg` with `e`),
-  hours, minutes and seconds (`h`, `mm`, `ss`, `AM/PM`) and durations
-  (`[h]:mm`), each usable at most once. Between them go `-`, `/`, `.`,
-  `:`, `,`, a space, `年月日時分秒`, brackets, and text in quotes (matching
-  is case-insensitive, like Excel's own format codes). The exact list is
-  the header of `src/core/formula/text-format.ts`. Any other format code is
-  outside this documented subset and `TEXT()` returns `#VALUE!` rather than
-  guessing. Number codes are `0` and `#,##0` with fixed decimals and `%`;
-  several `0`s pad with zeros (`000`).
+- **`TEXT()` reads the number format codes of spreadsheet files**, the same
+  ones a cell shows its value with: numbers (`#,##0.0#`, `00000`, `0.0%`,
+  `#,##0,"K"`), scientific notation (`0.00E+00`), fractions (`# ?/?`,
+  `# ?/8`), dates and times (`yyyy/m/d(aaa)`, `ggge"年"`, `h:mm AM/PM`,
+  `[h]:mm`, `ss.00`), text around them, up to four sections for positive
+  numbers, negative numbers, zero and text (`#,##0;(#,##0);"-";@`),
+  conditions (`[>=100]`), languages (`[$-411]`) and Japanese digits
+  (`[DBNum1]`). The grammar is the header of
+  `src/core/formula/format-code.ts`. A code it cannot read, such as one with
+  letters that mean nothing or a calendar the app does not have, gives
+  `#VALUE!` rather than a guess, and so does a date before 1900.
+- **How codes are drawn.** Numbers round from their first 15 digits, as
+  `ROUND` does, so `TEXT(1.005, "0.00")` is 1.01. A minus sign shows wherever
+  a section also takes numbers that are not negative; a section for negative
+  numbers says itself how they look. `-0.001` with `0.00` is `-0.00`, and a
+  whole number keeps the point of `#.##` (`1.`). A fraction is the closest
+  one among the convergents of the number's continued fraction, so 3.14159
+  with `# ??/??` is `3 1/7`. The rules were compared with LibreOffice and
+  with published test data of two open-source readers of the format; they were
+  not checked in Microsoft Excel.
 - **`ddd`/`dddd` render in the workbook's own stored display language**
   (**File > This File > Date and Weekday Language…**; a new workbook defaults to the
   application's current menu language), not the opening machine's UI
@@ -326,6 +335,8 @@ A date is a **number**, not a separate kind of value:
 - **Dates display as their serial number** unless the cell has a date
   format: **Format > Number Format > Number Format…**'s Date kind draws the
   serial with `TEXT()`'s date codes (`yyyy/mm/dd` and seven others), and
-  also redraws text that is a date alone (`2026/12/08`). The value stays the
-  serial (or the text), so formulas see it unchanged; `TEXT()` gives the
-  same spelling as a value.
+  also redraws text that is a date alone (`2026/12/08`). Its Custom code kind
+  takes any other. The value stays the serial (or the text), so formulas see
+  it unchanged; `TEXT()` gives the same spelling as a value, except that
+  plain `ddd` and `dddd` in a cell's custom code are English, as they are in
+  the spreadsheet files such codes come from.

@@ -26,7 +26,8 @@
  *
  * Everything here is pure and DOM-free; comparisons never use regular
  * expressions, `eval`, or any dynamic code — only plain string/number
- * comparisons on the displayed values, matching `filter.ts`'s conventions.
+ * comparisons on the cells' values (a number by its value, however its number
+ * format shows it), matching `filter.ts`'s conventions.
  */
 
 /** Maximum data rows a sort range may cover (keeps evaluation bounded). */
@@ -106,7 +107,7 @@ export function compareSortValues(a: string, b: string): number {
  * (identity) — only the range's *visible* data rows are reordered among their
  * own slots, keeping every hidden row's position (irrelevant, since it always
  * renders at zero height) and every out-of-range row exactly where it was.
- * `get` returns the *displayed* value of an absolute cell.
+ * `get` returns the text to compare of an absolute cell (`sortText`).
  */
 export function computeSortOrder(
   sort: SheetSort,

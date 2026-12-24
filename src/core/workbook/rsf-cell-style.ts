@@ -5,6 +5,7 @@
  * in `rsf-codec.ts`. Like every key in the codec, a known key with the wrong
  * shape fails the whole file; a key this reader does not know is ignored.
  */
+import { MAX_FORMAT_CODE_LENGTH } from '../formula/format-code';
 import {
   BORDER_LINE_STYLES,
   BORDER_SIDES,
@@ -68,6 +69,9 @@ export function styleToJson(style: CellStyle, input: string): { [key: string]: J
     }
     if (f.kind === 'number' && f.dateFormat !== undefined) {
       format.dateFormat = f.dateFormat;
+    }
+    if (f.code !== undefined) {
+      format.code = f.code;
     }
     out.numberFormat = format;
   }
@@ -188,6 +192,12 @@ class Reader {
       decimals,
       thousands: this.boolean(value, 'thousands') ?? false,
     };
+    // The whole code, kept as written like the date code below.
+    const code = this.string(value, 'code', MAX_FORMAT_CODE_LENGTH);
+    if (code === '') {
+      return this.fail();
+    }
+    const whole = code === undefined ? {} : { code };
     if (kind === 'currency') {
       const symbol = this.string(value, 'currencySymbol', 64);
       numberFormat.currencySymbol = (symbol ?? '$').slice(0, MAX_CURRENCY_SYMBOL_LENGTH);
@@ -200,9 +210,9 @@ class Reader {
       if (kind !== 'number' || dateFormat === '') {
         return this.fail();
       }
-      return { kind, decimals: 0, thousands: false, dateFormat };
+      return { kind, decimals: 0, thousands: false, dateFormat, ...whole };
     }
-    return numberFormat;
+    return { ...numberFormat, ...whole };
   }
 
   /** `fontFamily` and `fontSize`, onto `out`. */

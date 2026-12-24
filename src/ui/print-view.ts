@@ -49,10 +49,12 @@ import { borderSideValue, type CellStyle, type HorizontalAlign } from '../core/w
 import { autoAlign, autoAlignText } from '../core/auto-align';
 import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
 import type { SheetObject } from '../core/workbook/sheet-objects';
+import type { DrawnValue } from '../core/formula/format-draw';
+import { drawnByCode, shownTextColor } from '../core/workbook/cell-number-format';
 import { runsForText } from '../core/workbook/rich-text';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH, ROW_HEIGHT } from './grid/geometry';
-import { cssBorder } from './grid/cell-paint';
+import { cssBorder, fillerNode } from './grid/cell-paint';
 import { openPrintPanel } from './dialogs/print-dialog';
 import { PREVIEW_MAX_CELLS, renderPrintPreview } from './print-preview';
 import { renderMarkdownDocument } from './markdown-render';
@@ -71,6 +73,8 @@ interface GridPart {
   input: (row: number, col: number) => string;
   style: (row: number, col: number) => CellStyle | null;
   conditional: (row: number, col: number) => ConditionalFormatStyle | null;
+  /** What the cell's number format code makes of its value (`drawnByCode`). */
+  coded: (row: number, col: number) => DrawnValue | null;
   /** Where the text sits when the cell sets no alignment (numbers and dates on the right). */
   autoAlign: (row: number, col: number) => HorizontalAlign;
   /** Cells shown as one; those already printed show their value no more where a page goes on with them. */
@@ -227,6 +231,7 @@ function collectParts(
         input: (r, c) => doc.getDisplayValue(r, c),
         style: () => null,
         conditional: () => null,
+        coded: () => null,
         autoAlign: (r, c) => autoAlignText(doc.getValue(r, c)),
         merges: mergeIndex([]),
         printed: new Set(),
@@ -288,6 +293,7 @@ function collectParts(
       input: (r, c) => sheet.getValue(r, c),
       style: active ? shownLook(state, tab) : sheetLook(sheet),
       conditional: (r, c) => doc.getConditionalFormatStyleOn(sheet.id, r, c),
+      coded: (r, c) => drawnByCode(doc.evaluateInSheet(sheet, r, c), sheet.getStyle(r, c)?.numberFormat),
       autoAlign: (r, c) => autoAlign(doc.evaluateInSheet(sheet, r, c)),
       merges: mergeIndex(sheet.merges),
       printed: new Set(),
@@ -496,11 +502,12 @@ function rowElements(
   });
 }
 
-/** The font, colours and vertical alignment of a cell; a `rich` text underlines its own parts. */
+/** The font, colours and vertical alignment of a cell, `fill` a conditional format's; a `rich` text underlines its own parts. */
 function paintLook(
   td: HTMLElement,
   style: ReturnType<GridPart['style']>,
-  conditional: ReturnType<GridPart['conditional']>,
+  textColor: string,
+  fill: string | undefined,
   rich: boolean,
 ): void {
   td.classList.toggle('cell-bold', !!style?.bold);
@@ -508,8 +515,8 @@ function paintLook(
   td.classList.toggle('cell-underline', !!style?.underline && !rich);
   paintFont(td, style);
   td.style.verticalAlign = style?.verticalAlign ?? '';
-  td.style.color = conditional?.textColor ?? style?.textColor ?? '';
-  td.style.backgroundColor = conditional?.backgroundColor ?? style?.backgroundColor ?? '';
+  td.style.color = textColor;
+  td.style.backgroundColor = fill ?? style?.backgroundColor ?? '';
 }
 
 /** The borders of a cell: merged cells take the far ones from their last column and row. */
@@ -536,8 +543,12 @@ function cellElement(
   const value = shows ? part.value(row, col) : '';
   const style = part.style(row, col);
   const conditional = part.conditional(row, col);
-  const runs = style?.runs && part.input(row, col) === value ? runsForText(style.runs, value) : null;
-  const text = runs ? richTextNodes(runs, style, conditional?.textColor) : [value];
+  const input = style?.runs ? part.input(row, col) : '';
+  const runs = style?.runs && input.trim() === value.trim() ? runsForText(style.runs, input) : null;
+  const drawn = part.coded(row, col);
+  const text = runs
+    ? richTextNodes(runs, style, conditional?.textColor)
+    : [value !== '' && drawn?.fill ? fillerNode(drawn, drawn.fill) : value];
   // Unwrapped text shows one line, cut at the cell's edge as on screen; the
   // box keeps anchored objects out of that cut.
   td.append(...(part.wrap || value === '' ? text : [el('div', { className: 'print-line' }, text)]));
@@ -545,7 +556,8 @@ function cellElement(
   td.style.textAlign = align === 'left' ? '' : align;
   paintBorders(td, part, row, col, block);
   if (style || conditional) {
-    paintLook(td, style, conditional, runs !== null);
+    const color = shownTextColor(conditional, drawn, style);
+    paintLook(td, style, color, conditional?.backgroundColor, runs !== null);
   }
   return td;
 }

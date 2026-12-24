@@ -28,6 +28,7 @@ import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { shownTarget } from '../../core/link-target';
+import { drawnByCode } from '../../core/workbook/cell-number-format';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
 import { el } from '../dom';
@@ -39,7 +40,7 @@ import {
   formulaRefsExceedViewport,
   type ClampedFormulaRef,
 } from './formula-ref-overlay';
-import { malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
+import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { spanOf } from './cell-span';
 import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
@@ -421,7 +422,9 @@ export class CellBuilder {
       preview && preview.row === row && preview.col === col ? preview.value : doc.getDisplayValue(row, col);
     const button = this.headerFilterButton(tab, row, col);
     const rich = this.richRuns(tab, row, col, value);
-    const marks = rich ? null : this.findMarks(tab, row, col, value);
+    const nodes = rich
+      ? null
+      : (this.findMarks(tab, row, col, value) ?? this.fillerNodes(tab, row, col, value));
     cell.classList.toggle('rich-text', rich !== null);
     if (rich) {
       // Rich text: one span per formatted part (text only, never HTML).
@@ -435,7 +438,7 @@ export class CellBuilder {
       cell.replaceChildren(body, ...(button ? [button] : []));
       cell.classList.toggle('has-filter-button', button !== null);
     } else {
-      this.setPlainContent(cell, value, marks, button);
+      this.setPlainContent(cell, value, nodes, button);
     }
     const mark = this.core.cellMarker?.(row, col) ?? null;
     cell.classList.toggle('diff-value', mark === 'value');
@@ -496,24 +499,24 @@ export class CellBuilder {
   }
 
   /**
-   * A plain cell's content: its text, split around find marks when there are
-   * any. A header-row filter cell keeps its text node first, then its button,
+   * A plain cell's content: its text, or the `nodes` it is split into around
+   * find marks or its number format's filler. A header-row filter cell keeps its text node first, then its button,
    * so caret hit-testing keeps working.
    */
   private setPlainContent(
     cell: HTMLElement,
     value: string,
-    marks: Node[] | null,
+    nodes: Node[] | null,
     button: HTMLButtonElement | null,
   ): void {
     if (button) {
-      cell.replaceChildren(...(marks ?? [value]), button);
+      cell.replaceChildren(...(nodes ?? [value]), button);
       cell.classList.add('has-filter-button');
       return;
     }
     cell.classList.remove('has-filter-button');
-    if (marks) {
-      cell.replaceChildren(...marks);
+    if (nodes) {
+      cell.replaceChildren(...nodes);
     } else if (cell.textContent !== value || cell.childElementCount > 0) {
       cell.textContent = value;
     }
@@ -522,11 +525,15 @@ export class CellBuilder {
   /**
    * The find highlight for a plain cell's text, or null when nothing to paint.
    * Only the cell's input is searched, so a cell that shows something else (a
-   * formula's result, a number format) is not marked.
+   * formula's result, a number format) is not marked; gaps its number format
+   * leaves beside the text do not count.
    */
   private findMarks(tab: Tab, row: number, col: number, shown: string): Node[] | null {
     const highlight = this.core.findHighlight;
-    if (!highlight || highlight.found?.(row, col) === false || tab.doc.getValue(row, col) !== shown) {
+    if (!highlight || highlight.found?.(row, col) === false) {
+      return null;
+    }
+    if (tab.doc.getValue(row, col).trim() !== shown.trim()) {
       return null;
     }
     const matches = matchesInValue(shown, highlight.query);
@@ -538,11 +545,22 @@ export class CellBuilder {
     return markedText(shown, matches, () => emphasized);
   }
 
+  /** The parts of a text its number format fills the cell between (`_ "¥"* #,##0_ `), or null for one text. */
+  private fillerNodes({ doc }: Tab, row: number, col: number, shown: string): Node[] | null {
+    const format = isWorkbook(doc) ? doc.getStyle(row, col)?.numberFormat : undefined;
+    if (!isWorkbook(doc) || format?.code === undefined) {
+      return null;
+    }
+    const drawn = drawnByCode(doc.evaluateCell(row, col), format);
+    return drawn?.fill && drawn.text === shown ? [fillerNode(drawn, drawn.fill)] : null;
+  }
+
   /**
    * The rich-text runs to paint for a cell, or null for plain text: only on
    * a grid worksheet, only while the runs still spell out the cell's input,
-   * and only when the cell shows that input as-is (not a formula result or
-   * a number format's rendering, and not a live formula preview).
+   * and only when the cell shows that input as-is, but for gaps its number
+   * format leaves beside it (not a formula result or a number format's
+   * rendering, and not a live formula preview).
    */
   private richRuns(tab: Tab, row: number, col: number, shown: string): readonly TextRun[] | null {
     const doc = tab.doc;
@@ -554,7 +572,7 @@ export class CellBuilder {
       return null;
     }
     const input = doc.getValue(row, col);
-    return input === shown ? runsForText(runs, input) : null;
+    return input.trim() === shown.trim() ? runsForText(runs, input) : null;
   }
 
   /**

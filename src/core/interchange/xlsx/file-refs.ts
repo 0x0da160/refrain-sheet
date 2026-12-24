@@ -21,7 +21,7 @@ import {
 } from '../../formula';
 import { type Area, LAST_ROW } from './area';
 import { pointAfter, type SheetSteps, spanAfter, stretchAfter } from './axis-steps';
-import { cellsOfTable, type TableInfo } from './formula-read';
+import { cellsOfTable, isLink, type TableInfo } from './formula-read';
 import { spliced } from './raw-xml';
 
 /** A row or column as written: -1 for none, in a reference to whole columns or rows. */
@@ -101,8 +101,6 @@ interface TableHome {
 export type TableFates = ReadonlyMap<string, TableFate>;
 
 const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
-/** What follows a link to another file (`[1]Sheet!A1`, `[1]!Name`), but not the brackets of a table. */
-const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FC]/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ROWS = /\$?\d+:\$?\d+/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
@@ -242,7 +240,7 @@ class FormulaReader {
         return true;
       case '[':
         this.i = this.linked = afterBrackets(text, i);
-        if (matchAt(LINKED, text, this.i) === null) {
+        if (!isLink(text, this.i)) {
           const brackets = text.slice(i, this.i);
           this.bare.push({ from: i, to: this.i, name: '', brackets, columns: columnsIn(brackets) });
         }

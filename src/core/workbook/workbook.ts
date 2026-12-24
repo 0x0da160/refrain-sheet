@@ -494,15 +494,15 @@ export class Workbook {
 
   /**
    * Set a worksheet's filter state (called by the history layer, so applying
-   * and clearing filters are ordinary undoable operations). Cell data, formula
-   * results, and the evaluation cache are untouched — a filter only hides rows
-   * visually — but the workbook is marked as having unsaved changes because the
-   * filter is persisted in the saved container.
+   * and clearing filters are ordinary undoable operations). It only hides rows,
+   * which only subtotals notice, but the workbook then has unsaved changes:
+   * the filter is part of the saved container.
    */
   setFilterStateOn(sheetId: string | undefined, filter: SheetFilter | null): void {
     const sheet = this.resolveSheet(sheetId);
     if (this.bumpIf(sheet.filter !== filter)) {
       sheet.filter = filter;
+      this.engine.shownRowsChanged();
     }
   }
 

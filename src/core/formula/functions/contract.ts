@@ -59,6 +59,13 @@ export interface FnArg {
    * arguments, which name no cells.
    */
   area?(): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null;
+  /**
+   * Which cells of {@link grid}, by their row and column in it, a subtotal
+   * does not count when the argument is a reference: those in rows a filter
+   * hides, those that are subtotals themselves and, `byHand`, those in rows a
+   * person hid. Null when it counts them all. Absent on hand-built arguments.
+   */
+  leftOut?(byHand: boolean): ((row: number, col: number) => boolean) | null;
 }
 
 /** A rectangle of cells a reference names: 0-based, inclusive bounds. */
@@ -113,6 +120,12 @@ export interface FunctionDef {
   readonly category: FunctionCategory;
   /** True when the result depends on the clock rather than on cells. */
   readonly volatile?: boolean;
+  /**
+   * True for a function that counts the rows on screen ({@link FnArg.leftOut}):
+   * its result changes with the filter and with the rows a person hides, and
+   * a cell that calls it is not counted by another one.
+   */
+  readonly subtotal?: boolean;
   /** True when the function can return a grid (a dynamic array). */
   readonly dynamic?: boolean;
   /**

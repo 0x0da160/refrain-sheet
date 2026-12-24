@@ -29,9 +29,10 @@ const SCOPE: FormulaScope = {
   sheetName: (name) => ['Data', 'Set up', '売上'].find((s) => s.toLowerCase() === name.toLowerCase()) ?? null,
   definedName: (name) => NAMES[name.toLowerCase()] ?? null,
   table: (name) => (name.toLowerCase() === 'orders' ? TABLE : null),
+  tableAt: (row, col) => (row <= TABLE.bottom && col <= TABLE.right ? TABLE : null),
 };
-const read = (src: string, row = 2): string => {
-  const result = translateFormula(src, SCOPE, row);
+const read = (src: string, row = 2, col = 0): string => {
+  const result = translateFormula(src, SCOPE, row, col);
   return result.ok ? result.src : result.reason;
 };
 
@@ -47,6 +48,7 @@ describe('formulas read from a file', () => {
     ['SORT(A1:B3,2,FALSE)', '=SORT(A1:B3,2,FALSE)'],
     ['CONCATENATE(A1,"x")', '=CONCAT(A1,"x")'],
     ['RANK(A1,A$1:A$9)', '=RANK.EQ(A1,A$1:A$9)'],
+    ['VAR(A1:A9)+VARP(A1:A9)', '=VAR.S(A1:A9)+VAR.P(A1:A9)'],
     ["'Set up'!B1*2", "='Set up'!B1*2"],
     ['売上!B1*2', "='売上'!B1*2"],
     ['A1&"[Book2]x!"', '=A1&"[Book2]x!"'],
@@ -72,8 +74,21 @@ describe('formulas read from a file', () => {
     expect(read('SUM(Orders[Nope])')).toBe('unsupported');
   });
 
+  it('puts cells in place of references to the table the formula is in', () => {
+    expect(read('SUBTOTAL(109,[Qty])', 5, 1)).toBe('=SUBTOTAL(109,$B$2:$B$5)');
+    expect(read('[@Qty]*[@[Unit price]]')).toBe('=$B3*$C3');
+    expect(read('[[#This Row],[Qty]]+1')).toBe('=$B3+1');
+    expect(read('SUM([])')).toBe('=SUM($A$2:$C$5)');
+    expect(read('SUM([[Qty]:[Unit price]])')).toBe('=SUM($B$2:$C$5)');
+    expect(read('[@Nope]')).toBe('unsupported');
+    // Outside a table there is none the brackets could mean.
+    expect(read('SUM([Qty])', 9)).toBe('unsupported');
+  });
+
   it('says why it cannot take a formula over', () => {
     expect(read('[1]Sheet1!A1')).toBe('external');
+    expect(read('[1]!Rate*2')).toBe('external');
+    expect(read('[Book.xlsx]Data!A1')).toBe('external');
     expect(read("'C:\\data\\[book.xlsx]S'!A1")).toBe('external');
     expect(read('SUM({1,2;3,4})')).toBe('unsupported');
     expect(read('SORT(A1:C3,1,1,TRUE)')).toBe('unsupported'); // it puts the columns in order
@@ -119,6 +134,7 @@ describe('formulas written to a file', () => {
     ['=A1&"<b>"', 'A1&"<b>"'],
     ['=#CYCLE!', '#NUM!'],
     ['=1e5', '100000'],
+    ['=SUBTOTAL(9,A1:A3)', 'SUBTOTAL(9,A1:A3)'],
   ])('%s', (src, expected) => {
     expect(write(src)).toBe(expected);
   });
@@ -129,6 +145,7 @@ describe('formulas written to a file', () => {
 
   it('refuses what the format does not allow, so the file still opens', () => {
     expect(write('=COUNTIF(SORT(A1:A3),1)')).toBeNull();
+    expect(write('=SUBTOTAL(9,SORT(A1:A3))')).toBeNull();
     expect(write('=SORT(A1:B3,1,TRUE,2,FALSE)')).toBeNull();
     expect(write(`=LEN("${'x'.repeat(256)}")`)).toBeNull();
     expect(write(`=${'ABS('.repeat(65)}1${')'.repeat(65)}`)).toBeNull();

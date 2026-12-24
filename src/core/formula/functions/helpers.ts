@@ -206,14 +206,14 @@ export function vectorOf(grid: ValueGrid): { values: FormulaValue[]; vertical: b
 // ---------------------------------------------------------------------------
 
 /**
- * Sample or population standard deviation via **Welford's online algorithm**,
+ * Sample or population variance via **Welford's online algorithm**,
  * which accumulates the mean and the sum of squared deviations in one pass
  * without ever forming `sum(x²)`. The textbook `sqrt(E[x²] - E[x]²)` loses
  * catastrophically to cancellation on values of large magnitude and small
  * spread (`1e9, 1e9+1, 1e9+2` can even produce a negative variance); Welford
  * does not.
  */
-export function standardDeviation(values: readonly number[], population: boolean): number | null {
+export function variance(values: readonly number[], population: boolean): number | null {
   const n = values.length;
   const minimum = population ? 1 : 2;
   if (n < minimum) {
@@ -229,7 +229,13 @@ export function standardDeviation(values: readonly number[], population: boolean
     m2 += delta * (x - mean);
   }
   const divisor = population ? n : n - 1;
-  return Math.sqrt(m2 / divisor);
+  return m2 / divisor;
+}
+
+/** The square root of {@link variance}. */
+export function standardDeviation(values: readonly number[], population: boolean): number | null {
+  const squared = variance(values, population);
+  return squared === null ? null : Math.sqrt(squared);
 }
 
 /**

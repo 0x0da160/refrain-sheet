@@ -11,7 +11,7 @@
  */
 import { MAX_SPILL_ANCHORS, MAX_SPILL_CELLS } from '../../formula/spill';
 import type { FormulaValue } from '../../formula/value';
-import { isFormula } from '../../formula';
+import { isFormula, parseFormula } from '../../formula';
 import { CellMemo } from '../../workbook/cell-memo';
 import type { CellStyle } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
@@ -375,8 +375,12 @@ export class SheetBuilder implements SheetHandler {
       return translated.src;
     }
     if (!hasResult && formula.text !== '') {
-      this.book.losses.add('formulaUncomputed', this.name, row, col);
-      return `=${formula.text}`;
+      const input = `=${formula.text}`;
+      // One the app cannot read either is counted with the others of its kind (`result-check.ts`).
+      if (parseFormula(input).ok) {
+        this.book.losses.add('formulaUncomputed', this.name, row, col);
+      }
+      return input;
     }
     this.book.losses.add(
       translated.reason === 'external' ? 'formulaExternal' : 'formulaUnsupported',

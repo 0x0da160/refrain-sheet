@@ -17,7 +17,7 @@ import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/di
 import { NEW_DOC_COLS, NEW_DOC_ROWS, RsfDocument } from '../workbook/rsf-document';
 import { yieldToBrowser } from '../scheduler';
 import { MAX_IMPORTED_CELLS } from './import-limits';
-import { addFeatures, addMerges, type LoadedSheet, reachOf } from './xlsx/features-read';
+import { addFeatures, addFilters, addMerges, type LoadedSheet, reachOf } from './xlsx/features-read';
 import { type ReadComment, readComments } from './xlsx/comments-read';
 import { readDrawing, type ReadObject } from './xlsx/drawing-read';
 import type { ObjectPlaces } from './xlsx/drawing-patch';
@@ -139,6 +139,7 @@ async function readWorkbook(
     addMerges(loaded, losses);
     loaded.builder.decorate(loaded.sheet);
   }
+  addFilters(doc, losses, sheets);
   await checkResults(doc, sheets, { stale: book.staleResults, iterative: book.iterative, losses });
   addFeatures({ pack, book, doc, styles: context.styles, losses }, sheets);
   if (pack.has('xl/vbaProject.bin')) {

@@ -36,6 +36,8 @@ formula/functions/        the function registry: one FunctionDef per function,
 formula/refs.ts, tokenizer.ts, ref-toggle.ts   references, lexing, F4 cycling
       ↑
 formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts
+formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)
+formula/range-grid.ts     worksheet ranges as grids, read once per context
 formula/template.ts       one parsed formula for a column of filled-down copies
 formula/index.ts          the public facade re-exporting the above
       ↑

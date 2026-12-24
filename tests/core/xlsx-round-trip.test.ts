@@ -169,10 +169,10 @@ describe('values and formulas', () => {
   });
 
   it('leaves the result of a function it does not have to the application that has it', async () => {
-    const { back, part } = await trip(book([['2', '=SUBTOTAL(9,A1:A1)']]));
+    const { back, part } = await trip(book([['2', '=PHONETIC(A1:A1)']]));
     const [cell] = descendants(part('xl/worksheets/sheet1.xml'), 'c').slice(-1);
     expect(cell.children.map((c) => c.name)).toEqual(['f']);
-    expect(back.input('B1')).toBe('=SUBTOTAL(9,A1:A1)');
+    expect(back.input('B1')).toBe('=PHONETIC(A1:A1)');
   });
 
   it('cuts text longer than a cell holds, and says so', async () => {

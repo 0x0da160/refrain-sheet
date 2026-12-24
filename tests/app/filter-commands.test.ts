@@ -213,6 +213,35 @@ describe('Reapply', () => {
     expect(env.doc.filter).toBe(filter);
   });
 
+  it('counts again in the subtotals below, which it does not take for data', async () => {
+    const env = openRsfSheet([
+      ['name', 'qty'],
+      ['a', '1'],
+      ['b', '20'],
+      ['a', '300'],
+      ['Total', '=SUBTOTAL(9,B2:B4)'],
+      ['Highest', '=SUBTOTAL(4,B2:B4)'],
+    ]);
+    const totals = (): string[] => [4, 5].map((row) => env.doc.getDisplayValue(row, 1));
+    env.state.setSelection(env.tab, { row: 1, col: 0 }, null);
+    await env.commands.run('sheet.headerFilter');
+    expect(env.doc.filter).toMatchObject({ top: 0, bottom: 3 });
+    env.state.setFilter(env.tab, headed(3, 1, [values(0, ['a'])]));
+    expect(totals()).toEqual(['301', '300']);
+    env.state.editCell(env.tab, 2, 0, 'a');
+    env.state.editCell(env.tab, 3, 0, 'b');
+    expect(totals()).toEqual(['301', '300']);
+    await env.commands.run('sheet.filterReapply');
+    expect(env.doc.filter).toMatchObject({ bottom: 3 });
+    expect(totals()).toEqual(['21', '20']);
+    env.state.undo(env.tab);
+    env.state.undo(env.tab);
+    env.state.undo(env.tab);
+    expect(totals()).toEqual(['321', '300']);
+    env.state.redo(env.tab);
+    expect(totals()).toEqual(['21', '20']);
+  });
+
   it('grows over rows typed directly below the range (undoable), up to the first empty row', async () => {
     const env = openRsfSheet([
       ['name', 'qty'],

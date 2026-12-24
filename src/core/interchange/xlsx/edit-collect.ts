@@ -26,7 +26,6 @@ import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetOrganization } from '../../workbook/sheet-folders';
-import type { CellRect } from '../../workbook/recalc-dependents';
 import { objectListsEqual, wholePixels } from '../../workbook/sheet-objects';
 import type { SheetTables } from '../../workbook/sheet-tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
@@ -689,36 +688,4 @@ export function heldNow(
     if (cells.size > 0) out.set(sheet.id, cells);
   }
   return out;
-}
-
-/** Changed ranges followed one by one; past this every formula is looked at instead. */
-const MAX_TRACED = 2000;
-
-/** The changed cells as rectangles, or null when they are too many to follow one by one. */
-export function changedRects(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] | null {
-  const rects: CellRect[] = [];
-  for (const [sheet, { cells }] of edits) {
-    /** The last rectangle over each span of columns, which the next row may go on. */
-    const open = new Map<string, CellRect>();
-    for (const [row, line] of [...cells].sort((a, b) => a[0] - b[0])) {
-      const cols = [...line.keys()].sort((a, b) => a - b);
-      for (let i = 0; i < cols.length; i++) {
-        const left = cols[i];
-        while (cols[i + 1] === cols[i] + 1) i += 1;
-        const key = `${left}:${cols[i]}`;
-        const above = open.get(key);
-        if (above?.bottom === row - 1) {
-          above.bottom = row;
-        } else {
-          const rect = { sheet, top: row, bottom: row, left, right: cols[i] };
-          open.set(key, rect);
-          rects.push(rect);
-        }
-      }
-      if (rects.length > MAX_TRACED) {
-        return null;
-      }
-    }
-  }
-  return rects;
 }

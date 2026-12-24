@@ -4,7 +4,8 @@
  * accessors and hands them to the function registry. Laziness is a
  * correctness requirement (see knowledge/architecture/dependency-rules.md).
  */
-import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
+import { DEFAULT_DISPLAY_LANGUAGE } from '../workbook/display-language';
+import { boundsFor, cellReaderFor, type EvalContext, type LeftOut } from './eval-context';
 import {
   type FnArg,
   type FnContext,
@@ -16,16 +17,15 @@ import {
   type RefArea,
 } from './functions';
 import type { AstNode } from './parser';
+import { rangeToGrid } from './range-grid';
 import {
   coerceToNumber,
   coerceToText,
-  type ColumnData,
   EMPTY_VALUE,
   errorValue,
   firstError,
   type FormulaValue,
   makeGrid,
-  MAX_RANGE_CELLS,
   MAX_TEXT_LENGTH,
   numberValue,
   scalarGrid,
@@ -35,58 +35,6 @@ import {
 // ---------------------------------------------------------------------------
 // Evaluator
 // ---------------------------------------------------------------------------
-
-export interface EvalContext {
-  /** Resolve a cell on the *current* worksheet (already computed for formula cells). */
-  getCell(row: number, col: number): FormulaValue;
-  /**
-   * Used-grid bounds. Whole-column (`A:A`) and whole-row (`1:1`) ranges are
-   * clamped to these so they cover only the actual sheet, never an unbounded
-   * space. When omitted (e.g. a bare cell context in tests) whole-column/row
-   * ranges resolve to empty.
-   */
-  rowCount?: number;
-  columnCount?: number;
-  /**
-   * Resolve a cell on another worksheet of the same workbook, for
-   * worksheet-qualified references (`Sheet1!A1`). Supplied by the workbook,
-   * which owns the shared evaluation memo and the in-progress set — that is
-   * what makes circular references detectable *across* worksheets. When this
-   * is omitted (a single-sheet context) any qualified reference is #REF!.
-   */
-  getSheetCell?(sheet: string, row: number, col: number): FormulaValue;
-  /**
-   * Used-grid bounds of another worksheet, resolved by name (case-insensitively,
-   * matching the worksheet-name uniqueness policy). Returns null when no such
-   * worksheet exists, which makes the whole reference #REF! — a deleted or
-   * unknown worksheet is never silently redirected to another one.
-   */
-  getSheetBounds?(sheet: string): { rowCount: number; columnCount: number } | null;
-  /**
-   * The wall-clock instant this recalculation pass reads, in milliseconds
-   * since the Unix epoch. Supplied by the workbook and held fixed for the
-   * whole pass so every `TODAY()` / `NOW()` in a workbook agrees. Omitted in
-   * bare test contexts, where it reads as the epoch — deliberately, so a test
-   * that forgets to set it fails loudly rather than depending on the clock.
-   */
-  nowMs?: number;
-  /**
-   * The workbook's stored display language, read by `TEXT()`'s `ddd`/`dddd`
-   * weekday-name tokens (`formula-text-format.ts`). Supplied by the workbook;
-   * omitted in bare test contexts, where it falls back to
-   * {@link DEFAULT_DISPLAY_LANGUAGE}.
-   */
-  displayLanguage?: DisplayLanguageId;
-  /**
-   * Rows `top..bottom` of one worksheet column as typed arrays (see
-   * `ColumnData`), on `sheet` or — when it is undefined — on the current
-   * worksheet; null when it cannot be supplied. Optional: without it every
-   * range is read cell by cell through {@link getCell}, which computes the
-   * same results. The workbook supplies it so a scan over a very long range
-   * does not build one value object per cell.
-   */
-  readColumn?(sheet: string | undefined, col: number, top: number, bottom: number): ColumnData | null;
-}
 
 /**
  * What one formula's evaluation carries down its tree: the row shift its
@@ -198,34 +146,6 @@ function range(top: number, bottom: number, left: number, right: number, sheet?:
   return sheet === undefined
     ? { kind: 'range', top, bottom, left, right }
     : { kind: 'range', top, bottom, left, right, sheet };
-}
-
-/**
- * Resolve the used-grid bounds a reference should be clamped to. Returns null
- * when the reference names a worksheet that cannot be resolved (deleted,
- * renamed, or absent), which makes the whole reference #REF!.
- */
-function boundsFor(sheet: string | undefined, ctx: EvalContext): { rows: number; cols: number } | null {
-  if (sheet === undefined) {
-    return { rows: ctx.rowCount ?? 0, cols: ctx.columnCount ?? 0 };
-  }
-  const resolved = ctx.getSheetCell && ctx.getSheetBounds ? ctx.getSheetBounds(sheet) : null;
-  return resolved ? { rows: resolved.rowCount, cols: resolved.columnCount } : null;
-}
-
-/** The cell reader for a (possibly worksheet-qualified) reference. */
-function cellReaderFor(
-  sheet: string | undefined,
-  ctx: EvalContext,
-): (row: number, col: number) => FormulaValue {
-  if (sheet === undefined) {
-    return (row, col) => ctx.getCell(row, col);
-  }
-  const getSheetCell = ctx.getSheetCell;
-  if (!getSheetCell) {
-    return () => errorValue('#REF!');
-  }
-  return (row, col) => getSheetCell(sheet, row, col);
 }
 
 function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
@@ -520,155 +440,6 @@ function compareResult(op: string, cmp: number, bool: (v: boolean) => FormulaVal
 }
 
 /**
- * Per-context cache of materialized range grids, so a range read by many
- * formula cells (a copied-down VLOOKUP/XLOOKUP table is the common case)
- * builds its rows×cols array once instead of once per reader. Keyed by
- * {@link EvalContext} identity rather than stored on the interface itself,
- * so the cache is invisible to (and never has to be wired up by) callers
- * that build a bare context — it simply never gets populated for them.
- *
- * The workbook is responsible for handing out one context per worksheet and
- * for keeping this cache true: it drops the context on any mutation it does
- * not follow cell by cell, and after a plain cell change it drops the ranges
- * that change can have touched ({@link dropCachedRanges}); see
- * `RecalcEngine`'s `evalContexts` field.
- */
-const rangeGridCaches = new WeakMap<EvalContext, Map<string, CachedRange>>();
-
-/** One cached range: where it is, and its grid. */
-interface CachedRange {
-  sheet: string | undefined;
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-  result: GridResult;
-}
-
-/**
- * Forget the cached range grids of `ctx` that `stale` says no longer hold
- * what their cells evaluate to (`sheet` is the worksheet name as written, or
- * undefined for the context's own worksheet). The workbook calls this for a
- * context it keeps across a change that touched only some cells.
- */
-export function dropCachedRanges(
-  ctx: EvalContext,
-  stale: (sheet: string | undefined, top: number, bottom: number, left: number, right: number) => boolean,
-): void {
-  const cache = rangeGridCaches.get(ctx);
-  if (!cache) {
-    return;
-  }
-  for (const [key, range] of cache) {
-    if (stale(range.sheet, range.top, range.bottom, range.left, range.right)) {
-      cache.delete(key);
-    }
-  }
-}
-
-/** A single-column range at least this long is also offered as a typed column. */
-const MIN_COLUMN_ROWS = 1024;
-
-/**
- * A worksheet range as a grid whose cells are read on first use.
- *
- * Reading is what it always was — every cell through the context's cell
- * reader, in row-major order — only deferred, so a function that scans the
- * range through {@link column} never pays for a value object per cell.
- * `FnArg.grid()` touches `cells` at once, which keeps every other function
- * reading its ranges exactly when it did before.
- */
-class RangeGrid implements ValueGrid {
-  private built: FormulaValue[][] | null = null;
-
-  constructor(
-    readonly rows: number,
-    readonly cols: number,
-    private readonly read: () => FormulaValue[][],
-    private readonly typed: (() => ColumnData | null) | null,
-  ) {}
-
-  get cells(): FormulaValue[][] {
-    return (this.built ??= this.read());
-  }
-
-  column(): ColumnData | null {
-    return this.typed ? this.typed() : null;
-  }
-}
-
-/**
- * Materialize a range result as a grid, bounded by {@link MAX_RANGE_CELLS}.
- *
- * An empty range — a whole-column range on a sheet with no used grid, or a
- * span entirely beyond the used bounds — becomes a 1×1 blank rather than a
- * zero-sized grid, so aggregation over it contributes nothing instead of
- * erroring.
- */
-function rangeToGrid(result: Extract<EvalResult, { kind: 'range' }>, ctx: EvalContext): GridResult {
-  const { top, bottom, left, right, sheet } = result;
-  if (bottom < top || right < left) {
-    return { ok: true, grid: scalarGrid(EMPTY_VALUE) };
-  }
-  const cellCount = (bottom - top + 1) * (right - left + 1);
-  if (cellCount > MAX_RANGE_CELLS) {
-    return { ok: false, error: errorValue('#VALUE!') };
-  }
-  const cacheKey = `${sheet ?? ''}|${top}|${bottom}|${left}|${right}`;
-  let cache = rangeGridCaches.get(ctx);
-  const cached = cache?.get(cacheKey);
-  if (cached) {
-    return cached.result;
-  }
-  if (!cache) {
-    cache = new Map();
-    rangeGridCaches.set(ctx, cache);
-  }
-  const ranges = cache;
-  const readCell = cellReaderFor(sheet, ctx);
-  const read = (): FormulaValue[][] => {
-    const cells: FormulaValue[][] = [];
-    // A cell still on the in-progress stack (a self-reference read through this
-    // range, typically caught by IFERROR) reads back as a transient #CYCLE!
-    // placeholder that is never what the cell settles to. Such a grid must not
-    // stay cached under the range's key, or a later, independent read of the
-    // same range would see the placeholder instead of the cell's real, memoized
-    // value — see the "self-referential range" regression test.
-    let sawTransientCycle = false;
-    for (let r = top; r <= bottom; r++) {
-      const row: FormulaValue[] = [];
-      for (let c = left; c <= right; c++) {
-        const value = readCell(r, c);
-        if (value.type === 'error' && value.code === '#CYCLE!') {
-          sawTransientCycle = true;
-        }
-        row.push(value);
-      }
-      cells.push(row);
-    }
-    if (sawTransientCycle && ranges.get(cacheKey) === entry) {
-      ranges.delete(cacheKey);
-    }
-    return cells;
-  };
-  const readColumn = ctx.readColumn;
-  const typed =
-    readColumn && left === right && bottom - top + 1 >= MIN_COLUMN_ROWS
-      ? () => readColumn.call(ctx, sheet, left, top, bottom)
-      : null;
-  const entry: CachedRange = {
-    sheet,
-    top,
-    bottom,
-    left,
-    right,
-    result: { ok: true, grid: new RangeGrid(bottom - top + 1, right - left + 1, read, typed) },
-  };
-  ranges.set(cacheKey, entry);
-  return entry.result;
-}
-
-/**
  * Build the lazy, memoized accessor a function sees for one argument.
  *
  * Laziness is not an optimization here, it is a correctness requirement: `IF`
@@ -720,6 +491,9 @@ function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
     area() {
       return referenceArea(node, ctx, frame.shift);
     },
+    leftOut(byHand) {
+      return leftOutOf(node, ctx, frame.shift, byHand);
+    },
   };
 }
 
@@ -766,6 +540,17 @@ function referenceArea(
       break;
   }
   return { ok: true, area: { top: rows[0], bottom: rows[1], left: cols[0], right: cols[1] } };
+}
+
+/** Which cells of the grid of a reference a subtotal does not count (see `EvalContext.leftOut`), or null. */
+function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, byHand: boolean): LeftOut | null {
+  const named = referenceArea(node, ctx, shift);
+  if (!named?.ok || !ctx.leftOut) {
+    return null;
+  }
+  const { area } = named;
+  const leftOut = ctx.leftOut((node as { sheet?: string }).sheet, area, byHand);
+  return leftOut && ((row, col) => leftOut(area.top + row, area.left + col));
 }
 
 /**

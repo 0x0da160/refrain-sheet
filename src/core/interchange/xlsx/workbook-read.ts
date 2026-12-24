@@ -6,10 +6,11 @@
  */
 import { worksheetNames } from '../../workbook/rsf-document';
 import { MAX_WORKSHEETS } from '../../workbook/sheet-registry';
-import { readArea } from './area';
+import { contains, readArea } from './area';
 import { columnIndexes, type FormulaScope, type TableInfo } from './formula-read';
 import type { LossLog } from './losses';
 import type { XlsxPackage } from './package';
+import { ScanBudget } from './scan-budget';
 import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from './xml';
 
 export interface BookSheet {
@@ -94,6 +95,7 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
         sheetName: (name) => byKey.get(name.toLowerCase()) ?? null,
         definedName: (name) => nameOf(name, index),
         table: (name) => tables.get(name.toLowerCase()) ?? null,
+        tableAt: tableFinder(tables, names[i]),
       },
     };
   });
@@ -142,6 +144,24 @@ function locateSheets(
     losses.add('sheetLimit', null, -1, -1, all.length - MAX_WORKSHEETS);
   }
   return all.slice(0, MAX_WORKSHEETS);
+}
+
+/**
+ * Finds the one of `tables` a cell of `sheet` is in, for formulas that do not
+ * name it. A run of them is mostly in one table; past what is reasonable to
+ * look through, a cell is in none.
+ */
+function tableFinder(tables: ReadonlyMap<string, TableInfo>, sheet: string): FormulaScope['tableAt'] {
+  const budget = new ScanBudget();
+  let own: TableInfo[] | null = null;
+  let last: TableInfo | undefined;
+  return (row, col) => {
+    if (!last || !contains(last, row, col)) {
+      own ??= [...tables.values()].filter((table) => table.sheet === sheet);
+      last = budget.take(own.length) ? own.find((table) => contains(table, row, col)) : undefined;
+    }
+    return last ?? null;
+  };
 }
 
 /** Add the tables of the worksheet part at `path`, by the names formulas use. */

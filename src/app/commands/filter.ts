@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { NotifyPort, RangeDialogsPort } from '../ui-port';
-import { sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
+import { isWorkbook, sortFilterOwnerOf, type EditorDocument } from '../../core/editor-document';
 import {
   compileFilter,
   filterDataTop,
@@ -329,6 +329,7 @@ export class FilterCommands {
     ) {
       bottom += 1;
     }
+    bottom = aboveSubtotals(doc, { ...filter, top: filter.bottom, bottom });
     const next =
       bottom === filter.bottom
         ? filter
@@ -488,6 +489,7 @@ export class FilterCommands {
         await this.ui.showMessage(t('dialog.filter.title'), t('dialog.filter.noData'));
         return null;
       }
+      bottom = aboveSubtotals(doc, { top, left, bottom, right });
     }
     // Enforce the documented range bound up front so a within-bounds
     // filter always persists and restores identically.
@@ -633,6 +635,9 @@ export class FilterCommands {
     let applied: boolean;
     const hadFilter = doc.filter !== null;
     if (doc.filter === filter) {
+      if (isWorkbook(doc)) {
+        doc.filterReapplied();
+      }
       this.state.emit('doc'); // reapplied in place: same filter, fresh snapshot
       applied = true;
     } else {
@@ -698,6 +703,26 @@ export class FilterCommands {
       this.state.setSelection(tab, { row, col: sel.col }, null);
     }
   }
+}
+
+/**
+ * The last row of `range` that is not one of the subtotals under its data,
+ * which would otherwise be filtered with it.
+ */
+function aboveSubtotals(doc: EditorDocument, { top, left, bottom, right }: CellRange): number {
+  const isSubtotal = (row: number): boolean => {
+    for (let col = left; col <= right; col++) {
+      if (isWorkbook(doc) && doc.activeSheet.formulas.runAt(row, col)?.template.subtotal) {
+        return true;
+      }
+    }
+    return false;
+  };
+  let last = bottom;
+  while (last > top && isSubtotal(last)) {
+    last -= 1;
+  }
+  return last;
 }
 
 /** True when any cell of `row` in columns `left..right` holds a value. */

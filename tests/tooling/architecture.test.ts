@@ -116,7 +116,10 @@ describe('src/ architecture', () => {
       if (/^formula\/(columnar|criteria|date|text|text-format)\.ts$/.test(path)) return 1;
       if (path.startsWith('formula/functions/')) return 2;
       if (/^formula\/(refs|tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
-      if (/^formula\/(parser|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(path)) return 4;
+      if (
+        /^formula\/(parser|eval-context|range-grid|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(path)
+      )
+        return 4;
       if (path === 'formula/spill.ts') return 5;
       if (path.startsWith('workbook/')) return 6;
       throw new Error(`unranked formula-engine module: ${path}`);

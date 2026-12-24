@@ -8,7 +8,6 @@ import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula
 import { sliceTimer } from '../../scheduler';
 import { dateTextSerial } from '../../workbook/cell-number-format';
 import { hiddenLines, spanAt } from '../../workbook/hidden-lines';
-import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
 import { runsEqual, runsForText } from '../../workbook/rich-text';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
 import type { RsfDocument } from '../../workbook/rsf-document';
@@ -17,10 +16,10 @@ import { type Area, clipArea, contains, LAST_ROW, overlaps } from './area';
 import { arrayBlock } from './array-block';
 import { literalFormulaValue } from './cell-input';
 import { refreshCharts } from './chart-cache';
+import { changesResults, formulasReached } from './changed-results';
 import {
   type CellMap,
   cellsEdit,
-  changedRects,
   setCell,
   type SheetEdit,
   type SheetShown,
@@ -30,7 +29,7 @@ import {
 import { type FeatureEdit, patchFeatures } from './features-patch';
 import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
-import { type FormulaScope, translateFormula } from './formula-read';
+import { type FormulaScope, type TableInfo, translateFormula } from './formula-read';
 import { STORED_ERRORS } from './formula-write';
 import { type HiddenChange, rowVisibility, type RowVisibility } from './hidden-change';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
@@ -97,12 +96,6 @@ interface SheetPlan {
   headers: CellMap<string>;
   totals: readonly Area[];
 }
-
-/** How much is looked at to find the formulas that read changed cells. */
-const TRACE_BUDGET = 2_000_000;
-
-/** Every cell the format has. */
-const WHOLE: Area = { top: 0, left: 0, bottom: LAST_ROW, right: MAX_COL_INDEX };
 
 export class EditWriter {
   /** The formulas the file only gets the results of. */
@@ -179,7 +172,7 @@ export class EditWriter {
   /** Work out what is written; false when a part of the file cannot be read as text. */
   async plan(edits: Map<Worksheet, SheetEdit>): Promise<boolean> {
     this.addIndirect(edits);
-    this.retyped = this.moved !== null || [...edits.values()].some(({ cells }) => cells.size > 0);
+    this.retyped = this.moved !== null || changesResults(this.doc, edits);
     for (const [sheet, { cells, styles, now, shown, features }] of edits) {
       const plan = await this.planOf(sheet);
       if (!plan) {
@@ -225,7 +218,7 @@ export class EditWriter {
         for (const [col, stored] of line) {
           const input = sheet.getValue(row, col);
           const isRead = isFormula(input) && parseFormula(input).ok;
-          const read = isRead ? translateFormula(stored, scope, row) : null;
+          const read = isRead ? translateFormula(stored, scope, row, col) : null;
           if (read && !(read.ok && read.src === input) && !cells.get(row)?.has(col)) {
             setCell(cells, row, col, input);
           }
@@ -243,14 +236,14 @@ export class EditWriter {
     const { scope } = this.inFile.get(sheet)!;
     const byFile = new Map(book.sheets.map(({ fileName }, i) => [fileName.toLowerCase(), sheets[i].name]));
     const byRead = new Map(book.sheets.map(({ name }, i) => [name, sheets[i].name]));
+    const now = (table: TableInfo | null): TableInfo | null =>
+      table && { ...table, sheet: byRead.get(table.sheet) ?? table.sheet };
     return {
       sheet: sheet.name,
       sheetName: (name) => byFile.get(name.toLowerCase()) ?? null,
       definedName: (name) => scope.definedName(name),
-      table: (name) => {
-        const table = scope.table(name);
-        return table && { ...table, sheet: byRead.get(table.sheet) ?? table.sheet };
-      },
+      table: (name) => now(scope.table(name)),
+      tableAt: (row, col) => now(scope.tableAt(row, col)),
     };
   }
 
@@ -596,7 +589,9 @@ export class EditWriter {
 
   /** Find the formulas that read what is written, and the arrays among them. */
   private async planResults(edits: ReadonlyMap<Worksheet, SheetEdit>): Promise<boolean> {
-    for (const { sheet, ...area } of this.formulasReached(edits)) {
+    for (const { sheet, ...area } of this.retyped
+      ? formulasReached(this.doc, edits, this.moved !== null)
+      : []) {
       const plan = await this.planOf(sheet);
       if (!plan) {
         return false;
@@ -610,21 +605,6 @@ export class EditWriter {
       }
     }
     return true;
-  }
-
-  private formulasReached(edits: ReadonlyMap<Worksheet, SheetEdit>): CellRect[] {
-    const { doc } = this;
-    if (!this.retyped) {
-      return [];
-    }
-    const traced =
-      !this.moved && !doc.sheets.some((sheet) => doc.hasSpills(sheet.id) || sheet.formulas.hasStrays);
-    const changed = traced ? changedRects(edits) : null;
-    const reached =
-      changed && formulaCellsReading(changed, doc.sheets, (name) => doc.sheetByName(name), TRACE_BUDGET);
-    return (
-      reached ?? doc.sheets.flatMap((sheet) => (sheet.countFormulaCells() > 0 ? [{ sheet, ...WHOLE }] : []))
-    );
   }
 
   /**

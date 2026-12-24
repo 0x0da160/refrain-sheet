@@ -1,39 +1,23 @@
 // SPDX-License-Identifier: MIT
 /**
  * Where a document's filter reads its cells (see `FilterSource` in
- * `core/workbook/filter/model.ts`): the displayed text, the number a cell holds
- * whatever number format shows it, and today's date for relative date
- * conditions — in a workbook, in its own timezone, the one `TODAY()` uses;
- * in a CSV table, on this device's clock, like Ctrl+;.
+ * `core/workbook/filter/model.ts`): a workbook's as `workbookFilterSource`
+ * says, a CSV table's by the text they show, with today's date on this
+ * device's clock, like Ctrl+;.
  */
 import { dateStamp } from '../../core/date-stamp';
-import { isWorkbook, type EditorDocument } from '../../core/editor-document';
-import { parseFilterNumber, type FilterSource } from '../../core/workbook/filter';
-import { timeZoneOffsetMs } from '../../core/workbook/timezone';
-
-/** Today's date for `doc`, `YYYY-MM-DD`, at `nowMs`. */
-function filterToday(doc: EditorDocument, nowMs = Date.now()): string {
-  const offset = isWorkbook(doc)
-    ? timeZoneOffsetMs(nowMs, doc.timezone)
-    : -new Date(nowMs).getTimezoneOffset() * 60_000;
-  return dateStamp('date', nowMs, offset);
-}
+import { type EditorDocument, isWorkbook } from '../../core/editor-document';
+import type { FilterSource } from '../../core/workbook/filter';
+import { workbookFilterSource } from '../../core/workbook/filter-source';
 
 /** The cells of `doc`'s active sheet as a filter reads them. */
-export function filterSourceOf(doc: EditorDocument, today = filterToday(doc)): FilterSource {
-  const display = (row: number, col: number): string => doc.getDisplayValue(row, col);
-  if (!isWorkbook(doc)) {
-    return { display, today };
+export function filterSourceOf(doc: EditorDocument): FilterSource {
+  if (isWorkbook(doc)) {
+    return workbookFilterSource(doc, doc.activeSheet);
   }
+  const now = Date.now();
   return {
-    display,
-    today,
-    number: (row, col) => {
-      const value = doc.evaluateCell(row, col);
-      if (value.type === 'number') {
-        return value.value;
-      }
-      return value.type === 'string' ? parseFilterNumber(value.value) : null;
-    },
+    display: (row, col) => doc.getDisplayValue(row, col),
+    today: dateStamp('date', now, -new Date(now).getTimezoneOffset() * 60_000),
   };
 }

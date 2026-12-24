@@ -393,7 +393,15 @@ export class RsfDocument extends Workbook {
     const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
     if (this.bumpIf(!spansEqual(sheet[lines], spans))) {
       sheet[lines] = tidySpans(spans, axis === 'row' ? sheet.rowCount : sheet.columnCount);
+      if (axis === 'row') {
+        this.engine.shownRowsChanged();
+      }
     }
+  }
+
+  /** The filter in place hides other rows than before: subtotals count again. */
+  filterReapplied(): void {
+    this.engine.shownRowsChanged();
   }
 
   /** The worksheets the strip shows whichever is active, in order. There is always one. */

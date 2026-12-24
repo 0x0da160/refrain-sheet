@@ -585,3 +585,7 @@ changes one asks for its own. `formats/rsf/json-document.md` and
 **Making and changing tables.** `ui/tables.md` says how Insert > Table… finds the
 cells of a new table and what its looks are made of, and what a changed table of
 an `.xlsx` file means for the formulas that name it.
+
+**Subtotals.** `domains/formula-functions-and-errors.md` has a section on
+`SUBTOTAL`, the one function whose result changes when rows are hidden or shown:
+who says which rows those are, and when that is worked out.

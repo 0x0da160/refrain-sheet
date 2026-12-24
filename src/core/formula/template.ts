@@ -55,6 +55,8 @@ export interface FormulaTemplate {
   readonly maxShift: number;
   /** True when the formula calls a volatile function (`TODAY`, `NOW`). */
   readonly volatile: boolean;
+  /** True when the formula counts only rows on screen (`SUBTOTAL`): see `FunctionDef.subtotal`. */
+  readonly subtotal: boolean;
   /** Every cell, range, column and row span the formula reads. */
   readonly precedents: readonly Precedent[];
 }
@@ -82,14 +84,19 @@ export function compileTemplate(src: string): FormulaTemplate {
   }
   pieces.push(src.slice(at));
   const precedents: Precedent[] = [];
-  const volatile = parsed.ok ? collect(parsed.ast, precedents) : false;
+  const calls = new Set<string>();
+  if (parsed.ok) {
+    collect(parsed.ast, precedents, calls);
+  }
+  const functions = [...calls].map((name) => lookupFunction(name));
   return {
     src,
     parsed,
     pieces,
     slotRows,
     maxShift: slotRows.length === 0 ? Number.MAX_SAFE_INTEGER : MAX_ROW_NUMBER - largest,
-    volatile,
+    volatile: functions.some((fn) => fn?.volatile),
+    subtotal: functions.some((fn) => fn?.subtotal),
     precedents,
   };
 }
@@ -104,8 +111,8 @@ export function templateSource(template: FormulaTemplate, shift: number): string
   return out;
 }
 
-/** Gather what `ast` reads into `out`; returns true when it calls a volatile function. */
-function collect(ast: AstNode, out: Precedent[]): boolean {
+/** Gather what `ast` reads into `out`, and the functions it calls into `calls`. */
+function collect(ast: AstNode, out: Precedent[], calls: Set<string>): void {
   switch (ast.kind) {
     case 'ref': {
       const abs = ast.absRow === true;
@@ -115,7 +122,7 @@ function collect(ast: AstNode, out: Precedent[]): boolean {
         right: ast.col,
         rows: { a: ast.row, absA: abs, b: ast.row, absB: abs },
       });
-      return false;
+      break;
     }
     case 'range':
       out.push({
@@ -129,7 +136,7 @@ function collect(ast: AstNode, out: Precedent[]): boolean {
           absB: ast.to.absRow === true,
         },
       });
-      return false;
+      break;
     case 'colrange':
       out.push({
         sheet: ast.sheet,
@@ -137,7 +144,7 @@ function collect(ast: AstNode, out: Precedent[]): boolean {
         right: Math.max(ast.fromCol, ast.toCol),
         rows: null,
       });
-      return false;
+      break;
     case 'rowrange':
       out.push({
         sheet: ast.sheet,
@@ -145,21 +152,19 @@ function collect(ast: AstNode, out: Precedent[]): boolean {
         right: Infinity,
         rows: { a: ast.fromRow, absA: ast.absFrom === true, b: ast.toRow, absB: ast.absTo === true },
       });
-      return false;
+      break;
     case 'unary':
-      return collect(ast.operand, out);
-    case 'binary': {
-      const left = collect(ast.left, out);
-      return collect(ast.right, out) || left;
-    }
-    case 'call': {
-      let volatile = lookupFunction(ast.name)?.volatile === true;
+      collect(ast.operand, out, calls);
+      break;
+    case 'binary':
+      collect(ast.left, out, calls);
+      collect(ast.right, out, calls);
+      break;
+    case 'call':
+      calls.add(ast.name);
       for (const arg of ast.args) {
-        volatile = collect(arg, out) || volatile;
+        collect(arg, out, calls);
       }
-      return volatile;
-    }
-    default:
-      return false;
+      break;
   }
 }

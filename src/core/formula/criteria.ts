@@ -6,7 +6,8 @@
  * ## Criteria grammar
  *
  * A criterion is an ordinary formula value. When it is **not** text it means
- * "equal to this value". When it *is* text it is parsed as:
+ * "equal to this value"; a blank cell given as the criterion means 0. When it
+ * *is* text it is parsed as:
  *
  *   criterion := [ '=' | '<>' | '>=' | '<=' | '>' | '<' ] operand
  *
@@ -24,8 +25,11 @@
  * | `"<=5"`      | numerically less than or equal to 5                     |
  * | `"*text*"`   | text containing `text`                                  |
  * | `"?"`        | text of exactly one code point                          |
- * | `""`, `"="`  | blank cells                                             |
- * | `"<>"`       | non-blank cells                                         |
+ * | `"TRUE"`     | the value TRUE (and so for `FALSE`)                     |
+ * | `"#N/A"`     | the error #N/A (and so for the others)                  |
+ * | `""`         | blank cells, and cells with an empty text               |
+ * | `"="`        | blank cells alone                                       |
+ * | `"<>"`       | cells that are not blank                                |
  *
  * ## Type rules
  *
@@ -33,15 +37,16 @@
  * keeps `">10"` from matching the text `"zebra"`:
  *
  * - An **ordering** comparison (`<`, `<=`, `>`, `>=`) with a numeric operand
- *   matches only numeric cells (booleans count as 1 / 0); with a text operand
- *   it matches only text cells, ordered case-insensitively by code unit.
- * - An **equality** comparison (`=`, `<>`) with a numeric operand matches
- *   numeric cells by value. With a text operand it matches text cells, and
- *   numeric cells only when the operand parses as the same number.
- * - Blank cells match only `""`, `"="`, and (negated) `"<>"`.
- * - Error cells never match any criterion; they are reported separately so the
- *   caller can propagate them (`SUMIF` over a range holding `#DIV/0!` is
- *   `#DIV/0!`, not a silent partial sum).
+ *   matches only numeric cells; with a text operand it matches only text
+ *   cells, ordered case-insensitively by code unit.
+ * - `=` with a numeric operand matches the cells with that number, and text
+ *   that reads as it (`"5"` in a cell matches 5). `TRUE` and `FALSE` match
+ *   that value and the word, never 1 and 0. An error's code matches that error.
+ *   Any other text matches text cells; with a wildcard in it too, so `"*"`
+ *   leaves out numbers.
+ * - `<>` matches every cell that `=` does not, blanks and errors included.
+ * - An error in a cell is a value like the others here. It stops no function:
+ *   `COUNTIF(A1:A9, ">0")` counts the numbers around it.
  *
  * ## Wildcards
  *
@@ -57,8 +62,8 @@
  */
 
 import {
-  coerceToNumber,
   coerceToText,
+  ERROR_CODES,
   foldCase,
   MAX_CRITERIA_LENGTH,
   parseNumericText,
@@ -73,47 +78,33 @@ type CriteriaOp = '=' | '<>' | '>' | '>=' | '<' | '<=';
  * criteria argument, never once per cell.
  */
 export interface Criterion {
-  op: CriteriaOp;
-  /** Numeric operand, when the operand parses as a number. */
-  readonly number: number | null;
+  readonly op: CriteriaOp;
+  /**
+   * What the operand is: a number, `TRUE` or `FALSE`, an error's code, a text
+   * with wildcards or without, or nothing (`""`; `blank` for `"="` and
+   * `"<>"`, which an empty text is not).
+   */
+  readonly kind: 'number' | 'boolean' | 'error' | 'wildcard' | 'text' | 'nothing' | 'blank';
+  /** The number, or 1 and 0 for `TRUE` and `FALSE`; 0 for the others. */
+  readonly number: number;
   /** Text operand exactly as written after the operator. */
   readonly text: string;
-  /** Case-folded operand, for text comparison. */
+  /** Case-folded operand, for text comparison, without the `~` of a literal `*`, `?` or `~`. */
   readonly folded: string;
   /** Compiled wildcard pattern, or null when the operand holds no wildcard. */
   readonly wildcard: WildcardPattern | null;
-  /** True for `""` / `"="` / `"<>"` — the blank-cell criteria. */
-  readonly blankTest: boolean;
 }
 
 /** Parsing outcome; a criterion longer than the documented cap is refused. */
 export type CriterionResult = { ok: true; criterion: Criterion } | { ok: false };
 
-/**
- * Parse a criterion value. Non-text values become an equality test against
- * themselves; text is parsed per the grammar above.
- */
+/** Parse a criterion value per the grammar above. */
 export function parseCriterion(value: FormulaValue): CriterionResult {
   if (value.type === 'error') {
     return { ok: false };
   }
-  if (value.type !== 'string') {
-    // A number, boolean, or blank criterion is a plain equality test. Blank
-    // behaves as `""` so `COUNTIF(A:A, B1)` with an empty B1 counts blanks.
-    const text = coerceToText(value) ?? '';
-    return {
-      ok: true,
-      criterion: {
-        op: '=',
-        number: value.type === 'empty' ? null : coerceToNumber(value),
-        text,
-        folded: foldCase(text),
-        wildcard: null,
-        blankTest: value.type === 'empty',
-      },
-    };
-  }
-  const src = value.value;
+  // A criterion that is a blank cell is 0, not "a blank cell".
+  const src = value.type === 'empty' ? '0' : (coerceToText(value) ?? '');
   if (src.length > MAX_CRITERIA_LENGTH) {
     return { ok: false };
   }
@@ -127,79 +118,75 @@ export function parseCriterion(value: FormulaValue): CriterionResult {
       break;
     }
   }
-  const blankTest = rest === '' && (op === '=' || op === '<>' || src === '');
-  const wildcard = op === '=' || op === '<>' ? compileWildcard(rest) : null;
+  const number = value.type === 'number' ? value.value : parseNumericText(rest);
+  const wildcards = op === '=' || op === '<>';
+  const wildcard = wildcards ? compileWildcard(rest) : null;
+  const folded = foldCase(wildcards && !wildcard ? unescapeWildcard(rest) : rest);
+  const kind = number === null ? kindOfText(src, op, folded, wildcard !== null) : 'number';
   return {
     ok: true,
-    criterion: {
-      op,
-      number: parseNumericText(rest),
-      text: rest,
-      folded: foldCase(rest),
-      wildcard,
-      blankTest,
-    },
+    criterion: { op, kind, number: number ?? (folded === 'true' ? 1 : 0), text: rest, folded, wildcard },
   };
 }
 
-/**
- * Test one cell value against a parsed criterion.
- *
- * Errors never match. Callers that must propagate an error in the scanned
- * range check for it themselves before (or while) calling this.
- */
+/** What an operand is that is not a number. */
+function kindOfText(src: string, op: CriteriaOp, folded: string, wildcard: boolean): Criterion['kind'] {
+  if (folded === '') {
+    return src === '' ? 'nothing' : op === '=' || op === '<>' ? 'blank' : 'text';
+  }
+  if (folded === 'true' || folded === 'false') {
+    return 'boolean';
+  }
+  if ((ERROR_CODES as readonly string[]).includes(folded.toUpperCase())) {
+    return 'error';
+  }
+  return wildcard ? 'wildcard' : 'text';
+}
+
+/** Test one cell value against a parsed criterion. */
 export function matchesCriterion(value: FormulaValue, criterion: Criterion): boolean {
-  if (value.type === 'error') {
-    return false;
-  }
-  const isBlank = value.type === 'empty' || (value.type === 'string' && value.value === '');
-  if (criterion.blankTest) {
-    return criterion.op === '<>' ? !isBlank : isBlank;
-  }
   switch (criterion.op) {
     case '=':
-      return equalityMatch(value, criterion, isBlank);
+      return equalityMatch(value, criterion);
     case '<>':
-      return !equalityMatch(value, criterion, isBlank);
+      return !equalityMatch(value, criterion);
     default:
-      return orderingMatch(value, criterion, isBlank);
+      return orderingMatch(value, criterion);
   }
 }
 
-function equalityMatch(value: FormulaValue, criterion: Criterion, isBlank: boolean): boolean {
-  if (isBlank) {
-    return false; // handled by blankTest; a non-empty criterion never matches a blank
+function equalityMatch(value: FormulaValue, criterion: Criterion): boolean {
+  const text = value.type === 'string' ? value.value : null;
+  switch (criterion.kind) {
+    case 'blank':
+      return value.type === 'empty';
+    case 'nothing':
+      return value.type === 'empty' || text === '';
+    case 'number':
+      return value.type === 'number'
+        ? value.value === criterion.number
+        : text !== null && parseNumericText(text) === criterion.number;
+    case 'boolean':
+      return value.type === 'boolean'
+        ? Number(value.value) === criterion.number
+        : text !== null && foldCase(text) === criterion.folded;
+    case 'error':
+      return value.type === 'error' && foldCase(value.code) === criterion.folded;
+    case 'wildcard':
+      return text !== null && criterion.wildcard !== null && matchWildcard(criterion.wildcard, text);
+    case 'text':
+      return text !== null && foldCase(text) === criterion.folded;
   }
-  if (criterion.wildcard) {
-    const text = coerceToText(value);
-    return text === null ? false : matchWildcard(criterion.wildcard, text);
-  }
-  if (criterion.number !== null) {
-    // A numeric criterion matches numbers and booleans by value. Text cells
-    // never match a numeric criterion, even when they read like the number.
-    if (value.type === 'number') {
-      return value.value === criterion.number;
-    }
-    if (value.type === 'boolean') {
-      return (value.value ? 1 : 0) === criterion.number;
-    }
-    return false;
-  }
-  const text = coerceToText(value);
-  return text !== null && foldCase(text) === criterion.folded;
 }
 
-function orderingMatch(value: FormulaValue, criterion: Criterion, isBlank: boolean): boolean {
-  if (isBlank) {
-    return false; // a blank participates in no ordering comparison
+function orderingMatch(value: FormulaValue, criterion: Criterion): boolean {
+  if (criterion.kind === 'number') {
+    return (
+      value.type === 'number' &&
+      compare(criterion.op, value.value < criterion.number ? -1 : value.value > criterion.number ? 1 : 0)
+    );
   }
-  if (criterion.number !== null) {
-    const n = value.type === 'number' ? value.value : value.type === 'boolean' ? (value.value ? 1 : 0) : null;
-    return n === null
-      ? false
-      : compare(criterion.op, n < criterion.number ? -1 : n > criterion.number ? 1 : 0);
-  }
-  if (value.type !== 'string') {
+  if (value.type !== 'string' || value.value === '') {
     return false; // a text criterion orders only against text cells
   }
   const a = foldCase(value.value);

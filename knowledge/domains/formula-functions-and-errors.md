@@ -67,21 +67,38 @@ the ones that take one value per argument (`INT`, `FIND`, `ISNUMBER`,
 - Both evaluate only what they need, as `IF` does: the value or result
   that is not chosen is never evaluated, so it may hold an error.
 
+## What is added up and counted
+
+What cells hold is taken as it is, and what the formula itself holds is
+converted. With the text `5` in `A1` and `TRUE` in `A2`, `=SUM(A1, A2)` and
+`=SUM(A1:A2)` are 0, and `=SUM("5", TRUE)` is 6.
+
+- `SUM`, `AVERAGE`, `MIN`, `MAX`, `PRODUCT`, `MEDIAN` and the other functions
+  of a list of numbers take the numbers in cells and in arrays, and pass over
+  blanks, text, `TRUE` and `FALSE`. Text the formula holds that is not a
+  number is `#VALUE!`.
+- `COUNT` takes the same numbers and also passes over errors. `COUNTA` counts
+  everything but blanks, errors included.
+- `AVERAGEA`, `MAXA` and `MINA` count text in cells as 0, `TRUE` as 1 and
+  `FALSE` as 0.
+- `GCD` and `LCM` cannot pass over a text in a cell given by itself: it is
+  `#VALUE!`.
+- `AND`, `OR` and `XOR` pass over blanks and text in cells and in arrays. Of
+  the texts a formula holds, `"TRUE"` and `"FALSE"` are read, as they are by
+  `IF` and `NOT`, and any other is `#VALUE!`.
+- An argument left empty is 0: `=AVERAGE(4,)` is 2.
+
 ## `SUMPRODUCT`
 
 Multiplies the cells at the same position in every array and adds the
 products. The arrays must have the same shape, or the result is
-`#VALUE!` (never truncated or recycled). A number counts as itself,
-`TRUE`/`FALSE` as 1/0 (as they do inside `SUM`'s ranges), and text and
-blanks as 0; an error propagates.
+`#VALUE!` (never truncated or recycled). A number counts as itself, and
+anything else (`TRUE`, `FALSE`, text and blanks) as 0; an error propagates.
 
-A condition can be multiplied in, `=SUMPRODUCT((A1:A9="Tokyo")*C1:C9)`, or
-be its own argument, `=SUMPRODUCT(A1:A9="Tokyo", C1:C9)`: operators are worked
-out for each cell (see
-[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)). Counting a
-boolean as 1 in an argument of its own is a deliberate difference from
-conventional spreadsheets, which count it as 0 there and need `--(…)` to
-convert it; `--(…)` works here as well.
+A condition is multiplied in, `=SUMPRODUCT((A1:A9="Tokyo")*C1:C9)`, or made
+a number in an argument of its own, `=SUMPRODUCT(--(A1:A9="Tokyo"), C1:C9)`:
+operators are worked out for each cell (see
+[dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md)).
 
 ## The rows on screen (`SUBTOTAL`, `AGGREGATE`)
 
@@ -153,8 +170,8 @@ found nothing), `#NUM!` (out of range or not a finite number), `#SPILL!` (a
 dynamic array cannot write its result), and `#CALC!` (a dynamic array
 produced no values). Errors propagate through every operator and function,
 except those that ask about errors: `IFERROR`, `IFNA` (which replaces only
-`#N/A`), the `IS…` functions and `AGGREGATE` with an option that leaves
-errors out.
+`#N/A`), the `IS…` functions, `COUNT` and `COUNTA`, the ranges criteria are
+tested on, and `AGGREGATE` with an option that leaves errors out.
 
 ## Criteria (`COUNTIF`, `SUMIF`, and friends)
 
@@ -169,7 +186,15 @@ A criterion is a value, or text beginning with a comparison operator:
 - An ordering comparison (`<`, `<=`, `>`, `>=`) with a numeric operand
   matches only numeric cells; with a text operand it matches only text
   cells — that is what stops `">10"` from counting the word `"zebra"`.
-- `""` and `"="` match blank cells; `"<>"` matches non-blank ones.
+- `10` and `"10"` match the number 10 and text that reads as it; an ordering
+  comparison leaves such text out. `TRUE` matches `TRUE` and the word, not 1.
+- A wildcard matches text alone, so `"*"` counts the cells with text.
+- `""` matches blank cells and empty texts, `"="` blank cells alone, and
+  `"<>"` the cells that are not blank. A blank cell given as the criterion
+  is 0.
+- An error in the range is one more value: `"#N/A"` counts it, `"<>x"` does
+  too, and `">0"` passes over it. An error in the cells added up is the result
+  when its row meets the criteria.
 - Every criteria range in one call must have the same shape; a mismatch is
   `#VALUE!` rather than a silently misaligned scan.
 - Matching never compiles a regular expression. The wildcard matcher

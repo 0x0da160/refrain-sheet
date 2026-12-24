@@ -139,10 +139,9 @@ def({
           if (v.type === 'error') {
             return v;
           }
-          // A number counts as itself and TRUE/FALSE as 1/0, as booleans do
-          // inside SUM's ranges, so a comparison such as (A1:A5="x") works as
-          // a condition. Text and blanks count as 0.
-          product *= v.type === 'number' ? v.value : v.type === 'boolean' ? (v.value ? 1 : 0) : 0;
+          // Anything but a number counts as 0, TRUE and FALSE too: a condition
+          // is multiplied in, or turned into numbers with --(A1:A5="x").
+          product *= v.type === 'number' ? v.value : 0;
         }
         total += product;
       }

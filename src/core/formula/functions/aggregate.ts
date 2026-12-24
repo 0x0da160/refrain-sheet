@@ -17,10 +17,10 @@ import {
 import { functionGroup, type FunctionDef, type FnArg, type FnResult } from './contract';
 import {
   collectNumbers,
-  collectValues,
   DIV0_ERR,
-  gridOf,
+  gridWithErrors,
   isBlank,
+  isReference,
   NUM_ERR,
   sameShape,
   VALUE_ERR,
@@ -55,7 +55,7 @@ type CriteriaPair = ScanRange & { criterion: Criterion };
  * same order across arguments, as a plain `grid()` call reads them.
  */
 function scanRangeOf(arg: FnArg): { ok: true; range: ScanRange } | { ok: false; error: FormulaValue } {
-  const g = arg.lazyGrid ? arg.lazyGrid() : gridOf(arg);
+  const g = gridWithErrors(arg);
   if (!g.ok) {
     return g;
   }
@@ -100,8 +100,7 @@ function readCriteriaPairs(args: readonly FnArg[], from: number, shape: ValueGri
 
 /**
  * Visit every position of the criteria shape, calling `hit` for positions that
- * satisfy every criterion. Returns the first error found in any criteria range
- * so it propagates instead of being silently skipped.
+ * satisfy every criterion, until it returns an error.
  */
 function scanCriteria(
   pairs: readonly CriteriaPair[],
@@ -110,18 +109,7 @@ function scanCriteria(
   const shape = pairs[0].grid;
   for (let r = 0; r < shape.rows; r++) {
     for (let c = 0; c < shape.cols; c++) {
-      let all = true;
-      for (const pair of pairs) {
-        const cell = pair.grid.cells[r][c];
-        if (cell.type === 'error') {
-          return cell;
-        }
-        if (!matchesCriterion(cell, pair.criterion)) {
-          all = false;
-          break;
-        }
-      }
-      if (all) {
+      if (pairs.every((pair) => matchesCriterion(pair.grid.cells[r][c], pair.criterion))) {
         const err = hit(r, c);
         if (err) {
           return err;
@@ -159,14 +147,11 @@ function tallyMatches(pairs: readonly CriteriaPair[], values: ScanRange | null):
     if (v.type === 'error') {
       return v;
     }
+    // Text, blanks, TRUE and FALSE contribute nothing, as for SUM.
     if (v.type === 'number') {
       total += v.value;
       numbers += 1;
-    } else if (v.type === 'boolean') {
-      total += v.value ? 1 : 0;
-      numbers += 1;
     }
-    // Text and blanks contribute nothing, as in conventional spreadsheets.
     return null;
   });
   return error ? { error } : { error: null, hits, total, numbers };
@@ -261,32 +246,28 @@ for (const name of ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT'] as const) {
 }
 
 /**
- * `COUNT` counts numeric values only; unlike `SUM` it ignores non-numeric
- * scalars, and errors in an array, so `COUNT(SEARCH("x", A1:A9))` counts the
- * cells with an x.
+ * `COUNT` takes the same numbers as `SUM`, and passes over what `SUM` stops at:
+ * an error, and text that is not a number. `COUNT(SEARCH("x", A1:A9))` counts
+ * the cells with an x.
  */
 function collectCount(arg: FnArg, out: number[]): FormulaValue | null {
-  if (arg.isRange()) {
-    return collectNumbers(arg, out);
-  }
-  const g = gridOf(arg);
+  const g = gridWithErrors(arg);
   if (!g.ok) {
     return g.error;
   }
-  if (g.grid.rows !== 1 || g.grid.cols !== 1) {
-    for (const value of flattenGrid(g.grid)) {
-      if (value.type === 'number') {
-        out.push(value.value);
+  const { rows, cols, cells } = g.grid;
+  if (rows !== 1 || cols !== 1 || isReference(arg)) {
+    for (const row of cells) {
+      for (const value of row) {
+        if (value.type === 'number') {
+          out.push(value.value);
+        }
       }
     }
     return null;
   }
-  const v = g.grid.cells[0][0];
-  if (v.type === 'error') {
-    return v;
-  }
-  const n = coerceToNumber(v);
-  if (n !== null && v.type !== 'empty') {
+  const n = coerceToNumber(cells[0][0]);
+  if (n !== null && (cells[0][0].type !== 'empty' || arg.isOmitted())) {
     out.push(n);
   }
   return null;
@@ -319,17 +300,18 @@ def({
   example: '=COUNTA(A1:A10)',
   category: 'conditional',
   call: (args) => {
-    const values: FormulaValue[] = [];
-    const err = collectValues(args, values);
-    if (err) {
-      return err;
-    }
     // COUNTA counts everything that is not blank — including errors, which is
     // the documented conventional behaviour (an error *is* a value).
     let n = 0;
-    for (const v of values) {
-      if (!isBlank(v)) {
-        n += 1;
+    for (const arg of args) {
+      const g = gridWithErrors(arg);
+      if (!g.ok) {
+        return g.error;
+      }
+      for (const v of flattenGrid(g.grid)) {
+        if (!isBlank(v) || arg.isOmitted()) {
+          n += 1;
+        }
       }
     }
     return numberValue(n);
@@ -344,7 +326,7 @@ def({
   example: '=COUNTBLANK(A1:A10)',
   category: 'conditional',
   call: (args) => {
-    const g = gridOf(args[0]);
+    const g = gridWithErrors(args[0]);
     if (!g.ok) {
       return g.error;
     }

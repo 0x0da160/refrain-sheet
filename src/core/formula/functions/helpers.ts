@@ -11,6 +11,7 @@ import {
   type FormulaValue,
   makeGrid,
   numberValue,
+  scalarGrid,
   MAX_ARRAY_CELLS,
   MAX_ARRAY_COLS,
   MAX_ARRAY_ROWS,
@@ -93,11 +94,26 @@ export function optionalBoolean(
 }
 
 /**
- * Collect the numeric contributions of one argument, preserving the engine's
- * long-standing split: **ranges and arrays** skip blanks and non-numeric text
- * (as conventional spreadsheets do), while a **scalar** argument must be
- * numeric-coercible. TRUE and FALSE count as 1 and 0 except in an array: there
- * they are what a condition left out, as in `AVERAGE(IF(A1:A9="x", B1:B9))`.
+ * True when an argument names cells: a range, or a single cell. What cells
+ * hold is taken as it is, and what is written in the formula itself, or worked
+ * out in it, is converted: with the text 5 in A1, `SUM(A1)` is 0 and `SUM("5")`
+ * is 5.
+ */
+export function isReference(arg: FnArg): boolean {
+  return arg.isRange() || (arg.area?.() ?? null) !== null;
+}
+
+/** An argument as a grid in which an error is a value like the others; a range that cannot be read is still one. */
+export function gridWithErrors(arg: FnArg): GridResult {
+  const read = arg.lazyGrid ? arg.lazyGrid() : gridOf(arg);
+  return read.ok || arg.isRange() ? read : { ok: true, grid: scalarGrid(read.error) };
+}
+
+/**
+ * Collect the numeric contributions of one argument. **Cells and arrays** give
+ * the numbers in them: blanks, text, `TRUE` and `FALSE` are skipped, as in
+ * conventional spreadsheets. A value of the formula's own must be
+ * numeric-coercible (`TRUE` is 1), and one left out (`SUM(1,)`) is 0.
  * Errors abort and are returned.
  */
 export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
@@ -106,8 +122,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
     return g.error;
   }
   const grid = g.grid;
-  const aggregate = arg.isRange() || grid.rows !== 1 || grid.cols !== 1;
-  if (aggregate) {
+  if (grid.rows !== 1 || grid.cols !== 1 || isReference(arg)) {
     for (let r = 0; r < grid.rows; r++) {
       const row = grid.cells[r];
       for (let c = 0; c < grid.cols; c++) {
@@ -117,10 +132,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
         }
         if (v.type === 'number') {
           out.push(v.value);
-        } else if (v.type === 'boolean' && arg.isRange()) {
-          out.push(v.value ? 1 : 0);
         }
-        // Text and blanks inside a range or array are skipped.
       }
     }
     return null;
@@ -129,7 +141,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
   if (v.type === 'error') {
     return v;
   }
-  if (v.type === 'empty') {
+  if (v.type === 'empty' && !arg.isOmitted()) {
     return null;
   }
   const n = coerceToNumber(v);
@@ -154,7 +166,7 @@ export function collectValues(args: readonly FnArg[], out: FormulaValue[]): Form
   return null;
 }
 
-/** True when a value counts as blank for `COUNTA` / `COUNTBLANK` / `TEXTJOIN`. */
+/** True when a value counts as blank for `COUNTA` / `TEXTJOIN`. */
 export function isBlank(value: FormulaValue): boolean {
   return value.type === 'empty';
 }

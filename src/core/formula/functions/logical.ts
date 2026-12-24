@@ -4,7 +4,7 @@
  */
 import { cellAt, overCells } from '../spread';
 import { booleanValue, coerceToBoolean, type FormulaValue } from '../value';
-import { collectValues, gridOf, gridOrScalar, VALUE_ERR, wholeOf } from './helpers';
+import { gridOf, gridOrScalar, isReference, VALUE_ERR, wholeOf } from './helpers';
 import { EACH, functionGroup, type FunctionDef, isGrid } from './contract';
 
 const { defs, def } = functionGroup();
@@ -20,34 +20,38 @@ for (const name of ['AND', 'OR', 'XOR'] as const) {
     example: `=${name}(A1>0, B1<10)`,
     category: 'logical',
     call: (args) => {
-      const values: FormulaValue[] = [];
-      const err = collectValues(args, values);
-      if (err) {
-        return err;
-      }
-      let seen = 0;
-      let result = name === 'AND';
-      for (const v of values) {
-        if (v.type === 'error') {
-          return v;
+      let trues = 0;
+      let falses = 0;
+      for (const arg of args) {
+        const read = gridOf(arg);
+        if (!read.ok) {
+          return read.error;
         }
-        // Text and blanks inside a range are ignored, as in conventional
-        // spreadsheets; a bare text scalar is still a #VALUE!.
-        if (v.type === 'empty') {
-          continue;
-        }
-        const b = coerceToBoolean(v);
-        if (b === null) {
-          if (values.length === 1) {
+        const { rows, cols, cells } = read.grid;
+        // Text and blanks in cells and in an array are passed over, as in
+        // conventional spreadsheets; a value of the formula's own has to be
+        // true or false.
+        const passedOver = rows !== 1 || cols !== 1 || isReference(arg);
+        for (const v of cells.flat()) {
+          if (v.type === 'error') {
+            return v;
+          }
+          if (passedOver && (v.type === 'empty' || v.type === 'string')) {
+            continue;
+          }
+          const b = coerceToBoolean(v);
+          if (b === null) {
             return VALUE_ERR;
           }
-          continue;
+          trues += b ? 1 : 0;
+          falses += b ? 0 : 1;
         }
-        seen += 1;
-        // XOR is true for an odd number of true ones.
-        result = name === 'AND' ? result && b : name === 'OR' ? result || b : result !== b;
       }
-      return seen === 0 ? VALUE_ERR : booleanValue(result);
+      if (trues + falses === 0) {
+        return VALUE_ERR;
+      }
+      // XOR is true for an odd number of true ones.
+      return booleanValue(name === 'AND' ? falses === 0 : name === 'OR' ? trues > 0 : trues % 2 === 1);
     },
   });
 }

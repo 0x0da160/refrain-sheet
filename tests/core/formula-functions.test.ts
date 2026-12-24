@@ -173,10 +173,95 @@ describe('counting and conditional aggregation', () => {
     expect(evaluate('=AVERAGEIFS(B1:B5,C1:C5,"none")', data)).toBe('#DIV/0!');
   });
 
-  it('propagates an error found inside a scanned range', () => {
+  it('passes over an error in a range criteria are tested on, and stops at one that is added up', () => {
     const withError = { ...data, C3: '=1/0' };
-    expect(evaluate('=COUNTIF(C1:C5,"x")', withError)).toBe('#DIV/0!');
-    expect(evaluate('=SUMIF(C1:C5,"x",B1:B5)', withError)).toBe('#DIV/0!');
+    expect(evaluate('=COUNTIF(C1:C5,"x")', withError)).toBe(
+      evaluate('=COUNTIF(C1:C5,"x")', { ...data, C3: '' }),
+    );
+    expect(evaluate('=COUNTIF(C1:C5,"#DIV/0!")', withError)).toBe('1');
+    expect(evaluate('=COUNTIFS(C1:C5,"<>#DIV/0!")', withError)).toBe('4');
+    expect(evaluate('=SUMIF(C1:C5,"#DIV/0!",B1:B5)', withError)).toBe(evaluate('=B3*1', data));
+    expect(evaluate('=SUMIF(C1:C5,"<>",C1:C5)', withError)).toBe('#DIV/0!');
+  });
+
+  it('takes the numbers in cells as they are, and converts what the formula holds', () => {
+    const cells = { A1: 'apple', A2: '=TRUE', A3: '="5"', A4: '2', A5: '=1/0', B1: '3' };
+    for (const [formula, shown] of [
+      ['=SUM(A1)', '0'],
+      ['=SUM(A2)', '0'],
+      ['=SUM(A3)', '0'],
+      ['=SUM(A1:A4)', '2'],
+      ['=SUM(A1,A2,A3,A4)', '2'],
+      ['=SUM(TRUE,"5",A4)', '8'],
+      ['=SUM("apple")', '#VALUE!'],
+      ['=SUM(A1:A5)', '#DIV/0!'],
+      ['=AVERAGE(A1:A4,B1)', '2.5'],
+      ['=AVERAGE(A1)', '#DIV/0!'],
+      ['=MAX(A2,A1)', '0'],
+      ['=MAX(-1,A2)', '-1'],
+      ['=PRODUCT(A2:A4,B1)', '6'],
+      ['=MEDIAN(A2,A4)', '2'],
+      ['=LARGE(A1:A4,1)', '2'],
+      ['=AVERAGEA(A1)', '0'],
+      ['=MAXA(A2)', '1'],
+      ['=SUMSQ(A3,B1)', '9'],
+      // A divisor cannot pass over a text as a sum can.
+      ['=GCD(A1,A4)', '#VALUE!'],
+    ]) {
+      expect(evaluate(formula, cells), formula).toBe(shown);
+    }
+  });
+
+  it('counts the numbers and passes over errors', () => {
+    const cells = { A1: 'apple', A2: '=TRUE', A3: '="5"', A4: '2', A5: '=1/0' };
+    for (const [formula, shown] of [
+      ['=COUNT(A1:A5)', '1'],
+      ['=COUNT(A5)', '0'],
+      ['=COUNT(A2,A3)', '0'],
+      ['=COUNT(1/0,"apple",TRUE,"5",7)', '3'],
+      ['=COUNTA(A1:A6)', '5'],
+      ['=COUNTA(A5,1/0,"")', '3'],
+      ['=COUNTBLANK(A5)', '0'],
+      ['=COUNT(NoSheet!A1:A3)', '#REF!'],
+      ['=SUBTOTAL(2,A1:A5)', '1'],
+      ['=AGGREGATE(9,6,A1:A5)', '2'],
+    ]) {
+      expect(evaluate(formula, cells), formula).toBe(shown);
+    }
+  });
+
+  it('takes 0 for an argument left empty', () => {
+    expect(evaluate('=AVERAGE(4,)')).toBe('2');
+    expect(evaluate('=MAX(,-1)')).toBe('0');
+    expect(evaluate('=COUNT(1,)')).toBe('2');
+    expect(evaluate('=COUNTA(1,)')).toBe('2');
+  });
+
+  it('tells kinds of values apart in criteria', () => {
+    const cells = {
+      ...{ A1: '1', A2: '=TRUE', A3: '="1"', A4: 'TRUE', A5: '=""', A6: '0', A8: '12', A9: 'a*b' },
+      ...{ B1: '1', B2: '2', B3: '4', B4: '8', B5: '16', B6: '32', B7: '64', B8: '128', B9: '256' },
+    };
+    // The sum says which rows match.
+    for (const [criterion, rows] of [
+      ['1', [1, 3]],
+      ['"1"', [1, 3]],
+      ['TRUE', [2, 4]],
+      ['"true"', [2, 4]],
+      ['">0"', [1, 8]],
+      ['"1*"', [3]],
+      ['"*"', [3, 4, 5, 9]],
+      ['"a~*b"', [9]],
+      ['""', [5, 7]],
+      ['"="', [7]],
+      ['"<>"', [1, 2, 3, 4, 5, 6, 8, 9]],
+      // A blank cell given as the criterion is 0.
+      ['C1', [6]],
+    ] as const) {
+      const sum = rows.reduce((total, row) => total + 2 ** (row - 1), 0);
+      expect(evaluate(`=SUMIF(A1:A9,${criterion},B1:B9)`, cells), criterion).toBe(String(sum));
+      expect(evaluate(`=COUNTIF(A1:A9,${criterion})`, cells), criterion).toBe(String(rows.length));
+    }
   });
 });
 
@@ -584,9 +669,17 @@ describe('value model and coercion', () => {
     expect(evaluate('=COUNT(A1:A3)', { A1: '2', A3: '4' })).toBe('2');
   });
 
-  it('text never coerces to a boolean in a logical position', () => {
-    expect(evaluate('=NOT("TRUE")')).toBe('#VALUE!');
-    expect(evaluate('=IF("TRUE",1,2)')).toBe('#VALUE!');
+  it('reads the texts TRUE and FALSE in a logical position, and no other', () => {
+    expect(evaluate('=NOT("TRUE")')).toBe('FALSE');
+    expect(evaluate('=IF("false",1,2)')).toBe('2');
+    expect(evaluate('=IF(A1,1,2)', { A1: 'TRUE' })).toBe('1');
+    expect(evaluate('=IF("yes",1,2)')).toBe('#VALUE!');
+    expect(evaluate('=AND("TRUE",TRUE)')).toBe('TRUE');
+    expect(evaluate('=AND("yes",TRUE)')).toBe('#VALUE!');
+    // In cells every text is passed over.
+    expect(evaluate('=AND(A1:A2)', { A1: 'yes', A2: '=TRUE' })).toBe('TRUE');
+    expect(evaluate('=OR(A1,FALSE)', { A1: 'TRUE' })).toBe('FALSE');
+    expect(evaluate('=AND(TRUE,)')).toBe('FALSE');
   });
 
   it('non-finite results become #NUM!', () => {
@@ -661,9 +754,10 @@ describe('SUMPRODUCT', () => {
     expect(evaluate('=SUMPRODUCT(B1:C3)', data)).toBe('69');
   });
 
-  it('counts a comparison as 1 and 0, so it works as a condition', () => {
+  it('takes a condition that is multiplied in or made a number, and TRUE alone as 0', () => {
     const rows = { A1: 'Tokyo', A2: 'Osaka', A3: 'tokyo', C1: '10', C2: '20', C3: '30' };
-    expect(evaluate('=SUMPRODUCT(A1:A3="Tokyo",C1:C3)', rows)).toBe('10');
+    expect(evaluate('=SUMPRODUCT(--(A1:A3="Tokyo"),C1:C3)', rows)).toBe('10');
+    expect(evaluate('=SUMPRODUCT(A1:A3="Tokyo",C1:C3)', rows)).toBe('0');
     expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('10');
   });
 

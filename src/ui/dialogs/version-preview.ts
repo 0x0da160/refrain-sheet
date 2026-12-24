@@ -57,6 +57,7 @@ function noOpUiPort(): UiPort {
     chooseDataValidation: async () => null,
     chooseConditionalFormat: async () => null,
     chooseCellComment: async () => null,
+    chooseLink: async () => null,
     chooseCleanUp: async () => null,
     chooseRemoveDuplicates: async () => null,
     chooseCsvStepsToSave: async () => null,

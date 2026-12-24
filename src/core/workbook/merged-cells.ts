@@ -12,162 +12,33 @@
 import type { CellRange } from '../clipboard';
 import { sortDataTop, type SheetSort } from './sort';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
+import {
+  byPlace,
+  type CellBlock,
+  overlap,
+  type RangeIndex,
+  rangeIndexes,
+  sameRange,
+  within,
+  withoutOverlaps,
+} from './range-index';
 
-export type MergedRange = Readonly<CellRange>;
+export type MergedRange = CellBlock;
 
 /** Most merged blocks one worksheet may have. */
 export const MAX_MERGED_RANGES = 200_000;
 
-const NONE: readonly MergedRange[] = [];
-
 const isBlock = ({ top, left, bottom, right }: CellRange): boolean => bottom > top || right > left;
-
-const sameRange = (a: CellRange, b: CellRange): boolean =>
-  a.top === b.top && a.left === b.left && a.bottom === b.bottom && a.right === b.right;
-
-const overlap = (a: CellRange, b: CellRange): boolean =>
-  a.top <= b.bottom && b.top <= a.bottom && a.left <= b.right && b.left <= a.right;
-
-/** Whether all of `block` is in `range`. */
-const within = (block: CellRange, range: CellRange): boolean =>
-  block.top >= range.top &&
-  block.bottom <= range.bottom &&
-  block.left >= range.left &&
-  block.right <= range.right;
 
 /** Whether two lists, each in the order {@link tidyMerges} gives, hold the same blocks. */
 export const mergesEqual = (a: readonly MergedRange[], b: readonly MergedRange[]): boolean =>
   a === b || (a.length === b.length && a.every((range, i) => sameRange(range, b[i])));
 
-// ----- Looking blocks up -----
-
-/** Rows and columns of one tile: every block is filed under the tiles it reaches into. */
-const TILE_ROWS = 64;
-const TILE_COLS = 16;
-/** More columns than any worksheet has tiles, so a tile's number is its own. */
-const TILE_STRIDE = 1 << 16;
-
-/** Blocks set aside by the row or column at which they are to be looked at again. */
-class Waiting {
-  private readonly at = new Map<number, MergedRange[]>();
-
-  add(place: number, block: MergedRange): void {
-    const blocks = this.at.get(place);
-    if (blocks) {
-      blocks.push(block);
-    } else {
-      this.at.set(place, [block]);
-    }
-  }
-
-  /** Put the blocks that wait at `place` at the end of `queue`. */
-  release(place: number, queue: MergedRange[]): void {
-    for (const block of this.at.get(place) ?? NONE) {
-      queue.push(block);
-    }
-  }
-}
-
 /** A worksheet's merged blocks, found by the cells they cover. */
-export class MergeIndex {
-  private tiles: Map<number, MergedRange[]> | null = null;
-
-  constructor(readonly ranges: readonly MergedRange[]) {}
-
-  /** The block the cell is in, or null. */
-  at(row: number, col: number): MergedRange | null {
-    if (this.ranges.length === 0) {
-      return null;
-    }
-    this.tiles ??= this.build();
-    const tile = this.tiles.get(Math.floor(row / TILE_ROWS) * TILE_STRIDE + Math.floor(col / TILE_COLS));
-    return tile?.find((r) => row >= r.top && row <= r.bottom && col >= r.left && col <= r.right) ?? null;
-  }
-
-  /** Whether the cell is in a block but is not the one that is shown. */
-  covers(row: number, col: number): boolean {
-    const block = this.at(row, col);
-    return block !== null && (block.top !== row || block.left !== col);
-  }
-
-  /** The blocks with a cell in `range`. */
-  touching(range: CellRange): readonly MergedRange[] {
-    return this.ranges.length === 0 ? NONE : this.ranges.filter((block) => overlap(block, range));
-  }
-
-  /**
-   * `range` grown until it holds every block it reaches into. A block that is
-   * still outside waits at the row or column the growing range has to reach
-   * first, so each is looked at a few times however long the chain of blocks.
-   */
-  expand(range: CellRange): CellRange {
-    if (this.touching(range).every((block) => within(block, range))) {
-      return range;
-    }
-    let { top, left, bottom, right } = range;
-    const [above, below, before, after] = [new Waiting(), new Waiting(), new Waiting(), new Waiting()];
-    const blocks = [...this.ranges];
-    for (const block of blocks) {
-      if (block.bottom < top) {
-        above.add(block.bottom, block);
-      } else if (block.top > bottom) {
-        below.add(block.top, block);
-      } else if (block.right < left) {
-        before.add(block.right, block);
-      } else if (block.left > right) {
-        after.add(block.left, block);
-      } else {
-        while (top > block.top) above.release(--top, blocks);
-        while (bottom < block.bottom) below.release(++bottom, blocks);
-        while (left > block.left) before.release(--left, blocks);
-        while (right < block.right) after.release(++right, blocks);
-      }
-    }
-    return { top, left, bottom, right };
-  }
-
-  /** The block that is exactly `range`, or null. */
-  exactly(range: CellRange): MergedRange | null {
-    const block = this.at(range.top, range.left);
-    return block && sameRange(block, range) ? block : null;
-  }
-
-  private build(): Map<number, MergedRange[]> {
-    const tiles = new Map<number, MergedRange[]>();
-    for (const block of this.ranges) {
-      const lastRow = Math.floor(block.bottom / TILE_ROWS);
-      const lastCol = Math.floor(block.right / TILE_COLS);
-      for (let r = Math.floor(block.top / TILE_ROWS); r <= lastRow; r++) {
-        for (let c = Math.floor(block.left / TILE_COLS); c <= lastCol; c++) {
-          const key = r * TILE_STRIDE + c;
-          const tile = tiles.get(key);
-          if (tile) {
-            tile.push(block);
-          } else {
-            tiles.set(key, [block]);
-          }
-        }
-      }
-    }
-    return tiles;
-  }
-}
-
-const NO_MERGES = new MergeIndex(NONE);
-const indexes = new WeakMap<readonly MergedRange[], MergeIndex>();
+export type MergeIndex = RangeIndex<MergedRange>;
 
 /** The index of a worksheet's `merges`, made once for each list (a change replaces the list). */
-export function mergeIndex(merges: readonly MergedRange[]): MergeIndex {
-  if (merges.length === 0) {
-    return NO_MERGES;
-  }
-  let index = indexes.get(merges);
-  if (!index) {
-    index = new MergeIndex(merges);
-    indexes.set(merges, index);
-  }
-  return index;
-}
+export const mergeIndex: (merges: readonly MergedRange[]) => MergeIndex = rangeIndexes<MergedRange>();
 
 // ----- Changing the list -----
 
@@ -184,38 +55,7 @@ export function tidyMerges(ranges: Iterable<CellRange>, rows: number, cols: numb
       blocks.push(block);
     }
   }
-  blocks.sort((a, b) => a.top - b.top || a.left - b.left || a.bottom - b.bottom || a.right - b.right);
-  return withoutOverlaps(blocks).slice(0, MAX_MERGED_RANGES);
-}
-
-/** `blocks`, in order of their first rows, without the ones that overlap an earlier one. */
-function withoutOverlaps(blocks: readonly MergedRange[]): MergedRange[] {
-  /** The last block taken over each stretch of columns, from left to right: no two share a column. */
-  const open: MergedRange[] = [];
-  return blocks.filter((block) => {
-    // The first stretch that does not end before this block starts.
-    let from = 0;
-    let to = open.length;
-    while (from < to) {
-      const mid = (from + to) >> 1;
-      if (open[mid].right < block.left) {
-        from = mid + 1;
-      } else {
-        to = mid;
-      }
-    }
-    // The ones it shares columns with have to end above it.
-    let until = from;
-    while (until < open.length && open[until].left <= block.right) {
-      if (open[until].bottom >= block.top) {
-        open.splice(from, until - from);
-        return false;
-      }
-      until++;
-    }
-    open.splice(from, until - from, block);
-    return true;
-  });
+  return withoutOverlaps(blocks.sort(byPlace)).slice(0, MAX_MERGED_RANGES);
 }
 
 type Axis = 'row' | 'col';
@@ -240,7 +80,7 @@ function changed(
   if (same) {
     return merges;
   }
-  return out.sort((a, b) => a.top - b.top || a.left - b.left);
+  return out.sort(byPlace);
 }
 
 export const shiftMergesForInsert = (
@@ -311,12 +151,12 @@ export function mergesAfterRangeMove(
       kept.push(block);
     }
   }
-  return { merges: [...kept, ...moved].sort((a, b) => a.top - b.top || a.left - b.left) };
+  return { merges: [...kept, ...moved].sort(byPlace) };
 }
 
 /** `merges` with `range` as one block, in place of the ones it takes in. */
 export const withMerge = (merges: readonly MergedRange[], range: MergedRange): MergedRange[] =>
-  [...withoutMerges(merges, range), range].sort((a, b) => a.top - b.top || a.left - b.left);
+  [...withoutMerges(merges, range), range].sort(byPlace);
 
 /** `merges` without the blocks that have a cell in `range`. */
 export const withoutMerges = (merges: readonly MergedRange[], range: CellRange): MergedRange[] =>

@@ -197,6 +197,12 @@ async function dropAndLook(page, file) {
     await page.waitForTimeout(300);
     found.push(...(await page.evaluate(auditPage)).found);
   }
+  if (file.link) {
+    // The cell that opens selected leads to a script: press what stands beside it.
+    await page.locator('.cell-link-goal').click({ timeout: 3_000 });
+    await page.waitForTimeout(100);
+    found.push(...(await page.evaluate(auditPage)).found);
+  }
   const sheets = page.locator('.sheet-tab');
   for (let i = 1; i < (await sheets.count()); i++) {
     await sheets.nth(i).click({ timeout: 3_000 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * What an imported worksheet has beside its cells: its view, protection,
- * comments, rules, filter, print area and objects, added once the workbook
+ * comments, rules, filter, print area, links and objects, added once the workbook
  * exists and its formulas are settled.
  */
 import { mergeIndex, tidyMerges } from '../../workbook/merged-cells';
@@ -9,6 +9,7 @@ import { clipPrintArea } from '../../workbook/print-area';
 import { RSF_ZOOM_MAX, RSF_ZOOM_MIN } from '../../workbook/rsf-view';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { MAX_FILE_IMAGES, type SheetImage } from '../../workbook/sheet-images';
+import { tidyLinks } from '../../workbook/sheet-links';
 import { type SheetObject, validateObject } from '../../workbook/sheet-objects';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, cellCount, clipArea, LAST_ROW, readArea, readAreas } from './area';
@@ -18,6 +19,7 @@ import { sheetColor } from './color';
 import type { ReadComment } from './comments-read';
 import type { ReadObject } from './drawing-read';
 import { readFilter } from './filter-read';
+import { readLinks } from './links-read';
 import type { LossLog } from './losses';
 import type { XlsxPackage } from './package';
 import { readConditionalFormats, readValidations, type RuleContext, validationNodes } from './rules-read';
@@ -72,7 +74,8 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
       Math.max(col, across.endingAt(across.start(col) + dx + width)),
     );
   }
-  for (const { top, left, bottom, right } of mergedAreas(sheet.builder.parts)) {
+  const linked = hyperlinksIn(sheet.builder.parts).flatMap(({ attrs }) => readArea(attrs.ref) ?? []);
+  for (const { top, left, bottom, right } of [...mergedAreas(sheet.builder.parts), ...linked]) {
     // A block of whole rows or columns goes as far as the rest does.
     reach(bottom < LAST_ROW ? bottom : top, right < MAX_COL_INDEX ? right : left);
   }
@@ -87,6 +90,9 @@ export function reachOf(sheet: Pick<LoadedSheet, 'builder' | 'comments' | 'objec
   }
   return { rows, cols };
 }
+
+const hyperlinksIn = (parts: SheetBuilder['parts']): readonly XmlNode[] =>
+  (parts.get('hyperlinks') ?? []).flatMap((list) => childrenOf(list, 'hyperlink'));
 
 /** The ranges a worksheet of the file merges. */
 const mergedAreas = (parts: SheetBuilder['parts']): Area[] =>
@@ -145,7 +151,9 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     addFilter(ctx, loaded, cells, budget);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);
     sheet.objects = buildObjects(ctx, loaded, cells, pictures);
-    countRest(ctx, loaded, cells);
+    addLinks(ctx, loaded);
+    const pivots = ctx.pack.rels(source.path).filter(({ type }) => type === 'pivottable').length;
+    ctx.losses.add('pivotTable', sheet.name, -1, -1, pivots);
   }
 }
 
@@ -259,18 +267,22 @@ function buildObjects(
   return out;
 }
 
-/** Count what is only on the file's worksheet: links, pivot tables. */
-function countRest(ctx: FeatureContext, { sheet, builder, source }: LoadedSheet, cells: StoredCells): void {
-  const { losses, pack } = ctx;
-  for (const link of childrenOf(builder.parts.get('hyperlinks')?.[0], 'hyperlink')) {
-    const area = readArea(link.attrs.ref);
-    const target = pack.rel(source.path, link.attrs.id)?.target;
-    const shown = area ? cells.display(sheet, area.top, area.left).trim() : '';
-    const same = [target, target?.replace(/^mailto:/i, ''), target?.replace(/\/$/, '')].includes(shown);
-    if (area && !same) {
-      losses.add('hyperlink', sheet.name, area.top, area.left);
-    }
+/** The worksheet's links, and which of the file's the app does not have. */
+function addLinks({ losses, pack }: FeatureContext, { sheet, builder, source }: LoadedSheet): void {
+  const elements = hyperlinksIn(builder.parts).map(({ attrs }) => attrs);
+  if (elements.length === 0) {
+    return;
   }
-  const pivots = pack.rels(source.path).filter((rel) => rel.type === 'pivottable').length;
-  losses.add('pivotTable', sheet.name, -1, -1, pivots);
+  const links = readLinks(elements, {
+    relationship: (id) => pack.rel(source.path, id),
+    ...{ scope: source.scope, rowCount: sheet.rowCount, columnCount: sheet.columnCount },
+  });
+  sheet.links = tidyLinks(
+    links.flatMap(({ link }) => link ?? []),
+    sheet.rowCount,
+    sheet.columnCount,
+  );
+  links
+    .filter(({ area, link }) => area && !link)
+    .forEach(({ area }) => losses.add('hyperlink', sheet.name, area!.top, area!.left));
 }

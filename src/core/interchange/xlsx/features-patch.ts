@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * What a worksheet has beside its cells, written into its `.xlsx` file where
- * the user changed it: comments, the filter, merged cells, data validation,
+ * the user changed it: comments, the filter, merged cells, links, data validation,
  * conditional formats, objects, the print area and the lock. Whatever did not change stays as the
  * file has it, and a worksheet the file does not have yet gets all of them.
  */
@@ -16,6 +16,7 @@ import { type FilterEffect, patchFilter } from './filter-patch';
 import type { FormulaScope } from './formula-read';
 import type { FilteredRows } from './hidden-change';
 import type { XlsxEditLossKind } from './losses';
+import { patchLinks } from './links-write';
 import { patchMerges } from './merges-write';
 import { attrOf, onTag } from './moved-xml';
 import { patchObjects, type PictureParts } from './objects-patch';
@@ -45,6 +46,7 @@ export interface FeatureEdit {
   objects?: ObjectEdit;
   printArea?: true;
   merges?: true;
+  links?: true;
   lock?: true;
 }
 
@@ -123,6 +125,13 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
   }
   if (edit.validations) {
     patchValidations(tail, prefix, edit.validations, sheet, lost('validation'));
+  }
+  if (edit.links) {
+    patchLinks(tail, {
+      ...{ patch, path, root, prefix, sheet, scope },
+      sheetName: (name) => ctx.sheetName(doc.sheetByName(name)?.id ?? ''),
+      lose: lost('hyperlink'),
+    });
   }
   if (edit.printArea) {
     const area = sheet.printArea && clipArea(sheet.printArea, LAST_ROW + 1, MAX_COL_INDEX + 1);

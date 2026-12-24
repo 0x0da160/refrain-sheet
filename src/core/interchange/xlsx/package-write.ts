@@ -109,10 +109,19 @@ export class PackageWriter {
 
   /** Connect `from` to the part `to`; returns the relationship id. */
   relate(from: string, type: PartType, to: string): string {
+    return this.addRelationship(from, type, { Target: relativePath(from, to) });
+  }
+
+  /** Connect `from` to an address outside the file; returns the relationship id. */
+  relateExternal(from: string, type: 'hyperlink', address: string): string {
+    return this.addRelationship(from, type, { Target: address, TargetMode: 'External' });
+  }
+
+  private addRelationship(from: string, type: string, target: Readonly<Record<string, string>>): string {
     const list = this.rels.get(from) ?? [];
     this.rels.set(from, list);
     const id = `rId${list.length + 1}`;
-    list.push(tag('Relationship', { Id: id, Type: `${OFFICE}/${type}`, Target: relativePath(from, to) }));
+    list.push(tag('Relationship', { Id: id, Type: `${OFFICE}/${type}`, ...target }));
     return id;
   }
 

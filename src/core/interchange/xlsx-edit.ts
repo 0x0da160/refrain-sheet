@@ -5,8 +5,8 @@
  * Unlike the export, which builds a new file from what the app knows, this
  * writes the changed cells, their looks, comments, rules and filters, and how
  * the worksheets are shown into the file itself and keeps every other byte of
- * it: merged cells, tables, pivot tables, macros, hyperlinks and whatever else
- * the app does not show stay as they were. Beside that, only the stored results of formulas that
+ * it: tables, pivot tables, macros and whatever else the app does not show
+ * stay as they were. Beside that, only the stored results of formulas that
  * read the changed cells change, and the workbook asks to be recalculated when
  * it is opened.
  *

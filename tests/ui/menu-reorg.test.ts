@@ -239,8 +239,14 @@ describe('menus by what they act on (design system D-54)', () => {
       'insert.chart',
       'insert.objectList',
       'data.comment',
+      '▸ menu.insert.cellLink',
       'markdown.link',
       'markdown.table',
+    ]);
+    expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.insert.cellLink'))).toEqual([
+      'insert.link',
+      'insert.openLink',
+      'insert.removeLink',
     ]);
     expect(commandsIn(submenuOf(menu('menu.insert').items, 'menu.sheet.rowsAndColumns'))).toEqual([
       'sheet.insertRowAbove',

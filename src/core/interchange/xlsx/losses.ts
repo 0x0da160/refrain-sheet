@@ -58,6 +58,7 @@ export const XLSX_EXPORT_LOSSES = [
   'conditionalFormat',
   'validation',
   'filter',
+  'hyperlink',
   'picture',
   'chart',
 ] as const;
@@ -102,6 +103,7 @@ export const XLSX_EDIT_LOSSES = [
   'conditionalFormat',
   'validation',
   'filter',
+  'hyperlink',
   'object',
   'lock',
   'folder',

@@ -32,6 +32,9 @@ it.
 - [Hidden rows, columns and sheets](hidden-rows-columns-and-sheets.md) — the
   marks that say something is hidden, how it differs from what a filter hides,
   and what print, sorting and files do with it.
+- [Links in cells](links-in-cells.md) — what a link may lead to, which ones are
+  opened and which are only shown, the bar beside the cell, and what editing,
+  copying, moving and files do with them.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual

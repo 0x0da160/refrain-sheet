@@ -14,6 +14,7 @@ import { objectListsEqual } from '../../core/workbook/sheet-objects';
 import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreasEqual } from '../../core/workbook/print-area';
+import { linksEqual } from '../../core/workbook/sheet-links';
 import { pivotLinksEqual } from '../../core/pivot';
 import type { CellChange, HistoryEntry, Operation, SheetOperation } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
@@ -23,6 +24,7 @@ import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';
 import { deleteColWidths, insertColWidths } from './col-widths';
 import { leaveHidden } from './hidden-lines';
+import { emptiedLinks } from './links';
 import { setPivotLinkOn } from './pivot-links';
 import type { WriteGuards } from './write-guards';
 
@@ -98,8 +100,8 @@ export class EditingState {
     }
     const sheetId = tab.doc.activeSheetId;
     const changes = [{ row, col, before, after: value }];
-    this.applyChange(tab, changes[0], 'after', sheetId);
-    const ops: Operation[] = [{ type: 'cells', changes, sheetId }];
+    const ops = this.withLinksOf(tab, [{ type: 'cells', changes, sheetId }]);
+    this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, changes, ops, sheetId);
     tab.history.push({ label, ops, sheetId });
     this.state.emit('doc');
@@ -129,10 +131,9 @@ export class EditingState {
       return false;
     }
     const sheetId = isWorkbook(tab.doc) ? tab.doc.activeSheetId : undefined;
-    for (const change of effective) {
-      this.applyChange(tab, change, 'after', sheetId);
-    }
-    const ops: Operation[] = [{ type: 'cells', changes: effective, ...(sheetId ? { sheetId } : {}) }];
+    const edit: Operation = { type: 'cells', changes: effective, ...(sheetId ? { sheetId } : {}) };
+    const ops = this.withLinksOf(tab, [edit]);
+    this.applyEntry(tab, { label, ops }, 'after');
     this.structuralOps.appendAutoWrap(tab, effective, ops, sheetId);
     tab.history.push({ label, ops, ...(sheetId ? { sheetId } : {}) });
     this.state.emit('doc');
@@ -167,6 +168,9 @@ export class EditingState {
       if (op.type === 'merges') {
         return !mergesEqual(op.before, op.after);
       }
+      if (op.type === 'links') {
+        return !linksEqual(op.before, op.after);
+      }
       if (op.type === 'hiddenLines') {
         return !spansEqual(op.before, op.after);
       }
@@ -196,6 +200,7 @@ export class EditingState {
     if (entry.ops.every((op) => op.type === 'cells' && op.changes.length === 0)) {
       return false;
     }
+    entry.ops = this.withLinksOf(tab, entry.ops);
     // Applied before the entry is recorded so the automatic wrap enable — which
     // is decided from the *committed* values — can join the same entry and
     // therefore undo together with the edit that caused it.
@@ -357,6 +362,12 @@ export class EditingState {
     this.state.clampSelection(tab);
     this.state.emit('doc');
     return entry;
+  }
+
+  /** `ops` with what they do to the links of the cells they empty. */
+  private withLinksOf(tab: Tab, ops: Operation[]): Operation[] {
+    const links = emptiedLinks(tab, ops);
+    return links.length > 0 ? [...ops, ...links] : ops;
   }
 
   private applyEntry(tab: Tab, entry: HistoryEntry, direction: 'before' | 'after'): void {
@@ -602,7 +613,7 @@ const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>)
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
  * its filter, data-validation rules, conditional formats, objects, print
- * area, merged cells or hidden rows and columns — to its `before` or `after` value.
+ * area, merged cells, links or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
   doc: RsfDocument,
@@ -610,7 +621,14 @@ function applySwapOp(
     Operation,
     {
       type:
-        'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' | 'hiddenLines';
+        | 'filter'
+        | 'validations'
+        | 'conditionalFormats'
+        | 'objects'
+        | 'printArea'
+        | 'merges'
+        | 'links'
+        | 'hiddenLines';
     }
   >,
   direction: 'before' | 'after',
@@ -631,6 +649,9 @@ function applySwapOp(
       return;
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
+      return;
+    case 'links':
+      doc.setLinksOn(op.sheetId, pick(op));
       return;
     case 'hiddenLines':
       doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));

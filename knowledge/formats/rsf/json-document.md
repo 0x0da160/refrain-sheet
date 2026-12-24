@@ -81,6 +81,7 @@ the same content is the same document.
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
+| `links`              | array of objects | Grid only: where cells lead (below), at most 200,000. Left out when none.                |
 | `hiddenRows`         | array of strings | Grid only: rows not shown (below), `["3:5"]`. Left out when none.                        |
 | `hiddenColumns`      | array of strings | Grid only: columns not shown (below), `["C:E"]`. Left out when none.                     |
 | `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
@@ -136,6 +137,36 @@ non-grid worksheet is `bad-shape`, and more than 200,000 entries are
 A single cell, and a block that overlaps one before it, is dropped. A reader
 that does not know the key ignores it and shows every cell on its own, with
 the covered cells' values, so the key keeps `"version": 1`.
+
+### Links
+
+`links` lists the cells that lead somewhere, set with Insert > Cell Link
+(`src/core/workbook/sheet-links.ts`):
+
+```json
+"links": [
+  { "range": "B2:B2", "target": "https://example.com/", "tip": "Opens the site" },
+  { "range": "C2:C9", "target": "#'My Sheet'!B5" }
+]
+```
+
+`range` is an A1 range spelled as `printArea` is; each of its cells has the
+link. `target` is non-empty text of at most 8,192 characters: an address, or a
+place in the file, which starts with `#` and is written as a formula refers to
+it (without a sheet name, a place on the same worksheet). `tip` is an optional
+note of at most 2,000 characters. The writer puts the links in order of their
+first row, then their first column, and leaves an empty `tip` out. How the cells
+look is in `styles`.
+
+A value that is not a list, an entry of any other shape, a range spelled any
+other way, or the key on a non-grid worksheet is `bad-shape`; a longer text or
+more than 200,000 entries are `too-large`. A range reaching past `rows` or
+`cols` is cut to the worksheet, and one that overlaps one before it is dropped.
+**A target can be anything**, a script included. A reader opens only what it
+knows to be harmless and only when a person asks for it; see
+[../../ui/links-in-cells.md](../../ui/links-in-cells.md#what-is-opened). A
+reader that does not know the key ignores it and shows the text of the cells, so
+the key keeps `"version": 1`.
 
 ### Hidden rows, columns and worksheets
 

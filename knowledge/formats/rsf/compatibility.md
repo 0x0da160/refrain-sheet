@@ -115,6 +115,11 @@ keys too (see
 release before them shows those rows, columns and worksheets, and saving the
 file there drops the hiding and nothing else.
 
+The links of a worksheet's cells, `links`, are a new optional key as well (see
+[json-document.md](json-document.md#links)). A release before it shows the text
+of those cells as it looks, and saving the file there drops the links and
+nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

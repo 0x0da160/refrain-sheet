@@ -355,7 +355,8 @@ describe('what lies over the cells, when their rows and columns move', () => {
     );
     expect(file.sheet()).toContain('<selection activeCell="B3" sqref="A2:C4"/>');
     expect(beside(file)).toBe(
-      '<hyperlinks><hyperlink ref="A3" location="S!A4"/></hyperlinks>' +
+      // The link led to the row below the deleted one from then on, which the insertion moved down.
+      '<hyperlinks><hyperlink ref="A3" location="S!A5"/></hyperlinks>' +
         '<rowBreaks count="1" manualBreakCount="1"><brk id="4" max="16383" man="1"/></rowBreaks>' +
         '<ignoredErrors><ignoredError sqref="A2:A6 C3" numberStoredAsText="1"/></ignoredErrors>' +
         '<extLst><ext uri="{05C60535-1F16-4fd2-B633-F4F36F0B64E0}"><x14:sparklineGroups xmlns:x14="x" xmlns:xm="m"><x14:sparklineGroup><x14:sparklines>' +

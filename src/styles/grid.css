@@ -1271,6 +1271,32 @@
   }
 }
 
+/* ---------- The link of the active cell (src/ui/grid/link-bar.ts) ----------
+   A small bar at a corner of the cell. It scrolls with the sheet, over its panes. */
+.cell-link-bar {
+  position: absolute;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+}
+
+/* The cell is being typed into: the text has the room. */
+.cell-editor ~ .cell-link-bar {
+  display: none;
+}
+
+/* One line; the start of an address says where it leads. As high as the
+   buttons beside it, also where there are none, so a finger can press it. */
+.cell-link-goal {
+  display: block;
+  line-height: var(--control-h);
+  min-width: 0;
+  max-width: 22em;
+  margin: 0 var(--space-1-5);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* Forced colors: the selection stays visible in the system palette (the cues
    that are not colors carry the meaning: outline patterns, marks, bold error
    text). */

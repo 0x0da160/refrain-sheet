@@ -11,7 +11,7 @@ import type { TextRun } from '../../core/workbook/rich-text';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { CompiledQuery, SearchScope } from '../../core/search';
 import type { SaveOptions } from '../../core/csv/serializer';
-import type { AppState, Selection, SelectionKind, Tab } from '../state';
+import type { AppState, SelectionKind, Tab } from '../state';
 import type { OpenedFile } from '../file-access';
 import { t } from '../i18n';
 import { nextZoomLevel } from '../settings';
@@ -28,6 +28,7 @@ import { isSignedIn as driveIsSignedIn } from '../drive/auth';
 import { FilterCommands } from './filter';
 import type { GridActionsPort } from './grid-actions-port';
 import { FormatCommands, type CopiedFormats } from './format';
+import { LinkCommands } from './links';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
 import { ObjectCommands, type ObjectGeometry } from './objects';
@@ -38,7 +39,7 @@ import { SqlCommands, type SqlRunOutcome } from './sql';
 import { DiffCommands } from './diff';
 import { PivotCommands } from './pivot';
 import type { FlashFillPreview } from './fill';
-import { PasteFillCommands } from './paste-fill';
+import { type CopiedCells, type PastedCells, PasteFillCommands } from './paste-fill';
 import { RangeOpsCommands, type ReplaceAllReport } from './range-ops';
 import { isGridSurface, LARGE_OP_CELLS } from './shared';
 import type { ColumnMenuInput, ConvertReason, RecentFileChoice, UiPort } from '../ui-port';
@@ -90,7 +91,7 @@ export class Commands {
     /** Paste only the copied cells' formatting (values untouched). */
     pasteFormats: () => Promise<void>;
     /** The most recently copied range (internal clipboard, else parsed system text). */
-    getCopied: () => Promise<{ matrix: string[][]; origin: Selection | null } | null>;
+    getCopied: () => Promise<CopiedCells | null>;
     /** The kind of the most recently copied selection in the internal clipboard, or null. Synchronous, for isEnabled(). */
     copiedKind: () => SelectionKind | null;
   } | null = null;
@@ -160,6 +161,7 @@ export class Commands {
       validation: new ValidationCommands(state, ui, ensureRsf),
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),
+      links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions),
       objects: new ObjectCommands(state, ui, ensureRsf),
       worksheets: new WorksheetCommands(state, ui, ensureRsf),
       folders: new SheetFolderCommands(state, ui),
@@ -456,8 +458,8 @@ export class Commands {
    * Paste a rectangular matrix as one atomic, undoable operation. See
    * `PasteFillCommands.applyPaste` for the full behavior contract.
    */
-  async applyPaste(tab: Tab, matrix: string[][], origin: Selection | null): Promise<boolean> {
-    return this.parts.pasteFill.applyPaste(tab, matrix, origin);
+  async applyPaste(tab: Tab, ...copied: PastedCells): Promise<boolean> {
+    return this.parts.pasteFill.applyPaste(tab, ...copied);
   }
 
   /** Paste Formatting. See `FormatCommands.pasteStyles` for the full behavior contract. */

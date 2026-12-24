@@ -31,7 +31,15 @@ import {
   shiftPrintAreaForDelete,
   shiftPrintAreaForInsert,
 } from '../../core/workbook/print-area';
+import {
+  moveLinks,
+  type SheetLinks,
+  shiftLinksForDelete,
+  shiftLinksForInsert,
+  withPlaces,
+} from '../../core/workbook/sheet-links';
 import { colWidthsAt } from './col-widths';
+import { placeRewrites } from './links';
 
 /**
  * Charts elsewhere that show this worksheet keep their ranges through a
@@ -63,7 +71,7 @@ function chartedSnapshots(doc: RsfDocument, sheetId: string): Operation[] {
  * styles/comments (so undoing the delete gets them back), deleting the
  * source span, inserting it at the destination, and restoring its styles
  * and comments there. Data-validation rules, conditional formats, objects,
- * the print area, merged cells and hidden rows or columns move the same way. `leading` (e.g. the filter-clear operations) goes
+ * the print area, merged cells, links and hidden rows or columns move the same way. `leading` (e.g. the filter-clear operations) goes
  * first.
  */
 export function planAxisMove(
@@ -102,7 +110,7 @@ export function planAxisMove(
       rewritten.set(`${row},${col}`, after);
     }
   }
-  const others = otherSheetRewrites(doc, sheetId, rewrite);
+  const others = [...otherSheetRewrites(doc, sheetId, rewrite), ...placeRewrites(doc, rewrite, sheetId)];
 
   // The moved span's values as they stand after the formula rewrites, in
   // the row-major (rows) or column-major (cols) shape the ops carry.
@@ -141,7 +149,8 @@ export function planAxisMove(
   const widths = axis === 'col' ? { widths: colWidthsAt(colWidths, from, count) } : {};
   const heights = axis === 'row' ? { heights: rowHeightsAt(sheet.rowHeights, from, count) } : {};
 
-  const ranged = rangedOps(sheet, axis, from, count, to);
+  const links = withPlaces(sheet.links, (formula) => rewrite(formula, sheet.name));
+  const ranged = rangedOps(sheet, links, axis, from, count, to);
   const charted = chartedSnapshots(doc, sheetId);
   const ops: Operation[] = [
     ...leading,
@@ -167,12 +176,14 @@ export function planAxisMove(
 
 /**
  * The moved worksheet's data-validation rules, conditional formats, objects,
- * print area, merged cells and hidden rows or columns: as they stand, restored first on undo (`snapshot`), and,
+ * print area, merged cells, links (`links`, with the places they lead to already moved) and hidden rows or
+ * columns: as they stand, restored first on undo (`snapshot`), and,
  * after the insert, put where their rows or columns went (`placed`; its
  * `before` is where the delete and insert alone leave them).
  */
 function rangedOps(
   sheet: Worksheet,
+  links: SheetLinks,
   axis: 'row' | 'col',
   from: number,
   count: number,
@@ -189,6 +200,7 @@ function rangedOps(
       { type: 'objects', before: objects, after: objects, sheetId },
       { type: 'printArea', before: area, after: area, sheetId },
       { type: 'merges', before: merges, after: merges, sheetId },
+      { type: 'links', before: sheet.links, after: links, sheetId },
       { type: 'hiddenLines', axis, before: lines, after: lines, sheetId },
     ],
     placed: [
@@ -220,6 +232,12 @@ function rangedOps(
         type: 'merges',
         before: shiftMergesForInsert(shiftMergesForDelete(merges, axis, from, count), axis, dest, count),
         after: moveMerges(merges, axis, from, count, to),
+        sheetId,
+      },
+      {
+        type: 'links',
+        before: shiftLinksForInsert(shiftLinksForDelete(links, axis, from, count), axis, dest, count),
+        after: moveLinks(links, axis, from, count, to),
         sheetId,
       },
       {

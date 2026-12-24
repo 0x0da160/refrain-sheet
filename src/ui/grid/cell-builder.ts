@@ -21,10 +21,12 @@ import {
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import type { Tab } from '../../app/state';
+import { linkAt } from '../../app/state/links';
 import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
 import { t } from '../../app/i18n';
 import type { MergedRange } from '../../core/workbook/merged-cells';
+import { shownTarget } from '../../core/link-target';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
 import { el } from '../dom';
@@ -472,6 +474,14 @@ export class CellBuilder {
       }
       if (comment !== null) {
         titleParts.push(t('grid.commentTitle', { comment }));
+      }
+      const link = linkAt(tab, row, col);
+      if (link) {
+        // Where it leads as well as its note, which can say anything.
+        titleParts.push(
+          ...(link.tip ? [link.tip] : []),
+          t('grid.linkTitle', { target: shownTarget(link.target) }),
+        );
       }
       setTooltip(cell, titleParts.join('\n'));
       paintCellStyle(cell, doc, row, col, this.core.metrics.edgesOf(tab, spanOf(cell)));

@@ -30,21 +30,25 @@ function without(xml: string, matches: (scan: XmlScanner) => boolean): string {
   return out + xml.slice(copied);
 }
 
-/** `xml` with one more element at the end of its root, null when it has no root that ends. */
-function withLast(xml: string, name: string, values: Readonly<Record<string, string>>): string | null {
+/** `xml` with one more element for each of `all` at the end of its root, null when it has no root that ends. */
+function withLast(
+  xml: string,
+  name: string,
+  ...all: ReadonlyArray<Readonly<Record<string, string>>>
+): string | null {
   const scan = new XmlScanner(xml);
   if (!scan.next()) {
     return null;
   }
   const { from, to, empty } = scan;
   const prefix = prefixOf(xml.slice(from, to));
-  const element = `<${prefix}${name}${attrs(values)}/>`;
+  const elements = all.map((values) => `<${prefix}${name}${attrs(values)}/>`).join('');
   if (empty) {
     const tag = xml.slice(from, to).replace(/\s*\/>$/, '>');
-    return `${xml.slice(0, from)}${tag}${element}</${prefix}${scan.name}>${xml.slice(to)}`;
+    return `${xml.slice(0, from)}${tag}${elements}</${prefix}${scan.name}>${xml.slice(to)}`;
   }
   const end = xml.lastIndexOf('</');
-  return end < to ? null : `${xml.slice(0, end)}${element}${xml.slice(end)}`;
+  return end < to ? null : `${xml.slice(0, end)}${elements}${xml.slice(end)}`;
 }
 
 /** The list of content types with the one of a new part: by its extension, or for itself where that says another. */
@@ -160,6 +164,21 @@ export class PackagePatch {
 
   /** Relate the part at `owner` to the one at `path`; returns the relationship's id. */
   relate(owner: string, path: string, type: string): string {
+    return this.addRelationships(owner, type, [{ Target: `/${path}` }])[0];
+  }
+
+  /** Relate the part at `owner` to addresses outside the file; returns the relationships' ids. */
+  relateExternal(owner: string, type: string, addresses: readonly string[]): ReadonlyMap<string, string> {
+    const targets = addresses.map((Target) => ({ Target, TargetMode: 'External' }));
+    const ids = targets.length === 0 ? [] : this.addRelationships(owner, type, targets);
+    return new Map(addresses.map((address, i) => [address, ids[i]]));
+  }
+
+  private addRelationships(
+    owner: string,
+    type: string,
+    targets: ReadonlyArray<Readonly<Record<string, string>>>,
+  ): string[] {
     if (!this.view().has(relsPathOf(owner))) {
       this.set(relsPathOf(owner), NO_RELATIONSHIPS);
     }
@@ -168,17 +187,15 @@ export class PackagePatch {
         .rels(owner)
         .map(({ id }) => id),
     );
-    let n = taken.size + 1;
-    while (taken.has(`rId${n}`)) n += 1;
-    const id = `rId${n}`;
-    this.edit(relsPathOf(owner), (rels) =>
-      withLast(rels, 'Relationship', {
-        Id: id,
-        Type: `${this.namespaces.relationships}/${type}`,
-        Target: `/${path}`,
-      }),
-    );
-    return id;
+    let n = taken.size;
+    const Type = `${this.namespaces.relationships}/${type}`;
+    const added = targets.map((target) => {
+      do n += 1;
+      while (taken.has(`rId${n}`));
+      return { Id: `rId${n}`, Type, ...target };
+    });
+    this.edit(relsPathOf(owner), (rels) => withLast(rels, 'Relationship', ...added));
+    return added.map(({ Id }) => Id);
   }
 
   /** Take the parts of this type that the one at `owner` is related to away. */

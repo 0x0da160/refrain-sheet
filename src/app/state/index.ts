@@ -412,14 +412,8 @@ export class AppState {
    * paste). The structural insertion, all formula rewrites, and the inserted
    * values form one atomic, singly-undoable history entry.
    */
-  insertCopiedCells(
-    tab: Tab,
-    at: Selection,
-    matrix: string[][],
-    direction: 'down' | 'right',
-    origin: Selection | null,
-  ): boolean {
-    return this.structuralOps.insertCopiedCells(tab, at, matrix, direction, origin);
+  insertCopiedCells(...args: Parameters<StructuralOpsState['insertCopiedCells']>): boolean {
+    return this.structuralOps.insertCopiedCells(...args);
   }
 
   /** True when any cell in the given rows (or columns) is non-empty. */

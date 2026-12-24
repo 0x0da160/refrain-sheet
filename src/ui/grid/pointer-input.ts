@@ -89,6 +89,7 @@ export class PointerInput {
     this.core.drags.endMove();
     this.core.drags.endAxisMove();
     this.core.autoScroll.stop();
+    this.core.linkBar.refresh(this.core.state.activeTab);
   }
 
   onMouseDown(event: MouseEvent): void {
@@ -117,8 +118,8 @@ export class PointerInput {
     if (event.shiftKey && tab.selection) {
       this.core.state.setSelection(tab, cell, tab.anchor ?? tab.selection);
     } else {
-      this.core.state.setSelection(tab, cell, null);
       this.core.dragging = true;
+      this.core.state.setSelection(tab, cell, null);
     }
     if (!this.core.editor) {
       this.core.editing.focusGrid();

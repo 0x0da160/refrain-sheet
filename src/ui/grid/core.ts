@@ -15,6 +15,7 @@
  * - `autofit` — `AutoFitter` (./auto-fitter.ts)
  * - `navigation` — `Navigator` (./navigation.ts)
  * - `objects` — `ObjectLayer` (./object-layer.ts)
+ * - `linkBar` — `LinkBar` (./link-bar.ts)
  *
  * Collaborators reach each other through the core (`this.core.renderer`),
  * never by importing one another, so the import graph stays a star.
@@ -50,6 +51,7 @@ import { PointerInput } from './pointer-input';
 import { DragOperations } from './drag-operations';
 import { AutoFitter } from './auto-fitter';
 import { Navigator } from './navigation';
+import { LinkBar } from './link-bar';
 import { ObjectLayer } from './object-layer';
 import { partButton } from '../components/button';
 
@@ -107,6 +109,7 @@ export class GridCore {
   readonly autofit: AutoFitter;
   readonly navigation: Navigator;
   readonly objects: ObjectLayer;
+  readonly linkBar: LinkBar;
 
   readonly element: HTMLElement;
   readonly canvas: HTMLElement;
@@ -289,6 +292,7 @@ export class GridCore {
     this.autofit = new AutoFitter(this);
     this.navigation = new Navigator(this);
     this.objects = new ObjectLayer(this);
+    this.linkBar = new LinkBar(this);
     this.element = el('div', {
       className: 'grid-container',
       attrs: { tabindex: '0', role: 'grid', 'data-tooltip-slow': '' },
@@ -389,6 +393,7 @@ export class GridCore {
       this.addColAnchor,
       this.measureCell,
       this.sink,
+      this.linkBar.element,
     );
     this.element.append(this.canvas, this.editorHint, this.zoomLive);
 

@@ -20,6 +20,7 @@ import { drawingXml, type ObjectParts } from './drawing-write';
 import { autoFilter, filterArea, filteredRows } from './filter-write';
 import { formulaAt, type StoredFormula, StoredFormulas } from './formula-copies';
 import type { LossLog, XlsxExportLossKind } from './losses';
+import { hyperlinks } from './links-write';
 import { mergeCells } from './merges-write';
 import { conditionalFormatting, dataValidations } from './rules-write';
 import { MAX_COL_INDEX } from './sheet-read';
@@ -68,6 +69,8 @@ class GridWriter {
   private readonly filtered: ReadonlySet<number>;
   private readonly spills: boolean;
   private readonly formulas: StoredFormulas;
+  /** The names of the worksheets in the file, by the ones in the app without their case. */
+  private readonly sheetNames: ReadonlyMap<string, string>;
 
   constructor(
     private readonly ctx: GridWriteContext,
@@ -86,10 +89,13 @@ class GridWriter {
     }
     this.out = book.sheet({ font: look.font, wrap: look.wrap }, look.colWidths ?? []);
     this.spills = doc.hasSpills(sheet.id);
-    const names = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
-    this.formulas = new StoredFormulas(sheet, (name) => names.get(name.trim().toLowerCase()) ?? null);
+    this.sheetNames = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
+    this.formulas = new StoredFormulas(sheet, this.nameInFile);
     this.filtered = filteredRows(ctx.doc, sheet);
   }
+
+  private readonly nameInFile = (name: string): string | null =>
+    this.sheetNames.get(name.trim().toLowerCase()) ?? null;
 
   private isHidden(row: number): boolean {
     return this.filtered.has(row) || spanAt(this.sheet.hiddenRows, row) !== null;
@@ -135,6 +141,12 @@ class GridWriter {
       mergeCells(sheet.merges),
       conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
       dataValidations(sheet.validations, lost('validation')),
+      hyperlinks(sheet.links, {
+        sheetName: this.nameInFile,
+        relate: (addresses) =>
+          new Map(addresses.map((to) => [to, book.pack.relateExternal(path, 'hyperlink', to)])),
+        lose: lost('hyperlink'),
+      }),
     ];
     const last = [await this.drawing(path), this.comments(path)];
     const data = this.out.finish({

@@ -203,7 +203,8 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
     ]);
     const links = times(N, (i) => `<hyperlink ref="A1" r:id="r${N - 1 - i}"/>`);
     const { losses } = opened(await read({ xml: `${ONE}<hyperlinks>${links}</hyperlinks>`, rels }));
-    expect(losses).toEqual([`hyperlink: ${N} at S!A1`]);
+    // All of them are for one cell, which has one link.
+    expect(losses).toEqual([`hyperlink: ${N - 1} at S!A1`]);
 
     const sheets = times(N, (i) => `<sheet name="S${i}" r:id="r${N - 1 - i}"/>`);
     const parts = times(

@@ -9,7 +9,15 @@
  * keeps the copied data instead, so it never depends on the first file
  * (`embedChartData` does the same when a chart's worksheet is deleted).
  */
-import { chartData, chartSourceFits, type ChartCells, type ChartData, type ChartSpec } from './sheet-charts';
+import {
+  type ChartCells,
+  chartData,
+  type ChartData,
+  chartSourceFits,
+  type ChartSpec,
+  sourcesOf,
+  withKeptData,
+} from './sheet-charts';
 import { nextGroupId } from './object-arrange';
 import type { ImageStore, SheetImageEntry } from './sheet-images';
 import { MAX_OBJECT_EXTENT, nextObjectId, type SheetObject } from './sheet-objects';
@@ -67,17 +75,14 @@ export interface PasteTarget {
 
 function pastedChart(o: SheetObject, clip: ObjectClip, target: PasteTarget): ChartSpec | undefined {
   const chart = o.chart;
-  if (!chart?.source) {
+  if (!chart) {
     return chart;
   }
-  const sheet = clip.source === target.book ? target.gridSheet(chart.source.sheetId) : null;
-  if (sheet && chartSourceFits(chart.source, sheet.rowCount, sheet.columnCount)) {
-    return chart;
-  }
-  const kept: ChartSpec = { ...chart, data: clip.chartData.get(o.id) ?? { categories: [], series: [] } };
-  delete kept.source;
-  delete kept.seriesInRows;
-  return kept;
+  const isThere = sourcesOf(chart).every((source) => {
+    const sheet = clip.source === target.book ? target.gridSheet(source.sheetId) : null;
+    return sheet !== null && chartSourceFits(source, sheet.rowCount, sheet.columnCount);
+  });
+  return isThere ? chart : withKeptData(chart, clip.chartData.get(o.id));
 }
 
 /**

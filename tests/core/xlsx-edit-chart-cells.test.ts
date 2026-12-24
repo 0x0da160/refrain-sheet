@@ -22,8 +22,6 @@ const openChart = (part: string): Promise<OpenXlsx> =>
     ['rId2', 'chart', '../charts/chart1.xml'],
   ]);
 
-const sourceOf = (book: OpenXlsx): ChartSource => book.doc.objects[0].chart!.source!;
-
 async function saved(book: OpenXlsx): Promise<SavedXlsx> {
   expect(await book.losses()).toEqual([]);
   const file = await book.save();
@@ -202,15 +200,18 @@ describe('a chart that comes to show other cells', () => {
     expect(xml).toContain(many.slice(MAX_CHART_SERIES).join(''));
   });
 
-  it('keeps the rings the app does not show', async () => {
+  it('changes the cells of each ring on its own', async () => {
     const other = ser(`<c:val>${ref('T!$C$2:$C$5', 'General', [45, 40, 35, 30])}</c:val>`);
     const rings = `<c:doughnutChart>${series(0)}${other}<c:holeSize val="50"/></c:doughnutChart>`;
     const book = await openChart(chartPart(rings));
-    expect(sourceOf(book)).toMatchObject({ left: 0, right: 1 });
-    const source = { ...sourceOf(book), bottom: 3 };
-    setObjects(book, ([object]) => [{ ...object, chart: { ...object.chart!, source } }]);
+    const { chart } = book.doc.sheets[0].objects[0];
+    const [first, second] = chart!.series!;
+    const values = { ...(first.values as ChartSource), bottom: 3 };
+    const own = { ...chart!, series: [{ ...first, values }, second] };
+    setObjects(book, ([object]) => [{ ...object, chart: own }]);
     const xml = (await saved(book)).part(CHART);
-    expect(xml).toContain(other);
-    expect(stored(xml)[2]).toBe("'S'!$B$2:$B$4 10|20|30");
+    expect(stored(xml)).toContain("'S'!$B$2:$B$4 10|20|30");
+    // The names of the categories are those of the first ring, which this one had none of.
+    expect(xml).toContain(other.slice(other.indexOf('<c:val>'), -'</c:ser>'.length));
   });
 });

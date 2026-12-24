@@ -582,14 +582,15 @@ is `bad-shape`.
 
 ### Charts
 
-A chart object's `chart` shows a chart of one rectangular range of a grid
-worksheet, recalculated as its cells change.
+A chart object's `chart` shows a chart of cells of grid worksheets, recalculated
+as they change: one rectangular range, or ranges for each series.
 
 | Key            | Type   | Meaning                                                                                    |
 | -------------- | ------ | ------------------------------------------------------------------------------------------ |
 | `type`         | string | `bar`, `line` or `pie`.                                                                    |
 | `variant`      | string | A type that came later, beside the `type` nearest to it (below).                           |
 | `source`       | object | `{ "sheet": "<worksheet id>", "range": "A1:C5" }`: the cells shown.                        |
+| `series`       | array  | The cells of each series, where they are not one range (below).                            |
 | `data`         | object | `{ "categories": [string], "series": [{ "name"?: string, "values": [number or null] }] }`. |
 | `seriesInRows` | `true` | Each row of the range is a series (by default each column is).                             |
 | `title`        | string | The chart's title.                                                                         |
@@ -599,6 +600,9 @@ worksheet, recalculated as its cells change.
 | `yTitle`       | string | The value axis title (not in a pie or doughnut).                                           |
 | `stacked`      | string | `sum`: the series on top of each other. `percent`: each as its share of the category.      |
 | `reverse`      | `true` | The categories from right to left, or with `horizontal` from the bottom up.                |
+| `seriesTypes`  | array  | Per series, `bar`, `line` or `area`, or `null` for the type of the chart (below).          |
+| `secondAxis`   | array  | The numbers of the series, from 0 and rising, that go by a second value axis at the right. |
+| `y2Title`      | string | The title of that axis.                                                                    |
 | `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults. |
 | `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                       |
 
@@ -608,23 +612,37 @@ series, the first one inside; a pie shows the first series only). A `variant`
 that a reader does not know, or that is not one of its `type`, is ignored: the
 chart is shown as its `type`.
 
-Exactly one of `source` and `data` is set. `source.range` is spelled as the
+Either `source` or `data` is set, not both. `source.range` is spelled as the
 writer spells it (upper case, no `$`, top-left corner first) and must lie
 inside `source.sheet`, which must be a grid worksheet of the file. `data` is
-what the chart keeps when the worksheet it showed is deleted: each series
+what the chart keeps when a worksheet it showed is deleted: each series
 has one value (a finite number or `null`) per category. Texts are at most
 255 characters; at most 50 series (and colors) and 1,000 categories.
 
-The range follows its cells: inserting or deleting rows or columns in the
+`series` stands beside `data`, which then has the values of those cells as they
+were when the file was written: a reader without `series` shows them, and one
+with it goes by the cells. Each entry is `{ "name"?, "categories"?, "values" }`.
+`name` is a range or a string (the texts of several cells are joined with
+spaces), `categories` a range or an array of strings, and `values` a range or an
+array of numbers and `null`. A range is written like `source` and is a part of
+one row or one column. The chart has as many categories as its longest series,
+with the names of the first series that has some.
+
+`seriesTypes` and `secondAxis` say something only in a chart of bars that stand,
+lines or areas. Both may be shorter or longer than the number of series. Only
+series of the chart's own type are `stacked`, in one stack for each axis. When
+all series would go by the second axis, there is only the first one.
+
+A range follows its cells: inserting or deleting rows or columns in the
 worksheet moves, grows or shrinks it (the chart itself may be on any
-worksheet). Which cells are names is read from the range, not stored: the
+worksheet). Which cells of `source` are names is read from it, not stored: the
 first row holds the series names when any of its cells (other than the
 top-left one) is text, and the first column the category names when any of
 its cells is text, or when the top-left cell is empty above series names.
 
 Anything else — an unknown `type`, `legend`, `legendAt` or `stacked`, `legendAt`
 beside another `legend` than the table says, both or neither of `source`
-and `data`, a range spelled another way, outside its worksheet or on a
+and `data`, `series` without `data`, a range spelled another way, outside its worksheet or on a
 worksheet the file does not hold, `text` on a chart object, or `chart` on
 another kind — is `bad-shape`. Charts arrived after `objects`, before any
 release that reads `objects`.

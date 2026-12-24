@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * A chart part as the app's {@link ChartSpec}. A chart in the file names a
- * range per series; the app's names one block of cells. The block is used
- * when reading it the app's way gives the very data the file's series hold,
- * so the chart keeps following its cells; otherwise the chart keeps the data
- * itself.
+ * range per series; the app's names one block of cells where it can. The
+ * block is used when reading it the app's way gives the very data the file's
+ * series hold; otherwise each series has its own cells, and the chart keeps
+ * the data itself only where the app cannot follow them.
  */
 import { type FormulaValue, formatValue } from '../../formula';
 import {
@@ -12,17 +12,22 @@ import {
   chartColor,
   chartData,
   type ChartData,
+  type ChartSeries,
   type ChartSource,
   type ChartSpec,
   chartSpecValid,
   type ChartType,
+  isMixed,
   isRound,
   MAX_CHART_SERIES,
   MAX_CHART_TEXT,
+  type MixedType,
+  sourcesOf,
 } from '../../workbook/sheet-charts';
 import type { Worksheet } from '../../workbook/worksheet';
 import { cellCount } from './area';
 import { readOperand, type SheetArea, type StoredCells } from './cell-reader';
+import { axisNumber, innermost, inOrder, isTable, PLOTS, valueAxes } from './chart-layout';
 import { drawingColor, type Palette } from './color';
 import type { FormulaScope } from './formula-read';
 import { boolAttr, child, childrenOf, descend, numAttr, type XmlNode } from './xml';
@@ -32,19 +37,6 @@ export interface ChartContext {
   scope: FormulaScope;
   palette: Palette;
 }
-
-/** The app's chart type for each plot of the format, bars that stand and lie alike, and whether it looks the same. */
-export const PLOTS: Readonly<Record<string, readonly [ChartType, boolean]>> = {
-  barChart: ['bar', true],
-  bar3DChart: ['bar', false],
-  lineChart: ['line', true],
-  line3DChart: ['line', false],
-  areaChart: ['area', true],
-  area3DChart: ['area', false],
-  pieChart: ['pie', true],
-  pie3DChart: ['pie', false],
-  doughnutChart: ['doughnut', true],
-};
 
 interface Series {
   node: XmlNode;
@@ -56,6 +48,19 @@ interface Series {
   valueArea: SheetArea | null;
   /** The name and the categories as the app's own charts have them, without a number format. */
   plain: Pick<Series, 'name' | 'categories'>;
+  /** Its cells, or what the file has stored where the app cannot follow them. */
+  cells: ChartSeries;
+  /** Whether that is so for none of the cells the file names. */
+  isFollowed: boolean;
+}
+
+/** One plot of the chart, of a type the app has. */
+interface Plot {
+  node: XmlNode;
+  type: ChartType;
+  stacked: ChartSpec['stacked'];
+  /** The number of its value axis: 0, or 1 for the second one. */
+  axis: number;
 }
 
 /**
@@ -68,33 +73,38 @@ export function readChart(
 ): { spec: ChartSpec; exact: boolean } | null {
   const chart = child(root ?? undefined, 'chart');
   const area = child(chart, 'plotArea');
-  const plots = (area?.children ?? []).filter((c) => c.name.endsWith('Chart'));
-  const plot = plots[0];
-  const known = PLOTS[plot?.name ?? ''];
-  if (!chart || !plot || !known) {
+  const nodes = (area?.children ?? []).filter((c) => c.name.endsWith('Chart'));
+  if (!chart || !area || !PLOTS[nodes[0]?.name ?? '']) {
     return null;
   }
-  const type = known[0] === 'bar' && child(plot, 'barDir')?.attrs.val === 'bar' ? 'horizontalBar' : known[0];
-  let exact = known[1] && plots.length === 1;
-  const nodes = plots.filter(({ name }) => PLOTS[name]).flatMap((own) => childrenOf(own, 'ser'));
-  const all = nodes.slice(0, MAX_CHART_SERIES).map((node) => readSeries(node, ctx));
-  const whole = blockOf(all, ctx);
-  // A pie shows the first series only, there as in the app, but may have the cells of more. So does a
-  // doughnut, for its slices to follow their cells, when those of its other rings are somewhere else.
-  const first = all.slice(0, 1);
-  const own = whole || !isRound(type) ? null : blockOf(first, ctx);
-  const series = type === 'pie' || own ? first : all;
-  exact &&= all.length > 0 && (type === 'pie' || series.length === all.length);
-  const block = whole ?? own;
+  const { plots, axes } = plotsOf(area, nodes);
+  const { type, stacked, isMix } = leadOf(plots);
+  const known = inOrder(
+    plots.flatMap((plot) => childrenOf(plot.node, 'ser').map((node) => ({ node, plot }))),
+    ({ node }) => numAttr(child(node, 'order')?.attrs.val),
+  );
+  const shown = known.slice(0, MAX_CHART_SERIES);
+  const all = shown.map(({ node }) => readSeries(node, ctx));
+  const block = blockOf(all, ctx);
+  // A pie shows the first series only, there as in the app, but may have the cells of more.
+  const series = type === 'pie' ? all.slice(0, 1) : all;
   const data = dataOf(series);
-  // Data the chart keeps for itself no longer follows the cells it came from.
-  exact &&= block !== null || series.every((s) => s.valueArea === null);
+  const exact =
+    known.length > 0 &&
+    known.length === all.length &&
+    (nodes.length === 1 || isMix) &&
+    nodes.every(({ name }) => PLOTS[name]?.[1]) &&
+    plots.every((own) => own.axis < 2 && own.stacked === (own.type === type ? stacked : undefined)) &&
+    // Data the chart keeps for itself no longer follows the cells it came from.
+    (block !== null || series.every((s) => s.isFollowed));
   const spec: ChartSpec = {
     type,
-    ...(block ?? { data }),
-    ...arrangement(type, plot, area),
-    ...decoration(chart, area, type, series.length),
-    ...labelled(plot, series),
+    ...(block ?? (series.some(hasCells) ? { series: series.map((s) => s.cells) } : { data })),
+    ...arrangement(type, stacked, area),
+    ...(isMix ? mixture(type, shown) : {}),
+    ...decoration(chart, type, series.length),
+    ...axisTitles(area, axes, type),
+    ...labelled(plots, series),
   };
   const colors = seriesColors(type, series, data, ctx.palette);
   if (colors.some((color, i) => color !== chartColor(spec, i))) {
@@ -107,6 +117,55 @@ export function readChart(
   return chartSpecValid(spec) ? { spec, exact } : null;
 }
 
+const hasCells = ({ cells }: Series): boolean => sourcesOf({ type: 'bar', series: [cells] }).length > 0;
+
+// ----- Plots -----
+
+const idsOf = (node: XmlNode): string[] => childrenOf(node, 'axId').map(({ attrs }) => attrs.val ?? '');
+
+/** The plots among `nodes`, those of the plot area, of the types the app has, and the axes of their values. */
+function plotsOf(area: XmlNode, nodes: readonly XmlNode[]): { plots: Plot[]; axes: XmlNode[] } {
+  const own = nodes.filter(({ name }) => PLOTS[name]);
+  const all = childrenOf(area, 'valAx');
+  const ids = valueAxes(
+    own.map((node) => ({ ids: idsOf(node), count: childrenOf(node, 'ser').length })),
+    all.flatMap(idsOf),
+  );
+  const plots = own.map((node): Plot => {
+    const [type] = PLOTS[node.name];
+    const grouping = child(node, 'grouping')?.attrs.val;
+    return {
+      node,
+      type: type === 'bar' && child(node, 'barDir')?.attrs.val === 'bar' ? 'horizontalBar' : type,
+      stacked: isRound(type) ? undefined : CHART_STACKS.find((stack) => GROUPINGS[stack] === grouping),
+      axis: axisNumber(idsOf(node), ids),
+    };
+  });
+  return { plots, axes: ids.map((id) => all.find((axis) => idsOf(axis).includes(id))!) };
+}
+
+/** The type of the chart, how it stacks series, and whether it can have all of `plots`, each with its own type and axis. */
+function leadOf(plots: readonly Plot[]): Pick<Plot, 'type' | 'stacked'> & { isMix: boolean } {
+  const isMix = plots.every(({ type }) => isMixed(type));
+  // Only the series of the type of the chart are in stacks.
+  const { type, stacked } = (isMix ? plots.find((own) => own.stacked) : undefined) ?? plots[0];
+  return { type, stacked, isMix };
+}
+
+/** What of `series`, those of a chart of `type`, is of another type or goes by the second value axis. */
+function mixture(
+  type: ChartType,
+  series: ReadonlyArray<{ plot: Plot }>,
+): Pick<ChartSpec, 'seriesTypes' | 'secondAxis'> {
+  const types = series.map(({ plot }) => (plot.type === type ? null : (plot.type as MixedType)));
+  const last = types.reduce((found, own, i) => (own ? i : found), -1);
+  const second = series.flatMap(({ plot }, i) => (plot.axis > 0 ? [i] : []));
+  return {
+    ...(last >= 0 ? { seriesTypes: types.slice(0, last + 1) } : {}),
+    ...(second.length > 0 ? { secondAxis: second } : {}),
+  };
+}
+
 /** The way a plot groups its series, for each way the app stacks them. */
 export const GROUPINGS: Readonly<Record<NonNullable<ChartSpec['stacked']>, string>> = {
   sum: 'stacked',
@@ -116,14 +175,12 @@ export const GROUPINGS: Readonly<Record<NonNullable<ChartSpec['stacked']>, strin
 /** Whether the series are on top of each other, and the way the categories run. */
 function arrangement(
   type: ChartType,
-  plot: XmlNode,
+  stacked: ChartSpec['stacked'],
   area: XmlNode | undefined,
 ): Pick<ChartSpec, 'stacked' | 'reverse'> {
   if (isRound(type)) {
     return {};
   }
-  const grouping = child(plot, 'grouping')?.attrs.val;
-  const stacked = CHART_STACKS.find((own) => GROUPINGS[own] === grouping);
   const axis = child(area, 'catAx') ?? child(area, 'dateAx');
   const isBackwards = child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
   // Bars that lie begin at the bottom in the format, and at the top in the app.
@@ -148,30 +205,82 @@ function readSeries(node: XmlNode, ctx: ChartContext): Series {
   const catRef = child(cat, 'strRef') ?? child(cat, 'numRef') ?? child(cat, 'multiLvlStrRef');
   const val = child(node, 'val');
   const valueArea = areaOf(child(val, 'numRef'), ctx);
-  const categoryArea = areaOf(catRef, ctx);
+  const allCategories = areaOf(catRef, ctx);
+  const categoryArea = allCategories && innermost(allCategories, valueArea);
   const names = cachedPoints(child(nameRef, 'strCache'));
   const labels = cachedPoints(
     child(catRef, 'strCache') ?? child(catRef, 'numCache') ?? child(cat, 'strLit') ?? child(cat, 'numLit'),
   );
   const values = cachedPoints(child(child(val, 'numRef'), 'numCache') ?? child(val, 'numLit'));
   const stored = {
-    name: child(tx, 'v')?.text ?? names?.[0] ?? null,
+    name: child(tx, 'v')?.text ?? (names ? nameFrom(names) : null),
     categories: labels?.map((label) => label ?? '') ?? null,
   };
   const texts = (read: (area: SheetArea, ctx: ChartContext) => string[]): Series['plain'] => ({
-    name: isStoreOf(names, nameArea) ? (read(nameArea, ctx)[0] ?? null) : stored.name,
+    name: isStoreOf(names, nameArea) ? nameFrom(read(nameArea, ctx)) : stored.name,
     categories: isStoreOf(labels, categoryArea) ? read(categoryArea, ctx) : stored.categories,
   });
+  const shown = {
+    ...texts(textAt),
+    values: isStoreOf(values, valueArea)
+      ? cellsOf(valueArea, ctx).map(numberOf)
+      : (values?.map((v) => numAttr(v)) ?? []),
+  };
+  const follow = (stored: readonly unknown[] | null, area: SheetArea | null): ChartSource | null =>
+    isStoreOf(stored, area) ? stripOf(area, ctx) : null;
+  const found = [follow(names, nameArea), follow(labels, categoryArea), follow(values, valueArea)];
+  const refs = [nameRef, catRef, child(val, 'numRef')];
   return {
     node,
     nameArea,
     categoryArea,
-    ...texts(textAt),
+    ...shown,
     plain: texts((area) => cellsOf(area, ctx).map(formatValue)),
     valueArea,
-    values: isStoreOf(values, valueArea)
-      ? cellsOf(valueArea, ctx).map(numberOf)
-      : (values?.map((v) => numAttr(v)) ?? []),
+    cells: seriesCells(shown, found),
+    isFollowed:
+      !(allCategories && isTable(allCategories)) &&
+      refs.every((ref, i) => found[i] !== null || !hasReference(ref)),
+  };
+}
+
+/** The cells `found` for the name, the categories and the values of a series, or what it has of them in their place. */
+function seriesCells(
+  { name, categories, values }: Pick<Series, 'name' | 'categories' | 'values'>,
+  found: ReadonlyArray<ChartSource | null>,
+): ChartSeries {
+  const [ownName, ownCategories] = [found[0] ?? (name && cut(name)), found[1] ?? categories?.map(cut)];
+  return {
+    ...(ownName ? { name: ownName } : {}),
+    ...(ownCategories ? { categories: ownCategories } : {}),
+    values: found[2] ?? values,
+  };
+}
+
+const cut = (text: string): string => text.slice(0, MAX_CHART_TEXT);
+
+/** The name that the texts of the cells for it make up, or null. */
+const nameFrom = (texts: ReadonlyArray<string | null>): string | null =>
+  texts.filter(Boolean).join(' ') || null;
+
+/** Whether `ref` names cells that are there: those that were deleted cannot be followed in any app. */
+function hasReference(ref: XmlNode | undefined): boolean {
+  const formula = child(ref, 'f')?.text ?? '';
+  return formula !== '' && !formula.includes('#REF!');
+}
+
+/** The cells of `area` that its worksheet has, when they are a part of one row or column. */
+function stripOf(area: SheetArea, ctx: ChartContext): ChartSource | null {
+  const sheet = ctx.cells.sheetByName(area.sheet);
+  if (!sheet || isTable(area) || area.top >= sheet.rowCount || area.left >= sheet.columnCount) {
+    return null;
+  }
+  return {
+    sheetId: sheet.id,
+    top: area.top,
+    left: area.left,
+    bottom: Math.min(area.bottom, sheet.rowCount - 1),
+    right: Math.min(area.right, sheet.columnCount - 1),
   };
 }
 
@@ -235,7 +344,6 @@ const numberOf = (value: FormulaValue): number | null => (value.type === 'number
 function dataOf(series: readonly Series[]): ChartData {
   const count = Math.max(0, ...series.map((s) => Math.max(s.values.length, s.categories?.length ?? 0)));
   const names = series.find((s) => s.categories !== null)?.categories;
-  const cut = (text: string): string => text.slice(0, MAX_CHART_TEXT);
   return {
     categories: Array.from({ length: count }, (_, i) => cut(names?.[i] ?? String(i + 1))),
     series: series.map((s) => ({
@@ -311,15 +419,10 @@ export const LEGEND_PLACES: Readonly<Record<Exclude<ChartSpec['legend'], 'none' 
   bottom: 'b',
 };
 
-function decoration(
-  chart: XmlNode,
-  area: XmlNode | undefined,
-  type: ChartSpec['type'],
-  seriesCount: number,
-): Partial<ChartSpec> {
+function decoration(chart: XmlNode, type: ChartType, seriesCount: number): Pick<ChartSpec, 'legend'> {
   const legend = child(chart, 'legend');
   const position = child(legend, 'legendPos')?.attrs.val ?? 'r';
-  const out: Partial<ChartSpec> = {};
+  const out: Pick<ChartSpec, 'legend'> = {};
   if (!legend) {
     // The app shows none for one series anyway.
     if (isRound(type) || seriesCount > 1) {
@@ -329,13 +432,25 @@ function decoration(
     const [own] = Object.entries(LEGEND_PLACES).find(([, place]) => place === position) ?? [];
     if (own) out.legend = own as ChartSpec['legend'];
   }
-  if (!isRound(type)) {
-    const x = titleText(child(child(area, 'catAx') ?? child(area, 'dateAx'), 'title'));
-    const y = titleText(child(child(area, 'valAx'), 'title'));
-    if (x) out.xTitle = x.slice(0, MAX_CHART_TEXT);
-    if (y) out.yTitle = y.slice(0, MAX_CHART_TEXT);
-  }
   return out;
+}
+
+/** The titles of the axes; `axes` are those of the values. */
+function axisTitles(
+  area: XmlNode,
+  axes: readonly XmlNode[],
+  type: ChartType,
+): Pick<ChartSpec, 'xTitle' | 'yTitle' | 'y2Title'> {
+  if (isRound(type)) {
+    return {};
+  }
+  const names = child(area, 'catAx') ?? child(area, 'dateAx');
+  const [x, y, y2] = [names, axes[0], axes[1]].map((axis) => titleText(child(axis, 'title')));
+  return {
+    ...(x ? { xTitle: cut(x) } : {}),
+    ...(y ? { yTitle: cut(y) } : {}),
+    ...(y2 && isMixed(type) ? { y2Title: cut(y2) } : {}),
+  };
 }
 
 /** A title's own text, or null when it has none (it then shows a name of the data). */
@@ -353,10 +468,11 @@ function titleText(title: XmlNode | undefined): string | null {
   return rich || cached || null;
 }
 
-function labelled(plot: XmlNode, series: readonly Series[]): { dataLabels?: true } {
+function labelled(plots: readonly Plot[], series: readonly Series[]): { dataLabels?: true } {
   const shows = (labels: XmlNode | undefined): boolean =>
     ['showVal', 'showPercent'].some((name) => boolAttr(child(labels, name)?.attrs.val, false));
-  return shows(child(plot, 'dLbls')) || series.some((s) => shows(child(s.node, 'dLbls')))
+  return plots.some(({ node }) => shows(child(node, 'dLbls'))) ||
+    series.some((s) => shows(child(s.node, 'dLbls')))
     ? { dataLabels: true }
     : {};
 }

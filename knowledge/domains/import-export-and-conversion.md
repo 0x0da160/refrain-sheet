@@ -189,11 +189,19 @@ themes.
     made again only when other objects are in it. Something that stands in for
     what the app cannot read can be moved, but its content is not changed.
   - A chart (`xlsx/chart-patch.ts`) keeps its part: the settings that changed are
-    written into it, and its series are kept by their order. Only another type of
-    chart gets a new plot and new axes. Bars that lie down or stand up, stacks and
-    categories in the other order are changes to the plot and axes the file has
-    (`xlsx/chart-arrange.ts`). In the format, bars that lie begin at the bottom,
-    and in the app at the top, so `reverse` is the other way round for them.
+    written into it, and its series are kept by their order. Bars that lie down or
+    stand up, stacks and categories in the other order are changes to the plot and
+    axes the file has (`xlsx/chart-arrange.ts`). In the format, bars that lie begin
+    at the bottom, and in the app at the top, so `reverse` is the other way round
+    for them. A series that becomes bars, a line or an area, or goes by the other
+    value axis, moves to the plot for that (`xlsx/chart-plots.ts`), which is made
+    when there is none, and a plot or axis nobody uses any more goes. Only a change
+    between a round chart or bars that lie and another type makes the plots and axes
+    anew.
+  - The import takes a chart's cells as one range where the app reads the file's
+    data from it. Otherwise each series keeps ranges of its own, and the values the
+    file has stored only where the app cannot follow the cells. Of categories in
+    groups the app shows the innermost names, and the groups stay in the file.
 - **Charts follow their cells.** A chart part stores the values of the cells it
   shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
   also in charts the app does not have. The import goes by the cells, not by

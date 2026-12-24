@@ -2,7 +2,16 @@
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
-import { chartColor, chartData, isRound } from '../src/core/workbook/sheet-charts';
+import {
+  chartColor,
+  chartData,
+  type ChartSource,
+  type ChartSpec,
+  isRound,
+  mapSources,
+  onSecondAxis,
+  seriesType,
+} from '../src/core/workbook/sheet-charts';
 import { objectDefaults, type SheetObject } from '../src/core/workbook/sheet-objects';
 import type { Worksheet } from '../src/core/workbook/worksheet';
 import { OpenXlsx, type SavedXlsx } from './xlsx-edits';
@@ -116,6 +125,18 @@ export const axes = (x = '', y = ''): string => {
   );
 };
 
+/** The second axes: the names of the categories hidden, and the values at the other side, with `y`. */
+export const secondAxes = (y = ''): string =>
+  axes('', y)
+    .replace(/(axId|crossAx) val="(\d)"/g, (_, name: string, id: string) => `${name} val="${Number(id) + 2}"`)
+    .replace('<c:delete val="0"/>', '<c:delete val="1"/>')
+    .replace('axPos val="l"', 'axPos val="r"')
+    .replace('<c:majorGridlines/>', '')
+    .replace('<c:crossAx val="3"/>', '$&<c:crosses val="max"/>');
+/** A plot by the second axes. */
+export const bySecond = (own: string): string =>
+  own.replace('axId val="1"', 'axId val="3"').replace('axId val="2"', 'axId val="4"');
+
 /** A plot of bars with these series. */
 export const bars = (own = series(0) + series(1)): string =>
   '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>' +
@@ -195,9 +216,43 @@ const stacked = (objects: readonly SheetObject[]): SheetObject[] =>
         : [],
   );
 
+/** The settings of a chart as they look, without those that say nothing about such a chart. */
+function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
+  const data = chartData(doc, chart);
+  const isPie = isRound(chart.type);
+  const entries = (isPie ? data?.categories : data?.series) ?? [];
+  // The worksheets by their number, and the names of the categories at every series.
+  const at = ({ sheetId, ...cells }: ChartSource): ChartSource => ({
+    ...cells,
+    sheetId: String(doc.sheets.findIndex((other) => other.id === sheetId)),
+  });
+  const { series, ...ranges } = mapSources(chart, at);
+  const names = series?.find((ser) => ser.categories)?.categories;
+  const second = entries.flatMap((_, i) => (onSecondAxis(chart, entries.length, i) ? [i] : []));
+  const types = isPie ? [] : entries.map((_, i) => seriesType(chart, i));
+  // Only the series of its own type are in stacks, and only then the type of a chart of several says something.
+  const isStack = chart.stacked !== undefined && types.includes(chart.type);
+  return {
+    ...ranges,
+    ...(series
+      ? { data: undefined, series: series.map((ser) => ({ ...(names && { categories: names }), ...ser })) }
+      : {}),
+    // It has the first series only.
+    ...(series && chart.type === 'pie' ? { series: series.slice(0, 1) } : {}),
+    ...(entries.length < 2 ? { legend: undefined } : {}),
+    ...(isPie ? { xTitle: undefined, yTitle: undefined, reverse: undefined } : {}),
+    ...(isPie || second.length === 0 ? { y2Title: undefined } : {}),
+    ...(isPie || isStack ? {} : { type: types[0] ?? chart.type }),
+    ...(isStack ? {} : { stacked: undefined }),
+    secondAxis: isPie ? [] : second,
+    seriesTypes: types,
+    colors: entries.map((_, i) => chartColor(chart, i)),
+  };
+}
+
 /** The objects of a worksheet as they look, whatever their ids are. */
 export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
-  const { images, sheets } = doc;
+  const { images } = doc;
   const groups = new Map<string, number>();
   return stacked(sheet.objects).map(({ id: _, group: own, image, chart, ...object }) => {
     if (own !== undefined && !groups.has(own)) groups.set(own, groups.size + 1);
@@ -219,25 +274,12 @@ export function looksOf(sheet: Worksheet, doc: RsfDocument): unknown[] {
         delete shown[key];
       }
     }
-    const data = chart && chartData(doc, chart);
-    const isPie = chart !== undefined && isRound(chart.type);
-    const entries = (isPie ? data?.categories : data?.series) ?? [];
-    const colors = chart && entries.map((_, i) => chartColor(chart, i));
-    const source = chart?.source && {
-      ...chart.source,
-      sheetId: sheets.findIndex((other) => other.id === chart.source!.sheetId),
-    };
-    // Settings that say nothing about such a chart.
-    const unseen = {
-      ...(entries.length < 2 ? { legend: undefined } : {}),
-      ...(isPie ? { xTitle: undefined, yTitle: undefined, stacked: undefined, reverse: undefined } : {}),
-    };
     return {
       ...defaults,
       ...Object.fromEntries(Object.entries(shown).filter(([, value]) => value !== undefined)),
       ...(own === undefined ? {} : { group: groups.get(own) }),
       ...(image === undefined ? {} : { image: images.get(image)?.bytes }),
-      ...(chart === undefined ? {} : { chart: { ...chart, ...unseen, source, colors } }),
+      ...(chart === undefined ? {} : { chart: chartLooks(chart, doc) }),
     };
   });
 }
@@ -253,6 +295,16 @@ export async function sameObjects(book: OpenXlsx, file: SavedXlsx): Promise<void
       for (const looks of known === undefined ? [] : [own, now]) {
         const { colors } = (looks[s][i] as { chart?: { colors?: string[] } } | undefined)?.chart ?? {};
         colors?.fill('', known);
+      }
+      // Cells of each series that make up one range are read as that.
+      const [mine, read] = [own, now].map(
+        (looks) => (looks[s][i] as { chart?: ChartSpec } | undefined)?.chart,
+      );
+      if (mine?.series && read?.source) {
+        expect(chartData(doc, stacked(doc.sheets[s].objects)[i].chart!)).toEqual(chartData(book.doc, chart!));
+        delete mine.series;
+        delete read.source;
+        delete read.seriesInRows;
       }
     }),
   );

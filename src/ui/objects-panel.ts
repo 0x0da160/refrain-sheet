@@ -5,6 +5,7 @@ import type { Commands } from '../app/commands';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
 import { isWorkbook } from '../core/editor-document';
+import { chartOfRanges } from '../core/workbook/chart-ranges';
 import { chartData } from '../core/workbook/sheet-charts';
 import {
   isLineKind,
@@ -411,6 +412,7 @@ export class ObjectsPanel {
           spec: o.chart,
           data: chartData(doc, o.chart),
           sheets: doc.sheets,
+          ofRanges: (ranges) => chartOfRanges(doc, ranges),
           disabled: editLocked,
           apply: (chart) => this.update(tab, o, { ...o, chart }, 'history.editObject'),
           editData: (rows) => this.commands.objectActions.setChartData(tab, o.id, rows),

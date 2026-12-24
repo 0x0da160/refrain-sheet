@@ -638,6 +638,57 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // Series with cells of their own (`series`, with their values in `data`
+    // for releases without it), and of another type or value axis
+    // (`seriesTypes`, `secondAxis`, `y2Title`).
+    file: 'chart-series.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'bar',
+                series: [
+                  {
+                    name: { sheetId: 's1', top: 0, left: 1, bottom: 0, right: 1 },
+                    categories: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                    values: { sheetId: 's1', top: 1, left: 0, bottom: 2, right: 0 },
+                  },
+                  { name: 'Target', categories: ['a', 'b'], values: [0.5, null] },
+                ],
+                data: {
+                  categories: ['1', ''],
+                  series: [
+                    { name: 'name', values: [1, null] },
+                    { name: 'Target', values: [0.5, null] },
+                  ],
+                },
+                seriesTypes: [null, 'line'],
+                secondAxis: [1],
+                y2Title: 'Rate',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).

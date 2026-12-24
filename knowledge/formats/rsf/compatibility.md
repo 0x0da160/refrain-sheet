@@ -138,6 +138,12 @@ since an earlier reader refuses a `type` or a `legend` it does not know. With
 an area chart as lines, a doughnut as a pie, and bars standing side by side, and
 saving the file there drops these settings and nothing else.
 
+Charts with cells in several places (`series`), and those with several types or
+two value axes (`seriesTypes`, `secondAxis`, `y2Title`), are new optional keys
+too. The values of `series` are also in `data`, as they were when the file was
+saved. A release before these keys shows them, all in the type of the chart and
+by one axis, and saving the file there leaves the chart with these values.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

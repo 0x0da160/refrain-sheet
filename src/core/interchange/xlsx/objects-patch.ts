@@ -5,9 +5,10 @@
  * of their pictures and charts.
  */
 import type { RsfDocument } from '../../workbook/rsf-document';
-import type { ChartSpec } from '../../workbook/sheet-charts';
+import { type ChartSource, type ChartSpec, sourcesOf } from '../../workbook/sheet-charts';
 import type { SheetImage } from '../../workbook/sheet-images';
 import type { SheetObject } from '../../workbook/sheet-objects';
+import type { Worksheet } from '../../workbook/worksheet';
 import { patchChart } from './chart-patch';
 import { chartXml } from './chart-write';
 import {
@@ -139,8 +140,8 @@ function changeChart(
 ): boolean {
   const xml = patch.view().source(part);
   const fresh = chartXml(doc, now, sheetName);
-  const sheet = now.source ? doc.sheetById(now.source.sheetId) : null;
-  const own = xml === null ? null : patchChart(xml, before, now, { fresh, sheet, strict: patch.isStrict });
+  const sheetOf = ({ sheetId }: ChartSource): Worksheet | null => doc.sheetById(sheetId);
+  const own = xml === null ? null : patchChart(xml, before, now, { fresh, sheetOf, strict: patch.isStrict });
   if (own === xml) {
     return own !== null;
   }
@@ -161,7 +162,7 @@ export function followCharts(
   places: ObjectPlaces | undefined,
   { path, lose, ...ctx }: ChartsContext & Pick<ObjectContext, 'path' | 'lose'>,
 ): void {
-  const charts = objects.filter(({ id, chart }) => chart?.source && places?.has(id));
+  const charts = objects.filter(({ id, chart }) => chart && sourcesOf(chart).length > 0 && places?.has(id));
   const pack = ctx.patch.view();
   const drawing = charts.length > 0 ? pack.partOfType(path, 'drawing') : null;
   const src = drawing && pack.source(drawing);

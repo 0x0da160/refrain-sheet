@@ -5,10 +5,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cellLabel } from '../../src/core/formula';
-import { CHART_LEGENDS, CHART_TYPES, type ChartSpec } from '../../src/core/workbook/sheet-charts';
+import {
+  CHART_LEGENDS,
+  CHART_TYPES,
+  chartData,
+  type ChartSource,
+  type ChartSpec,
+  MIXED_TYPES,
+  withSecondAxis,
+  withSeriesType,
+} from '../../src/core/workbook/sheet-charts';
 import {
   axes,
   bars,
+  bySecond,
   chartFrame,
   chartPart,
   DRAWING_NS,
@@ -16,6 +26,7 @@ import {
   openDrawing,
   RED,
   sameObjects,
+  secondAxes,
   series,
   setObjects,
 } from '../xlsx-drawings';
@@ -30,6 +41,10 @@ const other = (name: string, own: string): string =>
   `<c:${name}><c:grouping val="standard"/>${own}<c:axId val="1"/><c:axId val="2"/></c:${name}>`;
 const slice = (i: number): string => `<c:dPt><c:idx val="${i}"/>${FILL}</c:dPt>`;
 const NAME = /<c:tx>.*?<\/c:tx>/;
+
+/** A series that has its last two values only, away from its name. */
+const apart = (own: string): string =>
+  own.replace(/\$2:/g, '$4:').replace(/<c:(str|num)Cache>.*?<\/c:\1Cache>/g, '');
 
 const PARTS = [
   chartPart(bars(series(0, FILL) + series(1)) + axes(TITLE), { before: TITLE, after: LEGEND }),
@@ -60,6 +75,26 @@ const PARTS = [
   // A name that is in no cell.
   chartPart(`<c:pieChart>${series(0, slice(0)).replace(NAME, '<c:tx><c:v>Own</c:v></c:tx>')}</c:pieChart>`),
   chartPart(bars(series(0, FILL).replace(NAME, '<c:tx><c:v>Own</c:v></c:tx>')) + axes(), { after: LEGEND }),
+  // Lines by an axis of their own, before the bars in the chart.
+  chartPart(
+    bars(series(1, FILL)) +
+      bySecond(other('lineChart', series(0, LABELS))) +
+      axes(TITLE, TITLE) +
+      secondAxes(TITLE),
+    { after: LEGEND },
+  ),
+  // The axis of the categories is that of both plots, and the cells of the series are not in one range.
+  chartPart(
+    other('areaChart', apart(series(0, FILL))) +
+      other('barChart', apart(series(1)))
+        .replace('<c:grouping val="standard"/>', '<c:barDir val="col"/><c:grouping val="clustered"/>')
+        .replace('axId val="2"', 'axId val="4"') +
+      axes() +
+      secondAxes()
+        .replace(/<c:catAx>.*?<\/c:catAx>/, '')
+        .replace('crossAx val="3"', 'crossAx val="1"'),
+    { after: LEGEND },
+  ),
 ];
 
 const TEXTS = [undefined, 'One', 'A & B', 'First'];
@@ -70,13 +105,19 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
   const all = doc.objects;
   const at = next(Math.max(1, all.length));
   const { chart } = all[at] ?? {};
+  const count = chart ? (chartData(doc, chart)?.series.length ?? 0) : 0;
+  const replace = (now: ChartSpec): void =>
+    setObjects(book, (list) => list.map((object, i) => (i === at ? { ...object, chart: now } : object)));
   const set = (own: Partial<ChartSpec>): void =>
-    setObjects(book, (list) =>
-      list.map((object, i) => {
-        const now = Object.entries({ ...object.chart, ...own }).filter(([, value]) => value !== undefined);
-        return i === at ? { ...object, chart: Object.fromEntries(now) as unknown as ChartSpec } : object;
-      }),
+    replace(
+      Object.fromEntries(
+        Object.entries({ ...chart, ...own }).filter(([, value]) => value !== undefined),
+      ) as unknown as ChartSpec,
     );
+  const cells = (): ChartSource => {
+    const [top, left] = [1 + next(3), 1 + next(2)];
+    return { sheetId: doc.activeSheetId, top, left, bottom: top + 1 + next(2), right: left };
+  };
   const from = (): { top: number; left: number } => ({ top: next(2), left: next(2) });
   const typed = (): void => {
     const [row, col] = [next(6), 1 + next(2)];
@@ -96,6 +137,16 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     () => set({ type: CHART_TYPES[next(CHART_TYPES.length)] }),
     () => set({ stacked: ([undefined, 'sum', 'percent'] as const)[next(3)] }),
     () => set({ reverse: next(2) === 0 ? undefined : true }),
+    () => count > 0 && chart && replace(withSeriesType(chart, count, next(count), MIXED_TYPES[next(3)])),
+    () => count > 0 && chart && replace(withSecondAxis(chart, count, next(count), next(3) > 0)),
+    () => set({ y2Title: TEXTS[next(4)] }),
+    () => chart?.series && set({ series: chart.series.map((own) => ({ ...own, values: cells() })) }),
+    () =>
+      chart?.series &&
+      set({
+        series:
+          next(2) || chart.series.length < 2 ? [...chart.series, { values: cells() }] : chart.series.slice(1),
+      }),
     () => set({ colors: Array.from({ length: next(5) }, () => COLORS[next(4)]) }),
     () =>
       chart?.source &&
@@ -112,7 +163,7 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
 }
 
 describe('changes of charts in any order saved into an .xlsx file', () => {
-  it.each(Array.from({ length: 48 }, (_, i) => i))('shows the same again (%i)', async (seed) => {
+  it.each(Array.from({ length: 60 }, (_, i) => i))('shows the same again (%i)', async (seed) => {
     const next = numbers(seed);
     const book = await openDrawing(
       oneCell(chartFrame('Chart', 'rId2'), 5, 1, 300, 200),

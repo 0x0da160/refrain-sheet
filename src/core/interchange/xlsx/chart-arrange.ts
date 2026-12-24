@@ -4,14 +4,23 @@
  * lie, series next to or on top of each other, and categories that run the
  * other way. The plots and the axes stay the file's own.
  */
-import type { ChartSpec } from '../../workbook/sheet-charts';
-import { barDirection, directionOf, grouping, STACKED_OVERLAP, val, valueFormat } from './chart-write';
+import { type ChartSpec, seriesOn, stackOf } from '../../workbook/sheet-charts';
+import type { Plot, PlotArea } from './chart-plots';
+import {
+  barDirection,
+  crossBetween,
+  directionOf,
+  grouping,
+  STACKED_OVERLAP,
+  val,
+  valueFormat,
+} from './chart-write';
 import { attrOf, mapElements, onTag } from './moved-xml';
 import type { Fitting } from './object-patch';
-import { onChild, putTogether, takeApart, withAttr, within } from './raw-xml';
+import { onChild, pieceOf, withAttr, within } from './raw-xml';
 
 const BAR_PLOTS = ['barChart', 'bar3DChart'];
-const isBars = ({ type }: ChartSpec): boolean => type === 'bar' || type === 'horizontalBar';
+const isBars = ({ type }: Pick<ChartSpec, 'type'>): boolean => type === 'bar' || type === 'horizontalBar';
 
 /** Whether bars that become the type of `now` do so in the plots they are in, those called `plots`. */
 export const canTurn = (before: ChartSpec, now: ChartSpec, plots: readonly string[]): boolean =>
@@ -23,63 +32,76 @@ const PLOT_ORDER = [
 ];
 export const AXIS_ORDER = [
   ...['axId', 'scaling', 'delete', 'axPos', 'majorGridlines', 'minorGridlines', 'title', 'numFmt'],
-  ...['majorTickMark', 'minorTickMark', 'tickLblPos', 'spPr', 'txPr', 'crossAx', 'crosses'],
+  ...['majorTickMark', 'minorTickMark', 'tickLblPos', 'spPr', 'txPr', 'crossAx', 'crosses', 'crossesAt'],
+  ...['crossBetween', 'majorUnit', 'minorUnit', 'dispUnits', 'auto', 'lblOffset', 'noMultiLvlLbl', 'extLst'],
 ];
 const SCALING_ORDER = ['logBase', 'orientation', 'max', 'min', 'extLst'];
 /** The side of an axis when what stood lies, or the other way round. */
 const TURNED: Readonly<Record<string, string>> = { b: 'l', l: 'b', t: 'r', r: 't' };
 
+/** A chart and how many series it has. */
+interface Counted {
+  spec: ChartSpec;
+  count: number;
+}
+
 /** What is other about how a chart is arranged. */
 interface Change {
-  before: ChartSpec;
-  now: ChartSpec;
+  before: Counted;
+  now: Counted;
   /** Whether the bars that stood lie now, or the other way round. */
   isTurned: boolean;
-  isRestacked: boolean;
   /** Whether the axis of the categories runs the other way. */
   isReversed: boolean;
   fitting: Fitting;
 }
 
-/** The plot area `area`, of a chart that is `before`, arranged as `now` says. Its series are those of its first plot. */
-export function arranged(area: string, before: ChartSpec, now: ChartSpec, fitting: Fitting): string {
+/**
+ * Arrange the plots and axes of `area`, of a chart that is `before`, as `now`
+ * says. Series of another type or axis go to their plots after that.
+ */
+export function arrange(area: PlotArea, before: Counted, now: Counted, fitting: Fitting): void {
   const change: Change = {
     before,
     now,
-    isTurned: before.type !== now.type,
-    isRestacked: before.stacked !== now.stacked,
-    isReversed: directionOf(before) !== directionOf(now),
+    isTurned: canTurn(before.spec, now.spec, []) && before.spec.type !== now.spec.type,
+    isReversed: directionOf(before.spec) !== directionOf(now.spec),
     fitting,
   };
-  if (!change.isTurned && !change.isRestacked && !change.isReversed) {
-    return area;
-  }
-  const { tag, children } = takeApart(area);
-  const first = children.findIndex(({ name }) => name.endsWith('Chart'));
-  const made = children.map(({ name, xml }, i) => {
-    if (/^(?:cat|date|val)Ax$/.test(name)) {
-      return { name, xml: axisOf(xml, name === 'valAx', change) };
-    }
-    const turned = change.isTurned && BAR_PLOTS.includes(name) ? turnedPlot(xml, change) : xml;
-    return { name, xml: change.isRestacked && i === first ? restacked(turned, name, change) : turned };
+  area.changeAxes(({ name, xml }) => {
+    const id = attrOf(pieceOf(xml, 'axId') ?? '', 'val') ?? '';
+    return axisOf(xml, name === 'valAx' ? area.valueAxes.indexOf(id) : null, change);
   });
-  return putTogether({ tag, children: made });
+  for (const plot of area.plots.filter(({ isKnown }) => isKnown)) {
+    area.changePlot(plot, (own) => {
+      const isTurned = change.isTurned && BAR_PLOTS.includes(plot.name);
+      const turned = isTurned
+        ? onChild(own, PLOT_ORDER, 'barDir', () => fitting.child(barDirection(now.spec)))
+        : own;
+      return restacked(turned, plot, change);
+    });
+    if (change.isTurned && isBars(plot)) plot.type = now.spec.type;
+  }
 }
 
-const turnedPlot = (plot: string, { now, fitting }: Change): string =>
-  onChild(plot, PLOT_ORDER, 'barDir', () => fitting.child(barDirection(now)));
-
-function restacked(plot: string, name: string, { before, now, fitting }: Change): string {
-  const grouped = onChild(plot, PLOT_ORDER, 'grouping', () => fitting.child(grouping(now)));
+function restacked(plot: string, { name, type }: Plot, { before, now, isTurned, fitting }: Change): string {
+  const was = stackOf(before.spec, type);
+  const is = isTurned ? now.spec.stacked : stackOf(now.spec, type);
+  if (was === is) {
+    return plot;
+  }
+  const grouped = onChild(plot, PLOT_ORDER, 'grouping', () => fitting.child(grouping(type, is)));
   // Bars in a stack lie on each other. Out of it they keep the distance they have.
-  const isStack = now.stacked !== undefined;
-  return name !== 'barChart' || isStack === (before.stacked !== undefined)
+  const isStack = is !== undefined;
+  return name !== 'barChart' || isStack === (was !== undefined)
     ? grouped
     : onChild(grouped, PLOT_ORDER, 'overlap', () => (isStack ? fitting.child(STACKED_OVERLAP) : null));
 }
 
-function axisOf(xml: string, isValues: boolean, change: Change): string {
+/** The axis `xml`; `n` is its number when it is one of the values, and null when it is not. */
+function axisOf(xml: string, n: number | null, change: Change): string {
   const { before, now, fitting } = change;
+  const isValues = n !== null;
   let axis = xml;
   if (change.isTurned) {
     axis = within(axis, 'axPos', (own) =>
@@ -92,7 +114,7 @@ function axisOf(xml: string, isValues: boolean, change: Change): string {
     axis = onChild(axis, AXIS_ORDER, 'scaling', (own) => ({
       name: 'scaling',
       xml: onChild(own ?? fitting.fit('<c:scaling/>'), SCALING_ORDER, 'orientation', () =>
-        fitting.child(val('orientation', directionOf(now))),
+        fitting.child(val('orientation', directionOf(now.spec))),
       ),
     }));
   }
@@ -102,9 +124,14 @@ function axisOf(xml: string, isValues: boolean, change: Change): string {
       fitting.child(val('crosses', own !== null && attrOf(own, 'val') === 'max' ? 'autoZero' : 'max')),
     );
   }
-  return isValues && valueFormat(before) !== valueFormat(now)
-    ? onChild(axis, AXIS_ORDER, 'numFmt', () => fitting.child(valueFormat(now)))
-    : axis;
+  if (n === null || n < 0) {
+    return axis;
+  }
+  const of = (own: (chart: Counted) => string): string | null => (own(before) === own(now) ? null : own(now));
+  const format = of(({ spec, count }) => valueFormat(spec, seriesOn(spec, count, n > 0)));
+  const between = of(({ spec, count }) => crossBetween(spec, count));
+  if (format) axis = onChild(axis, AXIS_ORDER, 'numFmt', () => fitting.child(format));
+  return between ? onChild(axis, AXIS_ORDER, 'crossBetween', () => fitting.child(between)) : axis;
 }
 
 const unturned = (title: string): string => {

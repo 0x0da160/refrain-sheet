@@ -22,6 +22,7 @@ import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
 import { spansEqual, tidySpans, type HiddenSpans } from './hidden-lines';
 import { mergesEqual, tidyMerges, type MergedRange } from './merged-cells';
+import { linksEqual, type SheetLinks, tidyLinks } from './sheet-links';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
 import type { PrintArea } from '../print-layout';
@@ -366,6 +367,14 @@ export class RsfDocument extends Workbook {
       if (this.hasSpills(sheet.id)) {
         this.recalculate();
       }
+    }
+  }
+
+  /** Replace a worksheet's links (persisted, so this marks the file changed). */
+  setLinksOn(sheetId: string | undefined, links: SheetLinks): void {
+    const sheet = this.resolveSheet(sheetId);
+    if (this.bumpIf(!linksEqual(sheet.links, links))) {
+      sheet.links = tidyLinks(links, sheet.rowCount, sheet.columnCount);
     }
   }
 

@@ -801,6 +801,45 @@ const legacyCases: FixtureCase[] = [
       ],
     },
   },
+  {
+    // Where links lead (`links`): an address, with a note, and a place in the
+    // file. The looks of the cells are their own (`styles`).
+    file: 'links.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '取引先',
+          rowCount: 6,
+          columnCount: 4,
+          cells: [
+            [0, 0, '会社'],
+            [0, 1, 'サイト'],
+            [1, 0, '青空商事'],
+            [1, 1, 'トップページ'],
+            [1, 2, '明細'],
+          ],
+          styles: [[1, 1, { textColor: '#006ae5', underline: true }]],
+          links: [
+            {
+              top: 1,
+              left: 1,
+              bottom: 1,
+              right: 1,
+              target: 'https://example.com/?q=a&b=1',
+              tip: '外部のサイト',
+            },
+            { top: 1, left: 2, bottom: 3, right: 3, target: "#'明細 1'!B2" },
+          ],
+        },
+        { id: 's2', name: '明細 1', rowCount: 3, columnCount: 3, cells: [[1, 1, '12000']] },
+      ],
+    },
+  },
 ];
 
 /**

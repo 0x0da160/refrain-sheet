@@ -152,6 +152,10 @@ function rsfBody(canary) {
         rows: 40,
         cols: 8,
         cells: [...lines.map((text) => [text]), ...formulas(canary).map((text) => [`=${text}`])],
+        links: [
+          { range: 'A1:A1', target: `\u0001JaVaScRiPt:window.__breached='link'`, tip: breakout },
+          { range: 'A2:A2', target: `${canary}/link` },
+        ],
         objects: [
           { id: 'o1', name: breakout, kind: 'text', at: 'C2', ...at, text: lines.join('\n') },
           { id: 'o2', name: 'picture', kind: 'image', at: 'C6', ...at, image: 'p1' },
@@ -239,7 +243,10 @@ function slowWorkbook() {
 
 const PROTO_JSON = `[{"__proto__":"polluted","constructor":"polluted","toString":"polluted","polluted":"cell"}]`;
 
-/** Every hostile file: { name, bytes, opens, shows?, notice? }; `notice` opens after a warning about its bytes. */
+/**
+ * Every hostile file: { name, bytes, opens, shows?, notice?, link? }. `notice`
+ * opens after a warning about its bytes; `link` has a link on its first cell.
+ */
 export function hostileFiles(canary) {
   const file = (name, content, opens, shows) => ({ name, bytes: Buffer.from(content), opens, shows });
   const lines = markup(canary);
@@ -278,8 +285,8 @@ export function hostileFiles(canary) {
       '!!js/function',
     ),
     file('markup.txt', lines.join('\n'), true, 'onerror='),
-    file('markup.xlsx', xlsx, true, 'onerror='),
-    file('markup.rsf', rsf, true, 'onerror='),
+    { ...file('markup.xlsx', xlsx, true, 'onerror='), link: true },
+    { ...file('markup.rsf', rsf, true, 'onerror='), link: true },
     file('slow.md', slowMarkdown().join('\n'), true, 'slow notes'),
     file('slow.yaml', `# slow yaml\n${'['.repeat(100_000)}`, true, 'slow yaml'),
     file('slow.json', '['.repeat(100_000), true, '[[[['),

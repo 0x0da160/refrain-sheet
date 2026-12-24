@@ -19,7 +19,9 @@ import { rowHeightsAt } from '../../core/workbook/row-heights';
 import { colWidthsAt, deleteColWidths, insertColWidths } from './col-widths';
 import { refusesAxisMove, refusesInsertedCells } from './merged-cells';
 import { planAxisMove } from './axis-move';
+import { insertedLinks } from './links';
 import { deletionSnapshots, formulaRewrites } from './structural-rewrites';
+import type { SheetLinks } from '../../core/workbook/sheet-links';
 import { filterAfterRowBlocksDeleted, validateFilter, type SheetFilter } from '../../core/workbook/filter';
 import { validateSort } from '../../core/workbook/sort';
 
@@ -359,7 +361,7 @@ export class StructuralOpsState {
    * adjusted by the same rules as Insert Rows/Columns, and relative references
    * in the inserted formulas shift by the offset from the copy origin (like a
    * paste). The structural insertion, all formula rewrites, and the inserted
-   * values form one atomic, singly-undoable history entry.
+   * values, with the copied `links`, form one atomic, singly-undoable history entry.
    */
   insertCopiedCells(
     tab: Tab,
@@ -367,6 +369,7 @@ export class StructuralOpsState {
     matrix: string[][],
     direction: 'down' | 'right',
     origin: Selection | null,
+    links: SheetLinks | null = null,
   ): boolean {
     const doc = tab.doc;
     if (!isWorkbook(doc) || !matrix.length || refusesInsertedCells(this.state, tab, at, matrix, direction)) {
@@ -376,49 +379,19 @@ export class StructuralOpsState {
     const width = matrix[0].length;
     const sheetId = doc.activeSheetId;
     const ops: Operation[] = [...this.state.filterClearOpsFor(doc)];
+    const insert = (type: 'rows' | 'cols', index: number, count: number): void => {
+      const data = Array.from({ length: count }, () => []);
+      if (count > 0) ops.push({ type, action: 'insert', index, count, data, sheetId });
+    };
     let rewrites: { active: CellChange[]; others: Operation[] };
     if (direction === 'down') {
       rewrites = formulaRewrites(doc, 'row', 'insert', at.row, height);
-      ops.push({
-        type: 'rows',
-        action: 'insert',
-        index: at.row,
-        count: height,
-        data: Array.from({ length: height }, () => []),
-        sheetId,
-      });
-      const needCols = Math.max(0, at.col + width - doc.columnCount);
-      if (needCols > 0) {
-        ops.push({
-          type: 'cols',
-          action: 'insert',
-          index: doc.columnCount,
-          count: needCols,
-          data: Array.from({ length: needCols }, () => []),
-          sheetId,
-        });
-      }
+      insert('rows', at.row, height);
+      insert('cols', doc.columnCount, at.col + width - doc.columnCount);
     } else {
       rewrites = formulaRewrites(doc, 'col', 'insert', at.col, width);
-      ops.push({
-        type: 'cols',
-        action: 'insert',
-        index: at.col,
-        count: width,
-        data: Array.from({ length: width }, () => []),
-        sheetId,
-      });
-      const needRows = Math.max(0, at.row + height - doc.rowCount);
-      if (needRows > 0) {
-        ops.push({
-          type: 'rows',
-          action: 'insert',
-          index: doc.rowCount,
-          count: needRows,
-          data: Array.from({ length: needRows }, () => []),
-          sheetId,
-        });
-      }
+      insert('cols', at.col, width);
+      insert('rows', doc.rowCount, at.row + height - doc.rowCount);
     }
     ops.push(...rewrites.others);
     const deltaRow = origin ? at.row - origin.row : 0;
@@ -437,6 +410,11 @@ export class StructuralOpsState {
       }
     }
     ops.push({ type: 'cells', changes, sheetId });
+    if (links && links.length > 0) {
+      ops.push(
+        ...insertedLinks(doc.activeSheet, direction === 'down' ? 'row' : 'col', matrix, at, links, ops),
+      );
+    }
     const applied = this.state.pushEntry(tab, { label: 'history.insertCells', sheetId, ops });
     if (applied) {
       this.state.setSelection(

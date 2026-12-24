@@ -17,6 +17,7 @@ import {
 } from '../../core/workbook/filter';
 import { filterSourceOf } from './filter-source';
 import { firstCell } from './hidden-lines';
+import { placeRewrites } from './links';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
@@ -619,6 +620,7 @@ export class WorksheetsState {
         ops.push({ type: 'cells', changes, sheetId: target.id });
       }
     }
+    ops.push(...placeRewrites(doc, (formula) => renameSheetInFormula(formula, before, name)));
     const applied = this.state.pushEntry(tab, { label: 'history.renameSheet', ops });
     if (applied) {
       this.state.emit('sheets');

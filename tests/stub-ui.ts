@@ -47,6 +47,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseDataValidation: vi.fn(async () => null),
     chooseConditionalFormat: vi.fn(async () => null),
     chooseCellComment: vi.fn(async () => null),
+    chooseLink: vi.fn(async () => null),
     chooseCleanUp: vi.fn(async () => null),
     chooseRemoveDuplicates: vi.fn(async () => null),
     chooseCsvStepsToSave: vi.fn(async () => null),

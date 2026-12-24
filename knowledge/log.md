@@ -570,3 +570,9 @@ new: hiding only takes something out of sight, the app always says that it is
 hidden, and it is something else than what a filter leaves out.
 `formats/rsf/json-document.md` and `compatibility.md` describe the optional keys
 `hiddenRows`, `hiddenColumns` and `hidden`.
+
+**Links in cells.** `ui/links-in-cells.md` is new: which links are opened and
+which are only shown, why the bar is at a corner of the cell, and what follows a
+link and what it follows. `operations/security-threat-model.md` has them as a way
+in, and `formats/rsf/json-document.md` and `compatibility.md` describe the
+optional key `links`.

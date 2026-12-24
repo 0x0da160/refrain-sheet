@@ -70,8 +70,8 @@ export class DragOperations {
       if (range) {
         this.core.editing.commitEditor();
         const corner = { row: range.bottom, col: range.right };
-        this.core.state.setSelection(tab, corner, { row: range.top, col: range.left });
         this.core.dragging = true;
+        this.core.state.setSelection(tab, corner, { row: range.top, col: range.left });
         event.preventDefault();
         event.stopPropagation();
       }

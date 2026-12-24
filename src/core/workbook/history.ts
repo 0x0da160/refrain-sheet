@@ -7,6 +7,7 @@ import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
+import type { SheetLinks } from './sheet-links';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet-folders';
 import type { SheetObject } from './sheet-objects';
@@ -183,6 +184,12 @@ export type Operation =
    */
   | { type: 'merges'; before: readonly MergedRange[]; after: readonly MergedRange[]; sheetId?: string }
   /**
+   * Swap a worksheet's whole list of links. Like `validations`, a structural
+   * entry carries one ahead of a deletion or move, so undo puts back links
+   * the deletion removed; it also writes the places the links lead to anew.
+   */
+  | { type: 'links'; before: SheetLinks; after: SheetLinks; sheetId?: string }
+  /**
    * Swap the rows or columns a person hid on a worksheet. Like `validations`,
    * a structural entry carries a snapshot ahead of a deletion or move, so
    * undo hides the rows or columns it brings back again.
@@ -268,6 +275,7 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'objects' ||
       op.type === 'printArea' ||
       op.type === 'merges' ||
+      op.type === 'links' ||
       op.type === 'hiddenLines'
     ) {
       return op.before === op.after;

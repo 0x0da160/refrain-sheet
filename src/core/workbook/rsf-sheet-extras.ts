@@ -7,7 +7,7 @@
  * `conditionalFormats` (`rsf-conditional-formats.ts`), its `objects`
  * (`rsf-sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
- * `mergedCells` (`merged-cells.ts`), its `hiddenRows` and `hiddenColumns`
+ * `mergedCells` (`merged-cells.ts`), its `links` (`rsf-links.ts`), its `hiddenRows` and `hiddenColumns`
  * (`hidden-lines.ts`), whether it is `hidden` itself, its pivot table link (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
  * the codec, a known key with the wrong shape fails the whole file.
  */
@@ -37,6 +37,8 @@ import type { SheetObject } from './sheet-objects';
 import { isPaperSquare } from './grid-paper';
 import { spanToText, tidySpans, type HiddenSpan, type HiddenSpans } from './hidden-lines';
 import { MAX_MERGED_RANGES, tidyMerges, type MergedRange } from './merged-cells';
+import { linksFromJson, linksToJson } from './rsf-links';
+import type { SheetLinks } from './sheet-links';
 import { clampRowHeight } from './row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from './print-area';
 import type { PrintArea } from '../print-layout';
@@ -94,6 +96,8 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   printArea?: PrintArea;
   /** Blocks of cells shown as one, top to bottom and left to right; none overlaps another. */
   mergedCells?: readonly MergedRange[];
+  /** Links of cells, top to bottom and left to right; none overlaps another (`rsf-links.ts`). */
+  links?: SheetLinks;
   /** The rows and columns a person hid, as spans in order; never all of them. */
   hiddenRows?: HiddenSpans;
   hiddenColumns?: HiddenSpans;
@@ -129,6 +133,9 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.mergedCells && sheet.mergedCells.length > 0) {
     out.mergedCells = sheet.mergedCells.map(printAreaToText);
+  }
+  if (sheet.links && sheet.links.length > 0) {
+    out.links = linksToJson(sheet.links);
   }
   if (sheet.hiddenRows && sheet.hiddenRows.length > 0) {
     out.hiddenRows = sheet.hiddenRows.map((span) => spanToText(span, 'row'));
@@ -202,6 +209,10 @@ export function sheetExtrasFromJson(
   const merges = gridList(value.mergedCells, sheet, fail, mergedCellsFromJson);
   if (merges) {
     out.mergedCells = merges;
+  }
+  const links = gridList(value.links, sheet, fail, linksFromJson);
+  if (links) {
+    out.links = links;
   }
   Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));
   // `pivotTable` holds every setting; the first release's `pivot` is still read, and the newer key wins.

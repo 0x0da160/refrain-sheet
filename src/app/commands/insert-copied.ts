@@ -9,7 +9,7 @@ import type { Selection, Tab } from '../state';
 import { t } from '../i18n';
 import { LARGE_OP_CELLS, nextPaint, pct, withBusy } from './shared';
 
-import type { PasteFillCommands } from './paste-fill';
+import type { CopiedCells, PasteFillCommands } from './paste-fill';
 
 export class InsertCopiedCommands {
   constructor(private readonly core: PasteFillCommands) {}
@@ -51,7 +51,7 @@ export class InsertCopiedCommands {
     const hadFilter = doc.filter !== null;
     const hadSort = doc.sort !== null;
     const run = (): boolean =>
-      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin);
+      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin, copied.links);
     const applied = large ? await withBusy(this.core.ui, t('loading.inserting'), run) : run();
     if (applied && hadFilter && doc.filter === null) {
       this.core.ui.notify(t('notify.filterClearedByStructure'), 'info');
@@ -115,7 +115,7 @@ export class InsertCopiedCommands {
     const hadFilter = doc.filter !== null;
     const hadSort = doc.sort !== null;
     const run = (): boolean =>
-      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin);
+      this.core.state.insertCopiedCells(tab, at, prepared.matrix, direction, prepared.origin, copied.links);
     const applied = large ? await withBusy(this.core.ui, t('loading.inserting'), run) : run();
     if (applied && hadFilter && doc.filter === null) {
       this.core.ui.notify(t('notify.filterClearedByStructure'), 'info');
@@ -146,10 +146,10 @@ export class InsertCopiedCommands {
    */
   private async prepareCopiedMatrix(
     tab: Tab,
-    copied: { matrix: string[][]; origin: Selection | null },
+    copied: Omit<CopiedCells, 'links'>,
     at: Selection,
     labelKey: string,
-  ): Promise<{ matrix: string[][]; origin: Selection | null } | null> {
+  ): Promise<Omit<CopiedCells, 'links'> | null> {
     const { matrix, origin } = copied;
     const height = matrix.length;
     const width = matrix[0].length;

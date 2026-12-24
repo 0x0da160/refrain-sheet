@@ -93,7 +93,7 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 
 What is read: values, formulas, number and date formats, fonts, colors,
 borders, alignment, wrapping, text with parts of its own font, column widths
-and row heights, merged cells, hidden rows, columns and worksheets, frozen panes,
+and row heights, merged cells, links, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
@@ -102,7 +102,7 @@ into the app's cells. The cells and shared strings are read by the Rust core
 the ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
 - **Nothing changes silently.** What the model cannot hold
-  (hyperlinks, tables, macros, …) is counted by kind with its first place
+  (tables, macros, a link that leads nowhere, …) is counted by kind with its first place
   (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
   gets a kind there and a line in both locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
@@ -134,7 +134,7 @@ failure aborting the whole import).
 Unlike the export, which builds a new file from what the app knows, a save
 (`src/core/interchange/xlsx-edit.ts`) changes the bytes the file was opened
 with, so what the app does not show is still there: tables, pivot tables,
-hyperlinks, macros, themes.
+macros, themes.
 
 - **Only what changed.** The undo history says which cells to compare
   (`xlsx/edit-collect.ts`), so nothing is compared with a copy of the
@@ -213,6 +213,13 @@ hyperlinks, macros, themes.
   the file's `<mergeCells>` keeps the blocks nobody touched, in their order and
   spelling, also ones the app does not show (whole columns, or an overlap).
   See [../ui/merged-cells.md](../ui/merged-cells.md).
+- **Links** keep the element the file has for them (`xlsx/links-write.ts`): a
+  new place or note is written into it, another address gets a new element, and
+  a relationship no link has any more is taken out, so that a removed address is
+  not left in the file. A place named by a defined name is read as the cells it
+  stands for. The format has room for 65,530 links on a worksheet, addresses of
+  2,079 characters and notes of 255; what is past that is listed. See
+  [../ui/links-in-cells.md](../ui/links-in-cells.md).
 - **Hidden rows and columns** are written where hiding changed
   (`xlsx/hidden-change.ts`), and a filter's rows where it was applied again. A
   row the file hides because of its filter counts as the filter's in the app, so

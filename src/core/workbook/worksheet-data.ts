@@ -13,6 +13,7 @@ import type { RsfWorksheetData } from './rsf-codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
 import { tidySpans } from './hidden-lines';
 import { tidyMerges } from './merged-cells';
+import { tidyLinks } from './sheet-links';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
 
@@ -49,6 +50,7 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   }
   sheet.printArea = entry.printArea ?? null;
   sheet.merges = entry.mergedCells ?? [];
+  sheet.links = entry.links ?? [];
   sheet.hiddenRows = entry.hiddenRows ?? [];
   sheet.hiddenCols = entry.hiddenColumns ?? [];
   sheet.hidden = entry.hidden === true;
@@ -145,6 +147,10 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   const merges = tidyMerges(sheet.merges, sheet.rowCount, sheet.columnCount);
   if (merges.length > 0 && sheet.kind === 'grid') {
     entry.mergedCells = merges;
+  }
+  const links = tidyLinks(sheet.links, sheet.rowCount, sheet.columnCount);
+  if (links.length > 0 && sheet.kind === 'grid') {
+    entry.links = links;
   }
   Object.assign(entry, hiddenToData(sheet));
   if (sheet.paper !== undefined && sheet.kind === 'grid') {

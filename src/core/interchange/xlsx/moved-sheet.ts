@@ -49,6 +49,8 @@ export interface MovedSheet {
   pieces: string[] | null;
   /** Whether the worksheet had a filter, which went with the row its buttons were in. */
   unfiltered: boolean;
+  /** The relationships only links had that went with their cells. */
+  unlinked: string[];
 }
 
 /**
@@ -72,6 +74,7 @@ export async function moveSheetPart(
     return null;
   }
   const pieces: string[] = [];
+  const unlinked: string[] = [];
   let done = 0;
   const replace = (from: number, to: number, texts: readonly string[]): void => {
     pieces.push(src.slice(done, from));
@@ -106,10 +109,18 @@ export async function moveSheetPart(
     }
     if (now !== xml) {
       replace(from, to, now === null ? [] : [now]);
+      if (name === 'hyperlinks') {
+        const left = new Set(now === null ? [] : linkIds(now));
+        unlinked.push(...linkIds(xml).filter((id) => !left.has(id)));
+      }
     }
   }
-  return { pieces: done > 0 ? [...pieces, src.slice(done)] : null, unfiltered };
+  return { pieces: done > 0 ? [...pieces, src.slice(done)] : null, unfiltered, unlinked };
 }
+
+/** The ids of the relationships the links in a `hyperlinks` element have. */
+const linkIds = (xml: string): string[] =>
+  takeApart(xml).children.flatMap((link) => attrOf(link.xml, 'id') ?? []);
 
 /** The range of the worksheet's own filter, whose element is after the cells. */
 function filterIn(src: string): Area | null {

@@ -287,7 +287,7 @@ class Rearranging implements Rearranged {
       }
     }
     this.moveRelated(path, moves);
-    patch.unrelate(path, gone);
+    patch.unrelate(path, new Set([...gone, ...moved.unlinked]));
     return true;
   }
 

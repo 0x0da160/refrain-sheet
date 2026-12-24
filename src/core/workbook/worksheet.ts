@@ -5,6 +5,7 @@ import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
 import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
+import type { SheetLinks } from './sheet-links';
 import type { SheetObject } from './sheet-objects';
 import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
 import type { PrintArea } from '../print-layout';
@@ -99,6 +100,14 @@ export class Worksheet {
    * change replaces it.
    */
   merges: readonly MergedRange[] = [];
+
+  /**
+   * Links of cells to addresses and to places in this file, none overlapping
+   * another (see `sheet-links.ts`). Persisted in the RSF container (`links`),
+   * changed only through undoable history entries, and moved with row/column
+   * insertion and deletion. Treat the list as immutable, like {@link merges}.
+   */
+  links: SheetLinks = [];
 
   /**
    * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
@@ -723,8 +732,8 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area, merges, hidden rows and
-   * columns, and objects (a copy of a hidden worksheet is shown). One list for
+   * folder, paper, pivot, validations, conditional formats, print area, merges, links, hidden
+   * rows and columns, and objects (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -744,6 +753,7 @@ export class Worksheet {
     copy.conditionalFormats = this.conditionalFormats.slice();
     copy.printArea = this.printArea;
     copy.merges = this.merges;
+    copy.links = this.links;
     copy.hiddenRows = this.hiddenRows;
     copy.hiddenCols = this.hiddenCols;
     copy.objects = this.objects.slice();

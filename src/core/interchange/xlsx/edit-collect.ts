@@ -202,6 +202,8 @@ class SheetBefore {
   readonly goneObjects = new Set<string>();
   printArea?: RangedOf<'printArea'>;
   merges?: RangedOf<'merges'>;
+  /** Whether any link may be another one than in the file; the file's own are compared when it is written. */
+  links = false;
   /** Its size at the time of the entry looked at. */
   private readonly size: { rows: number; cols: number };
 
@@ -219,6 +221,7 @@ class SheetBefore {
         objects: none,
         printArea: { value: null, since: 0 },
         merges: none,
+        links: true,
       });
     }
   }
@@ -285,6 +288,9 @@ class SheetBefore {
         break;
       case 'merges':
         if (op.before !== op.after) this.merges ??= { value: op.before, since };
+        break;
+      case 'links':
+        this.links ||= op.before !== op.after;
         break;
       default: // how the worksheet is shown, and what a file never held
     }
@@ -610,6 +616,9 @@ function changedFeatures(
   }
   if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
     edit.merges = true;
+  }
+  if (before.links) {
+    edit.links = true;
   }
   if (sheet.locked !== before.base.locked) {
     edit.lock = true;

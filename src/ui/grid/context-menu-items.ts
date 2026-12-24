@@ -8,6 +8,7 @@ import {
   ClipboardCopy,
   ClipboardList,
   ClipboardPaste,
+  Link2,
   ListFilter,
   Table,
   type IconNode,
@@ -18,7 +19,7 @@ import { t } from '../../app/i18n';
 import { CHECKABLE_ICONS, ICON_BY_COMMAND } from '../command-icons';
 import { isCommandAvailable } from '../../app/edition';
 import { pruneItems } from '../menu-bar/prune';
-import { cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
+import { cellLinkItems, cleanUpValueItems, copyAsItems, type MenuItemDef } from '../menu-bar/menus';
 import type { ContextMenuEntry, ContextMenuToolbarItem } from '../context-menu';
 
 interface ContextMenuCommandDef {
@@ -65,8 +66,8 @@ const PASTE_SPECIAL: ContextMenuDef = {
  * A cell's right-click menu, grouped the way the menu bar is (#396):
  * the clipboard actions first, with Copy As and Paste Special as the same
  * submenus as Edit's; then inserting and moving cells; then Rows & Columns
- * and Filter & Sort under the Sheet menu's group labels; then comments and
- * reverting. Each group is a submenu when it has more than a couple of
+ * and Filter & Sort under the Sheet menu's group labels; then comments,
+ * links and reverting. Each group is a submenu when it has more than a couple of
  * members, so the menu stays short enough to scan.
  */
 const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
@@ -137,6 +138,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuDef[] = [
   },
   'separator',
   { command: 'data.comment', labelKey: 'menu.data.comment' },
+  { labelKey: 'menu.insert.cellLink', icon: Link2, submenu: fromMenuItems(cellLinkItems()) },
   { command: 'edit.revertCell', labelKey: 'menu.edit.revertCell' },
 ];
 

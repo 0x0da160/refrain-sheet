@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything a worksheet keeps by the cells it reaches over (validation
- * rules, conditional formats, the print area, merged cells, hidden rows and columns, and objects),
+ * rules, conditional formats, the print area, merged cells, links, hidden rows and columns, and objects),
  * moved together when rows or columns are inserted or deleted.
  */
 import {
@@ -14,6 +14,7 @@ import { shiftSpansForDelete, shiftSpansForInsert, type HiddenSpans } from './hi
 import { shiftMergesForDelete, shiftMergesForInsert, type MergedRange } from './merged-cells';
 import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
 import type { PrintArea } from '../print-layout';
+import { shiftLinksForDelete, shiftLinksForInsert, type SheetLinks } from './sheet-links';
 import { shiftObjectsForDelete, shiftObjectsForInsert, type SheetObject } from './sheet-objects';
 
 interface RangeHolder {
@@ -21,6 +22,7 @@ interface RangeHolder {
   conditionalFormats: CellConditionalFormat[];
   printArea: PrintArea | null;
   merges: readonly MergedRange[];
+  links: SheetLinks;
   hiddenRows: HiddenSpans;
   hiddenCols: HiddenSpans;
   objects: SheetObject[];
@@ -37,6 +39,7 @@ export function shiftRangesForInsert(
   sheet.conditionalFormats = shiftConditionalFormatsForInsert(sheet.conditionalFormats, axis, at, count);
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
+  sheet.links = shiftLinksForInsert(sheet.links, axis, at, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForInsert(sheet[lines], at, count);
   sheet.objects = shiftObjectsForInsert(sheet.objects, axis, at, count);
@@ -54,6 +57,7 @@ export function shiftRangesForDelete(
   sheet.conditionalFormats = shiftConditionalFormatsForDelete(sheet.conditionalFormats, axis, index, count);
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
+  sheet.links = shiftLinksForDelete(sheet.links, axis, index, count);
   const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
   sheet[lines] = shiftSpansForDelete(sheet[lines], index, count, left);
   sheet.objects = shiftObjectsForDelete(sheet.objects, axis, index, count, left);

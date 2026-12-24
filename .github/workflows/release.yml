@@ -1,17 +1,13 @@
 name: Release
 
-# Releases AND the GitHub Pages deployment are created ONLY when a strict
-# semantic-version tag (vMAJOR.MINOR.PATCH, e.g. v0.1.1) is pushed. Ordinary
-# pushes to main, pull requests, non-version tags, and malformed tags never
-# reach this workflow (the tag filter is numeric) and, as defense in depth,
-# would still be rejected by the "Validate tag format" step below. The PR/main
-# checks live in ci.yml.
+# Publishes the GitHub Release and the GitHub Pages site for one version tag. It
+# starts when a vMAJOR.MINOR.PATCH tag is pushed, or when manual-release.yml, its
+# only caller, passes the tag it made. Every step reads
+# `inputs.tag || github.ref_name`, which is that tag either way. See
+# knowledge/operations/releasing.md.
 #
-# This workflow is ALSO callable (`workflow_call`) so that a manual release can
-# execute these exact steps instead of duplicating them. There is one release
-# implementation, not two. `manual-release.yml` is the only caller. The tag-push
-# path is unchanged: every step below reads `inputs.tag || github.ref_name`, which
-# on a tag push is exactly the pushed tag it always was.
+# The signed provenance of every published ZIP names this file as its builder, so
+# the file keeps its name.
 on:
   push:
     tags:
@@ -35,15 +31,10 @@ on:
 permissions:
   contents: read
 
-# Releases are serialized repository-wide so two of them can never bump, tag, or
-# publish at the same time — and a release in progress is NEVER cancelled.
-#
-# On a tag push this is the shared `production-release` group, the same group
-# `manual-release.yml` holds. When this workflow is CALLED, the caller already
-# holds that group; taking it again here would deadlock the run against itself,
-# so the called instance uses a group unique to the run instead. `github.event_name`
-# inside a called workflow is the caller's event, which is what distinguishes the
-# two cases.
+# One release at a time in the whole repository, and none is cancelled midway.
+# When manual-release.yml calls this workflow it already holds the
+# `production-release` group, and waiting for it here would never end, so a called
+# run uses a group of its own (`github.event_name` is then the caller's event).
 concurrency:
   group: ${{ github.event_name == 'push' && 'production-release' || format('production-release-call-{0}', github.run_id) }}
   cancel-in-progress: false
@@ -58,7 +49,9 @@ jobs:
   # files and run nothing that came with them, so a dependency that turned
   # malicious could not change the repository or sign anything as this one.
   build:
+    name: Check and build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -222,8 +215,10 @@ jobs:
   # Signs and publishes what the build job made. It checks out no code and
   # installs nothing: GitHub's own actions, `gh` and the shell only.
   release:
+    name: Publish the GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # The narrowest write set publishing needs: repository contents (the GitHub
     # Release and its assets), plus OIDC id-token and attestations (a signed
     # build-provenance attestation for the release ZIP).
@@ -371,13 +366,13 @@ jobs:
           # guessing its URL.
           echo "release_url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url')" >>"$GITHUB_OUTPUT"
 
-  # Publish the built dist-hosted/ to GitHub Pages. This runs ONLY after the
-  # build job (tag validation + full verification suite + build + upload) and the
-  # release job succeed, so a broken or unchecked artifact is never deployed. It needs no secrets: the
-  # official Pages actions authenticate with the run's GITHUB_TOKEN and OIDC.
+  # Deploys the dist-hosted/ of the build job, once the release stands. It needs no
+  # secret: the Pages actions authenticate with the run's token and OIDC.
   deploy-pages:
+    name: Deploy to GitHub Pages
     needs: release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Only the permissions the Pages deployment requires — no contents access.
     permissions:
       pages: write

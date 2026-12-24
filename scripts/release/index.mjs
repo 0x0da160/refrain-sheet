@@ -7,7 +7,7 @@
 //   npm run release -- v1.4.0         # explicit target version
 //   npm run release -- patch --yes    # skip the confirmation prompt (CI)
 //   npm run release -- patch --dry-run
-//   npm run release -- patch --yes --checks-passed-at <sha>   # CI, see below
+//   npm run release -- patch --yes --expect v0.2.5 --checks-passed-at <sha>   # CI, see below
 //
 // The script, in order:
 //   1. validates the repository state and branch policy,
@@ -35,11 +35,13 @@
 // Actions tag workflow remains responsible for building the GitHub Release and
 // deploying Pages once the validated tag is pushed.
 //
-// `--checks-passed-at <sha>` exists only for manual-release.yml, whose validate
-// job has just run this same suite (`--dry-run`) on that exact commit. The
-// suite is skipped only when HEAD is still that commit; otherwise the script
-// stops. The tag-triggered release.yml verifies the result again before
-// anything is published.
+// Two flags exist for manual-release.yml, whose jobs each check out `main` anew:
+//   --expect <tag>              stops before anything runs when the plan is
+//                               another version than the one approved.
+//   --checks-passed-at <sha>    skips the suite when HEAD is still the commit
+//                               the validate job's dry run checked. If `main`
+//                               has moved, the suite runs again in full.
+// release.yml verifies the tagged tree once more before it publishes.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -47,9 +49,9 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { planArchive, releaseChangelog } from './changelog.mjs';
+import { nextVersion, SEMVER } from './version.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const ALLOWED_BRANCH = 'main';
 
 function die(message, recovery) {
@@ -89,6 +91,7 @@ function parseArgs(argv) {
   const flags = new Set();
   let remote = 'origin';
   let checksPassedAt = null;
+  let expected = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--yes' || a === '-y') flags.add('yes');
@@ -96,12 +99,14 @@ function parseArgs(argv) {
     else if (a === '--remote') remote = argv[++i];
     else if (a.startsWith('--remote=')) remote = a.slice('--remote='.length);
     else if (a === '--checks-passed-at') checksPassedAt = argv[++i] ?? '';
+    else if (a === '--expect') expected = argv[++i] ?? '';
     else positionals.push(a);
   }
   return {
     bump: positionals[0],
     remote,
     checksPassedAt,
+    expected,
     yes: flags.has('yes'),
     dryRun: flags.has('dry-run'),
   };
@@ -141,20 +146,10 @@ function computeVersion(current, bump) {
     }
     return explicit;
   }
-  const m = SEMVER.exec(current);
-  if (!m) {
-    die(`current package.json version "${current}" is not valid SemVer`);
-  }
-  const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  switch (bump) {
-    case 'major':
-      return `${major + 1}.0.0`;
-    case 'minor':
-      return `${major}.${minor + 1}.0`;
-    case 'patch':
-      return `${major}.${minor}.${patch + 1}`;
-    default:
-      die(`unknown release argument "${bump}". Use: patch | minor | major | vX.Y.Z`);
+  try {
+    return nextVersion(current, bump);
+  } catch (err) {
+    die(err.message);
   }
 }
 
@@ -178,7 +173,7 @@ async function confirm(question) {
 }
 
 async function main() {
-  const { bump, remote, checksPassedAt, yes, dryRun } = parseArgs(process.argv.slice(2));
+  const { bump, remote, checksPassedAt, expected, yes, dryRun } = parseArgs(process.argv.slice(2));
   if (checksPassedAt !== null && !/^[0-9a-f]{40}$/.test(checksPassedAt)) {
     die('--checks-passed-at needs the full 40-character commit SHA the checks ran on.');
   }
@@ -227,6 +222,9 @@ async function main() {
   const version = computeVersion(current, bump);
   const tag = `v${version}`;
 
+  if (expected !== null && tag !== expected) {
+    die(`the plan is ${tag}, but ${expected || '(nothing)'} was approved. Nothing was changed.`);
+  }
   if (version === current && !bump.startsWith('v')) {
     die(`computed version ${version} equals the current version.`);
   }
@@ -279,13 +277,13 @@ async function main() {
   }
 
   // ----- 3. Full required checks BEFORE any mutation -----
-  if (checksPassedAt !== null) {
-    const head = git(['rev-parse', 'HEAD']);
-    if (head !== checksPassedAt) {
-      die(`--checks-passed-at ${checksPassedAt} is not HEAD (${head}). Run the full checks instead.`);
-    }
+  const head = git(['rev-parse', 'HEAD']);
+  if (head === checksPassedAt) {
     console.warn(`\nrelease: required checks already passed on ${head.slice(0, 12)}; not repeating them.`);
   } else {
+    if (checksPassedAt !== null) {
+      console.warn(`\nrelease: ${branch} moved since the checks passed; running them again.`);
+    }
     npmRun('check:versions');
     npmRun('format:check');
     npmRun('lint');

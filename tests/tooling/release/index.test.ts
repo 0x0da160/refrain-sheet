@@ -6,7 +6,8 @@
 // commit may also carry CHANGELOG.md, the previous series' archive under
 // docs/changelog/ (a new minor or major release), and README.md (code statistics).
 import { describe, expect, it } from 'vitest';
-import { isStagedFilesAllowed } from '../../scripts/release/index.mjs';
+import { isStagedFilesAllowed } from '../../../scripts/release/index.mjs';
+import { nextVersion } from '../../../scripts/release/version.mjs';
 
 describe('isStagedFilesAllowed', () => {
   it('accepts package.json and package-lock.json regardless of listed order', () => {
@@ -54,5 +55,20 @@ describe('isStagedFilesAllowed', () => {
   it('rejects any unexpected staged file, even alongside the expected ones', () => {
     expect(isStagedFilesAllowed('package.json\npackage-lock.json\nsrc/app.ts')).toBe(false);
     expect(isStagedFilesAllowed('src/app.ts')).toBe(false);
+  });
+});
+
+describe('nextVersion', () => {
+  it('raises one part and resets the ones after it', () => {
+    expect(nextVersion('1.2.3', 'patch')).toBe('1.2.4');
+    expect(nextVersion('1.2.3', 'minor')).toBe('1.3.0');
+    expect(nextVersion('1.2.3', 'major')).toBe('2.0.0');
+    expect(nextVersion('0.9.9', 'patch')).toBe('0.9.10');
+  });
+
+  it('stops at anything else', () => {
+    expect(() => nextVersion('1.2', 'patch')).toThrow('not valid SemVer');
+    expect(() => nextVersion('1.2.3-rc.1', 'patch')).toThrow('not valid SemVer');
+    expect(() => nextVersion('1.2.3', 'latest')).toThrow('unknown release argument');
   });
 });

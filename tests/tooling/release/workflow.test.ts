@@ -116,7 +116,7 @@ describe('release + Pages workflow permissions and jobs', () => {
 
   it('deploys via a job that depends on the release job and uses the Pages actions', () => {
     const deploy = release.slice(release.indexOf('deploy-pages:'));
-    expect(deploy).toMatch(/deploy-pages:\s*\n\s*needs:\s*release/);
+    expect(deploy).toMatch(/^deploy-pages:\n {4}name: [^\n]+\n {4}needs: release\n/);
     expect(deploy).toContain('actions/configure-pages@');
     expect(deploy).toContain('actions/deploy-pages@');
   });
@@ -283,9 +283,58 @@ describe('release commit (CHANGELOG.md + code statistics)', () => {
 
   it('skips the repeated check suite only for the exact commit the dry run checked', () => {
     expect(manualRelease).toContain('checked_sha=$(git rev-parse HEAD)');
-    expect(manualRelease).toMatch(/"\$\(git rev-parse HEAD\)" = "\$CHECKED_SHA"/);
     expect(manualRelease).toContain('--checks-passed-at "$CHECKED_SHA"');
+    // Any other commit runs the suite again (the else branch).
+    const script = readFileSync('scripts/release/index.mjs', 'utf8');
+    expect(script).toMatch(
+      /const head = git\(\['rev-parse', 'HEAD'\]\);\s*if \(head === checksPassedAt\) \{/,
+    );
   });
+
+  it('releases the version that was approved, or nothing', () => {
+    expect(manualRelease.match(/npm run release -- [^\n]*--expect "\$TAG"/g)).toHaveLength(2);
+    expect(manualRelease.match(/npm run release -- /g)).toHaveLength(2);
+  });
+});
+
+describe('manual release', () => {
+  const jobs = manualRelease.slice(manualRelease.indexOf('\njobs:\n'));
+
+  it('decides and checks in a job that can only read', () => {
+    const validate = jobs.slice(0, jobs.indexOf('\n  bump:\n'));
+    expect(validate).toContain('node scripts/release/eligibility.mjs');
+    expect(validate).toContain('--dry-run');
+    expect(validate).not.toMatch(/:\s*write\b/);
+  });
+
+  it('never puts a value of the form into the text of a script', () => {
+    for (const [, script] of manualRelease.matchAll(/^ +run: (?:\|\n((?: {10}.*\n)+)|.*)$/gm)) {
+      expect(script ?? '').not.toContain('${{');
+    }
+    expect(manualRelease).not.toMatch(/run: .*\$\{\{/);
+  });
+
+  it('pushes only from the bump job, and only when the validate job said so', () => {
+    const bump = jobs.slice(jobs.indexOf('\n  bump:\n'), jobs.indexOf('\n  release:\n'));
+    expect(bump).toMatch(/needs: validate\n {4}if: needs\.validate\.outputs\.publish == 'true'\n/);
+    expect(bump).toContain('contents: write');
+    expect(jobs).toMatch(/publish: \$\{\{ .* && !inputs\.dry_run \}\}/);
+  });
+});
+
+describe('every workflow', () => {
+  it.each(Object.entries({ release, ci, dependencyReview, manualRelease, wasm, scheduledChecks }))(
+    '%s names its jobs and limits how long they run',
+    (_, workflow) => {
+      const [, ...jobs] = workflow.slice(workflow.indexOf('\njobs:\n')).split(/\n(?= {2}[a-z-]+:\n)/);
+      expect(jobs.length).toBeGreaterThan(0);
+      for (const text of jobs) {
+        expect(text).toMatch(/^ {4}name: /m);
+        // A job that calls another workflow has the limits of that one.
+        if (!/^ {4}uses: /m.test(text)) expect(text).toMatch(/^ {4}timeout-minutes: \d+$/m);
+      }
+    },
+  );
 });
 
 describe('CI job layout', () => {

@@ -1,55 +1,23 @@
-name: Manual release recovery
+name: Manual release
 
-# Runs the documented release procedure for an ALREADY MERGED pull request, from
-# the GitHub Actions UI — so a maintainer working from a phone can release without
-# a local checkout. It is the manual counterpart to the tag-push path; both end in
-# the SAME release implementation, `release.yml`, which this workflow calls.
+# Releases an already merged pull request from the Actions UI, which works from a
+# phone. It decides whether the pull request may be released
+# (scripts/release/eligibility.mjs), runs the release script
+# (scripts/release/index.mjs), and calls release.yml, the same workflow a pushed
+# tag starts. How to use it, what it refuses and how an interrupted release
+# resumes: knowledge/operations/releasing.md.
 #
-# WHAT IT DOES, in order:
-#   verify merged PR -> verify production branch -> verify merge commit ->
-#   validate source -> `npm run release -- <type> --yes` -> commit + tag (by that
-#   script) -> call release.yml (GitHub Release + Pages from the exact tag).
+# The bump type is the maintainer's own choice on the form, never read from the
+# text or labels of an Issue or a pull request. Nothing else from the form but the
+# pull request number reaches a script, and always through the environment.
 #
-# The release commit also carries the CHANGELOG.md section for the new version
-# (the `[Unreleased]` entries, filed by scripts/release/changelog.mjs) and the refreshed
-# README.md code statistics (scripts/release/code-stats.mjs + cloc).
-#
-# The full check suite runs once, in the validate job's documented dry run. The
-# bump job reuses that result only while `main` is still the commit it ran on
-# (`--checks-passed-at`); if `main` moved in between, it runs the suite again.
-# release.yml verifies the tagged tree once more before publishing.
-#
-# WHAT IT REFUSES:
-# - Any branch, commit SHA, version string, command, or CLI argument supplied
-#   through workflow inputs. The only inputs are a numeric (or empty) PR number, a
-#   fixed `choice` of patch/minor/major, and two booleans. Nothing else reaches a
-#   shell.
-# - The bump type is NEVER read from Issue text, PR text, comments, commits, or
-#   labels. The maintainer's explicit `release_type` choice IS the authorization.
-# - Releasing a merge commit that an existing release already contains, or a tag
-#   that points somewhere unexpected. Neither is repaired automatically.
-#
-# WHAT IT NEVER DOES: force-push; reset; delete or move a tag; delete or edit an
-# unrelated Release; roll back Pages; change repository, branch-protection,
-# environment, or Pages settings; add or mutate labels on the merged PR; use a PAT
-# or GitHub App token.
-#
-# NOTE ON `dry_run`: the input defaults to `false`, so the box must be ticked to
-# get a validation-only run. Run it that way first — see
-# knowledge/operations/releasing.md § Releasing from the Actions UI.
-#
-# NOTE ON `pr_number` and `use_latest_merged_pr`: the release source is ALWAYS one
-# specific merged pull request. That is the authorization and the audit trail, and
-# it is what lets the eligibility checks refuse a `release/*` branch, a
-# `Release vX.Y.Z` commit, or a commit an existing release already contains. What
-# became optional is TYPING the number: with `use_latest_merged_pr` ticked (the
-# default, a deliberate policy exception approved in Issue #120) the workflow
-# resolves the newest pull request merged into the production branch and then runs
-# every one of those checks against it, unchanged. Untick it and give `pr_number`
-# to release an older pull request. Supplying both is refused, never guessed.
+# It never force-pushes, never moves or deletes a tag, a Release or a deployment,
+# and holds no credential but the run's own token.
 
 on:
   workflow_dispatch:
+    # Every input has a default: without one, GitHub Mobile keeps the Run button
+    # disabled until the value is changed once.
     inputs:
       use_latest_merged_pr:
         description: 'Release the newest merged PR (untick to name one below)'
@@ -61,10 +29,6 @@ on:
         required: false
         default: ''
         type: string
-      # Every input declares a `default`, including this one. A `choice` without an
-      # explicit default renders its first option but does not count as answered
-      # until it is touched, which is why the GitHub Mobile Run button stayed
-      # disabled until you changed the value and changed it back (Issue #120).
       release_type:
         description: 'Version bump type'
         required: true
@@ -80,15 +44,11 @@ on:
         default: false
         type: boolean
 
-# Least privilege by default. Each job below widens only what it needs, and the
-# job that calls release.yml is the only one holding the release write set.
 permissions:
   contents: read
 
-# ONE global release lane. A manual release waits for a tag-push release and vice
-# versa, and neither is ever cancelled mid-publish. `release.yml` joins this same
-# group on its tag-push path; when it is CALLED from here it uses a run-scoped
-# group instead, so the called workflow cannot deadlock against its own caller.
+# One release at a time in the whole repository, and none is cancelled midway.
+# release.yml joins this group when a pushed tag starts it.
 concurrency:
   group: production-release
   cancel-in-progress: false
@@ -97,8 +57,8 @@ env:
   PRODUCTION_BRANCH: main
 
 jobs:
-  # ── Validation only. No write permission is held by this job at all, so no
-  # mutation is even possible until every eligibility check has passed. ────────
+  # Nothing in this job can write, so no change is possible before every check
+  # has passed.
   validate:
     name: Validate release eligibility
     runs-on: ubuntu-latest
@@ -107,45 +67,17 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      # Whether the run goes on to publish; when it does not, it ends in this job.
+      publish: ${{ contains(fromJSON('["release", "complete"]'), steps.check.outputs.mode) && !inputs.dry_run }}
       mode: ${{ steps.check.outputs.mode }}
       pr_number: ${{ steps.check.outputs.pr_number }}
-      tag: ${{ steps.check.outputs.tag }}
-      version: ${{ steps.check.outputs.version }}
       merge_sha: ${{ steps.check.outputs.merge_sha }}
+      tag: ${{ steps.check.outputs.tag }}
       checked_sha: ${{ steps.dryrun.outputs.checked_sha }}
-      released_in: ${{ steps.check.outputs.released_in }}
-      reason_en: ${{ steps.check.outputs.reason_en }}
-      reason_ja: ${{ steps.check.outputs.reason_ja }}
     steps:
-      # Informational only. No eligibility decision reads this, nothing later
-      # depends on it, and it cannot fail the run. It shows the candidates — the
-      # first line is the one `use_latest_merged_pr` resolves to — so the run
-      # page says what is about to be released, and gives you a number to type
-      # when you want an older pull request instead. It runs FIRST so the list
-      # survives a later checkout or install failure, and it uses the job's
-      # existing `pull-requests: read`; no new permission.
-      - name: List the most recent merged pull requests (informational)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -uo pipefail
-          # `gh pr list` orders by pull request number, which is the order they
-          # were OPENED — so it is re-sorted by merge time here. Two agent pull
-          # requests can easily merge out of numeric order.
-          recent="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$PRODUCTION_BRANCH" \
-            --state merged --limit 20 --json number,title,mergedAt \
-            --jq 'sort_by(.mergedAt) | reverse | .[0:5][] | "#\(.number)  \(.mergedAt)  \(.title)"' 2>/dev/null || true)"
-          if [ -z "$recent" ]; then
-            echo "::notice::Could not list merged pull requests. This is informational only and does not affect the release checks."
-            exit 0
-          fi
-          printf 'Most recently merged pull requests into %s:\n%s\n' "$PRODUCTION_BRANCH" "$recent"
-          printf '::notice::Newest merged pull request: %s\n' "$(printf '%s\n' "$recent" | head -n1)"
-
-      # Keeps the checkout token: the release dry run fetches main and lists
-      # tags through origin. The token is read-only in this job.
-      - name: Checkout the production branch (full history and tags)
+      # Keeps the (read-only) checkout token: the dry run fetches main and lists
+      # tags through origin.
+      - name: Check out main with its history and tags
         uses: actions/checkout@v7 # zizmor: ignore[artipacked]
         with:
           ref: main
@@ -156,289 +88,65 @@ jobs:
           node-version: 24
           cache: npm
 
-      # `--no-audit` skips only npm's informational install-time report, which
-      # never fails an install. With the restored npm cache it re-derives every
-      # advisory across each package's version history and took up to 1.5
-      # minutes per job. The audit that gates a release is `npm run audit:ci`,
-      # which the dry run below and release.yml still run unchanged.
+      # `--no-audit` leaves out only npm's report at install time, which never
+      # fails and can take over a minute. The audit that gates a release is
+      # `npm run audit:ci`, in the dry run below and in release.yml.
       - name: Install dependencies (no lifecycle scripts)
         run: npm ci --ignore-scripts --no-audit
 
-      # Eligibility check 10: the documented release tooling and everything it
-      # needs must actually be present before anything else is considered.
-      - name: Verify the release tooling is available
-        run: |
-          set -euo pipefail
-          for tool in node npm git gh jq cargo; do
-            command -v "$tool" >/dev/null || { echo "::error::Required tool '$tool' is not available on this runner."; exit 1; }
-          done
-          test -f scripts/release/index.mjs || { echo "::error::scripts/release/index.mjs is missing."; exit 1; }
-          for script in release check:versions format:check lint test test:rust audit:ci build check:dist; do
-            node -e 'const s=require("./package.json").scripts||{}; if(!s[process.argv[1]]) { console.error("::error::package.json has no script: "+process.argv[1]); process.exit(1); }' "$script"
-          done
-          echo "Release tooling present: $(node -v), npm $(npm -v), $(cargo --version)."
-
-      # Eligibility checks 1-9. This step never mutates anything; a policy stop
-      # records `mode=stop` with a bilingual reason and the run is failed at the
-      # end, after the summary has been written.
-      - name: Validate the pull request and the release state
+      - name: Decide whether the pull request may be released
         id: check
         env:
           PR_NUMBER: ${{ inputs.pr_number }}
           USE_LATEST: ${{ inputs.use_latest_merged_pr }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          out() { printf '%s\n' "$1=$2" >>"$GITHUB_OUTPUT"; }
-          stop() {
-            out mode stop
-            out reason_en "$1"
-            out reason_ja "$2"
-            echo "::error::$1"
-            exit 0
-          }
+        run: node scripts/release/eligibility.mjs
 
-          # (1) The inputs. `pr_number` is free text in the dispatch form, so it is
-          # constrained to digits here before it is used anywhere; `release_type`
-          # is a fixed choice and is re-checked as defence in depth. Neither value
-          # is ever interpolated into a command line.
-          case "$RELEASE_TYPE" in
-            patch|minor|major) ;;
-            *) stop "Unsupported release type." "サポートされていないリリース種別です。" ;;
-          esac
-
-          # `use_latest_merged_pr` decides only WHERE the number comes from. It
-          # never decides whether the checks below run: the number is resolved
-          # here, at the top, so checks (2)-(9) apply to a resolved pull request
-          # exactly as they would to a typed one. A resolved release commit or an
-          # already-shipped commit is still refused.
-          if [ "$USE_LATEST" = "true" ]; then
-            if [ -n "$PR_NUMBER" ]; then
-              stop "Both a PR number and 'release the newest merged PR' were given; refusing to guess which was meant. Untick the box to release #${PR_NUMBER}, or clear the number to release the newest." \
-                   "PR 番号と「最新のマージ済み PR をリリース」の両方が指定されています。どちらの意図かを推測することはしません。#${PR_NUMBER} をリリースする場合はチェックを外し、最新をリリースする場合は番号を空にしてください。"
-            fi
-            PR_NUMBER="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$PRODUCTION_BRANCH" \
-              --state merged --limit 20 --json number,mergedAt \
-              --jq 'sort_by(.mergedAt) | reverse | .[0].number // ""' 2>/dev/null || true)"
-            if [ -z "$PR_NUMBER" ]; then
-              stop "No pull request merged into \`${PRODUCTION_BRANCH}\` was found, so there is nothing to release." \
-                   "\`${PRODUCTION_BRANCH}\` にマージ済みのプルリクエストが見つからないため、リリース対象がありません。"
-            fi
-            echo "::notice::Resolved the newest merged pull request: #${PR_NUMBER}."
-          fi
-          if ! printf '%s' "$PR_NUMBER" | grep -Eq '^[0-9]+$'; then
-            stop "Enter the merged PR number, or tick 'release the newest merged PR'." \
-                 "マージ済みの PR 番号を入力するか、「最新のマージ済み PR をリリース」にチェックを入れてください。"
-          fi
-          out pr_number "$PR_NUMBER"
-
-          if ! meta="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-              --json state,mergeCommit,baseRefName,headRefName,title,url 2>/dev/null)"; then
-            stop "PR #${PR_NUMBER} does not exist in this repository." \
-                 "PR #${PR_NUMBER} はこのリポジトリに存在しません。"
-          fi
-          state="$(jq -r '.state' <<<"$meta")"
-          base="$(jq -r '.baseRefName' <<<"$meta")"
-          head="$(jq -r '.headRefName' <<<"$meta")"
-          title="$(jq -r '.title' <<<"$meta")"
-          merge_sha="$(jq -r '.mergeCommit.oid // ""' <<<"$meta")"
-
-          # (2) Merged, not merely closed.
-          if [ "$state" != "MERGED" ]; then
-            stop "PR #${PR_NUMBER} is ${state}, not MERGED. Only a merged pull request can be released." \
-                 "PR #${PR_NUMBER} の状態は ${state} でありマージ済みではありません。リリースできるのはマージ済みの PR のみです。"
-          fi
-          # (3) Base branch is the production branch.
-          if [ "$base" != "$PRODUCTION_BRANCH" ]; then
-            stop "PR #${PR_NUMBER} targeted \`${base}\`, not the production branch \`${PRODUCTION_BRANCH}\`." \
-                 "PR #${PR_NUMBER} のベースは \`${base}\` で、本番ブランチ \`${PRODUCTION_BRANCH}\` ではありません。"
-          fi
-          # (4) A real merge commit exists.
-          if [ -z "$merge_sha" ] || [ "$merge_sha" = "null" ]; then
-            stop "PR #${PR_NUMBER} has no merge commit SHA." "PR #${PR_NUMBER} にマージコミットの SHA がありません。"
-          fi
-          # (5)+(6) The release source is that merge commit, and it is reachable
-          # from the production branch — never an arbitrary branch HEAD.
-          if ! git merge-base --is-ancestor "$merge_sha" "origin/${PRODUCTION_BRANCH}"; then
-            stop "The merge commit is not reachable from \`${PRODUCTION_BRANCH}\`." \
-                 "マージコミットが \`${PRODUCTION_BRANCH}\` から到達できません。"
-          fi
-          out merge_sha "$merge_sha"
-          # (7) Release-automation convention: a release commit is `Release vX.Y.Z`
-          # and a release branch is `release/*`. Releasing one of those would mean
-          # releasing the release, so both are refused.
-          case "$head" in
-            release/*) stop "PR #${PR_NUMBER} comes from a \`release/*\` branch; release automation output is not itself releasable." \
-                            "PR #${PR_NUMBER} は \`release/*\` ブランチ由来です。リリース自動化の成果物自体はリリース対象になりません。" ;;
-          esac
-          case "$title" in
-            'Release v'*) stop "PR #${PR_NUMBER} is a release commit, not a change to release." \
-                               "PR #${PR_NUMBER} はリリースコミットであり、リリース対象の変更ではありません。" ;;
-          esac
-
-          # (8) Has this merge commit already shipped? It has, if any existing tag
-          # points at a commit that DESCENDS from it.
-          released_in=""
-          while read -r t; do
-            [ -n "$t" ] || continue
-            tsha="$(git rev-list -n1 "$t" 2>/dev/null || true)"
-            [ -n "$tsha" ] || continue
-            if git merge-base --is-ancestor "$merge_sha" "$tsha"; then
-              released_in="$t"
-              break
-            fi
-          done <<<"$(git tag --list 'v*' --sort=creatordate)"
-
-          # The target version. This mirrors `computeVersion()` in
-          # scripts/release/index.mjs against the same authoritative source
-          # (package.json); the documented dry run below re-computes it
-          # independently and the two are compared, so a drift cannot go unnoticed.
-          version="$(node -e '
-            const cur = require("./package.json").version;
-            const bump = process.argv[1];
-            const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(cur);
-            if (!m) { console.error("package.json version is not strict SemVer: " + cur); process.exit(1); }
-            const [M, mi, p] = m.slice(1).map(Number);
-            process.stdout.write(
-              bump === "major" ? `${M + 1}.0.0` : bump === "minor" ? `${M}.${mi + 1}.0` : `${M}.${mi}.${p + 1}`,
-            );
-          ' "$RELEASE_TYPE")"
-          tag="v${version}"
-          out version "$version"
-          out tag "$tag"
-
-          if [ -n "$released_in" ]; then
-            out released_in "$released_in"
-            out mode already-released
-            echo "Merge commit ${merge_sha} is already contained in release ${released_in}."
-            exit 0
-          fi
-
-          # (9) Tag state. An existing tag is never moved, deleted, or overwritten.
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            tsha="$(git rev-list -n1 "$tag")"
-            if ! git merge-base --is-ancestor "$tsha" "origin/${PRODUCTION_BRANCH}"; then
-              stop "Tag \`${tag}\` already exists but is not on \`${PRODUCTION_BRANCH}\`. Nothing was modified; a human must resolve this." \
-                   "タグ \`${tag}\` は既に存在しますが \`${PRODUCTION_BRANCH}\` 上にありません。何も変更していません。人間による対応が必要です。"
-            fi
-            tagged_version="$(git show "${tag}:package.json" | jq -r '.version')"
-            if [ "$tagged_version" != "$version" ]; then
-              stop "Tag \`${tag}\` points at a commit whose version is \`${tagged_version}\`. Nothing was modified." \
-                   "タグ \`${tag}\` が指すコミットのバージョンは \`${tagged_version}\` です。何も変更していません。"
-            fi
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              out mode already-released
-              out released_in "$tag"
-            else
-              # The bump commit and tag exist but publishing was interrupted.
-              # Finish it from verified state: no new commit, no new tag.
-              out mode complete
-              echo "::notice::Tag ${tag} exists with no GitHub Release; this run will complete the interrupted publish."
-            fi
-            exit 0
-          fi
-
-          out mode release
-
-      # The documented dry run: `scripts/release/index.mjs --dry-run` runs the full
-      # required suite (check:versions, format:check, lint, test, test:rust,
-      # audit:ci, build, check:dist) and changes nothing. It is the authority on
-      # the next version; its plan is compared with the value computed above.
-      - name: Documented dry run (validates source, computes the version)
+      # Runs every check a release needs and changes nothing.
+      - name: Dry run of the release script
         id: dryrun
         if: steps.check.outputs.mode == 'release'
         env:
           RELEASE_TYPE: ${{ inputs.release_type }}
-          EXPECTED_TAG: ${{ steps.check.outputs.tag }}
+          TAG: ${{ steps.check.outputs.tag }}
         run: |
-          set -euo pipefail
-          case "$RELEASE_TYPE" in
-            patch|minor|major) ;;
-            *) echo "::error::Unsupported release type."; exit 1 ;;
-          esac
-          npm run release -- "$RELEASE_TYPE" --dry-run 2>&1 | tee "$RUNNER_TEMP/dry-run.log"
-          planned="$(grep -oE 'version: [0-9]+\.[0-9]+\.[0-9]+ -> [0-9]+\.[0-9]+\.[0-9]+' "$RUNNER_TEMP/dry-run.log" | tail -n1 | awk '{print $NF}')"
-          if [ -z "$planned" ] || [ "v${planned}" != "$EXPECTED_TAG" ]; then
-            echo "::error::The release script plans v${planned:-unknown} but eligibility resolved ${EXPECTED_TAG}. Refusing to continue."
-            exit 1
-          fi
-          echo "Release script and eligibility agree on ${EXPECTED_TAG}."
+          npm run release -- "$RELEASE_TYPE" --dry-run --expect "$TAG"
           echo "checked_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
 
-      # Written here (not only in the final job) so a stop, an already-released
-      # exit, and a dry run all produce the bilingual block even though no later
-      # job runs.
-      - name: Bilingual summary
-        if: always() && (inputs.dry_run || steps.check.outputs.mode != 'release')
+      # Unless the run goes on to publish: then the last job writes it.
+      - name: Write the result
+        if: always() && (inputs.dry_run || !contains(fromJSON('["release", "complete"]'), steps.check.outputs.mode))
         env:
-          PR_NUMBER: ${{ steps.check.outputs.pr_number }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-          SOURCE_SHA: ${{ steps.check.outputs.merge_sha }}
-          VERSION_TAG: ${{ steps.check.outputs.tag }}
           MODE: ${{ steps.check.outputs.mode }}
-          RELEASED_IN: ${{ steps.check.outputs.released_in }}
           REASON_EN: ${{ steps.check.outputs.reason_en }}
           REASON_JA: ${{ steps.check.outputs.reason_ja }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          set -euo pipefail
-          case "$MODE" in
-            stop)
-              RESULT=stopped
-              ACTION_EN="${REASON_EN} Nothing was changed."
-              ACTION_JA="${REASON_JA} 変更は一切行っていません。"
-              ;;
-            already-released)
-              RESULT=already-released
-              ACTION_EN="None. This change already shipped in \`${RELEASED_IN}\`."
-              ACTION_JA="なし。この変更は \`${RELEASED_IN}\` で既にリリース済みです。"
-              ;;
-            complete)
-              RESULT=dry-run
-              ACTION_EN="A tag exists without a GitHub Release. Re-run with dry_run unticked to finish publishing it."
-              ACTION_JA="タグはありますが GitHub Release がありません。dry_run のチェックを外して再実行すると公開を完了します。"
-              ;;
-            release)
-              RESULT=dry-run
-              ACTION_EN="Checks passed. Re-run with dry_run unticked to release."
-              ACTION_JA="検証に成功しました。dry_run のチェックを外して再実行するとリリースします。"
-              ;;
-            *)
-              # No mode was recorded: an earlier step (tooling, checkout, install)
-              # failed before eligibility was decided. Never report success.
-              RESULT=stopped
-              ACTION_EN="Validation did not complete; see the run log. Nothing was changed."
-              ACTION_JA="検証が完了しませんでした。実行ログを確認してください。変更は一切行っていません。"
-              ;;
-          esac
-          RESULT="$RESULT" ACTION_EN="$ACTION_EN" ACTION_JA="$ACTION_JA" \
-            node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"
+          CHECKS: ${{ steps.dryrun.outcome }}
+          PR_NUMBER: ${{ steps.check.outputs.pr_number }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          MERGE_SHA: ${{ steps.check.outputs.merge_sha }}
+          VERSION_TAG: ${{ steps.check.outputs.tag }}
+        run: node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"
 
-      # Fail the run (visibly red) only after the summary above exists.
-      - name: Fail on an ineligible release
+      # Only now, so that the result above is there to read.
+      - name: Fail when the release was refused
         if: steps.check.outputs.mode == 'stop'
-        run: |
-          echo "::error::Release eligibility check failed — nothing was changed."
-          exit 1
+        run: exit 1
 
-  # ── The only job that can write to the repository. It runs the documented bump
-  # script unmodified: validate -> bump -> commit -> annotated tag -> push. ─────
+  # The only job that pushes to the repository. For an interrupted release, whose
+  # commit and tag exist, it runs without changing anything: if it were skipped,
+  # the publishing job that needs it would be skipped as well.
   bump:
     name: Bump, commit, and tag
     needs: validate
-    if: needs.validate.outputs.mode == 'release' && !inputs.dry_run
+    if: needs.validate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write # push the version-bump commit and the tag to main
-      pull-requests: read
-    outputs:
-      tag: ${{ steps.run.outputs.tag }}
     steps:
-      # Keeps the checkout token: `npm run release` pushes the release commit
-      # and the tag with it.
-      - name: Checkout the production branch
+      # Keeps the checkout token: the release script pushes with it.
+      - name: Check out main with its history and tags
         uses: actions/checkout@v7 # zizmor: ignore[artipacked]
         with:
           ref: main
@@ -449,61 +157,32 @@ jobs:
           node-version: 24
           cache: npm
 
-      # `--no-audit`: see the validate job. The release script's own lockfile
-      # refresh skips the same report for the same reason.
       - name: Install dependencies (no lifecycle scripts)
         run: npm ci --ignore-scripts --no-audit
 
-      # For the README.md code statistics folded into the release commit.
+      # Counts the code for the README figures in the release commit.
       - name: Install cloc
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends cloc
 
-      - name: Run the documented release script
-        id: run
+      - name: Run the release script
+        if: needs.validate.outputs.mode == 'release'
         env:
           RELEASE_TYPE: ${{ inputs.release_type }}
-          EXPECTED_TAG: ${{ needs.validate.outputs.tag }}
+          TAG: ${{ needs.validate.outputs.tag }}
           CHECKED_SHA: ${{ needs.validate.outputs.checked_sha }}
         run: |
-          set -euo pipefail
-          case "$RELEASE_TYPE" in
-            patch|minor|major) ;;
-            *) echo "::error::Unsupported release type."; exit 1 ;;
-          esac
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # `--yes` only skips the interactive confirmation; the tag-collision
-          # guard and the never-force-push rule still apply. The check suite is
-          # skipped only when this is the exact commit the validate job's dry
-          # run just checked; otherwise it runs in full here.
-          reuse=()
-          if [ -n "$CHECKED_SHA" ] && [ "$(git rev-parse HEAD)" = "$CHECKED_SHA" ]; then
-            reuse=(--checks-passed-at "$CHECKED_SHA")
-          else
-            echo "::notice::main moved since validation; running the full check suite again."
-          fi
-          npm run release -- "$RELEASE_TYPE" --yes "${reuse[@]}"
-          tag="v$(node -p "require('./package.json').version")"
-          if [ "$tag" != "$EXPECTED_TAG" ]; then
-            echo "::error::Produced $tag but validation expected $EXPECTED_TAG."
-            exit 1
-          fi
-          git rev-parse -q --verify "refs/tags/${tag}" >/dev/null || { echo "::error::Tag $tag was not created."; exit 1; }
-          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          npm run release -- "$RELEASE_TYPE" --yes --expect "$TAG" --checks-passed-at "$CHECKED_SHA"
 
-  # ── The SAME release implementation the tag-push path uses. Called directly, so
-  # GitHub Release and Pages do not depend on a GITHUB_TOKEN push trigger. ──────
+  # Called directly: a tag pushed with the run's own token starts no workflow.
   release:
     name: Publish Release and deploy Pages
     needs: [validate, bump]
-    if: >-
-      !inputs.dry_run &&
-      (needs.bump.result == 'success' ||
-       (needs.bump.result == 'skipped' && needs.validate.outputs.mode == 'complete'))
-    # These are the permissions release.yml's own jobs declare; a called workflow
-    # can never exceed what the calling job grants, so they are named once here.
+    # What release.yml's own jobs ask for: a called workflow never gets more than
+    # the job that calls it.
     permissions:
       contents: write
       id-token: write
@@ -511,16 +190,16 @@ jobs:
       pages: write
     uses: ./.github/workflows/release.yml
     with:
-      tag: ${{ needs.bump.outputs.tag || needs.validate.outputs.tag }}
+      tag: ${{ needs.validate.outputs.tag }}
 
   summary:
-    name: Bilingual summary
-    needs: [validate, bump, release]
-    if: always() && !inputs.dry_run && needs.validate.outputs.mode != 'stop'
+    name: Write the result
+    needs: [validate, release]
+    if: always() && needs.validate.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read # only to fetch scripts/release/summary.mjs
+      contents: read # to fetch scripts/release/summary.mjs
     steps:
       - uses: actions/checkout@v7
         with:
@@ -528,31 +207,14 @@ jobs:
           sparse-checkout: scripts/release/summary.mjs
           sparse-checkout-cone-mode: false
 
-      - name: Write the bilingual result
+      - name: Write the result
         env:
+          MODE: ${{ needs.validate.outputs.mode }}
+          RELEASE_RESULT: ${{ needs.release.result }}
           PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
           RELEASE_TYPE: ${{ inputs.release_type }}
-          SOURCE_SHA: ${{ needs.validate.outputs.merge_sha }}
-          VERSION_TAG: ${{ needs.bump.outputs.tag || needs.validate.outputs.tag }}
+          MERGE_SHA: ${{ needs.validate.outputs.merge_sha }}
+          VERSION_TAG: ${{ needs.validate.outputs.tag }}
           RELEASE_URL: ${{ needs.release.outputs.release_url }}
           PAGES_URL: ${{ needs.release.outputs.page_url }}
-          MODE: ${{ needs.validate.outputs.mode }}
-          RELEASED_IN: ${{ needs.validate.outputs.released_in }}
-          RELEASE_RESULT: ${{ needs.release.result }}
-        run: |
-          set -euo pipefail
-          if [ "$MODE" = "already-released" ]; then
-            RESULT=already-released
-            ACTION_EN="None. This change already shipped in \`${RELEASED_IN}\`."
-            ACTION_JA="なし。この変更は \`${RELEASED_IN}\` で既にリリース済みです。"
-          elif [ "$RELEASE_RESULT" = "success" ]; then
-            RESULT=released
-            ACTION_EN="None. Confirm the Release and the Pages deployment above."
-            ACTION_JA="なし。上記の Release と Pages のデプロイをご確認ください。"
-          else
-            RESULT=stopped
-            ACTION_EN="The release did not complete. Check the run log; no tag or Release was deleted or modified."
-            ACTION_JA="リリースは完了しませんでした。実行ログを確認してください。タグや Release の削除・変更は行っていません。"
-          fi
-          RESULT="$RESULT" ACTION_EN="$ACTION_EN" ACTION_JA="$ACTION_JA" \
-            node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"
+        run: node scripts/release/summary.mjs >>"$GITHUB_STEP_SUMMARY"

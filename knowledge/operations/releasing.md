@@ -6,6 +6,7 @@ sources:
   - resource: ../../.github/workflows/manual-release.yml
   - resource: ../../.github/workflows/release.yml
   - resource: ../../scripts/release/index.mjs
+  - resource: ../../scripts/release/eligibility.mjs
 status: stable
 ---
 
@@ -17,7 +18,7 @@ the tag again and publishes the GitHub Release (ZIP, SHA-256, SBOM, signed
 provenance) and the GitHub Pages site. No repository secret is needed, only the
 run's `GITHUB_TOKEN` and OIDC.
 
-- **From the Actions UI** (the usual way): the manual release workflow,
+- **From the Actions UI** (the usual way): the **Manual release** workflow,
   `.github/workflows/manual-release.yml`. It needs no checkout, so it works
   from a phone.
 - **From a checkout:** `npm run release -- patch | minor | major` on `main`.
@@ -32,8 +33,7 @@ catch up after a release that skipped either, run
 
 ## Releasing from the Actions UI
 
-1. Open **Actions**, then the manual release workflow, and tap **Run
-   workflow**.
+1. Open **Actions**, then **Manual release**, and tap **Run workflow**.
 2. Leave `use_latest_merged_pr` ticked to release the newest merged pull
    request. To release an older one, untick it and enter that PR number; every
    run lists the candidates on its own page. Ticking the box _and_ entering a
@@ -57,9 +57,10 @@ only who names the pull request; the same eligibility checks run either way.
 
 An arbitrary branch, commit SHA, version string, command, or CLI argument; a PR
 that is not merged into `main`; a merge commit that is unreachable from `main`
-or already in a release; a tag that points somewhere unexpected; and two
-releases at once (both paths share the `production-release` concurrency group,
-and a release in progress is never cancelled). The bump type is never read from
+or already in a release; a version whose tag already exists; and two releases at
+once (both paths share the `production-release` concurrency group, and a release
+in progress is never cancelled). The decision is in
+`scripts/release/eligibility.mjs`. The bump type is never read from
 Issue or PR text, comments, commits, or labels.
 
 ## Releasing from a checkout
@@ -80,9 +81,12 @@ behind its upstream, and it never force-pushes or overwrites a tag.
 ## If a release was interrupted
 
 If the version-bump commit and tag exist but the GitHub Release does not,
-running the workflow again completes the publish from that verified tag, with no
-second commit or tag. If the Release already exists, the run reports `already
-released` and changes nothing. Nothing is ever force-pushed, reset, or deleted.
+running the workflow again for the same pull request completes the publish from
+that tag, with no second commit or tag. This works while that version is the
+current one: an older one is never published afterwards, because it would
+replace the newer one on GitHub Pages. If the Release already exists, the run
+reports `already released` and changes nothing. Nothing is ever force-pushed,
+reset, or deleted.
 
 ## Why a merge never releases by itself
 

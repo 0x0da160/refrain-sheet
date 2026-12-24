@@ -12,7 +12,9 @@
  */
 import { autoAlign } from './auto-align';
 import { copyRows, type CellRange } from './clipboard';
+import type { DrawnValue } from './formula/format-draw';
 import type { FormulaValue } from './formula/value';
+import { drawnByCode, shownTextColor } from './workbook/cell-number-format';
 import {
   borderSideValue,
   resolveSharedBorder,
@@ -43,6 +45,8 @@ export interface CellVisualStyle {
   align: HorizontalAlign;
   /** Where it sits up and down, when the cell says so. */
   verticalAlign?: VerticalAlign;
+  /** A character its number format repeats until the cell is full, and where in the text. */
+  filler: DrawnValue['fill'];
 }
 
 /** The minimal read-only surface `layoutStyledRangeForImage` needs from a document. */
@@ -93,13 +97,16 @@ function resolveCellVisualStyle(
   const lastCol = edges.right === col ? style : source.getStyle(row, edges.right);
   const below = edges.below < source.rowCount ? source.getStyle(edges.below, col) : null;
   const right = edges.after < source.columnCount ? source.getStyle(row, edges.after) : null;
+  const value = source.evaluateCell(row, col);
+  const drawn = drawnByCode(value, style?.numberFormat);
   return {
     bold: !!style?.bold,
     italic: !!style?.italic,
     underline: !!style?.underline,
-    align: style?.horizontalAlign ?? autoAlign(source.evaluateCell(row, col)),
+    align: style?.horizontalAlign ?? autoAlign(value),
     verticalAlign: style?.verticalAlign,
-    textColor: conditional?.textColor ?? style?.textColor ?? null,
+    filler: drawn?.fill ?? null,
+    textColor: shownTextColor(conditional, drawn, style) || null,
     backgroundColor: conditional?.backgroundColor ?? style?.backgroundColor ?? null,
     borderTop: edges.onTop ? borderSideValue(style, 'borderTop') : null,
     borderLeft: edges.onLeft ? borderSideValue(style, 'borderLeft') : null,

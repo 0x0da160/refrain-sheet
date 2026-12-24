@@ -297,13 +297,23 @@ describe('TEXT()', () => {
     expect(evaluate('=TEXT(12345,"000")')).toBe('12345');
   });
 
+  it('draws the rest of the format codes as a cell does', () => {
+    expect(evaluate('=TEXT(1234.5,"$0.00")')).toBe('$1234.50');
+    expect(evaluate('=TEXT(1234.5,"0.0.0")')).toBe('1234.5.0');
+    expect(evaluate('=TEXT(-1234.5,"#,##0;(#,##0)")')).toBe('(1,235)');
+    expect(evaluate('=TEXT(1980,"#,##0""円""")')).toBe('1,980円');
+    expect(evaluate('=TEXT(1.25,"# ?/?")')).toBe('1 1/4');
+    expect(evaluate('=TEXT(12345,"0.00E+00")')).toBe('1.23E+04');
+    expect(evaluate('=TEXT(1234,"[DBNum1]General")')).toBe('千二百三十四');
+    expect(evaluate('=TEXT(1234.5,"")')).toBe(''); // nothing to show
+    expect(evaluate('=TEXT(DATE(2026,7,25),"yyyy-yyyy")')).toBe('2026-2026');
+    expect(evaluate('=TEXT(DATE(2026,7,25),"d mmmm yyyy, mmm")')).toBe('25 July 2026, Jul');
+  });
+
   it('returns #VALUE! for an unsupported or malformed format code', () => {
-    expect(evaluate('=TEXT(1234.5,"$0.00")')).toBe('#VALUE!'); // currency symbol not in the subset
-    expect(evaluate('=TEXT(1234.5,"0.0.0")')).toBe('#VALUE!');
+    expect(evaluate('=TEXT(1234.5,"[Reddish]0")')).toBe('#VALUE!'); // no such color
+    expect(evaluate('=TEXT(1234.5,"qq0")')).toBe('#VALUE!');
     expect(evaluate('=TEXT(-5,"yyyy-mm-dd")')).toBe('#VALUE!'); // outside the representable date range
-    expect(evaluate('=TEXT(1234.5,"")')).toBe('#VALUE!');
-    expect(evaluate('=TEXT(DATE(2026,7,25),"yyyy-yyyy")')).toBe('#VALUE!'); // repeated field
-    expect(evaluate('=TEXT(DATE(2026,7,25),"dddd-dddd")')).toBe('#VALUE!'); // repeated field
   });
 
   it('propagates a non-numeric value or a source error', () => {

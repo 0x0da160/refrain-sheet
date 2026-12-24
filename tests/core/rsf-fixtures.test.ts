@@ -841,6 +841,69 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // Whole number format codes (`numberFormat.code`): beside the nearest
+    // number, currency and date format, for text, and one this release
+    // cannot draw.
+    file: 'number-format-codes.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: 'Codes',
+          rowCount: 5,
+          columnCount: 1,
+          cells: [
+            [0, 0, '-1234.5'],
+            [1, 0, '1980'],
+            [2, 0, '46380'],
+            [3, 0, '山田'],
+            [4, 0, '5'],
+          ],
+          styles: [
+            [
+              0,
+              0,
+              { numberFormat: { kind: 'number', decimals: 0, thousands: true, code: '#,##0;[Red]-#,##0' } },
+            ],
+            [
+              1,
+              0,
+              {
+                bold: true,
+                numberFormat: {
+                  kind: 'currency',
+                  decimals: 0,
+                  thousands: true,
+                  currencySymbol: '¥',
+                  code: '_ "¥"* #,##0_ ;_ "¥"* -#,##0_ ;_ "¥"* "-"_ ;_ @_ ',
+                },
+              },
+            ],
+            [
+              2,
+              0,
+              {
+                numberFormat: {
+                  kind: 'number',
+                  decimals: 0,
+                  thousands: false,
+                  dateFormat: 'ggge"年"',
+                  code: '[$-ja-JP-x-gannen]ggge"年";@',
+                },
+              },
+            ],
+            [3, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '@"様"' } }],
+            [4, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code: '[Later]0' } }],
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Tables (`tables`): one with a look for its parts, bands of two rows and
     // lines between its rows, and one that is drawn like any other cells.
     file: 'tables.rsf',

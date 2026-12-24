@@ -743,6 +743,18 @@ export const STATES = [
   ),
   dialog('borders', 'Borders from the menu (a popover under the active cell)', 'format.borders'),
   dialog('number-format', 'Number format (a popover under the active cell)', 'format.numberFormat'),
+  {
+    id: 'number-format-code',
+    group: 'dialogs',
+    title: 'Number format with a format code, previewed above 0, below 0 and at 0',
+    doc: 'rsf',
+    typing: true,
+    act: async (app) => {
+      await app.command('format.numberFormat');
+      await app.page.locator('#format-number-kind').selectOption('code');
+      await app.page.locator('#format-number-code').fill('#,##0"円";[Red]-#,##0"円"');
+    },
+  },
   dialog('table', 'Table (a popover under the active cell)', 'insert.table'),
   dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
   {

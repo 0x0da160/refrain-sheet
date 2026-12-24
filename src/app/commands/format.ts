@@ -213,7 +213,8 @@ export class FormatCommands {
     const sample = value.type === 'number' ? value.value : null;
     // A date format also redraws a date written as text, so its preview shows that date.
     const dateSample = value.type === 'string' ? dateTextSerial(value.value) : sample;
-    const dates = { sample: dateSample, language: doc.displayLanguage };
+    const text = value.type === 'string' ? value.value : undefined;
+    const dates = { sample: dateSample, language: doc.displayLanguage, text };
     return applyWhileOpen<NumberFormatDialogResult>(
       () => this.ui.chooseNumberFormat(current, sample, dates),
       (result) =>

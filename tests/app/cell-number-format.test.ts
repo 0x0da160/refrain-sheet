@@ -11,7 +11,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../src/app/state';
 import { Commands } from '../../src/app/commands';
 import { setLocale } from '../../src/app/i18n';
-import { formatCellNumber } from '../../src/core/workbook/cell-number-format';
+import {
+  drawnByCode,
+  formatCellNumber,
+  formatCellText,
+  shownTextColor,
+  sortText,
+  valueText,
+} from '../../src/core/workbook/cell-number-format';
 import {
   MAX_CURRENCY_SYMBOL_LENGTH,
   MAX_NUMBER_FORMAT_DECIMALS,
@@ -103,6 +110,54 @@ describe('formatCellNumber', () => {
   });
 });
 
+describe('a number format with a code', () => {
+  const coded = (code: string): NumberFormat => ({ kind: 'number', decimals: 2, thousands: false, code });
+  const number = (value: number) => ({ type: 'number', value }) as const;
+  const text = (value: string) => ({ type: 'string', value }) as const;
+
+  it('shows what the code says, and the rest of the format when it cannot', () => {
+    expect(formatCellNumber(-1980, coded('#,##0"円";[Red]-#,##0"円"'))).toBe('-1,980円');
+    expect(formatCellNumber(1.5, coded('qq0'))).toBe('1.50');
+    expect(formatCellNumber(-1, { ...coded('yyyy/m/d'), decimals: 0 })).toBe('-1'); // no such date
+  });
+
+  it('draws text with its section for text, and dates written as text as dates', () => {
+    expect(formatCellText('山田', coded('@"様"'))).toBe('山田様');
+    expect(formatCellText('山田', coded('#,##0"円"'))).toBeNull();
+    expect(formatCellText('2026/12/24', coded('m"月"d"日";@'))).toBe('12月24日');
+    expect(formatCellText('2026/12/24', coded('h:mm;@'))).toBeNull();
+    expect(formatCellText('2026/12/24', coded('0"個"'))).toBeNull();
+  });
+
+  it('gives the color of the text, between a conditional format and the cell’s own', () => {
+    const drawn = drawnByCode(number(-1), coded('0;[Red]-0'));
+    expect(shownTextColor(null, drawn, { textColor: '#123456' })).toBe('#ff0000');
+    expect(shownTextColor({ textColor: '#00aa00' }, drawn, null)).toBe('#00aa00');
+    expect(shownTextColor(null, drawnByCode(number(1), coded('0;[Red]-0')), { textColor: '#123456' })).toBe(
+      '#123456',
+    );
+    expect(shownTextColor(null, null, null)).toBe('');
+    expect(drawnByCode({ type: 'boolean', value: true }, coded('[Red]0'))).toBeNull();
+  });
+
+  it('leaves the number as it is for sorting and for the figures of a selection', () => {
+    expect(valueText(number(1980), coded('#,##0"円"'))).toBe('1980');
+    expect(valueText(number(1980), { kind: 'number', decimals: 0, thousands: true })).toBe('1980');
+    expect(valueText(number(46380), coded('yyyy"年";@'))).toBe('2026年');
+    expect(sortText(number(46380), coded('yyyy"年";@'))).toBe('46380');
+    expect(sortText(text('2026/12/24'), coded('m/d;@'))).toBe('46380');
+    expect(sortText(text('2026/12/24'), undefined)).toBe('2026/12/24');
+  });
+
+  it('is kept by normalizeNumberFormat within its length, and makes formats differ', () => {
+    expect(normalizeNumberFormat(coded('0"個"')).code).toBe('0"個"');
+    expect(normalizeNumberFormat(coded('')).code).toBeUndefined();
+    expect(normalizeNumberFormat(coded('0'.repeat(256))).code).toBeUndefined();
+    expect(numberFormatsEqual(coded('0"個"'), coded('0"本"'))).toBe(false);
+    expect(numberFormatsEqual(coded('0"個"'), coded('0"個"'))).toBe(true);
+  });
+});
+
 describe('RsfDocument display value with a number format', () => {
   it('getDisplayValue renders a formatted numeric cell, formula or literal alike', () => {
     const { doc } = openRsfSheet([['1234.5', '=A1*2']]);
@@ -158,6 +213,23 @@ describe('RSF codec: number formats', () => {
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
     expect(decoded.data.styles).toEqual(withFormats.styles);
+  });
+
+  it('round-trips a code, one it cannot read included, and refuses one that is no text', () => {
+    const coded = (code: string): RsfData => ({
+      ...base,
+      styles: [[0, 0, { numberFormat: { kind: 'number', decimals: 2, thousands: false, code } }]],
+    });
+    for (const code of ['#,##0;[Red]-#,##0', 'qq0']) {
+      const decoded = decodeRsf(encodeRsf(coded(code)));
+      expect(decoded.ok && decoded.data.styles).toEqual(coded(code).styles);
+    }
+    for (const bad of [5, '', '0'.repeat(256)]) {
+      const tree = rsfTree(encodeRsf(coded('0"個"')));
+      tree.sheets[0].styles.A1.numberFormat.code = bad;
+      const decoded = decodeRsf(rsfFromTree(tree));
+      expect(decoded.ok).toBe(false);
+    }
   });
 
   it('styles without a number format round-trip without a numberFormat key', () => {
@@ -233,7 +305,7 @@ describe('FormatCommands.promptNumberFormat via Commands', () => {
     expect(choose).toHaveBeenLastCalledWith(null, 7, { sample: 7, language: 'en' });
     state.setSelection(tab, { row: 0, col: 1 }, null);
     await commands.promptNumberFormat(tab);
-    expect(choose).toHaveBeenLastCalledWith(null, null, { sample: null, language: 'en' });
+    expect(choose).toHaveBeenLastCalledWith(null, null, { sample: null, language: 'en', text: 'text' });
   });
 
   it('does nothing when the dialog is cancelled', async () => {

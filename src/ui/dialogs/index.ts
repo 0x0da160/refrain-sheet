@@ -80,6 +80,7 @@ import { confirmImportFix } from './import-fix';
 import { showLossReport } from './loss-report';
 import { chooseXlsxSave } from './xlsx-save';
 import { FormatDialogs } from './format';
+import { chooseNumberFormat } from './number-format';
 import { chooseFont } from './font';
 import { FilterDialog } from './filter-dialog';
 import {
@@ -544,13 +545,13 @@ export class Dialogs {
     return this.format.chooseBorders(current, currentLineStyle, currentWidth, onApply);
   }
 
-  /** See `FormatDialogs.chooseNumberFormat` for the full behavior contract. */
+  /** See `chooseNumberFormat` (`./number-format.ts`) for the full behavior contract. */
   chooseNumberFormat(
     current: NumberFormat | null,
     sample?: number | null,
     dates?: NumberFormatDatePreview,
   ): Promise<NumberFormatDialogResult | null> {
-    return this.format.chooseNumberFormat(current, sample, dates);
+    return chooseNumberFormat(current, sample, dates);
   }
 
   /** See `chooseFont` (`./font.ts`) for the full behavior contract. */

@@ -11,6 +11,7 @@ import { mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreaToText } from '../../core/workbook/print-area';
 import { cellLabel, columnLabel } from '../../core/formula';
 import type { AppState, Tab } from '../state';
+import { sortReader } from '../state/cell-text';
 import { mergesOf } from '../state/merged-cells';
 import { t } from '../i18n';
 import type { SortDialogInput, SortDialogResult } from '../commands';
@@ -167,7 +168,7 @@ export class SortCommands {
     }
     const rows = sort.bottom - sort.top + 1;
     const order = await withBusyIfLarge(rows > LARGE_OP_CELLS, this.ui, t('loading.sorting'), () =>
-      computeSortOrder(sort, doc.rowCount, this.state.hiddenRows(tab), (r, c) => doc.getDisplayValue(r, c)),
+      computeSortOrder(sort, doc.rowCount, this.state.hiddenRows(tab), sortReader(doc)),
     );
     if (tab.doc !== doc) {
       return false;

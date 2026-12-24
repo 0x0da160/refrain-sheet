@@ -4,6 +4,7 @@ import type { LosslessDocument } from '../core/csv/lossless-document';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { Lock, Maximize, Minimize, Minus, PencilLine, Plus, TriangleAlert } from 'lucide';
 import type { AppState, Tab } from '../app/state';
+import { figureReader } from '../app/state/cell-text';
 import { isOneCell } from '../app/state/merged-cells';
 import type { CommandId } from '../app/commands';
 import { t } from '../app/i18n';
@@ -570,16 +571,13 @@ export class StatusBar {
       return;
     }
     const doc = tab.doc;
-    const readDisplay = (r: number, c: number): string =>
-      isWorkbook(doc) ? doc.getDisplayValue(r, c) : doc.getValue(r, c);
+    const readCell = figureReader(doc);
     // Rows hidden by an active filter are excluded from the aggregates (the
     // stats describe the visible selection).
     const hidden = this.state.hiddenRows(tab);
     const isHidden = hidden ? (r: number): boolean => hidden.has(r) : undefined;
     if (area <= SYNC_STATS_CELL_LIMIT) {
-      region.append(
-        this.figure(computeSelectionStats(range, readDisplay, (r) => doc.fieldCount(r), isHidden)),
-      );
+      region.append(this.figure(computeSelectionStats(range, readCell, (r) => doc.fieldCount(r), isHidden)));
       return;
     }
     // Large selection: the placeholder shows at once; the scan runs in time
@@ -589,7 +587,7 @@ export class StatusBar {
       el('span', { className: 'sel-stat calculating', text: t('status.sel.calculating') }),
     ]);
     region.append(host);
-    void this.computeStatsDeferred(this.statsToken, tab, range, readDisplay, host);
+    void this.computeStatsDeferred(this.statsToken, tab, range, readCell, host);
   }
 
   /**
@@ -663,7 +661,7 @@ export class StatusBar {
     token: number,
     tab: Tab,
     range: StatsRange,
-    readDisplay: (row: number, col: number) => string,
+    readCell: (row: number, col: number) => string,
     host: HTMLElement,
   ): Promise<void> {
     const doc = tab.doc;
@@ -674,7 +672,7 @@ export class StatusBar {
     const hidden = this.state.hiddenRows(tab);
     const acc = new SelectionStatsAccumulator(
       range,
-      readDisplay,
+      readCell,
       (r) => doc.fieldCount(r),
       hidden ? (r) => hidden.has(r) : undefined,
     );

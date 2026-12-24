@@ -309,10 +309,18 @@ describe('FormatCommands.promptNumberFormat with dates', () => {
     doc.setDisplayLanguage('ja');
     state.setSelection(tab, { row: 0, col: 0 }, null);
     await commands.promptNumberFormat(tab);
-    expect(choose).toHaveBeenLastCalledWith(null, null, { sample: DEC_16, language: 'ja' });
+    expect(choose).toHaveBeenLastCalledWith(null, null, {
+      sample: DEC_16,
+      language: 'ja',
+      text: '2026年12月16日',
+    });
     state.setSelection(tab, { row: 0, col: 1 }, null);
     await commands.promptNumberFormat(tab);
-    expect(choose).toHaveBeenLastCalledWith(null, null, { sample: null, language: 'ja' });
+    expect(choose).toHaveBeenLastCalledWith(null, null, {
+      sample: null,
+      language: 'ja',
+      text: '2026/12/16 10:30',
+    });
   });
 
   it('applies a date format as one undoable entry, leaving the value as typed', async () => {

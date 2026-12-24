@@ -198,6 +198,13 @@ label.color-swatch {
   overflow-wrap: anywhere;
 }
 
+/* What a format code makes of each kind of number, one under another as in a column. */
+.number-format-sample {
+  display: block;
+  min-height: 1lh;
+  white-space: pre-wrap;
+}
+
 /* ---------- What a table looks like (src/ui/table-popover.ts) ---------- */
 
 /* Drawn on the paper of the sheet, like the table itself. */

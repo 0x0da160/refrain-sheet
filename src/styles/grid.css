@@ -202,6 +202,32 @@
   position: relative;
 }
 
+/* A number format that fills the cell at one place (`fillerNode` in
+   cell-paint.ts), as accounting formats do: the currency sign at the left
+   edge, the digits at the right one. Printing uses the same parts. */
+.cell-filled {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: start;
+  white-space: pre;
+}
+
+.cell-filled > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-filled > .cell-filler {
+  flex: 1 1 0;
+  text-overflow: clip;
+}
+
+.cell-filler::before {
+  content: attr(data-fill);
+}
+
 /* Off-screen probe used only to read the cell font/box metrics for wrap
    measurement; it never renders content or affects layout. */
 .vgrid-measure {

@@ -36,12 +36,15 @@ There is no keyboard shortcut: Ctrl+P stays the browser's (see
   shown: in its sort order and without the rows its filter hides. Other
   sheets print in document order. [Merged cells](merged-cells.md) print as
   one cell, and reach to their end even past the last cell with a value.
+  [Hidden rows, columns and sheets](hidden-rows-columns-and-sheets.md) do not
+  print; a sheet that is open does, even when it is hidden.
 - Shapes, pictures and charts print over the cells, each drawn from the
   corner of the cell it is anchored to at its offset and size, in the
   sheet's stacking order; the grid reaches every shown object's anchor cell,
   so a sheet of only objects prints too. Hidden objects never print, and an
   object whose anchor cell does not print (outside the selection, on a row
-  the filter hides) is left out.
+  the filter hides) is left out. One anchored in a row or column a person hid
+  prints from the next one that is shown, as on screen.
 - Rows are as tall as on screen. When the sheet does not wrap text (View >
   Wrap Long Cell Text), each row prints one line tall and text is cut at the cell's
   edge, as on screen; when it wraps, rows grow to fit their text, so an

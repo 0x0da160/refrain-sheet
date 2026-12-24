@@ -30,6 +30,8 @@ export class SelectionView {
       return;
     }
     const range = this.core.state.selectedRange(tab);
+    // Its edges and handles go where the selection is drawn to: hidden rows and columns are not.
+    const drawn = range && this.core.metrics.shownWithin(tab, range);
     const active = tab.selection;
     const anchor = tab.anchor;
     const kind = tab.selectionKind;
@@ -49,13 +51,18 @@ export class SelectionView {
     // One merged cell reads as a single cell, however many it covers.
     const one = range !== null && isOneCell(tab, range);
     this.markCells(range, active, anchor);
-    markRangeOutline(this.core.canvas, one ? null : range, Boolean(tab.doc.sort));
+    markRangeOutline(
+      this.core.canvas,
+      one ? null : drawn,
+      Boolean(tab.doc.sort),
+      drawn ? this.core.metrics.shownAround(tab, drawn) : undefined,
+    );
     this.markColumn(range, one || kind === 'col');
     this.markRowsAndHeaders(range, one || kind === 'row');
-    this.placeFillHandle(tab, range);
-    this.placeMoveHandle(tab, range);
+    this.placeFillHandle(tab, drawn);
+    this.placeMoveHandle(tab, drawn);
     this.placeCopySourceOutline();
-    placePrintAreaOutline(this.core.canvas, tab);
+    placePrintAreaOutline(this.core.canvas, tab, (area) => this.core.metrics.shownWithin(tab, area));
     this.core.editing.positionSink();
   }
   /** Mark the in-range, active, and anchor cells among the rendered ones. */
@@ -209,7 +216,8 @@ export class SelectionView {
     for (const old of this.core.canvas.querySelectorAll('.copy-source-outline')) {
       old.remove();
     }
-    const range = this.core.copySource;
+    const tab = this.core.state.activeTab;
+    const range = this.core.copySource && tab && this.core.metrics.shownWithin(tab, this.core.copySource);
     // The active cell's solid outline is drawn in the same color right under
     // the dashes, which would hide them; cells of the copied range drop it
     // while the copy is pending (see `.vcell.in-copy-source` in grid.css).

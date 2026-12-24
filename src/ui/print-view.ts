@@ -21,9 +21,12 @@
 import { isCsv, isWorkbook } from '../core/editor-document';
 import type { AppState, Tab } from '../app/state';
 import { resolveGridLook, resolveWrap } from '../app/state/view-layers';
+import { hiddenLinesOn } from '../app/state/hidden-lines';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../app/state/print-area';
 import { type MergedRange, type MergeIndex, mergeIndex } from '../core/workbook/merged-cells';
 import { joinedCells } from '../core/workbook/merged-layout';
+import { type HiddenSpans, pastHidden, spanAt } from '../core/workbook/hidden-lines';
+import type { RsfDocument } from '../core/workbook/rsf-document';
 import type { Worksheet } from '../core/workbook/worksheet';
 import { clipPrintArea, parsePrintArea, printAreaToText } from '../core/workbook/print-area';
 import type { BandLevel } from '../core/grid-look';
@@ -182,6 +185,10 @@ export function printTab(
   return null;
 }
 
+/** The sheets "Entire file" prints: those the strip shows, so also a hidden one that is open. */
+const printedSheets = (doc: RsfDocument): Worksheet[] =>
+  doc.sheets.filter((sheet) => !sheet.hidden || sheet === doc.activeSheet);
+
 /**
  * The sheets to print, each cut to what prints of it. `printAreaHere` is
  * the active sheet's print area (the "Print area" choice, and within
@@ -230,7 +237,7 @@ function collectParts(
       },
     ];
   }
-  const sheets = settings.scope === 'file' ? doc.sheets : [doc.activeSheet];
+  const sheets = settings.scope === 'file' ? printedSheets(doc) : [doc.activeSheet];
   const parts: PrintPart[] = [];
   for (const sheet of sheets) {
     if (sheet.kind !== 'grid') {
@@ -242,7 +249,11 @@ function collectParts(
     }
     const active = sheet === doc.activeSheet;
     const look = resolveGridLook(doc, sheet);
-    const shown = sheet.objects.filter((o) => !o.hidden);
+    const hiddenRows = hiddenLinesOn(sheet, 'row');
+    const hiddenCols = hiddenLinesOn(sheet, 'col');
+    const shown = sheet.objects
+      .filter((o) => !o.hidden)
+      .map((o) => ({ o, row: pastHidden(hiddenRows, o.row), col: pastHidden(hiddenCols, o.col) }));
     const own = !ownArea
       ? null
       : active
@@ -253,17 +264,21 @@ function collectParts(
     if (!area) {
       continue;
     }
-    const rows = active
-      ? shownRows(state, tab, area, selection ? 'selection' : own ? 'area' : 'used')
-      : range(area.top, area.bottom);
-    if (rows.length === 0) {
+    const rows = without(
+      hiddenRows,
+      active
+        ? shownRows(state, tab, area, selection ? 'selection' : own ? 'area' : 'used')
+        : range(area.top, area.bottom),
+    );
+    const cols = without(hiddenCols, range(area.left, area.right));
+    if (rows.length === 0 || cols.length === 0) {
       continue;
     }
     parts.push({
       kind: 'grid',
       title: sheet.name,
       rows,
-      cols: range(area.left, area.right),
+      cols,
       widths: sheet.paper ? [] : active ? tab.colWidths : sheet.view.colWidths,
       paper: sheet.paper,
       rowHeights: sheet.rowHeights,
@@ -292,10 +307,10 @@ function bandsOf(look: { bands: boolean; bandLevel: BandLevel }): BandLevel | nu
 /** The used cells grown to reach every shown object's anchor cell, so a sheet of only objects prints too. */
 function extentWithObjects(
   used: { rows: number; cols: number },
-  objects: readonly SheetObject[],
+  objects: readonly PlacedObject[],
 ): { rows: number; cols: number } {
   return objects.reduce(
-    (at, o) => ({ rows: Math.max(at.rows, o.row + 1), cols: Math.max(at.cols, o.col + 1) }),
+    (at, { row, col }) => ({ rows: Math.max(at.rows, row + 1), cols: Math.max(at.cols, col + 1) }),
     used,
   );
 }
@@ -315,10 +330,17 @@ function extentWithMerges(sheet: Worksheet): { rows: number; cols: number } {
   );
 }
 
-function objectsByCell(objects: readonly SheetObject[]): GridPart['objects'] {
+/** An object and the cell it prints in: past hidden rows and columns, where the sheet draws it too. */
+interface PlacedObject {
+  o: SheetObject;
+  row: number;
+  col: number;
+}
+
+function objectsByCell(objects: readonly PlacedObject[]): GridPart['objects'] {
   const map: GridPart['objects'] = new Map();
-  objects.forEach((o, i) => {
-    const key = `${o.row}:${o.col}`;
+  objects.forEach(({ o, row, col }, i) => {
+    const key = `${row}:${col}`;
     map.set(key, [...(map.get(key) ?? []), { o, z: i + 1 }]);
   });
   return map;
@@ -350,6 +372,10 @@ function shownRows(
   }
   return rows;
 }
+
+/** `lines` without the ones a person hid. */
+const without = (hidden: HiddenSpans, lines: number[]): number[] =>
+  hidden.length === 0 ? lines : lines.filter((line) => !spanAt(hidden, line));
 
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -600,7 +626,7 @@ export function openPrint(state: AppState, notify: (text: string) => void): void
   void openPrintPanel(
     {
       settings: { ...settings, scope },
-      canPrintFile: isWorkbook(doc) && doc.sheets.length > 1,
+      canPrintFile: isWorkbook(doc) && printedSheets(doc).length > 1,
       canPrintArea: opened ? canHoldPrintArea(opened) : false,
       area: start ? printAreaToText(start) : '',
       keepsArea: opened ? keepsPrintArea(opened) : false,

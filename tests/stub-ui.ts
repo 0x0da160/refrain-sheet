@@ -59,6 +59,7 @@ export function stubUi(overrides: Partial<UiPort> = {}): UiPort {
     chooseSheetTabColor: vi.fn(async () => null),
     promptFolderName: vi.fn(async () => null),
     chooseFolder: vi.fn(async () => null),
+    chooseHiddenSheets: vi.fn(async () => null),
     confirmDeleteSheet: vi.fn(async () => true),
     chooseExportSheet: vi.fn(async () => null),
     confirmReplaceAllWorkbook: vi.fn(async () => true),

@@ -73,7 +73,7 @@ bundle:
 - **XLSX files edited in place.** A save writes what you changed (values,
   formulas, formatting, merged cells, column widths, comments, filters, validation and
   formatting rules, pictures, shapes, charts, and rows, columns, and sheets
-  inserted, deleted, moved, or renamed) into the `.xlsx` file and keeps the
+  inserted, deleted, moved, renamed, hidden, or shown) into the `.xlsx` file and keeps the
   rest of it, including what the app does not show (tables, hyperlinks,
   macros). Changes the file cannot hold are listed before saving and can be
   kept in a new `.rsf` file.

@@ -3,6 +3,7 @@ import { deleteRowHeights, insertRowHeights, type RowHeights } from './row-heigh
 import { cellStylesEqual, type CellStyle } from './cell-style';
 import type { CellConditionalFormat } from './conditional-format';
 import type { CellValidation } from './data-validation';
+import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import type { SheetObject } from './sheet-objects';
 import { shiftRangesForDelete, shiftRangesForInsert } from './sheet-ranges';
@@ -15,59 +16,9 @@ import { insertAll } from './insert-all';
 import type { GridLookLayer } from '../grid-look';
 import type { SheetSort } from './sort';
 import { SparseCellMap } from './sparse-cell-map';
+import type { WorksheetKind, WorksheetView } from './worksheet-types';
 
-/**
- * What a worksheet's content *is*. `grid` is every worksheet before this
- * field existed and remains the default. `markdown` holds one Markdown
- * document as its sole content (its raw source lives in cell A1 — see
- * {@link Worksheet.markdown}) and is rendered by a docked source/preview
- * surface in the spreadsheet area instead of the grid (see
- * `src/ui/markdown-sheet.ts`); `json` is the same shape (raw source in cell
- * A1, docked source/preview surface — see `src/ui/json-sheet.ts`) holding one
- * JSON document instead, with a syntax-highlighted preview and an explicit
- * "Format" (pretty-print) action; `yaml` is the same shape again (see
- * `src/ui/yaml-sheet.ts`), reusing the same syntax-highlighted-preview +
- * Format pattern; `text` is the same shape holding unstructured plain text,
- * with no preview panel at all (see `src/ui/text-sheet.ts`) since there is
- * nothing to render beyond the source itself. None of `markdown`/`json`/
- * `yaml`/`text` ever carries formulas, styles, a filter, or a sort, and all
- * four are excluded from CSV export (CSV has no analog for a whole-sheet
- * document).
- */
-export type WorksheetKind = 'grid' | 'markdown' | 'json' | 'yaml' | 'text';
-
-/** Where the selection sits and how it was made (see AppState.SelectionKind). */
-interface WorksheetPoint {
-  row: number;
-  col: number;
-}
-
-/**
- * Rows above / columns left of a split point that stay on screen while the
- * rest of the grid scrolls ("freeze at the selected cell"). `rows` counts
- * display rows from the top, `cols` columns from the left; 0 means none.
- */
-export interface FreezePanes {
-  rows: number;
-  cols: number;
-}
-
-/**
- * Session-only view state remembered per worksheet so switching sheets and
- * coming back restores where you were. It is deliberately *not* part of the
- * saved container: only the presentational settings that RSF documents
- * persist (column widths here; zoom and wrap live on the worksheet itself)
- * are written to the file.
- */
-export interface WorksheetView {
-  selection: WorksheetPoint | null;
-  anchor: WorksheetPoint | null;
-  selectionKind: 'cell' | 'row' | 'col';
-  /** Live per-column widths (px at 100% zoom) while this worksheet is active. */
-  colWidths: number[];
-  /** Rows/columns frozen at a selected cell while this worksheet is active (null: none). */
-  freeze: FreezePanes | null;
-}
+export type { FreezePanes, WorksheetKind } from './worksheet-types';
 
 /**
  * One worksheet of an RSF workbook: its grid data, formula inputs, row/column
@@ -150,6 +101,15 @@ export class Worksheet {
   merges: readonly MergedRange[] = [];
 
   /**
+   * Rows and columns a person hid (see `hidden-lines.ts`). Persisted in the
+   * RSF container (`hiddenRows`, `hiddenColumns`), changed only through
+   * undoable history entries, and moved with row/column insertion and
+   * deletion. The rows a filter hides are not among them.
+   */
+  hiddenRows: HiddenSpans = [];
+  hiddenCols: HiddenSpans = [];
+
+  /**
    * Conditional-formatting rules that color a cell's background/text from its
    * computed value (a comparison, duplicate highlighting, or a color scale),
    * in the order they were applied. Persisted in the RSF container
@@ -198,6 +158,13 @@ export class Worksheet {
    * (body version 13+, see `src/core/workbook/rsf-codec.ts`).
    */
   locked = false;
+
+  /**
+   * Whether the worksheet strip leaves this worksheet out (Sheet ▸ Hide
+   * Sheet). Its cells stay as they are and formulas go on reading them. A
+   * workbook always has a worksheet that is shown. Persisted as `hidden`.
+   */
+  hidden = false;
 
   /**
    * The color of this worksheet's tab in the worksheet strip, lowercase
@@ -756,7 +723,8 @@ export class Worksheet {
   /**
    * Everything a copy shares with this worksheet but its cells, their styles
    * and comments: the filter, display settings, lock state, tab color,
-   * folder, paper, pivot, validations, conditional formats, print area, merges and objects. One list for
+   * folder, paper, pivot, validations, conditional formats, print area, merges, hidden rows and
+   * columns, and objects (a copy of a hidden worksheet is shown). One list for
    * {@link clone} and {@link cloneShell}, so the two copies never drift.
    */
   private copySettingsInto(copy: Worksheet): void {
@@ -776,6 +744,8 @@ export class Worksheet {
     copy.conditionalFormats = this.conditionalFormats.slice();
     copy.printArea = this.printArea;
     copy.merges = this.merges;
+    copy.hiddenRows = this.hiddenRows;
+    copy.hiddenCols = this.hiddenCols;
     copy.objects = this.objects.slice();
   }
 

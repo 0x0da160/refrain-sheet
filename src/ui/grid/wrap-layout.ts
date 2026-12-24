@@ -83,7 +83,7 @@ export class WrapLayout {
    */
   private computeRowHeight(tab: Tab, row: number, measure: WrapMeasure, chrome: number): number {
     if (this.core.metrics.hiddenOf(tab)?.has(row)) {
-      return 0; // filtered out: the row's band collapses entirely
+      return 0; // hidden: the row's band collapses entirely
     }
     const sized = this.core.metrics.sizedRowH(tab, row);
     if (sized !== null) {

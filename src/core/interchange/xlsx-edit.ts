@@ -88,6 +88,9 @@ const baseOf = (
     cols: sheet.columnCount,
     locked: sheet.locked,
     shown: shown[doc.sheets.indexOf(sheet)],
+    hiddenRows: sheet.hiddenRows,
+    hiddenCols: sheet.hiddenCols,
+    hidden: sheet.hidden,
     places: places[i] ?? new Map(),
   }));
 
@@ -162,7 +165,9 @@ export async function planXlsxEdit(
     held,
   });
   const moves = isMoved(collected, original.sheets);
-  if (edits.size === 0 && !moves) {
+  const isHidden = ({ sheet, from }: Collected['sheets'][number]): boolean =>
+    sheet.hidden !== (from !== null && original.sheets[from].hidden);
+  if (edits.size === 0 && !moves && !collected.sheets.some(isHidden)) {
     const same = saved(original.bytes, original.held);
     return { losses: log.list(), possible: true, write: () => Promise.resolve(same) };
   }

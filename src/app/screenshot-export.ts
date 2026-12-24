@@ -34,6 +34,7 @@ import {
 } from '../core/screenshot-layout';
 import { countVisualLines, rowHeightForLines, wrapVisualLines } from '../core/text-wrap';
 import type { Tab } from './state';
+import { hiddenLinesOn } from './state/hidden-lines';
 
 /**
  * Kept in sync with `COL_WIDTH`/`ROW_HEIGHT`/`WRAP_LINE_HEIGHT`/
@@ -79,6 +80,8 @@ export function asVisualDisplaySource(doc: EditorDocument): VisualDisplaySource 
       rowCount: doc.rowCount,
       columnCount: doc.columnCount,
       merges: doc.activeSheet.merges,
+      hiddenRows: hiddenLinesOn(doc.activeSheet, 'row'),
+      hiddenCols: hiddenLinesOn(doc.activeSheet, 'col'),
     };
   }
   return {
@@ -345,7 +348,7 @@ function offsetsOf(sizes: number[]): number[] {
 
 /**
  * Returns null when the Canvas 2D context is unavailable, or the range has no
- * visible rows (every row hidden by an active filter).
+ * visible cells (every row or column of it hidden).
  */
 export async function renderStyledRangeToPng(
   doc: Document,

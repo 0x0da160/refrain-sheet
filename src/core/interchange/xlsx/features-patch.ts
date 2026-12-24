@@ -14,6 +14,7 @@ import { type Area, clipArea, LAST_ROW } from './area';
 import { type CommentChange, patchComments } from './comments-patch';
 import { type FilterEffect, patchFilter } from './filter-patch';
 import type { FormulaScope } from './formula-read';
+import type { FilteredRows } from './hidden-change';
 import type { XlsxEditLossKind } from './losses';
 import { patchMerges } from './merges-write';
 import { attrOf, onTag } from './moved-xml';
@@ -57,8 +58,8 @@ export interface FeatureContext {
   xml: string;
   read: StyleSheet;
   styles: StylePatcher | null;
-  /** What placing objects takes. */
-  geometry(): SheetGeometry;
+  /** What placing objects takes, with the rows a filter hides now when that is another one. */
+  geometry(filter: FilteredRows | null): SheetGeometry;
   shown: SheetSizes;
   pictures: PictureParts;
   /** The name in the file of a worksheet, by its id. */
@@ -142,7 +143,7 @@ export async function patchFeatures(edit: FeatureEdit, ctx: FeatureContext): Pro
   const places = edit.objects
     ? await patchObjects(edit.objects, {
         ...{ patch, tail, doc, path, root, shown: ctx.shown, pictures: ctx.pictures },
-        geometry: ctx.geometry(),
+        geometry: ctx.geometry(filter?.rows ?? null),
         sheetName: ctx.sheetName,
         lose: ({ row, col }) => lose('object', row, col),
       })

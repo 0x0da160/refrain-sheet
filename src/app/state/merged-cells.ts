@@ -22,7 +22,7 @@ export const mergesOf = (tab: Pick<Tab, 'doc'>): MergeIndex =>
   mergeIndex(isWorkbook(tab.doc) ? tab.doc.activeSheet.merges : []);
 
 /** The cell shown where `cell` is: `cell` itself, or the first cell of the block that covers it. */
-export function shownCell(tab: Tab, cell: Selection): Selection {
+export function shownCell(tab: Pick<Tab, 'doc'>, cell: Selection): Selection {
   const merges = mergesOf(tab);
   const block = merges.covers(cell.row, cell.col) ? merges.at(cell.row, cell.col) : null;
   return block ? { row: block.top, col: block.left } : cell;

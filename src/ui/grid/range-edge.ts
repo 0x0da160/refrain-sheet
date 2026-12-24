@@ -28,8 +28,8 @@ export function onRangeEdge(
   const by = Math.min(band, point.height / 4);
   return (
     (row === range.top && point.y <= by) ||
-    (to.bottom === range.bottom && point.height - point.y <= by) ||
+    (to.bottom >= range.bottom && point.height - point.y <= by) ||
     (col === range.left && point.x <= bx) ||
-    (to.right === range.right && point.width - point.x <= bx)
+    (to.right >= range.right && point.width - point.x <= bx)
   );
 }

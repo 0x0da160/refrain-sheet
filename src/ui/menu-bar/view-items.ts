@@ -33,6 +33,19 @@ export function freezeItems(checks: MenuChecks): MenuItemDef[] {
   ];
 }
 
+/** View > Hidden Rows & Columns: leaving the selected ones out, and showing them again. */
+export function hiddenLineItems(): Array<MenuItemDef | 'separator'> {
+  return [
+    { labelKey: 'menu.hidden.hideRows', command: 'sheet.hideRows' },
+    { labelKey: 'menu.hidden.showRows', command: 'sheet.showRows' },
+    'separator',
+    { labelKey: 'menu.hidden.hideCols', command: 'sheet.hideCols' },
+    { labelKey: 'menu.hidden.showCols', command: 'sheet.showCols' },
+    'separator',
+    { labelKey: 'menu.hidden.showAll', command: 'sheet.showAllHidden' },
+  ];
+}
+
 /** View > Grid Look: the grid's bands, lines, and selected row/column tint. */
 export function gridLookItems(checks: MenuChecks): MenuItemDef[] {
   return [

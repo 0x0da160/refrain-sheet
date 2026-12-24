@@ -11,7 +11,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import type { Selection, Tab } from '../../app/state';
-import { isOneRowTall, mergesOf, shownCell } from '../../app/state/merged-cells';
+import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
 import { t } from '../../app/i18n';
 import { getAutoGrowCells, getEditHints } from '../../app/settings';
 import { dateStampKeyOf, localDateStamp } from '../../app/shortcuts';
@@ -226,7 +226,7 @@ export class EditSession {
       this.core.state.announce?.(t('notify.paperCells'));
       return;
     }
-    ({ row, col } = shownCell(tab, { row, col }));
+    ({ row, col } = this.core.navigation.entryCell(tab, { row, col }));
     // Not for `initial === ''`, the type-to-edit path, where the sink is
     // deliberately already focused and mid-keystroke/IME-composition (#487).
     if (initial !== '') {
@@ -235,6 +235,7 @@ export class EditSession {
     this.core.navigation.select(tab, row, col, true);
     const cell = this.core.pointer.cellAt(row, col);
     if (!cell) {
+      this.core.navigation.sayWhenHidden(tab);
       return;
     }
     const input = this.core.sink;

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * A worksheet's filter (`<autoFilter>`), or the one of its first table, as
- * the app's {@link SheetFilter}. The file stores which rows its filter hid,
- * so the result is compared with that: a filter that would hide other rows
- * is reported.
+ * the app's {@link SheetFilter}. The file stores which rows are hidden, but not
+ * whether the filter hid them, so the result is compared with that: a filter
+ * that would hide other rows is reported, unless the ones it leaves were
+ * hidden by hand for certain.
  */
 import {
   type ColumnFilter,
@@ -29,27 +30,39 @@ export interface FilterContext {
   budget: ScanBudget;
 }
 
-/** The app's filter for an `<autoFilter>` element, or null when there is no range to filter. */
-export function readFilter(node: XmlNode | undefined, ctx: FilterContext): SheetFilter | null {
+/** A worksheet's filter, null when there is no range to filter, and the rows it hides. */
+interface ReadFilter {
+  filter: SheetFilter | null;
+  hides: ReadonlySet<number>;
+}
+
+const NO_ROWS: ReadonlySet<number> = new Set();
+
+/** The app's filter for an `<autoFilter>` element. */
+export function readFilter(node: XmlNode | undefined, ctx: FilterContext): ReadFilter {
   const { sheet, cells, hidden, losses, budget } = ctx;
   const area = readArea(node?.attrs.ref);
   if (!node || !area) {
-    return null;
+    return { filter: null, hides: NO_ROWS };
   }
   const bottom = Math.min(area.bottom, sheet.rowCount - 1);
   const right = Math.min(area.right, sheet.columnCount - 1);
   if (bottom < area.top || right < area.left) {
-    return null;
+    return { filter: null, hides: NO_ROWS };
   }
   const lost = (): void => losses.add('filter', sheet.name, area.top, area.left);
   const range = { top: area.top, left: area.left, bottom, right, headerRow: true };
+  const buttons = (): ReadFilter => ({
+    filter: validateFilter({ ...range, columns: [] }, sheet.rowCount, sheet.columnCount),
+    hides: NO_ROWS,
+  });
   const columns: ColumnFilter[] = [];
   let complete = true;
   const filtered = childrenOf(node, 'filterColumn');
   // Each column is read over all the rows, to list its values and to see which rows it hides.
   if (!budget.take(filtered.length * (bottom - area.top + 1))) {
     lost();
-    return validateFilter({ ...range, columns: [] }, sheet.rowCount, sheet.columnCount);
+    return buttons();
   }
   for (const column of filtered) {
     const col = area.left + (numAttr(column.attrs.colId) ?? 0);
@@ -63,7 +76,7 @@ export function readFilter(node: XmlNode | undefined, ctx: FilterContext): Sheet
   const filter = validateFilter({ ...range, columns }, sheet.rowCount, sheet.columnCount);
   if (!filter) {
     lost();
-    return validateFilter({ ...range, columns: [] }, sheet.rowCount, sheet.columnCount);
+    return buttons();
   }
   const result = computeHiddenRows(filter, {
     display: (r, c) => cells.display(sheet, r, c),
@@ -72,13 +85,30 @@ export function readFilter(node: XmlNode | undefined, ctx: FilterContext): Sheet
       return value.type === 'number' ? value.value : null;
     },
   });
-  for (let r = range.top + 1; r <= bottom && complete; r++) {
-    complete = result.has(r) === hidden.has(r);
+  const others: number[] = [];
+  for (let r = range.top + 1; r <= bottom; r++) {
+    if (hidden.has(r) && !result.has(r)) {
+      others.push(r);
+    } else if (result.has(r) && !hidden.has(r)) {
+      complete = false;
+    }
   }
-  if (!complete) {
+  const isKnown = complete && filtered.every(listsValues);
+  if (!complete || (others.length > 0 && !isKnown)) {
     lost();
   }
-  return filter;
+  // Criteria such as "today" hid other rows on the day the file was saved.
+  const isPast = columns.some(({ conditions }) => conditions.some(({ kind }) => kind === 'date'));
+  return { filter, hides: isPast ? new Set([...result, ...others]) : result };
+}
+
+/**
+ * Whether a column's criteria are a list of values as they are displayed, or
+ * nothing: a row they allow was then not hidden by them.
+ */
+function listsValues(column: XmlNode): boolean {
+  const criteria = column.children.filter(({ name }) => name !== 'extLst');
+  return criteria.every((node) => node.name === 'filters' && !child(node, 'dateGroupItem'));
 }
 
 type Range = Pick<SheetFilter, 'top' | 'bottom'>;

@@ -15,6 +15,7 @@ import { isFormula } from '../../formula';
 import { CellMemo } from '../../workbook/cell-memo';
 import type { CellStyle } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
+import { tidySpans } from '../../workbook/hidden-lines';
 import { FormulaRunBuilder } from '../../workbook/formula-runs';
 import { MAX_TEXT_RUNS, type RunFormat, type TextRun } from '../../workbook/rich-text';
 import { clampRowHeight, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT } from '../../workbook/row-heights';
@@ -39,6 +40,7 @@ import {
 import {
   type ColumnSetting,
   DEFAULT_WIDTH,
+  hidesOtherRows,
   layOut,
   ownHeight,
   readColumns,
@@ -154,8 +156,11 @@ export class SheetBuilder implements SheetHandler {
   private rowFill = false;
   private tallRow = false;
   private wraps = false;
-  /** The rows the file hides, by hand or by its filter. */
-  readonly hiddenRowSet = new Set<number>();
+  /** The rows the file hides, by hand or by its filter, and those it says nothing of that. */
+  private readonly rowsHidden = new Set<number>();
+  private readonly rowsShown = new Set<number>();
+  /** The file hides every row it does not list. */
+  private othersHidden = false;
   private valueRows = 0;
   private valueCols = 0;
   private styledRows = 0;
@@ -184,6 +189,7 @@ export class SheetBuilder implements SheetHandler {
       format: format === null ? null : (this.book.styles.formats[format] ?? null),
     }));
     this.columnFills = this.columns.some((column) => column.format?.visibleBlank);
+    this.othersHidden = hidesOtherRows(parts.get('sheetFormatPr')?.[0]?.attrs);
   }
 
   row(row: RawRow): void {
@@ -193,7 +199,9 @@ export class SheetBuilder implements SheetHandler {
       this.heights.set(row.row, row.custom ? px : -px);
     }
     if (row.hidden) {
-      this.hiddenRowSet.add(row.row);
+      this.rowsHidden.add(row.row);
+    } else if (this.othersHidden) {
+      this.rowsShown.add(row.row);
     }
     const format = row.format === null ? null : (this.book.styles.formats[row.format] ?? null);
     this.rowFill = format?.visibleBlank === true;
@@ -687,30 +695,48 @@ export class SheetBuilder implements SheetHandler {
     return digitWidth(family, size);
   }
 
-  /** The rows and columns in the file's own pixels, once the worksheet is read (hidden columns take no room). */
+  /** The rows and columns in the file's own pixels, once the worksheet is read (hidden ones take no room). */
   get geometry(): SheetGeometry {
     return (this.laidOut ??= layOut(
       this.parts.get('sheetFormatPr')?.[0]?.attrs,
       this.columns.map((column) => ({ ...column, format: null })),
-      new Map([...this.heights].map(([row, px]) => [row, Math.abs(px)])),
+      {
+        heights: new Map([...this.heights].map(([row, px]) => [row, Math.abs(px)])),
+        hidden: this.rowsHidden,
+        listed: this.othersHidden ? this.rowsShown : null,
+      },
       this.digitWidth,
     ));
   }
 
-  /** Report the rows and columns the file hides (the app shows them), leaving out rows a filter hides. */
-  reportHidden(filtered: Area | null): void {
-    const { losses } = this.book;
-    const rows = [...this.hiddenRowSet].filter(
-      (row) => row < this.valueRows && !(filtered && row > filtered.top && row <= filtered.bottom),
-    );
-    if (rows.length > 0) {
-      losses.add('hiddenRow', this.name, rows[0], 0, rows.length);
+  /** The rows of `sheet` that the file hides, by hand or by a filter. */
+  hiddenRows({ rowCount }: Worksheet): ReadonlySet<number> {
+    const hidden = new Set([...this.rowsHidden].filter((row) => row < rowCount));
+    for (let row = 0; this.othersHidden && row < rowCount; row++) {
+      if (!this.rowsShown.has(row)) hidden.add(row);
     }
-    for (const { from, to, hidden } of this.columns) {
-      const last = Math.min(to, this.valueCols - 1);
-      if (hidden && last >= from) {
-        losses.add('hiddenColumn', this.name, 0, from, last - from + 1);
-      }
+    return hidden;
+  }
+
+  /**
+   * Hide the rows and columns of `sheet` that the file hides, but for the rows
+   * `filtered` that its filter hides. Where that would leave none to see they
+   * are shown, which is reported.
+   */
+  hide(sheet: Worksheet, filtered: ReadonlySet<number>): void {
+    const { rowCount, columnCount } = sheet;
+    const rows = [...this.hiddenRows(sheet)].filter((row) => !filtered.has(row));
+    const cols = this.columns.filter(({ from, hidden }) => hidden && from < columnCount);
+    sheet.hiddenRows = tidySpans(
+      rows.map((row) => ({ from: row, to: row })),
+      rowCount,
+    );
+    sheet.hiddenCols = tidySpans(cols, columnCount);
+    if (rows.length > 0 && sheet.hiddenRows.length === 0) {
+      this.book.losses.add('hiddenRow', this.name, 0, 0, rowCount);
+    }
+    if (cols.length > 0 && sheet.hiddenCols.length === 0) {
+      this.book.losses.add('hiddenColumn', this.name, 0, 0, columnCount);
     }
   }
 }

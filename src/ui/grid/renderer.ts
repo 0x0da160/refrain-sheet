@@ -9,6 +9,7 @@
  * `this.core`.
  */
 import type { Tab } from '../../app/state';
+import { unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
 import { getLocale, t } from '../../app/i18n';
 import { nextZoomLevel } from '../../app/settings';
@@ -112,6 +113,7 @@ export class GridRenderer {
       locale: getLocale(),
       zoom: tab.zoom,
       hidden: this.core.metrics.hiddenOf(tab),
+      hiddenCols: unseenCols(tab),
       merges: mergesOf(tab).ranges,
     };
   }
@@ -133,6 +135,7 @@ export class GridRenderer {
       a.locale === b.locale &&
       a.zoom === b.zoom &&
       a.hidden === b.hidden &&
+      a.hiddenCols === b.hiddenCols &&
       a.merges === b.merges
     );
   }
@@ -480,15 +483,13 @@ export class GridRenderer {
     this.core.headerEl.style.height = `${this.core.metrics.rowH(tab)}px`;
     this.core.headerEl.append(this.core.cells.buildCorner(tab));
     const frozenCols = this.core.metrics.frozenColCount(tab);
-    for (let c = 0; c < frozenCols; c++) {
-      const pinnedHead = this.core.cells.buildColumnHeaderCell(tab, c, true);
-      this.core.cells.pinColumnCell(tab, pinnedHead, c, frozenCols);
-      this.core.headerEl.append(pinnedHead);
-    }
+    this.core.cells.appendPinned(tab, this.core.headerEl, frozenCols, (c) =>
+      this.core.cells.buildColumnHeaderCell(tab, c, true),
+    );
     const headSpacer = el('div', { className: 'vspacer', attrs: { 'aria-hidden': 'true' } });
     headSpacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     this.core.headerEl.append(headSpacer);
-    for (let c = win.colStart; c < win.colEnd; c++) {
+    for (const c of this.core.metrics.shownCols(tab, win.colStart, win.colEnd)) {
       this.core.headerEl.append(this.core.cells.buildColumnHeaderCell(tab, c, false));
     }
   }
@@ -522,7 +523,7 @@ export class GridRenderer {
     }
   }
 
-  /** The virtualized data rows (variable height); filter-hidden rows get no DOM. */
+  /** The virtualized data rows (variable height); hidden rows get no DOM. */
   private buildDataRows(
     tab: Tab,
     win: RenderWindow,
@@ -535,7 +536,7 @@ export class GridRenderer {
     for (let slot = win.rowStart; slot < win.rowEnd; slot++) {
       const height = idx.heightOf(slot);
       if (height === 0) {
-        continue; // hidden by the active filter: no DOM is materialized
+        continue; // hidden: no DOM is materialized
       }
       const row = this.core.metrics.docRowOf(tab, slot);
       const rowEl = el('div', {

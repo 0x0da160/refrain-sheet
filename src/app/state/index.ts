@@ -19,6 +19,7 @@ import { SheetFoldersState } from './sheet-folders';
 import { ObjectSelection } from './object-selection';
 import { WorksheetsState } from './worksheets';
 import * as conditionalFormats from './conditional-formats';
+import { firstCell } from './hidden-lines';
 import { shownCell, wholeBlocks } from './merged-cells';
 import { WriteGuards } from './write-guards';
 
@@ -132,7 +133,7 @@ export class AppState {
       history: new History(),
       handle,
       diskStamp: null,
-      selection: doc.rowCount > 0 ? { row: 0, col: 0 } : null,
+      selection: firstCell(doc),
       anchor: null,
       selectionKind: 'cell',
       rsfSaveExplained: false,

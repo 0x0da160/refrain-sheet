@@ -29,6 +29,9 @@ it.
 - [Merged cells](merged-cells.md) — several cells shown as one: what
   selecting, writing, copying, moving, sorting, printing and saving do with
   them, and what is refused so that no value is hidden without a word.
+- [Hidden rows, columns and sheets](hidden-rows-columns-and-sheets.md) — the
+  marks that say something is hidden, how it differs from what a filter hides,
+  and what print, sorting and files do with it.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual

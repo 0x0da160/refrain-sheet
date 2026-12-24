@@ -190,11 +190,12 @@ async function readSheetData(
 
 /** The row whose tag `scan` is at. */
 export function readRow(scan: XmlScanner, row: number): RawRow {
+  const height = numAttr(scan.attr('ht'));
   return {
     row,
-    height: numAttr(scan.attr('ht')),
+    height,
     custom: boolAttr(scan.attr('customHeight')),
-    hidden: boolAttr(scan.attr('hidden')),
+    hidden: boolAttr(scan.attr('hidden')) || height === 0,
     format: boolAttr(scan.attr('customFormat')) ? numAttr(scan.attr('s')) : null,
     outline: (numAttr(scan.attr('outlineLevel')) ?? 0) > 0,
   };

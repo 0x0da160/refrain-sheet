@@ -10,6 +10,14 @@ import type { Tab } from '../../state';
 import { tableFormatOf } from '../../table-format';
 import { clearPivotLinks } from '../../state/pivot-links';
 import { hasLeadingNotes, removeLeadingNotes } from '../leading-notes';
+import {
+  hideBlocked,
+  hideSelected,
+  showAllBlocked,
+  showBlocked,
+  showEveryLine,
+  showSelected,
+} from '../hidden';
 import { isGridSurface } from '../shared';
 import type { SheetOpId } from '../worksheets';
 import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
@@ -27,6 +35,18 @@ function sheetOp(id: SheetOpId, axis: 'row' | 'col'): CommandSpec {
       tab.selectionKind !== (axis === 'row' ? 'col' : 'row') &&
       sceneOf(tab) !== 'text',
   );
+}
+
+/** Hiding rows and columns or showing them again: `blocked` says why it cannot be done, or null when it can. */
+function hiding(
+  blocked: (ctx: CommandContext, tab: Tab) => string | null,
+  run: CommandSpec['run'],
+): CommandSpec {
+  return {
+    enabled: (ctx) => ctx.tab !== null && blocked(ctx, ctx.tab) === null,
+    disabledReason: (ctx) => ctx.tab && blocked(ctx, ctx.tab),
+    run,
+  };
 }
 
 /** A workbook-only command that runs against the active tab's workbook. */
@@ -194,6 +214,26 @@ export const SHEET_COMMANDS = {
     enabled: ({ tab }) => tab !== null && tab.selection !== null && isGridSurface(tab),
     run: (ctx) => ctx.commands.gridActions?.autoFitSelectedColumns(),
   },
+  'sheet.hideRows': hiding(
+    ({ state }, tab) => hideBlocked(state, tab, 'row'),
+    ({ tab, state, ui }) => tab && hideSelected(state, ui, tab, 'row'),
+  ),
+  'sheet.hideCols': hiding(
+    ({ state }, tab) => hideBlocked(state, tab, 'col'),
+    ({ tab, state, ui }) => tab && hideSelected(state, ui, tab, 'col'),
+  ),
+  'sheet.showRows': hiding(
+    ({ state }, tab) => showBlocked(state, tab, 'row'),
+    ({ tab, state, ui }) => tab && showSelected(state, ui, tab, 'row'),
+  ),
+  'sheet.showCols': hiding(
+    ({ state }, tab) => showBlocked(state, tab, 'col'),
+    ({ tab, state, ui }) => tab && showSelected(state, ui, tab, 'col'),
+  ),
+  'sheet.showAllHidden': hiding(
+    (_, tab) => showAllBlocked(tab),
+    ({ tab, state, ui }) => tab && showEveryLine(state, ui, tab),
+  ),
   // Filter and Sort work on a CSV tab too, on screen only: the file is saved unchanged.
   'sheet.filter': {
     enabled: hasCellSelection,

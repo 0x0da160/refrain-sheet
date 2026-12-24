@@ -16,6 +16,7 @@ import {
   type SheetFilter,
 } from '../../core/workbook/filter';
 import { filterSourceOf } from './filter-source';
+import { firstCell } from './hidden-lines';
 import {
   formulaReferencesSheet,
   invalidateSheetRefsInFormula,
@@ -373,7 +374,7 @@ export class WorksheetsState {
   adoptActiveSheetView(tab: Tab, doc: RsfDocument): void {
     const sheet = doc.activeSheet;
     const view = sheet.view;
-    tab.selection = view.selection ?? (sheet.rowCount > 0 ? { row: 0, col: 0 } : null);
+    tab.selection = view.selection ?? firstCell(doc);
     tab.anchor = view.anchor;
     tab.selectionKind = view.selectionKind;
     // Zoom and wrap are layered (worksheet > file > browser); the worksheet
@@ -398,6 +399,19 @@ export class WorksheetsState {
     this.saveSheetView(tab, doc);
     if (doc.setActiveSheetId(sheetId)) {
       this.adoptActiveSheetView(tab, doc);
+    }
+  }
+
+  /**
+   * Hide a worksheet from the strip or show it again, for `AppState.applySheetOp`:
+   * one that is shown again becomes the active one, and in place of an active
+   * one that is hidden the next shown one does.
+   */
+  applyVisibility(tab: Tab, doc: RsfDocument, sheetId: string, hidden: boolean): void {
+    doc.setSheetHidden(sheetId, hidden);
+    const next = hidden && doc.activeSheetId === sheetId ? doc.shownFrom(sheetId) : hidden ? null : sheetId;
+    if (next !== null) {
+      this.activateSheet(tab, doc, next);
     }
   }
 
@@ -652,7 +666,7 @@ export class WorksheetsState {
    * Delete several worksheets, then apply `extra` (a folder deletion's
    * organize step), as one atomic, undoable operation, with the same
    * #REF! rule as {@link deleteSheet}. Refused when it would leave no
-   * worksheet.
+   * worksheet that is shown.
    */
   deleteSheets(
     tab: Tab,
@@ -662,7 +676,7 @@ export class WorksheetsState {
     label: string,
   ): boolean {
     const doomed = doc.sheets.filter((sheet) => ids.includes(sheet.id));
-    if (doomed.length >= doc.sheetCount || (doomed.length === 0 && extra.length === 0)) {
+    if (!doc.staysShown(ids) || (doomed.length === 0 && extra.length === 0)) {
       return false;
     }
     // Invalidate references first (while the worksheets still exist), then

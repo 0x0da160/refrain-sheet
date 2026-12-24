@@ -5,6 +5,7 @@
  * changes are being saved into it, so that an object stays where it is.
  */
 import { Axis } from './axis';
+import { changedLines, eachLine, type HiddenChange, hiddenNow, type RowVisibility } from './hidden-change';
 import { MAX_COL_INDEX, MAX_ROW_INDEX, readRoot, readRow, type RawRow } from './sheet-read';
 import { endOfCells } from './sheet-tail';
 import { PX_PER_POINT, widthToPixels } from './sizes';
@@ -20,7 +21,7 @@ export interface SheetGeometry {
 export interface ColumnSetting {
   from: number;
   to: number;
-  /** In characters, null for the usual one. */
+  /** In characters, null for the usual one, also where the file says 0 as another way to hide them. */
   width: number | null;
   hidden: boolean;
   /** The index of the format of their blank cells. */
@@ -38,14 +39,15 @@ export function readColumns(cols: XmlNode | undefined): ColumnSetting[] {
   const columns = childrenOf(cols, 'col').flatMap((node): ColumnSetting[] => {
     const from = (numAttr(node.attrs.min) ?? 0) - 1;
     const to = Math.min((numAttr(node.attrs.max) ?? 0) - 1, MAX_COL_INDEX);
+    const width = numAttr(node.attrs.width);
     return from < 0 || to < from
       ? []
       : [
           {
             from,
             to,
-            width: numAttr(node.attrs.width),
-            hidden: boolAttr(node.attrs.hidden),
+            width: width || null,
+            hidden: boolAttr(node.attrs.hidden) || width === 0,
             format: numAttr(node.attrs.style),
           },
         ];
@@ -67,35 +69,55 @@ export function ownHeight({ height, custom }: RawRow): number | null {
   return px !== null && px > 0 && (custom || px >= TALL_ROW) ? px : null;
 }
 
+/** The rows that do not have the usual height. */
+export interface RowSizes {
+  /** Those with one of their own, px. */
+  heights: ReadonlyMap<number, number>;
+  hidden: Iterable<number>;
+  /** The rows the file has, when it hides all others; else null. */
+  listed: Iterable<number> | null;
+}
+
 /**
- * The worksheet's columns and rows; hidden columns take no room. `usual` is
- * its `<sheetFormatPr>`, and `digit` the width of a digit in the default font.
+ * The worksheet's columns and rows; hidden ones take no room. `usual` is its
+ * `<sheetFormatPr>`, and `digit` the width of a digit in the default font.
  */
 export function layOut(
   usual: Readonly<Record<string, string>> | undefined,
   columns: readonly ColumnSetting[],
-  heights: ReadonlyMap<number, number>,
+  { heights, hidden, listed }: RowSizes,
   digit: number,
 ): SheetGeometry {
   const pixels = (width: number): number => Math.max(0, widthToPixels(width, digit));
   const usualWidth = pixels(numAttr(usual?.defaultColWidth) ?? DEFAULT_WIDTH);
   const widths = new Map<number, number>();
-  for (const { from, to, width, hidden } of columns) {
-    const own = hidden ? 0 : width === null ? usualWidth : pixels(width);
+  for (const { from, to, width, hidden: none } of columns) {
+    const own = none ? 0 : width === null ? usualWidth : pixels(width);
     for (let col = from; col <= to; col++) widths.set(col, own);
   }
-  const usualHeight = (numAttr(usual?.defaultRowHeight) ?? DEFAULT_HEIGHT) * PX_PER_POINT;
+  const usualHeight = Math.abs((numAttr(usual?.defaultRowHeight) ?? DEFAULT_HEIGHT) * PX_PER_POINT);
+  const rows = new Map(heights);
+  for (const row of listed ?? []) {
+    if (!rows.has(row)) rows.set(row, usualHeight);
+  }
+  for (const row of hidden) rows.set(row, 0);
   return {
     cols: new Axis(usualWidth, widths, MAX_COL_INDEX),
-    rows: new Axis(Math.abs(usualHeight), heights, MAX_ROW_INDEX),
+    rows: new Axis(listed ? 0 : usualHeight, rows, MAX_ROW_INDEX),
   };
 }
 
-/** Sizes that are about to change, in the format's units; null is the usual one. */
+/** What is about to change: sizes in the format's units, null being the usual one, and what is hidden. */
 export interface SizeChange {
   widths?: ReadonlyMap<number, number | null>;
   heights?: ReadonlyMap<number, number | null>;
+  hiddenCols?: HiddenChange | null;
+  rows?: RowVisibility | null;
 }
+
+/** Whether the file hides every row it does not list. */
+export const hidesOtherRows = (usual: Readonly<Record<string, string>> | undefined): boolean =>
+  boolAttr(usual?.zeroHeight);
 
 const ROW_TAGS = /<(?:[\w.-]+:)?row(?:\s[^<>]*)?>/g;
 
@@ -116,25 +138,42 @@ export function readGeometry(xml: string, digit: number, change: SizeChange = {}
     if (name === 'cols') columns = readColumns(parseXml(xml.slice(start, scan.to)) ?? undefined);
   }
   const heights = new Map<number, number>();
+  const hidden = new Set(change.rows?.hide);
+  const listed = new Set<number>();
   let row = -1;
   for (const [tag] of xml.slice(from, endOfCells(xml)).matchAll(ROW_TAGS)) {
     row = Number(/\sr\s*=\s*["'](\d+)["']/.exec(tag)?.[1] ?? row + 2) - 1;
-    if (tag.includes('ht')) {
-      const own = new XmlScanner(tag);
-      const px = own.next() ? ownHeight(readRow(own, row)) : null;
+    listed.add(row);
+    if (tag.includes('ht') || tag.includes('hidden')) {
+      const scanner = new XmlScanner(tag);
+      scanner.next();
+      const own = readRow(scanner, row);
+      const px = ownHeight(own);
       if (px !== null) heights.set(row, px);
+      if (change.rows?.now(row) ?? own.hidden) hidden.add(row);
     }
   }
+  for (const line of eachLine(change.rows?.show ?? [])) listed.add(line);
   for (const [at, points] of change.heights ?? []) {
     if (points === null) heights.delete(at);
     else heights.set(at, points * PX_PER_POINT);
   }
-  const changed = [...(change.widths ?? [])].map(([col, width]): ColumnSetting => ({
-    from: col,
-    to: col,
-    width,
-    hidden: false,
-    format: null,
-  }));
-  return layOut(usual, [...columns, ...changed], heights, digit);
+  const settingOf = (col: number): ColumnSetting | undefined =>
+    columns.find(({ from: first, to }) => first <= col && col <= to);
+  const { widths, hiddenCols } = change;
+  const changed = [...new Set([...(widths?.keys() ?? []), ...changedLines(hiddenCols ?? null)])].map(
+    (col): ColumnSetting => {
+      const known = settingOf(col);
+      const width = widths?.get(col);
+      return {
+        from: col,
+        to: col,
+        width: width === undefined ? (known?.width ?? null) : width,
+        hidden: hiddenNow(hiddenCols ?? null, col) ?? known?.hidden ?? false,
+        format: null,
+      };
+    },
+  );
+  const rows = { heights, hidden, listed: hidesOtherRows(usual) ? listed : null };
+  return layOut(usual, [...columns, ...changed], rows, digit);
 }

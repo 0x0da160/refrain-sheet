@@ -58,8 +58,9 @@ export class DragOperations {
     if (target?.closest<HTMLElement>('[data-movehandle]')) {
       // Begin a range-move drag from the current selection (RSF only).
       const range = this.core.state.selectedRange(tab);
-      if (range && isWorkbook(tab.doc)) {
-        this.beginMove(tab, range, { row: range.top, col: range.left }, event);
+      const drawn = range && this.core.metrics.shownWithin(tab, range);
+      if (drawn && isWorkbook(tab.doc)) {
+        this.beginMove(tab, range, { row: drawn.top, col: drawn.left }, event);
       }
       return true;
     }
@@ -236,7 +237,8 @@ export class DragOperations {
     if (!isWorkbook(tab.doc) || this.core.editor !== null || tab.doc !== this.core.lastDoc) {
       return null;
     }
-    const range = this.core.state.selectedRange(tab);
+    const selected = this.core.state.selectedRange(tab);
+    const range = selected && this.core.metrics.shownWithin(tab, selected);
     const cellEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-row][data-col]');
     if (!range || !cellEl) {
       return null;
@@ -358,6 +360,9 @@ export class DragOperations {
     const cols = move.axis === 'col';
     this.core.element.classList.add(cols ? 'moving-cols' : 'moving-rows');
     const length = cols ? tab.doc.columnCount : tab.doc.rowCount;
+    // A boundary next to hidden rows or columns shows at the first one past them.
+    const before = move.to === null ? null : this.core.metrics.nextShown(tab, move.axis, move.to, 1);
+    const last = this.core.metrics.nextShown(tab, move.axis, length - 1, -1);
     const cells = this.core.element.querySelectorAll<HTMLElement>(
       cols ? '[data-col], [data-colhead]' : '[data-row][data-col], [data-rowhead]',
     );
@@ -368,10 +373,10 @@ export class DragOperations {
       if (index >= move.from && index < move.from + move.count) {
         cell.classList.add('axis-move-source');
       }
-      if (move.to !== null) {
-        if (index === move.to) {
+      if (before !== null) {
+        if (index === before) {
           cell.classList.add('axis-drop-before');
-        } else if (move.to === length && index === length - 1) {
+        } else if (before === length && index === last) {
           cell.classList.add('axis-drop-after');
         }
       }

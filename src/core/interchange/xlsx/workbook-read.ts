@@ -20,6 +20,7 @@ export interface BookSheet {
   path: string;
   /** Its place among all sheets of the file, chart sheets included. */
   index: number;
+  hidden: boolean;
   scope: FormulaScope;
 }
 
@@ -75,16 +76,19 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
   const tables = new Map<string, TableInfo>();
   const nameOf = (name: string, sheet: number): string | null =>
     defined.get(nameKey(name, sheet)) ?? defined.get(nameKey(name, null)) ?? null;
+  // A workbook shows at least one worksheet.
+  const isShown = kept.some(({ hidden }) => !hidden);
+  if (!isShown) {
+    losses.add('hiddenSheet', names[0]);
+  }
   const sheets = kept.map(({ fileName, path: part, index, hidden }, i): BookSheet => {
-    if (hidden) {
-      losses.add('hiddenSheet', names[i]);
-    }
     readTables(pack, part, names[i], tables);
     return {
       name: names[i],
       fileName,
       path: part,
       index,
+      hidden: hidden && (isShown || i > 0),
       scope: {
         sheet: names[i],
         sheetName: (name) => byKey.get(name.toLowerCase()) ?? null,
@@ -104,12 +108,16 @@ export function readBook(pack: XlsxPackage, losses: LossLog): Book | BookError {
     date1904: boolAttr(child(root, 'workbookPr')?.attrs.date1904),
     staleResults: boolAttr(calc?.attrs.fullCalcOnLoad),
     iterative: boolAttr(calc?.attrs.iterate),
-    active: Math.max(
-      0,
-      sheets.findIndex((sheet) => sheet.index === activeTab),
-    ),
+    active: openedOn(sheets, activeTab),
     builtInName: (name, sheet) => defined.get(nameKey(name, sheet.index)) ?? null,
   };
+}
+
+/** The place of the worksheet the file opens on, or of the next one that is shown. */
+function openedOn(sheets: readonly BookSheet[], activeTab: number): number {
+  const from = sheets.some(({ index }) => index === activeTab) ? activeTab : 0;
+  const shown = sheets.flatMap(({ index, hidden }, place) => (hidden ? [] : [{ index, place }]));
+  return (shown.find(({ index }) => index >= from) ?? shown[0]).place;
 }
 
 /** The sheets that are worksheets, with their parts; any other kind has no cells to read. */

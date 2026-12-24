@@ -109,6 +109,12 @@ A worksheet's merged cells, `mergedCells`, are a new optional key as well (see
 the same cells side by side, each with its own value and look, and saving the
 file there drops the merging and nothing else.
 
+What a person hid, `hiddenRows`, `hiddenColumns` and `hidden`, are new optional
+keys too (see
+[json-document.md](json-document.md#hidden-rows-columns-and-worksheets)). A
+release before them shows those rows, columns and worksheets, and saving the
+file there drops the hiding and nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

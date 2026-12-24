@@ -31,9 +31,7 @@ export class SheetRegistry {
     this.list = sheets;
     this.activeId = sheets[0].id;
     this.nextSeq = sheets.length + 1;
-    if (activeId !== undefined) {
-      this.restoreActive(activeId);
-    }
+    this.restoreActive(activeId ?? sheets[0].id);
   }
 
   /** The worksheets, in display order (read-only view). */
@@ -130,9 +128,15 @@ export class SheetRegistry {
     const [sheet] = this.list.splice(index, 1);
     if (this.activeId === id) {
       // Activate the neighbour that takes the removed worksheet's place.
-      this.activeId = this.list[Math.min(index, this.list.length - 1)].id;
+      this.activeId = (this.shownFrom(index) ?? this.list[Math.min(index, this.list.length - 1)]).id;
     }
     return { sheet, index };
+  }
+
+  /** The worksheet the strip shows at `index` or next after it, else the last one before it; null for none. */
+  shownFrom(index: number): Worksheet | null {
+    const shown = (sheet: Worksheet): boolean => !sheet.hidden;
+    return this.list.slice(index).find(shown) ?? this.list.slice(0, index).reverse().find(shown) ?? null;
   }
 
   /** Move a worksheet to a new position; false when nothing moved. */
@@ -153,10 +157,7 @@ export class SheetRegistry {
   /** Replace every worksheet (a version-history restore), restoring `activeId` when it still exists. */
   replaceAll(sheets: Worksheet[], activeId: string | undefined): void {
     this.list = sheets;
-    this.activeId = sheets[0].id;
-    if (activeId !== undefined) {
-      this.restoreActive(activeId);
-    }
+    this.restoreActive(activeId ?? sheets[0].id);
     this.nextSeq = sheets.length + 1;
   }
 
@@ -185,8 +186,16 @@ export class SheetRegistry {
 
   private restoreActive(activeId: string): void {
     // Restore the saved active worksheet when it still exists; otherwise fall
-    // back safely to the first worksheet.
-    const active = activeId && this.list.find((s) => s.id === activeId);
-    this.activeId = active ? active.id : this.list[0].id;
+    // back safely to the first worksheet. One that is hidden gives way to one that is not.
+    const active = (activeId && this.list.find((s) => s.id === activeId)) || this.list[0];
+    this.activeId = active.id;
+    if (active.hidden) {
+      const shown = this.shownFrom(this.indexOf(active.id));
+      if (shown) {
+        this.activeId = shown.id;
+      } else {
+        active.hidden = false; // a workbook always shows a worksheet
+      }
+    }
   }
 }

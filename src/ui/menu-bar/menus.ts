@@ -21,6 +21,7 @@ import {
   ClipboardCopy,
   ClipboardPaste,
   Cloud,
+  EyeOff,
   FileCog,
   FileDown,
   FilePenLine,
@@ -48,7 +49,14 @@ import { displayShortcut, isMacPlatform } from '../../app/shortcuts';
 import type { MenuChecks, MenuDef, MenuItemDef } from './menu-model';
 import { markdownFormatItems, markdownInsertItems, markdownViewItems } from './markdown-items';
 import { sourceFormatItems } from './source-items';
-import { barItems, freezeItems, gridLookItems, sheetFontItems, zoomItems } from './view-items';
+import {
+  barItems,
+  freezeItems,
+  gridLookItems,
+  hiddenLineItems,
+  sheetFontItems,
+  zoomItems,
+} from './view-items';
 
 /** Menu shortcut labels name Cmd instead of Ctrl on macOS. */
 const IS_MAC = isMacPlatform();
@@ -199,6 +207,7 @@ function viewMenu(checks: MenuChecks): MenuDef {
       { labelKey: 'menu.view.sheetFont', icon: TypeIcon, submenu: sheetFontItems(checks) },
       { labelKey: 'menu.view.gridLook', icon: Grid3x3, submenu: gridLookItems(checks) },
       { labelKey: 'menu.view.freeze', icon: Pin, submenu: freezeItems(checks) },
+      { labelKey: 'menu.view.hiddenLines', icon: EyeOff, submenu: hiddenLineItems() },
       'separator',
       {
         // On a Markdown/JSON/YAML/text worksheet it wraps the editor's long lines.
@@ -382,6 +391,9 @@ function sheetMenu(checks: MenuChecks): MenuDef {
           { labelKey: 'menu.sheet.moveSheetLast', command: 'worksheet.moveLast' },
         ],
       },
+      'separator',
+      { labelKey: 'menu.sheet.hideSheet', command: 'worksheet.hide' },
+      { labelKey: 'menu.sheet.showHiddenSheets', command: 'worksheet.showHidden' },
       'separator',
       { labelKey: 'menu.sheet.nextSheet', command: 'worksheet.next', shortcut: 'Ctrl+Alt+PageDown' },
       { labelKey: 'menu.sheet.prevSheet', command: 'worksheet.prev', shortcut: 'Ctrl+Alt+PageUp' },

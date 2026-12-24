@@ -92,17 +92,20 @@ export class MergeLayer {
     const x = metrics.colOffset(tab, block.left);
     const width = metrics.colOffset(tab, block.right + 1) - x;
     const cells: HTMLElement[] = [];
-    if (block.left < frozen) {
-      const size = metrics.colOffset(tab, Math.min(block.right + 1, frozen)) - x;
+    const pinnedSize = metrics.colOffset(tab, Math.min(block.right + 1, frozen)) - x;
+    if (block.left < frozen && pinnedSize > 0) {
+      const size = pinnedSize;
       const cell = this.buildCell(tab, block, { width, height }, rows, { offset: 0, size });
       cell.classList.add('colpin');
-      cell.classList.toggle('colpin-edge', block.right >= frozen - 1);
+      cell.classList.toggle('colpin-edge', x + size >= metrics.frozenColsWidth(tab));
       cells.push(cell);
     }
     const from = Math.max(block.left, frozen);
     if (block.right >= from && from < win.colEnd && block.right >= win.colStart) {
       const offset = metrics.colOffset(tab, from) - x;
-      cells.push(this.buildCell(tab, block, { width, height }, rows, { offset, size: width - offset }));
+      if (width > offset) {
+        cells.push(this.buildCell(tab, block, { width, height }, rows, { offset, size: width - offset }));
+      }
     }
     if (cells.length === 0) {
       return null;

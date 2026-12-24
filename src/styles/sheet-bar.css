@@ -45,6 +45,11 @@
   white-space: nowrap;
 }
 
+/* A hidden sheet has a tab only while it is on screen, with the crossed-out eye before its name. */
+.sheet-tab.sheet-hidden .sheet-label {
+  color: var(--fg-muted);
+}
+
 /* A document tab dragged over the strip: dropping it adds its file as a sheet. */
 .sheet-strip.drop-merge {
   box-shadow: inset 0 0 0 2px var(--accent);

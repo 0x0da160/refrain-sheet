@@ -20,6 +20,7 @@ import { detachLostCharts } from './sheet-charts';
 import type { SheetImageEntry } from './sheet-images';
 import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
+import { spansEqual, tidySpans, type HiddenSpans } from './hidden-lines';
 import { mergesEqual, tidyMerges, type MergedRange } from './merged-cells';
 import { printAreasEqual } from './print-area';
 import { pivotRecordsEqual, type PivotRecord } from '../pivot';
@@ -365,6 +366,38 @@ export class RsfDocument extends Workbook {
       if (this.hasSpills(sheet.id)) {
         this.recalculate();
       }
+    }
+  }
+
+  /** Replace the rows or columns a person hid on a worksheet (persisted, so this marks the file changed). */
+  setHiddenLinesOn(sheetId: string | undefined, axis: 'row' | 'col', spans: HiddenSpans): void {
+    const sheet = this.resolveSheet(sheetId);
+    const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
+    if (this.bumpIf(!spansEqual(sheet[lines], spans))) {
+      sheet[lines] = tidySpans(spans, axis === 'row' ? sheet.rowCount : sheet.columnCount);
+    }
+  }
+
+  /** The worksheets the strip shows whichever is active, in order. There is always one. */
+  get shownSheets(): readonly Worksheet[] {
+    return this.sheets.filter((sheet) => !sheet.hidden);
+  }
+
+  /** Whether a worksheet that is shown is left without the ones `ids` names. */
+  staysShown(ids: readonly string[]): boolean {
+    return this.shownSheets.some((sheet) => !ids.includes(sheet.id));
+  }
+
+  /** The id of the shown worksheet that takes the place of `id`: the next one, else the one before; null for none. */
+  shownFrom(id: string): string | null {
+    return this.registry.shownFrom(this.sheetIndex(id))?.id ?? null;
+  }
+
+  /** Leave a worksheet out of the strip, or show it again (persisted, so this marks the file changed). */
+  setSheetHidden(id: string, hidden: boolean): void {
+    const sheet = this.resolveSheet(id);
+    if (this.bumpIf(sheet.hidden !== hidden)) {
+      sheet.hidden = hidden;
     }
   }
 

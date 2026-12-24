@@ -81,6 +81,9 @@ the same content is the same document.
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
 | `printArea`          | string           | Grid only: the print area (below), `"A1:F40"`. Left out when none.                       |
 | `mergedCells`        | array of strings | Grid only: blocks shown as one cell (below), `["A1:C1"]`. Left out when none.            |
+| `hiddenRows`         | array of strings | Grid only: rows not shown (below), `["3:5"]`. Left out when none.                        |
+| `hiddenColumns`      | array of strings | Grid only: columns not shown (below), `["C:E"]`. Left out when none.                     |
+| `hidden`             | `true`           | The worksheet is left out of the sheet strip (below). Left out when it is shown.         |
 | `pivotTable`         | object           | Grid only: the pivot table this sheet was made by (below). Left out when none.           |
 | `pivot`              | object           | Grid only: the same, as the first release wrote it (below). Read, no longer written.     |
 
@@ -133,6 +136,27 @@ non-grid worksheet is `bad-shape`, and more than 200,000 entries are
 A single cell, and a block that overlaps one before it, is dropped. A reader
 that does not know the key ignores it and shows every cell on its own, with
 the covered cells' values, so the key keeps `"version": 1`.
+
+### Hidden rows, columns and worksheets
+
+`hiddenRows` and `hiddenColumns` list the rows and columns a person hid with
+View > Hidden Rows & Columns (`src/core/workbook/hidden-lines.ts`), as spans of
+1-based row numbers (`"3:5"`, a single row `"3:3"`) and of column letters in
+upper case (`"C:E"`), from the first to the last. Their cells stay in `cells`
+as they are. The rows a `filter` hides are not listed. A value that is not a
+list, an entry spelled any other way, or the key on a non-grid worksheet is
+`bad-shape`, and more than 1,000,000 entries are `too-large`. A reader puts the
+spans in order and joins those that meet, cuts them to `rows` and `cols`, and
+drops a list that would hide every row or every column. They mean nothing on
+grid paper.
+
+`hidden` is `true` for a worksheet of any kind that the sheet strip leaves out
+(Sheet > Hide Sheet); a value that is not a boolean is `bad-shape`. When every
+worksheet is hidden, a reader shows the first one, and it opens on a shown one
+when `activeSheetId` names a hidden one.
+
+A reader that does not know these keys ignores them and shows everything, so
+they keep `"version": 1`.
 
 ### Pivot table
 

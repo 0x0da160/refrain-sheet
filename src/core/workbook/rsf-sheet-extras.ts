@@ -7,10 +7,11 @@
  * `conditionalFormats` (`rsf-conditional-formats.ts`), its `objects`
  * (`rsf-sheet-objects.ts`), its `paper` square (`grid-paper.ts`), its
  * `rowHeights` (`row-heights.ts`), its `printArea` (`print-area.ts`), its
- * `mergedCells` (`merged-cells.ts`), its pivot table link (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
+ * `mergedCells` (`merged-cells.ts`), its `hiddenRows` and `hiddenColumns`
+ * (`hidden-lines.ts`), whether it is `hidden` itself, its pivot table link (`rsf-pivot.ts`), and the file's `images` (`rsf-images.ts`). Like every key in
  * the codec, a known key with the wrong shape fails the whole file.
  */
-import { cellLabel, parseRef } from '../formula';
+import { cellLabel, columnIndex, parseRef } from '../formula';
 import {
   MAX_VALIDATION_LIST_VALUES,
   MAX_VALIDATION_RULES,
@@ -34,6 +35,7 @@ import { checkChartSources } from './rsf-sheet-charts';
 import { objectsFromJson, objectsToJson } from './rsf-sheet-objects';
 import type { SheetObject } from './sheet-objects';
 import { isPaperSquare } from './grid-paper';
+import { spanToText, tidySpans, type HiddenSpan, type HiddenSpans } from './hidden-lines';
 import { MAX_MERGED_RANGES, tidyMerges, type MergedRange } from './merged-cells';
 import { clampRowHeight } from './row-heights';
 import { clipPrintArea, parsePrintArea, printAreaToText } from './print-area';
@@ -92,6 +94,11 @@ export interface RsfSheetExtras extends RsfSheetPlacement {
   printArea?: PrintArea;
   /** Blocks of cells shown as one, top to bottom and left to right; none overlaps another. */
   mergedCells?: readonly MergedRange[];
+  /** The rows and columns a person hid, as spans in order; never all of them. */
+  hiddenRows?: HiddenSpans;
+  hiddenColumns?: HiddenSpans;
+  /** The worksheet strip leaves the worksheet out. */
+  hidden?: boolean;
   /** A pivot table sheet's link: the worksheet it reads, and how it was built (`rsf-pivot.ts`; the `pivotTable` key). */
   pivot?: PivotRecord;
 }
@@ -122,6 +129,15 @@ export function sheetExtrasToJson(sheet: RsfSheetExtras): { [key: string]: Json 
   }
   if (sheet.mergedCells && sheet.mergedCells.length > 0) {
     out.mergedCells = sheet.mergedCells.map(printAreaToText);
+  }
+  if (sheet.hiddenRows && sheet.hiddenRows.length > 0) {
+    out.hiddenRows = sheet.hiddenRows.map((span) => spanToText(span, 'row'));
+  }
+  if (sheet.hiddenColumns && sheet.hiddenColumns.length > 0) {
+    out.hiddenColumns = sheet.hiddenColumns.map((span) => spanToText(span, 'col'));
+  }
+  if (sheet.hidden) {
+    out.hidden = true;
   }
   if (sheet.pivot) {
     out.pivotTable = pivotToJson(sheet.pivot);
@@ -187,6 +203,7 @@ export function sheetExtrasFromJson(
   if (merges) {
     out.mergedCells = merges;
   }
+  Object.assign(out, hiddenFromJson(value, sheet, fail, out.paper !== undefined));
   // `pivotTable` holds every setting; the first release's `pivot` is still read, and the newer key wins.
   if (value.pivot !== undefined || value.pivotTable !== undefined) {
     if ((sheet.kind ?? 'grid') !== 'grid') {
@@ -199,16 +216,50 @@ export function sheetExtrasFromJson(
 }
 
 /**
+ * What a person hid: the worksheet's `hiddenRows` and `hiddenColumns`, which
+ * grid paper has none of, and `hidden` for the worksheet itself.
+ */
+function hiddenFromJson(
+  value: { [key: string]: unknown },
+  sheet: { kind?: string; rowCount: number; columnCount: number },
+  fail: Fail,
+  isPaper: boolean,
+): Pick<RsfSheetExtras, 'hiddenRows' | 'hiddenColumns' | 'hidden'> {
+  const out: Pick<RsfSheetExtras, 'hiddenRows' | 'hiddenColumns' | 'hidden'> = {};
+  const hiddenRows = gridList(value.hiddenRows, sheet, fail, (list, rows) =>
+    hiddenSpansFromJson(list, 'row', rows, fail),
+  );
+  if (hiddenRows && !isPaper) {
+    out.hiddenRows = hiddenRows;
+  }
+  const hiddenColumns = gridList(value.hiddenColumns, sheet, fail, (list, _rows, cols) =>
+    hiddenSpansFromJson(list, 'col', cols, fail),
+  );
+  if (hiddenColumns && !isPaper) {
+    out.hiddenColumns = hiddenColumns;
+  }
+  if (value.hidden !== undefined) {
+    if (typeof value.hidden !== 'boolean') {
+      return fail();
+    }
+    if (value.hidden) {
+      out.hidden = true;
+    }
+  }
+  return out;
+}
+
+/**
  * A grid-only list key (`conditionalFormats`, `objects`) read by `read`
  * against the worksheet's size: undefined when absent or empty, and
  * `bad-shape` on any other kind of worksheet.
  */
-function gridList<T>(
+function gridList<T extends readonly unknown[]>(
   value: unknown,
   sheet: { kind?: string; rowCount: number; columnCount: number },
   fail: Fail,
-  read: (value: unknown, rowCount: number, columnCount: number, fail: Fail) => T[],
-): T[] | undefined {
+  read: (value: unknown, rowCount: number, columnCount: number, fail: Fail) => T,
+): T | undefined {
   if (value === undefined) {
     return undefined;
   }
@@ -236,6 +287,31 @@ function mergedCellsFromJson(value: unknown, rows: number, cols: number, fail: F
     return range && printAreaToText(range) === text ? range : fail();
   });
   return tidyMerges(ranges, rows, cols);
+}
+
+/** Most spans of hidden rows, or of hidden columns, one worksheet may list. */
+const MAX_HIDDEN_SPANS = 1_000_000;
+
+/**
+ * `["3:5", "9:9"]` (rows from 1) or `["C:E"]` (columns), each spelled as the
+ * writer does. A span reaching past the worksheet is cut to it, and a list
+ * that would hide everything hides nothing.
+ */
+function hiddenSpansFromJson(value: unknown, axis: 'row' | 'col', size: number, fail: Fail): HiddenSpans {
+  if (!Array.isArray(value)) {
+    return fail();
+  }
+  if (value.length > MAX_HIDDEN_SPANS) {
+    return fail('too-large');
+  }
+  const line = (name: string): number => (axis === 'row' ? Number(name) - 1 : columnIndex(name));
+  const spans = value.map((text: unknown): HiddenSpan => {
+    const ends = typeof text === 'string' ? text.split(':') : [];
+    const span = { from: line(ends[0] ?? ''), to: line(ends[1] ?? '') };
+    const inOrder = span.from >= 0 && span.from <= span.to && span.to < Number.MAX_SAFE_INTEGER;
+    return inOrder && spanToText(span, axis) === text ? span : fail();
+  });
+  return tidySpans(spans, size);
 }
 
 /**

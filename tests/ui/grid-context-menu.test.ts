@@ -147,6 +147,10 @@ describe('the grid right-click menu (#396)', () => {
       t('menu.sheet.insertColRight'),
       t('menu.sheet.deleteCols'),
       t('menu.sheet.autoFitCols'),
+      t('menu.hidden.hideRows'),
+      t('menu.hidden.hideCols'),
+      t('menu.hidden.showRows'),
+      t('menu.hidden.showCols'),
     ]);
   });
 
@@ -187,6 +191,8 @@ describe('the header right-click menus', () => {
       t('menu.sheet.insertColRight'),
       t('menu.sheet.deleteCols'),
       t('menu.sheet.autoFitCols'),
+      t('menu.hidden.hideCols'),
+      t('menu.hidden.showCols'),
       t('menu.sheet.sort'),
       t('menu.sheet.filter'),
       t('menu.sheet.headerFilter'),
@@ -233,6 +239,8 @@ describe('the header right-click menus', () => {
       t('menu.sheet.insertRowBelow'),
       t('menu.sheet.deleteRows'),
       t('menu.format.rowHeight'),
+      t('menu.hidden.hideRows'),
+      t('menu.hidden.showRows'),
       t('menu.edit.cut'),
       t('menu.edit.copy'),
       t('menu.edit.paste'),

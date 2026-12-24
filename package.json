@@ -46,6 +46,7 @@
     "check:knowledge": "node scripts/check/knowledge.mjs",
     "check:knip": "node scripts/check/knip.mjs",
     "check:layout": "node scripts/check/layout.mjs",
+    "check:references": "node scripts/check/references.mjs",
     "check:generated": "node scripts/check/generated.mjs",
     "check:eol": "node scripts/check/eol.mjs",
     "security:scan": "node scripts/security/scan.mjs",

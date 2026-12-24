@@ -205,27 +205,22 @@ export class Dialogs {
     );
   }
 
-  /** See `FileIoDialogs.promptDriveName` for the full behavior contract. */
   promptDriveName(suggested: string): Promise<string | null> {
     return this.fileIo.promptDriveName(suggested);
   }
 
-  /** See `FileIoDialogs.promptRsfPassword` for the full behavior contract. */
   promptRsfPassword(name: string, retry: boolean): Promise<string | null> {
     return this.fileIo.promptRsfPassword(name, retry);
   }
 
-  /** See `FileIoDialogs.promptNewRsfPassword` for the full behavior contract. */
   promptNewRsfPassword(name: string): Promise<string | null> {
     return this.fileIo.promptNewRsfPassword(name);
   }
 
-  /** See `FileIoDialogs.chooseSaveOptions` for the full behavior contract. */
   chooseSaveOptions(tab: Tab, downloadNote: string | null): Promise<SaveOptions | null> {
     return this.fileIo.chooseSaveOptions(tab, downloadNote);
   }
 
-  /** See `reviewCsvChanges` (`csv-changes.ts`) for the full behavior contract. */
   reviewCsvChanges(tab: Tab, exportList?: () => Promise<string | null>): Promise<CsvChangesChoice | null> {
     return reviewCsvChanges(tab, exportList);
   }
@@ -240,17 +235,14 @@ export class Dialogs {
     return offerChangeRecord(name, record, write);
   }
 
-  /** See `FileIoDialogs.confirmUnrepresentable` for the full behavior contract. */
   confirmUnrepresentable(encodingLabel: string, cells: UnrepresentableCell[]): Promise<boolean> {
     return this.fileIo.confirmUnrepresentable(encodingLabel, cells);
   }
 
-  /** See `FileIoDialogs.notifyNcr` for the full behavior contract. */
   notifyNcr(reports: NcrCellReport[]): Promise<void> {
     return this.fileIo.notifyNcr(reports);
   }
 
-  /** See `FileIoDialogs.confirmUndecodableEdit` for the full behavior contract. */
   confirmUndecodableEdit(cells: Array<{ row: number; col: number }>): Promise<boolean> {
     return this.fileIo.confirmUndecodableEdit(cells);
   }
@@ -260,12 +252,10 @@ export class Dialogs {
     return this.fileIo.confirmJsonlTypeChange(cells);
   }
 
-  /** See `FileIoDialogs.chooseReopen` for the full behavior contract. */
   chooseReopen(tab: Tab): Promise<{ encoding: EncodingId; delimiter: DelimiterId } | null> {
     return this.fileIo.chooseReopen(tab);
   }
 
-  /** See `FileIoDialogs.chooseFileType` for the full behavior contract. */
   chooseFileType(name: string, purpose: 'open' | 'reopen'): Promise<OpenAsKind | null> {
     return this.fileIo.chooseFileType(name, purpose);
   }
@@ -280,7 +270,6 @@ export class Dialogs {
     return this.fileIo.explainRsfSave(name);
   }
 
-  /** See `FileIoDialogs.chooseExportCsv` for the full behavior contract. */
   chooseExportCsv(name: string, currentDelimiter: DelimiterId): Promise<CsvExportOptions | null> {
     return this.fileIo.chooseExportCsv(name, currentDelimiter);
   }
@@ -375,7 +364,6 @@ export class Dialogs {
     );
   }
 
-  /** See `FilterDialog.chooseFilter` for the full behavior contract. */
   chooseFilter(
     input: FilterDialogInput,
     onApply?: ApplyHandler<FilterDialogResult>,
@@ -388,7 +376,6 @@ export class Dialogs {
     return openColumnMenu(input);
   }
 
-  /** See `RangeRuleDialogs.chooseSort` for the full behavior contract. */
   chooseSort(
     input: SortDialogInput,
     onApply?: ApplyHandler<SortDialogResult>,
@@ -396,7 +383,6 @@ export class Dialogs {
     return this.ruleDialogs.chooseSort(input, onApply);
   }
 
-  /** See `RangeRuleDialogs.chooseDataValidation` for the full behavior contract. */
   chooseDataValidation(
     input: DataValidationDialogInput,
     onApply?: ApplyHandler<DataValidationDialogResult>,
@@ -404,7 +390,6 @@ export class Dialogs {
     return this.ruleDialogs.chooseDataValidation(input, onApply);
   }
 
-  /** See `RangeRuleDialogs.chooseCellComment` for the full behavior contract. */
   chooseCellComment(input: CellCommentDialogInput): Promise<CellCommentDialogResult | null> {
     return this.ruleDialogs.chooseCellComment(input);
   }
@@ -449,12 +434,10 @@ export class Dialogs {
     return confirmImportFix(input);
   }
 
-  /** See `SheetOpsDialogs.chooseInsertShift` for the full behavior contract. */
   chooseInsertShift(rows: number, cols: number): Promise<'right' | 'down' | null> {
     return this.sheetOps.chooseInsertShift(rows, cols);
   }
 
-  /** See `SheetOpsDialogs.chooseSheetTabColor` for the full behavior contract. */
   chooseSheetTabColor(current: string | null): Promise<ColorDialogResult | null> {
     return this.sheetOps.chooseSheetTabColor(current);
   }
@@ -481,7 +464,6 @@ export class Dialogs {
     return chooseHiddenSheets(sheets, current);
   }
 
-  /** See `SheetOpsDialogs.promptSheetName` for the full behavior contract. */
   promptSheetName(
     mode: 'add' | 'rename' | 'duplicate',
     current: string,
@@ -491,17 +473,14 @@ export class Dialogs {
     return this.sheetOps.promptSheetName(mode, current, validate, kindOptions);
   }
 
-  /** See `SheetOpsDialogs.confirmDeleteSheet` for the full behavior contract. */
   confirmDeleteSheet(name: string, referenceCount: number, chartCount: number): Promise<boolean> {
     return this.sheetOps.confirmDeleteSheet(name, referenceCount, chartCount);
   }
 
-  /** See `SheetOpsDialogs.confirmRangeMoveOverwrite` for the full behavior contract. */
   confirmRangeMoveOverwrite(input: RangeMoveConfirmInput): Promise<boolean> {
     return this.sheetOps.confirmRangeMoveOverwrite(input);
   }
 
-  /** See `SheetOpsDialogs.promptMoveTarget` for the full behavior contract. */
   promptMoveTarget(
     source: string,
     suggestion: string,
@@ -515,27 +494,22 @@ export class Dialogs {
     return this.sheetOps.promptRowHeight(current);
   }
 
-  /** See `SheetOpsDialogs.promptGoToCell` for the full behavior contract. */
   promptGoToCell(suggestion: string, validate: (text: string) => string | null): Promise<string | null> {
     return this.sheetOps.promptGoToCell(suggestion, validate);
   }
 
-  /** See `SheetOpsDialogs.confirmReplaceAllWorkbook` for the full behavior contract. */
   confirmReplaceAllWorkbook(input: WorkbookReplaceConfirmInput): Promise<boolean> {
     return this.sheetOps.confirmReplaceAllWorkbook(input);
   }
 
-  /** See `FormatDialogs.chooseTextColor` for the full behavior contract. */
   chooseTextColor(current: string | null): Promise<ColorDialogResult | null> {
     return this.format.chooseTextColor(current);
   }
 
-  /** See `FormatDialogs.chooseBackgroundColor` for the full behavior contract. */
   chooseBackgroundColor(current: string | null): Promise<ColorDialogResult | null> {
     return this.format.chooseBackgroundColor(current);
   }
 
-  /** See `FormatDialogs.chooseBorders` for the full behavior contract. */
   chooseBorders(
     current: Partial<Record<BorderSide, string>>,
     currentLineStyle: BorderLineStyle | null,
@@ -545,7 +519,6 @@ export class Dialogs {
     return this.format.chooseBorders(current, currentLineStyle, currentWidth, onApply);
   }
 
-  /** See `chooseNumberFormat` (`./number-format.ts`) for the full behavior contract. */
   chooseNumberFormat(
     current: NumberFormat | null,
     sample?: number | null,
@@ -554,12 +527,10 @@ export class Dialogs {
     return chooseNumberFormat(current, sample, dates);
   }
 
-  /** See `chooseFont` (`./font.ts`) for the full behavior contract. */
   chooseFont(current: FontDialogResult): Promise<FontDialogResult | null> {
     return chooseFont(current);
   }
 
-  /** See `FormatDialogs.chooseConditionalFormat` for the full behavior contract. */
   chooseConditionalFormat(
     input: ConditionalFormatDialogInput,
     onApply?: ApplyHandler<ConditionalFormatDialogResult>,
@@ -567,30 +538,23 @@ export class Dialogs {
     return this.format.chooseConditionalFormat(input, onApply);
   }
 
-  /** See `FileIoDialogs.chooseRecentFile` for the full behavior contract. */
   chooseRecentFile(entries: RecentFileChoice[]): Promise<string | 'clear' | null> {
     return this.fileIo.chooseRecentFile(entries);
   }
 
-  /**
-   * Choose which worksheet a multi-worksheet workbook exports to CSV. See
-   * `FileIoDialogs.chooseExportSheet` for the full behavior contract.
-   */
+  /** Choose which worksheet a multi-worksheet workbook exports to CSV. */
   chooseExportSheet(sheets: Array<{ id: string; name: string }>, currentId: string): Promise<string | null> {
     return this.fileIo.chooseExportSheet(sheets, currentId);
   }
 
-  /** See `AppSettingsDialogs.chooseSettings` for the full behavior contract. */
   chooseSettings(current: LocalSettings): Promise<LocalSettings | null> {
     return this.appSettings.chooseSettings(current);
   }
 
-  /** See `AppSettingsDialogs.chooseTimezone` for the full behavior contract. */
   chooseTimezone(current: string): Promise<string | null> {
     return this.appSettings.chooseTimezone(current);
   }
 
-  /** See `AppSettingsDialogs.chooseDisplayLanguage` for the full behavior contract. */
   chooseDisplayLanguage(current: LocaleId): Promise<LocaleId | null> {
     return this.appSettings.chooseDisplayLanguage(current);
   }
@@ -604,7 +568,6 @@ export class Dialogs {
     return chooseVersionHistoryPanel(current, maxOverride, history);
   }
 
-  /** See `FileIoDialogs.confirmHistoryCapExceeded` for the full behavior contract. */
   confirmHistoryCapExceeded(name: string, max: number): Promise<boolean> {
     return this.fileIo.confirmHistoryCapExceeded(name, max);
   }
@@ -663,17 +626,14 @@ export class Dialogs {
     return showFormulaHelpPanel();
   }
 
-  /** See `SqlQueryDialogs.showSqlQuery` for the full behavior contract. */
   showSqlQuery(input: SqlQueryDialogInput): Promise<void> {
     return this.sqlQuery.showSqlQuery(input);
   }
 
-  /** See `DiffDialogs.showDiff` for the full behavior contract. */
   showDiff(input: DiffDialogInput): Promise<void> {
     return this.diff.showDiff(input);
   }
 
-  /** See `PivotDialogs.showPivot` for the full behavior contract. */
   showPivot(input: PivotDialogInput): Promise<void> {
     return this.pivot.showPivot(input);
   }

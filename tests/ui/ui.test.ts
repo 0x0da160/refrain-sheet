@@ -186,7 +186,7 @@ describe('formula bar live preview on the grid', () => {
       (preview) => grid.setFormulaLivePreview(preview),
     );
     document.body.append(bar.element);
-    // Mirrors main.ts's `state.subscribe`: a committed 'doc' change repaints
+    // Mirrors the app shell's `state.subscribe`: a committed 'doc' change repaints
     // the grid with the real value (see the `'doc'` case there).
     state.subscribe((e) => (e === 'selection' ? grid.refreshSelection() : grid.refresh()));
     grid.refresh();

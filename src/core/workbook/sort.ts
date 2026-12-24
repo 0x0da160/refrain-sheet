@@ -63,8 +63,8 @@ export function sortDataTop(sort: SheetSort): number {
 }
 
 /**
- * Parse a displayed value as a finite number, or null. Mirrors
- * `filterNumericValue` so "numeric" means the same thing everywhere.
+ * Parse a displayed value as a finite number, or null (blank
+ * text is not a number).
  */
 function sortNumericValue(display: string): number | null {
   const trimmed = display.trim();

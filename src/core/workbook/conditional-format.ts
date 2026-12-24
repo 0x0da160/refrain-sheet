@@ -19,7 +19,7 @@
  *    each numeric value falls between the range's minimum and maximum.
  *
  * Everything here is pure and DOM-free; evaluation reads already-computed
- * `FormulaValue`s (see `formula-value.ts`) supplied by the caller, so this
+ * `FormulaValue`s (see `src/core/formula/value.ts`) supplied by the caller, so this
  * module never evaluates a formula itself.
  */
 import { formatValue, type FormulaValue } from '../formula/value';

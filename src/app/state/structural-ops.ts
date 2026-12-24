@@ -28,21 +28,17 @@ import { validateSort } from '../../core/workbook/sort';
 /**
  * Structural operations on RSF spreadsheet documents — row/column insert and
  * delete, pasted-range insertion, RSF conversion, save-baseline tracking, and
- * the view-only wrap/zoom/sticky-first-row settings. Extracted from
- * `AppState` as a cohesive slice (see issue #179, following the composition
- * pattern `FileIoCommands` established for `Commands` in issue #68) —
- * `AppState` still exposes the same public methods, delegating to an
- * instance of this class. A few of these methods (`applyWrap`,
- * `appendAutoWrap`) are also called back into by `AppState` itself, from the
- * cell-edit and undo/redo paths that stay there.
+ * the view-only wrap/zoom/sticky-first-row settings. A few of these methods
+ * (`applyWrap`, `appendAutoWrap`) are also called back into by `AppState`
+ * itself, from the cell-edit and undo/redo paths that stay there.
  *
  * `insertRows`/`deleteRows`/`insertCols`/`deleteCols` additionally accept a
  * still-unsaved, freshly created CSV document (`Tab.neverSaved`) — see
- * `csvStructural` (#479). That path never touches the RSF machinery: it
+ * `pushCsvStructure` (#479). That path never touches the RSF machinery: it
  * rebuilds the whole CSV document from its current values, since there is no
  * on-disk byte layout to protect yet. `deleteRows`/`deleteRowBlocks` also
- * accept any other CSV document: they delete whole rows and keep every
- * other byte of the file (`deleteCsvRows`).
+ * accept any other CSV document: they delete whole rows and keep every other
+ * byte of the file (`deleteCsvRows`).
  */
 export class StructuralOpsState {
   constructor(

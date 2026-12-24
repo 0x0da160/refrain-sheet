@@ -7,7 +7,7 @@
 // breakpoints and elevation. Brand and app layers only add to it.
 //
 // Colour references are 'hue.step' strings into `palette`; translucent
-// values are { ref, alpha }. Rationale: docs/decisions.md.
+// values are { ref, alpha }. Rationale: design-system/v2/docs/decisions.md.
 
 export const VERSION = '4.1.0';
 export const RELEASED = '2026-12-24';

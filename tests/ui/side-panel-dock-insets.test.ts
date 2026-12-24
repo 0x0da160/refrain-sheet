@@ -47,7 +47,7 @@ function stubHeight(el: HTMLElement, height: number, top = 0): void {
 }
 
 /** Mounts the same `#app > (menu bar, #app-body > (tab bar, #app-content,
- * sheet bar), status bar)` shape main.ts builds. */
+ * sheet bar), status bar)` shape the app shell builds. */
 function mountAppShell(): {
   app: HTMLElement;
   appBody: HTMLElement;

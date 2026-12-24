@@ -364,7 +364,7 @@ describe('auto-fit is limited to grid surfaces', () => {
     expect(commands.isEnabled('sheet.autoFitCols')).toBe(false);
   });
 
-  it('double-clicking the column-resize handle on a JSON worksheet does nothing (defense in depth — main.ts also hides the grid entirely for this kind)', async () => {
+  it('double-clicking the column-resize handle on a JSON worksheet does nothing (defense in depth — the app shell also hides the grid entirely for this kind)', async () => {
     const { state, grid, tab } = rsfGridSetup();
     const sheet = state.addJsonSheet(tab, 'Data')!;
     state.setActiveSheet(tab, sheet.id);

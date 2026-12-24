@@ -46,7 +46,7 @@
  * ## Volatility
  *
  * `TODAY()` and `NOW()` are volatile: their value depends on the clock, not on
- * any cell. See `formula-functions.ts` for how the engine bounds their
+ * any cell. See `src/core/formula/functions/` for how the engine bounds their
  * recalculation — there is no background timer.
  */
 
@@ -184,7 +184,7 @@ export function todaySerial(nowMs: number): number {
 /**
  * Day of week for a serial: `0` (Sunday) … `6` (Saturday), or `null` when out
  * of range. Used by `TEXT()`'s `ddd`/`dddd` format tokens
- * (`formula-text-format.ts`); UTC, matching every other conversion here.
+ * (`text-format.ts`); UTC, matching every other conversion here.
  */
 export function weekdayOf(serial: number): number | null {
   if (!isValidSerial(serial)) {

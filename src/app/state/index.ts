@@ -377,7 +377,7 @@ export class AppState {
     return this.structuralOps.insertRows(tab, index, count);
   }
 
-  /** Delete rows (never all of them). Referencing formulas get #REF! or clamped ranges. */
+  /** Delete rows (never all of them). */
   deleteRows(tab: Tab, index: number, count: number): boolean {
     return this.structuralOps.deleteRows(tab, index, count);
   }
@@ -421,24 +421,14 @@ export class AppState {
     return this.structuralOps.hasContent(tab, axis, index, count);
   }
 
-  /**
-   * Convert a CSV tab to an RSF spreadsheet document (explicit, user
-   * confirmed). The tab is renamed to `.rsf`, detached from the original
-   * file handle so the `.csv` can never be silently overwritten, and the
-   * undo history is cleared (the conversion itself is not undoable; the
-   * original file on disk stays untouched).
-   */
+  /** Convert a CSV tab to an RSF spreadsheet document (explicit, user confirmed). */
   convertToRsf(tab: Tab, prebuilt?: RsfDocument): RsfDocument | null {
     return this.structuralOps.convertToRsf(tab, prebuilt);
   }
 
   /**
    * Explicit `Convert to RSF…`: build a new RSF spreadsheet from a CSV tab's
-   * current (edited) values and open it in a new active tab. The source CSV
-   * tab, its unsaved edits, its file handle, and the file on disk are all left
-   * untouched — this never converts in place. The new document is marked
-   * unsaved (it exists only in memory until saved). Returns the new document,
-   * or null when the tab is not a CSV.
+   * current (edited) values and open it in a new active tab.
    */
   convertToRsfNewTab(tab: Tab, prebuilt?: RsfDocument): RsfDocument | null {
     return this.structuralOps.convertToRsfNewTab(tab, prebuilt);
@@ -676,20 +666,12 @@ export class AppState {
     return this.worksheetsState.activeWorkbook();
   }
 
-  /**
-   * Activate a worksheet of the active workbook. Switching worksheets is a
-   * view change, not a document edit: it is remembered in the container on the
-   * next save but never marks the workbook dirty and is not undoable.
-   */
+  /** Activate a worksheet of the active workbook. */
   setActiveSheet(tab: Tab, sheetId: string): boolean {
     return this.worksheetsState.setActiveSheet(tab, sheetId);
   }
 
-  /**
-   * Add a new empty worksheet after the active one, as one atomic, undoable
-   * operation, and activate it. `name` must already be validated and unique
-   * (see the command layer).
-   */
+  /** Add a new empty worksheet after the active one, as one atomic, undoable operation, and activate it. */
   addSheet(tab: Tab, name: string): Worksheet | null {
     return this.worksheetsState.addSheet(tab, name);
   }
@@ -740,11 +722,8 @@ export class AppState {
   }
 
   /**
-   * Duplicate a worksheet (deep copy, inserted immediately after the source)
-   * as one atomic, undoable operation, and activate the copy. Formulas are
-   * copied verbatim: worksheet-qualified references keep pointing at the
-   * worksheets they name, and unqualified references stay relative to the copy
-   * (the documented, tested policy — see knowledge/formats/rsf/index.md).
+   * Duplicate a worksheet (deep copy, inserted immediately after the source) as
+   * one atomic, undoable operation, and activate the copy.
    */
   duplicateSheet(tab: Tab, sourceId: string, name: string, prebuilt?: Worksheet): Worksheet | null {
     return this.worksheetsState.duplicateSheet(tab, sourceId, name, prebuilt);
@@ -752,19 +731,13 @@ export class AppState {
 
   /**
    * Rename a worksheet and update every formula that referenced it, across the
-   * whole workbook, as one atomic, undoable operation. Quoting is recomputed
-   * for the new name, and no formula changes what it computes.
+   * whole workbook, as one atomic, undoable operation.
    */
   renameSheet(tab: Tab, sheetId: string, name: string): boolean {
     return this.worksheetsState.renameSheet(tab, sheetId, name);
   }
 
-  /**
-   * Delete a worksheet as one atomic, undoable operation. Every formula in the
-   * remaining worksheets that referenced it becomes the explicit #REF! error —
-   * references are never silently redirected to another worksheet. A workbook
-   * always keeps at least one worksheet, so deleting the last one is refused.
-   */
+  /** Delete a worksheet as one atomic, undoable operation. */
   deleteSheet(tab: Tab, sheetId: string): boolean {
     return this.worksheetsState.deleteSheet(tab, sheetId);
   }
@@ -784,10 +757,7 @@ export class AppState {
     return this.worksheetsState.setSheetLocked(tab, sheetId, locked);
   }
 
-  /**
-   * How many formulas across the workbook reference `sheetId`'s worksheet.
-   * Used to warn — truthfully — before a deletion breaks them.
-   */
+  /** How many formulas across the workbook reference `sheetId`'s worksheet. */
   countReferencesToSheet(doc: RsfDocument, sheetId: string): number {
     return this.worksheetsState.countReferencesToSheet(doc, sheetId);
   }

@@ -82,17 +82,15 @@ const CLEAR_PATCH: CellStylePatch = {
 
 /**
  * Cell-/range-level visual formatting for RSF worksheets: bold, italic,
- * underline, text color, font and size, background color, per-side borders, and a numeric
- * display format. Extracted from `Commands` as a cohesive slice (the pattern
- * `RangeOpsCommands` established) — `Commands` still exposes the same public
- * methods, delegating to an instance of this class.
+ * underline, text color, font and size, background color, per-side borders, and
+ * a numeric display format.
  *
  * Every change applies to the current selection as one atomic, undoable
- * `styles` history operation (see `src/core/workbook/history.ts`). Styling is purely
- * presentational: it never touches cell values, formula results, sort, or
- * filter, so it is applied even to cells inside a sorted range or a spill
- * (unlike a value write, which those refuse). Rows hidden by an active
- * filter are skipped, matching every other range operation.
+ * `styles` history operation (see `src/core/workbook/history.ts`). Styling is
+ * purely presentational: it never touches cell values, formula results, sort,
+ * or filter, so it is applied even to cells inside a sorted range or a spill
+ * (unlike a value write, which those refuse). Rows hidden by an active filter
+ * are skipped, matching every other range operation.
  */
 export class FormatCommands {
   constructor(

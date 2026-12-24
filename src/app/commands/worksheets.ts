@@ -35,12 +35,9 @@ export type SheetOpId =
 import { LARGE_OP_CELLS, offerEditAccess, pct, withBusy } from './shared';
 
 /**
- * Worksheet lifecycle within an RSF workbook — add, rename, duplicate,
- * delete, reorder, and cycle worksheets, plus the row/column structural
- * commands driven by the selected range. Extracted from `Commands` as a
- * cohesive slice (see issue #129, following the composition pattern
- * `FileIoCommands` established for issue #68) — `Commands` still exposes
- * the same public/private methods, delegating to an instance of this class.
+ * Worksheet lifecycle within an RSF workbook — add, rename, duplicate, delete,
+ * reorder, and cycle worksheets, plus the row/column structural commands driven
+ * by the selected range.
  */
 export class WorksheetCommands {
   constructor(

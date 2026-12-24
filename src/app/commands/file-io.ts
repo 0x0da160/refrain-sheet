@@ -46,9 +46,7 @@ interface GridAutoFitPort {
 
 /**
  * File I/O and CSV/RSF conversion: opening, saving, exporting, closing tabs,
- * and converting a CSV document to the RSF spreadsheet format. Extracted
- * from `Commands` as a cohesive slice (see issue #68) — `Commands` still
- * exposes the same public methods, delegating to an instance of this class.
+ * and converting a CSV document to the RSF spreadsheet format.
  */
 export class FileIoCommands {
   /** File > New, New CSV, New TSV, New JSONL and New Markdown / JSON / YAML. */
@@ -78,7 +76,7 @@ export class FileIoCommands {
     this.xlsx = new XlsxSaving(this);
   }
 
-  /** Open picked or dropped files. Every entry point (menu, shortcut, drop) funnels through here. */
+  /** Open picked or dropped files. */
   openFiles(files: OpenedFile[]): Promise<void> {
     return this.opening.openFiles(files);
   }

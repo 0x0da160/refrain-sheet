@@ -101,7 +101,7 @@
 /* "+" affordances to append a row/column at the end of the sheet (#441),
    anchored to the grid's own last-row / last-column edge (#467) so they read
    as an extension of the row/column headers rather than a separate toolbar.
-   Each lives inside an anchor strip absolutely positioned (by grid.ts) at the
+   Each lives inside an anchor strip absolutely positioned (by the grid) at the
    true bottom/right edge of the document content within `.vgrid-canvas`, so
    it scrolls and re-zooms with the grid like a header does. The button
    itself is sticky along the perpendicular axis, so it stays aligned under
@@ -183,7 +183,7 @@
      grid container with the exact zoom-scaled pixel value so CSS line boxes
      and JS-computed element heights can never drift apart. */
   --grid-row-height: 24px;
-  /* Line box of a wrapped cell — kept in sync with WRAP_LINE_HEIGHT (grid.ts). */
+  /* Line box of a wrapped cell — kept in sync with WRAP_LINE_HEIGHT (src/ui/grid/geometry.ts). */
   --grid-wrap-line: 18px;
 }
 
@@ -390,7 +390,7 @@
 }
 
 /* With a mouse or trackpad, the selection's own border is the move grip (see
-   `moveEdgeHit` in grid.ts), so the corner handle is shown only where touch
+   `moveEdgeHit` in src/ui/grid/drag-operations.ts), so the corner handle is shown only where touch
    is the primary input — a border line is too thin to grab by finger. It
    keys on the primary pointer, not any pointer: a desktop or laptop that
    also has a touch screen is still driven by its mouse and shows no handle. */
@@ -620,7 +620,7 @@
 
 /* Pinned columns (sticky first column, or every column left of a
    freeze-at-selection point): their header and per-row data cells stick to
-   the left, right after the row-header column (see `overlayWidth` in grid.ts,
+   the left, right after the row-header column (see `overlayWidth` in src/ui/grid/metrics.ts,
    which reserves this space out of the scrollable viewport). The accent right
    border on the last one (.colpin-edge) marks the frozen boundary, mirroring
    the pinned rows' accent bottom border above. Normal cell/alt-row/selection backgrounds are

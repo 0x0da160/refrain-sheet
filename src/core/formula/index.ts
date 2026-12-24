@@ -54,10 +54,10 @@
  * formula is evaluated (see EvalContext.rowCount / columnCount); they never
  * imply an unbounded spreadsheet.
  *
- * Supported functions come from the registry in `formula-functions.ts`, which
+ * Supported functions come from the registry in `functions/`, which
  * is the single source of truth for names, arity, evaluation, autocomplete,
  * and help. The value model, coercion rules, error set, and the documented
- * limits live in `formula-value.ts`.
+ * limits live in `value.ts`.
  *
  * A function may return a rectangular array, which makes the formula a
  * **dynamic array**: `spill.ts` writes the result across the worksheet and the

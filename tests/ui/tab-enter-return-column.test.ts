@@ -34,7 +34,7 @@ function setupGrid(csv: string) {
  * commits and closes the editor without reopening it (matching the real
  * grid), so if no editor is currently open this opens a fresh empty one at
  * the active cell first — exactly what a real keystroke would do via the
- * "type starts a fresh edit" path (`beginsTextEntry`, `grid.ts` ~3438).
+ * "type starts a fresh edit" path (`beginsTextEntry`, `src/ui/ime.ts`).
  */
 function typeAndKey(grid: Grid, tab: Tab, value: string, key: 'Tab' | 'Enter', shiftKey = false): void {
   if (!grid.element.querySelector('.cell-editor')) {

@@ -4,7 +4,7 @@ import { t } from '../i18n';
 /**
  * Leaf-level application defaults shared by `AppState` and its state slices
  * (`src/app/state/*`). Kept in their own module so the slices never import
- * runtime values back from `app-state.ts`, which imports them.
+ * runtime values back from `AppState`, which imports them.
  */
 
 /**

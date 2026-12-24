@@ -15,10 +15,7 @@ import { applyWhileOpen } from './shared';
 
 /**
  * Conditional-formatting commands for RSF spreadsheet documents: the dialog
- * flow for applying or clearing a rule on the selected range. Extracted from
- * `Commands` as a cohesive slice, mirroring `ValidationCommands`
- * (`src/app/commands/data-validation.ts`) — `Commands` still exposes the same
- * public methods, delegating to an instance of this class. This is the
+ * flow for applying or clearing a rule on the selected range. This is the
  * `Commands`-layer dispatch code, distinct from (and a consumer of) the pure
  * logic in `src/core/workbook/conditional-format.ts`.
  *

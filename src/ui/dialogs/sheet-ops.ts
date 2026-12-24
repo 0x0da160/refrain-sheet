@@ -63,12 +63,9 @@ function kindPicker(
 }
 
 /**
- * Sheet/range/filter dialogs: the column-filter popover, insert-shift
- * direction prompt, sheet name/move/delete prompts, and the range-move/
- * replace-all confirmations. Extracted from `Dialogs` as a cohesive slice
- * (see issue #181, following the `FileIoDialogs` split from #133) —
- * `Dialogs` still implements the same `UiPort` dialog surface, delegating to
- * an instance of this class.
+ * Sheet/range/filter dialogs: the column-filter popover, insert-shift direction
+ * prompt, sheet name/move/delete prompts, and the range-move/replace-all
+ * confirmations.
  */
 export class SheetOpsDialogs {
   /**

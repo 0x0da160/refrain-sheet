@@ -463,7 +463,7 @@ export class RsfDocument extends Workbook {
 
   /**
    * True when the next successful save will drop the oldest snapshot — the
-   * trigger for the pre-save confirmation (see `FileIoCommands.encodeRsfBytes`).
+   * trigger for the pre-save confirmation (see `encodeRsfTabBytes`).
    */
   get willDropOldestOnNextSave(): boolean {
     return this.versions.willDropOldestOnNextSave;

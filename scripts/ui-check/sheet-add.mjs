@@ -3,7 +3,7 @@
 // against the built app.
 //
 // The unit tests drive `Commands` and the dialog separately, so they cannot
-// see the wiring in `src/main.ts` between them. This check creates a new RSF
+// see the wiring in `src/ui/shell/` between them. This check creates a new RSF
 // file, clicks the sheet strip's "+" button, and confirms the dialog offers
 // the sheet-type picker with the RSF (grid) type selected, and that picking
 // another type changes the suggested sheet name.

@@ -32,7 +32,7 @@
  *   entry.
  *
  * This module is a pure function so shortcut routing is unit-testable without a
- * DOM. `main.ts` computes the context and calls `preventDefault()` + runs the
+ * DOM. `src/ui/shell/input.ts` computes the context and calls `preventDefault()` + runs the
  * command only when a command is returned and the event is cancelable.
  */
 import { dateStamp, type DateStampKind } from '../core/date-stamp';

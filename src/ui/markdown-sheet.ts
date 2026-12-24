@@ -33,7 +33,8 @@ type MarkdownMode = 'source' | 'visual';
  * `ui/cell-list-panel.ts`) — opened by View > Preview, rather
  * than a fixed inline split, per the Issue's request to dock the preview
  * like the Filter panel. The caller must append `panelElement` into the app
- * shell alongside `element` (see `main.ts`), not inside it.
+ * shell alongside `element` (see `src/ui/shell/layout.ts`), not
+ * inside it.
  *
  * The sheet has no tool row of its own: its tools are commands (Format >
  * Markdown, Insert > Link… and Table, Bold and Italic), on the app toolbar

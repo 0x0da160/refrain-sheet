@@ -92,7 +92,7 @@ function gridLook(key: Exclude<keyof GridLook, 'bandLevel'>): CommandSpec {
  * Show the whole app full screen, or leave full screen. Uses the page's own
  * Fullscreen API rather than the browser's F11 full screen, so the menu item
  * can also leave it; Escape leaves it too (browser-owned). The View menu
- * refreshes from the `fullscreenchange` listener in main.ts.
+ * refreshes from the `fullscreenchange` listener in the app shell.
  */
 async function toggleFullscreen(ctx: CommandContext): Promise<void> {
   try {

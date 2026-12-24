@@ -3,8 +3,8 @@ import { visualViewportRect } from './popup';
 
 /**
  * Pointer-based drag-to-move and drag-to-resize for the shared, floating
- * windows in `src/ui/dialogs/shared.ts` (both the modal `<dialog>` from
- * `openDialog` and the anchored, non-modal popover from `openPopover`).
+ * windows: the modal `<dialog>` of `src/ui/dialogs/shared.ts` and the side
+ * panel of `src/ui/dialogs/side-panel.ts` when it is undocked.
  * Mirrors the pointer-capture pattern used for the grid's column-resize,
  * fill, and move handles (`src/ui/grid/pointer-input.ts`): capture on the handle itself so
  * move/up keep targeting it even if the pointer leaves its small hit area,

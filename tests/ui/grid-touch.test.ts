@@ -71,7 +71,7 @@ function cellEl(grid: Grid, row: number, col: number): HTMLElement {
 }
 
 /** jsdom has no PointerEvent constructor, so a MouseEvent stands in with
- * `pointerId`/`pointerType` grafted on — the only extra properties grid.ts reads. */
+ * `pointerId`/`pointerType` grafted on — the only extra properties the grid reads. */
 function pointerEvent(
   type: string,
   opts: MouseEventInit & { pointerId?: number; pointerType?: string } = {},
@@ -398,7 +398,7 @@ describe('a touch tap-to-select does not pop the on-screen keyboard (#469)', () 
     // reproduced by the `touchDown`/`touchUp` helpers above, which only
     // dispatch pointer events) are what actually drive plain tap-to-select —
     // see `onMouseDown` and the comment at the top of this file's "Touch /
-    // pen" section in grid.ts.
+    // pen" section in src/ui/grid/pointer-input.ts.
     cell.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
     expect(readOnlyAtEachFocus).toEqual([true]);
     expect(sink.readOnly).toBe(false);

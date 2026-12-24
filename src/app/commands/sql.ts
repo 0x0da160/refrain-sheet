@@ -59,7 +59,7 @@ export class SqlCommands {
    * Read the picked source and run the query against the embedded SQLite
    * engine, catching a rejected/failed query rather than throwing. Awaits
    * {@link initSqlEngine} first (normally already resolved — it starts in
-   * the background at startup, see `src/main.ts`); a failure to initialize
+   * the background at startup, see `src/ui/shell/preferences.ts`); a failure to initialize
    * surfaces through the same outcome shape as a rejected query.
    */
   async runQuery(tab: Tab, sourceId: string, query: string): Promise<SqlRunOutcome> {

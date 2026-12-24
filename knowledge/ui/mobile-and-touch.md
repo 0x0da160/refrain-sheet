@@ -232,7 +232,7 @@ text field) should:
   (the keyboard still sliding in) re-centers it (`keyboardResized`). On
   close the remembered position is restored. The same happens when the
   keyboard opens for the formula bar, which sits below the grid on phones
-  and edits the selected cell: `main.ts` registers it with
+  and edits the selected cell: `src/ui/shell/` registers it with
   `Grid.addKeyboardEditField` (#584 — the on-device `#debug-viewport` log
   showed this path had been skipped). The inline
   editor stays open across a grid scroll as long as its cell is still

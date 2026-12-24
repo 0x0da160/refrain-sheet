@@ -40,10 +40,10 @@ import { hiddenLinesOn } from './state/hidden-lines';
 
 /**
  * Kept in sync with `COL_WIDTH`/`ROW_HEIGHT`/`WRAP_LINE_HEIGHT`/
- * `WRAP_VERTICAL_PAD`/`MAX_WRAP_LINES` in `ui/grid.ts` and the `.vcell`
- * horizontal padding in virtualized-grid.css (the default, unzoomed metrics — this module scales them by the same zoom ratio the grid
- * uses, derived from the already-scaled `rowHeight` `onScreenGeometry`
- * returns).
+ * `WRAP_VERTICAL_PAD`/`MAX_WRAP_LINES` in `src/ui/grid/geometry.ts` and the
+ * `.vcell` horizontal padding in `src/styles/grid.css` (the default, unzoomed
+ * metrics — this module scales them by the same zoom ratio the grid uses,
+ * derived from the already-scaled `rowHeight` `onScreenGeometry` returns).
  */
 const DEFAULT_COL_WIDTH = 104;
 const DEFAULT_ROW_HEIGHT = 24;

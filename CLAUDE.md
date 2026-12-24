@@ -51,7 +51,7 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Rust tests                   | `npm run test:rust`                                                                  |
 | Rebuild embedded WASM        | `npm run build:wasm` (only when `wasm/` changes)                                     |
 | Build the landing site       | `npm run build:landing` (on https://refrain-sheet.com/; `-- <url>` for another site) |
-| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `ad-banners/`)     |
+| Render landing ad banners    | `npm run build:ad-banners -- --fonts <dir>` (Noto Sans JP; → `ad-banners/`)          |
 | Render landing share images  | `npm run build:og-image -- --fonts <dir>` (after `build:landing`; → `site/assets/`)  |
 | Self-contained dist check    | `npm run check:dist`                                                                 |
 | Build the minimal edition    | `npm run build:minimal` (CSV-only edition → `dist-minimal/`; `src/app/edition.ts`)   |
@@ -93,6 +93,9 @@ Do not invent commands. If a needed command does not exist, stop and say so.
   the two files must have identical key sets. Wording follows
   `knowledge/ui/ui-writing-and-wording.md`.
 - Every source file starts with `// SPDX-License-Identifier: MIT`.
+- A comment states why the code is the way it is now. How it came to be belongs
+  in Git, and the overall design in `knowledge/`. A file named in a comment must
+  exist (`npm run check:references`).
 
 ## Branch & PR conventions
 

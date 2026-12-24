@@ -44,14 +44,10 @@ type SheetOps = (sheet: Worksheet) => Operation[];
 
 /**
  * Row filtering and worksheet lifecycle operations on RSF spreadsheet
- * documents/workbooks — hidden-row computation, filter set/clear, and
- * worksheet add/rename/duplicate/delete/reorder/activate. Extracted from
- * `AppState` as a cohesive slice (see issue #180, following the composition
- * pattern `StructuralOpsState` established in issue #179) — `AppState` still
- * exposes the same public methods, delegating to an instance of this class.
- * `activateSheet` and `adoptActiveSheetView` are also called back into by
- * `AppState` itself, from the undo/redo and sheet-op replay paths that stay
- * there.
+ * documents/workbooks — hidden-row computation, filter set/clear, and worksheet
+ * add/rename/duplicate/delete/reorder/activate. `activateSheet` and
+ * `adoptActiveSheetView` are also called back into by `AppState` itself, from
+ * the undo/redo and sheet-op replay paths that stay there.
  */
 export class WorksheetsState {
   constructor(private readonly state: AppState) {}

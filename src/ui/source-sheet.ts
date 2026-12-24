@@ -61,7 +61,7 @@ export class SourceSheetSync {
     private readonly options: SourceSheetSyncOptions,
   ) {
     textarea.addEventListener('blur', () => this.flushCommit());
-    // Flush before the global shortcut handler (main.ts) runs a command (Save,
+    // Flush before the global shortcut handler (`src/ui/shell/input.ts`) runs a command (Save,
     // Close Tab, Undo, …) off a keydown fired from this textarea, so a
     // shortcut triggered mid-debounce never misses the last burst of
     // keystrokes or silently discards it (e.g. closing the tab before the

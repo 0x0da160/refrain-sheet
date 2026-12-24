@@ -515,7 +515,7 @@ describe('lookup and reference', () => {
 
   /**
    * VLOOKUP/MATCH/XLOOKUP's exact-match path is served by a cached index
-   * (`findExactIndexed` in `formula-functions.ts`) once more than one formula
+   * (`findExactIndexed` in `src/core/formula/functions/lookup.ts`) once more than one formula
    * cell searches the same range within a revision — the fix for the
    * "VLOOKUP table shared by 2,000 formula cells" cost in
    * `bench/perf.bench.ts`. These cases exercise that cache directly: many

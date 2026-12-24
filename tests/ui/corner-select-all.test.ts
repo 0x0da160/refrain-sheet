@@ -9,7 +9,7 @@ import { Grid } from '../../src/ui/grid';
 import { doc } from '../helpers';
 import { stubUi } from '../stub-ui';
 
-/** Wire the grid to state events exactly like the real app (main.ts). */
+/** Wire the grid to state events exactly like the real app (src/ui/shell/refresh.ts). */
 function wire(state: AppState, grid: Grid): void {
   state.subscribe((event) => {
     if (event === 'selection') {

@@ -53,11 +53,8 @@ function editedCellsDetails(doc: LosslessDocument): HTMLElement[] {
 
 /**
  * File I/O and CSV/RSF conversion dialogs: save options, encoding/delimiter
- * reopen, RSF/CSV/XLSX/JSON save and export, and the NCR/unrepresentable-character
- * warnings that accompany them. Extracted from `Dialogs` as a cohesive slice
- * (see issue #133, mirroring `FileIoCommands` in `src/app/commands/file-io.ts`)
- * — `Dialogs` still implements the same `UiPort` dialog surface, delegating to
- * an instance of this class.
+ * reopen, RSF/CSV/XLSX/JSON save and export, and the
+ * NCR/unrepresentable-character warnings that accompany them.
  */
 export class FileIoDialogs {
   /**

@@ -45,7 +45,7 @@ in-app way to recover. Before changing anything under `wasm/src/`:
 
 - **No C/C++ toolchain.** `wasm32-unknown-unknown` cannot link `cc`-based
   crates. This is why compression uses `ruzstd` (`.rsf`), `miniz_oxide`
-  (DEFLATE, to read `.xlsx`) and `src/deflate.rs` (DEFLATE, to write its cells) —
+  (DEFLATE, to read `.xlsx`) and `wasm/src/deflate.rs` (DEFLATE, to write its cells) —
   pure Rust — instead of `zstd`/`flate2`'s C bindings. `lz4_flex` is still compiled in but no longer used since `.rsf`
   became Zstandard-only (#602); removing it needs a `build:wasm` rebuild — do not reach for a
   C-backed crate here, even one that looks simpler.

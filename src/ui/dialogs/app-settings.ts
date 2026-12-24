@@ -20,13 +20,9 @@ import { dialogButton, helpDetails, openDialog, submitOnEnter } from './shared';
 import { timeZoneDetails } from './timezone-choices';
 
 /**
- * App-level settings dialogs: the local settings (max file size), timezone,
- * and display-language prompts (Help's panels are in `help-panels.ts`, File
- * Version History's in `version-history-panel.ts`). Extracted from `Dialogs` as
- * a cohesive slice (see issue #182, following the `FileIoDialogs` split from
- * #133 and the `SheetOpsDialogs` split from #181) — `Dialogs` still
- * implements the same `UiPort` dialog surface, delegating to an instance of
- * this class.
+ * App-level settings dialogs: the local settings (max file size), timezone, and
+ * display-language prompts (Help's panels are in `help-panels.ts`, File Version
+ * History's in `version-history-panel.ts`).
  */
 export class AppSettingsDialogs {
   /**

@@ -166,7 +166,7 @@ export class ClipboardController {
    * Clears the remembered copy-source range so the grid's animated outline
    * disappears — called after a paste, and whenever the active document,
    * worksheet, or selection changes in a way that makes the old highlighted
-   * range meaningless (see `main.ts`). `internal`'s text/matrix/kind are
+   * range meaningless (see `src/ui/shell/refresh.ts`). `internal`'s text/matrix/kind are
    * untouched, so in-app paste from the system clipboard still works; only
    * the *visual* marker is cleared.
    */

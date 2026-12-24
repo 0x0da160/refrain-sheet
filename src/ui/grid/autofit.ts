@@ -8,9 +8,9 @@ import { MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
  * Compute an auto-fit column width from measured content widths (visible cell
  * widths plus the header), clamped to [min, max]. The result is the width the
  * widest measured content needs — it may be **narrower or wider** than the
- * column's current width, so auto-fit both grows and shrinks. Extracted as a
- * pure function so the grow/shrink/clamp behavior is unit-testable without a
- * DOM (real measurement uses `scrollWidth`).
+ * column's current width, so auto-fit both grows and shrinks. A pure function,
+ * so the behavior is testable without a DOM (real measurement uses
+ * `scrollWidth`).
  */
 export function autoFitWidth(contentWidths: number[], min = MIN_COL_WIDTH, max = MAX_COL_WIDTH): number {
   let needed = min;

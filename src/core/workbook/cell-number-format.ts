@@ -46,7 +46,7 @@ export const DATE_FORMAT_PRESETS: readonly string[] = [
   'dddd',
 ];
 
-/** The `formula-text-format.ts` code for `format`'s decimals/thousands, without a currency symbol. */
+/** The `TEXT()` code for `format`'s decimals/thousands, without a currency symbol. */
 function baseFormatCode(format: NumberFormat): string {
   const integerPart = format.thousands ? '#,##0' : '0';
   const decimalPart = format.decimals > 0 ? `.${'0'.repeat(format.decimals)}` : '';

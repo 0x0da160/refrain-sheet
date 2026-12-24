@@ -11,7 +11,7 @@ import { WelcomeScreen } from '../../src/ui/welcome-screen';
 import { doc } from '../helpers';
 import { stubUi } from '../stub-ui';
 
-/** Mirror main.ts's wiring: the welcome screen shows exactly when no tab is open. */
+/** Mirror the app shell's wiring: the welcome screen shows exactly when no tab is open. */
 function setup(overrides: Partial<UiPort> = {}) {
   const ui = stubUi(overrides);
   const state = new AppState();

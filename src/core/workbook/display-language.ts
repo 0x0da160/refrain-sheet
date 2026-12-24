@@ -2,7 +2,7 @@
 /**
  * The per-workbook display-language setting.
  *
- * `TEXT()`'s weekday-name tokens (`ddd` / `dddd`, see `formula-text-format.ts`)
+ * `TEXT()`'s weekday-name tokens (`ddd` / `dddd`, see `src/core/formula/text-format.ts`)
  * render a language-specific name. Like the workbook's timezone
  * (`timezone.ts`), that language is **stored in the file** rather than read
  * from whichever machine or session happens to open it, so a `.rsf` document

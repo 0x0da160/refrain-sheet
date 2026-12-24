@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 /**
  * The formula bar's own unit-level behavior. Its per-sheet-kind chrome
- * decision itself lives in `src/main.ts`'s `refreshSourceSheetViews` (which
+ * decision itself lives in `refreshSourceSheetViews` in `src/ui/shell/surfaces.ts` (which
  * sets `.formula-bar`'s `hidden` attribute for a Markdown/JSON worksheet —
- * not independently unit-testable, since `main.ts`'s `bootstrap()` is never
+ * not independently unit-testable, since the app shell's `startApp()` is never
  * invoked from a test); what belongs here is `FormulaBar.refresh()`'s own
  * contract once hidden: it must never pull a hidden worksheet's document
  * text into the textarea just because some other event triggered a refresh.

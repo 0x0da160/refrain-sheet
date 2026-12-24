@@ -687,7 +687,7 @@ describe('selection and keyboard interaction', () => {
 describe('auto-focus on document activation (#282)', () => {
   // A document becoming active (created, opened, or switched to) with focus
   // sitting on the inert default means the user has no way to type without
-  // first clicking a cell; see grid.ts `refresh()`.
+  // first clicking a cell; see `Grid.refresh()`.
   it('focuses the grid keyboard sink when a document becomes active with nothing else focused', () => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();

@@ -80,7 +80,7 @@ export { COMMAND_IDS } from './catalog';
  * surfaces call `run`/`isEnabled` or one of the public methods below.
  */
 export class Commands {
-  /** Set by main.ts so menu Copy/Paste can go through the clipboard controller. */
+  /** Set by the app shell so menu Copy/Paste can go through the clipboard controller. */
   clipboardActions: {
     cut: () => Promise<void>;
     copy: () => Promise<void>;
@@ -99,22 +99,22 @@ export class Commands {
     copiedKind: () => SelectionKind | null;
   } | null = null;
 
-  /** Set by main.ts so commands can drive grid-only operations (measurement needs the DOM). */
+  /** Set by the app shell so commands can drive grid-only operations (measurement needs the DOM). */
   gridActions: GridActionsPort | null = null;
 
-  /** Set by the shell so Format > Markdown can drive the active Markdown sheet's editor. */
+  /** Set by the app shell so Format > Markdown can drive the active Markdown sheet's editor. */
   markdownEditor: MarkdownEditorPort | null = null;
 
-  /** Set by the shell so Format > JSON and YAML can drive the JSON and YAML sheets' editors. */
+  /** Set by the app shell so Format > JSON and YAML can drive the JSON and YAML sheets' editors. */
   sourceEditors: Partial<Record<DataSheetKind, SourceSheetPort>> = {};
 
-  /** Set by main.ts so commands can line objects up by where the grid draws them. */
+  /** Set by the app shell so commands can line objects up by where the grid draws them. */
   objectGeometry: ObjectGeometry | null = null;
 
-  /** Set by main.ts so the selected objects can be saved as a picture drawn like the grid draws them. */
+  /** Set by the app shell so the selected objects can be saved as a picture drawn like the grid draws them. */
   objectImages: ObjectImagePort | null = null;
 
-  /** Set by main.ts so the menus can open the comments, Check Data, Check Characters and Check Import panels. */
+  /** Set by the app shell so the menus can open the comments, Check Data, Check Characters and Check Import panels. */
   panelActions: {
     /** Open the cell comments panel (only its header × closes it). */
     openComments: () => void;
@@ -320,7 +320,7 @@ export class Commands {
     this.ui.setBusy(label, progress);
   }
 
-  /** Open picked or dropped files. Every entry point (menu, shortcut, drop) funnels through here. */
+  /** Open picked or dropped files. */
   async openFiles(files: OpenedFile[]): Promise<void> {
     return this.parts.fileIo.openFiles(files);
   }
@@ -360,26 +360,17 @@ export class Commands {
     return this.parts.fileIo.save(tab, options);
   }
 
-  /**
-   * Explicit, confirmed lossy CSV export of an RSF document. See
-   * `FileIoCommands.exportCsv` for the full behavior contract.
-   */
+  /** Explicit, confirmed lossy CSV export of an RSF document. */
   async exportCsv(tab: Tab): Promise<boolean> {
     return this.parts.fileIo.exportCsv(tab);
   }
 
-  /**
-   * Explicit, confirmed XLSX export. See `FileExporting.exportXlsx` for the
-   * full behavior contract.
-   */
+  /** Explicit, confirmed XLSX export. */
   async exportXlsx(tab: Tab): Promise<boolean> {
     return this.parts.fileIo.exportXlsx(tab);
   }
 
-  /**
-   * Explicit, confirmed lossy JSON export. See `FileIoCommands.exportJson`
-   * for the full behavior contract.
-   */
+  /** Explicit, confirmed lossy JSON export. */
   async exportJson(tab: Tab): Promise<boolean> {
     return this.parts.fileIo.exportJson(tab);
   }
@@ -394,8 +385,8 @@ export class Commands {
   }
 
   /**
-   * Ensure the tab holds an RSF spreadsheet document, asking for the
-   * explicit conversion when it is still CSV. Never converts silently.
+   * Ensure the tab holds an RSF spreadsheet document, asking for the explicit
+   * conversion when it is still CSV.
    */
   async ensureRsf(tab: Tab, reason: ConvertReason): Promise<RsfDocument | null> {
     if (isMinimalEdition() && !isWorkbook(tab.doc)) {
@@ -409,10 +400,7 @@ export class Commands {
     return this.parts.fileIo.ensureRsf(tab, reason);
   }
 
-  /**
-   * File > New: create a blank spreadsheet document in a new active tab. See
-   * `NewDocuments.newDocument` for the full behavior contract.
-   */
+  /** File > New: create a blank spreadsheet document in a new active tab. */
   newDocument(): Tab {
     return this.parts.fileIo.creating.newDocument();
   }
@@ -420,8 +408,7 @@ export class Commands {
   /**
    * File > New CSV: create a blank, byte-preserving CSV document in a new
    * active tab (#396) — the CSV counterpart of `newDocument`'s blank RSF
-   * spreadsheet. See `NewDocuments.newCsvDocument` for the full behavior
-   * contract.
+   * spreadsheet.
    */
   newCsvDocument(): Tab {
     return this.parts.fileIo.creating.newCsvDocument();
@@ -465,31 +452,22 @@ export class Commands {
     return isDone;
   }
 
-  /**
-   * Paste a rectangular matrix as one atomic, undoable operation. See
-   * `PasteFillCommands.applyPaste` for the full behavior contract.
-   */
+  /** Paste a rectangular matrix as one atomic, undoable operation. */
   async applyPaste(tab: Tab, ...copied: PastedCells): Promise<boolean> {
     return this.parts.pasteFill.applyPaste(tab, ...copied);
   }
 
-  /** Paste Formatting. See `FormatCommands.pasteStyles` for the full behavior contract. */
+  /** Paste Formatting. */
   pasteStyles(tab: Tab, copied: CopiedFormats): boolean {
     return this.parts.format.pasteStyles(tab, copied);
   }
 
-  /**
-   * Edit > Insert Copied > Insert Copied Cells…. See
-   * `PasteFillCommands.insertCopiedCells` for the full behavior contract.
-   */
+  /** Edit > Insert Copied > Insert Copied Cells…. */
   async insertCopiedCells(tab: Tab): Promise<boolean> {
     return this.parts.pasteFill.insertCopiedCells(tab);
   }
 
-  /**
-   * Edit > Insert Copied > Insert Copied Rows / Insert Copied Columns. See
-   * `PasteFillCommands.insertCopiedAxis` for the full behavior contract.
-   */
+  /** Edit > Insert Copied > Insert Copied Rows / Insert Copied Columns. */
   async insertCopiedAxis(tab: Tab, axis: 'rows' | 'cols'): Promise<boolean> {
     return this.parts.pasteFill.insertCopiedAxis(tab, axis);
   }
@@ -514,10 +492,7 @@ export class Commands {
     return true;
   }
 
-  /**
-   * Fill Down: the top row of the current selection is copied into the rows
-   * below it. See `PasteFillCommands.fillDown` for the full behavior contract.
-   */
+  /** Fill Down: the top row of the current selection is copied into the rows below it. */
   async fillDown(tab: Tab): Promise<boolean> {
     return this.parts.pasteFill.fillDown(tab);
   }
@@ -532,9 +507,8 @@ export class Commands {
   }
 
   /**
-   * Flash Fill: infer a deterministic text transformation from typed
-   * examples, preview it, and apply it after explicit confirmation. See
-   * `PasteFillCommands.flashFill` for the full behavior contract.
+   * Flash Fill: infer a deterministic text transformation from typed examples,
+   * preview it, and apply it after explicit confirmation.
    */
   async flashFill(tab: Tab): Promise<boolean> {
     return this.parts.pasteFill.flashFill(tab);
@@ -563,10 +537,9 @@ export class Commands {
   }
 
   /**
-   * Data > Filter… (also the column-header filter buttons
-   * and the context menu): open the filter dialog and apply the result as
-   * one atomic, undoable operation. See `FilterCommands.filterDialog` for
-   * the full behavior contract.
+   * Data > Filter… (also the column-header filter buttons and the context
+   * menu): open the filter dialog and apply the result as one atomic, undoable
+   * operation.
    */
   async filterDialog(tab: Tab, targetCol?: number): Promise<boolean> {
     return this.parts.filter.filterDialog(tab, targetCol);
@@ -605,10 +578,7 @@ export class Commands {
     return this.parts.sort.sortOrder(tab);
   }
 
-  /**
-   * Data > Sort…: open the sort dialog and apply the
-   * result. See `SortCommands.sortDialog` for the full behavior contract.
-   */
+  /** Data > Sort…: open the sort dialog and apply the result. */
   async sortDialog(tab: Tab): Promise<boolean> {
     return this.parts.sort.sortDialog(tab);
   }
@@ -625,22 +595,14 @@ export class Commands {
     return this.parts.validation.validationAt(tab, row, col);
   }
 
-  /**
-   * Data > Data Validation…: open the dialog for the selected range and
-   * apply the result. See `ValidationCommands.validationDialog` for the full
-   * behavior contract.
-   */
+  /** Data > Data Validation…: open the dialog for the selected range and apply the result. */
   async validationDialog(tab: Tab): Promise<boolean> {
     return this.parts.validation.validationDialog(tab);
   }
 
   // ----- Conditional formatting (RSF spreadsheet documents only; view-only, unsaved) -----
 
-  /**
-   * Format > Conditional Formatting…: open the dialog for the selected range
-   * and apply the result. See `ConditionalFormatCommands.conditionalFormatDialog`
-   * for the full behavior contract.
-   */
+  /** Format > Conditional Formatting…: open the dialog for the selected range and apply the result. */
   async conditionalFormatDialog(tab: Tab): Promise<boolean> {
     return this.parts.conditionalFormat.conditionalFormatDialog(tab);
   }
@@ -657,36 +619,24 @@ export class Commands {
     return this.parts.comment.setComment(tab, row, col, text);
   }
 
-  /**
-   * Data > Cell Comment…: open the dialog for the active cell and apply the
-   * result. See `CommentCommands.commentDialog` for the full behavior
-   * contract.
-   */
+  /** Data > Cell Comment…: open the dialog for the active cell and apply the result. */
   async commentDialog(tab: Tab): Promise<boolean> {
     return this.parts.comment.commentDialog(tab);
   }
 
-  /** Clear every cell in the selected range as one undoable operation. See
-   *  `RangeOpsCommands.clearRange` for the full behavior contract. */
+  /** Clear every cell in the selected range as one undoable operation. */
   clearRange(tab: Tab): boolean {
     return this.parts.rangeOps.clearRange(tab);
   }
 
   // ----- Moving a selected range (RSF worksheets only) -----
 
-  /**
-   * "Move Selected Cells…": the keyboard-equivalent of dragging the selection.
-   * See `RangeOpsCommands.promptAndMoveRange` for the full behavior contract.
-   */
+  /** "Move Selected Cells…": the keyboard-equivalent of dragging the selection. */
   async promptAndMoveRange(tab: Tab): Promise<boolean> {
     return this.parts.rangeOps.promptAndMoveRange(tab);
   }
 
-  /**
-   * Move the selected rectangle by (deltaRow, deltaCol) as one atomic,
-   * singly-undoable operation. See `RangeOpsCommands.moveRange` for the full
-   * behavior contract.
-   */
+  /** Move the selected rectangle by (deltaRow, deltaCol) as one atomic, singly-undoable operation. */
   async moveRange(tab: Tab, source: CellRange, deltaRow: number, deltaCol: number): Promise<boolean> {
     return this.parts.rangeOps.moveRange(tab, source, deltaRow, deltaCol);
   }
@@ -701,11 +651,7 @@ export class Commands {
     return showHiddenLines(this.state, this.ui, tab, axis, lines);
   }
 
-  /**
-   * Replace every match in the active tab (or workbook-wide) as one atomic,
-   * singly-undoable operation. See `RangeOpsCommands.replaceAll` for the full
-   * behavior contract.
-   */
+  /** Replace every match in the active tab (or workbook-wide) as one atomic, singly-undoable operation. */
   async replaceAll(
     query: CompiledQuery,
     replacement: string,
@@ -716,7 +662,7 @@ export class Commands {
 
   // ----- Cell/range formatting (RSF worksheets only) -----
 
-  /** Toggle Bold on the selection. See `FormatCommands.toggleBold` for the full behavior contract. */
+  /** Toggle Bold on the selection. */
   toggleBold(tab: Tab): boolean {
     return this.parts.format.toggleBold(tab);
   }

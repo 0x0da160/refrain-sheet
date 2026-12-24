@@ -2,9 +2,8 @@
 /**
  * The contract between the command layer and the UI (`UiPort`), plus the
  * input/result shapes of every dialog it drives. Types only: `src/app/`
- * depends on this interface, and `src/ui/` implements it (see `main.ts`),
- * which is what keeps the app layer from importing the UI layer. Re-exported
- * from `commands.ts` for existing importers.
+ * depends on this interface, and `src/ui/` implements it (`Dialogs`),
+ * which is what keeps the app layer from importing the UI layer.
  */
 import type { NoticeStep } from './commands/cell-hints';
 import type { DelimiterId } from '../core/csv/byte-csv-parser';

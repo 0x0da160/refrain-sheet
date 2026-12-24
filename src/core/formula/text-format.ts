@@ -159,7 +159,7 @@ export function formatSerialAsDate(
 
 /**
  * Render `value` (a text, or a plain number or a date serial — the two share
- * one scale; see `formula-date.ts`) according to `format`. Returns `null` when `format`
+ * one scale; see `date.ts`) according to `format`. Returns `null` when `format`
  * falls outside the supported grammar, or when it is a date format and
  * `value` is not a representable date serial. `language` selects the weekday
  * name for `dddd`/`ddd` (defaults to English); it is ignored by every other

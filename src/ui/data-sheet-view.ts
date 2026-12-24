@@ -58,7 +58,7 @@ export interface DataSheetFormat {
  * it into a tree (#557).
  *
  * The caller must append `panelElement` into the app shell alongside
- * `element` (see `main.ts`), not inside it.
+ * `element` (see `src/ui/shell/layout.ts`), not inside it.
  */
 export class DataSheetView implements SourceSheetPort {
   readonly element: HTMLElement;

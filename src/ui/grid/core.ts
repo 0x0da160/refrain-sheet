@@ -504,7 +504,7 @@ export class GridCore {
    * Tear down this instance's own external resources: the resize observer
    * and the `refIndicator` live region, which is appended directly to
    * `document.body` rather than into `this.element`. The app's single
-   * long-lived `Grid` (constructed once in `main.ts`) never calls this — it
+   * long-lived `Grid` (constructed once by the app shell) never calls this — it
    * lives for the whole session — but a second, short-lived instance (the
    * read-only version-history preview, `src/ui/dialogs/version-preview.ts`)
    * must call it on close so a series of opens doesn't accumulate observers

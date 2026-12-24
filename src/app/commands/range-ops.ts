@@ -40,12 +40,9 @@ const NOTHING_REPLACED: ReplaceAllReport = { count: 0, cells: 0, sheets: 0, skip
 
 /**
  * Moving a selected range (RSF worksheets only) and Find/Replace All (single
- * sheet and workbook-wide). Extracted from `Commands` as a cohesive slice
- * (see issue #68's extraction pattern, established by
- * `src/app/commands/file-io.ts`) — `Commands` still exposes the same public
- * methods, delegating to an instance of this class. This is the `Commands`-
- * layer dispatch code, distinct from (and a consumer of) the pure planning
- * logic in `src/core/workbook/range-move.ts` and `src/core/search.ts`.
+ * sheet and workbook-wide). This is the `Commands`-layer dispatch code,
+ * distinct from (and a consumer of) the pure planning logic in
+ * `src/core/workbook/range-move.ts` and `src/core/search.ts`.
  */
 export class RangeOpsCommands {
   constructor(

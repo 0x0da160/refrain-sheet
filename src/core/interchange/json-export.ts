@@ -25,7 +25,7 @@ export function cellToJsonValue(text: string): string | number | boolean | null 
   return text;
 }
 
-/** Blank names get a positional fallback; repeats get a `(2)`, `(3)`, … suffix, both like `xlsx-export.ts`'s `sanitizeSheetName`. */
+/** Blank names get a positional fallback; repeats get a `(2)`, `(3)`, … suffix. */
 export function sanitizeFieldNames(header: string[]): string[] {
   const taken = new Set<string>();
   return header.map((name, i) => {

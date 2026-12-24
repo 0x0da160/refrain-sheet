@@ -80,8 +80,8 @@ export class StatusBar {
   private statsToken = 0;
   /**
    * The caret of the Markdown/JSON/YAML/text worksheet editor on screen, or
-   * null when none is. Set by the app shell (see `main.ts`); those
-   * worksheets show a line/column instead of a figure for the selection.
+   * null when none is. Set by the app shell; those worksheets
+   * show a line/column instead of a figure for the selection.
    */
   editorCaret: (() => CaretPosition | null) | null = null;
   /**

@@ -149,6 +149,9 @@ and `format` beside the values in `data`) are new optional keys as well. An
 earlier reader ignores them: its axes go by the values, its labels show the
 value, and saving the file there drops these settings and nothing else.
 
+The same goes for how its lines look (`lines`) and for leaving out hidden cells
+(`shownOnly`): an earlier reader draws plain lines and shows all cells.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

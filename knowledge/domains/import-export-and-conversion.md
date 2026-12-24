@@ -199,15 +199,23 @@ themes.
     between a round chart or bars that lie and another type makes the plots and axes
     anew. The limits, the number formats and the labels (`xlsx/chart-numbers.ts`)
     are changes to the axes and series that are there. What is linked to the format
-    of the cells stays linked, until a format is set.
+    of the cells stays linked, until a format is set. The looks of a line
+    (`xlsx/chart-lines.ts`) are changes to its outline and marks, which keep what the
+    app does not have, such as arrows and shadows.
+  - What a chart leaves unsaid depends on the release that wrote the file: a line
+    without `c:smooth` is a curve, one without `c:marker` has marks, an axis
+    without `c:delete` is not shown and `c:plotVisOnly` holds, except in a file of
+    the 2007 release (`isOfExcel2007` in `xlsx/features-read.ts`), which means the
+    opposite.
   - The import takes a chart's cells as one range where the app reads the file's
     data from it. Otherwise each series keeps ranges of its own, and the values the
     file has stored only where the app cannot follow the cells. Of categories in
     groups the app shows the innermost names, and the groups stay in the file.
 - **Charts follow their cells.** A chart part stores the values of the cells it
   shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
-  also in charts the app does not have. The import goes by the cells, not by
-  the stored values, unless some of the cells are hidden, which have none.
+  also in charts the app does not have, and when rows or columns are hidden or
+  shown, since a chart that leaves out hidden cells has no values for them. The
+  import goes by the cells, not by the stored values.
 - **Results follow.** Formulas that read a changed cell get their new stored
   result; a formula the app does not have keeps its stored one. The workbook
   asks to be calculated when it is opened (`fullCalcOnLoad`), and the list of

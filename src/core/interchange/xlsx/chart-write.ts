@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** A chart as a chart part, as `chart-read.ts` reads it back: each series names its own cells. */
 import {
+  cellsShown,
   chartCell,
   type ChartCells,
   chartColor,
@@ -15,6 +16,7 @@ import {
   isRound,
   reachesEdges,
   isSource,
+  isStripHidden,
   labelPartsOf,
   MAX_CHART_SERIES,
   seriesOn,
@@ -22,9 +24,11 @@ import {
   stackOf,
   valueAxisOf,
 } from '../../workbook/sheet-charts';
+import { lineOf } from '../../workbook/chart-lines';
 import type { NumberFormat } from '../../workbook/cell-style';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import { cellCount } from './area';
+import { lineXml, smoothXml } from './chart-lines';
 import { axisFormat, codeOf, LABEL_FLAGS, labelFormat } from './chart-numbers';
 import { GROUPINGS, LEGEND_PLACES } from './chart-read';
 import { absoluteArea } from './sheet-frame';
@@ -37,7 +41,7 @@ interface SeriesCells {
   name: string | null;
   categories: string | null;
   values: string | null;
-  /** How many cells the values are, of which the app shows the first. */
+  /** How many cells the values are that the chart shows, of which the app shows the first. */
   count: number;
   /** The same of the categories. */
   names: number;
@@ -91,7 +95,7 @@ export function chartXml<S extends ChartSheet>(
     (spec.title ? titleXml(spec.title, 1200) : '') +
     val('autoTitleDeleted', !spec.title) +
     `<c:plotArea><c:layout/>${plot}</c:plotArea>${legend}` +
-    `${val('plotVisOnly', false)}${val('dispBlanksAs', 'gap')}</c:chart></c:chartSpace>`
+    `${val('plotVisOnly', spec.shownOnly === true)}${val('dispBlanksAs', 'gap')}</c:chart></c:chartSpace>`
   );
 }
 
@@ -106,52 +110,53 @@ function seriesCells<S extends ChartSheet>(
     const sheet = isSource(own) ? sheetName(own.sheetId) : null;
     return sheet === null ? null : absoluteArea(sheet, own as ChartSource);
   };
+  const lines = new Map<string, readonly number[]>();
+  const countOf = (own: ChartSource | readonly unknown[]): number =>
+    !isSource(own) ? own.length : spec.shownOnly ? cellsShown(book, own, spec, lines).length : cellCount(own);
+  const valuesIn = (own: ChartSource | readonly unknown[]): number =>
+    isSource(own) && isStripHidden(book, own, spec) ? 0 : countOf(own);
   // Most series have the same categories.
   const known = new Map<string, StoredNumbers | null>();
   const numbersOf = (own: unknown): StoredNumbers | null => {
     const at = reference(own);
     if (at !== null && !known.has(at)) {
-      known.set(at, numbersIn(book, own as ChartSource, data.categories.length));
+      const cells = cellsShown(book, own as ChartSource, spec, lines).slice(0, data.categories.length);
+      known.set(at, numbersIn(book, own as ChartSource, cells));
     }
     return at === null ? null : known.get(at)!;
   };
   if (!spec.series) {
     return spec.source && sheetName(spec.source.sheetId) !== null
-      ? blockCells(spec, data).map(({ name, categories, values, count }) => ({
+      ? blockCells(spec, data).map(({ name, categories, values }) => ({
           name: reference(name),
           categories: reference(categories),
           values: reference(values),
-          count,
-          names: count,
+          count: valuesIn(values),
+          names: countOf(values),
           numbers: numbersOf(categories),
         }))
       : [];
   }
   // The names of the categories are those of the first series that has some.
   const names = spec.series.find((own) => own.categories !== undefined)?.categories;
-  const countOf = (own: ChartSource | readonly unknown[]): number =>
-    isSource(own) ? cellCount(own) : own.length;
   return spec.series.map(({ name, categories, values }) => ({
     name: reference(name),
     categories: reference(categories ?? names),
     values: reference(values),
-    count: countOf(values),
+    count: valuesIn(values),
     names: countOf(categories ?? names ?? []),
     numbers: numbersOf(categories ?? names),
   }));
 }
 
-/** The first `count` numbers in the cells `source`, and how these are written; null when one of them is something else. */
+/** The numbers in the cells `places` of `source`, and how these are written; null when one of them is something else. */
 function numbersIn<S extends ChartSheet>(
   book: ChartCells<S>,
   source: ChartSource,
-  count: number,
+  places: ReadonlyArray<readonly [row: number, col: number]>,
 ): StoredNumbers | null {
   const sheet = book.sheetById(source.sheetId);
-  const down = source.bottom > source.top ? 1 : 0;
-  const cells = Array.from({ length: Math.min(cellCount(source), count) }, (_, i) =>
-    chartCell(book, sheet, source.top + i * down, source.left + i * (1 - down)),
-  );
+  const cells = places.map(([row, col]) => chartCell(book, sheet, row, col));
   const first = cells.find(({ value }) => value.type === 'number');
   return first && cells.every(({ value }) => value.type === 'number' || value.type === 'empty')
     ? {
@@ -165,7 +170,7 @@ function numbersIn<S extends ChartSheet>(
 function blockCells(
   spec: ChartSpec,
   data: ChartData,
-): Array<Record<'name' | 'categories', ChartSource | null> & { values: ChartSource; count: number }> {
+): Array<Record<'name' | 'categories', ChartSource | null> & { values: ChartSource }> {
   const { sheetId, top, left, bottom, right } = spec.source!;
   const inRows = spec.seriesInRows === true;
   // Along a series: its name, then its values. Across: the categories, then each series.
@@ -183,7 +188,6 @@ function blockCells(
     name: named ? area([0, 0], i + (labelled ? 1 : 0)) : null,
     categories: labelled ? area(points, 0) : null,
     values: area(points, i + (labelled ? 1 : 0)),
-    count: along - named + 1,
   }));
 }
 
@@ -220,7 +224,7 @@ function seriesXml({ spec, data, cells: all, language }: Chart, i: number): stri
     : `<c:numLit>${numbers}</c:numLit>`;
   return (
     `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, categories.length)}${labelsXml(spec, i, language)}` +
-    `${cat}<c:val>${value}</c:val>${seriesType(spec, i) === 'line' ? val('smooth', false) : ''}</c:ser>`
+    `${cat}<c:val>${value}</c:val>${seriesType(spec, i) === 'line' ? smoothXml(lineOf(spec, i)) : ''}</c:ser>`
   );
 }
 
@@ -241,10 +245,7 @@ function seriesLook(spec: ChartSpec, i: number, categories: number): string {
   }
   switch (seriesType(spec, i)) {
     case 'line':
-      return (
-        `<c:spPr><a:ln w="19050" cap="rnd">${color}<a:round/></a:ln></c:spPr><c:marker>${val('symbol', 'circle')}${val('size', 6)}` +
-        `<c:spPr>${color}<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:marker>`
-      );
+      return lineXml(lineOf(spec, i), color);
     case 'area':
       return `<c:spPr>${color}</c:spPr>`;
     default:

@@ -17,17 +17,19 @@ import {
   onSecondAxis,
   seriesType,
 } from '../../workbook/sheet-charts';
+import { lineOf } from '../../workbook/chart-lines';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, isPartOnSheet, overlaps, readArea } from './area';
 import { arrange, AXIS_ORDER, canTurn } from './chart-arrange';
 import { withReference } from './chart-cache';
 import { innermost } from './chart-layout';
+import { colored, markerIn, withLine } from './chart-lines';
 import { LABEL_FLAGS, labelFormat } from './chart-numbers';
 import { hasDepth, isAxis, isPlot, numberIn, type Plot, PlotArea, type PlotKind } from './chart-plots';
 import { labelsXml, legendPlace, legendXml, solid, titleXml, val } from './chart-write';
 import { attrOf, innerText, mapElements, onTag, textIn } from './moved-xml';
-import { FILLS, Fitting, LINE_ORDER, SHAPE_ORDER } from './object-patch';
+import { FILLS, Fitting, SHAPE_ORDER } from './object-patch';
 import {
   onChild,
   pieceOf,
@@ -120,6 +122,8 @@ class ChartPatcher {
   private readonly isOtherType: boolean;
   /** Whether it shows other cells or data. */
   private isReread: boolean;
+  /** Whether it has the values of hidden cells now, or no longer. */
+  private readonly isRestored: boolean;
 
   constructor(
     private readonly before: ChartSpec,
@@ -141,6 +145,7 @@ class ChartPatcher {
         ? // Plots with depth have no others beside them.
           names.some(hasDepth) && this.own.series.some((_, i) => this.moves(i))
         : this.differs('type') && !(canTurn(before, now, names) && this.own.valueAxes.length < 2);
+    this.isRestored = this.differs('shownOnly');
     this.isReread =
       this.differs('source', 'series', 'seriesInRows') ||
       (before.series === undefined && now.series === undefined && this.differs('data'));
@@ -216,7 +221,12 @@ class ChartPatcher {
       }
       return isOtherType || this.differs('y2Title') ? this.axisTitle(area, 1, now.y2Title) : area;
     });
-    return this.legend(this.title(isOtherType ? withoutDepth(settled) : settled));
+    const shown = this.isRestored
+      ? onChild(settled, CHART_ORDER, 'plotVisOnly', () =>
+          this.fitting.child(val('plotVisOnly', now.shownOnly === true)),
+        )
+      : settled;
+    return this.legend(this.title(isOtherType ? withoutDepth(shown) : shown));
   }
 
   // ----- Plots -----
@@ -243,10 +253,10 @@ class ChartPatcher {
         area.remove(ser);
         return;
       }
-      let xml = isReread ? this.withCells(own.xml, fresh[i]) : own.xml;
+      const isOther = isReread || (this.isRestored && i < fresh.length);
+      let xml = isOther ? this.withCells(own.xml, fresh[i]) : own.xml;
       if (hasOtherLabels) xml = this.labels(xml, i, childOf(plot.element, 'dLbls'));
-      const hasMarkers = plot.element.children.some((mark) => mark.name === 'marker' && isOn(mark.xml));
-      own.xml = this.colors(xml, i, plot.name, hasMarkers);
+      own.xml = this.lined(this.colors(xml, i, plot.name), i, plot);
       if (this.moves(i)) {
         area.remove(ser);
         const isSameType = plot.type === seriesType(this.now, i);
@@ -302,7 +312,8 @@ class ChartPatcher {
     const fresh = this.freshArea;
     fresh.series.forEach(({ own }, i) => {
       const source = this.own.series[i];
-      if (source && !this.isReread) own.xml = this.withCells(own.xml, source.own.xml, false);
+      if (source && !this.isReread && !this.isRestored)
+        own.xml = this.withCells(own.xml, source.own.xml, false);
     });
     const isDrawn = (own: RawChild): boolean => isPlot(own) || isAxis(own);
     const made = takeApart(fresh.toXml())
@@ -339,8 +350,12 @@ class ChartPatcher {
         if (piece === null) {
           return name === 'tx' && own !== null && this.isTitle(own) ? { name, xml: own } : null;
         }
-        const isKept = isOfFile && (isSameCells(xml, source, name) || isSameNames(xml, source, name));
-        return { name, xml: own === null ? piece : isKept ? own : withReference(own, piece) };
+        if (own === null) {
+          return { name, xml: piece };
+        }
+        const isSame = isOfFile && isSameCells(xml, source, name);
+        const isKept = (isSame && !this.isRestored) || (isOfFile && isSameNames(xml, source, name));
+        return { name, xml: isKept ? own : withReference(own, piece, isSame) };
       });
     }, xml);
   }
@@ -363,7 +378,7 @@ class ChartPatcher {
   }
 
   /** The series `xml`, number `i` of the chart, in its color where that is another one; a pie's slices in theirs. */
-  private colors(xml: string, i: number, plot: string, hasMarkers: boolean): string {
+  private colors(xml: string, i: number, plot: string): string {
     const { before, now, fitting } = this;
     const isNew = (index: number): boolean => chartColor(before, index) !== chartColor(now, index);
     if (isRound(now.type)) {
@@ -375,29 +390,29 @@ class ChartPatcher {
     if (!plot.startsWith('line')) {
       return onChild(xml, SERIES_ORDER, 'spPr', (own) => this.filled(own, i));
     }
+    const color = solid(chartColor(now, i));
     const lined = onChild(xml, SERIES_ORDER, 'spPr', (own) => {
       const props = own ?? fitting.fit('<c:spPr/>');
       const isFilled = takeApart(props).children.some(({ name }) => FILLS.includes(name));
-      const line = (known: string | null): RawChild => ({
-        name: 'ln',
-        xml: onChild(known ?? fitting.fit('<a:ln/>'), LINE_ORDER, FILLS, () =>
-          fitting.child(solid(chartColor(now, i))),
-        ),
-      });
       return {
         name: 'spPr',
-        xml: onChild(isFilled ? this.filled(props, i).xml : props, SHAPE_ORDER, 'ln', line),
+        xml: onChild(isFilled ? this.filled(props, i).xml : props, SHAPE_ORDER, 'ln', (line) =>
+          colored(line, color, fitting),
+        ),
       };
     });
     // Points that are drawn do not take the color of the line.
-    return onChild(lined, SERIES_ORDER, 'marker', (own) => {
-      const symbol = childOf(takeApart(own ?? '<marker/>'), 'symbol');
-      if (own === null ? !hasMarkers : symbol !== undefined && attrOf(symbol, 'val') === 'none') {
-        return own === null ? null : { name: 'marker', xml: own };
-      }
-      const marker = own ?? fitting.fit('<c:marker/>');
-      return { name: 'marker', xml: onChild(marker, MARKER_ORDER, 'spPr', (props) => this.filled(props, i)) };
-    });
+    return lineOf(before, i).marker === 'none'
+      ? lined
+      : onChild(lined, SERIES_ORDER, 'marker', (own) => markerIn(own, color, fitting));
+  }
+
+  /** The series `xml` of `plot`, number `i` of the chart, with the line it has now, when it is one. */
+  private lined(xml: string, i: number, { type }: Plot): string {
+    const { before, now, fitting } = this;
+    return type === 'line' && seriesType(now, i) === 'line'
+      ? withLine(xml, [lineOf(before, i), lineOf(now, i)], solid(chartColor(now, i)), SERIES_ORDER, fitting)
+      : xml;
   }
 
   private sliceColors(xml: string, isNew: (slice: number) => boolean): string {
@@ -534,11 +549,6 @@ const POINT_ORDER = [
   'pictureOptions',
   'extLst',
 ];
-
-const MARKER_ORDER = ['symbol', 'size', 'spPr', 'extLst'];
-
-/** Whether the element `xml` says yes, which it does without a value too. */
-const isOn = (xml: string): boolean => !/^(?:0|false)$/.test(attrOf(xml, 'val') ?? '1');
 
 const childOf = ({ children }: RawElement, name: string): string | undefined =>
   children.find((own) => own.name === name)?.xml;

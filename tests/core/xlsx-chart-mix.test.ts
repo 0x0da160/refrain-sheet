@@ -76,6 +76,9 @@ describe('series of several types in one chart of an .xlsx file', () => {
       yTitle: 'Sales',
       y2Title: 'Rate',
       colors: expect.any(Array),
+      // What a file means that does not say.
+      lines: [null, { marker: 'square', smooth: true }],
+      shownOnly: true,
     });
   });
 
@@ -245,14 +248,16 @@ describe('series of an .xlsx file that are in several places', () => {
   });
 
   it('have the values of the file where the app cannot follow the cells, and it says so', async () => {
-    // Half of the cells are hidden, and have no values stored.
-    const hidden = series(1).replace(/ptCount val="4"/g, 'ptCount val="2"');
-    const part = chartPart(bars(short(0) + hidden) + axes(), LEGEND);
+    // Two ranges for the values of one series.
+    const halves = series(1)
+      .replace('S!$C$2:$C$5', '(S!$C$2,S!$C$5)')
+      .replace(/ptCount val="4"/g, 'ptCount val="2"');
+    const part = chartPart(bars(short(0) + halves) + axes(), LEGEND);
     expect(await lossesOf(part)).toEqual(['chartDetail: 1 at S!F2']);
     const book = await openChart(part);
     expect(chartOf(book).series![1].values).toEqual([45, 40]);
     // They stay as they are in the file while the rest changes.
-    expect(await saved(book, { ...chartOf(book), title: 'New' })).toContain(hidden);
+    expect(await saved(book, { ...chartOf(book), title: 'New' })).toContain(halves);
   });
 
   it('show the innermost names of categories in groups, which stay in the file', async () => {

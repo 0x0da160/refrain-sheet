@@ -28,6 +28,10 @@ export class StoredCells {
     return this.doc.displayLanguage;
   }
 
+  isLineHidden(sheet: Worksheet, axis: 'row' | 'col', line: number): boolean {
+    return this.doc.isLineHidden(sheet, axis, line);
+  }
+
   sheetById(id: string): Worksheet | null {
     return this.doc.sheetById(id);
   }

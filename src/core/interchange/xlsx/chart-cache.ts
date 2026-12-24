@@ -8,13 +8,13 @@ import { type FormulaValue, isFormula } from '../../formula';
 import { formatCellValue } from '../../workbook/cell-number-format';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { Worksheet } from '../../workbook/worksheet';
-import { cellCount, readArea } from './area';
+import { type Area, cellCount, readArea } from './area';
 import { readOperand } from './cell-reader';
 import type { FormulaScope } from './formula-read';
 import { attrOf, innerText, mapElements, onTag, withText } from './moved-xml';
 import type { XlsxPackage } from './package';
 import type { PackagePatch } from './package-patch';
-import { onChild, prefixOf, putTogether, type RawChild, takeApart, withAttr } from './raw-xml';
+import { onChild, pieceOf, prefixOf, putTogether, type RawChild, takeApart, withAttr } from './raw-xml';
 import { escapeXml, numAttr } from './xml';
 
 /** A reference with the values of its cells, one after the other. */
@@ -29,17 +29,17 @@ function countOf(formula: string): number | null {
   return area && cellCount(area);
 }
 
-/** Every reference in `xml` that has values stored as `change` gives it back. */
-const mapRefs = (xml: string, change: (ref: string) => string): string =>
-  mapElements(
-    xml,
-    new Map(
-      REFS.map((name) => [
-        name,
-        (ref) => (takeApart(ref).children.some((own) => CACHES.includes(own.name)) ? change(ref) : ref),
-      ]),
-    ),
-  );
+/**
+ * Every reference in `xml`, a chart part, that has values stored as `change`
+ * gives it back. `shownOnly` says that the chart leaves out hidden cells.
+ */
+function mapRefs(xml: string, change: (ref: string, shownOnly: boolean) => string): string {
+  const shown = pieceOf(xml, 'chart', 'plotVisOnly');
+  const shownOnly = shown !== null && !/^(?:0|false)$/.test(attrOf(shown, 'val') ?? '1');
+  const own = (ref: string): string =>
+    takeApart(ref).children.some(({ name }) => CACHES.includes(name)) ? change(ref, shownOnly) : ref;
+  return mapElements(xml, new Map(REFS.map((name) => [name, own])));
+}
 
 const childOf = (xml: string, names: readonly string[]): string | undefined =>
   takeApart(xml).children.find(({ name }) => names.includes(name))?.xml;
@@ -78,15 +78,15 @@ const nameOf = (tag: string): string => /^<(?:[^\s/>:]+:)?([^\s/>]+)/.exec(tag)!
  * The chart part `xml` with its references as `move` changes them. Those that
  * come to name more or fewer cells are left without values, which
  * {@link refreshCharts} gives them. Where there were not as many values as
- * cells, some cells are hidden, and the values stay.
+ * cells, and not because some of these are hidden, the values stay.
  */
 export function movedCaches(xml: string, move: (xml: string) => string): string {
   return move(
-    mapRefs(xml, (ref) => {
+    mapRefs(xml, (ref, shownOnly) => {
       const { count } = readCache(childOf(ref, CACHES)!);
-      const after = countOf(formulaOf(move(ref)));
-      const isOther = count !== null && count === countOf(formulaOf(ref)) && after !== count;
-      return isOther && after !== null ? withCache(ref, after, new Map()) : ref;
+      const [before, after] = [ref, move(ref)].map((own) => countOf(formulaOf(own)));
+      const isKnown = count !== null && before !== null && (shownOnly ? count <= before : count === before);
+      return isKnown && after !== null && after !== before ? withCache(ref, after, new Map()) : ref;
     }),
   );
 }
@@ -97,6 +97,8 @@ export interface ChangedCells {
   /** What the names in formulas of the file stand for. */
   readonly scope: FormulaScope;
   isChanged(sheet: Worksheet, row: number, col: number): boolean;
+  /** Whether other rows or columns are hidden than those the file hides. */
+  isShownAnew(sheet: Worksheet): boolean;
   /** The result of a formula; null when the file keeps its own. */
   resultAt(sheet: Worksheet, row: number, col: number): FormulaValue | null;
 }
@@ -104,7 +106,7 @@ export interface ChangedCells {
 /** Give the charts on `sheets`, by their parts, the values their cells have now. */
 export function refreshCharts(patch: PackagePatch, sheets: readonly string[], cells: ChangedCells): void {
   for (const chart of chartsOf(patch.view(), sheets)) {
-    patch.edit(chart, (xml) => mapRefs(xml, (ref) => refreshed(ref, cells)));
+    patch.edit(chart, (xml) => mapRefs(xml, (ref, shownOnly) => refreshed(ref, shownOnly, cells)));
   }
 }
 
@@ -116,48 +118,92 @@ const chartsOf = (pack: XlsxPackage, sheets: readonly string[]): Set<string> =>
       .filter((chart) => pack.has(chart)),
   );
 
-function refreshed(ref: string, cells: ChangedCells): string {
-  const cache = childOf(ref, CACHES)!;
-  const { count, points } = readCache(cache);
-  const read = readOperand(formulaOf(ref), cells.scope);
-  const area = read && 'area' in read ? read.area : null;
-  const sheet = area && cells.doc.sheetByName(area.sheet);
-  if (!sheet || count !== cellCount(area) || count > MAX_CELLS) {
-    return ref;
-  }
-  const isNew = points.size === 0;
-  const isText = nameOf(cache) === 'strCache';
-  const now = new Map(points);
+type Place = readonly [row: number, col: number];
+
+/** The cells of `area` that are on `sheet`, by their number in it. */
+function placesIn(area: Area, sheet: Worksheet): Map<number, Place> {
+  const places = new Map<number, Place>();
   const width = area.right - area.left + 1;
   for (let row = area.top; row <= Math.min(area.bottom, sheet.rowCount - 1); row++) {
     for (let col = area.left; col <= Math.min(area.right, sheet.columnCount - 1); col++) {
-      if (!isNew && !cells.isChanged(sheet, row, col)) {
-        continue;
-      }
-      const at = (row - area.top) * width + (col - area.left);
-      const text = storedText(sheet, row, col, isText, cells);
-      const known = now.get(at);
-      if (text === null) {
-        now.delete(at);
-      } else if (text !== undefined && (!known || innerText(childOf(known, ['v'])) !== text)) {
-        now.set(at, point(at, text, known, prefixOf(cache)));
-      }
+      places.set((row - area.top) * width + (col - area.left), [row, col]);
     }
   }
-  const isSame = now.size === points.size && [...now].every(([at, xml]) => points.get(at) === xml);
-  return isSame ? ref : withCache(ref, count, now);
+  return places;
 }
 
-/** What a store of texts or of numbers has for a cell: null for nothing, undefined for what is there. */
+/** What a chart shows of cells: all of them, by their number, and those in no hidden line when it leaves these out. */
+interface Shown {
+  sheet: Worksheet;
+  size: number;
+  places: ReadonlyMap<number, Place>;
+  shown: readonly Place[] | null;
+}
+
+/** The cells the reference `ref` names; null when it names none, or too many. */
+function cellsOf(ref: string, shownOnly: boolean, { doc, scope }: ChangedCells): Shown | null {
+  const read = readOperand(formulaOf(ref), scope);
+  const area = read && 'area' in read ? read.area : null;
+  const sheet = area && doc.sheetByName(area.sheet);
+  const size = area ? cellCount(area) : 0;
+  if (!sheet || size > MAX_CELLS) {
+    return null;
+  }
+  const places = placesIn(area, sheet);
+  const [isRow, isColumn] = [area.top === area.bottom, area.left === area.right];
+  // One cell is a name, which a chart shows wherever it is.
+  const isStrip = shownOnly && isRow !== isColumn;
+  const isShown = ([row, col]: Place): boolean =>
+    !(isRow ? doc.isLineHidden(sheet, 'col', col) : doc.isLineHidden(sheet, 'row', row));
+  return { sheet, size, places, shown: isStrip ? [...places.values()].filter(isShown) : null };
+}
+
+function refreshed(ref: string, shownOnly: boolean, cells: ChangedCells): string {
+  const cache = childOf(ref, CACHES)!;
+  const { count, points } = readCache(cache);
+  const own = cellsOf(ref, shownOnly, cells);
+  if (!own || count === null) {
+    return ref;
+  }
+  const { sheet, places, shown } = own;
+  const isNew = (points.size === 0 && count === own.size) || (shown !== null && cells.isShownAnew(sheet));
+  const some = isNew || count !== own.size ? shown : null;
+  const size = some ? some.length : own.size;
+  if (!isNew && count !== size) {
+    return ref;
+  }
+  const isText = nameOf(cache) === 'strCache';
+  const now = new Map(isNew ? [] : points);
+  for (const [at, [row, col]] of some?.entries() ?? places) {
+    if (!isNew && !cells.isChanged(sheet, row, col)) {
+      continue;
+    }
+    const text = storedText([sheet, row, col], isText, isNew, cells);
+    const known = points.get(at);
+    if (text === null) {
+      now.delete(at);
+    } else if (text !== undefined) {
+      const isSame = known !== undefined && innerText(childOf(known, ['v'])) === text;
+      now.set(at, isSame ? known : point(at, text, isNew ? undefined : known, prefixOf(cache)));
+    }
+  }
+  const isSame =
+    size === count && now.size === points.size && [...now].every(([at, xml]) => points.get(at) === xml);
+  return isSame ? ref : withCache(ref, size, now);
+}
+
+/**
+ * What a store of texts or of numbers has for a cell: null for nothing,
+ * undefined for what is there, unless nothing is because it `isNew`.
+ */
 function storedText(
-  sheet: Worksheet,
-  row: number,
-  col: number,
+  [sheet, row, col]: readonly [Worksheet, ...Place],
   isText: boolean,
+  isNew: boolean,
   { doc, resultAt }: ChangedCells,
 ): string | null | undefined {
-  const isComputed = isFormula(sheet.getValue(row, col));
-  const value = isComputed ? resultAt(sheet, row, col) : doc.evaluateInSheet(sheet, row, col);
+  const own = isFormula(sheet.getValue(row, col)) ? resultAt(sheet, row, col) : undefined;
+  const value = own === undefined || (own === null && isNew) ? doc.evaluateInSheet(sheet, row, col) : own;
   if (value === null) {
     return undefined;
   }
@@ -176,9 +222,10 @@ const point = (at: number, text: string, known: string | undefined, prefix: stri
 /**
  * `known`, what a series says of some of its cells, for those that `now`, the
  * same written anew, names: with the format of its values and whatever else
- * it has. That is `now` where they are not of one kind.
+ * it has. That is `now` where they are not of one kind. `isNamed` says that
+ * both name the same cells, so that `known` goes on writing them its way.
  */
-export function withReference(known: string, now: string): string {
+export function withReference(known: string, now: string, isNamed = false): string {
   const [own, other] = [childOf(known, REFS), childOf(now, REFS)];
   const [from, to] = [other && childOf(other, CACHES), own && childOf(own, CACHES)];
   if (!own || !other || !from) {
@@ -192,7 +239,7 @@ export function withReference(known: string, now: string): string {
   if (!isSameKind) {
     return now;
   }
-  const named = mapElements(own, new Map([['f', (f) => withText(f, formulaOf(other))]]));
+  const named = isNamed ? own : mapElements(own, new Map([['f', (f) => withText(f, formulaOf(other))]]));
   const shown = new Map(
     [...texts]
       .filter(([, text]) => text !== '')

@@ -232,6 +232,13 @@ function printAreaOf(book: Book, source: BookSheet, sheet: Worksheet): Worksheet
     : null;
 }
 
+/** Whether the file says that Excel 2007 wrote it, which leaves out what is off in a chart, not what is on. */
+function isOfExcel2007(pack: XlsxPackage): boolean {
+  const part = pack.partOfType('', 'extended-properties');
+  const properties = part === null ? null : pack.xml(part);
+  return /^12\./.test(child(properties ?? undefined, 'AppVersion')?.text ?? '');
+}
+
 function buildObjects(
   ctx: FeatureContext,
   { sheet, source, objects, places }: LoadedSheet,
@@ -241,6 +248,7 @@ function buildObjects(
 ): SheetObject[] {
   const out: SheetObject[] = [];
   const { losses, doc, pack } = ctx;
+  const isLater = !isOfExcel2007(pack);
   /** The charts by their parts: a file may show one in many places. */
   const charts = new Map<string, ReturnType<typeof readChart>>();
   const chartAt = (part: string): ReturnType<typeof readChart> => {
@@ -252,6 +260,7 @@ function buildObjects(
       cells,
       scope: source.scope,
       palette: ctx.styles.palette,
+      isLater,
     });
     charts.set(part, chart);
     return chart;

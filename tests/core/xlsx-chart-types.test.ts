@@ -56,6 +56,9 @@ const backwards = (own: string): string => own.replace('"minMax"', '"maxMin"');
 const turned = (own: string): string =>
   own.replace('axPos val="b"', 'axPos val=""').replace('"l"', '"b"').replace('axPos val=""', 'axPos val="l"');
 
+/** What a line is that its file says nothing of. */
+const CURVED = { smooth: true } as const;
+
 describe('the types of charts read from an .xlsx file', () => {
   it.each<[string, string, Partial<ChartSpec>]>([
     ['bars that lie, from the bottom up', lying(bars()) + axes(), { type: 'horizontalBar', reverse: true }],
@@ -69,13 +72,24 @@ describe('the types of charts read from an .xlsx file', () => {
     ],
     ['areas', plot('areaChart', 'standard') + axes(), { type: 'area' }],
     ['stacked areas', plot('areaChart', 'percentStacked') + axes(), { type: 'area', stacked: 'percent' }],
-    ['stacked lines', plot('lineChart', 'stacked') + axes(), { type: 'line', stacked: 'sum' }],
+    [
+      'stacked lines',
+      plot('lineChart', 'stacked') + axes(),
+      {
+        type: 'line',
+        stacked: 'sum',
+        lines: [
+          { marker: 'diamond', ...CURVED },
+          { marker: 'square', ...CURVED },
+        ],
+      },
+    ],
     ['rings', `<c:doughnutChart>${BOTH}<c:holeSize val="50"/></c:doughnutChart>`, { type: 'doughnut' }],
   ])('has %s, and nothing is left out', async (_, own, spec) => {
     const part = chartPart(own, { after: '<c:legend/>' });
     const chart = chartOf(await openChart(part));
     const source = { sheetId: expect.any(String), top: 0, left: 0, bottom: 4, right: 2 };
-    expect(chart).toEqual({ ...spec, source, colors: expect.any(Array) });
+    expect(chart).toEqual({ ...spec, source, shownOnly: true, colors: expect.any(Array) });
     expect(await lossesOf(part)).toEqual([]);
   });
 

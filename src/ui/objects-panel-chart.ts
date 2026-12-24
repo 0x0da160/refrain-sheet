@@ -3,8 +3,9 @@
  * The chart settings in the objects panel (`objects-panel.ts`): the chart's
  * type, the worksheet and ranges it shows, whether series run down the
  * columns or across the rows and are stacked, its title and legend, what each
- * series has of its own (`objects-panel-chart-series.ts`), and its axes and
- * labels (`objects-panel-chart-axes.ts`).
+ * series has of its own (`objects-panel-chart-series.ts`, and for lines
+ * `objects-panel-chart-lines.ts`), and its axes and labels
+ * (`objects-panel-chart-axes.ts`).
  * Each change hands the whole new chart to `apply`, one undoable step
  * through the panel.
  */
@@ -26,10 +27,12 @@ import { axesSection, labelsSection, titleField } from './objects-panel-chart-ax
 import {
   type ChartPanelContext,
   checkedField,
+  checkField,
   input,
   select,
   withSetting,
 } from './objects-panel-chart-fields';
+import { linesSection } from './objects-panel-chart-lines';
 import { seriesFields } from './objects-panel-chart-series';
 
 /** `spec` with the cells `own` in place of the cells or the data it has. */
@@ -86,6 +89,12 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
   ];
   if (isKept) {
     fields.push(...keptDataFields(ctx));
+  } else {
+    fields.push(
+      checkField('shownOnly', t('panel.objects.chart.shownOnly'), spec.shownOnly === true, disabled, (isOn) =>
+        ctx.apply(withSetting(spec, 'shownOnly', isOn ? true : undefined)),
+      ),
+    );
   }
   return fields;
 }
@@ -152,6 +161,7 @@ export function chartSections(ctx: ChartPanelContext): HTMLElement[] {
       formField(t('panel.objects.chart.legend'), legend),
       ...seriesFields(ctx),
     ]),
+    ...linesSection(ctx),
     ...axesSection(ctx),
     labelsSection(ctx),
   ];

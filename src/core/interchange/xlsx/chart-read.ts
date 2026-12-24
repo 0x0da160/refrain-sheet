@@ -8,8 +8,10 @@
  */
 import { formatCellNumber } from '../../workbook/cell-number-format';
 import type { NumberFormat } from '../../workbook/cell-style';
+import { tidyLines } from '../../workbook/chart-lines';
 import {
   categoryOf,
+  cellsShown,
   CHART_STACKS,
   chartCell,
   type ChartCell,
@@ -23,6 +25,8 @@ import {
   type ChartType,
   isMixed,
   isRound,
+  isStripHidden,
+  MAX_CHART_CATEGORIES,
   MAX_CHART_SERIES,
   MAX_CHART_TEXT,
   type MixedType,
@@ -31,7 +35,8 @@ import {
 import { cellCount } from './area';
 import { readOperand, type SheetArea, type StoredCells } from './cell-reader';
 import { axisNumber, innermost, inOrder, isTable, namesAxis, PLOTS, valueAxes } from './chart-layout';
-import { readLabels, readNames, readValueAxis } from './chart-numbers';
+import { isSet, readLine } from './chart-lines';
+import { readLabels, readNames, readValueAxis, type ReadingChart } from './chart-numbers';
 import { drawingColor, type Palette } from './color';
 import type { FormulaScope } from './formula-read';
 import { readNumberFormat } from './number-format';
@@ -41,6 +46,9 @@ export interface ChartContext {
   cells: StoredCells;
   scope: FormulaScope;
   palette: Palette;
+  isLater: ReadingChart['isLater'];
+  /** Whether the chart leaves out the cells in hidden rows and columns. */
+  shownOnly?: true;
 }
 
 interface Series {
@@ -74,9 +82,13 @@ interface Plot {
  */
 export function readChart(
   root: XmlNode | null,
-  ctx: ChartContext,
+  file: Omit<ChartContext, 'shownOnly'>,
 ): { spec: ChartSpec; exact: boolean } | null {
   const chart = child(root ?? undefined, 'chart');
+  const ctx: ChartContext = {
+    ...file,
+    ...(isSet(chart, 'plotVisOnly', file.isLater) ? { shownOnly: true } : {}),
+  };
   const area = child(chart, 'plotArea');
   const nodes = (area?.children ?? []).filter((c) => c.name.endsWith('Chart'));
   if (!chart || !area || !PLOTS[nodes[0]?.name ?? '']) {
@@ -107,6 +119,7 @@ export function readChart(
   const spec: ChartSpec = {
     type,
     ...(block ?? (series.some(hasCells) ? { series: series.map((s) => s.cells) } : { data })),
+    ...(ctx.shownOnly && series.some(hasCells) ? { shownOnly: true } : {}),
     ...arrangement(type, stacked, names),
     ...(isMix ? mixture(type, shown) : {}),
     ...decoration(chart, type, series.length),
@@ -116,6 +129,14 @@ export function readChart(
   const colors = seriesColors(type, series, data, ctx.palette);
   if (colors.some((color, i) => color !== chartColor(spec, i))) {
     spec.colors = colors;
+  }
+  const lines = tidyLines(
+    known
+      .slice(0, series.length)
+      .map(({ node, plot }) => (plot.type === 'line' ? readLine(node, plot.node, ctx.isLater) : null)),
+  );
+  if (lines) {
+    spec.lines = lines;
   }
   const title = shownTitle(chart, all);
   if (title) {
@@ -217,22 +238,22 @@ function numbersOf(
   shown: ReadonlyArray<{ node: XmlNode; plot: Plot }>,
   ctx: ChartContext,
 ): { own: Numbers; exact: boolean } {
-  const language = ctx.cells.displayLanguage;
+  const reading: ReadingChart = { language: ctx.cells.displayLanguage, isLater: ctx.isLater };
   // A pie shows the first series only.
   const series = (type === 'pie' ? shown.slice(0, 1) : shown).map(({ node, plot }) => ({
     node,
     plot: plot.node,
   }));
-  const labels = readLabels(series, type, language);
+  const labels = readLabels(series, type, reading.language);
   if (isRound(type)) {
     return labels;
   }
   const [first, second] = [0, 1].map((n) => {
     const hasShares =
       stacked === 'percent' && shown.some(({ plot }) => plot.axis === n && plot.type === type);
-    return readValueAxis(axes[n], n > 0, hasShares, language);
+    return readValueAxis(axes[n], n > 0, hasShares, reading);
   });
-  const { format, ...xAxis } = readNames(names, language);
+  const { format, ...xAxis } = readNames(names, reading);
   // Without a format, the names are as they would be anyway, unless the cells have one.
   const isOwn = format || (format === null && shown.some(({ node }) => formatIn(numbersFor(node), ctx)));
   const set = <T extends object>(key: keyof Numbers, own: T): Numbers =>
@@ -274,19 +295,17 @@ function readSeries(node: XmlNode, ctx: ChartContext, numbers: Numbers): Series 
   const textOf = (cell: ChartCell): string => categoryOf(cell, ctx.cells, {});
   const categoryText = (cell: ChartCell): string => categoryOf(cell, ctx.cells, numbers);
   const shown = {
-    name: isStoreOf(names, nameArea)
-      ? nameFrom(cellsOf(nameArea, ctx).map(textOf))
+    name: nameArea
+      ? nameFrom(cellsOf(nameArea, 'name', ctx).map(textOf))
       : (child(tx, 'v')?.text ?? (names ? nameFrom(names) : null)),
-    categories: isStoreOf(labels, categoryArea)
-      ? cellsOf(categoryArea, ctx).map(categoryText)
+    categories: categoryArea
+      ? cellsOf(categoryArea, 'categories', ctx).map(categoryText)
       : (labels?.map((label) => writtenAs(label ?? '', numbered, numbers, ctx)) ?? null),
-    values: isStoreOf(values, valueArea)
-      ? cellsOf(valueArea, ctx).map(numberOf)
+    values: valueArea
+      ? cellsOf(valueArea, 'values', ctx).map(numberOf)
       : (values?.map((v) => numAttr(v)) ?? []),
   };
-  const follow = (stored: readonly unknown[] | null, area: SheetArea | null): ChartSource | null =>
-    isStoreOf(stored, area) ? stripOf(area, ctx) : null;
-  const found = [follow(names, nameArea), follow(labels, categoryArea), follow(values, valueArea)];
+  const found = [nameArea, categoryArea, valueArea].map((area) => area && stripOf(area, ctx));
   const refs = [nameRef, catRef, child(val, 'numRef')];
   return {
     node,
@@ -353,21 +372,15 @@ function stripOf(area: SheetArea, ctx: ChartContext): ChartSource | null {
   };
 }
 
-/**
- * Whether the values stored with a chart are those of the cells of `area`,
- * all of them, so that the cells tell what they are now. With hidden cells
- * there are fewer.
- */
-const isStoreOf = (stored: readonly unknown[] | null, area: SheetArea | null): area is SheetArea =>
-  area !== null && (stored === null || stored.length === Math.min(MAX_POINTS, cellCount(area)));
+type SeriesPart = keyof ChartSeries;
 
 function areaOf(ref: XmlNode | undefined, ctx: ChartContext): SheetArea | null {
   const operand = readOperand(child(ref, 'f')?.text, ctx.scope);
   return operand && 'area' in operand ? operand.area : null;
 }
 
-/** Most points of one series (the app shows a thousand). */
-const MAX_POINTS = 1000;
+/** Most points of one series that are looked at: those the app shows. */
+const MAX_POINTS = MAX_CHART_CATEGORIES;
 
 /** The cached points in order, a missing one null; null without a cache. */
 function cachedPoints(cache: XmlNode | undefined): Array<string | null> | null {
@@ -385,9 +398,16 @@ function cachedPoints(cache: XmlNode | undefined): Array<string | null> | null {
   return points;
 }
 
-/** The cells of an area that is one row or one column, at most {@link MAX_POINTS}. */
-function cellsOf(area: SheetArea, { cells }: ChartContext): ChartCell[] {
+/** The cells of an area that a chart has as the names or values of a series, at most {@link MAX_POINTS}. */
+function cellsOf(area: SheetArea, part: SeriesPart, ctx: ChartContext): ChartCell[] {
+  const { cells, shownOnly } = ctx;
   const sheet = cells.sheetByName(area.sheet);
+  const strip = shownOnly && part !== 'name' ? stripOf(area, ctx) : null;
+  if (strip) {
+    return part === 'values' && isStripHidden(cells, strip, ctx)
+      ? []
+      : cellsShown(cells, strip, ctx).map(([row, col]) => chartCell(cells, sheet, row, col));
+  }
   const out: ChartCell[] = [];
   for (let r = area.top; sheet && r <= Math.min(area.bottom, sheet.rowCount - 1); r++) {
     for (let c = area.left; c <= Math.min(area.right, sheet.columnCount - 1); c++) {
@@ -441,7 +461,8 @@ function blockOf(
   const inRows = values.every((a) => a!.top === a!.bottom) && values.some((a) => a!.left !== a!.right);
   for (const seriesInRows of inRows ? [true, false] : [false, true]) {
     const candidate = { source, ...(seriesInRows ? { seriesInRows: true as const } : {}) };
-    const read = chartData(ctx.cells, { type: 'bar', ...candidate, xAxis });
+    const { shownOnly } = ctx;
+    const read = chartData(ctx.cells, { type: 'bar', ...candidate, xAxis, shownOnly });
     if (read && sameData(read, data, series)) {
       return candidate;
     }
@@ -541,11 +562,16 @@ function seriesColors(
       drawingColor(descend(props, 'ln', 'solidFill'), palette)
     );
   };
+  // A line that is not drawn has the color of its marks.
+  const ofSeries = ({ node }: Series): string | null => own(node) ?? own(child(node, 'marker'));
   if (!isRound(type)) {
-    return series.map((s, i) => own(s.node) ?? accent(numAttr(child(s.node, 'idx')?.attrs.val) ?? i));
+    return series.map((s, i) => ofSeries(s) ?? accent(numAttr(child(s.node, 'idx')?.attrs.val) ?? i));
   }
   const points = new Map(
     childrenOf(series[0]?.node, 'dPt').map((pt) => [numAttr(child(pt, 'idx')?.attrs.val), own(pt)]),
   );
-  return data.categories.slice(0, MAX_CHART_SERIES).map((_, i) => points.get(i) ?? accent(i));
+  // Slices whose cells are hidden have a color all the same.
+  const cells = series[0]?.valueArea ? cellCount(series[0].valueArea) : 0;
+  const count = Math.max(data.categories.length, cells, ...[...points.keys()].map((at) => (at ?? -1) + 1));
+  return Array.from({ length: Math.min(count, MAX_CHART_SERIES) }, (_, i) => points.get(i) ?? accent(i));
 }

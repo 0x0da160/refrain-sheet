@@ -28,6 +28,7 @@ import {
   type LabelPart,
   labelsValid,
 } from './chart-axes';
+import { type ChartLine, linesValid } from './chart-lines';
 import type { DisplayLanguageId } from './display-language';
 
 export const CHART_TYPES = ['bar', 'horizontalBar', 'line', 'area', 'pie', 'doughnut'] as const;
@@ -54,8 +55,14 @@ export interface ChartData {
   /**
    * `name` null: the series has no name of its own ("Series 1"…). A value
    * null: no number there. `format`: the one of the first cell with a number.
+   * `isHidden`: its cells are hidden, and the chart leaves such cells out.
    */
-  series: Array<{ name: string | null; values: Array<number | null>; format?: NumberFormat }>;
+  series: Array<{
+    name: string | null;
+    values: Array<number | null>;
+    format?: NumberFormat;
+    isHidden?: true;
+  }>;
 }
 
 /** Where one series has its cells, each a part of one row or column, or what it has in their place. */
@@ -84,6 +91,8 @@ export interface ChartSpec {
   data?: ChartData;
   /** Each row of the range is a series (by default each column is). */
   seriesInRows?: true;
+  /** Without the cells in rows and columns that are hidden, by hand or by a filter. */
+  shownOnly?: true;
   title?: string;
   /** Where the legend goes; left out: at the right. Shown only for two or more series (round charts: slices). */
   legend?: Exclude<(typeof CHART_LEGENDS)[number], 'right'>;
@@ -105,6 +114,8 @@ export interface ChartSpec {
   y2Title?: string;
   /** `#rrggbb` per series (round charts: per slice), in order; left out or short: the default colors. */
   colors?: string[];
+  /** Per series, how its line looks when it is one, in order; null, left out or short: as usual. */
+  lines?: Array<ChartLine | null>;
   /** Show each value next to its bar, point or slice, as `labels` says. */
   dataLabels?: true;
   labels?: ChartLabels;
@@ -190,7 +201,7 @@ export function withSecondAxis(spec: ChartSpec, count: number, index: number, on
 
 /** Most series and categories a chart shows (the rest of a larger range is left out). */
 export const MAX_CHART_SERIES = 50;
-const MAX_CHART_CATEGORIES = 1000;
+export const MAX_CHART_CATEGORIES = 1000;
 /** Longest title, axis title, series or category name. */
 export const MAX_CHART_TEXT = 255;
 
@@ -328,7 +339,10 @@ export function chartSpecValid(spec: ChartSpec): boolean {
         colors.length <= MAX_CHART_SERIES &&
         colors.every((c) => typeof c === 'string' && normalizeHexColor(c) === c),
     ) &&
-    [spec.seriesInRows, spec.dataLabels, spec.reverse].every((flag) => flag === undefined || flag === true)
+    optional(spec.lines, (lines) => linesValid(lines, MAX_CHART_SERIES)) &&
+    [spec.seriesInRows, spec.shownOnly, spec.dataLabels, spec.reverse].every(
+      (flag) => flag === undefined || flag === true,
+    )
   );
 }
 
@@ -372,8 +386,15 @@ export function mapSources(spec: ChartSpec, change: (source: ChartSource) => Cha
 
 /** `spec` with `data` in place of the cells it shows. */
 export const withKeptData = (spec: ChartSpec, data: ChartData | null | undefined): ChartSpec => ({
-  ...without(spec, 'source', 'series', 'seriesInRows'),
-  data: data ?? { categories: [], series: [] },
+  ...without(spec, 'source', 'series', 'seriesInRows', 'shownOnly'),
+  data: {
+    categories: data?.categories ?? [],
+    series: (data?.series ?? []).map(({ name, values, format }) => ({
+      name,
+      values,
+      ...(format ? { format } : {}),
+    })),
+  },
 });
 
 /** A chart's range as `A1:C5` (top-left first, as the file writes it). */
@@ -409,6 +430,8 @@ export interface ChartCells<S extends ChartSheet> {
   readonly displayLanguage: DisplayLanguageId;
   sheetById(id: string): S | null;
   evaluateInSheet(sheet: S, row: number, col: number): FormulaValue;
+  /** Whether a row or column is hidden, by hand or by the filter of its worksheet. */
+  isLineHidden(sheet: S, axis: 'row' | 'col', line: number): boolean;
 }
 
 /** One cell of a chart: its value, and how it is written. */
@@ -426,6 +449,69 @@ export const chartCell = <S extends ChartSheet>(
   sheet
     ? { value: book.evaluateInSheet(sheet, row, col), format: sheet.getStyle(row, col)?.numberFormat }
     : { value: { type: 'empty' } };
+
+type Shown = Pick<ChartSpec, 'shownOnly'>;
+type SheetAxis = 'row' | 'col';
+
+/** The first rows or columns `from` to `to` that a chart shows, as many as it can. */
+function linesShown<S extends ChartSheet>(
+  book: ChartCells<S>,
+  sheet: S,
+  axis: SheetAxis,
+  [from, to]: readonly [from: number, to: number],
+  { shownOnly }: Shown,
+): number[] {
+  const lines: number[] = [];
+  for (let line = from; line <= to && lines.length < MAX_CHART_CATEGORIES; line++) {
+    if (!shownOnly || !book.isLineHidden(sheet, axis, line)) lines.push(line);
+  }
+  return lines;
+}
+
+/** A strip of cells in one row or column: the axis it runs along, its lines there, and the line it is in. */
+const runOf = ({
+  top,
+  left,
+  bottom,
+  right,
+}: ChartSource): { axis: SheetAxis; along: [number, number]; at: number } =>
+  bottom > top
+    ? { axis: 'row', along: [top, bottom], at: left }
+    : { axis: 'col', along: [left, right], at: top };
+
+/**
+ * The cells of the strip `source` that a chart shows, as many as it can. The
+ * names of a series and of the categories count also where they are in a
+ * hidden line themselves ({@link isStripHidden}). Strips in the same lines
+ * are looked at once when they are given the same `known`.
+ */
+export function cellsShown<S extends ChartSheet>(
+  book: ChartCells<S>,
+  source: ChartSource,
+  spec: Shown,
+  known = new Map<string, readonly number[]>(),
+): Array<[row: number, col: number]> {
+  const sheet = book.sheetById(source.sheetId);
+  if (!sheet) {
+    return [];
+  }
+  const { axis, along, at } = runOf(source);
+  const key = JSON.stringify([source.sheetId, axis, along, spec.shownOnly]);
+  const lines = known.get(key) ?? linesShown(book, sheet, axis, along, spec);
+  known.set(key, lines);
+  return lines.map((line) => (axis === 'row' ? [line, at] : [at, line]));
+}
+
+/** Whether the values in the strip `source` are in a column or row that a chart leaves out. */
+export function isStripHidden<S extends ChartSheet>(
+  book: ChartCells<S>,
+  source: ChartSource,
+  { shownOnly }: Shown,
+): boolean {
+  const sheet = book.sheetById(source.sheetId);
+  const { axis, at } = runOf(source);
+  return shownOnly === true && sheet !== null && book.isLineHidden(sheet, axis === 'row' ? 'col' : 'row', at);
+}
 
 const isText = ({ value }: ChartCell): boolean => value.type === 'string' && value.value.trim() !== '';
 const isDate = ({ value, format }: ChartCell): boolean => value.type === 'number' && showsDates(format);
@@ -479,27 +565,37 @@ export function chartData<S extends ChartSheet>(book: ChartCells<S>, spec: Chart
     return null;
   }
   // Series run down the columns: read [series][point] either way.
-  const rows = spec.seriesInRows ? source.right - source.left + 1 : source.bottom - source.top + 1;
-  const cols = spec.seriesInRows ? source.bottom - source.top + 1 : source.right - source.left + 1;
+  const inRows = spec.seriesInRows === true;
+  const rows = inRows ? source.right - source.left + 1 : source.bottom - source.top + 1;
+  const cols = inRows ? source.bottom - source.top + 1 : source.right - source.left + 1;
   const at = (r: number, c: number): ChartCell =>
-    spec.seriesInRows
+    inRows
       ? chartCell(book, sheet, source.top + c, source.left + r)
       : chartCell(book, sheet, source.top + r, source.left + c);
   const headings = headingsOf(at, rows, cols);
   const first = headings.names ? 1 : 0;
-  const count = Math.min(rows - first, MAX_CHART_CATEGORIES);
-  const down = (c: number): ChartCell[] => Array.from({ length: count }, (_, i) => at(first + i, c));
+  const [start, from] = inRows ? [source.left, source.top] : [source.top, source.left];
+  const lines = linesShown(book, sheet, inRows ? 'col' : 'row', [start + first, start + rows - 1], spec);
+  const points = lines.map((line) => line - start);
+  const down = (c: number): ChartCell[] => points.map((r) => at(r, c));
   const series: ChartData['series'] = [];
   for (let c = headings.categories ? 1 : 0; c < cols && series.length < MAX_CHART_SERIES; c++) {
-    series.push({ name: headings.names ? nameOf(at(0, c), book) : null, ...valuesOf(down(c)) });
+    const name = headings.names ? nameOf(at(0, c), book) : null;
+    const isGone = spec.shownOnly === true && book.isLineHidden(sheet, inRows ? 'row' : 'col', from + c);
+    series.push({ name, ...(isGone ? hiddenValues(points.length) : valuesOf(down(c))) });
   }
   return {
     categories: headings.categories
       ? down(0).map((cell) => categoryOf(cell, book, spec))
-      : Array.from({ length: count }, (_, i) => String(i + 1)),
+      : points.map((_, i) => String(i + 1)),
     series,
   };
 }
+
+const hiddenValues = (count: number): Pick<ChartData['series'][number], 'values' | 'isHidden'> => ({
+  values: new Array<number | null>(count).fill(null),
+  isHidden: true,
+});
 
 /** What `cell` says, as it shows it. */
 const nameOf = ({ value, format }: ChartCell, book: { displayLanguage: DisplayLanguageId }): string =>
@@ -534,38 +630,37 @@ function seriesData<S extends ChartSheet>(
   spec: ChartSpec,
   all: readonly ChartSeries[],
 ): ChartData {
-  const cellsOf = ({ sheetId, top, left, bottom, right }: ChartSource): ChartCell[] => {
-    const sheet = book.sheetById(sheetId);
-    const count = Math.min(Math.max(bottom - top, right - left) + 1, MAX_CHART_CATEGORIES);
-    const down = bottom > top;
-    return sheet
-      ? Array.from({ length: count }, (_, i) =>
-          chartCell(book, sheet, top + (down ? i : 0), left + (down ? 0 : i)),
-        )
-      : [];
+  const known = new Map<string, readonly number[]>();
+  const cellsOf = (own: ChartSource, shown: Shown = spec): ChartCell[] => {
+    const sheet = book.sheetById(own.sheetId);
+    return cellsShown(book, own, shown, known).map(([row, col]) => chartCell(book, sheet, row, col));
   };
   const named = (own: ChartSource): string =>
-    cellsOf(own)
+    cellsOf(own, {})
       .map((cell) => nameOf(cell, book))
       .filter(Boolean)
       .join(' ')
       .slice(0, MAX_CHART_TEXT);
+  type Values = Pick<ChartData['series'][number], 'values' | 'format' | 'isHidden'>;
+  const valuesFrom = (own: ChartSource): Values =>
+    isStripHidden(book, own, spec) ? hiddenValues(0) : valuesOf(cellsOf(own));
   const read = all.map(({ name, categories, values }) => ({
     name: isSource(name) ? named(name) : name,
     categories: isSource(categories)
       ? cellsOf(categories).map((cell) => categoryOf(cell, book, spec))
       : categories,
-    ...(isSource(values) ? valuesOf(cellsOf(values)) : { values }),
+    ...(isSource(values) ? valuesFrom(values) : ({ values } as Values)),
   }));
   const shown = read.slice(0, spec.type === 'pie' ? 1 : read.length);
   const count = Math.max(0, ...shown.map((s) => Math.max(s.values.length, s.categories?.length ?? 0)));
   const names = read.find((s) => s.categories !== undefined)?.categories;
   return {
     categories: Array.from({ length: count }, (_, i) => names?.[i] ?? String(i + 1)),
-    series: read.map(({ name, values, format }) => ({
+    series: read.map(({ name, values, format, isHidden }) => ({
       name: name || null,
       values: Array.from({ length: count }, (_, i) => values[i] ?? null),
       ...(format ? { format } : {}),
+      ...(isHidden ? { isHidden } : {}),
     })),
   };
 }

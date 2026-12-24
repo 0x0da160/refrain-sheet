@@ -749,6 +749,45 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // How the lines of a chart look (`lines`), and that it leaves out the
+    // cells in hidden rows and columns (`shownOnly`).
+    file: 'chart-lines.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: [
+            {
+              id: 'o1',
+              name: 'Chart 1',
+              kind: 'chart',
+              row: 0,
+              col: 0,
+              dx: 0,
+              dy: 0,
+              width: 480,
+              height: 300,
+              chart: {
+                type: 'line',
+                source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 0 },
+                shownOnly: true,
+                lines: [
+                  { marker: 'diamond', dash: 'dashDot', width: 2.25, smooth: true },
+                  null,
+                  { marker: 'none', dash: 'none' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).

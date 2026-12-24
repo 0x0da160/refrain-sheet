@@ -17,6 +17,7 @@ import {
 import { DEFAULT_SHEET_NAME, MAX_WORKSHEETS } from './sheet-registry';
 import { DEFAULT_TIMEZONE, isValidTimeZone, localTimeZone } from './timezone';
 import { settleCharts } from './chart-follow';
+import { isLineHidden } from './shown-rows';
 import type { SheetImageEntry } from './sheet-images';
 import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
@@ -397,6 +398,11 @@ export class RsfDocument extends Workbook {
         this.engine.shownRowsChanged();
       }
     }
+  }
+
+  /** Whether a worksheet hides a row or column, by hand or by its filter. */
+  isLineHidden(sheet: Worksheet, axis: 'row' | 'col', line: number): boolean {
+    return isLineHidden(this, sheet, axis, line);
   }
 
   /** The filter in place hides other rows than before: subtotals count again. */

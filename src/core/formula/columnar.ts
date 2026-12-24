@@ -57,7 +57,7 @@ const enum NumberTest {
 }
 
 function numberTest({ op, kind }: Criterion): NumberTest {
-  if (kind !== 'number') {
+  if (kind !== 'number' && kind !== 'date') {
     // Nothing else an operand can be is equal to a number, or in order with one.
     return op === '<>' ? NumberTest.Always : NumberTest.Never;
   }

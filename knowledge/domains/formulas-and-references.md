@@ -26,7 +26,7 @@ operators `+ - * /`, the power `^` (from left to right, after a sign:
 `-2^2` is 4), `%` after a value (`110%` is 1.1), the text join `&` (binding
 between `+ -` and the comparisons), parentheses, the comparisons
 `= <> < > <= >=`, and numeric (`12`, `.5`, `1.5E3`) / string / boolean
-(`TRUE`, `FALSE`) literals. The engine
+(`TRUE`, `FALSE`, also written `TRUE()` and `FALSE()`) literals. The engine
 (`src/core/formula/index.ts` and the `formula-*.ts` family) is a hand-written
 parser and evaluator — there is no `eval`, no `new Function`, no dynamic
 code generation, no macros, and loading a document never executes anything;

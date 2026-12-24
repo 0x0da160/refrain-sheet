@@ -2,9 +2,9 @@
 /**
  * Argument readers and numeric helpers shared by the function groups.
  */
+import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
-  coerceToNumber,
   coerceToText,
   errorValue,
   flattenGrid,
@@ -41,7 +41,7 @@ export function numberOf(arg: FnArg): { ok: true; n: number } | { ok: false; err
   if (v.type === 'error') {
     return { ok: false, error: v };
   }
-  const n = coerceToNumber(v);
+  const n = toNumber(v);
   return n === null ? { ok: false, error: VALUE_ERR } : { ok: true, n };
 }
 
@@ -144,7 +144,7 @@ export function collectNumbers(arg: FnArg, out: number[]): FormulaValue | null {
   if (v.type === 'empty' && !arg.isOmitted()) {
     return null;
   }
-  const n = coerceToNumber(v);
+  const n = toNumber(v);
   if (n === null) {
     return VALUE_ERR;
   }
@@ -264,6 +264,16 @@ export function standardDeviation(values: readonly number[], population: boolean
 
 /** Two numbers this close, relative to their size, are the same number to 15 digits. */
 export const SAME_DECIMAL = 1e-15;
+
+/** Whether two numbers are the same to 15 digits; whole numbers have to be the same to the last digit. */
+export function sameNumber(a: number, b: number): boolean {
+  return (
+    a === b ||
+    (Math.abs(a - b) <= Math.abs(a) * 1e-14 &&
+      !(Number.isSafeInteger(a) && Number.isSafeInteger(b)) &&
+      decimal(a) === decimal(b))
+  );
+}
 
 /** `value` to 15 digits: a multiple of a decimal step without the last binary digits (3 * 0.1 is 0.3). */
 export function decimal(value: number): number {

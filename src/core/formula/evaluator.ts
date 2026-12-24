@@ -17,13 +17,15 @@ import {
   lookupFunction,
   type RefArea,
 } from './functions';
-import { power } from './functions/helpers';
+import { power, sameNumber } from './functions/helpers';
 import type { AstNode } from './parser';
 import { rangeToGrid } from './range-grid';
 import { cellAt, isSeveral, overCells } from './spread';
+import { momentFromText, toNumber } from './text-number';
 import {
-  coerceToNumber,
+  booleanValue,
   coerceToText,
+  compareValues,
   EMPTY_VALUE,
   errorValue,
   firstError,
@@ -246,7 +248,7 @@ function applyUnary(op: string, operand: FormulaValue): FormulaValue {
   if (operand.type === 'error') {
     return operand;
   }
-  const n = coerceToNumber(operand);
+  const n = toNumber(operand);
   if (n === null) {
     return errorValue('#VALUE!');
   }
@@ -286,8 +288,8 @@ function applyBinary(op: string, left: FormulaValue, right: FormulaValue): Formu
     const text = (coerceToText(left) ?? '') + (coerceToText(right) ?? '');
     return text.length > MAX_TEXT_LENGTH ? errorValue('#VALUE!') : { type: 'string', value: text };
   }
-  const a = coerceToNumber(left);
-  const b = coerceToNumber(right);
+  const a = toNumber(left);
+  const b = toNumber(right);
   if (a === null || b === null) {
     return errorValue('#VALUE!');
   }
@@ -311,59 +313,47 @@ function applyBinary(op: string, left: FormulaValue, right: FormulaValue): Formu
 }
 
 /**
- * Comparison semantics: numbers (and coercible values) compare numerically,
- * strings compare case-sensitively by code point. A number compared with a
- * non-numeric string is unequal ('=' false, '<>' true); ordering across
- * incomparable types produces #VALUE!.
+ * `=`, `<` and the others: every number is before every text, and every text
+ * before `FALSE` and `TRUE`, so any two values have an order. Text compares
+ * without regard to case, and numbers to 15 digits, so `0.1+0.2=0.3` is `TRUE`.
  */
 function evalComparison(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
-  const bool = (v: boolean): FormulaValue => ({ type: 'boolean', value: v });
-  if (left.type === 'string' && right.type === 'string') {
-    const cmp = left.value < right.value ? -1 : left.value > right.value ? 1 : 0;
-    return compareResult(op, cmp, bool);
-  }
-  const a = coerceToNumber(left);
-  const b = coerceToNumber(right);
-  if (a !== null && b !== null) {
-    return compareResult(op, a < b ? -1 : a > b ? 1 : 0, bool);
-  }
-  // Treat empty as equal to the empty string.
-  if (
-    (left.type === 'empty' && right.type === 'string') ||
-    (left.type === 'string' && right.type === 'empty')
-  ) {
-    const s = left.type === 'string' ? left.value : (right as { type: 'string'; value: string }).value;
-    const cmp = s === '' ? 0 : -1;
-    if (op === '=') return bool(cmp === 0);
-    if (op === '<>') return bool(cmp !== 0);
-    return errorValue('#VALUE!');
-  }
-  if (op === '=') {
-    return bool(false);
-  }
-  if (op === '<>') {
-    return bool(true);
-  }
-  return errorValue('#VALUE!');
-}
-
-function compareResult(op: string, cmp: number, bool: (v: boolean) => FormulaValue): FormulaValue {
+  const [a, b] = [beside(left, right), beside(right, left)];
+  const same = a.type === 'number' && b.type === 'number' && sameNumber(a.value, b.value);
+  const order = same ? 0 : compareValues(a, b);
   switch (op) {
     case '=':
-      return bool(cmp === 0);
+      return booleanValue(order === 0);
     case '<>':
-      return bool(cmp !== 0);
+      return booleanValue(order !== 0);
     case '<':
-      return bool(cmp < 0);
+      return booleanValue(order < 0);
     case '>':
-      return bool(cmp > 0);
+      return booleanValue(order > 0);
     case '<=':
-      return bool(cmp <= 0);
+      return booleanValue(order <= 0);
     case '>=':
-      return bool(cmp >= 0);
+      return booleanValue(order >= 0);
     default:
       return errorValue('#ERROR!');
   }
+}
+
+/**
+ * `value` as it compares with `other`: a blank is the 0, the empty text or the
+ * `FALSE` of the other's kind, and text that is a date or a time is that one
+ * beside a number, because a date typed into a cell is kept as text here.
+ */
+function beside(value: FormulaValue, other: FormulaValue): FormulaValue {
+  if (value.type === 'empty') {
+    return other.type === 'string'
+      ? { type: 'string', value: '' }
+      : other.type === 'boolean'
+        ? booleanValue(false)
+        : numberValue(0);
+  }
+  const moment = value.type === 'string' && other.type === 'number' ? momentFromText(value.value) : null;
+  return moment === null ? value : numberValue(moment);
 }
 
 /**

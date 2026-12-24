@@ -74,6 +74,12 @@ really is internal, rather than inventing an entry to satisfy it.
   - `COUNT`, and `COUNTIF`, `SUMIF` and the other functions with criteria, no longer stop at an error in the range. `=COUNTIF(A1:A9, "#N/A")` counts the cells with that error.
   - In criteria, `TRUE` no longer matches 1, `"*"` counts only text, 5 also matches the text 5, `"="` leaves out empty texts, and a blank cell given as the criterion means 0.
   - `IF`, `AND`, `OR` and `NOT` read the texts `TRUE` and `FALSE`; before, they showed `#VALUE!`.
+- Comparisons in formulas now work the way other spreadsheets do, so results can change in files you already have:
+  - `=`, `<`, `>` and the others ignore the case of letters: `="apple"="Apple"` is `TRUE`. Use `EXACT` to tell them apart. `SORT` ignores it too.
+  - Numbers are compared to 15 digits, so `=0.1+0.2=0.3` is `TRUE`.
+  - `<` and `>` between a number and text no longer show `#VALUE!`: numbers come before text, and text before `FALSE` and `TRUE`.
+- Dates, times and numbers written as text can be used in calculations. With `2026-12-24` in A1, `=A1+7`, `=YEAR(A1)` and `=A1<TODAY()` work without `DATEVALUE`, and so do `="1,234"+1` and `=COUNTIF(A1:A9, ">=2026-12-01")`. Before, they showed `#VALUE!` or counted nothing.
+- In formulas, `SORT` also takes 1 and -1 for the order, `TEXT` leaves text that is not a number as it is, wildcards in lookups match only text, and `TRUE()` and `FALSE()` can be written with parentheses.
 
 ### Fixed
 

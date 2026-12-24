@@ -401,8 +401,16 @@ describe('TEXT()', () => {
     expect(evaluate('=TEXT(-5,"yyyy-mm-dd")')).toBe('#VALUE!'); // outside the representable date range
   });
 
-  it('propagates a non-numeric value or a source error', () => {
-    expect(evaluate('=TEXT("apple","0.00")')).toBe('#VALUE!');
+  it('shows text as the code shows text, and reads a number or a date in it', () => {
+    expect(evaluate('=TEXT("apple","0.00")')).toBe('apple');
+    expect(evaluate('=TEXT("apple","0;-0;0;<@>")')).toBe('<apple>');
+    expect(evaluate('=TEXT("1,234.5","0.00")')).toBe('1234.50');
+    expect(evaluate('=TEXT(A1,"yyyy/m/d")', { A1: '2026-01-02' })).toBe('2026/1/2');
+    expect(evaluate('=TEXT(TRUE,"0")')).toBe('TRUE');
+    expect(evaluate('=TEXT("apple","qq0")')).toBe('#VALUE!');
+  });
+
+  it('propagates a source error', () => {
     expect(evaluate('=TEXT(1/0,"0.00")')).toBe('#DIV/0!');
     expect(evaluate('=TEXT(1234.5,1/0)')).toBe('#DIV/0!');
   });
@@ -669,6 +677,99 @@ describe('value model and coercion', () => {
     expect(evaluate('=COUNT(A1:A3)', { A1: '2', A3: '4' })).toBe('2');
   });
 
+  it('reads numbers, dates and times written as text where a number is needed', () => {
+    const cells = { A1: '2026-01-02', A2: '10:30', A3: '=" 5 "', A4: '1,234', A5: '50%', A6: 'apple' };
+    for (const [formula, shown] of [
+      ['=A1+7', '46031'],
+      ['=A2*24', '10.5'],
+      ['=A3*2', '10'],
+      ['=A4+1', '1235'],
+      ['=A5*200', '100'],
+      ['=-"(5)"', '5'],
+      ['="１２"+1', '13'],
+      ['=YEAR(A1)', '2026'],
+      ['=EDATE("2026-01-31",1)', '46081'],
+      ['=DAYS("2026-01-02","2025-12-31")', '2'],
+      ['=WORKDAY(A1,1,"2026-01-05")', '46028'],
+      ['=ROUND("2.5",0)', '3'],
+      ['=SUM("2026-01-02",1)', '46025'],
+      ['=COUNT("2026-01-02","apple")', '1'],
+      ['=A6+1', '#VALUE!'],
+      ['=""+1', '#VALUE!'],
+      ['="0x10"+1', '#VALUE!'],
+      // Which number is the month depends on the country.
+      ['="1/2/2026"+1', '#VALUE!'],
+      // A sum takes the numbers in cells only.
+      ['=SUM(A1:A5)', '0'],
+    ]) {
+      expect(evaluate(formula, cells), formula).toBe(shown);
+    }
+  });
+
+  it('puts any two values in order: numbers, then text, then FALSE and TRUE', () => {
+    for (const [formula, shown] of [
+      ['="a"="A"', 'TRUE'],
+      ['="é"<>"É"', 'FALSE'],
+      ['="a"<"B"', 'TRUE'],
+      ['="B"<"a"', 'FALSE'],
+      ['="5"=5', 'FALSE'],
+      ['="5">9', 'TRUE'],
+      ['=1<"a"', 'TRUE'],
+      ['=TRUE=1', 'FALSE'],
+      ['=TRUE>"z"', 'TRUE'],
+      ['=FALSE>9', 'TRUE'],
+      ['=A1=0', 'TRUE'],
+      ['=A1=""', 'TRUE'],
+      ['=A1=FALSE', 'TRUE'],
+      ['=A1<"a"', 'TRUE'],
+      ['=A1<1', 'TRUE'],
+      ['=A1=A2', 'TRUE'],
+      ['=EXACT("a","A")', 'FALSE'],
+      ['=(1/0)="a"', '#DIV/0!'],
+    ]) {
+      expect(evaluate(formula), formula).toBe(shown);
+    }
+  });
+
+  it('compares numbers to 15 digits, and whole numbers to the last one', () => {
+    expect(evaluate('=0.1+0.2=0.3')).toBe('TRUE');
+    expect(evaluate('=1.1*3>3.3')).toBe('FALSE');
+    expect(evaluate('=1/3=0.333333333333333')).toBe('TRUE');
+    expect(evaluate('=1/3=0.3333333333333')).toBe('FALSE');
+    expect(evaluate('=1E-20=0')).toBe('FALSE');
+    expect(evaluate('=A1=A2', { A1: '1234567890123456', A2: '1234567890123457' })).toBe('FALSE');
+  });
+
+  it('compares a date typed into a cell with a date as a date', () => {
+    expect(evaluate('=A1<DATE(2026,1,10)', { A1: '2026-01-02' })).toBe('TRUE');
+    expect(evaluate('=A1=DATE(2026,1,2)', { A1: '2026/1/2' })).toBe('TRUE');
+    const cells = { A1: '2026-01-02', A2: '2026/1/10', A3: '=DATE(2026,1,20)', A4: 'apple' };
+    expect(evaluate('=COUNTIF(A1:A4,">=2026-01-05")', cells)).toBe('2');
+    expect(evaluate('=COUNTIF(A1:A4,"2026/01/02")', cells)).toBe('1');
+    expect(evaluate('=COUNTIF(A1:A4,"<>2026-01-20")', cells)).toBe('3');
+    expect(evaluate('=COUNTIF(B1:B3,"50%")', { B1: '0.5', B2: '50%', B3: '5' })).toBe('2');
+  });
+
+  it('knows TRUE() and FALSE()', () => {
+    expect(evaluate('=TRUE()')).toBe('TRUE');
+    expect(evaluate('=IF(false(),1,2)')).toBe('2');
+    expect(evaluate('=TRUE(1)')).toBe('#NAME?');
+  });
+
+  it('sorts text without regard to case, and down for the order -1', () => {
+    const cells = { A1: 'b', A2: 'A', A3: 'C' };
+    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3))', cells)).toBe('A,b,C');
+    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,-1))', cells)).toBe('C,b,A');
+    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,1))', cells)).toBe('A,b,C');
+    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,FALSE))', cells)).toBe('C,b,A');
+  });
+
+  it('looks for wildcards in text, and for TRUE among TRUE and FALSE', () => {
+    const cells = { A1: '12', A2: '=TRUE', A3: '12a' };
+    expect(evaluate('=MATCH("1*",A1:A3,0)', cells)).toBe('3');
+    expect(evaluate('=MATCH(5,A1:A3)', { A1: '1', A2: '=TRUE', A3: '9' })).toBe('1');
+  });
+
   it('reads the texts TRUE and FALSE in a logical position, and no other', () => {
     expect(evaluate('=NOT("TRUE")')).toBe('FALSE');
     expect(evaluate('=IF("false",1,2)')).toBe('2');
@@ -756,9 +857,9 @@ describe('SUMPRODUCT', () => {
 
   it('takes a condition that is multiplied in or made a number, and TRUE alone as 0', () => {
     const rows = { A1: 'Tokyo', A2: 'Osaka', A3: 'tokyo', C1: '10', C2: '20', C3: '30' };
-    expect(evaluate('=SUMPRODUCT(--(A1:A3="Tokyo"),C1:C3)', rows)).toBe('10');
+    expect(evaluate('=SUMPRODUCT(--(A1:A3="Tokyo"),C1:C3)', rows)).toBe('40');
     expect(evaluate('=SUMPRODUCT(A1:A3="Tokyo",C1:C3)', rows)).toBe('0');
-    expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('10');
+    expect(evaluate('=SUMPRODUCT((A1:A3="Tokyo")*C1:C3)', rows)).toBe('40');
   });
 
   it('counts text and blanks as 0', () => {

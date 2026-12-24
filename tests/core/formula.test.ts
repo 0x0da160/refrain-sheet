@@ -223,7 +223,7 @@ describe('evaluation', () => {
     expect(display({}, '="a"="a"')).toBe('TRUE');
     expect(display({ A1: 'x' }, '=A1=1')).toBe('FALSE');
     expect(display({ A1: 'x' }, '=A1<>1')).toBe('TRUE');
-    expect(display({ A1: 'x' }, '=A1>1')).toBe('#VALUE!');
+    expect(display({ A1: 'x' }, '=A1>1')).toBe('TRUE');
     expect(display({ A1: '' }, '=A1=""')).toBe('TRUE');
   });
 

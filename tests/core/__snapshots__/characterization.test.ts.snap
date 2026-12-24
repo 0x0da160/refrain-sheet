@@ -325,7 +325,6 @@ exports[`core export surface > keeps every core module exporting the same names 
     "MAX_TEXT_LENGTH",
     "booleanValue",
     "coerceToBoolean",
-    "coerceToNumber",
     "coerceToText",
     "compareValues",
     "equalityKey",

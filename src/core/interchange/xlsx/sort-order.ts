@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
- * `SORT` says its order in two ways: with TRUE or FALSE in the app, with 1 or
- * -1 in an `.xlsx` file, where FALSE is an error. The app also takes more than
+ * `SORT` takes its order as TRUE or FALSE, or as 1 or -1. An `.xlsx` file has
+ * the second way only: FALSE is an error there. The app also takes more than
  * one column to sort by, which the format has no place for: its fourth
  * argument means something else, and a fifth makes a reader refuse the file.
  */
 import { type Token, tokenize } from '../../formula/tokenizer';
+
+/** What {@link sortOrderToFile} puts around an order that may be TRUE or FALSE when it is worked out. */
+const [BEFORE, AFTER] = ['IF((', ')*1>0,1,-1)'];
+/** `)`, `*`, `1`, `>`, `0`, `,`, `1`, `,`, `-`, `1` and `)`. */
+const AFTER_TOKENS = 11;
+/** An order that is written as a file has it. */
+const AS_IN_FILE = /^(-?1|\{-?1([,;]-?1)*\})$/;
 
 /** The third argument of one `SORT`, as tokens `from` up to `to`. */
 interface Order {
@@ -19,21 +26,26 @@ export function sortOrderToFile(src: string): string | null {
     src,
     (args) => args > 3,
     (tokens, { from, to }) => {
-      const word = to - from === 1 ? tokens[from].text.toUpperCase() : '';
-      if (word === 'TRUE' || word === 'FALSE') {
-        return [[from, to, word === 'TRUE' ? '1' : '-1']];
+      const text = textOf(tokens, from, to);
+      if (text === 'TRUE' || text === 'FALSE') {
+        return [[from, to, text === 'TRUE' ? '1' : '-1']];
+      }
+      const chooses =
+        text.startsWith('IF(') && text.endsWith(',1,-1)') && closes(tokens, from + 1) === to - 1;
+      if (chooses || AS_IN_FILE.test(text)) {
+        return [];
       }
       return [
-        [from, from, 'IF('],
-        [to, to, ',1,-1)'],
+        [from, from, BEFORE],
+        [to, to, AFTER],
       ];
     },
   );
 }
 
 /**
- * `src` (with its `=`) with every order the way the app has it, or null when
- * a `SORT` puts columns in order. More than four arguments, or TRUE and FALSE,
+ * `src` (with its `=`) without what {@link sortOrderToFile} puts around an
+ * order, or null when a `SORT` puts columns in order. More than four arguments
  * are the app's own way, which files written by its older versions have.
  */
 export function sortOrderFromFile(src: string): string | null {
@@ -41,26 +53,22 @@ export function sortOrderFromFile(src: string): string | null {
     src,
     (args) => args === 4,
     (tokens, { from, to }) => {
-      const texts = tokens.slice(from, to).map((token) => token.text.toUpperCase());
-      const text = texts.join('');
-      if (text === 'TRUE' || text === 'FALSE') {
+      const text = textOf(tokens, from, to);
+      const end = to - AFTER_TOKENS;
+      if (!text.startsWith(BEFORE) || !text.endsWith(AFTER) || closes(tokens, from + 2) !== end) {
         return [];
       }
-      if (text === '1' || text === '-1') {
-        return [[from, to, text === '1' ? 'TRUE' : 'FALSE']];
-      }
-      if (text.startsWith('IF(') && text.endsWith(',1,-1)') && closes(tokens, from + 1) === to - 1) {
-        return [
-          [from, from + 2, ''], // the `IF(` and `,1,-1)` that sortOrderToFile added
-          [to - 6, to, ''],
-        ];
-      }
       return [
-        [from, from, '('],
-        [to, to, ')>0'],
+        [from, from + 3, ''],
+        [end, to, ''],
       ];
     },
   );
+}
+
+function textOf(tokens: readonly Token[], from: number, to: number): string {
+  const texts = tokens.slice(from, to).map((token) => token.text.toUpperCase());
+  return texts.join('');
 }
 
 /** Tokens `from` up to `to` replaced by a text; an empty span inserts it. */

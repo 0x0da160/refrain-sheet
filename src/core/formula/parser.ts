@@ -746,6 +746,9 @@ class Parser {
         }
       }
     }
+    if ((name === 'TRUE' || name === 'FALSE') && args.length === 0) {
+      return { kind: 'boolean', value: name === 'TRUE' }; // `TRUE()` is another way to write it
+    }
     const fn = lookupFunction(name);
     if (!fn && this.anyName) {
       return { kind: 'error', code: '#NAME?' };

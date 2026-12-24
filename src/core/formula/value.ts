@@ -25,11 +25,11 @@
  * These are the only conversions the engine performs. Every function documents
  * which one it applies; nothing coerces implicitly outside these helpers.
  *
- * **To number** ({@link coerceToNumber}) — number → itself; boolean → 1 / 0;
- * blank → 0; text → the number it parses to, or *not a number* when it does
- * not parse (which callers turn into `#VALUE!`); error → not a number (the
- * error propagates instead). Leading/trailing whitespace in text is ignored;
- * an empty or whitespace-only string does **not** parse.
+ * **To number** (`toNumber` in `text-number.ts`) — number → itself; boolean →
+ * 1 / 0; blank → 0; text → the number, date or time it is written as, as
+ * `VALUE` reads it, or *not a number* (which callers turn into `#VALUE!`);
+ * error → not a number (the error propagates instead). An empty or
+ * whitespace-only string is not a number.
  *
  * **To text** ({@link coerceToText}) — text → itself; number → its shortest
  * round-tripping decimal form; boolean → `TRUE` / `FALSE`; blank → the empty
@@ -293,22 +293,6 @@ export function parseNumericText(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Coerce to a number per the module's documented rules, or null. */
-export function coerceToNumber(value: FormulaValue): number | null {
-  switch (value.type) {
-    case 'number':
-      return value.value;
-    case 'boolean':
-      return value.value ? 1 : 0;
-    case 'empty':
-      return 0;
-    case 'string':
-      return parseNumericText(value.value);
-    case 'error':
-      return null;
-  }
-}
-
 /**
  * Render a number the way the grid shows it: the shortest decimal string that
  * round-trips. This is `String(n)` — JavaScript already guarantees the
@@ -383,18 +367,16 @@ export function literalToValue(input: string): FormulaValue {
 }
 
 /**
- * Compare two values for sorting and for `=`/`<`/`>` comparisons, using the
- * documented total order across types:
+ * Compare two values for sorting, for lookups that need an order and for
+ * `=`/`<`/`>`, using the documented total order across types:
  *
  *   numbers < text < booleans < errors < blanks
  *
  * Within a kind: numbers compare numerically; text compares by UTF-16 code
- * unit (case-sensitively — `"a"` and `"A"` are distinct); `FALSE < TRUE`;
+ * unit without regard to case (`"a"` and `"A"` are equal); `FALSE < TRUE`;
  * errors compare by their position in {@link ERROR_CODES}; blanks are equal.
  *
- * This order is used by `SORT`, `UNIQUE`, `MODE.SNGL`, `RANK.EQ`, and
- * `MATCH`. It is a *total* order, so sorting is deterministic for any mix of
- * types — conventional spreadsheets leave mixed-type ordering unspecified.
+ * It is a *total* order, so sorting is deterministic for any mix of types.
  */
 export function compareValues(a: FormulaValue, b: FormulaValue): number {
   const ra = typeRank(a);
@@ -406,8 +388,8 @@ export function compareValues(a: FormulaValue, b: FormulaValue): number {
     case 'number':
       return cmpNumber(a.value, (b as { type: 'number'; value: number }).value);
     case 'string': {
-      const s = (b as { type: 'string'; value: string }).value;
-      return a.value < s ? -1 : a.value > s ? 1 : 0;
+      const [x, y] = [foldCase(a.value), foldCase((b as { type: 'string'; value: string }).value)];
+      return x < y ? -1 : x > y ? 1 : 0;
     }
     case 'boolean': {
       const other = (b as { type: 'boolean'; value: boolean }).value;
@@ -446,11 +428,10 @@ function typeRank(value: FormulaValue): number {
  * Equality used by lookup and de-duplication (`XLOOKUP`, `VLOOKUP`, `MATCH`,
  * `UNIQUE`, `COUNTIF` with a plain value).
  *
- * Text matches **case-insensitively**, which is what conventional spreadsheets
- * do for lookups and criteria and is the one place the engine deliberately
- * departs from {@link compareValues}'s case-sensitive ordering. A blank equals
- * another blank, and equals the empty string. Errors never match anything,
- * including an identical error — an error is a failure, not a key.
+ * Text matches **case-insensitively**, as it does everywhere but in `EXACT`,
+ * `FIND` and `SUBSTITUTE`. A blank equals another blank, and equals the empty
+ * string. Errors never match anything, including an identical error — an error
+ * is a failure, not a key.
  */
 export function valuesEqual(a: FormulaValue, b: FormulaValue): boolean {
   if (a.type === 'error' || b.type === 'error') {

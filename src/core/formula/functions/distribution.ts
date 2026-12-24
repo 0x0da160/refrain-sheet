@@ -3,7 +3,8 @@
  * Where numbers lie among others: the largest and smallest, percentiles, the
  * means and spreads beyond the common ones, and how two lists go together.
  */
-import { coerceToNumber, flattenGrid, type FormulaValue, numberValue } from '../value';
+import { toNumber } from '../text-number';
+import { flattenGrid, type FormulaValue, numberValue } from '../value';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
 import {
   boundedGrid,
@@ -158,7 +159,7 @@ for (const [name, reduce] of [
             continue;
           }
           // A text given by itself has to be a number, as for AVERAGE.
-          const number = value.type === 'string' && !single ? 0 : coerceToNumber(value);
+          const number = value.type === 'string' && !single ? 0 : toNumber(value);
           if (number === null) {
             return VALUE_ERR;
           }

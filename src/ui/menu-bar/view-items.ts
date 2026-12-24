@@ -47,12 +47,14 @@ export function hiddenLineItems(): Array<MenuItemDef | 'separator'> {
 }
 
 /** View > Grid Look: the grid's bands, lines, and selected row/column tint. */
-export function gridLookItems(checks: MenuChecks): MenuItemDef[] {
+export function gridLookItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     { labelKey: 'menu.view.bandedRows', command: 'view.bandedRows', checked: checks.bandedRows },
     { labelKey: 'menu.view.gridlines', command: 'view.gridlines', checked: checks.gridlines },
     { labelKey: 'menu.view.highlightRow', command: 'view.highlightRow', checked: checks.highlightRow },
     { labelKey: 'menu.view.highlightCol', command: 'view.highlightCol', checked: checks.highlightCol },
+    'separator',
+    { labelKey: 'menu.view.typeColors', command: 'view.typeColors', checked: checks.typeColors },
   ];
 }
 

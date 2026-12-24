@@ -1,7 +1,7 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "4.0.0",
-  "released": "2026-12-23",
+  "version": "4.1.0",
+  "released": "2026-12-24",
   "supersedes": "1.0.0",
   "layers": {
     "foundations": {
@@ -91,8 +91,8 @@
         "pass": 94
       },
       "app": {
-        "checks": 273,
-        "pass": 273
+        "checks": 303,
+        "pass": 303
       },
       "brand": {
         "checks": 8,

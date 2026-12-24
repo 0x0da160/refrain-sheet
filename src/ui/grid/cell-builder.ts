@@ -29,8 +29,10 @@ import { t } from '../../app/i18n';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { shownTarget } from '../../core/link-target';
 import { drawnByCode } from '../../core/workbook/cell-number-format';
+import { isKeptValue } from '../../core/workbook/entered-input';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
+import { cellTypeWords } from '../cell-type-icons';
 import { el } from '../dom';
 import type { FormulaLivePreview } from '../formula-bar';
 import { createIcon } from '../icon';
@@ -42,11 +44,13 @@ import {
 } from './formula-ref-overlay';
 import { fillerNode, malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { spanOf } from './cell-span';
+import { columnTooltip } from './head-types';
 import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
 import type { GridCore, RenderWindow } from './core';
+import { paintCellType, TYPE_COLORS } from './type-marks';
 import { partButton } from '../components/button';
 import { setTooltip, tooltipAttrs } from '../tooltip';
 
@@ -77,11 +81,7 @@ export class CellBuilder {
         role: 'columnheader',
         'data-colhead': String(c),
         'aria-colindex': String(c + 2),
-        ...tooltipAttrs(
-          pinned
-            ? t('grid.stickyColTitle', { letter: columnLabel(c) })
-            : t('grid.colTitle', { letter: columnLabel(c), n: c + 1 }),
-        ),
+        ...tooltipAttrs(columnTooltip(c, pinned)),
       },
     });
     head.style.width = `${this.core.metrics.colWidth(tab, c)}px`;
@@ -463,7 +463,7 @@ export class CellBuilder {
         setTooltip(cell, '');
       }
     } else {
-      const formula = doc.isFormulaCell(row, col);
+      const formula = doc.isFormulaCell(row, col) && !isKeptValue(doc.getValue(row, col));
       cell.classList.toggle('formula', formula);
       const isError = formula && doc.evaluateCell(row, col).type === 'error';
       cell.classList.toggle('cell-error', isError);
@@ -487,9 +487,13 @@ export class CellBuilder {
           t('grid.linkTitle', { target: shownTarget(link.target) }),
         );
       }
-      setTooltip(cell, titleParts.join('\n'));
       const edges = this.core.metrics.edgesOf(tab, spanOf(cell));
       paintCellStyle(cell, doc, row, col, edges, shownLook(this.core.state, tab));
+      const looksLike = paintCellType(cell, doc, row, col, this.core.element.classList.contains(TYPE_COLORS));
+      if (looksLike) {
+        titleParts.push(t('grid.looksOtherwiseTitle', cellTypeWords(looksLike)));
+      }
+      setTooltip(cell, titleParts.join('\n'));
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
         // switched off for a plain part.

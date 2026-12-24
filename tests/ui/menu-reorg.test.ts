@@ -222,6 +222,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.gridlines',
       'view.highlightRow',
       'view.highlightCol',
+      'view.typeColors',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.bars'))).toEqual([
       'view.toolbar',

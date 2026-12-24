@@ -17,11 +17,11 @@
  * `entered-format.ts` gives it its format.
  */
 import { formatSerialAsDate } from '../formula/text-format';
-import { momentFromText, numberFromText, plainText } from '../formula/text-number';
+import { momentFromText, numberFromText, plainText, readMoment } from '../formula/text-number';
 import { exactText, formatValue, type FormulaValue, parseNumericText } from '../formula/value';
 import { shownParts } from './cell-number-format';
 import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell-style';
-import { TIME_CODES } from './entered-format';
+import { formatOfText, TIME_CODES } from './entered-format';
 
 /** The input a cell gets, with the number format that shows it as it was typed when it gets one too. */
 export interface EnteredInput {
@@ -43,6 +43,16 @@ const SHORT_DATE_IN_KANJI = /^(\d{1,2})月(\d{1,2})日(?: ?(\S.*))?$/;
 
 /** `text` as a formula that is nothing but that text. */
 const quoted = (text: string): string => `="${text.replace(/"/g, '""')}"`;
+const QUOTED = /^="((?:[^"]|"")*)"$/;
+
+/** The text a cell with `input` holds as it is; null when a formula works something out. */
+export function textInInput(input: string): string | null {
+  const inside = QUOTED.exec(input)?.[1];
+  return inside === undefined ? (input.startsWith('=') ? null : input) : inside.replace(/""/g, '"');
+}
+
+/** Whether `input` is a formula only in the way it is kept: a text or a truth value that works nothing out. */
+export const isKeptValue = (input: string): boolean => /^=(TRUE|FALSE)$/.test(input) || QUOTED.test(input);
 
 /** `digits` divided by a hundred, by moving the point: the division of `12.3` can leave a tiny rest. */
 const hundredth = (digits: string): string => String(Number(`${digits}e-2`));
@@ -106,14 +116,23 @@ export function numberOfText(
   own: NumberFormat | undefined,
   year: number,
 ): EnteredInput | null {
-  const [, inside] = /^="((?:[^"]|"")*)"$/.exec(input) ?? [];
-  if (inside === undefined && input.startsWith('=')) {
+  const text = textInInput(input);
+  if (text === null) {
     return null;
   }
-  const text = inside?.replace(/""/g, '"') ?? input;
   const entered = enteredInput(text, own?.code === '@' ? undefined : own, { year, typed: false });
-  if (entered || parseNumericText(text) !== null || momentFromText(text) !== null) {
+  if (entered || parseNumericText(text) !== null) {
     return entered ?? { input: text };
+  }
+  const moment = readMoment(text);
+  if (moment) {
+    const shown = shownParts(own);
+    const plain = [moment.day === null ? [] : ['yyyy/m/d'], moment.time === null ? [] : ['h:mm']].flat();
+    const numberFormat = formatOfText(text) ?? {
+      ...{ kind: 'number' as const, decimals: 0, thousands: false },
+      dateFormat: plain.join(' '),
+    };
+    return shown.date || shown.time ? { input: text } : { input: text, numberFormat };
   }
   const number = numberFromText(text);
   return number === null ? null : { input: String(number) };
@@ -192,13 +211,27 @@ function canonical(whole: string, decimals: string): string {
 }
 
 /**
- * What an editor shows of a cell's input: the percentage in a cell of
- * percentages, where 12 typed is 12%, and else the input itself.
+ * What an editor shows of a cell's input, which gives the same input when it
+ * is typed: the percentage in a cell of percentages, where 12 typed is 12%;
+ * a text or a truth value without the formula it is kept in (`'00123`,
+ * `TRUE`); and else the input itself.
  */
 export function editedText(input: string, style: CellStyle | null): string {
+  if (isKeptValue(input)) {
+    return keptValueText(input, style?.numberFormat);
+  }
   if (style?.numberFormat?.kind !== 'percent' || !/^-?\d+(\.\d+)?$/.test(input)) {
     return input;
   }
   const percentage = String(Number(`${input}e2`));
   return /^-?\d+(\.\d+)?$/.test(percentage) ? `${percentage}%` : input;
+}
+
+/** `="00123"` as `'00123`, or as `00123` in a cell of text; the input itself where neither gives it back. */
+function keptValueText(input: string, own: NumberFormat | undefined): string {
+  const text = textInInput(input);
+  const shorter = text === null ? [input.slice(1)] : [text, `'${text}`];
+  const gives = (typed: string): string | undefined =>
+    enteredInput(typed, own, { year: 2000, typed: true })?.input;
+  return shorter.find((typed) => gives(typed) === input) ?? input;
 }

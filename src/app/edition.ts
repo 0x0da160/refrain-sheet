@@ -87,6 +87,7 @@ const LEFT_OUT = new Set<CommandId>([
   'view.commentsPanel',
   'view.preview',
   'view.sheetTabsVertical',
+  'view.typeColors',
   'help.formula',
   // The guide walks through formulas and text documents, which this edition has not.
   'help.gettingStarted',

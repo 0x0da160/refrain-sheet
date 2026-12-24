@@ -6,7 +6,7 @@
 import { ClipboardController } from '../../app/clipboard-controller';
 import type { Commands } from '../../app/commands';
 import type { SourceSheetPort } from '../../app/commands/source-port';
-import { getSheetTabsVertical, getSheetZoom } from '../../app/settings';
+import { getSheetTabsVertical, getSheetZoom, getTypeColors } from '../../app/settings';
 import type { AppState } from '../../app/state';
 import { isCoarsePointer } from '../../app/phone-layout';
 import { displayedSheetFont, resolveGridLook } from '../../app/state/view-layers';
@@ -33,6 +33,7 @@ import { ActionBar } from '../menu-bar/action-bar';
 import { NotesBanner } from '../notes-banner';
 import { RoutineBanner } from '../routine-banner';
 import { ProtectionBanner } from '../protection-banner';
+import { TypeColorsBanner } from '../type-colors-banner';
 import { defaultMenus, type MenuChecks } from '../menu-bar/menus';
 import { AppToolbar } from '../app-toolbar';
 import { customizeToolbar } from '../dialogs/toolbar-customize';
@@ -80,6 +81,7 @@ export interface Surfaces {
   /** Above the table: says a CSV file starts with notes (# lines) and offers Remove Notes. */
   notesBanner: NotesBanner;
   routineBanner: RoutineBanner;
+  typeColorsBanner: TypeColorsBanner;
   statusBar: StatusBar;
   /** Show the grid or the active worksheet's source view, and refresh the source views. */
   refreshSourceSheetViews: () => void;
@@ -232,11 +234,12 @@ export function createSurfaces(
 function createBanners(
   state: AppState,
   commands: Commands,
-): Pick<Surfaces, 'protectionBanner' | 'notesBanner' | 'routineBanner'> {
+): Pick<Surfaces, 'protectionBanner' | 'notesBanner' | 'routineBanner' | 'typeColorsBanner'> {
   return {
     protectionBanner: new ProtectionBanner(state, () => void commands.run('file.toggleProtect')),
     notesBanner: new NotesBanner(state, () => void commands.run('sheet.removeLeadingNotes')),
     routineBanner: new RoutineBanner(state, () => void commands.run('data.runSteps')),
+    typeColorsBanner: new TypeColorsBanner(state, () => void commands.run('view.typeColors')),
   };
 }
 
@@ -474,6 +477,7 @@ function menuChecks(state: AppState, commands: Commands, markdown: MarkdownSheet
     gridlines: () => resolveGridLook(state.activeTab?.doc ?? null).gridlines,
     highlightRow: () => resolveGridLook(state.activeTab?.doc ?? null).rowHighlight,
     highlightCol: () => resolveGridLook(state.activeTab?.doc ?? null).colHighlight,
+    typeColors: () => getTypeColors(),
     fullscreen: () => commands.isFullscreen(),
     formatActive: (key) => {
       const tab = state.activeTab;

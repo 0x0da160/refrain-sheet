@@ -390,6 +390,12 @@ steps):
 - **An approximate match nobody asked for**: `VLOOKUP` and `HLOOKUP` with
   three arguments, `MATCH` with two. An empty last argument (`VLOOKUP(a,b,2,)`,
   `MATCH(a,b,)`) is `FALSE` or 0 there, so those search for exact matches.
+- **Texts that look like a number, date or time** (`1,234` or `2026/12/24`
+  from a CSV file, `="35"`): `lookalikeAt` in `src/core/workbook/cell-types.ts`.
+  Codes a number would change (`00123`, 16 digits or more), `(1)`, results of
+  formulas and cells with the format `@` are left alone; keeping such a text
+  as it is sets that format. See "Value types" in
+  `knowledge/ui/view-formatting-and-panels.md`.
 - **Numbers that do not look as typed**: zeros in front, and whole numbers
   whose last digits are lost, in cells without a number format. The cell
   keeps the typed input, so it can become text (`="00123"`) at any time.

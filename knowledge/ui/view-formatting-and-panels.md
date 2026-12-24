@@ -351,6 +351,30 @@ the panel is open (it redraws on each document change, through
 closes; a rule is cleared only while the panel's sheet is still the one
 shown, since clearing acts on the active sheet.
 
+## Value Types
+
+What type a value has (number, date, time, text, true/false, error) follows
+its value and its number format (`cellTypeAt` in
+`src/core/workbook/cell-types.ts`). It shows in three places, on spreadsheet
+sheets only, since every value of a CSV file is text (design system D-85; the
+owner chose the look on 2026-12-24):
+
+- **The end of the formula bar** (`src/ui/cell-hint.ts`) names the type of the
+  selected cell, unless there is something easy to miss to say instead
+  (`knowledge/domains/formula-functions-and-errors.md`). Its popover
+  (`src/ui/cell-hint-popover.ts`) says what the type is good for.
+- **An apostrophe at the start of a cell** marks text that looks like a
+  number, date or time. It is always on; Keep as Text takes it away.
+- **View > Grid Look > Color by Type** (off by default, stored on this device,
+  not in the file) gives cells the color and icon of their type
+  (`src/ui/grid/type-marks.ts`) and hides their own fill and text color
+  meanwhile; the banner above the sheet has the key and turns it off. Print
+  and Copy as Image keep the cells' own colors. Column headers show the type
+  most values of the column have, with a + when there are others
+  (`src/ui/grid/head-types.ts`): the texts above the first other value count
+  as the heading, and columns are counted in slices, only while on screen and
+  again 400 ms after the last change.
+
 ## Cell Formatting
 
 The **Format** menu's Bold/Italic/Underline/Text Color/Background

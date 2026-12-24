@@ -295,6 +295,28 @@ export const STATES = [
     act: (app) => app.select(7, 4),
   },
   {
+    id: 'rsf-type-colors',
+    group: 'documents',
+    title: 'Cells and column headers coloured by type',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.command('view.typeColors');
+      await app.page.waitForSelector('.head-type');
+    },
+  },
+  {
+    id: 'rsf-value-type',
+    group: 'documents',
+    title: 'The type of the selected value',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.select(7, 4);
+      await app.page.locator('.cell-hint').click();
+      await app.page.waitForSelector('.cell-hint-popover');
+    },
+  },
+  {
     id: 'rsf-frozen-panes',
     group: 'documents',
     title: 'Frozen rows and columns, scrolled both ways',

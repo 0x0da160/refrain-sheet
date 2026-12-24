@@ -16,8 +16,9 @@ import {
   formulaHints,
   type TextNumbers,
 } from '../../core/workbook/cell-hints';
+import { applyCellStylePatch, type NumberFormat } from '../../core/workbook/cell-style';
 import { inputOfValue } from '../../core/workbook/entered-input';
-import type { CellChange, Operation } from '../../core/workbook/history';
+import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';
 import { t } from '../i18n';
@@ -51,20 +52,24 @@ export function placeLabel(place: CellPlace, sheet: Worksheet): string {
   return place.sheet === sheet ? cell : `${quoteSheetName(place.sheet.name)}!${cell}`;
 }
 
-/** The cells of column `col` that show other digits than the ones typed, or null when the file changed meanwhile. */
-export async function changedInColumn(tab: Tab, col: number): Promise<Selection[] | null> {
+/** The cells of column `col` that `isLike` finds, or none when the file changed meanwhile. */
+export async function cellsInColumn(
+  tab: Tab,
+  col: number,
+  isLike: (doc: RsfDocument, row: number) => boolean,
+): Promise<Selection[]> {
   const doc = hintedDoc(tab);
   if (!doc) {
-    return null;
+    return [];
   }
   const { revisionCounter: revision, activeSheet: sheet } = doc;
   const found: Selection[] = [];
   const look = (row: number): void => {
-    if (changedNumber(doc, row, col)) found.push({ row, col });
+    if (isLike(doc, row)) found.push({ row, col });
   };
   const shouldStop = (): boolean =>
     tab.doc !== doc || doc.revisionCounter !== revision || doc.activeSheet !== sheet;
-  return (await forEachIndexSliced(sheet.rowCount, look, { shouldStop })) ? found : null;
+  return (await forEachIndexSliced(sheet.rowCount, look, { shouldStop })) ? found : [];
 }
 
 /** Make the numbers in `cells` that show other digits than the ones typed the text that was typed. */
@@ -77,6 +82,20 @@ export function keepAsText(state: AppState, tab: Tab, cells: readonly Selection[
       : [];
   });
   return state.bulkEdit(tab, changes, 'history.keepAsText');
+}
+
+const TEXT: NumberFormat = { kind: 'number', decimals: 0, thousands: false, code: '@' };
+
+/** Leave the texts in `cells` texts that nothing is said of any more: the format of their cells says that they are. */
+export function leaveAsText(state: AppState, tab: Tab, cells: readonly Selection[]): boolean {
+  const doc = hintedDoc(tab);
+  const changes = doc
+    ? cells.map(({ row, col }): StyleChange => {
+        const before = doc.getStyle(row, col);
+        return { row, col, before, after: applyCellStylePatch(before, { numberFormat: TEXT }) };
+      })
+    : [];
+  return state.pushEntry(tab, { label: 'history.keepAsText', ops: styleOps(changes) });
 }
 
 /** Make the texts in `cells` the numbers they stand for. */

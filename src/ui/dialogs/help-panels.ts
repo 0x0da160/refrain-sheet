@@ -365,6 +365,11 @@ function topicSections(section: SectionBuilder): HTMLElement[] {
       helpCodeList(['=XLOOKUP(A1,B:B,C:C,"none")', '=VLOOKUP(A1,B1:D9,3,FALSE)', '=MATCH(A1,B1:B9,0)']),
     ),
     section(
+      `${s}entering`,
+      ...p('dialog.formulaHelp.enteringBody'),
+      helpCodeList(['1,234', '12%', '¥1,000', '12/24', "'00123"]),
+    ),
+    section(
       `${s}dates`,
       ...p('dialog.formulaHelp.datesBody'),
       helpCodeList(['=DATE(2026,7,25)', '=YEAR(A1)', '=DATEDIF(A1,B1,"Y")', '=TODAY()', '=NOW()']),

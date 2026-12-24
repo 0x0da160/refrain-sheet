@@ -235,10 +235,8 @@ describe('document-level integration', () => {
       ['1', '2'],
       ['3', '4'],
     ]);
-    const applied = state.insertCopiedCells(tab, { row: 1, col: 0 }, [['=$A$1+A1']], 'down', {
-      row: 0,
-      col: 0,
-    });
+    const copied = { matrix: [['=$A$1+A1']], origin: { row: 0, col: 0 } };
+    const applied = state.insertCopiedCells(tab, { row: 1, col: 0 }, copied, 'down');
     expect(applied).toBe(true);
     expect(doc.getValue(1, 0)).toBe('=$A$1+A2');
   });

@@ -437,7 +437,8 @@ export class FormatCommands {
       ops.push({ type: 'cells', changes, sheetId });
     }
     ops.push({ type: 'styles', changes: [{ row, col, before, after }], sheetId });
-    const label = changes.length > 0 ? 'history.editCell' : 'history.formatText';
+    const typed = changes.length > 0 || runsEqual(before?.runs, after?.runs);
+    const label = typed ? 'history.editCell' : 'history.formatText';
     return this.state.pushEntry(tab, { label, sheetId, ops }, changes);
   }
 

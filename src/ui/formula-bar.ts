@@ -2,6 +2,7 @@
 import type { AppState, FormulaRefTarget } from '../app/state';
 import { isOneCell } from '../app/state/merged-cells';
 import type { Commands } from '../app/commands';
+import { textToEdit } from '../app/state/entered';
 import { t } from '../app/i18n';
 import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
@@ -266,7 +267,7 @@ export class FormulaBar implements FormulaRefTarget {
    */
   private cellValue(): string {
     const tab = this.state.activeTab;
-    return tab?.selection ? tab.doc.getValue(tab.selection.row, tab.selection.col) : '';
+    return tab?.selection ? textToEdit(tab.doc, tab.selection.row, tab.selection.col) : '';
   }
 
   private commit(): void {
@@ -276,7 +277,7 @@ export class FormulaBar implements FormulaRefTarget {
     const tab = this.state.activeTab;
     if (!tab || !tab.selection) return;
     const { row, col } = tab.selection;
-    if (this.textarea.value !== tab.doc.getValue(row, col)) {
+    if (this.textarea.value !== textToEdit(tab.doc, row, col)) {
       void this.commands.commitCellEdit(tab, row, col, this.textarea.value);
     }
   }
@@ -292,11 +293,8 @@ export class FormulaBar implements FormulaRefTarget {
     if (this.element.hidden || document.activeElement === this.textarea) {
       return;
     }
-    const tab = this.state.activeTab;
-    if (text !== null) {
-      this.textarea.value = text;
-    } else if (tab?.selection) {
-      this.textarea.value = tab.doc.getValue(tab.selection.row, tab.selection.col);
+    if (text !== null || this.state.activeTab?.selection) {
+      this.textarea.value = text ?? this.cellValue();
     }
   }
 
@@ -349,9 +347,9 @@ export class FormulaBar implements FormulaRefTarget {
           columnCount: tab.doc.columnCount,
         })
       : '';
-    // The formula bar always shows the raw input (the formula expression for
-    // formula cells); the grid shows the calculated value.
-    const value = tab.doc.getValue(row, col);
+    // The formula bar shows what an editor starts with (the formula
+    // expression for formula cells); the grid shows the calculated value.
+    const value = textToEdit(tab.doc, row, col);
     if (selectionChanged) {
       this.autocomplete.hide();
     }

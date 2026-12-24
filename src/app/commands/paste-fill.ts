@@ -9,6 +9,14 @@ import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { SheetLinks } from '../../core/workbook/sheet-links';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { AppState, Selection, Tab } from '../state';
+import {
+  broughtFormats,
+  type CellLooks,
+  type CopiedCells,
+  formatIn,
+  pastedCells,
+  styleOps,
+} from '../state/entered';
 import { linkOps, linksAfterPaste } from '../state/links';
 import { isOneCell } from '../state/merged-cells';
 import { t } from '../i18n';
@@ -17,22 +25,20 @@ import { LARGE_OP_CELLS, pct, withBusy } from './shared';
 import { FillCommands } from './fill';
 import { InsertCopiedCommands } from './insert-copied';
 
-/** The most recently copied cells: their raw inputs, where they were and, for a copy made in this app, their links. */
-export interface CopiedCells {
-  matrix: string[][];
-  origin: Selection | null;
-  /** Counted from the first copied cell; none for text from elsewhere, which says nothing of links. */
-  links?: SheetLinks | null;
-}
-
 /** What a paste is given of {@link CopiedCells}. */
-export type PastedCells = [matrix: string[][], origin: Selection | null, links?: SheetLinks | null];
+export type PastedCells = [
+  matrix: string[][],
+  origin: Selection | null,
+  links?: SheetLinks | null,
+  looks?: CellLooks,
+];
 
 /** One paste: what is pasted into which cells, but for the rows a filter hides. */
 interface Paste {
   matrix: string[][];
   origin: Selection | null;
   links: SheetLinks | null;
+  looks: CellLooks | undefined;
   at: Selection;
   height: number;
   width: number;
@@ -78,9 +84,11 @@ export class PasteFillCommands {
    * One merged cell is a destination like any single cell, and one copied
    * value repeated over merged cells goes only where it shows. With `links`,
    * the ones of the cells copied in this app, the destination has these
-   * afterwards; without, it keeps its own.
+   * afterwards; without, it keeps its own. The `looks` of cells copied in
+   * this app give cells without a number format theirs; text from elsewhere
+   * is taken as if it had been typed (`state/entered.ts`).
    */
-  async applyPaste(tab: Tab, ...[matrix, origin, links = null]: PastedCells): Promise<boolean> {
+  async applyPaste(tab: Tab, ...[matrix, origin, links = null, looks]: PastedCells): Promise<boolean> {
     if (!tab.selection || matrix.length === 0 || matrix[0].length === 0) {
       return false;
     }
@@ -139,7 +147,7 @@ export class PasteFillCommands {
     // Small pastes apply synchronously; large ones build their change list in
     // cooperative time slices behind a percentage progress label (the mutation
     // itself is then applied atomically, so an abandoned scan changes nothing).
-    const paste: Paste = { matrix, origin, links, at, height, width, hidden };
+    const paste: Paste = { matrix, origin, links, looks, at, height, width, hidden };
     if (height * width <= LARGE_OP_CELLS) {
       const changes: CellChange[] = [];
       for (let i = 0; i < height; i++) {
@@ -225,12 +233,12 @@ export class PasteFillCommands {
   }
 
   /** Apply prepared paste changes atomically (CSV bulk edit / RSF entry with grid growth). */
-  private applyPasteChanges(tab: Tab, paste: Paste, changes: CellChange[]): boolean {
-    const { matrix, links, at, height, width, hidden } = paste;
+  private applyPasteChanges(tab: Tab, paste: Paste, inputs: CellChange[]): boolean {
+    const { matrix, links, looks, at, height, width, hidden } = paste;
     const doc = tab.doc;
     let applied: boolean;
     if (isCsv(doc)) {
-      applied = this.state.bulkEdit(tab, changes, 'history.paste');
+      applied = this.state.bulkEdit(tab, inputs, 'history.paste');
     } else {
       // RSF: the grid may grow to fit the paste (atomically undoable).
       const needRows = Math.max(0, at.row + height - doc.rowCount);
@@ -254,7 +262,13 @@ export class PasteFillCommands {
           data: Array.from({ length: needCols }, () => []),
         });
       }
-      ops.push({ type: 'cells', changes });
+      const { changes, styles } = looks
+        ? {
+            changes: inputs,
+            styles: broughtFormats(doc, inputs, formatIn(looks, { top: at.row, left: at.col })),
+          }
+        : pastedCells(doc, inputs);
+      ops.push({ type: 'cells', changes }, ...styleOps(styles));
       if (links) {
         const area = { top: at.row, left: at.col, bottom: at.row + height - 1, right: at.col + width - 1 };
         const block = { height: matrix.length, width: matrix[0].length };

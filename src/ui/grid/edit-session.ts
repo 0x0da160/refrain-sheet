@@ -11,6 +11,7 @@
  */
 import { isWorkbook } from '../../core/editor-document';
 import type { Selection, Tab } from '../../app/state';
+import { textToEdit } from '../../app/state/entered';
 import { isOneRowTall, mergesOf } from '../../app/state/merged-cells';
 import { shownLook } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
@@ -258,10 +259,8 @@ export class EditSession {
       input.removeAttribute('aria-describedby');
     }
     this.placeSinkOverCell(cell);
-    if (initial !== null && initial !== '') {
-      input.value = initial;
-    } else if (initial === null) {
-      input.value = tab.doc.getValue(row, col);
+    if (initial !== '') {
+      input.value = initial ?? textToEdit(tab.doc, row, col);
     }
     // Autocomplete and pointer references, identical to the formula bar. The
     // popup floats (position: fixed) so the narrow cell never clips it.

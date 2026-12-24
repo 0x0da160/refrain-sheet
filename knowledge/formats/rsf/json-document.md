@@ -75,7 +75,7 @@ the same content is the same document.
 | `styles`             | object           | Cell formatting keyed by A1 reference (below).                                           |
 | `comments`           | object           | Cell comments keyed by A1 reference: `{ "B2": "text" }` (at most 2,000 characters each). |
 | `validations`        | array of objects | Grid only: data-validation rules (below), at most 64. Left out when none.                |
-| `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 64. Left out when none.         |
+| `conditionalFormats` | array of objects | Grid only: conditional-formatting rules (below), at most 1,000. Left out when none.      |
 | `objects`            | array of objects | Grid only: shapes over the grid (below), bottom to top, at most 1,000. Left out if none. |
 | `paper`              | integer          | Grid only: makes it a grid-paper sheet (below), the side of one square in px (8–64).     |
 | `rowHeights`         | object           | Grid only: row heights a person set (below), `{ "3": 40 }`. Left out when none.          |
@@ -533,42 +533,79 @@ rules.
 ### Conditional formats
 
 `conditionalFormats` lists the worksheet's conditional-formatting rules
-(Format > Conditional Formatting…; `src/core/workbook/conditional-format.ts`)
-in the order they were applied; where ranges overlap, the later rule that
-matches a cell paints it. Each entry has a `range`, written as for
-`validations`, and a `rule`:
+(Format > Conditional Formatting…; `src/core/workbook/conditional/rule.ts`)
+in the order they were applied. The later rule counts first: each part of a
+cell's look comes from the last rule that matches the cell and says something
+about it. An entry has:
 
-| `rule`                                                              | Colors                                               |
-| ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `{ "kind": "cellValue", "operator", "value1", "value2"?, "style" }` | cells whose value meets the comparison               |
-| `{ "kind": "duplicate", "style" }`                                  | every value that appears more than once in the range |
-| `{ "kind": "colorScale", "minColor", "maxColor" }`                  | each number's background, between the two colors     |
+| Key     | Type    | Meaning                                                                                                                   |
+| ------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `range` | string  | The cells, written as for `validations`; with `areas`, the smallest range around them all                                 |
+| `areas` | array   | The ranges, when there are two or more (at most 1,000)                                                                    |
+| `stop`  | boolean | Whether the rules before this one count for the cells it matches: absent or `true` when they do not, `false` when they do |
+| `toEnd` | boolean | `true` when rows added below the last one belong to the rule too                                                          |
+| `rule`  | object  | What it looks for and what it shows                                                                                       |
+
+The `rule` of the first releases, still written for every rule that is
+exactly one of these:
+
+| `rule`                                                              | Matches                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `{ "kind": "cellValue", "operator", "value1", "value2"?, "style" }` | numbers that meet the comparison, or text that contains `value1`                     |
+| `{ "kind": "duplicate", "style" }`                                  | every value that is there more than once                                             |
+| `{ "kind": "colorScale", "minColor", "maxColor" }`                  | each number gets a background between the two colors, from the lowest to the highest |
 
 `operator` is `greaterThan`, `lessThan`, `between`, `equal` (each comparing
 the cell's number with `value1`, and for `between` with `value2` too) or
-`textContains` (the cell's text holds `value1`, ignoring case). `value1` and
-`value2` are strings of at most 2,000 characters: finite numbers for the
-comparisons, text that is not only spaces for `textContains`; `value2` is
-written for `between` only and ignored elsewhere. `style` has
-`backgroundColor` and/or `textColor`, at least one; every color is `#rrggbb`,
-written lowercase. Several rules may share a range; all are kept in order.
+`textContains` (ignoring case; `*` and `?` stand for themselves). `value1` and
+`value2` are strings: finite numbers for the comparisons, text that is not
+only spaces for `textContains`.
+
+The kinds that came later:
+
+| `kind`    | Other keys                                                                                                                                         | Matches                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `compare` | `operator` (also `greaterThanOrEqual`, `lessThanOrEqual`, `notEqual`, `notBetween`), `value1`, `value2`, `numbersOnly`                             | cells that compare as in a formula; with `numbersOnly`, numbers alone                         |
+| `text`    | `operator` (`contains`, `notContains`, `beginsWith`, `endsWith`), `text`                                                                           | text, ignoring case; in the first two `*`, `?` and `~` work as in `SEARCH`                    |
+| `content` | `holds` (`blank`, `notBlank`, `error`, `notError`)                                                                                                 | blank cells (spaces count as blank) or errors                                                 |
+| `period`  | `period` (`yesterday`, `today`, `tomorrow`, `last7Days`, `lastWeek`, `thisWeek`, `nextWeek`, `lastMonth`, `thisMonth`, `nextMonth`)                | dates around today; weeks begin on Sunday                                                     |
+| `repeat`  | `which` (`duplicate`, `unique`)                                                                                                                    | values that are there more than once, or once                                                 |
+| `rank`    | `from` (`top`, `bottom`), `count` (1–1,000), `percent`                                                                                             | the highest or lowest numbers, so many or so many percent (then at most 100)                  |
+| `average` | `side` (`above`, `below`), `equal`, `deviations` (up to 100)                                                                                       | numbers above or below the average, or that many standard deviations from it                  |
+| `formula` | `formula`                                                                                                                                          | cells for which it is `TRUE` or a number other than 0                                         |
+| `scale`   | `stops`: two or three limits, each with a `color`                                                                                                  | each number, with a background between the colors                                             |
+| `dataBar` | `min`, `max`, `color`, `gradient`, `border`, `negativeColor`, `negativeBorder`, `axis`, `axisColor`, `fromRight`, `shortest`, `longest`, `barOnly` | each number, with a bar as long as it is large                                                |
+| `iconSet` | `set`, `limits` (one fewer than the set has icons; `above` for more than, not at least), `reverse`, `iconOnly`, `icons`                            | each number, with an icon; `icons` has another icon (`set`, `index`) or `null` for each place |
+
+All but the last three have a `style`: the keys of a
+[cell's style](#styles) for its font flags, colors, fill, borders and number
+format, where `false` for `bold`, `italic`, `underline` or `strike` takes it
+away. An empty `style` is allowed, for a rule that only stops others.
+
+`value1`, `value2` and `text` are what a person types into a cell (at most
+2,000 characters), or a formula that begins with `=`, whose references are the
+ones for the first cell of `range`. A limit is `{ "type", "value"? }` with the
+`type` `min`, `max`, `number`, `percent`, `percentile` or `formula`, and
+`auto` for a bar's end that takes in 0.
 
 ```json
 "conditionalFormats": [
   { "range": "C2:C40", "rule": { "kind": "cellValue", "operator": "greaterThan", "value1": "100", "style": { "backgroundColor": "#fde2e1" } } },
+  { "range": "A2:D40", "stop": false, "rule": { "kind": "formula", "formula": "=$D2=\"open\"", "style": { "bold": true } } },
   { "range": "D2:D40", "rule": { "kind": "colorScale", "minColor": "#ffffff", "maxColor": "#2e7d32" } }
 ]
 ```
 
-A rule whose `kind` or `operator` the reader does not know is skipped, and
+A rule whose `kind`, or one of whose named choices (an operator, a period, a
+set of icons, the type of a limit), the reader does not know is skipped, and
 the rest of the file loads, so a later release can add kinds of rule without
 a new `version`. Anything else — a range outside the worksheet or spelled
-another way, a color that is not `#rrggbb`, a style with no color, a
-comparison value that is not a number, a missing or blank operand, or the
-key on a source worksheet — is `bad-shape`; more than 64 entries is
-`too-large`. Inserting, deleting and moving rows and columns move the
-ranges with them, as for `validations`. Releases older than this key ignore
-it and open the worksheet without the colors.
+another way, a `range` that is not the one around its `areas`, a color that
+is not `#rrggbb`, a missing or blank value, or the key on a source worksheet —
+is `bad-shape`; more than 1,000 entries or ranges is `too-large`. Inserting,
+deleting and moving rows and columns move the ranges with them, as for
+`validations`, and the formulas as those of cells. Releases older than this
+key ignore it and open the worksheet without the colors.
 
 ### Objects
 

@@ -30,7 +30,7 @@ import {
   type TextSpread,
   SPREAD_SIDE,
 } from '../../../workbook/cell/text-layout';
-import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
+import type { ConditionalStyle } from '../../../workbook/conditional/rule';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { RunFormat } from '../../../workbook/rich-text';
 import { normalizeFontFamily, normalizeFontSize } from '../../../workbook/text-font';
@@ -57,6 +57,12 @@ export interface CellFormat {
   readonly lost: readonly LostStyle[];
 }
 
+interface DifferentialFormat {
+  style: ConditionalStyle;
+  /** Whether that is all of it. */
+  exact: boolean;
+}
+
 export interface StyleSheet {
   readonly formats: readonly CellFormat[];
   /** The format of a cell without a style number. */
@@ -64,8 +70,10 @@ export interface StyleSheet {
   readonly palette: Palette;
   /** The workbook's default font. */
   readonly defaultFont: { family: string | null; size: number };
-  /** Differential formats by index: the colors a matching cell takes, and whether anything else was left out. */
-  readonly differential: ReadonlyArray<{ style: ConditionalFormatStyle; exact: boolean }>;
+  /** Differential formats by index: what they make of a cell that a rule matches. */
+  readonly differential: readonly DifferentialFormat[];
+  /** Read a `<dxf>`. */
+  readonly readDifferential: (dxf: XmlNode) => DifferentialFormat;
   /** Read a font element (a rich-text run's `rPr`) against the default font. */
   readonly readRun: (props: XmlNode | undefined) => RunFormat;
 }
@@ -318,30 +326,59 @@ export function readStyles(
     };
   };
 
+  const differentialFor = (dxf: XmlNode): DifferentialFormat => readDifferential(dxf, palette, language);
+
   const formats = childrenOf(child(node, 'cellXfs'), 'xf').map(readXf);
   return {
     formats,
     plain: formats[0] ?? readXf(undefined),
     palette,
     defaultFont,
-    differential: childrenOf(child(node, 'dxfs'), 'dxf').map((dxf) => readDifferential(dxf, palette)),
+    differential: childrenOf(child(node, 'dxfs'), 'dxf').map(differentialFor),
+    readDifferential: differentialFor,
     readRun: (props) => fontFormat(readFont(props, palette)),
   };
 }
 
-function readDifferential(dxf: XmlNode, palette: Palette): { style: ConditionalFormatStyle; exact: boolean } {
-  const style: ConditionalFormatStyle = {};
+/** What a flag of a font says, `undefined` where it is not there. */
+function flagOf(font: XmlNode | undefined, name: string): boolean | undefined {
+  const flag = child(font, name);
+  return flag && flagElement(flag);
+}
+
+function readDifferential(dxf: XmlNode, palette: Palette, language: DisplayLanguageId): DifferentialFormat {
   const font = child(dxf, 'font');
-  const color = sheetColor(child(font, 'color'), palette);
-  if (color) style.textColor = color;
-  // A differential solid fill keeps its color in bgColor, unlike a cell's.
-  const pattern = child(child(dxf, 'fill'), 'patternFill');
-  const type = pattern?.attrs.patternType;
-  const fill =
-    type === 'none'
-      ? null
-      : (sheetColor(child(pattern, 'bgColor'), palette) ?? sheetColor(child(pattern, 'fgColor'), palette));
-  if (fill) style.backgroundColor = fill;
-  const plainFont = (font?.children ?? []).every((c) => c.name === 'color' || !flagElement(c));
-  return { style, exact: plainFont && !child(dxf, 'border') && !child(dxf, 'numFmt') };
+  const { underline, doubleUnderline } = readFont(font, palette).format;
+  const [bold, italic, strike] = ['b', 'i', 'strike'].map((name) => flagOf(font, name));
+  const textColor = sheetColor(child(font, 'color'), palette);
+  const borders: CellStyle = {};
+  const border = child(dxf, 'border');
+  readBorders(border && { ...border, attrs: {} }, palette, borders); // a rule draws no diagonal
+  const code = child(dxf, 'numFmt')?.attrs.formatCode;
+  const number = code === undefined ? null : readNumberFormat(code, language);
+  const style: ConditionalStyle = {
+    ...(bold === undefined ? {} : { bold }),
+    ...(italic === undefined ? {} : { italic }),
+    ...(child(font, 'u') ? { underline: underline === true } : {}),
+    ...(doubleUnderline ? { doubleUnderline } : {}),
+    ...(strike === undefined ? {} : { strike }),
+    ...(textColor ? { textColor } : {}),
+    ...readDifferentialFill(child(dxf, 'fill'), palette),
+    ...(number?.format ? { numberFormat: number.format } : {}),
+    ...borders,
+  };
+  // Applications let a rule change neither the font nor its size, so a file that asks for it gets that nowhere.
+  return { style, exact: !number || number.format !== null };
+}
+
+/** Unlike a cell's, a solid fill of a differential format keeps its color in bgColor, and need not say it is one. */
+function readDifferentialFill(node: XmlNode | undefined, palette: Palette): Fill {
+  const pattern = child(node, 'patternFill');
+  const type = pattern?.attrs.patternType ?? 'solid';
+  if (!pattern || type === 'none' || isFillPattern(type)) {
+    return readFill(node, palette);
+  }
+  const color =
+    sheetColor(child(pattern, 'bgColor'), palette) ?? sheetColor(child(pattern, 'fgColor'), palette);
+  return color ? { backgroundColor: color } : {};
 }

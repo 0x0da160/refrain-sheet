@@ -918,8 +918,10 @@ const legacyCases: FixtureCase[] = [
               left: 1,
               bottom: 3,
               right: 1,
+              stop: true,
               rule: {
-                kind: 'cellValue',
+                kind: 'compare',
+                numbersOnly: true,
                 operator: 'greaterThan',
                 value1: '100',
                 style: { backgroundColor: '#fde2e1' },
@@ -930,8 +932,10 @@ const legacyCases: FixtureCase[] = [
               left: 1,
               bottom: 3,
               right: 1,
+              stop: true,
               rule: {
-                kind: 'cellValue',
+                kind: 'compare',
+                numbersOnly: true,
                 operator: 'between',
                 value1: '10',
                 value2: '20',
@@ -943,17 +947,23 @@ const legacyCases: FixtureCase[] = [
               left: 2,
               bottom: 3,
               right: 2,
-              rule: { kind: 'duplicate', style: { backgroundColor: '#fff4cc', textColor: '#b42318' } },
+              stop: true,
+              rule: {
+                kind: 'repeat',
+                which: 'duplicate',
+                style: { backgroundColor: '#fff4cc', textColor: '#b42318' },
+              },
             },
             {
               top: 0,
               left: 2,
               bottom: 0,
               right: 2,
+              stop: true,
               rule: {
-                kind: 'cellValue',
-                operator: 'textContains',
-                value1: 'co',
+                kind: 'text',
+                operator: 'contains',
+                text: 'co',
                 style: { textColor: '#047857' },
               },
             },
@@ -962,7 +972,125 @@ const legacyCases: FixtureCase[] = [
               left: 0,
               bottom: 3,
               right: 0,
-              rule: { kind: 'colorScale', minColor: '#ffffff', maxColor: '#2e7d32' },
+              stop: true,
+              rule: {
+                kind: 'colorScale',
+                stops: [
+                  { type: 'min', color: '#ffffff' },
+                  { type: 'max', color: '#2e7d32' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The kinds of conditional format that came later, their looks, several
+    // ranges for one rule, and rules that let the ones before them count.
+    file: 'conditional-format-kinds.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...{ id: 's1', name: 'Rules', rowCount: 6, columnCount: 4 },
+          cells: [
+            [0, 0, '10'],
+            [1, 1, '20'],
+          ],
+          conditionalFormats: [
+            {
+              ...{ top: 0, left: 0, bottom: 5, right: 3 },
+              areas: [
+                { top: 0, left: 0, bottom: 1, right: 0 },
+                { top: 4, left: 2, bottom: 5, right: 3 },
+              ],
+              toEnd: true,
+              rule: { kind: 'repeat', which: 'duplicate', style: { bold: false, strike: true } },
+            },
+            ...[
+              {
+                kind: 'compare',
+                operator: 'notBetween',
+                value1: '=B1',
+                value2: '2026-01-01',
+                style: {},
+              } as const,
+              {
+                kind: 'compare',
+                operator: 'greaterThan',
+                value1: '5',
+                style: { textColor: '#112233', borderTop: '#445566', borderTopWidth: 'medium' },
+              } as const,
+              { kind: 'text', operator: 'endsWith', text: '=$B$1', style: { italic: true } } as const,
+              { kind: 'content', holds: 'notError', style: { fillPattern: 'gray125' } } as const,
+              { kind: 'period', period: 'lastWeek', style: { backgroundColor: '#ffffff' } } as const,
+              { kind: 'repeat', which: 'unique', style: { backgroundColor: '#ffffff' } } as const,
+              { kind: 'rank', from: 'bottom', count: 10, percent: true, style: { underline: true } } as const,
+              { kind: 'average', side: 'below', equal: true, style: { textColor: '#000000' } } as const,
+              { kind: 'average', side: 'above', deviations: 2, style: { textColor: '#000000' } } as const,
+              {
+                kind: 'formula',
+                formula: '=MOD(ROW(),2)=0',
+                style: { numberFormat: { kind: 'percent', decimals: 1, thousands: false } },
+              } as const,
+            ].map((rule) => ({ top: 1, left: 1, bottom: 2, right: 2, rule })),
+            {
+              ...{ top: 1, left: 1, bottom: 2, right: 2 },
+              rule: {
+                kind: 'colorScale',
+                stops: [
+                  { type: 'min', color: '#ff0000' },
+                  { type: 'percentile', value: '50', color: '#ffff00' },
+                  { type: 'max', color: '#00ff00' },
+                ],
+              },
+            },
+            {
+              ...{ top: 1, left: 1, bottom: 2, right: 2 },
+              rule: {
+                kind: 'dataBar',
+                min: { type: 'auto' },
+                max: { type: 'formula', value: '=$A$1' },
+                color: '#0000ff',
+              },
+            },
+            {
+              ...{ top: 1, left: 1, bottom: 2, right: 2 },
+              rule: {
+                ...({
+                  kind: 'dataBar',
+                  min: { type: 'min' },
+                  max: { type: 'max' },
+                  color: '#0000ff',
+                } as const),
+                ...({
+                  gradient: true,
+                  border: '#000001',
+                  negativeColor: '#000002',
+                  negativeBorder: '#000003',
+                } as const),
+                ...({ axis: 'middle', axisColor: '#000004', fromRight: true, barOnly: true } as const),
+                ...{ shortest: 10, longest: 90 },
+              },
+            },
+            {
+              ...{ top: 1, left: 1, bottom: 2, right: 2 },
+              rule: {
+                kind: 'iconSet',
+                set: '3Arrows',
+                limits: [
+                  { type: 'percent', value: '33', above: true },
+                  { type: 'number', value: '67' },
+                ],
+                reverse: true,
+                iconOnly: true,
+                icons: [null, { set: '5Boxes', index: 4 }, { set: '3Arrows', index: 2 }],
+              },
             },
           ],
         },

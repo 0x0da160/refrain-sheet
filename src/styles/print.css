@@ -138,8 +138,8 @@
   overflow: visible;
 }
 
-/* The line through a cell is drawn from its corners. */
-.print-table td.print-crossed {
+/* The line through a cell and its icon are drawn from its corners. */
+.print-table td.print-drawn {
   position: relative;
 }
 

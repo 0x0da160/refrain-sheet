@@ -16,7 +16,7 @@ import {
   diagonalValue,
 } from '../../../workbook/cell/style';
 import type { TextRotation, TextSpread } from '../../../workbook/cell/text-layout';
-import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
+import type { ConditionalStyle } from '../../../workbook/conditional/rule';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import { RUN_KEYS, type RunFormat, type TextRun } from '../../../workbook/rich-text';
 import { looksEqual, type TableLook, type TablePart } from '../../../workbook/table/look';
@@ -145,7 +145,7 @@ export class StyleTable {
   /** The format codes of its own, in id order. */
   private readonly codes = new Pool();
   private readonly cells = new Pool();
-  private readonly differential = new Pool();
+  private readonly dxfs = new Pool();
   /** The looks of tables, each by its place in the list with its elements. */
   private readonly tables: Array<{ look: TableLook; elements: string }> = [];
   /** The index already given to a style object, by how the cell uses it. */
@@ -177,15 +177,20 @@ export class StyleTable {
   }
 
   /** The differential format (`dxfId`) of a conditional format. */
-  differentialIndex(style: ConditionalFormatStyle): number {
-    return this.differential.add(differentialFormat(style));
+  differentialIndex(style: ConditionalStyle): number {
+    return this.dxfs.add(`<dxf>${this.differential(style)}</dxf>`);
+  }
+
+  /** What stands in the differential format for `style`. */
+  differential(style: ConditionalStyle): string {
+    return differentialFormat(style, this.language, () => this.numberFormat(style));
   }
 
   /** The name of the table style that looks like `look`. */
   tableStyle(look: TableLook): string {
     let at = this.tables.findIndex((known) => looksEqual(known.look, look));
     if (at < 0) {
-      at = this.tables.push({ look, elements: tableElements(look, (dxf) => this.differential.add(dxf)) }) - 1;
+      at = this.tables.push({ look, elements: tableElements(look, (dxf) => this.dxfs.add(dxf)) }) - 1;
     }
     return tableStyleName(at + 1);
   }
@@ -208,7 +213,7 @@ export class StyleTable {
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
       this.cells.xml('cellXfs') +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
-      tag('dxfs', { count: this.differential.items.length }, this.differential.items.join('')) +
+      tag('dxfs', { count: this.dxfs.items.length }, this.dxfs.items.join('')) +
       this.tableStyles() +
       '</styleSheet>'
     );
@@ -373,11 +378,59 @@ function borderElement(style: CellStyle): string {
   );
 }
 
-/** The looks of a conditional format, as a `<dxf>`. */
-export function differentialFormat({ textColor, backgroundColor }: ConditionalFormatStyle): string {
-  const font = textColor === undefined ? '' : `<font>${tag('color', { rgb: argb(textColor) })}</font>`;
-  return `<dxf>${font}${differentialFill(backgroundColor)}</dxf>`;
+/**
+ * The look of a conditional format, as what stands in a `<dxf>`; `numberId`
+ * gives the number of its number format.
+ */
+export function differentialFormat(
+  style: ConditionalStyle,
+  language: DisplayLanguageId,
+  numberId: () => number,
+): string {
+  const { bold, italic, underline, doubleUnderline, strike, textColor, numberFormat } = style;
+  /** `false` takes away what the cell has of its own. */
+  const flag = (name: string, value: boolean | undefined): string =>
+    value === undefined ? '' : tag(name, { val: value ? undefined : 0 });
+  const lines = underline === false ? '<u val="none"/>' : underlineElement({ underline, doubleUnderline });
+  const font =
+    flag('b', bold) +
+    flag('i', italic) +
+    flag('strike', strike) +
+    lines +
+    (textColor === undefined ? '' : tag('color', { rgb: argb(textColor) }));
+  const isPlain = !style.fillGradient && !style.fillPattern;
+  const borders = differentialBorders(style);
+  return (
+    (font === '' ? '' : `<font>${font}</font>`) +
+    (numberFormat === undefined
+      ? ''
+      : tag('numFmt', { numFmtId: numberId(), formatCode: numberFormatCode(numberFormat, language) })) +
+    (isPlain ? differentialFill(style.backgroundColor) : fillElement(style)) +
+    (borders === '' ? '' : `<border>${borders}</border>`)
+  );
 }
+
+/** The sides of a border that a differential format sets. */
+const differentialBorders = (style: CellStyle | undefined): string =>
+  (
+    [
+      ['left', 'borderLeft'],
+      ['right', 'borderRight'],
+      ['top', 'borderTop'],
+      ['bottom', 'borderBottom'],
+    ] as const
+  )
+    .map(([name, side]) => differentialLine(name, style, side))
+    .join('');
+
+const differentialLine = (
+  name: string,
+  from: CellStyle | undefined,
+  side: (typeof BORDER_SIDES)[number],
+): string => {
+  const value = borderSideValue(from, side);
+  return value ? borderLine(name, value) : '';
+};
 
 /** The fill of a differential format. Unlike a cell's, a solid one keeps its color in bgColor. */
 function differentialFill(fill: string | undefined): string {
@@ -413,17 +466,10 @@ function partFormat({ style, inside }: TablePart): string {
     (italic ? '<i/>' : '') +
     (underline ? '<u/>' : '') +
     (textColor === undefined ? '' : tag('color', { rgb: argb(textColor) }));
-  const line = (name: string, from: CellStyle | undefined, side: (typeof BORDER_SIDES)[number]): string => {
-    const value = borderSideValue(from, side);
-    return value ? borderLine(name, value) : '';
-  };
   const borders =
-    line('left', style, 'borderLeft') +
-    line('right', style, 'borderRight') +
-    line('top', style, 'borderTop') +
-    line('bottom', style, 'borderBottom') +
-    line('vertical', inside, 'borderLeft') +
-    line('horizontal', inside, 'borderTop');
+    differentialBorders(style) +
+    differentialLine('vertical', inside, 'borderLeft') +
+    differentialLine('horizontal', inside, 'borderTop');
   return (
     '<dxf>' +
     (font === '' ? '' : `<font>${font}</font>`) +

@@ -60,7 +60,7 @@ describe('the cells of a table', () => {
     doc.setHiddenLinesOn(undefined, 'row', [{ from: 2, to: 2 }]);
     expect(fills().replace(/^(..)./, '$1_')).toBe('1a_babab');
     // Another sheet's print goes by what is hidden there, too.
-    expect(fills(0, sheetLook(doc.activeSheet)).replace(/^(..)./, '$1_')).toBe('1a_babab');
+    expect(fills(0, sheetLook(doc, doc.activeSheet)).replace(/^(..)./, '$1_')).toBe('1a_babab');
     doc.setHiddenLinesOn(undefined, 'row', []);
     state.setFilter(tab, {
       ...at('A1:B8'),

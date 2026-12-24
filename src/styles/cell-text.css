@@ -5,15 +5,15 @@
    `src/ui/print-cell.ts`). The rows that hold such cells are in grid.css and
    print.css. */
 
-:is(.vcell, .print-table td).cell-strike {
+:is(.vcell, .print-table td, .cf-rule-swatch).cell-strike {
   text-decoration-line: line-through;
 }
 
-:is(.vcell, .print-table td).cell-underline.cell-strike {
+:is(.vcell, .print-table td, .cf-rule-swatch).cell-underline.cell-strike {
   text-decoration-line: underline line-through;
 }
 
-:is(.vcell, .print-table td).cell-double {
+:is(.vcell, .print-table td, .cf-rule-swatch).cell-double {
   text-decoration-style: double;
 }
 
@@ -24,6 +24,37 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* The icon a conditional format puts beside a number, or in its place. */
+.cell-icon {
+  position: absolute;
+  inset: 0 auto;
+  width: 1.2em;
+  height: 1.2em;
+  margin-block: auto;
+  pointer-events: none;
+}
+
+.cell-icon.at-left {
+  inset-inline-start: calc(4px * var(--sheet-zoom, 1));
+}
+
+.cell-icon.at-center {
+  inset-inline: 0;
+  margin-inline: auto;
+}
+
+.cell-icon.at-right {
+  inset-inline-end: calc(4px * var(--sheet-zoom, 1));
+}
+
+.cell-icon.at-top {
+  margin-block: calc(4px * var(--sheet-zoom, 1)) auto;
+}
+
+.cell-icon.at-bottom {
+  margin-block: auto calc(4px * var(--sheet-zoom, 1));
 }
 
 /* Raised and lowered text leaves the line it is in as high as it is. */
@@ -69,6 +100,15 @@
 
 .print-table td.indent-end {
   padding-inline-end: calc(6px + var(--cell-indent));
+}
+
+/* The number makes way for its icon. */
+:is(.vcell, .print-table td).has-icon {
+  padding-inline-start: calc(6px * var(--sheet-zoom, 1) + 1.5em);
+}
+
+:is(.vcell, .print-table td).has-icon.indent-start {
+  padding-inline-start: calc((6px + var(--cell-indent)) * var(--sheet-zoom, 1) + 1.5em);
 }
 
 /* ----- Text that takes up the width ----- */

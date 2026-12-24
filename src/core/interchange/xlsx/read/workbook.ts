@@ -190,3 +190,10 @@ function readTables(pack: XlsxPackage, path: string, sheet: string, out: Map<str
     });
   }
 }
+
+/** The part of the looks of a workbook, or null when it has none. */
+export function relatedXml(pack: XlsxPackage, book: Book, type: 'styles' | 'theme'): XmlNode | null {
+  const path =
+    pack.partOfType(book.path, type) ?? (type === 'styles' ? 'xl/styles.xml' : 'xl/theme/theme1.xml');
+  return pack.xml(path);
+}

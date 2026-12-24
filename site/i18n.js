@@ -107,7 +107,7 @@ export const I18N = {
       '必要な行だけを絞り込み、最大8つの列を組み合わせて並べ替えられます。今月や過去7日などの日付、上位10件でも絞り込めます。CSVのままでも使え、保存すると元と同じバイト列になります。',
     'feat.f3h': '入力規則と条件付き書式',
     'feat.f3p':
-      '入力できる値を決めたり、条件に合うセルに色をつけたりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。',
+      '入力できる値を決めたり、条件に合うセルに色をつけたり、数値の大きさをバーやアイコンで示したりできます。条件付き書式の規則は一覧で確かめられ、数値の表示形式は見本を見ながら選べます。',
     'feat.f4h': 'SQLで集計',
     'feat.f4p':
       '表にSQLで問い合わせて、結果を読み取り専用で表示します。SQLを書かずに、列・条件・グループを選んで問い合わせを作ることもできます。',
@@ -779,7 +779,7 @@ export const I18N = {
       'Narrow down to the rows you need and sort by up to eight columns at once. Filter by dates such as this month or the last 7 days, or keep the top 10. Works on a CSV as it is, and saving writes the same bytes as before.',
     'feat.f3h': 'Data validation and conditional formatting',
     'feat.f3p':
-      'Limit what can be entered and color the cells that match a rule. See every rule on the sheet in one list, and choose a number format with a preview.',
+      'Limit what can be entered, color the cells that match a rule, and show how large numbers are with bars and icons. See every rule on the sheet in one list, and choose a number format with a preview.',
     'feat.f4h': 'Totals with SQL',
     'feat.f4p':
       'Query your tables with SQL and see the results in a read-only view. You can also build a query by choosing columns, conditions and groups, without typing SQL.',

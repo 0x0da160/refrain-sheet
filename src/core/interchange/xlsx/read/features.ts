@@ -23,7 +23,8 @@ import { readFilter } from './filter';
 import { readLinks } from './links';
 import type { LossLog } from '../losses';
 import type { XlsxPackage } from '../package';
-import { readConditionalFormats, readValidations, type RuleContext, validationNodes } from './rules';
+import { readConditionalFormats } from '../conditional/read';
+import { readValidations, type ValidationContext, validationNodes } from './validations';
 import { ScanBudget } from '../scan-budget';
 import { addTables, type ReadTable } from './sheet-tables';
 import type { SheetBuilder } from '../sheet/build';
@@ -154,15 +155,8 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
         sheet.setComment(row, col, text);
       }
     }
-    const rules: RuleContext = {
-      sheet,
-      cells,
-      scope: source.scope,
-      styles: ctx.styles,
-      losses: ctx.losses,
-      budget,
-    };
-    sheet.conditionalFormats = readConditionalFormats(parts, rules);
+    const rules: ValidationContext = { sheet, cells, scope: source.scope, losses: ctx.losses, budget };
+    sheet.conditionalFormats = readConditionalFormats(parts, { ...rules, styles: ctx.styles });
     sheet.validations = readValidations(parts, rules);
     addTables(sheet, loaded.tables, ctx.losses);
     sheet.printArea = printAreaOf(ctx.book, source, sheet);

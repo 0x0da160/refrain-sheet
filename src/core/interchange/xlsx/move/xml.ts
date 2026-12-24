@@ -196,37 +196,61 @@ export function mapExtensions(
 
 // ----- Formulas -----
 
-/** How far the cell a formula is written for now is from the one it was written for, by their places in the file. */
-export type Shift = readonly [down: number, right: number];
+/**
+ * How far the cell a formula is followed for is from the one it was written
+ * for, by their places in the file, and how far above and left of it the cell
+ * is that it is written for now, by their places after the change.
+ */
+export type Shift = readonly [down: number, right: number, up: number, left: number];
 
-/** A formula after the change; `at` is the cell of the file it is written for, where that says something. */
-export const movedFormula = (
+const LOST = '#REF!';
+
+/**
+ * A formula after the change; `at` is the cell of the file it is written for,
+ * where that says something. The first of `shifts` counts, and the others only
+ * where what the formula names for that cell is gone.
+ */
+export function movedFormula(
   text: string,
   { formulas, home }: Moves,
-  [down, right]: Shift = [0, 0],
+  shifts: readonly Shift[] = [[0, 0, 0, 0]],
   at: readonly [row: number, col: number] = [-1, -1],
-): string => formulas.move(formulas.read(text, home, ...at), home, down, right);
+): string {
+  const formula = formulas.read(text, home, ...at);
+  const [own, ...others] = shifts;
+  const now = formulas.move(formula, home, ...own);
+  if (others.length === 0 || !now.includes(LOST) || text.includes(LOST)) {
+    return now;
+  }
+  for (const shift of others) {
+    const other = formulas.move(formula, home, ...shift);
+    if (!other.includes(LOST)) {
+      return other;
+    }
+  }
+  return now;
+}
 
 /** The formulas in the elements of `xml` with one of these names after the change. */
 export function formulasIn(
   xml: string,
   names: readonly string[],
   moves: Moves,
-  shift?: Shift,
+  shifts?: readonly Shift[],
   at?: readonly [row: number, col: number],
 ): string {
   const rewrite = (element: string): string => {
     const text = innerText(element);
-    const now = movedFormula(text, moves, shift, at);
+    const now = movedFormula(text, moves, shifts, at);
     return now === text ? element : withText(element, now);
   };
   return mapElements(xml, new Map(names.map((name) => [name, rewrite])));
 }
 
 /** `tag` with the formula in its attribute `name` after the change. */
-export function withFormula(tag: string, name: string, moves: Moves, shift?: Shift): string {
+export function withFormula(tag: string, name: string, moves: Moves, shifts?: readonly Shift[]): string {
   const text = attrOf(tag, name);
-  const now = text === null ? null : movedFormula(text, moves, shift);
+  const now = text === null ? null : movedFormula(text, moves, shifts);
   return now === text || now === null ? tag : withAttr(tag, name, now);
 }
 

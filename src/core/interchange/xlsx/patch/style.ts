@@ -6,7 +6,7 @@
  * because other cells, named styles and tables use them.
  */
 import { type BorderSide, diagonalValue } from '../../../workbook/cell/style';
-import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
+import type { ConditionalStyle } from '../../../workbook/conditional/rule';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { TableLook } from '../../../workbook/table/look';
 import type { FormatChange } from '../format-change';
@@ -253,8 +253,14 @@ export class StylePatcher {
   }
 
   /** The differential format for the looks of a conditional format. */
-  differentialIndex(style: ConditionalFormatStyle): number {
-    return this.lists.dxfs.add(prefixed(differentialFormat(style), this.prefix));
+  differentialIndex(style: ConditionalStyle): number {
+    return this.lists.dxfs.add(prefixed(`<dxf>${this.differential(style)}</dxf>`, this.prefix));
+  }
+
+  /** What stands in the differential format for `style`. */
+  differential(style: ConditionalStyle): string {
+    const code = style.numberFormat && numberFormatCode(style.numberFormat, this.language);
+    return differentialFormat(style, this.language, () => this.numberId(code ?? ''));
   }
 
   /** Add a table style called `name` that looks like `look`. */

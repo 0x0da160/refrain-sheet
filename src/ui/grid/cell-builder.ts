@@ -24,11 +24,12 @@ import type { Tab } from '../../app/state';
 import { goalAt } from '../../app/state/links';
 import { mergesOf } from '../../app/state/merged-cells';
 import { savedCellAge } from '../../app/state/saved-edits';
-import { shownLook } from '../../app/state/shown-look';
+import { shownLook, shownValue } from '../../app/state/shown-look';
 import { t } from '../../app/i18n';
 import type { MergedRange } from '../../core/workbook/merged-cells';
 import { shownTarget } from '../../core/link-target';
 import { drawnByCode } from '../../core/workbook/cell/number-format';
+import type { NumberFormat } from '../../core/workbook/cell/style';
 import { isKeptValue } from '../../core/workbook/entered-input';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
@@ -427,19 +428,18 @@ export class CellBuilder {
     const doc = tab.doc;
     const preview = this.core.formulaLivePreview;
     const value =
-      preview && preview.row === row && preview.col === col ? preview.value : doc.getDisplayValue(row, col);
+      preview && preview.row === row && preview.col === col ? preview.value : shownValue(doc, row, col);
     const button = this.headerFilterButton(tab, row, col);
+    const look = shownLook(this.core.state, tab);
+    const style = look(row, col);
     const rich = this.richRuns(tab, row, col, value);
     const nodes = rich
       ? null
-      : (this.findMarks(tab, row, col, value) ?? this.fillerNodes(tab, row, col, value));
+      : (this.findMarks(tab, row, col, value) ?? fillerNodes(tab, row, col, value, style?.numberFormat));
     cell.classList.toggle('rich-text', rich !== null);
     if (rich) {
       // Rich text: one span per formatted part (text only, never HTML).
-      const conditionalColor = isWorkbook(doc)
-        ? doc.getConditionalFormatStyle(row, col)?.textColor
-        : undefined;
-      const spans = richTextNodes(rich, shownLook(this.core.state, tab)(row, col), conditionalColor);
+      const spans = richTextNodes(rich, style, style?.ruleTextColor);
       // One wrapper, so a wrapped row's flex cell lays the parts out as one
       // run of text rather than as side-by-side flex items.
       const body = el('span', { className: 'rich-text-body' }, spans);
@@ -496,7 +496,7 @@ export class CellBuilder {
         );
       }
       const edges = this.core.metrics.edgesOf(tab, spanOf(cell));
-      paintCellStyle(cell, doc, row, col, edges, shownLook(this.core.state, tab));
+      paintCellStyle(cell, doc, row, col, edges, look);
       const looksLike = paintCellType(cell, doc, row, col, this.core.element.classList.contains(TYPE_COLORS));
       if (looksLike) {
         titleParts.push(t('grid.looksOtherwiseTitle', cellTypeWords(looksLike)));
@@ -559,16 +559,6 @@ export class CellBuilder {
     const current = highlight.current;
     const emphasized = current !== null && current.row === row && current.col === col;
     return markedText(shown, matches, () => emphasized);
-  }
-
-  /** The parts of a text its number format fills the cell between (`_ "¥"* #,##0_ `), or null for one text. */
-  private fillerNodes({ doc }: Tab, row: number, col: number, shown: string): Node[] | null {
-    const format = isWorkbook(doc) ? doc.getStyle(row, col)?.numberFormat : undefined;
-    if (!isWorkbook(doc) || format?.code === undefined) {
-      return null;
-    }
-    const drawn = drawnByCode(doc.evaluateCell(row, col), format);
-    return drawn?.fill && drawn.text === shown ? [fillerNode(drawn, drawn.fill)] : null;
   }
 
   /**
@@ -717,4 +707,19 @@ export class CellBuilder {
       this.appendTextFromOutside(tab, rowEl, Number(rowEl.dataset.row));
     }
   }
+}
+
+/** The parts of a text its number format fills the cell between (`_ "¥"* #,##0_ `), or null for one text. */
+function fillerNodes(
+  { doc }: Tab,
+  row: number,
+  col: number,
+  shown: string,
+  format: NumberFormat | undefined,
+): Node[] | null {
+  if (!isWorkbook(doc) || format?.code === undefined) {
+    return null;
+  }
+  const drawn = drawnByCode(doc.evaluateCell(row, col), format);
+  return drawn?.fill && drawn.text === shown ? [fillerNode(drawn, drawn.fill)] : null;
 }

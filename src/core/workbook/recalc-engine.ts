@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * The workbook's recalculation engine: formula evaluation, the workbook-wide
- * memo, dynamic-array spill placement, the volatile-function clock, and the
- * cached statistics conditional formatting reads.
+ * memo, dynamic-array spill placement, the volatile-function clock, and what
+ * conditional formats make of the results (`./conditional/engine.ts`).
  *
  * It is owned by `RsfDocument` and reads the workbook only through
  * {@link RecalcHost}, so the workbook keeps sole ownership of its worksheets
@@ -18,20 +18,13 @@
 import { errorValue, evaluateAst, evaluateAstArray, isFormula, type EvalContext } from '../formula';
 import type { RefArea } from '../formula/functions';
 import { dropCachedRanges } from '../formula/range-grid';
+import { todaySerial } from '../formula/date';
 import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
 import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from '../formula/value';
 import { CellMemo } from './cell/memo';
 import { typedValue } from './cell/number-format';
 import { ColumnStore } from './column-store';
-import {
-  colorScaleColor,
-  colorScaleRange,
-  duplicateKey,
-  findDuplicateKeys,
-  matchesCellValueRule,
-  type CellConditionalFormat,
-  type ConditionalFormatStyle,
-} from './conditional-format';
+import { ConditionalFormats } from './conditional/engine';
 import { DeepChains } from './deep-chains';
 import type { DisplayLanguageId } from './display-language';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
@@ -50,7 +43,7 @@ export interface RecalcHost {
   readonly timezone: string;
   /** The workbook's display language, read by `TEXT()`. */
   readonly displayLanguage: DisplayLanguageId;
-  /** The workbook's revision counter, which keys the conditional-format statistics cache. */
+  /** The workbook's revision counter, which tells when looks of conditional formats have to be found again. */
   readonly revisionCounter: number;
   /** A cell's text as it is displayed, which filters read. */
   getSheetDisplayValue(sheetId: string, row: number, col: number): string;
@@ -64,10 +57,6 @@ export interface CellChange {
   row: number;
   col: number;
 }
-
-/** Cached per-rule statistics — see {@link RecalcEngine.conditionalFormatStats}. */
-type ConditionalFormatRuleStats =
-  { kind: 'duplicate'; keys: Set<string> } | { kind: 'colorScale'; min: number; max: number };
 
 /** Stands in the memo for a cell that is being evaluated; reading it is a circular reference. */
 const EVALUATING: FormulaValue = { type: 'error', code: '#CYCLE!' };
@@ -142,19 +131,21 @@ export class RecalcEngine {
     },
   });
 
-  /**
-   * Per-rule cached statistics for `colorScale`/`duplicate` conditional-format
-   * rules (the range's numeric min/max, or its set of duplicate keys), keyed
-   * by the rule object itself and the workbook `revision` at computation
-   * time. Recomputed lazily on first use after any value-changing mutation —
-   * a style-only or filter-only change bumps `revision` too, so it costs one
-   * harmless extra recompute rather than risking a stale stat. Never
-   * persisted, like the rules themselves.
-   */
-  private conditionalFormatStats = new WeakMap<
-    CellConditionalFormat,
-    { revision: number; stats: ConditionalFormatRuleStats }
-  >();
+  /** What the conditional formats make of each cell. */
+  readonly formats = new ConditionalFormats({
+    evaluate: (sheet, row, col) => this.evaluate(sheet, row, col),
+    evaluateFormula: (sheet, ast, rows, row, col) => {
+      if (!this.ready) {
+        this.prepare();
+      }
+      return evaluateAst(ast, this.contextFor(sheet), rows, { row, col });
+    },
+    today: () => todaySerial(this.nowFor()),
+    // Counted apart from the workbook's changes: a recalculation alone can change a result too.
+    revision: () => this.changeCount + this.host.revisionCounter,
+  });
+  /** How many times something was dropped. */
+  private changeCount = 0;
 
   /**
    * The clock every volatile function (`TODAY`, `NOW`) in this workbook reads,
@@ -182,6 +173,7 @@ export class RecalcEngine {
    * per edit.
    */
   invalidate(change?: CellChange): void {
+    this.changeCount += 1;
     if (change && this.changes.length < MAX_TRACKED_CHANGES) {
       this.changes.push(change);
       this.changedAt = Date.now();
@@ -196,6 +188,7 @@ export class RecalcEngine {
    * that count the rows on screen can change. The clock stays where it is.
    */
   shownRowsChanged(): void {
+    this.changeCount += 1;
     this.rowsChanged = true;
     this.ready = false;
   }
@@ -206,6 +199,7 @@ export class RecalcEngine {
    * `TODAY()` in an untouched workbook changes.
    */
   recalculate(): void {
+    this.changeCount += 1;
     this.dropAll(Date.now());
   }
 
@@ -680,98 +674,5 @@ export class RecalcEngine {
   /** True when the worksheet has any dynamic array at all (placed or blocked). */
   hasSpills(sheet: Worksheet): boolean {
     return !isEmptySpillMap(this.settledSpillFor(sheet));
-  }
-
-  // ----- Conditional formatting -----
-
-  /**
-   * The background/text color a conditional-formatting rule paints on one
-   * cell, from its *computed* value (a formula cell's result, not its source
-   * text), or null when no rule applies. Rules are checked from most- to
-   * least-recently applied, skipping any rule that covers the cell but whose
-   * condition does not actually match it — the first (most recent) actual
-   * match wins, mirroring `findValidation`'s "last rule wins" precedence.
-   */
-  conditionalFormatStyle(sheet: Worksheet, row: number, col: number): ConditionalFormatStyle | null {
-    const rules = sheet.conditionalFormats;
-    for (let i = rules.length - 1; i >= 0; i--) {
-      const cf = rules[i];
-      if (row < cf.top || row > cf.bottom || col < cf.left || col > cf.right) {
-        continue;
-      }
-      const style = this.evaluateConditionalFormat(sheet, cf, row, col);
-      if (style) {
-        return style;
-      }
-    }
-    return null;
-  }
-
-  private evaluateConditionalFormat(
-    sheet: Worksheet,
-    cf: CellConditionalFormat,
-    row: number,
-    col: number,
-  ): ConditionalFormatStyle | null {
-    const value = this.evaluate(sheet, row, col);
-    const rule = cf.rule;
-    if (rule.kind === 'cellValue') {
-      return matchesCellValueRule(rule, value) ? rule.style : null;
-    }
-    if (rule.kind === 'duplicate') {
-      const key = duplicateKey(value);
-      return key !== null && this.duplicateKeysFor(sheet, cf).has(key) ? rule.style : null;
-    }
-    if (value.type !== 'number') {
-      return null;
-    }
-    const range = this.colorScaleRangeFor(sheet, cf);
-    return range ? { backgroundColor: colorScaleColor(rule, value.value, range) } : null;
-  }
-
-  /** The set of duplicate keys within a `duplicate` rule's range, cached per {@link conditionalFormatStats}. */
-  private duplicateKeysFor(sheet: Worksheet, cf: CellConditionalFormat): Set<string> {
-    const revision = this.host.revisionCounter;
-    const cached = this.conditionalFormatStats.get(cf);
-    if (cached && cached.revision === revision && cached.stats.kind === 'duplicate') {
-      return cached.stats.keys;
-    }
-    const keys: Array<string | null> = [];
-    for (let r = cf.top; r <= cf.bottom; r++) {
-      for (let c = cf.left; c <= cf.right; c++) {
-        keys.push(duplicateKey(this.evaluate(sheet, r, c)));
-      }
-    }
-    const stats: ConditionalFormatRuleStats = { kind: 'duplicate', keys: findDuplicateKeys(keys) };
-    this.conditionalFormatStats.set(cf, { revision, stats });
-    return stats.keys;
-  }
-
-  /** The [min, max] of the numbers within a `colorScale` rule's range, cached per {@link conditionalFormatStats}. */
-  private colorScaleRangeFor(
-    sheet: Worksheet,
-    cf: CellConditionalFormat,
-  ): { min: number; max: number } | null {
-    const revision = this.host.revisionCounter;
-    const cached = this.conditionalFormatStats.get(cf);
-    if (cached && cached.revision === revision && cached.stats.kind === 'colorScale') {
-      return cached.stats;
-    }
-    const values: number[] = [];
-    for (let r = cf.top; r <= cf.bottom; r++) {
-      for (let c = cf.left; c <= cf.right; c++) {
-        const value = this.evaluate(sheet, r, c);
-        if (value.type === 'number') {
-          values.push(value.value);
-        }
-      }
-    }
-    const range = colorScaleRange(values);
-    if (!range) {
-      return null;
-    }
-    const stats: ConditionalFormatRuleStats = { kind: 'colorScale', ...range };
-    this.conditionalFormatStats.set(cf, { revision, stats });
-    return range;
   }
 }

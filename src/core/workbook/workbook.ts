@@ -3,8 +3,8 @@ import { exactText, type FormulaValue } from '../formula';
 import type { SpillAnchor } from '../formula/spill';
 import { formatCellValue, readsOtherwise } from './cell/number-format';
 import type { CellStyle } from './cell/style';
-import type { CellConditionalFormat, ConditionalFormatStyle } from './conditional-format';
-import { conditionalFormatListsEqual } from './conditional-format';
+import type { ConditionalLook } from './conditional/engine';
+import { type CellConditionalFormat, conditionalFormatListsEqual } from './conditional/rule';
 import { validationListsEqual, type CellValidation } from './data-validation';
 import { objectListsEqual, type SheetObject } from './sheet/objects';
 import { ImageStore } from './sheet/images';
@@ -565,15 +565,9 @@ export class Workbook {
     }
   }
 
-  /** The color a rule paints on one active-worksheet cell from its computed value, or null (`RecalcEngine`). */
-  getConditionalFormatStyle(row: number, col: number): ConditionalFormatStyle | null {
-    return this.engine.conditionalFormatStyle(this.activeSheet, row, col);
-  }
-
-  /** {@link getConditionalFormatStyle} on a specific worksheet (printing every sheet). */
-  getConditionalFormatStyleOn(sheetId: string, row: number, col: number): ConditionalFormatStyle | null {
-    const sheet = this.sheetById(sheetId);
-    return sheet ? this.engine.conditionalFormatStyle(sheet, row, col) : null;
+  /** What the rules make of a cell by the value it computes to, or null when none matches it. */
+  getConditionalLook(row: number, col: number, sheet: Worksheet = this.activeSheet): ConditionalLook | null {
+    return this.engine.formats.lookOf(sheet, row, col);
   }
 
   // ----- Sort state (session-only view state; never persisted) -----

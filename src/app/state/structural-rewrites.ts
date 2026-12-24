@@ -11,6 +11,7 @@ import type { CellChange, CommentChange, Operation, StyleChange } from '../../co
 import type { RsfDocument } from '../../core/rsf/document';
 import { showsSheet } from '../../core/workbook/chart/follow';
 import { shiftLinksForDelete, shiftLinksForInsert, withPlaces } from '../../core/workbook/sheet/links';
+import { formatRewrites } from './conditional-formats';
 import { placeRewrites } from './links';
 
 /**
@@ -24,7 +25,8 @@ import { placeRewrites } from './links';
  *
  * A formula on another worksheet with unqualified references is untouched:
  * those point at its own worksheet, which is not being edited. The places in
- * this file that links lead to follow the same rules. The returned `others`
+ * this file that links lead to and the formulas of conditional formats follow
+ * the same rules. The returned `others`
  * operations are already scoped to their worksheets and come after the change.
  */
 export function formulaRewrites(
@@ -96,6 +98,13 @@ export function formulaRewrites(
     others.push({ type: 'links', before: shifted, after: placed, sheetId: target.id });
   }
   others.push(...placeRewrites(doc, rewrite, target.id));
+  // The target's own rules follow with its rows and columns.
+  others.push(
+    ...formatRewrites(
+      doc.sheets.filter((sheet) => sheet !== target),
+      rewrite,
+    ),
+  );
   return { active, others };
 }
 

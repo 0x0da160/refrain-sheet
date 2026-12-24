@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { type EditorDocument, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import { normalizeRange, type CellRange } from '../../core/clipboard';
-import type { CellConditionalFormat } from '../../core/workbook/conditional-format';
+import type { CellConditionalFormat } from '../../core/workbook/conditional/rule';
+import type { PrintArea } from '../../core/print-layout';
 import type { CellValidation } from '../../core/workbook/data-validation';
 import type { SheetFilter } from '../../core/workbook/filter';
 import { History, type CellChange, type HistoryEntry, type Operation } from '../../core/workbook/history';
@@ -632,23 +633,29 @@ export class AppState {
    * Apply (add or replace) a conditional-formatting rule, as one undoable
    * entry saved with the file — see {@link Worksheet.conditionalFormats}.
    */
-  setConditionalFormat(tab: Tab, format: CellConditionalFormat): boolean {
-    return conditionalFormats.setConditionalFormat(this, tab, format);
+  setConditionalFormat(
+    tab: Tab,
+    format: CellConditionalFormat,
+    instead?: CellConditionalFormat | null,
+  ): boolean {
+    return conditionalFormats.setConditionalFormat(this, tab, format, instead);
   }
 
-  /** Clear the conditional-formatting rule covering exactly `range`, if one exists. */
-  clearConditionalFormat(
-    tab: Tab,
-    range: Pick<CellConditionalFormat, 'top' | 'left' | 'bottom' | 'right'>,
-  ): boolean {
+  /** Clear the conditional-formatting rules covering exactly `range`, if any. */
+  clearConditionalFormat(tab: Tab, range: PrintArea): boolean {
     return conditionalFormats.clearConditionalFormat(this, tab, range);
   }
 
-  /** The rule covering exactly `range` on the active worksheet, or null. */
-  conditionalFormatForRange(
-    tab: Tab,
-    range: Pick<CellConditionalFormat, 'top' | 'left' | 'bottom' | 'right'>,
-  ): CellConditionalFormat | null {
+  removeConditionalFormat(tab: Tab, format: CellConditionalFormat): boolean {
+    return conditionalFormats.removeConditionalFormat(this, tab, format);
+  }
+
+  moveConditionalFormat(tab: Tab, format: CellConditionalFormat, by: 1 | -1): boolean {
+    return conditionalFormats.moveConditionalFormat(this, tab, format, by);
+  }
+
+  /** The last rule covering exactly `range` on the active worksheet, or null. */
+  conditionalFormatForRange(tab: Tab, range: PrintArea): CellConditionalFormat | null {
     return conditionalFormats.conditionalFormatForRange(tab, range);
   }
 

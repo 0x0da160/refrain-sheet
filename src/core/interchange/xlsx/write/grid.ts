@@ -25,7 +25,9 @@ import type { LossLog, XlsxExportLossKind } from '../losses';
 import { FlatTables } from '../flat-tables';
 import { hyperlinks } from './links';
 import { mergeCells } from './merges';
-import { conditionalFormatting, dataValidations } from './rules';
+import { storedFormula } from './formula';
+import { dataValidations } from './validations';
+import { conditionalFormats } from '../conditional/write';
 import { MAX_COL_INDEX } from '../read/sheet';
 import { hasFilter, type TableNames, tableXml, type WrittenTable, writtenTables } from './sheet-tables';
 import { MAX_CELL_TEXT, SHEET_LOCK, type SheetLook, type SheetOutput, sheetViews } from '../sheet/frame';
@@ -162,11 +164,23 @@ class GridWriter {
     if (sheet.printArea) {
       book.name('_xlnm.Print_Area', index, this.within(sheet.printArea));
     }
+    const { styles } = book;
+    const formats = conditionalFormats(
+      sheet.conditionalFormats,
+      {
+        differentialIndex: (style) => styles.differentialIndex(style),
+        differential: (style) => styles.differential(style),
+        stored: (formula) => storedFormula(formula, this.nameInFile),
+        sheet: sheet.name,
+      },
+      index,
+      lost('conditionalFormat'),
+    );
     const after = [
       sheet.locked ? SHEET_LOCK : '',
       this.filter(),
       mergeCells(sheet.merges),
-      conditionalFormatting(sheet.conditionalFormats, book.styles, lost('conditionalFormat')),
+      formats.main,
       dataValidations(sheet.validations, lost('validation')),
       // `HYPERLINK` is written as its value (`formula.ts`), so where it leads now goes with that.
       hyperlinks(withLinks(linksOfFormulas(ctx.doc, sheet), sheet.links), {
@@ -176,7 +190,12 @@ class GridWriter {
         lose: lost('hyperlink'),
       }),
     ];
-    const last = [await this.drawing(path), this.comments(path), this.tableParts(path)];
+    const last = [
+      await this.drawing(path),
+      this.comments(path),
+      this.tableParts(path),
+      formats.later && `<extLst>${formats.later}</extLst>`,
+    ];
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
       views: sheetViews(look, sheet.id === ctx.active),

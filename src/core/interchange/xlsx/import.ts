@@ -31,7 +31,7 @@ import { readSharedStrings, type SharedString } from './read/strings';
 import { type ReadTable, readSheetTables } from './read/sheet-tables';
 import { readStyles } from './read/styles';
 import { tableLooks } from './table-styles';
-import { type Book, type BookSheet, readBook } from './read/workbook';
+import { type Book, type BookSheet, readBook, relatedXml } from './read/workbook';
 
 export type XlsxImportError =
   | 'not-a-zip'
@@ -168,12 +168,6 @@ async function sharedStrings(pack: XlsxPackage, book: Book): Promise<SharedStrin
   }
   const xml = pack.text(path);
   return xml === null ? null : readSharedStrings(xml);
-}
-
-function relatedXml(pack: XlsxPackage, book: Book, type: 'styles' | 'theme'): ReturnType<XlsxPackage['xml']> {
-  const path =
-    pack.partOfType(book.path, type) ?? (type === 'styles' ? 'xl/styles.xml' : 'xl/theme/theme1.xml');
-  return pack.xml(path);
 }
 
 /** A worksheet's cells and everything beside them, by the Rust core where it can and in TypeScript otherwise. */

@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * A worksheet's conditional formats and data validation, as
- * `src/core/interchange/xlsx/read/rules.ts` reads them back.
+ * A worksheet's data validation, as
+ * `src/core/interchange/xlsx/read/validations.ts` reads it back.
  */
-import { cellLabel } from '../../../formula';
 import { dateTextSerial } from '../../../workbook/cell/number-format';
-import type {
-  CellConditionalFormat,
-  CellValueRule,
-  ConditionalFormatStyle,
-} from '../../../workbook/conditional-format';
 import type { CellValidation, ValidationRule } from '../../../workbook/data-validation';
 import { type Area, areaLabel, LAST_ROW } from '../area';
-import { NO_BOUND } from '../read/rules';
-import { argb } from './styles';
+import { NO_BOUND } from '../read/validations';
 import { attrs, escapeXml, tag } from '../xml';
 
 /** Longest text a formula, and a list written out in a rule, may hold. */
@@ -21,100 +14,6 @@ const MAX_LITERAL = 255;
 
 /** Text as a formula writes it. */
 const quoted = (text: string): string => `"${text.replace(/"/g, '""')}"`;
-
-// ----- Conditional formats -----
-
-/** Where the looks of rules are kept. */
-export interface RuleStyles {
-  /** The differential format (`dxfId`) for a rule's look. */
-  differentialIndex(style: ConditionalFormatStyle): number;
-}
-
-/**
- * The worksheet's conditional formats. In the app the last matching rule
- * alone colors a cell; in the format the first does, by priority, and the
- * ones after it are only left out when it says to stop.
- */
-export function conditionalFormatting(
-  rules: readonly CellConditionalFormat[],
-  styles: RuleStyles,
-  lost: (area: Area) => void,
-): string {
-  return rules
-    .map((cf, i) => {
-      const rule = cfRule(cf, rules.length - i, styles);
-      if (rule === null) {
-        lost(cf);
-        return '';
-      }
-      return tag('conditionalFormatting', { sqref: areaLabel(cf) }, rule);
-    })
-    .reverse()
-    .join('');
-}
-
-/**
- * A rule at `priority`, 1 being the first to count, or null when the format
- * does not have it. `alone`: no rule after it colors its cells too.
- */
-export function cfRule(
-  cf: CellConditionalFormat,
-  priority: number,
-  styles: RuleStyles,
-  alone = true,
-): string | null {
-  const { rule } = cf;
-  if (rule.kind === 'colorScale') {
-    return tag(
-      'cfRule',
-      { type: 'colorScale', priority },
-      '<colorScale><cfvo type="min"/><cfvo type="max"/>' +
-        `${tag('color', { rgb: argb(rule.minColor) })}${tag('color', { rgb: argb(rule.maxColor) })}</colorScale>`,
-    );
-  }
-  const common = { dxfId: styles.differentialIndex(rule.style), priority, stopIfTrue: alone };
-  if (rule.kind === 'duplicate') {
-    return tag('cfRule', { type: 'duplicateValues', ...common });
-  }
-  const cell = cellLabel(cf.top, cf.left);
-  if (rule.operator === 'textContains') {
-    // SEARCH reads `*`, `?` and `~` as a pattern.
-    const pattern = quoted(rule.value1.replace(/[~*?]/g, '~$&'));
-    return pattern.length > MAX_LITERAL
-      ? null
-      : tag(
-          'cfRule',
-          { type: 'containsText', ...common, operator: 'containsText', text: rule.value1 },
-          `<formula>${escapeXml(`NOT(ISERROR(SEARCH(${pattern},${cell})))`)}</formula>`,
-        );
-  }
-  // A comparison of the format also takes in text and blanks, which the app's leave alone.
-  const formula = `AND(ISNUMBER(${cell}),${comparison(rule, cell)})`;
-  return tag('cfRule', { type: 'expression', ...common }, `<formula>${escapeXml(formula)}</formula>`);
-}
-
-function comparison(rule: CellValueRule, cell: string): string {
-  const first = Number(rule.value1);
-  switch (rule.operator) {
-    case 'lessThan':
-      return `${cell}<${first}`;
-    case 'equal':
-      return `${cell}=${first}`;
-    case 'between': {
-      const second = Number(rule.value2);
-      const [low, high] = [Math.min(first, second), Math.max(first, second)];
-      const bounds = [
-        ...(low <= -NO_BOUND ? [] : [`${cell}>=${low}`]),
-        ...(high >= NO_BOUND ? [] : [`${cell}<=${high}`]),
-      ];
-      return bounds.join(',') || 'TRUE';
-    }
-    default:
-      return `${cell}>${first}`;
-  }
-}
-
-// ----- Data validation -----
 
 /** The worksheet's data validation. */
 export function dataValidations(rules: readonly CellValidation[], lost: (area: Area) => void): string {

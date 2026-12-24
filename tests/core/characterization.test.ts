@@ -53,7 +53,7 @@ const CORE_MODULES: Record<string, () => Promise<unknown>> = {
   'cell-style': () => import('../../src/core/workbook/cell/style'),
   clipboard: () => import('../../src/core/clipboard'),
   'col-offset-index': () => import('../../src/core/col-offset-index'),
-  'conditional-format': () => import('../../src/core/workbook/conditional-format'),
+  'conditional-format': () => import('../../src/core/workbook/conditional/rule'),
   'csv-engine': () => import('../../src/core/csv/engine'),
   'csv-export': () => import('../../src/core/interchange/csv-export'),
   'data-validation': () => import('../../src/core/workbook/data-validation'),

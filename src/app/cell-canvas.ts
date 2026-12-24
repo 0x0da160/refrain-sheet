@@ -7,6 +7,8 @@
 import type { CellVisualStyle } from '../core/screenshot-layout';
 import { type FillGradient, type FillPattern, patternTile } from '../core/workbook/cell/fill';
 import { dashPattern } from '../core/workbook/cell/line-dash';
+import { ICON_BOX, iconDrawing } from '../core/workbook/conditional/icons';
+import { BAR_INSET, type CellBar, FADED } from '../core/workbook/conditional/scale';
 import { BORDER_WIDTH_PX, type BorderSideValue, diagonalValue } from '../core/workbook/cell/style';
 
 export interface Box {
@@ -79,23 +81,89 @@ function paintPattern(ctx: CanvasRenderingContext2D, name: FillPattern, color: s
   ctx.restore();
 }
 
-/** The fill of a cell. */
+function paintBar(ctx: CanvasRenderingContext2D, bar: CellBar, box: Box, textColor: string): void {
+  const [left, room] = [box.x + BAR_INSET, box.w - 2 * BAR_INSET];
+  const [from, to] = [bar.from, bar.to].map((part) => left + room * part);
+  const [x, y] = [Math.min(from, to), box.y + BAR_INSET];
+  const [w, h] = [Math.abs(to - from), box.h - 2 * BAR_INSET];
+  ctx.save();
+  if (w > 0) {
+    let fill: string | CanvasGradient = bar.color;
+    if (bar.gradient) {
+      fill = ctx.createLinearGradient(from, 0, to, 0);
+      fill.addColorStop(0, bar.color);
+      fill.addColorStop(1, `${bar.color}${FADED}`);
+    }
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    if (bar.border !== undefined) {
+      ctx.strokeStyle = bar.border;
+      ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), h - 1);
+    }
+  }
+  if (bar.axis) {
+    const at = left + room * bar.axis.at + 0.5;
+    ctx.strokeStyle = bar.axis.color ?? textColor;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.moveTo(at, box.y);
+    ctx.lineTo(at, box.y + box.h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The icon of a conditional format, `size` px large, `side` px from the edge of its cell. */
+export function paintIcon(
+  ctx: CanvasRenderingContext2D,
+  { look }: CellVisualStyle,
+  { x, y, w, h }: Box,
+  size: number,
+  side: number,
+): void {
+  if (!look?.icon) {
+    return;
+  }
+  const align = look.hidesValue ? (look.horizontalAlign ?? 'left') : 'left';
+  const free = w - size;
+  const across = { left: side, center: free / 2, right: free - side }[align];
+  const down = { top: side, middle: (h - size) / 2, bottom: h - size - side }[look.verticalAlign ?? 'middle'];
+  ctx.save();
+  ctx.translate(x + across, y + down);
+  ctx.scale(size / ICON_BOX, size / ICON_BOX);
+  for (const { path, fill, stroke, width = 1 } of iconDrawing(look.icon)) {
+    const shape = new Path2D(path);
+    if (fill !== undefined) {
+      ctx.fillStyle = fill;
+      ctx.fill(shape);
+    }
+    if (stroke !== undefined) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke(shape);
+    }
+  }
+  ctx.restore();
+}
+
+/** The fill of a cell, and the bar of a conditional format in it. */
 export function paintFill(
   ctx: CanvasRenderingContext2D,
   { backgroundColor, look }: CellVisualStyle,
   box: Box,
+  textColor: string,
 ): void {
   if (backgroundColor) {
     ctx.fillStyle = backgroundColor;
     ctx.fillRect(box.x, box.y, box.w, box.h);
   }
-  if (backgroundColor !== (look?.backgroundColor ?? null)) {
-    return; // the color of a conditional format, over any other fill
-  }
   if (look?.fillGradient) {
     paintGradient(ctx, look.fillGradient, box);
   } else if (look?.fillPattern) {
     paintPattern(ctx, look.fillPattern, look.patternColor ?? PATTERN_COLOR, box);
+  }
+  if (look?.bar) {
+    paintBar(ctx, look.bar, box, textColor);
   }
 }
 

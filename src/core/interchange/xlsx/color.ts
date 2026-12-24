@@ -130,14 +130,15 @@ export function sheetColor(node: XmlNode | undefined, palette: Palette): string 
 /** {@link sheetColor} from the element's attributes alone. */
 function sheetColorOf(attrs: Readonly<Record<string, string>>, palette: Palette): string | null {
   const tint = numAttr(attrs.tint) ?? 0;
-  if (attrs.rgb !== undefined) {
-    const hex = attrs.rgb.slice(-6);
-    return HEX6.test(hex) ? `#${withTint(hex.toLowerCase(), tint)}` : null;
-  }
   const theme = numAttr(attrs.theme);
+  // A few programs write a theme color and another one, which then does not count.
   if (theme !== null) {
     const hex = palette.theme[theme];
     return hex === undefined ? null : `#${withTint(hex, tint)}`;
+  }
+  if (attrs.rgb !== undefined) {
+    const hex = attrs.rgb.slice(-6);
+    return HEX6.test(hex) ? `#${withTint(hex.toLowerCase(), tint)}` : null;
   }
   const indexed = numAttr(attrs.indexed);
   // 64 and 65 are the system's window text and window background.
@@ -152,11 +153,11 @@ export const themeColor = (palette: Palette, place: number, tint = 0): string =>
 /** Whether a text color element is only the window's own: automatic, or the theme's or palette's black. */
 export function isAutomaticText(node: XmlNode, palette: Palette): boolean {
   const { rgb, theme, indexed, tint } = node.attrs;
-  if (rgb !== undefined) {
-    return /^(?:ff|00)?000000$/i.test(rgb);
-  }
   if (theme !== undefined) {
     return theme === '1' && (numAttr(tint) ?? 0) === 0 && palette.theme[1] === '000000';
+  }
+  if (rgb !== undefined) {
+    return /^(?:ff|00)?000000$/i.test(rgb);
   }
   return indexed === undefined || indexed === '64' || indexed === '8' || indexed === '0';
 }

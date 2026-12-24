@@ -35,7 +35,7 @@ import { LAST_ROW } from '../area';
 
 /** Limits of the format: a formula's length without its `=`, a text in it, and calls inside calls. */
 export const MAX_STORED_LENGTH = 8191;
-const MAX_LITERAL_LENGTH = 255;
+export const MAX_LITERAL_LENGTH = 255;
 const MAX_NESTING = 64;
 
 /** Functions stored with `_xlfn.`, those the app does not compute included, since a formula may still name one. */

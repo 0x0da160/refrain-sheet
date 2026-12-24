@@ -130,6 +130,14 @@ So are a worksheet's tables, `tables` (see
 cells with the formatting of their own, and saving the file there drops the
 look of the tables and nothing else.
 
+The types of charts that came after bars, lines and pies are the key `variant`
+beside the nearest `type`, and the places of the legend that came later are
+`legendAt` beside `legend` (see [json-document.md](json-document.md#charts)),
+since an earlier reader refuses a `type` or a `legend` it does not know. With
+`stacked` and `reverse`, they are new optional keys: a release before them shows
+an area chart as lines, a doughnut as a pie, and bars standing side by side, and
+saving the file there drops these settings and nothing else.
+
 Defaults are left out when writing (UTC timezone, English, unlocked,
 `grid`, solid/thin borders, history on with no snapshots and no limit), so
 the same content always serializes to the same text.

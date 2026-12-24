@@ -8,12 +8,15 @@
  */
 import { type FormulaValue, formatValue } from '../../formula';
 import {
+  CHART_STACKS,
   chartColor,
   chartData,
   type ChartData,
   type ChartSource,
   type ChartSpec,
   chartSpecValid,
+  type ChartType,
+  isRound,
   MAX_CHART_SERIES,
   MAX_CHART_TEXT,
 } from '../../workbook/sheet-charts';
@@ -30,17 +33,17 @@ export interface ChartContext {
   palette: Palette;
 }
 
-/** The app's chart type for each plot of the format, and whether it looks the same. */
-export const PLOTS: Readonly<Record<string, readonly [ChartSpec['type'], boolean]>> = {
+/** The app's chart type for each plot of the format, bars that stand and lie alike, and whether it looks the same. */
+export const PLOTS: Readonly<Record<string, readonly [ChartType, boolean]>> = {
   barChart: ['bar', true],
   bar3DChart: ['bar', false],
   lineChart: ['line', true],
   line3DChart: ['line', false],
-  areaChart: ['line', false],
-  area3DChart: ['line', false],
+  areaChart: ['area', true],
+  area3DChart: ['area', false],
   pieChart: ['pie', true],
   pie3DChart: ['pie', false],
-  doughnutChart: ['pie', false],
+  doughnutChart: ['doughnut', true],
 };
 
 interface Series {
@@ -66,27 +69,32 @@ export function readChart(
   const chart = child(root ?? undefined, 'chart');
   const area = child(chart, 'plotArea');
   const plots = (area?.children ?? []).filter((c) => c.name.endsWith('Chart'));
-  const first = plots[0];
-  const known = PLOTS[first?.name ?? ''];
-  if (!chart || !first || !known) {
+  const plot = plots[0];
+  const known = PLOTS[plot?.name ?? ''];
+  if (!chart || !plot || !known) {
     return null;
   }
-  const [type] = known;
-  let exact = known[1] && plots.length === 1 && isPlain(first);
-  const nodes = plots.filter((plot) => PLOTS[plot.name]).flatMap((plot) => childrenOf(plot, 'ser'));
+  const type = known[0] === 'bar' && child(plot, 'barDir')?.attrs.val === 'bar' ? 'horizontalBar' : known[0];
+  let exact = known[1] && plots.length === 1;
+  const nodes = plots.filter(({ name }) => PLOTS[name]).flatMap((own) => childrenOf(own, 'ser'));
   const all = nodes.slice(0, MAX_CHART_SERIES).map((node) => readSeries(node, ctx));
-  // A pie shows the first series only, but may have the cells of more.
-  const series = type === 'pie' ? all.slice(0, 1) : all;
-  exact &&= all.length > 0 && series.length === all.length;
-  const block = blockOf(all, ctx) ?? (series === all ? null : blockOf(series, ctx));
+  const whole = blockOf(all, ctx);
+  // A pie shows the first series only, there as in the app, but may have the cells of more. So does a
+  // doughnut, for its slices to follow their cells, when those of its other rings are somewhere else.
+  const first = all.slice(0, 1);
+  const own = whole || !isRound(type) ? null : blockOf(first, ctx);
+  const series = type === 'pie' || own ? first : all;
+  exact &&= all.length > 0 && (type === 'pie' || series.length === all.length);
+  const block = whole ?? own;
   const data = dataOf(series);
   // Data the chart keeps for itself no longer follows the cells it came from.
   exact &&= block !== null || series.every((s) => s.valueArea === null);
   const spec: ChartSpec = {
     type,
     ...(block ?? { data }),
+    ...arrangement(type, plot, area),
     ...decoration(chart, area, type, series.length),
-    ...labelled(first, series),
+    ...labelled(plot, series),
   };
   const colors = seriesColors(type, series, data, ctx.palette);
   if (colors.some((color, i) => color !== chartColor(spec, i))) {
@@ -99,10 +107,28 @@ export function readChart(
   return chartSpecValid(spec) ? { spec, exact } : null;
 }
 
-/** Whether a plot looks as the app draws it: bars that lie down or stack, and stacked lines, do not. */
-function isPlain(plot: XmlNode): boolean {
-  const stacked = /stacked/i.test(child(plot, 'grouping')?.attrs.val ?? '');
-  return !stacked && child(plot, 'barDir')?.attrs.val !== 'bar';
+/** The way a plot groups its series, for each way the app stacks them. */
+export const GROUPINGS: Readonly<Record<NonNullable<ChartSpec['stacked']>, string>> = {
+  sum: 'stacked',
+  percent: 'percentStacked',
+};
+
+/** Whether the series are on top of each other, and the way the categories run. */
+function arrangement(
+  type: ChartType,
+  plot: XmlNode,
+  area: XmlNode | undefined,
+): Pick<ChartSpec, 'stacked' | 'reverse'> {
+  if (isRound(type)) {
+    return {};
+  }
+  const grouping = child(plot, 'grouping')?.attrs.val;
+  const stacked = CHART_STACKS.find((own) => GROUPINGS[own] === grouping);
+  const axis = child(area, 'catAx') ?? child(area, 'dateAx');
+  const isBackwards = child(child(axis, 'scaling'), 'orientation')?.attrs.val === 'maxMin';
+  // Bars that lie begin at the bottom in the format, and at the top in the app.
+  const reverse = isBackwards !== (type === 'horizontalBar');
+  return { ...(stacked ? { stacked } : {}), ...(reverse ? { reverse } : {}) };
 }
 
 /** The title the chart shows: its own, or the name of its only series. */
@@ -278,6 +304,13 @@ const looseNumber = (a: string, b: string): boolean => a !== '' && Number(a) ===
 
 // ----- Looks -----
 
+/** The places of the legend other than at the right, as the format calls them. */
+export const LEGEND_PLACES: Readonly<Record<Exclude<ChartSpec['legend'], 'none' | undefined>, string>> = {
+  left: 'l',
+  top: 't',
+  bottom: 'b',
+};
+
 function decoration(
   chart: XmlNode,
   area: XmlNode | undefined,
@@ -289,13 +322,14 @@ function decoration(
   const out: Partial<ChartSpec> = {};
   if (!legend) {
     // The app shows none for one series anyway.
-    if (type === 'pie' || seriesCount > 1) {
+    if (isRound(type) || seriesCount > 1) {
       out.legend = 'none';
     }
-  } else if (position === 'b' || position === 't') {
-    out.legend = 'bottom';
+  } else {
+    const [own] = Object.entries(LEGEND_PLACES).find(([, place]) => place === position) ?? [];
+    if (own) out.legend = own as ChartSpec['legend'];
   }
-  if (type !== 'pie') {
+  if (!isRound(type)) {
     const x = titleText(child(child(area, 'catAx') ?? child(area, 'dateAx'), 'title'));
     const y = titleText(child(child(area, 'valAx'), 'title'));
     if (x) out.xTitle = x.slice(0, MAX_CHART_TEXT);
@@ -327,7 +361,7 @@ function labelled(plot: XmlNode, series: readonly Series[]): { dataLabels?: true
     : {};
 }
 
-/** Each series' (pie: slice's) color: its own, or the theme's in order, as the format fills them in. */
+/** Each series' (round charts: slice's) color: its own, or the theme's in order, as the format fills them in. */
 function seriesColors(
   type: ChartSpec['type'],
   series: readonly Series[],
@@ -342,7 +376,7 @@ function seriesColors(
       drawingColor(descend(props, 'ln', 'solidFill'), palette)
     );
   };
-  if (type !== 'pie') {
+  if (!isRound(type)) {
     return series.map((s, i) => own(s.node) ?? accent(numAttr(child(s.node, 'idx')?.attrs.val) ?? i));
   }
   const points = new Map(

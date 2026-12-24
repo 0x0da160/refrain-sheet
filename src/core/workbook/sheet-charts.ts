@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Charts over a spreadsheet worksheet: a bar, line or pie chart object
- * (`SheetObject.chart`, see `sheet-objects.ts`) that shows one rectangular
- * range of a spreadsheet worksheet, recalculated whenever the cells change.
+ * Charts over a spreadsheet worksheet: a chart object (`SheetObject.chart`,
+ * see `sheet-objects.ts`) that shows one rectangular range of a spreadsheet
+ * worksheet, recalculated whenever the cells change.
  *
  * A chart names its range by worksheet id, so renaming the worksheet keeps
  * it. Inserting or deleting rows or columns in that worksheet moves and
@@ -19,9 +19,14 @@
 import { cellLabel, formatValue, parseRef, type FormulaValue } from '../formula';
 import { normalizeHexColor } from './cell-style';
 
-export const CHART_TYPES = ['bar', 'line', 'pie'] as const;
-type ChartType = (typeof CHART_TYPES)[number];
-export const CHART_LEGENDS = ['right', 'bottom', 'none'] as const;
+export const CHART_TYPES = ['bar', 'horizontalBar', 'line', 'area', 'pie', 'doughnut'] as const;
+export type ChartType = (typeof CHART_TYPES)[number];
+export const CHART_LEGENDS = ['right', 'left', 'top', 'bottom', 'none'] as const;
+/** `sum`: the values of a category add up. `percent`: each is its share of them all. */
+export const CHART_STACKS = ['sum', 'percent'] as const;
+
+/** Whether charts of `type` show the parts of a whole, one per category, in place of two axes. */
+export const isRound = (type: ChartType): boolean => type === 'pie' || type === 'doughnut';
 
 /** The cells a chart shows: a range of one worksheet (document rows and columns, inclusive). */
 export interface ChartSource {
@@ -48,12 +53,16 @@ export interface ChartSpec {
   /** Each row of the range is a series (by default each column is). */
   seriesInRows?: true;
   title?: string;
-  /** Where the legend goes; left out: at the right. Shown only for two or more series (pie: slices). */
-  legend?: 'bottom' | 'none';
-  /** The category axis and value axis titles (bar and line). */
+  /** Where the legend goes; left out: at the right. Shown only for two or more series (round charts: slices). */
+  legend?: Exclude<(typeof CHART_LEGENDS)[number], 'right'>;
+  /** The category axis and value axis titles, and the rest about axes: not for round charts. */
   xTitle?: string;
   yTitle?: string;
-  /** `#rrggbb` per series (pie: per slice), in order; left out or short: the default colors. */
+  /** The series on top of each other; left out: side by side, or each from zero. */
+  stacked?: (typeof CHART_STACKS)[number];
+  /** The categories from right to left, or from the bottom up. */
+  reverse?: true;
+  /** `#rrggbb` per series (round charts: per slice), in order; left out or short: the default colors. */
   colors?: string[];
   /** Show each value next to its bar, point or slice. */
   dataLabels?: true;
@@ -82,7 +91,7 @@ const DEFAULT_CHART_COLORS = [
   '#e34948',
 ] as const;
 
-/** The color of series (pie: slice) `index`. */
+/** The color of series (round charts: slice) `index`. */
 export function chartColor(spec: ChartSpec, index: number): string {
   return spec.colors?.[index] ?? DEFAULT_CHART_COLORS[index % DEFAULT_CHART_COLORS.length];
 }
@@ -149,7 +158,8 @@ export function chartSpecValid(spec: ChartSpec): boolean {
     optional(spec.title, text) &&
     optional(spec.xTitle, text) &&
     optional(spec.yTitle, text) &&
-    optional(spec.legend, (l) => l === 'bottom' || l === 'none') &&
+    optional(spec.legend, (l) => l !== ('right' as string) && CHART_LEGENDS.includes(l)) &&
+    optional(spec.stacked, (s) => CHART_STACKS.includes(s)) &&
     optional(
       spec.colors,
       (colors) =>
@@ -157,7 +167,7 @@ export function chartSpecValid(spec: ChartSpec): boolean {
         colors.length <= MAX_CHART_SERIES &&
         colors.every((c) => typeof c === 'string' && normalizeHexColor(c) === c),
     ) &&
-    [spec.seriesInRows, spec.dataLabels].every((flag) => flag === undefined || flag === true)
+    [spec.seriesInRows, spec.dataLabels, spec.reverse].every((flag) => flag === undefined || flag === true)
   );
 }
 

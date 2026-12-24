@@ -126,7 +126,7 @@ export const I18N = {
       '行の項目を3段まで重ね、合計・件数・平均・中央値・重複なしの件数などを並べて集計できます。日付は年や月でまとめられ、総計に対する割合も出せます。CSVのままでも使え、元の表は変わりません。',
     'feat.f10h': 'グラフ・図形・画像',
     'feat.f10p':
-      'RSFスプレッドシートに、棒・折れ線・円のグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
+      'RSFスプレッドシートに、棒・折れ線・面・円・ドーナツのグラフを作れます。図形、テキストボックス、PNG・JPEG・WebP・SVGの画像も配置できます。',
     'feat.f11h': '印刷・PDF',
     'feat.f11p':
       '印刷範囲を決め、用紙や向き、倍率を選んで印刷できます。何ページになるかは、プレビューで確かめられます。PDFにするときは、印刷画面で「PDFとして保存」を選びます。',
@@ -798,7 +798,7 @@ export const I18N = {
       'Nest up to three row fields and set values side by side: sum, count, average, median, distinct count and more. Group dates by year or month, and show a share of the total. Works on a CSV too, and the original table is not changed.',
     'feat.f10h': 'Charts, shapes and pictures',
     'feat.f10p':
-      'In an RSF spreadsheet, make bar, line or pie charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
+      'In an RSF spreadsheet, make bar, line, area, pie or doughnut charts, and place shapes, text boxes, and PNG, JPEG, WebP or SVG pictures.',
     'feat.f11h': 'Printing and PDF',
     'feat.f11p':
       'Set a print area, choose the paper size, orientation and scale, and see how many pages it takes in the preview. To make a PDF, choose Save as PDF in the print dialog.',

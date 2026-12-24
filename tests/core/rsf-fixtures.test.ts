@@ -603,6 +603,41 @@ const legacyCases: FixtureCase[] = [
     },
   },
   {
+    // The types and the places of the legend that came later (`variant` and
+    // `legendAt` beside `type` and `legend`), and how a chart is arranged
+    // (`stacked`, `reverse`).
+    file: 'chart-types.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          ...grid,
+          objects: (
+            [
+              { type: 'horizontalBar', stacked: 'sum', reverse: true },
+              { type: 'area', stacked: 'percent', legend: 'top' },
+              { type: 'doughnut', legend: 'left', dataLabels: true },
+            ] as const
+          ).map((own, i) => ({
+            id: `o${i + 1}`,
+            name: `Chart ${i + 1}`,
+            kind: 'chart',
+            row: 0,
+            col: 0,
+            dx: 0,
+            dy: 0,
+            width: 300,
+            height: 200,
+            chart: { ...own, source: { sheetId: 's1', top: 0, left: 0, bottom: 2, right: 1 } },
+          })),
+        },
+      ],
+    },
+  },
+  {
     // Date formats (`numberFormat.dateFormat`: a serial, date text, a code
     // this release cannot draw) and conditional formats of every kind, two on
     // one range, in the order applied (`conditionalFormats`).

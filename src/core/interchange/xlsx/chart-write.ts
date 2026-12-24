@@ -6,9 +6,11 @@ import {
   chartData,
   type ChartData,
   type ChartSpec,
+  isRound,
   MAX_CHART_SERIES,
 } from '../../workbook/sheet-charts';
 import type { Area } from './area';
+import { GROUPINGS, LEGEND_PLACES } from './chart-read';
 import { absoluteArea } from './sheet-frame';
 import { DRAWING_NS, escapeXml, tag } from './xml';
 
@@ -45,14 +47,14 @@ export function chartXml<S>(
   const name = spec.source ? sheetName(spec.source.sheetId) : null;
   const cells = name === null ? null : seriesCells(spec, data);
   const series = data.series.map((_, i) => seriesXml(spec, data, i, name, cells?.[i] ?? null)).join('');
-  const isPie = spec.type === 'pie';
-  const entries = isPie ? data.categories.length : data.series.length;
-  const legend = spec.legend === 'none' || entries < 2 ? '' : legendXml(spec.legend === 'bottom' ? 'b' : 'r');
+  const plot = isRound(spec.type) ? roundXml(spec, series) : axesXml(spec, series);
+  const entries = isRound(spec.type) ? data.categories.length : data.series.length;
+  const legend = entries < 2 ? '' : legendXml(spec.legend);
   return (
     `<c:chartSpace xmlns:c="${CHART_NS}" xmlns:a="${DRAWING_NS}"><c:roundedCorners val="0"/><c:chart>` +
     (spec.title ? titleXml(spec.title, 1200) : '') +
     val('autoTitleDeleted', !spec.title) +
-    `<c:plotArea><c:layout/>${isPie ? pieXml(series) : axesXml(spec, series)}</c:plotArea>${legend}` +
+    `<c:plotArea><c:layout/>${plot}</c:plotArea>${legend}` +
     `${val('plotVisOnly', false)}${val('dispBlanksAs', 'gap')}</c:chart></c:chartSpace>`
   );
 }
@@ -110,25 +112,36 @@ function seriesXml(
   const value = cells
     ? `<c:numRef>${formula(cells.values)}<c:numCache><c:formatCode>General</c:formatCode>${numbers}</c:numCache></c:numRef>`
     : `<c:numLit><c:formatCode>General</c:formatCode>${numbers}</c:numLit>`;
-  const color = chartColor(spec, i);
-  // The colors of slices that are not there now are for those that come with more cells.
-  const slices = Math.max(data.categories.length, Math.min(spec.colors?.length ?? 0, MAX_CHART_SERIES));
-  const look =
-    spec.type === 'line'
-      ? `<c:spPr><a:ln w="19050" cap="rnd">${solid(color)}<a:round/></a:ln></c:spPr><c:marker>${val('symbol', 'circle')}${val('size', 6)}` +
-        `<c:spPr>${solid(color)}<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:marker>`
-      : spec.type === 'bar'
-        ? `<c:spPr>${solid(color)}</c:spPr>${val('invertIfNegative', false)}`
-        : Array.from(
-            { length: slices },
-            (_, n) =>
-              `<c:dPt>${val('idx', n)}${val('bubble3D', false)}<c:spPr>${solid(chartColor(spec, n))}` +
-              `<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:dPt>`,
-          ).join('');
   return (
-    `<c:ser>${val('idx', i)}${val('order', i)}${tx}${look}${labels(spec)}` +
+    `<c:ser>${val('idx', i)}${val('order', i)}${tx}${seriesLook(spec, i, data.categories.length)}${labels(spec)}` +
     `${cat}<c:val>${value}</c:val>${spec.type === 'line' ? val('smooth', false) : ''}</c:ser>`
   );
+}
+
+/** The colors of the series number `i`, or those of its slices, one for each category. */
+function seriesLook(spec: ChartSpec, i: number, categories: number): string {
+  const color = solid(chartColor(spec, i));
+  if (isRound(spec.type)) {
+    // The colors of slices that are not there now are for those that come with more cells.
+    const slices = Math.max(categories, Math.min(spec.colors?.length ?? 0, MAX_CHART_SERIES));
+    return Array.from(
+      { length: slices },
+      (_, n) =>
+        `<c:dPt>${val('idx', n)}${val('bubble3D', false)}<c:spPr>${solid(chartColor(spec, n))}` +
+        `<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:dPt>`,
+    ).join('');
+  }
+  switch (spec.type) {
+    case 'line':
+      return (
+        `<c:spPr><a:ln w="19050" cap="rnd">${color}<a:round/></a:ln></c:spPr><c:marker>${val('symbol', 'circle')}${val('size', 6)}` +
+        `<c:spPr>${color}<a:ln w="9525">${solid('#ffffff')}</a:ln></c:spPr></c:marker>`
+      );
+    case 'area':
+      return `<c:spPr>${color}</c:spPr>`;
+    default:
+      return `<c:spPr>${color}</c:spPr>${val('invertIfNegative', false)}`;
+  }
 }
 
 function labels(spec: ChartSpec): string {
@@ -147,39 +160,80 @@ export function titleXml(text: string, size: number): string {
   );
 }
 
-export const legendXml = (position: 'b' | 'r'): string =>
-  `<c:legend>${val('legendPos', position)}${val('overlay', false)}</c:legend>`;
+/** Where the format has the legend that the app has at `legend`. */
+export const legendPlace = (legend: Exclude<ChartSpec['legend'], 'none'>): string =>
+  legend ? LEGEND_PLACES[legend] : 'r';
 
-const pieXml = (series: string): string =>
-  `<c:pieChart>${val('varyColors', true)}${series}${val('firstSliceAng', 0)}</c:pieChart>`;
+export const legendXml = (legend: ChartSpec['legend']): string =>
+  legend === 'none'
+    ? ''
+    : `<c:legend>${val('legendPos', legendPlace(legend))}${val('overlay', false)}</c:legend>`;
+
+const roundXml = ({ type }: ChartSpec, series: string): string =>
+  type === 'pie'
+    ? `<c:pieChart>${val('varyColors', true)}${series}${val('firstSliceAng', 0)}</c:pieChart>`
+    : `<c:doughnutChart>${val('varyColors', true)}${series}${val('firstSliceAng', 0)}${val('holeSize', 55)}</c:doughnutChart>`;
 
 /** Ids that connect a plot to its two axes, within one chart. */
 const CATEGORY_AXIS = 111111111;
 const VALUE_AXIS = 222222222;
 
-function axesXml(spec: ChartSpec, series: string): string {
+/** The way the axis of the categories runs. Bars that lie begin at the top, which is backwards in the format. */
+export const directionOf = ({ type, reverse }: ChartSpec): 'minMax' | 'maxMin' =>
+  (reverse === true) === (type === 'horizontalBar') ? 'minMax' : 'maxMin';
+
+export const barDirection = ({ type }: ChartSpec): string =>
+  val('barDir', type === 'horizontalBar' ? 'bar' : 'col');
+
+/** How a plot has its series: on top of each other, or as its type has them. */
+export const grouping = ({ type, stacked }: ChartSpec): string =>
+  val(
+    'grouping',
+    stacked ? GROUPINGS[stacked] : type === 'line' || type === 'area' ? 'standard' : 'clustered',
+  );
+
+/** Bars of one stack are not next to each other. */
+export const STACKED_OVERLAP = val('overlap', 100);
+
+/** The format of the numbers along the axis of the values. */
+export const valueFormat = ({ stacked }: ChartSpec): string =>
+  stacked === 'percent'
+    ? '<c:numFmt formatCode="0%" sourceLinked="0"/>'
+    : '<c:numFmt formatCode="General" sourceLinked="1"/>';
+
+function plotXml(spec: ChartSpec, series: string): string {
+  const own = `${grouping(spec)}${val('varyColors', false)}${series}`;
   const ids = val('axId', CATEGORY_AXIS) + val('axId', VALUE_AXIS);
-  const plot =
-    spec.type === 'line'
-      ? `<c:lineChart>${val('grouping', 'standard')}${val('varyColors', false)}${series}${val('marker', true)}${ids}</c:lineChart>`
-      : `<c:barChart>${val('barDir', 'col')}${val('grouping', 'clustered')}${val('varyColors', false)}${series}${val('gapWidth', 60)}${ids}</c:barChart>`;
+  switch (spec.type) {
+    case 'line':
+      return `<c:lineChart>${own}${val('marker', true)}${ids}</c:lineChart>`;
+    case 'area':
+      return `<c:areaChart>${own}${ids}</c:areaChart>`;
+    default: {
+      const apart = val('gapWidth', 60) + (spec.stacked ? STACKED_OVERLAP : '');
+      return `<c:barChart>${barDirection(spec)}${own}${apart}${ids}</c:barChart>`;
+    }
+  }
+}
+
+function axesXml(spec: ChartSpec, series: string): string {
+  const lies = spec.type === 'horizontalBar';
   const line = `<c:spPr><a:ln w="9525">${solid('#c8c8c8')}</a:ln></c:spPr>`;
-  const axis = (
-    own: number,
-    other: number,
-    position: 'b' | 'l',
-    title: string | undefined,
-    rest: string,
-  ): string =>
-    `${val('axId', own)}<c:scaling>${val('orientation', 'minMax')}</c:scaling>${val('delete', false)}${val('axPos', position)}` +
-    (position === 'l'
-      ? `<c:majorGridlines><c:spPr><a:ln w="9525">${solid('#e6e6e6')}</a:ln></c:spPr></c:majorGridlines>`
-      : '') +
-    (title ? titleXml(title, 1000) : '') +
-    `<c:numFmt formatCode="General" sourceLinked="${position === 'l' ? 1 : 0}"/>${val('majorTickMark', 'none')}${val('minorTickMark', 'none')}` +
-    `${val('tickLblPos', position === 'b' ? 'low' : 'nextTo')}${line}${val('crossAx', other)}${val('crosses', 'autoZero')}${rest}`;
+  const start = (own: number, runs: string, position: string): string =>
+    `${val('axId', own)}<c:scaling>${val('orientation', runs)}</c:scaling>${val('delete', false)}${val('axPos', position)}`;
+  const title = (text: string | undefined): string => (text ? titleXml(text, 1000) : '');
+  const end = (other: number, labels: string, crosses: string): string =>
+    `${val('majorTickMark', 'none')}${val('minorTickMark', 'none')}` +
+    `${val('tickLblPos', labels)}${line}${val('crossAx', other)}${val('crosses', crosses)}`;
+  // The values stand at the left or below, which is where the categories end when they run backwards.
+  const crosses = directionOf(spec) === 'minMax' ? 'autoZero' : 'max';
   return (
-    `${plot}<c:catAx>${axis(CATEGORY_AXIS, VALUE_AXIS, 'b', spec.xTitle, val('auto', false) + val('lblAlgn', 'ctr') + val('lblOffset', 100))}</c:catAx>` +
-    `<c:valAx>${axis(VALUE_AXIS, CATEGORY_AXIS, 'l', spec.yTitle, val('crossBetween', 'between'))}</c:valAx>`
+    `${plotXml(spec, series)}<c:catAx>${start(CATEGORY_AXIS, directionOf(spec), lies ? 'l' : 'b')}${title(spec.xTitle)}` +
+    `<c:numFmt formatCode="General" sourceLinked="0"/>${end(VALUE_AXIS, 'low', 'autoZero')}` +
+    `${val('auto', false)}${val('lblAlgn', 'ctr')}${val('lblOffset', 100)}</c:catAx>` +
+    `<c:valAx>${start(VALUE_AXIS, 'minMax', lies ? 'b' : 'l')}` +
+    `<c:majorGridlines><c:spPr><a:ln w="9525">${solid('#e6e6e6')}</a:ln></c:spPr></c:majorGridlines>` +
+    `${title(spec.yTitle)}${valueFormat(spec)}${end(CATEGORY_AXIS, 'nextTo', crosses)}` +
+    `${val('crossBetween', spec.type === 'area' ? 'midCat' : 'between')}</c:valAx>`
   );
 }

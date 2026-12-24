@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { cellLabel } from '../../src/core/formula';
-import type { ChartSpec } from '../../src/core/workbook/sheet-charts';
+import { CHART_LEGENDS, CHART_TYPES, type ChartSpec } from '../../src/core/workbook/sheet-charts';
 import {
   axes,
   bars,
@@ -40,6 +40,15 @@ const PARTS = [
   chartPart(other('areaChart', series(0) + series(1, FILL)) + axes()),
   chartPart(`<c:pieChart>${series(0, slice(1) + slice(3))}</c:pieChart>`, { after: LEGEND }),
   chartPart(`<c:doughnutChart>${series(0)}${series(1)}<c:holeSize val="50"/></c:doughnutChart>`),
+  // Bars that lie in stacks, from the bottom up, with their axes where they are then.
+  chartPart(
+    bars(series(0, FILL) + series(1))
+      .replace('"col"', '"bar"')
+      .replace('"clustered"', '"percentStacked"')
+      .replace('<c:axId', '<c:overlap val="100"/>$&') +
+      axes(TITLE, TITLE).replace('"b"', '"L"').replace('"l"', '"b"').replace('"L"', '"l"'),
+    { after: LEGEND.replace('"r"', '"t"') },
+  ),
   // The names of charts without a prefix.
   chartPart(bars(series(0, FILL + LABELS)) + axes(TITLE), { before: TITLE })
     .replace(/<(\/?)c:/g, '<$1')
@@ -54,7 +63,6 @@ const PARTS = [
 ];
 
 const TEXTS = [undefined, 'One', 'A & B', 'First'];
-const TYPES: ReadonlyArray<ChartSpec['type']> = ['bar', 'line', 'pie'];
 const COLORS = ['#4472c4', '#ff0000', '#123456', '#00ff00'];
 
 function change(book: OpenXlsx, next: (below: number) => number, step: number): void {
@@ -80,9 +88,14 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     () => set({ title: TEXTS[next(4)] }),
     () => set({ xTitle: TEXTS[next(4)] }),
     () => set({ yTitle: TEXTS[next(4)] }),
-    () => set({ legend: ([undefined, 'bottom', 'none'] as const)[next(3)] }),
+    () => {
+      const legend = CHART_LEGENDS[next(CHART_LEGENDS.length)];
+      set({ legend: legend === 'right' ? undefined : legend });
+    },
     () => set({ dataLabels: next(2) === 0 ? undefined : true }),
-    () => set({ type: TYPES[next(3)] }),
+    () => set({ type: CHART_TYPES[next(CHART_TYPES.length)] }),
+    () => set({ stacked: ([undefined, 'sum', 'percent'] as const)[next(3)] }),
+    () => set({ reverse: next(2) === 0 ? undefined : true }),
     () => set({ colors: Array.from({ length: next(5) }, () => COLORS[next(4)]) }),
     () =>
       chart?.source &&
@@ -99,7 +112,7 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
 }
 
 describe('changes of charts in any order saved into an .xlsx file', () => {
-  it.each(Array.from({ length: 40 }, (_, i) => i))('shows the same again (%i)', async (seed) => {
+  it.each(Array.from({ length: 48 }, (_, i) => i))('shows the same again (%i)', async (seed) => {
     const next = numbers(seed);
     const book = await openDrawing(
       oneCell(chartFrame('Chart', 'rId2'), 5, 1, 300, 200),

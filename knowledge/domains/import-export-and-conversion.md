@@ -190,7 +190,10 @@ themes.
     what the app cannot read can be moved, but its content is not changed.
   - A chart (`xlsx/chart-patch.ts`) keeps its part: the settings that changed are
     written into it, and its series are kept by their order. Only another type of
-    chart gets a new plot and new axes.
+    chart gets a new plot and new axes. Bars that lie down or stand up, stacks and
+    categories in the other order are changes to the plot and axes the file has
+    (`xlsx/chart-arrange.ts`). In the format, bars that lie begin at the bottom,
+    and in the app at the top, so `reverse` is the other way round for them.
 - **Charts follow their cells.** A chart part stores the values of the cells it
   shows. They are written again when the cells change (`xlsx/chart-cache.ts`),
   also in charts the app does not have. The import goes by the cells, not by

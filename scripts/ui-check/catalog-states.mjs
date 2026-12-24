@@ -730,6 +730,25 @@ export const STATES = [
   dialog('display-language', 'Display language of the sheet', 'sheet.displayLanguage'),
   dialog('version-history', 'Version history', 'sheet.versionHistory'),
   dialog('chart', 'Chart inserted', 'insert.chart'),
+  {
+    id: 'chart-arranged',
+    group: 'dialogs',
+    title: 'Chart of bars that lie in stacks, each a share of its row, with the legend at the top',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      for (const [key, value] of [
+        ['type', 'horizontalBar'],
+        ['stacked', 'percent'],
+        ['legend', 'top'],
+      ]) {
+        await app.page.locator(`[data-focus-key="chart:${key}"]`).selectOption(value);
+      }
+    },
+  },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),

@@ -8,7 +8,7 @@ import {
   type ChartSpec,
   MAX_CHART_SERIES,
 } from '../core/workbook/sheet-charts';
-import { formFieldWithStatus } from './dialogs/form-layout';
+import { formCheck, formFieldWithStatus } from './dialogs/form-layout';
 import { el } from './dom';
 
 interface ChartSheet {
@@ -100,3 +100,30 @@ export function checkedField(label: string, box: HTMLInputElement, apply: () => 
   });
   return formFieldWithStatus(label, box, status);
 }
+
+export function checkField(
+  key: string,
+  label: string,
+  isOn: boolean,
+  disabled: boolean,
+  apply: (isOn: boolean) => void,
+): HTMLElement {
+  const box = el('input', {
+    attrs: { type: 'checkbox', 'data-focus-key': `chart:${key}` },
+  }) as HTMLInputElement;
+  box.checked = isOn;
+  box.disabled = disabled;
+  box.addEventListener('change', () => apply(box.checked));
+  return formCheck(box, label);
+}
+
+/** Fields that belong together, under their name. */
+export const fieldGroup = (name: string, fields: HTMLElement[]): HTMLElement =>
+  el('div', { className: 'form-section', attrs: { role: 'group', 'aria-label': name } }, [
+    el('h4', { className: 'form-subtitle', text: name }),
+    ...fields,
+  ]);
+
+/** Fields side by side, two in a row. */
+export const fieldPairs = (fields: HTMLElement[]): HTMLElement =>
+  el('div', { className: 'form-grid form-grid-pair' }, fields);

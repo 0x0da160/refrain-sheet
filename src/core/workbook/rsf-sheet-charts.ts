@@ -2,7 +2,7 @@
 /**
  * A chart object's `chart` key in `.rsf` (knowledge/formats/rsf/json-document.md):
  * its type, the range it shows (`{ "sheet": "<worksheet id>", "range": "A1:C5" }`),
- * those of each series or the data it keeps, and its titles, legend, colors and labels. Like
+ * those of each series or the data it keeps, and its titles, legend, looks and labels. Like
  * every key in the codec, a known key with the wrong shape fails the whole
  * file; whether the worksheet and range exist is checked with the file's
  * worksheets ({@link checkChartSources}).
@@ -15,6 +15,7 @@
  */
 import { cellLabel, parseRef } from '../formula';
 import type { ChartAxis, ChartLabels } from './chart-axes';
+import type { ChartLine } from './chart-lines';
 import { numberFormatFromJson, numberFormatToJson } from './rsf-cell-style';
 import {
   chartRangeLabel,
@@ -34,12 +35,13 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** The settings written only when set, in this order. */
 const PLAIN_KEYS = [
   ...(['seriesInRows', 'title', 'legend', 'xTitle', 'yTitle', 'colors', 'dataLabels'] as const),
-  ...(['stacked', 'reverse', 'seriesTypes', 'secondAxis', 'y2Title'] as const),
+  ...(['stacked', 'reverse', 'seriesTypes', 'secondAxis', 'y2Title', 'shownOnly'] as const),
 ];
 /** The settings that have some of their own, a number format among them, and the others of these. */
 const NESTED_KEYS = ['labels', 'xAxis', 'yAxis', 'y2Axis'] as const;
 const LABEL_KEYS = ['series', 'parts'] as const;
 const AXIS_KEYS = ['min', 'max', 'step', 'hidden', 'noLines'] as const;
+const LINE_KEYS = ['marker', 'dash', 'width', 'smooth'] as const;
 /** The types that not every release knows: the one they are shown as there, and what `variant` says of them. */
 const VARIANTS: ReadonlyArray<readonly [ChartType, shownAs: ChartType, variant: string]> = [
   ['horizontalBar', 'bar', 'horizontal'],
@@ -83,6 +85,7 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
     }
   }
   if (legendAt) out.legendAt = legendAt;
+  if (spec.lines) out.lines = spec.lines.map((line) => line && ({ ...line } as { [key: string]: Json }));
   for (const key of NESTED_KEYS) {
     if (spec[key]) out[key] = settingsToJson(spec[key]);
   }
@@ -113,6 +116,18 @@ function settingsFromJson(
   const { format } = entry;
   if (format !== undefined) out.format = format && numberFormatFromJson(format, fail);
   return out;
+}
+
+function linesFromJson(value: unknown, fail: Fail): Array<ChartLine | null> {
+  if (!Array.isArray(value)) {
+    return fail();
+  }
+  return value.map((own: unknown): ChartLine | null => {
+    const entry = own === null ? null : object(own, fail);
+    // A line without gaps is what one is where nothing is set.
+    const known = LINE_KEYS.filter((key) => entry?.[key] !== undefined && entry[key] !== 'solid');
+    return entry && Object.fromEntries(known.map((key) => [key, entry[key]]));
+  });
 }
 
 const sourceToJson = (s: ChartSource): { [key: string]: Json } => ({
@@ -193,6 +208,7 @@ export function chartFromJson(value: unknown, fail: Fail): ChartSpec {
       spec[key] = settingsFromJson(entry[key], key === 'labels' ? LABEL_KEYS : AXIS_KEYS, fail);
     }
   }
+  if (entry.lines !== undefined) spec.lines = linesFromJson(entry.lines, fail);
   const legend = legendFromJson(entry, fail);
   if (legend !== undefined) spec.legend = legend;
   return spec;

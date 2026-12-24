@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** Cells that charts of an `.xlsx` file show, changed in the app and saved back into it. */
 import { describe, expect, it } from 'vitest';
-import { type ChartSource, MAX_CHART_SERIES } from '../../src/core/workbook/sheet-charts';
+import { hideLines, showLines } from '../../src/app/state/hidden-lines';
+import { chartData, type ChartSource, MAX_CHART_SERIES, without } from '../../src/core/workbook/sheet-charts';
 import {
   axes,
   bars,
@@ -136,13 +137,50 @@ describe('the values a chart stores of its cells', () => {
     ]);
   });
 
-  it('stay when some of the cells are hidden, which have none', async () => {
-    const own = chartPart(bars(ser(`<c:val>${ref('S!$B$2:$B$5', 'General', [10, 40])}</c:val>`)) + axes());
-    const book = await openChart(own);
-    expect(book.doc.objects[0].chart?.data?.series[0].values).toEqual([10, 40]);
-    book.type({ B2: '11' });
-    book.state.insertRows(book.tab, 3, 1);
-    expect((await saved(book)).part(CHART)).toBe(own.replace('$B$5', '$B$6'));
+  describe('without the cells in hidden rows', () => {
+    const valued = (cells: string, values: readonly number[]): string =>
+      chartPart(bars(ser(`<c:val>${ref(cells, 'General', values)}</c:val>`)) + axes());
+    const shows = ({ doc }: OpenXlsx): Array<number | null> =>
+      chartData(doc, doc.objects[0].chart!)!.series[0].values;
+    /** Hide the third and the fourth row, or show them again. */
+    const middle = [{ from: 2, to: 3 }];
+
+    it('have those that are shown now', async () => {
+      const book = await openChart(valued('S!$B$2:$B$5', [10, 20, 30, 40]));
+      expect(book.doc.objects[0].chart).toMatchObject({ source: { top: 1, bottom: 4 }, shownOnly: true });
+      hideLines(book.state, book.tab, 'row', middle);
+      expect(shows(book)).toEqual([10, 40]);
+      expect((await saved(book)).part(CHART)).toBe(valued('S!$B$2:$B$5', [10, 40]));
+
+      book.type({ B2: '11', B3: '21' });
+      expect((await saved(book)).part(CHART)).toBe(valued('S!$B$2:$B$5', [11, 40]));
+
+      // The new row is above the hidden ones.
+      book.state.insertRows(book.tab, 2, 1);
+      book.type({ B3: '15' });
+      expect((await saved(book)).part(CHART)).toBe(valued('S!$B$2:$B$6', [11, 15, 40]));
+
+      showLines(book.state, book.tab, 'row', [{ from: 3, to: 4 }]);
+      expect((await saved(book)).part(CHART)).toBe(valued('S!$B$2:$B$6', [11, 15, 21, 30, 40]));
+    });
+
+    it('have them all again when the chart shows hidden cells', async () => {
+      const book = await openChart(valued('S!$B$2:$B$5', [10, 20, 30, 40]));
+      hideLines(book.state, book.tab, 'row', middle);
+      await saved(book);
+      setObjects(book, ([own]) => [{ ...own, chart: without(own.chart!, 'shownOnly') }]);
+      const part = (await saved(book)).part(CHART);
+      expect(stored(part)).toEqual(['S!$B$2:$B$5 10|20|30|40']);
+      expect(part).toContain('<c:plotVisOnly val="0"/>');
+    });
+
+    it('stay when nothing the chart shows changes, whatever they are', async () => {
+      const own = valued('S!$B$2:$B$5', [1, 2]);
+      const book = await openChart(own);
+      expect(shows(book)).toEqual([10, 20, 30, 40]);
+      book.type({ E9: '1' });
+      expect((await saved(book)).part(CHART)).toBe(own);
+    });
   });
 
   it('change in charts of kinds the app does not have, and in those on other worksheets', async () => {

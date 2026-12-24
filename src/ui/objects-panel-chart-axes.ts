@@ -20,12 +20,15 @@ import {
   valueAxisOf,
 } from '../core/workbook/sheet-charts';
 import { textButton } from './components/button';
-import { formCheck, formField, formSection } from './dialogs/form-layout';
+import { formField, formSection } from './dialogs/form-layout';
 import { chooseNumberFormat } from './dialogs/number-format';
 import { el } from './dom';
 import {
   type ChartPanelContext,
   checkedField,
+  checkField,
+  fieldGroup,
+  fieldPairs,
   input,
   seriesNames,
   withSetting,
@@ -39,22 +42,6 @@ export function titleField(ctx: ChartPanelContext, key: TitleKey): HTMLElement {
   );
   box.maxLength = MAX_CHART_TEXT;
   return formField(t(`panel.objects.chart.${key}`), box);
-}
-
-function checkField(
-  key: string,
-  label: string,
-  isOn: boolean,
-  disabled: boolean,
-  apply: (isOn: boolean) => void,
-): HTMLElement {
-  const box = el('input', {
-    attrs: { type: 'checkbox', 'data-focus-key': `chart:${key}` },
-  }) as HTMLInputElement;
-  box.checked = isOn;
-  box.disabled = disabled;
-  box.addEventListener('change', () => apply(box.checked));
-  return formCheck(box, label);
 }
 
 /** `own` without the settings that are undefined; undefined when none are left. */
@@ -85,21 +72,6 @@ function formatField(
     });
   });
   return formField(t('panel.objects.chart.format'), button);
-}
-
-/** The fields of one axis under its name. */
-function axisGroup(
-  name: string,
-  title: HTMLElement,
-  fields: HTMLElement[],
-  checks: HTMLElement[],
-): HTMLElement {
-  return el('div', { className: 'form-section', attrs: { role: 'group', 'aria-label': name } }, [
-    el('h4', { className: 'form-subtitle', text: name }),
-    title,
-    ...(fields.length > 0 ? [el('div', { className: 'form-grid form-grid-pair' }, fields)] : []),
-    ...checks,
-  ]);
 }
 
 /** The limits, lines and numbers of a value axis. */
@@ -139,28 +111,25 @@ function valueAxis(ctx: ChartPanelContext, isSecond: boolean, name: string): HTM
   const own = data?.series[series[0]];
   const sample = isShares ? 0.5 : (own?.values.find((value) => value !== null) ?? 1000);
   const format = axis.format === undefined && isShares ? WHOLE_SHARES : axis.format;
-  return axisGroup(
-    name,
+  return fieldGroup(name, [
     titleField(ctx, isSecond ? 'y2Title' : 'yTitle'),
-    [
+    fieldPairs([
       limit('min'),
       limit('max'),
       limit('step'),
       formatField(ctx, `${key}:format`, format, sample, (next) => set({ format: next })),
-    ],
-    [
-      checkField(`${key}:numbers`, t('panel.objects.chart.showNumbers'), !axis.hidden, disabled, (isOn) =>
-        set({ hidden: isOn ? undefined : true }),
-      ),
-      ...(isSecond
-        ? []
-        : [
-            checkField(`${key}:lines`, t('panel.objects.chart.showLines'), !axis.noLines, disabled, (isOn) =>
-              set({ noLines: isOn ? undefined : true }),
-            ),
-          ]),
-    ],
-  );
+    ]),
+    checkField(`${key}:numbers`, t('panel.objects.chart.showNumbers'), !axis.hidden, disabled, (isOn) =>
+      set({ hidden: isOn ? undefined : true }),
+    ),
+    ...(isSecond
+      ? []
+      : [
+          checkField(`${key}:lines`, t('panel.objects.chart.showLines'), !axis.noLines, disabled, (isOn) =>
+            set({ noLines: isOn ? undefined : true }),
+          ),
+        ]),
+  ]);
 }
 
 /** The axes; round charts have none. */
@@ -170,21 +139,17 @@ export function axesSection(ctx: ChartPanelContext): HTMLElement[] {
     return [];
   }
   const hasSecond = seriesOn(spec, data?.series.length ?? 0, true).length > 0;
-  const names = axisGroup(
-    t('panel.objects.chart.axis.names'),
+  const names = fieldGroup(t('panel.objects.chart.axis.names'), [
     titleField(ctx, 'xTitle'),
-    [],
-    [
-      checkField('reverse', t('panel.objects.chart.reverse'), spec.reverse === true, disabled, (isOn) =>
-        ctx.apply(withSetting(spec, 'reverse', isOn ? true : undefined)),
+    checkField('reverse', t('panel.objects.chart.reverse'), spec.reverse === true, disabled, (isOn) =>
+      ctx.apply(withSetting(spec, 'reverse', isOn ? true : undefined)),
+    ),
+    checkField('xAxis:names', t('panel.objects.chart.showNames'), !spec.xAxis?.hidden, disabled, (isOn) =>
+      ctx.apply(
+        withSetting(spec, 'xAxis', tidied({ ...spec.xAxis, hidden: isOn ? undefined : (true as const) })),
       ),
-      checkField('xAxis:names', t('panel.objects.chart.showNames'), !spec.xAxis?.hidden, disabled, (isOn) =>
-        ctx.apply(
-          withSetting(spec, 'xAxis', tidied({ ...spec.xAxis, hidden: isOn ? undefined : (true as const) })),
-        ),
-      ),
-    ],
-  );
+    ),
+  ]);
   return [
     formSection(t('panel.objects.chart.axes'), [
       names,

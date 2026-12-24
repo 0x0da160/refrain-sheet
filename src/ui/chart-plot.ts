@@ -9,6 +9,7 @@
  * What is set for an axis by hand may leave out some of the values.
  */
 import { WHOLE_SHARES } from '../core/workbook/chart-axes';
+import { type ChartLine, lineOf } from '../core/workbook/chart-lines';
 import {
   chartColor,
   type ChartData,
@@ -32,10 +33,10 @@ import {
   labelTexts,
   onMark,
   seriesName,
-  SURFACE,
   titled,
   widthOf,
 } from './chart-parts';
+import { lineNode, markNode, pathThrough, type Point } from './chart-marks';
 import { axisLines } from './chart-scale';
 import { svgNode } from './svg';
 
@@ -453,6 +454,8 @@ function lines(drawing: Drawing, plot: Plot, series: readonly number[]): void {
   const { spec, marks, f, labels } = drawing;
   const { svg, z } = f;
   const isArea = (si: number): boolean => seriesType(spec, si) === 'area';
+  // An area has its values where the pointer finds them, without a marker.
+  const lookOf = (si: number): ChartLine => (isArea(si) ? { marker: 'none' } : lineOf(spec, si));
   const pointAt = (si: number, i: number, v: number): [number, number] => plot.at(si, placeOf(drawing, i), v);
   for (const si of series) {
     const own = marks[si];
@@ -464,34 +467,29 @@ function lines(drawing: Drawing, plot: Plot, series: readonly number[]): void {
       const d = `M${[...upper, ...lower].map((point) => point.join(',')).join(' L')} Z`;
       plot.lined.append(svgNode('path', { d, fill: color, 'fill-opacity': opacity, stroke: 'none' }));
     }
-    const d = own.flatMap((mark, i) =>
-      mark ? [`${i === 0 || !own[i - 1] ? 'M' : 'L'}${pointAt(si, i, mark.to).join(',')}`] : [],
-    );
-    plot.lined.append(
-      svgNode('path', {
-        d: d.join(' '),
-        fill: 'none',
-        stroke: color,
-        'stroke-width': 2 * z,
-        'stroke-linejoin': 'round',
-        'stroke-linecap': 'round',
-      }),
-    );
+    // The line has a gap where a value is missing.
+    const runs: Point[][] = [];
+    own.forEach((mark, i) => {
+      if (!mark) return;
+      if (i === 0 || !own[i - 1]) runs.push([]);
+      runs[runs.length - 1].push(pointAt(si, i, mark.to));
+    });
+    const look = lookOf(si);
+    const d = runs.map((run) => pathThrough(run, look.smooth)).join(' ');
+    plot.lined.append(...lineNode(d, look, color, z));
   }
   for (const si of series) {
     marks[si].forEach((mark, i) => {
       if (mark?.value == null || plot.within(si, mark.to) !== mark.to) {
         return;
       }
+      const { marker } = lookOf(si);
       const [cx, cy] = pointAt(si, i, mark.to);
-      // An area has its values where the pointer finds them, without a marker.
-      const look: Record<string, string | number> = isArea(si)
-        ? { r: 8 * z, fill: 'transparent' }
-        : { r: 4 * z, fill: chartColor(spec, si), stroke: SURFACE, 'stroke-width': 2 * z };
-      svg.append(titled(svgNode('circle', { cx, cy, ...look }), tip(drawing, si, i, mark)));
+      const node = markNode(marker, [cx, cy], chartColor(spec, si), z);
+      svg.append(titled(node, tip(drawing, si, i, mark)));
       const text = labelOf(drawing, si, i);
       if (text !== '') {
-        const y = cy - (isArea(si) ? 5 : 8) * z;
+        const y = cy - (marker === 'none' ? 5 : 8) * z;
         labels.append(label(text, cx, y, plot.size, onMark(z)));
       }
     });

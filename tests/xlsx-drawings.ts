@@ -2,6 +2,7 @@
 /** Drawings of `.xlsx` files written part by part, and their objects as the app has them, for tests. */
 import { expect } from 'vitest';
 import { type ChartAxis, shareFormat, WHOLE_SHARES } from '../src/core/workbook/chart-axes';
+import { lineOf, tidyLines } from '../src/core/workbook/chart-lines';
 import type { RsfDocument } from '../src/core/workbook/rsf-document';
 import {
   chartColor,
@@ -15,6 +16,7 @@ import {
   onSecondAxis,
   seriesOn,
   seriesType,
+  sourcesOf,
 } from '../src/core/workbook/sheet-charts';
 import { objectDefaults, type SheetObject } from '../src/core/workbook/sheet-objects';
 import type { Worksheet } from '../src/core/workbook/worksheet';
@@ -274,6 +276,9 @@ function chartLooks(chart: ChartSpec, doc: RsfDocument): object {
     secondAxis: isPie ? [] : second,
     seriesTypes: types,
     colors: entries.map((_, i) => chartColor(chart, i)),
+    lines: tidyLines(types.map((type, i) => (type === 'line' ? lineOf(chart, i) : null))),
+    // Without cells there is nothing to leave out.
+    shownOnly: sourcesOf(chart).length > 0 ? chart.shownOnly : undefined,
   };
 }
 

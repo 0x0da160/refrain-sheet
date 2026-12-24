@@ -7,12 +7,14 @@
  * legend is shown for two or more series (round charts: slices), and every
  * mark carries its value in a tooltip. Text is set with `textContent` only.
  */
+import { type ChartLine, lineOf } from '../core/workbook/chart-lines';
 import {
   chartColor,
   type ChartData,
   type ChartSpec,
   isRound,
   labelPartsOf,
+  seriesType,
 } from '../core/workbook/sheet-charts';
 import {
   type ChartWords,
@@ -29,12 +31,15 @@ import {
   titled,
   widthOf,
 } from './chart-parts';
+import { lineNode, markNode } from './chart-marks';
 import { cartesian } from './chart-plot';
 import { svgNode } from './svg';
 
 interface LegendEntry {
   name: string;
   color: string;
+  /** How its line looks, when the legend shows that. */
+  line?: ChartLine;
 }
 
 /** The card, title and legend; returns what is left for the plot. */
@@ -61,19 +66,31 @@ function frame(spec: ChartSpec, w: number, h: number, z: number, entries: readon
   return { ...f, w: Math.max(0, f.w), h: Math.max(0, f.h) };
 }
 
-/** An entry of the legend at `x`, `y`: its color, and its name cut to `px` pixels. */
+/** How wide what stands before the names of `entries` is: a piece of a line needs more room than a color. */
+const swatchOf = (entries: readonly LegendEntry[], z: number): number =>
+  (entries.some(({ line }) => line) ? 24 : 10) * z;
+
+/** One entry: its color, or a piece of its line, and its name, at most `px` wide. */
 function legendEntry(
   { svg, z }: Frame,
-  { name, color }: LegendEntry,
+  { name, color, line }: LegendEntry,
   x: number,
   y: number,
+  swatch: number,
   px: number,
 ): void {
   const size = 11 * z;
-  const swatch = 10 * z;
-  svg.append(svgNode('rect', { x, y, width: swatch, height: swatch, rx: 2 * z, fill: color }));
+  const height = 10 * z;
+  if (line) {
+    const middle = y + height / 2;
+    svg.append(...lineNode(`M${x},${middle} H${x + swatch}`, line, color, z));
+    if (line.marker !== 'none') svg.append(markNode(line.marker, [x + swatch / 2, middle], color, z * 0.8));
+  } else {
+    const box = { x: x + (swatch - height) / 2, y, width: height, height, rx: 2 * z };
+    svg.append(svgNode('rect', { ...box, fill: color }));
+  }
   svg.append(
-    label(fit(name, px, size), x + swatch + 4 * z, y + swatch - z, size, { 'text-anchor': 'start' }),
+    label(fit(name, px, size), x + swatch + 4 * z, y + height - z, size, { 'text-anchor': 'start' }),
   );
 }
 
@@ -83,10 +100,11 @@ function legendRows(f: Frame, entries: readonly LegendEntry[], side: 'top' | 'bo
   const size = 11 * z;
   const rowH = size + 6 * z;
   const longest = 120 * z;
+  const swatch = swatchOf(entries, z);
   let x = f.x;
   let rows = 1;
   const places = entries.map((entry): [LegendEntry, x: number, row: number] => {
-    const itemW = 14 * z + widthOf(fit(entry.name, longest, size), size) + 12 * z;
+    const itemW = swatch + 4 * z + widthOf(fit(entry.name, longest, size), size) + 12 * z;
     if (x + itemW > f.x + f.w && x > f.x) {
       x = f.x;
       rows += 1;
@@ -95,7 +113,7 @@ function legendRows(f: Frame, entries: readonly LegendEntry[], side: 'top' | 'bo
     return [entry, x - itemW, rows - 1];
   });
   const top = side === 'top' ? f.y : f.y + f.h - rows * rowH + 4 * z;
-  places.forEach(([entry, at, row]) => legendEntry(f, entry, at, top + row * rowH, longest));
+  places.forEach(([entry, at, row]) => legendEntry(f, entry, at, top + row * rowH, swatch, longest));
   f.h -= rows * rowH;
   if (side === 'top') f.y += rows * rowH;
 }
@@ -109,11 +127,12 @@ function legendColumn(
 ): void {
   const { z } = f;
   const size = 11 * z;
+  const swatch = swatchOf(entries, z);
   const x = side === 'left' ? f.x : f.x + f.w - width + 8 * z;
   entries.forEach((entry, i) => {
     const y = f.y + i * (size + 6 * z);
     if (y + size <= f.y + f.h) {
-      legendEntry(f, entry, x, y, width - 26 * z);
+      legendEntry(f, entry, x, y, swatch, width - swatch - 16 * z);
     }
   });
   f.w -= width;
@@ -196,22 +215,58 @@ function ring(
   });
 }
 
+/** The chart without the series whose cells are hidden, the others as they are beside them. */
+function withoutHidden(
+  spec: ChartSpec,
+  data: ChartData,
+  words: ChartWords,
+): { spec: ChartSpec; data: ChartData } {
+  const shown = data.series.flatMap((s, i) => (s.isHidden ? [] : [i]));
+  if (shown.length === data.series.length) {
+    return { spec, data };
+  }
+  const placed = (all: readonly number[] = []): number[] =>
+    all.map((i) => shown.indexOf(i)).filter((i) => i >= 0);
+  const { labels, secondAxis } = spec;
+  const labelled = labels?.series && placed(labels.series);
+  const own: ChartSpec = {
+    ...spec,
+    // The labels of series that are all hidden are not those of the others.
+    ...(labelled?.length === 0 ? { dataLabels: undefined } : {}),
+    ...(labelled ? { labels: { ...labels, series: labelled } } : {}),
+    ...(secondAxis ? { secondAxis: placed(secondAxis) } : {}),
+    seriesTypes: shown.map((i) => spec.seriesTypes?.[i] ?? null),
+    lines: shown.map((i) => spec.lines?.[i] ?? null),
+    ...(isRound(spec.type) ? {} : { colors: shown.map((i) => chartColor(spec, i)) }),
+  };
+  const series = shown.map((i) => ({ ...data.series[i], name: seriesName(data, i, words) }));
+  return { spec: own, data: { ...data, series } };
+}
+
 /** The chart, `w` × `h` pixels at `zoom`, showing `data` (null: its cells are gone). */
 export function buildChartSvg(
-  spec: ChartSpec,
-  data: ChartData | null,
+  whole: ChartSpec,
+  all: ChartData | null,
   w: number,
   h: number,
   zoom: number,
   words: ChartWords,
 ): SVGElement {
+  const { spec, data } = all ? withoutHidden(whole, all, words) : { spec: whole, data: null };
   if (!data?.series.some((s) => s.values.some((v) => v !== null))) {
     const f = frame(spec, w, h, zoom, []);
     f.svg.append(label(words.noData, f.x + f.w / 2, f.y + f.h / 2, 12 * zoom));
     return f.svg;
   }
   const names = isRound(spec.type) ? data.categories : data.series.map((_, i) => seriesName(data, i, words));
-  const entries = names.map((name, i) => ({ name, color: chartColor(spec, i) }));
+  // Lines are shown as they look when one of them has a look of its own.
+  const isLine = names.map((_, i) => seriesType(spec, i) === 'line');
+  const hasLooks = spec.lines?.some((line, i) => line && isLine[i]) === true;
+  const entries = names.map((name, i): LegendEntry => ({
+    name,
+    color: chartColor(spec, i),
+    ...(hasLooks && isLine[i] ? { line: lineOf(spec, i) } : {}),
+  }));
   const f = frame(spec, w, h, zoom, entries);
   (isRound(spec.type) ? round : cartesian)(spec, data, f, words);
   return f.svg;

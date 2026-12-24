@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /**
  * What a subtotal counts: the cells of a range in rows that are on screen and
- * that are not subtotals themselves (see `functions/subtotal.ts`).
+ * that are not subtotals themselves (see `functions/subtotal.ts`). A chart
+ * that leaves out hidden cells goes by the same rows.
  */
 import type { LeftOut } from '../formula/eval-context';
 import type { Leaving, RefArea } from '../formula/functions';
 import { computeHiddenRows, filteredRowsOf, setFilteredRows } from './filter';
 import { type FilteredWorkbook, workbookFilterSource } from './filter-source';
-import { hiddenLines } from './hidden-lines';
+import { hiddenLines, spanAt } from './hidden-lines';
 import type { Worksheet } from './worksheet';
 
 /** Which cells of `area` a subtotal leaves out; null when it counts them all (see `EvalContext.leftOut`). */
@@ -29,6 +30,26 @@ export function leftOutOf(sheet: Worksheet, area: RefArea, leaving: Leaving): Le
     (filtered?.has(row) ?? false) ||
     (hidden?.has(row) ?? false) ||
     (subtotals.has(col) && (formulas.runAt(row, col)?.template.subtotal ?? false));
+}
+
+/** Whether `sheet` hides a row or column, by hand or by its filter, whose rows are worked out if nobody has. */
+export function isLineHidden(
+  workbook: FilteredWorkbook,
+  sheet: Worksheet,
+  axis: 'row' | 'col',
+  line: number,
+): boolean {
+  if (spanAt(axis === 'row' ? sheet.hiddenRows : sheet.hiddenCols, line)) {
+    return true;
+  }
+  const { filter } = sheet;
+  if (axis === 'col' || !filter) {
+    return false;
+  }
+  if (!filteredRowsOf(filter)) {
+    setFilteredRows(filter, computeHiddenRows(filter, workbookFilterSource(workbook, sheet)));
+  }
+  return filteredRowsOf(filter)!.has(line);
 }
 
 /**

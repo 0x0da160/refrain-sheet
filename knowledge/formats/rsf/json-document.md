@@ -605,6 +605,8 @@ as they change: one rectangular range, or ranges for each series.
 | `y2Title`      | string | The title of that axis.                                                                                       |
 | `colors`       | array  | `#rrggbb` (lowercase) per series (pie, doughnut: per slice), in order; the rest: defaults.                    |
 | `dataLabels`   | `true` | Each value is shown next to its bar, point or slice.                                                          |
+| `lines`        | array  | Per series, how its line looks, or `null` for a plain one (below).                                            |
+| `shownOnly`    | `true` | The cells in hidden rows and columns are left out (below).                                                    |
 | `labels`       | object | What is shown there, with `dataLabels` (below).                                                               |
 | `xAxis`        | object | How the category axis is written (below).                                                                     |
 | `yAxis`        | object | How the value axis runs and is written (below).                                                               |
@@ -650,6 +652,20 @@ labeled, from 0 and rising; left out: all), `parts` (one or more of `series`,
 `category`, `value` and `percent`, in this order: the name of the series, that of
 the category, the value, and its share, which only a pie or doughnut has; left
 out: `percent` in these, `value` in others) and `format`.
+
+An entry of `lines` has the optional keys `marker` (`circle`, `square`, `diamond`,
+`triangle`, `x`, `plus`, `star`, `dash`, `dot` or `none`; left out: `circle`),
+`dash` (`dash`, `dot`, `dashDot`, `none` for marks without a line, or `solid`, which
+is the same as left out), `width` (in points, from 0.25 to 20; left out: 1.5) and `smooth` (`true`: a curve). It says
+something only for a series shown as a line, and the array may be shorter or
+longer than the number of series.
+
+With `shownOnly`, a category whose cells are in a hidden row (or column, when each
+row is a series) is left out, and so is a series whose cells are in a hidden
+column (or row). Rows count as hidden when they were hidden by hand and when a
+filter hides them. The names of the series are read from hidden cells too. Beside
+`series`, `data` has the categories that were shown when the file was written,
+and `null` for each value of a series that was left out.
 
 Each `format` is a [cell's `numberFormat`](#styles), or `null` for numbers
 without one. Left out, numbers are written like the first value of the series

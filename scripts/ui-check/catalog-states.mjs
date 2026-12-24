@@ -768,6 +768,32 @@ export const STATES = [
     },
   },
   {
+    id: 'chart-lines',
+    group: 'dialogs',
+    title: 'Looks of the lines of a chart that leaves out hidden cells',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('shownOnly').check();
+      await field('type:0').selectOption('line');
+      await field('type:1').selectOption('line');
+      await field('line:0:marker').selectOption('diamond');
+      await field('line:0:smooth').check();
+      await field('line:1:dash').selectOption('dash');
+      await field('line:1:marker').selectOption('none');
+      // Wider than a line can be: it stays in the field, with what is wrong.
+      await field('line:1:width').fill('40');
+      await field('line:1:width').press('Tab');
+      await field('line:0:marker').scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: 'chart-axes',
     group: 'dialogs',
     title: 'Limits and numbers of the axes of a chart, and its labels',

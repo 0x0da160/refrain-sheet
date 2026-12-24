@@ -730,7 +730,7 @@ export class EditWriter {
     if (patch.parts.size === 0) {
       return this.bytes;
     }
-    if (this.retyped) {
+    if (this.retyped || this.sheets.some((sheet) => this.isShownAnew(sheet))) {
       this.refreshCharts(patch);
     }
     const styles = this.styles?.xml();
@@ -742,6 +742,11 @@ export class EditWriter {
       patch.removeRelated(this.book.path, 'calcchain');
     }
     return patch.failed ? null : patchZip(this.bytes, patch.parts, patch.names);
+  }
+
+  private isShownAnew(sheet: Worksheet): boolean {
+    const { rows = null, head } = this.plans.get(sheet) ?? {};
+    return rows !== null || (head?.hiddenCols ?? null) !== null;
   }
 
   /** Give the charts of the file what their cells hold now. */
@@ -756,6 +761,7 @@ export class EditWriter {
           const { writes, stale } = this.plans.get(sheet) ?? {};
           return writes?.get(row)?.has(col) || stale?.some((area) => contains(area, row, col)) || false;
         },
+        isShownAnew: (sheet) => this.isShownAnew(sheet),
         resultAt: (sheet, row, col) => this.resultAt(sheet, row, col),
       },
     );

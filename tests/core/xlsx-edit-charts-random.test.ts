@@ -4,9 +4,11 @@
  * saved into an `.xlsx` file: opened again, it has to have the same charts.
  */
 import { describe, expect, it } from 'vitest';
+import { hideLines, showLines } from '../../src/app/state/hidden-lines';
 import { cellLabel } from '../../src/core/formula';
 import type { NumberFormat } from '../../src/core/workbook/cell-style';
 import { type ChartAxis, LABEL_PARTS } from '../../src/core/workbook/chart-axes';
+import { type ChartLine, tidyLines } from '../../src/core/workbook/chart-lines';
 import {
   CHART_LEGENDS,
   CHART_TYPES,
@@ -131,6 +133,15 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
     const isNumber = /^\d+$/.test(doc.getValue(row, col));
     book.type({ [cellLabel(row, col)]: isNumber && next(3) === 0 ? 'text' : String(next(100)) });
   };
+  const pick = <K extends keyof ChartLine>(key: K, all: ReadonlyArray<ChartLine[K]>): Pick<ChartLine, K> => {
+    const value = all[next(all.length)];
+    return (value === undefined ? {} : { [key]: value }) as Pick<ChartLine, K>;
+  };
+  // An object is at the top of a hidden row in the file, wherever it is in one in the app.
+  const freeRow = (): number => {
+    const row = next(9);
+    return doc.isLineHidden(doc.activeSheet, 'row', row) ? 8 : row;
+  };
   const changes: Array<() => unknown> = [
     () => set({ title: TEXTS[next(4)] }),
     () => set({ xTitle: TEXTS[next(4)] }),
@@ -181,10 +192,28 @@ function change(book: OpenXlsx, next: (below: number) => number, step: number): 
       chart?.source &&
       set({ source: { ...chart.source, ...from(), bottom: 3 + next(3), right: 2 + next(2) } }),
     () => chart?.source && set({ seriesInRows: next(2) === 0 ? undefined : true }),
+    () => {
+      const look = (): ChartLine => ({
+        ...pick('marker', [undefined, 'none', 'square', 'x', 'star', 'dot']),
+        ...pick('dash', [undefined, 'none', 'dash', 'dot', 'dashDot']),
+        ...pick('width', [undefined, 0.25, 2.25, 6]),
+        ...pick('smooth', [undefined, true]),
+      });
+      set({ lines: tidyLines(Array.from({ length: next(4) }, () => (next(3) ? look() : null))) });
+    },
+    () => set({ shownOnly: next(3) === 0 ? undefined : true }),
+    () => {
+      const [axis, size] = next(2) ? (['row', 6] as const) : (['col', 3] as const);
+      const line = next(size);
+      const span = [{ from: line, to: line }];
+      const isFree = !all.some((object) => object[axis] === line);
+      if (next(3) === 0) showLines(state, tab, axis, span);
+      else if (isFree) hideLines(state, tab, axis, span);
+    },
     typed,
     () => state.insertRows(tab, next(4), 1),
     () => state.renameSheet(tab, doc.activeSheetId, `Name ${step}`),
-    () => chart && setObjects(book, (list) => [...list, { ...list[at], id: `n${step}`, row: next(9) }]),
+    () => chart && setObjects(book, (list) => [...list, { ...list[at], id: `n${step}`, row: freeRow() }]),
     () => setObjects(book, (list) => list.filter((_, i) => i !== at)),
     () => state.undo(tab),
   ];

@@ -16,6 +16,7 @@ import {
 } from '../../workbook/chart-axes';
 import type { DisplayLanguageId } from '../../workbook/display-language';
 import { type ChartSpec, type ChartType, isRound } from '../../workbook/sheet-charts';
+import { isSet } from './chart-lines';
 import { numberFormatCode, readNumberFormat } from './number-format';
 import { boolAttr, child, childrenOf, numAttr, tag, type XmlNode } from './xml';
 
@@ -77,20 +78,23 @@ export function labelFormat(
 
 // ----- Axes -----
 
-/** Whether `node` says yes to `name`, which it does without a value too. */
-const isOn = (node: XmlNode | undefined, name: string): boolean => {
-  const flag = child(node, name);
-  return flag !== undefined && boolAttr(flag.attrs.val, true);
-};
+/** What a chart part is read with. */
+export interface ReadingChart {
+  language: DisplayLanguageId;
+  /** What a file means that does not say yes or no: Excel 2007 means no, and what came after it yes. */
+  isLater: boolean;
+}
+
+const isOn = (node: XmlNode | undefined, name: string): boolean => isSet(node, name, false);
 
 /** Whether the numbers or names along an axis are not shown. */
-const isHidden = (axis: XmlNode): boolean =>
-  isOn(axis, 'delete') || child(axis, 'tickLblPos')?.attrs.val === 'none';
+const isHidden = (axis: XmlNode, isLater: boolean): boolean =>
+  isSet(axis, 'delete', isLater) || child(axis, 'tickLblPos')?.attrs.val === 'none';
 
-export function readNames(axis: XmlNode | undefined, language: DisplayLanguageId): ChartNames {
+export function readNames(axis: XmlNode | undefined, { language, isLater }: ReadingChart): ChartNames {
   const format = formatOf(axis, language);
   return {
-    ...(axis && isHidden(axis) ? { hidden: true } : {}),
+    ...(axis && isHidden(axis, isLater) ? { hidden: true } : {}),
     ...(format === undefined ? {} : { format }),
   };
 }
@@ -105,7 +109,7 @@ export function readValueAxis(
   axis: XmlNode | undefined,
   isSecond: boolean,
   hasShares: boolean,
-  language: DisplayLanguageId,
+  { language, isLater }: ReadingChart,
 ): { own: ChartAxis; exact: boolean } {
   if (!axis) {
     return { own: {}, exact: true };
@@ -120,7 +124,7 @@ export function readValueAxis(
     ...(max !== null && isRange ? { max } : {}),
     ...(step !== null && step > 0 ? { step } : {}),
     ...(format === undefined || (hasShares && isSame(format, WHOLE_SHARES)) ? {} : { format }),
-    ...(isHidden(axis) ? { hidden: true } : {}),
+    ...(isHidden(axis, isLater) ? { hidden: true } : {}),
     // The app has no lines for the second axis.
     ...(isSecond || hasLines(axis) ? {} : { noLines: true }),
   };

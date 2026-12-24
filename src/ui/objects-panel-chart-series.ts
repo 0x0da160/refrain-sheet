@@ -22,18 +22,14 @@ import { el } from './dom';
 import {
   type ChartPanelContext,
   checkedField,
+  fieldPairs,
   input,
   select,
   seriesNames,
 } from './objects-panel-chart-fields';
 
 const pairs = (note: string, fields: HTMLElement[]): HTMLElement[] =>
-  fields.length === 0
-    ? []
-    : [
-        el('p', { className: 'dialog-note', text: note }),
-        el('div', { className: 'form-grid form-grid-pair' }, fields),
-      ];
+  fields.length === 0 ? [] : [el('p', { className: 'dialog-note', text: note }), fieldPairs(fields)];
 
 /** One color per series (round charts: per slice), named as the chart names it. */
 function colorFields(ctx: ChartPanelContext): HTMLElement[] {

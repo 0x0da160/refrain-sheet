@@ -21,6 +21,7 @@ export const GUIDES = [
   'restore-leading-zeros',
   'find-import-errors',
   'keep-line-endings',
+  'edit-csv-in-onedrive',
 ];
 
 /** @typedef {{ file: string, encoding: 'utf-8' | 'shift_jis', eol: '\r\n' | '\n', records: string[] }} Sample */
@@ -179,6 +180,35 @@ export const SAMPLES = {
         '2001,2024-04-01,Delivery,"The box arrived wet.\nPlease send a replacement."',
         '2002,2024-04-02,Invoice,Please send the April invoice again.',
         '2003,2024-04-03,New address,"Please use:\n1-1 Chiyoda, Tokyo"',
+      ],
+    },
+  },
+
+  // A stock list several people keep in a shared folder: the page changes
+  // one count, so everything else in the file has to stay as it was.
+  'edit-csv-in-onedrive': {
+    ja: {
+      file: 'stock-list.csv',
+      encoding: 'shift_jis',
+      eol: '\r\n',
+      records: [
+        '品番,品名,棚,在庫数,担当',
+        '00120,コピー用紙 A4,A-1,12,佐藤',
+        '00121,クリアファイル,A-2,40,田中',
+        '00305,ホチキス,B-1,8,佐藤',
+        '00310,付箋,B-2,25,鈴木',
+      ],
+    },
+    en: {
+      file: 'stock-list.csv',
+      encoding: 'utf-8',
+      eol: '\r\n',
+      records: [
+        'sku,item,shelf,in_stock,owner',
+        '00120,Copy paper A4,A-1,12,Sato',
+        '00121,Clear folder,A-2,40,Tanaka',
+        '00305,Stapler,B-1,8,Sato',
+        '00310,Sticky notes,B-2,25,Suzuki',
       ],
     },
   },

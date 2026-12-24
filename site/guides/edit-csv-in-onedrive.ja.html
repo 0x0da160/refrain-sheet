@@ -1,0 +1,145 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>OneDriveやSharePointのCSVを開いて、そのまま上書き保存する｜Refrain Sheet</title>
+    <meta
+      content="OneDriveやSharePointに置いたCSVを、パソコンに同期したフォルダから開いて上書き保存する手順です。直したセルのほかは1バイトも変えず、ほかの人の変更が届いていれば保存の前に確かめます。Webアプリでもオフライン版でも使えます。"
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>OneDriveやSharePointのCSVを開いて、そのまま上書き保存する</h1>
+          <p class="lede">
+            OneDriveやSharePointに置いたCSVは、パソコンに同期しておけば、Refrain
+            Sheetでふつうのファイルと同じように開いて上書きできます。書き換わるのは直したセルだけです。変更をOneDriveやSharePointへ送るのはOneDriveアプリで、Refrain
+            Sheetは、OneDriveともSharePointとも通信しません。
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>用意するもの</h2>
+          <ul>
+            <li>パソコンのChromeかEdge。FirefoxとSafariでは上書きできず、保存はダウンロードになります。</li>
+            <li>
+              OneDriveアプリ。OneDriveのファイルをパソコンのフォルダと同期するための、Microsoftのアプリです。
+            </li>
+          </ul>
+          <p>Refrain Sheetは、Webアプリとオフライン版のどちらでも使えます。</p>
+
+          <h2>手順</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>ファイルをパソコンに同期する</h3>
+              <p>
+                パソコンのOneDriveアプリにサインインすると、OneDriveのファイルが、エクスプローラーやFinderのOneDriveのフォルダに出ます。SharePointのファイルは、ブラウザでライブラリを開き、「マイ
+                ファイルにショートカットを追加」か「同期」を選ぶと、パソコンのフォルダに出ます。使えるボタンは会社の設定によって違います。詳しくは、<a
+                  href="https://support.microsoft.com/ja-jp/office/sharepoint-%E3%81%A8-teams-%E3%81%AE%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%E3%82%92%E5%90%8C%E6%9C%9F%E3%81%99%E3%82%8B-6de9ede8-5b6e-4503-80b2-6190f3354a88"
+                  rel="noopener"
+                  target="_blank"
+                  >Microsoftの同期の説明</a
+                >を見てください。サンプルで試すときは、ダウンロードした
+                <code>stock-list.csv</code> をOneDriveのフォルダに入れます。
+              </p>
+            </li>
+            <li>
+              <h3>同期したフォルダからCSVを開く</h3>
+              <p>
+                Refrain Sheetで「<span data-app-i18n="welcome.open">ファイルを開く…</span
+                >」を選び、同期したフォルダの中のCSVを選びます。ファイルをウィンドウにドロップしても開けます。雲の印が付いたファイルは、まだパソコンに中身がありません。開くときにOneDriveアプリがダウンロードするので、インターネット接続が必要です。
+              </p>
+            </li>
+            <li>
+              <h3>直して上書き保存する</h3>
+              <p>
+                表の上の帯にある「<span data-app-i18n="protection.startEditing">編集を始める</span
+                >」を押してからセルを直し、「<span data-app-i18n="menu.file">ファイル</span>」&gt;「<span
+                  data-app-i18n="menu.file.save"
+                  >保存</span
+                >」で保存します。初めて保存するときは、ファイルを変更してよいかをブラウザが確かめます。「<span
+                  data-app-i18n="notify.savedOverwrite"
+                  >元のファイルに上書き保存しました。</span
+                >」と出れば、同期したフォルダのファイルが書き換わっています。サンプルファイルでコピー用紙の在庫数を
+                <code>12</code> から <code>10</code> に直すと、変わるのはそのセルだけです。品番の
+                <code>00120</code> も、文字コードのShift_JISも、そのまま残ります。
+              </p>
+            </li>
+            <li>
+              <h3>同期が終わったことを確かめる</h3>
+              <p>
+                エクスプローラーやFinderで、ファイルの印を見ます。矢印が回っている間は送信中で、緑のチェックに変われば、OneDriveやSharePointにも反映されています。赤い印が付いたときは、OneDriveアプリを開いて理由を確かめてください。
+              </p>
+            </li>
+          </ol>
+
+          <h2>ほかの人も同じファイルを直すとき</h2>
+          <p>
+            Refrain
+            Sheetは、複数の人が同時に編集する使い方には対応していません。ただし、開いた後にほかの人の変更がパソコンに届いていれば、保存の前に「<span
+              data-app-i18n="dialog.changedOnDisk.title"
+              >ファイルが他で変更されています</span
+            >」と確かめます。
+          </p>
+          <ul>
+            <li>
+              「<span data-app-i18n="dialog.changedOnDisk.saveAs">名前を付けて保存…</span
+              >」を選ぶと、別のファイルに保存します。ほかの人の変更も残るので、2つを見比べられます。
+            </li>
+            <li>
+              「<span data-app-i18n="dialog.changedOnDisk.overwrite">上書き保存</span
+              >」を選ぶと、ほかの人の変更は、開いているタブの内容に置き換わります。
+            </li>
+            <li>
+              「<span data-app-i18n="dialog.changedOnDisk.cancel">キャンセル</span
+              >」を選ぶと、保存せずに編集に戻ります。
+            </li>
+          </ul>
+          <p>
+            まだパソコンに届いていない変更は、Refrain
+            Sheetからは分かりません。大事なファイルは、直す人を決めてから編集すると安全です。
+          </p>
+
+          <h2>XLSXファイルを直すとき</h2>
+          <p>
+            XLSXファイルも、同じ手順で開いて上書き保存できます。書き換わるのは変更したところだけで、マクロのように対応していないものも、ファイルにそのまま残ります。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせします。
+          </p>
+
+          <h2>SharePointの画面から開きたいときは</h2>
+          <p>
+            職場や学校のOneDriveとSharePointでは、ブラウザに表示したファイルの一覧で「開く」&gt;「アプリで開く」を選ぶと、そのファイルがパソコンの既定のアプリで開きます。ChromeかEdgeでRefrain
+            SheetのWebアプリをインストールし、CSVの既定のアプリにしておけば、一覧からRefrain
+            Sheetで開けます。直した後は、上の手順と同じように上書き保存します。オフライン版では、この開き方は使えません。
+          </p>
+
+          <h2>うまくいかないとき</h2>
+          <ul>
+            <li>
+              保存がダウンロードになったときは、元のファイルは変わっていません。ChromeかEdgeを使い、同期したフォルダからファイルを開き直してください。
+            </li>
+            <li>
+              ファイルに鍵の印が付いているときは、読み取り専用で同期されています。パソコンで保存しても、SharePointには反映されません。編集する権限があるか、ファイルの管理者に確かめてください。
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

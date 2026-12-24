@@ -1,0 +1,158 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#147F43" name="theme-color" />
+    <title>Edit a CSV in OneDrive or SharePoint and save it in place | Refrain Sheet</title>
+    <meta
+      content="How to open a CSV kept in OneDrive or SharePoint from its synced folder and save over it. Only the cells you change are rewritten, and the app asks before replacing a change someone else made."
+      name="description"
+    />
+    <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="styles.css" rel="stylesheet" />
+    <!-- @include partials/theme-init.html -->
+  </head>
+  <body class="rb-page">
+    <!-- @include partials/header.html -->
+    <main id="main">
+      <article class="howto">
+        <div class="rb-wrap">
+          <nav class="howto-trail" data-guide-trail></nav>
+          <h1>Edit a CSV in OneDrive or SharePoint and save it in place</h1>
+          <p class="lede">
+            Once a CSV file in OneDrive or SharePoint is synced to your computer, Refrain Sheet opens it and
+            saves over it like any other file. Only the cells you changed are rewritten. The OneDrive app
+            sends the change to OneDrive or SharePoint; Refrain Sheet itself connects to neither.
+          </p>
+
+          <aside class="howto-try" data-guide-try></aside>
+
+          <h2>What you need</h2>
+          <ul>
+            <li>
+              Chrome or Edge on a computer. Firefox and Safari cannot save over the original file, so they
+              download a copy instead.
+            </li>
+            <li>
+              The OneDrive app, Microsoft’s app that keeps a folder on your computer in sync with OneDrive.
+            </li>
+          </ul>
+          <p>Both the web app and the offline version of Refrain Sheet work.</p>
+
+          <h2>Steps</h2>
+          <ol class="howto-steps">
+            <li>
+              <h3>Sync the file to your computer</h3>
+              <p>
+                Sign in to the OneDrive app on your computer, and your OneDrive files appear in the OneDrive
+                folder in File Explorer or Finder. For SharePoint, open the library in your browser and choose
+                “Add shortcut to My files” or “Sync”, and it appears in a folder on your computer. Which
+                button you can use depends on your organization’s settings. See
+                <a
+                  href="https://support.microsoft.com/en-us/office/sync-sharepoint-and-teams-files-with-your-computer-6de9ede8-5b6e-4503-80b2-6190f3354a88"
+                  rel="noopener"
+                  target="_blank"
+                  >Microsoft’s page on syncing</a
+                >
+                for details. To try it with the sample, put the <code>stock-list.csv</code> you downloaded in
+                the OneDrive folder.
+              </p>
+            </li>
+            <li>
+              <h3>Open the CSV from the synced folder</h3>
+              <p>
+                In Refrain Sheet, choose <b data-app-i18n="welcome.open">Open File…</b> and pick the CSV in
+                the synced folder, or drop the file on the window. A file with a cloud icon is not on your
+                computer yet. The OneDrive app downloads it when you open it, so you need an internet
+                connection.
+              </p>
+            </li>
+            <li>
+              <h3>Edit and save over the file</h3>
+              <p>
+                Press <b data-app-i18n="protection.startEditing">Start Editing</b> on the bar above the table,
+                change the cells, and choose <b data-app-i18n="menu.file">File</b> &gt;
+                <b data-app-i18n="menu.file.save">Save</b>. The first time you save, the browser asks whether
+                the file may be changed. When you see
+                <b data-app-i18n="notify.savedOverwrite">Saved to the original file.</b>, the file in the
+                synced folder has been rewritten. Change the stock of copy paper in the sample file from
+                <code>12</code> to <code>10</code>, and only that cell changes. The SKU
+                <code>00120</code> keeps its zeros.
+              </p>
+            </li>
+            <li>
+              <h3>Check that syncing has finished</h3>
+              <p>
+                Look at the file’s icon in File Explorer or Finder. Circling arrows mean it is being sent; a
+                green check mark means OneDrive or SharePoint has the change too. If the icon is red, open the
+                OneDrive app to see why.
+              </p>
+            </li>
+          </ol>
+
+          <h2>When other people edit the same file</h2>
+          <p>
+            Refrain Sheet is not made for several people editing a file at the same time. Still, if someone
+            else’s change has reached your computer since you opened the file,
+            <b data-app-i18n="dialog.changedOnDisk.title">File Changed Elsewhere</b> appears before it saves,
+            and you choose what to do.
+          </p>
+          <ul>
+            <li>
+              <b data-app-i18n="dialog.changedOnDisk.saveAs">Save As…</b> saves to a different file. The other
+              person’s change stays, and you can compare the two.
+            </li>
+            <li>
+              <b data-app-i18n="dialog.changedOnDisk.overwrite">Overwrite</b> replaces the other person’s
+              change with what is in your tab.
+            </li>
+            <li>
+              <b data-app-i18n="dialog.changedOnDisk.cancel">Cancel</b> goes back to editing without saving.
+            </li>
+          </ul>
+          <p>
+            Refrain Sheet cannot see a change that has not reached your computer yet. For an important file,
+            agree on who edits it first.
+          </p>
+
+          <h2>When the file is an XLSX file</h2>
+          <p>
+            You can open an XLSX file and save over it with the same steps. Only what you changed is
+            rewritten, and anything the app does not support, such as macros, stays in the file as it was.
+            Changes an XLSX file cannot hold are listed before you save.
+          </p>
+
+          <h2>Opening from the SharePoint page</h2>
+          <p>
+            In OneDrive and SharePoint for work or school, choose “Open” &gt; “Open in app” for a file listed
+            in the browser, and it opens in your computer’s default app. Install the Refrain Sheet web app
+            from Chrome or Edge and make it the default app for CSV files, and you can open them in Refrain
+            Sheet from that list. Then save over the file as in the steps above. The offline version cannot be
+            opened this way.
+          </p>
+
+          <h2>If it does not work</h2>
+          <ul>
+            <li>
+              If saving downloaded a copy, the original file has not changed. Use Chrome or Edge, and open the
+              file again from the synced folder.
+            </li>
+            <li>
+              A lock icon means the file is synced read-only. Saving it on your computer does not change it in
+              SharePoint. Ask the file’s owner whether you have permission to edit it.
+            </li>
+          </ul>
+
+          <nav class="howto-more" data-guide-more></nav>
+        </div>
+      </article>
+    </main>
+    <!-- @include partials/footer.html -->
+    <!-- @include partials/consent.html -->
+    <script src="main.js"></script>
+    <script src="consent.js"></script>
+  </body>
+</html>

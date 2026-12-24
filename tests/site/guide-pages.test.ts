@@ -240,4 +240,21 @@ describe("the guides' sample files", () => {
       expect(lfInCells(text)).toBe(lf.split('\n').length - 1 - s.records.length);
     }
   });
+
+  it('edit-csv-in-onedrive: the edit the page suggests changes that cell and nothing else', () => {
+    for (const lang of LANGS) {
+      const s = sample('edit-csv-in-onedrive', lang);
+      const [file, before, after, sku] = [
+        ...page('edit-csv-in-onedrive', lang).querySelectorAll('.howto-steps code'),
+      ].map((code) => code.textContent!);
+      expect(file).toBe(s.file);
+      const edited = doc(sampleBytes(s));
+      expect([edited.getValue(1, 0), edited.getValue(1, 3)], lang).toEqual([sku, before]);
+      edited.setValue(1, 3, after);
+
+      const records = s.records.map((r, i) => (i === 1 ? r.replace(`,${before},`, `,${after},`) : r));
+      expect(records).not.toEqual(s.records);
+      expect(Array.from(saved(edited))).toEqual(Array.from(sampleBytes({ ...s, records })));
+    }
+  });
 });

@@ -14,6 +14,7 @@ import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
 import type { LoadingOverlay } from '../loading-overlay';
 import type { ProtectionBanner } from '../protection-banner';
+import { chooseTable } from '../table-popover';
 import type { ToastAction, Toasts } from '../toasts';
 import { chooseLink } from '../link-popover';
 import { chooseMarkdownBlockKind, chooseMarkdownLink } from '../markdown-popovers';
@@ -86,6 +87,7 @@ export function createUiPort({
     chooseConditionalFormat: (input, onApply) => dialogs.chooseConditionalFormat(input, onApply),
     chooseCellComment: (input) => dialogs.chooseCellComment(input),
     chooseLink: (input) => chooseLink(input),
+    chooseTable: (input) => chooseTable(input),
     chooseCleanUp: (input) => dialogs.chooseCleanUp(input),
     chooseRemoveDuplicates: (input) => dialogs.chooseRemoveDuplicates(input),
     chooseCsvStepsToSave: (input) => dialogs.chooseCsvStepsToSave(input),

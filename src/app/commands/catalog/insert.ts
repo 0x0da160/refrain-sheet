@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** Insert menu: shapes, pictures and charts over the sheet, the object list and order commands, and links of cells. */
+/** Insert menu: shapes, pictures and charts over the sheet, the object list and order commands, tables, and links of cells. */
 import { MAX_IMAGE_BYTES } from '../../../core/workbook/sheet-images';
 import { pickImageFile } from '../../file-access';
 import { ARRANGEMENTS, type Arrangement } from '../../../core/workbook/object-arrange';
 import type { ObjectOrder, ShapeKind } from '../objects';
 import { exportableObjects, exportObjectImage, type ObjectImageFormat } from '../object-export';
-import { hasCellSelection, withTab, type CommandSpec } from './types';
+import { formattingBlocked } from './format';
+import { hasCellSelection, sceneOf, withTab, type CommandContext, type CommandSpec } from './types';
 
 const shape = (kind: ShapeKind): CommandSpec =>
   withTab(
@@ -37,6 +38,10 @@ const saveImage = (format: ObjectImageFormat): CommandSpec =>
     (ctx, tab) => exportableObjects(ctx.state, tab).length > 0,
   );
 
+/** A CSV file's cells can be a table once it has been converted, which running the command offers. */
+const tableBlocked = (ctx: CommandContext): string | null =>
+  sceneOf(ctx.tab) === 'csv' ? null : formattingBlocked(ctx);
+
 /** `object.alignLeft`, … `object.distributeVertically`. */
 const ARRANGE_COMMANDS = Object.fromEntries(
   ARRANGEMENTS.map((how) => [`object.${how}`, arrange(how)]),
@@ -65,7 +70,12 @@ export const INSERT_COMMANDS = {
     (ctx, tab) => ctx.parts.objects.insertChart(tab),
     (ctx, tab) => ctx.parts.objects.canInsert(tab),
   ),
-  // Clickable on a CSV tab too: running it explains the needed conversion and offers it.
+  // Clickable on a CSV tab too, like the next one: running it explains the needed conversion and offers it.
+  'insert.table': {
+    enabled: (ctx) => hasCellSelection(ctx) && tableBlocked(ctx) === null,
+    disabledReason: tableBlocked,
+    run: ({ tab, parts }) => tab && parts.tables.edit(tab),
+  },
   'insert.link': {
     enabled: hasCellSelection,
     run: ({ tab, parts }) => tab && parts.links.edit(tab),

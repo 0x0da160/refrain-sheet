@@ -29,6 +29,7 @@ import { FilterCommands } from './filter';
 import type { GridActionsPort } from './grid-actions-port';
 import { FormatCommands, type CopiedFormats } from './format';
 import { LinkCommands } from './links';
+import { TableCommands } from './tables';
 import { SortCommands } from './sort';
 import { SheetFolderCommands, type FolderAction } from './sheet-folders';
 import { ObjectCommands, type ObjectGeometry } from './objects';
@@ -162,6 +163,7 @@ export class Commands {
       conditionalFormat: new ConditionalFormatCommands(state, ui, ensureRsf),
       comment: new CommentCommands(state, ui, ensureRsf),
       links: new LinkCommands(state, ui, dom, ensureRsf, () => this.gridActions),
+      tables: new TableCommands(state, ui, ensureRsf),
       objects: new ObjectCommands(state, ui, ensureRsf),
       worksheets: new WorksheetCommands(state, ui, ensureRsf),
       folders: new SheetFolderCommands(state, ui),

@@ -5,7 +5,7 @@
  * Unlike the export, which builds a new file from what the app knows, this
  * writes the changed cells, their looks, comments, rules and filters, and how
  * the worksheets are shown into the file itself and keeps every other byte of
- * it: tables, pivot tables, macros and whatever else the app does not show
+ * it: pivot tables, macros and whatever else the app does not show
  * stay as they were. Beside that, only the stored results of formulas that
  * read the changed cells change, and the workbook asks to be recalculated when
  * it is opened.
@@ -33,7 +33,7 @@ import {
   type SheetEdit,
   type SheetShown,
 } from './xlsx/edit-collect';
-import { EditWriter, type HeldCells, usualColumnWidth } from './xlsx/edit-write';
+import { EditWriter, type HeldCells } from './xlsx/edit-write';
 import {
   isXlsxEditBlock,
   LossLog,
@@ -47,6 +47,8 @@ import type { DrawPng } from './xlsx/objects-patch';
 import { XlsxPackage } from './xlsx/package';
 import { PackagePatch } from './xlsx/package-patch';
 import { type Rearranged, rearrange } from './xlsx/rearrange';
+import { usualColumnWidth } from './xlsx/sheet-geometry';
+import { isReshaped, tablesNowOn } from './xlsx/table-changes';
 import { type Book, readBook } from './xlsx/workbook-read';
 import { fileSheetNames } from './xlsx/workbook-write';
 import { canPatchZip } from './xlsx/zip-patch';
@@ -164,7 +166,9 @@ export async function planXlsxEdit(
     formulas,
     held,
   });
-  const moves = isMoved(collected, original.sheets);
+  const moves =
+    isMoved(collected, original.sheets) ||
+    collected.sheets.some(({ from, tables }) => from !== null && tables.changes.some(isReshaped));
   const isHidden = ({ sheet, from }: Collected['sheets'][number]): boolean =>
     sheet.hidden !== (from !== null && original.sheets[from].hidden);
   if (edits.size === 0 && !moves && !collected.sheets.some(isHidden)) {
@@ -231,8 +235,8 @@ async function moveParts(
       log.add('sheetName', sheet.name);
     }
   });
-  const places = sheets.map(({ sheet, from, steps }, i) => ({
-    ...{ from, steps, name: names[i] },
+  const places = sheets.map(({ sheet, from, steps, tables }, i) => ({
+    ...{ from, steps, name: names[i], tables: tablesNowOn(sheet, doc, tables) },
     remerged: edits.get(sheet)?.features?.merges && from !== null ? base[from] : undefined,
   }));
   return rearrange(
@@ -250,6 +254,7 @@ async function moveParts(
     },
     (kind, place, row, col) =>
       log.add(kind, typeof place === 'string' ? place : sheets[place].sheet.name, row, col),
+    (place, row, col) => log.add('table', sheets[place].sheet.name, row, col),
   );
 }
 

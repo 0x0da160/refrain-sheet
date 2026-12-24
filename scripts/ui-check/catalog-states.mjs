@@ -743,6 +743,7 @@ export const STATES = [
   ),
   dialog('borders', 'Borders from the menu (a popover under the active cell)', 'format.borders'),
   dialog('number-format', 'Number format (a popover under the active cell)', 'format.numberFormat'),
+  dialog('table', 'Table (a popover under the active cell)', 'insert.table'),
   dialog('conditional-format', 'Conditional formatting', 'format.conditionalFormatting'),
   {
     id: 'conditional-format-rules',

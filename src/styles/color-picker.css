@@ -45,6 +45,11 @@
   width: auto;
 }
 
+/* The parts of a table go in two columns, each on one line. */
+.form-popover.table-popover {
+  width: min(28em, calc(100vw - 8px));
+}
+
 /* The popover's own padding is the form's inset: the fields line up with
    the title. */
 .form-popover > .form-popover-body {
@@ -103,13 +108,34 @@
   outline-offset: var(--focus-offset);
 }
 
+/* One of a row of radio buttons: the radio stays for the keyboard and screen readers. */
+label.color-swatch {
+  position: relative;
+}
+
+.color-swatch > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.color-swatch:has(> input:checked) {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.color-swatch:has(> input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 /* "Same as the cell": an empty swatch with a diagonal line. */
 .color-swatch-auto {
   background-image: linear-gradient(135deg, transparent 46%, var(--fg-muted) 46% 54%, transparent 54%);
 }
 
 @media (hover: hover) {
-  .color-swatch:not(:focus-visible, [aria-pressed='true']):hover {
+  .color-swatch:not(:focus-visible, [aria-pressed='true'], :has(> input:checked)):hover {
     outline: var(--stroke-thin) solid var(--fg-default);
     outline-offset: 1px;
   }
@@ -170,4 +196,41 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+/* ---------- What a table looks like (src/ui/table-popover.ts) ---------- */
+
+/* Drawn on the paper of the sheet, like the table itself. */
+.table-sample-frame {
+  overflow: hidden;
+  border: var(--stroke-thin) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--canvas-bg);
+  padding: var(--space-3);
+}
+
+.table-sample {
+  border-collapse: collapse;
+  width: 100%;
+  color: var(--canvas-text);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+
+.table-sample td {
+  border: var(--stroke-thin) solid var(--canvas-grid);
+  padding: var(--space-0-5) var(--space-2);
+  text-align: end;
+}
+
+.table-sample td:first-child {
+  text-align: start;
+}
+
+.table-sample td.cell-bold {
+  font-weight: var(--weight-bold);
+}
+
+[data-theme='dark'] .table-sample td.light-fill {
+  color: var(--brand-ink);
 }

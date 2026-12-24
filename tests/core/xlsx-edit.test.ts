@@ -420,14 +420,14 @@ describe('saving into an .xlsx file: what is not written', () => {
     book.type({ A1: 'head', A2: '9', C2: '9', E2: '', F1: 'x', H2: 'p' });
     expect(await book.losses()).toEqual([
       'arrayPart: 1 at S!C2',
-      'tableHeader: 1 at S!A1',
       'pivotTable: 1 at S!H2',
       'merged: 1 at S!F1',
     ]);
     const saved = await book.save();
-    expect(saved.changed().sort()).toEqual([BOOK, SHEET]);
+    expect(saved.changed().sort()).toEqual(['xl/tables/table1.xml', BOOK, SHEET]);
+    expect(saved.part('xl/tables/table1.xml')).toContain('<tableColumn id="1" name="head"/>');
     expect(saved.cells()).toBe(
-      '<row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
+      '<row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c><c r="C1"><f t="array" ref="C1:C2">{1;2}</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
         '<row r="2"><c r="A2"><v>9</v></c><c r="C2"><v>2</v></c><c r="E2"/></row>',
     );
   });

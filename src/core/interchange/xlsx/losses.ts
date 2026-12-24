@@ -105,6 +105,7 @@ export const XLSX_EDIT_LOSSES = [
   'validation',
   'filter',
   'table',
+  'tableMerged',
   'hyperlink',
   'object',
   'lock',

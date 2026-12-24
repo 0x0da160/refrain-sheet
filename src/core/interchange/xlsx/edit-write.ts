@@ -4,10 +4,9 @@
  * worksheet by worksheet, so the user can be told what will not come out as
  * the app shows it, and then written.
  */
-import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue } from '../../formula';
+import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue, parseFormula } from '../../formula';
 import { sliceTimer } from '../../scheduler';
 import { dateTextSerial } from '../../workbook/cell-number-format';
-import type { DisplayLanguageId } from '../../workbook/display-language';
 import { hiddenLines, spanAt } from '../../workbook/hidden-lines';
 import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
 import { runsEqual, runsForText } from '../../workbook/rich-text';
@@ -94,8 +93,9 @@ interface SheetPlan {
   /** Where formulas may come to something else now. */
   stale: Area[];
   formulas: StoredFormulas;
-  /** The texts of cells that name the columns of new tables. */
+  /** The texts of cells that name the columns of new tables, and the totals rows that may hold anything. */
   headers: CellMap<string>;
+  totals: readonly Area[];
 }
 
 /** How much is looked at to find the formulas that read changed cells. */
@@ -213,6 +213,7 @@ export class EditWriter {
   /**
    * Add the formulas whose names or tables stand for other cells now than in
    * the app: there they were replaced by the cells, which went their own way.
+   * One the app has no result for stays as the file has it.
    */
   private addIndirect(edits: Map<Worksheet, SheetEdit>): void {
     for (const [place, lines] of this.moved?.indirect ?? []) {
@@ -223,7 +224,8 @@ export class EditWriter {
       for (const [row, line] of lines) {
         for (const [col, stored] of line) {
           const input = sheet.getValue(row, col);
-          const read = isFormula(input) ? translateFormula(stored, scope, row) : null;
+          const isRead = isFormula(input) && parseFormula(input).ok;
+          const read = isRead ? translateFormula(stored, scope, row) : null;
           if (read && !(read.ok && read.src === input) && !cells.get(row)?.has(col)) {
             setCell(cells, row, col, input);
           }
@@ -253,8 +255,9 @@ export class EditWriter {
   }
 
   /**
-   * Give the header cells of new table columns the names the table has for
-   * them: a text no other column has, and no formula.
+   * Give the header cells of table columns that are new, or called something
+   * else, the names the table has for them: a text no other column has, and no
+   * formula.
    */
   private async planHeaders(): Promise<boolean> {
     for (const [place, headers] of this.moved?.headers ?? []) {
@@ -262,12 +265,14 @@ export class EditWriter {
       if (headers.length > 0 && !plan) {
         return false;
       }
-      for (const { row, col, name } of headers) {
+      for (const { row, col, name, isNew } of headers) {
         const { sheet } = plan!;
         const input = sheet.getValue(row, col);
-        if (isFormula(input)) {
+        const literal = literalFormulaValue(input);
+        const text = literal?.type === 'string' ? literal.value : input;
+        if (isFormula(text)) {
           this.losses.add('formula', sheet.name, row, col);
-        } else if (input !== '' && input !== name) {
+        } else if (text !== name && !(isNew && text === '')) {
           this.losses.add('tableHeader', sheet.name, row, col);
         }
         setCell(plan!.writes, row, col, { ...plan!.writes.get(row)?.get(col), content: textCell(name) });
@@ -276,7 +281,8 @@ export class EditWriter {
     return true;
   }
 
-  private isNewHeader(sheet: Worksheet, row: number, col: number): boolean {
+  /** Whether the cell is the header of a table column that takes its name from it (`planHeaders`). */
+  private isNamed(sheet: Worksheet, row: number, col: number): boolean {
     const headers = this.moved?.headers.get(this.sheets.indexOf(sheet)) ?? [];
     return headers.some((header) => header.row === row && header.col === col);
   }
@@ -346,7 +352,7 @@ export class EditWriter {
     const { hiddenCols } = plan.head;
     const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
     const { family, size } = this.read.defaultFont;
-    const { tail, filter, names, merged, places, headers } = await patchFeatures(edit, {
+    const { tail, filter, names, merged, places, tables } = await patchFeatures(edit, {
       patch: this.patch,
       doc: this.doc,
       sheet,
@@ -380,7 +386,11 @@ export class EditWriter {
       plan.head = { ...plan.head, filtered: filter.filtered };
     }
     this.names.push(...names);
-    headers.forEach(({ row, col, name }) => setCell(plan.headers, row, col, name));
+    for (const { row, col, name } of tables.headers) {
+      setCell(plan.writes, row, col, { content: textCell(name) });
+      setCell(plan.headers, row, col, name);
+    }
+    plan.totals = tables.totals;
     if (merged) {
       plan.layout.merged = merged;
     }
@@ -414,6 +424,7 @@ export class EditWriter {
       stale: [],
       formulas: new StoredFormulas(sheet, (name) => this.fileNames.get(name.trim().toLowerCase()) ?? null),
       headers: new Map(),
+      totals: [],
     };
     this.plans.set(sheet, plan);
     return plan;
@@ -443,9 +454,11 @@ export class EditWriter {
       } else if (inside(arrays)) {
         lose('arrayPart', col);
       } else if (inside(heads)) {
-        if (!this.isNewHeader(sheet, row, col)) {
-          lose('tableHeader', col);
+        if (!inside(plan.totals)) {
+          if (!this.isNamed(sheet, row, col)) lose('tableHeader', col);
+          continue;
         }
+        setCell(plan.writes, row, col, { content: this.contentOf(plan, row, col, input) });
       } else if (inside(pivots)) {
         lose('pivotTable', col);
       } else {
@@ -784,11 +797,4 @@ function giveContent(writes: CellMap<CellEdit>, row: number, col: number, make: 
   if (!edit?.content) {
     setCell(writes, row, col, { ...edit, content: make() });
   }
-}
-
-/** The width of a column the app gives no width, in the unit of the file that `pack` is. */
-export function usualColumnWidth(pack: XlsxPackage, book: Book, language: DisplayLanguageId): number {
-  const path = pack.partOfType(book.path, 'styles') ?? 'xl/styles.xml';
-  const { family, size } = readStyles(pack.xml(path), null, language).defaultFont;
-  return pixelsToWidth(APP_COL_WIDTH - EXTRA_PADDING, digitWidth(family, size));
 }

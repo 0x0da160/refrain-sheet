@@ -8,7 +8,9 @@ import { exportWorkbook, type XlsxExport } from '../../src/core/interchange/xlsx
 import { printAreaToText } from '../../src/core/workbook/print-area';
 import type { RsfDocument } from '../../src/core/workbook/rsf-document';
 import { type SheetTable, type SheetTables, tidyTables } from '../../src/core/workbook/sheet-tables';
+import { hasData } from '../../src/core/workbook/table-edit';
 import type { TableLook } from '../../src/core/workbook/table-look';
+import { patternLook, TABLE_PATTERNS } from '../../src/core/workbook/table-patterns';
 import type { Worksheet } from '../../src/core/workbook/worksheet';
 import { numbers, OpenXlsx, partsOf, place, type SavedXlsx } from '../xlsx-edits';
 import {
@@ -306,6 +308,25 @@ describe('tables in a new .xlsx file', () => {
     expect((await write(back.doc)).parts[TABLE]).toBe(parts[TABLE]);
   });
 
+  it('have the looks the app offers again when the file is opened', async () => {
+    const { doc, first } = await plain([
+      TABLE_PATTERNS.map((_, i) => text(`c${i}`)),
+      TABLE_PATTERNS.map((_, i) => n(i)),
+      TABLE_PATTERNS.map((_, i) => n(i)),
+    ]);
+    const tones = { deep: '#0e599d', line: '#5b9fe9', soft: '#cae2ff', pale: '#ebf5ff' };
+    const cols = ['A', 'B', 'C', 'D'];
+    give(
+      first,
+      ...TABLE_PATTERNS.map((pattern, i) =>
+        table(`${cols[i]}1`, `${cols[i]}3`, { name: pattern, look: patternLook(pattern, tones) }),
+      ),
+    );
+    const { losses, back } = await write(doc);
+    expect(losses).toEqual([]);
+    expect(back.first.tables).toEqual(first.tables);
+  });
+
   it('share a style when they look the same, and have names of their own', async () => {
     const { doc, first } = await plain([
       [text('a'), text('b'), text('c'), text('d'), text('e')],
@@ -518,7 +539,9 @@ describe('tables of an .xlsx file that is saved', () => {
         }
       }
       const back = await (await file.save()).back();
-      expect(told(back.first.tables), `round ${round}`).toEqual(told(doc.activeSheet.tables));
+      // The format has no table without a row for its data.
+      const now = doc.activeSheet.tables.filter(hasData);
+      expect(told(back.first.tables), `round ${round}`).toEqual(told(now));
       written += back.first.tables.length;
     }
     expect(written).toBeGreaterThan(40);

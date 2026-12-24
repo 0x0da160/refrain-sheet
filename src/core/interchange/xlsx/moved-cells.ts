@@ -9,7 +9,7 @@ import { columnLabel } from '../../formula';
 import { sliceTimer } from '../../scheduler';
 import { type Area, areaLabel, contains, readArea } from './area';
 import { areaAfter, AxisMap, isPushedOut, pointAfter } from './axis-steps';
-import { type FileFormula, readFileFormula } from './file-refs';
+import type { FileFormula } from './file-refs';
 import { areaIn, type Moves } from './moved-xml';
 import { withAttr } from './raw-xml';
 import { columnOfRef } from './sheet-read';
@@ -353,7 +353,7 @@ export class CellMover {
     if (kind === 'dataTable') {
       newTag = this.inputCells(newTag);
     }
-    const formula = readFileFormula(text);
+    const formula = moves.formulas.read(text, moves.home, row, col);
     const now = moves.formulas.move(formula, moves.home);
     if (formula.names.length > 0) {
       this.news.indirect(down, right, now);
@@ -395,8 +395,8 @@ export class CellMover {
   ): void {
     const { scan, moves } = this;
     if (text !== '') {
-      const formula = readFileFormula(text);
-      const reached = this.placed || moves.formulas.reaches(formula, moves.home);
+      const formula = moves.formulas.read(text, moves.home, row, col);
+      const reached = this.placed || formula.text !== text || moves.formulas.reaches(formula, moves.home);
       this.groups.set(id, { formula, row, col, reached, leaders: [] });
     }
     const group = this.groups.get(id);

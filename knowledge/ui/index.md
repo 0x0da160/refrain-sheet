@@ -36,8 +36,8 @@ it.
   opened and which are only shown, the bar beside the cell, and what editing,
   copying, moving and files do with them.
 - [Tables](tables.md) — the look a table gives its cells, part by part and under
-  their own formatting, what changes to the sheet do with it, and how files keep
-  it.
+  their own formatting, how one is made, changed and removed, what changes to the
+  sheet do with it, and how files keep it.
 - [Find, Replace, and Go to Cell](find-replace-and-goto.md) — the Find/Replace
   bar, match case, bounded regex mode, and RSF's workbook-wide search scope.
 - [Column resize and auto-fit](column-resize-and-autofit.md) — manual

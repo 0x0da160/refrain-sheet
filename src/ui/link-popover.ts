@@ -12,36 +12,13 @@ import { type LinkGoal, MAX_LINK_TARGET, MAX_LINK_TIP } from '../core/workbook/s
 import { t } from '../app/i18n';
 import type { LinkDialogInput, LinkDialogResult } from '../app/ui-port';
 import { openFormPopover, popoverPlacement } from './anchored-popover';
+import { CheckedField } from './checked-field';
 import { textButton } from './components/button';
-import { formField, formFieldWithStatus, formSegments } from './dialogs/form-layout';
+import { formField, formSegments } from './dialogs/form-layout';
 import { atStart, submitOnEnter } from './dialogs/shared';
 import { el, focusOnOpen } from './dom';
 
 type Kind = 'address' | 'place';
-
-/** A one-line field, and what is wrong with its text once the link is asked for. */
-class CheckedField {
-  readonly input: HTMLInputElement;
-  readonly field: HTMLElement;
-  private readonly status = el('p', { className: 'dialog-error', attrs: { role: 'alert' } });
-
-  constructor(label: string, hint: string, value: string, attrs: Record<string, string>) {
-    this.input = el('input', {
-      attrs: { type: 'text', autocomplete: 'off', spellcheck: 'false', ...attrs },
-    }) as HTMLInputElement;
-    this.input.value = value;
-    this.input.addEventListener('input', () => this.say(''));
-    this.field = formFieldWithStatus(label, this.input, this.status, hint);
-    this.say('');
-  }
-
-  say(problem: string): void {
-    this.status.textContent = problem;
-    this.status.hidden = problem === '';
-    this.input.setAttribute('aria-invalid', String(problem !== ''));
-    if (problem !== '') this.input.focus();
-  }
-}
 
 export function chooseLink(input: LinkDialogInput): Promise<LinkDialogResult | null> {
   const { link, sheets } = input;
@@ -55,9 +32,11 @@ export function chooseLink(input: LinkDialogInput): Promise<LinkDialogResult | n
     build: (body, buttons, done) => {
       const address = new CheckedField(
         t('dialog.link.address'),
-        t('dialog.link.addressHint'),
         place ? '' : (link?.target ?? input.suggested),
-        { inputmode: 'url', maxlength: String(MAX_LINK_TARGET), placeholder: 'https://' },
+        {
+          hint: t('dialog.link.addressHint'),
+          attrs: { inputmode: 'url', maxlength: String(MAX_LINK_TARGET), placeholder: 'https://' },
+        },
       );
       const sheet = el(
         'select',
@@ -66,12 +45,10 @@ export function chooseLink(input: LinkDialogInput): Promise<LinkDialogResult | n
       ) as HTMLSelectElement;
       const named = (name: string) => sheets.find((s) => s.name.toLowerCase() === name.toLowerCase());
       sheet.value = (named(place?.sheet ?? input.sheet) ?? named(input.sheet) ?? sheets[0]).name;
-      const cells = new CheckedField(
-        t('dialog.link.cells'),
-        t('dialog.link.cellsHint'),
-        place ? placeCells(place.range) : '',
-        { autocapitalize: 'characters' },
-      );
+      const cells = new CheckedField(t('dialog.link.cells'), place ? placeCells(place.range) : '', {
+        hint: t('dialog.link.cellsHint'),
+        attrs: { autocapitalize: 'characters' },
+      });
       sheet.addEventListener('change', () => cells.say(''));
       const tip = el('input', {
         attrs: { type: 'text', autocomplete: 'off', maxlength: String(MAX_LINK_TIP) },

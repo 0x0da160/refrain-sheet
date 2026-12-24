@@ -5,7 +5,6 @@
  * settings that say which sheet they are about by its place.
  */
 import type { FormulaMover } from './file-refs';
-import { readFileFormula } from './file-refs';
 import { attrOf, innerText, mapChildren, mapElements, mapTags, withText } from './moved-xml';
 import { putTogether, takeApart, withAttr } from './raw-xml';
 import { numAttr, tag } from './xml';
@@ -107,7 +106,7 @@ export function movedBook(
       return null;
     }
     const text = innerText(own);
-    const formula = readFileFormula(text);
+    const formula = formulas.read(text, '');
     let now = RANGES.test(name) ? formulas.moveRanges(formula) : formulas.move(formula, '');
     if (BUILT_IN.test(name) && now !== text) {
       now = now.replace(/(?<=^|,)#REF!(?:,|$)/g, '').replace(/,$/, '');

@@ -91,13 +91,13 @@ function placeFor(
     const own = place && clipArea(place, rowCount, columnCount);
     return own !== null && areasEqual(own, area);
   };
+  const over = tables.find((table) => isAt(table.area)) ?? null;
   if (known?.area && (isAt(known.area) || (before && areasEqual(before, area)))) {
-    return { area: known.area, table: known.table, isKnown: true };
+    // The worksheet's own becomes that of a table which is new over the same cells.
+    return { area: known.area, table: known.table ?? over, isKnown: true };
   }
-  for (const table of tables) {
-    if (isAt(table.area)) {
-      return { area: table.area, table, isKnown: false };
-    }
+  if (over?.area) {
+    return { area: over.area, table: over, isKnown: false };
   }
   // A worksheet's own filter is never over a table.
   const isFree = !tables.some(({ whole }) => overlaps(whole, area));

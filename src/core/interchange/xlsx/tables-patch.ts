@@ -1,25 +1,37 @@
 // SPDX-License-Identifier: MIT
 /**
- * The tables of worksheets an `.xlsx` file does not have yet, each added as a
- * part of its own. A look the file has a table style for goes by the name of
- * that one, so a copied worksheet has the style of the one it was copied from.
+ * The looks of the tables an `.xlsx` file has, as the user changed them, and
+ * the tables it does not have yet, each added as a part of its own. A look the
+ * file has a table style for goes by the name of that one, so a copied
+ * worksheet has the style of the one it was copied from.
  */
 import { literalToValue } from '../../formula';
 import { dateTextSerial } from '../../workbook/cell-number-format';
 import type { RsfDocument } from '../../workbook/rsf-document';
-import type { SheetTable } from '../../workbook/sheet-tables';
+import { sameRange } from '../../workbook/range-index';
+import type { SheetTable, SheetTables } from '../../workbook/sheet-tables';
+import { hasData } from '../../workbook/table-edit';
 import { looksEqual, type TableLook } from '../../workbook/table-look';
 import type { Worksheet } from '../../workbook/worksheet';
-import { areasEqual } from './area';
+import { type Area, overlaps } from './area';
 import { readPalette } from './color';
 import type { NewHeader } from './moved-table';
-import { areaIn } from './moved-xml';
+import { areaIn, attrOf, mapElements } from './moved-xml';
 import type { PackagePatch } from './package-patch';
-import { prefixed, prefixOf, relatedElement } from './raw-xml';
-import { TableNames, tableXml, writtenTables } from './sheet-tables-write';
+import { prefixed, prefixOf, putTogether, relatedElement, takeApart, withAttr } from './raw-xml';
+import { pivotAreas } from './sheet-layout';
+import {
+  columnTotal,
+  inAttribute,
+  TableNames,
+  tableStyleInfo,
+  tableXml,
+  writtenTables,
+} from './sheet-tables-write';
 import type { SheetTail } from './sheet-tail';
 import type { StylePatcher } from './style-patch';
 import { tableStyleName } from './styles-write';
+import { hasNewTotals, isChanged, isRestyled, type TableChange, type TablesEdit } from './table-changes';
 import { STANDARD_LOOKS, tableLooks } from './table-styles';
 import type { Book } from './workbook-read';
 import { child, childrenOf, numAttr, XML_DECLARATION, type XmlNode } from './xml';
@@ -33,11 +45,27 @@ export interface TablesContext {
   root: string;
   doc: RsfDocument;
   sheet: Worksheet;
+  edit: TablesEdit;
   /** The styles part, to add a look to; null when it cannot take one. */
   styles: StylePatcher | null;
   /** The formula of a cell as the file has it; null when it has only its result. */
   formulaAt(row: number, col: number): string | null;
   lose(table: SheetTable): void;
+}
+
+/** What the cells of tables are to hold now. */
+export interface TableCells {
+  /** The texts that header cells need to hold because they name columns. */
+  headers: NewHeader[];
+  /** The totals rows that say what their cells hold now. */
+  totals: Area[];
+}
+
+/** A part with a table of the worksheet, and where that is. */
+interface FilePart {
+  readonly part: string;
+  readonly area: Area;
+  readonly hasTotals: boolean;
 }
 
 /** A table style the file has, or gets. */
@@ -55,33 +83,80 @@ export class TableParts {
     private readonly book: Book,
   ) {}
 
-  /**
-   * Add the tables of the worksheet; returns the texts that header cells need
-   * to hold because they name columns. One that has tables in the file keeps
-   * them as they are there.
-   */
-  add({ tail, path, root, doc, sheet, styles, formulaAt, lose }: TablesContext): NewHeader[] {
-    const { patch } = this;
-    const pack = patch.view();
-    const inFile = pack
-      .partsOfType(path, 'table')
-      .map((part) => areaIn(pack.text(part) ?? '<table/>', 'ref'));
-    if (inFile.length > 0) {
-      sheet.tables.filter((table) => !inFile.some((area) => area && areasEqual(area, table))).forEach(lose);
-      return [];
+  /** Give the worksheet the tables of `ctx.edit`; those that are to be elsewhere are there already. */
+  apply(ctx: TablesContext): TableCells {
+    const pack = this.patch.view();
+    const inFile = pack.partsOfType(ctx.path, 'table').flatMap((part) => {
+      const { tag } = takeApart(pack.text(part) ?? '<table/>');
+      const area = areaIn(tag, 'ref');
+      return area ? [{ part, area, hasTotals: Number(attrOf(tag, 'totalsRowCount') ?? 0) > 0 }] : [];
+    });
+    const totals = this.restyle(ctx, inFile);
+    const areas = inFile.map(({ area }) => area);
+    // One the file could not have before, which was said then, may be one for it now.
+    const isInFile = ({ known, now }: TableChange): boolean =>
+      areas.some((area) => sameRange(area, known) || (now !== null && sameRange(area, now)));
+    const late = ctx.edit.changes.flatMap((change) =>
+      change.now && hasData(change.now) && isChanged(change) && !isInFile(change) ? [change.now] : [],
+    );
+    const taken = [...areas, ...pivotAreas(pack, ctx.path)];
+    const headers = this.add(ctx, [...late, ...ctx.edit.added], taken);
+    return { headers, totals };
+  }
+
+  /** Change the looks and the totals of tables the file has; returns the totals rows that were. */
+  private restyle(
+    { edit, styles, sheet, formulaAt, lose }: TablesContext,
+    inFile: readonly FilePart[],
+  ): Area[] {
+    const done: Area[] = [];
+    for (const change of edit.changes) {
+      const { known, now } = change;
+      const own = now && inFile.find(({ area }) => sameRange(area, now));
+      if (!now || !own) {
+        continue; // it is gone, or stays elsewhere, which was said when it was not moved
+      }
+      const { part, hasTotals } = own;
+      if (isRestyled(change)) {
+        const isSame = looksEqual(known.look, now.look);
+        const style = isSame || !now.look ? null : this.styleName(now.look, styles);
+        if (!isSame && now.look && !style) lose(now);
+        this.patch.edit(part, (xml) => withStyle(xml, now, isSame ? undefined : style));
+      }
+      if (hasTotals && hasNewTotals(change)) {
+        this.patch.edit(part, (xml) =>
+          withTotals(xml, (i) => {
+            const [row, col] = [now.bottom, now.left + i];
+            return columnTotal(sheet.getValue(row, col), () => formulaAt(row, col));
+          }),
+        );
+        done.push({ ...now, top: now.bottom });
+      }
     }
+    return done;
+  }
+
+  /** Add `tables`, which the file does not have; `areas` are where it has others, or pivot tables. */
+  private add(
+    { tail, path, root, doc, sheet, styles, formulaAt, lose }: TablesContext,
+    tables: SheetTables,
+    areas: readonly Area[],
+  ): NewHeader[] {
+    const { patch } = this;
     const { relationships, spreadsheet: namespace } = patch.namespaces;
     const headers: NewHeader[] = [];
     const parts: string[] = [];
-    for (const [table, written] of writtenTables(sheet, doc)) {
-      const style = written && table.look && this.styleName(table.look, styles);
-      if (!written || (table.look && !style)) {
+    for (const [table, written] of writtenTables(sheet, doc, tables)) {
+      const isFree = !areas.some((area) => overlaps(area, table));
+      const style = written && isFree && table.look && this.styleName(table.look, styles);
+      if (!written || !isFree || (table.look && !style)) {
         lose(table);
         continue;
       }
       const own = this.fromFile();
       const xml = tableXml(written, sheet, {
-        ...{ id: (own.lastId += 1), name: own.names.next(table.name), style, formulaAt, namespace },
+        ...{ id: (own.lastId += 1), name: own.names.next(table.name), formulaAt, namespace },
+        style: style || null,
       });
       const part = patch.freePath('xl/tables/table', '.xml');
       const id = patch.add(part, `${XML_DECLARATION}${xml}`, TABLE_TYPE, path, 'table');
@@ -91,9 +166,10 @@ export class TableParts {
       }
     }
     if (parts.length > 0) {
-      const [open, close] = [`<tableParts count="${parts.length}">`, '</tableParts>'];
-      const prefix = prefixOf(root);
-      tail.set('tableParts', [prefixed(open, prefix) + parts.join('') + prefixed(close, prefix)]);
+      const [known] = tail.all('tableParts');
+      const { tag, children } = takeApart(known ?? prefixed('<tableParts/>', prefixOf(root)));
+      const all = [...children, ...parts.map((xml) => ({ name: 'tablePart', xml }))];
+      tail.set('tableParts', [putTogether({ tag: withAttr(tag, 'count', all.length), children: all })]);
     }
     const readsAsText = (name: string): boolean =>
       literalToValue(name).type === 'string' && dateTextSerial(name) === null;
@@ -145,4 +221,41 @@ export class TableParts {
     const lastId = tables.reduce((last, { id }) => Math.max(last, numAttr(id) ?? 0), 0);
     return (this.known = { names: new TableNames(names), looks, lastId });
   }
+}
+
+/** The table part `xml` with the look of `table`, by the name `style` unless that is undefined: then it keeps its own. */
+function withStyle(xml: string, table: SheetTable, style: string | null | undefined): string {
+  const { tag, children } = takeApart(xml);
+  const known = children.find(({ name }) => name === 'tableStyleInfo')?.xml;
+  const own = known === undefined ? null : attrOf(takeApart(known).tag, 'name');
+  const made = tableStyleInfo(table, style === undefined ? own : style);
+  const info = { name: 'tableStyleInfo', xml: prefixed(made, prefixOf(tag)) };
+  // It stands behind the columns, before what later versions of the format added.
+  const rest = children.filter(({ name }) => name === 'extLst');
+  const first = children.filter(({ name }) => name !== 'extLst' && name !== 'tableStyleInfo');
+  return putTogether({ tag, children: [...first, info, ...rest] });
+}
+
+/** The table part `xml` with what `totalOf` gives for the totals cell of each column. */
+function withTotals(xml: string, totalOf: (i: number) => ReturnType<typeof columnTotal>): string {
+  let i = 0;
+  const column = (own: string): string => {
+    const { label, fn, formula } = totalOf(i++);
+    const { tag, children } = takeApart(own);
+    const bare = ['totalsRowLabel', 'totalsRowFunction'].reduce(
+      (now, name) => withAttr(now, name, undefined),
+      tag,
+    );
+    const said =
+      (label === undefined ? '' : ` totalsRowLabel="${inAttribute(label)}"`) +
+      (fn === undefined ? '' : ` totalsRowFunction="${fn}"`);
+    const [head, calculated, rest] = [
+      bare.replace(/>$/, () => `${said}>`),
+      children.filter(({ name }) => name === 'calculatedColumnFormula'),
+      children.filter(({ name }) => name !== 'calculatedColumnFormula' && name !== 'totalsRowFormula'),
+    ];
+    const total = formula === '' ? [] : [{ name: 'totalsRowFormula', xml: prefixed(formula, prefixOf(tag)) }];
+    return putTogether({ tag: head, children: [...calculated, ...total, ...rest] });
+  };
+  return mapElements(xml, new Map([['tableColumn', column]]));
 }

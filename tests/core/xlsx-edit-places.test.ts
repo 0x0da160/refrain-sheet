@@ -480,15 +480,34 @@ describe('tables whose rows and columns move', () => {
     expect((await inside.back()).input('B3')).toBe('=$C3*2');
   });
 
-  it('keeps the file from being written without its header, its totals or its data', async () => {
-    const blocks = ['tableMoved: 1 at S!A2'];
-    expect(await blocked(await table(), (now) => deleteRows(now, 1))).toEqual(blocks);
-    expect(await blocked(await table(), (now) => moveRows(now, 1, 1, 5))).toEqual(['tableMoved: 1 at S!A5']);
-    expect(await blocked(await table(), (now) => deleteRows(now, 2, 2))).toEqual(blocks);
-    const totals = (): Promise<OpenXlsx> => table(COLUMNS.replace('A2:C4', 'A2:C3'), ' totalsRowCount="1"');
-    expect(await blocked(await totals(), (now) => deleteRows(now, 3))).toEqual(blocks);
+  it('goes on without the header, the totals or the data that were deleted', async () => {
+    const headless = await saved(await table(), (now) => deleteRows(now, 1));
+    expect(headless.part(TABLE)).toBe(
+      tableXml('A2:C3', COLUMNS.replace('<autoFilter ref="A2:C4"/>', ''), ' headerRowCount="0"'),
+    );
+    // A header row that is moved away is no header.
+    const away = await saved(await table(), (now) => moveRows(now, 1, 1, 5));
+    expect(away.part(TABLE)).toContain(' ref="A2:C3" headerRowCount="0"><tableColumns');
+    expect((await away.back()).input('A1')).toBe('=SUM($B$2:$B$3)');
+    const totals = await table(COLUMNS.replace('A2:C4', 'A2:C3'), ' totalsRowCount="1"');
+    const summed = await saved(totals, (now) => deleteRows(now, 3));
+    expect(summed.part(TABLE)).toBe(tableXml('A2:C3', COLUMNS.replace('A2:C4', 'A2:C3')));
+  });
+
+  it('is only its cells when no row is left for its data', async () => {
+    const book = await table();
+    deleteRows(book, 2, 2);
+    expect(await book.losses()).toEqual(['table: 1 at S!A2']);
+    const file = await book.save();
+    expect(file.part(TABLE)).toBeUndefined();
+    expect(beside(file)).toBe('');
+    expect(file.cells()).toContain('<f>SUM(#REF!)</f>');
+  });
+
+  it('keeps the file from being written when its columns come from a query', async () => {
     const query = (): Promise<OpenXlsx> => table(COLUMNS, ' tableType="queryTable"');
-    expect(await blocked(await query(), (now) => insertCols(now, 1))).toEqual(blocks);
+    expect(await blocked(await query(), (now) => insertCols(now, 1))).toEqual(['tableMoved: 1 at S!A2']);
+    expect(await blocked(await query(), (now) => deleteRows(now, 1))).toEqual(['tableMoved: 1 at S!A2']);
     expect((await saved(await query(), (now) => insertRows(now, 0))).part(TABLE)).toContain('ref="A3:C5"');
   });
 });

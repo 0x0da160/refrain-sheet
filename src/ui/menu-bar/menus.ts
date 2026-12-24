@@ -244,12 +244,13 @@ export function cellLinkItems(): MenuItemDef[] {
   ];
 }
 
-/** Insert: what is added to the sheet — rows and columns, shapes, pictures, charts, comments, links. */
+/** Insert: what is added to the sheet — rows and columns, tables, shapes, pictures, charts, comments, links. */
 function insertMenu(): MenuDef {
   return {
     labelKey: 'menu.insert',
     items: [
       { labelKey: 'menu.sheet.rowsAndColumns', icon: Rows3, submenu: rowsAndColumnsItems() },
+      { labelKey: 'menu.insert.table', command: 'insert.table' },
       'separator',
       // Shapes, pictures and charts go on a spreadsheet sheet of an RSF
       // file, at the selected cell. Arranging, deleting and saving them as

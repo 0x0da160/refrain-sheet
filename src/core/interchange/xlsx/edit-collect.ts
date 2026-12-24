@@ -28,7 +28,7 @@ import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetOrganization } from '../../workbook/sheet-folders';
 import type { CellRect } from '../../workbook/recalc-dependents';
 import { objectListsEqual, wholePixels } from '../../workbook/sheet-objects';
-import { tablesEqual } from '../../workbook/sheet-tables';
+import type { SheetTables } from '../../workbook/sheet-tables';
 import type { FreezePanes, Worksheet } from '../../workbook/worksheet';
 import { type Axis, AxisMap, type AxisStep, pointAfter, type SheetSteps } from './axis-steps';
 import {
@@ -47,6 +47,7 @@ import type { ObjectPlaces } from './drawing-patch';
 import type { FeatureEdit } from './features-patch';
 import { type HiddenChange, hiddenChange } from './hidden-change';
 import type { LossLog, XlsxEditLossKind } from './losses';
+import { hasTableNews, refilters, type TablesEdit, tablesEdit } from './table-changes';
 
 /** How the app shows a worksheet, as far as the file has a place for it. None of it is in the undo history. */
 export interface SheetShown {
@@ -152,6 +153,8 @@ interface PlacedSheet {
   readonly from: number | null;
   /** Where its rows and columns went. */
   readonly steps: SheetSteps;
+  /** What became of its tables. */
+  readonly tables: TablesEdit;
 }
 
 /** What is to be done to the file. */
@@ -387,12 +390,15 @@ export function collectEdits(
     }
     const before = known.get(sheet.id) ?? new SheetBefore(nothing(sheet), true);
     const from = base.indexOf(before.base);
-    sheets.push({ sheet, from: from < 0 ? null : from, steps: before.steps });
     const cells = changedCells(sheet, before, places);
+    const tables = tablesEdit(tablesBefore(sheet, before, places), sheet.tables, (row, col) =>
+      Boolean(cells.get(row)?.has(col)),
+    );
+    sheets.push({ sheet, from: from < 0 ? null : from, steps: before.steps, tables });
     const styles = changedStyles(sheet, before, cells);
     const change = shownChange(sheet, before, shown[i]);
     placeInMerged(sheet, before, places, styles);
-    const features = changedFeatures(sheet, before, places);
+    const features = changedFeatures(sheet, before, places, tables);
     if (cells.size > 0 || styles.size > 0 || change || features) {
       edits.set(sheet, { cells, styles, now: shown[i], shown: change, features });
     }
@@ -585,11 +591,19 @@ function placeInMerged(
   }
 }
 
+/** The tables the file has, as they are now by the changes of places alone. */
+const tablesBefore = (
+  sheet: Worksheet,
+  { tables }: SheetBefore,
+  places: readonly PlaceChange[],
+): SheetTables => (tables ? tablesNow(tables.value, sheet.id, places.slice(tables.since)) : sheet.tables);
+
 /** What `sheet` has beside its cells that is not what the file has, or null. */
 function changedFeatures(
   sheet: Worksheet,
   before: SheetBefore,
   places: readonly PlaceChange[],
+  tables: TablesEdit,
 ): FeatureEdit | null {
   const { id } = sheet;
   const edit: FeatureEdit = {};
@@ -597,8 +611,12 @@ function changedFeatures(
   if (comments.length > 0) {
     edit.comments = comments;
   }
-  if (before.filter && !filtersEqual(before.filter.value, sheet.filter)) {
-    const { value, since } = before.filter;
+  if (hasTableNews(tables)) {
+    edit.tables = tables;
+  }
+  const isRefiltered = before.filter && !filtersEqual(before.filter.value, sheet.filter);
+  if (isRefiltered || refilters(tables, sheet)) {
+    const { value, since } = before.filter ?? { value: sheet.filter, since: 0 };
     const isMoved = places.slice(since).some((change) => change.kind === 'axis' && change.sheetId === id);
     edit.filter = { before: isMoved ? null : value };
   }
@@ -623,9 +641,6 @@ function changedFeatures(
   }
   if (changed(before.merges, mergesNow, (known) => mergesEqual(known, sheet.merges))) {
     edit.merges = true;
-  }
-  if (changed(before.tables, tablesNow, (known) => tablesEqual(known, sheet.tables))) {
-    edit.tables = true;
   }
   if (before.links) {
     edit.links = true;

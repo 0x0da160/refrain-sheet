@@ -221,11 +221,13 @@ themes.
   2,079 characters and notes of 255; what is past that is listed. See
   [../ui/links-in-cells.md](../ui/links-in-cells.md).
 - **Tables** of the file keep their part and move with their rows and columns
-  (`xlsx/moved-table.ts`). A worksheet the file does not have yet gets its tables
-  as parts of its own (`xlsx/tables-patch.ts`), under names no other table or
-  defined name has. A look the file has a style for goes by that style's name;
-  another one is added to the styles part. The header cells of these tables are
-  written as texts, since a column goes by the text of its header. See
+  (`xlsx/moved-table.ts`). One the user made larger or smaller, moved or took
+  away is changed there too (`xlsx/table-moves.ts`), and every formula that names
+  it or its columns follows (`xlsx/file-refs.ts`). New tables get parts of their
+  own (`xlsx/tables-patch.ts`), under names no other table or defined name has. A
+  look the file has a style for goes by that style's name; another one is added
+  to the styles part. A column goes by the text of its header, so typing another
+  header renames it, and header cells are written as texts. See
   [../ui/tables.md](../ui/tables.md).
 - **Hidden rows and columns** are written where hiding changed
   (`xlsx/hidden-change.ts`), and a filter's rows where it was applied again. A

@@ -8,6 +8,7 @@
 import { isFormula, literalToValue, parseRefEx } from '../../formula';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import type { SheetTable } from '../../workbook/sheet-tables';
+import { filteredPart, hasData } from '../../workbook/table-edit';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, areaLabel, areasEqual, LAST_ROW, overlaps } from './area';
 import { literalFormulaValue } from './cell-input';
@@ -24,33 +25,43 @@ export interface WrittenTable {
   readonly names: readonly string[];
 }
 
-/** The cells a filter of a table is for: all but its totals, when it has a header to filter by. */
-const filteredPart = ({ top, left, bottom, right, header, totals }: SheetTable): Area | null =>
-  header ? { top, left, bottom: totals ? bottom - 1 : bottom, right } : null;
-
 /** Whether the filter of `sheet` is the one of `table`. */
 export function hasFilter({ filter }: Worksheet, table: SheetTable): boolean {
   const [area, own] = [filter && filterArea(filter), filteredPart(table)];
   return area !== null && own !== null && areasEqual(area, own);
 }
 
-/** The tables of `sheet`, each as the format can have it, or null when it cannot. */
-export function writtenTables(sheet: Worksheet, doc: RsfDocument): Map<SheetTable, WrittenTable | null> {
+/**
+ * What tells whether the format can have a table of `sheet` where it is. The
+ * filter of `known`, which the table was before, does not stand in its way.
+ */
+export function tableFits(
+  sheet: Worksheet,
+  doc: RsfDocument,
+): (table: SheetTable, known?: SheetTable) => boolean {
   const area = sheet.filter && filterArea(sheet.filter);
   const blocks = sheet.tables.length === 0 ? [] : [...sheet.merges, ...spilledBlocks(sheet, doc)];
+  return (table, known) =>
+    table.bottom <= LAST_ROW &&
+    table.right <= MAX_COL_INDEX &&
+    hasData(table) &&
+    !blocks.some((block) => overlaps(block, table)) &&
+    // A filter of the worksheet itself is never over a table.
+    !(area && overlaps(area, table) && !hasFilter(sheet, table) && !(known && hasFilter(sheet, known)));
+}
+
+/** Each of `tables`, which are on `sheet`, as the format can have it, or null when it cannot. */
+export function writtenTables(
+  sheet: Worksheet,
+  doc: RsfDocument,
+  tables: readonly SheetTable[] = sheet.tables,
+): Map<SheetTable, WrittenTable | null> {
+  const fits = tableFits(sheet, doc);
   const written = (table: SheetTable): WrittenTable | null => {
-    const { top, bottom, right, header, totals } = table;
-    const fits =
-      bottom <= LAST_ROW &&
-      right <= MAX_COL_INDEX &&
-      bottom - top + 1 > (header ? 1 : 0) + (totals ? 1 : 0) &&
-      !blocks.some((block) => overlaps(block, table)) &&
-      // A filter of the worksheet itself is never over a table.
-      !(area && overlaps(area, table) && !hasFilter(sheet, table));
-    const names = fits ? columnNames(table, sheet, doc) : null;
+    const names = fits(table) ? columnNames(table, sheet, doc) : null;
     return names && { table, names };
   };
-  return new Map(sheet.tables.map((table) => [table, written(table)]));
+  return new Map(tables.map((table) => [table, written(table)]));
 }
 
 /** The cells that arrays of more than one cell fill. */
@@ -136,6 +147,31 @@ const flag = (on: boolean): string => (on ? '1' : '0');
 /** A text in an attribute, with line breaks as the format writes them there. */
 export const inAttribute = (text: string): string => escapeXString(text).replace(/\r?\n/g, '_x000a_');
 
+/** What a table says of the cell of a column in its totals row: the attributes and the element of its formula. */
+export function columnTotal(
+  input: string,
+  formulaAt: () => string | null,
+): { label?: string; fn?: string; formula: string } {
+  if (isFormula(input)) {
+    const formula = formulaAt();
+    return formula === null
+      ? { formula: '' }
+      : { fn: 'custom', formula: tag('totalsRowFormula', {}, escapeXString(formula)) };
+  }
+  const isLabel = input !== '' && literalToValue(input).type === 'string';
+  return { ...(isLabel ? { label: input } : {}), formula: '' };
+}
+
+/** What a table says of its look: the name of its style, and which parts it has. */
+export const tableStyleInfo = (table: SheetTable, style: string | null): string =>
+  tag('tableStyleInfo', {
+    name: style,
+    showFirstColumn: flag(table.firstColumn),
+    showLastColumn: flag(table.lastColumn),
+    showRowStripes: flag(table.rowBands),
+    showColumnStripes: flag(table.columnBands),
+  });
+
 /** The part of a table on `sheet`, without an XML declaration. */
 export function tableXml(
   { table, names }: WrittenTable,
@@ -146,15 +182,15 @@ export function tableXml(
   const { id, name, style, filter = '', namespace = SPREADSHEET_NS } = options;
   const columns = names.map((column, i) => {
     const start = `<tableColumn id="${i + 1}" name="${inAttribute(column)}"`;
-    const input = totals ? sheet.getValue(bottom, left + i) : '';
-    if (isFormula(input)) {
-      const formula = options.formulaAt(bottom, left + i);
-      return formula === null
-        ? `${start}/>`
-        : `${start} totalsRowFunction="custom">${tag('totalsRowFormula', {}, escapeXString(formula))}</tableColumn>`;
+    if (!totals) {
+      return `${start}/>`;
     }
-    const isLabel = input !== '' && literalToValue(input).type === 'string';
-    return `${start}${isLabel ? ` totalsRowLabel="${inAttribute(input)}"` : ''}/>`;
+    const total = columnTotal(sheet.getValue(bottom, left + i), () => options.formulaAt(bottom, left + i));
+    const label = total.label === undefined ? '' : ` totalsRowLabel="${inAttribute(total.label)}"`;
+    const fn = total.fn === undefined ? '' : ` totalsRowFunction="${total.fn}"`;
+    return total.formula === ''
+      ? `${start}${label}/>`
+      : `${start}${label}${fn}>${total.formula}</tableColumn>`;
   });
   const own = attrs({
     ...{ xmlns: namespace, id, name, displayName: name, ref: areaLabel(table) },
@@ -165,13 +201,7 @@ export function tableXml(
   return (
     `<table${own}>${filter}` +
     tag('tableColumns', { count: names.length }, columns.join('')) +
-    tag('tableStyleInfo', {
-      name: style,
-      showFirstColumn: flag(table.firstColumn),
-      showLastColumn: flag(table.lastColumn),
-      showRowStripes: flag(table.rowBands),
-      showColumnStripes: flag(table.columnBands),
-    }) +
+    tableStyleInfo(table, style) +
     '</table>'
   );
 }

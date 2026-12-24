@@ -356,6 +356,12 @@ in the same undoable step:
 | `true`, `False`              | `=TRUE`, `=FALSE`           | none                 |
 | `'00123` (typed, not pasted) | `="00123"`                  | none                 |
 
+- **The year.** A line at the field offers this year, the next and the last
+  for `12/24` (`daysWithoutYear`, `src/ui/year-choice.ts`; design system
+  D-86, chosen by the owner on 2026-12-24). Enter without a choice takes this
+  year. Another year gets a format that shows it (`yyyy/m/d`), also when it
+  is changed later at the end of the formula bar (`changeYear` in
+  `src/app/commands/cell-hints.ts`). Pasted dates are of this year.
 - A number format the cell has stays, except that `12%` makes any other a
   percentage, and `¥1,000` a plain number format one of currency.
 - In a cell of percentages, a number from 1 up is one (12 is 12%), and the

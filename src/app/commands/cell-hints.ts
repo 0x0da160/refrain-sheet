@@ -7,6 +7,8 @@
  * time (`src/ui/cell-hint.ts`).
  */
 import { cellLabel, isFormula, quoteSheetName } from '../../core/formula';
+import { momentFromText } from '../../core/formula/text-number';
+import { parseNumericText } from '../../core/formula/value';
 import { isWorkbook } from '../../core/editor-document';
 import { forEachIndexSliced } from '../../core/scheduler';
 import {
@@ -16,7 +18,10 @@ import {
   formulaHints,
   type TextNumbers,
 } from '../../core/workbook/cell-hints';
+import { shownParts } from '../../core/workbook/cell-number-format';
 import { applyCellStylePatch, type NumberFormat } from '../../core/workbook/cell-style';
+import { cellTypeAt } from '../../core/workbook/cell-types';
+import { type DayInYear, inputInYear, nearbyYears, withYear } from '../../core/workbook/date-years';
 import { inputOfValue } from '../../core/workbook/entered-input';
 import type { CellChange, Operation, StyleChange } from '../../core/workbook/history';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
@@ -82,6 +87,44 @@ export function keepAsText(state: AppState, tab: Tab, cells: readonly Selection[
       : [];
   });
   return state.bulkEdit(tab, changes, 'history.keepAsText');
+}
+
+/**
+ * The years a date that was typed into the cell can be moved to, or none for
+ * any other cell and for a date far from this year, which was typed with it.
+ */
+export function otherYears(doc: RsfDocument, { row, col }: Selection): DayInYear[] {
+  const input = doc.getValue(row, col);
+  if (isFormula(input) || cellTypeAt(doc, row, col) !== 'date') {
+    return [];
+  }
+  const years = nearbyYears(new Date().getFullYear());
+  const days = years.flatMap((year) => {
+    const moved = inputInYear(input, year);
+    const serial = moved === null ? null : (parseNumericText(moved) ?? momentFromText(moved));
+    return moved === null || serial === null ? [] : [{ year, serial, isNow: moved === input }];
+  });
+  return days.some(({ isNow }) => isNow) ? days.filter(({ isNow }) => !isNow) : [];
+}
+
+/** Move the date in the cell to `year`; its format shows the year from then on when it is not this one. */
+export function changeYear(state: AppState, tab: Tab, { row, col }: Selection, year: number): boolean {
+  const doc = hintedDoc(tab);
+  const input = doc?.getValue(row, col) ?? '';
+  const moved = inputInYear(input, year);
+  if (!doc || moved === null) {
+    return false;
+  }
+  const changes: CellChange[] = [{ row, col, before: input, after: moved }];
+  const before = doc.getStyle(row, col);
+  const own = before?.numberFormat;
+  const isSeen = year === new Date().getFullYear() || shownParts(own).year;
+  const numberFormat = own && !isSeen ? withYear(own) : null;
+  const styles = numberFormat
+    ? [{ row, col, before, after: applyCellStylePatch(before, { numberFormat }) }]
+    : [];
+  const ops: Operation[] = [{ type: 'cells', changes }, ...styleOps(styles)];
+  return state.pushEntry(tab, { label: 'history.changeYear', ops }, changes);
 }
 
 const TEXT: NumberFormat = { kind: 'number', decimals: 0, thousands: false, code: '@' };

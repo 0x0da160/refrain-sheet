@@ -352,6 +352,17 @@ export const STATES = [
     },
   },
   {
+    id: 'rsf-year-choice',
+    group: 'documents',
+    title: 'Typing a date without a year: the years on offer',
+    doc: 'rsf',
+    typing: true,
+    act: async (app) => {
+      await app.select(9, 1);
+      await app.type('1/5');
+    },
+  },
+  {
     id: 'rsf-formula-argument',
     group: 'documents',
     title: 'Typing a function argument: the signature with the current one',

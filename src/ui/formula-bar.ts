@@ -2,7 +2,7 @@
 import type { AppState, FormulaRefTarget } from '../app/state';
 import { isOneCell } from '../app/state/merged-cells';
 import type { Commands } from '../app/commands';
-import { textToEdit } from '../app/state/entered';
+import { textToEdit, yearChoices } from '../app/state/entered';
 import { t } from '../app/i18n';
 import { getEditHints } from '../app/settings';
 import { extractFormulaRefs, type FormulaRefRange } from '../core/formula';
@@ -103,7 +103,15 @@ export class FormulaBar implements FormulaRefTarget {
     const actions = el('div', { className: 'formula-bar-actions' }, [this.cancelButton, this.applyButton]);
     this.element = el('div', { className: 'formula-bar' }, [this.refEl, field, actions, this.hintEl]);
 
-    this.autocomplete = new FormulaAutocomplete(this.textarea, field, false);
+    this.autocomplete = new FormulaAutocomplete(this.textarea, field, false, {
+      days: (text) => {
+        const { doc, selection } = this.state.activeTab ?? {};
+        return doc && selection
+          ? yearChoices(doc, selection.row, selection.col, text)
+          : { days: [], taken: null };
+      },
+      apply: () => this.finish(true),
+    });
     this.ref = new FormulaFieldRef(
       this.textarea,
       () => this.autocomplete.hide(),
@@ -134,6 +142,7 @@ export class FormulaBar implements FormulaRefTarget {
     this.textarea.addEventListener('blur', () => {
       this.autocomplete.hide();
       this.commit();
+      this.autocomplete.reset();
       this.clearRefs();
     });
     this.textarea.addEventListener('focus', () => this.updateRefs());
@@ -288,8 +297,9 @@ export class FormulaBar implements FormulaRefTarget {
     const tab = this.state.activeTab;
     if (!tab || !tab.selection) return;
     const { row, col } = tab.selection;
-    if (this.textarea.value !== textToEdit(tab.doc, row, col)) {
-      void this.commands.commitCellEdit(tab, row, col, this.textarea.value);
+    const { year } = this.autocomplete;
+    if (year !== undefined || this.textarea.value !== textToEdit(tab.doc, row, col)) {
+      void this.commands.commitCellEdit(tab, row, col, this.textarea.value, undefined, year);
     }
   }
 
@@ -363,7 +373,7 @@ export class FormulaBar implements FormulaRefTarget {
     // expression for formula cells); the grid shows the calculated value.
     const value = textToEdit(tab.doc, row, col);
     if (selectionChanged) {
-      this.autocomplete.hide();
+      this.autocomplete.reset();
     }
     if (document.activeElement !== this.textarea || selectionChanged) {
       this.textarea.value = value;

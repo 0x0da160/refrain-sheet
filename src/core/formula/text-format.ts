@@ -45,7 +45,7 @@
 
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
 import { type CodePart, markMinutes } from './format-code';
-import { drawDateParts, isTimeField } from './format-date';
+import { type CodeParts, drawDateParts, partsShown } from './format-date';
 import { drawWithCode, fixedDigits } from './format-draw';
 import { plainNames } from './format-names';
 
@@ -135,13 +135,7 @@ export function isDateFormatCode(format: string): boolean {
 }
 
 /** Whether a date or time code shows any part of the date, and any part of the time of day. */
-export function dateCodeParts(format: string): { date: boolean; time: boolean } {
-  const fields = fieldsOf(parseDateCode(format) ?? []);
-  return {
-    date: fields.some((field) => !isTimeField(field)),
-    time: fields.some(isTimeField),
-  };
-}
+export const dateCodeParts = (format: string): CodeParts => partsShown(fieldsOf(parseDateCode(format) ?? []));
 
 /**
  * Render a date serial with a date or time format code alone (the date half

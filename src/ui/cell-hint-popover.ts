@@ -5,9 +5,11 @@
  */
 import {
   cellsInColumn,
+  changeYear,
   keepAsText,
   leaveAsText,
   makeNumbers,
+  otherYears,
   placeLabel,
   textNumbersMessage,
 } from '../app/commands/cell-hints';
@@ -32,8 +34,10 @@ import type { CellHint } from './cell-hint';
 import { cellTypeWords } from './cell-type-icons';
 import { textButton } from './components/button';
 import { atStart } from './dialogs/shared';
+import { el } from './dom';
 import { tFormatted } from './formatted-text';
 import { rectOf } from './popup';
+import { yearAndWeekday } from './year-choice';
 
 /** The cell a popover is about, and where it opens. */
 interface HintPlace {
@@ -187,7 +191,7 @@ function nearMatchParts(functions: readonly string[]): HTMLElement[] {
 
 /** What a value of this type is good for, all of it where the cell shows a part, and the colors for the whole sheet. */
 function tellType(
-  { state, doc, cell }: HintPlace,
+  { state, tab, doc, cell }: HintPlace,
   type: CellType,
   { body, buttons, done }: PopoverParts,
 ): void {
@@ -198,6 +202,20 @@ function tellType(
   const whole = type === 'date' || isWorkedOut ? wholeValue(doc, cell, type) : null;
   if (whole !== null) {
     body.append(callout('tip', tFormatted('cellType.whole', { value: whole })));
+  }
+  const days = type === 'date' ? otherYears(doc, cell) : [];
+  if (days.length > 0) {
+    body.append(
+      el('div', { text: t('yearChoice.change'), attrs: { 'aria-hidden': 'true' } }),
+      el('div', { className: 'button-row', attrs: { role: 'group', 'aria-label': t('yearChoice.change') } }, [
+        ...days.map((day) =>
+          textButton({
+            label: yearAndWeekday(day),
+            onClick: () => done(() => changeYear(state, tab, cell, day.year)),
+          }),
+        ),
+      ]),
+    );
   }
   const isOn = getTypeColors();
   const label = t(isOn ? 'cellType.colorOff' : 'cellType.colorAll');

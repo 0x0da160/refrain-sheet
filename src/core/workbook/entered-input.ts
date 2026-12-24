@@ -17,10 +17,11 @@
  * `entered-format.ts` gives it its format.
  */
 import { formatSerialAsDate } from '../formula/text-format';
-import { momentFromText, numberFromText, plainText, readMoment } from '../formula/text-number';
+import { dateFromText, momentFromText, numberFromText, plainText, readMoment } from '../formula/text-number';
 import { exactText, formatValue, type FormulaValue, parseNumericText } from '../formula/value';
 import { shownParts } from './cell-number-format';
 import { type CellStyle, MAX_NUMBER_FORMAT_DECIMALS, type NumberFormat } from './cell-style';
+import { type DayInYear, nearbyYears, withYear } from './date-years';
 import { formatOfText, TIME_CODES } from './entered-format';
 
 /** The input a cell gets, with the number format that shows it as it was typed when it gets one too. */
@@ -60,12 +61,13 @@ const hundredth = (digits: string): string => String(Number(`${digits}e-2`));
 /**
  * What a cell with the number format `own` gets when `text` is typed into it
  * in `year`; null when that is the text itself. Only text that is typed can
- * have an apostrophe in front; pasted text that has one keeps it.
+ * have an apostrophe in front; pasted text that has one keeps it. `chosen` is
+ * the year chosen for a day without one.
  */
 export function enteredInput(
   text: string,
   own: NumberFormat | undefined,
-  { year, typed }: { year: number; typed: boolean },
+  { year, typed, chosen = year }: { year: number; typed: boolean; chosen?: number },
 ): EnteredInput | null {
   if (text.length > MAX_LENGTH || !START.test(text)) {
     return null;
@@ -80,7 +82,7 @@ export function enteredInput(
   if (/^(true|false)$/i.test(plain)) {
     return { input: `=${plain.toUpperCase()}` };
   }
-  return shortDate(plain, own, year) ?? amount(plain, own, plain !== text.trim());
+  return shortDate(plain, own, { year, chosen }) ?? amount(plain, own, plain !== text.trim());
 }
 
 /** The input of a cell that holds `text` and nothing more, whatever can be read in it. */
@@ -138,29 +140,57 @@ export function numberOfText(
   return number === null ? null : { input: String(number) };
 }
 
-/** `12/24` or `12月24日`, with a time or without one, as a day of `year`. */
-function shortDate(text: string, own: NumberFormat | undefined, year: number): EnteredInput | null {
+/** The days that `text`, a month and a day as they are typed without a year, names near `year`; none for other text. */
+export function daysWithoutYear(text: string, own: NumberFormat | undefined, year: number): DayInYear[] {
+  if (text.length > MAX_LENGTH || own?.code === '@') {
+    return [];
+  }
+  return nearbyYears(year).flatMap((chosen) => {
+    const entered = shortDate(plainText(text), own, { year, chosen });
+    const serial = entered && dateFromText(entered.input);
+    return serial === null ? [] : [{ year: chosen, serial }];
+  });
+}
+
+/**
+ * `12/24` or `12月24日`, with a time or without one, as a day of the `chosen`
+ * year. It shows as it was typed; a year other than this `year` shows too, so
+ * that nobody takes it for this one.
+ */
+function shortDate(
+  text: string,
+  own: NumberFormat | undefined,
+  { year, chosen }: { year: number; chosen: number },
+): EnteredInput | null {
   const inKanji = SHORT_DATE_IN_KANJI.exec(text);
   const match = inKanji ?? SHORT_DATE.exec(text);
   if (!match) {
     return null;
   }
   const [, month, day, time] = match;
-  const input = `${year}/${month}/${day}${time === undefined ? '' : ` ${time}`}`;
+  const input = `${chosen}/${month}/${day}${time === undefined ? '' : ` ${time}`}`;
   const serial = momentFromText(input);
   const shown = shownParts(own);
   if (serial === null || (own && !shown.date && !shown.time)) {
     return null;
   }
-  if (shown.date) {
-    return { input };
-  }
+  const format = shown.date && own ? own : formatOfShortDate(text, serial, { inKanji: !!inKanji, time });
+  const full = chosen === year || shownParts(format).year ? null : withYear(format);
+  const numberFormat = full ?? format;
+  return numberFormat === own ? { input } : { input, numberFormat };
+}
+
+/** The format that shows a day without its year as it was typed. */
+function formatOfShortDate(
+  text: string,
+  serial: number,
+  { inKanji, time }: { inKanji: boolean; time: string | undefined },
+): NumberFormat {
   const dates = inKanji ? ['m月d日', 'mm月dd日'] : ['m/d', 'mm/dd'];
   const codes = time === undefined ? dates : dates.flatMap((date) => TIME_CODES.map((at) => `${date} ${at}`));
   const written = text.toUpperCase();
   const same = codes.find((code) => formatSerialAsDate(serial, code)?.toUpperCase() === written);
-  const dateFormat = same ?? codes[0];
-  return { input, numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat } };
+  return { kind: 'number', decimals: 0, thousands: false, dateFormat: same ?? codes[0] };
 }
 
 /** A number with separators, a currency or a percent sign, or one that was typed in full-width digits. */

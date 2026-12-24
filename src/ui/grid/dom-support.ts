@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** Small DOM and event helpers used by the `Grid` class (`./index.ts`). */
 import { t } from '../../app/i18n';
+import type { TextRun } from '../../core/workbook/rich-text';
 import { el } from '../dom';
+import type { GridCore } from './core';
 
 /**
  * Create a text measurer configured from an element's *computed* style via
@@ -78,4 +80,18 @@ export function createSink(): HTMLTextAreaElement {
       'aria-label': t('grid.label'),
     },
   });
+}
+
+/**
+ * What an editor's cell gets: the text, the runs of its formatted parts and
+ * the year chosen for a date without one. The formatted field is read first,
+ * since that writes its text back to the input.
+ */
+export function typedEntry({
+  input,
+  rich,
+  autocomplete,
+}: NonNullable<GridCore['editor']>): [value: string, runs: TextRun[] | null | undefined, year?: number] {
+  const runs = rich?.runs();
+  return [input.value, runs, autocomplete.year];
 }

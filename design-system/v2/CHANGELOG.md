@@ -4,6 +4,7 @@
 
 ### 追加
 - D-85：値の型の色（`--type-number`・`--type-date`・`--type-text`・`--type-boolean`・`--type-error`）と、その薄い塗り（`--type-*-fill`）。時刻は日付と同じ色で、記号で分ける。
+- D-86：年を省いた日付の、年の候補（`.year-choice`）。セルのすぐ下の 1 行で、Enter の動きは変えない。
 
 ## 4.0.0 — 2026-12-23
 

@@ -149,7 +149,7 @@ describe('the type at the end of the formula bar', () => {
       { A1: '46380', B1: '=1/3', C1: 'abc', D1: '3' },
       { A1: format({ dateFormat: 'm/d' }), B1: format({ decimals: 2 }) },
     );
-    expect(await select('A1')).toBe(t('cellType.date'));
+    expect(await select('A1')).toBe(t('cellType.dateIn', { year: 2026 }));
     expect((await press()).textContent).toContain('December 24, 2026 (Thu)');
     document.body.querySelector('.cell-hint-popover')!.remove();
     await select('B1');

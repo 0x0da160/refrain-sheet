@@ -448,13 +448,14 @@ export class Commands {
     col: number,
     value: string,
     runs?: TextRun[] | null,
+    year?: number,
   ): Promise<boolean> {
     if (isCsv(tab.doc) && isFormula(value)) {
       await this.ensureRsf(tab, 'formula');
     }
     const { input, look } = runs?.length
       ? { input: value, look: null }
-      : typedInput(tab.doc, row, col, value);
+      : typedInput(tab.doc, row, col, value, year);
     const { format } = this.parts;
     const styled = look ?? format.styleForEdit(tab, row, col, input, runs);
     const isDone = styled

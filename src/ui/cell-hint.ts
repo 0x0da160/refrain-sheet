@@ -11,6 +11,7 @@ import { Info, type IconNode } from 'lucide';
 import { hintedDoc } from '../app/commands/cell-hints';
 import { t } from '../app/i18n';
 import type { AppState, Tab } from '../app/state';
+import { formatSerialAsDate } from '../core/formula/text-format';
 import {
   type CellPlace,
   type ChangedNumber,
@@ -19,6 +20,7 @@ import {
   formulaHints,
   type TextNumbers,
 } from '../core/workbook/cell-hints';
+import { shownParts } from '../core/workbook/cell-number-format';
 import { type CellType, cellTypeAt, lookalikeAt } from '../core/workbook/cell-types';
 import type { RsfDocument } from '../core/workbook/rsf-document';
 import { openHintPopover } from './cell-hint-popover';
@@ -31,7 +33,7 @@ export type CellHint =
   | { kind: 'changed'; changed: ChangedNumber }
   | { kind: 'formula'; found: TextNumbers | null; nearMatch: string[] }
   | { kind: 'lookalike'; like: CellType }
-  | { kind: 'type'; type: CellType };
+  | { kind: 'type'; type: CellType; hiddenYear: string | null };
 
 export class CellHintButton {
   readonly element: HTMLButtonElement;
@@ -124,7 +126,16 @@ function hintOf(doc: RsfDocument, row: number, col: number): CellHint | null {
   }
   const like = lookalikeAt(doc, row, col);
   const type = like ? null : cellTypeAt(doc, row, col);
-  return like ? { kind: 'lookalike', like } : type && { kind: 'type', type };
+  return like
+    ? { kind: 'lookalike', like }
+    : type && { kind: 'type', type, hiddenYear: type === 'date' ? hiddenYear(doc, row, col) : null };
+}
+
+/** The year of a date whose cell does not show it (`12/24`), or null. */
+function hiddenYear(doc: RsfDocument, row: number, col: number): string | null {
+  const value = doc.evaluateCell(row, col);
+  const isShown = shownParts(doc.getStyle(row, col)?.numberFormat).year;
+  return isShown || value.type !== 'number' ? null : formatSerialAsDate(value.value, 'yyyy');
 }
 
 const iconOf = (hint: CellHint): IconNode => (hint.kind === 'type' ? CELL_TYPE_ICONS[hint.type] : Info);
@@ -136,8 +147,11 @@ const shortened = (typed: string): string =>
 
 function wordsOf(hint: CellHint): { label: string; title: string } {
   switch (hint.kind) {
-    case 'type':
-      return { title: t('cellType.title'), label: cellTypeName(hint.type) };
+    case 'type': {
+      const { type, hiddenYear: year } = hint;
+      const label = year === null ? cellTypeName(type) : t('cellType.dateIn', { year });
+      return { title: t('cellType.title'), label };
+    }
     case 'lookalike': {
       const words = cellTypeWords(hint.like);
       return { title: t('cellHint.lookalike.title', words), label: t('cellHint.lookalike.label', words) };

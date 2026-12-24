@@ -20,6 +20,7 @@ import {
 import { power } from './functions/helpers';
 import type { AstNode } from './parser';
 import { rangeToGrid } from './range-grid';
+import { cellAt, isSeveral, overCells } from './spread';
 import {
   coerceToNumber,
   coerceToText,
@@ -27,7 +28,6 @@ import {
   errorValue,
   firstError,
   type FormulaValue,
-  makeGrid,
   MAX_TEXT_LENGTH,
   numberValue,
   scalarGrid,
@@ -70,7 +70,7 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
  * - arithmetic coerces numbers, booleans (1/0), empties (0), and numeric
  *   strings; other strings produce #VALUE!,
  * - division by zero produces #DIV/0!,
- * - a bare range in scalar context produces #VALUE!,
+ * - operators work a range or an array out cell by cell (see `./spread.ts`),
  * - errors propagate,
  * - references outside the sheet evaluate as empty cells.
  *
@@ -87,25 +87,15 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
  * Without it (a bare context) they are `#VALUE!`.
  */
 export function evaluateAst(ast: AstNode, ctx: EvalContext, rowShift = 0, cell?: FormulaCell): FormulaValue {
-  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
-  if (result.kind === 'range') {
-    return errorValue('#VALUE!');
-  }
-  if (result.kind === 'grid') {
-    return result.grid.cells[0]?.[0] ?? EMPTY_VALUE;
-  }
-  return result.value;
+  return cellAt(materialize(evalNode(ast, ctx, frameFor(ctx, rowShift, cell)), ctx), 0, 0);
 }
 
 /**
  * Evaluate a parsed formula, keeping an array result intact.
  *
- * Returns a {@link ValueGrid} only when the formula genuinely produced a
- * multi-cell array; a single value comes back as `null` grid with the value
- * set, so callers can spill only what needs spilling. A bare range
- * (`=A1:B2`) is **not** an array result — it is `#VALUE!`, exactly as before,
- * because implicit range-to-array promotion would change the meaning of every
- * existing formula.
+ * Returns a {@link ValueGrid} only when the result has several cells, as that
+ * of a bare range (`=A1:B2`) has; a single value comes back as `null` grid
+ * with the value set, so callers can spill only what needs spilling.
  */
 export function evaluateAstArray(
   ast: AstNode,
@@ -113,16 +103,9 @@ export function evaluateAstArray(
   rowShift = 0,
   cell?: FormulaCell,
 ): { value: FormulaValue; grid: ValueGrid | null } {
-  const result = evalNode(ast, ctx, frameFor(ctx, rowShift, cell));
-  if (result.kind === 'range') {
-    return { value: errorValue('#VALUE!'), grid: null };
-  }
-  if (result.kind === 'grid') {
-    const grid = result.grid;
-    const top = grid.cells[0]?.[0] ?? EMPTY_VALUE;
-    return { value: top, grid: grid.rows === 1 && grid.cols === 1 ? null : grid };
-  }
-  return { value: result.value, grid: null };
+  const result = materialize(evalNode(ast, ctx, frameFor(ctx, rowShift, cell)), ctx);
+  const several = isSeveral(result) && (result.rows > 1 || result.cols > 1);
+  return { value: cellAt(result, 0, 0), grid: several ? result : null };
 }
 
 /**
@@ -141,7 +124,7 @@ type EvalResult =
       /** Worksheet the range belongs to, for a qualified range (`Sheet1!A1:B10`). */
       sheet?: string;
     }
-  /** A computed array, produced only by a dynamic-array function. */
+  /** A computed array. */
   | { kind: 'grid'; grid: ValueGrid };
 
 function scalar(value: FormulaValue): EvalResult {
@@ -164,6 +147,8 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       return scalar({ type: 'boolean', value: ast.value });
     case 'blank':
       return scalar(EMPTY_VALUE);
+    case 'array':
+      return resultOf(ast.grid);
     case 'error':
       return scalar(errorValue(ast.code));
     case 'ref': {
@@ -208,21 +193,8 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       const bottom = Math.min(Math.max(fromRow, toRow), bounds.rows - 1);
       return range(top, bottom, 0, bounds.cols - 1, ast.sheet);
     }
-    case 'unary': {
-      const operand = asScalar(evalNode(ast.operand, ctx, frame));
-      if (operand === null) {
-        return scalar(errorValue('#VALUE!'));
-      }
-      const err = firstError(operand);
-      if (err) {
-        return scalar(err);
-      }
-      const n = coerceToNumber(operand);
-      if (n === null) {
-        return scalar(errorValue('#VALUE!'));
-      }
-      return scalar(numberValue(ast.op === '-' ? -n : ast.op === '%' ? n / 100 : n));
-    }
+    case 'unary':
+      return evalUnary(ast.op, evalNode(ast.operand, ctx, frame), ctx);
     case 'binary':
       return evalBinary(ast.op, ast.left, ast.right, ctx, frame);
     case 'call':
@@ -231,15 +203,10 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
 }
 
 /**
- * The single value an evaluation result stands for in scalar position, or null
- * when it has none.
- *
- * A range never has one — `=A1:B2 + 1` is `#VALUE!`, unchanged. A computed
- * array collapses only when it holds exactly one cell; a genuine multi-cell
- * array in an arithmetic position is `#VALUE!` rather than being broadcast,
- * because element-wise broadcasting would silently turn `=SEQUENCE(3)+1` into
- * a spilling formula and change what an existing workbook computes. This
- * limitation is documented in the help dialog and `knowledge/formats/rsf/index.md`.
+ * The single value an evaluation result stands for where a function takes
+ * one value, or null when it has none: a range or a computed array of several
+ * cells. (A function that is worked out once per cell never asks this of one;
+ * see `FunctionDef.perCell`.)
  */
 function asScalar(result: EvalResult): FormulaValue | null {
   if (result.kind === 'scalar') {
@@ -251,71 +218,42 @@ function asScalar(result: EvalResult): FormulaValue | null {
   return null;
 }
 
-const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];
-
-/**
- * Element-wise comparison of a range or array against a scalar, or against
- * another range or array of the same shape.
- *
- * This is the **only** operator that spreads over a range, and it exists
- * because `FILTER(data, range > 5)` — the way a condition is written — needs
- * it. Arithmetic deliberately does not spread: `=A1:A3 + 1` stays `#VALUE!`,
- * because making it spill would change what an existing formula does, whereas
- * `=A1:A3 > 5` is `#VALUE!` today and so has no behaviour to preserve.
- *
- * Mismatched shapes are `#VALUE!` rather than being recycled or truncated.
- */
-function compareGrids(
-  op: string,
-  left: ValueGrid | FormulaValue,
-  right: ValueGrid | FormulaValue,
-): EvalResult {
-  const leftGrid = isValueGrid(left) ? left : null;
-  const rightGrid = isValueGrid(right) ? right : null;
-  const rows = leftGrid?.rows ?? rightGrid?.rows ?? 1;
-  const cols = leftGrid?.cols ?? rightGrid?.cols ?? 1;
-  if (leftGrid && rightGrid && (leftGrid.rows !== rightGrid.rows || leftGrid.cols !== rightGrid.cols)) {
-    return scalar(errorValue('#VALUE!'));
-  }
-  const cells: FormulaValue[][] = [];
-  for (let r = 0; r < rows; r++) {
-    const row: FormulaValue[] = [];
-    for (let c = 0; c < cols; c++) {
-      const a = leftGrid ? leftGrid.cells[r][c] : (left as FormulaValue);
-      const b = rightGrid ? rightGrid.cells[r][c] : (right as FormulaValue);
-      const err = firstError(a, b);
-      row.push(err ?? evalComparison(op, a, b));
-    }
-    cells.push(row);
-  }
-  if (rows === 1 && cols === 1) {
-    return scalar(cells[0][0]);
-  }
-  return { kind: 'grid', grid: makeGrid(cells) };
-}
-
-function isValueGrid(value: ValueGrid | FormulaValue): value is ValueGrid {
-  return (value as ValueGrid).cells !== undefined;
-}
-
-/**
- * An evaluation result as either a single value or a multi-cell grid, or the
- * error that stopped it from being either.
- */
-function materialize(
-  result: EvalResult,
-  ctx: EvalContext,
-): { ok: true; value: ValueGrid | FormulaValue } | { ok: false; error: FormulaValue } {
+/** An evaluation result as a value or a grid: the cells of a range are read, or say why they cannot be. */
+function materialize(result: EvalResult, ctx: EvalContext): ValueGrid | FormulaValue {
   if (result.kind === 'scalar') {
-    return { ok: true, value: result.value };
+    return result.value;
   }
   if (result.kind === 'grid') {
-    return { ok: true, value: result.grid };
+    return result.grid;
   }
-  const grid = rangeToGrid(result, ctx);
-  return grid.ok ? { ok: true, value: grid.grid } : { ok: false, error: grid.error };
+  const read = rangeToGrid(result, ctx);
+  return read.ok ? read.grid : read.error;
 }
 
+const resultOf = (value: ValueGrid | FormulaValue): EvalResult =>
+  isSeveral(value) ? { kind: 'grid', grid: value } : scalar(value);
+
+/** A sign or `%`, once per cell of a range or an array. */
+function evalUnary(op: string, operand: EvalResult, ctx: EvalContext): EvalResult {
+  if (operand.kind === 'scalar') {
+    return scalar(applyUnary(op, operand.value));
+  }
+  const cells = materialize(operand, ctx);
+  return resultOf(overCells([cells], (row, col) => applyUnary(op, cellAt(cells, row, col))));
+}
+
+function applyUnary(op: string, operand: FormulaValue): FormulaValue {
+  if (operand.type === 'error') {
+    return operand;
+  }
+  const n = coerceToNumber(operand);
+  if (n === null) {
+    return errorValue('#VALUE!');
+  }
+  return numberValue(op === '-' ? -n : op === '%' ? n / 100 : n);
+}
+
+/** An operator, once per cell when a side of it is a range or an array (see `./spread.ts`). */
 function evalBinary(
   op: string,
   leftAst: AstNode,
@@ -323,28 +261,19 @@ function evalBinary(
   ctx: EvalContext,
   frame: Frame,
 ): EvalResult {
-  const leftResult = evalNode(leftAst, ctx, frame);
-  const rightResult = evalNode(rightAst, ctx, frame);
-  if (COMPARISON_OPS.includes(op) && (leftResult.kind !== 'scalar' || rightResult.kind !== 'scalar')) {
-    const a = materialize(leftResult, ctx);
-    if (!a.ok) {
-      return scalar(a.error);
-    }
-    const b = materialize(rightResult, ctx);
-    if (!b.ok) {
-      return scalar(b.error);
-    }
-    return compareGrids(op, a.value, b.value);
+  const left = evalNode(leftAst, ctx, frame);
+  const right = evalNode(rightAst, ctx, frame);
+  if (left.kind === 'scalar' && right.kind === 'scalar') {
+    return scalar(applyBinary(op, left.value, right.value));
   }
-  return scalar(evalScalarBinary(op, leftResult, rightResult));
+  const a = materialize(left, ctx);
+  const b = materialize(right, ctx);
+  return resultOf(overCells([a, b], (row, col) => applyBinary(op, cellAt(a, row, col), cellAt(b, row, col))));
 }
 
-function evalScalarBinary(op: string, leftResult: EvalResult, rightResult: EvalResult): FormulaValue {
-  const left = asScalar(leftResult);
-  const right = asScalar(rightResult);
-  if (left === null || right === null) {
-    return errorValue('#VALUE!');
-  }
+const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];
+
+function applyBinary(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
   const err = firstError(left, right);
   if (err) {
     return err;
@@ -485,6 +414,9 @@ function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
     },
     isOmitted(): boolean {
       return node.kind === 'blank';
+    },
+    isSingle(): boolean {
+      return resolve().kind === 'scalar';
     },
     area() {
       return referenceArea(node, ctx, frame.shift);

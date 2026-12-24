@@ -12,6 +12,7 @@
 import { shiftFormulaRefs } from '../../formula';
 import { compileTemplate, type FormulaTemplate, templateSource } from '../../formula/template';
 import { type FormulaScope, type FormulaTranslation, translateFormula } from './formula-read';
+import { withOneCells } from './one-cell';
 import type { RawFormula } from './sheet-read';
 
 /** One formula and its copies further down the column. */
@@ -78,6 +79,21 @@ interface SharedFormula {
   fills: Map<number, Fill>;
 }
 
+/** {@link translateFormula} for a formula not marked as an array formula. */
+export function translatePlain(
+  text: string,
+  scope: FormulaScope,
+  row: number,
+  col: number,
+): FormulaTranslation {
+  const whole = translateFormula(text, scope, row, col);
+  if (!whole.ok) {
+    return whole;
+  }
+  const src = withOneCells(whole.src, row, col);
+  return src === null ? { ok: false, reason: 'unsupported' } : { ...whole, src };
+}
+
 export class FormulaReader {
   private readonly shared = new Map<string, SharedFormula>();
   /** The run being read in each column. */
@@ -91,7 +107,8 @@ export class FormulaReader {
     if (key !== null && formula.text === '') {
       return this.copyOfShared(key, row, col);
     }
-    const result = translateFormula(formula.text, this.scope, row, col);
+    const isArray = formula.kind === 'array';
+    const result = (isArray ? translateFormula : translatePlain)(formula.text, this.scope, row, col);
     if (key !== null) {
       this.shared.set(key, { row, col, result, fills: new Map() });
     }
@@ -103,7 +120,7 @@ export class FormulaReader {
    * one read here for its column, copied down to `row`.
    */
   readFilled(text: string, filled: boolean, row: number, col: number): FormulaTranslation {
-    const translate = (): FormulaTranslation => translateFormula(text.slice(1), this.scope, row, col);
+    const translate = (): FormulaTranslation => translatePlain(text.slice(1), this.scope, row, col);
     const fill = this.columns[col];
     if (filled && fill) {
       return fill.at(row, text, translate);

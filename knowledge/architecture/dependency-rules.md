@@ -29,11 +29,12 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/text-format.ts   TEXT()'s Excel-compatible format-code subset
       ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
       ├── formula/refs.ts          A1 references and quoted worksheet names
+      ├── formula/spread.ts        one result per cell of ranges and arrays
       ↑
 formula/functions/        the function registry: one FunctionDef per function,
                           one or a few files per group (math, rounding,
                           arithmetic, …), concatenated in a fixed order by
-                          functions/index.ts; per-cell.ts works a function of
+                          functions/index.ts; contract.ts works a function of
                           single values out once per cell of a range
       ↑
 formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling

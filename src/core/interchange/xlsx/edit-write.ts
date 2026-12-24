@@ -29,7 +29,8 @@ import {
 import { type FeatureEdit, patchFeatures } from './features-patch';
 import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
-import { type FormulaScope, type TableInfo, translateFormula } from './formula-read';
+import { translatePlain } from './formula-fill';
+import { type FormulaScope, type FormulaTranslation, type TableInfo, translateFormula } from './formula-read';
 import { STORED_ERRORS } from './formula-write';
 import { type HiddenChange, rowVisibility, type RowVisibility } from './hidden-change';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
@@ -218,8 +219,12 @@ export class EditWriter {
         for (const [col, stored] of line) {
           const input = sheet.getValue(row, col);
           const isRead = isFormula(input) && parseFormula(input).ok;
-          const read = isRead ? translateFormula(stored, scope, row, col) : null;
-          if (read && !(read.ok && read.src === input) && !cells.get(row)?.has(col)) {
+          const isKept = (read: FormulaTranslation): boolean => read.ok && read.src === input;
+          const kept =
+            !isRead ||
+            isKept(translatePlain(stored, scope, row, col)) ||
+            isKept(translateFormula(stored, scope, row, col)); // an array formula
+          if (!kept && !cells.get(row)?.has(col)) {
             setCell(cells, row, col, input);
           }
         }

@@ -65,11 +65,15 @@ an untrusted `.rsf` file cannot hang the tab or exhaust memory:
 | Dynamic-array rows / columns / cells | 100,000 / 16,384 / 1,000,000 |
 | Spill anchors per worksheet          | 512                          |
 | Spilled cells per worksheet          | 1,000,000                    |
+| Cells read to work out one array     | 200,000,000                  |
 | Text result length                   | 32,767                       |
 | Criteria string length               | 512                          |
 | Criteria pairs per call              | 32                           |
 | Sort keys per `SORT`                 | 8                            |
 | Delimiters per `TEXTSPLIT`           | 32                           |
+
+Once a worksheet has more arrays than it can place, the filled-down copies of
+a formula that gave one are not evaluated: they show `#SPILL!`.
 
 Exceeding a bound produces an ordinary formula error (`#NUM!`, `#VALUE!`,
 or `#SPILL!`) in that one cell. A function that throws unexpectedly is

@@ -14,7 +14,7 @@ import {
   sameShape,
   VALUE_ERR,
 } from './helpers';
-import { functionGroup, type FunctionDef } from './contract';
+import { EACH, functionGroup, type FunctionDef } from './contract';
 
 const { defs, def } = functionGroup();
 
@@ -32,6 +32,7 @@ for (const [name, mode] of [
     signature: `${name}(number, num_digits)`,
     example: `=${name}(A1, 2)`,
     category: 'math',
+    perCell: EACH,
     call: (args) => {
       const n = numberOf(args[0]);
       if (!n.ok) {
@@ -54,6 +55,7 @@ def({
   signature: 'ABS(number)',
   example: '=ABS(A1)',
   category: 'math',
+  perCell: EACH,
   call: (args) => {
     const n = numberOf(args[0]);
     return n.ok ? numberValue(Math.abs(n.n)) : n.error;
@@ -67,6 +69,7 @@ def({
   signature: 'MOD(number, divisor)',
   example: '=MOD(A1, 3)',
   category: 'math',
+  perCell: EACH,
   call: (args) => {
     const a = numberOf(args[0]);
     if (!a.ok) {

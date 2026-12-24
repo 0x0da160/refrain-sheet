@@ -101,6 +101,7 @@ for (const name of ['RANK.EQ', 'RANK.AVG'] as const) {
     signature: `${name}(number, ref, [order])`,
     example: `=${name}(A1, A1:A10)`,
     category: 'statistics',
+    perCell: (i) => i === 0,
     call: (args) => {
       const target = numberOf(args[0]);
       if (!target.ok) {

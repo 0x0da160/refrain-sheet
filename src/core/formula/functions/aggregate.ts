@@ -5,8 +5,6 @@
 import { type ColumnScan, columnOf, scanColumns } from '../columnar';
 import { type Criterion, matchesCriterion, parseCriterion } from '../criteria';
 import {
-  booleanValue,
-  coerceToBoolean,
   coerceToNumber,
   type ColumnData,
   errorValue,
@@ -262,7 +260,11 @@ for (const name of ['SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT'] as const) {
   });
 }
 
-/** `COUNT` counts numeric values only; unlike `SUM` it ignores non-numeric scalars. */
+/**
+ * `COUNT` counts numeric values only; unlike `SUM` it ignores non-numeric
+ * scalars, and errors in an array, so `COUNT(SEARCH("x", A1:A9))` counts the
+ * cells with an x.
+ */
 function collectCount(arg: FnArg, out: number[]): FormulaValue | null {
   if (arg.isRange()) {
     return collectNumbers(arg, out);
@@ -272,7 +274,12 @@ function collectCount(arg: FnArg, out: number[]): FormulaValue | null {
     return g.error;
   }
   if (g.grid.rows !== 1 || g.grid.cols !== 1) {
-    return collectNumbers(arg, out);
+    for (const value of flattenGrid(g.grid)) {
+      if (value.type === 'number') {
+        out.push(value.value);
+      }
+    }
+    return null;
   }
   const v = g.grid.cells[0][0];
   if (v.type === 'error') {
@@ -301,30 +308,6 @@ function maxOf(values: readonly number[]): number {
   }
   return m;
 }
-
-def({
-  name: 'IF',
-  minArgs: 2,
-  maxArgs: 3,
-  signature: 'IF(condition, then, else)',
-  example: '=IF(A1>10, "big", "small")',
-  category: 'logical',
-  call: (args) => {
-    const cond = args[0].value();
-    if (cond.type === 'error') {
-      return cond;
-    }
-    const truthy = coerceToBoolean(cond);
-    if (truthy === null) {
-      return VALUE_ERR;
-    }
-    // Only the taken branch is evaluated: the other may legitimately error.
-    if (truthy) {
-      return args[1].value();
-    }
-    return args.length > 2 ? args[2].value() : booleanValue(false);
-  },
-});
 
 // ----- Priority A: counting and conditional aggregation -----
 
@@ -384,6 +367,7 @@ def({
   signature: 'COUNTIF(range, criterion)',
   example: '=COUNTIF(A1:A10, ">10")',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: countMatches,
 });
 
@@ -394,6 +378,7 @@ def({
   signature: 'COUNTIFS(range1, criterion1, …)',
   example: '=COUNTIFS(A1:A10, ">10", B1:B10, "yes")',
   category: 'conditional',
+  perCell: (i) => i % 2 === 1,
   call: countMatches,
 });
 
@@ -404,6 +389,7 @@ def({
   signature: 'SUMIF(range, criterion, [sum_range])',
   example: '=SUMIF(A1:A10, ">10", B1:B10)',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: (args) => singleCriteriaAggregate(args, 'sum'),
 });
 
@@ -414,6 +400,7 @@ def({
   signature: 'AVERAGEIF(range, criterion, [average_range])',
   example: '=AVERAGEIF(A1:A10, ">10", B1:B10)',
   category: 'conditional',
+  perCell: (i) => i === 1,
   call: (args) => singleCriteriaAggregate(args, 'average'),
 });
 
@@ -426,6 +413,7 @@ for (const name of ['SUMIFS', 'AVERAGEIFS'] as const) {
     signature: `${name}(${mode}_range, range1, criterion1, …)`,
     example: `=${name}(C1:C10, A1:A10, ">10", B1:B10, "yes")`,
     category: 'conditional',
+    perCell: (i) => i > 0 && i % 2 === 0,
     call: (args) => {
       const values = scanRangeOf(args[0]);
       if (!values.ok) {
@@ -452,6 +440,7 @@ for (const [name, pick] of [
     signature: `${name}(${which}_range, range1, criterion1, …)`,
     example: `=${name}(C1:C10, A1:A10, ">10", B1:B10, "yes")`,
     category: 'conditional',
+    perCell: (i) => i > 0 && i % 2 === 0,
     call: (args) => {
       const values = scanRangeOf(args[0]);
       if (!values.ok) {

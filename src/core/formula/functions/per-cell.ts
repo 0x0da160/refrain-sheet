@@ -3,10 +3,9 @@
  * Functions that take one value per argument, such as `INT` or `FIND`.
  *
  * Given a range or an array, such a function is worked out once per cell, as
- * a comparison is, and gives an array of the same shape. That is what lets
- * `FILTER(A1:A9, ISNUMBER(SEARCH("x", A1:A9)))` keep the rows with an x.
- * Several ranges must have one shape; a single value goes with every cell.
- * An argument that is a list, as the holidays of `WORKDAY`, is read whole.
+ * an operator is, and gives an array of the same shape (see `../spread.ts`).
+ * That is what lets `FILTER(A1:A9, ISNUMBER(SEARCH("x", A1:A9)))` keep the
+ * rows with an x. An argument that is a list, as the holidays of `WORKDAY`, is read whole.
  */
 import {
   booleanValue,
@@ -15,14 +14,14 @@ import {
   coerceToText,
   EMPTY_VALUE,
   type FormulaValue,
-  makeGrid,
   MAX_TEXT_LENGTH,
   numberValue,
   textValue,
   type ValueGrid,
 } from '../value';
-import { type FnArg, type FnResult, type FunctionDef, functionGroup } from './contract';
-import { CALC_ERR, collectNumbers, collectValues, VALUE_ERR } from './helpers';
+import { cellAt, overCells } from '../spread';
+import { type FnArg, type FunctionDef, functionGroup } from './contract';
+import { collectNumbers, collectValues, VALUE_ERR } from './helpers';
 
 /** How an argument is read. An error in any but a `value` is the result. */
 interface Reads {
@@ -80,11 +79,18 @@ export function valueFunctionGroup(): {
         dynamic: true,
         spreadsOver: (argument) => !READ_WHOLE.has(kinds[argument]),
         // `FN(a,,c)`: nothing for an argument that can be left out, a blank for one that cannot.
-        call: (args) =>
-          overCells(
-            args.map((arg, i) => operandOf(arg, kinds[i]) ?? (i < required ? EMPTY_VALUE : undefined)),
-            (values) => applyTo(run, kinds, values),
-          ),
+        call: (args) => {
+          const operands = args.map(
+            (arg, i) => operandOf(arg, kinds[i]) ?? (i < required ? EMPTY_VALUE : undefined),
+          );
+          return overCells(operands.filter(isCells), (row, col) =>
+            applyTo(
+              run,
+              kinds,
+              operands.map((operand) => (isCells(operand) ? cellAt(operand, row, col) : operand)),
+            ),
+          );
+        },
       });
     },
   };
@@ -147,33 +153,6 @@ function orderedOf(arg: FnArg): Operand {
     orderedLists.set(read.grid, ordered);
   }
   return ordered;
-}
-
-/** `once` for the one value of every operand, or for each cell of those that have several. */
-function overCells(
-  operands: readonly Operand[],
-  once: (values: readonly Single[]) => FormulaValue,
-): FnResult {
-  const shape = operands.find(isCells);
-  if (!shape) {
-    return once(operands as readonly Single[]);
-  }
-  const { rows, cols } = shape;
-  if (operands.some((operand) => isCells(operand) && (operand.rows !== rows || operand.cols !== cols))) {
-    return VALUE_ERR;
-  }
-  if (rows === 0 || cols === 0) {
-    return CALC_ERR;
-  }
-  const cells: FormulaValue[][] = [];
-  for (let r = 0; r < rows; r++) {
-    const line: FormulaValue[] = [];
-    for (let c = 0; c < cols; c++) {
-      line.push(once(operands.map((operand) => (isCells(operand) ? operand.cells[r][c] : operand))));
-    }
-    cells.push(line);
-  }
-  return makeGrid(cells);
 }
 
 function applyTo(

@@ -105,9 +105,9 @@ function argumentsAt(tokens: readonly Token[], open: number): Order[] | null {
   let from = open + 1;
   for (let i = open; i < tokens.length; i++) {
     const { type } = tokens[i];
-    if (type === 'lparen') {
+    if (type === 'lparen' || type === 'lbrace') {
       depth += 1;
-    } else if (type === 'rparen') {
+    } else if (type === 'rparen' || type === 'rbrace') {
       depth -= 1;
     }
     if (depth === 0 || (depth === 1 && type === 'comma')) {

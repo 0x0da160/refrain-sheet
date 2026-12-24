@@ -25,11 +25,13 @@ import {
 } from '../formula';
 import { dropCachedRanges } from '../formula/range-grid';
 import {
+  type ArrayResult,
   buildSpillMap,
   cellKey,
   EMPTY_SPILL_MAP,
   isEmptySpillMap,
   type SpillAnchor,
+  SpillBudget,
   type SpillMap,
 } from '../formula/spill';
 import type { ColumnData, FormulaValue, ValueGrid } from '../formula/value';
@@ -628,9 +630,7 @@ export class RecalcEngine {
    * (see formula-runs.ts), so a worksheet of ordinary formulas costs one
    * cheap AST walk per distinct formula and no evaluation at all.
    */
-  private evaluateArrayFormulas(
-    sheet: Worksheet,
-  ): Array<{ row: number; col: number; grid: ValueGrid | null }> {
+  private evaluateArrayFormulas(sheet: Worksheet): ArrayResult[] {
     const cells: Array<{ row: number; run: FormulaRun }> = [];
     for (const runs of sheet.formulas.runs()) {
       for (const run of runs) {
@@ -642,7 +642,8 @@ export class RecalcEngine {
       }
     }
     cells.sort((a, b) => a.row - b.row || a.run.col - b.run.col);
-    const out: Array<{ row: number; col: number; grid: ValueGrid | null }> = [];
+    const out: ArrayResult[] = [];
+    const budget = new SpillBudget();
     for (const { row, run } of cells) {
       const parsed = run.template.parsed;
       if (!parsed.ok) {
@@ -656,11 +657,10 @@ export class RecalcEngine {
       }
       this.spilling.add(key);
       try {
-        const { grid } = evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow, {
-          row,
-          col: run.col,
-        });
-        out.push({ row, col: run.col, grid });
+        const at = { row, col: run.col };
+        const evaluate = (): ValueGrid | null =>
+          evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow, at).grid;
+        out.push({ ...at, grid: budget.result(run, evaluate) });
       } finally {
         this.spilling.delete(key);
       }

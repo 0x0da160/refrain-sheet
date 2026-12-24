@@ -4,7 +4,8 @@
  * (see `./index.ts`).
  */
 import type { DisplayLanguageId } from '../../workbook/display-language';
-import type { FormulaValue, ValueGrid } from '../value';
+import { cellAt, overCells } from '../spread';
+import { type FormulaValue, scalarGrid, type ValueGrid } from '../value';
 
 // ---------------------------------------------------------------------------
 // The evaluation contract
@@ -50,6 +51,11 @@ export interface FnArg {
   isRange(): boolean;
   /** True when the argument slot was left empty (`XLOOKUP(a,b,c,,2)`). */
   isOmitted(): boolean;
+  /**
+   * True when the argument, once evaluated, is one value and neither a range
+   * nor a computed array. Absent on hand-built arguments, which are.
+   */
+  isSingle?(): boolean;
   /**
    * Which cells the argument names when it is written as a reference (`A1`,
    * `A1:B2`, `A:A`, `1:1`, or a worksheet-qualified one), without reading any
@@ -157,15 +163,77 @@ export interface FunctionDef {
    * `canSpill` need not evaluate it.
    */
   readonly spreadsOver?: (argument: number) => boolean;
+  /**
+   * Which arguments, by their index, take one value: given a range or an
+   * array there, the function is worked out once per cell of it.
+   */
+  readonly perCell?: (argument: number) => boolean;
   readonly call: (args: readonly FnArg[], ctx: FnContext) => FnResult;
 }
+
+/** {@link FunctionDef.perCell} for a function that takes one value in every argument. */
+export const EACH = (): boolean => true;
 
 /**
  * A function group's definitions, in registration order, and the `def` that
  * appends to them. Each group module registers its functions with `def` and
  * exports `defs`; `./index.ts` concatenates the groups into the registry.
+ *
+ * The `call` of one with `perCell` is written for one value in those
+ * arguments, and is asked once per cell when one of them has several.
  */
-export function functionGroup(): { defs: FunctionDef[]; def: (entry: FunctionDef) => void } {
+export function functionGroup(): {
+  defs: FunctionDef[];
+  def: (entry: FunctionDef) => void;
+} {
   const defs: FunctionDef[] = [];
-  return { defs, def: (entry) => void defs.push(entry) };
+  const def = (entry: FunctionDef): void => {
+    const { perCell, dynamic, call } = entry;
+    // One that is `dynamic` anyway gives arrays for other reasons too.
+    const spreading = perCell && { call: calledPerCell(call, perCell), dynamic: true };
+    defs.push({ ...entry, ...spreading, ...(perCell && !dynamic ? { spreadsOver: perCell } : {}) });
+  };
+  return { defs, def };
+}
+
+/** `call` for each cell of the arguments that have several where it takes one value. */
+function calledPerCell(
+  call: FunctionDef['call'],
+  perCell: (argument: number) => boolean,
+): FunctionDef['call'] {
+  return (args, ctx) => {
+    if (!args.some((arg, i) => perCell(i) && arg.isSingle?.() === false)) {
+      return call(args, ctx);
+    }
+    const values: Array<ValueGrid | FormulaValue | null> = [];
+    let reads = 1; // by each call, in the arguments read whole
+    args.forEach((arg, i) => {
+      const read =
+        arg.isSingle?.() === false ? (perCell(i) ? arg.grid() : (arg.lazyGrid ?? arg.grid)()) : null;
+      values.push(read && perCell(i) ? (read.ok ? read.grid : read.error) : null);
+      reads += read?.ok && !perCell(i) ? read.grid.rows * read.grid.cols : 0;
+    });
+    return overCells(
+      values.filter((value) => value !== null),
+      (row, col) => {
+        const result = call(
+          args.map((arg, i) => (values[i] === null ? arg : singleArg(cellAt(values[i], row, col)))),
+          ctx,
+        );
+        return isGrid(result) ? result.cells[0][0] : result;
+      },
+      reads,
+    );
+  };
+}
+
+/** An argument that is one value worked out already. */
+function singleArg(value: FormulaValue): FnArg {
+  return {
+    value: () => value,
+    grid: () =>
+      value.type === 'error' ? { ok: false, error: value } : { ok: true, grid: scalarGrid(value) },
+    isRange: () => false,
+    isOmitted: () => false,
+  };
 }

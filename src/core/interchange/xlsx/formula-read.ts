@@ -201,7 +201,7 @@ class Translator {
         i = end;
         continue;
       }
-      if (ch === '{' || ch === '@') {
+      if (ch === '@') {
         throw new Untranslatable('unsupported');
       }
       if (/[\d.]/.test(ch)) {

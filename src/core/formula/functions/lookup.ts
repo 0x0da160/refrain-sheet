@@ -301,6 +301,7 @@ def({
   signature: 'XLOOKUP(lookup, lookup_array, return_array, [if_not_found], [match_mode], [search_mode])',
   example: '=XLOOKUP(A1, B1:B10, C1:C10, "none")',
   category: 'lookup',
+  perCell: (i) => i === 0,
   dynamic: true,
   call: (args) => {
     const needle = args[0].value();
@@ -350,6 +351,7 @@ for (const name of ['VLOOKUP', 'HLOOKUP'] as const) {
     signature: `${name}(lookup, table, ${vertical ? 'col' : 'row'}_index, [range_lookup])`,
     example: vertical ? '=VLOOKUP(A1, B1:D10, 3, FALSE)' : '=HLOOKUP(A1, B1:J3, 2, FALSE)',
     category: 'lookup',
+    perCell: (i) => i === 0 || i === 2,
     call: (args) => {
       const needle = args[0].value();
       if (needle.type === 'error') {
@@ -413,6 +415,7 @@ def({
   signature: 'MATCH(lookup, lookup_array, [match_type])',
   example: '=MATCH(A1, B1:B10, 0)',
   category: 'lookup',
+  perCell: (i) => i === 0,
   call: (args) => {
     const needle = args[0].value();
     if (needle.type === 'error') {
@@ -458,6 +461,7 @@ def({
   signature: 'XMATCH(lookup, lookup_array, [match_mode], [search_mode])',
   example: '=XMATCH(A1, B1:B10)',
   category: 'lookup',
+  perCell: (i) => i === 0,
   call: (args) => {
     const needle = args[0].value();
     if (needle.type === 'error') {
@@ -487,6 +491,7 @@ def({
   signature: 'LOOKUP(lookup, lookup_vector, [result_vector])',
   example: '=LOOKUP(A1, B1:B10, C1:C10)',
   category: 'lookup',
+  perCell: (i) => i === 0,
   call: (args) => {
     const needle = args[0].value();
     if (needle.type === 'error') {
@@ -524,6 +529,7 @@ def({
   signature: 'INDEX(array, row_num, [column_num])',
   example: '=INDEX(A1:C10, 2, 3)',
   category: 'lookup',
+  perCell: (i) => i > 0,
   dynamic: true,
   call: (args) => {
     const g = gridOf(args[0]);

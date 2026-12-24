@@ -74,6 +74,11 @@ describe('formulas read from a file', () => {
     expect(read('Loop')).toBe('unsupported');
   });
 
+  it('takes an array written out as it is', () => {
+    expect(read('SUM({1,-2.5;"a;}",TRUE})')).toBe('=SUM({1,-2.5;"a;}",TRUE})');
+    expect(read('{1,Rate}')).toBe("={1,'Set up'!$B$1}"); // which is no formula, here or there
+  });
+
   it('puts cells in place of table references', () => {
     expect(read('SUM(Orders[Qty])')).toContain('$B$2:$B$5');
     expect(read('Orders[[#This Row],[Qty]]*2')).toContain('$B3');
@@ -97,7 +102,8 @@ describe('formulas read from a file', () => {
     expect(read('[1]!Rate*2')).toBe('external');
     expect(read('[Book.xlsx]Data!A1')).toBe('external');
     expect(read("'C:\\data\\[book.xlsx]S'!A1")).toBe('external');
-    expect(read('SUM({1,2;3,4})')).toBe('unsupported');
+    expect(read('SUM(A1#)')).toBe('unsupported');
+    expect(read('SUM(@A1:A3)')).toBe('unsupported');
     expect(read('SORT(A1:C3,1,1,TRUE)')).toBe('unsupported'); // it puts the columns in order
   });
 

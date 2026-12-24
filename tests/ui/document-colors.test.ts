@@ -65,5 +65,24 @@ describe('document colours (design system D-13)', () => {
     book.setCellStyleOn(undefined, 2, 0, { borderLeft: '#00aa00' });
     book.sheets[0].tabColor = '#0000aa';
     expect(documentColorsOf(book)).toEqual(['#00aa00', '#aa0000', '#0000aa']);
+    book.sheets[0].tabColor = undefined;
+    book.setCellStyleOn(undefined, 0, 0, {
+      backgroundColor: '#000001',
+      fillPattern: 'gray125',
+      patternColor: '#000002',
+      borderDiagonal: '#000003',
+      diagonal: 'up',
+    });
+    book.setCellStyleOn(undefined, 1, 0, {
+      fillGradient: {
+        angle: 0,
+        stops: [
+          { at: 0, color: '#000004' },
+          { at: 1, color: '#000005' },
+        ],
+      },
+    });
+    book.setCellStyleOn(undefined, 2, 0, {});
+    expect(documentColorsOf(book)).toEqual(['#000001', '#000002', '#000003', '#000004', '#000005']);
   });
 });

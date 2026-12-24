@@ -33,6 +33,7 @@
 
 /* The sheet. */
 @import './grid.css';
+@import './cell-text.css';
 @import './formula-reference-highlight.css';
 @import './sheet-objects.css';
 @import './text-sheet.css';

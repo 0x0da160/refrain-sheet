@@ -425,6 +425,16 @@ zoom the grid offers. The wrap and the live
 growth share this one cap; a row the person sized (Format > Row Height…)
 keeps the height they set and never grows by itself.
 
+A cell of a worksheet can say otherwise (`wrap` in its style): it wraps on a
+sheet that does not, and the other way round. Such a cell takes up to 30 lines
+(`MAX_CELL_LINES`), so the rows of an opened spreadsheet file show their text.
+A row also grows for turned text and for a large font.
+
+Lines break as the browser breaks them (`src/core/text-wrap.ts`): at spaces, after a
+hyphen before a letter, and between the characters of Chinese, Japanese and
+Korean text, except that a closing mark never starts a line and an opening one
+never ends it.
+
 Wrapping also turns **on automatically** the moment a cell edit commits a
 value containing a line break — from Alt+Enter in the inline editor or
 formula bar (see [editing-and-ime.md](editing-and-ime.md)), a pasted
@@ -433,9 +443,9 @@ is announced politely (never a blocking dialog) and travels in the **same
 undoable step** as the edit that caused it — this bundling is recorded as
 an invariant in
 [../architecture/invariants.md](../architecture/invariants.md) ("Presenta-
-tional state rides with its edit"). For RSF documents it is persisted per
-worksheet in the container's display metadata; in plain CSV it is local
-view state only and never changes the file's bytes.
+tional state rides with its edit"). On a worksheet it is the edited cell that
+wraps, and it is saved with the cell; in plain CSV it is the whole table, as
+local view state only, which never changes the file's bytes.
 
 Only affected row heights are recomputed after a cell edit, formula
 recalculation, column-width change or auto-fit, sheet-font change, locale

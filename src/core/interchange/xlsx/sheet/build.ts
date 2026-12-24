@@ -28,7 +28,6 @@ import { inputOf, needsQuoting } from '../cell-input';
 import { FormulaReader } from '../formula-fill';
 import type { FormulaScope, FormulaTranslation } from '../read/formula';
 import type { LossLog } from '../losses';
-import { flagElement } from '../package';
 import {
   type RawCell,
   type RawFormula,
@@ -50,7 +49,7 @@ import {
 import { digitWidth, EXTRA_PADDING, PX_PER_POINT, widthToPixels } from '../sizes';
 import type { RichPart } from '../read/strings';
 import type { CellFormat, StyleSheet } from '../read/styles';
-import { boolAttr, child, numAttr } from '../xml';
+import { boolAttr, numAttr } from '../xml';
 
 /** What every worksheet of one file is read with. */
 export interface BookContext {
@@ -108,14 +107,6 @@ const MAX_FORMULA_CHARS = 1_000_000_000;
 /** Columns with a setting of their own and the look of their blank cells. */
 type ColumnLook = Omit<ColumnSetting, 'format'> & { format: CellFormat | null };
 
-/** What a text's own fonts come to, worked out once for all the cells that hold it. */
-interface PartsInfo {
-  strike: boolean;
-  script: boolean;
-  /** The runs, by the style of the cell they are in. */
-  runs: Map<CellStyle | null, TextRun[] | null>;
-}
-
 /** A row's inputs are kept without holes unless a cell stands further than this from the one before it. */
 const MAX_GAP = 64;
 
@@ -149,13 +140,13 @@ export class SheetBuilder implements SheetHandler {
   private readonly formulas: FormulaReader;
   private readonly styleCache = new Map<CellFormat, Array<CellStyle | null | undefined>>();
   private readonly placedStyles = new Map<CellStyle, CellStyle | null>();
-  private readonly partsInfo = new WeakMap<readonly RichPart[], PartsInfo>();
+  /** What a text's own fonts come to, by the style of the cell it is in: worked out once for all that hold it. */
+  private readonly partRuns = new WeakMap<readonly RichPart[], Map<CellStyle | null, TextRun[] | null>>();
   private laidOut: SheetGeometry | null = null;
   private columns: ColumnLook[] = [];
   private columnFills = false;
   private rowFill = false;
   private tallRow = false;
-  private wraps = false;
   /** The rows the file hides, by hand or by its filter, and those it says nothing of that. */
   private readonly rowsHidden = new Set<number>();
   private readonly rowsShown = new Set<number>();
@@ -303,11 +294,8 @@ export class SheetBuilder implements SheetHandler {
     }
     cells[col] = input;
     this.reach(row, col);
-    if (format.wrap) {
-      this.wraps = true;
-      if ((this.heights.get(row) ?? 0) < 0) {
-        this.heights.delete(row); // the app measures wrapped text itself
-      }
+    if (format.wrap && (this.heights.get(row) ?? 0) < 0) {
+      this.heights.delete(row); // the app measures wrapped text itself
     }
   }
 
@@ -417,7 +405,7 @@ export class SheetBuilder implements SheetHandler {
     }
     this.rowStyles.set(col, style);
     this.maxStyledCol = Math.max(this.maxStyledCol, col);
-    this.revisit ||= style?.verticalAlign === 'top' || style?.verticalAlign === 'middle';
+    this.revisit ||= style?.verticalAlign === 'middle';
     if (visibleBlank && style !== null) {
       this.styledRows = Math.max(this.styledRows, row + 1);
       this.styledCols = Math.max(this.styledCols, col + 1);
@@ -465,26 +453,17 @@ export class SheetBuilder implements SheetHandler {
     if (!cell.parts || cell.value.type !== 'string' || input !== cell.value.value) {
       return style;
     }
-    const known = this.infoOf(cell.parts).runs;
+    let known = this.partRuns.get(cell.parts);
+    if (!known) {
+      known = new Map();
+      this.partRuns.set(cell.parts, known);
+    }
     let runs = known.get(style);
     if (runs === undefined) {
       runs = this.runsOf(cell.parts, style ?? {});
       known.set(style, runs);
     }
     return runs ? { ...style, runs } : style;
-  }
-
-  private infoOf(parts: readonly RichPart[]): PartsInfo {
-    let info = this.partsInfo.get(parts);
-    if (!info) {
-      info = {
-        strike: parts.some(({ props }) => flagElement(child(props, 'strike'))),
-        script: parts.some(({ props }) => /script$/.test(child(props, 'vertAlign')?.attrs.val ?? '')),
-        runs: new Map(),
-      };
-      this.partsInfo.set(parts, info);
-    }
-    return info;
   }
 
   private runsOf(parts: readonly RichPart[], cell: CellStyle): TextRun[] | null {
@@ -498,9 +477,10 @@ export class SheetBuilder implements SheetHandler {
       const run: TextRun = { text };
       if (props) {
         const font: RunFormat = readRun(props);
-        for (const key of ['bold', 'italic', 'underline'] as const) {
+        for (const key of ['bold', 'italic', 'underline', 'doubleUnderline', 'strike'] as const) {
           if ((font[key] ?? false) !== (cell[key] ?? false)) run[key] = font[key] ?? false;
         }
+        if (font.script !== cell.script) run.script = font.script ?? 'baseline';
         if (font.textColor !== cell.textColor) run.textColor = font.textColor ?? '#000000';
         const family = font.fontFamily ?? defaultFont.family ?? undefined;
         if (font.fontFamily !== cell.fontFamily && family !== undefined) run.fontFamily = family;
@@ -525,17 +505,8 @@ export class SheetBuilder implements SheetHandler {
         losses.add('numberFormat', this.name, row, col);
       }
     }
-    for (const lost of format.lost) {
-      if (!blank || lost === 'fillPattern' || lost === 'diagonalBorder') {
-        losses.add(lost, this.name, row, col);
-      }
-    }
-    const info = cell.parts && this.infoOf(cell.parts);
-    if (info?.strike) {
-      losses.add('strike', this.name, row, col);
-    }
-    if (info?.script) {
-      losses.add('textLayout', this.name, row, col);
+    for (const lost of blank ? [] : format.lost) {
+      losses.add(lost, this.name, row, col);
     }
   }
 
@@ -568,7 +539,7 @@ export class SheetBuilder implements SheetHandler {
     return this.valueRows === 0 && this.styledRows === 0;
   }
 
-  /** Give `sheet` (made from {@link rows}, with its merged cells) its styles, sizes and wrapping. */
+  /** Give `sheet` (made from {@link rows}, with its merged cells) its styles and sizes. */
   decorate(sheet: Worksheet): void {
     const formulas = this.runs.finish(sheet.rowCount, sheet.columnCount);
     if (formulas) {
@@ -591,9 +562,6 @@ export class SheetBuilder implements SheetHandler {
       }
     }
     sheet.rowHeights = heights;
-    if (this.wraps) {
-      sheet.displayWrap = true;
-    }
     sheet.displayColWidths = this.columnWidths(sheet.columnCount);
     sheet.view.colWidths = sheet.displayColWidths.slice();
   }
@@ -633,8 +601,7 @@ export class SheetBuilder implements SheetHandler {
 
   /** `style` without a vertical placement that is the app's own for this worksheet. */
   private placed(style: CellStyle | null): CellStyle | null {
-    // Text is in the middle of its row, and at the top where rows wrap.
-    if (style?.verticalAlign !== (this.wraps ? 'top' : 'middle')) {
+    if (style?.verticalAlign !== 'middle') {
       return style;
     }
     let out = this.placedStyles.get(style);

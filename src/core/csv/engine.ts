@@ -178,8 +178,8 @@ export function openXlsxStrings({ payload, deflated, size, crc32 }: ZipData): Xl
  * without the WASM engine. `rooms` is the room for text in the first columns
  * and `room` that in the others, px. The caller frees it.
  */
-export function newXlsxSheet(wrap: boolean, rooms: readonly number[], room: number): XlsxSheetWriter | null {
-  return activeEngine.name === 'wasm' ? new XlsxSheetWriter(wrap, Float64Array.from(rooms), room) : null;
+export function newXlsxSheet(rooms: readonly number[], room: number): XlsxSheetWriter | null {
+  return activeEngine.name === 'wasm' ? new XlsxSheetWriter(Float64Array.from(rooms), room) : null;
 }
 
 /** A writer of the shared strings part, or null without the WASM engine. The caller frees it. */

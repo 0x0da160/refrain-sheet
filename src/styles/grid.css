@@ -189,8 +189,9 @@
 
 .vcell {
   flex: none;
-  border-right: 1px solid var(--canvas-grid);
-  border-bottom: 1px solid var(--canvas-grid);
+  /* The lines are a cell's own where a fill covers them (cell-paint.ts). */
+  border-right: 1px solid var(--line-right, var(--canvas-grid));
+  border-bottom: 1px solid var(--line-bottom, var(--canvas-grid));
   padding: calc(3px * var(--sheet-zoom, 1)) calc(6px * var(--sheet-zoom, 1));
   /* Resolved from the *inherited* (zoom-scaled) row height, so the line box
      tracks the row height at every zoom level. */
@@ -236,7 +237,7 @@
   top: 0;
   left: 0;
   height: 0;
-  border: 0;
+  border-block: 0;
   pointer-events: none;
 }
 
@@ -1361,6 +1362,9 @@
 .rich-text-toolbar {
   position: fixed;
   z-index: var(--z-menu);
+  flex-wrap: wrap;
+  /* The room `show()` keeps at both sides of the window. */
+  max-width: calc(100vw - 2 * var(--space-2));
 }
 
 /* The recent and the ready-made colors: buttons of the toolbar like the others. */

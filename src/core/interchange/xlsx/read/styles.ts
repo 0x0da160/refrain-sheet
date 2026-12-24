@@ -2,19 +2,34 @@
 /**
  * The styles part of an `.xlsx` file: each cell format (`cellXfs`) as the
  * app's {@link CellStyle}, and the differential formats conditional
- * formatting uses. What the app has no place for (strikethrough, an indent,
- * rotated text, a pattern fill) is named on the format, so the importer can
- * count the cells it affects.
+ * formatting uses. What the app has no place for (lines of text spread over
+ * the height of a cell) is named on the format, so the importer can count
+ * the cells it affects.
  */
 import {
+  type FillGradient,
+  type FillPattern,
+  isFillPattern,
+  MAX_GRADIENT_STOPS,
+} from '../../../workbook/cell/fill';
+import {
+  type BorderDash,
   type BorderLineStyle,
   type BorderSide,
   type BorderWidth,
+  BORDER_DASH_KEY,
   BORDER_STYLE_KEY,
   BORDER_WIDTH_KEY,
   type CellStyle,
   isEmptyCellStyle,
 } from '../../../workbook/cell/style';
+import {
+  MAX_INDENT,
+  type TextRotation,
+  type TextScript,
+  type TextSpread,
+  SPREAD_SIDE,
+} from '../../../workbook/cell/text-layout';
 import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { RunFormat } from '../../../workbook/rich-text';
@@ -25,7 +40,7 @@ import { flagElement } from '../package';
 import { boolAttr, child, childrenOf, numAttr, type XmlNode } from '../xml';
 
 /** What a cell format carries that the app cannot show. */
-type LostStyle = 'strike' | 'textLayout' | 'fillPattern' | 'diagonalBorder';
+type LostStyle = 'textLayout';
 
 export interface CellFormat {
   /**
@@ -55,21 +70,21 @@ export interface StyleSheet {
   readonly readRun: (props: XmlNode | undefined) => RunFormat;
 }
 
-/** Excel's line styles as the app's line style and width. */
-export const LINES: Readonly<Record<string, readonly [BorderLineStyle, BorderWidth]>> = {
-  hair: ['dotted', 'thin'],
+/** The format's line styles as the app's line style and width, and the finer style where it has one. */
+export const LINES: Readonly<Record<string, readonly [BorderLineStyle, BorderWidth, BorderDash?]>> = {
+  hair: ['dotted', 'thin', 'hair'],
   thin: ['solid', 'thin'],
   medium: ['solid', 'medium'],
   thick: ['solid', 'thick'],
   dashed: ['dashed', 'thin'],
   dotted: ['dotted', 'thin'],
   double: ['double', 'thick'],
-  dashDot: ['dashed', 'thin'],
-  dashDotDot: ['dashed', 'thin'],
+  dashDot: ['dashed', 'thin', 'dashDot'],
+  dashDotDot: ['dashed', 'thin', 'dashDotDot'],
   mediumDashed: ['dashed', 'medium'],
-  mediumDashDot: ['dashed', 'medium'],
-  mediumDashDotDot: ['dashed', 'medium'],
-  slantDashDot: ['dashed', 'medium'],
+  mediumDashDot: ['dashed', 'medium', 'dashDot'],
+  mediumDashDotDot: ['dashed', 'medium', 'dashDotDot'],
+  slantDashDot: ['dashed', 'medium', 'slantDashDot'],
 };
 
 const SIDES: ReadonlyArray<readonly [string, BorderSide]> = [
@@ -83,8 +98,9 @@ export interface FontInfo {
   format: RunFormat;
   family: string | null;
   size: number | null;
-  strike: boolean;
 }
+
+const SCRIPTS: Readonly<Record<string, TextScript>> = { superscript: 'super', subscript: 'sub' };
 
 /** A size as the app stores it: the nearest half point from 6 to 96. */
 function fontSizeOf(node: XmlNode | undefined): number | null {
@@ -97,7 +113,13 @@ export function readFont(node: XmlNode | undefined, palette: Palette): FontInfo 
   if (flagElement(child(node, 'b'))) format.bold = true;
   if (flagElement(child(node, 'i'))) format.italic = true;
   const underline = child(node, 'u');
-  if (underline && underline.attrs.val !== 'none') format.underline = true;
+  if (underline && underline.attrs.val !== 'none') {
+    format.underline = true;
+    if (/^double/.test(underline.attrs.val ?? '')) format.doubleUnderline = true;
+  }
+  if (flagElement(child(node, 'strike'))) format.strike = true;
+  const script = SCRIPTS[child(node, 'vertAlign')?.attrs.val ?? ''];
+  if (script) format.script = script;
   const color = child(node, 'color');
   const hex = color && !isAutomaticText(color, palette) ? sheetColor(color, palette) : null;
   if (hex) format.textColor = hex;
@@ -106,32 +128,58 @@ export function readFont(node: XmlNode | undefined, palette: Palette): FontInfo 
     format,
     family: normalizeFontFamily(name?.attrs.val ?? ''),
     size: fontSizeOf(node),
-    strike: flagElement(child(node, 'strike')),
   };
 }
 
-/** The background of a fill, and whether the app shows all of it. */
-function readFill(node: XmlNode | undefined, palette: Palette): { color: string | null; exact: boolean } {
-  const pattern = child(node, 'patternFill');
-  if (pattern) {
-    const type = pattern.attrs.patternType ?? 'none';
-    if (type === 'none') {
-      return { color: null, exact: true };
-    }
-    const front = sheetColor(child(pattern, 'fgColor'), palette);
-    const back = sheetColor(child(pattern, 'bgColor'), palette);
-    return type === 'solid' ? { color: front ?? back, exact: true } : { color: back ?? front, exact: false };
-  }
-  const stops = childrenOf(child(node, 'gradientFill'), 'stop');
-  const first = stops.length > 0 ? sheetColor(child(stops[0], 'color'), palette) : null;
-  return { color: first, exact: stops.length === 0 };
+/** A cell's fill; `backgroundColor` is the nearest single color to a pattern or a gradient. */
+interface Fill {
+  backgroundColor?: string;
+  fillPattern?: FillPattern;
+  patternColor?: string;
+  fillGradient?: FillGradient;
 }
 
-export function readBorders(
-  node: XmlNode | undefined,
-  palette: Palette,
-  style: CellStyle,
-): { diagonal: boolean } {
+function readFill(node: XmlNode | undefined, palette: Palette): Fill {
+  const pattern = child(node, 'patternFill');
+  if (!pattern) {
+    const fillGradient = readGradient(child(node, 'gradientFill'), palette);
+    return fillGradient ? { backgroundColor: fillGradient.stops[0].color, fillGradient } : {};
+  }
+  const type = pattern.attrs.patternType ?? 'none';
+  if (type === 'none') {
+    return {};
+  }
+  const front = sheetColor(child(pattern, 'fgColor'), palette) ?? undefined;
+  const back = sheetColor(child(pattern, 'bgColor'), palette) ?? undefined;
+  if (!isFillPattern(type)) {
+    const backgroundColor = front ?? back;
+    return backgroundColor === undefined ? {} : { backgroundColor };
+  }
+  return { backgroundColor: back ?? '#ffffff', fillPattern: type, patternColor: front ?? '#000000' };
+}
+
+function readGradient(node: XmlNode | undefined, palette: Palette): FillGradient | null {
+  const share = (value: string | undefined): number => Math.max(0, Math.min(1, numAttr(value) ?? 0));
+  const stops = childrenOf(node, 'stop')
+    .slice(0, MAX_GRADIENT_STOPS)
+    .flatMap((stop) => {
+      const color = sheetColor(child(stop, 'color'), palette);
+      return color ? [{ at: share(stop.attrs.position), color }] : [];
+    });
+  if (!node || stops.length === 0) {
+    return null;
+  }
+  if (stops.length === 1) stops.push({ ...stops[0], at: 1 });
+  const { type, degree, left, right, top, bottom } = node.attrs;
+  if (type !== 'path') {
+    return { angle: numAttr(degree) ?? 0, stops };
+  }
+  // The middle of the rectangle the colors go outward from: a corner, or the center of the cell.
+  const middle = (from: string | undefined, to: string | undefined): number => (share(from) + share(to)) / 2;
+  return { center: { x: middle(left, right), y: middle(top, bottom) }, stops };
+}
+
+export function readBorders(node: XmlNode | undefined, palette: Palette, style: CellStyle): void {
   for (const [name, side] of SIDES) {
     // `start` and `end` are the names Strict files use for left and right.
     const strict = name === 'left' ? 'start' : name === 'right' ? 'end' : name;
@@ -143,45 +191,69 @@ export function readBorders(
     style[side] = sheetColor(child(line, 'color'), palette) ?? '#000000';
     if (look[0] !== 'solid') style[BORDER_STYLE_KEY[side]] = look[0];
     if (look[1] !== 'thin') style[BORDER_WIDTH_KEY[side]] = look[1];
+    if (look[2]) style[BORDER_DASH_KEY[side]] = look[2];
   }
-  const diagonal = child(node, 'diagonal')?.attrs.style;
-  return {
-    diagonal:
-      diagonal !== undefined &&
-      diagonal !== 'none' &&
-      (boolAttr(node?.attrs.diagonalUp) || boolAttr(node?.attrs.diagonalDown)),
-  };
+  readDiagonal(node, palette, style);
 }
 
-function horizontalOf(value: string | undefined): CellStyle['horizontalAlign'] {
-  switch (value) {
-    case 'left':
-    case 'justify':
-    case 'fill':
-    case 'distributed':
-      return 'left';
-    case 'center':
-    case 'centerContinuous':
-      return 'center';
-    case 'right':
-      return 'right';
-    default:
-      return undefined;
+function readDiagonal(node: XmlNode | undefined, palette: Palette, style: CellStyle): void {
+  const line = child(node, 'diagonal');
+  const look = LINES[line?.attrs.style ?? ''];
+  const up = boolAttr(node?.attrs.diagonalUp);
+  const down = boolAttr(node?.attrs.diagonalDown);
+  if (!look || (!up && !down)) {
+    return;
   }
+  style.borderDiagonal = sheetColor(child(line, 'color'), palette) ?? '#000000';
+  style.diagonal = up && down ? 'both' : up ? 'up' : 'down';
+  if (look[0] !== 'solid') style.borderDiagonalStyle = look[0];
+  if (look[1] !== 'thin') style.borderDiagonalWidth = look[1];
+  if (look[2]) style.borderDiagonalDash = look[2];
 }
 
-/** Whether an alignment asks for a text layout the app does not have (an indent, rotation, shrinking). */
-function layoutLost(align: XmlNode | undefined): boolean {
+/** Each `horizontal` as the side the text is at, and how it takes up the width. */
+const HORIZONTAL: Readonly<
+  Record<string, readonly [NonNullable<CellStyle['horizontalAlign']>, TextSpread?]>
+> = {
+  left: ['left'],
+  center: ['center'],
+  right: ['right'],
+  justify: [SPREAD_SIDE.justify, 'justify'],
+  fill: [SPREAD_SIDE.fill, 'fill'],
+  distributed: [SPREAD_SIDE.distributed, 'distributed'],
+  centerContinuous: [SPREAD_SIDE.across, 'across'],
+};
+
+/** `textRotation`: up to 90 is counterclockwise, 91 to 180 is 1 to 90 clockwise, 255 is stacked. */
+function rotationOf(value: number | null): TextRotation | undefined {
+  if (value === 255) {
+    return 'stacked';
+  }
+  const turn = Math.round(value ?? 0);
+  return turn > 0 && turn <= 180 ? (turn <= 90 ? turn : 90 - turn) : undefined;
+}
+
+/** How the text is laid out, onto `style`; true when the app cannot do all of it. */
+function readAlignment(align: XmlNode | undefined, style: CellStyle): boolean {
   if (!align) {
     return false;
   }
-  const { horizontal, indent, textRotation, shrinkToFit } = align.attrs;
-  return (
-    (numAttr(indent) ?? 0) > 0 ||
-    (numAttr(textRotation) ?? 0) !== 0 ||
-    boolAttr(shrinkToFit) ||
-    ['fill', 'distributed', 'centerContinuous'].includes(horizontal ?? '')
-  );
+  const { horizontal = '', vertical, indent, textRotation, shrinkToFit, wrapText } = align.attrs;
+  const [side, spread] = HORIZONTAL[horizontal] ?? [];
+  if (side) style.horizontalAlign = side;
+  if (spread) style.spread = spread;
+  if (vertical === 'top' || vertical === 'justify') style.verticalAlign = 'top';
+  if (vertical === 'center' || vertical === 'distributed') style.verticalAlign = 'middle';
+  const steps = Math.min(MAX_INDENT, Math.round(numAttr(indent) ?? 0));
+  // Applications count an indent from a side only.
+  if (steps > 0 && (side !== 'center' || spread === 'distributed')) style.indent = steps;
+  const rotation = rotationOf(numAttr(textRotation));
+  if (rotation !== undefined) style.rotation = rotation;
+  const wraps = boolAttr(wrapText);
+  if (wraps) style.wrap = true;
+  // Wrapped text needs no shrinking, and is not shrunk.
+  if (!wraps && boolAttr(shrinkToFit)) style.shrink = true;
+  return wraps && (vertical === 'justify' || vertical === 'distributed');
 }
 
 /** Read the styles part (null when the file has none) and the theme. */
@@ -228,21 +300,14 @@ export function readStyles(
     const index = (name: string): number => numAttr(xf?.attrs[name]) ?? 0;
     const align = child(xf, 'alignment');
     const font = fonts[index('fontId')];
-    const fill = fills[index('fillId')] ?? { color: null, exact: true };
-    const lost: LostStyle[] = [];
-    const style: CellStyle = font ? { ...fontFormat(font) } : {};
-    if (font?.strike) lost.push('strike');
-    if (fill.color !== null) style.backgroundColor = fill.color;
-    if (!fill.exact) lost.push('fillPattern');
-    const { diagonal } = readBorders(borders[index('borderId')], palette, style);
-    if (diagonal) lost.push('diagonalBorder');
-    const visibleBlank = fill.color !== null || SIDES.some(([, side]) => style[side] !== undefined);
-    const horizontal = horizontalOf(align?.attrs.horizontal);
-    if (horizontal) style.horizontalAlign = horizontal;
+    const style: CellStyle = { ...(font ? fontFormat(font) : {}), ...fills[index('fillId')] };
+    readBorders(borders[index('borderId')], palette, style);
+    const visibleBlank =
+      style.backgroundColor !== undefined ||
+      style.borderDiagonal !== undefined ||
+      SIDES.some(([, side]) => style[side] !== undefined);
+    const lost: LostStyle[] = readAlignment(align, style) ? ['textLayout'] : [];
     const vertical = align?.attrs.vertical;
-    if (vertical === 'top' || vertical === 'justify') style.verticalAlign = 'top';
-    if (vertical === 'center' || vertical === 'distributed') style.verticalAlign = 'middle';
-    if (layoutLost(align)) lost.push('textLayout');
     return {
       style: isEmptyCellStyle(style) ? null : style,
       bottom: vertical === undefined || vertical === 'bottom',

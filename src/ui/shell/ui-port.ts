@@ -10,6 +10,7 @@ import type { Tab } from '../../app/state';
 import { closeColumnMenu } from '../column-menu';
 import { closeAllContextMenus } from '../context-menu';
 import type { Dialogs } from '../dialogs';
+import { chooseTextLayout } from '../dialogs/text-layout';
 import type { FindBar } from '../find/bar';
 import type { Grid } from '../grid';
 import type { ImportCheckPanel } from '../import-check-panel';
@@ -135,6 +136,7 @@ export function createUiPort({
       dialogs.chooseBorders(current, currentLineStyle, currentWidth, onApply),
     chooseNumberFormat: (current, sample, dates) => dialogs.chooseNumberFormat(current, sample, dates),
     chooseFont: (current) => dialogs.chooseFont(current),
+    chooseTextLayout: (current) => chooseTextLayout(current),
     chooseMarkdownBlockKind: (current) => chooseMarkdownBlockKind(current),
     chooseMarkdownLink: (current) => chooseMarkdownLink(current),
     setBusy: (label, progress) => {

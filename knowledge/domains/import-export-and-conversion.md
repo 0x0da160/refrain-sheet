@@ -91,7 +91,8 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 ### XLSX import
 
 What is read: values, formulas, number and date formats, fonts, colors,
-borders, alignment, wrapping, text with parts of its own font, column widths
+pattern and gradient fills, borders and diagonal lines, alignment, indents,
+rotation, wrapping and shrinking, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
@@ -164,7 +165,7 @@ themes.
   (`xlsx/format-change.ts`) is applied to the format the cell has in the file,
   as a new format at the end of the list
   (`src/core/interchange/xlsx/patch/style.ts`). So the settings the app does not
-  have (strikethrough, theme fonts, diagonal lines, indents) stay, and no format
+  have (theme colors and fonts, the reading order, protection) stay, and no format
   another cell uses ever changes.
 - **How a worksheet is shown** is compared with how it was when the file was
   opened (`SheetShown`): column widths, row heights, frozen panes, grid lines,

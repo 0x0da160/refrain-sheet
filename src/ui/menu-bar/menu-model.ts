@@ -8,6 +8,7 @@
  */
 import type { IconNode } from 'lucide';
 import type { CommandId } from '../../app/commands';
+import type { TextLook } from '../../app/commands/format';
 import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
 import type { SheetFontId } from '../../app/sheet-font';
 
@@ -79,8 +80,8 @@ export interface MenuChecks {
   typeColors: () => boolean;
   /** Whether the app is shown full screen (View > Full Screen). */
   fullscreen: () => boolean;
-  /** Whether Bold/Italic/Underline is "on" for the whole current selection. */
-  formatActive: (key: 'bold' | 'italic' | 'underline') => boolean;
+  /** Whether a look of the text (bold, struck through) is "on" for the whole current selection. */
+  formatActive: (key: TextLook) => boolean;
   /** Whether the whole current selection sits at `align`. */
   alignActive: (align: 'left' | 'center' | 'right') => boolean;
   /** Whether the whole current selection sits at `align` up and down. */

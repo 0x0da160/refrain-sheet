@@ -3,15 +3,15 @@
  * What the selected cell holds, at the end of the formula bar: the type of
  * its value (「日付」), or in its place what is easy to miss about it
  * (「文字列の数値 3 個」). The button opens a popover with the reason and what
- * can be done (design system D-53, `./cell-hint-popover.ts`). What there is
+ * can be done (design system D-53, `./hint-popover.ts`). What there is
  * to tell is found by `src/core/workbook/cell/hints.ts` and `src/core/workbook/cell/types.ts`; no
  * result changes unless a button in the popover is pressed.
  */
 import { Info, type IconNode } from 'lucide';
-import { hintedDoc } from '../app/commands/cell-hints';
-import { t } from '../app/i18n';
-import type { AppState, Tab } from '../app/state';
-import { formatSerialAsDate } from '../core/formula/text-format';
+import { hintedDoc } from '../../app/commands/cell-hints';
+import { t } from '../../app/i18n';
+import type { AppState, Tab } from '../../app/state';
+import { formatSerialAsDate } from '../../core/formula/text-format';
 import {
   type CellPlace,
   type ChangedNumber,
@@ -19,14 +19,14 @@ import {
   findTextNumbers,
   formulaHints,
   type TextNumbers,
-} from '../core/workbook/cell/hints';
-import { shownParts } from '../core/workbook/cell/number-format';
-import { type CellType, cellTypeAt, lookalikeAt } from '../core/workbook/cell/types';
-import type { RsfDocument } from '../core/rsf/document';
-import { openHintPopover } from './cell-hint-popover';
-import { CELL_TYPE_ICONS, cellTypeName, cellTypeWords } from './cell-type-icons';
-import { barButton, setButtonIcon, setButtonLabel } from './components/button';
-import { setTooltip } from './tooltip';
+} from '../../core/workbook/cell/hints';
+import { shownParts } from '../../core/workbook/cell/number-format';
+import { type CellType, cellTypeAt, lookalikeAt } from '../../core/workbook/cell/types';
+import type { RsfDocument } from '../../core/rsf/document';
+import { openHintPopover } from './hint-popover';
+import { CELL_TYPE_ICONS, cellTypeName, cellTypeWords } from './type-icons';
+import { barButton, setButtonIcon, setButtonLabel } from '../components/button';
+import { setTooltip } from '../tooltip';
 
 /** What there is to tell about one cell: a number, a text that looks like one, a formula, or just its type. */
 export type CellHint =

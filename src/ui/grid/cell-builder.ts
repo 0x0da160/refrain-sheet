@@ -32,7 +32,7 @@ import { drawnByCode } from '../../core/workbook/cell/number-format';
 import { isKeptValue } from '../../core/workbook/entered-input';
 import { runsForText, type TextRun } from '../../core/workbook/rich-text';
 import { columnLabel, type FormulaRefRange } from '../../core/formula';
-import { cellTypeWords } from '../cell-type-icons';
+import { cellTypeWords } from '../cell/type-icons';
 import { el } from '../dom';
 import type { FormulaLivePreview } from '../formula-bar';
 import { createIcon } from '../icon';
@@ -353,6 +353,14 @@ export class CellBuilder {
     spacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     rowEl.append(spacer);
     rowEl.append(...this.core.metrics.shownCols(tab, win.colStart, win.colEnd).map(build));
+    this.appendTextFromOutside(tab, rowEl, row);
+  }
+
+  /** The text of cells out of sight that reaches the window over blank cells. */
+  private appendTextFromOutside(tab: Tab, rowEl: HTMLElement, row: number): void {
+    this.core.text.appendFromOutside(tab, rowEl, row, (col) =>
+      this.buildDataCell(tab, row, col, tab.doc.fieldCount(row)),
+    );
   }
 
   /** Append the cells `build` makes for the pinned columns, each stuck right of the row numbers and of the ones before it. */
@@ -493,11 +501,15 @@ export class CellBuilder {
       if (looksLike) {
         titleParts.push(t('grid.looksOtherwiseTitle', cellTypeWords(looksLike)));
       }
+      const whole = this.core.text.lay(tab, cell, row, col, value);
+      if (whole !== null) {
+        titleParts.push(t('grid.wholeNumberTitle', { value: whole }));
+      }
       setTooltip(cell, titleParts.join('\n'));
       if (rich) {
-        // Each part carries its own underline; a cell-wide one could not be
+        // Each part carries its own lines; cell-wide ones could not be
         // switched off for a plain part.
-        cell.classList.remove('cell-underline');
+        cell.classList.remove('cell-underline', 'cell-double', 'cell-strike');
       }
     }
   }
@@ -571,12 +583,11 @@ export class CellBuilder {
     if (!isWorkbook(doc) || doc.activeSheet.kind !== 'grid') {
       return null;
     }
-    const runs = doc.getStyle(row, col)?.runs;
-    if (!runs) {
-      return null;
-    }
-    const input = doc.getValue(row, col);
-    return input.trim() === shown.trim() ? runsForText(runs, input) : null;
+    const { runs, script } = doc.getStyle(row, col) ?? {};
+    const input = runs ? doc.getValue(row, col) : '';
+    const parts = runs && input.trim() === shown.trim() ? runsForText(runs, input) : null;
+    // A whole text that is raised or lowered is drawn as one such part.
+    return parts ?? (script && script !== 'baseline' && shown !== '' ? [{ text: shown }] : null);
   }
 
   /**
@@ -699,6 +710,11 @@ export class CellBuilder {
         continue; // never clobber the cell under an open inline editor
       }
       this.paintCell(tab, cell, row, col);
+    }
+    for (const rowEl of this.core.canvas.querySelectorAll<HTMLElement>(
+      '[role="row"][data-row]:not(.merge-row)',
+    )) {
+      this.appendTextFromOutside(tab, rowEl, Number(rowEl.dataset.row));
     }
   }
 }

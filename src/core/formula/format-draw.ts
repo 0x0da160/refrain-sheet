@@ -212,19 +212,19 @@ function scientific(value: Decimal, whole: number, places: number): { shown: Dec
 /** The characters General has for a number, its point included. */
 const GENERAL_WIDTH = 11;
 
-/** A number from 0 up as `General` shows it: rounded to {@link GENERAL_WIDTH} characters, or with a power of ten. */
-function generalText(value: number): string {
+/** A number from 0 up as `General` shows it: rounded to `width` characters, or with a power of ten. */
+export function generalNumber(value: number, width = GENERAL_WIDTH): string {
   const exact = decimalOf(value);
   const { point } = exact;
-  const places = Math.max(0, GENERAL_WIDTH - 1 - Math.max(1, point));
+  const places = Math.max(0, width - 1 - Math.max(1, point));
   const rounded = roundDecimal(exact, places);
   // Below 0.0001 only a number that needs no rounding stays without a power.
   const fits = point > -4 || rounded.digits === exact.digits;
-  if (value === 0 || (fits && rounded.point <= GENERAL_WIDTH)) {
+  if (value === 0 || (fits && rounded.point <= width)) {
     const { whole, decimals } = split(rounded);
     return (whole || '0') + (decimals === '' ? '' : `.${decimals}`);
   }
-  const { shown, power } = scientific(exact, 1, 5);
+  const { shown, power } = scientific(exact, 1, Math.min(5, Math.max(0, width - 6)));
   const digits = `${shown.digits[0]}${shown.digits.length > 1 ? `.${shown.digits.slice(1)}` : ''}`;
   return `${digits}E${power < 0 ? '-' : '+'}${String(Math.abs(power)).padStart(2, '0')}`;
 }
@@ -370,7 +370,7 @@ function drawWith(section: CodeSection, value: number, language: DisplayLanguage
       return out;
     }
     case 'general':
-      return drawParts(new Drawing(color), section.parts, kanjiNumber(generalText(size), digits));
+      return drawParts(new Drawing(color), section.parts, kanjiNumber(generalNumber(size), digits));
     case 'text':
       return drawParts(new Drawing(color), section.parts, numberToText(value));
     case 'date': {

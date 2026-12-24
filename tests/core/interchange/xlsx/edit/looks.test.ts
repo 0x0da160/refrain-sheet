@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { setRowHeights } from '../../../../../src/app/commands/row-height';
 import type { CellStyle } from '../../../../../src/core/workbook/cell/style';
+import { cellLabel } from '../../../../../src/core/formula';
+import { FINER_LOOKS } from '../../../../support/finer-looks';
 import { OpenXlsx, partsOf, place, type SavedXlsx } from '../../../../support/xlsx-edits';
 import { rowsXml, type TestBook, xlsxFile } from '../../../../support/xlsx-files';
 
@@ -82,13 +84,10 @@ describe('the look of a cell', () => {
     const book = await sheetOf(rowsXml([['<c s="1"><v>1</v></c>']]));
     look(book, { A1: () => null });
     const saved = await book.save();
-    // The app shows no strikethrough and no diagonal line, so nobody asked for them to go.
     expect(added(saved, 'fonts')).toBe(
-      '<font><strike/><sz val="11"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>',
+      '<font><sz val="11"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>',
     );
-    expect(added(saved, 'borders')).toBe(
-      '<border diagonalUp="1"><left/><right/><top/><bottom/><diagonal style="thin"/></border>',
-    );
+    expect(added(saved, 'borders')).toBe(''); // the first one of the file is as plain
     expect(added(saved, 'cellXfs')).toContain('numFmtId="0"');
     expect(added(saved, 'cellXfs')).toContain('<protection locked="0"/>');
     expect(added(saved, 'cellXfs')).not.toContain('horizontal');
@@ -102,9 +101,10 @@ describe('the look of a cell', () => {
       { numberFormat: { kind: 'number', decimals: 2, thousands: true } },
       { numberFormat: { kind: 'currency', decimals: 0, thousands: true, currencySymbol: '¥' } },
       { horizontalAlign: 'right', verticalAlign: 'top' },
+      ...FINER_LOOKS,
     ];
     const book = await sheetOf(rowsXml([styles.map((_, i) => `<c><v>${i + 1}</v></c>`)]));
-    look(book, Object.fromEntries(styles.map((style, i) => [`${'ABCDE'[i]}1`, () => style])));
+    look(book, Object.fromEntries(styles.map((style, i) => [cellLabel(0, i), () => style])));
     const back = await (await book.save()).back();
     expect(styles.map((_, col) => back.first.getStyle(0, col))).toEqual(styles);
   });

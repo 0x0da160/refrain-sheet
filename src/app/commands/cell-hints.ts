@@ -4,7 +4,7 @@
  * else (`src/core/workbook/cell/hints.ts` finds them): a notice right after the
  * cell was typed or pasted, and the step that makes a number text again, as
  * it was typed. The formula bar has the same for the selected cell at any
- * time (`src/ui/cell-hint.ts`).
+ * time (`src/ui/cell/hint.ts`).
  */
 import { cellLabel, isFormula, quoteSheetName } from '../../core/formula';
 import { momentFromText } from '../../core/formula/text-number';

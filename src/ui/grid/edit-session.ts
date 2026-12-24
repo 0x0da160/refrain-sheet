@@ -242,9 +242,9 @@ export class EditSession {
     }
     const input = this.core.sink;
     input.classList.add('cell-editor');
-    // Wrap Long Cell Text off: a long line widens the editor instead of
-    // wrapping inside the cell box (see `editorWidth`).
-    input.classList.toggle('nowrap', !this.core.state.wrapCells);
+    // A cell that does not wrap its text: a long line widens the editor
+    // instead of wrapping inside the cell box (see `editorWidth`).
+    input.classList.toggle('nowrap', !this.core.text.wraps(tab, row, col));
     input.setAttribute('aria-label', t('formulaBar.label'));
     // Editing-help tooltip (preference-controlled): a tooltip for the
     // mouse plus an ARIA description for keyboard/screen-reader users.
@@ -550,7 +550,7 @@ export class EditSession {
    * line is shown clipped, as a non-wrapping cell shows it.
    */
   private liveEditLines(tab: Tab, { row, col }: Selection, value: string): number {
-    const measurer = this.core.state.wrapCells ? this.core.wrap.buildWrapMeasurer() : null;
+    const measurer = this.core.text.wraps(tab, row, col) ? this.core.wrap.buildWrapMeasurer() : null;
     if (measurer === null) {
       return countExplicitLines(value, MAX_WRAP_LINES);
     }

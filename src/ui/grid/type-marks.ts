@@ -7,7 +7,7 @@
 import type { CellType } from '../../core/workbook/cell/types';
 import { cellTypeAt, lookalikeAt } from '../../core/workbook/cell/types';
 import type { RsfDocument } from '../../core/rsf/document';
-import { CELL_TYPE_ICONS } from '../cell-type-icons';
+import { CELL_TYPE_ICONS } from '../cell/type-icons';
 import { createIcon } from '../icon';
 
 /** The class of the grid while its cells have the color of their type. */

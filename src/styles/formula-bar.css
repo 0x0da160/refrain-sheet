@@ -75,7 +75,7 @@
 }
 
 /* What is easy to miss about the selected cell, after the text
-   (`src/ui/cell-hint.ts`). It stays by the first line when the field is made taller. */
+   (`src/ui/cell/hint.ts`). It stays by the first line when the field is made taller. */
 .formula-field > .cell-hint {
   align-self: flex-start;
 }

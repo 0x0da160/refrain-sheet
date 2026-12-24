@@ -7,10 +7,6 @@
  */
 import type { NoticeStep } from '../commands/cell-hints';
 import type { DelimiterId } from '../../core/csv/byte-csv-parser';
-import type { MarkdownBlockKind } from '../../core/markdown/block-kinds';
-import type { BorderLineStyle, BorderSide, BorderWidth, NumberFormat } from '../../core/workbook/cell/style';
-import type { BorderPreset } from '../../core/workbook/border-presets';
-import type { DisplayLanguageId } from '../../core/workbook/display-language';
 import type { OpenAsKind } from '../../core/interchange/open-kind';
 import type { EncodingId } from '../../core/csv/encoding';
 import type { ValidationRule } from '../../core/workbook/data-validation';
@@ -32,6 +28,7 @@ import type { CsvStepsDialogsPort } from './csv-steps-port';
 import type { ExportDialogsPort } from './export-port';
 import type { LinkDialogPort } from './link-port';
 import type { TableDialogPort } from './table-port';
+import type { ColorDialogResult, FormatDialogsPort } from './format-port';
 import type { LossReport, XlsxSaveQuestion } from './xlsx-port';
 
 export type * from './conditional-format-port';
@@ -42,6 +39,7 @@ export type * from './csv-steps-port';
 export type * from './export-port';
 export type * from './link-port';
 export type * from './table-port';
+export type * from './format-port';
 export type * from './xlsx-port';
 import type { SqlRunOutcome, SqlSource } from '../commands/sql';
 import type { DiffRunOutcome, DiffTabOption } from '../commands/diff';
@@ -302,54 +300,6 @@ export interface CellCommentDialogInput {
 /** What the cell-comment dialog resolved to (null = cancelled, nothing changes). */
 export type CellCommentDialogResult = { action: 'apply'; text: string } | { action: 'clear' };
 
-/** What the Text/Background Color dialog resolved to (null = cancelled, nothing changes). */
-export type ColorDialogResult = { action: 'apply'; color: string } | { action: 'clear' };
-
-/**
- * What the Borders dialog resolved to (null = cancelled, nothing changes):
- * either every side's next state for each selected cell (`'apply'`), or a
- * preset drawn across the selected range (`'preset'`: its outline, the
- * lines inside it, one edge, every line, or none).
- */
-export type BordersDialogResult =
-  | {
-      action: 'apply';
-      sides: Partial<Record<BorderSide, string | null>>;
-      /** Line style/width applied to every side being set (checked) by this apply. */
-      lineStyle: BorderLineStyle;
-      width: BorderWidth;
-    }
-  | {
-      action: 'preset';
-      preset: BorderPreset;
-      color: string;
-      lineStyle: BorderLineStyle;
-      width: BorderWidth;
-    };
-
-/**
- * What the Font dialog resolved to (null = cancelled, nothing changes): the
- * selection's font family and size in points, each null to go back to the
- * sheet's own.
- */
-export interface FontDialogResult {
-  fontFamily: string | null;
-  fontSize: number | null;
-}
-
-/** What the Number Format dialog resolved to (null = cancelled, nothing changes). */
-export type NumberFormatDialogResult = { action: 'apply'; format: NumberFormat } | { action: 'clear' };
-
-/** What the Number Format dialog's date preview draws: the cell's date, and the workbook's weekday language. */
-export interface NumberFormatDatePreview {
-  /** The top-left selected cell's date serial (its number, or the date its text names), or null. */
-  sample: number | null;
-  /** The workbook's language for weekday names (`TEXT()`'s, File > This File > Date and Weekday Language…). */
-  language: DisplayLanguageId;
-  /** The cell's text, when it holds one. */
-  text?: string;
-}
-
 /** Non-blocking notices, simple message/confirm dialogs, and the busy indicator — the feedback every flow uses. */
 export interface NotifyPort {
   confirm(title: string, message: string, okLabel: string, cancelLabel: string): Promise<boolean>;
@@ -571,55 +521,6 @@ export interface RangeDialogsPort extends CsvStepsDialogsPort, LinkDialogPort, T
   chooseCleanUp(input: CleanUpDialogInput): Promise<CleanUpChoice | null>;
   /** Remove Duplicate Rows: the columns to compare, with a live count. Null when cancelled. */
   chooseRemoveDuplicates(input: RemoveDuplicatesDialogInput): Promise<RemoveDuplicatesChoice | null>;
-}
-
-/** Cell formatting pickers. */
-export interface FormatDialogsPort {
-  /**
-   * Text Color: a color picker preselected from `current` (null when the
-   * selection has none, or is mixed). Resolves with the chosen color,
-   * `'clear'` to remove it, or null when closed (nothing changes).
-   */
-  chooseTextColor(current: string | null): Promise<ColorDialogResult | null>;
-  /** Background Color — see {@link chooseTextColor}. */
-  chooseBackgroundColor(current: string | null): Promise<ColorDialogResult | null>;
-  /**
-   * The Borders dialog: a preset to draw across the selection (outline,
-   * inside lines, one edge, all, none) with a color, line style and width
-   * preselected from `current`. Each choice is applied through `onApply` at
-   * once; resolves null when closed.
-   */
-  chooseBorders(
-    current: Partial<Record<BorderSide, string>>,
-    currentLineStyle: BorderLineStyle | null,
-    currentWidth: BorderWidth | null,
-    onApply?: ApplyHandler<BordersDialogResult>,
-  ): Promise<BordersDialogResult | null>;
-  /**
-   * The Number Format dialog: number, percent, currency or date with their
-   * fields, or a format code, preselected from `current` (null: none, or
-   * mixed). It previews `sample` (the top-left selected cell's number) or
-   * `dates` in the format. Resolves with the chosen format, `'clear'` to
-   * remove it, or null when closed (nothing changes).
-   */
-  chooseNumberFormat(
-    current: NumberFormat | null,
-    sample?: number | null,
-    dates?: NumberFormatDatePreview,
-  ): Promise<NumberFormatDialogResult | null>;
-  /**
-   * The Font dialog: a font family and a size, preselected from `current`
-   * (the top-left selected cell's). Resolves with the choice, or null when
-   * closed (nothing changes).
-   */
-  chooseFont(current: FontDialogResult): Promise<FontDialogResult | null>;
-  /** Format > Markdown > Paragraph Type…: a small list under the button, `current` marked. Null: closed. */
-  chooseMarkdownBlockKind(current: MarkdownBlockKind | null): Promise<MarkdownBlockKind | null>;
-  /**
-   * Insert > Link…: the address for the selected text, `current` filled in
-   * when it is a link already. An empty string takes the link off; null: closed.
-   */
-  chooseMarkdownLink(current: string): Promise<string | null>;
 }
 
 /** One place a worksheet or folder can go, in the Move to Folder dialog. */

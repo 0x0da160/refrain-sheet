@@ -1,16 +1,35 @@
 // SPDX-License-Identifier: MIT
-import { Bold, Eraser, Italic, Underline, type IconNode } from 'lucide';
+import {
+  Bold,
+  Eraser,
+  Italic,
+  Strikethrough,
+  Subscript,
+  Superscript,
+  Underline,
+  type IconNode,
+} from 'lucide';
 import { t } from '../app/i18n';
 import { getRecentColors, getSwatchPalette, rememberColor } from '../app/prefs/color';
+import { TEXT_TOGGLES, type TextToggle } from '../core/workbook/rich-text';
 import { ensureSwatchList } from './document-colors';
 import { el } from './dom';
 import { fontFamilySelect, fontSizeSelect } from './font-choices';
 import { swatchColor } from './swatch-palettes';
 import { iconButton, partButton } from './components/button';
 
+const TOGGLE_LOOK: Readonly<Record<TextToggle, { icon: IconNode; label: string }>> = {
+  bold: { icon: Bold, label: 'menu.format.bold' },
+  italic: { icon: Italic, label: 'menu.format.italic' },
+  underline: { icon: Underline, label: 'menu.format.underline' },
+  strike: { icon: Strikethrough, label: 'menu.format.strikethrough' },
+  super: { icon: Superscript, label: 'menu.format.superscript' },
+  sub: { icon: Subscript, label: 'menu.format.subscript' },
+};
+
 /** What a toolbar button asks the cell editor to do to the selected text. */
 export type RichTextAction =
-  | { kind: 'toggle'; key: 'bold' | 'italic' | 'underline' }
+  | { kind: 'toggle'; key: TextToggle }
   /** `null` goes back to the cell's own text color. */
   | { kind: 'color'; color: string | null }
   /** `null` goes back to the cell's own font or size. */
@@ -18,11 +37,9 @@ export type RichTextAction =
   | { kind: 'fontSize'; size: number | null }
   | { kind: 'clear' };
 
-/** Whether the selected text is currently all bold / italic / underlined. */
 export interface RichTextToolbarState {
-  bold: boolean;
-  italic: boolean;
-  underline: boolean;
+  /** The looks all of the selected text has now. */
+  on: readonly TextToggle[];
   /** The selected text's font and size, or null where it uses the cell's (or is mixed). */
   fontFamily: string | null;
   fontSize: number | null;
@@ -37,15 +54,15 @@ const RECENT_SHOWN = 3;
 
 /**
  * The small floating toolbar shown over text selected in the cell editor:
- * font, size, bold, italic, underline, a few text colors plus any color, the
- * cell's own color, and removing the selection's own formatting. Its buttons
+ * font, size, bold, italic, the lines, raised and lowered text, a few text
+ * colors plus any color, the cell's own color, and removing the selection's own formatting. Its buttons
  * never take focus (so the text selection stays); only the font and size
  * lists and the "any color" picker do, and `onLeave` reports where focus
  * went when one of them gives it up.
  */
 export class RichTextToolbar {
   private readonly element: HTMLElement;
-  private readonly toggles: Record<'bold' | 'italic' | 'underline', HTMLButtonElement>;
+  private readonly toggles: ReadonlyMap<TextToggle, HTMLButtonElement>;
   private readonly fonts: HTMLElement;
   /** The recently chosen colors (shared with the color picker), refreshed on each show. */
   private recent!: HTMLElement;
@@ -64,16 +81,13 @@ export class RichTextToolbar {
       node.addEventListener('click', () => onAction(action));
       return node;
     };
-    const toggle = (key: 'bold' | 'italic' | 'underline', node: IconNode): HTMLButtonElement => {
-      const b = tool(iconButton({ label: t(`menu.format.${key}`), icon: node }), { kind: 'toggle', key });
+    const toggle = (key: TextToggle): HTMLButtonElement => {
+      const { icon, label } = TOGGLE_LOOK[key];
+      const b = tool(iconButton({ label: t(label), icon }), { kind: 'toggle', key });
       b.setAttribute('aria-pressed', 'false');
       return b;
     };
-    this.toggles = {
-      bold: toggle('bold', Bold),
-      italic: toggle('italic', Italic),
-      underline: toggle('underline', Underline),
-    };
+    this.toggles = new Map(TEXT_TOGGLES.map((key) => [key, toggle(key)]));
     const swatch = (color: string | null, label: string): HTMLButtonElement => {
       const node = tool(
         partButton('color-swatch', {
@@ -113,9 +127,7 @@ export class RichTextToolbar {
       [
         this.fonts,
         el('span', { className: 'floating-bar-divider', attrs: { 'aria-hidden': 'true' } }),
-        this.toggles.bold,
-        this.toggles.italic,
-        this.toggles.underline,
+        ...this.toggles.values(),
         el('span', { className: 'floating-bar-divider', attrs: { 'aria-hidden': 'true' } }),
         swatch(null, t('richText.color.auto')),
         (this.recent = el('span', { className: 'rich-toolbar-recent' })),
@@ -135,8 +147,8 @@ export class RichTextToolbar {
 
   /** Show the toolbar just above `anchor` (below it when there is no room). */
   show(anchor: { left: number; top: number; bottom: number }, state: RichTextToolbarState): void {
-    for (const key of ['bold', 'italic', 'underline'] as const) {
-      this.toggles[key].setAttribute('aria-pressed', String(state[key]));
+    for (const [key, button] of this.toggles) {
+      button.setAttribute('aria-pressed', String(state.on.includes(key)));
     }
     this.showFonts(state);
     this.showColors();

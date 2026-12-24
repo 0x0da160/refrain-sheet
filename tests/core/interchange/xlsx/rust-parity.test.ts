@@ -12,6 +12,7 @@ import {
 } from '../../../../src/core/interchange/xlsx/export';
 import type { CellStyle } from '../../../../src/core/workbook/cell/style';
 import { RsfDocument } from '../../../../src/core/rsf/document';
+import { FINER_LOOKS } from '../../../support/finer-looks';
 import { exportBothWays, importBothWays, readBook, rowsXml } from '../../../support/xlsx-files';
 
 /** The same numbers from 0 up to 1 every time (mulberry32). */
@@ -60,6 +61,12 @@ const LOOKS: Array<CellStyle | null> = [
   { numberFormat: { kind: 'currency', decimals: 0, thousands: true, currencySymbol: '¥' } },
   { numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'yyyy/mm/dd' } },
   { numberFormat: { kind: 'number', decimals: 0, thousands: false, dateFormat: 'dddd' }, italic: true },
+  { wrap: true },
+  { wrap: true, fontSize: 16, indent: 2 },
+  { wrap: false },
+  { rotation: 60, script: 'super' },
+  { rotation: 'stacked' },
+  ...FINER_LOOKS,
 ];
 
 const FORMULAS = [

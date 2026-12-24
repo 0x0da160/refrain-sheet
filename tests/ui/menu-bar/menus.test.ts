@@ -271,7 +271,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.bold',
       'format.italic',
       'format.underline',
-      'format.font',
+      '▸ menu.format.fontAndText',
       '▸ menu.format.alignment',
       'format.rowHeight',
       '▸ menu.format.colorAndBorders',
@@ -282,6 +282,13 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.clear',
     ]);
     const format = menu('menu.format').items;
+    expect(commandsIn(submenuOf(format, 'menu.format.fontAndText'))).toEqual([
+      'format.font',
+      'format.strikethrough',
+      'format.doubleUnderline',
+      'format.superscript',
+      'format.subscript',
+    ]);
     expect(commandsIn(submenuOf(format, 'menu.format.alignment'))).toEqual([
       'format.alignLeft',
       'format.alignCenter',
@@ -289,6 +296,7 @@ describe('menus by what they act on (design system D-54)', () => {
       'format.alignTop',
       'format.alignMiddle',
       'format.alignBottom',
+      'format.textLayout',
       'format.mergeCells',
       'format.unmergeCells',
     ]);

@@ -41,6 +41,7 @@ import {
   Rows3,
   Type as TypeIcon,
   ZoomIn,
+  Type,
 } from 'lucide';
 import type { CommandId } from '../../app/commands';
 import { isCommandAvailable, isMinimalEdition } from '../../app/edition';
@@ -304,7 +305,7 @@ function formatMenu(checks: MenuChecks): MenuDef {
         checked: () => checks.formatActive('underline'),
       },
       'separator',
-      { labelKey: 'menu.format.font', command: 'format.font' },
+      { labelKey: 'menu.format.fontAndText', icon: Type, submenu: fontItems(checks) },
       { labelKey: 'menu.format.alignment', icon: AlignCenter, submenu: alignmentItems(checks) },
       { labelKey: 'menu.format.rowHeight', command: 'format.rowHeight' },
       'separator',
@@ -631,7 +632,35 @@ function revertItems(): MenuItemDef[] {
   ];
 }
 
-/** Format > Alignment & Merging: across, up and down, then cells shown as one. */
+/** Format > Font & Text Style: the font, then the lines and places of text that the menu itself has no room for. */
+function fontItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
+  return [
+    { labelKey: 'menu.format.font', command: 'format.font' },
+    'separator',
+    {
+      labelKey: 'menu.format.strikethrough',
+      command: 'format.strikethrough',
+      checked: () => checks.formatActive('strike'),
+    },
+    {
+      labelKey: 'menu.format.doubleUnderline',
+      command: 'format.doubleUnderline',
+      checked: () => checks.formatActive('doubleUnderline'),
+    },
+    {
+      labelKey: 'menu.format.superscript',
+      command: 'format.superscript',
+      checked: () => checks.formatActive('super'),
+    },
+    {
+      labelKey: 'menu.format.subscript',
+      command: 'format.subscript',
+      checked: () => checks.formatActive('sub'),
+    },
+  ];
+}
+
+/** Format > Alignment & Merging: across, up and down, how the text is laid out, then cells shown as one. */
 function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
   return [
     {
@@ -655,6 +684,8 @@ function alignmentItems(checks: MenuChecks): Array<MenuItemDef | 'separator'> {
       command: `format.align${align[0]!.toUpperCase()}${align.slice(1)}` as CommandId,
       checked: () => checks.verticalAlignActive?.(align) ?? false,
     })),
+    'separator',
+    { labelKey: 'menu.format.textLayout', command: 'format.textLayout' },
     'separator',
     { labelKey: 'menu.format.mergeCells', command: 'format.mergeCells' },
     { labelKey: 'menu.format.unmergeCells', command: 'format.unmergeCells' },

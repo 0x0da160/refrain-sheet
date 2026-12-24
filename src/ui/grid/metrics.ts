@@ -407,6 +407,14 @@ export class GridMetrics {
       : this.colWidth(tab, col);
   }
 
+  /** The height of the cell at `row`, `col`, that of the merged block it starts in one. */
+  cellHeight(tab: Tab, row: number, col: number): number {
+    const block = mergesOf(tab).at(row, col);
+    const slot = this.state.sortSlot(tab, row);
+    const index = this.heightIndex(tab);
+    return block ? index.rangeHeight(slot, slot + block.bottom - block.top + 1) : index.heightOf(slot);
+  }
+
   /**
    * The column-offset index for `tab`, rebuilding it only when the widths
    * array, zoom, column count, or hidden columns it was built from have

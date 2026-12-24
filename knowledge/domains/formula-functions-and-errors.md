@@ -397,7 +397,7 @@ in the same undoable step:
 Results follow the rules other spreadsheets have, also where those are easy
 to misread. The owner decided on 2026-12-24 to keep such results and to say
 so on screen instead (`src/core/workbook/cell/hints.ts` finds them,
-`src/ui/cell-hint.ts` shows them at the end of the formula bar for the
+`src/ui/cell/hint.ts` shows them at the end of the formula bar for the
 selected cell, `src/app/commands/cell-hints.ts` has the notices and the
 steps):
 

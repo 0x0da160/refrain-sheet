@@ -297,7 +297,8 @@ function readPart(dxf: XmlNode, palette: Palette): { part: RawPart; exact: boole
   readBorders({ name: 'border', attrs: {}, children: between, text: '' }, palette, inside);
   const plainText = color !== undefined && textColor !== null && font.format.textColor === undefined;
   const exact =
-    !font.strike &&
+    !font.format.strike &&
+    !font.format.script &&
     !child(fill, 'gradientFill') &&
     (type === 'solid' || type === 'none') &&
     !unbold(fontNode);

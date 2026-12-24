@@ -92,6 +92,11 @@ struct Look {
     half: f64,
     /// It has a number format, so the caller works out how wide its numbers are.
     formatted: bool,
+    /// Long text wraps onto several lines.
+    wrap: bool,
+    /// How much of a turned text's length and of the height of its line stands upright; 0 along for one that is not turned.
+    along: f64,
+    across: f64,
 }
 
 /// What the cells of one look in one column need, for the column's width.
@@ -184,7 +189,6 @@ enum Typed<'a> {
 }
 
 pub struct SheetWriter {
-    wrap: bool,
     /// The room for text in each column in the app, px, and in the others.
     rooms: Vec<f64>,
     room: f64,
@@ -211,6 +215,16 @@ fn result(word: u32) -> u32 {
     word >> 4 & 0xF
 }
 
+/// How long a text is, in half-width characters.
+fn units_of(text: &str) -> u32 {
+    let length = utf16_len(text);
+    if length > MAX_MEASURED {
+        length
+    } else {
+        half_widths(text)
+    }
+}
+
 fn letters(mut col: u32) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
@@ -223,9 +237,8 @@ fn letters(mut col: u32) -> Vec<u8> {
 }
 
 impl SheetWriter {
-    pub fn new(wrap: bool, rooms: Vec<f64>, room: f64) -> Self {
+    pub fn new(rooms: Vec<f64>, room: f64) -> Self {
         SheetWriter {
-            wrap,
             rooms,
             room,
             looks: Vec::new(),
@@ -243,8 +256,9 @@ impl SheetWriter {
         }
     }
 
-    pub fn add_look(&mut self, size: f64, half: f64, formatted: bool) {
-        self.looks.push(Look { index: [UNKNOWN; 3], size, half, formatted });
+    /// `along` and `across`: how much of a turned text's length and of the height of its line stands upright.
+    pub fn add_look(&mut self, size: f64, half: f64, formatted: bool, wrap: bool, along: f64, across: f64) {
+        self.looks.push(Look { index: [UNKNOWN; 3], size, half, formatted, wrap, along, across });
     }
 
     /// Say which number of the file a look has in one of its variants.
@@ -543,6 +557,9 @@ impl SheetWriter {
     /// `units`: the width of the number without a format, which is rounded to fit down to its whole part.
     fn fit_number(&mut self, col: u32, look: u32, value: f64, units: u32) {
         self.grow(1.0, look);
+        if self.looks[look as usize].along > 0.0 {
+            return; // its length is not across the column
+        }
         let place = self.fit(col, look);
         let fit = &mut self.fits[place];
         if !self.looks[look as usize].formatted {
@@ -560,20 +577,24 @@ impl SheetWriter {
 
     /// Text that fitted its column in the app has to fit in the file too.
     fn fit_text(&mut self, col: u32, look: u32, text: &str) {
-        let half = self.looks[look as usize].half;
+        let Look { size, half, wrap, along, across, .. } = self.looks[look as usize];
+        if along > 0.0 {
+            let units = f64::from(units_of(text));
+            self.need((units / 2.0 * size * along + size * 1.3 * across + 3.7 + 0.5).floor());
+            return;
+        }
         let room = self.rooms.get(col as usize).copied().unwrap_or(self.room);
         let mut widest = 0;
         let mut lines = 0.0;
         let mut measure = |line: &str| {
-            let length = utf16_len(line);
-            let units = if length > MAX_MEASURED { length } else { half_widths(line) };
+            let units = units_of(line);
             let width = f64::from(units) * half;
             if width <= room {
                 widest = widest.max(units + 1);
             }
             (width / room.max(1.0)).ceil().max(1.0)
         };
-        if self.wrap {
+        if wrap {
             for line in text.split('\n').take(MAX_LINES) {
                 lines += measure(line);
             }
@@ -591,10 +612,14 @@ impl SheetWriter {
     fn grow(&mut self, lines: f64, look: u32) {
         let size = self.looks[look as usize].size;
         if lines > 1.0 || size > TALL_FONT {
-            let need = (lines * size * 1.3 + 3.7 + 0.5).floor();
-            let row = self.row.as_mut().expect("a cell is in a row");
-            row.need = row.need.max(need);
+            self.need((lines * size * 1.3 + 3.7 + 0.5).floor());
         }
+    }
+
+    /// A cell of the row needs it to be so tall, in points.
+    fn need(&mut self, height: f64) {
+        let row = self.row.as_mut().expect("a cell is in a row");
+        row.need = row.need.max(height);
     }
 
     fn add_quoted(&mut self, col: u32) {
@@ -661,10 +686,10 @@ mod tests {
 
     #[test]
     fn writes_each_kind_of_cell() {
-        let mut sheet = SheetWriter::new(false, vec![80.0], 80.0);
+        let mut sheet = SheetWriter::new(vec![80.0], 80.0);
         let mut strings = SharedStrings::default();
-        sheet.add_look(11.0, 6.5, false);
-        sheet.add_look(20.0, 13.0, true);
+        sheet.add_look(11.0, 6.5, false, false, 0.0, 0.0);
+        sheet.add_look(20.0, 13.0, true, false, 0.0, 0.0);
         sheet.add_formula(1, "A\0*2", &[2]);
         #[rustfmt::skip]
         let words = vec![

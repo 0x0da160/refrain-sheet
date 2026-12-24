@@ -7,13 +7,16 @@
 import { t } from '../../app/i18n';
 import { autoAlign } from '../../core/auto-align';
 import {
+  BORDER_SIDES,
   BORDER_WIDTH_PX,
   borderSideValue,
   resolveSharedBorder,
   type BorderSideValue,
+  type CellStyle,
   type HorizontalAlign,
   type VerticalAlign,
 } from '../../core/workbook/cell/style';
+import { gridlineOver } from '../../core/workbook/cell/fill';
 import type { LosslessDocument } from '../../core/csv/lossless-document';
 import type { DrawnValue } from '../../core/formula/format-draw';
 import { drawnByCode, shownTextColor } from '../../core/workbook/cell/number-format';
@@ -21,12 +24,22 @@ import { isLightFill } from '../../core/markdown/theme';
 import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RsfDocument } from '../../core/rsf/document';
 import type { CellLook } from '../../core/workbook/sheet/tables';
+import { dashLayer, diagonalNode, fillLayers, type Layer, paintLayers } from '../cell/layers';
 import { el } from '../dom';
 import { paintFont } from '../font-choices';
 
 /** Render a resolved border side as a CSS `border-*` shorthand value (`''` when unset). */
 export function cssBorder(border: BorderSideValue | null): string {
   return border ? `${BORDER_WIDTH_PX[border.width]}px ${border.lineStyle} ${border.color}` : '';
+}
+
+/** The classes of the lines under and through a cell's text, and of its weight and slant. */
+export function paintTextLook(cell: HTMLElement, style: CellStyle | null): void {
+  cell.classList.toggle('cell-bold', !!style?.bold);
+  cell.classList.toggle('cell-italic', !!style?.italic);
+  cell.classList.toggle('cell-underline', !!style?.underline);
+  cell.classList.toggle('cell-double', !!style?.underline && !!style.doubleUnderline);
+  cell.classList.toggle('cell-strike', !!style?.strike);
 }
 
 /** Human-readable explanation of a malformed field's structural problem(s). */
@@ -44,7 +57,7 @@ export function malformedFieldTooltip(doc: LosslessDocument, row: number, col: n
 }
 
 /**
- * Apply (or clear) one cell's visual style — bold/italic/underline as CSS
+ * Apply (or clear) one cell's visual style — bold, italic and the lines of its text as CSS
  * classes, its font, colors and borders as inline styles so any `#rrggbb` value works
  * without a matching stylesheet rule. Assigning `''` restores the normal
  * grid appearance (the default border/background from `.vcell` in
@@ -87,9 +100,7 @@ export function paintCellStyle(
   const style = look(row, col);
   const conditional = doc.getConditionalFormatStyle(row, col);
   const value = doc.evaluateCell(row, col);
-  cell.classList.toggle('cell-bold', !!style?.bold);
-  cell.classList.toggle('cell-italic', !!style?.italic);
-  cell.classList.toggle('cell-underline', !!style?.underline);
+  paintTextLook(cell, style);
   paintFont(cell, style);
   paintAlign(cell, style?.horizontalAlign ?? autoAlign(value));
   cell.style.alignItems = style?.verticalAlign ? ALIGN_ITEMS[style.verticalAlign] : '';
@@ -111,10 +122,20 @@ export function paintCellStyle(
     borderSideValue(lastCol, 'borderRight'),
     borderSideValue(right, 'borderLeft'),
   );
-  cell.style.borderTop = cssBorder(top);
-  cell.style.borderLeft = cssBorder(left);
-  cell.style.borderBottom = cssBorder(bottom);
-  cell.style.borderRight = cssBorder(rightSide);
+  const sides = { borderTop: top, borderLeft: left, borderBottom: bottom, borderRight: rightSide };
+  const layers: Layer[] = [];
+  for (const side of BORDER_SIDES) {
+    const line = sides[side];
+    // CSS has no such dashes: the border keeps their place, and a layer under it has them.
+    cell.style[side] = line?.dash ? `${BORDER_WIDTH_PX[line.width]}px solid transparent` : cssBorder(line);
+    if (line?.dash) layers.push(dashLayer(side, line));
+  }
+  // A fill covers the gridlines around it.
+  cell.style.setProperty('--line-right', gridlineOver(fill, right?.backgroundColor));
+  cell.style.setProperty('--line-bottom', gridlineOver(fill, below?.backgroundColor));
+  paintLayers(cell, conditional?.backgroundColor ? layers : [...layers, ...fillLayers(style)]);
+  const diagonal = diagonalNode(style);
+  if (diagonal) cell.append(diagonal);
 }
 
 /** Enough of a filler for the widest column; what does not fit is cut. */
@@ -180,6 +201,16 @@ export function paintJustSaved(cell: HTMLElement, age: number | null): void {
  * value.
  */
 export function caretOffsetFromPoint(cell: HTMLElement, clientX: number, clientY: number): number | null {
+  // Text beyond its cell or turned lets presses through, but is what is looked for here.
+  cell.classList.add('finding-caret');
+  try {
+    return caretOffsetAt(cell, clientX, clientY);
+  } finally {
+    cell.classList.remove('finding-caret');
+  }
+}
+
+function caretOffsetAt(cell: HTMLElement, clientX: number, clientY: number): number | null {
   const doc = cell.ownerDocument;
   let node: Node | null;
   let offset: number;

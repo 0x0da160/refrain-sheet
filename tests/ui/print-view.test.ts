@@ -75,6 +75,36 @@ describe('printTab', () => {
     expect(document.querySelector('.print-root')).toBeNull();
   });
 
+  it('prints the finer looks of a cell as the sheet shows them', () => {
+    const { state, tab, doc } = book([['turned', 'x²', 'c', 'd', 'wrapped text']]);
+    doc.setCellStyleOn(undefined, 0, 0, {
+      rotation: 90,
+      fillPattern: 'gray125',
+      patternColor: '#112233',
+      backgroundColor: '#ffffff',
+    });
+    doc.setCellStyleOn(undefined, 0, 1, { strike: true, borderDiagonal: '#445566', diagonal: 'both' });
+    doc.setCellStyleOn(undefined, 0, 2, { indent: 2, horizontalAlign: 'left' });
+    doc.setCellStyleOn(undefined, 0, 3, { rotation: 'stacked' });
+    const { win } = fakeWindow();
+    const cells: HTMLElement[] = [];
+    win.print = () => {
+      cells.push(...document.querySelectorAll<HTMLElement>('.print-table td'));
+      window.dispatchEvent(new Event('afterprint'));
+    };
+    expect(printTab(state, tab, settings(), win)).toBeNull();
+    const [turned, struck, indented, stacked] = cells;
+    expect(turned.querySelector<HTMLElement>('.cell-turned-text')!.style.rotate).toBe('-90deg');
+    expect(turned.style.backgroundImage).toContain('rgb(17, 34, 51)');
+    // A fill covers the gridlines around it.
+    expect(turned.style.borderRightColor).toBe('transparent');
+    expect(struck.style.borderLeftColor).toBe('rgb(255, 255, 255)');
+    expect(struck.classList.contains('cell-strike')).toBe(true);
+    expect(struck.querySelectorAll('.cell-diagonal line')).toHaveLength(2);
+    expect(indented.classList.contains('indent-start')).toBe(true);
+    expect(stacked.querySelectorAll('.cell-stack > span')).toHaveLength(1);
+  });
+
   it('adds headings, repeats the first row in each page run, and breaks every n rows', () => {
     const { state, tab } = book([['h'], ['1'], ['2'], ['3'], ['4']]);
     const { win, printed } = fakeWindow();

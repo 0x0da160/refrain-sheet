@@ -67,7 +67,10 @@ average-width guesses:
   style_ of an actual cell — the active sheet font family, size, weight,
   upright style, and letter spacing (see
   [theming-and-visual-system.md](theming-and-visual-system.md) for the
-  spreadsheet-font choice this reads).
+  spreadsheet-font choice this reads). A cell with its own font, or text with
+  parts in other fonts, is measured in those (`src/app/cell-measure.ts`), its
+  indent and the turn of its text included; one that wraps its text keeps the
+  width its lines have.
 - Cell padding and borders are read from the computed style and added
   separately.
 - The **column header is included** in the measurement.

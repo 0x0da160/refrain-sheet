@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MIT
+/**
+ * How the text of a cell stands in it, on the sheet and in a print: turned,
+ * drawn smaller, repeated or stretched as its look says, and a number that
+ * does not fit never cut. The rules are in `src/styles/cell-text.css`.
+ */
+import type { FormulaValue } from '../../core/formula/value';
+import { countVisualLines } from '../../core/text-wrap';
+import type { CellStyle } from '../../core/workbook/cell/style';
+import { wrapsText } from '../../core/workbook/cell/tall-text';
+import {
+  INDENT_WIDTH,
+  MAX_CELL_LINES,
+  numberInRoom,
+  turnedBox,
+  typedLines,
+} from '../../core/workbook/cell/text-fit';
+import type { TextRotation } from '../../core/workbook/cell/text-layout';
+import type { CellMeasurer } from '../../app/cell-measure';
+import { el } from '../dom';
+
+/** What the text of a cell has to do with. */
+export interface CellBox {
+  /** The width for the text, px. */
+  room: number;
+  /** The height for it, px; null when the row is as high as its text. */
+  height: number | null;
+  /** The height of a line in the font of the cell, px. */
+  line: number;
+  /** Whether the sheet wraps text. */
+  wraps: boolean;
+  /** What measures text; null where nothing can (jsdom). */
+  measurer: Pick<CellMeasurer, 'for' | 'size'> | null;
+  /** How much larger than its own size the sheet is drawn. */
+  zoom: number;
+}
+
+/** The classes these functions may give a cell. */
+export const LAID_CLASSES: readonly string[] = [
+  'cell-wrap',
+  'cell-nowrap',
+  'cell-shrunk',
+  'cell-over',
+  'cell-turned',
+  'cell-slanted',
+  'under-text',
+  'indent-start',
+  'indent-end',
+];
+
+/** What a cell has beside its text. */
+const NOT_TEXT = 'button, svg, .sheet-object';
+
+/** Put the text of a cell into one element of its own. */
+function gatherText(cell: HTMLElement, className: string): HTMLElement {
+  const text = [...cell.childNodes].filter((node) => !(node instanceof Element && node.matches(NOT_TEXT)));
+  const inner = el('span', { className }, text);
+  cell.prepend(inner);
+  return inner;
+}
+
+/** Text with its letters under each other, a line of it beside the one before. */
+function stackedText(text: string): HTMLElement {
+  const lines = typedLines(text).map((line) =>
+    el(
+      'span',
+      { className: 'cell-stack' },
+      [...line].map((letter) => el('span', { text: letter })),
+    ),
+  );
+  return el('span', { className: 'cell-stacks' }, lines);
+}
+
+/** Lay out the text of `cell` as its look asks for, whatever the text. */
+export function layAsLooked(cell: HTMLElement, style: CellStyle, shown: string, box: CellBox): void {
+  const { rotation, spread, indent, wrap } = style;
+  if (indent) {
+    cell.classList.add(cell.style.textAlign === 'right' ? 'indent-end' : 'indent-start');
+    cell.style.setProperty('--cell-indent', `${indent * INDENT_WIDTH}px`);
+  }
+  if (rotation !== undefined) {
+    turn(cell, style, rotation, shown, box);
+    return;
+  }
+  if (wrapsText(style, false)) {
+    cell.classList.add('cell-wrap');
+    // The first line stays in sight when they do not all fit.
+    cell.style.alignItems &&= `safe ${cell.style.alignItems}`;
+    if (box.measurer && style.fontSize) {
+      cell.style.lineHeight = `${box.line}px`;
+    }
+  } else if (wrap === false) {
+    cell.classList.add('cell-nowrap');
+  }
+  if (spread === 'justify' || spread === 'distributed') {
+    gatherText(cell, `cell-spread-text ${spread}`);
+  } else if (spread === 'fill' && box.measurer) {
+    const times = Math.floor(box.room / Math.max(1, box.measurer.for(style)(shown)));
+    // The copies are drawn by the stylesheet, so they are no part of the cell's text.
+    if (times > 1) gatherText(cell, 'cell-fill-text').dataset.fill = shown.repeat(times - 1);
+  }
+}
+
+/** Turn the text, in a box as large as it is then, which the cell's alignment places. */
+function turn(
+  cell: HTMLElement,
+  style: CellStyle,
+  rotation: TextRotation,
+  shown: string,
+  { room, height, line, wraps: sheetWraps, measurer }: CellBox,
+): void {
+  const inner = gatherText(cell, 'cell-turned-text');
+  cell.classList.add('cell-turned');
+  if (rotation === 'stacked') {
+    inner.replaceWith(stackedText(shown));
+    if (!style.horizontalAlign) {
+      cell.style.justifyContent = 'center';
+      cell.style.textAlign = 'center';
+    }
+    return;
+  }
+  const box = el('span', { className: 'cell-turned-box' });
+  inner.replaceWith(box);
+  box.append(inner);
+  inner.style.rotate = `${-rotation}deg`;
+  const slanted = Math.abs(rotation) < 90;
+  cell.classList.toggle('cell-slanted', slanted);
+  if (!measurer) {
+    return;
+  }
+  const measure = measurer.for(style);
+  const typed = typedLines(shown);
+  const wraps = !slanted && height !== null && wrapsText(style, sheetWraps);
+  const along = wraps ? height : Math.ceil(Math.max(...typed.map(measure)));
+  const lines = wraps ? countVisualLines(shown, measure, height, MAX_CELL_LINES) : typed.length;
+  const size = turnedBox(rotation, along, lines * line);
+  box.style.width = `${size.width}px`;
+  box.style.height = `${size.height}px`;
+  inner.style.width = `${along}px`;
+  inner.style.lineHeight = `${line}px`;
+  inner.classList.toggle('wrapping', wraps);
+  if (slanted && size.width > room) {
+    // It leans over the cell beside it, and starts, or ends, in its own.
+    cell.style.justifyContent = rotation > 0 ? 'flex-start' : 'flex-end';
+  }
+}
+
+/**
+ * Draw text that is to shrink as small as its cell needs, and a number that
+ * does not fit rounded or as `#`s. Returns the whole of a number that shows
+ * only a part of, or null.
+ */
+export function fitText(
+  cell: HTMLElement,
+  style: CellStyle | null,
+  shown: string,
+  value: () => FormulaValue,
+  { room, wraps, zoom, measurer }: CellBox,
+): string | null {
+  if (!measurer || room <= 0 || shown.length * measurer.size(style) <= room) {
+    return null;
+  }
+  const measure = measurer.for(style);
+  if (style?.shrink && !wrapsText(style, wraps)) {
+    const width = measure(shown);
+    if (width > room) {
+      const size = (measurer.size(style) * room) / width / zoom;
+      cell.classList.add('cell-shrunk');
+      cell.style.fontSize = `calc(${Math.max(1, Math.floor(size * 10) / 10)}px * var(--sheet-zoom, 1))`;
+    }
+    return null;
+  }
+  const what = value();
+  const number = what.type === 'number' ? numberInRoom(what.value, shown, room, measure) : null;
+  if (number === null) {
+    return null;
+  }
+  gatherText(cell, '').replaceWith(number);
+  return shown;
+}
+
+/** Lay text that is longer than its cell over the blank ones beside it: `width` px from `before` px before the cell. */
+export function layOver(
+  cell: HTMLElement,
+  { before, width, align }: { before: number; width: number; align: string },
+): void {
+  const inner = gatherText(cell, 'cell-over-text');
+  cell.classList.add('cell-over');
+  inner.style.marginInlineStart = `${-before}px`;
+  inner.style.width = `${width}px`;
+  inner.style.textAlign = align;
+}

@@ -43,8 +43,9 @@ import type { ValidationPicker } from '../validation-picker';
 import type { RichCellEditor } from '../rich-cell-editor';
 import { EditSession } from './edit-session';
 import { GridRenderer } from './renderer';
-import { WrapLayout } from './wrap-layout';
+import { type GridMeasurer, WrapLayout } from './wrap-layout';
 import { CellBuilder } from './cell-builder';
+import { CellText } from './cell-text';
 import { HeadTypes } from './head-types';
 import { MergeLayer } from './merge-layer';
 import { SelectionView } from './selection-view';
@@ -103,6 +104,7 @@ export class GridCore {
   readonly renderer: GridRenderer;
   readonly wrap: WrapLayout;
   readonly cells: CellBuilder;
+  readonly text: CellText;
   readonly merges: MergeLayer;
   readonly headTypes: HeadTypes;
   readonly selectionView: SelectionView;
@@ -151,7 +153,7 @@ export class GridCore {
   /** Test seam: a deterministic text measurer that bypasses canvas metrics. */
   measurerOverride: WrapMeasure | null = null;
   /** Cached canvas measurer, reused across frames until the font changes. */
-  cachedMeasurer: { sig: string; measure: WrapMeasure; chrome: number } | null = null;
+  cachedMeasurer: (GridMeasurer & { sig: string }) | null = null;
   /** The top-left corner Select-All control (rebuilt each full render). */
   cornerButton: HTMLElement | null = null;
   /**
@@ -287,6 +289,7 @@ export class GridCore {
     this.renderer = new GridRenderer(this);
     this.wrap = new WrapLayout(this);
     this.cells = new CellBuilder(this);
+    this.text = new CellText(this);
     this.merges = new MergeLayer(this);
     this.headTypes = new HeadTypes(this);
     this.selectionView = new SelectionView(this);

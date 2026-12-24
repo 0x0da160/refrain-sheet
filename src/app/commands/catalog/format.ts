@@ -82,6 +82,15 @@ export const FORMAT_COMMANDS = {
     workbookFormatting(({ tab, commands }) => tab && commands.toggleItalic(tab)),
   ),
   'format.underline': workbookFormatting(({ tab, commands }) => tab && commands.toggleUnderline(tab)),
+  'format.strikethrough': workbookFormatting(({ tab, parts }) => tab && parts.format.toggleStrike(tab)),
+  'format.doubleUnderline': workbookFormatting(
+    ({ tab, parts }) => tab && parts.format.toggleDoubleUnderline(tab),
+  ),
+  'format.superscript': workbookFormatting(
+    ({ tab, parts }) => tab && parts.format.toggleScript(tab, 'super'),
+  ),
+  'format.subscript': workbookFormatting(({ tab, parts }) => tab && parts.format.toggleScript(tab, 'sub')),
+  'format.textLayout': workbookFormatting(({ tab, parts }) => tab && parts.format.promptTextLayout(tab)),
   'format.alignLeft': workbookFormatting(
     ({ tab, commands }) => tab && commands.setHorizontalAlign(tab, 'left'),
   ),

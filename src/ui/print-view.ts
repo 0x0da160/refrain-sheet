@@ -24,7 +24,7 @@ import { resolveGridLook, resolveWrap } from '../app/state/view-layers';
 import { hiddenLinesOn } from '../app/state/hidden-lines';
 import { sheetLook, shownLook } from '../app/state/shown-look';
 import { canHoldPrintArea, printAreaOf, selectionPrintArea, setPrintArea } from '../app/state/print-area';
-import { type MergedRange, type MergeIndex, mergeIndex } from '../core/workbook/merged-cells';
+import { type MergedRange, mergeIndex } from '../core/workbook/merged-cells';
 import { joinedCells } from '../core/workbook/merged-layout';
 import { type HiddenSpans, pastHidden, spanAt } from '../core/workbook/hidden-lines';
 import type { CellBlock } from '../core/workbook/range-index';
@@ -45,40 +45,23 @@ import {
   type PrintArea,
   type PrintSettings,
 } from '../core/print-layout';
-import { borderSideValue, type CellStyle, type HorizontalAlign } from '../core/workbook/cell/style';
-import { autoAlign, autoAlignText } from '../core/auto-align';
-import type { ConditionalFormatStyle } from '../core/workbook/conditional-format';
+import { literalToValue } from '../core/formula/value';
 import type { SheetObject } from '../core/workbook/sheet/objects';
-import type { DrawnValue } from '../core/formula/format-draw';
-import { drawnByCode, shownTextColor } from '../core/workbook/cell/number-format';
-import { runsForText } from '../core/workbook/rich-text';
+import { drawnByCode } from '../core/workbook/cell/number-format';
 import { el } from './dom';
 import { COL_WIDTH, ROW_HEAD_WIDTH, ROW_HEIGHT } from './grid/geometry';
-import { cssBorder, fillerNode } from './grid/cell-paint';
 import { openPrintPanel } from './dialogs/print';
 import { PREVIEW_MAX_CELLS, renderPrintPreview } from './print-preview';
 import { renderMarkdownDocument } from './markdown/render';
-import { paintFont } from './font-choices';
-import { richTextNodes } from './rich-text-render';
+import { CellPrinter, type PrintedCells, type PrintedNear } from './print-cell';
 import { drawObject } from './sheet-object-view';
 
 /** One grid to print: its rows (document rows, in print order) and columns. */
-interface GridPart {
+interface GridPart extends PrintedCells {
   kind: 'grid';
   title: string;
   rows: number[];
-  cols: number[];
-  widths: number[];
-  value: (row: number, col: number) => string;
-  input: (row: number, col: number) => string;
-  style: (row: number, col: number) => CellStyle | null;
-  conditional: (row: number, col: number) => ConditionalFormatStyle | null;
-  /** What the cell's number format code makes of its value (`drawnByCode`). */
-  coded: (row: number, col: number) => DrawnValue | null;
-  /** Where the text sits when the cell sets no alignment (numbers and dates on the right). */
-  autoAlign: (row: number, col: number) => HorizontalAlign;
-  /** Cells shown as one; those already printed show their value no more where a page goes on with them. */
-  merges: MergeIndex;
+  /** The merged cells already printed: they show their value no more where a page goes on with them. */
   printed: Set<MergedRange>;
   /** The shown objects anchored to each cell (`row:col`), bottom to top, with their stacking place. */
   objects: Map<string, Array<{ o: SheetObject; z: number }>>;
@@ -88,10 +71,6 @@ interface GridPart {
   drawn: Set<string>;
   /** A grid-paper sheet's square (px): every row and column prints one square wide. */
   paper?: number;
-  /** Row heights the person set (document row → px). */
-  rowHeights: ReadonlyMap<number, number>;
-  /** Whether long text wraps onto more lines (as the sheet shows it) or is cut at the cell's edge. */
-  wrap: boolean;
   /** The band strength when the sheet shows banded rows. */
   bands: BandLevel | null;
 }
@@ -226,13 +205,14 @@ function collectParts(
         title: tab.name,
         rows: range(area.top, area.bottom),
         cols: range(area.left, area.right),
-        widths: tab.colWidths,
+        width: (c) => tab.colWidths[c] || COL_WIDTH,
+        isSheet: false,
         value: (r, c) => doc.getDisplayValue(r, c),
         input: (r, c) => doc.getDisplayValue(r, c),
         style: () => null,
         conditional: () => null,
         coded: () => null,
-        autoAlign: (r, c) => autoAlignText(doc.getValue(r, c)),
+        evaluate: (r, c) => literalToValue(doc.getValue(r, c)),
         merges: mergeIndex([]),
         printed: new Set(),
         objects: new Map(),
@@ -286,7 +266,8 @@ function collectParts(
       title: sheet.name,
       rows,
       cols,
-      widths: sheet.paper ? [] : active ? tab.colWidths : sheet.view.colWidths,
+      width: (c) => sheet.paper ?? ((active ? tab.colWidths : sheet.view.colWidths)[c] || COL_WIDTH),
+      isSheet: true,
       paper: sheet.paper,
       rowHeights: sheet.rowHeights,
       value: (r, c) => doc.getSheetDisplayValue(sheet.id, r, c),
@@ -294,7 +275,7 @@ function collectParts(
       style: active ? shownLook(state, tab) : sheetLook(sheet),
       conditional: (r, c) => doc.getConditionalFormatStyleOn(sheet.id, r, c),
       coded: (r, c) => drawnByCode(doc.evaluateInSheet(sheet, r, c), sheet.getStyle(r, c)?.numberFormat),
-      autoAlign: (r, c) => autoAlign(doc.evaluateInSheet(sheet, r, c)),
+      evaluate: (r, c) => doc.evaluateInSheet(sheet, r, c),
       merges: mergeIndex(sheet.merges),
       printed: new Set(),
       objects: objectsByCell(shown),
@@ -390,14 +371,9 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
-function columnWidth(part: GridPart, col: number): number {
-  const width = part.paper ?? part.widths[col];
-  return width && width > 0 ? width : COL_WIDTH;
-}
-
 /** One table per page run, each with its own header rows (repeated on every printed page). */
 function gridTables(part: GridPart, settings: PrintSettings): HTMLElement[] {
-  const widths = part.cols.map((c) => columnWidth(part, c));
+  const widths = part.cols.map(part.width);
   const contentWidth = widths.reduce((a, b) => a + b, 0) + (settings.headings ? ROW_HEAD_WIDTH : 0);
   const zoom = printScale(settings, contentWidth);
   const firstRow = settings.repeatFirstRow ? part.rows[0] : null;
@@ -468,10 +444,10 @@ function rowElements(
   repeated = false,
 ): HTMLElement[] {
   const { cols } = part;
+  const cells = new CellPrinter(part);
   const joined = joinedCells(part.merges, rows, cols);
-  const crossed = new Set([...joined.keys()].map((place) => Math.floor(place / cols.length)));
   return rows.map((row, i) => {
-    const tr = el('tr', { className: crossed.has(i) ? 'print-joined' : '' });
+    const tr = el('tr');
     const height = part.paper ?? part.rowHeights.get(row);
     if (height) {
       tr.style.height = `${height}px`;
@@ -481,12 +457,25 @@ function rowElements(
     }
     cols.forEach((col, j) => {
       const cell = joined.get(i * cols.length + j);
+      const near: PrintedNear = {
+        above: rows[i - 1] ?? null,
+        below: rows[i + (cell?.rowSpan ?? 1)] ?? null,
+        before: cols[j - 1] ?? null,
+        after: cols[j + (cell?.colSpan ?? 1)] ?? null,
+      };
       if (!cell) {
-        if (cell === undefined) tr.append(cellElement(part, row, col));
+        if (cell === undefined) tr.append(cellElement(part, cells, [row, col], near));
         return;
       }
       const { block, rowSpan, colSpan } = cell;
-      const td = cellElement(part, block.top, block.left, block, repeated || !part.printed.has(block));
+      const td = cellElement(
+        part,
+        cells,
+        [block.top, block.left],
+        near,
+        block,
+        repeated || !part.printed.has(block),
+      );
       part.printed.add(block);
       td.setAttribute('rowspan', String(rowSpan));
       td.setAttribute('colspan', String(colSpan));
@@ -502,37 +491,12 @@ function rowElements(
   });
 }
 
-/** The font, colours and vertical alignment of a cell, `fill` a conditional format's; a `rich` text underlines its own parts. */
-function paintLook(
-  td: HTMLElement,
-  style: ReturnType<GridPart['style']>,
-  textColor: string,
-  fill: string | undefined,
-  rich: boolean,
-): void {
-  td.classList.toggle('cell-bold', !!style?.bold);
-  td.classList.toggle('cell-italic', !!style?.italic);
-  td.classList.toggle('cell-underline', !!style?.underline && !rich);
-  paintFont(td, style);
-  td.style.verticalAlign = style?.verticalAlign ?? '';
-  td.style.color = textColor;
-  td.style.backgroundColor = fill ?? style?.backgroundColor ?? '';
-}
-
-/** The borders of a cell: merged cells take the far ones from their last column and row. */
-function paintBorders(td: HTMLElement, part: GridPart, row: number, col: number, block?: MergedRange): void {
-  const own = part.style(row, col);
-  td.style.borderRight = cssBorder(borderSideValue(part.style(row, block?.right ?? col), 'borderRight'));
-  td.style.borderBottom = cssBorder(borderSideValue(part.style(block?.bottom ?? row, col), 'borderBottom'));
-  td.style.borderTop = cssBorder(borderSideValue(own, 'borderTop'));
-  td.style.borderLeft = cssBorder(borderSideValue(own, 'borderLeft'));
-}
-
 /** A cell, or the merged cells `block` from their first one; `shows` its value, or its look alone. */
 function cellElement(
   part: GridPart,
-  row: number,
-  col: number,
+  cells: CellPrinter,
+  [row, col]: readonly [number, number],
+  near: PrintedNear,
   block?: MergedRange,
   shows = true,
 ): HTMLElement {
@@ -540,25 +504,7 @@ function cellElement(
   if (!block) {
     placeObjects(part, row, col, td);
   }
-  const value = shows ? part.value(row, col) : '';
-  const style = part.style(row, col);
-  const conditional = part.conditional(row, col);
-  const input = style?.runs ? part.input(row, col) : '';
-  const runs = style?.runs && input.trim() === value.trim() ? runsForText(style.runs, input) : null;
-  const drawn = part.coded(row, col);
-  const text = runs
-    ? richTextNodes(runs, style, conditional?.textColor)
-    : [value !== '' && drawn?.fill ? fillerNode(drawn, drawn.fill) : value];
-  // Unwrapped text shows one line, cut at the cell's edge as on screen; the
-  // box keeps anchored objects out of that cut.
-  td.append(...(part.wrap || value === '' ? text : [el('div', { className: 'print-line' }, text)]));
-  const align = style?.horizontalAlign ?? (value === '' ? 'left' : part.autoAlign(row, col));
-  td.style.textAlign = align === 'left' ? '' : align;
-  paintBorders(td, part, row, col, block);
-  if (style || conditional) {
-    const color = shownTextColor(conditional, drawn, style);
-    paintLook(td, style, color, conditional?.backgroundColor, runs !== null);
-  }
+  cells.paint(td, [row, col], near, block, shows);
   return td;
 }
 
@@ -600,7 +546,7 @@ function placeObjectsOver(
     let right = 0;
     for (const col of cols) {
       placeObjects(part, row, col, td, { right, down });
-      right += columnWidth(part, col);
+      right += part.width(col);
     }
     down += part.paper ?? part.rowHeights.get(row) ?? ROW_HEIGHT;
   }

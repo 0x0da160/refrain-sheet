@@ -48,6 +48,9 @@ export function documentColorsOf(doc: EditorDocument): string[] {
     for (const [, , style] of sheet.collectStyles()) {
       count(style.textColor);
       count(style.backgroundColor);
+      count(style.patternColor);
+      count(style.borderDiagonal);
+      style.fillGradient?.stops.forEach((stop) => count(stop.color));
       for (const side of BORDER_SIDES) {
         count(style[side]);
       }

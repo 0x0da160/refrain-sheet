@@ -330,14 +330,16 @@ pub struct XlsxSheetWriter {
 impl XlsxSheetWriter {
     /// `rooms`: the room for text in each of the first columns, px; `room`: in the others.
     #[wasm_bindgen(constructor)]
-    pub fn new(wrap: bool, rooms: Vec<f64>, room: f64) -> XlsxSheetWriter {
-        XlsxSheetWriter { inner: xlsx_write::SheetWriter::new(wrap, rooms, room) }
+    pub fn new(rooms: Vec<f64>, room: f64) -> XlsxSheetWriter {
+        XlsxSheetWriter { inner: xlsx_write::SheetWriter::new(rooms, room) }
     }
 
-    /// Add the next look: its font size (points), the width of a half-width character (px), and whether it formats numbers.
+    /// Add the next look: its font size (points), the width of a half-width character (px), whether it
+    /// formats numbers and wraps long text, and how much of a turned text's length and of the height of
+    /// its line stands upright (0 along for one that is not turned).
     #[wasm_bindgen(js_name = addLook)]
-    pub fn add_look(&mut self, size: f64, half: f64, formatted: bool) {
-        self.inner.add_look(size, half, formatted);
+    pub fn add_look(&mut self, size: f64, half: f64, formatted: bool, wrap: bool, along: f64, across: f64) {
+        self.inner.add_look(size, half, formatted, wrap, along, across);
     }
 
     #[wasm_bindgen(js_name = setStyle)]

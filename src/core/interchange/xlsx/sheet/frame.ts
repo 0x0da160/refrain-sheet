@@ -229,6 +229,32 @@ export const textLines = (text: string): string[] => text.split('\n', 30);
 export const textPoints = (lines: number, style: CellStyle | null): number =>
   Math.round(lines * (style?.fontSize ?? FONT_SIZE) * 1.3 + 3.7);
 
+/**
+ * How much of a turned text's length (`along`) and of the height of its line
+ * (`across`) stands upright; null for text that is not turned. A letter of
+ * stacked text takes a line of its own, whether it is half or full width.
+ */
+export function turnOf(style: CellStyle | null): { along: number; across: number } | null {
+  const rotation = style?.rotation;
+  if (rotation === undefined) {
+    return null;
+  }
+  const turn = rotation === 'stacked' ? 0 : (Math.abs(rotation) * Math.PI) / 180;
+  return rotation === 'stacked'
+    ? { along: 1.6, across: 0 }
+    : { along: Math.sin(turn), across: Math.cos(turn) };
+}
+
+/** The height a row needs for a turned text `units` half-width characters long, in points. */
+export function turnedPoints(
+  units: number,
+  style: CellStyle | null,
+  { along, across }: NonNullable<ReturnType<typeof turnOf>>,
+): number {
+  const size = style?.fontSize ?? FONT_SIZE;
+  return Math.round((units / 2) * size * along + size * 1.3 * across + 3.7);
+}
+
 /** Pixels as a row height, in points. */
 export const points = (px: number): number =>
   Math.min(MAX_ROW_POINTS, Math.round((px / PX_PER_POINT) * 100) / 100);

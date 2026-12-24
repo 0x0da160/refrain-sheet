@@ -5,7 +5,7 @@
  * the styles part. No format, font, fill or border of the file changes,
  * because other cells, named styles and tables use them.
  */
-import type { BorderSide } from '../../../workbook/cell/style';
+import { type BorderSide, diagonalValue } from '../../../workbook/cell/style';
 import type { ConditionalFormatStyle } from '../../../workbook/conditional-format';
 import type { DisplayLanguageId } from '../../../workbook/display-language';
 import type { TableLook } from '../../../workbook/table/look';
@@ -29,14 +29,18 @@ import {
   type BaseFont,
   borderLine,
   charset,
+  diagonalAttrs,
   differentialFormat,
   fillElement,
   FIRST_CUSTOM_FORMAT,
   GRAY_FILL,
+  layoutAttrs,
   NO_FILL,
+  scriptElement,
   STANDARD_FORMATS,
   tableElements,
   tableStyleElement,
+  underlineElement,
 } from '../write/styles';
 import type { StyleSheet } from '../read/styles';
 import { numAttr, tag, XmlScanner } from '../xml';
@@ -285,16 +289,21 @@ export class StylePatcher {
       set('fontId', 'applyFont', fonts.add(this.fontWith(fonts.item(idOf('fontId')), change.font)));
     }
     if (change.fill !== undefined) {
-      const fill = change.fill === null ? NO_FILL : fillElement(change.fill);
+      const fill = fillElement(change.fill) ?? NO_FILL;
       if (fills.size < 2) {
         fills.add(prefixed(GRAY_FILL, this.prefix)); // the second one means this whatever a file says
       }
       set('fillId', 'applyFill', fills.add(prefixed(fill, this.prefix)));
     }
-    if (change.borders) {
+    if (change.borders || change.diagonal) {
       const border = takeApart(borders.item(idOf('borderId')));
+      if (change.diagonal) {
+        const { diagonalUp, diagonalDown } = diagonalAttrs(change.diagonal);
+        border.tag = withAttr(withAttr(border.tag, 'diagonalUp', diagonalUp), 'diagonalDown', diagonalDown);
+        setChild(border, BORDER_ORDER, 'diagonal', borderLine('diagonal', diagonalValue(change.diagonal)));
+      }
       for (const [side, name, strictName] of SIDES) {
-        const line = change.borders[side];
+        const line = change.borders?.[side];
         if (line !== undefined) {
           const own = border.children.some((child) => child.name === strictName) ? strictName : name;
           setChild(border, BORDER_ORDER, own, borderLine(own, line));
@@ -317,23 +326,20 @@ export class StylePatcher {
     return format;
   }
 
-  private align(xf: ReturnType<typeof takeApart>, { horizontal, vertical, wrap }: FormatChange): void {
-    if (horizontal === undefined && vertical === undefined && !wrap) {
+  private align(xf: ReturnType<typeof takeApart>, { layout, vertical, wrap }: FormatChange): void {
+    if (layout === undefined && vertical === undefined && wrap === undefined) {
       return;
     }
     const known = xf.children.find((child) => child.name === 'alignment');
     let align = known ? takeApart(known.xml).tag : `<alignment>`;
-    if (horizontal !== undefined) {
-      align = withAttr(align, 'horizontal', horizontal ?? undefined);
-      if (horizontal === 'center' || horizontal === null) {
-        align = withAttr(align, 'indent', undefined); // there is none in the middle, nor without a side
-      }
+    for (const [name, value] of Object.entries(layout ? layoutAttrs(layout) : {})) {
+      align = withAttr(align, name, value);
     }
     if (vertical !== undefined) {
       align = withAttr(align, 'vertical', vertical ?? undefined);
     }
-    if (wrap) {
-      align = withAttr(align, 'wrapText', 1);
+    if (wrap !== undefined) {
+      align = withAttr(align, 'wrapText', wrap ? 1 : undefined);
     }
     const bare = align.replace(/^<[^\s/>]+:/, '<');
     setChild(xf, FORMAT_ORDER, 'alignment', bare === '<alignment>' ? null : `${bare.slice(0, -1)}/>`);
@@ -343,10 +349,19 @@ export class StylePatcher {
   private fontWith(xml: string, change: NonNullable<FormatChange['font']>): string {
     const font = takeApart(xml);
     const put = (name: string, element: string | null): void => setChild(font, FONT_ORDER, name, element);
-    const { bold, italic, underline, textColor, fontFamily, fontSize } = change;
+    const { bold, italic, underline, doubleUnderline, strike, script, textColor, fontFamily, fontSize } =
+      change;
     if (bold !== undefined) put('b', bold ? '<b/>' : null);
     if (italic !== undefined) put('i', italic ? '<i/>' : null);
-    if (underline !== undefined) put('u', underline ? '<u/>' : null);
+    if (strike !== undefined) put('strike', strike ? '<strike/>' : null);
+    if (script !== undefined) put('vertAlign', scriptElement(script) || null);
+    if (underline !== undefined || doubleUnderline !== undefined) {
+      const lines = underlineElement({
+        underline: underline !== null,
+        doubleUnderline: doubleUnderline === true,
+      });
+      put('u', lines || null);
+    }
     if (textColor !== undefined) {
       put('color', textColor === null ? null : tag('color', { rgb: argb(textColor) }));
     }

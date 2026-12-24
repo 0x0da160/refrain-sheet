@@ -7,11 +7,14 @@
  * beyond what is declared here, and reaches shared grid state through
  * `this.core`.
  */
+import { widthOfText } from '../../app/cell-measure';
 import type { Tab } from '../../app/state';
+import { shownLook } from '../../app/state/shown-look';
+import { isWorkbook } from '../../core/editor-document';
 import { t } from '../../app/i18n';
 import { columnLabel } from '../../core/formula';
 import { COL_WIDTH, MAX_COL_WIDTH, MIN_COL_WIDTH } from './geometry';
-import { filterHeadingMeasure, measureAutoFitColumns } from './autofit-measure';
+import { filterHeadingChrome, measureAutoFitColumns } from './autofit-measure';
 import type { GridCore } from './core';
 
 export class AutoFitter {
@@ -19,11 +22,8 @@ export class AutoFitter {
 
   /**
    * Auto-fit a column to the *measured* pixel width of its displayed values
-   * (header included) under the active sheet font. Measurement uses
-   * `CanvasRenderingContext2D.measureText` configured from the computed style
-   * of a rendered cell, so font family/size/weight/style and letter spacing
-   * are exact; cell padding and borders are read from the computed style and
-   * added separately. Formula cells contribute their calculated display
+   * (header included), each in the font, with the indent and turned as its
+   * cell has it (`WrapLayout.buildWrapMeasurer`). Formula cells contribute their calculated display
    * values, never their hidden formula source. The result can be narrower or
    * wider than the current width — auto-fit both grows and shrinks, and no
    * measurement is cached across invocations (so edits, recalculation, font,
@@ -93,8 +93,11 @@ export class AutoFitter {
     const planned = measureAutoFitColumns({
       canvas: this.core.canvas,
       header: this.core.headerEl,
-      doc,
+      tab,
       cols,
+      measurer: this.core.wrap.buildWrapMeasurer(),
+      look: isWorkbook(doc) ? shownLook(this.core.state, tab) : null,
+      metrics: this.core.metrics,
       setBusy: (label, pct) => this.core.commands.setBusy(label, pct),
       shouldStop: () => this.core.state.activeTab !== tab || tab.doc !== doc,
     });
@@ -144,18 +147,23 @@ export class AutoFitter {
     if (!filter?.headerRow || this.core.state.activeTab !== tab) {
       return;
     }
-    const heading = filterHeadingMeasure(this.core.canvas);
-    if (!heading) {
+    const measurer = this.core.wrap.buildWrapMeasurer();
+    if (!measurer) {
       return;
     }
     const zoom = this.core.metrics.zoomOf(tab);
+    const chrome = filterHeadingChrome(this.core.canvas, measurer, zoom);
+    const look = isWorkbook(tab.doc) ? shownLook(this.core.state, tab) : null;
     let changed = false;
     for (let col = filter.left; col <= filter.right; col++) {
       const text = tab.doc.getDisplayValue(filter.top, col);
       if (text === '') {
         continue;
       }
-      const needed = Math.min(MAX_COL_WIDTH, Math.ceil((heading.measure(text) + heading.chrome) / zoom));
+      const needed = Math.min(
+        MAX_COL_WIDTH,
+        Math.ceil((widthOfText(measurer, text, look?.(filter.top, col) ?? null) + chrome) / zoom),
+      );
       if (needed > (tab.colWidths[col] ?? COL_WIDTH)) {
         tab.colWidths[col] = needed;
         changed = true;

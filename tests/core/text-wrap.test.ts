@@ -116,3 +116,34 @@ describe('countExplicitLines', () => {
     expect(countExplicitLines('a\nb\nc', 1)).toBe(1);
   });
 });
+
+describe('Chinese, Japanese and Korean text', () => {
+  const lines = (text: string, width: number): string[] => wrapVisualLines(text, measure, width, 12);
+
+  it('breaks between any two characters', () => {
+    expect(lines('長い文章は折り返す', 40)).toEqual(['長い文章', 'は折り返', 'す']);
+    expect(lines('表計算spreadsheet表計算', 130)).toEqual([
+      '表計算spreadsheet'.slice(0, 3),
+      'spreadsheet表計',
+      '算',
+    ]);
+  });
+
+  it('keeps closing marks off the start of a line and opening ones off its end', () => {
+    expect(lines('あいう。えお', 30)).toEqual(['あい', 'う。え', 'お']);
+    expect(lines('あい「うえ」お', 30)).toEqual(['あい', '「う', 'え」お']);
+    expect(lines('コーヒー', 30)).toEqual(['コー', 'ヒー']);
+  });
+
+  it('counts what it breaks, and takes a character of two code units as one', () => {
+    for (const text of ['長い文章は折り返す', 'あいう。えお', '𠮷野家と𠮷田さん']) {
+      expect(countVisualLines(text, measure, 40, 12)).toBe(lines(text, 40).length);
+      expect(lines(text, 40).join('')).toBe(text);
+    }
+  });
+
+  it('breaks a word after a hyphen that a letter follows, not before a number', () => {
+    expect(lines('well-known', 60)).toEqual(['well-', 'known']);
+    expect(lines('a -12', 40)).toEqual(['a', '-12']);
+  });
+});

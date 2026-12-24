@@ -270,4 +270,41 @@ describe('layoutStyledRangeForImage', () => {
       borderBottom: { color: '#222222' },
     });
   });
+
+  it('hands on what a cell needs to be laid out: its look, its value, and the heights set', () => {
+    const look: CellStyle = { rotation: 45, fillPattern: 'gray125' };
+    const source: VisualDisplaySource = {
+      ...fakeSource({
+        rows: [
+          ['a', ''],
+          ['1', 'b'],
+        ],
+        styles: { '0,0': look },
+      }),
+      getInput: (row, col) => (row === 0 && col === 1 ? '' : 'x'),
+      rowHeights: new Map([[1, 40]]),
+    };
+    const layout = layoutStyledRangeForImage(
+      source,
+      { top: 0, left: 0, bottom: 1, right: 1 },
+      null,
+      [80, 80],
+      24,
+    );
+    expect(layout.styles[0][0]).toMatchObject({ look, blank: false });
+    expect(layout.styles[0][1]).toMatchObject({ look: null, blank: true });
+    expect(layout.styles[1][0].value).toEqual({ type: 'number', value: 1 });
+    expect(layout.setHeights).toEqual([null, 40]);
+  });
+
+  it('covers the gridlines around a filled cell', () => {
+    const source = fakeSource({
+      rows: [['a', 'b', 'c']],
+      styles: { '0,1': { backgroundColor: '#ffeeaa' } },
+    });
+    const range = { top: 0, left: 0, bottom: 0, right: 2 };
+    const [row] = layoutStyledRangeForImage(source, range, null, [80, 80, 80], 24).styles;
+    expect(row.map((cell) => cell.lineRight)).toEqual(['#ffeeaa', 'transparent', null]);
+    expect(row.map((cell) => cell.lineBottom)).toEqual([null, 'transparent', null]);
+  });
 });

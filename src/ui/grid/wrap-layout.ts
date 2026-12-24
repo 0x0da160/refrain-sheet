@@ -10,13 +10,30 @@
  */
 import type { Tab } from '../../app/state';
 import { mergesOf } from '../../app/state/merged-cells';
+import { isWorkbook } from '../../core/editor-document';
+import type { CellStyle } from '../../core/workbook/cell/style';
+import { mayNeedHeight } from '../../core/workbook/cell/tall-text';
+import { heightForText, INDENT_WIDTH, lineHeightOf } from '../../core/workbook/cell/text-fit';
 import { t } from '../../app/i18n';
 import type { RowHeightIndex } from '../../core/row-height-index';
 import { forEachIndexSliced } from '../../core/scheduler';
 import { countVisualLines, rowHeightForLines, type WrapMeasure } from '../../core/text-wrap';
 import { MAX_WRAP_LINES, WRAP_PASS_BUSY_ROWS } from './geometry';
-import { createTextMeasurer } from './dom-support';
+import { pointsToPx } from '../../app/cell-fonts';
+import { CellMeasurer, sheetFontOf } from '../../app/cell-measure';
 import type { GridCore, RenderWindow } from './core';
+
+/** What measures the text of cells, in the font each has and at the zoom they are drawn at. */
+export interface GridMeasurer {
+  /** In the font of the sheet. */
+  measure: WrapMeasure;
+  /** In the font of a cell. */
+  for(style: CellStyle | null | undefined): WrapMeasure;
+  /** The size of the font of a cell, px. */
+  size(style: CellStyle | null | undefined): number;
+  /** The width of a cell that is not for its text, px. */
+  chrome: number;
+}
 
 export class WrapLayout {
   constructor(private readonly core: GridCore) {}
@@ -42,19 +59,25 @@ export class WrapLayout {
    * override). The measurer reports rendered pixel widths under the active
    * sheet font — wrapping is never decided from character or byte counts.
    */
-  buildWrapMeasurer(): { measure: WrapMeasure; chrome: number } | null {
-    if (this.core.measurerOverride) {
-      return { measure: this.core.measurerOverride, chrome: this.horizontalChrome() };
+  buildWrapMeasurer(): GridMeasurer | null {
+    const fixed = this.core.measurerOverride;
+    if (fixed) {
+      const size = (style: CellStyle | null | undefined): number => pointsToPx(style?.fontSize ?? 9);
+      return { measure: fixed, for: () => fixed, size, chrome: this.horizontalChrome() };
     }
     const sig = this.core.renderer.fontSignature();
     if (this.core.cachedMeasurer && this.core.cachedMeasurer.sig === sig) {
       return this.core.cachedMeasurer;
     }
-    const measure = createTextMeasurer(this.core.measureCell);
-    if (!measure) {
-      return null;
-    }
-    this.core.cachedMeasurer = { sig, measure, chrome: this.horizontalChrome() };
+    const cs = getComputedStyle(this.core.measureCell);
+    const cells = CellMeasurer.of(sheetFontOf(cs), Number(cs.getPropertyValue('--sheet-zoom')) || 1);
+    this.core.cachedMeasurer = cells && {
+      sig,
+      measure: cells.measure,
+      for: (style) => cells.for(style),
+      size: (style) => cells.size(style),
+      chrome: this.horizontalChrome(),
+    };
     return this.core.cachedMeasurer;
   }
 
@@ -81,7 +104,7 @@ export class WrapLayout {
    * their columns; over several rows they have the room of those, and make no
    * row taller.
    */
-  private computeRowHeight(tab: Tab, row: number, measure: WrapMeasure, chrome: number): number {
+  private computeRowHeight(tab: Tab, row: number, m: GridMeasurer): number {
     if (this.core.metrics.hiddenOf(tab)?.has(row)) {
       return 0; // hidden: the row's band collapses entirely
     }
@@ -94,29 +117,75 @@ export class WrapLayout {
       return growing; // the row being typed into is as tall as its text now is
     }
     const doc = tab.doc;
-    const fields = doc.fieldCount(row);
     const merges = mergesOf(tab);
+    const isPart = (c: number): boolean => {
+      const block = merges.at(row, c);
+      return block !== null && (block.left !== c || block.bottom > block.top);
+    };
+    const styles = isWorkbook(doc) ? doc.activeSheet.rowStyles(row) : undefined;
+    let tallest = 0;
+    for (const [c, style] of styles ?? []) {
+      if ((this.core.state.wrapCells || mayNeedHeight(style)) && !isPart(c)) {
+        tallest = Math.max(tallest, this.heightOfCell(tab, row, c, style, m));
+      }
+    }
+    const fields = this.core.state.wrapCells ? doc.fieldCount(row) : 0;
     let maxLines = 1;
     for (let c = 0; c < fields; c++) {
-      const block = merges.at(row, c);
-      if (block && (block.left !== c || block.bottom > block.top)) {
+      if (styles?.has(c) || isPart(c)) {
         continue;
       }
-      const contentWidth = this.core.metrics.cellWidth(tab, row, c) - chrome;
-      const lines = countVisualLines(doc.getDisplayValue(row, c), measure, contentWidth, MAX_WRAP_LINES);
-      if (lines > maxLines) {
+      const contentWidth = this.core.metrics.cellWidth(tab, row, c) - m.chrome;
+      const lines = countVisualLines(doc.getDisplayValue(row, c), m.measure, contentWidth, MAX_WRAP_LINES);
+      if (lines > maxLines && !this.isNumber(tab, row, c)) {
         maxLines = lines;
       }
       if (maxLines >= MAX_WRAP_LINES) {
         break;
       }
     }
-    return rowHeightForLines(
+    const height = rowHeightForLines(
       maxLines,
       this.core.metrics.rowH(tab),
       this.core.metrics.wrapLineH(tab),
       this.core.metrics.wrapPad(tab),
     );
+    return Math.max(height, tallest);
+  }
+
+  /** Whether a cell of a worksheet holds a number, which never goes on in the next line. */
+  private isNumber({ doc }: Tab, row: number, col: number): boolean {
+    return isWorkbook(doc) && doc.evaluateCell(row, col).type === 'number';
+  }
+
+  /** The height a cell with a look of its own needs, or 0 when one row of the usual height is enough. */
+  private heightOfCell(tab: Tab, row: number, col: number, style: CellStyle, m: GridMeasurer): number {
+    const { metrics, state } = this.core;
+    const zoom = metrics.zoomOf(tab);
+    const indent = (style.indent ?? 0) * INDENT_WIDTH * zoom;
+    return heightForText(tab.doc.getDisplayValue(row, col), style, {
+      width: metrics.cellWidth(tab, row, col) - m.chrome - indent,
+      line: this.lineHeight(tab, style, m),
+      usualLine: metrics.wrapLineH(tab),
+      pad: metrics.wrapPad(tab),
+      wraps: state.wrapCells,
+      maxLines: MAX_WRAP_LINES,
+      measure: m.for(style),
+      size: m.size(style),
+      zoom,
+      isNumber: () => this.isNumber(tab, row, col),
+    });
+  }
+
+  /** The height of a line of text in a cell with this look, px. */
+  lineHeight(tab: Tab, style: CellStyle, m: GridMeasurer): number {
+    return lineHeightOf(style, this.core.metrics.wrapLineH(tab), (format) => m.size(format));
+  }
+
+  /** Whether the rows of the active sheet are as tall as their text: it wraps, or a cell of it may need more. */
+  measuresRows(tab: Tab): boolean {
+    const sheet = isWorkbook(tab.doc) ? tab.doc.activeSheet : null;
+    return this.core.state.wrapCells || (sheet !== null && sheet.hasTallText && sheet.paper === undefined);
   }
 
   /**
@@ -155,12 +224,7 @@ export class WrapLayout {
   }
 
   /** Measure every row of the current window into the index (bumps the version on any change). */
-  measureWindowRows(
-    tab: Tab,
-    win: RenderWindow,
-    m: { measure: WrapMeasure; chrome: number },
-    idx: RowHeightIndex,
-  ): void {
+  measureWindowRows(tab: Tab, win: RenderWindow, m: GridMeasurer, idx: RowHeightIndex): void {
     let changed = false;
     // The pinned rows are on screen too, above the scrolled window.
     const slots = [...this.core.metrics.pinnedSlots(tab)];
@@ -169,7 +233,7 @@ export class WrapLayout {
     }
     for (const slot of slots) {
       const row = this.core.metrics.docRowOf(tab, slot);
-      if (idx.set(slot, this.computeRowHeight(tab, row, m.measure, m.chrome))) {
+      if (idx.set(slot, this.computeRowHeight(tab, row, m))) {
         changed = true;
       }
     }
@@ -203,7 +267,7 @@ export class WrapLayout {
    * running or finished, and restarts when the document, dimensions, font,
    * locale, or wrap mode change (which invalidate cached heights).
    */
-  scheduleWrapPass(tab: Tab, m: { measure: WrapMeasure; chrome: number }): void {
+  scheduleWrapPass(tab: Tab, m: GridMeasurer): void {
     const sig = this.layoutToken(tab);
     if (this.core.wrapPassSig === sig) {
       return;
@@ -212,11 +276,7 @@ export class WrapLayout {
     void this.runWrapPass(tab, m, sig);
   }
 
-  private async runWrapPass(
-    tab: Tab,
-    m: { measure: WrapMeasure; chrome: number },
-    sig: string,
-  ): Promise<void> {
+  private async runWrapPass(tab: Tab, m: GridMeasurer, sig: string): Promise<void> {
     const doc = tab.doc;
     const idx = this.core.metrics.heightIndex(tab);
     const startRow = this.core.metrics.scrollRowBase(tab);
@@ -226,7 +286,7 @@ export class WrapLayout {
     const current = () =>
       this.core.state.activeTab === tab &&
       tab.doc === doc &&
-      this.core.state.wrapCells &&
+      this.measuresRows(tab) &&
       this.core.wrapPassSig === sig;
     let dirty = false;
     if (large) {
@@ -237,7 +297,7 @@ export class WrapLayout {
         total,
         (slot) => {
           const row = this.core.metrics.docRowOf(tab, slot);
-          if (idx.set(slot, this.computeRowHeight(tab, row, m.measure, m.chrome))) {
+          if (idx.set(slot, this.computeRowHeight(tab, row, m))) {
             dirty = true;
           }
         },

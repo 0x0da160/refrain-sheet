@@ -4,10 +4,10 @@
  * on, and the workbook around it.
  */
 import type { DisplayLanguageId } from '../workbook/display-language';
-import type { Leaving, RefArea } from './functions';
+import type { FormulaBook, Leaving, RefArea } from './functions';
 import { type ColumnData, errorValue, type FormulaValue } from './value';
 
-export interface EvalContext {
+export interface EvalContext extends FormulaBook {
   /** Resolve a cell on the *current* worksheet (already computed for formula cells). */
   getCell(row: number, col: number): FormulaValue;
   /**
@@ -66,6 +66,11 @@ export interface EvalContext {
    * every cell counts.
    */
   leftOut?(sheet: string | undefined, area: RefArea, leaving: Leaving): LeftOut | null;
+  /**
+   * The cells that the formula in a cell fills, itself included (`A1#`); null
+   * when the cell has no formula, or one that has no room.
+   */
+  filledFrom?(sheet: string | undefined, row: number, col: number): RefArea | null;
 }
 
 /** Whether the cell at a worksheet row and column is left out. */

@@ -41,8 +41,8 @@ describe('a range where a formula takes one value', () => {
       LOOKUP(2,1/(A1:A9="x"),B1:B9) → =LOOKUP(2,1/(A1:A9="x"),B1:B9)
       ROW(A1:A9) → =ROW(A1:A9)
       SUM(LARGE(A1:A9,{1,2})) → =SUM(LARGE(A1:A9,{1,2}))
-      A1:B9*2 → null
-      A6:A9*2 → null
+      A1:B9*2 → =@A1:B9*2
+      A6:A9*2 → =@A6:A9*2
     `),
   )('%s means %s', (formula, means) => {
     expect(String(withOneCells(formula, 4, 2))).toBe(means);
@@ -69,9 +69,11 @@ describe('a range where a formula takes one value', () => {
     expect(saved.cells()).toContain('<v>17</v>');
   });
 
-  it('keeps the stored result where there is no such cell', async () => {
+  it('says that one value is meant where there is no such cell', async () => {
     const book = await openRows([n(1), n(2), n(3)], [n(4), n(5), f('A1:B2*2', '#VALUE!')]);
-    expect(book.doc.activeSheet.getValue(1, 2)).toBe('=#VALUE!');
+    expect(book.doc.activeSheet.getValue(1, 2)).toBe('=@A1:B2*2');
+    expect(book.doc.getDisplayValue(1, 2)).toBe('#VALUE!');
+    expect(await book.losses()).toEqual([]);
   });
 });
 

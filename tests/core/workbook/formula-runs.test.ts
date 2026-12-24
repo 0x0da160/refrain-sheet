@@ -55,7 +55,7 @@ describe('templateSource', () => {
   });
 
   it('keeps a formula that does not parse as it is', () => {
-    for (const src of ['=(', '=A2+', '=SUM(A2', '=A2 B2']) {
+    for (const src of ['=(', '=A2+', '=SUM(A2', '=A2 2']) {
       const template = compileTemplate(src);
       expect(template.parsed.ok, src).toBe(false);
       expect(templateSource(template, 0)).toBe(src);

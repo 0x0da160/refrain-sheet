@@ -89,9 +89,16 @@ describe('cross-sheet reference grammar', () => {
     expect(ok('=A1')).not.toHaveProperty('sheet');
   });
 
-  it('rejects 3D ranges spanning two worksheets rather than guessing', () => {
-    expect(parseFormula('=Sheet1!A1:Sheet2!B2').ok).toBe(false);
-    expect(parseFormula('=SUM(Sheet1!A1:Sheet2!B2)').ok).toBe(false);
+  it('reads a block of worksheets, and makes no range of two cells on different ones', () => {
+    expect(ok('=SUM(Sheet1:Sheet3!A1)')).toMatchObject({
+      args: [{ kind: 'sheets', first: 'Sheet1', last: 'Sheet3', cells: { kind: 'ref', row: 0, col: 0 } }],
+    });
+    expect(ok("=SUM('Jan 1:Mar'!A1:B2)")).toMatchObject({
+      args: [{ kind: 'sheets', first: 'Jan 1', last: 'Mar', cells: { kind: 'range' } }],
+    });
+    const doc = workbook();
+    doc.setCell(0, 0, "=SUM(Sheet1!A1:'Quarter 1'!B2)");
+    expect(doc.getDisplayValue(0, 0)).toBe('#VALUE!');
   });
 
   it('rejects malformed qualifiers', () => {
@@ -173,6 +180,9 @@ describe('rewrites when worksheets change', () => {
     expect(renameSheetInFormula('=SHEET1!A1+Other!B2', 'Sheet1', 'X')).toBe('=X!A1+Other!B2');
     // Unqualified references and non-matching names are left alone.
     expect(renameSheetInFormula('=A1+B2', 'Sheet1', 'X')).toBe('=A1+B2');
+    // A block of worksheets has one pair of quotes around both of its ends.
+    expect(renameSheetInFormula('=SUM(Jan:Mar!A1)', 'Mar', 'March')).toBe('=SUM(Jan:March!A1)');
+    expect(renameSheetInFormula('=SUM(Jan:Mar!A1)', 'Jan', 'Q 1')).toBe("=SUM('Q 1:Mar'!A1)");
   });
 
   it('turns references to a deleted worksheet into #REF! without touching others', () => {
@@ -181,6 +191,16 @@ describe('rewrites when worksheets change', () => {
     expect(invalidateSheetRefsInFormula('=Sheet1!A1+Other!B2', 'Sheet1')).toBe('=#REF!+Other!B2');
     expect(invalidateSheetRefsInFormula('=Sheet1!A1&Other!B2', 'Other')).toBe('=Sheet1!A1&#REF!');
     expect(invalidateSheetRefsInFormula('=A1+Other!B2', 'Sheet1')).toBe('=A1+Other!B2');
+  });
+
+  it('shortens a block of worksheets when an end of it is deleted', () => {
+    const order = ['Jan', 'Feb', 'Mar'];
+    const without = (sheet: string, formula = '=SUM(Jan:Mar!A1)'): string =>
+      invalidateSheetRefsInFormula(formula, sheet, order);
+    expect(without('Jan')).toBe('=SUM(Feb:Mar!A1)');
+    expect(without('Mar')).toBe('=SUM(Jan:Feb!A1)');
+    expect(without('Feb')).toBe('=SUM(Jan:Mar!A1)');
+    expect(without('Jan', '=SUM(Jan:Jan!A1)')).toBe('=SUM(#REF!)');
   });
 
   it('reports which formulas reference a worksheet', () => {

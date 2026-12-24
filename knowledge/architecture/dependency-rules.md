@@ -30,6 +30,7 @@ formula/value.ts          value model, error set, coercion rules, documented lim
       ├── formula/text-number.ts   numbers, dates and times written as text (VALUE, DATEVALUE)
       ├── formula/refs.ts          A1 references and quoted worksheet names
       ├── formula/spread.ts        one result per cell of ranges and arrays
+      ├── formula/special-functions.ts   gamma, beta, error and Bessel functions
       ↑
 formula/functions/        the function registry: one FunctionDef per function,
                           one or a few files per group (math, rounding,
@@ -39,7 +40,10 @@ formula/functions/        the function registry: one FunctionDef per function,
       ↑
 formula/tokenizer.ts, ref-toggle.ts   lexing, F4 cycling
       ↑
-formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts
+formula/ast.ts            what a parsed formula is made of
+formula/parser.ts, evaluator.ts, rewrite.ts, ref-scan.ts, completion.ts
+formula/operators.ts      what `+`, `&`, `=` and the others do with two values
+formula/areas.ts          the cells that references, their operators and OFFSET or INDIRECT name
 formula/eval-context.ts   what a formula is evaluated against (the workbook supplies it)
 formula/range-grid.ts     worksheet ranges as grids, read once per context
 formula/template.ts       one parsed formula for a column of filled-down copies

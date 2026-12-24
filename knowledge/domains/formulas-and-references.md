@@ -18,7 +18,7 @@ plain CSV documents have no formula concept.
 ## Syntax
 
 A cell whose input begins with `=` is a formula. The grid shows the computed
-value; the formula bar shows the underlying expression. 210 functions are
+value; the formula bar shows the underlying expression. 493 functions are
 supported (see
 [formula-functions-and-errors.md](formula-functions-and-errors.md)), plus
 operators `+ - * /`, the power `^` (from left to right, after a sign:
@@ -56,6 +56,32 @@ components stay fixed. Row/column insertion and deletion adjust absolute
 and relative references alike (both keep pointing at the same data),
 preserving the markers.
 
+## Operators between references
+
+| Written                 | Means                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `(A1:A3,C5)`            | Several ranges as one argument, in brackets (`SUM`, `AREAS`, `INDEX` with an area).   |
+| `A1:C5 B2:E3` (a space) | The cells the ranges have in common, or `#NULL!`.                                     |
+| `A1:INDEX(A:A,5)`       | A range up to a cell that a function gives (`INDEX`, `OFFSET`, `INDIRECT`, `CHOOSE`). |
+| `B1#`                   | All cells the array in `B1` fills, however many; `#REF!` when `B1` has none.          |
+| `@A1:A9`                | The cell of the range in the formula's own row or column, or `#VALUE!`.               |
+| `Jan:Mar!B2`            | The same cells of every worksheet from one to the other, in the order of the tabs.    |
+
+`src/core/formula/areas.ts` works out which cells these are. `INDIRECT` and
+`OFFSET` name cells only when they are evaluated, so formulas with them are
+volatile: they are worked out again after every change.
+
+## Names and functions inside a formula
+
+`LET(name, value, …, result)` gives a value or a range a name for one formula,
+and `LAMBDA(name, …, result)` is a function. It can be called at once
+(`LAMBDA(x,x*2)(5)`), given a name by `LET`, or handed to `MAP`, `BYROW`,
+`BYCOL`, `REDUCE`, `SCAN` and `MAKEARRAY`, which also take the bare name of a
+function (`BYROW(A1:C9,SUM)`). `[name]` is an argument that can be left out
+(`ISOMITTED`). A function as the result of a cell is `#CALC!`, and one that
+calls itself without end is `#NUM!`: calls are counted. The workbook itself has
+no defined names; those of an `.xlsx` file are written out as what they mean.
+
 ## Cross-sheet references
 
 A reference can address another worksheet of the same workbook:
@@ -68,8 +94,10 @@ A reference can address another worksheet of the same workbook:
   worksheet names match case-insensitively.
 - Circular references are detected **across** worksheets, not just within
   one.
-- Ranges spanning two worksheets (`Sheet1!A1:Sheet2!B2`, "3D" ranges) are
-  deliberately not supported and report `#ERROR!` rather than guessing.
+- `Jan:Mar!A1:B2` takes in the same cells of several worksheets, for functions
+  that add up or count (`SUM`, `AVERAGE`, `COUNTA`, `MAX`, `STDEV.S`, …). With a
+  name that needs quotes, both are quoted together: `'Jan 1:Mar'!A1`. A range
+  between cells of two worksheets (`Sheet1!A1:Sheet2!B2`) is `#VALUE!`.
 
 The container-level grammar for how a cross-sheet reference is encoded is
 covered by
@@ -81,7 +109,8 @@ this section is the syntax a person types.
 - **Rename** rewrites every reference to that worksheet across the workbook
   (re-quoting as needed) without changing any result.
 - **Delete** turns references to the deleted worksheet into `#REF!` — never
-  silently redirected to another worksheet.
+  silently redirected to another worksheet. When it is the first or last of
+  `Jan:Mar!`, the next worksheet inside takes its place.
 - **Duplicate** copies formulas verbatim: qualified references still point
   at the worksheets they name, while unqualified ones stay relative to the
   copy.

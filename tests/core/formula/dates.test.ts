@@ -38,18 +38,30 @@ function serial(year: number, month: number, day: number): number {
 }
 
 describe('the serial scale', () => {
-  it('places the epoch at 1899-12-30 and matches spreadsheets from 1900-03-01', () => {
-    expect(serial(1899, 12, 30)).toBe(0);
+  it('counts days as spreadsheets do', () => {
+    expect(serial(1900, 1, 1)).toBe(1);
     expect(serial(1900, 3, 1)).toBe(61); // the conventional serial for this date
     expect(serial(2026, 7, 25)).toBe(46228);
     expect(serial(2000, 1, 1)).toBe(36526);
   });
 
-  it('does not reproduce the fictitious 1900-02-29', () => {
-    // 1900 is not a leap year on the real calendar, so 29 February rolls into
-    // 1 March instead of existing as its own day.
+  it('has the 29 February 1900 that spreadsheets share, and a day 0 before 1900', () => {
+    expect([31, 32, 59, 60, 61].map((n) => serialToParts(n)!)).toMatchObject([
+      { year: 1900, month: 1, day: 31 },
+      { year: 1900, month: 2, day: 1 },
+      { year: 1900, month: 2, day: 28 },
+      { year: 1900, month: 2, day: 29 },
+      { year: 1900, month: 3, day: 1 },
+    ]);
+    expect(serial(1900, 2, 29)).toBe(60);
+    expect(serial(1900, 3, 0)).toBe(60);
+    // An empty cell has the year 1900, and a time of day alone is on day 0 of it.
+    expect(serialToParts(0.5)).toMatchObject({ year: 1900, month: 1, day: 0, hours: 12 });
+    expect(evaluate('=YEAR(A1)&"/"&MONTH(A1)&"/"&DAY(A1)')).toBe('1900/1/0');
+    expect(evaluate('=TEXT(1,"yyyy-mm-dd ddd")')).toBe('1900-01-01 Sun');
+    expect(evaluate('=EOMONTH(DATE(1900,1,15),1)')).toBe('60');
+    // It is no leap year where years are measured.
     expect(isLeapYear(1900)).toBe(false);
-    expect(serial(1900, 2, 29)).toBe(serial(1900, 3, 1));
   });
 
   it('round-trips calendar fields', () => {
@@ -71,7 +83,8 @@ describe('the serial scale', () => {
     expect(isValidSerial(0)).toBe(true);
     expect(isValidSerial(MAX_SERIAL)).toBe(true);
     expect(isValidSerial(MAX_SERIAL + 1)).toBe(false);
-    expect(partsToSerial(1899, 12, 29)).toBeNull();
+    expect(partsToSerial(1899, 12, 30)).toBeNull();
+    expect(partsToSerial(1900, 1, -1)).toBeNull();
     expect(partsToSerial(10000, 1, 1)).toBeNull();
     expect(partsToSerial(-1, 1, 1)).toBeNull();
   });
@@ -140,14 +153,18 @@ describe('DATEDIF', () => {
     expect(dateDif(d(2020, 1, 15), d(2020, 4, 15), 'M')).toBe(3);
   });
 
-  it('supports YM, YD, and MD without producing a negative result', () => {
+  it('supports YM, YD, and MD', () => {
     expect(dateDif(d(2020, 1, 15), d(2022, 4, 20), 'YM')).toBe(3);
     expect(dateDif(d(2020, 1, 15), d(2022, 4, 20), 'MD')).toBe(5);
     // 2022-01-15 (the last anniversary) to 2022-04-20 is 16 + 28 + 31 + 20.
     expect(dateDif(d(2020, 1, 15), d(2022, 4, 20), 'YD')).toBe(95);
-    // A month-end start is where Excel's MD is known to go negative.
-    expect(dateDif(d(2020, 1, 31), d(2020, 3, 1), 'MD')).toBeGreaterThanOrEqual(0);
-    expect(dateDif(d(2020, 1, 31), d(2020, 3, 1), 'MD')).toBe(1);
+    // Borrowed from a month that is shorter than the first day: 1 + 29 − 31.
+    expect(dateDif(d(2020, 1, 31), d(2020, 3, 1), 'MD')).toBe(-1);
+    expect(dateDif(d(2012, 3, 29), d(2013, 3, 28), 'MD')).toBe(27);
+    expect(dateDif(d(2012, 11, 20), d(2013, 1, 10), 'MD')).toBe(21);
+    // The anniversary of a leap day is 1 March.
+    expect(dateDif(d(2012, 2, 29), d(2013, 3, 1), 'YD')).toBe(0);
+    expect(dateDif(d(2012, 2, 29), d(2013, 2, 28), 'YD')).toBe(365);
   });
 
   it('rejects reversed ranges and unknown units', () => {
@@ -331,7 +348,7 @@ describe('the workbook display language', () => {
 
 describe('volatile functions', () => {
   it('marks exactly the clock and the random numbers as volatile', () => {
-    expect([...VOLATILE_FUNCTIONS].sort()).toEqual(['NOW', 'RAND', 'RANDBETWEEN', 'TODAY']);
+    expect([...VOLATILE_FUNCTIONS].sort()).toEqual(['NOW', 'RAND', 'RANDARRAY', 'RANDBETWEEN', 'TODAY']);
   });
 
   it('agree with each other within one recalculation', () => {

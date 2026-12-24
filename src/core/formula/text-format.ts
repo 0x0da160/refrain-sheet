@@ -44,7 +44,7 @@
  */
 
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from '../workbook/display-language';
-import { type CodePart, markMinutes } from './format-code';
+import { type CodePart, markTimes } from './format-code';
 import { type CodeParts, drawDateParts, partsShown } from './format-date';
 import { drawWithCode, fixedDigits } from './format-draw';
 import { plainNames } from './format-names';
@@ -85,7 +85,7 @@ function readPiece(token: string): CodePart {
   }
   return /^[-/.:, 年月日時分秒()（）]$/.test(token)
     ? { kind: 'text', text: token }
-    : { kind: 'date', field: token.toLowerCase() };
+    : { kind: 'date', field: /^a\/p$/i.test(token) ? token : token.toLowerCase() };
 }
 
 const fieldsOf = (parts: readonly CodePart[]): string[] =>
@@ -93,7 +93,7 @@ const fieldsOf = (parts: readonly CodePart[]): string[] =>
 
 /** A field's kind (`yyyy` and `yy` differ, `h` and `hh` do not), so no field is used twice. */
 function fieldKind(field: string): string {
-  if (field === 'am/pm' || field === 'a/p') {
+  if (/^a(?:m\/pm|\/p)$/i.test(field)) {
     return 'ampm';
   }
   if (/^\[/.test(field)) {
@@ -116,7 +116,7 @@ function parseDateCode(format: string): CodePart[] | null {
   let pieces: CodePart[] | null = null;
   if (tokens && tokens.join('') === format) {
     pieces = tokens.map(readPiece);
-    markMinutes(pieces);
+    markTimes(pieces);
     const kinds = fieldsOf(pieces).map(fieldKind);
     if (kinds.length === 0 || new Set(kinds).size !== kinds.length) {
       pieces = null;

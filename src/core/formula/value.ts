@@ -77,6 +77,7 @@ export type ErrorCode =
   | '#CYCLE!'
   | '#N/A'
   | '#NUM!'
+  | '#NULL!'
   | '#SPILL!'
   | '#CALC!';
 
@@ -92,6 +93,7 @@ export const ERROR_CODES: readonly ErrorCode[] = [
   '#VALUE!',
   '#NAME?',
   '#CALC!',
+  '#NULL!',
   '#NUM!',
   '#REF!',
   '#N/A',

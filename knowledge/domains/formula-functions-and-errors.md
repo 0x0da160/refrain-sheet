@@ -1,7 +1,7 @@
 ---
 type: domain-concept
 title: Formula functions and errors
-description: The 210-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
+description: The 493-function inventory by group, criteria syntax for COUNTIF/SUMIF, lookup semantics, choosing among cases, SUMPRODUCT, subtotals of the rows on screen, cell positions, Unicode-code-point-safe text functions (including TEXTSPLIT, bytes and width conversion), numbers and dates read from text, rounding, random numbers, finance, dates as numbers, and the full error code list.
 sources:
   - resource: ../../src/core/formula/functions/index.ts
   - resource: ../../src/core/formula/criteria.ts
@@ -17,35 +17,49 @@ generated:
 # Formula functions and errors
 
 **This is not a claim of Excel or Google Sheets compatibility.** The
-functions use familiar names and argument orders, and the great majority of
-everyday formulas behave identically, but the differences documented here
-are deliberate, not accidental.
+functions use familiar names and argument orders, and their results follow
+those of other spreadsheets (the owner's decision of 2026-12-24; what is easy
+to misread there is pointed out on screen, see "What the app points out").
+The differences that are left are documented here.
 
 ## Function inventory
 
-All 210 functions, grouped by what they are for; the offline help
-(**Help > Formula and Function Help**) lists them under ten headings. `[square brackets]` mark optional
+All 493 functions, grouped as the offline help
+(**Help > Formula and Function Help**) lists them. `[square brackets]` mark optional
 arguments. `src/core/formula/functions/index.ts`'s `FUNCTION_DEFS` is the single
 shared source of truth for this list, the autocomplete metadata, and the
 evaluator, so documented functions cannot drift from implemented ones — a
 test enforces this.
 
-| Group                      | Functions                                                                                                                                                                                                                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aggregation                | `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK` `SUBTOTAL` `AGGREGATE`                                                                                                                                                                                                                    |
-| Conditional aggregation    | `COUNTIF` `COUNTIFS` `SUMIF` `SUMIFS` `AVERAGEIF` `AVERAGEIFS` `MAXIFS` `MINIFS`                                                                                                                                                                                                                    |
-| Logical and error handling | `IF` `IFS` `SWITCH` `AND` `OR` `XOR` `NOT` `IFERROR` `IFNA`                                                                                                                                                                                                                                         |
-| Kinds of value             | `ISBLANK` `ISNUMBER` `ISTEXT` `ISNONTEXT` `ISLOGICAL` `ISERROR` `ISERR` `ISNA` `ISEVEN` `ISODD` `N` `T` `NA`                                                                                                                                                                                        |
-| Rounding                   | `ROUND` `ROUNDUP` `ROUNDDOWN` `INT` `TRUNC` `CEILING` `FLOOR` `CEILING.MATH` `FLOOR.MATH` `MROUND` `EVEN` `ODD`                                                                                                                                                                                     |
-| Math                       | `ABS` `SIGN` `MOD` `QUOTIENT` `PRODUCT` `SUMPRODUCT` `SUMSQ` `POWER` `SQRT` `EXP` `LN` `LOG` `LOG10` `GCD` `LCM` `FACT` `COMBIN` `PERMUT` `RAND` `RANDBETWEEN`                                                                                                                                      |
-| Trigonometry               | `PI` `SIN` `COS` `TAN` `ASIN` `ACOS` `ATAN` `ATAN2` `RADIANS` `DEGREES`                                                                                                                                                                                                                             |
-| Lookup and reference       | `XLOOKUP` `VLOOKUP` `HLOOKUP` `LOOKUP` `INDEX` `MATCH` `XMATCH` `CHOOSE` `ROW` `COLUMN` `ROWS` `COLUMNS` `ADDRESS` `HYPERLINK`                                                                                                                                                                      |
-| Text                       | `LEFT` `RIGHT` `MID` `LEN` `FIND` `SEARCH` `TEXTBEFORE` `TEXTAFTER` `TEXTSPLIT` `TRIM` `CLEAN` `CONCAT` `TEXTJOIN` `SUBSTITUTE` `REPLACE` `REPT` `UPPER` `LOWER` `PROPER` `EXACT` `TEXT` `FIXED` `VALUE` `NUMBERVALUE` `CHAR` `CODE` `UNICHAR` `UNICODE` `ASC` `JIS` `LENB` `LEFTB` `RIGHTB` `MIDB` |
-| Date and time              | `TODAY` `NOW` `DATE` `TIME` `YEAR` `MONTH` `DAY` `HOUR` `MINUTE` `SECOND` `DATEVALUE` `TIMEVALUE` `DATEDIF` `DAYS` `DAYS360` `YEARFRAC` `EDATE` `EOMONTH` `WEEKDAY` `WEEKNUM` `ISOWEEKNUM` `WORKDAY` `WORKDAY.INTL` `NETWORKDAYS` `NETWORKDAYS.INTL`                                                |
-| Statistics                 | `MEDIAN` `MODE.SNGL` `LARGE` `SMALL` `RANK.EQ` `RANK.AVG` `PERCENTILE.INC` `PERCENTILE.EXC` `QUARTILE.INC` `QUARTILE.EXC` `TRIMMEAN` `GEOMEAN` `HARMEAN` `AVERAGEA` `MAXA` `MINA` `STDEV.S` `STDEV.P` `VAR.S` `VAR.P` `AVEDEV` `DEVSQ` `FREQUENCY`                                                  |
-| Two lists of numbers       | `CORREL` `RSQ` `COVARIANCE.P` `COVARIANCE.S` `SLOPE` `INTERCEPT` `FORECAST.LINEAR`                                                                                                                                                                                                                  |
-| Financial                  | `PMT` `IPMT` `PPMT` `PV` `FV` `NPER` `RATE` `NPV` `XNPV` `IRR` `XIRR` `SLN`                                                                                                                                                                                                                         |
-| Dynamic arrays             | `FILTER` `UNIQUE` `SORT` `SORTBY` `SEQUENCE` `TRANSPOSE` `VSTACK` `HSTACK` `TAKE` `DROP` `CHOOSEROWS` `CHOOSECOLS` `TOCOL` `TOROW`                                                                                                                                                                  |
+| Group                                             | Functions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Math, with sums and averages                      | `ABS` `ACOS` `ACOSH` `ACOT` `ACOTH` `AGGREGATE` `ARABIC` `ASIN` `ASINH` `ATAN` `ATAN2` `ATANH` `AVERAGE` `BASE` `CEILING` `CEILING.MATH` `COMBIN` `COMBINA` `COS` `COSH` `COT` `COTH` `COUNT` `CSC` `CSCH` `DECIMAL` `DEGREES` `EVEN` `EXP` `FACT` `FACTDOUBLE` `FLOOR` `FLOOR.MATH` `GCD` `INT` `LCM` `LN` `LOG` `LOG10` `MAX` `MDETERM` `MIN` `MINVERSE` `MMULT` `MOD` `MROUND` `MULTINOMIAL` `MUNIT` `ODD` `PERMUT` `PI` `POWER` `PRODUCT` `QUOTIENT` `RADIANS` `RAND` `RANDARRAY` `RANDBETWEEN` `ROMAN` `ROUND` `ROUNDDOWN` `ROUNDUP` `SEC` `SECH` `SERIESSUM` `SIGN` `SIN` `SINH` `SQRT` `SQRTPI` `SUBTOTAL` `SUM` `SUMPRODUCT` `SUMSQ` `SUMX2MY2` `SUMX2PY2` `SUMXMY2` `TAN` `TANH` `TRUNC`                                                                                                                                                                                                                                                                                                                                                                                                |
+| Counting and adding up by conditions              | `AVERAGEIF` `AVERAGEIFS` `COUNTA` `COUNTBLANK` `COUNTIF` `COUNTIFS` `MAXIFS` `MINIFS` `SUMIF` `SUMIFS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Logic, names (`LET`) and own functions (`LAMBDA`) | `AND` `IF` `IFERROR` `IFNA` `IFS` `LAMBDA` `LET` `NOT` `OR` `SWITCH` `XOR`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Kinds of value and cells                          | `CELL` `ERROR.TYPE` `ISBLANK` `ISERR` `ISERROR` `ISEVEN` `ISFORMULA` `ISLOGICAL` `ISNA` `ISNONTEXT` `ISNUMBER` `ISODD` `ISOMITTED` `ISREF` `ISTEXT` `N` `NA` `SHEET` `SHEETS` `T` `TYPE`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Lookup and reference                              | `ADDRESS` `AREAS` `CHOOSE` `COLUMN` `COLUMNS` `FORMULATEXT` `HLOOKUP` `HYPERLINK` `INDEX` `INDIRECT` `LOOKUP` `MATCH` `OFFSET` `ROW` `ROWS` `VLOOKUP` `XLOOKUP` `XMATCH`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Text                                              | `ARRAYTOTEXT` `ASC` `BAHTTEXT` `CHAR` `CLEAN` `CODE` `CONCAT` `DOLLAR` `ENCODEURL` `EXACT` `FIND` `FINDB` `FIXED` `JIS` `LEFT` `LEFTB` `LEN` `LENB` `LOWER` `MID` `MIDB` `NUMBERSTRING` `NUMBERVALUE` `PHONETIC` `PROPER` `REPLACE` `REPLACEB` `REPT` `RIGHT` `RIGHTB` `SEARCH` `SEARCHB` `SUBSTITUTE` `TEXT` `TEXTAFTER` `TEXTBEFORE` `TEXTJOIN` `TEXTSPLIT` `TRIM` `UNICHAR` `UNICODE` `UPPER` `USDOLLAR` `VALUE` `VALUETOTEXT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Date and time                                     | `DATE` `DATEDIF` `DATESTRING` `DATEVALUE` `DAY` `DAYS` `DAYS360` `EDATE` `EOMONTH` `HOUR` `ISOWEEKNUM` `MINUTE` `MONTH` `NETWORKDAYS` `NETWORKDAYS.INTL` `NOW` `SECOND` `TIME` `TIMEVALUE` `TODAY` `WEEKDAY` `WEEKNUM` `WORKDAY` `WORKDAY.INTL` `YEAR` `YEARFRAC`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Statistics                                        | `AVEDEV` `AVERAGEA` `BETA.DIST` `BETA.INV` `BINOM.DIST` `BINOM.DIST.RANGE` `BINOM.INV` `CHISQ.DIST` `CHISQ.DIST.RT` `CHISQ.INV` `CHISQ.INV.RT` `CHISQ.TEST` `CONFIDENCE.NORM` `CONFIDENCE.T` `CORREL` `COVARIANCE.P` `COVARIANCE.S` `DEVSQ` `EXPON.DIST` `F.DIST` `F.DIST.RT` `F.INV` `F.INV.RT` `F.TEST` `FISHER` `FISHERINV` `FORECAST.LINEAR` `FREQUENCY` `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GEOMEAN` `GROWTH` `HARMEAN` `HYPGEOM.DIST` `INTERCEPT` `KURT` `LARGE` `LINEST` `LOGEST` `LOGNORM.DIST` `LOGNORM.INV` `MAXA` `MEDIAN` `MINA` `MODE.MULT` `MODE.SNGL` `NEGBINOM.DIST` `NORM.DIST` `NORM.INV` `NORM.S.DIST` `NORM.S.INV` `PEARSON` `PERCENTILE.EXC` `PERCENTILE.INC` `PERCENTRANK.EXC` `PERCENTRANK.INC` `PERMUTATIONA` `PHI` `POISSON.DIST` `PROB` `QUARTILE.EXC` `QUARTILE.INC` `RANK.AVG` `RANK.EQ` `RSQ` `SKEW` `SKEW.P` `SLOPE` `SMALL` `STANDARDIZE` `STDEV.P` `STDEV.S` `STDEVA` `STDEVPA` `STEYX` `T.DIST` `T.DIST.2T` `T.DIST.RT` `T.INV` `T.INV.2T` `T.TEST` `TREND` `TRIMMEAN` `VAR.P` `VAR.S` `VARA` `VARPA` `WEIBULL.DIST` `Z.TEST` |
+| Financial                                         | `ACCRINT` `ACCRINTM` `AMORDEGRC` `AMORLINC` `COUPDAYBS` `COUPDAYS` `COUPDAYSNC` `COUPNCD` `COUPNUM` `COUPPCD` `CUMIPMT` `CUMPRINC` `DB` `DDB` `DISC` `DOLLARDE` `DOLLARFR` `DURATION` `EFFECT` `FV` `FVSCHEDULE` `INTRATE` `IPMT` `IRR` `ISPMT` `MDURATION` `MIRR` `NOMINAL` `NPER` `NPV` `ODDFPRICE` `ODDFYIELD` `ODDLPRICE` `ODDLYIELD` `PDURATION` `PMT` `PPMT` `PRICE` `PRICEDISC` `PRICEMAT` `PV` `RATE` `RECEIVED` `RRI` `SLN` `SYD` `TBILLEQ` `TBILLPRICE` `TBILLYIELD` `VDB` `XIRR` `XNPV` `YIELD` `YIELDDISC` `YIELDMAT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Engineering                                       | `BESSELI` `BESSELJ` `BESSELK` `BESSELY` `BIN2DEC` `BIN2HEX` `BIN2OCT` `BITAND` `BITLSHIFT` `BITOR` `BITRSHIFT` `BITXOR` `COMPLEX` `CONVERT` `DEC2BIN` `DEC2HEX` `DEC2OCT` `DELTA` `ERF` `ERF.PRECISE` `ERFC` `ERFC.PRECISE` `GESTEP` `HEX2BIN` `HEX2DEC` `HEX2OCT` `IMABS` `IMAGINARY` `IMARGUMENT` `IMCONJUGATE` `IMCOS` `IMCOSH` `IMCOT` `IMCSC` `IMCSCH` `IMDIV` `IMEXP` `IMLN` `IMLOG10` `IMLOG2` `IMPOWER` `IMPRODUCT` `IMREAL` `IMSEC` `IMSECH` `IMSIN` `IMSINH` `IMSQRT` `IMSUB` `IMSUM` `IMTAN` `OCT2BIN` `OCT2DEC` `OCT2HEX`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| A table with criteria                             | `DAVERAGE` `DCOUNT` `DCOUNTA` `DGET` `DMAX` `DMIN` `DPRODUCT` `DSTDEV` `DSTDEVP` `DSUM` `DVAR` `DVARP`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Arrays                                            | `BYCOL` `BYROW` `CHOOSECOLS` `CHOOSEROWS` `DROP` `EXPAND` `FILTER` `HSTACK` `MAKEARRAY` `MAP` `REDUCE` `SCAN` `SEQUENCE` `SORT` `SORTBY` `TAKE` `TOCOL` `TOROW` `TRANSPOSE` `TRIMRANGE` `UNIQUE` `VSTACK` `WRAPCOLS` `WRAPROWS`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Older names                                       | `BETADIST` `BETAINV` `BINOMDIST` `CEILING.PRECISE` `CHIDIST` `CHIINV` `CHITEST` `CONCATENATE` `CONFIDENCE` `COVAR` `CRITBINOM` `DBCS` `EXPONDIST` `FDIST` `FINV` `FLOOR.PRECISE` `FORECAST` `FTEST` `GAMMADIST` `GAMMAINV` `HYPGEOMDIST` `ISO.CEILING` `LOGINV` `LOGNORMDIST` `MODE` `NEGBINOMDIST` `NORMDIST` `NORMINV` `NORMSDIST` `NORMSINV` `PERCENTILE` `PERCENTRANK` `POISSON` `QUARTILE` `RANK` `STDEV` `STDEVP` `TDIST` `TINV` `TTEST` `VAR` `VARP` `WEIBULL` `ZTEST`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+The older names (`STDEV`, `RANK`, `CONCATENATE`, …) are functions of their
+own (`functions/older-names.ts`), so a formula keeps the name it was written
+with; completion offers them last.
+
+Not there on purpose, and `#NAME?`: functions that connect to a server or a
+program (`WEBSERVICE`, `RTD`, `CUBE…`), that ask about the machine (`INFO`) or
+a pivot table (`GETPIVOTDATA`), and `FORECAST.ETS…`, `REGEX…`, `GROUPBY`,
+`PIVOTBY` and `PERCENTOF`. A formula of an `.xlsx` file that calls one keeps the
+file's value.
+
+The values in `tests/core/formula/functions/*-functions.test.ts` were worked
+out by LibreOffice or with mpmath, not by the app; an error LibreOffice names
+otherwise is the one the function is documented to give.
 
 Functions that return arrays are covered in depth in
 [dynamic-arrays-and-spilling.md](dynamic-arrays-and-spilling.md), and so are
@@ -177,9 +191,10 @@ cells that are counted what the function of that name does with a range.
   `COLUMN`) spills one number per row down a column, or per column along a
   row; a whole-column range covers the used rows.
 - The reference is never read, so `=ROW(A1)` in `A1` is not a circular
-  reference. Anything not written as a reference — `ROW(5)`, or the result
-  of another function — is `#VALUE!`; no function here returns a
-  reference.
+  reference. What is no reference — `ROW(5)`, `ROW("A1")` — is `#VALUE!`.
+  Functions that give one (`INDEX`, `OFFSET`, `INDIRECT`, `CHOOSE`, `IF`,
+  `XLOOKUP`; see [formulas-and-references.md](formulas-and-references.md))
+  can stand there.
 - `ROWS` and `COLUMNS` give the size of a reference or an array, and
   `ADDRESS` a reference as text.
 
@@ -201,8 +216,9 @@ type or shape), `#DIV/0!`, `#REF!` (deleted or invalid reference),
 `#CYCLE!` (circular reference — see
 [formulas-and-references.md](formulas-and-references.md)), `#N/A` (lookup
 found nothing), `#NUM!` (out of range or not a finite number), `#SPILL!` (a
-dynamic array cannot write its result), and `#CALC!` (a dynamic array
-produced no values). Errors propagate through every operator and function,
+dynamic array cannot write its result), `#CALC!` (a dynamic array
+produced no values, or a function is left as a result) and `#NULL!` (two
+ranges with a space between them have no cell in common). Errors propagate through every operator and function,
 except those that ask about errors: `IFERROR`, `IFNA` (which replaces only
 `#N/A`), the `IS…` functions, `COUNT` and `COUNTA`, the ranges criteria are
 tested on, and `AGGREGATE` with an option that leaves errors out.
@@ -243,14 +259,14 @@ A criterion is a value, or text beginning with a comparison operator:
 
 - `XLOOKUP` and `XMATCH` match exactly (`match_mode` 0, the default), exactly
   or the next smaller (-1) or larger (1) value there is, in any order, or by
-  wildcards (2). They search first-to-last (`search_mode` 1, the default) or
-  last-to-first (-1). The binary-search modes (2, -2) are **not implemented**
-  and report `#VALUE!` — they are refused rather than silently downgraded to
-  a different search.
+  wildcards (2). They search first-to-last (`search_mode` 1, the default),
+  last-to-first (-1), or by halving a sorted list (2, or -2 from the largest).
 - `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` offer approximate matching. It
-  assumes the lookup column (for `HLOOKUP`, row) is sorted ascending (descending for `MATCH` with
-  `match_type` -1); the scan is linear and forward, so unsorted input
-  yields a defined but not meaningful answer, never a hang.
+  assumes the lookup column (for `HLOOKUP`, row) is sorted ascending
+  (descending for `MATCH` with `match_type` -1) and halves it at every step, so
+  an unsorted list gives what other spreadsheets give, right or wrong.
+- An empty cell looked for is 0, and an empty cell of the list matches nothing;
+  `XLOOKUP` and `XMATCH` do find empty cells.
 - Wildcards are looked for in text only, and text never matches a number:
   `=MATCH("1*", A1:A9, 0)` passes over the number 12.
 - Nothing found is `#N/A`, unless `XLOOKUP`'s `if_not_found` argument is
@@ -412,12 +428,12 @@ something else, and a way out. Hints never change a result by themselves.
 
 A date is a **number**, not a separate kind of value:
 
-- Serial `0` is **1899-12-30**; whole numbers are days and the fraction is
-  the time of day, so `=A1+7` means a week later.
-- That epoch makes RSF serials identical to Excel and Google Sheets for
-  every date from **1900-03-01 onward**. RSF deliberately does not
-  reproduce Excel's fictitious 1900-02-29, so for the 60 days before that
-  an RSF serial is one greater than the Excel serial.
+- Whole numbers are days and the fraction is the time of day, so `=A1+7` means
+  a week later. Serial `46380` is 2026-12-24.
+- The serials are those of Excel and Google Sheets from **1900-03-01** on. For
+  the days before, the calendar is the one spreadsheets share: 1 is 1900-01-01,
+  60 the 29 February 1900 that never was, and 0 shows as 1900-01-00
+  (`src/core/formula/date.ts`).
 - **Date arithmetic is UTC.** `DATE`, `YEAR`, `MONTH`, `DAY`, `DATEDIF`,
   `EDATE`, and `EOMONTH` have no timezone or DST input at all, so they return the same answer on
   every machine.
@@ -441,7 +457,9 @@ A date is a **number**, not a separate kind of value:
   (`[DBNum1]`). The grammar is the header of
   `src/core/formula/format-code.ts`. A code it cannot read, such as one with
   letters that mean nothing or a calendar the app does not have, gives
-  `#VALUE!` rather than a guess, and so does a date before 1900.
+  `#VALUE!` rather than a guess, and so does a date before 1900. `General` has
+  eleven characters for a number and rounds what does not fit, as a cell of
+  other spreadsheets does: `TEXT(PI(), "General")` is 3.141592654.
 - **How codes are drawn.** Numbers round from their first 15 digits, as
   `ROUND` does, so `TEXT(1.005, "0.00")` is 1.01. A minus sign shows wherever
   a section also takes numbers that are not negative; a section for negative

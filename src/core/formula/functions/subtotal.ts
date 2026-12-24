@@ -20,7 +20,7 @@ import {
   type Leaving,
 } from './contract';
 import { DISTRIBUTION_FUNCTIONS } from './distribution';
-import { gridOf, numberOf, VALUE_ERR } from './helpers';
+import { gridOf, gridWithErrors, numberOf, VALUE_ERR } from './helpers';
 import { MATH_FUNCTIONS } from './math';
 import { STATISTICS_FUNCTIONS } from './statistics';
 
@@ -67,7 +67,7 @@ interface LeavingOut extends Leaving {
 
 /** The cells of an argument that are counted, as one column. */
 function countedCells(arg: FnArg, leaving: LeavingOut): GridResult {
-  const all = gridOf(arg);
+  const all = leaving.errors ? gridWithErrors(arg) : gridOf(arg);
   const leftOut = all.ok ? (arg.leftOut?.(leaving) ?? null) : null;
   if (!all.ok || (!leftOut && !leaving.errors)) {
     return all;

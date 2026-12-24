@@ -12,7 +12,7 @@ import { areaAfter, AxisMap, isPushedOut, pointAfter } from '../axis-steps';
 import type { FileFormula } from '../file-refs';
 import { areaIn, type Moves } from './xml';
 import { withAttr } from '../raw-xml';
-import { columnOfRef } from '../read/sheet';
+import { columnAfter } from '../read/sheet';
 import { escapeXml, numAttr, XmlScanner } from '../xml';
 
 /** What the caller is told of on the way. */
@@ -196,8 +196,7 @@ export class CellMover {
         scan.skipElement();
         continue;
       }
-      const ref = scan.attr('r');
-      const at = ref === null ? col + 1 : columnOfRef(ref);
+      const at = columnAfter(col, scan.attr('r'));
       if (at <= col) {
         return false;
       }

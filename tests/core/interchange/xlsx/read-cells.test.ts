@@ -72,8 +72,8 @@ describe('cells read from an .xlsx file', () => {
     const book = await readBook({
       sheets: [
         sheet([
-          [n(5), formula('PHONETIC(A1:A1)', '5'), formula('[1]Other!A1', '42'), formula('A1+1', '7')],
-          [formula('A1:A2 A1:A1', '5'), formula('PHONETIC(A1:A1)', '5'), '<c><f>NOSUCH(1)</f></c>'],
+          [n(5), formula('INFO("numfile")', '5'), formula('[1]Other!A1', '42'), formula('A1+1', '7')],
+          [formula('SUM(Gone!A1)', '5'), formula('INFO("numfile")', '5'), '<c><f>NOSUCH(1)</f></c>'],
         ]),
       ],
     });

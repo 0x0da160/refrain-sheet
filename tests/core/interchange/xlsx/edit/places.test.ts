@@ -636,7 +636,7 @@ describe('worksheets saved into an .xlsx file', () => {
     expect(file.part(BOOK)).toContain(
       '<definedName name="_xlnm.Print_Area" localSheetId="1">Three!$A$1</definedName><definedName name="Rate">#REF!</definedName>',
     );
-    expect(file.cells()).toContain('<c r="B1" t="e"><f>#REF!+#REF!</f><v>#REF!</v></c>');
+    expect(file.cells()).toContain('<c r="B1" t="e"><f>#REF!+Rate</f><v>#REF!</v></c>');
   });
 
   it('renames them wherever they are named', async () => {

@@ -3,6 +3,7 @@ import { t } from '../app/i18n';
 import { callAtCaret, functionCompletions, signatureParameter, type FunctionInfo } from '../core/formula';
 import { toggleReferenceAt } from '../core/formula/ref-toggle';
 import { el } from './dom';
+import { functionDescription } from './function-description';
 import { onViewportResize, positionPopup } from './popup';
 import { YearChoice, type YearField } from './year-choice';
 
@@ -200,7 +201,7 @@ export class FormulaAutocomplete {
     const key = `${call.info.name}:${call.argIndex}`;
     if (key !== this.hintKey || this.hint.hidden) {
       this.hintKey = key;
-      const { signature, name } = call.info;
+      const { signature } = call.info;
       const at = signatureParameter(signature, call.argIndex);
       const parts = at
         ? [
@@ -211,7 +212,7 @@ export class FormulaAutocomplete {
         : [signature];
       this.hint.replaceChildren(
         el('span', { className: 'ac-sig' }, parts),
-        el('span', { className: 'ac-desc', text: t(`formula.fn.${name}`) }),
+        el('span', { className: 'ac-desc', text: functionDescription(call.info) }),
       );
       this.hint.hidden = false;
     }
@@ -294,7 +295,7 @@ export class FormulaAutocomplete {
       });
       item.append(
         el('span', { className: 'ac-sig', text: info.signature }),
-        el('span', { className: 'ac-desc', text: t(`formula.fn.${info.name}`) }),
+        el('span', { className: 'ac-desc', text: functionDescription(info) }),
       );
       // mousedown (not click) so the field does not blur before insertion.
       item.addEventListener('mousedown', (event) => {

@@ -38,6 +38,24 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ## [Unreleased]
 
+### Added
+
+- About 280 more functions, 493 in all: statistical distributions and tests (`NORM.DIST`, `T.TEST`, `CHISQ.INV`), regression and matrices (`LINEST`, `TREND`, `MMULT`), securities and depreciation (`PRICE`, `YIELD`, `DB`, `CUMIPMT`), engineering (`CONVERT`, `DEC2HEX`, `IMSUM`), tables with criteria (`DSUM`, `DGET`), and `INDIRECT`, `OFFSET`, `CELL`, `FORMULATEXT`, `WRAPROWS` and others. Older names such as `STDEV`, `RANK` and `CONCATENATE` work as well, and a formula of an .xlsx file keeps the name it was written with.
+- `LET` gives a value a name inside a formula, and `LAMBDA` makes a function of your own. `MAP`, `BYROW`, `BYCOL`, `REDUCE`, `SCAN` and `MAKEARRAY` call it for each cell, row or column, and also take the name of a function: `=BYROW(A1:C9, SUM)`.
+- Formulas can name cells in more ways: the same cells of several sheets (`=SUM(Jan:Mar!B2)`), all cells an array fills (`B1#`), several ranges in one argument (`(A1:A3,C5)`), what two ranges have in common (`A1:C5 B2:E3`), a range up to a cell a function gives (`A1:INDEX(A:A,5)`), and the cell of a range in the formula's own row (`@A1:A9`). When a sheet at the end of `Jan:Mar!` is renamed or deleted, the formulas follow.
+
+### Changed
+
+- .xlsx files: formulas with these functions and references are now calculated, and written back the way the file has them. Before, such cells kept only the value the file had. In a comparison with 1,824 public files, the cells whose result differed from the file's value, not counting those that show today's date, went from about 300 to a few dozen.
+- `SORT` takes its arguments as other spreadsheets do: `=SORT(A1:C9, 2, -1)` sorts from the largest, several columns are written as `{2,1}`, and a fourth argument `TRUE` sorts columns instead of rows. `FALSE` as the order is now `#VALUE!`. Empty cells come last in either order.
+- `XLOOKUP` and `XMATCH` can search sorted lists by halving them (search mode 2 and -2), and `VLOOKUP`, `HLOOKUP`, `LOOKUP` and `MATCH` give the same result as other spreadsheets for lists that are not sorted.
+- Dates before March 1900 are counted as in other spreadsheets: 1 is 1900-01-01. `DATEDIF` with `"MD"` and `"YD"` and `ISOWEEKNUM` follow them, too.
+- `TEXT` with `General` rounds a number to eleven characters (`3.141592654`), `a/p` shows small letters, and `[h]` with `h` in one code shows the same hours.
+
+### Fixed
+
+- .xlsx files with worksheets in UTF-16 or another encoding than UTF-8, with cells that name no text, or with unusual cell positions now open, and can be edited and saved.
+
 ## [0.13.0] - 2026-12-24
 
 ### Added

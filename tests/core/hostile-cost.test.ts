@@ -258,11 +258,11 @@ describe.each(['the Rust core', 'TypeScript'])('XLSX, its cells read by %s', (re
   it('writes out names that stand for names once, and not without end', async () => {
     const names = times(
       8,
-      (i) => `<definedName name="n${i}">${`n${i + 1}+`.repeat(300)}n${i + 1}</definedName>`,
+      (i) => `<definedName name="n_${i}">${`n_${i + 1}+`.repeat(300)}n_${i + 1}</definedName>`,
     );
-    const after = `<definedNames>${names}<definedName name="n8">1</definedName></definedNames>`;
+    const after = `<definedNames>${names}<definedName name="n_8">1</definedName></definedNames>`;
     const cells = rowsXml(
-      Array.from({ length: 300 }, () => ['<c><f>n0</f><v>5</v></c>', '<c><f>n7</f><v>301</v></c>']),
+      Array.from({ length: 300 }, () => ['<c><f>n_0</f><v>5</v></c>', '<c><f>n_7</f><v>301</v></c>']),
     );
     const { shown, losses } = opened(await read(cells, { after }));
     expect([shown('A1'), shown('B1')]).toEqual(['5', '301']);

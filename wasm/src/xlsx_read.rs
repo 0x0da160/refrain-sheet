@@ -17,7 +17,7 @@
 
 use crate::number::{canonical, parse_decimal, write_input};
 use crate::part::{Fill, Part};
-use crate::xml::{element_end, element_text, find, next_tag, whole_number, Stop, Tag};
+use crate::xml::{element_end, element_text, find, is_space, next_tag, whole_number, Stop, Tag};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
@@ -613,14 +613,30 @@ impl SheetReader {
     }
 }
 
-/// The length of the byte order mark a part starts with: UTF-8's is dropped, and UTF-16 is not read here.
+/// The length of the byte order mark a part starts with: UTF-8's is dropped, and a part in another encoding,
+/// by its mark or its declaration, is not read here.
 fn byte_order_mark(b: &[u8]) -> Result<usize, Stop> {
     match b {
         [0xEF, 0xBB, 0xBF, ..] => Ok(3),
         [0xFF | 0xFE, ..] => Err(Stop::Odd),
         [] | [0xEF] | [0xEF, 0xBB] => Err(Stop::More),
+        _ if b.starts_with(b"<?xml") => {
+            let end = b.iter().position(|&b| b == b'>').ok_or(Stop::More)?;
+            if says_utf8(&b[..end]) { Ok(0) } else { Err(Stop::Odd) }
+        }
         _ => Ok(0),
     }
+}
+
+/// Whether an XML declaration names no encoding, or one that ASCII and UTF-8 are read the same in.
+fn says_utf8(declaration: &[u8]) -> bool {
+    let Some(at) = declaration.windows(8).position(|word| word == b"encoding") else {
+        return true;
+    };
+    let is_edge = |b: &u8| is_space(*b) || matches!(b, b'=' | b'"' | b'\'');
+    let name = declaration[at + 8..].iter().copied().skip_while(is_edge).take_while(|b| !is_edge(b));
+    let name = name.map(|b| b.to_ascii_lowercase()).collect::<Vec<u8>>();
+    matches!(&name[..], b"utf-8" | b"utf8" | b"us-ascii")
 }
 
 /// Whether `name` is one of `names` behind a namespace prefix.
@@ -1050,6 +1066,7 @@ mod tests {
             "<worksheet><cols></worksheet><sheetData/></worksheet>",
             "<!DOCTYPE a [<!ENTITY b \"c\">]><worksheet><sheetData/></worksheet>",
             "<\0w\0>\0",
+            "<?xml version='1.0' encoding='ISO-8859-1'?><worksheet><sheetData/></worksheet>",
         ] {
             assert_eq!(read(xml), None, "{xml}");
         }

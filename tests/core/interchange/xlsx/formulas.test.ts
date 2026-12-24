@@ -43,20 +43,21 @@ describe('formulas read from a file', () => {
     ['_xlfn._xlws.SORT(A1:A3)', '=SORT(A1:A3)'],
     ['_xlfn._xlws.SORT(A1:B3,2,-1)', '=SORT(A1:B3,2,-1)'],
     ['SORT(A1:B3,2,1)&SORT(D1:D3)', '=SORT(A1:B3,2,1)&SORT(D1:D3)'],
-    ['SORT(SORT(A1:B3,1,-1),2,IF((D1="SORT(")*1>0,1,-1))', '=SORT(SORT(A1:B3,1,-1),2,D1="SORT(")'],
     ['SORT(A1:B3,2,IF(D1,1,-1))', '=SORT(A1:B3,2,IF(D1,1,-1))'],
-    ['SORT(A1:B3,2,IF((D1)*2+(D2)*1>0,1,-1))', '=SORT(A1:B3,2,IF((D1)*2+(D2)*1>0,1,-1))'],
     ['SORT(A1:B3,2,D1)', '=SORT(A1:B3,2,D1)'],
-    ['SORT(A1:B3,2,FALSE)', '=SORT(A1:B3,2,FALSE)'],
-    ['CONCATENATE(A1,"x")', '=CONCAT(A1,"x")'],
-    ['RANK(A1,A$1:A$9)', '=RANK.EQ(A1,A$1:A$9)'],
-    ['VAR(A1:A9)+VARP(A1:A9)', '=VAR.S(A1:A9)+VAR.P(A1:A9)'],
-    ['PERCENTILE(A1:A9,0.9)-QUARTILE(A1:A9,1)', '=PERCENTILE.INC(A1:A9,0.9)-QUARTILE.INC(A1:A9,1)'],
-    [
-      'FORECAST(3,A1:A9,B1:B9)+COVAR(A1:A9,B1:B9)',
-      '=FORECAST.LINEAR(3,A1:A9,B1:B9)+COVARIANCE.P(A1:A9,B1:B9)',
-    ],
-    ['_xlfn.CEILING.PRECISE(A1)&_xlfn.FLOOR.PRECISE(A1,2)', '=CEILING.MATH(A1)&FLOOR.MATH(A1,2)'],
+    ['SORT(A1:C3,1,1,TRUE)', '=SORT(A1:C3,1,1,TRUE)'],
+    ['CONCATENATE(A1,"x")', '=CONCATENATE(A1,"x")'],
+    ['VAR(A1:A9)+_xlfn.VAR.P(A1:A9)', '=VAR(A1:A9)+VAR.P(A1:A9)'],
+    ['_xlfn.CEILING.PRECISE(A1)&FLOOR(A1,2)', '=CEILING.PRECISE(A1)&FLOOR(A1,2)'],
+    ['_xlfn.LET(_xlpm.x,A1,_xlpm.x*2)', '=LET(x,A1,x*2)'],
+    ['_xlfn.LAMBDA(_xlpm.x,_xlop.y,_xlpm.x+1)(A1)', '=LAMBDA(x,[y],x+1)(A1)'],
+    ['_xlfn.BYROW(A1:B3,_xleta.SUM)', '=BYROW(A1:B3,SUM)'],
+    ['SUM(_xlfn.ANCHORARRAY(A1))', '=SUM(A1#)'],
+    ['_xlfn.SINGLE(A1:A3)+1', '=@A1:A3+1'],
+    ['SUM(@A1:A3)', '=SUM(@A1:A3)'],
+    ['SUM(A1:B2 B1:C3)+SUM((A1,B2))', '=SUM(A1:B2 B1:C3)+SUM((A1,B2))'],
+    ["SUM('Data:Set up'!A1)", "=SUM('Data:Set up'!A1)"],
+    ['SUM(Data:売上!A1:B2)', "=SUM('Data:売上'!A1:B2)"],
     ['_xlfn._xlws.SORTBY(A1:A3,B1:B3)', '=SORTBY(A1:A3,B1:B3)'],
     ["'Set up'!B1*2", "='Set up'!B1*2"],
     ['売上!B1*2', "='売上'!B1*2"],
@@ -105,8 +106,7 @@ describe('formulas read from a file', () => {
     expect(read('[Book.xlsx]Data!A1')).toBe('external');
     expect(read("'C:\\data\\[book.xlsx]S'!A1")).toBe('external');
     expect(read('SUM(A1#)')).toBe('unsupported');
-    expect(read('SUM(@A1:A3)')).toBe('unsupported');
-    expect(read('SORT(A1:C3,1,1,TRUE)')).toBe('unsupported'); // it puts the columns in order
+    expect(read('SUM(Data:Gone!A1)')).toBe('unsupported');
   });
 
   it('survives text that is not a formula', () => {
@@ -138,16 +138,10 @@ describe('formulas written to a file', () => {
     ['=SUM(A1:B2)', 'SUM(A1:B2)'],
     ['=xlookup(a1,b:b,c:c)', '_xlfn.XLOOKUP(A1,B:B,C:C)'],
     ['=SORT(FILTER(A1:A3,B1:B3>0))', '_xlfn._xlws.SORT(_xlfn._xlws.FILTER(A1:A3,B1:B3>0))'],
-    ['=SORT(A1:B3, 2, false)', '_xlfn._xlws.SORT(A1:B3, 2, -1)'],
     ['=SORT(A1:B3,2,-1)', '_xlfn._xlws.SORT(A1:B3,2,-1)'],
     ['=SORT(A1:B3,{1,2},{1,-1})', '_xlfn._xlws.SORT(A1:B3,{1,2},{1,-1})'],
-    ['=SORT(A1:B3,{1,2},{TRUE,FALSE})', '_xlfn._xlws.SORT(A1:B3,{1,2},IF(({TRUE,FALSE})*1>0,1,-1))'],
     ['=SORT(A1:B3,2,IF(D1,1,-1))', '_xlfn._xlws.SORT(A1:B3,2,IF(D1,1,-1))'],
-    ['=SORT(A1:B3,2,D1)', '_xlfn._xlws.SORT(A1:B3,2,IF((D1)*1>0,1,-1))'],
-    [
-      '=SORT(SORT(A1:B3,1,TRUE),,D1="SORT(")',
-      '_xlfn._xlws.SORT(_xlfn._xlws.SORT(A1:B3,1,1),,IF((D1="SORT(")*1>0,1,-1))',
-    ],
+    ['=SORT(SORT(A1:B3,1,-1),,D1,TRUE)', '_xlfn._xlws.SORT(_xlfn._xlws.SORT(A1:B3,1,-1),,D1,TRUE)'],
     ['=TEXTJOIN(",",TRUE,A1:A3)', '_xlfn.TEXTJOIN(",",TRUE,A1:A3)'],
     ["='売上'!$A$1", "'売上 (2)'!$A$1"],
     ["='it''s'!A1", "'it''s'!A1"],
@@ -161,6 +155,16 @@ describe('formulas written to a file', () => {
     ['=TOCOL(VSTACK(A1:B2,D1:E2))', '_xlfn.TOCOL(_xlfn.VSTACK(A1:B2,D1:E2))'],
     ['=NETWORKDAYS.INTL(A1,B1)+WORKDAY(A1,2)', 'NETWORKDAYS.INTL(A1,B1)+WORKDAY(A1,2)'],
     ['=PERCENTILE.EXC(A1:A9,0.5)-LARGE(A1:A9,1)', '_xlfn.PERCENTILE.EXC(A1:A9,0.5)-LARGE(A1:A9,1)'],
+    ['=let(x, 1, y, x+1, X*y)', '_xlfn.LET(_xlpm.x, 1, _xlpm.y, _xlpm.x+1, _xlpm.X*_xlpm.y)'],
+    [
+      '=LAMBDA(x,[y],IF(ISOMITTED(y),x,y))(A1)',
+      '_xlfn.LAMBDA(_xlpm.x,_xlop.y,IF(_xlfn.ISOMITTED(_xlpm.y),_xlpm.x,_xlpm.y))(A1)',
+    ],
+    ['=BYROW(A1:B3,SUM)', '_xlfn.BYROW(A1:B3,_xleta.SUM)'],
+    ['=SUM(A1#)+SUM(@A1:A3)', 'SUM(_xlfn.ANCHORARRAY(A1))+SUM(_xlfn.SINGLE(A1:A3))'],
+    ['=REGEXTEST(A1,"x")', '_xlfn.REGEXTEST(A1,"x")'],
+    ['=SUM(A1:B2 B1:C3)+SUM((A1,B2))', 'SUM(A1:B2 B1:C3)+SUM((A1,B2))'],
+    ["=SUM('Data:it''s'!A1:B2)", "SUM('Data:it''s'!A1:B2)"],
   ])('%s', (src, expected) => {
     expect(write(src)).toBe(expected);
   });
@@ -172,12 +176,10 @@ describe('formulas written to a file', () => {
   it('refuses what the format does not allow, so the file still opens', () => {
     expect(write('=COUNTIF(SORT(A1:A3),1)')).toBeNull();
     expect(write('=SUBTOTAL(9,SORT(A1:A3))')).toBeNull();
-    expect(write('=SORT(A1:B3,1,TRUE,2,FALSE)')).toBeNull();
     expect(write(`=LEN("${'x'.repeat(256)}")`)).toBeNull();
     expect(write(`=${'ABS('.repeat(65)}1${')'.repeat(65)}`)).toBeNull();
     expect(write('=A1048577')).toBeNull();
     expect(write('=SOMENAME+1')).toBeNull();
-    expect(write('=LET(x,1,x)')).toBeNull();
     expect(write('=SUM(')).toBeNull();
     expect(write(`=${'A1+'.repeat(3000)}1`)).toBeNull();
   });

@@ -38,7 +38,8 @@ in a cell with one, and text in a cell without.
 | `#N/A`    | A lookup found no match, or an array has no cell there.                               |
 | `#NUM!`   | Out of range, or a result that is not a finite number.                                |
 | `#SPILL!` | A dynamic array cannot write its result (see [dynamic-arrays.md](dynamic-arrays.md)). |
-| `#CALC!`  | A dynamic array produced no values at all.                                            |
+| `#CALC!`  | A dynamic array produced no values at all, or a `LAMBDA` is left as a result.         |
+| `#NULL!`  | Two ranges with a space between them have no cell in common.                          |
 
 Errors are values: they propagate through every operator and function
 except `IFERROR`. An error code **typed literally into a cell** stays text
@@ -46,12 +47,14 @@ and never propagates — only the engine creates error values.
 
 ## Date serials
 
-- Serial `0` is **1899-12-30T00:00:00Z**. Whole numbers are days; the
-  fractional part is the time of day.
-- The calendar is proleptic Gregorian, so 1900 is a common year. This
-  matches Excel and Google Sheets for every date from **1900-03-01**
-  onward and deliberately omits Excel's fictitious 1900-02-29, which makes
-  RSF serials one greater than Excel's for the 60 days before that date.
+- Whole numbers are days; the fractional part is the time of day. Serial `61`
+  is **1900-03-01T00:00:00Z**, and from there on the calendar is the proleptic
+  Gregorian one, as in Excel and Google Sheets.
+- The serials below are those spreadsheets share: `1` is 1900-01-01, `60` is a
+  29 February 1900 that never was, and `0` reads as day 0 of January 1900.
+  Up to version 0.13 serial `0` was 1899-12-30, so formulas over those 60 days
+  gave results one day apart. Nothing stored in a file changes: dates are
+  stored as they were typed or as numbers.
 - Valid serials run from `0` to 9999-12-31; anything outside is `#NUM!`.
 - **All conversions in the formula engine itself are UTC.** No function in
   `src/core/formula/date.ts` reads a timezone or a DST rule directly, so

@@ -40,9 +40,12 @@ interface Reads {
 
 type Kind = keyof Reads;
 const READ_WHOLE: ReadonlySet<Kind> = new Set<Kind>(['dates', 'ordered', 'texts']);
-/** An argument that can be left out ends in `?`, and is then `undefined`. */
-type Taken = Kind | `${Kind}?`;
-type Read<K> = K extends `${infer R extends Kind}?`
+/**
+ * An argument that can be left out ends in `?`, and is then `undefined`; so
+ * does one ending in `!`, but written and left empty, as in `LEFT(A1,)`, it is a blank.
+ */
+type Taken = Kind | `${Kind}${'?' | '!'}`;
+type Read<K> = K extends `${infer R extends Kind}${'?' | '!'}`
   ? Reads[R] | undefined
   : K extends Kind
     ? Reads[K]
@@ -69,8 +72,8 @@ export function valueFunctionGroup(): {
   return {
     defs,
     def: ({ takes, apply, ...entry }) => {
-      const kinds = takes.map((taken) => taken.replace('?', '') as Kind);
-      const required = takes.filter((taken) => !taken.endsWith('?')).length;
+      const kinds = takes.map((taken) => taken.replace(/[?!]/, '') as Kind);
+      const required = takes.filter((taken) => !/[?!]/.test(taken)).length;
       const run = apply as (...values: unknown[]) => Outcome;
       def({
         ...entry,
@@ -78,10 +81,10 @@ export function valueFunctionGroup(): {
         maxArgs: takes.length,
         dynamic: true,
         spreadsOver: (argument) => !READ_WHOLE.has(kinds[argument]),
-        // `FN(a,,c)`: nothing for an argument that can be left out, a blank for one that cannot.
+        // `FN(a,,c)`: nothing for an argument that ends in `?`, a blank for the others.
         call: (args) => {
           const operands = args.map(
-            (arg, i) => operandOf(arg, kinds[i]) ?? (i < required ? EMPTY_VALUE : undefined),
+            (arg, i) => operandOf(arg, kinds[i]) ?? (takes[i].endsWith('?') ? undefined : EMPTY_VALUE),
           );
           return overCells(operands.filter(isCells), (row, col) =>
             applyTo(

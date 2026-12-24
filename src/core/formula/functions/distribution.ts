@@ -3,21 +3,21 @@
  * Where numbers lie among others: the largest and smallest, percentiles, the
  * means and spreads beyond the common ones, and how two lists go together.
  */
-import { toNumber } from '../text-number';
-import { flattenGrid, type FormulaValue, numberValue } from '../value';
+import { type FormulaValue, numberValue } from '../value';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
 import {
   boundedGrid,
   collectNumbers,
   DIV0_ERR,
-  gridOf,
-  isReference,
   NA_ERR,
   NUM_ERR,
   numberOf,
-  VALUE_ERR,
+  roundTo,
+  standardDeviation,
+  variance,
 } from './helpers';
 import { valueFunctionGroup } from './per-cell';
+import { allAsNumbers, deviations, mean, numbersOf, pairsOf, type Spread, spreadOf, total } from './samples';
 
 const { defs, def } = valueFunctionGroup();
 
@@ -73,6 +73,34 @@ for (const kind of ['INC', 'EXC'] as const) {
   });
 }
 
+for (const kind of ['INC', 'EXC'] as const) {
+  def({
+    name: `PERCENTRANK.${kind}`,
+    signature: `PERCENTRANK.${kind}(array, x, [significance])`,
+    example: `=PERCENTRANK.${kind}(A1:A10, A3)`,
+    category: 'statistics',
+    takes: ['ordered', 'number', 'number?'],
+    apply: (numbers, x, significance = 3) => {
+      const digits = Math.trunc(significance);
+      const last = numbers.length - 1;
+      if (last < 0 || digits < 1) {
+        return NUM_ERR;
+      }
+      if (x < numbers[0] || x > numbers[last]) {
+        return NA_ERR;
+      }
+      // Its place among the numbers, or between the two it lies between.
+      const above = numbers.findIndex((value) => value >= x);
+      const place =
+        numbers[above] === x
+          ? above
+          : above - 1 + (x - numbers[above - 1]) / (numbers[above] - numbers[above - 1]);
+      const part = kind === 'EXC' ? (place + 1) / (numbers.length + 1) : last === 0 ? 1 : place / last;
+      return roundTo(part, digits, 'down') ?? NUM_ERR;
+    },
+  });
+}
+
 def({
   name: 'TRIMMEAN',
   signature: 'TRIMMEAN(array, percent)',
@@ -90,15 +118,6 @@ def({
 });
 
 // ----- Means and spreads -----
-
-const total = (numbers: readonly number[]): number => numbers.reduce((sum, value) => sum + value, 0);
-const mean = (numbers: readonly number[]): number => total(numbers) / numbers.length;
-
-/** How far each number is from their mean. */
-function deviations(numbers: readonly number[]): number[] {
-  const middle = mean(numbers);
-  return numbers.map((value) => value - middle);
-}
 
 const lists = functionGroup();
 
@@ -118,24 +137,68 @@ for (const [name, reduce] of ofNumbers) {
     example: `=${name}(A1:A10)`,
     category: 'statistics',
     call: (args) => {
-      const numbers: number[] = [];
-      for (const arg of args) {
-        const error = collectNumbers(arg, numbers);
-        if (error) {
-          return error;
-        }
+      const numbers = numbersOf(args);
+      if (!Array.isArray(numbers)) {
+        return numbers;
       }
       return numbers.length === 0 ? NUM_ERR : numberValue(reduce(numbers));
     },
   });
 }
 
-/** `AVERAGE`, `MAX` and `MIN` with every value that is not blank counted: text as 0. */
-for (const [name, reduce] of [
-  ['AVERAGEA', (sum: number, _most: number, _least: number, count: number) => sum / count],
-  ['MAXA', (_sum: number, most: number) => most],
-  ['MINA', (_sum: number, _most: number, least: number) => least],
-] as const) {
+/** The mean of a power of how many standard deviations each number is from the mean, times how many there are. */
+function moment(numbers: readonly number[], power: number, population: boolean): number {
+  const spread = standardDeviation(numbers, population) ?? NaN;
+  return total(deviations(numbers).map((value) => (value / spread) ** power));
+}
+
+/** How lopsided or how peaked the numbers are: `#DIV/0!` for too few of them, or without a spread. */
+const ofShape: ReadonlyArray<readonly [name: string, reduce: (numbers: readonly number[]) => number]> = [
+  ['SKEW', (all) => (moment(all, 3, false) * all.length) / ((all.length - 1) * (all.length - 2))],
+  ['SKEW.P', (all) => (all.length < 3 ? NaN : moment(all, 3, true) / all.length)],
+  [
+    'KURT',
+    (all) => {
+      const n = all.length;
+      const rest = (n - 2) * (n - 3);
+      return n < 4
+        ? NaN
+        : (moment(all, 4, false) * n * (n + 1)) / ((n - 1) * rest) - (3 * (n - 1) ** 2) / rest;
+    },
+  ],
+];
+for (const [name, reduce] of ofShape) {
+  lists.def({
+    name,
+    minArgs: 1,
+    maxArgs: Infinity,
+    signature: `${name}(number1, …)`,
+    example: `=${name}(A1:A10)`,
+    category: 'statistics',
+    call: (args) => {
+      const numbers = numbersOf(args);
+      if (!Array.isArray(numbers)) {
+        return numbers;
+      }
+      const result = reduce(numbers);
+      return Number.isFinite(result) ? numberValue(result) : DIV0_ERR;
+    },
+  });
+}
+
+/** `AVERAGE`, `MAX` and the like with every value that is not blank counted: text as 0. */
+const ofValues: ReadonlyArray<
+  readonly [name: string, reduce: (numbers: readonly number[]) => number | null]
+> = [
+  ['AVERAGEA', (all) => (all.length === 0 ? null : mean(all))],
+  ['MAXA', (all) => all.reduce((most, value) => Math.max(most, value), all[0] ?? 0)],
+  ['MINA', (all) => all.reduce((least, value) => Math.min(least, value), all[0] ?? 0)],
+  ['STDEVA', (all) => standardDeviation(all, false)],
+  ['STDEVPA', (all) => standardDeviation(all, true)],
+  ['VARA', (all) => variance(all, false)],
+  ['VARPA', (all) => variance(all, true)],
+];
+for (const [name, reduce] of ofValues) {
   lists.def({
     name,
     minArgs: 1,
@@ -144,78 +207,17 @@ for (const [name, reduce] of [
     example: `=${name}(A1:A10)`,
     category: 'statistics',
     call: (args) => {
-      let [sum, most, least, count] = [0, -Infinity, Infinity, 0];
-      for (const arg of args) {
-        const read = gridOf(arg);
-        if (!read.ok) {
-          return read.error;
-        }
-        const single = !isReference(arg) && read.grid.rows * read.grid.cols === 1;
-        for (const value of flattenGrid(read.grid)) {
-          if (value.type === 'error') {
-            return value;
-          }
-          if (value.type === 'empty' && !arg.isOmitted()) {
-            continue;
-          }
-          // A text given by itself has to be a number, as for AVERAGE.
-          const number = value.type === 'string' && !single ? 0 : toNumber(value);
-          if (number === null) {
-            return VALUE_ERR;
-          }
-          sum += number;
-          most = Math.max(most, number);
-          least = Math.min(least, number);
-          count += 1;
-        }
+      const numbers = allAsNumbers(args);
+      if (!Array.isArray(numbers)) {
+        return numbers;
       }
-      if (count === 0) {
-        return name === 'AVERAGEA' ? DIV0_ERR : numberValue(0);
-      }
-      return numberValue(reduce(sum, most, least, count));
+      const result = reduce(numbers);
+      return result === null ? DIV0_ERR : numberValue(result);
     },
   });
 }
 
 // ----- Two lists together -----
-
-/** The numbers at the same places of two ranges; a place without a number in both is left out. */
-function pairsOf(first: FnArg, second: FnArg): { x: number[]; y: number[] } | FormulaValue {
-  const a = gridOf(first);
-  if (!a.ok) {
-    return a.error;
-  }
-  const b = gridOf(second);
-  if (!b.ok) {
-    return b.error;
-  }
-  const [xs, ys] = [flattenGrid(a.grid), flattenGrid(b.grid)];
-  const error = [...xs, ...ys].find((value) => value.type === 'error');
-  if (error || xs.length !== ys.length) {
-    return error ?? NA_ERR;
-  }
-  const pairs: { x: number[]; y: number[] } = { x: [], y: [] };
-  xs.forEach((x, i) => {
-    const y = ys[i];
-    if (x.type === 'number' && y.type === 'number') {
-      pairs.x.push(x.value);
-      pairs.y.push(y.value);
-    }
-  });
-  return pairs;
-}
-
-/** Sums of the products of the two lists' deviations from their means. */
-function spreadOf({ x, y }: { x: readonly number[]; y: readonly number[] }) {
-  const [dx, dy] = [deviations(x), deviations(y)];
-  return {
-    count: x.length,
-    xx: total(dx.map((value) => value * value)),
-    yy: total(dy.map((value) => value * value)),
-    xy: total(dx.map((value, i) => value * dy[i])),
-  };
-}
-type Spread = ReturnType<typeof spreadOf>;
 
 /** A line through the points is `slope * x + intercept`. The names put the y values first. */
 const ofPairs: ReadonlyArray<
@@ -225,8 +227,16 @@ const ofPairs: ReadonlyArray<
   ['CORREL', 'array1', 'array2', ({ xy, xx, yy }) => xy / Math.sqrt(xx * yy)],
   ['RSQ', 'known_ys', 'known_xs', ({ xy, xx, yy }) => (xy * xy) / (xx * yy)],
   ['COVARIANCE.P', 'array1', 'array2', ({ xy, count }) => xy / count],
-  ['COVARIANCE.S', 'array1', 'array2', ({ xy, count }) => xy / (count - 1)],
+  ['COVARIANCE.S', 'array1', 'array2', ({ xy, count }) => (count < 2 ? NaN : xy / (count - 1))],
   ['SLOPE', 'known_ys', 'known_xs', ({ xy, yy }) => xy / yy],
+  ['PEARSON', 'array1', 'array2', ({ xy, xx, yy }) => xy / Math.sqrt(xx * yy)],
+  // How far the y values are from the line, with two degrees of freedom gone into it.
+  [
+    'STEYX',
+    'known_ys',
+    'known_xs',
+    ({ xy, xx, yy, count }) => (count < 3 ? NaN : Math.sqrt((xx - (xy * xy) / yy) / (count - 2))),
+  ],
 ];
 for (const [name, first, second, reduce] of ofPairs) {
   lists.def({

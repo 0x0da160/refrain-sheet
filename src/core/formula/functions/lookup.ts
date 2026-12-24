@@ -8,20 +8,15 @@ import {
   equalityKey,
   type FormulaValue,
   makeGrid,
-  MAX_ARRAY_COLS,
-  MAX_ARRAY_ROWS,
   numberValue,
   textValue,
   type ValueGrid,
   valuesEqual,
 } from '../value';
 import {
-  boundedGrid,
-  CALC_ERR,
   gridOf,
   gridOrScalar,
   NA_ERR,
-  NUM_ERR,
   numberOf,
   optionalBoolean,
   optionalNumber,
@@ -75,33 +70,31 @@ function findExact(
 }
 
 /**
- * Approximate lookup: the index of the last value that does not exceed
- * `needle` (`direction` 1, for an **ascending** array) or the last value that
- * is not below it (`direction` -1, for a **descending** array).
+ * Approximate lookup: the last value that does not exceed `needle` in an
+ * **ascending** list (`direction` 1), or that is not below it in a
+ * **descending** one (-1), found by halving. Values of another kind than the
+ * needle are passed over: the next one of its kind stands in for them.
  *
- * The scan is linear and forward, deliberately not a binary search. Binary
- * search on an unsorted array returns an arbitrary element that depends on the
- * array's length; a forward scan returns a value that is at least locally
- * consistent, and — crucially — is deterministic for every input, sorted or
- * not. Callers are documented as owing sorted input; unsorted input yields a
- * defined but not meaningful answer, never a crash and never a hang.
- *
- * Values that cannot be compared with the needle (a different type) are
- * skipped rather than terminating the scan.
+ * On a list that is not sorted this gives some value that depends on the
+ * order, always the same one. Halving is what the workbooks that rely on it
+ * expect: `LOOKUP(2, 1/(A1:A9="x"), B1:B9)` is the last match, and a search
+ * for a number above all others ends at the last number, sorted or not.
  */
 function findApproximate(hay: readonly FormulaValue[], needle: FormulaValue, direction: 1 | -1): number {
   let best = -1;
-  for (let i = 0; i < hay.length; i++) {
-    const v = hay[i];
-    if (v.type === 'error' || v.type === 'empty') {
-      continue;
+  let low = 0;
+  let high = hay.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    let at = middle;
+    while (at <= high && hay[at].type !== needle.type) {
+      at++;
     }
-    if (v.type !== needle.type) {
-      continue;
-    }
-    const cmp = compareValues(v, needle);
-    if (direction === 1 ? cmp <= 0 : cmp >= 0) {
-      best = i;
+    if (at <= high && compareValues(hay[at], needle) * direction <= 0) {
+      best = at;
+      low = at + 1;
+    } else {
+      high = middle - 1;
     }
   }
   return best;
@@ -144,13 +137,14 @@ const exactIndexCache = new WeakMap<ValueGrid, Map<string, Map<string, number[]>
  * elsewhere (UNIQUE, MODE.SNGL) — so a bucket holds every position, in scan
  * order, that a linear `valuesEqual` scan would call a match; entries with no
  * key (errors) are skipped, matching `valuesEqual`'s "error never matches"
- * rule.
+ * rule. Only XLOOKUP and XMATCH (`blanks`) find an empty cell.
  */
 function exactIndexFor(
   grid: ValueGrid,
   selector: string,
   count: number,
   at: (i: number) => FormulaValue,
+  blanks: boolean,
 ): Map<string, number[]> {
   let bySelector = exactIndexCache.get(grid);
   if (!bySelector) {
@@ -161,7 +155,8 @@ function exactIndexFor(
   if (!index) {
     index = new Map();
     for (let i = 0; i < count; i++) {
-      const key = equalityKey(at(i));
+      const value = at(i);
+      const key = value.type === 'empty' && !blanks ? null : equalityKey(value);
       if (key === null) {
         continue;
       }
@@ -191,12 +186,13 @@ function findExactIndexed(
   at: (i: number) => FormulaValue,
   needle: FormulaValue,
   reverse: boolean,
+  blanks = false,
 ): number {
   const key = equalityKey(needle);
   if (key === null) {
     return -1;
   }
-  const bucket = exactIndexFor(grid, selector, count, at).get(key);
+  const bucket = exactIndexFor(grid, selector, count, at, blanks).get(key);
   if (!bucket || bucket.length === 0) {
     return -1;
   }
@@ -205,17 +201,23 @@ function findExactIndexed(
 
 // ----- Priority B: lookup and reference -----
 
-/** How `XLOOKUP` and `XMATCH` compare (0 exact, 2 wildcards, -1 or 1 the next below or above) and from which end. */
-interface SearchModes {
-  readonly match: number;
-  readonly reverse: boolean;
+/** What an older lookup function looks for: an empty cell stands for 0. */
+function wanted(arg: FnArg): FormulaValue {
+  const needle = arg.value();
+  return needle.type === 'empty' ? numberValue(0) : needle;
 }
 
 /**
- * The match mode at `index` of `args` and the search mode after it. An
- * unsupported one is refused rather than silently downgraded to a different
- * search: 2 and -2, which search by halving, are not implemented.
+ * How `XLOOKUP` and `XMATCH` compare (0 exact, 2 wildcards, -1 or 1 the next
+ * below or above) and search: from the start (1) or the end (-1), or by
+ * halving a list sorted up (2) or down (-2).
  */
+interface SearchModes {
+  readonly match: number;
+  readonly search: number;
+}
+
+/** The match mode at `index` of `args` and the search mode after it. There is no halving with wildcards. */
 function searchModes(
   args: readonly FnArg[],
   index: number,
@@ -229,8 +231,10 @@ function searchModes(
     return search;
   }
   const [matchMode, searchMode] = [Math.trunc(match.n), Math.trunc(search.n)];
-  return [-1, 0, 1, 2].includes(matchMode) && (searchMode === 1 || searchMode === -1)
-    ? { ok: true, match: matchMode, reverse: searchMode === -1 }
+  return [-1, 0, 1, 2].includes(matchMode) &&
+    [-2, -1, 1, 2].includes(searchMode) &&
+    !(matchMode === 2 && Math.abs(searchMode) === 2)
+    ? { ok: true, match: matchMode, search: searchMode }
     : { ok: false, error: VALUE_ERR };
 }
 
@@ -239,8 +243,12 @@ function findInVector(
   grid: ValueGrid,
   { values, vertical }: { values: readonly FormulaValue[]; vertical: boolean },
   needle: FormulaValue,
-  { match, reverse }: SearchModes,
+  { match, search }: SearchModes,
 ): number {
+  if (Math.abs(search) === 2) {
+    return findByHalving(values, needle, match, search === 2 ? 1 : -1);
+  }
+  const reverse = search === -1;
   if (match === 2) {
     // Wildcard mode still needs `findExact`'s linear scan; the plain exact
     // one never compiles a wildcard pattern, so it always qualifies for the
@@ -248,8 +256,26 @@ function findInVector(
     return findExact(values, needle, true, reverse);
   }
   const selector = vertical ? 'xlookup:col0' : 'xlookup:row0';
-  const exact = findExactIndexed(grid, selector, values.length, (i) => values[i], needle, reverse);
+  const exact = findExactIndexed(grid, selector, values.length, (i) => values[i], needle, reverse, true);
   return exact >= 0 || match === 0 ? exact : findNearest(values, needle, match === 1 ? 1 : -1, reverse);
+}
+
+/** The place of `needle` in a list sorted up (`direction` 1) or down (-1), or of the next one below or above it. */
+function findByHalving(
+  values: readonly FormulaValue[],
+  needle: FormulaValue,
+  match: number,
+  direction: 1 | -1,
+): number {
+  const before = findApproximate(values, needle, direction);
+  if (before >= 0 && compareValues(values[before], needle) === 0) {
+    return before;
+  }
+  if (match === 0 || match === -direction) {
+    return match === 0 ? -1 : before;
+  }
+  const after = values.findIndex((value, i) => i > before && value.type === needle.type);
+  return after;
 }
 
 /**
@@ -336,7 +362,7 @@ for (const name of ['VLOOKUP', 'HLOOKUP'] as const) {
     category: 'lookup',
     perCell: (i) => i === 0 || i === 2,
     call: (args) => {
-      const needle = args[0].value();
+      const needle = wanted(args[0]);
       if (needle.type === 'error') {
         return needle;
       }
@@ -400,7 +426,7 @@ def({
   category: 'lookup',
   perCell: (i) => i === 0,
   call: (args) => {
-    const needle = args[0].value();
+    const needle = wanted(args[0]);
     if (needle.type === 'error') {
       return needle;
     }
@@ -476,7 +502,7 @@ def({
   category: 'lookup',
   perCell: (i) => i === 0,
   call: (args) => {
-    const needle = args[0].value();
+    const needle = wanted(args[0]);
     if (needle.type === 'error') {
       return needle;
     }
@@ -504,111 +530,5 @@ def({
     return vector ? (vector.values[index] ?? NA_ERR) : NA_ERR;
   },
 });
-
-def({
-  name: 'INDEX',
-  minArgs: 2,
-  maxArgs: 3,
-  signature: 'INDEX(array, row_num, [column_num])',
-  example: '=INDEX(A1:C10, 2, 3)',
-  category: 'lookup',
-  perCell: (i) => i > 0,
-  dynamic: true,
-  call: (args) => {
-    // Only the cells asked for are read: `=INDEX(A:A, ROW()-1)` may be in column A itself.
-    const g = args[0].lazyGrid?.() ?? gridOf(args[0]);
-    if (!g.ok) {
-      return g.error;
-    }
-    const grid = g.grid;
-    const cell = (row: number, col: number): FormulaValue => grid.one?.(row, col) ?? grid.cells[row][col];
-    const rowArg = numberOf(args[1]);
-    if (!rowArg.ok) {
-      return rowArg.error;
-    }
-    let first = Math.trunc(rowArg.n);
-    const colArg = optionalNumber(args, 2, 0);
-    if (!colArg.ok) {
-      return colArg.error;
-    }
-    let second = Math.trunc(colArg.n);
-    // A single row or column with one index selects along its own axis, which
-    // is what makes the INDEX/MATCH idiom read naturally.
-    if (!colArg.provided && grid.rows === 1) {
-      [first, second] = [1, first];
-    } else if (!colArg.provided && grid.cols === 1) {
-      second = 1;
-    }
-    if (first < 0 || first > grid.rows || second < 0 || second > grid.cols) {
-      return REF_ERR;
-    }
-    // Index 0 means "the whole row" / "the whole column".
-    const rows = first === 0 ? grid.rows : 1;
-    const cols = second === 0 ? grid.cols : 1;
-    if (rows === grid.rows && cols === grid.cols) {
-      return grid.rows * grid.cols === 1 ? cell(0, 0) : grid;
-    }
-    return gridOrScalar(
-      makeGrid(
-        Array.from({ length: rows }, (_row, r) =>
-          Array.from({ length: cols }, (_col, c) =>
-            cell(first === 0 ? r : first - 1, second === 0 ? c : second - 1),
-          ),
-        ),
-      ),
-    );
-  },
-});
-
-// ----- Where a cell is -----
-
-for (const name of ['ROW', 'COLUMN'] as const) {
-  def({
-    name,
-    minArgs: 0,
-    maxArgs: 1,
-    signature: `${name}([reference])`,
-    example: `=${name}()`,
-    category: 'lookup',
-    dynamic: true,
-    spreadsOver: () => true,
-    call: (args, ctx) => {
-      const rows = name === 'ROW';
-      if (args.length === 0 || args[0].isOmitted()) {
-        // The formula's own cell; 1-based, as the grid's headings number it.
-        if (!ctx.cell) {
-          return VALUE_ERR;
-        }
-        return numberValue((rows ? ctx.cell.row : ctx.cell.col) + 1);
-      }
-      // Only a reference names cells; ROW(5) or ROW("A1") has none to report.
-      const where = args[0].area ? args[0].area() : null;
-      if (where === null) {
-        return VALUE_ERR;
-      }
-      if (!where.ok) {
-        return where.error;
-      }
-      const first = rows ? where.area.top : where.area.left;
-      const last = rows ? where.area.bottom : where.area.right;
-      if (last < first) {
-        return CALC_ERR;
-      }
-      if (first === last) {
-        return numberValue(first + 1);
-      }
-      // A range of several rows (columns) gives each of their numbers, down
-      // a column for ROW and along a row for COLUMN.
-      if (last - first + 1 > (rows ? MAX_ARRAY_ROWS : MAX_ARRAY_COLS)) {
-        return NUM_ERR;
-      }
-      const numbers: FormulaValue[] = [];
-      for (let i = first; i <= last; i++) {
-        numbers.push(numberValue(i + 1));
-      }
-      return boundedGrid(rows ? numbers.map((n) => [n]) : [numbers]);
-    },
-  });
-}
 
 export const LOOKUP_FUNCTIONS: readonly FunctionDef[] = defs;

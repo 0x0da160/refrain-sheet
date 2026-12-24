@@ -450,9 +450,43 @@ describe('lookup and reference', () => {
     expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,-1)', table)).toBe('bob');
     expect(evaluate('=XLOOKUP(25,B1:B4,A1:A4,,1)', table)).toBe(evaluate('=A3', table));
     expect(evaluate('=XLOOKUP(5,B1:B4,A1:A4,,-1)', table)).toBe('#N/A');
-    // Unsupported modes are refused, never silently downgraded.
+    // Modes that do not exist, and wildcards in a search by halving.
     expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,3)', table)).toBe('#VALUE!');
-    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,2)', table)).toBe('#VALUE!');
+    expect(evaluate('=XLOOKUP("bob",A1:A4,B1:B4,,0,3)', table)).toBe('#VALUE!');
+    expect(evaluate('=XLOOKUP("b*",A1:A4,B1:B4,,2,2)', table)).toBe('#VALUE!');
+  });
+
+  it('XLOOKUP and XMATCH search a sorted list by halving', () => {
+    const up = { A1: '10', A2: '20', A3: '30', A4: '40' };
+    const down = { A1: '40', A2: '30', A3: '20', A4: '10' };
+    expect(evaluate('=XLOOKUP(30,A1:A4,A1:A4,,0,2)', up)).toBe('30');
+    expect(evaluate('=XLOOKUP(25,A1:A4,A1:A4,"none",0,2)', up)).toBe('none');
+    for (const [cells, order] of [
+      [up, 2],
+      [down, -2],
+    ] as const) {
+      expect(evaluate(`=XLOOKUP(25,A1:A4,A1:A4,,-1,${order})`, cells)).toBe('20');
+      expect(evaluate(`=XLOOKUP(25,A1:A4,A1:A4,,1,${order})`, cells)).toBe('30');
+      expect(evaluate(`=XMATCH(5,A1:A4,-1,${order})`, cells)).toBe('#N/A');
+      expect(evaluate(`=XMATCH(45,A1:A4,1,${order})`, cells)).toBe('#N/A');
+    }
+    expect(evaluate('=XMATCH(20,A1:A4,0,-2)', down)).toBe('3');
+  });
+
+  it('looks for the last match with errors in between, and for the last number or text', () => {
+    const cells = { A1: 'x', A2: 'y', A3: 'x', A4: 'z', B1: '1', B2: '2', B3: '3', B4: '4' };
+    expect(evaluate('=LOOKUP(2,1/(A1:A4="x"),B1:B4)', cells)).toBe('3');
+    const mixed = { A1: '7', A2: 'a', A3: '5', A4: 'b', A6: '3' };
+    expect(evaluate('=LOOKUP(9.9E+307,A1:A8)', mixed)).toBe('3');
+    expect(evaluate('=MATCH(REPT("z",9),A1:A8)', mixed)).toBe('4');
+  });
+
+  it('take an empty cell for 0, and only XLOOKUP finds one', () => {
+    const cells = { A1: '5', A3: '0', B1: 'a', B2: 'b', B3: 'c' };
+    expect(evaluate('=VLOOKUP(C1,A1:B3,2,FALSE)', cells)).toBe('c');
+    expect(evaluate('=MATCH(C1,A1:A3,0)', cells)).toBe('3');
+    expect(evaluate('=MATCH("",A1:A3,0)', cells)).toBe('#N/A');
+    expect(evaluate('=XLOOKUP(C1,A1:A3,B1:B3)', cells)).toBe('b');
   });
 
   it('XLOOKUP rejects a mismatched return array', () => {
@@ -550,9 +584,10 @@ describe('lookup and reference', () => {
       expect(at(doc, 'C12')).toBe('2');
       expect(at(doc, 'C13')).toBe('4');
       expect(at(doc, 'C14')).toBe('#N/A');
-      // Blank needle matches the *first* blank row (row 4, "" — row 5's
-      // truly-empty cell is blank too, but comes later in scan order).
-      expect(at(doc, 'C15')).toBe('5');
+      // An empty cell is not the empty text a formula gives.
+      expect(at(doc, 'C15')).toBe('#N/A');
+      doc.setCell(5, 0, '=""');
+      expect(at(doc, 'C15')).toBe('6');
     });
 
     it('MATCH and XLOOKUP against the same table agree with VLOOKUP', () => {
@@ -856,7 +891,7 @@ describe('value model and coercion', () => {
     expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3))', cells)).toBe('A,b,C');
     expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,-1))', cells)).toBe('C,b,A');
     expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,1))', cells)).toBe('A,b,C');
-    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,FALSE))', cells)).toBe('C,b,A');
+    expect(evaluate('=TEXTJOIN(",",TRUE,SORT(A1:A3,1,FALSE))', cells)).toBe('#VALUE!');
   });
 
   it('looks for wildcards in text, and for TRUE among TRUE and FALSE', () => {

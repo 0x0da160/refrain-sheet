@@ -168,9 +168,8 @@ async function readSheetData(
       }
       handler.row(readRow(scan, row));
     } else if (scan.name === 'c') {
-      const ref = scan.attr('r');
-      col = ref === null ? col + 1 : columnOfRef(ref);
-      if (row < 0 || col < 0 || col > MAX_COL_INDEX) {
+      col = columnAfter(col, scan.attr('r'));
+      if (row < 0 || col > MAX_COL_INDEX) {
         return 'corrupt-entry';
       }
       const cell = readCell(scan, row, col, strings, date1904);
@@ -201,8 +200,14 @@ export function readRow(scan: XmlScanner, row: number): RawRow {
   };
 }
 
-/** The column of `AB12`, or -1 when `ref` is not a cell reference. */
-export function columnOfRef(ref: string): number {
+/** The column of a cell the file places at `ref`; one it places nowhere stands next to the one before it, at `col`. */
+export function columnAfter(col: number, ref: string | null): number {
+  const own = ref === null ? -1 : columnOfRef(ref);
+  return own < 0 ? col + 1 : own;
+}
+
+/** The column of `AB12`, -1 when `ref` is not a cell reference, and past every column for `ABCD12`. */
+function columnOfRef(ref: string): number {
   let col = 0;
   let i = 0;
   for (; i < ref.length; i++) {
@@ -212,7 +217,7 @@ export function columnOfRef(ref: string): number {
     }
     col = col * 26 + code - 64;
   }
-  if (i === 0 || i > 3 || i === ref.length) {
+  if (i === 0 || i === ref.length) {
     return -1;
   }
   for (let j = i; j < ref.length; j++) {
@@ -221,7 +226,7 @@ export function columnOfRef(ref: string): number {
       return -1;
     }
   }
-  return col - 1;
+  return i > 3 ? Infinity : col - 1;
 }
 
 const EMPTY: FormulaValue = { type: 'empty' };
@@ -264,15 +269,20 @@ export function readCell(
         raw = scan.text();
       }
     } else if (scan.name === 'f') {
-      cell.formula = readFormula(scan);
+      const formula = readFormula(scan);
+      // An empty one marks the cells an array of a newer kind fills.
+      cell.formula = formula.kind === 'normal' && formula.text === '' ? null : formula;
     } else if (scan.name === 'is') {
       inline = readRichString(scan);
     } else {
       scan.skipElement();
     }
   }
+  if (type === 's' && (raw ?? '').trim() === '') {
+    return cell; // of a string, but none is named
+  }
   if (type === 's') {
-    const string = raw === null ? undefined : strings[/^\s*\d+\s*$/.test(raw) ? Number(raw) : -1];
+    const string = strings[/^\s*\d+\s*$/.test(raw!) ? Number(raw) : -1];
     if (!string) {
       return null;
     }

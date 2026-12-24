@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `RAND` and `RANDBETWEEN`.
+ * `RAND`, `RANDBETWEEN` and `RANDARRAY`.
  *
  * A random number is worked out from the clock of the recalculation, the
  * formula's cell and how many the formula has drawn before. It is new each
@@ -8,9 +8,17 @@
  * the engine evaluates the cell within one recalculation, so an array and
  * the cell it starts from cannot disagree. It is not for secrets.
  */
-import { numberValue } from '../value';
+import { MAX_ARRAY_CELLS, numberValue } from '../value';
 import { type FnContext, type FunctionDef, functionGroup } from './contract';
-import { NUM_ERR, numberOf } from './helpers';
+import {
+  boundedGrid,
+  gridOrScalar,
+  NUM_ERR,
+  numberOf,
+  optionalBoolean,
+  optionalNumber,
+  VALUE_ERR,
+} from './helpers';
 
 const { defs, def } = functionGroup();
 
@@ -70,6 +78,42 @@ def({
     const first = Math.ceil(bottom.n);
     const last = Math.floor(top.n);
     return first > last ? NUM_ERR : numberValue(first + Math.floor(draw(ctx) * (last - first + 1)));
+  },
+});
+
+def({
+  name: 'RANDARRAY',
+  minArgs: 0,
+  maxArgs: 5,
+  signature: 'RANDARRAY([rows], [columns], [min], [max], [whole_number])',
+  example: '=RANDARRAY(5, 2, 1, 100, TRUE)',
+  category: 'math',
+  volatile: true,
+  dynamic: true,
+  call: (args, ctx) => {
+    const [rows, cols, min, max] = [1, 1, 0, 1].map((fallback, i) => optionalNumber(args, i, fallback));
+    const whole = optionalBoolean(args, 4, false);
+    if (!rows.ok || !cols.ok || !min.ok || !max.ok || !whole.ok) {
+      const wrong = [rows, cols, min, max, whole].find((read) => !read.ok);
+      return wrong?.ok === false ? wrong.error : VALUE_ERR;
+    }
+    const [height, width] = [Math.trunc(rows.n), Math.trunc(cols.n)];
+    if (height < 1 || width < 1 || min.n > max.n) {
+      return VALUE_ERR;
+    }
+    if (whole.b && !(Number.isInteger(min.n) && Number.isInteger(max.n))) {
+      return VALUE_ERR;
+    }
+    if (height * width > MAX_ARRAY_CELLS) {
+      return NUM_ERR;
+    }
+    const next = (): number =>
+      whole.b ? min.n + Math.floor(draw(ctx) * (max.n - min.n + 1)) : min.n + draw(ctx) * (max.n - min.n);
+    return gridOrScalar(
+      boundedGrid(
+        Array.from({ length: height }, () => Array.from({ length: width }, () => numberValue(next()))),
+      ),
+    );
   },
 });
 

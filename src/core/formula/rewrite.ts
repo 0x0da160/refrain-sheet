@@ -12,6 +12,7 @@ import {
   parseWholeColumnEx,
   parseWholeRowEx,
   quoteSheetName,
+  quoteSheetSpan,
   refLabel,
   sheetNameKey,
   type SpanEnd,
@@ -63,15 +64,17 @@ export interface SheetRewriteOptions {
    * Transform an explicit worksheet qualifier. Return a name to rewrite the
    * prefix (re-quoted as needed), `'REF_ERROR'` to turn the whole reference
    * into #REF! (the worksheet was deleted), or null to keep the prefix
-   * exactly as written.
+   * exactly as written. For a range of worksheets (`Jan:Mar!A1`) it is asked
+   * for each end, with the other one as `other`.
    */
-  mapSheet?: (sheet: string) => string | 'REF_ERROR' | null;
+  mapSheet?: (sheet: string, other?: string) => string | 'REF_ERROR' | null;
   /**
    * Whether the coordinate mappers apply to a reference whose effective
    * worksheet is `sheet` (null when the formula's own worksheet is unknown).
    * Structural row/column edits use this so inserting a row in one worksheet
    * never shifts references that point at a different one. Defaults to
-   * remapping every reference.
+   * remapping every reference. Where it is given, one to several worksheets
+   * stays: the edit is made on one of them only.
    */
   shouldMapCoords?: (sheet: string | null) => boolean;
 }
@@ -112,9 +115,9 @@ export function rewriteFormulaRefs(
   const body = src.slice(1);
   let i = 0;
   while (i < tokens.length) {
-    // An optional worksheet qualifier: `Name!` or `'Quoted Name'!`.
+    // An optional worksheet qualifier: `Name!`, `'Quoted Name'!` or `Jan:Mar!`.
     const qualifier = readQualifier(tokens, i);
-    const j = qualifier ? i + 2 : i;
+    const j = qualifier ? qualifier.next : i;
     const token = tokens[j] ?? null;
     if (!token) {
       i += 1;
@@ -124,9 +127,8 @@ export function rewriteFormulaRefs(
       i = j + 1; // a function name, never a reference
       continue;
     }
-    const sheetName = qualifier?.name ?? null;
-    const prefix = resolvePrefix(sheetName, qualifier?.text ?? null, sheetOpts);
-    const occurrence = matchOccurrence(tokens, j, mapsCoords(sheetName, sheetOpts), mappers);
+    const prefix = resolvePrefix(qualifier, sheetOpts);
+    const occurrence = matchOccurrence(tokens, j, mapsCoords(qualifier, sheetOpts), mappers);
     if (!occurrence) {
       // Not a reference occurrence; skip just the head token so a stray
       // qualifier cannot swallow the tokens that follow it.
@@ -175,42 +177,67 @@ interface Occurrence {
   lastIndex: number;
 }
 
-/** A `Name!` / `'Quoted Name'!` qualifier starting at token `i`, if any. */
-function readQualifier(tokens: Token[], i: number): { name: string; text: string; start: number } | null {
-  const head = tokens[i];
-  if (tokens[i + 1]?.type !== 'bang' || (head.type !== 'ident' && head.type !== 'sheetname')) {
-    return null;
-  }
-  return {
-    name: head.type === 'sheetname' ? (head.value as string) : head.text,
-    text: head.text,
-    start: head.start,
-  };
+interface Qualifier {
+  name: string;
+  /** The other end, of a range of worksheets. */
+  last?: string;
+  /** As written, without its `!`. */
+  text: string;
+  start: number;
+  /** The token after the `!`. */
+  next: number;
 }
 
-/** True when the coordinate mappers apply to a reference on `sheetName`. */
-function mapsCoords(sheetName: string | null, sheetOpts: SheetRewriteOptions | undefined): boolean {
-  const effective = sheetName ?? sheetOpts?.homeSheet ?? null;
-  return sheetOpts?.shouldMapCoords ? sheetOpts.shouldMapCoords(effective) : true;
+/** A `Name!`, `'Quoted Name'!`, `Jan:Mar!` or `'Jan 1:Mar 1'!` qualifier starting at token `i`, if any. */
+function readQualifier(tokens: Token[], i: number): Qualifier | null {
+  const [head, second, third, fourth] = tokens.slice(i, i + 4);
+  const { start } = head;
+  if (second?.type === 'bang' && head.type === 'ident') {
+    return { name: head.text, text: head.text, start, next: i + 2 };
+  }
+  if (second?.type === 'bang' && head.type === 'sheetname') {
+    const [name, last] = (head.value as string).split(':');
+    return { name, last, text: head.text, start, next: i + 2 };
+  }
+  const several =
+    head.type === 'ident' &&
+    second?.type === 'colon' &&
+    third?.type === 'ident' &&
+    fourth?.type === 'bang' &&
+    !parseRefEx(head.text);
+  return several
+    ? { name: head.text, last: third.text, text: `${head.text}:${third.text}`, start, next: i + 4 }
+    : null;
+}
+
+/** True when the coordinate mappers apply to a reference with `qualifier`. */
+function mapsCoords(qualifier: Qualifier | null, sheetOpts: SheetRewriteOptions | undefined): boolean {
+  if (!sheetOpts?.shouldMapCoords) {
+    return true;
+  }
+  return (
+    qualifier?.last === undefined && sheetOpts.shouldMapCoords(qualifier?.name ?? sheetOpts.homeSheet ?? null)
+  );
 }
 
 /** The rewritten `Sheet!` prefix, '' when unqualified, or null for #REF!. */
 function resolvePrefix(
-  sheetName: string | null,
-  sheetText: string | null,
+  qualifier: Qualifier | null,
   sheetOpts: SheetRewriteOptions | undefined,
 ): string | null {
-  if (sheetName === null) {
+  if (qualifier === null) {
     return '';
   }
-  const mapped = sheetOpts?.mapSheet?.(sheetName);
-  if (mapped === 'REF_ERROR') {
+  const { name, last, text } = qualifier;
+  const first = sheetOpts?.mapSheet?.(name, last) ?? null;
+  const end = last === undefined ? null : (sheetOpts?.mapSheet?.(last, name) ?? null);
+  if (first === 'REF_ERROR' || end === 'REF_ERROR') {
     return null;
   }
-  if (typeof mapped === 'string') {
-    return `${quoteSheetName(mapped)}!`;
+  if (first === null && end === null) {
+    return `${text}!`;
   }
-  return `${sheetText}!`;
+  return `${last === undefined ? quoteSheetName(first ?? name) : quoteSheetSpan(first ?? name, end ?? last)}!`;
 }
 
 /** The reference occurrence at token `j` (after any qualifier), or null. */
@@ -331,12 +358,25 @@ export function renameSheetInFormula(src: string, oldName: string, newName: stri
  * Turn every reference to worksheet `sheetName` into the explicit #REF! error
  * (the worksheet was deleted). References to other worksheets and to the
  * formula's own worksheet are left untouched — a deleted worksheet is never
- * silently redirected to a different one.
+ * silently redirected to a different one. Only a range of worksheets that
+ * began or ended with it now does so with the next one inside: `order` has the
+ * names of the worksheets in their order, the deleted one included.
  */
-export function invalidateSheetRefsInFormula(src: string, sheetName: string): string {
+export function invalidateSheetRefsInFormula(
+  src: string,
+  sheetName: string,
+  order: readonly string[] = [],
+): string {
   const target = sheetNameKey(sheetName);
+  const place = (name: string): number => order.findIndex((one) => sheetNameKey(one) === sheetNameKey(name));
   return rewriteFormulaRefs(src, IDENTITY_REF, IDENTITY_RANGE, IDENTITY_SPAN, IDENTITY_SPAN, {
-    mapSheet: (sheet) => (sheetNameKey(sheet) === target ? 'REF_ERROR' : null),
+    mapSheet: (sheet, other) => {
+      if (sheetNameKey(sheet) !== target) {
+        return null;
+      }
+      const [from, to] = [place(sheet), other === undefined ? -1 : place(other)];
+      return from < 0 || to < 0 || from === to ? 'REF_ERROR' : order[from + Math.sign(to - from)];
+    },
   });
 }
 

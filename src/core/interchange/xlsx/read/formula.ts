@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * A formula as an `.xlsx` file writes it, rewritten the way the app writes
- * the same formula: storage prefixes dropped (`_xlfn.XLOOKUP`), older
- * function names replaced by the ones that took their place (`STDEV`),
- * worksheet names quoted, and defined names and table references written out
- * as the ranges they stand for, since the app has neither.
+ * the same formula: storage prefixes dropped (`_xlfn.XLOOKUP`, `_xlpm.x`),
+ * the operators that are stored as functions written as operators (`A1#`,
+ * `@A1:A9`), worksheet names quoted, and defined names and table references
+ * written out as what they stand for, since the app has neither.
  *
  * This only rewrites text. Whether the app can compute the result, and
  * computes the same value, is checked afterwards on the finished workbook.
@@ -12,14 +12,17 @@
 import {
   columnLabel,
   MAX_FORMULA_LENGTH,
+  MAX_REF_COLUMN,
   parseFormula,
   parseRefEx,
   parseWholeColumnEx,
   quoteSheetName,
-  shiftFormulaRefs,
+  quoteSheetSpan,
 } from '../../../formula';
+import { lookupFunction } from '../../../formula/functions';
 import { FormulaError } from '../../../formula/tokenizer';
-import { sortOrderFromFile } from '../sort-order';
+import { LAST_ROW } from '../area';
+import { asSingle } from '../single';
 
 /** A table (`<table>` part): the rows and columns a structured reference names. */
 export interface TableInfo {
@@ -82,31 +85,31 @@ class Untranslatable extends Error {
   }
 }
 
-/** Older names for functions the app has under the current one, with the same arguments and results. */
-const RENAMED: Readonly<Record<string, string>> = {
-  'CEILING.PRECISE': 'CEILING.MATH',
-  CONCATENATE: 'CONCAT',
-  COVAR: 'COVARIANCE.P',
-  DBCS: 'JIS',
-  'FLOOR.PRECISE': 'FLOOR.MATH',
-  FORECAST: 'FORECAST.LINEAR',
-  'ISO.CEILING': 'CEILING.MATH',
-  MODE: 'MODE.SNGL',
-  PERCENTILE: 'PERCENTILE.INC',
-  QUARTILE: 'QUARTILE.INC',
-  RANK: 'RANK.EQ',
-  STDEV: 'STDEV.S',
-  STDEVP: 'STDEV.P',
-  VAR: 'VAR.S',
-  VARP: 'VAR.P',
-};
-
 const STORAGE_PREFIX = /^(?:_xlfn\.|_xlws\.|_xludf\.)+/i;
+/** The marks of a variable, of one a `LAMBDA` can do without, and of a function given by its name. */
+const VARIABLE = /^_xlpm\./i;
+const OPTIONAL_VARIABLE = /^_xlop\./i;
+const FUNCTION_BY_NAME = /^_xleta\./i;
+/** Operators that are stored as functions, by what they come to here. */
+const OPERATORS: Readonly<Record<string, (operand: string) => string>> = {
+  ANCHORARRAY: (cell) => `${cell}#`,
+  SINGLE: asSingle,
+  _TRO_ALL: (cells) => `TRIMRANGE(${cells},3,3)`,
+  _TRO_LEADING: (cells) => `TRIMRANGE(${cells},1,1)`,
+  _TRO_TRAILING: (cells) => `TRIMRANGE(${cells},2,2)`,
+};
 const WORD = /[\p{L}\p{N}\p{M}_.\\$?\u3005-\u3007\u30FC]+/uy;
+/** The rest of `Jan:Mar!`, a range of worksheets, after its first name. */
+const TO_SHEET = /:([\p{L}\p{N}\p{M}_.\\?\u3005-\u3007\u30FC]+)!/uy;
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
 const ERROR_LITERAL = /#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|GETTING_DATA|SPILL!|CALC!)/iy;
 /** What follows a link to another file (`[1]Sheet!A1`, `[1]!Name`), but not the brackets of a table. */
 const LINKED = /[\p{L}\p{N}\p{M}_.\\$?'!\u3005-\u3007\u30FC]/uy;
+/** What a defined name can be written out as without brackets around it. */
+const STANDS_ALONE: ReadonlySet<string> = new Set([
+  ...['ref', 'range', 'colrange', 'rowrange', 'sheets', 'union', 'spill'],
+  ...['number', 'string', 'boolean', 'array', 'error', 'call', 'let', 'lambda'],
+]);
 /** Names inside names: enough for real workbooks, and a bound against a name that names itself. */
 const MAX_NAME_DEPTH = 8;
 
@@ -133,8 +136,8 @@ export function translateFormula(
   col: number,
 ): FormulaTranslation {
   try {
-    const formula = sortOrderFromFile(`=${new Translator(scope, row, col).run(src, 0)}`);
-    return formula !== null && formula.length <= MAX_FORMULA_LENGTH
+    const formula = `=${new Translator(scope, row, col).run(src, 0)}`;
+    return formula.length <= MAX_FORMULA_LENGTH
       ? { ok: true, src: formula }
       : { ok: false, reason: 'unsupported' };
   } catch (err) {
@@ -149,6 +152,9 @@ export function translateFormula(
 }
 
 class Translator {
+  /** Set once the text depends on the cell the formula is in. */
+  private movesWithCell = false;
+
   constructor(
     private readonly scope: FormulaScope,
     private readonly row: number,
@@ -186,7 +192,7 @@ class Translator {
       if (ch === '#') {
         const code = match(ERROR_LITERAL);
         if (code === null) {
-          throw new Untranslatable('unsupported'); // the spill operator, `A1#`
+          throw new Untranslatable('unsupported');
         }
         out += code.toUpperCase();
         i += code.length;
@@ -200,9 +206,6 @@ class Translator {
         out += this.cellsOf(this.scope.tableAt(this.row, this.col), src.slice(i + 1, end - 1));
         i = end;
         continue;
-      }
-      if (ch === '@') {
-        throw new Untranslatable('unsupported');
       }
       if (/[\d.]/.test(ch)) {
         const number = match(NUMBER);
@@ -218,9 +221,14 @@ class Translator {
         i += 1;
         continue;
       }
+      const start = i;
       i += word.length;
       const next = src[i];
-      if (next === '!') {
+      const lastSheet = next === ':' && src[start - 1] !== '!' ? sheetAfter(src, i) : null;
+      if (lastSheet !== null) {
+        out += this.qualifier(`${word}:${lastSheet}`);
+        i += lastSheet.length + 2;
+      } else if (next === '!') {
         i += 1;
         if (src.startsWith('#REF!', i)) {
           continue; // `Sheet1!#REF!`: the error alone says it
@@ -228,48 +236,87 @@ class Translator {
         out += this.qualifier(word);
       } else if (next === '(') {
         const name = functionName(word);
-        if ((name === 'TRUE' || name === 'FALSE') && src[i + 1] === ')') {
+        const operator = OPERATORS[name];
+        if (operator) {
+          const end = closingParenthesis(src, i);
+          out += operator(this.run(src.slice(i + 1, end - 1), depth));
+          i = end;
+        } else if ((name === 'TRUE' || name === 'FALSE') && src[i + 1] === ')') {
           out += name;
           i += 2;
         } else {
-          out += name;
+          out += this.called(word, name, depth);
         }
       } else if (next === '[') {
         const end = closingBracket(src, i);
         out += this.cellsOf(this.scope.table(word), src.slice(i + 1, end - 1));
         i = end;
       } else {
-        out += this.word(word, next === ':' || src[i - word.length - 1] === ':', depth);
+        out += this.word(word, next === ':' || src[start - 1] === ':', depth);
       }
     }
     return out;
   }
 
-  /** `Sheet!` for a worksheet of this file, quoted as the app needs. */
+  /** `Sheet!` for a worksheet of this file, or `Jan:Mar!` for several, quoted as the app needs. */
   private qualifier(name: string): string {
     if (name.includes('[')) {
       throw new Untranslatable('external');
     }
-    const known = this.scope.sheetName(name);
-    if (known === null) {
-      throw new Untranslatable('unsupported'); // a worksheet range (`Jan:Mar!A1`), or one that is gone
-    }
-    return `${quoteSheetName(known)}!`;
+    const known = name.split(':').map((one) => {
+      const sheet = this.scope.sheetName(one);
+      if (sheet === null) {
+        throw new Untranslatable('unsupported'); // one that is gone
+      }
+      return sheet;
+    });
+    return `${known.length === 1 ? quoteSheetName(known[0]) : quoteSheetSpan(known[0], known[1])}!`;
   }
 
-  /** A word that is neither a function nor a worksheet: a reference, a boolean, or a defined name. */
+  /** What is called here: a function, a variable, or a defined name for a `LAMBDA`. */
+  private called(word: string, name: string, depth: number): string {
+    if (VARIABLE.test(word)) {
+      return word.replace(VARIABLE, '');
+    }
+    return !lookupFunction(name) && this.scope.definedName(word) !== null
+      ? this.word(word, false, depth)
+      : name;
+  }
+
+  /** A word that is neither a function nor a worksheet: a reference, a boolean, a variable, or a defined name. */
   private word(word: string, inRange: boolean, depth: number): string {
-    if (parseRefEx(word) || /^(?:TRUE|FALSE)$/i.test(word)) {
+    if (parseRefEx(word) || (inRange && (parseWholeColumnEx(word) || /^\$?\d+$/.test(word)))) {
+      return depth === 0 ? word : this.fromCell(word);
+    }
+    if (/^(?:TRUE|FALSE)$/i.test(word)) {
       return word;
     }
-    if (inRange && (parseWholeColumnEx(word) || /^\$?\d+$/.test(word))) {
-      return word;
+    if (VARIABLE.test(word) || FUNCTION_BY_NAME.test(word)) {
+      return word.replace(VARIABLE, '').replace(FUNCTION_BY_NAME, '');
+    }
+    if (OPTIONAL_VARIABLE.test(word)) {
+      return `[${word.replace(OPTIONAL_VARIABLE, '')}]`;
     }
     const table = this.scope.table(word);
     if (table) {
       return this.cellsOf(table, '');
     }
     return depth === 0 ? this.knownName(word) : this.definedName(word, depth);
+  }
+
+  /**
+   * A part of a reference in a defined name, or in a rule. What it is not
+   * fixed to with `$` counts from the cell the name is used in, as if the name
+   * were used in A1, and goes on from the first row or column after the last.
+   */
+  private fromCell(word: string): string {
+    const [, column, line] = /^(\$?[A-Z]*)(\$?\d*)$/i.exec(word)!;
+    const columnAt = column === '' || column.startsWith('$') ? null : parseWholeColumnEx(column)!.index;
+    const rowAt = line === '' || line.startsWith('$') ? null : Number(line) - 1;
+    this.movesWithCell ||= columnAt !== null || rowAt !== null;
+    const movedColumn =
+      columnAt === null ? column : columnLabel((columnAt + this.col) % (MAX_REF_COLUMN + 1));
+    return movedColumn + (rowAt === null ? line : String(((rowAt + this.row) % (LAST_ROW + 1)) + 1));
   }
 
   /** {@link definedName} for a name written in a cell's own formula, worked out once for each worksheet. */
@@ -282,9 +329,15 @@ class Translator {
     const key = word.toLowerCase();
     let value = known.get(key);
     if (value === undefined) {
+      const moved = this.movesWithCell;
+      this.movesWithCell = false;
       try {
         // Kept with a mark in front, which tells it from a failure.
         value = `=${this.definedName(word, 0)}`;
+        if (this.movesWithCell) {
+          return value.slice(1); // another one in every cell
+        }
+        this.movesWithCell = moved;
       } catch (err) {
         if (!(err instanceof Untranslatable)) {
           throw err;
@@ -310,15 +363,15 @@ class Translator {
   /** What a defined name stands for, bracketed unless it is one reference or literal. */
   private nameValue(value: string, depth: number): string {
     const text = this.run(value, depth + 1).trim();
-    const src = `=${text}`;
-    const parsed = parseFormula(src);
-    // A relative reference in a name counts from the cell that uses it, which plain text cannot say.
-    if (!parsed.ok || shiftFormulaRefs(src, 1, 1) !== src) {
+    const parsed = parseFormula(`=${text}`);
+    if (parsed.ok && STANDS_ALONE.has(parsed.ast.kind)) {
+      return text;
+    }
+    // Several ranges are one only in brackets: `(A1:A3,C1:C3)`.
+    if (!parsed.ok && !parseFormula(`=(${text})`).ok) {
       throw new Untranslatable('unsupported');
     }
-    return ['ref', 'range', 'colrange', 'rowrange', 'number', 'string', 'boolean'].includes(parsed.ast.kind)
-      ? text
-      : `(${text})`;
+    return `(${text})`;
   }
 
   /** The cells of `table` a structured reference names: `spec` is what stands between the outer brackets. */
@@ -379,9 +432,33 @@ export function cellsOfTable(table: TableInfo, spec: string, row: number): strin
   }
 }
 
-function functionName(word: string): string {
-  const name = word.replace(STORAGE_PREFIX, '').toUpperCase();
-  return RENAMED[name] ?? name;
+const functionName = (word: string): string => word.replace(STORAGE_PREFIX, '').toUpperCase();
+
+/** `Mar` where `:Mar!` stands at `i`, or null. */
+function sheetAfter(src: string, i: number): string | null {
+  TO_SHEET.lastIndex = i;
+  return TO_SHEET.exec(src)?.[1] ?? null;
+}
+
+/** The offset after the `)` closing the `(` at `i`. */
+function closingParenthesis(src: string, i: number): number {
+  let depth = 0;
+  for (let j = i; j < src.length; j++) {
+    const ch = src[j];
+    if (ch === '"' || ch === "'") {
+      j = closingQuote(src, j) - 1;
+    } else if (ch === '[') {
+      j = closingBracket(src, j) - 1;
+    } else if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        return j + 1;
+      }
+    }
+  }
+  throw new Untranslatable('unsupported');
 }
 
 /** The offset after the quote closing the one at `i` (a doubled quote is part of the text). */

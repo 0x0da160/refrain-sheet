@@ -433,14 +433,11 @@ describe('objects the app does not read all of', () => {
   });
 
   it('writes nothing into a drawing it cannot follow', async () => {
-    const utf16 = (text: string): Uint8Array =>
-      new Uint8Array([
-        0xff,
-        0xfe,
-        ...new Uint8Array(new Uint16Array([...text].map((c) => c.charCodeAt(0))).buffer),
-      ]);
+    // A byte that is no UTF-8, which the drawing says it is.
+    const broken = (text: string): Uint8Array =>
+      new Uint8Array([...new TextEncoder().encode(text), ...[...'<!--é-->'].map((c) => c.charCodeAt(0))]);
     const plain = await openDrawing(oneCell(shape('Box')));
-    const book = await openDrawing('', { [DRAWING]: utf16(partsOf(plain.original.bytes)[DRAWING]) });
+    const book = await openDrawing('', { [DRAWING]: broken(partsOf(plain.original.bytes)[DRAWING]) });
     setObject(book, 'Box', { row: 7 });
     expect(await book.losses()).toEqual(['object: 1 at S!B8']);
     expect((await book.save()).bytes).toBe(book.original.bytes);

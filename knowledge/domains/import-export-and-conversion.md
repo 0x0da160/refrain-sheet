@@ -387,10 +387,7 @@ same from both.
   would act when that application opens the file. `HYPERLINK` acts on a press
   only, but another application may follow what this one does not. Its cell gets
   the value and, when the app follows the address, a link that stays as it is
-  (`src/core/workbook/formula-links.ts`). `SORT` takes its order as `TRUE` and
-  `FALSE` or as `1` and `-1`, and a file has `1` and `-1` only, so an order
-  worked out by a formula is written inside an `IF`. A `SORT` with more than one
-  pair of column and order is written as its value (`xlsx/sort-order.ts`).
+  (`src/core/workbook/formula-links.ts`).
   The file asks the application that opens it
   to calculate once (`fullCalcOnLoad`).
 - **A CSV file** is written as one worksheet of values. A cell is a number

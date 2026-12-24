@@ -20,6 +20,7 @@ import type { Worksheet } from '../../workbook/worksheet';
 import { inputOf } from './cell-input';
 import type { LossLog } from './losses';
 import type { ArrayBlock, SheetBuilder } from './sheet/build';
+import { asSingle } from './single';
 
 export interface CheckedSheet {
   sheet: Worksheet;
@@ -56,8 +57,10 @@ export async function checkResults(
 class ResultCheck {
   private readonly deadline: number;
   private sliceStart = now();
-  /** Cells to replace, by worksheet, as `row,col` keys. */
+  /** Cells to replace, by worksheet. */
   private readonly wrong = new Map<Worksheet, Array<[number, number]>>();
+  /** Formulas that would fill several cells here and one in the file. */
+  private readonly several = new Map<Worksheet, Array<[number, number]>>();
   private readonly blocks = new Map<Worksheet, Map<string, ArrayBlock>>();
 
   constructor(
@@ -84,6 +87,7 @@ class ResultCheck {
       if (!(await this.compareAll())) {
         await this.compareAll();
       }
+      this.takeOne();
       this.replaceWrong();
       this.doc.recalculate();
       await this.checkBlocks();
@@ -144,6 +148,7 @@ class ResultCheck {
     for (const { sheet, builder } of this.sheets) {
       let unchecked = 0;
       const wrong: Array<[number, number]> = [];
+      const several: Array<[number, number]> = [];
       for (const run of sheet.formulas.runs().flat()) {
         if (!run.template.parsed.ok || run.template.volatile) {
           continue;
@@ -159,12 +164,15 @@ class ResultCheck {
           const outcome = this.compare(sheet, builder, run, row);
           if (outcome === 'different') {
             wrong.push([row, run.col]);
+          } else if (outcome === 'several') {
+            several.push([row, run.col]);
           } else if (outcome === 'blank') {
             settled = false;
           }
         }
       }
       this.wrong.set(sheet, wrong);
+      this.several.set(sheet, several);
       this.options.losses.add('formulaUnchecked', sheet.name, -1, -1, unchecked);
     }
     return settled || stopped;
@@ -175,7 +183,7 @@ class ResultCheck {
     builder: SheetBuilder,
     run: FormulaRun,
     row: number,
-  ): 'same' | 'different' | 'blank' {
+  ): 'same' | 'different' | 'several' | 'blank' {
     const { col } = run;
     const stored = builder.stored.get(row, col);
     const block = this.blocks.get(sheet)?.get(cellKey(row, col));
@@ -186,11 +194,15 @@ class ResultCheck {
     if (!result) {
       return 'same';
     }
-    if (block || result.grid) {
-      return block && result.grid && sameBlock(block, result.grid, stored) ? 'same' : 'different';
+    if (!block && result.grid) {
+      return 'several';
+    }
+    if (block) {
+      return result.grid && sameBlock(block, result.grid, stored) ? 'same' : 'different';
     }
     if (!sameValue(result.value, stored)) {
-      return 'different';
+      // A function that the application which wrote the file did not have is no result to keep.
+      return stored.type === 'error' && stored.code === '#NAME?' ? 'same' : 'different';
     }
     if (result.value.type !== stored.type) {
       builder.stored.set(row, col, result.value);
@@ -223,6 +235,24 @@ class ResultCheck {
       anchors.set(key, { row: top, col: left, bottom, right, grid: makeGrid(cells) });
     }
     return { anchors, derived, blocked: new Set() };
+  }
+
+  /**
+   * A formula that is not marked as an array formula takes one value of the
+   * several it comes to, which an `@` says here. Kept so when that is the
+   * value the file has for it.
+   */
+  private takeOne(): void {
+    for (const { sheet, builder } of this.sheets) {
+      for (const [row, col] of this.several.get(sheet) ?? []) {
+        sheet.setCell(row, col, `=${asSingle(sheet.getValue(row, col).slice(1))}`);
+        const result = this.doc.computeAssuming(sheet, row, col);
+        const stored = builder.stored.get(row, col);
+        if (result && (result.grid || !stored || !sameValue(result.value, stored))) {
+          this.wrong.get(sheet)!.push([row, col]);
+        }
+      }
+    }
   }
 
   // ----- Replacing -----
@@ -335,7 +365,9 @@ const TOLERANCE = 1e-9;
 export function sameValue(computed: FormulaValue, stored: FormulaValue): boolean {
   if (computed.type === 'number' && stored.type === 'number') {
     const [a, b] = [computed.value, stored.value];
-    return a === b || Math.abs(a - b) <= TOLERANCE * (b === 0 ? 1 : Math.max(Math.abs(a), Math.abs(b)));
+    // Beside a 0, what rounding leaves has no size to go by.
+    const size = a === 0 || b === 0 ? 1 : Math.max(Math.abs(a), Math.abs(b));
+    return a === b || Math.abs(a - b) <= TOLERANCE * size;
   }
   if (computed.type === stored.type) {
     switch (computed.type) {

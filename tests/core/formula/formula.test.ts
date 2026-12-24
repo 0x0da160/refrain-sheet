@@ -130,13 +130,15 @@ describe('parsing', () => {
   });
 
   it('rejects invalid formulas with #ERROR!', () => {
-    for (const bad of ['=', '=1+', '=(1', '=1)', '=A1:', '=1 2', '="open', '=A1..B2', '=@x', '=IF(1)']) {
+    for (const bad of ['=', '=1+', '=(1', '=1)', '=A1:', '=1 2', '="open', '=A1..B2', '=@', '=IF(1)']) {
       const result = parseFormula(bad);
       expect(result.ok, bad).toBe(false);
       if (!result.ok) {
         expect(result.code).toBe('#ERROR!');
       }
     }
+    // A name nobody has defined is another matter.
+    expect(parseFormula('=@x')).toMatchObject({ ok: false, code: '#NAME?' });
   });
 
   it('reports unsupported functions as #NAME?', () => {
@@ -403,8 +405,8 @@ describe('function autocomplete', () => {
     functionCompletions(text, caret).matches.map((m) => m.name);
 
   it('completes a bare function-name prefix at the caret', () => {
-    expect(names('=SUM')).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ']);
-    expect(names('=MOD')).toEqual(['MOD', 'MODE.SNGL']);
+    expect(names('=SUM').slice(0, 5)).toEqual(['SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ']);
+    expect(names('=MOD')).toEqual(['MOD', 'MODE.MULT', 'MODE.SNGL', 'MODE']);
     expect(names('=aver')).toEqual(['AVERAGE', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS']); // case-insensitive
     expect(functionCompletions('=SU', 3).word).toBe('SU');
   });
@@ -416,7 +418,8 @@ describe('function autocomplete', () => {
   });
 
   it('completes the dotted statistical names from any prefix', () => {
-    expect(names('=STDEV')).toEqual(['STDEV.P', 'STDEV.S']);
+    // The older names that are written like the word come first or last, not in between.
+    expect(names('=STDEV')).toEqual(['STDEV', 'STDEV.P', 'STDEV.S', 'STDEVA', 'STDEVPA', 'STDEVP']);
     expect(names('=STDEV.')).toEqual(['STDEV.P', 'STDEV.S']);
     expect(names('=STDEV.S')).toEqual(['STDEV.S']);
     expect(names('=RANK.')).toEqual(['RANK.AVG', 'RANK.EQ']);

@@ -21,7 +21,7 @@ import { textElement } from '../write/shared-strings';
 import { eachLine, type RowVisibility } from '../hidden-change';
 import { hidesOtherRows } from '../sheet/geometry';
 import { type HeadChange, patchHead, withHidden } from './sheet-head';
-import { columnOfRef, readRoot, scalarValue } from '../read/sheet';
+import { columnAfter, readRoot, scalarValue } from '../read/sheet';
 import { cached, formulaCell, typeOf } from '../write/sheet';
 import { attrs, boolAttr, escapeXml, numAttr, XmlScanner } from '../xml';
 
@@ -430,8 +430,7 @@ class SheetPatcher {
           scan.skipElement();
           continue;
         }
-        const ref = scan.attr('r');
-        const at = ref === null ? col + 1 : columnOfRef(ref);
+        const at = columnAfter(col, scan.attr('r'));
         if (at <= col) {
           return false;
         }

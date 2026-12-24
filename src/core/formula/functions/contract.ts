@@ -64,7 +64,11 @@ export interface FnArg {
    * worksheet that does not exist is the `#REF!` error. Absent on hand-built
    * arguments, which name no cells.
    */
-  area?(): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null;
+  area?(): Area | null;
+  /** {@link area} for an argument that can name several, which `(A1:A3,C1:C3)` and `Jan:Mar!A1` do. */
+  areas?(): Areas | null;
+  /** The argument as something to call, when it is a `LAMBDA` or the name of a function; null otherwise. */
+  lambda?(): LambdaValue | null;
   /**
    * Which cells of {@link grid}, by their row and column in it, are of the
    * kinds in `leaving` when the argument is a reference; null when none is.
@@ -89,6 +93,31 @@ export interface RefArea {
   readonly bottom: number;
   readonly left: number;
   readonly right: number;
+  /** The worksheet as written, or none for the formula's own. */
+  readonly sheet?: string;
+}
+
+/** The cells of a reference, or the error it is instead. */
+export type Area = { ok: true; area: RefArea } | { ok: false; error: FormulaValue };
+export type Areas = { ok: true; areas: readonly RefArea[] } | { ok: false; error: FormulaValue };
+
+/** What `LAMBDA` gives: a calculation to be done with values it is given. */
+export interface LambdaValue {
+  /** How many values it takes, and how many of these it has to be given. */
+  readonly most: number;
+  readonly least: number;
+  call(values: ReadonlyArray<ValueGrid | FormulaValue>): FnResult;
+}
+
+/** What functions can ask of the workbook beyond the values of their arguments. */
+export interface FormulaBook {
+  /** Used-grid bounds of the formula's own worksheet, which whole columns and rows are clamped to. */
+  readonly rowCount?: number;
+  readonly columnCount?: number;
+  /** The formula in a cell as it is written, null when it has none. */
+  formulaAt?(sheet: string | undefined, row: number, col: number): string | null;
+  /** The names of the worksheets, in order. */
+  sheetNames?(): readonly string[];
 }
 
 /** The cell a formula is in: 0-based row and column. */
@@ -119,6 +148,19 @@ export interface FnContext {
    * `COLUMN()`. Absent where evaluation has no cell (a bare test context).
    */
   readonly cell?: FormulaCell;
+  /** The workbook around the formula. Absent where there is none (a bare test context). */
+  readonly book?: FormulaBook;
+  /** What the calls of `LAMBDA`s have come to in this evaluation; the evaluator counts it here. */
+  lambdas?: LambdaWork;
+}
+
+/** The calls of `LAMBDA`s that one formula has made. */
+interface LambdaWork {
+  /** Those that wait for one another now. */
+  depth: number;
+  calls: number;
+  /** The cells read in them. */
+  cells: number;
 }
 
 /** Coarse grouping for the formula-help table (autocomplete ignores this). */
@@ -132,7 +174,10 @@ export type FunctionCategory =
   | 'date'
   | 'statistics'
   | 'financial'
-  | 'arrays';
+  | 'engineering'
+  | 'database'
+  | 'arrays'
+  | 'compatibility';
 
 export interface FunctionDef {
   readonly name: string;
@@ -168,6 +213,18 @@ export interface FunctionDef {
    * array there, the function is worked out once per cell of it.
    */
   readonly perCell?: (argument: number) => boolean;
+  /**
+   * The cells that the result is, for a function that can give a reference
+   * (`INDEX` of a range); null when it gives values. It is asked where cells
+   * are wanted, as in `ROW(INDEX(A1:A9,3))`.
+   */
+  readonly areas?: (args: readonly FnArg[], ctx: FnContext) => Areas | null;
+  /** With `areas`: whether the result is a reference in any case, whose cells are read without asking `call`. */
+  readonly isReference?: (args: readonly FnArg[]) => boolean;
+  /** True when it reads cells that its arguments do not name (`OFFSET`), so any change can matter to it. */
+  readonly reaches?: boolean;
+  /** For a function that has another name now: that name. */
+  readonly olderNameOf?: string;
   readonly call: (args: readonly FnArg[], ctx: FnContext) => FnResult;
 }
 
@@ -188,9 +245,17 @@ export function functionGroup(): {
 } {
   const defs: FunctionDef[] = [];
   const def = (entry: FunctionDef): void => {
-    const { perCell, dynamic, call } = entry;
+    const { perCell, dynamic, call, areas } = entry;
     // One that is `dynamic` anyway gives arrays for other reasons too.
-    const spreading = perCell && { call: calledPerCell(call, perCell), dynamic: true };
+    const spreading = perCell && {
+      call: calledPerCell(call, perCell),
+      dynamic: true,
+      // Worked out once per cell, it gives values.
+      areas:
+        areas &&
+        ((args: readonly FnArg[], ctx: FnContext) =>
+          args.some((arg, i) => perCell(i) && arg.isSingle?.() === false) ? null : areas(args, ctx)),
+    };
     defs.push({ ...entry, ...spreading, ...(perCell && !dynamic ? { spreadsOver: perCell } : {}) });
   };
   return { defs, def };
@@ -209,7 +274,7 @@ function calledPerCell(
     let reads = 1; // by each call, in the arguments read whole
     args.forEach((arg, i) => {
       const read =
-        arg.isSingle?.() === false ? (perCell(i) ? arg.grid() : (arg.lazyGrid ?? arg.grid)()) : null;
+        arg.isSingle?.() === false ? (perCell(i) ? arg.grid() : (arg.lazyGrid?.() ?? arg.grid())) : null;
       values.push(read && perCell(i) ? (read.ok ? read.grid : read.error) : null);
       reads += read?.ok && !perCell(i) ? read.grid.rows * read.grid.cols : 0;
     });

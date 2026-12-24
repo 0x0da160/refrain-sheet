@@ -10,15 +10,18 @@ import type { Area } from './area';
 /** Functions whose result is an array even when it fills one cell. */
 const GIVE_ARRAYS = new Set(
   (
-    'CHOOSECOLS CHOOSEROWS DROP FILTER FREQUENCY HSTACK SEQUENCE SORT SORTBY TAKE TEXTSPLIT TOCOL TOROW ' +
-    'TRANSPOSE UNIQUE VSTACK XLOOKUP'
+    'BYCOL BYROW CHOOSECOLS CHOOSEROWS DROP EXPAND FILTER FREQUENCY GROWTH HSTACK LINEST LOGEST MAKEARRAY MAP ' +
+    'MINVERSE MMULT MODE.MULT MUNIT RANDARRAY REDUCE SCAN SEQUENCE SORT SORTBY TAKE TEXTSPLIT TOCOL TOROW ' +
+    'TRANSPOSE TREND TRIMRANGE UNIQUE VSTACK WRAPCOLS WRAPROWS XLOOKUP'
   ).split(' '),
 );
 
 const TAKE_ARRAYS = new Set(
-  'AGGREGATE CORREL COVARIANCE.P COVARIANCE.S FORECAST.LINEAR INTERCEPT LOOKUP MODE.SNGL RSQ SLOPE SUMPRODUCT'.split(
-    ' ',
-  ),
+  (
+    'AGGREGATE CHISQ.TEST CHITEST CORREL COVAR COVARIANCE.P COVARIANCE.S F.TEST FORECAST FORECAST.LINEAR FTEST ' +
+    'INTERCEPT LOOKUP MDETERM MINVERSE MMULT MODE MODE.MULT MODE.SNGL PEARSON PROB RSQ SLOPE STEYX SUMPRODUCT ' +
+    'SUMX2MY2 SUMX2PY2 SUMXMY2 T.TEST TRANSPOSE TTEST'
+  ).split(' '),
 );
 
 /** Whether a function takes an array there in any formula, and so all in it is worked out for each cell. */
@@ -52,7 +55,11 @@ export function arrayBlock(doc: RsfDocument, sheet: Worksheet, row: number, col:
     : undefined;
 }
 
-const isRange = ({ kind }: AstNode): boolean => /range$/.test(kind);
+/** Cells written as a reference of any kind but a single cell. */
+const RANGES: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
+  ...(['range', 'colrange', 'rowrange', 'sheets', 'union', 'intersection', 'span', 'spill'] as const),
+]);
+const isRange = ({ kind }: AstNode): boolean => RANGES.has(kind);
 
 /**
  * Whether part of a formula is an array, or is worked out once per cell of a
@@ -80,6 +87,18 @@ function computesArrays(ast: AstNode, taken: boolean): boolean {
         return true;
       }
       return ast.args.some((arg, i) => computesArrays(arg, !chosenBy && (taken || takesArrays(ast.name, i))));
+    }
+    case 'let':
+    case 'lambda':
+    case 'apply':
+    case 'function':
+      return true; // whatever is worked out inside, it is done as in an array formula
+    case 'single': {
+      // `@` takes one value of what a function gives, which needs no mark of its own.
+      const { operand } = ast;
+      return operand.kind === 'call'
+        ? operand.args.some((arg) => computesArrays(arg, false))
+        : computesArrays(operand, false);
     }
     default:
       return false;

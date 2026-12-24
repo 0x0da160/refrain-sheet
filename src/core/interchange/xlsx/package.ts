@@ -113,21 +113,25 @@ export class XlsxPackage {
   }
 
   /**
-   * A part's text exactly as it is, to be changed and written again: encoding
-   * it gives the part's bytes back. Null when it is missing, cannot be read,
-   * or is not in UTF-8.
+   * A part's text exactly as it is, to be changed and written again as UTF-8:
+   * for a part in UTF-8 that gives its bytes back, and one in another encoding
+   * comes with a declaration that says UTF-8. Null when it is missing or
+   * cannot be read.
    */
   source(path: string): string | null {
     const part = this.read(path);
     if (!part.ok) {
       return null;
     }
+    const encoding = encodingOf(part.bytes);
     try {
-      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(part.bytes);
-      const declared = /^\uFEFF?<\?xml\s[^>]*?encoding\s*=\s*["']([^"']*)/.exec(text.slice(0, 200));
-      return declared === null || /^utf-?8$/i.test(declared[1]) ? text : null;
+      if (encoding === 'utf-8') {
+        return new TextDecoder(encoding, { fatal: true, ignoreBOM: true }).decode(part.bytes);
+      }
+      const text = new TextDecoder(encoding, { fatal: true }).decode(part.bytes);
+      return text.replace(/^<\?xml\s[^>]*>/, (tag) => tag.replace(DECLARED_ENCODING, '$1UTF-8'));
     } catch {
-      return null; // not UTF-8, or longer than a string can be
+      return null; // not in the encoding it says, or longer than a string can be
     }
   }
 
@@ -201,16 +205,34 @@ export class XlsxPackage {
   }
 }
 
-/** A part's text: UTF-8, or UTF-16 when its byte order mark says so. */
-export function decodeText(bytes: Uint8Array): string | null {
-  const encoding =
-    bytes[0] === 0xff && bytes[1] === 0xfe
-      ? 'utf-16le'
-      : bytes[0] === 0xfe && bytes[1] === 0xff
-        ? 'utf-16be'
-        : 'utf-8';
+/** The encoding an XML declaration names, after what stands before the name. */
+const DECLARED_ENCODING = /(\sencoding\s*=\s*["'])([\w.:-]+)/;
+
+/** The encoding of a part: the one its first bytes or its declaration say, and UTF-8 otherwise. */
+function encodingOf(bytes: Uint8Array): string {
+  const [first, second] = bytes;
+  if (first === 0xff || (first === 0x3c && second === 0)) {
+    return 'utf-16le';
+  }
+  if (first === 0xfe || (first === 0 && second === 0x3c)) {
+    return 'utf-16be';
+  }
+  const start = String.fromCharCode(...bytes.subarray(0, 200));
+  const declared = start.startsWith('<?xml')
+    ? DECLARED_ENCODING.exec(start.slice(0, start.indexOf('>')))?.[2]
+    : undefined;
   try {
-    return new TextDecoder(encoding).decode(bytes);
+    const { encoding } = new TextDecoder(declared);
+    return encoding.startsWith('utf-16') ? 'utf-8' : encoding; // its declaration would not be readable
+  } catch {
+    return 'utf-8'; // a name no decoder knows
+  }
+}
+
+/** A part's text, in whatever encoding it is. */
+export function decodeText(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder(encodingOf(bytes)).decode(bytes);
   } catch {
     return null; // longer than a string can be
   }

@@ -20,7 +20,8 @@
  * template is only ever shared down one column.
  */
 import { lookupFunction } from './functions';
-import { type AstNode, parseFormulaSlots, type ParseResult } from './parser';
+import { type AstNode, partsOf } from './ast';
+import { parseFormulaSlots, type ParseResult } from './parser';
 import { MAX_REF_ROW } from './refs';
 
 /**
@@ -57,6 +58,8 @@ export interface FormulaTemplate {
   readonly volatile: boolean;
   /** True when the formula counts only rows on screen (`SUBTOTAL`): see `FunctionDef.subtotal`. */
   readonly subtotal: boolean;
+  /** True when it reads cells that are not written in it (`OFFSET`, `A1#`), so that any cell can matter. */
+  readonly reaches: boolean;
   /** Every cell, range, column and row span the formula reads. */
   readonly precedents: readonly Precedent[];
 }
@@ -83,12 +86,11 @@ export function compileTemplate(src: string): FormulaTemplate {
     at = slot.end;
   }
   pieces.push(src.slice(at));
-  const precedents: Precedent[] = [];
-  const calls = new Set<string>();
+  const read: Read = { cells: [], calls: new Set(), reaches: false };
   if (parsed.ok) {
-    collect(parsed.ast, precedents, calls);
+    collect(parsed.ast, read);
   }
-  const functions = [...calls].map((name) => lookupFunction(name));
+  const functions = [...read.calls].map((name) => lookupFunction(name));
   return {
     src,
     parsed,
@@ -97,7 +99,8 @@ export function compileTemplate(src: string): FormulaTemplate {
     maxShift: slotRows.length === 0 ? Number.MAX_SAFE_INTEGER : MAX_ROW_NUMBER - largest,
     volatile: functions.some((fn) => fn?.volatile),
     subtotal: functions.some((fn) => fn?.subtotal),
-    precedents,
+    reaches: read.reaches || functions.some((fn) => fn?.reaches),
+    precedents: read.cells,
   };
 }
 
@@ -111,21 +114,28 @@ export function templateSource(template: FormulaTemplate, shift: number): string
   return out;
 }
 
-/** Gather what `ast` reads into `out`, and the functions it calls into `calls`. */
-function collect(ast: AstNode, out: Precedent[], calls: Set<string>): void {
+/** What a formula is made of, as far as following changes goes. */
+interface Read {
+  readonly cells: Precedent[];
+  readonly calls: Set<string>;
+  reaches: boolean;
+}
+
+/** Gather what `ast` reads into `out`, and the functions it calls. */
+function collect(ast: AstNode, out: Read): void {
   switch (ast.kind) {
     case 'ref': {
       const abs = ast.absRow === true;
-      out.push({
+      out.cells.push({
         sheet: ast.sheet,
         left: ast.col,
         right: ast.col,
         rows: { a: ast.row, absA: abs, b: ast.row, absB: abs },
       });
-      break;
+      return;
     }
     case 'range':
-      out.push({
+      out.cells.push({
         sheet: ast.sheet,
         left: Math.min(ast.from.col, ast.to.col),
         right: Math.max(ast.from.col, ast.to.col),
@@ -136,35 +146,34 @@ function collect(ast: AstNode, out: Precedent[], calls: Set<string>): void {
           absB: ast.to.absRow === true,
         },
       });
-      break;
+      return;
     case 'colrange':
-      out.push({
+      out.cells.push({
         sheet: ast.sheet,
         left: Math.min(ast.fromCol, ast.toCol),
         right: Math.max(ast.fromCol, ast.toCol),
         rows: null,
       });
-      break;
+      return;
     case 'rowrange':
-      out.push({
+      out.cells.push({
         sheet: ast.sheet,
         left: 0,
         right: Infinity,
         rows: { a: ast.fromRow, absA: ast.absFrom === true, b: ast.toRow, absB: ast.absTo === true },
       });
-      break;
-    case 'unary':
-      collect(ast.operand, out, calls);
-      break;
-    case 'binary':
-      collect(ast.left, out, calls);
-      collect(ast.right, out, calls);
+      return;
+    // The worksheets between two, and the cells between two or filled from one, are not written.
+    case 'sheets':
+    case 'span':
+    case 'spill':
+      out.reaches = true;
       break;
     case 'call':
-      calls.add(ast.name);
-      for (const arg of ast.args) {
-        collect(arg, out, calls);
-      }
-      break;
+    case 'function':
+      out.calls.add(ast.name);
+  }
+  for (const part of partsOf(ast)) {
+    collect(part, out);
   }
 }

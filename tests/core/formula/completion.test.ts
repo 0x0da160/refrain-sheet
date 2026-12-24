@@ -11,22 +11,19 @@ import {
   functionCompletions,
   signatureParameter,
 } from '../../../src/core/formula';
-import { COMMON_FUNCTIONS } from '../../../src/core/formula/parser';
+import { COMMON_FUNCTIONS } from '../../../src/core/formula/completion';
 
 const names = (text: string): string[] => functionCompletions(text, text.length).matches.map((m) => m.name);
 
 describe('completion order', () => {
-  it('puts the common functions first, then the rest by name', () => {
+  it('puts the common functions first, then the rest by name, and older names last', () => {
     expect(names('=SU')).toEqual([
       ...['SUM', 'SUMIF'],
-      ...['SUBSTITUTE', 'SUBTOTAL', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ'],
+      ...['SUBSTITUTE', 'SUBTOTAL', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ', 'SUMX2MY2', 'SUMX2PY2', 'SUMXMY2'],
     ]);
-    expect(names('=CO')).toEqual([
-      ...['COUNT', 'COUNTA', 'COUNTIF', 'CONCAT'],
-      ...['CODE', 'COLUMN', 'COLUMNS', 'COMBIN', 'CORREL', 'COS', 'COUNTBLANK', 'COUNTIFS'],
-      ...['COVARIANCE.P', 'COVARIANCE.S'],
-    ]);
-    expect(names('=I').slice(0, 6)).toEqual(['IF', 'IFERROR', 'INDEX', 'IFNA', 'IFS', 'INT']);
+    expect(names('=COV')).toEqual(['COVARIANCE.P', 'COVARIANCE.S', 'COVAR']);
+    expect(names('=CO').slice(0, 6)).toEqual(['COUNT', 'COUNTA', 'COUNTIF', 'CONCAT', 'CODE', 'COLUMN']);
+    expect(names('=I').slice(0, 5)).toEqual(['IF', 'IFERROR', 'INDEX', 'IFNA', 'IFS']);
   });
 
   it('puts the name typed in full first', () => {
@@ -98,7 +95,7 @@ describe('signatureParameter', () => {
     expect(param('COUNTIFS(range1, criterion1, …)', 5)).toBe('criterion1');
     expect(param('SUMIFS(sum_range, range1, criterion1, …)', 3)).toBe('range1');
     expect(param('TEXTJOIN(delimiter, ignore_empty, text1, …)', 4)).toBe('text1');
-    expect(param('SORT(array, [sort_index], [is_ascending], …)', 4)).toBe('[is_ascending]');
+    expect(param('SORTBY(array, by_array1, [sort_order1], …)', 4)).toBe('[sort_order1]');
   });
 
   it('is null for a function without parameters', () => {

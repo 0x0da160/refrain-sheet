@@ -3,7 +3,7 @@
  * Where one text is in another, and the text on either side of it.
  */
 import { compileWildcard, findWildcard, unescapeWildcard } from '../criteria';
-import { codePointLength, findDelimiters, findText } from '../text';
+import { byteLength, codePointLength, findDelimiters, findText, sliceBytes, sliceCodePoints } from '../text';
 import { errorValue, MAX_CRITERIA_LENGTH, MAX_SPLIT_DELIMITERS } from '../value';
 import type { FunctionDef } from './contract';
 import { VALUE_ERR } from './helpers';
@@ -11,29 +11,36 @@ import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();
 
-for (const name of ['FIND', 'SEARCH'] as const) {
+/** Where a text is in another, from 0; -1 when it is not. */
+function placeOf(find: string, within: string, from: number, exact: boolean): number {
+  if (exact) {
+    return findText(within, find, from, false);
+  }
+  // SEARCH ignores case and knows the wildcards of the criteria.
+  const pattern = find.length > MAX_CRITERIA_LENGTH ? null : compileWildcard(find);
+  return pattern ? findWildcard(pattern, within, from) : findText(within, unescapeWildcard(find), from, true);
+}
+
+for (const name of ['FIND', 'SEARCH', 'FINDB', 'SEARCHB'] as const) {
+  const exact = name.startsWith('FIND');
+  const inBytes = name.endsWith('B');
   def({
     name,
-    signature: `${name}(find_text, within_text, [start_num])`,
+    signature: `${name}(find_text, within_text, [${inBytes ? 'start_byte' : 'start_num'}])`,
     example: `=${name}("@", A1)`,
     category: 'text',
     takes: ['text', 'text', 'number?'],
     apply: (find, within, start = 1) => {
-      const from = Math.trunc(start) - 1;
-      if (from < 0 || from > codePointLength(within)) {
+      const skipped = Math.trunc(start) - 1;
+      if (skipped < 0 || skipped > (inBytes ? byteLength(within) : codePointLength(within))) {
         return VALUE_ERR;
       }
-      let at: number;
-      if (name === 'FIND') {
-        at = findText(within, find, from, false);
-      } else {
-        // SEARCH ignores case and knows the wildcards of the criteria.
-        const pattern = find.length > MAX_CRITERIA_LENGTH ? null : compileWildcard(find);
-        at = pattern
-          ? findWildcard(pattern, within, from)
-          : findText(within, unescapeWildcard(find), from, true);
+      const from = inBytes ? codePointLength(sliceBytes(within, 0, skipped)) : skipped;
+      const at = placeOf(find, within, from, exact);
+      if (at === -1) {
+        return VALUE_ERR;
       }
-      return at === -1 ? VALUE_ERR : at + 1;
+      return (inBytes ? byteLength(sliceCodePoints(within, 0, at)) : at) + 1;
     },
   });
 }

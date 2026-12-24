@@ -41,6 +41,7 @@ import { CHOOSING_FUNCTIONS } from './choosing';
 import { DISTRIBUTION_FUNCTIONS } from './distribution';
 import { FINANCIAL_FUNCTIONS } from './financial';
 import { FINDING_FUNCTIONS } from './finding';
+import { INDEXING_FUNCTIONS } from './indexing';
 import { INFORMATION_FUNCTIONS } from './information';
 import { RANDOM_FUNCTIONS } from './random';
 import { REFERENCE_FUNCTIONS } from './references';
@@ -55,16 +56,37 @@ import { STATISTICS_FUNCTIONS } from './statistics';
 import { ARRAY_FUNCTIONS } from './arrays';
 import { SUBTOTAL_FUNCTIONS } from './subtotal';
 import { WORKDAY_FUNCTIONS } from './workdays';
+import { CELL_FUNCTIONS } from './cells';
+import { CHANCE_FUNCTIONS } from './chances';
+import { COMPLEX_FUNCTIONS } from './complex';
+import { COUPON_FUNCTIONS } from './coupons';
+import { DATABASE_FUNCTIONS } from './database';
+import { DEPRECIATION_FUNCTIONS } from './depreciation';
+import { ENGINEERING_FUNCTIONS } from './engineering';
+import { INTEREST_FUNCTIONS } from './interest';
+import { LAMBDA_FUNCTIONS } from './lambdas';
+import { MATRIX_FUNCTIONS } from './matrix';
+import { NUMERAL_FUNCTIONS } from './numerals';
+import { PROBABILITY_FUNCTIONS } from './probability';
+import { REGRESSION_FUNCTIONS } from './regression';
+import { SECURITY_FUNCTIONS } from './securities';
+import { TRIGONOMETRY_FUNCTIONS } from './trigonometry';
+import { WORDING_FUNCTIONS } from './wording';
+import { olderNames } from './older-names';
 
 export {
+  type Area,
+  type Areas,
   type FnArg,
   type FnContext,
   type FnResult,
+  type FormulaBook,
   type FormulaCell,
   type FunctionCategory,
   type FunctionDef,
   type GridResult,
   isGrid,
+  type LambdaValue,
   type Leaving,
   type RefArea,
 } from './contract';
@@ -74,7 +96,7 @@ export {
 // ---------------------------------------------------------------------------
 
 /** Every definition, in the order the groups register them. */
-const DEFS: readonly FunctionDef[] = [
+const NEWER: readonly FunctionDef[] = [
   ...AGGREGATE_FUNCTIONS,
   ...SUBTOTAL_FUNCTIONS,
   ...CHOOSING_FUNCTIONS,
@@ -85,6 +107,7 @@ const DEFS: readonly FunctionDef[] = [
   ...ARITHMETIC_FUNCTIONS,
   ...RANDOM_FUNCTIONS,
   ...LOOKUP_FUNCTIONS,
+  ...INDEXING_FUNCTIONS,
   ...REFERENCE_FUNCTIONS,
   ...TEXT_FUNCTIONS,
   ...FINDING_FUNCTIONS,
@@ -97,7 +120,24 @@ const DEFS: readonly FunctionDef[] = [
   ...FINANCIAL_FUNCTIONS,
   ...ARRAY_FUNCTIONS,
   ...RESHAPE_FUNCTIONS,
+  ...LAMBDA_FUNCTIONS,
+  ...CELL_FUNCTIONS,
+  ...TRIGONOMETRY_FUNCTIONS,
+  ...MATRIX_FUNCTIONS,
+  ...NUMERAL_FUNCTIONS,
+  ...ENGINEERING_FUNCTIONS,
+  ...COMPLEX_FUNCTIONS,
+  ...PROBABILITY_FUNCTIONS,
+  ...CHANCE_FUNCTIONS,
+  ...REGRESSION_FUNCTIONS,
+  ...INTEREST_FUNCTIONS,
+  ...DEPRECIATION_FUNCTIONS,
+  ...COUPON_FUNCTIONS,
+  ...SECURITY_FUNCTIONS,
+  ...DATABASE_FUNCTIONS,
+  ...WORDING_FUNCTIONS,
 ];
+const DEFS: readonly FunctionDef[] = [...NEWER, ...olderNames(NEWER)];
 
 // ---------------------------------------------------------------------------
 // Registry access
@@ -129,6 +169,7 @@ export interface FunctionInfo {
   category: FunctionCategory;
   volatile?: boolean;
   dynamic?: boolean;
+  olderNameOf?: string;
 }
 
 /**
@@ -142,6 +183,7 @@ export const FUNCTION_INFOS: readonly FunctionInfo[] = FUNCTION_DEFS.map((entry)
   category: entry.category,
   ...(entry.volatile === true ? { volatile: true } : {}),
   ...(entry.dynamic === true ? { dynamic: true } : {}),
+  ...(entry.olderNameOf === undefined ? {} : { olderNameOf: entry.olderNameOf }),
 }));
 
 /** Names of the functions marked volatile, for documentation and tests. */

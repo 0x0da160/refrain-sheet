@@ -80,6 +80,16 @@ export function quoteSheetName(name: string): string {
   return sheetNameNeedsQuoting(name) ? `'${name.replace(/'/g, "''")}'` : name;
 }
 
+/**
+ * The prefix for the same cells on every worksheet from `first` to `last`,
+ * with one pair of quotes around both names: `Jan:Mar`, `'Q1:Q4'`. A first
+ * name that reads as a cell needs them, or `Q1:Q4!A1` would begin with one.
+ */
+export function quoteSheetSpan(first: string, last: string): string {
+  const plain = !sheetNameNeedsQuoting(first) && !sheetNameNeedsQuoting(last) && !parseRefEx(first);
+  return plain ? `${first}:${last}` : `'${`${first}:${last}`.replace(/'/g, "''")}'`;
+}
+
 // ---------------------------------------------------------------------------
 // Cell reference notation
 // ---------------------------------------------------------------------------

@@ -2,7 +2,6 @@
 /** Changes saved back into an `.xlsx` file: what is written, and that everything else stays. */
 import { xlsxShown } from '../../../../../src/app/commands/xlsx-look';
 import { describe, expect, it } from 'vitest';
-import { cellLabel } from '../../../../../src/core/formula';
 import { editableXlsx } from '../../../../../src/core/interchange/xlsx/edit';
 import { importXlsx } from '../../../../../src/core/interchange/xlsx/import';
 import { buildZip } from '../../../../../src/core/interchange/xlsx/zip';
@@ -242,8 +241,8 @@ describe('saving into an .xlsx file: formulas', () => {
 
   it('stores no result for a function the app does not have', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>']]));
-    const saved = await book.type({ B1: '=ARABIC(A1)' }).save();
-    expect(saved.cells()).toContain('<c r="B1"><f>_xlfn.ARABIC(A1)</f></c>');
+    const saved = await book.type({ B1: '=REGEXTEST(A1,A1)' }).save();
+    expect(saved.cells()).toContain('<c r="B1"><f>_xlfn.REGEXTEST(A1,A1)</f></c>');
   });
 
   it('writes only the result of a formula other applications do not have, and keeps it up', async () => {
@@ -350,7 +349,7 @@ describe('saving into an .xlsx file: formulas of several cells', () => {
 
   it('writes a formula with several results as an array formula over them', async () => {
     const book = await sheetOf(rowsXml([['<c><v>1</v></c>'], ['<c><v>2</v></c>'], ['<c><v>3</v></c>']]));
-    const saved = await book.type({ B1: '=SORT(A1:A3,1,FALSE)' }).save();
+    const saved = await book.type({ B1: '=SORT(A1:A3,1,-1)' }).save();
     expect(saved.cells()).toBe(
       '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><f t="array" ref="B1:B3">_xlfn._xlws.SORT(A1:A3,1,-1)</f><v>3</v></c></row>' +
         '<row r="2"><c r="A2"><v>2</v></c><c r="B2"><v>2</v></c></row>' +
@@ -461,7 +460,7 @@ describe('saving into an .xlsx file: what is not written', () => {
         {
           name: 'S',
           xml:
-            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">MMULT({1;2},{1})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1"><v>5</v></c></row>' +
+            '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>h</t></is></c><c r="C1"><f t="array" ref="C1:C2">INFO({1;2})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1"><v>5</v></c></row>' +
             '<row r="2"><c r="A2"><v>1</v></c><c r="C2"><v>2</v></c><c r="E2"><v>1</v></c></row></sheetData>' +
             '<mergeCells count="1"><mergeCell ref="E1:F2"/></mergeCells><tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
           rels: [
@@ -487,7 +486,7 @@ describe('saving into an .xlsx file: what is not written', () => {
     expect(saved.changed().sort()).toEqual(['xl/tables/table1.xml', BOOK, SHEET]);
     expect(saved.part('xl/tables/table1.xml')).toContain('<tableColumn id="1" name="head"/>');
     expect(saved.cells()).toBe(
-      '<row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c><c r="C1"><f t="array" ref="C1:C2">MMULT({1;2},{1})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
+      '<row r="1"><c r="A1" t="inlineStr"><is><t>head</t></is></c><c r="C1"><f t="array" ref="C1:C2">INFO({1;2})</f><v>1</v></c><c r="E1"><v>1</v></c><c r="F1" t="inlineStr"><is><t>x</t></is></c></row>' +
         '<row r="2"><c r="A2"><v>9</v></c><c r="C2"><v>2</v></c><c r="E2"/></row>',
     );
   });
@@ -514,17 +513,13 @@ describe('files that cannot be saved into', () => {
     expect(await editable({ sheets, parts: { '_xmlsignatures/sig1.xml': '<Signature/>' } })).toBe(false);
   });
 
-  it('does not write into a worksheet in another encoding', async () => {
+  it('does not write into a worksheet that is not in the encoding it says', async () => {
     const text = partsOf(await xlsxFile({ sheets }))[SHEET];
-    const utf16 = new Uint8Array([
-      0xff,
-      0xfe,
-      ...new Uint8Array(new Uint16Array([...text].map((c) => c.charCodeAt(0))).buffer),
+    const broken = new Uint8Array([
+      ...new TextEncoder().encode(text),
+      ...[...'<!--é-->'].map((c) => c.charCodeAt(0)),
     ]);
-    const file = await xlsxFile({ sheets, parts: { [SHEET]: utf16 } });
-    const read = await importXlsx(file, 'book.xlsx');
-    expect(read.ok).toBe(true);
-    const book = await OpenXlsx.open(file);
-    expect(await book.type({ [cellLabel(0, 0)]: '2' }).losses()).toEqual(['unwritable']);
+    const book = await OpenXlsx.open(await xlsxFile({ sheets, parts: { [SHEET]: broken } }));
+    expect(await book.type({ A1: '2' }).losses()).toEqual(['unwritable']);
   });
 });

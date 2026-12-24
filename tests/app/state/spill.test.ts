@@ -109,14 +109,14 @@ describe('result shapes', () => {
       B2: '2',
       A3: 'a',
       B3: '1',
-      D1: '=SORT(A1:B3,2,TRUE,1,TRUE)',
+      D1: '=SORT(A1:B3,{2,1})',
     });
     expect(block(doc, 'D1', 3, 2)).toEqual([
       ['a', '1'],
       ['a', '2'],
       ['b', '2'],
     ]);
-    const desc = sheet({ A1: '1', A2: '3', A3: '2', C1: '=SORT(A1:A3,1,FALSE)' });
+    const desc = sheet({ A1: '1', A2: '3', A3: '2', C1: '=SORT(A1:A3,1,-1)' });
     expect(block(desc, 'C1', 3, 1)).toEqual([['3'], ['2'], ['1']]);
     expect(at(sheet({ A1: '1', C1: '=SORT(A1:A1,5)' }), 'C1')).toBe('#VALUE!');
   });

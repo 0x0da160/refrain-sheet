@@ -12,6 +12,7 @@ import { CATALOGS } from '../../src/app/i18n';
 import {
   EMPTY_VALUE,
   FUNCTION_INFOS,
+  type FunctionCategory,
   SUPPORTED_FUNCTIONS,
   evaluateAst,
   functionCompletions,
@@ -27,7 +28,12 @@ describe('formula help / autocomplete / evaluator share one source of truth', ()
     for (const info of FUNCTION_INFOS) {
       expect(info.signature.length, `signature for ${info.name}`).toBeGreaterThan(0);
       expect(info.example.startsWith('='), `example for ${info.name}`).toBe(true);
-      const descKey = `formula.fn.${info.name}`;
+      // An older name says which function it stands for, which has a description of its own.
+      const descKey = info.olderNameOf === undefined ? `formula.fn.${info.name}` : 'formula.fn.older';
+      if (info.olderNameOf !== undefined) {
+        expect(info.category).toBe('compatibility');
+        expect(SUPPORTED_FUNCTIONS).toContain(info.olderNameOf);
+      }
       expect(CATALOGS.en[descKey], `en ${descKey}`).toBeTruthy();
       expect(CATALOGS.ja[descKey], `ja ${descKey}`).toBeTruthy();
     }
@@ -59,7 +65,7 @@ describe('formula help / autocomplete / evaluator share one source of truth', ()
   });
 
   it('every function has a valid, non-empty category with a localized heading', () => {
-    const validCategories = new Set([
+    const validCategories = new Set<FunctionCategory>([
       'math',
       'conditional',
       'logical',
@@ -69,7 +75,10 @@ describe('formula help / autocomplete / evaluator share one source of truth', ()
       'date',
       'statistics',
       'financial',
+      'engineering',
+      'database',
       'arrays',
+      'compatibility',
     ]);
     for (const info of FUNCTION_INFOS) {
       expect(validCategories.has(info.category), `category for ${info.name}`).toBe(true);
@@ -86,6 +95,7 @@ describe('formula help / autocomplete / evaluator share one source of truth', ()
       'dialog.formulaHelp.err.value',
       'dialog.formulaHelp.err.div0',
       'dialog.formulaHelp.err.ref',
+      'dialog.formulaHelp.err.null',
       'dialog.formulaHelp.err.cycle',
     ]) {
       expect(CATALOGS.en[key], `en ${key}`).toBeTruthy();

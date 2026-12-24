@@ -2,9 +2,9 @@
 /**
  * Which formula cells a change can reach.
  *
- * Every reference in a formula is written out — there is no function that
- * builds a reference from a value — so what a formula reads is known from its
- * text alone. For a run of filled-down formulas (see `formula-runs.ts`) the
+ * What a formula reads is known from its text alone, except where a function
+ * works a reference out (`OFFSET`, `INDIRECT`): such a formula counts as
+ * reading every cell (`FormulaTemplate.reaches`). For a run of filled-down formulas (see `formula-runs.ts`) the
  * question "which of its rows read this cell?" is arithmetic on the run's
  * template: a relative row moves with the formula, a `$` row does not. That
  * lets a change be followed through a million formulas by looking at the
@@ -67,7 +67,10 @@ function rowsReading(
   targets: ReadonlyArray<Worksheet | null>,
   rect: CellRect,
 ): [number, number] | null {
-  const precedents = run.template.precedents;
+  const { precedents, reaches } = run.template;
+  if (reaches) {
+    return [run.start, run.end]; // which cells it reads is known only once it is worked out
+  }
   let first = Infinity;
   let last = -Infinity;
   for (let i = 0; i < precedents.length; i++) {
@@ -120,7 +123,7 @@ export function formulaCellsReading(
   for (const sheet of sheets) {
     for (const column of sheet.formulas.runs()) {
       for (const run of column) {
-        if (run.template.precedents.length > 0) {
+        if (run.template.reaches || run.template.precedents.length > 0) {
           const targets = run.template.precedents.map((p) =>
             p.sheet === undefined ? sheet : sheetByName(p.sheet),
           );

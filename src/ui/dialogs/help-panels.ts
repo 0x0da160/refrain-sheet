@@ -32,6 +32,7 @@ import { displayShortcut, displayShortcutKeys, isMacPlatform, SHORTCUT_GROUPS } 
 import { APP_VERSION_DISPLAY } from '../../app/version';
 import { FUNCTION_INFOS, type FunctionCategory } from '../../core/formula';
 import { el } from '../dom';
+import { functionDescription } from '../function-description';
 import { createIcon } from '../icon';
 import { keyCaps, tFormatted, tFormattedParagraph, tFormattedParagraphs } from '../formatted-text';
 import { formSection } from './form-layout';
@@ -55,7 +56,10 @@ const FUNCTION_CATEGORY_ORDER: readonly FunctionCategory[] = [
   'date',
   'statistics',
   'financial',
+  'engineering',
+  'database',
   'arrays',
+  'compatibility',
 ];
 const FUNCTION_CATEGORY_LABEL_KEY: Record<FunctionCategory, string> = {
   math: 'dialog.formulaHelp.category.math',
@@ -67,7 +71,10 @@ const FUNCTION_CATEGORY_LABEL_KEY: Record<FunctionCategory, string> = {
   date: 'dialog.formulaHelp.category.date',
   statistics: 'dialog.formulaHelp.category.statistics',
   financial: 'dialog.formulaHelp.category.financial',
+  engineering: 'dialog.formulaHelp.category.engineering',
+  database: 'dialog.formulaHelp.category.database',
   arrays: 'dialog.formulaHelp.category.arrays',
+  compatibility: 'dialog.formulaHelp.category.compatibility',
 };
 
 /** Help ▸ About: what the app is, its version, and where it lives. */
@@ -380,9 +387,14 @@ function topicSections(section: SectionBuilder): HTMLElement[] {
       helpCodeList(['=LEN(A1)', '=MID(A1,2,3)', '=TEXTJOIN(", ",TRUE,A1:A9)', '=SUBSTITUTE(A1,"-","/")']),
     ),
     section(
+      `${s}names`,
+      ...p('dialog.formulaHelp.namesBody'),
+      helpCodeList(['=LET(x,A1*2,x+1)', '=LAMBDA(x,x*1.1)(A1)', '=MAP(A1:A9,LAMBDA(x,x*2))']),
+    ),
+    section(
       `${s}arrays`,
       ...p('dialog.formulaHelp.arraysBody'),
-      helpCodeList(['=SORT(A1:C9,2,FALSE)', '=UNIQUE(A1:A9)', '=FILTER(A1:C9,B1:B9>5)', '=SEQUENCE(5,2)']),
+      helpCodeList(['=SORT(A1:C9,2,-1)', '=UNIQUE(A1:A9)', '=FILTER(A1:C9,B1:B9>5)', '=SEQUENCE(5,2)']),
     ),
     section(`${s}filterVsFilter`, ...p('dialog.formulaHelp.filterVsFilterBody')),
     section(`${s}autocomplete`, ...p('dialog.formulaHelp.autocompleteBody')),
@@ -409,7 +421,7 @@ function functionList(): { funcSection: HTMLElement; categoryGroups: FunctionGro
     const list = el('dl', { className: 'help-fn-list' });
     const rows: HelpEntry[] = [];
     for (const info of infos) {
-      const desc = t(`formula.fn.${info.name}`);
+      const desc = functionDescription(info);
       const row = el('div', { className: 'help-fn' }, [
         el('dt', {}, [helpCode(info.signature)]),
         el('dd', { text: desc }),
@@ -440,6 +452,7 @@ function helpErrorList(): HTMLElement {
     ['#CYCLE!', 'dialog.formulaHelp.err.cycle'],
     ['#N/A', 'dialog.formulaHelp.err.na'],
     ['#NUM!', 'dialog.formulaHelp.err.num'],
+    ['#NULL!', 'dialog.formulaHelp.err.null'],
     ['#SPILL!', 'dialog.formulaHelp.err.spill'],
     ['#CALC!', 'dialog.formulaHelp.err.calc'],
   ];

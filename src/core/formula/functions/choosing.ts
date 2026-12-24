@@ -30,8 +30,20 @@ const { defs, def } = functionGroup();
  */
 type Choose = (valueOf: (argument: number) => FormulaValue, count: number) => number | FormulaValue;
 
-/** A `call` that gives the argument `choose` picks. */
-function choosing(choose: Choose): FunctionDef['call'] {
+/** A `call` that gives the argument `choose` picks, and the cells which that one names. */
+const choosing = (choose: Choose): Pick<FunctionDef, 'call' | 'areas'> => ({
+  call: chosenValue(choose),
+  areas: (args) => {
+    let several = false;
+    const chosen = choose((i) => {
+      several ||= args[i].isSingle?.() === false;
+      return several ? EMPTY_VALUE : args[i].value();
+    }, args.length);
+    return several || typeof chosen !== 'number' ? null : (args[chosen].areas?.() ?? null);
+  },
+});
+
+function chosenValue(choose: Choose): FunctionDef['call'] {
   return (args) => {
     let several = false;
     const once = choose((i) => {
@@ -69,7 +81,7 @@ def({
   category: 'logical',
   dynamic: true,
   spreadsOver: EACH,
-  call: choosing((valueOf, count) => {
+  ...choosing((valueOf, count) => {
     const truth = holds(valueOf(0));
     if (typeof truth !== 'boolean') {
       return truth;
@@ -90,7 +102,7 @@ def({
   category: 'logical',
   dynamic: true,
   spreadsOver: EACH,
-  call: choosing((valueOf, count) => {
+  ...choosing((valueOf, count) => {
     if (count % 2 !== 0) {
       return ARG_COUNT_ERR;
     }
@@ -117,7 +129,7 @@ def({
   category: 'logical',
   dynamic: true,
   spreadsOver: EACH,
-  call: choosing((valueOf, count) => {
+  ...choosing((valueOf, count) => {
     const subject = valueOf(0);
     if (subject.type === 'error') {
       return subject;
@@ -148,7 +160,7 @@ def({
   category: 'lookup',
   dynamic: true,
   spreadsOver: EACH,
-  call: choosing((valueOf, count) => {
+  ...choosing((valueOf, count) => {
     const index = valueOf(0);
     if (index.type === 'error') {
       return index;

@@ -2,16 +2,9 @@
 /**
  * Weekdays, weeks, times of day, and the days and years between two dates.
  */
-import {
-  type DateParts,
-  daysInMonth,
-  isLeapYear,
-  isValidSerial,
-  partsToSerial,
-  serialToParts,
-  weekdayOf,
-} from '../date';
+import { isValidSerial, partsToSerial, serialToParts, weekdayOf } from '../date';
 import type { FunctionDef } from './contract';
+import { basisOf, daysBetween, daysInYear, daysOf360 } from './day-count';
 import { NUM_ERR } from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
@@ -83,6 +76,9 @@ function isoWeek(serial: number): number | null {
     return null;
   }
   const thursday = Math.floor(serial) + 3 - ((weekday + 6) % 7);
+  if (thursday < 1) {
+    return 52; // the last week of 1899
+  }
   const parts = serialToParts(thursday);
   const newYear = parts && partsToSerial(parts.year, 1, 1);
   return newYear === null ? null : Math.floor((thursday - newYear) / 7) + 1;
@@ -132,21 +128,6 @@ def({
     isValidSerial(end) && isValidSerial(start) ? Math.floor(end) - Math.floor(start) : NUM_ERR,
 });
 
-/** Whether a date is the last day of a February. */
-const endsFebruary = ({ year, month, day }: DateParts): boolean =>
-  month === 2 && day === daysInMonth(year, month);
-
-/**
- * The days between two dates when every month has 30: by the European rule a
- * 31st is the 30th; by the US one the last day of February is as well, for
- * the start, and a 31st at the end only is when the start is at a month's end.
- */
-function daysOf360(start: DateParts, end: DateParts, european: boolean): number {
-  const from = start.day === 31 || (!european && endsFebruary(start)) ? 30 : start.day;
-  const to = end.day === 31 && (european || from === 30) ? 30 : end.day;
-  return (end.year - start.year) * 360 + (end.month - start.month) * 30 + to - from;
-}
-
 def({
   name: 'DAYS360',
   signature: 'DAYS360(start_date, end_date, [method])',
@@ -170,54 +151,12 @@ def({
     // The order of the two dates does not matter.
     const from = Math.floor(Math.min(a, b));
     const to = Math.floor(Math.max(a, b));
-    const start = serialToParts(from);
-    const end = serialToParts(to);
-    if (!start || !end) {
+    const counted = basisOf(basis);
+    if (counted === null || !isValidSerial(from) || !isValidSerial(to)) {
       return NUM_ERR;
     }
-    switch (Math.trunc(basis)) {
-      case 0: {
-        // As DAYS360, but the end of a February also is the 30th for the end
-        // when it is for the start, and does not make a 31st one.
-        const february = endsFebruary(start);
-        const lastDay = february && end.day === 31 ? 1 : 0;
-        const last = february && endsFebruary(end) ? { ...end, day: 30 } : end;
-        return (daysOf360(start, last, false) + lastDay) / 360;
-      }
-      case 1:
-        return (to - from) / yearLength(start, end);
-      case 2:
-        return (to - from) / 360;
-      case 3:
-        return (to - from) / 365;
-      case 4:
-        return daysOf360(start, end, true) / 360;
-      default:
-        return NUM_ERR;
-    }
+    return daysBetween(from, to, counted) / daysInYear(from, to, counted);
   },
 });
-
-/** The days a year between two dates has: with a 29 February among them 366, and the mean of the years past one year. */
-function yearLength(start: DateParts, end: DateParts): number {
-  const withinOneYear =
-    end.year === start.year ||
-    (end.year === start.year + 1 &&
-      (end.month < start.month || (end.month === start.month && end.day <= start.day)));
-  if (!withinOneYear) {
-    const years = end.year - start.year + 1;
-    let days = 0;
-    for (let year = start.year; year <= end.year; year++) {
-      days += isLeapYear(year) ? 366 : 365;
-    }
-    return days / years;
-  }
-  if (start.year === end.year) {
-    return isLeapYear(start.year) ? 366 : 365;
-  }
-  const leapDayAfterStart = isLeapYear(start.year) && start.month <= 2;
-  const leapDayBeforeEnd = isLeapYear(end.year) && (end.month > 2 || (end.month === 2 && end.day === 29));
-  return leapDayAfterStart || leapDayBeforeEnd ? 366 : 365;
-}
 
 export const CALENDAR_FUNCTIONS: readonly FunctionDef[] = defs;

@@ -4,12 +4,28 @@
  */
 import { type FormulaValue, numberValue } from '../value';
 import { type FnArg, type FunctionDef, functionGroup } from './contract';
-import { collectNumbers, decimal, DIV0_ERR, isReference, NUM_ERR, power, VALUE_ERR } from './helpers';
+import {
+  collectNumbers,
+  decimal,
+  DIV0_ERR,
+  isReference,
+  NUM_ERR,
+  numberOf,
+  power,
+  VALUE_ERR,
+} from './helpers';
 import { valueFunctionGroup } from './per-cell';
 
 const { defs, def } = valueFunctionGroup();
 
 // ----- Functions of one number -----
+
+/** From here on a number has too few digits left to say which angle it is, and has no sine. */
+export const LARGEST_ANGLE = 2 ** 27;
+const angled =
+  (of: (angle: number) => number) =>
+  (angle: number): number =>
+    Math.abs(angle) < LARGEST_ANGLE ? of(angle) : NaN;
 
 const ofOne: ReadonlyArray<readonly [name: string, example: string, apply: (value: number) => number]> = [
   ['SIGN', '=SIGN(A1)', Math.sign],
@@ -18,15 +34,17 @@ const ofOne: ReadonlyArray<readonly [name: string, example: string, apply: (valu
   ['EXP', '=EXP(1)', Math.exp],
   ['LN', '=LN(A1)', Math.log],
   ['LOG10', '=LOG10(1000)', Math.log10],
-  ['SIN', '=SIN(PI()/6)', Math.sin],
-  ['COS', '=COS(PI()/3)', Math.cos],
-  ['TAN', '=TAN(PI()/4)', Math.tan],
+  ['SIN', '=SIN(PI()/6)', angled(Math.sin)],
+  ['COS', '=COS(PI()/3)', angled(Math.cos)],
+  ['TAN', '=TAN(PI()/4)', angled(Math.tan)],
   ['ASIN', '=ASIN(0.5)', Math.asin],
   ['ACOS', '=ACOS(0.5)', Math.acos],
   ['ATAN', '=ATAN(1)', Math.atan],
   ['RADIANS', '=RADIANS(180)', (degrees) => (degrees * Math.PI) / 180],
   ['DEGREES', '=DEGREES(PI())', (radians) => (radians * 180) / Math.PI],
   ['FACT', '=FACT(5)', factorial],
+  ['FACTDOUBLE', '=FACTDOUBLE(7)', (value) => (value <= -2 ? NaN : productDown(Math.trunc(value), 2))],
+  ['SQRTPI', '=SQRTPI(2)', (value) => Math.sqrt(value * Math.PI)],
 ];
 for (const [name, example, apply] of ofOne) {
   def({ name, signature: `${name}(number)`, example, category: 'math', takes: ['number'], apply });
@@ -39,6 +57,15 @@ function factorial(value: number): number {
   }
   let product = 1;
   for (let i = 2; i <= Math.trunc(value); i++) {
+    product *= i;
+  }
+  return product;
+}
+
+/** `value × (value − step) × …`, down to the last one above 0. */
+function productDown(value: number, step: number): number {
+  let product = 1;
+  for (let i = value; i > 1 && Number.isFinite(product); i -= step) {
     product *= i;
   }
   return product;
@@ -60,7 +87,7 @@ def({
   signature: 'LOG(number, [base])',
   example: '=LOG(8, 2)',
   category: 'math',
-  takes: ['number', 'number?'],
+  takes: ['number', 'number!'],
   apply: (value, base = 10) => {
     if (value <= 0 || base <= 0) {
       return NUM_ERR;
@@ -146,6 +173,7 @@ const ofMany: ReadonlyArray<readonly [name: string, reduce: (numbers: readonly n
   ['GCD', (numbers) => wholeNumbers(numbers, greatestDivisor, 0)],
   ['LCM', (numbers) => wholeNumbers(numbers, leastMultiple, 1)],
   ['SUMSQ', (numbers) => numbers.reduce((sum, value) => sum + value * value, 0)],
+  ['MULTINOMIAL', multinomial],
 ];
 for (const [name, reduce] of ofMany) {
   lists.def({
@@ -166,6 +194,17 @@ for (const [name, reduce] of ofMany) {
       return numberValue(reduce(numbers));
     },
   });
+}
+
+/** The ways to share out that many things in groups of these sizes: `(a + b + …)! / (a! b! …)`. */
+function multinomial(numbers: readonly number[]): number {
+  let ways = 1;
+  let all = 0;
+  for (const value of numbers.map(Math.trunc)) {
+    all += value;
+    ways *= value < 0 ? NaN : combinations(all, value);
+  }
+  return ways;
 }
 
 /** `#VALUE!` for a cell with a text, which a divisor or a multiple cannot leave out as a sum can. */
@@ -200,5 +239,24 @@ function greatestDivisor(a: number, b: number): number {
 function leastMultiple(a: number, b: number): number {
   return a === 0 || b === 0 ? 0 : (a / greatestDivisor(a, b)) * b;
 }
+
+lists.def({
+  name: 'SERIESSUM',
+  minArgs: 4,
+  maxArgs: 4,
+  signature: 'SERIESSUM(x, n, m, coefficients)',
+  example: '=SERIESSUM(0.5, 0, 1, A1:A4)',
+  category: 'math',
+  call: (args) => {
+    const [x, first, step] = args.slice(0, 3).map(numberOf);
+    const factors: number[] = [];
+    const error = [x, first, step].find((read) => !read.ok);
+    const wrong = error?.ok === false ? error.error : collectNumbers(args[3], factors);
+    if (wrong || !x.ok || !first.ok || !step.ok) {
+      return wrong ?? VALUE_ERR;
+    }
+    return numberValue(factors.reduce((sum, factor, i) => sum + factor * x.n ** (first.n + i * step.n), 0));
+  },
+});
 
 export const ARITHMETIC_FUNCTIONS: readonly FunctionDef[] = [...defs, ...lists.defs];

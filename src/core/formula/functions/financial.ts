@@ -20,11 +20,12 @@ function growth(rate: number, periods: number, type: number): { factor: number; 
   if (rate === 0) {
     return { factor: 1, paid: periods };
   }
-  const factor = (1 + rate) ** periods;
-  return { factor, paid: ((1 + (type === 0 ? 0 : rate)) * (factor - 1)) / rate };
+  // By way of `gⁿ − 1`, which keeps its digits also when the rate is near 0. Below −1 there is no logarithm.
+  const grown = rate > -1 ? Math.expm1(periods * Math.log1p(rate)) : (1 + rate) ** periods - 1;
+  return { factor: grown + 1, paid: ((1 + (type === 0 ? 0 : rate)) * grown) / rate };
 }
 
-function payment(rate: number, periods: number, pv: number, fv: number, type: number): number {
+export function payment(rate: number, periods: number, pv: number, fv: number, type: number): number {
   const { factor, paid } = growth(rate, periods, type);
   return -(pv * factor + fv) / paid;
 }
@@ -80,6 +81,16 @@ def({
   },
 });
 
+/**
+ * The interest in the payment of a period, on what is owed after the ones
+ * before it. Paid at the start of the period, it is one period less, and none
+ * the first time.
+ */
+export function interestOf(rate: number, period: number, pmt: number, pv: number, type: number): number {
+  const owed = futureValue(rate, period - 1, pmt, pv, type);
+  return type === 0 ? owed * rate : period === 1 ? 0 : (owed * rate) / (1 + rate);
+}
+
 for (const name of ['IPMT', 'PPMT'] as const) {
   def({
     name,
@@ -92,10 +103,7 @@ for (const name of ['IPMT', 'PPMT'] as const) {
         return NUM_ERR;
       }
       const pmt = payment(rate, periods, pv, fv, type);
-      // The interest on what is owed after the payments so far. Paid at the
-      // start of the period, it is one period less, and none the first time.
-      const owed = futureValue(rate, period - 1, pmt, pv, type);
-      const interest = type === 0 ? owed * rate : period === 1 ? 0 : (owed * rate) / (1 + rate);
+      const interest = interestOf(rate, period, pmt, pv, type);
       return name === 'IPMT' ? interest : pmt - interest;
     },
   });
@@ -173,11 +181,9 @@ def({
     if (periods <= 0 || guess <= -1) {
       return NUM_ERR;
     }
-    // Like `growth`, but with every digit of `gⁿ − 1` also when the rate is near 0.
     const left = (rate: number): number => {
-      const grown = Math.expm1(periods * Math.log1p(rate));
-      const paid = rate === 0 ? periods : ((1 + (type === 0 ? 0 : rate)) * grown) / rate;
-      return fv + pv * (grown + 1) + pmt * paid;
+      const { factor, paid } = growth(rate, periods, type);
+      return fv + pv * factor + pmt * paid;
     };
     return findRate(left, guess) ?? NUM_ERR;
   },
@@ -186,7 +192,11 @@ def({
 const series = functionGroup();
 
 /** What payments at `times` (in periods, or in years) are worth at time 0. */
-function presentValue(rate: number, payments: readonly number[], times: (i: number) => number): number {
+export function presentValue(
+  rate: number,
+  payments: readonly number[],
+  times: (i: number) => number,
+): number {
   return payments.reduce((sum, paid, i) => sum + paid / (1 + rate) ** times(i), 0);
 }
 

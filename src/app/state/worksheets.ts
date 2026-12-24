@@ -663,13 +663,19 @@ export class WorksheetsState {
     // Invalidate references first (while the worksheets still exist), then
     // remove them; undo re-inserts the worksheets before restoring the formulas.
     const ops: Operation[] = [];
+    const orders = doomed.map((_sheet, i) =>
+      doc.sheets.filter((sheet) => !doomed.slice(0, i).includes(sheet)).map(({ name }) => name),
+    );
     for (const target of doc.sheets) {
       if (doomed.includes(target)) {
         continue;
       }
       const changes: CellChange[] = [];
       for (const { row, col, src } of target.listFormulaCells()) {
-        const after = doomed.reduce((text, sheet) => invalidateSheetRefsInFormula(text, sheet.name), src);
+        const after = doomed.reduce(
+          (text, sheet, i) => invalidateSheetRefsInFormula(text, sheet.name, orders[i]),
+          src,
+        );
         if (after !== src) {
           changes.push({ row, col, before: src, after });
         }

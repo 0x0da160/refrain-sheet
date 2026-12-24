@@ -2,7 +2,15 @@
 /**
  * Functions that give the cells of ranges and arrays another order or shape.
  */
-import { compareValues, type FormulaValue, MAX_ARRAY_CELLS, MAX_SORT_KEYS, type ValueGrid } from '../value';
+import {
+  compareValues,
+  flattenGrid,
+  type FormulaValue,
+  MAX_ARRAY_CELLS,
+  MAX_SORT_KEYS,
+  type ValueGrid,
+} from '../value';
+import { toNumber } from '../text-number';
 import { type FnArg, type FnResult, type FunctionDef, functionGroup } from './contract';
 import {
   boundedGrid,
@@ -14,6 +22,7 @@ import {
   numberOf,
   optionalBoolean,
   optionalNumber,
+  REF_ERR,
   VALUE_ERR,
   vectorOf,
 } from './helpers';
@@ -57,6 +66,82 @@ defOfCells({
   call: (grid) => asResult(turned(grid.cells)),
 });
 
+/** What lines are put in order by: a value for each, from the smallest (1) or from the largest (-1). */
+interface SortKey {
+  readonly values: readonly FormulaValue[];
+  readonly order: number;
+}
+
+/** Lines in the order of `keys`, the first one first. Lines that are equal keep their order. */
+function inOrder(lines: Cells, keys: readonly SortKey[]): Cells {
+  const places = lines.map((_line, i) => i);
+  places.sort((a, b) => {
+    for (const { values, order } of keys) {
+      const compared = compareValues(values[a], values[b]);
+      if (compared !== 0) {
+        // Empty cells come last in either order.
+        return values[a].type === 'empty' || values[b].type === 'empty' ? compared : compared * order;
+      }
+    }
+    return a - b;
+  });
+  return places.map((place) => lines[place]);
+}
+
+/** The whole numbers of an argument that can be an array of them (`{2,1}`), or `otherwise` without one. */
+function wholeNumbers(arg: FnArg | undefined, otherwise: number): number[] | FormulaValue {
+  if (!arg || arg.isOmitted()) {
+    return [otherwise];
+  }
+  const read = gridOf(arg);
+  if (!read.ok) {
+    return read.error;
+  }
+  const values = flattenGrid(read.grid);
+  const numbers = values.map((value) => Math.trunc(toNumber(value) ?? NaN));
+  return values.find(({ type }) => type === 'error') ?? (numbers.some(Number.isNaN) ? VALUE_ERR : numbers);
+}
+
+defOfCells({
+  name: 'SORT',
+  minArgs: 1,
+  maxArgs: 4,
+  signature: 'SORT(array, [sort_index], [sort_order], [by_col])',
+  example: '=SORT(A1:C10, 2, -1)',
+  call: (grid, rest) => {
+    const indexes = wholeNumbers(rest[0], 1);
+    const orders = wholeNumbers(rest[1], 1);
+    const byColumn = optionalBoolean(rest, 2, false);
+    if (!Array.isArray(indexes)) {
+      return indexes;
+    }
+    if (!Array.isArray(orders)) {
+      return orders;
+    }
+    if (!byColumn.ok) {
+      return byColumn.error;
+    }
+    const across = turned(grid.cells);
+    const [lines, columns] = byColumn.b ? [across, grid.cells] : [grid.cells, across];
+    if (indexes.length > MAX_SORT_KEYS) {
+      return NUM_ERR;
+    }
+    if (
+      indexes.some((index) => index < 1 || index > columns.length) ||
+      orders.some((order) => order !== 1 && order !== -1) ||
+      (orders.length !== 1 && orders.length !== indexes.length)
+    ) {
+      return VALUE_ERR;
+    }
+    const keys = indexes.map((index, i) => ({
+      values: columns[index - 1],
+      order: orders[orders.length === 1 ? 0 : i],
+    }));
+    const sorted = inOrder(lines, keys);
+    return asResult(byColumn.b ? turned(sorted) : sorted);
+  },
+});
+
 defOfCells({
   name: 'SORTBY',
   minArgs: 2,
@@ -64,7 +149,7 @@ defOfCells({
   signature: 'SORTBY(array, by_array1, [sort_order1], [by_array2, sort_order2], …)',
   example: '=SORTBY(A1:B10, B1:B10, -1)',
   call: (grid, rest) => {
-    const keys: Array<{ values: readonly FormulaValue[]; order: number }> = [];
+    const keys: SortKey[] = [];
     // A key that is a row sorts the columns, when it is as long as they are many.
     let vertical = true;
     for (let i = 0; i < rest.length; i += 2) {
@@ -86,19 +171,7 @@ defOfCells({
       }
       keys.push({ values: vector.values, order: order.n });
     }
-    const lines = vertical ? grid.cells : turned(grid.cells);
-    const places = lines.map((_line, i) => i);
-    // Equal lines keep their order, by their place.
-    places.sort((a, b) => {
-      for (const { values, order } of keys) {
-        const compared = compareValues(values[a], values[b]);
-        if (compared !== 0) {
-          return compared * order;
-        }
-      }
-      return a - b;
-    });
-    const sorted = places.map((place) => lines[place]);
+    const sorted = inOrder(vertical ? grid.cells : turned(grid.cells), keys);
     return asResult(vertical ? sorted : turned(sorted));
   },
 });
@@ -226,6 +299,100 @@ for (const name of ['TOCOL', 'TOROW'] as const) {
       return asResult(name === 'TOCOL' ? kept.map((value) => [value]) : kept.length === 0 ? [] : [kept]);
     },
   });
+}
+
+defOfCells({
+  name: 'EXPAND',
+  minArgs: 2,
+  maxArgs: 4,
+  signature: 'EXPAND(array, rows, [columns], [pad_with])',
+  example: '=EXPAND(A1:B2, 3, 3, "-")',
+  call: (grid, rest) => {
+    const rows = optionalNumber(rest, 0, grid.rows);
+    const cols = optionalNumber(rest, 1, grid.cols);
+    if (!rows.ok || !cols.ok) {
+      return rows.ok ? (cols as { error: FormulaValue }).error : rows.error;
+    }
+    const [height, width] = [Math.trunc(rows.n), Math.trunc(cols.n)];
+    if (height < grid.rows || width < grid.cols) {
+      return VALUE_ERR;
+    }
+    if (height * width > MAX_ARRAY_CELLS) {
+      return NUM_ERR;
+    }
+    const pad = paddingOf(rest[2]);
+    return asResult(
+      Array.from({ length: height }, (_row, r) =>
+        Array.from({ length: width }, (_col, c) => grid.cells[r]?.[c] ?? pad),
+      ),
+    );
+  },
+});
+
+const paddingOf = (arg: FnArg | undefined): FormulaValue => (arg && !arg.isOmitted() ? arg.value() : NA_ERR);
+
+for (const name of ['WRAPROWS', 'WRAPCOLS'] as const) {
+  defOfCells({
+    name,
+    minArgs: 2,
+    maxArgs: 3,
+    signature: `${name}(vector, wrap_count, [pad_with])`,
+    example: `=${name}(A1:A10, 3)`,
+    call: (grid, rest) => {
+      const count = numberOf(rest[0]);
+      const vector = vectorOf(grid);
+      if (!count.ok) {
+        return count.error;
+      }
+      if (!vector) {
+        return VALUE_ERR;
+      }
+      const size = Math.trunc(count.n);
+      if (size < 1) {
+        return NUM_ERR;
+      }
+      const { values } = vector;
+      const width = Math.min(size, MAX_ARRAY_CELLS);
+      const pad = paddingOf(rest[1]);
+      const lines: FormulaValue[][] = [];
+      for (let from = 0; from < values.length; from += width) {
+        const line = values.slice(from, from + width);
+        // A single line is as long as the values are; only one of several is filled up.
+        const missing = from === 0 && values.length <= width ? 0 : width - line.length;
+        lines.push([...line, ...Array.from({ length: missing }, () => pad)]);
+      }
+      return asResult(name === 'WRAPROWS' ? lines : turned(lines));
+    },
+  });
+}
+
+defOfCells({
+  name: 'TRIMRANGE',
+  minArgs: 1,
+  maxArgs: 3,
+  signature: 'TRIMRANGE(range, [trim_rows], [trim_cols])',
+  example: '=TRIMRANGE(A1:C100)',
+  call: (grid, rest) => {
+    const [rows, cols] = [optionalNumber(rest, 0, 3), optionalNumber(rest, 1, 3)];
+    if (!rows.ok || !cols.ok) {
+      return rows.ok ? (cols as { error: FormulaValue }).error : rows.error;
+    }
+    if (![0, 1, 2, 3].includes(rows.n) || ![0, 1, 2, 3].includes(cols.n)) {
+      return VALUE_ERR;
+    }
+    // Blank columns are looked for in every row, those that go included.
+    const kept = withoutBlankEnds(turned(withoutBlankEnds(grid.cells, rows.n)), cols.n);
+    return kept.length === 0 ? REF_ERR : asResult(turned(kept));
+  },
+});
+
+/** The lines without the blank ones at the start (1), at the end (2), or both (3). */
+function withoutBlankEnds(cells: Cells, ends: number): Cells {
+  const filled = cells.map((line) => line.some(({ type }) => type !== 'empty'));
+  const first = filled.indexOf(true);
+  return first === -1
+    ? []
+    : cells.slice(ends % 2 === 1 ? first : 0, ends >= 2 ? filled.lastIndexOf(true) + 1 : undefined);
 }
 
 export const RESHAPE_FUNCTIONS: readonly FunctionDef[] = defs;

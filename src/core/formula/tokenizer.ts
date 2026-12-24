@@ -22,6 +22,10 @@ export type TokenType =
   | 'lbrace'
   | 'rbrace'
   | 'semicolon'
+  /** `#` right after a cell: the cells the formula in it fills (`A1#`). */
+  | 'hash'
+  /** A parameter of `LAMBDA` that may be left out (`[x]`); `value` is its name. */
+  | 'optional'
   /** Worksheet-reference separator `!` (as in `Sheet1!A1`). */
   | 'bang'
   /** A single-quoted worksheet name (`'Quarter 1'`); `value` is the unescaped name. */
@@ -63,14 +67,14 @@ const PUNCTUATION: ReadonlyMap<string, TokenType> = new Map([
   [';', 'semicolon'],
 ]);
 
-const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '^', '%', '=', '&']);
+const SINGLE_CHAR_OPS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '^', '%', '=', '&', '@']);
 
 export function tokenize(src: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   while (i < src.length) {
     const ch = src[i];
-    if (ch === ' ' || ch === '\t') {
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
       i += 1;
       continue;
     }
@@ -103,17 +107,22 @@ function scanToken(src: string, i: number, ch: string): Token {
     }
     return { type: 'sheetname', start: i, end, text: src.slice(i, end), value };
   }
-  if (ch === '$' || /[A-Za-z_]/.test(ch)) {
+  if (ch === '$' || startsName(src, i)) {
     return scanIdentifier(src, i, ch);
   }
   if (ch === '#') {
     // Error literals such as #REF! or #DIV/0!.
     const rest = src.slice(i);
     const match = ERROR_CODES.find((code) => rest.startsWith(code));
-    if (!match) {
+    if (!match && (i === 0 || !/[\d)]/.test(src[i - 1]))) {
       throw new FormulaError('#ERROR!');
     }
-    return { type: 'error', start: i, end: i + match.length, text: match };
+    return match
+      ? { type: 'error', start: i, end: i + match.length, text: match }
+      : { type: 'hash', start: i, end: i + 1, text: ch };
+  }
+  if (ch === '[') {
+    return scanOptional(src, i);
   }
   const punctuation = PUNCTUATION.get(ch);
   if (punctuation) {
@@ -128,6 +137,27 @@ function scanToken(src: string, i: number, ch: string): Token {
     return { type: 'op', start: i, end: i + 1, text: ch };
   }
   throw new FormulaError('#ERROR!');
+}
+
+/** Letters of any script start and continue a name (`売上`), and so do digits and dots inside one. */
+const NAME_START = /[\p{L}_\\]/uy;
+const NAME_PART = /(?:[\p{L}\p{M}\p{N}_?\\\u30FC]|\.(?=[\p{L}\p{N}_]))+/uy;
+
+function startsName(src: string, i: number): boolean {
+  NAME_START.lastIndex = i;
+  return NAME_START.test(src);
+}
+
+const OPTIONAL_NAME = /\[\s*([\p{L}_][\p{L}\p{M}\p{N}_.]*)\s*\]/uy;
+
+/** `[x]`, only where a parameter can stand: anywhere else a bracket belongs to a table or to another file. */
+function scanOptional(src: string, i: number): Token {
+  OPTIONAL_NAME.lastIndex = i;
+  const found = /[(,]\s*$/.test(src.slice(Math.max(0, i - 80), i)) ? OPTIONAL_NAME.exec(src) : null;
+  if (!found) {
+    throw new FormulaError('#ERROR!');
+  }
+  return { type: 'optional', start: i, end: i + found[0].length, text: found[0], value: found[1] };
 }
 
 function isDigit(ch: string | undefined): boolean {
@@ -206,15 +236,9 @@ function scanIdentifier(src: string, i: number, ch: string): Token {
   if (ch === '$') {
     throw new FormulaError('#ERROR!');
   }
-  let j = i + 1;
-  // A dot continues an identifier only when a letter follows it, so the
-  // dotted function names (MODE.SNGL, STDEV.S, RANK.EQ) tokenize as one
-  // unit while `1.5` and `.5` still reach the number scanners above.
-  while (
-    j < src.length &&
-    (/[A-Za-z0-9_]/.test(src[j]) || (src[j] === '.' && /[A-Za-z]/.test(src[j + 1] ?? '')))
-  ) {
-    j++;
-  }
-  return { type: 'ident', start: i, end: j, text: src.slice(i, j) };
+  // A dot continues a name only when more of it follows, so the dotted
+  // function names (MODE.SNGL, T.DIST.2T) are one token.
+  NAME_PART.lastIndex = i;
+  const text = NAME_PART.exec(src)![0];
+  return { type: 'ident', start: i, end: i + text.length, text };
 }

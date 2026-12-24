@@ -15,7 +15,7 @@
  */
 import type { CellRange } from '../../clipboard';
 import { isFormula, parseFormula } from '../../formula';
-import type { AstNode } from '../../formula/parser';
+import type { AstNode } from '../../formula/ast';
 import { toNumber } from '../../formula/text-number';
 import { parseNumericText } from '../../formula/value';
 import { forEachIndexSliced } from '../../scheduler';

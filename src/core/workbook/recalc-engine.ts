@@ -16,6 +16,7 @@
  * everything.
  */
 import { errorValue, evaluateAst, evaluateAstArray, isFormula, type EvalContext } from '../formula';
+import type { RefArea } from '../formula/functions';
 import { dropCachedRanges } from '../formula/range-grid';
 import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
 import { type ColumnData, EMPTY_VALUE, type FormulaValue, type ValueGrid } from '../formula/value';
@@ -552,6 +553,16 @@ export class RecalcEngine {
         const target = name === undefined ? sheet : this.host.sheetByName(name);
         return target ? leftOutOf(target, area, leaving) : null;
       },
+      filledFrom: (name, row, col) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        return target ? this.filledFrom(target, row, col) : null;
+      },
+      formulaAt: (name, row, col) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        const input = target?.contains(row, col) ? target.getValue(row, col) : '';
+        return isFormula(input) ? input : null;
+      },
+      sheetNames: () => this.host.sheets.map((one) => one.name),
     };
     this.evalContexts.set(sheet, ctx);
     return ctx;
@@ -635,6 +646,18 @@ export class RecalcEngine {
       this.sawCycle = true;
       this.memoFor(sheet).set(row, col, errorValue('#CYCLE!'));
     }
+  }
+
+  /** The cells the formula in a cell fills, once it is worked out; null for a cell without one, or one without room. */
+  private filledFrom(sheet: Worksheet, row: number, col: number): RefArea | null {
+    if (!sheet.contains(row, col) || !isFormula(sheet.getValue(row, col))) {
+      return null;
+    }
+    this.read(sheet, row, col);
+    const spill = this.spillFor(sheet);
+    const key = cellKey(row, col);
+    const { bottom, right } = spill.anchors.get(key) ?? { bottom: row, right: col };
+    return spill.blocked.has(key) ? null : { top: row, left: col, bottom, right };
   }
 
   /** The spill anchor covering a cell, whether the cell is the anchor or derived. */

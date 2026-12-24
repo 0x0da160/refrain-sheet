@@ -114,7 +114,7 @@ describe('src/ architecture', () => {
       const path = m[1];
       if (path === 'formula/value.ts') return 0;
       if (
-        /^formula\/(columnar|criteria|date|format-(?:code|date|draw|names)|linked-value|refs|spread|text|text-format|text-number)\.ts$/.test(
+        /^formula\/(columnar|criteria|date|format-(?:code|date|draw|names)|linked-value|refs|special-functions|spread|text|text-format|text-number)\.ts$/.test(
           path,
         )
       )
@@ -122,7 +122,9 @@ describe('src/ architecture', () => {
       if (path.startsWith('formula/functions/')) return 2;
       if (/^formula\/(tokenizer|ref-toggle)\.ts$/.test(path)) return 3;
       if (
-        /^formula\/(parser|eval-context|range-grid|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(path)
+        /^formula\/(areas|ast|completion|parser|eval-context|range-grid|operators|evaluator|rewrite|ref-scan|template|index)\.ts$/.test(
+          path,
+        )
       )
         return 4;
       if (path === 'formula/spill.ts') return 5;

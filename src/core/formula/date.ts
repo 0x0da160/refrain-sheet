@@ -14,13 +14,12 @@
  * - **Range:** serial `0` … {@link MAX_SERIAL} (9999-12-31). Anything outside
  *   is `#NUM!`.
  *
- * That epoch is chosen for interoperability: it makes RSF serials **identical
- * to Excel and Google Sheets for every date from 1900-03-01 onward**, which is
- * every date anyone writes. It deliberately does **not** reproduce Excel's
- * fictitious 1900-02-29, so for the 60 days from 1899-12-31 to 1900-02-28 an
- * RSF serial is exactly one greater than the Excel serial for the same date.
- * A workbook is self-consistent either way; only pasting a raw serial number
- * across applications is affected, and only in that 60-day window.
+ * - **Before 1 March 1900** the calendar is the one spreadsheets share, not
+ *   the real one: serial `1` is 1900-01-01, serial `60` is a 1900-02-29 that
+ *   never was, and serial `0` is "0 January 1900" (see {@link serialToParts}).
+ *   So a serial means the same here as in a workbook opened from a file, an
+ *   empty cell has the year 1900, and a time of day without a date is shown as
+ *   on day 0. The weekday is counted straight through, as it is there.
  *
  * ## Timezone policy
  *
@@ -73,12 +72,15 @@ export function isValidSerial(serial: number): boolean {
   return Number.isFinite(serial) && serial >= MIN_SERIAL && serial < MAX_SERIAL_EXCLUSIVE;
 }
 
+/** The serial of 1900-03-01, from which on the calendar is the real one. */
+const FIRST_REAL_DAY = 61;
+
 /** Calendar fields of a serial, all UTC. */
 export interface DateParts {
   year: number;
   /** 1-12. */
   month: number;
-  /** 1-31. */
+  /** 1-31, and 0 on the day before 1900-01-01. */
   day: number;
   hours: number;
   minutes: number;
@@ -96,19 +98,25 @@ export function serialToParts(serial: number): DateParts | null {
     return null;
   }
   const days = Math.floor(serial);
-  const date = new Date(EPOCH_MS + days * MS_PER_DAY);
   // Time of day from the fraction, rounded to the nearest second so that
   // accumulated floating-point error cannot report 11:59:59 for noon.
   const secondsOfDay = Math.round((serial - days) * 86_400);
   const clamped = Math.min(secondsOfDay, 86_399);
   return {
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
+    ...dayOf(days),
     hours: Math.floor(clamped / 3600),
     minutes: Math.floor((clamped % 3600) / 60),
     seconds: clamped % 60,
   };
+}
+
+function dayOf(days: number): { year: number; month: number; day: number } {
+  if (days < FIRST_REAL_DAY) {
+    const inFebruary = days > 31;
+    return { year: 1900, month: inFebruary ? 2 : 1, day: inFebruary ? days - 31 : days };
+  }
+  const date = new Date(EPOCH_MS + days * MS_PER_DAY);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
 /**
@@ -144,9 +152,10 @@ export function partsToSerial(year: number, month: number, day: number): number 
     return null;
   }
   const date = new Date(0);
-  date.setUTCFullYear(targetYear, normalizedMonth, d);
+  date.setUTCFullYear(targetYear, normalizedMonth, 1);
   date.setUTCHours(0, 0, 0, 0);
-  const serial = (date.getTime() - EPOCH_MS) / MS_PER_DAY;
+  const real = (date.getTime() - EPOCH_MS) / MS_PER_DAY;
+  const serial = (real < FIRST_REAL_DAY ? real - 1 : real) + d - 1;
   return isValidSerial(serial) ? serial : null;
 }
 
@@ -223,12 +232,12 @@ export function isDateDifUnit(unit: string): unit is DateDifUnit {
  * | `M`  | Complete months; the same day-of-month must have been reached.         |
  * | `YM` | Complete months ignoring years — always `0 … 11`.                      |
  * | `YD` | Days since the last anniversary of `start` on or before `end`.         |
- * | `MD` | Days since the last month-day of `start` on or before `end`.           |
+ * | `MD` | Days between the days of the month, borrowing from the month before.   |
  *
- * `MD` and `YD` are computed by *advancing the start date* to the last
- * anniversary that does not pass `end` and taking the day difference. That is
- * well defined for every input, including month-end starts: it never produces
- * the negative results Excel's `MD` is known for.
+ * The anniversary of a 29 February is 1 March in a common year. `MD` is below
+ * 0 when the month before `end` is shorter than the day of `start`: from
+ * 31 January to 1 March of a common year it is 1 + 28 − 31. Both are what
+ * other spreadsheets give.
  */
 export function dateDif(startSerial: number, endSerial: number, unit: DateDifUnit): number | null {
   const start = serialToParts(Math.floor(startSerial));
@@ -257,12 +266,12 @@ export function dateDif(startSerial: number, endSerial: number, unit: DateDifUni
       return ((completeMonths % 12) + 12) % 12;
     case 'YD': {
       const years = Math.floor(completeMonths / 12);
-      const anniversary = advanceMonths(start, years * 12);
+      const anniversary = partsToSerial(start.year + years, start.month, start.day);
       return anniversary === null ? null : endDay - anniversary;
     }
     case 'MD': {
-      const anniversary = advanceMonths(start, completeMonths);
-      return anniversary === null ? null : endDay - anniversary;
+      const days = end.day - start.day;
+      return days >= 0 ? days : days + daysInMonth(end.year, end.month === 1 ? 12 : end.month - 1);
     }
   }
 }
@@ -301,8 +310,7 @@ export function endOfMonth(serial: number, months: number): number | null {
 /**
  * The serial of `parts` moved forward by `months`, clamping the day to the
  * target month's length (so 31 January plus one month is 28/29 February, not
- * a rolled-over 2/3 March). Used by `DATEDIF`'s `YD` / `MD`, `EDATE`, and
- * `EOMONTH`.
+ * a rolled-over 2/3 March). Used by `EDATE` and `EOMONTH`.
  */
 function advanceMonths(parts: DateParts, months: number): number | null {
   const monthIndex = parts.month - 1 + months;
@@ -313,10 +321,10 @@ function advanceMonths(parts: DateParts, months: number): number | null {
   return partsToSerial(targetYear, targetMonth + 1, Math.min(parts.day, lastDay));
 }
 
-/** Days in a 1-based month of a proleptic-Gregorian year. */
+/** Days in a 1-based month of a proleptic-Gregorian year, in which 1900 has its 29 February (see the scale). */
 export function daysInMonth(year: number, month: number): number {
   if (month === 2) {
-    return isLeapYear(year) ? 29 : 28;
+    return isLeapYear(year) || year === 1900 ? 29 : 28;
   }
   return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
 }

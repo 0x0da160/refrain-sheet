@@ -11,14 +11,21 @@
  *
  *   formula     := '=' expr
  *   expr        := comparison
- *   comparison  := additive (('=' | '<>' | '<=' | '>=' | '<' | '>') additive)*
+ *   comparison  := concat (('=' | '<>' | '<=' | '>=' | '<' | '>') concat)*
+ *   concat      := additive ('&' additive)*
  *   additive    := term (('+' | '-') term)*
  *   term        := power (('*' | '/') power)*
  *   power       := factor ('^' factor)*
- *   factor      := ('+' | '-') factor | primary '%'*
- *   primary     := NUMBER | STRING | ERROR | reference | array
- *                | FUNC '(' [expr (',' expr)*] ')' | '(' expr ')'
- *   reference   := [sheet '!'] (ref | range | colrange | rowrange)
+ *   factor      := ('+' | '-') factor | ['@'] cells '%'*
+ *   cells       := span (SPACE span)*           (A1:C3 B2:D4; what they have in common)
+ *   span        := primary ('#' | ':' primary | '(' args ')')*
+ *                                               (A1#, A1:INDEX(B:B,3), LAMBDA(x,x+1)(2))
+ *   primary     := NUMBER | STRING | ERROR | reference | array | NAME
+ *                | FUNC '(' args ')' | '(' expr ')' | '(' cells (',' cells)+ ')'
+ *                | 'LET' '(' (NAME ',' expr ',')+ expr ')'
+ *                | 'LAMBDA' '(' ((NAME | '[' NAME ']') ',')* expr ')'
+ *   args        := [expr] (',' [expr])*
+ *   reference   := [sheet [':' sheet] '!'] (ref | range | colrange | rowrange)
  *   array       := '{' row (';' row)* '}'       (e.g. {1,2;3,4}; rows of one length)
  *   row         := value (',' value)*
  *   value       := ['-'] NUMBER | STRING | BOOLEAN | ERROR
@@ -35,11 +42,11 @@
  * The name is single-quoted when it is not a plain identifier, and a literal
  * single quote inside it is doubled (`'O''Brien'!A1`). An unqualified
  * reference always means the current worksheet. Both endpoints of a range
- * belong to the qualifying worksheet: a second qualifier inside a range
- * (`Sheet1!A1:Sheet2!B2`, a "3D" range) is deliberately unsupported and
- * resolves to #ERROR! rather than being guessed at. A reference naming a
- * worksheet that does not exist — including one that was deleted — evaluates
- * to #REF! and is never redirected to another worksheet.
+ * belong to the qualifying worksheet. Two names (`Jan:Mar!A1`,
+ * `'Jan 1:Mar 1'!A1`) mean the same cells on every worksheet from one to the
+ * other. A reference naming a worksheet that does not exist — including one
+ * that was deleted — evaluates to #REF! and is never redirected to another
+ * worksheet.
  *
  * References support the four A1-style forms: relative (`A1`), absolute
  * (`$A$1`), and the two mixed forms (`$A1`, `A$1`). The `$` markers never
@@ -97,21 +104,15 @@ export {
   parseWholeColumnEx,
   parseWholeRowEx,
   quoteSheetName,
+  quoteSheetSpan,
   refLabel,
   sheetNameKey,
   sheetNameNeedsQuoting,
   type SpanEnd,
 } from './refs';
-export {
-  type AstNode,
-  callAtCaret,
-  functionCompletions,
-  isFormulaSyntax,
-  parseFormula,
-  parseFormulaPlaces,
-  type ParseResult,
-  signatureParameter,
-} from './parser';
+export { type AstNode, partsOf } from './ast';
+export { callAtCaret, functionCompletions, signatureParameter } from './completion';
+export { isFormulaSyntax, parseFormula, parseFormulaPlaces, type ParseResult } from './parser';
 export type { EvalContext } from './eval-context';
 export { evaluateAst, evaluateAstArray } from './evaluator';
 export {

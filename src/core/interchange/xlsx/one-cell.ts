@@ -5,9 +5,9 @@
  * In a formula the file does not mark as an array formula, such a range
  * stands for its cell in the formula's own row or column: `A:A*2` in row 5
  * is `A5*2`. In the app it is the whole range and gives an array, so these
- * are read as the one cell they mean.
+ * are read as the one cell they mean, or with an `@` where there is none.
  */
-import { type AstNode, columnLabel, parseFormulaPlaces } from '../../formula';
+import { type AstNode, columnLabel, parseFormulaPlaces, partsOf } from '../../formula';
 import { lookupFunction } from '../../formula/functions';
 import { CHOOSE_CELLS, takesArrays } from './array-block';
 
@@ -20,11 +20,8 @@ type Wanted = 'value' | 'range' | 'array';
 /** Functions of a reference: what they are given is never read. */
 const OF_REFERENCES = new Set(['COLUMN', 'ROW']);
 
-/**
- * The formula `src` (with its `=`) of the cell at `row`, `col`, with the
- * cells its ranges stand for, or null when one of them has no such cell.
- */
-export function withOneCells(src: string, row: number, col: number): string | null {
+/** The formula `src` (with its `=`) of the cell at `row`, `col`, with the cells its ranges stand for. */
+export function withOneCells(src: string, row: number, col: number): string {
   if (!src.includes(':')) {
     return src;
   }
@@ -41,10 +38,7 @@ export function withOneCells(src: string, row: number, col: number): string | nu
     const written = src.slice(start, end);
     const sheet = written.slice(0, written.lastIndexOf('!') + 1);
     const cell = cellBeside(range, written.slice(sheet.length), row, col);
-    if (cell === null) {
-      return null;
-    }
-    out += src.slice(at, start) + sheet + cell;
+    out += src.slice(at, start) + (cell === null ? `@${written}` : sheet + cell);
     at = end;
   }
   return out + src.slice(at);
@@ -67,6 +61,17 @@ function collect(ast: AstNode, wanted: Wanted, out: AstNode[]): void {
     case 'binary':
       collect(ast.left, operand, out);
       collect(ast.right, operand, out);
+      break;
+    case 'let':
+      ast.values.forEach((value) => collect(value, 'range', out));
+      collect(ast.body, wanted, out);
+      break;
+    case 'lambda':
+    case 'apply':
+    case 'intersection':
+    case 'union':
+    case 'span':
+      partsOf(ast).forEach((part) => collect(part, 'range', out));
       break;
     case 'call':
       ast.args.forEach((arg, i) => collect(arg, argumentWanted(ast.name, i, wanted), out));

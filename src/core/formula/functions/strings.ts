@@ -18,11 +18,13 @@ import { toNumber } from '../text-number';
 import {
   coerceToBoolean,
   coerceToText,
+  flattenGrid,
   type FormulaValue,
   MAX_ARRAY_CELLS,
   MAX_SPLIT_DELIMITERS,
   MAX_TEXT_LENGTH,
   numberValue,
+  scalarGrid,
   textValue,
 } from '../value';
 import {
@@ -59,7 +61,7 @@ for (const name of ['LEFT', 'RIGHT'] as const) {
       if (!t.ok) {
         return t.error;
       }
-      const countArg = optionalNumber(args, 1, 1);
+      const countArg = optionalNumber(args, 1, 1, 0);
       if (!countArg.ok) {
         return countArg.error;
       }
@@ -179,6 +181,17 @@ def({
   },
 });
 
+/** Every value of an argument as text, the empty ones included. */
+function textsOf(arg: FnArg): { ok: true; list: string[] } | { ok: false; error: FormulaValue } {
+  const read = arg.isOmitted() ? { ok: true as const, grid: scalarGrid(textValue('')) } : gridOf(arg);
+  if (!read.ok) {
+    return read;
+  }
+  const values = flattenGrid(read.grid);
+  const error = values.find((value) => value.type === 'error');
+  return error ? { ok: false, error } : { ok: true, list: values.map((value) => coerceToText(value) ?? '') };
+}
+
 def({
   name: 'TEXTJOIN',
   minArgs: 3,
@@ -187,10 +200,12 @@ def({
   example: '=TEXTJOIN(", ", TRUE, A1:A10)',
   category: 'text',
   call: (args) => {
-    const delim = textOf(args[0]);
-    if (!delim.ok) {
-      return delim.error;
+    // Several delimiters are used in turn, and then from the first one again.
+    const delimiters = textsOf(args[0]);
+    if (!delimiters.ok) {
+      return delimiters.error;
     }
+    const between = delimiters.list;
     const flagValue = args[1].value();
     if (flagValue.type === 'error') {
       return flagValue;
@@ -204,8 +219,8 @@ def({
     if (err) {
       return err;
     }
-    const parts: string[] = [];
-    let length = 0;
+    let joined = '';
+    let count = 0;
     for (const v of values) {
       if (v.type === 'error') {
         return v;
@@ -214,14 +229,13 @@ def({
       if (ignoreEmpty && text === '') {
         continue;
       }
-      parts.push(text);
-      length += text.length + delim.s.length;
-      if (length > MAX_TEXT_LENGTH) {
+      joined += count === 0 ? text : between[(count - 1) % between.length] + text;
+      count++;
+      if (joined.length > MAX_TEXT_LENGTH) {
         return VALUE_ERR;
       }
     }
-    const bounded = boundedText(parts.join(delim.s));
-    return bounded === null ? VALUE_ERR : textValue(bounded);
+    return textValue(joined);
   },
 });
 
@@ -435,6 +449,27 @@ def({
   },
 });
 
+/** Symbols whose other width is not the one 0xFEE0 further on: the quotation marks and the yen sign of Japanese text. */
+const OTHER_WIDTHS: ReadonlyArray<readonly [half: string, full: string]> = [
+  ['"', '”'],
+  ["'", '’'],
+  ['`', '‘'],
+  ['\\', '￥'],
+];
+const TO_FULL = new Map(OTHER_WIDTHS);
+const TO_HALF = new Map(OTHER_WIDTHS.map(([half, full]) => [full, half]));
+
+/**
+ * The same conversion as Data > Clean Up Values' width tool, applied to
+ * letters, digits, symbols, spaces, and katakana together, after the few
+ * symbols these functions convert in their own way.
+ */
+function convertForms(text: string, width: 'half' | 'full'): string {
+  const own = width === 'full' ? text.replace(/["'`\\]/g, (symbol) => TO_FULL.get(symbol)!) : text;
+  const converted = convertWidth(own, width, width);
+  return width === 'half' ? converted.replace(/[”’‘￥]/g, (symbol) => TO_HALF.get(symbol)!) : converted;
+}
+
 for (const [name, width] of [
   ['ASC', 'half'],
   ['JIS', 'full'],
@@ -452,9 +487,7 @@ for (const [name, width] of [
       if (!t.ok) {
         return t.error;
       }
-      // The same conversion as Data > Clean Up Values' width tool, applied
-      // to letters, digits, symbols, spaces, and katakana together.
-      const bounded = boundedText(convertWidth(t.s, width, width));
+      const bounded = boundedText(convertForms(t.s, width));
       return bounded === null ? VALUE_ERR : textValue(bounded);
     },
   });

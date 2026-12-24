@@ -51,7 +51,7 @@
  * does not depend on the order two spills happen to sit in.
  */
 
-import type { AstNode } from './parser';
+import type { AstNode } from './ast';
 import { lookupFunction } from './functions';
 import type { ValueGrid } from './value';
 
@@ -161,6 +161,16 @@ export function canSpill(ast: AstNode): boolean {
     case 'rowrange':
     case 'array':
       return true;
+    case 'sheets':
+    case 'union':
+    case 'intersection':
+    case 'span':
+    case 'spill':
+    case 'name':
+    case 'apply':
+      return true;
+    case 'let':
+      return canSpill(ast.body);
     case 'unary':
       return canSpill(ast.operand);
     case 'binary':

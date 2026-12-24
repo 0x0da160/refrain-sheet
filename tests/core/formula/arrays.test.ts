@@ -2,7 +2,7 @@
 /** Operators and functions of single values given ranges and arrays, and arrays written out (`{1,2;3,4}`). */
 import { describe, expect, it } from 'vitest';
 import { evaluateAstArray, EMPTY_VALUE, functionCompletions, parseFormula } from '../../../src/core/formula';
-import { callAtCaret } from '../../../src/core/formula/parser';
+import { callAtCaret } from '../../../src/core/formula/completion';
 import { RsfDocument } from '../../../src/core/rsf/document';
 import { formulaTable, shownBy } from '../../support/workbook-values';
 
@@ -89,10 +89,14 @@ describe('functions of single values', () => {
 
 describe('SORT by an array of columns', () => {
   answers(`
-    SORT(A1:C3,{3,1},{TRUE,FALSE}) → 2|0|x / 1|0|x / 3|5|y
-    SORT(A1:C3,{3,1},FALSE) → 3|5|y / 2|0|x / 1|0|x
-    SORT(A1:C3,{3,1},{TRUE,FALSE,TRUE}) → #VALUE!
+    SORT(A1:C3,{3,1},{1,-1}) → 2|0|x / 1|0|x / 3|5|y
+    SORT(A1:C3,{3,1},-1) → 3|5|y / 2|0|x / 1|0|x
+    SORT(A1:C3,{3,1},{1,-1,1}) → #VALUE!
     SORT(A1:C3,{3,9}) → #VALUE!
+    SORT(A1:C3,1,0) → #VALUE!
+    SORT(A1:C3,1,FALSE) → #VALUE!
+    SORT({3,1,2;"a","b","c"},,,TRUE) → 1|2|3 / b|c|a
+    SORT({3,1,2;"a","b","c"},2,-1,TRUE) → 2|1|3 / c|b|a
   `);
 });
 

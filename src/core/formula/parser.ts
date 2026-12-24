@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
-/**
- * The recursive-descent formula parser (grammar in `./index.ts`) and
- * function-name completion.
- */
-import { FUNCTION_INFOS, type FunctionInfo, lookupFunction } from './functions';
+/** The recursive-descent formula parser (grammar in `./index.ts`). */
+import type { AstNode, CellsNode, Parameter, RefNode } from './ast';
+import { lookupFunction } from './functions';
 import {
   type CellRefEx,
   isFormula,
@@ -23,239 +21,11 @@ import {
   MAX_FUNCTION_ARGS,
   numberValue,
   textValue,
-  type ValueGrid,
 } from './value';
 
 // ---------------------------------------------------------------------------
 // Parser
 // ---------------------------------------------------------------------------
-
-interface RefNode {
-  kind: 'ref';
-  row: number;
-  col: number;
-  /**
-   * Worksheet-qualified reference (`Sheet1!A1`): the target worksheet's name.
-   * Absent for an ordinary reference, which resolves against the current
-   * worksheet. Resolution is workbook-provided (see EvalContext.getSheetCell);
-   * an unresolvable name evaluates to #REF!.
-   */
-  sheet?: string;
-  /**
-   * Present when the row is written with a `$` (`A$1`). It never changes which
-   * cell is read here; it marks the row as fixed when one parsed formula is
-   * evaluated for another row of the same column (see `./template.ts`).
-   */
-  absRow?: true;
-}
-
-export type AstNode =
-  | { kind: 'number'; value: number }
-  | { kind: 'string'; value: string }
-  /** The `TRUE` / `FALSE` literals. */
-  | { kind: 'boolean'; value: boolean }
-  | RefNode
-  | { kind: 'range'; from: RefNode; to: RefNode; sheet?: string }
-  /** Whole-column range (e.g. A:C); bounded to the used grid at evaluation. */
-  | { kind: 'colrange'; fromCol: number; toCol: number; sheet?: string }
-  /** Whole-row range (e.g. 1:10); bounded to the used grid at evaluation. */
-  | { kind: 'rowrange'; fromRow: number; toRow: number; sheet?: string; absFrom?: true; absTo?: true }
-  /** A sign before its operand, or `%` after it (`50%` is 0.5). */
-  | { kind: 'unary'; op: '+' | '-' | '%'; operand: AstNode }
-  | { kind: 'binary'; op: string; left: AstNode; right: AstNode }
-  | { kind: 'call'; name: string; args: AstNode[] }
-  /**
-   * An empty argument slot (`XLOOKUP(a, b, c, , 2)`). It evaluates to the
-   * blank value, and functions can tell it apart from an explicitly written
-   * blank through {@link FnArg.isOmitted} so an omitted optional argument
-   * still means "use the default".
-   */
-  | { kind: 'blank' }
-  /** An array written out: `{1,2;3,4}` is two rows of two values. */
-  | { kind: 'array'; grid: ValueGrid }
-  | { kind: 'error'; code: ErrorCode };
-
-/**
- * The functions people reach for most, in the order completion offers them
- * ahead of the rest: `=SU` lists SUM and SUMIF before SUBSTITUTE.
- */
-export const COMMON_FUNCTIONS: readonly string[] = [
-  'SUM',
-  'AVERAGE',
-  'IF',
-  'COUNT',
-  'COUNTA',
-  'MAX',
-  'MIN',
-  'ROUND',
-  'VLOOKUP',
-  'XLOOKUP',
-  'SUMIF',
-  'COUNTIF',
-  'IFERROR',
-  'AND',
-  'OR',
-  'TODAY',
-  'DATE',
-  'TEXT',
-  'CONCAT',
-  'LEFT',
-  'RIGHT',
-  'LEN',
-  'INDEX',
-  'MATCH',
-];
-const COMMON_RANK = new Map(COMMON_FUNCTIONS.map((name, rank) => [name, rank]));
-
-/**
- * Autocomplete matches for a formula being edited: the function names whose
- * start matches the identifier word immediately before the caret. Returns an
- * empty list unless the text is a formula (`=…`) and the caret sits at the end
- * of a bare identifier word (not a cell reference, not after `(`/a digit).
- *
- * The word typed in full comes first, then the {@link COMMON_FUNCTIONS} in
- * their order, then the rest by name.
- *
- * A `.` counts as part of the word so the dotted names (`MODE.SNGL`,
- * `STDEV.S`, `RANK.EQ`) complete from any prefix, including after the dot, and
- * so do digits (`LOG10`), although such a word also reads as a cell.
- */
-export function functionCompletions(text: string, caret: number): { word: string; matches: FunctionInfo[] } {
-  const empty = { word: '', matches: [] as FunctionInfo[] };
-  if (!text.startsWith('=') || caret < 1 || caret > text.length) {
-    return empty;
-  }
-  // The identifier word ending at the caret.
-  let start = caret;
-  while (start > 0 && /[A-Za-z0-9.]/.test(text[start - 1])) {
-    start -= 1;
-  }
-  if (start === caret || /[0-9]/.test(text[start])) {
-    return empty; // no word before the caret, or a number
-  }
-  // A word is only a function prefix when it is not part of a cell reference
-  // (letters immediately followed by digits, e.g. A1, or preceded by a `$`
-  // absolute marker).
-  if (start > 0 && text[start - 1] === '$') {
-    return empty;
-  }
-  if (caret < text.length && /[0-9(]/.test(text[caret])) {
-    return empty; // already a cell ref (A1) or an opened call
-  }
-  const word = text.slice(start, caret);
-  if (word.startsWith('.')) {
-    return empty; // a bare dot is a decimal point, not a function prefix
-  }
-  const upper = word.toUpperCase();
-  const rank = (f: FunctionInfo): number =>
-    f.name === upper ? -1 : (COMMON_RANK.get(f.name) ?? COMMON_FUNCTIONS.length);
-  // FUNCTION_INFOS is sorted by name, and the sort is stable, so equal ranks stay in name order.
-  const matches = FUNCTION_INFOS.filter((f) => f.name.startsWith(upper)).sort((a, b) => rank(a) - rank(b));
-  return { word, matches };
-}
-
-const INFO_BY_NAME = new Map(FUNCTION_INFOS.map((info) => [info.name, info]));
-
-/**
- * The function call the caret is typing an argument of, and which argument
- * (from 0): in `=IF(A1>0, "yes", |` it is IF's third. The innermost call
- * wins (`=ROUND(SUM(A1, |` is SUM's second); a bracket that is not a call
- * (`=SUM((A1+|`) belongs to the call around it. Null outside any call, inside
- * a string or a quoted sheet name, or for a name that is not a function.
- *
- * A plain scan of the text before the caret, so it works on a formula that is
- * half typed and would not parse yet. Bounded by the formula's length.
- */
-export function callAtCaret(text: string, caret: number): { info: FunctionInfo; argIndex: number } | null {
-  if (!text.startsWith('=') || caret < 1 || caret > text.length || caret > MAX_FORMULA_LENGTH) {
-    return null;
-  }
-  const open: Array<{ info: FunctionInfo | null; argIndex: number }> = [];
-  for (let i = 1; i < caret; i++) {
-    const ch = text[i];
-    if (ch === '"' || ch === "'") {
-      i = closingQuote(text, i, caret);
-      if (i >= caret) {
-        return null; // the caret is inside the string or the sheet name
-      }
-    } else if (ch === '(') {
-      let start = i;
-      while (start > 1 && /[A-Za-z0-9._]/.test(text[start - 1])) {
-        start -= 1;
-      }
-      open.push({ info: INFO_BY_NAME.get(text.slice(start, i).toUpperCase()) ?? null, argIndex: 0 });
-    } else if (ch === '{') {
-      open.push({ info: null, argIndex: 0 }); // a comma in an array ends no argument
-    } else if (ch === ')' || ch === '}') {
-      open.pop();
-    } else if (ch === ',' && open.length > 0) {
-      open[open.length - 1]!.argIndex += 1;
-    }
-  }
-  for (let k = open.length - 1; k >= 0; k--) {
-    const { info, argIndex } = open[k]!;
-    if (info) {
-      return { info, argIndex };
-    }
-  }
-  return null;
-}
-
-/** The index of the quote closing the one at `i` (a doubled quote is part of the text), or `limit` when none is before it. */
-function closingQuote(text: string, i: number, limit: number): number {
-  const quote = text[i];
-  for (let j = i + 1; j < limit; j++) {
-    if (text[j] === quote) {
-      if (text[j + 1] === quote) {
-        j += 1;
-        continue;
-      }
-      return j;
-    }
-  }
-  return limit;
-}
-
-/**
- * Where argument `argIndex` (from 0) sits in a function's signature, as the
- * `[start, end)` of its name: `col_index` for VLOOKUP's third. Past the named
- * parameters of a function that takes more (`…`), the arguments repeat its
- * last group: the parameters numbered 1 (`range1, criterion1`), else the
- * optional ones at the end (`[sort_index], [is_ascending]`), else the last
- * one (`value`). Null for a function without parameters, or past the last
- * argument of one that takes no more.
- */
-export function signatureParameter(
-  signature: string,
-  argIndex: number,
-): { start: number; end: number } | null {
-  const open = signature.indexOf('(');
-  const close = signature.lastIndexOf(')');
-  if (open < 0 || close <= open + 1 || argIndex < 0) {
-    return null;
-  }
-  const params: Array<{ start: number; end: number; text: string }> = [];
-  let start = open + 1;
-  for (const text of signature.slice(open + 1, close).split(', ')) {
-    params.push({ start, end: start + text.length, text });
-    start += text.length + 2;
-  }
-  const more = params[params.length - 1]!.text === '…';
-  const named = more ? params.slice(0, -1) : params;
-  if (argIndex < named.length) {
-    return named[argIndex]!;
-  }
-  if (!more || named.length === 0) {
-    return null;
-  }
-  const trailing = (test: (text: string) => boolean): number => {
-    let n = 0;
-    while (n < named.length && test(named[named.length - 1 - n]!.text)) n++;
-    return n;
-  };
-  const group = trailing((p) => /1\]?$/.test(p)) || trailing((p) => p.startsWith('[')) || 1;
-  return named[named.length - group + ((argIndex - named.length) % group)]!;
-}
 
 export type ParseResult = { ok: true; ast: AstNode } | { ok: false; code: ErrorCode };
 
@@ -331,8 +101,36 @@ function parse(src: string, slots?: RowSlot[], anyName = false, places?: Map<Ast
   }
 }
 
+/** Nodes that stand for cells, or can: `#`, `:` and a space work on these. */
+const NAMES_CELLS: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
+  'ref',
+  'range',
+  'colrange',
+  'rowrange',
+  'sheets',
+  'union',
+  'intersection',
+  'span',
+  'spill',
+  'name',
+  'let',
+  'call',
+  'error',
+]);
+
+/** Nodes that can come to a function. */
+const CAN_BE_CALLED: ReadonlySet<AstNode['kind']> = new Set<AstNode['kind']>([
+  'lambda',
+  'apply',
+  'name',
+  'let',
+  'call',
+]);
+
 class Parser {
   private pos = 0;
+  /** The variables that can be used here, in upper case. */
+  private readonly names: string[] = [];
 
   constructor(
     private readonly tokens: Token[],
@@ -501,7 +299,14 @@ class Parser {
       this.next();
       return { kind: 'unary', op: token.text as '+' | '-', operand: this.parseFactor(depth + 1) };
     }
-    let node = this.parsePrimary(depth + 1);
+    const single = this.nextIsOp('@');
+    if (single) {
+      this.next();
+    }
+    let node = this.parseCells(depth + 1);
+    if (single) {
+      node = { kind: 'single', operand: node };
+    }
     // Bounded like nesting, so a long run of `%` cannot build an unboundedly deep tree.
     for (let count = depth + 1; this.nextIsOp('%'); count++) {
       this.checkDepth(count);
@@ -511,12 +316,61 @@ class Parser {
     return node;
   }
 
+  /** A value, or cells named by several references: those with a space between them have to have them in common. */
+  private parseCells(depth: number): AstNode {
+    let left = this.parseSpan(depth);
+    while (NAMES_CELLS.has(left.kind) && this.nextIsApart()) {
+      left = { kind: 'intersection', left, right: this.parseSpan(depth) };
+    }
+    return left;
+  }
+
+  /** Whether the next token begins a reference after a space, with no operator. */
+  private nextIsApart(): boolean {
+    const token = this.peek();
+    return (
+      token !== null &&
+      (token.type === 'ident' || token.type === 'sheetname' || token.type === 'lparen') &&
+      token.start > this.tokens[this.pos - 1].end
+    );
+  }
+
+  /** What can follow a value at once: the `#` of filled cells, a range to a cell that is worked out, a call. */
+  private parseSpan(depth: number): AstNode {
+    let node = this.parsePrimary(depth);
+    // Bounded like nesting (see `%` in parseFactor).
+    for (let count = depth + 1; ; count++) {
+      this.checkDepth(count);
+      const type = this.peek()?.type;
+      if (type === 'hash' && NAMES_CELLS.has(node.kind)) {
+        this.next();
+        node = { kind: 'spill', anchor: node };
+      } else if (type === 'colon' && NAMES_CELLS.has(node.kind)) {
+        this.next();
+        node = { kind: 'span', from: node, to: this.parsePrimary(depth) };
+      } else if (type === 'lparen' && CAN_BE_CALLED.has(node.kind) && !this.nextIsApart()) {
+        this.next();
+        node = { kind: 'apply', fn: node, args: this.parseArguments(depth) };
+      } else {
+        return node;
+      }
+    }
+  }
+
+  /** The cells after `Jan:Mar!`. */
+  private parseSheets(first: string, last: string, depth: number): AstNode {
+    const cells = this.parseSheetQualified('', depth) as CellsNode;
+    delete cells.sheet;
+    if (cells.kind === 'range') {
+      delete cells.from.sheet;
+    }
+    return { kind: 'sheets', first, last, cells };
+  }
+
   /**
    * Parse the reference that follows a worksheet qualifier (`Sheet1!`…):
    * a cell, a range, a whole-column range, or a whole-row range, all bound to
-   * `sheet`. A second qualifier inside a range (`Sheet1!A1:Sheet2!B2`, a "3D"
-   * range) is deliberately not supported: the endpoint fails to parse as a
-   * reference and the formula resolves to #ERROR! rather than guessing.
+   * `sheet`.
    */
   private parseSheetQualified(sheet: string, depth: number): AstNode {
     this.checkDepth(depth);
@@ -537,16 +391,8 @@ class Parser {
     const ref = parseRefEx(token.text);
     if (ref) {
       const refNode = this.refNode(token, ref, sheet);
-      if (nextToken && nextToken.type === 'colon') {
-        this.next();
-        const endToken = this.expect('ident');
-        const endRef = parseRefEx(endToken.text);
-        if (!endRef) {
-          throw new FormulaError('#ERROR!');
-        }
-        return { kind: 'range', from: refNode, to: this.refNode(endToken, endRef), sheet };
-      }
-      return refNode;
+      const to = this.rangeEnd();
+      return to ? { kind: 'range', from: refNode, to, sheet } : refNode;
     }
     // `Sheet1!A:C`
     const col = parseWholeColumn(token.text);
@@ -566,6 +412,17 @@ class Parser {
       return this.rowRange(row, this.wholeRow(this.next()), sheet);
     }
     throw new FormulaError('#ERROR!');
+  }
+
+  /** The `:B2` after a cell, or null where something else follows (`:INDEX(…)` is no cell). */
+  private rangeEnd(): RefNode | null {
+    const [colon, end, after] = this.tokens.slice(this.pos, this.pos + 3);
+    const ref = colon?.type === 'colon' && end?.type === 'ident' ? parseRefEx(end.text) : null;
+    if (!ref || after?.type === 'lparen' || after?.type === 'bang') {
+      return null;
+    }
+    this.pos += 2;
+    return this.refNode(end, ref);
   }
 
   private parsePrimary(depth: number): AstNode {
@@ -594,20 +451,37 @@ class Parser {
         return { kind: 'error', code: token.text as ErrorCode };
       case 'lparen': {
         const inner = this.parseExpr(depth + 1);
+        const parts = [inner];
+        while (this.peek()?.type === 'comma' && NAMES_CELLS.has(inner.kind)) {
+          this.next();
+          parts.push(this.parseCells(depth + 1));
+          if (parts.length > MAX_FUNCTION_ARGS) {
+            throw new FormulaError('#ERROR!');
+          }
+        }
         this.expect('rparen');
-        return inner;
+        return parts.length > 1 ? { kind: 'union', parts } : inner;
       }
       case 'lbrace':
         return this.parseArray();
       case 'sheetname':
         // A quoted worksheet name is only meaningful as a cross-sheet prefix.
         this.expect('bang');
-        return this.parseSheetQualified(token.value as string, depth + 1);
+        return this.parseQuotedSheet(token.value as string, depth + 1);
       case 'ident':
         return this.parseIdentifier(token, depth);
       default:
         throw new FormulaError('#ERROR!');
     }
+  }
+
+  /** The cells after a quoted name: of one worksheet, or (`'Jan 1:Mar 1'`) of all from one to another. */
+  private parseQuotedSheet(name: string, depth: number): AstNode {
+    const [first, last, more] = name.split(':');
+    if (more !== undefined || first === '' || last === '') {
+      throw new FormulaError('#ERROR!');
+    }
+    return last === undefined ? this.parseSheetQualified(name, depth) : this.parseSheets(first, last, depth);
   }
 
   /**
@@ -665,32 +539,32 @@ class Parser {
       this.next();
       return this.parseSheetQualified(token.text, depth + 1);
     }
+    const upper = token.text.toUpperCase();
+    if (this.names.includes(upper)) {
+      return { kind: 'name', name: upper };
+    }
     if (nextToken?.type === 'lparen') {
       this.next();
-      return this.parseCall(token.text.toUpperCase(), depth);
+      return this.parseCall(upper, depth);
     }
     // Boolean literals. They are ordinary identifiers to the tokenizer and
     // are not valid cell references, so recognising them here is what lets
-    // `=VLOOKUP(A1, B1:D9, 3, FALSE)` and `=SORT(A1:C9, 2, FALSE)` be
+    // `=VLOOKUP(A1, B1:D9, 3, FALSE)` and `=UNIQUE(A1:C9, FALSE)` be
     // written the conventional way instead of with 0 and 1.
-    const upperText = token.text.toUpperCase();
-    if (upperText === 'TRUE' || upperText === 'FALSE') {
-      return { kind: 'boolean', value: upperText === 'TRUE' };
+    if (upper === 'TRUE' || upper === 'FALSE') {
+      return { kind: 'boolean', value: upper === 'TRUE' };
     }
     const followedByColon = nextToken?.type === 'colon';
     const ref = parseRefEx(token.text);
     if (ref) {
       const refNode = this.refNode(token, ref);
-      if (!followedByColon) {
-        return refNode;
-      }
-      this.next();
-      const endToken = this.expect('ident');
-      const endRef = parseRefEx(endToken.text);
-      if (!endRef) {
-        throw new FormulaError('#ERROR!');
-      }
-      return { kind: 'range', from: refNode, to: this.refNode(endToken, endRef) };
+      const to = this.rangeEnd();
+      return to ? { kind: 'range', from: refNode, to } : refNode;
+    }
+    const [, last, bang] = this.tokens.slice(this.pos, this.pos + 3);
+    if (followedByColon && last?.type === 'ident' && bang?.type === 'bang') {
+      this.pos += 3;
+      return this.parseSheets(token.text, last.text, depth + 1);
     }
     // A whole-column range such as A:A, A:C, or $A:$C.
     const col = parseWholeColumn(token.text);
@@ -707,10 +581,78 @@ class Parser {
     if (row !== null && row.abs && followedByColon) {
       return this.parseRowRangeEnd(row);
     }
+    if (lookupFunction(upper) && this.isArgument()) {
+      return { kind: 'function', name: upper };
+    }
     if (this.anyName && !followedByColon) {
       return { kind: 'error', code: '#NAME?' };
     }
     throw new FormulaError('#NAME?');
+  }
+
+  /** Whether the token just read is a whole argument that comes after others. */
+  private isArgument(): boolean {
+    const before = this.tokens[this.pos - 2]?.type;
+    const after = this.peek()?.type;
+    return before === 'comma' && (after === 'comma' || after === 'rparen');
+  }
+
+  /** `LET(name, value, …, result)`, after its opening parenthesis. */
+  private parseLet(depth: number): AstNode {
+    const known = this.names.length;
+    const names: string[] = [];
+    const values: AstNode[] = [];
+    for (let name = this.variable(); name !== null; name = this.variable()) {
+      if (names.length * 2 >= MAX_FUNCTION_ARGS) {
+        throw new FormulaError('#ERROR!');
+      }
+      values.push(this.parseExpr(depth + 1));
+      this.expect('comma');
+      names.push(name.name);
+      this.names.push(name.name);
+    }
+    const body = this.parseExpr(depth + 1);
+    this.expect('rparen');
+    this.names.length = known;
+    if (names.length === 0) {
+      throw new FormulaError('#ERROR!');
+    }
+    return { kind: 'let', names, values, body };
+  }
+
+  /** `LAMBDA(name, …, result)`, after its opening parenthesis. */
+  private parseLambda(depth: number): AstNode {
+    const known = this.names.length;
+    const params: Parameter[] = [];
+    for (let param = this.variable(); param !== null; param = this.variable()) {
+      if (
+        params.length >= MAX_FUNCTION_ARGS - 1 ||
+        (!param.optional && params[params.length - 1]?.optional)
+      ) {
+        throw new FormulaError('#ERROR!');
+      }
+      params.push(param);
+      this.names.push(param.name);
+    }
+    const body = this.parseExpr(depth + 1);
+    this.expect('rparen');
+    this.names.length = known;
+    return { kind: 'lambda', params, body };
+  }
+
+  /** The variable named here and the comma after it, or null when an expression follows. */
+  private variable(): Parameter | null {
+    const [token, comma] = [this.peek(), this.tokens[this.pos + 1]];
+    const optional = token?.type === 'optional';
+    if (!token || comma?.type !== 'comma' || (token.type !== 'ident' && !optional)) {
+      return null;
+    }
+    const text = optional ? String(token.value) : token.text;
+    if (parseRefEx(text) || /^(?:TRUE|FALSE)$|[$\\]/i.test(text)) {
+      throw new FormulaError('#ERROR!'); // it would read as something else
+    }
+    this.pos += 2;
+    return { name: text.toUpperCase(), optional };
   }
 
   /** The `:end` of a whole-row range whose start row is `fromRow` (null when invalid). */
@@ -719,8 +661,8 @@ class Parser {
     return this.rowRange(fromRow, this.wholeRow(this.next()));
   }
 
-  /** A function call's argument list, after its opening parenthesis. */
-  private parseCall(name: string, depth: number): AstNode {
+  /** A list of arguments, after its opening parenthesis. */
+  private parseArguments(depth: number): AstNode[] {
     const args: AstNode[] = [];
     if (this.peek()?.type === 'rparen') {
       this.next();
@@ -746,6 +688,18 @@ class Parser {
         }
       }
     }
+    return args;
+  }
+
+  /** A function call, after its opening parenthesis. */
+  private parseCall(name: string, depth: number): AstNode {
+    if (name === 'LET') {
+      return this.parseLet(depth);
+    }
+    if (name === 'LAMBDA') {
+      return this.parseLambda(depth);
+    }
+    const args = this.parseArguments(depth);
     if ((name === 'TRUE' || name === 'FALSE') && args.length === 0) {
       return { kind: 'boolean', value: name === 'TRUE' }; // `TRUE()` is another way to write it
     }

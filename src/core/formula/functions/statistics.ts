@@ -3,8 +3,19 @@
  * Statistical functions.
  */
 import { numberValue } from '../value';
-import { collectNumbers, DIV0_ERR, NA_ERR, NUM_ERR, numberOf, standardDeviation, variance } from './helpers';
+import {
+  boundedGrid,
+  collectNumbers,
+  DIV0_ERR,
+  gridOrScalar,
+  NA_ERR,
+  NUM_ERR,
+  numberOf,
+  standardDeviation,
+  variance,
+} from './helpers';
 import { functionGroup, type FunctionDef } from './contract';
+import { numbersOf } from './samples';
 
 const { defs, def } = functionGroup();
 
@@ -34,38 +45,40 @@ def({
   },
 });
 
-def({
-  name: 'MODE.SNGL',
-  minArgs: 1,
-  maxArgs: Infinity,
-  signature: 'MODE.SNGL(number1, …)',
-  example: '=MODE.SNGL(A1:A10)',
-  category: 'statistics',
-  call: (args) => {
-    const numbers: number[] = [];
-    for (const arg of args) {
-      const err = collectNumbers(arg, numbers);
-      if (err) {
-        return err;
+/** The numbers found most often, more than once, in the order they are first found in. */
+function modesOf(numbers: readonly number[]): number[] {
+  const counts = new Map<number, number>();
+  let most = 2;
+  for (const value of numbers) {
+    const count = (counts.get(value) ?? 0) + 1;
+    counts.set(value, count);
+    most = Math.max(most, count);
+  }
+  return [...counts].filter(([, count]) => count === most).map(([value]) => value);
+}
+
+for (const name of ['MODE.SNGL', 'MODE.MULT'] as const) {
+  def({
+    name,
+    minArgs: 1,
+    maxArgs: Infinity,
+    signature: `${name}(number1, …)`,
+    example: `=${name}(A1:A10)`,
+    category: 'statistics',
+    dynamic: name === 'MODE.MULT',
+    call: (args) => {
+      const numbers = numbersOf(args);
+      if (!Array.isArray(numbers)) {
+        return numbers;
       }
-    }
-    const counts = new Map<number, number>();
-    let best: number | null = null;
-    let bestCount = 1;
-    for (const n of numbers) {
-      const c = (counts.get(n) ?? 0) + 1;
-      counts.set(n, c);
-      // Strictly greater keeps the *first* value to reach the highest count,
-      // which makes ties deterministic and order-dependent in the documented
-      // way (earliest wins).
-      if (c > bestCount) {
-        bestCount = c;
-        best = n;
+      const modes = modesOf(numbers).map(numberValue);
+      if (modes.length === 0) {
+        return NA_ERR;
       }
-    }
-    return best === null ? NA_ERR : numberValue(best);
-  },
-});
+      return name === 'MODE.SNGL' ? modes[0] : gridOrScalar(boundedGrid(modes.map((mode) => [mode])));
+    },
+  });
+}
 
 for (const name of ['STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P'] as const) {
   const population = name.endsWith('.P');
@@ -78,12 +91,9 @@ for (const name of ['STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P'] as const) {
     example: `=${name}(A1:A10)`,
     category: 'statistics',
     call: (args) => {
-      const numbers: number[] = [];
-      for (const arg of args) {
-        const err = collectNumbers(arg, numbers);
-        if (err) {
-          return err;
-        }
+      const numbers = numbersOf(args);
+      if (!Array.isArray(numbers)) {
+        return numbers;
       }
       const result = spread(numbers, population);
       // A sample needs at least two values and a population at least one; anything

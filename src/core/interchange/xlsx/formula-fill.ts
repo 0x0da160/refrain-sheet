@@ -90,8 +90,7 @@ export function translatePlain(
   if (!whole.ok) {
     return whole;
   }
-  const src = withOneCells(whole.src, row, col);
-  return src === null ? { ok: false, reason: 'unsupported' } : { ...whole, src };
+  return { ...whole, src: withOneCells(whole.src, row, col) };
 }
 
 export class FormulaReader {

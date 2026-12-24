@@ -132,7 +132,7 @@ for (const name of ['LEFTB', 'RIGHTB'] as const) {
     signature: `${name}(text, [num_bytes])`,
     example: `=${name}(A1, 4)`,
     category: 'text',
-    takes: ['text', 'number?'],
+    takes: ['text', 'number!'],
     apply: (text, bytes = 1) => {
       const count = Math.min(Math.trunc(bytes), byteLength(text));
       return count < 0 ? VALUE_ERR : sliceBytes(text, name === 'LEFTB' ? 0 : byteLength(text) - count, count);
@@ -148,6 +148,23 @@ def({
   takes: ['text', 'number', 'number'],
   apply: (text, start, bytes) =>
     start < 1 || bytes < 0 ? VALUE_ERR : sliceBytes(text, Math.trunc(start) - 1, Math.trunc(bytes)),
+});
+
+def({
+  name: 'REPLACEB',
+  signature: 'REPLACEB(old_text, start_num, num_bytes, new_text)',
+  example: '=REPLACEB(A1, 1, 4, "x")',
+  category: 'text',
+  takes: ['text', 'number', 'number', 'text'],
+  apply: (text, start, bytes, replacement) => {
+    const [from, count] = [Math.trunc(start) - 1, Math.trunc(bytes)];
+    if (from < 0 || count < 0) {
+      return VALUE_ERR;
+    }
+    const all = byteLength(text);
+    const after = Math.min(all, from + count);
+    return sliceBytes(text, 0, Math.min(from, all)) + replacement + sliceBytes(text, after, all - after);
+  },
 });
 
 // ----- Numbers written as text -----
@@ -196,18 +213,44 @@ def({
   signature: 'FIXED(number, [decimals], [no_commas])',
   example: '=FIXED(1234.567, 1)',
   category: 'text',
-  takes: ['number', 'number?', 'boolean?'],
+  takes: ['number', 'number!', 'boolean?'],
   apply: (value, decimals = 2, noCommas = false) => {
-    const digits = Math.trunc(decimals);
-    const rounded = digits > 100 ? null : roundTo(value, digits, 'half');
-    if (rounded === null || Math.abs(rounded) >= 1e21) {
-      return VALUE_ERR;
-    }
-    const [whole, fraction] = Math.abs(rounded).toFixed(Math.max(0, digits)).split('.');
-    const grouped = noCommas ? whole : groupThousands(whole);
-    return `${rounded < 0 ? '-' : ''}${grouped}${fraction ? `.${fraction}` : ''}`;
+    const digits = fixedDigits(value, decimals, !noCommas);
+    return digits === null ? VALUE_ERR : `${digits.negative ? '-' : ''}${digits.text}`;
   },
 });
+
+/** A number with so many decimals, without its sign; below 0 decimals it is rounded to tens and hundreds. */
+function fixedDigits(
+  value: number,
+  decimals: number,
+  grouped: boolean,
+): { negative: boolean; text: string } | null {
+  const digits = Math.trunc(decimals);
+  const rounded = digits > 100 ? null : roundTo(value, digits, 'half');
+  if (rounded === null || Math.abs(rounded) >= 1e21) {
+    return null;
+  }
+  const [whole, fraction] = Math.abs(rounded).toFixed(Math.max(0, digits)).split('.');
+  return {
+    negative: rounded < 0,
+    text: `${grouped ? groupThousands(whole) : whole}${fraction ? `.${fraction}` : ''}`,
+  };
+}
+
+for (const name of ['DOLLAR', 'USDOLLAR'] as const) {
+  def({
+    name,
+    signature: `${name}(number, [decimals])`,
+    example: `=${name}(1234.567, 2)`,
+    category: 'text',
+    takes: ['number', 'number!'],
+    apply: (value, decimals = 2) => {
+      const digits = fixedDigits(value, decimals, true);
+      return digits === null ? VALUE_ERR : digits.negative ? `($${digits.text})` : `$${digits.text}`;
+    },
+  });
+}
 
 for (const [name, read, example] of [
   ['DATEVALUE', dateFromText, '=DATEVALUE("2026-12-24")'],

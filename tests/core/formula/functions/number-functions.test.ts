@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: MIT
+/** Functions of numbers: angles, counting, digits, complex numbers, and engineering. */
+import { describe } from 'vitest';
+import { givesValues } from '../../../support/formula-values';
+
+describe('angles, factorials and sums', () => {
+  givesValues(String.raw`
+    SINH(1.25) → 1.6019190803008
+    COSH(-2.5) → 6.1322894796637
+    TANH(0.3) → 0.29131261245159
+    ASINH(-3) → -1.8184464592321
+    ACOSH(4.5) → 2.1846437916051
+    ATANH(-0.75) → -0.97295507452766
+    SEC(0.8) → 1.4353241996722
+    CSC(2.2) → 1.2368638812439
+    COT(-1.1) → -0.50896810523906
+    SECH(1.7) → 0.3535673495014
+    CSCH(-0.6) → -1.5707129089351
+    COTH(0.9) → 1.39606725303
+    ACOT(-0.5) → 2.0344439357957
+    ACOT(3) → 0.32175055439664
+    ACOTH(-1.6) → -0.73316853439671
+    SIN(134217727) → -0.9559933287733
+    SIN(134217728) → #NUM!
+    ACOSH(0.5) → #NUM!
+    ATANH(1) → #NUM!
+    CSC(0) → #DIV/0!
+    COT(0) → #DIV/0!
+    COTH(0) → #DIV/0!
+    ACOTH(1) → #NUM!
+    SQRTPI(3) → 3.0699801238395
+    SQRTPI(-1) → #NUM!
+    FACTDOUBLE(8) → 384
+    FACTDOUBLE(9) → 945
+    FACTDOUBLE(0) → 1
+    FACTDOUBLE(-2) → #NUM!
+    COMBINA(6,3) → 56
+    PERMUTATIONA(4,3) → 64
+    PERMUTATIONA(0,2) → #NUM!
+    MULTINOMIAL(2,3,4) → 1260
+    MULTINOMIAL(C1:C3) → 25740
+    SERIESSUM(2,1,2,C1:C4) → 760
+    SUMX2MY2(A1:A10,B1:B10) → -14.76
+    SUMX2PY2(A1:A10,B1:B10) → 730.08
+    SUMXMY2(A1:A10,B1:B10) → 4.02
+    SUMXMY2(A1:A10,B1:B9) → #N/A
+    CEILING.PRECISE(-4.3) → -4
+    CEILING.PRECISE(-4.3,2) → -4
+    CEILING.PRECISE(4.3,-2) → 6
+    ISO.CEILING(4.3,0.5) → 4.5
+    FLOOR.PRECISE(-4.3,2) → -6
+    FLOOR.PRECISE(-4.3,-2) → -6
+    FLOOR.PRECISE(4.3,0) → 0
+  `);
+});
+
+describe('digits in other bases, Roman numerals and bits', () => {
+  givesValues(String.raw`
+    BIN2DEC("1111111011") → -5
+    BIN2DEC(1011) → 11
+    BIN2DEC("12") → #NUM!
+    BIN2HEX("1110",4) → "000E"
+    BIN2HEX("1111111011") → "FFFFFFFFFB"
+    BIN2OCT("1001",3) → "011"
+    BIN2OCT("1111111111") → "7777777777"
+    DEC2BIN(9,4) → "1001"
+    DEC2BIN(-100) → "1110011100"
+    DEC2BIN(512) → #NUM!
+    DEC2BIN(-512) → "1000000000"
+    DEC2BIN(9,3) → #NUM!
+    DEC2HEX(100,4) → "0064"
+    DEC2HEX(-54) → "FFFFFFFFCA"
+    DEC2HEX(549755813888) → #NUM!
+    DEC2OCT(58,3) → "072"
+    DEC2OCT(-100) → "7777777634"
+    HEX2BIN("F",8) → "00001111"
+    HEX2BIN("FFFFFFFE00") → "1000000000"
+    HEX2BIN("200") → #NUM!
+    HEX2DEC("FFFFFFFF5B") → -165
+    HEX2DEC("3da408b9") → 1034160313
+    HEX2DEC("G1") → #NUM!
+    HEX2OCT("3B4E") → "35516"
+    HEX2OCT("FFFFFFFF00") → "7777777400"
+    OCT2BIN("7777777000") → "1000000000"
+    OCT2BIN("3",3) → "011"
+    OCT2DEC("7777777533") → -165
+    OCT2DEC("54") → 44
+    OCT2DEC("8") → #NUM!
+    OCT2HEX("100",4) → "0040"
+    OCT2HEX("7777777533") → "FFFFFFFF5B"
+    BASE(7,2,10) → "0000000111"
+    BASE(255,36) → "73"
+    BASE(-1,2) → #NUM!
+    BASE(9,37) → #NUM!
+    DECIMAL("zap",36) → 45745
+    DECIMAL("111",2) → 7
+    DECIMAL("2",2) → #NUM!
+    ARABIC("mcmxii") → 1912
+    ARABIC("-XLIX") → -49
+    ARABIC("ABC") → #VALUE!
+    ARABIC("") → 0
+    ROMAN(499) → "CDXCIX"
+    ROMAN(499,1) → "LDVLIV"
+    ROMAN(499,2) → "XDIX"
+    ROMAN(499,3) → "VDIV"
+    ROMAN(499,4) → "ID"
+    ROMAN(3999) → "MMMCMXCIX"
+    ROMAN(0) → ""
+    ROMAN(4000) → #VALUE!
+    BITAND(204,170) → 136
+    BITOR(204,170) → 238
+    BITXOR(204,170) → 102
+    BITLSHIFT(5,-1) → 2
+    BITRSHIFT(5,-2) → 20
+    BITRSHIFT(1000,3) → 125
+    BITAND(-1,2) → #NUM!
+    BITLSHIFT(1,48) → #NUM!
+    DELTA(5,5) → 1
+    DELTA(5) → 0
+    GESTEP(-4,-5) → 1
+    GESTEP(-1) → 0
+  `);
+});
+
+describe('complex numbers', () => {
+  givesValues(String.raw`
+    COMPLEX(3,4) → "3+4i"
+    COMPLEX(0,1) → "i"
+    COMPLEX(1,-1,"j") → "1-j"
+    COMPLEX(0,0) → "0"
+    COMPLEX(1,1,"k") → #VALUE!
+    IMABS("5+12i") → 13
+    IMAGINARY("3-4j") → -4
+    IMAGINARY("7") → 0
+    IMREAL("-i") → 0
+    IMARGUMENT("-1") → 3.1415926535898
+    IMARGUMENT("1-i") → -0.78539816339745
+    IMARGUMENT(0) → #DIV/0!
+    IMCONJUGATE("3-4j") → "3+4j"
+    IMSUM("3+4i","5-3i","i") → "8+2i"
+    IMSUB("13+4j","5+3j") → "8+j"
+    IMPRODUCT("1+2i",30) → "30+60i"
+    IMDIV("-238+240i","10+24i") → "5+12i"
+    IMDIV("1","0") → #NUM!
+    IMSUM("1+i","1+j") → #VALUE!
+    IMREAL("abc") → #NUM!
+    IMREAL("1e2-2.5e-1i") → 100
+    IMAGINARY("1e2-2.5e-1i") → -0.25
+    IMREAL(IMSQRT("1+i")) → 1.0986841134678
+    IMAGINARY(IMSQRT("-4")) → 2
+    IMREAL(IMPOWER("2+3i",0.5)) → 1.6741492280355
+    IMREAL(IMEXP("1+i")) → 1.4686939399159
+    IMAGINARY(IMEXP("1+i")) → 2.2873552871788
+    IMREAL(IMLN("-2-3i")) → 1.2824746787308
+    IMAGINARY(IMLN("-2-3i")) → -2.1587989303425
+    IMREAL(IMLOG10("2+i")) → 0.34948500216801
+    IMAGINARY(IMLOG2("2+i")) → 0.66890210622549
+    IMREAL(IMSIN("4+3i")) → -7.6192317203214
+    IMAGINARY(IMSIN("4+3i")) → -6.548120040911
+    IMREAL(IMCOS("1+i")) → 0.83373002513115
+    IMAGINARY(IMCOS("1+i")) → -0.98889770576286
+    IMREAL(IMTAN("4+3i")) → 0.0049082580674961
+    IMAGINARY(IMTAN("4+3i")) → 1.0007095360672
+    IMREAL(IMCOT("4+3i")) → 0.0049011823943045
+    IMAGINARY(IMCOT("4+3i")) → -0.9992669278059
+    IMREAL(IMSEC("4+3i")) → -0.065294027857947
+    IMAGINARY(IMSEC("4+3i")) → -0.075224960302773
+    IMREAL(IMCSC("4+3i")) → -0.075489832915864
+    IMAGINARY(IMCSC("4+3i")) → 0.064877471370635
+    IMREAL(IMSINH("4+3i")) → -27.016813258004
+    IMAGINARY(IMSINH("4+3i")) → 3.8537380379194
+    IMREAL(IMCOSH("4+3i")) → -27.034945603074
+    IMAGINARY(IMCOSH("4+3i")) → 3.8511533348118
+    IMREAL(IMSECH("4+3i")) → -0.036253496915869
+    IMAGINARY(IMSECH("4+3i")) → -0.0051643446077532
+    IMREAL(IMCSCH("4+3i")) → -0.036275889628626
+    IMAGINARY(IMCSCH("4+3i")) → -0.0051744731840194
+  `);
+});
+
+describe('error functions, Bessel functions and units', () => {
+  givesValues(String.raw`
+    ERF(0.745) → 0.70792892009574
+    ERF(1,2) → 0.15262147206924
+    ERF(-0.3) → -0.32862675945913
+    ERF(6) → 1
+    ERF.PRECISE(1) → 0.84270079294972
+    ERFC(1) → 0.15729920705028
+    ERFC(5) → 1.537459794428e-12
+    ERFC(-1) → 1.8427007929497
+    ERFC.PRECISE(0.2) → 0.77729741078952
+    BESSELJ(1.9,2) → 0.32992572769239
+    BESSELJ(-3,1) → -0.33905895852594
+    BESSELJ(25,0) → 0.096266783275958
+    BESSELY(2.5,1) → 0.14591813796679
+    BESSELY(10,3) → -0.25136265718384
+    BESSELI(1.5,1) → 0.98166642857791
+    BESSELI(8,2) → 327.59583152617
+    BESSELK(1.5,1) → 0.27738780045684
+    BESSELK(0.4,0) → 1.1145291345244
+    BESSELJ(1,-1) → #NUM!
+    BESSELY(0,1) → #NUM!
+    CONVERT(1,"lbm","kg") → 0.45359237
+    CONVERT(68,"F","C") → 20
+    CONVERT(2.5,"ft","sec") → #N/A
+    CONVERT(CONVERT(100,"ft","m"),"ft","m") → 9.290304
+    CONVERT(3,"mi","km") → 4.828032
+    CONVERT(1,"Nmi","m") → 1852
+    CONVERT(5,"gal","l") → 18.92705892
+    CONVERT(1,"day","min") → 1440
+    CONVERT(100,"K","C") → -173.15
+    CONVERT(1,"kibyte","bit") → 8192
+    CONVERT(12,"m^2","ft^2") → 129.16692500052
+    CONVERT(10,"HP","W") → 7456.9987158227
+    CONVERT(1,"BTU","J") → 1055.05585262
+    CONVERT(1,"mph","km/h") → 1.609344
+    CONVERT(1,"T","ga") → 10000
+    CONVERT(1,"kfoo","m") → #N/A
+  `);
+});

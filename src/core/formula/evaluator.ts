@@ -5,32 +5,33 @@
  * correctness requirement (see knowledge/architecture/dependency-rules.md).
  */
 import { DEFAULT_DISPLAY_LANGUAGE } from '../workbook/display-language';
+import { areaOf, areasOnSheets, commonAreas, spanOf, withinSheets } from './areas';
+import type { AstNode, Parameter } from './ast';
 import { boundsFor, cellReaderFor, type EvalContext, EvaluationStopped, type LeftOut } from './eval-context';
 import {
+  type Area,
+  type Areas,
   type FnArg,
   type FnContext,
   type FnResult,
   type FormulaCell,
   type GridResult,
   isGrid,
+  type LambdaValue,
   type Leaving,
   lookupFunction,
   type RefArea,
 } from './functions';
-import { power, sameNumber } from './functions/helpers';
-import type { AstNode } from './parser';
+import { applyBinary, applyLast, applyUnary } from './operators';
 import { rangeToGrid } from './range-grid';
 import { cellAt, isSeveral, overCells } from './spread';
-import { momentFromText, toNumber } from './text-number';
 import {
-  booleanValue,
-  coerceToText,
-  compareValues,
   EMPTY_VALUE,
   errorValue,
-  firstError,
+  flattenGrid,
   type FormulaValue,
-  MAX_TEXT_LENGTH,
+  makeGrid,
+  MAX_RANGE_CELLS,
   numberValue,
   scalarGrid,
   type ValueGrid,
@@ -48,6 +49,22 @@ import {
 interface Frame {
   readonly shift: number;
   readonly fn: FnContext;
+  /** The variables of the `LET`s and `LAMBDA`s around, the innermost first. */
+  readonly names?: Named;
+}
+
+interface Named {
+  readonly name: string;
+  readonly value: Argument;
+  readonly next?: Named;
+}
+
+/** A calculation with the variables around it, as `LAMBDA` gives it. */
+interface Lambda {
+  readonly params: readonly Parameter[];
+  readonly body: AstNode;
+  readonly ctx: EvalContext;
+  readonly frame: Frame;
 }
 
 /**
@@ -61,9 +78,10 @@ function frameFor(ctx: EvalContext, shift: number, cell: FormulaCell | undefined
   const displayLanguage = ctx.displayLanguage ?? DEFAULT_DISPLAY_LANGUAGE;
   const sheet = ctx.sheetIndex ?? 0;
   const draws = 0;
+  const book = ctx;
   const fn: FnContext = cell
-    ? { nowMs, displayLanguage, sheet, draws, cell }
-    : { nowMs, displayLanguage, sheet, draws };
+    ? { nowMs, displayLanguage, sheet, draws, book, cell }
+    : { nowMs, displayLanguage, sheet, draws, book };
   return { shift, fn };
 }
 
@@ -145,7 +163,11 @@ type EvalResult =
       sheet?: string;
     }
   /** A computed array. */
-  | { kind: 'grid'; grid: ValueGrid };
+  | { kind: 'grid'; grid: ValueGrid }
+  /** Several ranges as one (`(A1:A3,C1:C3)`, `Jan:Mar!A1`), which only functions that take ranges can read. */
+  | { kind: 'areas'; areas: readonly RefArea[] }
+  /** Something to call: a `LAMBDA`, or a function by its name. */
+  | { kind: 'lambda'; lambda: LambdaValue };
 
 function scalar(value: FormulaValue): EvalResult {
   return { kind: 'scalar', value };
@@ -159,18 +181,6 @@ function range(top: number, bottom: number, left: number, right: number, sheet?:
 
 function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
   switch (ast.kind) {
-    case 'number':
-      return scalar(numberValue(ast.value));
-    case 'string':
-      return scalar({ type: 'string', value: ast.value });
-    case 'boolean':
-      return scalar({ type: 'boolean', value: ast.value });
-    case 'blank':
-      return scalar(EMPTY_VALUE);
-    case 'array':
-      return resultOf(ast.grid);
-    case 'error':
-      return scalar(errorValue(ast.code));
     case 'ref': {
       // A worksheet-qualified reference must resolve to a real worksheet;
       // an unknown name is #REF!, never silently redirected.
@@ -179,47 +189,267 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
       }
       return scalar(cellReaderFor(ast.sheet, ctx)(ast.absRow ? ast.row : ast.row + frame.shift, ast.col));
     }
-    case 'range': {
-      if (ast.sheet !== undefined && boundsFor(ast.sheet, ctx) === null) {
-        return scalar(errorValue('#REF!'));
-      }
-      const fromRow = ast.from.absRow ? ast.from.row : ast.from.row + frame.shift;
-      const toRow = ast.to.absRow ? ast.to.row : ast.to.row + frame.shift;
-      const top = Math.min(fromRow, toRow);
-      const bottom = Math.max(fromRow, toRow);
-      const left = Math.min(ast.from.col, ast.to.col);
-      const right = Math.max(ast.from.col, ast.to.col);
-      return range(top, bottom, left, right, ast.sheet);
-    }
-    case 'colrange': {
-      // A:C over the used grid: all used rows, columns clamped to used bounds.
-      const bounds = boundsFor(ast.sheet, ctx);
-      if (!bounds) {
-        return scalar(errorValue('#REF!'));
-      }
-      const left = Math.min(ast.fromCol, ast.toCol);
-      const right = Math.min(Math.max(ast.fromCol, ast.toCol), bounds.cols - 1);
-      return range(0, bounds.rows - 1, left, right, ast.sheet);
-    }
+    case 'range':
+    case 'colrange':
     case 'rowrange': {
-      // 1:10 over the used grid: all used columns, rows clamped to used bounds.
-      const bounds = boundsFor(ast.sheet, ctx);
-      if (!bounds) {
-        return scalar(errorValue('#REF!'));
+      const at = areaOf(ast, ctx, frame.shift);
+      if (!at.ok) {
+        return scalar(at.error);
       }
-      const fromRow = ast.absFrom ? ast.fromRow : ast.fromRow + frame.shift;
-      const toRow = ast.absTo ? ast.toRow : ast.toRow + frame.shift;
-      const top = Math.min(fromRow, toRow);
-      const bottom = Math.min(Math.max(fromRow, toRow), bounds.rows - 1);
-      return range(top, bottom, 0, bounds.cols - 1, ast.sheet);
+      const { top, left, sheet } = at.area;
+      const bounds = ast.kind === 'range' ? null : boundsFor(sheet, ctx);
+      const bottom = ast.kind === 'rowrange' ? Math.min(at.area.bottom, bounds!.rows - 1) : at.area.bottom;
+      const right = ast.kind === 'colrange' ? Math.min(at.area.right, bounds!.cols - 1) : at.area.right;
+      return range(top, bottom, left, right, sheet);
     }
+    case 'sheets':
+    case 'union':
+    case 'intersection':
+    case 'span':
+    case 'spill':
+      return cellsAt(areasOf(ast, ctx, frame), ctx);
+    case 'single':
+      return scalar(evalSingle(ast.operand, ctx, frame));
+    case 'name':
+      return named(ast.name, frame).resolve();
+    case 'let':
+      return evalNode(ast.body, ctx, withNames(ast.names, ast.values, ctx, frame));
+    case 'lambda':
+      return { kind: 'lambda', lambda: lambdaOf({ params: ast.params, body: ast.body, ctx, frame }) };
+    case 'function':
+      return { kind: 'lambda', lambda: functionAsLambda(ast.name, frame) };
+    case 'apply':
+      return evalApply(
+        evalNode(ast.fn, ctx, frame),
+        ast.args.map((arg) => makeArg(arg, ctx, frame)),
+      );
     case 'unary':
       return evalUnary(ast.op, evalNode(ast.operand, ctx, frame), ctx);
     case 'binary':
       return evalBinary(ast.op, ast.left, ast.right, ctx, frame);
     case 'call':
-      return evalCall(ast.name, ast.args, ctx, frame);
+      return evalCall(
+        ast.name,
+        ast.args.map((node) => makeArg(node, ctx, frame)),
+        ctx,
+        frame,
+      );
+    default:
+      return written(ast);
   }
+}
+
+/** A value written in the formula. */
+function written(
+  ast: Extract<AstNode, { kind: 'number' | 'string' | 'boolean' | 'blank' | 'array' | 'error' }>,
+): EvalResult {
+  switch (ast.kind) {
+    case 'blank':
+      return scalar(EMPTY_VALUE);
+    case 'array':
+      return resultOf(ast.grid);
+    case 'error':
+      return scalar(errorValue(ast.code));
+    case 'number':
+      return scalar(numberValue(ast.value));
+    default:
+      return scalar({ type: ast.kind, value: ast.value } as FormulaValue);
+  }
+}
+
+// ----- Cells named by references that are worked out -----
+
+/** The cells of a reference as a result: one of them as its value. */
+function cellsAt(at: Areas | null, ctx: EvalContext): EvalResult {
+  if (!at?.ok) {
+    return scalar(at?.error ?? errorValue('#VALUE!'));
+  }
+  if (at.areas.length !== 1) {
+    return { kind: 'areas', areas: at.areas };
+  }
+  const { top, bottom, left, right, sheet } = at.areas[0];
+  return top === bottom && left === right
+    ? scalar(cellReaderFor(sheet, ctx)(top, left))
+    : range(top, bottom, left, right, sheet);
+}
+
+/**
+ * The cells a node names, or null for one that names none. A call that can
+ * give a reference is asked for it, with `args` where its arguments are being
+ * worked out already.
+ */
+function areasOf(node: AstNode, ctx: EvalContext, frame: Frame, args?: readonly FnArg[]): Areas | null {
+  const known = (part: AstNode): Areas =>
+    areasOf(part, ctx, frame) ?? { ok: false, error: errorValue('#VALUE!') };
+  switch (node.kind) {
+    case 'ref':
+    case 'range':
+    case 'colrange':
+    case 'rowrange': {
+      const at = areaOf(node, ctx, frame.shift);
+      return at.ok ? { ok: true, areas: [at.area] } : at;
+    }
+    case 'sheets':
+      return areasOnSheets(node.cells, node.first, node.last, ctx, frame.shift);
+    case 'union': {
+      const parts = node.parts.map(known);
+      return (
+        parts.find((part) => !part.ok) ?? {
+          ok: true,
+          areas: parts.flatMap((part) => (part.ok ? part.areas : [])),
+        }
+      );
+    }
+    case 'intersection':
+      return commonAreas(known(node.left), known(node.right));
+    case 'span':
+      return spanOf(known(node.from), known(node.to));
+    case 'spill': {
+      const from = known(node.anchor);
+      const area = from.ok && from.areas.length === 1 ? from.areas[0] : null;
+      const filled = area && ctx.filledFrom?.(area.sheet, area.top, area.left);
+      return filled
+        ? { ok: true, areas: [{ ...filled, sheet: area.sheet }] }
+        : { ok: false, error: errorValue('#REF!') };
+    }
+    case 'error':
+      return { ok: false, error: errorValue(node.code) };
+    case 'name':
+      return named(node.name, frame).areas();
+    case 'let':
+      return areasOf(node.body, ctx, withNames(node.names, node.values, ctx, frame));
+    case 'call': {
+      const fn = lookupFunction(node.name);
+      return fn?.areas
+        ? withinSheets(fn.areas(args ?? node.args.map((arg) => makeArg(arg, ctx, frame)), frame.fn), ctx)
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** `@`: the cell of a range in the formula's own row or column, or the first value of an array. */
+function evalSingle(operand: AstNode, ctx: EvalContext, frame: Frame): FormulaValue {
+  const result = evalNode(operand, ctx, frame);
+  if (result.kind === 'scalar') {
+    return result.value;
+  }
+  if (result.kind !== 'range') {
+    return cellAt(materialize(result, ctx), 0, 0);
+  }
+  const { top, bottom, left, right, sheet } = result;
+  const { cell } = frame.fn;
+  const row = top === bottom ? top : cell && cell.row >= top && cell.row <= bottom ? cell.row : null;
+  const col = left === right ? left : cell && cell.col >= left && cell.col <= right ? cell.col : null;
+  // A block has a cell beside the formula only where the formula is in line with both of its sides.
+  return row === null || col === null ? errorValue('#VALUE!') : cellReaderFor(sheet, ctx)(row, col);
+}
+
+// ----- Variables and lambdas -----
+
+function named(name: string, { names }: Frame): Argument {
+  let one = names;
+  while (one && one.name !== name) {
+    one = one.next;
+  }
+  return one!.value; // the parser lets no other name through
+}
+
+/** `frame` with the variables of a `LET`, each of which sees those before it. */
+function withNames(
+  names: readonly string[],
+  values: readonly AstNode[],
+  ctx: EvalContext,
+  frame: Frame,
+): Frame {
+  return names.reduce<Frame>(
+    (around, name, i) => ({
+      ...around,
+      names: { name, value: makeArg(values[i], ctx, around), next: around.names },
+    }),
+    frame,
+  );
+}
+
+/** Calls of lambdas in one another, and by one formula, before it is taken for one that never ends. */
+const MAX_LAMBDA_DEPTH = 250;
+const MAX_LAMBDA_CALLS = 1_000_000;
+/** Cells that all these calls may read together. */
+const MAX_LAMBDA_READS = 200_000_000;
+
+/** What `lambda` comes to with its variables standing for `args`. */
+function callLambda({ params, body, ctx, frame }: Lambda, args: readonly Argument[]): EvalResult {
+  if (args.length > params.length || params.slice(args.length).some(({ optional }) => !optional)) {
+    return scalar(errorValue('#VALUE!'));
+  }
+  const work = (frame.fn.lambdas ??= { depth: 0, calls: 0, cells: 0 });
+  work.calls += 1;
+  if (work.depth >= MAX_LAMBDA_DEPTH || work.calls > MAX_LAMBDA_CALLS || work.cells > MAX_LAMBDA_READS) {
+    return scalar(errorValue('#NUM!'));
+  }
+  const names = params.reduce<Named | undefined>(
+    (next, { name }, i) => ({ name, value: args[i] ?? LEFT_OUT, next }),
+    frame.names,
+  );
+  work.depth += 1;
+  try {
+    return evalNode(body, ctx, { ...frame, names });
+  } finally {
+    work.depth -= 1;
+  }
+}
+
+/** The result of a call as a value or a grid; a lambda is no value a cell could show. */
+const lambdaResult = (result: EvalResult, ctx: EvalContext): FnResult =>
+  result.kind === 'lambda' ? errorValue('#CALC!') : materialize(result, ctx);
+
+class LambdaOf implements LambdaValue {
+  readonly most: number;
+  readonly least: number;
+
+  constructor(readonly lambda: Lambda) {
+    this.most = lambda.params.length;
+    this.least = lambda.params.filter(({ optional }) => !optional).length;
+  }
+
+  call(values: ReadonlyArray<ValueGrid | FormulaValue>): FnResult {
+    const { ctx } = this.lambda;
+    return lambdaResult(
+      callLambda(
+        this.lambda,
+        values.map((value) => knownArg(value, this.lambda)),
+      ),
+      ctx,
+    );
+  }
+}
+
+const lambdaOf = (lambda: Lambda): LambdaValue => new LambdaOf(lambda);
+
+/** A function by its name as a lambda of its arguments. */
+function functionAsLambda(name: string, frame: Frame): LambdaValue {
+  const ctx = frame.fn.book as EvalContext;
+  const { minArgs, maxArgs } = lookupFunction(name)!;
+  const args = (values: ReadonlyArray<ValueGrid | FormulaValue>): Argument[] =>
+    values.map((value) => knownArg(value, { ctx, frame }));
+  return {
+    most: maxArgs,
+    least: minArgs,
+    call: (values) => lambdaResult(evalCall(name, args(values), ctx, frame), ctx),
+  };
+}
+
+/** A call of what a formula has worked out: a lambda, or nothing that can be called. */
+function evalApply(fn: EvalResult, args: readonly Argument[]): EvalResult {
+  if (fn.kind === 'scalar' && fn.value.type === 'error') {
+    return fn;
+  }
+  if (fn.kind !== 'lambda') {
+    return scalar(errorValue('#REF!'));
+  }
+  const { lambda } = fn;
+  return lambda instanceof LambdaOf ? callLambda(lambda.lambda, args) : scalar(errorValue('#VALUE!'));
 }
 
 /**
@@ -231,6 +461,9 @@ function evalNode(ast: AstNode, ctx: EvalContext, frame: Frame): EvalResult {
 function asScalar(result: EvalResult): FormulaValue | null {
   if (result.kind === 'scalar') {
     return result.value;
+  }
+  if (result.kind === 'lambda') {
+    return errorValue('#CALC!');
   }
   if (result.kind === 'grid' && result.grid.rows === 1 && result.grid.cols === 1) {
     return result.grid.cells[0][0];
@@ -246,6 +479,9 @@ function materialize(result: EvalResult, ctx: EvalContext): ValueGrid | FormulaV
   if (result.kind === 'grid') {
     return result.grid;
   }
+  if (result.kind !== 'range') {
+    return errorValue(result.kind === 'lambda' ? '#CALC!' : '#VALUE!');
+  }
   const read = rangeToGrid(result, ctx);
   return read.ok ? read.grid : read.error;
 }
@@ -260,17 +496,6 @@ function evalUnary(op: string, operand: EvalResult, ctx: EvalContext): EvalResul
   }
   const cells = materialize(operand, ctx);
   return resultOf(overCells([cells], (row, col) => applyUnary(op, cellAt(cells, row, col))));
-}
-
-function applyUnary(op: string, operand: FormulaValue): FormulaValue {
-  if (operand.type === 'error') {
-    return operand;
-  }
-  const n = toNumber(operand);
-  if (n === null) {
-    return errorValue('#VALUE!');
-  }
-  return numberValue(op === '-' ? -n : op === '%' ? n / 100 : n);
 }
 
 /** An operator, once per cell when a side of it is a range or an array (see `./spread.ts`). */
@@ -293,104 +518,7 @@ function evalBinary(
 }
 
 /**
- * The addition or subtraction a formula ends with. When it takes a number from
- * one that is the same to 15 digits, only what binary numbers cannot hold is
- * left, and the result is 0: `=0.1+0.2-0.3` is 0 and not 5.6E-17.
- */
-function applyLast(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
-  const result = applyBinary(op, left, right);
-  if (result.type !== 'number' || result.value === 0) {
-    return result;
-  }
-  const taken = toNumber(right) ?? 0;
-  return sameNumber(toNumber(left) ?? 0, op === '-' ? taken : -taken) ? numberValue(0) : result;
-}
-
-const COMPARISON_OPS: readonly string[] = ['=', '<>', '<', '>', '<=', '>='];
-
-function applyBinary(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
-  const err = firstError(left, right);
-  if (err) {
-    return err;
-  }
-  if (COMPARISON_OPS.includes(op)) {
-    return evalComparison(op, left, right);
-  }
-  if (op === '&') {
-    // Each side as CONCAT would write it; errors were handled above.
-    const text = (coerceToText(left) ?? '') + (coerceToText(right) ?? '');
-    return text.length > MAX_TEXT_LENGTH ? errorValue('#VALUE!') : { type: 'string', value: text };
-  }
-  const a = toNumber(left);
-  const b = toNumber(right);
-  if (a === null || b === null) {
-    return errorValue('#VALUE!');
-  }
-  switch (op) {
-    case '+':
-      return numberValue(a + b);
-    case '-':
-      return numberValue(a - b);
-    case '*':
-      return numberValue(a * b);
-    case '/':
-      if (b === 0) {
-        return errorValue('#DIV/0!');
-      }
-      return numberValue(a / b);
-    case '^':
-      return power(a, b);
-    default:
-      return errorValue('#ERROR!');
-  }
-}
-
-/**
- * `=`, `<` and the others: every number is before every text, and every text
- * before `FALSE` and `TRUE`, so any two values have an order. Text compares
- * without regard to case, and numbers to 15 digits, so `0.1+0.2=0.3` is `TRUE`.
- */
-function evalComparison(op: string, left: FormulaValue, right: FormulaValue): FormulaValue {
-  const [a, b] = [beside(left, right), beside(right, left)];
-  const same = a.type === 'number' && b.type === 'number' && sameNumber(a.value, b.value);
-  const order = same ? 0 : compareValues(a, b);
-  switch (op) {
-    case '=':
-      return booleanValue(order === 0);
-    case '<>':
-      return booleanValue(order !== 0);
-    case '<':
-      return booleanValue(order < 0);
-    case '>':
-      return booleanValue(order > 0);
-    case '<=':
-      return booleanValue(order <= 0);
-    case '>=':
-      return booleanValue(order >= 0);
-    default:
-      return errorValue('#ERROR!');
-  }
-}
-
-/**
- * `value` as it compares with `other`: a blank is the 0, the empty text or the
- * `FALSE` of the other's kind, and text that is a date or a time is that one
- * beside a number, because a date typed into a cell is kept as text here.
- */
-function beside(value: FormulaValue, other: FormulaValue): FormulaValue {
-  if (value.type === 'empty') {
-    return other.type === 'string'
-      ? { type: 'string', value: '' }
-      : other.type === 'boolean'
-        ? booleanValue(false)
-        : numberValue(0);
-  }
-  const moment = value.type === 'string' && other.type === 'number' ? momentFromText(value.value) : null;
-  return moment === null ? value : numberValue(moment);
-}
-
-/**
- * Build the lazy, memoized accessor a function sees for one argument.
+ * The lazy, memoized accessor a function sees for one argument.
  *
  * Laziness is not an optimization here, it is a correctness requirement: `IF`
  * and `IFERROR` must be able to *not* evaluate a branch whose evaluation would
@@ -398,111 +526,184 @@ function beside(value: FormulaValue, other: FormulaValue): FormulaValue {
  * a function reading the same argument as both a value and a grid evaluates
  * it once.
  */
-function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): FnArg {
-  let evaluated: EvalResult | null = null;
-  const resolve = (): EvalResult => (evaluated ??= evalNode(node, ctx, frame));
-  let gridCache: GridResult | null = null;
-  const isRangeNode = node.kind === 'range' || node.kind === 'colrange' || node.kind === 'rowrange';
-  const lazyGrid = (): GridResult => {
-    if (gridCache) {
-      return gridCache;
+class Argument implements FnArg {
+  private evaluated: EvalResult | null;
+  private read: GridResult | null = null;
+  private named: Areas | null | undefined = undefined;
+  /** The arguments of a call, shared by its value and the cells it names. */
+  private args: readonly Argument[] | undefined = undefined;
+  private readonly omitted: boolean;
+
+  constructor(
+    private readonly node: AstNode,
+    private readonly ctx: EvalContext,
+    private readonly frame: Frame,
+    /** What it comes to, when that is known without `node`. */
+    known: EvalResult | null = null,
+  ) {
+    this.evaluated = known;
+    this.omitted = node.kind === 'blank' && known === null;
+  }
+
+  resolve(): EvalResult {
+    return (this.evaluated ??= this.evaluate());
+  }
+
+  private evaluate(): EvalResult {
+    const { node, ctx, frame } = this;
+    switch (node.kind) {
+      case 'call':
+        return evalCall(node.name, this.argsOf(node), ctx, frame);
+      case 'sheets':
+      case 'union':
+      case 'intersection':
+      case 'span':
+      case 'spill':
+        return cellsAt(this.areas(), ctx);
+      default:
+        return evalNode(node, ctx, frame);
     }
-    const result = resolve();
-    if (result.kind === 'range') {
-      gridCache = rangeToGrid(result, ctx);
-    } else if (result.kind === 'grid') {
-      gridCache = { ok: true, grid: result.grid };
-    } else if (result.value.type === 'error') {
-      gridCache = { ok: false, error: result.value };
-    } else {
-      gridCache = { ok: true, grid: scalarGrid(result.value) };
+  }
+
+  private argsOf(node: { args: readonly AstNode[] }): readonly Argument[] {
+    return (this.args ??= node.args.map((arg) => makeArg(arg, this.ctx, this.frame)));
+  }
+
+  value(): FormulaValue {
+    return asScalar(this.resolve()) ?? errorValue('#VALUE!');
+  }
+
+  grid(): GridResult {
+    const result = this.lazyGrid();
+    if (result.ok) {
+      // Read a range's cells now, as this call always has (see RangeGrid).
+      void result.grid.cells;
     }
-    return gridCache;
-  };
-  return {
-    value(): FormulaValue {
-      return asScalar(resolve()) ?? errorValue('#VALUE!');
-    },
-    grid(): GridResult {
-      const result = lazyGrid();
-      if (result.ok) {
-        // Read a range's cells now, as this call always has (see RangeGrid).
-        void result.grid.cells;
+    return result;
+  }
+
+  lazyGrid(): GridResult {
+    return (this.read ??= this.readGrid());
+  }
+
+  private readGrid(): GridResult {
+    const { ctx, frame } = this;
+    const result = this.resolve();
+    if (result.kind === 'range' || result.kind === 'areas') {
+      const read = result.kind === 'range' ? rangeToGrid(result, ctx) : areasToGrid(result.areas, ctx);
+      const work = frame.fn.lambdas;
+      if (work && read.ok) {
+        work.cells += read.grid.rows * read.grid.cols;
       }
-      return result;
-    },
-    lazyGrid,
-    isRange(): boolean {
-      return isRangeNode;
-    },
-    isOmitted(): boolean {
-      return node.kind === 'blank';
-    },
-    isSingle(): boolean {
-      return resolve().kind === 'scalar';
-    },
-    area() {
-      return referenceArea(node, ctx, frame.shift);
-    },
-    leftOut(leaving) {
-      return leftOutOf(node, ctx, frame.shift, leaving);
-    },
-  };
+      return read;
+    }
+    if (result.kind === 'grid') {
+      return { ok: true, grid: result.grid };
+    }
+    const value = result.kind === 'scalar' ? result.value : errorValue('#CALC!');
+    return value.type === 'error' ? { ok: false, error: value } : { ok: true, grid: scalarGrid(value) };
+  }
+
+  isRange(): boolean {
+    const { kind } = this.node;
+    if (
+      kind === 'range' ||
+      kind === 'colrange' ||
+      kind === 'rowrange' ||
+      kind === 'sheets' ||
+      kind === 'union'
+    ) {
+      return true;
+    }
+    if (kind === 'ref' || this.resolve().kind === 'scalar') {
+      return false;
+    }
+    const at = this.areas();
+    return at?.ok === true;
+  }
+
+  isOmitted(): boolean {
+    return this.omitted;
+  }
+
+  isSingle(): boolean {
+    return this.resolve().kind === 'scalar';
+  }
+
+  areas(): Areas | null {
+    if (this.named === undefined) {
+      const { node, ctx, frame } = this;
+      this.named = areasOf(node, ctx, frame, node.kind === 'call' ? this.argsOf(node) : undefined);
+    }
+    return this.named;
+  }
+
+  area(): Area | null {
+    const at = this.areas();
+    if (!at?.ok) {
+      return at;
+    }
+    return at.areas.length === 1
+      ? { ok: true, area: at.areas[0] }
+      : { ok: false, error: errorValue('#VALUE!') };
+  }
+
+  leftOut(leaving: Leaving): LeftOut | null {
+    const at = this.area();
+    return at?.ok ? leftOutOf(at.area, this.ctx, leaving) : null;
+  }
+
+  lambda(): LambdaValue | null {
+    const result = this.resolve();
+    return result.kind === 'lambda' ? result.lambda : null;
+  }
 }
 
-/**
- * The cells a reference node names, worked out from the node alone — no cell
- * is read, so `=ROW(A1)` in A1 is not a circular reference. Null for a node
- * that is not a reference. Rows move by `shift` as they do when the
- * reference is read; a whole-column or whole-row range spans the used rows or
- * columns of its worksheet, and a worksheet that does not exist is #REF!.
- */
-function referenceArea(
-  node: AstNode,
-  ctx: EvalContext,
-  shift: number,
-): { ok: true; area: RefArea } | { ok: false; error: FormulaValue } | null {
-  if (node.kind !== 'ref' && node.kind !== 'range' && node.kind !== 'colrange' && node.kind !== 'rowrange') {
-    return null;
-  }
-  const bounds = boundsFor(node.sheet, ctx);
-  if (!bounds) {
-    return { ok: false, error: errorValue('#REF!') };
-  }
-  const row = (written: number, fixed: true | undefined): number => (fixed ? written : written + shift);
-  // Two written ends, in either order, as an inclusive [first, last].
-  const ends = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
-  let rows: [number, number];
-  let cols: [number, number];
-  switch (node.kind) {
-    case 'ref':
-      rows = ends(row(node.row, node.absRow), row(node.row, node.absRow));
-      cols = [node.col, node.col];
-      break;
-    case 'range':
-      rows = ends(row(node.from.row, node.from.absRow), row(node.to.row, node.to.absRow));
-      cols = ends(node.from.col, node.to.col);
-      break;
-    case 'colrange':
-      rows = [0, bounds.rows - 1];
-      cols = ends(node.fromCol, node.toCol);
-      break;
-    case 'rowrange':
-      rows = ends(row(node.fromRow, node.absFrom), row(node.toRow, node.absTo));
-      cols = [0, bounds.cols - 1];
-      break;
-  }
-  return { ok: true, area: { top: rows[0], bottom: rows[1], left: cols[0], right: cols[1] } };
+/** The accessor of an argument; a variable is the one it was given. */
+function makeArg(node: AstNode, ctx: EvalContext, frame: Frame): Argument {
+  return node.kind === 'name' ? named(node.name, frame) : new Argument(node, ctx, frame);
 }
 
-/** Which cells of the grid of a reference a subtotal does not count (see `EvalContext.leftOut`), or null. */
-function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, leaving: Leaving): LeftOut | null {
-  const named = referenceArea(node, ctx, shift);
-  if (!named?.ok || !ctx.leftOut) {
-    return null;
+/** An argument that is worked out already. */
+function knownArg(
+  value: ValueGrid | FormulaValue,
+  { ctx, frame }: { ctx: EvalContext; frame: Frame },
+): Argument {
+  const result: EvalResult = isSeveral(value) ? { kind: 'grid', grid: value } : scalar(value);
+  return new Argument({ kind: 'blank' }, ctx, frame, result);
+}
+
+/** What stands for a parameter of a lambda that is not given. */
+const LEFT_OUT = new Argument(
+  { kind: 'blank' },
+  { getCell: () => EMPTY_VALUE },
+  {
+    shift: 0,
+    fn: { nowMs: 0, displayLanguage: DEFAULT_DISPLAY_LANGUAGE },
+  },
+);
+
+/** The cells of several ranges, one after the other, as one column. */
+function areasToGrid(areas: readonly RefArea[], ctx: EvalContext): GridResult {
+  const cells: FormulaValue[][] = [];
+  for (const area of areas) {
+    const read = rangeToGrid(area, ctx);
+    if (!read.ok) {
+      return read;
+    }
+    if (cells.length + read.grid.rows * read.grid.cols > MAX_RANGE_CELLS) {
+      return { ok: false, error: errorValue('#VALUE!') };
+    }
+    for (const value of flattenGrid(read.grid)) {
+      cells.push([value]);
+    }
   }
-  const { area } = named;
-  const leftOut = ctx.leftOut((node as { sheet?: string }).sheet, area, leaving);
+  return { ok: true, grid: makeGrid(cells) };
+}
+
+/** Which cells of an area a subtotal does not count (see `EvalContext.leftOut`), or null. */
+function leftOutOf(area: RefArea, ctx: EvalContext, leaving: Leaving): LeftOut | null {
+  const leftOut = ctx.leftOut?.(area.sheet, area, leaving) ?? null;
   return leftOut && ((row, col) => leftOut(area.top + row, area.left + col));
 }
 
@@ -514,7 +715,7 @@ function leftOutOf(node: AstNode, ctx: EvalContext, shift: number, leaving: Leav
  * A grid result becomes a `grid` evaluation result, which the workbook turns
  * into a spill. Everything else is a scalar.
  */
-function evalCall(name: string, args: AstNode[], ctx: EvalContext, frame: Frame): EvalResult {
+function evalCall(name: string, args: readonly Argument[], ctx: EvalContext, frame: Frame): EvalResult {
   const fn = lookupFunction(name);
   if (!fn) {
     return scalar(errorValue('#NAME?'));
@@ -522,10 +723,12 @@ function evalCall(name: string, args: AstNode[], ctx: EvalContext, frame: Frame)
   if (args.length < fn.minArgs || args.length > fn.maxArgs) {
     return scalar(errorValue('#ERROR!'));
   }
-  const accessors = args.map((node) => makeArg(node, ctx, frame));
   let result: FnResult;
   try {
-    result = fn.call(accessors, frame.fn);
+    if (fn.isReference?.(args)) {
+      return cellsAt(withinSheets(fn.areas!(args, frame.fn), ctx), ctx);
+    }
+    result = fn.call(args, frame.fn);
   } catch (error) {
     if (error instanceof EvaluationStopped) {
       throw error;

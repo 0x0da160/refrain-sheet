@@ -9,7 +9,8 @@
  *
  * Nothing is marked for a single cell, which has its own outline, nor while
  * the sheet is sorted, when the range's rows are not next to each other. An
- * edge outside the rendered window is not drawn.
+ * edge outside the rendered window is not drawn. Next to hidden rows or
+ * columns, "before" and "after" are the first ones shown past them.
  */
 import type { CellRange } from '../../core/clipboard';
 import { spanOf } from './cell-span';
@@ -17,7 +18,23 @@ import { spanOf } from './cell-span';
 const BELOW = 'range-edge-below';
 const AFTER = 'range-edge-after';
 
-export function markRangeOutline(canvas: HTMLElement, range: CellRange | null, sorted: boolean): void {
+/** The shown row and column before a range, and after it, past any hidden ones: -1, or the count, at the sheet's edge. */
+export interface Around {
+  before: { row: number; col: number };
+  after: { row: number; col: number };
+}
+
+const nextTo = ({ top, left, bottom, right }: CellRange): Around => ({
+  before: { row: top - 1, col: left - 1 },
+  after: { row: bottom + 1, col: right + 1 },
+});
+
+export function markRangeOutline(
+  canvas: HTMLElement,
+  range: CellRange | null,
+  sorted: boolean,
+  { before, after }: Around = nextTo(range ?? { top: 0, left: 0, bottom: 0, right: 0 }),
+): void {
   for (const old of canvas.querySelectorAll(`.${BELOW}, .${AFTER}`)) {
     old.classList.remove(BELOW, AFTER);
   }
@@ -29,19 +46,23 @@ export function markRangeOutline(canvas: HTMLElement, range: CellRange | null, s
     const { top, left, bottom, right } = spanOf(cell);
     cell.classList.toggle(
       BELOW,
-      (bottom === range.bottom || bottom === range.top - 1) && left <= range.right && right >= range.left,
+      (within(bottom, range.bottom, after.row - 1) || within(bottom, before.row, range.top - 1)) &&
+        left <= range.right &&
+        right >= range.left,
     );
     cell.classList.toggle(
       AFTER,
-      (right === range.right || right === range.left - 1) && top <= range.bottom && bottom >= range.top,
+      (within(right, range.right, after.col - 1) || within(right, before.col, range.left - 1)) &&
+        top <= range.bottom &&
+        bottom >= range.top,
     );
   }
-  if (range.top === 0) {
+  if (before.row < 0) {
     for (const head of canvas.querySelectorAll<HTMLElement>('[data-colhead]')) {
       head.classList.toggle(BELOW, within(Number(head.dataset.colhead), range.left, range.right));
     }
   }
-  if (range.left === 0) {
+  if (before.col < 0) {
     for (const head of canvas.querySelectorAll<HTMLElement>('[data-rowhead]')) {
       head.classList.toggle(AFTER, within(Number(head.dataset.rowhead), range.top, range.bottom));
     }

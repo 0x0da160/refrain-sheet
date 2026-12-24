@@ -11,6 +11,7 @@ import { MAX_VALIDATION_RULES, validateValidation } from './data-validation';
 import { MAX_CONDITIONAL_FORMAT_RULES, validateConditionalFormat } from './conditional-format';
 import type { RsfWorksheetData } from './rsf-codec';
 import { MAX_SHEET_OBJECTS, validateObject } from './sheet-objects';
+import { tidySpans } from './hidden-lines';
 import { tidyMerges } from './merged-cells';
 import { clipPrintArea } from './print-area';
 import { Worksheet } from './worksheet';
@@ -48,6 +49,9 @@ export function worksheetFromData(entry: RsfWorksheetData): Worksheet {
   }
   sheet.printArea = entry.printArea ?? null;
   sheet.merges = entry.mergedCells ?? [];
+  sheet.hiddenRows = entry.hiddenRows ?? [];
+  sheet.hiddenCols = entry.hiddenColumns ?? [];
+  sheet.hidden = entry.hidden === true;
   sheet.validations = entry.validations?.slice() ?? [];
   sheet.conditionalFormats = entry.conditionalFormats?.slice() ?? [];
   sheet.objects = entry.objects?.slice() ?? [];
@@ -87,6 +91,18 @@ function displayToData(sheet: Worksheet): RsfWorksheetData['display'] {
     };
   }
   return undefined;
+}
+
+/** What a person hid: rows and columns of the worksheet, and the worksheet itself. */
+function hiddenToData(sheet: Worksheet): Pick<RsfWorksheetData, 'hiddenRows' | 'hiddenColumns' | 'hidden'> {
+  const grid = sheet.kind === 'grid' && sheet.paper === undefined;
+  const hiddenRows = grid ? tidySpans(sheet.hiddenRows, sheet.rowCount) : [];
+  const hiddenColumns = grid ? tidySpans(sheet.hiddenCols, sheet.columnCount) : [];
+  return {
+    ...(hiddenRows.length > 0 ? { hiddenRows } : {}),
+    ...(hiddenColumns.length > 0 ? { hiddenColumns } : {}),
+    ...(sheet.hidden ? { hidden: true } : {}),
+  };
 }
 
 /** The persisted record of a worksheet whose non-empty cells are `cells`. */
@@ -130,6 +146,7 @@ export function worksheetToData(sheet: Worksheet, cells: Array<[number, number, 
   if (merges.length > 0 && sheet.kind === 'grid') {
     entry.mergedCells = merges;
   }
+  Object.assign(entry, hiddenToData(sheet));
   if (sheet.paper !== undefined && sheet.kind === 'grid') {
     entry.paper = sheet.paper;
   }

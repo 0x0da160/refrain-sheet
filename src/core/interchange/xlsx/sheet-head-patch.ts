@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * Changes to what stands before the cells of a worksheet part: the color of
- * its tab, whether it is filtered, how it is shown (frozen panes, grid lines, zoom) and the widths of
- * its columns. Each element keeps everything about it that did not change.
+ * its tab, whether it is filtered, how it is shown (frozen panes, grid lines,
+ * zoom) and its columns, their widths and which are hidden. Each element keeps everything about it that did not change.
  */
 import { cellLabel } from '../../formula';
 import type { FreezePanes } from '../../workbook/worksheet';
+import { changedLines, type HiddenChange, hiddenNow } from './hidden-change';
+import { attrOf } from './moved-xml';
 import {
   type ElementSpan,
   placeFor,
@@ -17,8 +19,9 @@ import {
   takeApart,
   withAttr,
 } from './raw-xml';
+import { DEFAULT_WIDTH } from './sheet-geometry';
 import { argb } from './styles-write';
-import { numAttr, tag, XmlScanner } from './xml';
+import { boolAttr, numAttr, tag, XmlScanner } from './xml';
 
 /** What is to change; a key that is absent stays as the file has it. */
 export interface HeadChange {
@@ -32,6 +35,7 @@ export interface HeadChange {
   filtered?: boolean;
   /** Column widths in the format's unit; null is the worksheet's usual one. */
   widths?: ReadonlyMap<number, number | null>;
+  hiddenCols?: HiddenChange | null;
 }
 
 /** The elements before the cells, in the format's order. */
@@ -57,7 +61,7 @@ export function patchHead(
     const text = make(known ? src.slice(known.from, known.to) : null);
     splices.push(known ? { from: known.from, to: known.to, text } : { from: at, to: at, text });
   };
-  const { tabColor, freeze, gridlines, zoom, filtered, widths } = change;
+  const { tabColor, freeze, gridlines, zoom, filtered, widths = new Map(), hiddenCols = null } = change;
   const isPlain = !elements.some(({ name }) => name === 'sheetPr');
   if (tabColor !== undefined || (filtered !== undefined && (filtered || !isPlain))) {
     put('sheetPr', (xml) => {
@@ -84,8 +88,11 @@ export function patchHead(
       return putTogether(views);
     });
   }
-  if (widths && widths.size > 0) {
-    put('cols', (xml) => columnsWith(xml ?? `<${prefix}cols/>`, widths));
+  if (widths.size > 0 || hiddenCols) {
+    const format = elements.find(({ name }) => name === 'sheetFormatPr');
+    const own = format && attrOf(src.slice(format.from, format.to), 'defaultColWidth');
+    const usual = numAttr(own) ?? DEFAULT_WIDTH;
+    put('cols', (xml) => columnsWith(xml ?? `<${prefix}cols/>`, usual, widths, hiddenCols));
   }
   return splices;
 }
@@ -122,6 +129,14 @@ function viewWith(xml: string, { freeze, gridlines, zoom }: HeadChange): string 
   return putTogether(view);
 }
 
+/** What becomes of a column: its width, null being the usual one, and whether it is hidden; undefined: as before. */
+interface ColumnChange {
+  width: number | null | undefined;
+  hidden: boolean | undefined;
+}
+
+const SAME: ColumnChange = { width: undefined, hidden: undefined };
+
 interface Columns {
   from: number;
   to: number;
@@ -129,8 +144,17 @@ interface Columns {
   xml: string | null;
 }
 
-/** `<cols>` with the columns in `widths` (0-based) given theirs and every other setting kept. */
-function columnsWith(xml: string, widths: ReadonlyMap<number, number | null>): string {
+/**
+ * `<cols>` with the columns in `widths` (0-based) and `hidden` given theirs and
+ * every other setting kept. A changed setting always says a width, if only the
+ * `usual` one: without it, some applications show the column with none.
+ */
+function columnsWith(
+  xml: string,
+  usual: number,
+  widths: ReadonlyMap<number, number | null>,
+  hidden: HiddenChange | null,
+): string {
   const list = takeApart(xml);
   const known = list.children
     .flatMap((column): Columns[] => {
@@ -142,21 +166,30 @@ function columnsWith(xml: string, widths: ReadonlyMap<number, number | null>): s
     })
     .sort((a, b) => a.from - b.from);
   const prefix = prefixOf(list.tag);
-  const out: Array<Columns & { width: number | null | undefined }> = [];
-  const add = (from: number, to: number, setting: string | null, width: number | null | undefined): void => {
+  const out: Array<Columns & ColumnChange> = [];
+  const add = (from: number, to: number, setting: string | null, change: ColumnChange): void => {
     const last = out[out.length - 1];
-    if (last && last.to === from - 1 && last.xml === setting && last.width === width) {
+    if (
+      last?.to === from - 1 &&
+      last.xml === setting &&
+      last.width === change.width &&
+      last.hidden === change.hidden
+    ) {
       last.to = to;
-    } else if (setting !== null || (width !== null && width !== undefined)) {
-      out.push({ from, to, xml: setting, width });
+    } else if (setting !== null || typeof change.width === 'number' || change.hidden) {
+      out.push({ from, to, xml: setting, ...change });
     }
   };
-  const changed = [...widths.keys()].sort((a, b) => a - b);
+  const changed = [...new Set([...widths.keys(), ...changedLines(hidden)])].sort((a, b) => a - b);
+  const changeOf = (col: number): ColumnChange => ({
+    width: widths.get(col),
+    hidden: hiddenNow(hidden, col),
+  });
   let next = 0;
   /** The changed columns before `end` that no setting of the file is about. */
   const addNew = (end: number): void => {
     for (; next < changed.length && changed[next] < end; next++) {
-      add(changed[next], changed[next], null, widths.get(changed[next]));
+      add(changed[next], changed[next], null, changeOf(changed[next]));
     }
   };
   for (const { from, to, xml: setting } of known) {
@@ -164,22 +197,48 @@ function columnsWith(xml: string, widths: ReadonlyMap<number, number | null>): s
     let at = from;
     for (; next < changed.length && changed[next] <= to; next++) {
       const column = changed[next];
-      if (column > at) add(at, column - 1, setting, undefined);
-      add(column, column, setting, widths.get(column));
+      if (column > at) add(at, column - 1, setting, SAME);
+      add(column, column, setting, changeOf(column));
       at = column + 1;
     }
-    if (at <= to) add(at, to, setting, undefined);
+    if (at <= to) add(at, to, setting, SAME);
   }
   addNew(Infinity);
-  list.children = out.map(({ from, to, xml: setting, width }) => {
+  const columns = out.map(({ from, to, xml: setting, width, hidden: hides }) => {
     let column = takeApart(setting ?? `<${prefix}col/>`).tag;
     column = withAttr(withAttr(column, 'min', from + 1), 'max', to + 1);
+    if (hides !== undefined) {
+      column = withHidden(column, hides, 'width', 'customWidth');
+    }
     if (width !== undefined) {
       column = withAttr(column, 'bestFit', undefined);
       column = withAttr(column, 'width', width ?? undefined);
       column = withAttr(column, 'customWidth', width === null ? undefined : 1);
     }
+    const isChanged = hides !== undefined || width !== undefined;
+    if (isChanged && saysMore(column) && !attrOf(column, 'width')) {
+      column = withAttr(column, 'width', usual);
+    }
     return { name: 'col', xml: `${column.slice(0, -1)}/>` };
   });
+  list.children = columns.filter(({ xml: column }) => saysMore(column));
   return list.children.length === 0 ? '' : putTogether(list);
+}
+
+/** Whether a setting is about more than which columns it is for. */
+function saysMore(column: string): boolean {
+  const scan = new XmlScanner(column);
+  return scan.next() && Object.keys(scan.allAttrs()).some((name) => name !== 'min' && name !== 'max');
+}
+
+/**
+ * The tag of a row or of columns, hidden or shown. A `size` of 0 hides them
+ * too, so to be shown they get the usual one.
+ */
+export function withHidden(tag: string, hidden: boolean, size: string, custom: string): string {
+  if (boolAttr(attrOf(tag, 'hidden')) !== hidden) {
+    tag = withAttr(tag, 'hidden', hidden ? 1 : undefined);
+  }
+  const isFlat = !hidden && numAttr(attrOf(tag, size)) === 0;
+  return isFlat ? withAttr(withAttr(tag, size, undefined), custom, undefined) : tag;
 }

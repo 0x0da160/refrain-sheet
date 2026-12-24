@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** Rows, columns and worksheets that changed places, saved back into an `.xlsx` file. */
 import { describe, expect, it } from 'vitest';
+import { setSheetsHidden } from '../../src/app/state/hidden-lines';
 import { formatValue } from '../../src/core/formula';
 import { OpenXlsx, type SavedXlsx } from '../xlsx-edits';
 import {
@@ -722,7 +723,12 @@ describe('worksheets saved into an .xlsx file', () => {
         { name: 'Two', xml: rowsXml([[n(2)]]), state: 'veryHidden' },
       ],
     });
-    const file = await saved(book, (now) => remove(now, 0));
+    expect(remove(book, 0)).toBe(false); // the other one is hidden
+    const file = await saved(
+      book,
+      ({ state, tab, doc }) => setSheetsHidden(state, tab, [doc.sheets[1].id], false),
+      (now) => remove(now, 0),
+    );
     expect(listed(file)).toBe('<sheet name="Two" sheetId="2" r:id="rId2"/>');
   });
 });

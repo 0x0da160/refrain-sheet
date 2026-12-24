@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * The few changes beside the worksheets that writing cells into an `.xlsx`
- * file asks for: the workbook is to be recalculated when it is opened, and it
- * has the window that how a worksheet is shown belongs to. Every other
- * character of the part stays.
+ * file asks for: the workbook is to be recalculated when it is opened, it
+ * says which worksheets are hidden, and it has the window that how one is
+ * shown belongs to. Every other character of the part stays.
  */
-import { attrOf } from './moved-xml';
-import { type ElementSpan, placeFor, prefixed, prefixOf, putTogether, takeApart } from './raw-xml';
-import { attrs, escapeXml, tag, XmlScanner } from './xml';
+import { attrOf, mapElements, mapTags } from './moved-xml';
+import { type ElementSpan, placeFor, prefixed, prefixOf, putTogether, takeApart, withAttr } from './raw-xml';
+import { attrs, escapeXml, numAttr, tag, XmlScanner } from './xml';
 
 /** The elements of a workbook that come before its calculation settings, as the format orders them. */
 const BEFORE_CALCULATION = new Set(['sheets', 'functionGroups', 'externalReferences', 'definedNames']);
@@ -116,4 +116,53 @@ export function withSheetNames(xml: string, names: readonly SheetName[]): string
   const at = known?.from ?? placeFor('definedNames', UP_TO_NAMES, before, start);
   const text = list.children.length === 0 ? '' : putTogether(list);
   return `${xml.slice(0, at)}${text}${xml.slice(known?.to ?? at)}`;
+}
+
+const isHidden = (sheet: string): boolean => (attrOf(sheet, 'state') ?? 'visible') !== 'visible';
+
+/**
+ * The text of a workbook part whose sheets are hidden or shown as `hidden`
+ * says by their places in it. One hidden in a way of its own, which only a
+ * macro undoes, stays so, and the file does not open on a hidden one.
+ */
+export function withHiddenSheets(xml: string, hidden: ReadonlyMap<number, boolean>): string {
+  let shown: boolean[] = [];
+  let changed = false;
+  const listed = mapElements(
+    xml,
+    new Map([
+      [
+        'sheets',
+        (own: string) => {
+          const list = takeApart(own);
+          const sheets = list.children.filter(({ name }) => name === 'sheet');
+          for (const [i, sheet] of sheets.entries()) {
+            const now = hidden.get(i);
+            if (now !== undefined && now !== isHidden(sheet.xml)) {
+              changed = true;
+              sheet.xml = withAttr(sheet.xml, 'state', now ? 'hidden' : undefined);
+            }
+          }
+          shown = sheets.map(({ xml: sheet }) => !isHidden(sheet));
+          return changed ? putTogether(list) : own;
+        },
+      ],
+    ]),
+  );
+  if (!changed) {
+    return xml;
+  }
+  const openedOn = (own: string): string =>
+    mapTags(own, (name, view) => {
+      const at = name === 'workbookView' ? (numAttr(attrOf(view, 'activeTab')) ?? 0) : -1;
+      const next = shown.indexOf(true, at);
+      return at < 0 || shown[at] ? view : withAttr(view, 'activeTab', next < 0 ? shown.indexOf(true) : next);
+    });
+  return mapElements(listed, new Map([['bookViews', openedOn]]));
+}
+
+/** The text of a worksheet part that is not among the ones selected, as a hidden one cannot be. */
+export function unselected(xml: string): string {
+  const [view] = /<(?:[\w.-]+:)?sheetView\s[^>]*>/.exec(xml) ?? [];
+  return view === undefined ? xml : xml.replace(view, () => withAttr(view, 'tabSelected', undefined));
 }

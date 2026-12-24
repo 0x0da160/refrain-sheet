@@ -125,6 +125,7 @@ export function addFeatures(ctx: FeatureContext, sheets: readonly LoadedSheet[])
     applyView(sheet, parts.get('sheetViews')?.[0]);
     sheet.tabColor =
       sheetColor(child(parts.get('sheetPr')?.[0], 'tabColor'), ctx.styles.palette) ?? undefined;
+    sheet.hidden = source.hidden;
     sheet.locked = boolAttr(parts.get('sheetProtection')?.[0]?.attrs.sheet);
     for (const { row, col, text } of comments) {
       if (sheet.contains(row, col)) {
@@ -173,7 +174,7 @@ function applyView(sheet: Worksheet, views: XmlNode | undefined): void {
   }
 }
 
-/** The worksheet's filter, or its first table's; rows it does not account for are reported as hidden. */
+/** The worksheet's filter, or its first table's, and what is hidden: rows it does not account for are so by hand. */
 function addFilter(
   ctx: FeatureContext,
   { sheet, builder, source }: LoadedSheet,
@@ -184,9 +185,10 @@ function addFilter(
   const node =
     builder.parts.get('autoFilter')?.[0] ??
     tables.map((table) => child(table, 'autoFilter')).find((filter) => filter !== undefined);
-  const hidden = builder.hiddenRowSet;
-  sheet.filter = readFilter(node, { sheet, cells, hidden, losses: ctx.losses, budget });
-  builder.reportHidden(sheet.filter && sheet.filter.columns.length > 0 ? sheet.filter : null);
+  const hidden = builder.hiddenRows(sheet);
+  const { filter, hides } = readFilter(node, { sheet, cells, hidden, losses: ctx.losses, budget });
+  sheet.filter = filter;
+  builder.hide(sheet, hides);
   for (const table of tables) {
     const area = readArea(table.attrs.ref);
     ctx.losses.add('table', sheet.name, area?.top ?? 0, area?.left ?? 0);

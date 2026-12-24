@@ -5,6 +5,7 @@ import type { CellValidation } from './data-validation';
 import type { SheetFilter } from './filter';
 import type { LosslessDocument } from '../csv/lossless-document';
 import type { PrintArea } from '../print-layout';
+import type { HiddenSpans } from './hidden-lines';
 import type { MergedRange } from './merged-cells';
 import { pivotLinksEqual, type PivotLink } from '../pivot';
 import type { SheetOrganization } from './sheet-folders';
@@ -63,6 +64,8 @@ export type SheetOperation =
   | { action: 'move'; sheetId: string; from: number; to: number }
   /** Set or clear (`undefined`) a worksheet's tab color. */
   | { action: 'tabColor'; sheetId: string; before: string | undefined; after: string | undefined }
+  /** Hide a worksheet from the strip (`hidden`), or show it again. */
+  | { action: 'visibility'; sheetId: string; before: boolean; after: boolean }
   /** Swap the sheet folders, the worksheet order, and each worksheet's folder. */
   | { action: 'organize'; before: SheetOrganization; after: SheetOrganization };
 
@@ -180,6 +183,18 @@ export type Operation =
    */
   | { type: 'merges'; before: readonly MergedRange[]; after: readonly MergedRange[]; sheetId?: string }
   /**
+   * Swap the rows or columns a person hid on a worksheet. Like `validations`,
+   * a structural entry carries a snapshot ahead of a deletion or move, so
+   * undo hides the rows or columns it brings back again.
+   */
+  | {
+      type: 'hiddenLines';
+      axis: 'row' | 'col';
+      before: HiddenSpans;
+      after: HiddenSpans;
+      sheetId?: string;
+    }
+  /**
    * Delete or restore whole rows of a plain CSV document, keeping every
    * other byte of the file (docs/proposals/csv-row-deletion.md). `records`
    * are record numbers in the file as opened, ascending, so the operation
@@ -252,7 +267,8 @@ function isEmpty(entry: HistoryEntry): boolean {
       op.type === 'conditionalFormats' ||
       op.type === 'objects' ||
       op.type === 'printArea' ||
-      op.type === 'merges'
+      op.type === 'merges' ||
+      op.type === 'hiddenLines'
     ) {
       return op.before === op.after;
     }

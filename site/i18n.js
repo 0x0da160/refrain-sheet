@@ -346,7 +346,7 @@ export const I18N = {
       '開けます。区切り文字はカンマ・セミコロン・タブから判定し、違っていたら区切り文字を指定して開き直せます。保存するときも、元の区切り文字のまま書き戻します。拡張子が.tsvのファイルも、CSVと同じように開きます。1行に1つのJSONオブジェクトを書いたJSONL（.jsonl、.ndjson）も、表として開いて編集できます。',
     'faq.q18': 'XLSXファイルを開けますか？',
     'faq.a18':
-      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、列の幅、条件付き書式、コメント、画像、グラフなどを読み込みます。保存すると、値、数式、書式、セルの結合、列の幅、コメント、フィルター、画像、図形、グラフ、行・列・シートの挿入や削除など、変更したところだけを書き換え、テーブルやマクロのように対応していないものも、ファイルにはそのまま残ります。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせし、新しいRSFファイルとして保存することもできます。表をXLSXファイルとして書き出すこともできます。',
+      '開いて編集し、同じファイルに保存できます。数式、書式、セルの結合、列の幅、条件付き書式、コメント、画像、グラフなどを読み込みます。保存すると、値、数式、書式、セルの結合、列の幅、コメント、フィルター、画像、図形、グラフ、行・列・シートの挿入や削除、表示と非表示の切り替えなど、変更したところだけを書き換え、テーブルやマクロのように対応していないものも、ファイルにはそのまま残ります。XLSXファイルに保存できない変更があるときは、保存する前に一覧でお知らせし、新しいRSFファイルとして保存することもできます。表をXLSXファイルとして書き出すこともできます。',
     'faq.q6': 'CSVのまま数式や色を付けられますか？',
     'faq.a6':
       'CSVのままでは、数式や書式（太字・色・罫線など）は使えません。数式や書式はRSFスプレッドシートの機能で、使うときはRSFへ明示的に変換します。並べ替え・フィルタ・ピボットテーブル、「値を整える」、行の削除と重複する行の削除は、CSVのままでも使えます。変換しても元のCSVファイルは変更されず、書式設定はセルの値・数式の結果・CSVの書き出しを変えません。',
@@ -1019,7 +1019,7 @@ export const I18N = {
       'Yes. The delimiter is detected among comma, semicolon and tab, and if the guess is wrong you can reopen the file with a chosen delimiter. Saving writes the file back with its original delimiter. Files named .tsv open the same way as CSV files. JSONL files (.jsonl and .ndjson, one JSON object on each line) also open as a table you can edit.',
     'faq.q18': 'Can it open XLSX files?',
     'faq.a18':
-      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, column widths, conditional formatting, comments, pictures, charts and more. Saving rewrites only what you changed, such as values, formulas, formatting, merged cells, column widths, comments, filters, pictures, shapes, charts, and inserted or deleted rows, columns and sheets; anything the app does not support, such as tables or macros, stays in the file as it was. Changes an XLSX file cannot hold are listed before you save, and you can save everything as a new RSF file instead. You can also export a table as an XLSX file.',
+      'Yes, and you can edit it and save it to the same file. It opens with its formulas, formatting, merged cells, column widths, conditional formatting, comments, pictures, charts and more. Saving rewrites only what you changed, such as values, formulas, formatting, merged cells, column widths, comments, filters, pictures, shapes, charts, and inserted, deleted, hidden or shown rows, columns and sheets; anything the app does not support, such as tables or macros, stays in the file as it was. Changes an XLSX file cannot hold are listed before you save, and you can save everything as a new RSF file instead. You can also export a table as an XLSX file.',
     'faq.q6': 'Can I add formulas or colors while keeping the file a CSV?',
     'faq.a6':
       'Formulas and formatting (bold, color, borders) need an RSF spreadsheet, and you convert to RSF explicitly when you want them. Sorting, filtering, pivot tables, Clean Up Values, and deleting rows or duplicate rows work on a CSV as it is. Converting does not change the original CSV file, and formatting never changes a cell’s value, formula results or CSV export.',

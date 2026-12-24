@@ -18,7 +18,9 @@ import { XmlSink } from './package-write';
 import { type ElementSpan, opened, prefixed, type Splice, spliced, withAttr } from './raw-xml';
 import { sameValue } from './result-check';
 import { textElement } from './shared-strings-write';
-import { type HeadChange, patchHead } from './sheet-head-patch';
+import { eachLine, type RowVisibility } from './hidden-change';
+import { hidesOtherRows } from './sheet-geometry';
+import { type HeadChange, patchHead, withHidden } from './sheet-head-patch';
 import { columnOfRef, readRoot, scalarValue } from './sheet-read';
 import { cached, formulaCell, typeOf } from './sheet-write';
 import { attrs, boolAttr, escapeXml, numAttr, XmlScanner } from './xml';
@@ -44,13 +46,6 @@ export interface CellEdit {
   retext?: (format: number) => CellWrite;
 }
 
-/** The rows a filter hides. */
-export interface FilteredRows {
-  readonly hidden: ReadonlySet<number>;
-  /** The rows the filter before could hide, which are shown when they are not hidden now; null for none. */
-  readonly before: { readonly from: number; readonly to: number } | null;
-}
-
 export interface SheetPatch {
   /** The cells to write, by row and column. */
   readonly cells: ReadonlyMap<number, ReadonlyMap<number, CellEdit>>;
@@ -63,8 +58,10 @@ export interface SheetPatch {
   /** The height the contents of a row need, in points, for a worksheet whose rows do not find their own. */
   heightNeeded(row: number): number;
   readonly head: HeadChange;
-  /** The rows a filter hides now, when that is another one. */
-  readonly filtered: FilteredRows | null;
+  /** The rows to hide and to show, when any are. */
+  readonly rows: RowVisibility | null;
+  /** Whether the app leaves a row out: asked for a row the file does not have. */
+  isHidden(row: number): boolean;
   /** What stands after the cells now, when that changes; it starts at `from`. */
   readonly tail: { readonly from: number; readonly text: string } | null;
   /** Where formulas may come to another result than the file stores. */
@@ -139,8 +136,10 @@ class SheetPatcher {
   private dimension: { from: number; to: number } | null = null;
   /** The height of rows without one of their own, in points, when the file fixes it. */
   private fixedHeight: number | null = null;
+  /** The file hides every row it does not have. */
+  private othersHidden = false;
   /** The rows with something to write, and how many of them are done. */
-  private readonly rows: readonly number[];
+  private rows: readonly number[] = [];
   private done = 0;
   /** What of {@link SheetPatch.stale} starts further down, and what the current row is in. */
   private readonly stale: Area[];
@@ -158,9 +157,6 @@ class SheetPatcher {
     private readonly patch: SheetPatch,
   ) {
     this.scan = new XmlScanner(src);
-    const rows = new Set([...patch.cells.keys(), ...patch.heights.keys()]);
-    patch.filtered?.hidden.forEach((row) => rows.add(row));
-    this.rows = [...rows].sort((a, b) => a - b);
     this.stale = [...patch.stale].sort((a, b) => a.top - b.top);
   }
 
@@ -230,13 +226,17 @@ class SheetPatcher {
         this.prefix = this.tag.slice(1, this.tag.indexOf('sheetData'));
         this.end = this.endOfPlainCells(scan.to);
         this.splices.push(...patchHead(this.src, elements, this.rootTo, this.prefix, this.patch.head));
+        this.rows = this.rowsToWrite();
         return true;
       }
       const { name, from } = scan;
       if (scan.name === 'dimension') {
         this.dimension = { from: scan.from, to: scan.to };
-      } else if (scan.name === 'sheetFormatPr' && boolAttr(scan.attr('customHeight'))) {
-        this.fixedHeight = numAttr(scan.attr('defaultRowHeight'));
+      } else if (scan.name === 'sheetFormatPr') {
+        this.othersHidden = hidesOtherRows(scan.allAttrs());
+        this.fixedHeight = boolAttr(scan.attr('customHeight'))
+          ? numAttr(scan.attr('defaultRowHeight'))
+          : null;
       } else if (scan.name === 'col') {
         const format = scan.attr('style');
         const from = numAttr(scan.attr('min'));
@@ -253,6 +253,14 @@ class SheetPatcher {
       }
     }
     return false;
+  }
+
+  private rowsToWrite(): number[] {
+    const { cells, heights, rows } = this.patch;
+    const shown = this.othersHidden && rows ? eachLine(rows.show) : [];
+    return [...new Set([...cells.keys(), ...heights.keys(), ...(rows?.hide ?? []), ...shown])].sort(
+      (a, b) => a - b,
+    );
   }
 
   /**
@@ -300,9 +308,9 @@ class SheetPatcher {
       }
       const changes = this.patch.cells.has(row) || this.patch.heights.has(row);
       if (!changes && this.staleHere.length === 0 && this.orphans.size === 0) {
-        if (this.isFiltered(row)) {
+        if (this.patch.rows) {
           const { tag } = this;
-          const now = this.withHidden(tag, row);
+          const now = this.shown(tag, row);
           if (now !== tag) this.splice(scan.from, scan.to, now);
         }
         this.skipRow();
@@ -355,28 +363,22 @@ class SheetPatcher {
       const row = this.rows[this.done];
       const edits = this.editsOf(row);
       const cells = this.newCells(row, edits, null);
+      const hidden = this.patch.isHidden(row);
       const own = this.withHeight(this.named(`<row${attrs({ r: row + 1 })}>`), row, false, edits);
-      const tag = this.withHidden(own, row);
+      const tag = hidden ? withAttr(own, 'hidden', 1) : own;
       if (cells !== '') {
         out += tag + cells + this.named('</row>');
-      } else if (this.patch.heights.get(row) != null || this.patch.filtered?.hidden.has(row)) {
+      } else if (this.patch.heights.get(row) != null || hidden !== this.othersHidden) {
         out += `${tag.slice(0, -1)}/>`;
       }
     }
     return out;
   }
 
-  /** Whether a filter says if the row is hidden. */
-  private isFiltered(row: number): boolean {
-    const { filtered } = this.patch;
-    const before = filtered?.before;
-    return filtered?.hidden.has(row) || (!!before && row >= before.from && row <= before.to);
-  }
-
-  /** The row's tag, hidden or shown as a filter has it now. */
-  private withHidden(tag: string, row: number): string {
-    const hides = this.patch.filtered?.hidden.has(row);
-    return this.isFiltered(row) ? withAttr(tag, 'hidden', hides ? 1 : undefined) : tag;
+  /** The row's tag, hidden or shown as it is now. */
+  private shown(tag: string, row: number): string {
+    const hidden = this.patch.rows?.now(row);
+    return hidden === undefined ? tag : withHidden(tag, hidden, 'ht', 'customHeight');
   }
 
   /** The row's tag with the height it is given, or one that fits what `edits` make of its cells. */
@@ -445,7 +447,7 @@ class SheetPatcher {
       }
       this.insert(scan.from, missing(Infinity));
     }
-    const newTag = this.withHidden(this.withHeight(this.withSpans(tag, spans), row, custom, writes), row);
+    const newTag = this.withHeight(this.shown(this.withSpans(tag, spans), row), row, custom, writes);
     if (content) {
       this.splice(from, to, `${opened(newTag)}${content}${this.named('</row>')}`);
     } else if (newTag !== tag) {

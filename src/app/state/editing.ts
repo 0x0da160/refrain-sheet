@@ -11,6 +11,7 @@ import { filtersEqual } from '../../core/workbook/filter';
 import { validationListsEqual } from '../../core/workbook/data-validation';
 import { conditionalFormatListsEqual } from '../../core/workbook/conditional-format';
 import { objectListsEqual } from '../../core/workbook/sheet-objects';
+import { spansEqual } from '../../core/workbook/hidden-lines';
 import { mergesEqual, mergeSplitBySort } from '../../core/workbook/merged-cells';
 import { printAreasEqual } from '../../core/workbook/print-area';
 import { pivotLinksEqual } from '../../core/pivot';
@@ -21,6 +22,7 @@ import type { StructuralOpsState } from './structural-ops';
 import type { Tab } from './types';
 import type { WorksheetsState } from './worksheets';
 import { deleteColWidths, insertColWidths } from './col-widths';
+import { leaveHidden } from './hidden-lines';
 import { setPivotLinkOn } from './pivot-links';
 import type { WriteGuards } from './write-guards';
 
@@ -164,6 +166,9 @@ export class EditingState {
       }
       if (op.type === 'merges') {
         return !mergesEqual(op.before, op.after);
+      }
+      if (op.type === 'hiddenLines') {
+        return !spansEqual(op.before, op.after);
       }
       if (op.type === 'pivot') {
         return !pivotLinksEqual(op.before, op.after);
@@ -371,6 +376,7 @@ export class EditingState {
     if (entry.sheetId !== undefined && isWorkbook(doc) && doc.sheetById(entry.sheetId)) {
       this.worksheetsState.activateSheet(tab, doc, entry.sheetId);
     }
+    leaveHidden(tab, entry);
   }
 
   private applyOp(
@@ -566,6 +572,9 @@ export class EditingState {
       case 'tabColor':
         doc.setTabColor(op.sheetId, forward ? op.after : op.before);
         return;
+      case 'visibility':
+        this.worksheetsState.applyVisibility(tab, doc, op.sheetId, forward ? op.after : op.before);
+        return;
       case 'organize':
         doc.applyOrganization(forward ? op.after : op.before);
         return;
@@ -593,13 +602,16 @@ const growsAtEnd = (tab: Tab, op: Extract<Operation, { type: 'rows' | 'cols' }>)
 /**
  * Apply an operation that swaps one of a worksheet's whole saved settings —
  * its filter, data-validation rules, conditional formats, objects, print
- * area or merged cells — to its `before` or `after` value.
+ * area, merged cells or hidden rows and columns — to its `before` or `after` value.
  */
 function applySwapOp(
   doc: RsfDocument,
   op: Extract<
     Operation,
-    { type: 'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' }
+    {
+      type:
+        'filter' | 'validations' | 'conditionalFormats' | 'objects' | 'printArea' | 'merges' | 'hiddenLines';
+    }
   >,
   direction: 'before' | 'after',
 ): void {
@@ -619,6 +631,9 @@ function applySwapOp(
       return;
     case 'printArea':
       doc.setPrintAreaOn(op.sheetId, pick(op));
+      return;
+    case 'hiddenLines':
+      doc.setHiddenLinesOn(op.sheetId, op.axis, pick(op));
       return;
     case 'merges': {
       doc.setMergesOn(op.sheetId, pick(op));

@@ -480,6 +480,12 @@
     inset: -14px;
   }
 
+  .head-hidden::before {
+    content: '';
+    position: absolute;
+    inset: 0 -8px;
+  }
+
   .col-resize-handle {
     background: var(--canvas-selection-border);
     opacity: 0.35;
@@ -772,6 +778,80 @@
   color: var(--canvas-selection-border);
   border-color: var(--canvas-selection-border);
   opacity: 1;
+}
+
+/* Where rows or columns are hidden (src/ui/grid/hidden-marks.ts): a double
+   line along that edge of the header next to them, and a button on it that
+   shows them again. Always there, since nothing else says they are missing.
+   It keeps clear of a row's grip and of the column resize strip. */
+.vcell:is(.gap-before, .gap-after)::before {
+  content: '';
+  position: absolute;
+  border: 0 double var(--canvas-text-muted);
+  pointer-events: none;
+}
+
+.vhead.gap-before::before {
+  inset: 0 auto 0 0;
+  border-left-width: 3px;
+}
+
+.vhead.gap-after::before {
+  inset: 0 0 0 auto;
+  border-right-width: 3px;
+}
+
+.vrowhead.gap-before::before {
+  inset: 0 0 auto;
+  border-top-width: 3px;
+}
+
+.vrowhead.gap-after::before {
+  inset: auto 0 0;
+  border-bottom-width: 3px;
+}
+
+/* The only shown row or column, with hidden ones on both sides. */
+.vhead.gap-before.gap-after::before {
+  inset: 0;
+}
+
+.vrowhead.gap-before.gap-after::before {
+  inset: 0;
+}
+
+.head-hidden {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--canvas-text-muted);
+  cursor: pointer;
+}
+
+.head-hidden:hover {
+  color: var(--canvas-selection-border);
+}
+
+.vhead > .head-hidden {
+  inset: 0 auto 0 3px;
+}
+
+.vhead > .head-hidden-after {
+  inset: 0 8px 0 auto;
+}
+
+.vrowhead > .head-hidden {
+  inset: 0 auto 0 8px;
+}
+
+.vrowhead.gap-before > .head-hidden-after {
+  left: 26px;
 }
 
 @media (hover: hover) and (pointer: fine) {

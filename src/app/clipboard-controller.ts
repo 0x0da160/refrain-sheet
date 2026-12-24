@@ -76,9 +76,9 @@ export class ClipboardController {
 
   /**
    * Copy the selected range, remembering raw inputs internally. Returns the
-   * TSV text. Rows hidden by an active filter are excluded (documented: a
-   * copy contains exactly the rows visible on screen; the copied visible
-   * rows form one contiguous block for pasting).
+   * TSV text. Rows hidden by an active filter are excluded: the copied
+   * rows form one contiguous block for pasting. Rows and columns a person
+   * hid are part of the range and are copied with it.
    */
   copyText(): string | null {
     const tab = this.state.activeTab;

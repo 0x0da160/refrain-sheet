@@ -112,10 +112,12 @@ export class WorkbookWriter {
     );
   }
 
-  /** The finished file, opening on worksheet `active`. */
-  async finish(active: number): Promise<Uint8Array> {
+  /** The finished file, opening on worksheet `active`; `hidden` tells the worksheets that are not shown. */
+  async finish(active: number, hidden: readonly boolean[] = []): Promise<Uint8Array> {
     const { pack, names, definedNames } = this;
-    const sheets = names.map((name, i) => tag('sheet', { name, sheetId: i + 1, 'r:id': `rId${i + 1}` }));
+    const sheets = names.map((name, i) =>
+      tag('sheet', { name, sheetId: i + 1, state: hidden[i] ? 'hidden' : undefined, 'r:id': `rId${i + 1}` }),
+    );
     pack.relate('', 'officeDocument', WORKBOOK);
     pack.add(
       WORKBOOK,

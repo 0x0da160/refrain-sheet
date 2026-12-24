@@ -8,6 +8,7 @@
 import { cellLabel, columnLabel } from '../../formula';
 import type { FormulaValue } from '../../formula/value';
 import type { CellStyle } from '../../workbook/cell-style';
+import { type HiddenSpans, spanAt } from '../../workbook/hidden-lines';
 import type { TextRun } from '../../workbook/rich-text';
 import { type Area, areaLabel } from './area';
 import type { StoredFormula } from './formula-copies';
@@ -35,6 +36,7 @@ export interface SheetFrame {
   tabColor?: string;
   views: string;
   columnCount: number;
+  hiddenCols?: HiddenSpans;
   /** Set when every row and column is one square of this size, px. */
   paper?: number;
   /** The elements after the rows: protection, filter, rules. */
@@ -159,14 +161,16 @@ export class ColumnWidths {
     return widthToPixels(this.width(col, paper), this.digit);
   }
 
-  xml({ columnCount, paper }: SheetFrame): string {
+  xml({ columnCount, paper, hiddenCols = [] }: SheetFrame): string {
     const width = (col: number): number => this.width(col, paper);
+    const isHidden = (col: number): boolean => spanAt(hiddenCols, col) !== null;
     const out: string[] = [];
     for (let from = 0; from < columnCount;) {
       const own = width(from);
+      const hidden = isHidden(from);
       let to = from + 1;
-      while (to < columnCount && width(to) === own) to += 1;
-      out.push(tag('col', { min: from + 1, max: to, width: own, customWidth: true }));
+      while (to < columnCount && width(to) === own && isHidden(to) === hidden) to += 1;
+      out.push(tag('col', { min: from + 1, max: to, width: own, hidden, customWidth: true }));
       from = to;
     }
     return out.length === 0 ? '' : `<cols>${out.join('')}</cols>`;

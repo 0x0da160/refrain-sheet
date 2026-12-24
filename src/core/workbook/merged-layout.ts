@@ -14,7 +14,8 @@ export interface JoinedCell {
  * `row place * cols.length + column place`: the first place of each block, or
  * null for one that the block's first place takes in. `rows` holds the
  * worksheet's rows in the order they are drawn, and `cols` its columns from
- * left to right. A block that is only partly among them is as large as that part.
+ * left to right; either may leave some out. A block that is only partly among
+ * them is as large as that part.
  */
 export function joinedCells(
   merges: MergeIndex,
@@ -25,30 +26,37 @@ export function joinedCells(
   if (merges.ranges.length === 0 || rows.length === 0 || cols.length === 0) {
     return joined;
   }
-  const placeOf = new Map(rows.map((row, place) => [row, place]));
-  const [left, right] = [cols[0], cols[cols.length - 1]];
+  const [rowPlaces, colPlaces] = [rows, cols].map(
+    (lines) => new Map(lines.map((line, place) => [line, place])),
+  );
   const area = {
     top: rows.reduce((a, b) => Math.min(a, b)),
-    left,
+    left: cols[0],
     bottom: rows.reduce((a, b) => Math.max(a, b)),
-    right,
+    right: cols[cols.length - 1],
   };
   for (const block of merges.touching(area)) {
-    const places: number[] = [];
-    for (let row = Math.max(block.top, area.top); row <= Math.min(block.bottom, area.bottom); row++) {
-      const place = placeOf.get(row);
-      if (place !== undefined) places.push(place);
+    const down = placesAmong(rowPlaces, Math.max(block.top, area.top), Math.min(block.bottom, area.bottom));
+    const across = placesAmong(colPlaces, Math.max(block.left, area.left), Math.min(block.right, area.right));
+    if (down.length === 0 || across.length === 0) {
+      continue;
     }
-    const from = Math.max(block.left, left) - left;
-    const colSpan = Math.min(block.right, right) - left - from + 1;
-    for (const place of places) {
-      for (let col = from; col < from + colSpan; col++) {
+    for (const place of down) {
+      for (const col of across) {
         joined.set(place * cols.length + col, null);
       }
     }
-    if (places.length > 0) {
-      joined.set(places[0] * cols.length + from, { block, rowSpan: places.length, colSpan });
-    }
+    joined.set(down[0] * cols.length + across[0], { block, rowSpan: down.length, colSpan: across.length });
   }
   return joined;
+}
+
+/** The places of the lines `from` to `to` that have one, in order. */
+function placesAmong(places: ReadonlyMap<number, number>, from: number, to: number): number[] {
+  const found: number[] = [];
+  for (let line = from; line <= to; line++) {
+    const place = places.get(line);
+    if (place !== undefined) found.push(place);
+  }
+  return found;
 }

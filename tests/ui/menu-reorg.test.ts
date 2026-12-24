@@ -195,6 +195,7 @@ describe('menus by what they act on (design system D-54)', () => {
       '▸ menu.view.sheetFont',
       '▸ menu.view.gridLook',
       '▸ menu.view.freeze',
+      '▸ menu.view.hiddenLines',
       'view.wrap',
       '▸ menu.markdown',
       'view.preview',
@@ -208,6 +209,13 @@ describe('menus by what they act on (design system D-54)', () => {
       'view.stickyFirstRow',
       'view.stickyFirstColumn',
       'view.freezeAtSelection',
+    ]);
+    expect(commandsIn(submenuOf(view, 'menu.view.hiddenLines'))).toEqual([
+      'sheet.hideRows',
+      'sheet.showRows',
+      'sheet.hideCols',
+      'sheet.showCols',
+      'sheet.showAllHidden',
     ]);
     expect(commandsIn(submenuOf(view, 'menu.view.gridLook'))).toEqual([
       'view.bandedRows',
@@ -330,6 +338,8 @@ describe('menus by what they act on (design system D-54)', () => {
       'worksheet.delete',
       '▸ menu.sheet.folders',
       '▸ menu.sheet.moveSheet',
+      'worksheet.hide',
+      'worksheet.showHidden',
       'worksheet.next',
       'worksheet.prev',
       'worksheet.toggleLock',

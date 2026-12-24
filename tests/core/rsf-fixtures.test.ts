@@ -764,6 +764,43 @@ const legacyCases: FixtureCase[] = [
       ],
     },
   },
+  {
+    // What a person hid: rows and columns (`hiddenRows`, `hiddenColumns`: spans
+    // of row numbers and column letters) and a worksheet (`hidden`). The cells
+    // keep their values, and the formulas read them.
+    file: 'hidden.rsf',
+    engine: 'wasm',
+    encodes: true,
+    data: {
+      delimiter: ',',
+      activeSheetId: 's1',
+      sheets: [
+        {
+          id: 's1',
+          name: '売上',
+          rowCount: 9,
+          columnCount: 30,
+          cells: [
+            [0, 0, '品目'],
+            [0, 1, '原価'],
+            [0, 3, '売上'],
+            [2, 0, 'りんご'],
+            [2, 1, '80'],
+            [2, 3, "=B3*'税率'!A1"],
+          ],
+          hiddenRows: [
+            { from: 1, to: 1 },
+            { from: 4, to: 7 },
+          ],
+          hiddenColumns: [
+            { from: 1, to: 2 },
+            { from: 25, to: 27 },
+          ],
+        },
+        { id: 's2', name: '税率', rowCount: 2, columnCount: 2, cells: [[0, 0, '1.1']], hidden: true },
+      ],
+    },
+  },
 ];
 
 /**

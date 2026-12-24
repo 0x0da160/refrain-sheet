@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 import { isWorkbook } from '../../core/editor-document';
 import type { AppState, Tab } from '../../app/state';
+import { hiddenSpansOf, unseenCols, unseenRows } from '../../app/state/hidden-lines';
 import { mergesOf } from '../../app/state/merged-cells';
+import type { CellRange } from '../../core/clipboard';
 import { ColOffsetIndex } from '../../core/col-offset-index';
 import { RowHeightIndex } from '../../core/row-height-index';
+import { type CellEdges, edgesPast } from '../../core/workbook/hidden-lines';
 import type { RowHeights } from '../../core/workbook/row-heights';
 import type { SheetSort } from '../../core/workbook/sort';
+import type { Around } from './range-outline';
 import { COL_WIDTH, ROW_HEAD_WIDTH, ROW_HEIGHT, WRAP_LINE_HEIGHT, WRAP_VERTICAL_PAD } from './geometry';
 
 /** Cached column-offset index plus the state it was built from, for invalidation. */
@@ -20,6 +24,8 @@ interface ColOffsetCache {
   widths: number[];
   /** The grid-paper square the index was built for (undefined: not paper). */
   paper: number | undefined;
+  /** The hidden columns the index was built without. */
+  hidden: ReadonlySet<number> | null;
 }
 
 /**
@@ -57,7 +63,7 @@ export class GridMetrics {
   /** Zoom the row-height index was built for, per document. */
   private readonly indexZoom = new WeakMap<object, number>();
   /** Hidden-row snapshot the row-height index was seeded with, per document. */
-  private readonly indexHidden = new WeakMap<object, Set<number> | null>();
+  private readonly indexHidden = new WeakMap<object, ReadonlySet<number> | null>();
   /** Active sort the row-height index was built against, per document. */
   private readonly indexSort = new WeakMap<object, SheetSort | null>();
   /** Set row heights the row-height index was built with, per document. */
@@ -93,9 +99,66 @@ export class GridMetrics {
     return (tab.zoom || 100) / 100;
   }
 
-  /** The active filter's hidden-row set (null when nothing is filtered). */
-  hiddenOf(tab: Tab): Set<number> | null {
-    return this.state.hiddenRows(tab);
+  /** The rows not shown, by the active filter or by hand (null for none). */
+  hiddenOf(tab: Tab): ReadonlySet<number> | null {
+    return unseenRows(this.state, tab);
+  }
+
+  /** The columns `from` up to `to` (not included) that are shown, in order. */
+  shownCols(tab: Tab, from: number, to: number): number[] {
+    const hidden = unseenCols(tab);
+    const cols: number[] = [];
+    for (let col = from; col < to; col++) {
+      if (!hidden?.has(col)) {
+        cols.push(col);
+      }
+    }
+    return cols;
+  }
+
+  /** Whether any of the cell at `row`, `col`, or of the merged cells it is in, is shown. */
+  isShown(tab: Tab, row: number, col: number): boolean {
+    const block = mergesOf(tab).at(row, col) ?? { top: row, left: col, bottom: row, right: col };
+    return this.shownWithin(tab, block) !== null;
+  }
+
+  /** `range` from its first shown row and column to its last ones, or null when none of it is shown. */
+  shownWithin(tab: Tab, range: CellRange): CellRange | null {
+    const rows = this.hiddenOf(tab);
+    const cols = unseenCols(tab);
+    if (!rows && !cols) {
+      return range;
+    }
+    let { top, left, bottom, right } = range;
+    while (top <= bottom && rows?.has(top)) top += 1;
+    while (top <= bottom && rows?.has(bottom)) bottom -= 1;
+    while (left <= right && cols?.has(left)) left += 1;
+    while (left <= right && cols?.has(right)) right -= 1;
+    return top <= bottom && left <= right ? { top, left, bottom, right } : null;
+  }
+
+  /** The first shown row or column from `line` on, or back from it (`step` -1): the count, or -1, when there is none. */
+  nextShown(tab: Tab, axis: 'row' | 'col', line: number, step: 1 | -1): number {
+    const hidden = axis === 'row' ? this.hiddenOf(tab) : unseenCols(tab);
+    let next = line;
+    while (hidden?.has(next)) next += step;
+    return next;
+  }
+
+  /** The first shown row and column on each side of `range` (see {@link Around}). */
+  shownAround(tab: Tab, { top, left, bottom, right }: CellRange): Around {
+    return {
+      before: { row: this.nextShown(tab, 'row', top - 1, -1), col: this.nextShown(tab, 'col', left - 1, -1) },
+      after: {
+        row: this.nextShown(tab, 'row', bottom + 1, 1),
+        col: this.nextShown(tab, 'col', right + 1, 1),
+      },
+    };
+  }
+
+  /** What a cell, or the block of merged cells `span`, borders on once the hidden rows and columns are left out. */
+  edgesOf(tab: Tab, span: CellRange): CellEdges {
+    return edgesPast(span, hiddenSpansOf(tab, 'row'), hiddenSpansOf(tab, 'col'));
   }
 
   /**
@@ -113,7 +176,7 @@ export class GridMetrics {
 
   /**
    * Put the heights no measuring changes into `index`: the rows the person
-   * sized, and 0 for the rows the active filter hides.
+   * sized, and 0 for the rows that are hidden.
    */
   seedFixedHeights(tab: Tab, index: RowHeightIndex): void {
     for (const [row, px] of this.sizedOf(tab) ?? []) {
@@ -122,7 +185,7 @@ export class GridMetrics {
       }
     }
     for (const row of this.hiddenOf(tab) ?? []) {
-      index.set(row, 0);
+      index.set(this.state.sortSlot(tab, row), 0);
     }
   }
 
@@ -165,11 +228,10 @@ export class GridMetrics {
    * height of whatever document row `docRowOf(tab, i)` currently shows there
    * (see `measureWindowRows`/`runWrapPass`), so scroll offsets are always
    * computed in the order rows are actually stacked on screen. Rows hidden
-   * by the active filter are seeded with height 0 at their own row number —
-   * a hidden row's slot always equals its document row (`computeSortOrder`
-   * never moves it) — so the virtualization offsets, scroll extent, and hit
-   * testing collapse them without any per-frame filtering work, and without
-   * ever materializing DOM for them.
+   * by the active filter or by hand are seeded with height 0, so the
+   * virtualization offsets, scroll extent, and hit testing collapse them
+   * without any per-frame filtering work, and without ever materializing DOM
+   * for them.
    */
   heightIndex(tab: Tab): RowHeightIndex {
     let index = this.rowHeights.get(tab.doc);
@@ -259,7 +321,7 @@ export class GridMetrics {
     return this.autoPinnedRow(tab) ? -n : n;
   }
 
-  /** The visible (not filtered-out) display slots among the first `n`. */
+  /** The shown display slots among the first `n`. */
   pinnedSlots(tab: Tab, n = this.frozenRowCount(tab)): number[] {
     const hidden = this.hiddenOf(tab);
     const slots: number[] = [];
@@ -327,8 +389,11 @@ export class GridMetrics {
     return this.headW(tab) + this.frozenColsWidth(tab);
   }
 
-  /** Rendered pixel width of a column (per-tab override or default, zoomed; on grid paper, one square). */
+  /** Rendered pixel width of a column (per-tab override or default, zoomed; on grid paper, one square; hidden, 0). */
   colWidth(tab: Tab, col: number): number {
+    if (unseenCols(tab)?.has(col)) {
+      return 0;
+    }
     const paper = this.paperOf(tab);
     const w = paper ?? tab.colWidths[col];
     return Math.round((w && w > 0 ? w : COL_WIDTH) * this.zoomOf(tab));
@@ -344,8 +409,8 @@ export class GridMetrics {
 
   /**
    * The column-offset index for `tab`, rebuilding it only when the widths
-   * array, zoom, or column count it was built from have changed since the
-   * last call.
+   * array, zoom, column count, or hidden columns it was built from have
+   * changed since the last call.
    */
   colOffsetIndex(tab: Tab): ColOffsetIndex {
     const cached = this.colOffsets.get(tab.doc);
@@ -355,7 +420,8 @@ export class GridMetrics {
       cached.zoom === tab.zoom &&
       cached.widths === tab.colWidths &&
       cached.columnCount === columnCount &&
-      cached.paper === this.paperOf(tab)
+      cached.paper === this.paperOf(tab) &&
+      cached.hidden === unseenCols(tab)
     ) {
       return cached.index;
     }
@@ -366,6 +432,7 @@ export class GridMetrics {
       columnCount,
       widths: tab.colWidths,
       paper: this.paperOf(tab),
+      hidden: unseenCols(tab),
     });
     return index;
   }

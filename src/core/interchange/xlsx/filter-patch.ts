@@ -13,7 +13,7 @@ import { filterArea, filterColumn, filteredRows } from './filter-write';
 import { areaIn, attrOf, mapElements, onTag } from './moved-xml';
 import type { PackagePatch } from './package-patch';
 import { prefixed, prefixOf, putTogether, type RawElement, takeApart, withAttr } from './raw-xml';
-import type { FilteredRows } from './sheet-patch';
+import type { FilteredRows } from './hidden-change';
 import { MAX_COL_INDEX } from './sheet-read';
 import type { SheetTail } from './sheet-tail';
 import { numAttr } from './xml';

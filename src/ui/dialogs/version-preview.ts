@@ -69,6 +69,7 @@ function noOpUiPort(): UiPort {
     chooseSheetTabColor: async () => null,
     promptFolderName: async () => null,
     chooseFolder: async () => null,
+    chooseHiddenSheets: async () => null,
     confirmDeleteSheet: async () => false,
     chooseExportSheet: async () => null,
     chooseExportXlsx: async () => null,

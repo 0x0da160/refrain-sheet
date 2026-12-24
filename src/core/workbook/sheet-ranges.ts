@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Everything a worksheet keeps by the cells it reaches over (validation
- * rules, conditional formats, the print area, merged cells and objects),
+ * rules, conditional formats, the print area, merged cells, hidden rows and columns, and objects),
  * moved together when rows or columns are inserted or deleted.
  */
 import {
@@ -10,6 +10,7 @@ import {
   type CellConditionalFormat,
 } from './conditional-format';
 import { shiftValidationsForDelete, shiftValidationsForInsert, type CellValidation } from './data-validation';
+import { shiftSpansForDelete, shiftSpansForInsert, type HiddenSpans } from './hidden-lines';
 import { shiftMergesForDelete, shiftMergesForInsert, type MergedRange } from './merged-cells';
 import { shiftPrintAreaForDelete, shiftPrintAreaForInsert } from './print-area';
 import type { PrintArea } from '../print-layout';
@@ -20,6 +21,8 @@ interface RangeHolder {
   conditionalFormats: CellConditionalFormat[];
   printArea: PrintArea | null;
   merges: readonly MergedRange[];
+  hiddenRows: HiddenSpans;
+  hiddenCols: HiddenSpans;
   objects: SheetObject[];
 }
 
@@ -34,6 +37,8 @@ export function shiftRangesForInsert(
   sheet.conditionalFormats = shiftConditionalFormatsForInsert(sheet.conditionalFormats, axis, at, count);
   sheet.printArea = shiftPrintAreaForInsert(sheet.printArea, axis, at, count);
   sheet.merges = shiftMergesForInsert(sheet.merges, axis, at, count);
+  const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
+  sheet[lines] = shiftSpansForInsert(sheet[lines], at, count);
   sheet.objects = shiftObjectsForInsert(sheet.objects, axis, at, count);
 }
 
@@ -49,5 +54,7 @@ export function shiftRangesForDelete(
   sheet.conditionalFormats = shiftConditionalFormatsForDelete(sheet.conditionalFormats, axis, index, count);
   sheet.printArea = shiftPrintAreaForDelete(sheet.printArea, axis, index, count);
   sheet.merges = shiftMergesForDelete(sheet.merges, axis, index, count);
+  const lines = axis === 'row' ? 'hiddenRows' : 'hiddenCols';
+  sheet[lines] = shiftSpansForDelete(sheet[lines], index, count, left);
   sheet.objects = shiftObjectsForDelete(sheet.objects, axis, index, count, left);
 }

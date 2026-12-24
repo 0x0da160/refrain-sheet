@@ -63,6 +63,7 @@ import type {
 } from '../../app/ui-port';
 import { openColumnMenu } from '../column-menu';
 import { chooseFolder, promptFolderName } from './sheet-folders';
+import { chooseHiddenSheets } from './hidden-sheets';
 import { callout } from '../callout';
 import { el } from '../dom';
 import { formattedParagraph, tFormatted, tFormattedParagraph } from '../formatted-text';
@@ -469,6 +470,14 @@ export class Dialogs {
   /** See `chooseFolder` in `./sheet-folders.ts`. */
   chooseFolder(input: FolderPickerInput): Promise<{ folderId: string | null } | null> {
     return chooseFolder(input);
+  }
+
+  /** See `chooseHiddenSheets` in `./hidden-sheets.ts`. */
+  chooseHiddenSheets(
+    sheets: readonly { id: string; name: string }[],
+    current: string | null,
+  ): Promise<string[] | null> {
+    return chooseHiddenSheets(sheets, current);
   }
 
   /** See `SheetOpsDialogs.promptSheetName` for the full behavior contract. */

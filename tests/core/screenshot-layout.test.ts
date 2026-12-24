@@ -4,6 +4,7 @@ import { literalToValue } from '../../src/core/formula/value';
 import { layoutStyledRangeForImage, type VisualDisplaySource } from '../../src/core/screenshot-layout';
 import type { CellStyle } from '../../src/core/workbook/cell-style';
 import type { ConditionalFormatStyle } from '../../src/core/workbook/conditional-format';
+import type { HiddenSpans } from '../../src/core/workbook/hidden-lines';
 import type { MergedRange } from '../../src/core/workbook/merged-cells';
 
 /** A minimal fake `VisualDisplaySource` for pure, DOM-free unit tests. */
@@ -12,6 +13,8 @@ function fakeSource(opts: {
   styles?: Record<string, CellStyle>;
   conditional?: Record<string, ConditionalFormatStyle>;
   merges?: MergedRange[];
+  hiddenRows?: HiddenSpans;
+  hiddenCols?: HiddenSpans;
 }): VisualDisplaySource {
   const key = (row: number, col: number): string => `${row},${col}`;
   return {
@@ -22,6 +25,8 @@ function fakeSource(opts: {
     rowCount: opts.rows.length,
     columnCount: opts.rows[0]?.length ?? 0,
     merges: opts.merges,
+    hiddenRows: opts.hiddenRows,
+    hiddenCols: opts.hiddenCols,
   };
 }
 
@@ -59,6 +64,31 @@ describe('layoutStyledRangeForImage', () => {
     );
     expect(layout.matrix).toEqual([['a'], ['c']]);
     expect(layout.styles.length).toBe(2);
+  });
+
+  it('leaves out the rows and columns a person hid, and draws the line beside them', () => {
+    const line = '#111111';
+    const side = expect.objectContaining({ color: line });
+    const source = fakeSource({
+      rows: [
+        ['a', 'b', 'c', 'd'],
+        ['e', 'f', 'g', 'h'],
+        ['i', 'j', 'k', 'l'],
+      ],
+      styles: { '0,2': { borderLeft: line }, '2,0': { borderTop: line } },
+      hiddenRows: [{ from: 1, to: 1 }],
+      hiddenCols: [{ from: 1, to: 1 }],
+    });
+    const all = { top: 0, left: 0, bottom: 2, right: 3 };
+    const layout = layoutStyledRangeForImage(source, all, null, [10, 20, 30, 40], 20);
+    expect(layout.matrix).toEqual([
+      ['a', 'c', 'd'],
+      ['i', 'k', 'l'],
+    ]);
+    expect(layout.colWidths).toEqual([10, 30, 40]);
+    expect(layout.styles[0][0]).toMatchObject({ borderRight: side, borderBottom: side });
+    const onlyHidden = { top: 0, left: 1, bottom: 2, right: 1 };
+    expect(layoutStyledRangeForImage(source, onlyHidden, null, [20], 20).matrix).toEqual([]);
   });
 
   it('resolves bold/italic/underline and colors from a cell style', () => {

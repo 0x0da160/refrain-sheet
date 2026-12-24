@@ -88,8 +88,9 @@ export interface LayoutSignature {
   locale: string;
   /** Spreadsheet zoom percent — changing it rescales every grid metric. */
   zoom: number;
-  /** Hidden-row snapshot identity — a filter change rebuilds the window. */
+  /** Hidden rows and columns by identity: a filter change, or hiding some by hand, rebuilds the window. */
   hidden: unknown;
+  hiddenCols: unknown;
   /** The sheet's merged cells; a change replaces the list. */
   merges: unknown;
 }

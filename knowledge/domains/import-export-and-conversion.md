@@ -93,16 +93,16 @@ read into a **new** `.rsf` spreadsheet tab and never mutated itself.
 
 What is read: values, formulas, number and date formats, fonts, colors,
 borders, alignment, wrapping, text with parts of its own font, column widths
-and row heights, merged cells, frozen panes, zoom, grid lines, tab colors, the print area,
-sheet protection, filters, conditional formatting, data validation, comments,
+and row heights, merged cells, hidden rows, columns and worksheets, frozen panes,
+zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
 part of the format (`*-read.ts`), and `sheet-build.ts` turns a worksheet part
 into the app's cells. The cells and shared strings are read by the Rust core
 (`wasm/src/xlsx_read.rs` through `xlsx/sheet-scan.ts`), which hands anything out of
 the ordinary to the TypeScript reader; without WebAssembly that one reads all.
 
-- **Nothing changes silently.** What the model cannot hold (hidden
-  rows, hyperlinks, tables, macros, …) is counted by kind with its first place
+- **Nothing changes silently.** What the model cannot hold
+  (hyperlinks, tables, macros, …) is counted by kind with its first place
   (`xlsx/losses.ts`) and listed in a dialog after the file opens. A new gap
   gets a kind there and a line in both locale files, never a silent skip.
 - **A formula never shows another result than the file did.** The file stores
@@ -213,6 +213,16 @@ hyperlinks, macros, themes.
   the file's `<mergeCells>` keeps the blocks nobody touched, in their order and
   spelling, also ones the app does not show (whole columns, or an overlap).
   See [../ui/merged-cells.md](../ui/merged-cells.md).
+- **Hidden rows and columns** are written where hiding changed
+  (`xlsx/hidden-change.ts`), and a filter's rows where it was applied again. A
+  row the file hides because of its filter counts as the filter's in the app, so
+  clearing the filter shows it in the file too. The file does not say which rows
+  those are: a row that a list of chosen values allows was hidden by hand, and
+  other criteria that do not account for a hidden row are reported. A row or column of height or
+  width 0 is a hidden one and gets its size back when it is shown. A worksheet
+  the file marks as hidden for good ("very hidden") stays so until it is shown.
+  See
+  [../ui/hidden-rows-columns-and-sheets.md](../ui/hidden-rows-columns-and-sheets.md).
 - **What stands in the way of any write** (`XLSX_EDIT_BLOCKS`): a change that
   takes apart what the format keeps in one piece, such as merged cells, a fixed
   array, a table and its header row, or a pivot table. The dialog names the

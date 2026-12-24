@@ -160,7 +160,7 @@ describe('cells read from an .xlsx file', () => {
     ]);
   });
 
-  it('reads merged cells, hidden rows, columns and sheets, and says what became of them', async () => {
+  it('reads merged cells, hidden rows, columns and sheets, and says that rows are no longer grouped', async () => {
     const book = await readBook({
       sheets: [
         {
@@ -177,12 +177,10 @@ describe('cells read from an .xlsx file', () => {
     expect(['A1', 'B1', 'A2'].map(book.input)).toEqual(['1', '2', '3']);
     expect(book.doc.sheets.map((s) => s.name)).toEqual(['Data', 'Secret']);
     expect(book.doc.sheets[0].merges).toEqual([{ top: 0, left: 0, bottom: 0, right: 1 }]);
-    expect(book.losses).toEqual([
-      'hiddenSheet: 1 at Secret',
-      'hiddenRow: 1 at Data!A2',
-      'hiddenColumn: 1 at Data!B1',
-      'outline: 1 at Data',
-    ]);
+    expect(book.first.hiddenRows).toEqual([{ from: 1, to: 1 }]);
+    expect(book.first.hiddenCols).toEqual([{ from: 1, to: 1 }]);
+    expect(book.doc.sheets.map((s) => s.hidden)).toEqual([false, true]);
+    expect(book.losses).toEqual(['outline: 1 at Data']);
   });
 
   it('follows defined names and table references into formulas', async () => {

@@ -105,6 +105,7 @@ export async function exportWorkbook(
     doc,
     book: new WorkbookWriter(names, options.font, doc.displayLanguage),
     losses,
+    active: doc.shownFrom(doc.activeSheetId) ?? doc.activeSheetId,
     values: options.values,
     toPng: options.toPng ?? (() => Promise.resolve(null)),
     pictures: new Map(),
@@ -112,7 +113,13 @@ export async function exportWorkbook(
   };
   try {
     return (await writeSheets(ctx, options))
-      ? { bytes: await ctx.book.finish(doc.sheetIndex(doc.activeSheetId)), losses: losses.list() }
+      ? {
+          bytes: await ctx.book.finish(
+            doc.sheetIndex(ctx.active),
+            doc.sheets.map(({ hidden }) => hidden),
+          ),
+          losses: losses.list(),
+        }
       : null;
   } finally {
     ctx.book.dispose();
@@ -133,7 +140,7 @@ async function writeSheets(
       losses.add('textSheet', sheet.name);
       const lines = sheet.getValue(0, 0).split(/\r\n|\r|\n/);
       const shown = { ...look, colWidths: [TEXT_WIDTH], text: true };
-      const selected = sheet.id === doc.activeSheetId;
+      const selected = sheet.id === ctx.active;
       await writeTable(
         ctx.book,
         i,

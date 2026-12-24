@@ -2,6 +2,8 @@
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import type { HorizontalAlign, VerticalAlign } from '../../core/workbook/cell-style';
 import { setRowHeights } from './row-height';
+import { showHiddenLines } from './hidden';
+import type { HiddenSpans } from '../../core/workbook/hidden-lines';
 import type { CellRange, TableCopyFormat } from '../../core/clipboard';
 import type { CellValidation } from '../../core/workbook/data-validation';
 import { isFormula } from '../../core/formula';
@@ -676,31 +678,14 @@ export class Commands {
     return this.parts.rangeOps.moveRange(tab, source, deltaRow, deltaCol);
   }
 
-  /**
-   * Move `count` whole rows/columns starting at `from` to the boundary `to`
-   * (in the current layout) — dragging a row/column header's grip. A reorder
-   * that keeps values, styles, comments, widths, and formula references with
-   * the moved cells; one undo step. The moved rows/columns stay selected.
-   */
+  /** Move whole rows or columns by a header's grip. See `RangeOpsCommands.moveAxis`. */
   moveAxis(tab: Tab, axis: 'row' | 'col', from: number, count: number, to: number): boolean {
-    const doc = tab.doc;
-    if (!isWorkbook(doc)) {
-      this.ui.notify(t('move.csvOnly'), 'warn');
-      return false;
-    }
-    if (!this.state.moveAxis(tab, axis, from, count, to)) {
-      return false;
-    }
-    const start = to > from ? to - count : to;
-    const end = start + count - 1;
-    if (axis === 'row') {
-      const lastCol = Math.max(0, doc.columnCount - 1);
-      this.state.setSelection(tab, { row: end, col: 0 }, { row: start, col: lastCol }, 'row');
-    } else {
-      const lastRow = Math.max(0, doc.rowCount - 1);
-      this.state.setSelection(tab, { row: 0, col: end }, { row: lastRow, col: start }, 'col');
-    }
-    return true;
+    return this.parts.rangeOps.moveAxis(tab, axis, from, count, to);
+  }
+
+  /** Show rows or columns a person hid again, by the mark on a header next to them. See `showHiddenLines`. */
+  async showHiddenLines(tab: Tab, axis: 'row' | 'col', lines: HiddenSpans): Promise<boolean> {
+    return showHiddenLines(this.state, this.ui, tab, axis, lines);
   }
 
   /**

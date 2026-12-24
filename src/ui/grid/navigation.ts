@@ -9,7 +9,11 @@
  * `this.core`.
  */
 import type { Selection, Tab } from '../../app/state';
+import { t } from '../../app/i18n';
+import { hiddenSpansOf, nearestShownCell, unseenCols } from '../../app/state/hidden-lines';
 import { mergesOf, shownCell } from '../../app/state/merged-cells';
+import { cellLabel } from '../../core/formula';
+import { spanAt } from '../../core/workbook/hidden-lines';
 import { centeredScrollOffset } from './center-scroll';
 import { findDataEdge } from './data-edge';
 import { pageStep } from './page-step';
@@ -47,13 +51,34 @@ export class Navigator {
     }
   }
 
-  /** Select a cell and scroll it into view (used by find). */
+  /** Select a cell and scroll it into view (used by find), and say so when it is in a hidden row or column. */
   reveal(row: number, col: number): void {
     const tab = this.core.state.activeTab;
     if (!tab) {
       return;
     }
     this.select(tab, row, col, true);
+    this.sayWhenHidden(tab);
+  }
+
+  /** Say so when the selected cell cannot be seen or typed into because a person hid its row or column. */
+  sayWhenHidden(tab: Tab): void {
+    const at = tab.selection;
+    if (!at || this.core.metrics.isShown(tab, at.row, at.col)) {
+      return;
+    }
+    if (spanAt(hiddenSpansOf(tab, 'row'), at.row) || unseenCols(tab)?.has(at.col)) {
+      this.core.sink.value = '';
+      this.core.state.announce?.(t('notify.cellHidden', { cell: cellLabel(at.row, at.col) }));
+    }
+  }
+
+  /** The cell typing at `cell` goes to: the one that shows, and for a whole row or column its first shown one. */
+  entryCell(tab: Tab, cell: Selection): Selection {
+    const at = shownCell(tab, cell);
+    return tab.selectionKind === 'cell' || this.core.metrics.isShown(tab, at.row, at.col)
+      ? at
+      : shownCell(tab, nearestShownCell(tab, at));
   }
 
   /** The on-screen keyboard opened or closed — see `KeyboardViewport.openChanged`. */
@@ -193,8 +218,8 @@ export class Navigator {
   /**
    * Step a document row by `delta` counting only visible *display slots*, so
    * keyboard navigation (arrows, PageUp/Down) walks the grid in the order
-   * rows actually appear on screen — skipping rows hidden by an active
-   * filter, and following an active sort's reordering — exactly like the
+   * rows actually appear on screen — skipping hidden rows, and following an
+   * active sort's reordering — exactly like the
    * rows are stacked visually. Without a filter or sort this reduces to a
    * plain clamped addition (`from`'s slot equals `from` itself).
    */
@@ -220,6 +245,24 @@ export class Navigator {
       steps -= 1;
     }
     return this.core.metrics.docRowOf(tab, slot);
+  }
+
+  /** Step a column by `delta` counting only the shown ones, up to `last`: past the end, the last one shown on that side. */
+  private stepShownCol(tab: Tab, from: number, delta: number, last: number): number {
+    const hidden = unseenCols(tab);
+    if (!hidden) {
+      return Math.max(0, Math.min(last, from + delta));
+    }
+    const dir = delta > 0 ? 1 : -1;
+    let col = Math.max(0, Math.min(last, from));
+    let steps = Math.abs(delta);
+    for (let next = col + dir; steps > 0 && next >= 0 && next <= last; next += dir) {
+      if (!hidden.has(next)) {
+        col = next;
+        steps -= 1;
+      }
+    }
+    return col;
   }
 
   /**
@@ -268,7 +311,10 @@ export class Navigator {
       const last = doc.fieldCount(row) - 1;
       col = findDataEdge(
         Math.max(0, Math.min(col, last)),
-        (c) => (c + across >= 0 && c + across <= last ? c + across : null),
+        (c) => {
+          const next = this.stepShownCol(tab, c, across, last);
+          return next === c ? null : next;
+        },
         (c) => hasValue(row, c),
       );
     } else {
@@ -308,10 +354,13 @@ export class Navigator {
     const sel = tab.selection ?? this.core.clearedAt.get(tab) ?? { row: 0, col: 0 };
     const from = this.leavingCell(tab, dRow, dCol);
     const row = dRow === 0 ? from.row : this.stepVisibleRow(tab, from.row, dRow);
-    let col = entryTracking === 'enter' && tab.tabEntryCol !== null ? tab.tabEntryCol : from.col + dCol;
-    const fieldCount = tab.doc.fieldCount(row);
-    if (col >= fieldCount) col = fieldCount - 1;
-    if (col < 0) col = 0;
+    const last = Math.max(0, tab.doc.fieldCount(row) - 1);
+    const col =
+      entryTracking === 'enter' && tab.tabEntryCol !== null
+        ? Math.min(tab.tabEntryCol, last)
+        : dCol === 0
+          ? Math.min(from.col, last)
+          : this.stepShownCol(tab, from.col, dCol, last);
     this.core.editing.commitEditor();
     const preserveTabEntryCol = entryTracking !== 'reset';
     this.moveTo(tab, { row, col }, extend ? (tab.anchor ?? sel) : null, preserveTabEntryCol);
@@ -432,8 +481,7 @@ export class Navigator {
         const sel = tab.selection;
         if (!sel) return;
         const step = event.shiftKey ? -1 : 1;
-        const target = sel.col + step;
-        if (target < 0 || target >= tab.doc.fieldCount(sel.row)) return;
+        if (this.stepShownCol(tab, sel.col, step, tab.doc.fieldCount(sel.row) - 1) === sel.col) return;
         event.preventDefault();
         this.moveSelection(tab, 0, step, false, 'tab');
         return;

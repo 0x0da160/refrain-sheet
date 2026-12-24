@@ -95,6 +95,7 @@ export function createUiPort({
     chooseSheetTabColor: (current) => dialogs.chooseSheetTabColor(current),
     promptFolderName: (mode, current, validate) => dialogs.promptFolderName(mode, current, validate),
     chooseFolder: (input) => dialogs.chooseFolder(input),
+    chooseHiddenSheets: (sheets, current) => dialogs.chooseHiddenSheets(sheets, current),
     promptSheetName: (mode, current, validate, kindOptions) =>
       dialogs.promptSheetName(mode, current, validate, kindOptions),
     confirmDeleteSheet: (name, references, charts) => dialogs.confirmDeleteSheet(name, references, charts),

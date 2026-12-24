@@ -20,6 +20,7 @@ import { validationListsEqual } from '../../workbook/data-validation';
 import { filtersEqual } from '../../workbook/filter';
 import type { CommentChange } from './comments-patch';
 import type { HistoryEntry, Operation } from '../../workbook/history';
+import type { HiddenSpans } from '../../workbook/hidden-lines';
 import { mergeIndex, mergesEqual } from '../../workbook/merged-cells';
 import { printAreasEqual } from '../../workbook/print-area';
 import type { RowHeights } from '../../workbook/row-heights';
@@ -42,6 +43,7 @@ import {
 } from './history-places';
 import type { ObjectPlaces } from './drawing-patch';
 import type { FeatureEdit } from './features-patch';
+import { type HiddenChange, hiddenChange } from './hidden-change';
 import type { LossLog, XlsxEditLossKind } from './losses';
 
 /** How the app shows a worksheet, as far as the file has a place for it. None of it is in the undo history. */
@@ -69,6 +71,10 @@ export interface BaseSheet {
   readonly locked: boolean;
   /** How the app showed it then. */
   readonly shown: SheetShown;
+  /** What was hidden: its rows, its columns, and the worksheet itself. */
+  readonly hiddenRows: HiddenSpans;
+  readonly hiddenCols: HiddenSpans;
+  readonly hidden: boolean;
   /** Where its objects are in its drawing. */
   readonly places: ObjectPlaces;
 }
@@ -88,6 +94,9 @@ const nothing = ({ id, name }: Worksheet): BaseSheet => ({
     tabColor: undefined,
     wrap: false,
   },
+  hiddenRows: [],
+  hiddenCols: [],
+  hidden: false,
   places: new Map(),
 });
 
@@ -100,6 +109,9 @@ export interface ShownChange {
   /** Column widths and row heights in px; null is the usual one. */
   widths: Map<number, number | null>;
   heights: Map<number, number | null>;
+  /** The rows and columns to hide and to show, null for none. */
+  hiddenRows: HiddenChange | null;
+  hiddenCols: HiddenChange | null;
 }
 
 export interface StyleEdit {
@@ -365,7 +377,7 @@ export function collectEdits(
     sheets.push({ sheet, from: from < 0 ? null : from, steps: before.steps });
     const cells = changedCells(sheet, before, places);
     const styles = changedStyles(sheet, before, cells);
-    const change = shownChange(before, shown[i]);
+    const change = shownChange(sheet, before, shown[i]);
     placeInMerged(sheet, before, places, styles);
     const features = changedFeatures(sheet, before, places);
     if (cells.size > 0 || styles.size > 0 || change || features) {
@@ -448,9 +460,24 @@ function stepsOf(
 }
 
 /** What is another way in `now`, or null. */
-function shownChange({ base, steps, colMap }: SheetBefore, now: SheetShown): ShownChange | null {
+function shownChange(
+  sheet: Worksheet,
+  { base, steps, colMap }: SheetBefore,
+  now: SheetShown,
+): ShownChange | null {
   const before = base.shown;
-  const out: ShownChange = { widths: new Map(), heights: new Map() };
+  const out: ShownChange = {
+    widths: new Map(),
+    heights: new Map(),
+    hiddenRows: hiddenChange({ spans: base.hiddenRows, size: base.rows }, steps.rows, {
+      spans: sheet.hiddenRows,
+      size: sheet.rowCount,
+    }),
+    hiddenCols: hiddenChange({ spans: base.hiddenCols, size: base.cols }, steps.cols, {
+      spans: sheet.hiddenCols,
+      size: sheet.columnCount,
+    }),
+  };
   const columns = Math.max(before.colWidths.length, now.colWidths.length);
   for (let col = 0; col < columns; col++) {
     const width = now.colWidths[col] || null;
@@ -472,8 +499,9 @@ function shownChange({ base, steps, colMap }: SheetBefore, now: SheetShown): Sho
   if (now.gridlines !== before.gridlines) out.gridlines = now.gridlines;
   if (now.tabColor !== before.tabColor) out.tabColor = now.tabColor ?? null;
   if (now.zoom !== undefined && now.zoom !== before.zoom) out.zoom = now.zoom;
-  const { widths, heights, ...rest } = out;
-  return widths.size > 0 || heights.size > 0 || Object.keys(rest).length > 0 ? out : null;
+  const { widths, heights, hiddenRows, hiddenCols, ...rest } = out;
+  const isSame = widths.size === 0 && heights.size === 0 && !hiddenRows && !hiddenCols;
+  return isSame && Object.keys(rest).length === 0 ? null : out;
 }
 
 /** The cells of `sheet` whose input is not what it was, each with its input now. */

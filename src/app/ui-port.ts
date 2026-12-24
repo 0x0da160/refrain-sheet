@@ -654,6 +654,15 @@ export interface WorksheetDialogsPort {
    */
   chooseFolder(input: FolderPickerInput): Promise<{ folderId: string | null } | null>;
   /**
+   * The Show Hidden Sheets dialog: which of `sheets` to show again, with
+   * `current` (the hidden sheet on screen, if any) already picked. Resolves
+   * with the ids of the picked ones, or null when cancelled.
+   */
+  chooseHiddenSheets(
+    sheets: readonly { id: string; name: string }[],
+    current: string | null,
+  ): Promise<string[] | null>;
+  /**
    * The Tab Color dialog for the active worksheet: ready-made colors plus
    * any color, preselected from `current` (null when the tab has none).
    * Resolves with the chosen color, `'clear'` to remove it, or null when

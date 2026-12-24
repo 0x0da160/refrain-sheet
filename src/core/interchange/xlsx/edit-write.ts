@@ -8,6 +8,7 @@ import { EMPTY_VALUE, type FormulaValue, isFormula, literalToValue } from '../..
 import { sliceTimer } from '../../scheduler';
 import { dateTextSerial } from '../../workbook/cell-number-format';
 import type { DisplayLanguageId } from '../../workbook/display-language';
+import { hiddenLines, spanAt } from '../../workbook/hidden-lines';
 import { type CellRect, formulaCellsReading } from '../../workbook/recalc-dependents';
 import { runsEqual, runsForText } from '../../workbook/rich-text';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
@@ -32,6 +33,7 @@ import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
 import { type FormulaScope, translateFormula } from './formula-read';
 import { STORED_ERRORS } from './formula-write';
+import { type HiddenChange, rowVisibility, type RowVisibility } from './hidden-change';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
 import type { ReadNumberFormat } from './number-format';
 import type { XlsxPackage } from './package';
@@ -39,17 +41,9 @@ import type { ObjectPlaces } from './drawing-patch';
 import { type DrawPng, followCharts, PictureParts } from './objects-patch';
 import { PackagePatch } from './package-patch';
 import type { Rearranged } from './rearrange';
+import { heightNeeded } from './row-fit';
 import { richItem } from './shared-strings-write';
-import {
-  APP_COL_WIDTH,
-  ColumnWidths,
-  lineUnits,
-  MAX_CELL_TEXT,
-  MAX_ROW_POINTS,
-  points,
-  textLines,
-  textPoints,
-} from './sheet-frame';
+import { APP_COL_WIDTH, MAX_CELL_TEXT, points } from './sheet-frame';
 import type { HeadChange } from './sheet-head-patch';
 import { type ArrayRange, readLayout, type SheetLayout } from './sheet-layout';
 import { type CellEdit, type CellWrite, patchSheetPart, type SheetPatch } from './sheet-patch';
@@ -59,7 +53,14 @@ import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
 import { richStrings } from './strings-read';
 import { StylePatcher } from './style-patch';
 import { readStyles, type StyleSheet } from './styles-read';
-import { recalculatedOnOpening, type SheetName, withSheetNames, withWindow } from './workbook-patch';
+import {
+  recalculatedOnOpening,
+  type SheetName,
+  unselected,
+  withHiddenSheets,
+  withSheetNames,
+  withWindow,
+} from './workbook-patch';
 import { type Book, type BookSheet, readBook } from './workbook-read';
 import { patchZip } from './zip-patch';
 
@@ -80,8 +81,8 @@ interface SheetPlan {
   writes: CellMap<CellEdit>;
   heights: Map<number, number | null>;
   head: HeadChange;
-  /** What a filter hides and what stands after the cells, when the user changed something beside them. */
-  filtered: SheetPatch['filtered'];
+  /** The rows to hide and to show, and what stands after the cells, when the user changed something there. */
+  rows: RowVisibility | null;
   tail: SheetPatch['tail'];
   /** How the app shows it, when the user changed something on it. */
   now: SheetShown | null;
@@ -180,7 +181,10 @@ export class EditWriter {
         this.planShown(plan, shown);
       }
       if (features) {
-        await this.planFeatures(plan, features); // first, since it says which cells are merged now
+        // First, since it says which cells are merged now.
+        await this.planFeatures(plan, features, shown?.hiddenRows ?? null);
+      } else {
+        plan.rows = rowVisibility(this.doc, sheet, shown?.hiddenRows ?? null, null);
       }
       for (const [row, line] of cells) {
         await this.pause();
@@ -317,7 +321,7 @@ export class EditWriter {
     setCell(writes, row, col, edit);
   }
 
-  private planShown(plan: SheetPlan, { widths, heights, ...head }: ShownChange): void {
+  private planShown(plan: SheetPlan, { widths, heights, hiddenRows: _, ...head }: ShownChange): void {
     const { family, size } = this.read.defaultFont;
     const digit = digitWidth(family, size);
     const inFile = <T>(sizes: ReadonlyMap<number, number | null>, last: number, unit: (px: number) => T) =>
@@ -329,8 +333,10 @@ export class EditWriter {
     };
   }
 
-  private async planFeatures(plan: SheetPlan, edit: FeatureEdit): Promise<void> {
+  private async planFeatures(plan: SheetPlan, edit: FeatureEdit, hidden: HiddenChange | null): Promise<void> {
     const { sheet, xml, now } = plan;
+    const { hiddenCols } = plan.head;
+    const [rows, cols] = [hiddenLines(sheet.hiddenRows), hiddenLines(sheet.hiddenCols)];
     const { family, size } = this.read.defaultFont;
     const { tail, filter, names, merged, places } = await patchFeatures(edit, {
       patch: this.patch,
@@ -341,19 +347,23 @@ export class EditWriter {
       xml,
       read: this.read,
       styles: edit.conditionalFormats ? this.patchedStyles() : null,
-      geometry: () =>
-        readGeometry(xml, digitWidth(family, size), { widths: plan.head.widths, heights: plan.heights }),
+      geometry: (filtered) =>
+        readGeometry(xml, digitWidth(family, size), {
+          ...{ widths: plan.head.widths, heights: plan.heights, hiddenCols },
+          rows: rowVisibility(this.doc, sheet, hidden, filtered),
+        }),
       shown: {
-        colWidth: (col) => sheet.paper ?? (now?.colWidths[col] || APP_COL_WIDTH),
-        rowHeight: (row) => sheet.paper ?? now?.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT,
+        colWidth: (col) => (cols.has(col) ? 0 : (sheet.paper ?? (now?.colWidths[col] || APP_COL_WIDTH))),
+        rowHeight: (row) =>
+          rows.has(row) ? 0 : (sheet.paper ?? now?.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
       },
       pictures: this.pictures,
       sheetName: (id) => this.nameInFile(id),
       lose: (kind, row, col) => this.losses.add(kind, sheet.name, row, col),
     });
     plan.tail = tail;
+    plan.rows = rowVisibility(this.doc, sheet, hidden, filter?.rows ?? null);
     if (filter) {
-      plan.filtered = filter.rows;
       plan.head = { ...plan.head, filtered: filter.filtered };
     }
     this.names.push(...names);
@@ -384,7 +394,7 @@ export class EditWriter {
       writes: new Map(),
       heights: new Map(),
       head: {},
-      filtered: null,
+      rows: null,
       tail: null,
       now: null,
       stale: [],
@@ -667,13 +677,14 @@ export class EditWriter {
     const patch = new PackagePatch(this.patch.base, this.patch);
     let formulasMoved = this.moved !== null;
     for (const plan of this.plans.values()) {
-      const { sheet, path, xml, writes, heights, head, filtered, tail, stale } = plan;
+      const { sheet, path, xml, writes, heights, head, rows, tail, stale } = plan;
       const patched = await patchSheetPart(xml, {
         cells: writes,
         heights,
-        heightNeeded: (row) => this.heightNeeded(plan, row),
+        heightNeeded: (row) => heightNeeded(sheet, plan.now, row),
         head,
-        filtered,
+        rows,
+        isHidden: (row) => rows?.now(row) ?? spanAt(sheet.hiddenRows, row) !== null,
         tail,
         stale,
         formatWith: (format, change) => this.styles?.format(format, change) ?? format,
@@ -688,13 +699,16 @@ export class EditWriter {
         patch.set(path, patched.bytes);
       }
     }
-    if (patch.parts.size === 0) {
-      return this.bytes;
-    }
     if (this.styles?.full) {
       return null;
     }
     patch.edit(this.book.path, (xml) => this.changedBook(xml));
+    this.sheets.forEach((sheet, i) => {
+      if (sheet.hidden && !this.book.sheets[i].hidden) patch.edit(this.book.sheets[i].path, unselected);
+    });
+    if (patch.parts.size === 0) {
+      return this.bytes;
+    }
     if (this.retyped) {
       this.refreshCharts(patch);
     }
@@ -726,40 +740,15 @@ export class EditWriter {
     );
   }
 
-  /** The height the text of a row needs, in points. */
-  private heightNeeded({ sheet, now }: SheetPlan, row: number): number {
-    const widths = new ColumnWidths(
-      (now?.colWidths ?? []).map((px) => px || APP_COL_WIDTH),
-      0,
-    );
-    let need = 0;
-    for (let col = 0; row < sheet.rowCount && col < sheet.columnCount; col++) {
-      const input = sheet.getValue(row, col);
-      const style = sheet.getStyle(row, col);
-      if (input !== '') {
-        const wraps = !isFormula(input) && (now?.wrap || /[\r\n]/.test(input));
-        const lines = (wraps ? textLines(input) : ['']).map((line) =>
-          widths.lines(col, lineUnits(line), style),
-        );
-        need = Math.max(
-          need,
-          textPoints(
-            lines.reduce((sum, n) => sum + n),
-            style,
-          ),
-        );
-      }
-    }
-    return Math.min(MAX_ROW_POINTS, need);
-  }
-
   /** The workbook part `xml` with what it says of the file as a whole, or null when that cannot be said. */
   private changedBook(xml: string): string | null {
     const viewed = [...this.plans.values()].some(
       ({ head: { freeze, gridlines, zoom } }) =>
         freeze !== undefined || gridlines !== undefined || zoom !== undefined,
     );
-    const named = this.names.length > 0 ? withSheetNames(xml, this.names) : xml;
+    const hidden = new Map(this.sheets.map((sheet, i) => [this.book.sheets[i].index, sheet.hidden]));
+    const listed = withHiddenSheets(xml, hidden);
+    const named = this.names.length > 0 ? withSheetNames(listed, this.names) : listed;
     const shown = viewed && named !== null ? withWindow(named) : named;
     return shown !== null && this.hasFormulas && this.retyped ? recalculatedOnOpening(shown) : shown;
   }

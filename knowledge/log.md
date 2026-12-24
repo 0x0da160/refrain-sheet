@@ -562,3 +562,11 @@ formula's rules and what stays with its cells, and what still stands in the way.
 or deleted without a word, and what follows from it for selecting, writing,
 copying, moving, sorting, printing and saving. `formats/rsf/json-document.md` and
 `compatibility.md` describe the optional key `mergedCells`.
+
+## 2026-12-24
+
+**Hidden rows, columns and sheets.** `ui/hidden-rows-columns-and-sheets.md` is
+new: hiding only takes something out of sight, the app always says that it is
+hidden, and it is something else than what a filter leaves out.
+`formats/rsf/json-document.md` and `compatibility.md` describe the optional keys
+`hiddenRows`, `hiddenColumns` and `hidden`.

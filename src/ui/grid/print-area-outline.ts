@@ -4,17 +4,23 @@
  * Area), so a person sees what "Print area" prints. One overlay spans the
  * part of the area that is rendered; an edge of the area outside the
  * rendered window is left open rather than drawn where the area does not
- * end. While the sheet is sorted its rows are not in document order, so no
+ * end; `shown` leaves out hidden rows and columns at its edges. While the sheet is sorted its rows are not in document order, so no
  * outline is drawn.
  */
 import type { Tab } from '../../app/state';
 import { printAreaOf } from '../../app/state/print-area';
+import type { CellRange } from '../../core/clipboard';
 import { el } from '../dom';
 import { spanOf, spansMeet } from './cell-span';
 
-export function placePrintAreaOutline(canvas: HTMLElement, tab: Tab | null): void {
+export function placePrintAreaOutline(
+  canvas: HTMLElement,
+  tab: Tab | null,
+  shown: (area: CellRange) => CellRange | null = (area) => area,
+): void {
   canvas.querySelector(':scope > .print-area-outline')?.remove();
-  const area = tab ? printAreaOf(tab) : null;
+  const whole = tab ? printAreaOf(tab) : null;
+  const area = whole && shown(whole);
   if (!tab || !area || tab.doc.sort) {
     return;
   }

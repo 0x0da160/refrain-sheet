@@ -134,6 +134,7 @@ export type ButtonPart =
   | 'filter-indicator'
   | 'header-filter-button'
   | 'head-insert'
+  | 'head-hidden'
   | 'sheet-grid-add';
 
 export function partButton(

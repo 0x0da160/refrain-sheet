@@ -5,6 +5,7 @@ import { forEachIndexSliced, type SliceOptions } from '../../scheduler';
 import { dateTextSerial, formatCellText } from '../../workbook/cell-number-format';
 import type { CellStyle } from '../../workbook/cell-style';
 import { DEFAULT_ROW_HEIGHT } from '../../workbook/row-heights';
+import { spanAt } from '../../workbook/hidden-lines';
 import type { RsfDocument } from '../../workbook/rsf-document';
 import { runsForText } from '../../workbook/rich-text';
 import type { SheetImage } from '../../workbook/sheet-images';
@@ -37,6 +38,8 @@ export interface GridWriteContext {
   toPng: (image: SheetImage) => Promise<Uint8Array | null>;
   /** The pictures already in the file, by id: the part and, for a drawing, its original. */
   pictures: Map<string, { bitmap: string; svg?: string } | null>;
+  /** The worksheet the file opens on: the one the app shows, or the next one when that is hidden. */
+  active: string;
   /** Parts named so far, by kind, so every one gets a number of its own. */
   counts: { drawing: number; chart: number; comments: number };
 }
@@ -61,7 +64,8 @@ class GridWriter {
   readonly rowCount: number;
   private readonly columnCount: number;
   private readonly out: SheetOutput;
-  private readonly hidden: ReadonlySet<number>;
+  /** The rows its filter hides. */
+  private readonly filtered: ReadonlySet<number>;
   private readonly spills: boolean;
   private readonly formulas: StoredFormulas;
 
@@ -84,12 +88,16 @@ class GridWriter {
     this.spills = doc.hasSpills(sheet.id);
     const names = new Map(doc.sheets.map((s, i) => [s.name.trim().toLowerCase(), book.names[i]]));
     this.formulas = new StoredFormulas(sheet, (name) => names.get(name.trim().toLowerCase()) ?? null);
-    this.hidden = filteredRows(ctx.doc, sheet);
+    this.filtered = filteredRows(ctx.doc, sheet);
+  }
+
+  private isHidden(row: number): boolean {
+    return this.filtered.has(row) || spanAt(this.sheet.hiddenRows, row) !== null;
   }
 
   row(row: number): void {
     const { sheet, out } = this;
-    out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.hidden.has(row) });
+    out.startRow(row, { height: sheet.rowHeights.get(row), hidden: this.isHidden(row) });
     const styles = sheet.rowStyles(row);
     for (let col = 0; col < this.columnCount; col++) {
       const input = sheet.getValue(row, col);
@@ -131,8 +139,9 @@ class GridWriter {
     const last = [await this.drawing(path), this.comments(path)];
     const data = this.out.finish({
       tabColor: sheet.tabColor === undefined ? undefined : argb(sheet.tabColor),
-      views: sheetViews(look, sheet.id === ctx.doc.activeSheetId),
+      views: sheetViews(look, sheet.id === ctx.active),
       columnCount: this.columnCount,
+      hiddenCols: sheet.hiddenCols,
       paper: sheet.paper,
       after: after.join(''),
       last: last.join(''),
@@ -243,7 +252,7 @@ class GridWriter {
     }
     const clipped = this.within(area);
     this.ctx.book.name('_xlnm._FilterDatabase', this.index, clipped, true);
-    return autoFilter(filter, clipped, this.display, this.hidden);
+    return autoFilter(filter, clipped, this.display, this.filtered);
   }
 
   private comments(path: string): string {
@@ -284,9 +293,10 @@ class GridWriter {
     }
     counts.drawing += 1;
     const sizes = {
-      colWidth: (col: number) => this.out.columnPixels(col, sheet.paper),
+      colWidth: (col: number) =>
+        spanAt(sheet.hiddenCols, col) ? 0 : this.out.columnPixels(col, sheet.paper),
       rowHeight: (row: number) =>
-        this.hidden.has(row) ? 0 : (sheet.paper ?? sheet.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
+        this.isHidden(row) ? 0 : (sheet.paper ?? sheet.rowHeights.get(row) ?? DEFAULT_ROW_HEIGHT),
     };
     book.pack.add(
       part,

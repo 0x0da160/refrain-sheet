@@ -38,6 +38,7 @@ import {
 } from './formula-ref-overlay';
 import { malformedFieldTooltip, paintAlign, paintCellStyle, paintJustSaved } from './cell-paint';
 import { spanOf } from './cell-span';
+import { markHiddenBeside } from './hidden-marks';
 import { richTextNodes } from '../rich-text-render';
 import { matchesInValue } from '../../core/search';
 import { markedText } from '../find-marks';
@@ -131,6 +132,7 @@ export class CellBuilder {
    */
   private appendHeaderTools(tab: Tab, head: HTMLElement, axis: 'row' | 'col', index: number): void {
     const doc = tab.doc;
+    const gapBefore = markHiddenBeside(this.core, tab, head, axis, index);
     if (isWorkbook(doc) && doc.activeSheet.locked) {
       return;
     }
@@ -146,7 +148,11 @@ export class CellBuilder {
       grip.append(createIcon(axis === 'row' ? EllipsisVertical : Ellipsis, '', 12));
       head.append(grip);
     }
-    head.append(this.insertButton(axis, index, 'before'), this.insertButton(axis, index, 'after'));
+    // Before hidden rows or columns, "above" or "left" would not say which side of them is meant.
+    if (!gapBefore) {
+      head.append(this.insertButton(axis, index, 'before'));
+    }
+    head.append(this.insertButton(axis, index, 'after'));
   }
 
   /** The + on a header's leading (`before`: top/left) or trailing (`after`: bottom/right) boundary. */
@@ -337,25 +343,25 @@ export class CellBuilder {
     const merges = mergesOf(tab);
     const build = (c: number): HTMLElement =>
       merges.at(row, c) ? this.buildUnderMerge(tab, c) : this.buildDataCell(tab, row, c, fieldCount);
-    for (let c = 0; c < frozenCols; c++) {
-      const pinCell = build(c);
-      this.pinColumnCell(tab, pinCell, c, frozenCols);
-      rowEl.append(pinCell);
-    }
+    this.appendPinned(tab, rowEl, frozenCols, build);
     const originX = this.core.metrics.colOffset(tab, this.core.metrics.scrollColBase(tab));
     const spacer = el('div', { className: 'vspacer', attrs: { 'aria-hidden': 'true' } });
     spacer.style.width = `${this.core.metrics.colOffset(tab, win.colStart) - originX}px`;
     rowEl.append(spacer);
-    for (let c = win.colStart; c < win.colEnd; c++) {
-      rowEl.append(build(c));
-    }
+    rowEl.append(...this.core.metrics.shownCols(tab, win.colStart, win.colEnd).map(build));
   }
 
-  /** Make a cell of pinned column `c` stick right of the row numbers (and the pinned columns before it). */
-  pinColumnCell(tab: Tab, cell: HTMLElement, c: number, frozenCols: number): void {
-    cell.classList.add('colpin');
-    cell.classList.toggle('colpin-edge', c === frozenCols - 1);
-    cell.style.left = `${this.core.metrics.headW(tab) + this.core.metrics.colOffset(tab, c)}px`;
+  /** Append the cells `build` makes for the pinned columns, each stuck right of the row numbers and of the ones before it. */
+  appendPinned(tab: Tab, rowEl: HTMLElement, frozenCols: number, build: (c: number) => HTMLElement): void {
+    const { metrics } = this.core;
+    const cells = metrics.shownCols(tab, 0, frozenCols).map((c) => {
+      const cell = build(c);
+      cell.classList.add('colpin');
+      cell.style.left = `${metrics.headW(tab) + metrics.colOffset(tab, c)}px`;
+      return cell;
+    });
+    cells[cells.length - 1]?.classList.add('colpin-edge');
+    rowEl.append(...cells);
   }
 
   /** The place a merged block takes in one row and column: invisible, under the block's own cell (`merge-layer.ts`). */
@@ -468,7 +474,7 @@ export class CellBuilder {
         titleParts.push(t('grid.commentTitle', { comment }));
       }
       setTooltip(cell, titleParts.join('\n'));
-      paintCellStyle(cell, doc, row, col, spanOf(cell));
+      paintCellStyle(cell, doc, row, col, this.core.metrics.edgesOf(tab, spanOf(cell)));
       if (rich) {
         // Each part carries its own underline; a cell-wide one could not be
         // switched off for a plain part.

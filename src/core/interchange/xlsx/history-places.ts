@@ -28,7 +28,7 @@ import {
   shiftMergesForInsert,
 } from '../../workbook/merged-cells';
 import { movePrintArea, shiftPrintAreaForDelete, shiftPrintAreaForInsert } from '../../workbook/print-area';
-import { followCharts } from '../../workbook/sheet-charts';
+import { followCharts } from '../../workbook/chart-follow';
 import {
   moveObjects,
   type SheetObject,

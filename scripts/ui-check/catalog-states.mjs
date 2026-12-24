@@ -749,6 +749,24 @@ export const STATES = [
       }
     },
   },
+  {
+    id: 'chart-mixed',
+    group: 'dialogs',
+    title: 'Chart of two ranges, with a line by an axis of its own at the right',
+    doc: 'rsf',
+    act: async (app) => {
+      await app.command('insert.chart');
+      if (app.size === 'phone') {
+        await app.click(app.page.locator('.sheet-object-bar').getByRole('button'), 'Settings');
+      }
+      const field = (key) => app.page.locator(`[data-focus-key="chart:${key}"]`);
+      await field('range').fill('A1:A7,D1:E7');
+      await field('range').press('Tab');
+      await field('type:1').selectOption('line');
+      await field('axis:1').selectOption('right');
+      await field(app.size === 'phone' ? 'axis:1' : 'range').scrollIntoViewIfNeeded();
+    },
+  },
   dialog('object-list', 'Object list', 'insert.objectList'),
   dialog('shape', 'Rectangle inserted', 'insert.rectangle'),
   dialog('text-box', 'Text box inserted', 'insert.textBox'),

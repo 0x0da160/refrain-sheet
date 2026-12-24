@@ -5,12 +5,23 @@
  * trend lines and the kinds of chart it combines. Only another type of chart
  * has its plot and axes made anew.
  */
-import { chartColor, type ChartSpec, isRound, MAX_CHART_SERIES } from '../../workbook/sheet-charts';
+import {
+  chartColor,
+  type ChartSource,
+  type ChartSpec,
+  isMixed,
+  isRound,
+  isSource,
+  MAX_CHART_SERIES,
+  onSecondAxis,
+  seriesType,
+} from '../../workbook/sheet-charts';
 import type { Worksheet } from '../../workbook/worksheet';
 import { type Area, isPartOnSheet, overlaps, readArea } from './area';
-import { arranged, AXIS_ORDER, canTurn } from './chart-arrange';
+import { arrange, AXIS_ORDER, canTurn } from './chart-arrange';
 import { withReference } from './chart-cache';
-import { PLOTS } from './chart-read';
+import { innermost } from './chart-layout';
+import { hasDepth, isAxis, isPlot, numberIn, type Plot, PlotArea, type PlotKind } from './chart-plots';
 import { legendPlace, legendXml, solid, titleXml, val } from './chart-write';
 import { attrOf, innerText, mapElements, onTag, textIn } from './moved-xml';
 import { FILLS, Fitting, LINE_ORDER, SHAPE_ORDER } from './object-patch';
@@ -25,7 +36,7 @@ import {
   withChild,
   within,
 } from './raw-xml';
-import { escapeXml, numAttr } from './xml';
+import { escapeXml } from './xml';
 
 const CHART_ORDER = [
   ...['title', 'autoTitleDeleted', 'pivotFmts', 'view3D', 'floor', 'sideWall', 'backWall', 'plotArea'],
@@ -50,20 +61,19 @@ const LABELS_ORDER = [
   ],
 ];
 /** What of a series says which cells it shows. */
-const SOURCES = ['tx', 'cat', 'val'];
-
-const isAxis = (name: string): boolean => /^(?:cat|val|date|ser)Ax$/.test(name);
-const isPlot = (name: string): boolean => name.endsWith('Chart');
-
-/** Whether the app reads the series of a plot: not of an axis, or a plot it does not have. */
-const isKnown = (name: string): boolean => PLOTS[name] !== undefined;
+const SOURCES = ['tx', 'cat', 'val'] as const;
+type SourceName = (typeof SOURCES)[number];
+/** What a series keeps in a plot of another type. */
+const KEPT_ANYWHERE = ['idx', 'order', 'trendline', 'errBars'];
+/** What of a chart is about plots with depth. */
+const DEPTH = ['view3D', 'floor', 'sideWall', 'backWall'];
 
 /** What a chart of the file is to be made of. */
 interface ChartNow {
   /** The chart written anew, or null when it has no data. */
   fresh: string | null;
-  /** The worksheet whose cells it shows. */
-  sheet: Pick<Worksheet, 'rowCount' | 'columnCount'> | null;
+  /** The worksheet that has the cells `source`. */
+  sheetOf(source: ChartSource): Pick<Worksheet, 'rowCount' | 'columnCount'> | null;
   strict: boolean;
 }
 
@@ -75,7 +85,7 @@ export function patchChart(
   xml: string,
   before: ChartSpec,
   now: ChartSpec,
-  { fresh, sheet, strict }: ChartNow,
+  { fresh, sheetOf, strict }: ChartNow,
 ): string | null {
   const own = takeApart(xml);
   const chart = childOf(own, 'chart');
@@ -83,7 +93,7 @@ export function patchChart(
     return before === now ? xml : null;
   }
   const patcher = new ChartPatcher(before, now, chart, fresh, new Fitting(own.tag, strict));
-  patcher.compare(sheet);
+  patcher.compare(sheetOf);
   if (before === now && !patcher.isMadeOver) {
     return xml;
   }
@@ -95,14 +105,17 @@ export function patchChart(
 class ChartPatcher {
   /** The chart written anew. */
   private readonly fresh: RawElement;
-  private readonly plotArea: RawElement;
-  /** The plots of the file that the app reads. */
-  private readonly plots: readonly RawChild[];
+  private readonly freshArea: PlotArea;
+  /** Its series, in order. */
+  private readonly series: readonly string[];
+  /** The plots and series of the file. */
+  private readonly own: PlotArea;
+  /** How many of these series the app has. */
+  private readonly count: number;
   /** Whether it is of a type that its plots cannot show. */
   private readonly isOtherType: boolean;
   /** Whether it shows other cells or data. */
   private isReread: boolean;
-  private made: readonly string[] | null = null;
 
   constructor(
     private readonly before: ChartSpec,
@@ -113,41 +126,73 @@ class ChartPatcher {
     private readonly fitting: Fitting,
   ) {
     this.fresh = takeApart(childOf(takeApart(fresh), 'chart')!);
-    this.plotArea = takeApart(childOf(this.fresh, 'plotArea')!);
-    const area = childOf(takeApart(chart), 'plotArea');
-    this.plots = area === undefined ? [] : takeApart(area).children.filter(({ name }) => isKnown(name));
-    const names = this.plots.map(({ name }) => name);
-    this.isOtherType = this.differs('type') && !canTurn(before, now, names);
-    this.isReread = this.differs('source', 'data', 'seriesInRows');
+    this.freshArea = new PlotArea(childOf(this.fresh, 'plotArea')!);
+    this.series = this.freshArea.series.map(({ own }) => fitting.fit(own.xml));
+    this.own = new PlotArea(childOf(takeApart(chart), 'plotArea') ?? '<plotArea/>');
+    this.count = this.own.series.filter(({ own }, i) => this.hasSeries(own.xml, i)).length;
+    const names = this.own.plots.flatMap(({ name, isKnown }) => (isKnown ? [name] : []));
+    this.isOtherType =
+      isMixed(before.type) && isMixed(now.type)
+        ? // Plots with depth have no others beside them.
+          names.some(hasDepth) && this.own.series.some((_, i) => this.moves(i))
+        : this.differs('type') && !(canTurn(before, now, names) && this.own.valueAxes.length < 2);
+    this.isReread =
+      this.differs('source', 'series', 'seriesInRows') ||
+      (before.series === undefined && now.series === undefined && this.differs('data'));
   }
 
-  /** Whether the app has the series `xml` of the file, number `i`: it has a limit, and may have only the first of a round chart. */
+  /** Whether the app has the series `xml` of the file, number `i`: it has a limit, and only the first of a pie. */
   private hasSeries(xml: string, i: number): boolean {
-    const { type, data, source } = this.before;
+    const { type, data, series, source } = this.before;
     if (!isRound(type) || i === 0 || i >= MAX_CHART_SERIES) {
       return i < MAX_CHART_SERIES;
     }
-    const cells = valuesOf(xml);
-    return data ? i < data.series.length : !!source && !!cells && overlaps(source, cells);
+    const cells = areaIn(xml, 'val');
+    const kept = series ?? data?.series;
+    return kept ? i < kept.length : !!source && !!cells && overlaps(source, cells);
+  }
+
+  /** The plot that the series number `i` of `spec`, which has `count`, is in. */
+  private kindOf(spec: ChartSpec, count: number, i: number): PlotKind {
+    return { type: seriesType(spec, i), axis: onSecondAxis(spec, count, i) ? 1 : 0 };
+  }
+
+  /** Whether the series number `i` of the file goes to another plot. */
+  private moves(i: number): boolean {
+    if (!isMixed(this.now.type) || i >= this.count || i >= this.series.length) {
+      return false;
+    }
+    const was = this.kindOf(this.before, this.count, i);
+    const is = this.kindOf(this.now, this.series.length, i);
+    // Bars that lay stand up in the plot they are in.
+    return (was.type === 'horizontalBar' ? 'bar' : was.type) !== is.type || was.axis !== is.axis;
   }
 
   get isMadeOver(): boolean {
     return this.isOtherType || this.isReread;
   }
 
-  /** See whether the chart of the file names the cells it shows in the app, those of `sheet`. */
-  compare(sheet: ChartNow['sheet']): void {
-    if (this.isMadeOver || !this.now.source || !sheet) {
+  /** See whether the chart of the file names the cells it shows in the app. */
+  compare(sheetOf: ChartNow['sheetOf']): void {
+    const { source, series } = this.now;
+    if (this.isMadeOver || !(source ?? series)) {
       return;
     }
-    const known = this.plots.flatMap(({ xml }) =>
-      takeApart(xml).children.filter(({ name }) => name === 'ser'),
-    );
-    const own = known.filter(({ xml }, i) => this.hasSeries(xml, i)).map(({ xml }) => valuesOf(xml));
-    const fresh = this.series.map(valuesOf);
-    const isSame = (at: Area | null, i: number): boolean =>
-      at === null || (fresh[i] ? isPartOnSheet(fresh[i], at, sheet.rowCount, sheet.columnCount) : false);
-    this.isReread = own.length !== fresh.length || !own.every(isSame);
+    const own = this.own.series.map(({ own: { xml } }) => xml).filter((xml, i) => this.hasSeries(xml, i));
+    const isSame = (name: SourceName, i: number): boolean => {
+      const cells =
+        source ?? series?.[i]?.[name === 'tx' ? 'name' : name === 'cat' ? 'categories' : 'values'];
+      const sheet = isSource(cells) ? sheetOf(cells) : null;
+      const at = areaIn(own[i], name);
+      // What the app has no cells for stays as it is.
+      if (at === null || sheet === null) return true;
+      const now = this.series[i] === undefined ? null : areaIn(this.series[i], name);
+      return now !== null && isPartOnSheet(now, at, sheet.rowCount, sheet.columnCount);
+    };
+    // One range has its values where its names are.
+    const names = source ? (['val'] as const) : SOURCES;
+    this.isReread =
+      own.length !== this.series.length || own.some((_, i) => !names.every((name) => isSame(name, i)));
   }
 
   private differs(...keys: ReadonlyArray<keyof ChartSpec>): boolean {
@@ -157,119 +202,138 @@ class ChartPatcher {
   patch(chart: string): string {
     const { now, isOtherType } = this;
     const settled = within(chart, 'plotArea', (own) => {
-      let area = isOtherType
-        ? this.otherPlot(own)
-        : arranged(this.samePlots(own), this.before, now, this.fitting);
+      let area = isOtherType ? this.otherPlots(own) : this.samePlots();
       if (isOtherType || this.differs('xTitle')) {
-        area = this.axisTitle(area, ['catAx', 'dateAx'], now.xTitle);
+        area = this.axisTitle(area, ['catAx', 'dateAx'], 0, now.xTitle);
       }
-      return isOtherType || this.differs('yTitle') ? this.axisTitle(area, ['valAx'], now.yTitle) : area;
+      if (isOtherType || this.differs('yTitle')) {
+        area = this.axisTitle(area, ['valAx'], 0, now.yTitle);
+      }
+      return isOtherType || this.differs('y2Title') ? this.axisTitle(area, ['valAx'], 1, now.y2Title) : area;
     });
-    return this.legend(this.title(settled));
+    return this.legend(this.title(isOtherType ? withoutDepth(settled) : settled));
   }
 
   // ----- Plots -----
 
   /** The plots with the series they have now, those that were there in their own looks. */
-  private samePlots(area: string): string {
-    const { isReread } = this;
-    const { tag, children } = takeApart(area);
-    const plots = children.map((own) => (isKnown(own.name) ? takeApart(own.xml) : null));
-    const fresh = this.series;
-    let at = 0;
-    let highest = -1;
-    plots.forEach((plot, p) => {
-      if (!plot) {
+  private samePlots(): string {
+    const { own: area, isReread, series: fresh } = this;
+    const { highest } = area;
+    const moved: Array<{ i: number; xml: string; plot: Plot }> = [];
+    arrange(
+      area,
+      { spec: this.before, count: this.count },
+      { spec: this.now, count: fresh.length },
+      this.fitting,
+    );
+    area.series.forEach((ser, i) => {
+      const { plot, own } = ser;
+      if (!this.hasSeries(own.xml, i)) {
         return;
       }
-      const { name } = children[p];
-      const hasMarkers = plot.children.some(({ name: own, xml }) => own === 'marker' && isOn(xml));
-      plot.children = plot.children.flatMap((own) => {
-        if (own.name !== 'ser') {
-          return own.name === 'dLbls' && this.differs('dataLabels') ? [] : [own];
-        }
-        const i = at++;
-        let { xml } = own;
-        highest = Math.max(highest, ...['idx', 'order'].map((key) => numberIn(xml, key)));
-        if (!this.hasSeries(xml, i)) {
-          return [own];
-        }
-        if (isReread && i >= fresh.length) {
-          return [];
-        }
-        if (isReread) xml = this.withCells(xml, fresh[i]);
-        if (this.differs('dataLabels')) xml = this.labels(xml, fresh[i] ?? fresh[0]);
-        return [{ name: 'ser', xml: this.colors(xml, i, name, hasMarkers) }];
-      });
+      if (isReread && i >= fresh.length) {
+        area.remove(ser);
+        return;
+      }
+      let xml = isReread ? this.withCells(own.xml, fresh[i]) : own.xml;
+      if (this.differs('dataLabels')) xml = this.labels(xml, fresh[i] ?? fresh[0]);
+      const hasMarkers = plot.element.children.some((mark) => mark.name === 'marker' && isOn(mark.xml));
+      own.xml = this.colors(xml, i, plot.name, hasMarkers);
+      if (this.moves(i)) {
+        area.remove(ser);
+        const isSameType = plot.type === seriesType(this.now, i);
+        moved.push({
+          i,
+          xml: isSameType ? own.xml : this.otherSeries(own.xml, i),
+          plot: isSameType ? plot : this.freshArea.series[i].plot,
+        });
+      }
     });
-    const last = plots.reduce((found, plot, p) => (plot ? p : found), -1);
-    if (isReread && last >= 0 && at < fresh.length) {
-      const own = plots[last]!;
-      const added = fresh.slice(at).map((ser, i) => ({
-        name: 'ser',
-        xml: numbered(this.seriesOf(children[last].name, ser, at + i), highest + 1 + i),
-      }));
-      const after = own.children.reduce((to, { name }, i) => (BEFORE_SERIES.has(name) ? i + 1 : to), 0);
-      const known = own.children.map(({ name }) => name).lastIndexOf('ser') + 1;
-      own.children.splice(Math.max(known, after), 0, ...added);
+    if (this.differs('dataLabels')) {
+      for (const { isKnown, element } of area.plots) {
+        if (isKnown) element.children = element.children.filter(({ name }) => name !== 'dLbls');
+      }
     }
-    const made = children.map((own, p) => (plots[p] ? { ...own, xml: putTogether(plots[p]) } : own));
-    return putTogether({ tag, children: made });
+    for (const { i, xml, plot } of moved) {
+      PlotArea.put(this.plotFor(i, plot), xml);
+    }
+    const known = area.series.length;
+    fresh.slice(isReread ? known : fresh.length).forEach((xml, n) => {
+      const plot = this.plotFor(known + n, this.freshArea.series[known + n].plot);
+      PlotArea.put(plot, numbered(this.seriesOf(plot.name, xml, known + n), highest + 1 + n));
+    });
+    area.tidy();
+    return area.toXml();
   }
 
-  /** The plot area with a plot of another type, whose series show the cells of the ones there. */
-  private otherPlot(area: string): string {
+  /** The plot of the file for the series number `i` it has now; where there is none, one made like `like`. */
+  private plotFor(i: number, like: Plot): Plot {
+    const { own: area, now, fitting } = this;
+    const known = area.plots.filter(({ isKnown }) => isKnown);
+    if (!isMixed(now.type)) {
+      return known[known.length - 1];
+    }
+    const kind = this.kindOf(now, this.series.length, i);
+    return area.plotOf(kind) ?? area.addLike(like, kind.axis, this.freshArea, (xml) => fitting.fit(xml));
+  }
+
+  /** The series `xml` of the file, number `i`, for a plot of another type: with what one of any type can have. */
+  private otherSeries(xml: string, i: number): string {
+    const kept = takeApart(xml).children.filter(({ name }) => KEPT_ANYWHERE.includes(name));
+    const { tag, children } = takeApart(this.withCells(this.series[i], xml, false));
+    const others = children.filter(({ name }) => !KEPT_ANYWHERE.includes(name));
+    const place = ({ name }: RawChild): number => SERIES_ORDER.indexOf(name);
+    const all = [...kept, ...others].map((own, at) => ({ own, at }));
+    all.sort((a, b) => place(a.own) - place(b.own) || a.at - b.at);
+    return putTogether({ tag, children: all.map(({ own }) => own) });
+  }
+
+  /** The plot area `area` with plots of another type, whose series show the cells of the ones there. */
+  private otherPlots(area: string): string {
     const { tag, children } = takeApart(area);
-    const known = children.flatMap(({ name, xml }) =>
-      isKnown(name) ? takeApart(xml).children.filter((own) => own.name === 'ser') : [],
-    );
-    const isDrawn = ({ name }: RawChild): boolean => isPlot(name) || isAxis(name);
-    let at = 0;
-    const made = this.plotArea.children.filter(isDrawn).map(({ name, xml }) => {
-      const plot = takeApart(xml);
-      plot.children = plot.children.map((own) => {
-        const source = own.name === 'ser' ? known[at++] : undefined;
-        return source && !this.isReread ? { name: 'ser', xml: this.withCells(own.xml, source.xml) } : own;
-      });
-      return { name, xml: this.fitting.fit(putTogether(plot)) };
+    const fresh = this.freshArea;
+    fresh.series.forEach(({ own }, i) => {
+      const source = this.own.series[i];
+      if (source && !this.isReread) own.xml = this.withCells(own.xml, source.own.xml, false);
     });
+    const isDrawn = (own: RawChild): boolean => isPlot(own) || isAxis(own);
+    const made = takeApart(fresh.toXml())
+      .children.filter(isDrawn)
+      .map(({ name, xml }) => ({ name, xml: this.fitting.fit(xml) }));
     const place = children.findIndex(isDrawn);
     const others = children.filter((own) => !isDrawn(own) && own.name !== 'dTable');
     return putTogether({ tag, children: [...others.slice(0, place), ...made, ...others.slice(place)] });
   }
 
-  /** The series of the chart written anew. */
-  private get series(): readonly string[] {
-    const plot = this.plotArea.children.find(({ name }) => isPlot(name));
-    return (this.made ??= takeApart(plot!.xml).children.flatMap(({ name, xml }) =>
-      name === 'ser' ? [this.fitting.fit(xml)] : [],
-    ));
-  }
-
   /** The series `xml` written anew, number `i` of the chart, as one of the plot `plot`, which may be of another type. */
   private seriesOf(plot: string, xml: string, i: number): string {
-    const { tag, children } = takeApart(xml);
     const isLine = plot.startsWith('line');
+    if (isMixed(this.now.type)) {
+      return xml;
+    }
+    const { tag, children } = takeApart(xml);
     const kept = children.filter(
-      ({ name }) =>
-        name !== 'spPr' &&
-        ((name !== 'marker' && name !== 'smooth') || isLine) &&
-        (name !== 'invertIfNegative' || plot.startsWith('bar')),
+      ({ name }) => name !== 'spPr' && (name !== 'invertIfNegative' || plot.startsWith('bar')),
     );
     const color = solid(chartColor(this.now, i));
     const look = `<c:spPr>${isLine ? `<a:ln w="19050" cap="rnd">${color}<a:round/></a:ln>` : color}</c:spPr>`;
     return putTogether({ tag, children: withChild(kept, SERIES_ORDER, ['spPr'], this.fitting.child(look)) });
   }
 
-  /** The series `xml` with the name, categories and values of `source`. */
-  private withCells(xml: string, source: string): string {
+  /**
+   * The series `xml` with the name, categories and values of `source`, one of
+   * the file with those it has now, or a new one with those of the file.
+   */
+  private withCells(xml: string, source: string, isOfFile = true): string {
     return SOURCES.reduce((now, name) => {
       const piece = pieceOf(source, name);
       return onChild(now, SERIES_ORDER, name, (own) => {
         if (piece === null) {
           return name === 'tx' && own !== null && this.isTitle(own) ? { name, xml: own } : null;
         }
-        return { name, xml: own === null ? piece : withReference(own, piece) };
+        const isKept = isOfFile && (isSameCells(xml, source, name) || isSameNames(xml, source, name));
+        return { name, xml: own === null ? piece : isKept ? own : withReference(own, piece) };
       });
     }, xml);
   }
@@ -382,9 +446,13 @@ class ChartPatcher {
     );
   }
 
-  private axisTitle(area: string, names: readonly string[], text: string | undefined): string {
+  /** The plot area `area` with the title `text` at an axis: the first one of `names`, or number `n` of the values. */
+  private axisTitle(area: string, names: readonly string[], n: number, text: string | undefined): string {
     const { tag, children } = takeApart(area);
-    const [axis] = names.flatMap((name) => children.find((own) => own.name === name) ?? []);
+    const id = new PlotArea(area).valueAxes[n];
+    const isIt = ({ name, xml }: RawChild): boolean =>
+      name !== 'valAx' || attrOf(pieceOf(xml, 'axId') ?? '', 'val') === id;
+    const [axis] = names.flatMap((name) => children.find((own) => own.name === name && isIt(own)) ?? []);
     if (axis) {
       axis.xml = onChild(axis.xml, AXIS_ORDER, 'title', (own) => this.titled(own, text, 1000));
     }
@@ -434,8 +502,6 @@ class ChartPatcher {
   }
 }
 
-/** What stands before the series of a plot. */
-const BEFORE_SERIES = new Set(['barDir', 'grouping', 'varyColors']);
 const POINT_ORDER = [
   'idx',
   'invertIfNegative',
@@ -455,17 +521,35 @@ const isOn = (xml: string): boolean => !/^(?:0|false)$/.test(attrOf(xml, 'val') 
 const childOf = ({ children }: RawElement, name: string): string | undefined =>
   children.find((own) => own.name === name)?.xml;
 
-/** The cells the values of the series `xml` are in; null when it names none, or more than one range. */
-const valuesOf = (xml: string): Area | null => {
-  const formula = textIn(xml, 'val', 'numRef', 'f');
-  return readArea(formula.slice(formula.lastIndexOf('!') + 1));
-};
+/** The reference to the cells that the part `name` of the series `xml` is in, or an empty text. */
+const formulaIn = (xml: string, name: SourceName): string =>
+  ['strRef', 'numRef', 'multiLvlStrRef'].map((ref) => textIn(xml, name, ref, 'f')).find((f) => f !== '') ??
+  '';
 
-/** The number the child `name` of `xml` gives, -1 for none. */
-const numberIn = (xml: string, name: string): number => {
-  const own = childOf(takeApart(xml), name);
-  return (own === undefined ? null : numAttr(attrOf(own, 'val'))) ?? -1;
-};
+/** The cells that the part `name` of the series `xml` is in; null when it names none, or more than one range. */
+function areaIn(xml: string, name: SourceName): Area | null {
+  const own = (part: SourceName): Area | null => {
+    const formula = formulaIn(xml, part);
+    return readArea(formula.slice(formula.lastIndexOf('!') + 1));
+  };
+  const area = own(name);
+  return area && name === 'cat' ? innermost(area, own('val')) : area;
+}
+
+/** Whether two series have the part `name` in the same cells, written with or without quotes. */
+function isSameCells(a: string, b: string, name: SourceName): boolean {
+  const [own, other] = [a, b].map((xml) => formulaIn(xml, name).replace(/['$]/g, ''));
+  return own !== '' && own === other;
+}
+
+/** Whether the names of the categories of two series are in the same cells, with groups around them in `a`. */
+const isSameNames = (a: string, b: string, name: SourceName): boolean =>
+  name === 'cat' &&
+  textIn(a, 'cat', 'multiLvlStrRef', 'f') !== '' &&
+  JSON.stringify(areaIn(a, 'cat')) === JSON.stringify(areaIn(b, 'cat'));
+
+/** The chart `chart` without what only plots with depth have. */
+const withoutDepth = (chart: string): string => onChild(chart, CHART_ORDER, DEPTH, () => null);
 
 /** The series `xml` as number `n` of its chart. */
 const numbered = (xml: string, n: number): string =>
@@ -485,7 +569,7 @@ function nameIn(xml: string): string | null {
 /** The pie's series `xml` with its slice number `n` as `change` gives it back, in the order of the slices. */
 function withSlice(xml: string, n: number, change: (slice: string) => string, fitting: Fitting): string {
   const { tag, children } = takeApart(xml);
-  const numberOf = (own: RawChild): number => (own.name === 'dPt' ? numberIn(own.xml, 'idx') : -1);
+  const numberOf = (own: RawChild): number => (own.name === 'dPt' ? (numberIn(own.xml, 'idx') ?? -1) : -1);
   const known = children.findIndex((own) => numberOf(own) === n);
   if (known >= 0) {
     children[known] = { name: 'dPt', xml: change(children[known].xml) };

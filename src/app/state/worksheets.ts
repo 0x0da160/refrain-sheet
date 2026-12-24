@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { embedChartData } from '../../core/workbook/sheet-charts';
+import { embedChartData } from '../../core/workbook/chart-follow';
 import { activeSheetOf, isCsv, isWorkbook, workbookOf } from '../../core/editor-document';
 import {
   findValidation,

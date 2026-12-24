@@ -360,7 +360,8 @@ export class ObjectCommands {
   /** Replace the data a chart keeps (not a range) with `rows` as {@link chartDataToRows} writes them. */
   setChartData(tab: Tab, id: string, rows: readonly (readonly string[])[]): boolean {
     const o = this.objects(tab).find((x) => x.id === id);
-    if (!o?.chart?.data) {
+    // Beside cells of its own the data is only what these had when the file was saved.
+    if (!o?.chart?.data || o.chart.series) {
       return false;
     }
     return this.update(
@@ -396,6 +397,7 @@ export class ObjectCommands {
         source: { sheetId: added.id, top: 0, left: 0, bottom: rows.length - 1, right: rows[0].length - 1 },
       };
       delete chart.data;
+      delete chart.series;
       return [
         {
           type: 'objects',

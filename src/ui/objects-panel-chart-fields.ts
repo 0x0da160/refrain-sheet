@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MIT
+/** What the chart settings in the objects panel are made of (`objects-panel-chart.ts`). */
+import type { ChartData, ChartSource, ChartSpec } from '../core/workbook/sheet-charts';
+import { formFieldWithStatus } from './dialogs/form-layout';
+import { el } from './dom';
+
+interface ChartSheet {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly rowCount: number;
+  readonly columnCount: number;
+}
+
+export interface ChartPanelContext {
+  spec: ChartSpec;
+  /** What the chart shows now (null: nothing). */
+  data: ChartData | null;
+  /** What a chart of these ranges shows, or null when they do not go together. */
+  ofRanges: (ranges: readonly ChartSource[]) => Pick<ChartSpec, 'source' | 'series'> | null;
+  /** The file's worksheets, in tab order. */
+  sheets: readonly ChartSheet[];
+  disabled: boolean;
+  apply: (spec: ChartSpec) => void;
+  /** Replace the data the chart keeps (rows as `chartDataToRows` writes them). */
+  editData: (rows: string[][]) => void;
+  /** Put the data the chart keeps into a new sheet and show those cells. */
+  dataToSheet: () => void;
+}
+
+/** `spec` with `key` set to `value`, or left out when `value` is undefined. */
+export function withSetting<K extends keyof ChartSpec>(
+  spec: ChartSpec,
+  key: K,
+  value: ChartSpec[K] | undefined,
+): ChartSpec {
+  const next = { ...spec };
+  if (value === undefined) {
+    delete next[key];
+  } else {
+    next[key] = value;
+  }
+  return next;
+}
+
+export function select(
+  key: string,
+  options: ReadonlyArray<[value: string, label: string]>,
+  current: string,
+  disabled: boolean,
+  onChange: (value: string) => void,
+): HTMLSelectElement {
+  const box = el('select', { attrs: { 'data-focus-key': key } }) as HTMLSelectElement;
+  for (const [value, label] of options) {
+    box.append(el('option', { text: label, attrs: { value } }));
+  }
+  box.value = current;
+  box.disabled = disabled;
+  box.addEventListener('change', () => onChange(box.value));
+  return box;
+}
+
+export function input(
+  type: string,
+  key: string,
+  value: string,
+  disabled: boolean,
+  onChange: (value: string) => void,
+): HTMLInputElement {
+  const box = el('input', { attrs: { type, 'data-focus-key': key } }) as HTMLInputElement;
+  box.value = value;
+  box.disabled = disabled;
+  box.addEventListener('change', () => onChange(box.value));
+  return box;
+}
+
+/** A field for cells. Each change runs `apply`, which gives back what is wrong with the text, if something is. */
+export function rangeField(label: string, box: HTMLInputElement, apply: () => string | null): HTMLElement {
+  const status = el('p', { className: 'dialog-error', attrs: { role: 'alert' } });
+  status.hidden = true;
+  box.spellcheck = false;
+  box.addEventListener('change', () => {
+    const problem = apply();
+    status.textContent = problem ?? '';
+    status.hidden = problem === null;
+    box.setAttribute('aria-invalid', String(problem !== null));
+  });
+  return formFieldWithStatus(label, box, status);
+}

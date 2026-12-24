@@ -2,6 +2,7 @@
 import type { NotifyPort, WorksheetDialogsPort } from '../ui-port';
 import { isCsv, isWorkbook } from '../../core/editor-document';
 import { isValidSheetName, MAX_SHEET_NAME_LENGTH } from '../../core/formula';
+import { showsSheet } from '../../core/workbook/chart-follow';
 import { MAX_WORKSHEETS, type RsfDocument } from '../../core/workbook/rsf-document';
 import { forEachIndexSliced } from '../../core/scheduler';
 import type { Worksheet } from '../../core/workbook/worksheet';
@@ -368,7 +369,7 @@ export class WorksheetCommands {
     const references = this.state.countReferencesToSheet(doc, sheet.id);
     const charts = doc.sheets
       .filter((other) => other.id !== sheet.id)
-      .reduce((n, other) => n + other.objects.filter((o) => o.chart?.source?.sheetId === sheet.id).length, 0);
+      .reduce((n, other) => n + other.objects.filter((o) => showsSheet([o], [sheet.id])).length, 0);
     const meaningful =
       sheet.hasAnyContent() ||
       sheet.filter !== null ||

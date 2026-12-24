@@ -1,132 +1,65 @@
 // SPDX-License-Identifier: MIT
 /**
  * The chart settings in the objects panel (`objects-panel.ts`): the chart's
- * type, the worksheet and range it shows, whether series run down the
- * columns or across the rows and are stacked, its titles, legend, data
- * labels and series colors. Each change hands the whole new chart to `apply`, one undoable
- * step through the panel.
+ * type, the worksheet and ranges it shows, whether series run down the
+ * columns or across the rows and are stacked, its titles, legend and data
+ * labels, and what each series has of its own (`objects-panel-chart-series.ts`).
+ * Each change hands the whole new chart to `apply`, one undoable step
+ * through the panel.
  */
-import { colorField } from './color-picker';
 import { t } from '../app/i18n';
+import { chartRangesText, firstSheet, readChartRanges } from '../core/workbook/chart-ranges';
 import {
   CHART_LEGENDS,
   CHART_STACKS,
   CHART_TYPES,
-  chartColor,
   chartDataToRows,
-  chartRangeLabel,
-  chartSourceFits,
   isRound,
-  MAX_CHART_SERIES,
   MAX_CHART_TEXT,
-  parseChartRange,
-  type ChartData,
+  seriesOn,
   type ChartSpec,
+  without,
 } from '../core/workbook/sheet-charts';
 import { formCheck, formField, formSection } from './dialogs/form-layout';
 import { el } from './dom';
 import { textButton } from './components/button';
+import { type ChartPanelContext, input, rangeField, select, withSetting } from './objects-panel-chart-fields';
+import { seriesFields } from './objects-panel-chart-series';
 
-interface ChartSheet {
-  readonly id: string;
-  readonly name: string;
-  readonly kind: string;
-  readonly rowCount: number;
-  readonly columnCount: number;
+/** `spec` with the cells `own` in place of the cells or the data it has. */
+function withCells(spec: ChartSpec, own: Pick<ChartSpec, 'source' | 'series'>): ChartSpec {
+  const rest = without(spec, 'source', 'series', 'data');
+  return { ...(own.source ? rest : without(rest, 'seriesInRows')), ...own };
 }
 
-export interface ChartPanelContext {
-  spec: ChartSpec;
-  /** What the chart shows now (null: nothing). */
-  data: ChartData | null;
-  /** The file's worksheets, in tab order. */
-  sheets: readonly ChartSheet[];
-  disabled: boolean;
-  apply: (spec: ChartSpec) => void;
-  /** Replace the data the chart keeps (rows as `chartDataToRows` writes them). */
-  editData: (rows: string[][]) => void;
-  /** Put the data the chart keeps into a new sheet and show those cells. */
-  dataToSheet: () => void;
-}
-
-/** `spec` with `key` set to `value`, or left out when `value` is undefined. */
-function withSetting<K extends keyof ChartSpec>(
-  spec: ChartSpec,
-  key: K,
-  value: ChartSpec[K] | undefined,
-): ChartSpec {
-  const next = { ...spec };
-  if (value === undefined) {
-    delete next[key];
-  } else {
-    next[key] = value;
-  }
-  return next;
-}
-
-function select(
-  key: string,
-  options: ReadonlyArray<[value: string, label: string]>,
-  current: string,
-  disabled: boolean,
-  onChange: (value: string) => void,
-): HTMLSelectElement {
-  const box = el('select', { attrs: { 'data-focus-key': key } }) as HTMLSelectElement;
-  for (const [value, label] of options) {
-    box.append(el('option', { text: label, attrs: { value } }));
-  }
-  box.value = current;
-  box.disabled = disabled;
-  box.addEventListener('change', () => onChange(box.value));
-  return box;
-}
-
-function input(
-  type: string,
-  key: string,
-  value: string,
-  disabled: boolean,
-  onChange: (value: string) => void,
-): HTMLInputElement {
-  const box = el('input', { attrs: { type, 'data-focus-key': key } }) as HTMLInputElement;
-  box.value = value;
-  box.disabled = disabled;
-  box.addEventListener('change', () => onChange(box.value));
-  return box;
-}
-
-/** The worksheet and range: picking both points the chart at those cells (again). */
+/** The worksheet and ranges: picking both points the chart at those cells (again). */
 function dataFields(ctx: ChartPanelContext): HTMLElement[] {
   const { spec, disabled } = ctx;
   const grids = ctx.sheets.filter((sheet) => sheet.kind === 'grid');
-  const source = spec.source;
+  const { source } = spec;
+  const here = firstSheet(spec);
+  const shown = chartRangesText(spec, ctx.sheets);
+  const isKept = here === null;
+  const range = input('text', 'chart:range', isKept ? '' : (shown ?? ''), disabled, () => {});
   const sheet = select(
     'chart:sheet',
     [
-      ...(source ? [] : [['', t('panel.objects.chart.kept')] as [string, string]]),
+      ...(isKept ? [['', t('panel.objects.chart.kept')] as [string, string]] : []),
       ...grids.map((s): [string, string] => [s.id, s.name]),
     ],
-    source?.sheetId ?? '',
+    here ?? '',
     disabled,
-    () => pointAt(),
+    () => range.value.trim() !== '' && range.dispatchEvent(new Event('change')),
   );
-  const range = input('text', 'chart:range', source ? chartRangeLabel(source) : '', disabled, () =>
-    pointAt(),
-  );
-  range.spellcheck = false;
-  function pointAt(): void {
-    const target = grids.find((s) => s.id === sheet.value);
-    const at = parseChartRange(range.value);
-    if (!target || !at) {
-      return;
+  const pointAt = (): string | null => {
+    if (sheet.value === '' || range.value.trim() === '') {
+      return null;
     }
-    const next = { sheetId: target.id, ...at };
-    if (!chartSourceFits(next, target.rowCount, target.columnCount)) {
-      return;
-    }
-    const linked = withSetting(spec, 'data', undefined);
-    ctx.apply({ ...linked, source: next });
-  }
+    const ranges = readChartRanges(range.value, grids, sheet.value);
+    const own = ranges && ctx.ofRanges(ranges);
+    if (own) ctx.apply(withCells(spec, own));
+    return own ? null : t('panel.objects.chart.rangeError');
+  };
   const series = select(
     'chart:seriesInRows',
     [
@@ -139,10 +72,13 @@ function dataFields(ctx: ChartPanelContext): HTMLElement[] {
   );
   const fields = [
     formField(t('panel.objects.chart.sheet'), sheet),
-    formField(t('panel.objects.chart.range'), range),
+    rangeField(t('panel.objects.chart.range'), range, pointAt),
+    ...(!isKept && shown === null
+      ? [el('p', { className: 'dialog-note', text: t('panel.objects.chart.apart') })]
+      : []),
     formField(t('panel.objects.chart.series'), series),
   ];
-  if (!source) {
+  if (isKept) {
     fields.push(...keptDataFields(ctx));
   }
   return fields;
@@ -178,7 +114,7 @@ function keptDataFields(ctx: ChartPanelContext): HTMLElement[] {
 
 function textField(
   ctx: ChartPanelContext,
-  key: 'title' | 'xTitle' | 'yTitle',
+  key: 'title' | 'xTitle' | 'yTitle' | 'y2Title',
   disabled: boolean,
 ): HTMLElement {
   const box = input('text', `chart:${key}`, ctx.spec[key] ?? '', disabled, (value) =>
@@ -196,29 +132,6 @@ function checkField(ctx: ChartPanelContext, key: 'reverse' | 'dataLabels', disab
   box.disabled = disabled;
   box.addEventListener('change', () => ctx.apply(withSetting(ctx.spec, key, box.checked ? true : undefined)));
   return formCheck(box, t(`panel.objects.chart.${key}`));
-}
-
-/** One color per series (round charts: per slice), named as the chart names it. */
-function colorFields(ctx: ChartPanelContext): HTMLElement[] {
-  const { spec, data } = ctx;
-  if (!data) {
-    return [];
-  }
-  const names = isRound(spec.type)
-    ? data.categories
-    : data.series.map((s, i) => s.name ?? t('chart.series', { n: i + 1 }));
-  return names.slice(0, MAX_CHART_SERIES).map((name, i) => {
-    const label = name === '' ? t('chart.series', { n: i + 1 }) : name;
-    const box = colorField(null, chartColor(spec, i), label);
-    box.dataset.focusKey = `chart:color:${i}`;
-    box.disabled = ctx.disabled;
-    box.addEventListener('change', () => {
-      const colors = Array.from({ length: i + 1 }, (_, n) => chartColor(spec, n));
-      colors[i] = box.value.toLowerCase();
-      ctx.apply({ ...spec, colors: [...colors, ...(spec.colors?.slice(i + 1) ?? [])] });
-    });
-    return formField(label, box);
-  });
 }
 
 export function chartSection(ctx: ChartPanelContext): HTMLElement {
@@ -246,7 +159,8 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     (value) =>
       ctx.apply(withSetting(spec, 'stacked', value === 'none' ? undefined : (value as ChartSpec['stacked']))),
   );
-  const colors = colorFields(ctx);
+  const count = ctx.data?.series.length ?? 0;
+  const hasSecond = seriesOn(spec, count, true).length > 0;
   return formSection(t('panel.objects.chart'), [
     formField(t('panel.objects.chart.type'), type),
     formField(t('panel.objects.chart.stacked'), stacked),
@@ -255,15 +169,11 @@ export function chartSection(ctx: ChartPanelContext): HTMLElement {
     el('div', { className: 'form-grid form-grid-pair' }, [
       textField(ctx, 'xTitle', disabled || isRound(spec.type)),
       textField(ctx, 'yTitle', disabled || isRound(spec.type)),
+      ...(hasSecond ? [textField(ctx, 'y2Title', disabled)] : []),
     ]),
     checkField(ctx, 'reverse', disabled || isRound(spec.type)),
     formField(t('panel.objects.chart.legend'), legend),
     checkField(ctx, 'dataLabels', disabled),
-    ...(colors.length > 0
-      ? [
-          el('p', { className: 'dialog-note', text: t('panel.objects.chart.colors') }),
-          el('div', { className: 'form-grid form-grid-pair' }, colors),
-        ]
-      : []),
+    ...seriesFields(ctx),
   ]);
 }

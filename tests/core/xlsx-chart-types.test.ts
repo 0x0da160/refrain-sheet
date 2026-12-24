@@ -96,7 +96,7 @@ describe('the types of charts read from an .xlsx file', () => {
   });
 
   it('says that a chart with depth, or of two types, looks different', async () => {
-    const two = grouped(bars(series(0)), 'stacked') + plot('lineChart', 'standard', series(1));
+    const two = `<c:pieChart>${series(0)}</c:pieChart>` + plot('lineChart', 'standard', series(1));
     for (const own of [bars().replaceAll('barChart', 'bar3DChart'), two]) {
       expect(await lossesOf(chartPart(own + axes()))).toEqual(['chartDetail: 1 at S!F2']);
     }

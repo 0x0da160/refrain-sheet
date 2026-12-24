@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MIT
+/** What the plots of a chart part say together: the order of their series, and the value axis each goes by. */
+import type { ChartType } from '../../workbook/sheet-charts';
+import type { Area } from './area';
+
+/** The app's chart type for each plot of the format, bars that stand and lie alike, and whether it looks the same. */
+export const PLOTS: Readonly<Record<string, readonly [ChartType, boolean]>> = {
+  barChart: ['bar', true],
+  bar3DChart: ['bar', false],
+  lineChart: ['line', true],
+  line3DChart: ['line', false],
+  areaChart: ['area', true],
+  area3DChart: ['area', false],
+  pieChart: ['pie', true],
+  pie3DChart: ['pie', false],
+  doughnutChart: ['doughnut', true],
+};
+
+/** `series`, as they stand in the file, in the order the chart has them. `orderOf` gives the number the file has. */
+export function inOrder<T>(series: readonly T[], orderOf: (series: T) => number | null): T[] {
+  const orders = series.map(orderOf);
+  return orders.includes(null)
+    ? series.slice()
+    : series
+        .map((own, i) => ({ own, order: orders[i]! }))
+        .sort((a, b) => a.order - b.order)
+        .map(({ own }) => own);
+}
+
+interface PlotAxes {
+  /** The ids of its axes. */
+  ids: readonly string[];
+  /** How many series it has. */
+  count: number;
+}
+
+/**
+ * The value axes that `plots` go by, in order: that of the first plot that
+ * has series, which is the chart's own, and then the second one. `all` are
+ * the ids of the axes that show values.
+ */
+export function valueAxes(plots: readonly PlotAxes[], all: readonly string[]): string[] {
+  const own = [...plots.filter(({ count }) => count > 0), ...plots];
+  return [...new Set(own.flatMap(({ ids }) => ids.filter((id) => all.includes(id))))];
+}
+
+/** The number, in the order of `valueAxes`, of the one that a plot with the axes `ids` goes by. */
+export const axisNumber = (ids: readonly string[], axes: readonly string[]): number =>
+  Math.max(
+    0,
+    axes.findIndex((id) => ids.includes(id)),
+  );
+
+/** Whether `area` is more than a part of one row or column. */
+export const isTable = ({ top, left, bottom, right }: Area): boolean => top !== bottom && left !== right;
+
+/**
+ * The cells of the categories themselves among those of `area`, which has the
+ * groups they are in before them; `values` are the cells of their values.
+ */
+export function innermost<T extends Area>(area: T, values: Area | null): T {
+  if (!isTable(area)) {
+    return area;
+  }
+  const isRow = values !== null && values.top === values.bottom && values.left !== values.right;
+  return isRow ? { ...area, top: area.bottom } : { ...area, left: area.right };
+}

@@ -16,7 +16,7 @@ import {
 import { moveConditionalFormats } from '../../core/workbook/conditional-format';
 import type { RsfDocument } from '../../core/workbook/rsf-document';
 import type { Worksheet } from '../../core/workbook/worksheet';
-import { showsSheet } from '../../core/workbook/sheet-charts';
+import { showsSheet } from '../../core/workbook/chart-follow';
 import {
   moveObjects,
   shiftObjectsForDelete,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * A chart object's `chart` key in `.rsf` (knowledge/formats/rsf/json-document.md):
- * its type, the range it shows (`{ "sheet": "<worksheet id>", "range": "A1:C5" }`)
- * or the data it keeps, and its titles, legend, colors and labels. Like
+ * its type, the range it shows (`{ "sheet": "<worksheet id>", "range": "A1:C5" }`),
+ * those of each series or the data it keeps, and its titles, legend, colors and labels. Like
  * every key in the codec, a known key with the wrong shape fails the whole
  * file; whether the worksheet and range exist is checked with the file's
  * worksheets ({@link checkChartSources}).
@@ -10,15 +10,18 @@
  * Releases that know only some types and places of the legend refuse a file
  * with another one, so `type` and `legend` have the nearest they know, and
  * the keys `variant` and `legendAt`, which they ignore, have the rest.
+ * Likewise `data` has the values of the cells that `series` names.
  */
 import { cellLabel, parseRef } from '../formula';
 import {
   chartRangeLabel,
   chartSourceFits,
   type ChartData,
+  type ChartSeries,
   type ChartSource,
   type ChartSpec,
   type ChartType,
+  sourcesOf,
 } from './sheet-charts';
 import type { SheetObject } from './sheet-objects';
 
@@ -28,7 +31,7 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** The settings written only when set, in this order. */
 const PLAIN_KEYS = [
   ...(['seriesInRows', 'title', 'legend', 'xTitle', 'yTitle', 'colors', 'dataLabels'] as const),
-  ...(['stacked', 'reverse'] as const),
+  ...(['stacked', 'reverse', 'seriesTypes', 'secondAxis', 'y2Title'] as const),
 ];
 /** The types that not every release knows: the one they are shown as there, and what `variant` says of them. */
 const VARIANTS: ReadonlyArray<readonly [ChartType, shownAs: ChartType, variant: string]> = [
@@ -46,8 +49,14 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
   const [, type, variant] = VARIANTS.find(([own]) => own === spec.type) ?? [spec.type, spec.type];
   const out: { [key: string]: Json } = { type, ...(variant ? { variant } : {}) };
   if (spec.source) {
-    const s = spec.source;
-    out.source = { sheet: s.sheetId, range: chartRangeLabel(s) };
+    out.source = sourceToJson(spec.source);
+  }
+  if (spec.series) {
+    out.series = spec.series.map(({ name, categories, values }) => ({
+      ...(name === undefined ? {} : { name: typeof name === 'string' ? name : sourceToJson(name) }),
+      ...(categories === undefined ? {} : { categories: listToJson(categories) }),
+      values: listToJson(values),
+    }));
   }
   if (spec.data) {
     out.data = {
@@ -69,6 +78,14 @@ export function chartToJson(spec: ChartSpec): { [key: string]: Json } {
   return out;
 }
 
+const sourceToJson = (s: ChartSource): { [key: string]: Json } => ({
+  sheet: s.sheetId,
+  range: chartRangeLabel(s),
+});
+
+const listToJson = (own: ChartSource | ReadonlyArray<string | number | null>): Json =>
+  Array.isArray(own) ? own.slice() : sourceToJson(own as ChartSource);
+
 function object(value: unknown, fail: Fail): { [key: string]: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as { [key: string]: unknown })
@@ -85,6 +102,22 @@ function sourceFromJson(value: unknown, fail: Fail): ChartSource {
     return fail();
   }
   return { sheetId: sheet as string, top: a.row, left: a.col, bottom: b.row, right: b.col };
+}
+
+function seriesFromJson(value: unknown, fail: Fail): ChartSeries[] {
+  if (!Array.isArray(value)) {
+    return fail();
+  }
+  const read = <T>(own: unknown): T | ChartSource =>
+    Array.isArray(own) || typeof own === 'string' ? (own as T) : sourceFromJson(own, fail);
+  return value.map((raw: unknown) => {
+    const { name, categories, values } = object(raw, fail);
+    return {
+      ...(name === undefined ? {} : { name: read<string>(name) }),
+      ...(categories === undefined ? {} : { categories: read<string[]>(categories) }),
+      values: read<Array<number | null>>(values),
+    };
+  });
 }
 
 function dataFromJson(value: unknown, fail: Fail): ChartData {
@@ -106,7 +139,9 @@ export function chartFromJson(value: unknown, fail: Fail): ChartSpec {
   const entry = object(value, fail);
   const spec = { type: typeFromJson(entry, fail) } as ChartSpec;
   if (entry.source !== undefined) spec.source = sourceFromJson(entry.source, fail);
-  if (entry.data !== undefined) spec.data = dataFromJson(entry.data, fail);
+  if (entry.series !== undefined) spec.series = seriesFromJson(entry.series, fail);
+  // Other releases need it, so a file without it is not one the app wrote.
+  if (entry.data !== undefined || spec.series) spec.data = dataFromJson(entry.data, fail);
   for (const key of PLAIN_KEYS) {
     if (entry[key] !== undefined) {
       (spec as unknown as Record<string, unknown>)[key] = entry[key];
@@ -148,18 +183,13 @@ export function checkChartSources(
   fail: Fail,
 ): void {
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
-  for (const sheet of sheets) {
-    for (const o of sheet.objects ?? []) {
-      const source = o.chart?.source;
-      const target = source ? byId.get(source.sheetId) : undefined;
-      if (
-        source &&
-        (!target ||
-          (target.kind ?? 'grid') !== 'grid' ||
-          !chartSourceFits(source, target.rowCount, target.columnCount))
-      ) {
-        fail();
-      }
-    }
+  const isLost = (source: ChartSource): boolean => {
+    const target = byId.get(source.sheetId);
+    const isGrid = target !== undefined && (target.kind ?? 'grid') === 'grid';
+    return !isGrid || !chartSourceFits(source, target.rowCount, target.columnCount);
+  };
+  const charts = sheets.flatMap((sheet) => (sheet.objects ?? []).flatMap(({ chart }) => chart ?? []));
+  if (charts.flatMap(sourcesOf).some(isLost)) {
+    fail();
   }
 }

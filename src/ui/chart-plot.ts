@@ -3,10 +3,20 @@
  * The charts with two axes: bars, lines and areas, each series from zero or
  * on top of the one before. Bars are thin with a rounded data end, lines 2px
  * with ringed markers, areas a wash under such a line; gridlines are
- * hairlines. A chart lies on its side or runs backwards by where
- * {@link Plot.at} puts a value, and is drawn the same otherwise.
+ * hairlines. One chart may have series of all three, and a second value axis
+ * at the right for some of them. A chart lies on its side or runs backwards
+ * by where {@link Plot.at} puts a value, and is drawn the same otherwise.
  */
-import { chartColor, type ChartData, type ChartSpec } from '../core/workbook/sheet-charts';
+import {
+  chartColor,
+  type ChartData,
+  type ChartSpec,
+  type ChartType,
+  reachesEdges,
+  seriesOn,
+  seriesType,
+  stackOf,
+} from '../core/workbook/sheet-charts';
 import {
   type ChartWords,
   fit,
@@ -36,6 +46,15 @@ interface Mark {
   share: number | null;
 }
 
+/** One value axis: its values from the lowest to the highest that is named, and where they are. */
+interface Scale {
+  ticks: readonly number[];
+  /** How a value is written along it. */
+  named(v: number): string;
+  /** The place of a value on the screen: across for bars that lie, and down for the others. */
+  along(v: number): number;
+}
+
 /** The axes: where a value and a category are on the screen. */
 interface Plot {
   /** Whether the bars lie on their side. */
@@ -43,8 +62,8 @@ interface Plot {
   /** The width of one category's band. */
   band: number;
   size: number;
-  /** The point of the value `v` at `place`, counted in bands from where the categories begin. */
-  at(place: number, v: number): [x: number, y: number];
+  /** The point of the value `v` of series `si` at `place`, counted in bands from where the categories begin. */
+  at(si: number, place: number, v: number): [x: number, y: number];
 }
 
 interface Drawing {
@@ -56,7 +75,11 @@ interface Drawing {
   words: ChartWords;
 }
 
-const hasBars = ({ type }: ChartSpec): boolean => type === 'bar' || type === 'horizontalBar';
+const isBar = (type: ChartType): boolean => type === 'bar' || type === 'horizontalBar';
+
+/** Whether the axis that `series` go by shows shares. */
+const isShares = (spec: ChartSpec, series: readonly number[]): boolean =>
+  spec.stacked === 'percent' && series.some((si) => seriesType(spec, si) === spec.type);
 
 /** Round tick values covering `min`…`max` (about five steps). */
 function ticks(min: number, max: number): number[] {
@@ -75,138 +98,204 @@ function ticks(min: number, max: number): number[] {
 }
 
 /**
- * Where each value is drawn. In a stack, bars below zero go down from it on
+ * Where each value is drawn. The series of the chart's own type may be in
+ * stacks, one for each value axis, where bars below zero go down from it on
  * their own. An area, and a line in a stack, goes to zero where a value is
  * missing: a gap would be one in those above it too.
  */
 function marksOf(spec: ChartSpec, data: ChartData): Drawing['marks'] {
-  const goesOn = spec.type === 'area' || (spec.type === 'line' && spec.stacked !== undefined);
-  const totals = data.categories.map((_, i) =>
-    data.series.reduce((sum, { values }) => sum + Math.abs(values[i] ?? 0), 0),
-  );
-  const above = totals.map(() => 0);
-  const below = totals.map(() => 0);
-  return data.series.map(({ values }) =>
-    values.map((value, i) => {
-      if (value === null && !goesOn) {
-        return null;
-      }
-      const share = spec.stacked === 'percent' ? (value ?? 0) / (totals[i] || 1) : null;
-      const length = share === null ? (value ?? 0) : share * 100;
-      if (!spec.stacked) {
-        return { value, from: 0, to: length, share };
-      }
-      const stack = hasBars(spec) && length < 0 ? below : above;
-      const from = stack[i];
-      stack[i] += length;
-      return { value, from, to: stack[i], share };
-    }),
-  );
+  const marks: Array<Array<Mark | null>> = data.series.map(() => []);
+  for (const isSecond of [false, true]) {
+    const all = seriesOn(spec, data.series.length, isSecond);
+    const hasShares = isShares(spec, all);
+    const inStack = all.filter((si) => stackOf(spec, seriesType(spec, si)));
+    const totals = data.categories.map((_, i) =>
+      inStack.reduce((sum, si) => sum + Math.abs(data.series[si].values[i] ?? 0), 0),
+    );
+    const above = totals.map(() => 0);
+    const below = totals.map(() => 0);
+    for (const si of all) {
+      const type = seriesType(spec, si);
+      const isStacked = inStack.includes(si);
+      const goesOn = type === 'area' || (type === 'line' && isStacked);
+      marks[si] = data.series[si].values.map((value, i) => {
+        if (value === null && !goesOn) {
+          return null;
+        }
+        if (!isStacked) {
+          // Along shares, 1 is all of it.
+          return { value, from: 0, to: (value ?? 0) * (hasShares ? 100 : 1), share: null };
+        }
+        const share = hasShares ? (value ?? 0) / (totals[i] || 1) : null;
+        const length = share === null ? (value ?? 0) : share * 100;
+        const stack = isBar(type) && length < 0 ? below : above;
+        const from = stack[i];
+        stack[i] += length;
+        return { value, from, to: stack[i], share };
+      });
+    }
+  }
+  return marks;
 }
 
-/** The value axis with its gridlines, the names of the categories, and the titles of both. */
-function axes({ spec, data, marks, f }: Drawing): Plot {
-  const { svg, z } = f;
-  const size = 10 * z;
-  const lies = spec.type === 'horizontalBar';
+interface AxisScale extends Omit<Scale, 'along'> {
+  /** The room its values take beside it. */
+  width: number;
+  along(v: number, length: number): number;
+}
+
+/** The value axis of `series`; `along` gives the distance of a value from its low end when it is `length` long. */
+function scaleOf({ spec, marks, f: { z } }: Drawing, series: readonly number[], size: number): AxisScale {
   let [lo, hi] = [0, 0];
-  for (const mark of marks.flat()) {
+  for (const mark of series.flatMap((si) => marks[si])) {
     lo = Math.min(lo, mark?.to ?? 0);
     hi = Math.max(hi, mark?.to ?? 0);
   }
   // Shares may add up to a hair more than all.
-  const scale = ticks(Number(lo.toPrecision(12)), Number(hi.toPrecision(12)));
-  [lo, hi] = [scale[0], scale[scale.length - 1]];
-  const named = (v: number): string => `${formatNumber(v)}${spec.stacked === 'percent' ? '%' : ''}`;
-  const valueW = Math.max(...scale.map((v) => widthOf(named(v), size)));
+  const all = ticks(Number(lo.toPrecision(12)), Number(hi.toPrecision(12)));
+  const [first, last] = [all[0], all[all.length - 1]];
+  const unit = isShares(spec, series) ? '%' : '';
+  const named = (v: number): string => `${formatNumber(v)}${unit}`;
+  const rooms = series.map((si) => roomForLabels(spec, si, marks[si], size, z));
+  const low = Math.max(0, ...rooms.map(([own]) => own));
+  const high = Math.max(0, ...rooms.map(([, own]) => own));
+  return {
+    ticks: all,
+    named,
+    width: Math.max(...all.map((v) => widthOf(named(v), size))),
+    along: (v, length) => ((v - first) / (last - first)) * Math.max(1, length - low - high) + low,
+  };
+}
+
+/** The value axes with their gridlines, the names of the categories, and the titles of all. */
+function axes(drawing: Drawing): Plot {
+  const { spec, data, f } = drawing;
+  const { svg, z } = f;
+  const size = 10 * z;
+  const lies = spec.type === 'horizontalBar';
+  const second = seriesOn(spec, data.series.length, true);
+  const own = scaleOf(drawing, seriesOn(spec, data.series.length, false), size);
+  const other = second.length > 0 ? scaleOf(drawing, second, size) : null;
   const nameW = Math.max(0, ...data.categories.map((name) => widthOf(name, size)));
   // From the outside in: a title at the left and one below, then what stands along the axes.
   const [leftTitle, lowTitle] = lies ? [spec.xTitle, spec.yTitle] : [spec.yTitle, spec.xTitle];
+  const rightTitle = other ? spec.y2Title : undefined;
   const titleH = size + 6 * z;
-  const left = f.x + (leftTitle ? titleH : 0) + (lies ? Math.min(nameW, f.w * 0.35) : valueW) + 6 * z;
+  const left = f.x + (leftTitle ? titleH : 0) + (lies ? Math.min(nameW, f.w * 0.35) : own.width) + 6 * z;
   const bottom = f.y + f.h - (lowTitle ? titleH : 0) - titleH;
   const top = f.y + size / 2;
   // The last value under the axis needs room for its half.
-  const width = Math.max(1, f.x + f.w - left - (lies ? valueW / 2 : 0));
+  const beside = other ? other.width + 6 * z + (rightTitle ? titleH : 0) : lies ? own.width / 2 : 0;
+  const width = Math.max(1, f.x + f.w - left - beside);
   const height = Math.max(1, bottom - top);
-  if (leftTitle) {
-    const [x, y] = [f.x + size, f.y + (bottom - f.y) / 2];
-    const turned = { transform: `rotate(-90 ${x} ${y})` };
-    svg.append(label(fit(leftTitle, bottom - f.y, size), x, y, size, turned));
-  }
+  const turned = (text: string, x: number): void => {
+    const y = f.y + (bottom - f.y) / 2;
+    svg.append(label(fit(text, bottom - f.y, size), x, y, size, { transform: `rotate(-90 ${x} ${y})` }));
+  };
+  if (leftTitle) turned(leftTitle, f.x + size);
+  if (rightTitle) turned(rightTitle, f.x + f.w - 3 * z);
   if (lowTitle) {
-    svg.append(label(fit(lowTitle, f.w, size), left + (f.x + f.w - left) / 2, f.y + f.h, size));
+    svg.append(label(fit(lowTitle, f.w, size), left + width / 2, f.y + f.h, size));
   }
   const count = Math.max(1, data.categories.length);
   const band = (lies ? height : width) / count;
-  const [low, high] = roomForLabels(spec, marks, size, z);
-  const along = (v: number): number => {
-    const at = ((v - lo) / (hi - lo)) * Math.max(1, (lies ? width : height) - low - high) + low;
-    return lies ? left + at : bottom - at;
+  const place = (scale: AxisScale): Scale => ({
+    ...scale,
+    along: (v) => (lies ? left + scale.along(v, width) : bottom - scale.along(v, height)),
+  });
+  const [first, next] = [place(own), other && place(other)];
+  gridlines(f, first, { lies, left, top, width, height }, size);
+  if (next) {
+    for (const v of next.ticks) {
+      const look = { 'text-anchor': 'start' };
+      svg.append(label(next.named(v), left + width + 6 * z, next.along(v) + size * 0.35, size, look));
+    }
+  }
+  const at: Plot['at'] = (si, from, v) => {
+    const across = (spec.reverse ? count - from : from) * band;
+    const along = (next && second.includes(si) ? next : first).along(v);
+    return lies ? [along, top + across] : [left + across, along];
   };
-  const plot: Plot = {
-    lies,
-    band,
-    size,
-    at: (place, v) => {
-      const across = (spec.reverse ? count - place : place) * band;
-      return lies ? [along(v), top + across] : [left + across, along(v)];
-    },
-  };
-  const everyValue = lies ? Math.ceil((valueW + 6 * z) / (along(scale[1]) - along(lo))) : 1;
-  scale.forEach((v, i) => {
+  const names = { x: f.x + (leftTitle ? titleH : 0), left, right: left + width, bottom };
+  categoryNames(drawing, { lies, band, size, at }, names);
+  return { lies, band, size, at };
+}
+
+/** The lines of a value axis across the plot, each with its value. */
+function gridlines(
+  { svg, z }: Frame,
+  { ticks: all, named, along }: Scale,
+  { lies, left, top, width, height }: { lies: boolean } & Record<'left' | 'top' | 'width' | 'height', number>,
+  size: number,
+): void {
+  const bottom = top + height;
+  const valueW = Math.max(...all.map((v) => widthOf(named(v), size)));
+  const every = lies ? Math.ceil((valueW + 6 * z) / (along(all[1]) - along(all[0]))) : 1;
+  all.forEach((v, i) => {
     const [at, stroke] = [along(v), v === 0 ? BASELINE : GRID];
     const ends = lies
       ? { x1: at, x2: at, y1: top, y2: bottom }
       : { x1: left, x2: left + width, y1: at, y2: at };
     svg.append(svgNode('line', { ...ends, stroke, 'stroke-width': 1 }));
-    if (lies && i % everyValue === 0) {
+    if (lies && i % every === 0) {
       svg.append(label(named(v), at, bottom + size + 4 * z, size));
     } else if (!lies) {
       svg.append(label(named(v), left - 6 * z, at + size * 0.35, size, { 'text-anchor': 'end' }));
     }
   });
-  // Every k-th category name, so neighbours never collide.
+}
+
+/** The names of the categories below the plot, or left of bars that lie, from `x` on. */
+function categoryNames(
+  drawing: Drawing,
+  { lies, band, size, at }: Plot,
+  { x: from, left, right, bottom }: Record<'x' | 'left' | 'right' | 'bottom', number>,
+): void {
+  const { svg, z } = drawing.f;
+  // Every k-th name, so neighbours never collide.
   const every = Math.max(1, Math.ceil((size * (lies ? 1.4 : 4)) / band));
-  data.categories.forEach((name, i) => {
+  drawing.data.categories.forEach((name, i) => {
     if (i % every !== 0) {
       return;
     }
-    const [x, y] = plot.at(placeOf(spec, i, count), lo);
+    const [x, y] = at(0, placeOf(drawing, i), 0);
     if (lies) {
-      const text = fit(name, left - 6 * z - f.x - (leftTitle ? titleH : 0), size);
+      const text = fit(name, left - 6 * z - from, size);
       svg.append(label(text, left - 6 * z, y + size * 0.35, size, { 'text-anchor': 'end' }));
     } else {
       // The names at the ends of an area do not go past them.
-      const anchor = x <= left + 1 ? 'start' : x >= left + width - 1 ? 'end' : 'middle';
+      const anchor = x <= left + 1 ? 'start' : x >= right - 1 ? 'end' : 'middle';
       const text = fit(name, band * every - 4 * z, size);
       svg.append(label(text, x, bottom + size + 4 * z, size, { 'text-anchor': anchor }));
     }
   });
-  return plot;
 }
 
-/** The room the values next to the marks need at the low and the high end of the value axis. */
+/** The room the values next to the marks of a series need at the low and the high end of its value axis. */
 function roomForLabels(
   spec: ChartSpec,
-  marks: Drawing['marks'],
+  si: number,
+  marks: ReadonlyArray<Mark | null>,
   size: number,
   z: number,
 ): [low: number, high: number] {
-  if (!spec.dataLabels || (spec.stacked && hasBars(spec))) {
+  const type = seriesType(spec, si);
+  if (!spec.dataLabels || (stackOf(spec, type) && isBar(type))) {
     return [0, 0];
   }
-  const values = marks.flat().flatMap((mark) => mark?.value ?? []);
+  const values = marks.flatMap((mark) => mark?.value ?? []);
   const room =
-    spec.type === 'horizontalBar'
+    type === 'horizontalBar'
       ? Math.max(0, ...values.map((v) => widthOf(formatNumber(v), size))) + 6 * z
       : size + 2 * z;
-  return [hasBars(spec) && values.some((v) => v < 0) ? room : 0, room];
+  return [isBar(type) && values.some((v) => v < 0) ? room : 0, room];
 }
 
-/** Where category `i` is: in the middle of its band, but an area goes from edge to edge. */
-const placeOf = ({ type }: ChartSpec, i: number, count: number): number =>
-  type === 'area' && count > 1 ? (i / (count - 1)) * count : i + 0.5;
+/** Where category `i` is: in the middle of its band, but areas go from edge to edge. */
+function placeOf({ spec, data }: Drawing, i: number): number {
+  const count = data.categories.length;
+  return reachesEdges(spec, data.series.length) && count > 1 ? (i / (count - 1)) * count : i + 0.5;
+}
 
 function tip({ data, words }: Drawing, si: number, i: number, { value, share }: Mark): string {
   const part = share === null ? '' : ` (${formatShare(share)})`;
@@ -228,34 +317,62 @@ function barPath(lies: boolean, side: number, thick: number, base: number, end: 
   );
 }
 
-/** Bars side by side in each category's band, or in one stack with thin gaps between them. */
+/**
+ * The bars next to each other in one band: a series each, or those of one
+ * stack together. Each value axis has a stack of its own.
+ */
+function barsAcross(spec: ChartSpec, count: number): number[][] {
+  const stacks = [false, true].flatMap((isSecond) => {
+    const own = seriesOn(spec, count, isSecond).filter((si) => isBar(seriesType(spec, si)));
+    return isBar(spec.type) && spec.stacked && own.length > 0 ? [own] : own.map((si) => [si]);
+  });
+  return stacks.sort(([a], [b]) => a - b);
+}
+
+/** Bars side by side in each category's band, or in stacks with thin gaps between their parts. */
 function bars(drawing: Drawing, plot: Plot): void {
-  const { spec, data, marks, f } = drawing;
+  const { spec, data, f } = drawing;
   const { z } = f;
-  const { lies, band, size } = plot;
-  const beside = spec.stacked ? 1 : data.series.length;
+  const all = barsAcross(spec, data.series.length);
   const gap = 2 * z;
-  const thick = Math.max(1, Math.min(24 * z, (band * 0.8 - gap * (beside - 1)) / Math.max(1, beside)));
+  const beside = Math.max(1, all.length);
+  const thick = Math.max(1, Math.min(24 * z, (plot.band * 0.8 - gap * (beside - 1)) / beside));
   const group = thick * beside + gap * (beside - 1);
-  // The bar at the end of each stack, and of the one below zero.
+  all.forEach((stack, n) => {
+    const middle = n * (thick + gap) + thick / 2 - group / 2;
+    barStack(drawing, plot, stack, middle / plot.band, thick);
+  });
+}
+
+/** The bars of the series `stack`, `thick` wide and `middle` bands from the middle of each category's. */
+function barStack(
+  drawing: Drawing,
+  { lies, size, at }: Plot,
+  stack: readonly number[],
+  middle: number,
+  thick: number,
+): void {
+  const { spec, marks, f } = drawing;
+  const { z } = f;
+  const isStacked = isBar(spec.type) && spec.stacked !== undefined;
+  // The bar at the end of the stack, and of the one below zero.
   const ends = new Map<string, Mark>();
-  marks.forEach((own) =>
-    own.forEach((mark, i) => mark?.value && ends.set(`${i} ${mark.value > 0 ? '+' : '-'}`, mark)),
-  );
+  for (const si of stack) {
+    marks[si].forEach((mark, i) => mark?.value && ends.set(`${i} ${mark.value > 0 ? '+' : '-'}`, mark));
+  }
   const isEnd = (mark: Mark, i: number): boolean =>
-    !spec.stacked || ends.get(`${i} +`) === mark || ends.get(`${i} -`) === mark;
-  marks.forEach((own, si) => {
-    const middle = spec.stacked ? 0 : si * (thick + gap) + thick / 2 - group / 2;
-    own.forEach((mark, i) => {
+    !isStacked || ends.get(`${i} +`) === mark || ends.get(`${i} -`) === mark;
+  for (const si of stack) {
+    marks[si].forEach((mark, i) => {
       if (mark?.value == null) {
         return;
       }
-      const place = i + 0.5 + middle / band;
-      const [from, to] = [plot.at(place, mark.from), plot.at(place, mark.to)];
+      const place = i + 0.5 + middle;
+      const [from, to] = [at(si, place, mark.from), at(si, place, mark.to)];
       const [along, across] = lies ? [0, 1] : [1, 0];
       const end = to[along];
       const length = Math.abs(end - from[along]);
-      const parted = mark.from === 0 ? 0 : Math.min(gap, length / 2);
+      const parted = mark.from === 0 ? 0 : Math.min(2 * z, length / 2);
       const base = from[along] + (end < from[along] ? -parted : parted);
       const path = barPath(lies, to[across] - thick / 2, thick, base, end, isEnd(mark, i) ? 4 * z : 0);
       const bar = svgNode('path', { d: path, fill: chartColor(spec, si) });
@@ -264,7 +381,7 @@ function bars(drawing: Drawing, plot: Plot): void {
         return;
       }
       const text = formatNumber(mark.value);
-      if (spec.stacked) {
+      if (isStacked) {
         // In the middle of its bar, when it has room there.
         const room = lies ? widthOf(text, size) : size;
         const [x, y] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
@@ -281,30 +398,30 @@ function bars(drawing: Drawing, plot: Plot): void {
         f.svg.append(label(text, to[0], y, size, { fill: INK }));
       }
     });
-  });
+  }
 }
 
 /** What an area is filled with of its color: one in a stack hides none, others show through. */
 const FILLED = { stack: 0.7, own: 0.25 };
 
-/** A line for each series, with a gap where a value is missing; for areas, over what it is the edge of. */
-function lines(drawing: Drawing, plot: Plot): void {
-  const { spec, data, marks, f } = drawing;
+/** A line for each of `series`, with a gap where a value is missing; for areas, over what it is the edge of. */
+function lines(drawing: Drawing, plot: Plot, series: readonly number[]): void {
+  const { spec, marks, f } = drawing;
   const { svg, z } = f;
-  const isArea = spec.type === 'area';
-  const pointAt = (i: number, v: number): [number, number] =>
-    plot.at(placeOf(spec, i, data.categories.length), v);
-  marks.forEach((own, si) => {
+  const isArea = (si: number): boolean => seriesType(spec, si) === 'area';
+  const pointAt = (si: number, i: number, v: number): [number, number] => plot.at(si, placeOf(drawing, i), v);
+  for (const si of series) {
+    const own = marks[si];
     const color = chartColor(spec, si);
-    if (isArea) {
-      const upper = own.map((mark, i) => pointAt(i, mark!.to));
-      const lower = own.map((mark, i) => pointAt(i, mark!.from)).reverse();
-      const opacity = spec.stacked ? FILLED.stack : FILLED.own;
+    if (isArea(si)) {
+      const upper = own.map((mark, i) => pointAt(si, i, mark!.to));
+      const lower = own.map((mark, i) => pointAt(si, i, mark!.from)).reverse();
+      const opacity = stackOf(spec, 'area') ? FILLED.stack : FILLED.own;
       const d = `M${[...upper, ...lower].map((point) => point.join(',')).join(' L')} Z`;
       svg.append(svgNode('path', { d, fill: color, 'fill-opacity': opacity, stroke: 'none' }));
     }
     const d = own.flatMap((mark, i) =>
-      mark ? [`${i === 0 || !own[i - 1] ? 'M' : 'L'}${pointAt(i, mark.to).join(',')}`] : [],
+      mark ? [`${i === 0 || !own[i - 1] ? 'M' : 'L'}${pointAt(si, i, mark.to).join(',')}`] : [],
     );
     svg.append(
       svgNode('path', {
@@ -316,32 +433,34 @@ function lines(drawing: Drawing, plot: Plot): void {
         'stroke-linecap': 'round',
       }),
     );
-  });
-  marks.forEach((own, si) => {
-    own.forEach((mark, i) => {
+  }
+  for (const si of series) {
+    marks[si].forEach((mark, i) => {
       if (mark?.value == null) {
         return;
       }
-      const [cx, cy] = pointAt(i, mark.to);
+      const [cx, cy] = pointAt(si, i, mark.to);
       // An area has its values where the pointer finds them, without a marker.
-      const look: Record<string, string | number> = isArea
+      const look: Record<string, string | number> = isArea(si)
         ? { r: 8 * z, fill: 'transparent' }
         : { r: 4 * z, fill: chartColor(spec, si), stroke: SURFACE, 'stroke-width': 2 * z };
       svg.append(titled(svgNode('circle', { cx, cy, ...look }), tip(drawing, si, i, mark)));
       if (spec.dataLabels) {
-        svg.append(label(formatNumber(mark.value), cx, cy - (isArea ? 5 : 8) * z, plot.size, { fill: INK }));
+        const y = cy - (isArea(si) ? 5 : 8) * z;
+        svg.append(label(formatNumber(mark.value), cx, y, plot.size, { fill: INK }));
       }
     });
-  });
+  }
 }
 
-/** Bars, lines or areas between a value axis and the names of the categories. */
+/** Bars, lines and areas between a value axis, or two, and the names of the categories. */
 export function cartesian(spec: ChartSpec, data: ChartData, f: Frame, words: ChartWords): void {
   const drawing: Drawing = { spec, data, marks: marksOf(spec, data), f, words };
   const plot = axes(drawing);
-  if (hasBars(spec)) {
-    bars(drawing, plot);
-  } else {
-    lines(drawing, plot);
-  }
+  const all = data.series.map((_, si) => si);
+  const of = (type: ChartType): number[] => all.filter((si) => seriesType(spec, si) === type);
+  // Areas are behind the bars, and lines before them.
+  lines(drawing, plot, of('area'));
+  bars(drawing, plot);
+  lines(drawing, plot, of('line'));
 }

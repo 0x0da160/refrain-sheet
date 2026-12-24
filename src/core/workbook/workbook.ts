@@ -8,7 +8,7 @@ import { conditionalFormatListsEqual } from './conditional-format';
 import { validationListsEqual, type CellValidation } from './data-validation';
 import { objectListsEqual, type SheetObject } from './sheet-objects';
 import { ImageStore } from './sheet-images';
-import { followCharts } from './sheet-charts';
+import { followCharts } from './chart-follow';
 import { DEFAULT_DISPLAY_LANGUAGE, type DisplayLanguageId } from './display-language';
 import type { SheetFilter } from './filter';
 import { type CellChange, RecalcEngine } from './recalc-engine';

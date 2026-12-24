@@ -16,7 +16,7 @@ import {
 } from './rsf-codec';
 import { DEFAULT_SHEET_NAME, MAX_WORKSHEETS } from './sheet-registry';
 import { DEFAULT_TIMEZONE, isValidTimeZone, localTimeZone } from './timezone';
-import { detachLostCharts } from './sheet-charts';
+import { settleCharts } from './chart-follow';
 import type { SheetImageEntry } from './sheet-images';
 import { viewToJson, type RsfViewSettings } from './rsf-view';
 import { VersionHistory } from './version-history';
@@ -607,7 +607,7 @@ export class RsfDocument extends Workbook {
       }
       return entry;
     });
-    detachLostCharts(sheets);
+    settleCharts(sheets, this);
     const images = this.keepShownImages(sheets);
     const content: RsfWorkbookData = {
       delimiter: this.delimiter,

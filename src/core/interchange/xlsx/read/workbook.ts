@@ -122,18 +122,24 @@ function openedOn(sheets: readonly BookSheet[], activeTab: number): number {
   return (shown.find(({ index }) => index >= from) ?? shown[0]).place;
 }
 
-/** The sheets that are worksheets, with their parts; any other kind has no cells to read. */
+/**
+ * The sheets that are worksheets, with their parts; any other kind has no
+ * cells to read, and neither has one whose part the file does not have (a
+ * module of old macros). A file that relates no worksheet at all to its
+ * workbook keeps them under the usual names.
+ */
 function locateSheets(
   pack: XlsxPackage,
   path: string,
   nodes: readonly XmlNode[],
   losses: LossLog,
 ): Array<{ fileName: string; path: string; index: number; hidden: boolean }> {
+  const related = pack.partOfType(path, 'worksheet') !== null;
   const all = nodes.flatMap((node, index) => {
     const found = pack.rel(path, node.attrs.id);
     const rel = found?.external ? undefined : found;
     const fileName = node.attrs.name;
-    if (rel && rel.type !== 'worksheet') {
+    if (rel ? rel.type !== 'worksheet' : related) {
       losses.add('sheetKind', null); // a chart sheet, a dialog or a macro sheet
       return [];
     }

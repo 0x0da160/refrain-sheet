@@ -221,15 +221,6 @@ describe('derived cells are protected but recomputed, never stored', () => {
     expect(at(doc, 'C2')).toBe('4');
   });
 
-  it("a dynamic array reads another spill's derived cells as blank", () => {
-    // The rule that makes placement order irrelevant. The anchor cell itself
-    // is an ordinary formula and does evaluate; only A2 and A3 — cells that
-    // exist solely because A1 spilled — read as blank, which a result shows as 0.
-    const doc = sheet({ A1: '=SEQUENCE(3)', C1: '=SORT(A1:A3)' });
-    expect(block(doc, 'A1', 3, 1)).toEqual([['1'], ['2'], ['3']]);
-    expect(block(doc, 'C1', 3, 1)).toEqual([['1'], ['0'], ['0']]);
-  });
-
   it('survives a save and reload with no derived value on disk', () => {
     const doc = sheet({ A1: '=SEQUENCE(3,2)', D1: 'note' });
     expect(at(doc, 'B2')).toBe('4');
@@ -324,6 +315,91 @@ describe('structural edits move the spill with its anchor', () => {
     doc.removeSheet(data.id);
     expect(at(doc, 'A1')).toBe('#REF!');
     expect(at(doc, 'A2')).toBe('');
+  });
+});
+
+describe('formulas that fill cells from cells others fill', () => {
+  it('sees them wherever the two formulas are', () => {
+    const doc = sheet({ B1: '=SEQUENCE(3)', D1: '=B1:B3*10', A6: '=SORT(D1:D3,1,-1)' });
+    expect(block(doc, 'D1', 3, 1)).toEqual([['10'], ['20'], ['30']]);
+    expect(block(doc, 'A6', 3, 1)).toEqual([['30'], ['20'], ['10']]);
+    // The formula that reads stands before the one that is read, and reads through other formulas.
+    const before = sheet({
+      A1: '=UNIQUE(C1:C4)',
+      C1: '=E1',
+      C2: '=E2',
+      C3: '=E3',
+      C4: '=E4',
+      E1: '={5;5;7;7}',
+    });
+    expect(block(before, 'A1', 3, 1)).toEqual([['5'], ['7'], ['']]);
+  });
+
+  it('follows a change of what is read, in values and in size', () => {
+    const doc = sheet({ A1: '3', C1: '=SEQUENCE(A1)', E1: '=FILTER(C1:C6,C1:C6>1)', G1: '=E1:E6&"!"' });
+    expect(block(doc, 'G1', 6, 1).flat()).toEqual(['2!', '3!', '!', '!', '!', '!']);
+    doc.setCell(...pos('A1'), '5');
+    expect(block(doc, 'E1', 5, 1).flat()).toEqual(['2', '3', '4', '5', '']);
+    expect(block(doc, 'G1', 6, 1).flat()).toEqual(['2!', '3!', '4!', '5!', '!', '!']);
+    doc.setCell(...pos('A1'), '1');
+    expect(at(doc, 'E1')).toBe('#CALC!');
+    expect(at(doc, 'G1')).toBe('#CALC!');
+  });
+
+  it('reads them on another worksheet', () => {
+    const doc = RsfDocument.empty('t.rsf', 10, 5);
+    const data = doc.createWorksheet('Data');
+    doc.insertSheetAt(1, data);
+    doc.setCell(0, 0, '=SORT(Data!B1:B3,1,-1)');
+    doc.setCellOn(data.id, 0, 1, '=SEQUENCE(3)');
+    expect(block(doc, 'A1', 3, 1)).toEqual([['3'], ['2'], ['1']]);
+  });
+
+  it('sees that a formula has no room, and that it has some again', () => {
+    const doc = sheet({ A1: '=SEQUENCE(3)', A3: 'x', C1: '=A1:A2&"!"' });
+    expect(block(doc, 'C1', 2, 1).flat()).toEqual(['#SPILL!', '!']);
+    doc.setCell(...pos('A3'), '');
+    expect(block(doc, 'C1', 2, 1).flat()).toEqual(['1!', '2!']);
+    // A result that grows takes the room of a formula placed after it.
+    const grown = sheet({ A1: '=SEQUENCE(3)', C1: '=SEQUENCE(1,MAX(A1:A3)-1)+0', D1: '=SEQUENCE(2)' });
+    expect(at(grown, 'C1')).toBe('#SPILL!');
+  });
+
+  it('takes a formula that reads what it fills itself for a circular reference', () => {
+    const all: Array<Record<string, string>> = [
+      { A1: '=SEQUENCE(3)+A2' },
+      { A1: '=SEQUENCE(3)+COUNT(A2:A3)' },
+      { A1: '=SEQUENCE(3)+C1', C1: '=SUM(A2:A3)' },
+      { A1: '=SEQUENCE(3)+C2', C1: '=SEQUENCE(3)+A2' },
+    ];
+    for (const cells of all) {
+      const doc = sheet(cells);
+      expect(at(doc, 'A1'), cells.A1).toBe('#CYCLE!');
+      expect(at(doc, 'A2'), cells.A1).toBe('');
+      // Without the reference it is well again.
+      doc.setCell(0, 0, '=SEQUENCE(3)');
+      expect(at(doc, 'A3')).toBe('3');
+    }
+    // What is beside it is not.
+    const beside = sheet({ A1: '=SEQUENCE(3)+A2', C1: '=SEQUENCE(2)', E1: '=C1:C2*2' });
+    expect([at(beside, 'A1'), at(beside, 'E2')]).toEqual(['#CYCLE!', '4']);
+  });
+
+  it('follows long chains, whichever way they go', () => {
+    const rows = 400;
+    const down = RsfDocument.empty('t.rsf', rows, 4);
+    const up = RsfDocument.empty('t.rsf', rows, 4);
+    const rest = RsfDocument.empty('t.rsf', rows, 4);
+    for (let row = 1; row <= rows; row++) {
+      // Each row goes on from the one above it, or from the one below it.
+      down.setCell(row - 1, 0, row === 1 ? '={1,2,3}' : `=A${row - 1}:C${row - 1}+1`);
+      up.setCell(row - 1, 0, row === rows ? '={1,2,3}' : `=A${row + 1}:C${row + 1}+1`);
+      // Without the cell of the formula it reads.
+      rest.setCell(row - 1, 0, row === rows ? '={1,2,3}' : `=HSTACK(B${row + 1}:C${row + 1},1)+1`);
+    }
+    expect(block(down, `A${rows}`, 1, 3)).toEqual([['400', '401', '402']]);
+    expect(block(up, 'A1', 1, 3)).toEqual([['400', '401', '402']]);
+    expect(block(rest, 'A1', 1, 3)).toEqual([['4', '3', '2']]);
   });
 });
 

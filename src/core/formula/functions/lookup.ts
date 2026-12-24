@@ -6,7 +6,6 @@ import { compileWildcard, matchWildcard, unescapeWildcard } from '../criteria';
 import {
   compareValues,
   equalityKey,
-  flattenGrid,
   type FormulaValue,
   makeGrid,
   MAX_ARRAY_COLS,
@@ -516,48 +515,48 @@ def({
   perCell: (i) => i > 0,
   dynamic: true,
   call: (args) => {
-    const g = gridOf(args[0]);
+    // Only the cells asked for are read: `=INDEX(A:A, ROW()-1)` may be in column A itself.
+    const g = args[0].lazyGrid?.() ?? gridOf(args[0]);
     if (!g.ok) {
       return g.error;
     }
     const grid = g.grid;
+    const cell = (row: number, col: number): FormulaValue => grid.one?.(row, col) ?? grid.cells[row][col];
     const rowArg = numberOf(args[1]);
     if (!rowArg.ok) {
       return rowArg.error;
     }
-    const first = Math.trunc(rowArg.n);
+    let first = Math.trunc(rowArg.n);
     const colArg = optionalNumber(args, 2, 0);
     if (!colArg.ok) {
       return colArg.error;
     }
-    const hasCol = colArg.provided;
-    const second = Math.trunc(colArg.n);
+    let second = Math.trunc(colArg.n);
     // A single row or column with one index selects along its own axis, which
     // is what makes the INDEX/MATCH idiom read naturally.
-    if (!hasCol && (grid.rows === 1 || grid.cols === 1)) {
-      const flat = flattenGrid(grid);
-      if (first === 0) {
-        return grid;
-      }
-      if (first < 1 || first > flat.length) {
-        return REF_ERR;
-      }
-      return flat[first - 1];
+    if (!colArg.provided && grid.rows === 1) {
+      [first, second] = [1, first];
+    } else if (!colArg.provided && grid.cols === 1) {
+      second = 1;
     }
     if (first < 0 || first > grid.rows || second < 0 || second > grid.cols) {
       return REF_ERR;
     }
     // Index 0 means "the whole row" / "the whole column".
-    if (first === 0 && second === 0) {
-      return grid;
+    const rows = first === 0 ? grid.rows : 1;
+    const cols = second === 0 ? grid.cols : 1;
+    if (rows === grid.rows && cols === grid.cols) {
+      return grid.rows * grid.cols === 1 ? cell(0, 0) : grid;
     }
-    if (first === 0) {
-      return gridOrScalar(makeGrid(grid.cells.map((row) => [row[second - 1]])));
-    }
-    if (second === 0 || !hasCol) {
-      return gridOrScalar(makeGrid([grid.cells[first - 1].slice()]));
-    }
-    return grid.cells[first - 1][second - 1];
+    return gridOrScalar(
+      makeGrid(
+        Array.from({ length: rows }, (_row, r) =>
+          Array.from({ length: cols }, (_col, c) =>
+            cell(first === 0 ? r : first - 1, second === 0 ? c : second - 1),
+          ),
+        ),
+      ),
+    );
   },
 });
 

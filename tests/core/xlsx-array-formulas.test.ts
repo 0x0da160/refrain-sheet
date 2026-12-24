@@ -113,6 +113,26 @@ describe('array formulas of a file', () => {
     expect(await book.losses()).toEqual([]);
     expect((await book.save()).cells()).toContain('<f t="array" ref="D2:E4">B2:B4*{1,10}</f>');
   });
+
+  it('are worked out from the cells that others fill', async () => {
+    const book = await openRows(
+      [n(1), f('A1:A3*10', 10, ' t="array" ref="B1:B3"'), f('B1:B3+1', 11, ' t="array" ref="C1:C3"')],
+      [n(2), n(20), n(21)],
+      [n(3), n(30), n(31)],
+    );
+    // Both stay formulas, as what they give is what the file has.
+    expect([book.doc.activeSheet.getValue(0, 1), book.doc.activeSheet.getValue(0, 2)]).toEqual([
+      '=A1:A3*10',
+      '=B1:B3+1',
+    ]);
+    book.type({ A3: '7', E1: '=SORT(C1:C3,1,-1)' });
+    expect(await book.losses()).toEqual([]);
+    const saved = await book.save();
+    expect(saved.cells()).toContain('<c r="C3"><v>71</v></c>');
+    const back = await saved.back();
+    expect(back.input('E1')).toBe('=SORT(C1:C3,1,-1)');
+    expect(['E1', 'E2', 'E3'].map((ref) => back.shown(ref))).toEqual(['71', '21', '11']);
+  });
 });
 
 describe('formulas typed over ranges', () => {

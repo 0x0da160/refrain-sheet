@@ -38,13 +38,27 @@ the rectangle is filled in automatically with **derived cells**.
 ## Placement when spills compete
 
 Several spills coexist; when two would overlap, they are placed in
-row-major order and the first to claim a cell keeps it. A dynamic-array
-formula reads other spills' derived cells as blank. All anchors are
-evaluated before any is placed, so the result cannot depend on the order
-two spills appear in, and a spill cannot feed itself.
+row-major order and the first to claim a cell keeps it.
 
 Spilling never crosses a worksheet boundary, but a spill's **source** range
 may be on another worksheet.
+
+## Spills that read other spills
+
+Every formula sees the derived cells of every spill, so
+`=SORT(A2:A20,1,-1)` may read what a `FILTER` in `A2` fills, and a row of
+`=A1:F1*1.05` may be filled down, each copy going on from the one above it.
+What a spill covers is known only once it is evaluated, so
+`src/core/workbook/spill-rounds.ts` finds the values that agree with one
+another: a formula that is read is evaluated first, and one that has read a
+cell as empty before another filled it is evaluated again.
+
+- The result does not depend on which formula is evaluated first.
+- A spill that reads a cell it fills itself, or several whose results never
+  settle, show `#CYCLE!`.
+- One value may be taken from a range the formula itself is in:
+  `=INDEX(A:A, ROW()-1)` works in column A, because `INDEX` reads only the
+  cell it is asked for.
 
 ## Only the anchor is ever saved
 

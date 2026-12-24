@@ -24,16 +24,7 @@ import {
   type EvalContext,
 } from '../formula';
 import { dropCachedRanges } from '../formula/range-grid';
-import {
-  type ArrayResult,
-  buildSpillMap,
-  cellKey,
-  EMPTY_SPILL_MAP,
-  isEmptySpillMap,
-  type SpillAnchor,
-  SpillBudget,
-  type SpillMap,
-} from '../formula/spill';
+import { cellKey, EMPTY_SPILL_MAP, isEmptySpillMap, type SpillAnchor, type SpillMap } from '../formula/spill';
 import type { ColumnData, FormulaValue, ValueGrid } from '../formula/value';
 import { CellMemo } from './cell-memo';
 import { ColumnStore } from './column-store';
@@ -46,11 +37,11 @@ import {
   type CellConditionalFormat,
   type ConditionalFormatStyle,
 } from './conditional-format';
+import { DeepChains } from './deep-chains';
 import type { DisplayLanguageId } from './display-language';
-import type { FormulaRun } from './formula-runs';
-import { mergeIndex } from './merged-cells';
 import { type CellRect, formulaCellsReading } from './recalc-dependents';
 import { leftOutOf, learnFilteredRows } from './shown-rows';
+import { SpillRounds } from './spill-rounds';
 import { timeZoneOffsetMs } from './timezone';
 import type { Worksheet } from './worksheet';
 
@@ -139,13 +130,22 @@ export class RecalcEngine {
    * structural edits, and persistence need no spill-specific handling.
    */
   private spillMaps: Map<string, SpillMap> | null = null;
-  /**
-   * True while the spill maps are being built. Derived-cell lookups read as
-   * blank during that window, which is the documented rule that a
-   * dynamic-array formula cannot see another spill's output — and is what
-   * makes the build terminate.
-   */
-  private buildingSpill = false;
+  /** What works the spill maps out, while they are being built; reading a cell goes by it then. */
+  private building: SpillRounds | null = null;
+  /** Evaluates a formula that others wait for, however many these are. */
+  private readonly chains = new DeepChains({
+    read: (sheet, row, col) => this.read(sheet, row, col),
+    hold: (sheet, row, col) => {
+      if (!this.building?.hold(sheet, row, col)) {
+        this.memoFor(sheet).set(row, col, EVALUATING);
+      }
+    },
+    release: (sheet, row, col) => {
+      if (!this.building?.release(sheet, row, col)) {
+        this.memoFor(sheet).set(row, col, undefined);
+      }
+    },
+  });
 
   /**
    * Per-rule cached statistics for `colorScale`/`duplicate` conditional-format
@@ -217,14 +217,44 @@ export class RecalcEngine {
   /** Drop every derived value and set the clock to `now`. */
   private dropAll(now: number): void {
     this.clockMs = now;
-    this.memo = new Map();
-    this.evalContexts = new Map();
-    this.columns = new Map();
+    this.dropResults();
     this.changes = [];
     this.rowsChanged = false;
     this.ready = false;
     this.sawCycle = false;
     this.spillMaps = null;
+  }
+
+  /** Drop the formula results, and what was read of cells. */
+  private dropResults(): void {
+    this.memo = new Map();
+    this.evalContexts = new Map();
+    this.columns = new Map();
+  }
+
+  /** The same for some cells only: the formula results in them, and the ranges read that touch one of them. */
+  private forget(cells: readonly CellRect[]): void {
+    for (const [sheet, ctx] of this.evalContexts) {
+      dropCachedRanges(ctx, (name, top, bottom, left, right) => {
+        const target = name === undefined ? sheet : this.host.sheetByName(name);
+        return cells.some(
+          (rect) =>
+            rect.sheet === target &&
+            rect.top <= bottom &&
+            rect.bottom >= top &&
+            rect.left <= right &&
+            rect.right >= left,
+        );
+      });
+    }
+    for (const rect of cells) {
+      const memo = this.memo.get(rect.sheet);
+      const stores = this.columns.get(rect.sheet);
+      for (let col = rect.left; col <= rect.right; col++) {
+        memo?.clearRows(col, rect.top, rect.bottom);
+        stores?.[col]?.invalidate(rect.top, rect.bottom);
+      }
+    }
   }
 
   /** Apply what was recorded since the last evaluation, and find out what filters hide if a formula asks. */
@@ -299,28 +329,10 @@ export class RecalcEngine {
     }
     const stale = changed.concat(reached);
     this.clockMs = clock;
-    for (const [sheet, ctx] of this.evalContexts) {
+    for (const ctx of this.evalContexts.values()) {
       ctx.nowMs = this.nowFor();
-      dropCachedRanges(ctx, (name, top, bottom, left, right) => {
-        const target = name === undefined ? sheet : this.host.sheetByName(name);
-        return stale.some(
-          (rect) =>
-            rect.sheet === target &&
-            rect.top <= bottom &&
-            rect.bottom >= top &&
-            rect.left <= right &&
-            rect.right >= left,
-        );
-      });
     }
-    for (const rect of stale) {
-      const memo = this.memo.get(rect.sheet);
-      const stores = this.columns.get(rect.sheet);
-      for (let col = rect.left; col <= rect.right; col++) {
-        memo?.clearRows(col, rect.top, rect.bottom);
-        stores?.[col]?.invalidate(rect.top, rect.bottom);
-      }
-    }
+    this.forget(stale);
     if (this.spillsIn(stale)) {
       this.dropAll(clock);
     }
@@ -399,6 +411,9 @@ export class RecalcEngine {
         ? (this.derivedValue(sheet, row, col) ?? literalToValue(input))
         : literalToValue(input);
     }
+    if (this.building?.beforeFormula(sheet, row, col)) {
+      return this.circular();
+    }
     // A formula that produced an array reads its result from the spill map,
     // which already holds it: re-evaluating here could disagree with what the
     // derived cells show.
@@ -416,15 +431,10 @@ export class RecalcEngine {
     const memo = this.memoFor(sheet);
     const cached = memo.get(row, col);
     if (cached !== undefined) {
-      if (cached === EVALUATING) {
-        this.sawCycle = true;
-        return errorValue('#CYCLE!');
-      }
-      return cached;
+      return cached === EVALUATING ? this.circular() : cached;
     }
-    if (this.spilling.size > 0 && this.spilling.has(`${sheet.id}|${row},${col}`)) {
-      this.sawCycle = true;
-      return errorValue('#CYCLE!');
+    if (this.spilling.size > 0 && this.spilling.has(`${sheet.id}|${cellKey(row, col)}`)) {
+      return this.circular();
     }
     // A filled-down formula shares the parsed form of the run it belongs to,
     // evaluated for this cell's row (see formula-runs.ts).
@@ -436,7 +446,10 @@ export class RecalcEngine {
     } else {
       memo.set(row, col, EVALUATING);
       try {
-        result = evaluateAst(parsed.ast, this.contextFor(sheet), run ? row - run.baseRow : 0, { row, col });
+        const shift = run ? row - run.baseRow : 0;
+        result = this.chains.run(sheet, row, col, () =>
+          evaluateAst(parsed.ast, this.contextFor(sheet), shift, { row, col }),
+        );
       } catch (err) {
         memo.set(row, col, undefined);
         throw err;
@@ -444,6 +457,11 @@ export class RecalcEngine {
     }
     memo.set(row, col, result);
     return result;
+  }
+
+  private circular(): FormulaValue {
+    this.sawCycle = true;
+    return errorValue('#CYCLE!');
   }
 
   // ----- Results known from elsewhere -----
@@ -488,6 +506,9 @@ export class RecalcEngine {
 
   /** The dynamic-array value an empty cell carries, if a spill covers it. */
   private derivedValue(sheet: Worksheet, row: number, col: number): FormulaValue | null {
+    if (this.building?.beforeEmpty(sheet, row, col)) {
+      return this.circular();
+    }
     const spill = this.spillFor(sheet);
     if (spill.derived.size === 0) {
       return null;
@@ -544,7 +565,7 @@ export class RecalcEngine {
 
   /** Rows `top..bottom` of one worksheet column as typed arrays (see `column-store.ts`). */
   private columnOf(sheet: Worksheet, col: number, top: number, bottom: number): ColumnData | null {
-    if (col >= sheet.columnCount || this.buildingSpill) {
+    if (col >= sheet.columnCount) {
       return null;
     }
     let stores = this.columns.get(sheet);
@@ -559,16 +580,12 @@ export class RecalcEngine {
   // ----- Dynamic arrays (spill) -----
 
   /**
-   * The spill map of a worksheet, built on first use after a mutation.
-   *
-   * While a build is in progress this returns the empty map, which implements
-   * the documented rule that a dynamic-array formula reads other spills'
-   * derived cells as blank — and, more importantly, is what stops the build
-   * from re-entering itself.
+   * The spill map of a worksheet, built on first use after a mutation. While
+   * the maps are being built it is what the build has so far.
    */
   private spillFor(sheet: Worksheet): SpillMap {
-    if (this.buildingSpill) {
-      return EMPTY_SPILL_MAP;
+    if (this.building) {
+      return this.building.mapOf(sheet);
     }
     if (!this.spillMaps) {
       this.buildSpillMaps();
@@ -585,87 +602,45 @@ export class RecalcEngine {
   }
 
   /**
-   * Evaluate every array formula in the workbook and place the results.
-   *
-   * Anchors are evaluated first, all of them, and only then placed, so the
-   * outcome cannot depend on the order two spills happen to appear in.
-   * Afterwards the memo is dropped: entries computed during the build saw no
-   * spill map, and every ordinary formula must see the finished one. The
-   * evaluation contexts are dropped alongside it — the evaluator caches
-   * materialized range grids per context, and a range read during the build
-   * saw the same spill-blind view, so its context must not survive to be
-   * reused (and its stale grids served) by evaluation after the build.
+   * Evaluate every array formula in the workbook and place the results (see
+   * `spill-rounds.ts`). What was evaluated on the way is kept, unless there
+   * is a circular reference: some of it may have seen a formula half worked out.
    */
   private buildSpillMaps(): void {
-    this.buildingSpill = true;
-    const maps = new Map<string, SpillMap>();
-    try {
-      for (const sheet of this.host.sheets) {
-        const merges = mergeIndex(sheet.merges);
-        maps.set(
-          sheet.id,
-          buildSpillMap({
-            rowCount: sheet.rowCount,
-            columnCount: sheet.columnCount,
-            getValue: (r, c) => sheet.getValue(r, c),
-            isCovered: (r, c) => merges.covers(r, c),
-            listArrayResults: () => this.evaluateArrayFormulas(sheet),
-          }),
-        );
-      }
-    } finally {
-      this.buildingSpill = false;
-    }
-    this.memo = new Map();
-    this.evalContexts = new Map();
-    this.columns = new Map();
-    this.spillMaps = maps;
-  }
-
-  /**
-   * The array results of one worksheet's formulas, in row-major order.
-   *
-   * `canSpill` rejects any formula that cannot possibly return an array
-   * before it is evaluated. It is asked once per run of filled-down formulas
-   * (see formula-runs.ts), so a worksheet of ordinary formulas costs one
-   * cheap AST walk per distinct formula and no evaluation at all.
-   */
-  private evaluateArrayFormulas(sheet: Worksheet): ArrayResult[] {
-    const cells: Array<{ row: number; run: FormulaRun }> = [];
-    for (const runs of sheet.formulas.runs()) {
-      for (const run of runs) {
-        if (run.template.canSpill && run.template.parsed.ok) {
-          for (let row = run.start; row <= run.end; row++) {
-            cells.push({ row, run });
-          }
+    const rounds = new SpillRounds({
+      sheets: this.host.sheets,
+      sheetByName: (name) => this.host.sheetByName(name),
+      read: (sheet, row, col) => this.read(sheet, row, col),
+      evaluate: (sheet, { template: { parsed }, baseRow, col }, row) => {
+        if (!parsed.ok) {
+          return null;
         }
+        const { value, grid } = this.chains.run(sheet, row, col, () =>
+          evaluateAstArray(parsed.ast, this.contextFor(sheet), row - baseRow, { row, col }),
+        );
+        if (!grid) {
+          this.memoFor(sheet).set(row, col, value);
+        }
+        return grid;
+      },
+      forget: (cells) => (cells ? this.forget(cells) : this.dropResults()),
+    });
+    this.building = rounds;
+    let done = false;
+    try {
+      rounds.run();
+      done = true;
+    } finally {
+      this.building = null;
+      if (!done || this.sawCycle) {
+        this.dropResults();
       }
     }
-    cells.sort((a, b) => a.row - b.row || a.run.col - b.run.col);
-    const out: ArrayResult[] = [];
-    const budget = new SpillBudget();
-    for (const { row, run } of cells) {
-      const parsed = run.template.parsed;
-      if (!parsed.ok) {
-        continue;
-      }
-      // An in-progress guard like ordinary evaluation's, so a self-
-      // referential array formula resolves to #CYCLE! instead of recursing.
-      const key = `${sheet.id}|${row},${run.col}`;
-      if (this.spilling.has(key)) {
-        continue;
-      }
-      this.spilling.add(key);
-      try {
-        const at = { row, col: run.col };
-        const evaluate = (): ValueGrid | null =>
-          evaluateAstArray(parsed.ast, this.contextFor(sheet), row - run.baseRow, at).grid;
-        out.push({ ...at, grid: budget.result(run, evaluate) });
-      } finally {
-        this.spilling.delete(key);
-      }
+    this.spillMaps = new Map(this.host.sheets.map((sheet) => [sheet.id, rounds.mapOf(sheet)]));
+    for (const { sheet, row, col } of rounds.circularCells()) {
+      this.sawCycle = true;
+      this.memoFor(sheet).set(row, col, errorValue('#CYCLE!'));
     }
-    return out;
   }
 
   /** The spill anchor covering a cell, whether the cell is the anchor or derived. */

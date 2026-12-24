@@ -82,10 +82,15 @@ class RangeGrid implements ValueGrid {
     readonly cols: number,
     private readonly read: () => FormulaValue[][],
     private readonly typed: (() => ColumnData | null) | null,
+    private readonly readOne: (row: number, col: number) => FormulaValue,
   ) {}
 
   get cells(): FormulaValue[][] {
     return (this.built ??= this.read());
+  }
+
+  one(row: number, col: number): FormulaValue {
+    return this.built ? this.built[row][col] : this.readOne(row, col);
   }
 
   column(): ColumnData | null {
@@ -152,13 +157,15 @@ export function rangeToGrid(range: RefArea & { sheet?: string }, ctx: EvalContex
     readColumn && left === right && bottom - top + 1 >= MIN_COLUMN_ROWS
       ? () => readColumn.call(ctx, sheet, left, top, bottom)
       : null;
+  const one = (row: number, col: number): FormulaValue => readCell(top + row, left + col);
+  const grid = new RangeGrid(bottom - top + 1, right - left + 1, read, typed, one);
   const entry: CachedRange = {
     sheet,
     top,
     bottom,
     left,
     right,
-    result: { ok: true, grid: new RangeGrid(bottom - top + 1, right - left + 1, read, typed) },
+    result: { ok: true, grid },
   };
   ranges.set(cacheKey, entry);
   return entry.result;

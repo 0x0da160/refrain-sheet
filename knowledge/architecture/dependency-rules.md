@@ -52,7 +52,10 @@ workbook/*                the workbook: recalc-engine.ts (memo, spill maps,
                           clock, cross-sheet eval) under rsf-document.ts,
                           with formula-runs.ts (filled-down formulas as
                           runs), recalc-dependents.ts (what a change
-                          reaches), cell-memo.ts and column-store.ts
+                          reaches), spill-rounds.ts (spills that read one
+                          another), deep-chains.ts (formulas nested too
+                          deeply for the call stack), cell-memo.ts and
+                          column-store.ts
 ```
 
 `tests/tooling/architecture.test.ts` enforces this ranking: a module may
@@ -75,8 +78,8 @@ Two rules keep this honest:
   the very error the formula exists to avoid.
 
 `formula/spill.ts` is pure and knows nothing about worksheets: it receives a
-`SpillSource` (dimensions, a cell reader, and the already-evaluated array
-results) and returns a placement map. `RecalcEngine` (under `RsfDocument`) owns the impure parts —
+`SpillSource` (dimensions and a cell reader) and places arrays that are
+already evaluated. `RecalcEngine` (under `RsfDocument`) owns the impure parts —
 when to rebuild, the evaluation memo, and the workbook-wide clock that
 volatile functions read.
 

@@ -106,13 +106,15 @@ const MAX_WIDENINGS = 2;
  * Every formula cell that can read, directly or through other formulas, a
  * cell of `changed` — as rectangles, one per run reached. Returns null when
  * the search would cost more than `budget` run checks; the caller must then
- * treat every formula as reached.
+ * treat every formula as reached. `filledBy` names further cells that change
+ * with the formula cells of a rectangle: those their arrays fill.
  */
 export function formulaCellsReading(
   changed: readonly CellRect[],
   sheets: readonly Worksheet[],
   sheetByName: (name: string) => Worksheet | null,
   budget: number,
+  filledBy: (rect: CellRect) => readonly CellRect[] = () => [],
 ): CellRect[] | null {
   const runs: Array<{ sheet: Worksheet; run: FormulaRun; targets: Array<Worksheet | null> }> = [];
   for (const sheet of sheets) {
@@ -144,7 +146,7 @@ export function formulaCellsReading(
       if (!known) {
         const first: CellRect = { sheet, top: rows[0], bottom: rows[1], left: run.col, right: run.col };
         reached.set(run, { rect: first, widenings: 0 });
-        queue.push({ ...first });
+        queue.push({ ...first }, ...filledBy(first));
         continue;
       }
       if (rows[0] >= known.rect.top && rows[1] <= known.rect.bottom) {
@@ -158,7 +160,7 @@ export function formulaCellsReading(
       if (rows[1] > known.rect.bottom) {
         known.rect.bottom = toTheEnd ? run.end : rows[1];
       }
-      queue.push({ ...known.rect });
+      queue.push({ ...known.rect }, ...filledBy(known.rect));
     }
   }
   return Array.from(reached.values(), (entry) => entry.rect);

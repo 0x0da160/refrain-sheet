@@ -463,7 +463,7 @@ exports[`core export surface > keeps every core module exporting the same names 
     "MAX_SPILL_ANCHORS",
     "MAX_SPILL_CELLS",
     "SpillBudget",
-    "buildSpillMap",
+    "SpillPlacement",
     "canSpill",
     "cellKey",
     "isEmptySpillMap",

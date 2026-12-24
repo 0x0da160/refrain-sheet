@@ -86,6 +86,9 @@ really is internal, rather than inventing an entry to satisfy it.
 
 ### Fixed
 
+- Formulas that fill several cells can read the cells that other such formulas fill: `=SORT(A2:A20)` sorts what a `FILTER` in A2 gives, and `=A1:F1*1.05` can be filled down, each row going on from the one above it. Before, these cells counted as blank there, and only the first one was read.
+- Long chains of formulas, such as a balance carried down over thousands of rows, are worked out whichever cell is needed first. Before, going straight to the end of such a list could show errors, or wrong results where `IFERROR` or a similar function hid them.
+- `INDEX` can take a cell from the column its formula is in, such as `=INDEX(A:A, ROW()-1)+B5` for a balance in column A. Before, it showed `#CYCLE!`.
 - `FILTER` with one condition works for a source of one row, such as a table with a single row. Before, it showed `#VALUE!`.
 - Sorting, the figures in the status bar and SQL queries now use the numbers in cells however their number format shows them. Before, a column shown as `1,234` was sorted as text, and its sum was missing or wrong.
 - Numbers shown with decimals are rounded from the digits you see: 1.005 with two decimals is 1.01, as `ROUND` gives, and no longer 1.00.

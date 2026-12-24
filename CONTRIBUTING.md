@@ -86,7 +86,7 @@ knowledge/    the OKF knowledge bundle (architecture, operations, formats,
               domains, ui, references, decisions)
 docs/         machine-checked ledgers (EOL register, security reviews and
               accepted scan findings), older changelogs, and the backlog
-design-system/  Refrain Sheet Design System (v2/ is current); the single
+design-system/  Refrain Sheet Design System; the single
               source of brand artwork and design tokens for the app and the
               landing site
 ```

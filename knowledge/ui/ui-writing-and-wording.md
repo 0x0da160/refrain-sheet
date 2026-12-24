@@ -12,7 +12,7 @@ sources:
   - resource: ../../src/ui/formatted-text.ts
   - resource: ../../src/app/i18n.ts
   - resource: ../../src/ui/callout.ts
-  - resource: ../../design-system/v2/app/css/components/text.css
+  - resource: ../../design-system/app/css/components/text.css
   - resource: ../../.claude/skills/yomiyasu/SKILL.md
   - resource: https://learn.microsoft.com/ja-jp/windows/apps/design/style/writing-style
   - resource: https://design.digital.go.jp/dads/components/input-text/usage/

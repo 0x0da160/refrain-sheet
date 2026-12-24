@@ -110,7 +110,7 @@ export function isBuiltInMarkdownTheme(value: unknown): value is BuiltInMarkdown
 
 /*
  * The built-in palettes take every colour from the design system's palette
- * (`design-system/v2/foundations`), named in the comment beside it;
+ * (`design-system/foundations`), named in the comment beside it;
  * `tests/core/markdown-theme.test.ts` checks each against the palette and
  * checks their contrast: body text at least 7:1 (WCAG AAA), every other text
  * colour at least 4.5:1 on both the page and the code ground, and the accent

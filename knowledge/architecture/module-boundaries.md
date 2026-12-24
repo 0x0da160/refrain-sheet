@@ -31,7 +31,7 @@ The rules that diagram implies:
   supplies DOM-dependent measurement.
 - **Styling is the design system's parts plus where they stand.** What a
   part looks like is written once, in the Refrain Sheet Design System
-  (`design-system/v2/`): the generated tokens
+  (`design-system/`): the generated tokens
   (`foundations/css/foundations.css`, `app/css/app-tokens.css` and
   `app/css/app-surfaces.css`, the single source of every colour, spacing,
   radius, shadow, time and layer value) and one hand-written file per kind of

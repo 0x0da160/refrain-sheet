@@ -7,7 +7,7 @@ sources:
   - resource: ../../CHANGELOG.md
   - resource: ../../src/styles/index.css
   - resource: ../../scripts/check/design-system.mjs
-  - resource: ../../design-system/v2/docs/migration.md
+  - resource: ../../design-system/docs/migration.md
   - resource: ../../src/styles/grid.css
   - resource: ../../src/ui/command-icons.ts
   - resource: ../../src/core/auto-align.ts
@@ -66,8 +66,8 @@ paints it.
 ## The semantic token system
 
 The theme is a **semantic CSS custom-property system** taken from the
-Refrain Sheet Design System v2 (`design-system/v2/`, currently 4.0.0), whose generated
-token CSS `src/styles/index.css` loads first: `foundations.css` holds the shell
+Refrain Sheet Design System (`design-system/`), whose generated token CSS
+`src/styles/index.css` loads first: `foundations.css` holds the shell
 colours (`--bg-*`, `--fg-*`, `--border-*`, `--accent-*`, status colours,
 `--inverse-*`, `--overlay`, `--shadow-*`) for light and dark, and
 `app-tokens.css` adds the **canvas** colours (`--canvas-*`, `--state-*`,
@@ -98,9 +98,9 @@ The app has one look in every theme (design system D-63, D-69, D-78).
 The previous look, its setting and the root's `data-look` attribute are gone;
 their keys in `localStorage` are removed at start-up.
 
-- **A part is defined once.** `design-system/v2/app/css/components/` has one
+- **A part is defined once.** `design-system/app/css/components/` has one
   file per kind of part, and the app loads those very files; the design
-  system's page (`design-system/v2/app/docs/design-system.html`) shows them
+  system's page (`design-system/app/docs/design-system.html`) shows them
   too, so the page cannot differ from the app. A screen's own file in
   `src/styles/` places a part and never restyles it. To change how something
   looks, change the part, for every screen.
@@ -123,7 +123,7 @@ their keys in `localStorage` are removed at start-up.
   `--bg-fill` or `--bg-item-hover`. A button that is pressed in is a tint
   without a line: `--accent-subtle`. No thick line at the start of a row.
 - **What every part shares** is set once, on the elements themselves, in
-  `design-system/v2/app/css/components/base.css` (D-80): the focus ring, the
+  `design-system/app/css/components/base.css` (D-80): the focus ring, the
   disabled look, the tint of a press, and `[hidden]`.
 - **Four kinds of button** by where it stands (D-79): `.button` in a dialog,
   a panel or a small window, `.icon-button` for an icon alone, `.bar-button`

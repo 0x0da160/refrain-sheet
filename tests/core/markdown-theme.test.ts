@@ -21,7 +21,7 @@ import {
 
 /** The design system's colour primitives (`--green-700: #006335;` …), by value. */
 function paletteValues(): Set<string> {
-  const css = readFileSync('design-system/v2/foundations/css/foundations.css', 'utf8');
+  const css = readFileSync('design-system/foundations/css/foundations.css', 'utf8');
   return new Set(
     [...css.matchAll(/--(?:green|paper|ink|amber|red|blue|violet|teal)-\d+:\s*(#[0-9A-F]{6});/gi)].map((m) =>
       m[1].toUpperCase(),

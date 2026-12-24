@@ -4,7 +4,7 @@
  * found (design system D-82). The place (a cell, `line:column`) and what
  * else tells it apart (its worksheet, the rule), over what is there. A press,
  * or Enter or Space on it, goes to it. Styles: `.result-row` in
- * `design-system/v2/app/css/components/list.css`.
+ * `design-system/app/css/components/list.css`.
  */
 import { el } from '../dom';
 

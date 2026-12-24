@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Refrain Sheet landing site.
  *
- * Built on the design system (design-system/v2), which the build prepends:
+ * Built on the design system (design-system), which the build prepends:
  * foundations + app tokens + brand tokens + the brand `rb-` components.
  * This file adds only the page layout, the hero figure and the demos. Values come from
  * the tokens; the only literals are breakpoints (custom properties cannot be

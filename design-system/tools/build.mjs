@@ -2,8 +2,8 @@
 //
 // Build the Refrain Sheet Design System from tools/source/*.mjs.
 //
-//   node design-system/v2/tools/build.mjs          write every output
-//   node design-system/v2/tools/build.mjs --check  verify outputs are current
+//   node design-system/tools/build.mjs          write every output
+//   node design-system/tools/build.mjs --check  verify outputs are current
 //
 // Three layers, one source of truth each:
 //   foundations/  shared by brand and app (source/foundations.mjs)
@@ -744,7 +744,7 @@ const manifest = {
     brand: { purpose: 'Landing site, documentation, store listings', requires: 'foundations', css: 'brand/css/refrain-brand.css', docs: 'brand/docs/brand-guidelines.html' },
   },
   source: 'tools/source/*.mjs',
-  build: 'node design-system/v2/tools/build.mjs [--check]',
+  build: 'node design-system/tools/build.mjs [--check]',
   targets: { primary: 'Windows 11 / Chrome', supported: ['iOS Safari', 'Android Chrome', 'macOS Safari', 'Firefox'] },
   fonts: { webfonts: 0, ui: family(F.fonts['font-ui']), data: family(F.fonts['font-data']), code: family(F.fonts['font-code']), available_weights: [400, 700], min_size_px: 12 },
   color: { space: 'OKLCH', delivery: 'sRGB hex', document_swatches: swatches.length },
@@ -776,7 +776,7 @@ for (const [rel, content] of outputs) {
   }
 }
 if (stale) {
-  process.stderr.write('Run: node design-system/v2/tools/build.mjs\n');
+  process.stderr.write('Run: node design-system/tools/build.mjs\n');
   process.exit(1);
 }
 const summary = Object.entries(audits).map(([k, a]) => `${k} ${a.pass}/${a.checks}`).join(', ');

@@ -12,7 +12,7 @@ sources:
   - resource: ../../src/ui/tab-bar.ts
   - resource: ../../src/ui/context-menu.ts
   - resource: ../../src/ui/menu-availability.ts
-  - resource: ../../design-system/v2/docs/decisions.md
+  - resource: ../../design-system/docs/decisions.md
 status: stable
 generated:
   by: claude-code/claude-opus-5-5

@@ -2,7 +2,7 @@
 // WCAG AA contrast gate for the colours the app actually renders.
 //
 // The app's colours come from the Refrain Sheet Design System
-// (design-system/v2/): foundations.css holds the shell colours (bg-*,
+// (design-system/): foundations.css holds the shell colours (bg-*,
 // fg-*, border-*, accent-*, …) for light and dark, and app-tokens.css adds the
 // canvas colours (the grid) and the hybrid theme — a dark
 // shell around a light canvas. src/styles/index.css loads both, and src/app/theme.ts
@@ -15,7 +15,7 @@
 // theme. Every pair targets AA body text (4.5:1): each is real rendered text,
 // not a large heading or a decorative border.
 //
-// The design system's own build (design-system/v2/tools/build.mjs --check)
+// The design system's own build (design-system/tools/build.mjs --check)
 // audits the pairs its components use; this gate covers how the app uses the
 // tokens today.
 //
@@ -26,8 +26,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FOUNDATIONS = 'design-system/v2/foundations/css/foundations.css';
-const APP_TOKENS = 'design-system/v2/app/css/app-tokens.css';
+const FOUNDATIONS = 'design-system/foundations/css/foundations.css';
+const APP_TOKENS = 'design-system/app/css/app-tokens.css';
 const CODE_EDITOR = 'src/styles/source-code.css';
 
 // ---------- sRGB hex -> WCAG relative luminance ----------

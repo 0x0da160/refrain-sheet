@@ -3,7 +3,7 @@
  * The theme-aware application icon and logotype.
  *
  * The icon and the logotype each have a light and a dark variant, imported
- * directly from the design-system masters (`design-system/v2/foundations/`).
+ * directly from the design-system masters (`design-system/foundations/`).
  * The design system has one app icon for both themes, so both icon variants
  * are the same artwork today. All of them are
  * imported at build time (Vite, `base: './'`), so they resolve under a GitHub
@@ -33,9 +33,9 @@ import { el } from './dom';
 // Bundled at build time (relative, hashed URLs): all four variants ship in
 // the static production build and in the file:// distribution.
 // Imported straight from the design-system masters, so no copy can drift.
-import iconUrl from '../../design-system/v2/foundations/icons/app-icon-1024.svg';
-import logotypeDarkUrl from '../../design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg';
-import logotypeUrl from '../../design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal.svg';
+import iconUrl from '../../design-system/foundations/icons/app-icon-1024.svg';
+import logotypeDarkUrl from '../../design-system/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg';
+import logotypeUrl from '../../design-system/foundations/logo/refrain-sheet-logotype-horizontal.svg';
 
 /** The design system has one app icon for both themes; this slot is where a dark master would go. */
 const iconDarkUrl = iconUrl;

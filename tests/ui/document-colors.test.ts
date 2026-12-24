@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 // The document-colour constants in src/ui/swatch-palettes.ts and
 // src/ui/document-colors.ts must match the design system they come from
-// (design-system/v2/app/css/app-tokens.css), and the swatch <datalist> must
+// (design-system/app/css/app-tokens.css), and the swatch <datalist> must
 // offer the palette chosen in the color picker.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ import {
 } from '../../src/ui/document-colors';
 import { SWATCH_COLORS, SWATCH_HUES, swatchColor } from '../../src/ui/swatch-palettes';
 
-const appTokens = readFileSync(join(__dirname, '../../design-system/v2/app/css/app-tokens.css'), 'utf8');
+const appTokens = readFileSync(join(__dirname, '../../design-system/app/css/app-tokens.css'), 'utf8');
 
 function token(name: string): string | undefined {
   const m = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(appTokens);

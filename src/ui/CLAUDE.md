@@ -41,9 +41,9 @@ governs; this adds only what is specific to `src/ui/`.
   `components/button.ts` (never `el('button')`), a search box, a notice, a
   card to choose, a fold, a found place or an empty state with its builder in
   `components/`, and a hint with `tooltip.ts` (never `title`). What a part
-  looks like is in `design-system/v2/app/css/components/`; a file in
+  looks like is in `design-system/app/css/components/`; a file in
   `src/styles/` only places it. If a screen needs another look, change the
-  part. `design-system/v2/app/docs/design-system.html` shows which part to
+  part. `design-system/app/docs/design-system.html` shows which part to
   use where; `knowledge/ui/theming-and-visual-system.md` has the rules.
   `npm run check:design` and `npm run check:contrast` gate this.
 - **Familiar operation, original expression.** Excel-like operation is

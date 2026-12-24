@@ -1,6 +1,6 @@
 {
   "name": "Refrain Sheet Design System",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "released": "2026-12-24",
   "supersedes": "1.0.0",
   "layers": {
@@ -56,7 +56,7 @@
     }
   },
   "source": "tools/source/*.mjs",
-  "build": "node design-system/v2/tools/build.mjs [--check]",
+  "build": "node design-system/tools/build.mjs [--check]",
   "targets": {
     "primary": "Windows 11 / Chrome",
     "supported": [

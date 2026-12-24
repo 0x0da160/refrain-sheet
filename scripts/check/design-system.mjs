@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Design system gate (D-84): keeps every screen made of the shared parts.
 //
-// The look of the app is written once, in design-system/v2/app/css/: the
+// The look of the app is written once, in design-system/app/css/: the
 // tokens (colours, sizes, shadows, times) and the components that use them.
 // src/styles/ only says where a part stands and how much room it has. Before
 // this check nothing kept the two apart, and each screen slowly grew its own
@@ -36,7 +36,7 @@ import { readDeclarations, splitSelectors, subjectOf } from '../lib/css-rules.mj
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCREENS = 'src/styles/';
-const COMPONENTS = 'design-system/v2/app/css/components/';
+const COMPONENTS = 'design-system/app/css/components/';
 
 /** Paper: black on white and sized in points, whatever the app looks like. */
 const PAPER = `${SCREENS}print.css`;

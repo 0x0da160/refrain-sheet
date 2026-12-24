@@ -25,7 +25,7 @@ import { chromium } from 'playwright';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = join(root, 'ad-banners');
-const logo = join(root, 'design-system/v2/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg');
+const logo = join(root, 'design-system/foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg');
 
 const fontsArg = process.argv.indexOf('--fonts');
 const fontsDir = fontsArg > 0 ? process.argv[fontsArg + 1] : undefined;

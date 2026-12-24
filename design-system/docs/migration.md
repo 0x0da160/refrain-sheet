@@ -1,6 +1,7 @@
 # 移行ガイド — v1.0.0 → v2、アプリと LP への適用
 
 > 2.1.0 でディレクトリを `design-system/2.0.0/` から `design-system/v2/` に改めました（decisions.md の D-27）。§1〜§9 の記録は、当時のパスのまま読み替えてください。
+> 4.1.1 で `design-system/v2/` の中身を `design-system/` の直下に移しました（D-87）。
 
 ## 1. 構成の変更
 

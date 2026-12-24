@@ -8,8 +8,8 @@
  * setting a single `data-theme` attribute (`"light"`, `"dark"` or `"hybrid"`)
  * plus the matching `color-scheme` on the document root; every surface reads
  * its colors from the design-system tokens keyed off that attribute
- * (design-system/v2, loaded by `styles.css`), so no per-element work is
- * needed.
+ * (`design-system/`, loaded by `src/styles/index.css`), so no per-element
+ * work is needed.
  *
  * When the choice is `"system"` the resolved theme follows
  * `prefers-color-scheme`, and a `matchMedia` listener re-applies it live when

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Refrain Sheet Design System — アプリ</title>
-<meta name="description" content="Refrain Sheet のデザインシステム v2。表計算の操作感と、モダンで静かな道具のための、トークン・部品・グリッド・アクセシビリティ基準。">
+<meta name="description" content="Refrain Sheet のデザインシステム。表計算の操作感と、モダンで静かな道具のための、トークン・部品・グリッド・アクセシビリティ基準。">
 <link rel="icon" href="../../foundations/icons/favicon.svg">
 <link rel="stylesheet" href="../../foundations/css/foundations.css">
 <link rel="stylesheet" href="../css/app-tokens.css">
@@ -47,7 +47,7 @@
 <header class="doc-head">
   <div class="wrap">
     <img src="../../foundations/logo/refrain-sheet-logotype-horizontal-reverse.svg" alt="Refrain Sheet" height="36">
-    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.1.0 · 2026-12-24<!-- /gen:version --></p>
+    <p class="eyebrow">APP DESIGN SYSTEM · <!-- gen:version -->v4.1.1 · 2026-12-24<!-- /gen:version --></p>
     <h1>表を主役にする、静かな道具</h1>
     <p>書式を保持する CSV・スプレッドシートエディタ Refrain Sheet の、<b>アプリ UI</b> のためのデザインシステムです。
       表計算ソフトに慣れた人が迷わず使える操作感を、独自のモダンな表現で実現します。
@@ -790,8 +790,8 @@
       <tr><td><code>app/docs/design-system.html</code></td><td>この文書。<code>gen:</code> の区間は生成物</td><td>区間の外だけ手で編集する</td></tr>
     </tbody>
   </table></div>
-<pre class="doc-code"><code>node design-system/v2/tools/build.mjs          # 生成
-node design-system/v2/tools/build.mjs --check  # 生成物が最新か・監査・リテラル検出</code></pre>
+<pre class="doc-code"><code>node design-system/tools/build.mjs          # 生成
+node design-system/tools/build.mjs --check  # 生成物が最新か・監査・リテラル検出</code></pre>
   <h3>使い方</h3>
 <pre class="doc-code"><code>&lt;html lang="ja" data-theme="hybrid"&gt;
 &lt;!-- data-theme: light | dark | hybrid。省略すると OS の設定に従う --&gt;
@@ -805,7 +805,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
     <li><b>画面は部品を作り替えない。</b><code>src/styles/</code> に書けるのは、部品の場所と大きさだけです。見た目を変えたいときは部品を直し、すべての画面に効かせます（D-84）。</li>
     <li><b>例外は理由と一緒に。</b>規則に合わないものは <code>scripts/check/design-system.mjs</code> の一覧に理由を書きます。要らなくなった例外が残っていても、検査は失敗します。</li>
     <li><b>バージョン。</b>利用側に必要な作業で決めます。<b>メジャー</b>：利用側のコードを直さないと壊れる変更（トークン・クラスの削除と改名、意味の変更）。<b>マイナー</b>：利用側はそのままで見た目が変わる変更（値の調整、トークン・部品の追加）。<b>パッチ</b>：見た目が変わらない変更（文書・生成ツールの修正）。
-      ディレクトリはメジャーごとに 1 つ（<code>design-system/v2/</code>）で、移行中に新旧を並べるためにあります。マイナーとパッチは同じディレクトリを更新し、<code>VERSION</code> と <code>CHANGELOG.md</code> に記録します。
+      版の番号は <code>tools/source/foundations.mjs</code> で決め、変更は <code>CHANGELOG.md</code> に記録します。以前のメジャー版は Git の履歴にあります（D-87）。
       不要になったトークンは次のメジャーでまとめて削ります（それまでは説明に「予約」と書く）。</li>
     <li><b>昇格と刈り込み。</b>同じ見た目が 2〜3 か所で独立に現れたら、名前を付けてトークンか共通クラスにします。使われなくなった部品は削ります。</li>
     <li><b>規範は根拠であって法ではない。</b>画面で確かめられる制約（フォントにないウェイト、OS の描画、コントラスト）が一般則と衝突したら、制約を優先し、その理由を <code>decisions.md</code> に書きます。</li>
@@ -814,7 +814,7 @@ textButton({ label: t('dialog.save'), primary: true });</code></pre>
 
 </main>
 
-<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.1.0 · 2026-12-24<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
+<footer><div class="wrap">Refrain Sheet Design System · App · <!-- gen:version -->v4.1.1 · 2026-12-24<!-- /gen:version --> · 色は OKLCH で設計し sRGB で納品 · Web フォント 0 件</div></footer>
 
 <script src="../../foundations/docs/doc.js"></script>
 </body>

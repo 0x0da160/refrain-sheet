@@ -8,7 +8,7 @@ sources:
   - resource: ../../src/ui/dialogs/side-panel.ts
   - resource: ../../src/ui/dialogs/form-layout.ts
   - resource: ../../src/ui/dialogs/help-panels.ts
-  - resource: ../../design-system/v2/docs/decisions.md
+  - resource: ../../design-system/docs/decisions.md
   - resource: ../../src/app/scene.ts
   - resource: ../../src/app/toolbar-prefs.ts
   - resource: ../../src/ui/source-code-layer.ts
@@ -444,7 +444,7 @@ and remembered in this browser (`refrain-csv-html.swatchPalette`; design
 system D-71). The palette only decides what is offered: the document stores
 the `#rrggbb` that was picked, drawn the same in every theme. The ready-made
 text colors of the toolbar over text selected in a cell come from the same
-palette. The values are made in `design-system/v2/tools/source/app.mjs` and
+palette. The values are made in `design-system/tools/source/app.mjs` and
 copied to `src/ui/swatch-palettes.ts`; a test keeps the two equal.
 
 **Format > Font…** sets the selection's own font family and size. Sizes are
@@ -671,14 +671,14 @@ instead of separate popup layouts:
   full on hover. No panel builds its own header.
 - **One form layout.** Both `openSidePanel`'s and `openDialog`'s body
   (`.form-layout`, styled in
-  `design-system/v2/app/css/components/form.css`) stack
+  `design-system/app/css/components/form.css`) stack
   `formSection`s; each `formField` puts its label above a full-width
   control (`formFieldWithStatus` adds a live error line under it),
   side-by-side fields share a `formGrid` (two columns at most in a
   dialog), checkboxes/radios use `formCheck`, and every text field,
   select, and in-body button (`.button`) is the same height. The
   builders live in `src/ui/dialogs/form-layout.ts`. Design system 2.5.0
-  (D-47 to D-51 in `design-system/v2/docs/decisions.md`) sets the rules:
+  (D-47 to D-51 in `design-system/docs/decisions.md`) sets the rules:
   label above the control, gaps from `--label-gap`, `--stack-gap` and
   `--section-gap` only, no shaded title or footer band, the committing
   button last in the footer with Cancel just before it and any other

@@ -42,7 +42,7 @@ const RESTRICTED_SYNTAX = [
 ];
 
 /**
- * One way to make a button and one tooltip (design-system/v2/docs/decisions.md
+ * One way to make a button and one tooltip (design-system/docs/decisions.md
  * D-79, D-80), so every one of them looks and behaves alike. What they look
  * like is checked by `npm run check:design`.
  */

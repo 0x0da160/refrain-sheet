@@ -3,7 +3,7 @@
  * A banner above the sheet: what is true of the whole file, and one thing to
  * do about it (design system D-57, D-79). It stays until it no longer
  * applies or, with `onClose`, until the person closes it. Styles: `.banner`
- * in `design-system/v2/app/css/components/banner.css`.
+ * in `design-system/app/css/components/banner.css`.
  */
 import { X, type IconNode } from 'lucide';
 import { el } from '../dom';

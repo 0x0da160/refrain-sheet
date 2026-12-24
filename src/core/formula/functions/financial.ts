@@ -116,15 +116,23 @@ def({
 const NEAR = 1e-12;
 const STEPS = 30;
 const HALVINGS = 60;
+/** Digits of a rate that are kept: those after them are left over from trying, and differ between browsers. */
+const RATE_DIGITS = 13;
 /** Between two of these a rate is looked for by halving. */
 const RATES = [-0.99, -0.9, -0.5, -0.1, 0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 100];
 
-/**
- * A rate above -1 at which `value` is 0, or null when none is found: Newton's
- * steps from `guess` and, when they leave the range or do not settle, halving
- * between two rates at which the values have different signs.
- */
+/** A rate above -1 at which `value` is 0, or null when none is found. */
 function findRate(value: (rate: number) => number, guess: number): number | null {
+  const rate = tryRates(value, guess);
+  return rate === null ? null : Number(rate.toPrecision(RATE_DIGITS));
+}
+
+/**
+ * {@link findRate} with every digit: Newton's steps from `guess` and, when
+ * they leave the range or do not settle, halving between two rates at which
+ * the values have different signs.
+ */
+function tryRates(value: (rate: number) => number, guess: number): number | null {
   let rate = guess;
   for (let i = 0; i < STEPS; i++) {
     const at = value(rate);
@@ -165,7 +173,12 @@ def({
     if (periods <= 0 || guess <= -1) {
       return NUM_ERR;
     }
-    const left = (rate: number): number => fv - futureValue(rate, periods, pmt, pv, type);
+    // Like `growth`, but with every digit of `gⁿ − 1` also when the rate is near 0.
+    const left = (rate: number): number => {
+      const grown = Math.expm1(periods * Math.log1p(rate));
+      const paid = rate === 0 ? periods : ((1 + (type === 0 ? 0 : rate)) * grown) / rate;
+      return fv + pv * (grown + 1) + pmt * paid;
+    };
     return findRate(left, guess) ?? NUM_ERR;
   },
 });

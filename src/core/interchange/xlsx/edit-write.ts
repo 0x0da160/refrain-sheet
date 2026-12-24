@@ -22,17 +22,17 @@ import {
   cellsEdit,
   setCell,
   type SheetEdit,
-  type SheetShown,
   type ShownChange,
   type StyleEdit,
 } from './edit-collect';
+import { giveContent, type SheetPlan, textCell, type Write } from './edit-plan';
 import { type FeatureEdit, patchFeatures } from './features-patch';
 import { FormatChanges, WRAPPED } from './format-change';
 import { formulaAt, StoredFormulas } from './formula-copies';
 import { translatePlain } from './formula-fill';
 import { type FormulaScope, type FormulaTranslation, type TableInfo, translateFormula } from './formula-read';
 import { STORED_ERRORS } from './formula-write';
-import { type HiddenChange, rowVisibility, type RowVisibility } from './hidden-change';
+import { type HiddenChange, rowVisibility } from './hidden-change';
 import { LossLog, XLSX_IMPORT_LOSSES, type XlsxEditLossKind } from './losses';
 import type { ReadNumberFormat } from './number-format';
 import type { XlsxPackage } from './package';
@@ -43,9 +43,8 @@ import type { Rearranged } from './rearrange';
 import { heightNeeded } from './row-fit';
 import { richItem } from './shared-strings-write';
 import { APP_COL_WIDTH, MAX_CELL_TEXT, points } from './sheet-frame';
-import type { HeadChange } from './sheet-head-patch';
 import { type ArrayRange, readLayout, type SheetLayout } from './sheet-layout';
-import { type CellEdit, type CellWrite, patchSheetPart, type SheetPatch } from './sheet-patch';
+import { type CellEdit, patchSheetPart } from './sheet-patch';
 import { readGeometry } from './sheet-geometry';
 import { MAX_COL_INDEX } from './sheet-read';
 import { digitWidth, EXTRA_PADDING, pixelsToWidth } from './sizes';
@@ -64,39 +63,11 @@ import {
 import { type Book, type BookSheet, readBook } from './workbook-read';
 import { patchZip } from './zip-patch';
 
-type Write = (format: number) => CellWrite;
-
-const textCell =
-  (value: string): Write =>
-  () => ({ kind: 'value', value: { type: 'string', value } });
-
 /**
  * Formulas the file could not be given, so that it has their results only, by
  * worksheet id. The results are written again with every save.
  */
 export type HeldCells = Map<string, CellMap<string>>;
-
-/** A worksheet that changes: its part as the file has it, and what is to be written into it. */
-interface SheetPlan {
-  sheet: Worksheet;
-  path: string;
-  xml: string;
-  layout: SheetLayout;
-  writes: CellMap<CellEdit>;
-  heights: Map<number, number | null>;
-  head: HeadChange;
-  /** The rows to hide and to show, and what stands after the cells, when the user changed something there. */
-  rows: RowVisibility | null;
-  tail: SheetPatch['tail'];
-  /** How the app shows it, when the user changed something on it. */
-  now: SheetShown | null;
-  /** Where formulas may come to something else now. */
-  stale: Area[];
-  formulas: StoredFormulas;
-  /** The texts of cells that name the columns of new tables, and the totals rows that may hold anything. */
-  headers: CellMap<string>;
-  totals: readonly Area[];
-}
 
 export class EditWriter {
   /** The formulas the file only gets the results of. */
@@ -787,13 +758,5 @@ export class EditWriter {
   private richStrings(): ReadonlySet<number> {
     const path = this.pack.partOfType(this.book.path, 'sharedstrings') ?? 'xl/sharedStrings.xml';
     return (this.rich ??= richStrings(this.pack.text(path) ?? ''));
-  }
-}
-
-/** Have a cell hold what `make` gives, unless its content is settled. */
-function giveContent(writes: CellMap<CellEdit>, row: number, col: number, make: () => Write): void {
-  const edit = writes.get(row)?.get(col);
-  if (!edit?.content) {
-    setCell(writes, row, col, { ...edit, content: make() });
   }
 }

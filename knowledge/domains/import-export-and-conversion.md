@@ -95,7 +95,7 @@ borders, alignment, wrapping, text with parts of its own font, column widths
 and row heights, merged cells, links, tables, hidden rows, columns and worksheets, frozen panes,
 zoom, grid lines, tab colors, the print area, sheet protection, filters, conditional formatting, data validation, comments,
 pictures, shapes, and charts. `src/core/interchange/xlsx/` has one module per
-part of the format (`*-read.ts`), and `src/core/interchange/xlsx/sheet/build.ts`
+part of the format in `read/`, and `src/core/interchange/xlsx/sheet/build.ts`
 turns a worksheet part into the app's cells. The cells and shared strings are
 read by the Rust core (`wasm/src/xlsx_read.rs` through
 `src/core/interchange/xlsx/sheet/scan.ts`), which hands anything out of the
@@ -369,8 +369,8 @@ with no value, and columns with neither a name nor a value, are left out.
 ### XLSX
 
 **File > Export > Export as XLSX…** writes a `.xlsx` (Office Open XML) ZIP
-archive (`src/core/interchange/xlsx/export.ts`; one `*-write.ts` module per
-part in `src/core/interchange/xlsx/`). XLSX natively holds multiple
+archive (`src/core/interchange/xlsx/export.ts`; one module per
+part in `src/core/interchange/xlsx/write/`). XLSX natively holds multiple
 worksheets, so a whole workbook exports in one file with no per-sheet choice.
 The rows are written and compressed by the Rust core (`wasm/src/xlsx_write.rs`
 through `src/core/interchange/xlsx/write/sheet-core.ts`), or by

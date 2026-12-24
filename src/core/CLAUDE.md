@@ -10,9 +10,11 @@ still governs; this adds only what is specific to `src/core/`.
   sheet name, app identity) is passed in, or lives in core
   (`app-identity.ts`). See `knowledge/architecture/module-boundaries.md`.
 - **Layout.** `csv/` (the byte-preserving CSV document), `formula/` (the
-  engine), `workbook/` (the RSF workbook, its worksheets, and the codec),
-  `interchange/` (XLSX/JSON/CSV import and export); `editor-document.ts`
-  is the only place that tests a document's `kind`.
+  engine), `workbook/` (the workbook and its worksheets), `rsf/` (the `.rsf`
+  file: the document and its codec), `interchange/` (XLSX/JSON/CSV import and
+  export), and `markdown/`, `source/` (JSON, YAML and text), `pivot/`, `sql/`,
+  `pattern/`; `editor-document.ts` is the only place that tests a document's
+  `kind`.
 - **RSF is a persisted-format contract — high risk.** `src/core/rsf/codec.ts`
   and `src/core/rsf/document.ts` (with `workbook/worksheet-data.ts`) read files
   users saved with every earlier release of the current format (JSON document

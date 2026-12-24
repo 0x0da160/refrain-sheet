@@ -64,20 +64,23 @@ change must preserve) is documented in
 
 ```text
 src/
-  core/       lossless CSV document model, RSF workbook/worksheet model +
-              file codec, the formula engine — DOM-independent, unit-tested
-  app/        state/ (tabs & app state), commands/ (the typed command layer)
-              and its UI contract (src/app/ports/ui-port.ts), file access, settings, i18n
-  ui/         menu bar, grid/, formula bar, dialogs/, status bar
+  core/       csv/ (the lossless CSV document), workbook/ (the workbook and
+              worksheets), rsf/ (the .rsf file codec), formula/, interchange/
+              (XLSX, JSON), markdown/, pivot/, sql/, source/ — DOM-independent
+  app/        state/ (tabs & app state), commands/ (the typed command layer),
+              ports/ (what it needs from the UI), prefs/, file access, i18n
+  ui/         shell/ (puts the screen together), grid/, menu-bar/, dialogs/,
+              components/ (the shared parts), one folder or file per surface
   styles/     hand-written CSS, one file per UI module, loaded in order by
               styles/index.css
   locales/    en.json, ja.json (identical key sets)
   generated/  generated: embedded WASM (Base64) + wasm-bindgen glue
 wasm/         Rust crate compiled to WebAssembly (CSV core, compression,
               stats/search primitives); toolchain pinned by rust-toolchain.toml
-tests/        core/, app/, ui/ (mirroring src/), tooling/ (scripts, workflows,
-              repository rules), site/; fixtures/rsf/ is the frozen .rsf
-              compatibility corpus
+tests/        core/, app/, ui/ (each test stands where the module it tests
+              stands in src/), tooling/ (scripts, workflows, repository rules),
+              site/, support/ (shared helpers); fixtures/rsf/ is the frozen
+              .rsf compatibility corpus
 bench/        reproducible performance benchmarks (npm run bench)
 scripts/      build/, check/, release/, security/, ui-check/, bench/ and shared
               lib/ (npm run …)

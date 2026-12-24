@@ -69,7 +69,7 @@ GitHub Actions runners instead use `actions/setup-node` + `npm ci --ignore-scrip
 | Knowledge bundle checks      | `npm run check:knowledge` (frontmatter, links, paths)                                     |
 | Unused-code gate (Knip)      | `npm run check:knip`                                                                      |
 | Files named in comments      | `npm run check:references` (every path or file name in a comment, workflow or doc exists) |
-| Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`)             |
+| Layout and naming gate       | `npm run check:layout` (kebab-case names, `tests/<area>/`, `scripts/<role>/`, prefixes)   |
 | Design system gate           | `npm run check:design` (values from the tokens; screens never restyle a shared part)      |
 | sql.js payload provenance    | `npm run check:generated`                                                                 |
 | EOL register gate            | `npm run check:eol` (every direct/toolchain component has a current lifecycle entry)      |

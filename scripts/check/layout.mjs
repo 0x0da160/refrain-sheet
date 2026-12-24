@@ -13,8 +13,8 @@
 //      (tests/fixtures/) are exempt.
 //   2. A module is either a file or a directory, never both: no `x.ts`
 //      beside an `x/` directory. A directory module's entry is `x/index.ts`.
-//   3. Tests live in tests/<area>/ for a known area, never at the top level;
-//      the top level holds only shared helpers.
+//   3. Tests live in tests/<area>/ for a known area and their shared helpers in
+//      tests/support/; the top level holds only those folders.
 //   4. Every src/styles/*.css is imported by src/styles/index.css, and every
 //      import there names an existing file.
 //   5. Scripts live in a role directory under scripts/, never at its top level.
@@ -22,6 +22,8 @@
 //      except the files in LINE_BUDGET, each capped at its recorded size. The
 //      budget is a ratchet: a listed file may shrink but never grow, and an
 //      entry is removed once its file fits the limit.
+//   7. Fewer than MAX_SAME_PREFIX files of one folder begin with the same word:
+//      that many are an area of their own, and belong in a folder named after it.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -38,6 +40,8 @@ const SCRIPT_ROLES = new Set(['build', 'check', 'release', 'lib', 'ui-check', 'b
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+)+$/;
 const NAMED_DIRS = ['src/', 'tests/', 'scripts/', 'site/', 'bench/', 'docs/', 'knowledge/'];
 const EXEMPT = ['src/generated/', 'tests/fixtures/'];
+
+const MAX_SAME_PREFIX = 5;
 
 const MAX_SOURCE_LINES = 800;
 /**
@@ -68,11 +72,8 @@ for (const file of files) {
 for (const file of files) {
   if (!file.startsWith('tests/')) continue;
   const parts = file.split('/');
-  if (parts.length === 2) {
-    if (file.endsWith('.test.ts'))
-      errors.push(`${file}: tests belong in tests/<area>/ (${[...TEST_AREAS].join(', ')})`);
-  } else if (!TEST_AREAS.has(parts[1])) {
-    errors.push(`${file}: unknown test area tests/${parts[1]}/`);
+  if (parts.length === 2 || !TEST_AREAS.has(parts[1])) {
+    errors.push(`${file}: tests belong in tests/<area>/ (${[...TEST_AREAS].join(', ')})`);
   }
 }
 
@@ -82,6 +83,20 @@ for (const file of files) {
   if (parts.length === 2 || !SCRIPT_ROLES.has(parts[1])) {
     errors.push(`${file}: scripts belong in scripts/<role>/ (${[...SCRIPT_ROLES].join(', ')})`);
   }
+}
+
+/** The names in one folder that begin with the same word, by `folder/word-`. */
+const samePrefix = new Map();
+for (const file of files) {
+  if (!/^(src|tests|scripts)\//.test(file) || EXEMPT.some((d) => file.startsWith(d))) continue;
+  const prefix = /^[a-z0-9]+-/.exec(basename(file))?.[0];
+  if (!prefix) continue;
+  const key = `${dirname(file)}/${prefix}`;
+  samePrefix.set(key, [...(samePrefix.get(key) ?? []), basename(file)]);
+}
+for (const [key, names] of samePrefix) {
+  if (names.length < MAX_SAME_PREFIX) continue;
+  errors.push(`${key}*: ${names.length} files share a prefix; move them to ${key.slice(0, -1)}/`);
 }
 
 const loader = readFileSync(join(root, 'src/styles/index.css'), 'utf8');

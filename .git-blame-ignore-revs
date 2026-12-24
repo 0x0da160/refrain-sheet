@@ -7,3 +7,9 @@ a4e11e4d5912e59f4c82c048f073a658a1697af6
 
 # Group src/core into formula/, csv/, workbook/, interchange/ (move only)
 b349bd2a57c2a22bff2f77f919bac5e06167513c
+
+# Move the design system out of its versioned folder
+7d2ab127772879539d1005942b0f958510d5f47f
+
+# Group src and tests by area instead of by file-name prefix (move only)
+f59427bd477ee6050bcb29db89a8d835435eb219

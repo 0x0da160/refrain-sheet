@@ -31,7 +31,7 @@ from the layers below it, never above — see
 │   encoding, validation, serializer, RSF codec, scheduler      │
 ├───────────────────────────────────────────────────────────────┤
 │ Infrastructure                                                │
-│   src/core/csv/engine.ts (WASM bridge + JS fallback), generated/   │
+│   core/csv/engine.ts (WASM bridge + JS fallback), generated/  │
 │   (embedded WASM + glue), wasm/ (Rust crate), build scripts   │
 └───────────────────────────────────────────────────────────────┘
 ```

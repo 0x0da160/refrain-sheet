@@ -26,7 +26,7 @@ operators `+ - * /`, the power `^` (from left to right, after a sign:
 between `+ -` and the comparisons), parentheses, the comparisons
 `= <> < > <= >=`, and numeric (`12`, `.5`, `1.5E3`) / string / boolean
 (`TRUE`, `FALSE`, also written `TRUE()` and `FALSE()`) literals. The engine
-(`src/core/formula/index.ts` and the `formula-*.ts` family) is a hand-written
+(`src/core/formula/`, entered through its `index.ts`) is a hand-written
 parser and evaluator — there is no `eval`, no `new Function`, no dynamic
 code generation, no macros, and loading a document never executes anything;
 see

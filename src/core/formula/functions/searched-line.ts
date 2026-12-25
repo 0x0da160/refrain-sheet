@@ -57,8 +57,8 @@ function keyOf(value: FormulaValue): number | string | boolean | null {
 
 export class SearchedLine {
   readonly length: number;
-  /** The place of each value, by its key: the last of equal ones first, and with blanks or without. */
-  private readonly places = new Map<string, Map<number | string | boolean, number>>();
+  /** The place of each value, by its key: four of them, of the first or the last of equal ones, with blanks or without. */
+  private readonly places: Array<Map<number | string | boolean, number> | undefined> = [];
   private readonly following = new Map<Type, Int32Array>();
   private readonly ordered = new Map<Type, Ordered>();
   private searched = false;
@@ -99,8 +99,8 @@ export class SearchedLine {
       this.searched = true;
       return this.scan(last, (place) => this.keyAt(place, blanks) === key);
     }
-    const name = `${last} ${blanks}`;
-    let places = this.places.get(name);
+    const which = Number(last) * 2 + Number(blanks);
+    let places = this.places[which];
     if (!places) {
       places = new Map();
       for (let place = 0; place < this.length; place++) {
@@ -109,7 +109,7 @@ export class SearchedLine {
           places.set(known, place);
         }
       }
-      this.places.set(name, places);
+      this.places[which] = places;
     }
     return places.get(key) ?? -1;
   }

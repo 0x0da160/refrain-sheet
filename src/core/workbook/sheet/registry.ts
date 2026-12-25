@@ -26,6 +26,8 @@ export class SheetRegistry {
   private nextSeq: number;
   /** Worksheet lookup by name key, rebuilt after any structural change. */
   private nameIndex: Map<string, Worksheet> | null = null;
+  /** The same by the names as formulas write them, which ask in every cell they are filled down to. */
+  private asWritten = new Map<string, Worksheet>();
 
   constructor(sheets: Worksheet[], activeId?: string) {
     this.list = sheets;
@@ -51,11 +53,20 @@ export class SheetRegistry {
   byName(name: string): Worksheet | null {
     if (!this.nameIndex) {
       this.nameIndex = new Map();
+      this.asWritten = new Map();
       for (const sheet of this.list) {
         this.nameIndex.set(sheetNameKey(sheet.name), sheet);
       }
     }
-    return this.nameIndex.get(sheetNameKey(name)) ?? null;
+    const known = this.asWritten.get(name);
+    if (known) {
+      return known;
+    }
+    const sheet = this.nameIndex.get(sheetNameKey(name)) ?? null;
+    if (sheet) {
+      this.asWritten.set(name, sheet);
+    }
+    return sheet;
   }
 
   /** 0-based position of a worksheet, or -1. */

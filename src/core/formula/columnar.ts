@@ -219,35 +219,40 @@ const maskKey = ({ offset, length }: ColumnData, { op, kind, number, text }: Cri
  * criterion reuses it.
  */
 function rowMask(column: ColumnData, criterion: Criterion): Uint32Array {
-  const matches = (value: FormulaValue): boolean => matchesCriterion(value, criterion);
+  const matches = (value: FormulaValue): number => Number(matchesCriterion(value, criterion));
   const numbers = numberTest(criterion);
   const blank = matches(EMPTY_VALUE);
   const booleans = [matches({ type: 'boolean', value: false }), matches({ type: 'boolean', value: true })];
   const errors = ERROR_CODES.map((code) => matches(errorValue(code)));
   const { kinds, nums, ids, offset, length, strings } = column;
-  // Per distinct text of the column: 0 not asked yet, 1 no match, 2 match.
-  const texts = new Uint8Array(strings.length);
-  const bits = numberBits(column, numbers, criterion.number);
-  for (let i = 0; i < length; i++) {
-    const at = offset + i;
-    const kind = kinds[at];
-    if (kind === KIND_NUMBER) {
-      continue;
+  // Per distinct text of the column: 1 for a match, 0 for none, 2 while not asked yet.
+  const texts = new Uint8Array(strings.length).fill(2);
+  const bits = new Uint32Array((length + 31) >> 5);
+  for (let word = 0, at = offset; word < bits.length; word++) {
+    const from = at;
+    const end = Math.min(at + 32, offset + length);
+    // The rows that hold a number, which are compared together after the others.
+    let ofNumbers = 0;
+    let set = 0;
+    for (let k = 0; at < end; at++, k++) {
+      const kind = kinds[at];
+      if (kind === KIND_NUMBER) {
+        ofNumbers |= 1 << k;
+      } else if (kind === KIND_STRING) {
+        const id = ids[at];
+        if (texts[id] === 2) {
+          texts[id] = matches({ type: 'string', value: strings[id] });
+        }
+        set |= texts[id] << k;
+      } else {
+        set |=
+          (kind === KIND_EMPTY ? blank : kind === KIND_BOOLEAN ? booleans[nums[at]] : errors[ids[at]]) << k;
+      }
     }
-    let ok: boolean;
-    if (kind === KIND_STRING) {
-      const id = ids[at];
-      texts[id] ||= matches({ type: 'string', value: strings[id] }) ? 2 : 1;
-      ok = texts[id] === 2;
-    } else if (kind === KIND_EMPTY) {
-      ok = blank;
-    } else if (kind === KIND_BOOLEAN) {
-      ok = booleans[nums[at]];
-    } else {
-      ok = errors[ids[at]];
+    if (ofNumbers !== 0) {
+      set |= numberBits(nums, from, end, numbers, criterion.number) & ofNumbers;
     }
-    const bit = 1 << (i & 31);
-    bits[i >> 5] = ok ? bits[i >> 5] | bit : bits[i >> 5] & ~bit;
+    bits[word] = set;
   }
   if (column.notes) {
     const { masks } = column.notes;
@@ -260,44 +265,42 @@ function rowMask(column: ColumnData, criterion: Criterion): Uint32Array {
 }
 
 /**
- * One bit per row for what its number compared with `operand` gives. Cells
- * that hold no number get some bit as well, which the caller sets right.
+ * What comparing up to 32 numbers with `operand` gives, one bit each. Every
+ * comparison has its own plain loop: with the one to make chosen in each row,
+ * a million rows take several times as long.
  */
-function numberBits({ nums, offset, length }: ColumnData, test: NumberTest, operand: number): Uint32Array {
-  const bits = new Uint32Array((length + 31) >> 5);
-  // Three plain loops: with the comparison chosen in each row, a million rows take several times as long.
-  for (let word = 0, at = offset; word < bits.length; word++) {
-    const end = Math.min(at + 32, offset + length);
-    let set = 0;
-    if (test === NumberTest.Equal || test === NumberTest.NotEqual) {
-      for (let k = 0; at < end; at++, k++) {
+function numberBits(
+  nums: Float64Array,
+  from: number,
+  end: number,
+  test: NumberTest,
+  operand: number,
+): number {
+  let set = 0;
+  switch (test) {
+    case NumberTest.Never:
+      return 0;
+    case NumberTest.Always:
+      return -1;
+    case NumberTest.Equal:
+    case NumberTest.NotEqual:
+      for (let k = 0, at = from; at < end; at++, k++) {
         set |= Number(nums[at] === operand) << k;
       }
-    } else if (test === NumberTest.Greater || test === NumberTest.LessEqual) {
-      for (let k = 0; at < end; at++, k++) {
+      return test === NumberTest.Equal ? set : ~set;
+    case NumberTest.Greater:
+    case NumberTest.LessEqual:
+      for (let k = 0, at = from; at < end; at++, k++) {
         set |= Number(nums[at] > operand) << k;
       }
-    } else if (test === NumberTest.Less || test === NumberTest.GreaterEqual) {
-      for (let k = 0; at < end; at++, k++) {
+      return test === NumberTest.Greater ? set : ~set;
+    case NumberTest.Less:
+    case NumberTest.GreaterEqual:
+      for (let k = 0, at = from; at < end; at++, k++) {
         set |= Number(nums[at] < operand) << k;
       }
-    }
-    at = end;
-    bits[word] = set;
+      return test === NumberTest.Less ? set : ~set;
   }
-  if (
-    test === NumberTest.NotEqual ||
-    test === NumberTest.LessEqual ||
-    test === NumberTest.GreaterEqual ||
-    test === NumberTest.Always
-  ) {
-    for (let word = 0; word < bits.length; word++) {
-      bits[word] = ~bits[word];
-    }
-    // No row after the last one.
-    bits[bits.length - 1] &= -1 >>> (-length & 31);
-  }
-  return bits;
 }
 
 /** The number of set bits in a 32-bit word. */

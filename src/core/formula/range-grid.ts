@@ -30,7 +30,7 @@ import {
  * that change can have touched ({@link dropCachedRanges}); see
  * `RecalcEngine`'s `evalContexts` field.
  */
-const rangeGridCaches = new WeakMap<EvalContext, Map<string, CachedRange>>();
+const rangeGridCaches = new WeakMap<EvalContext, RangeCache>();
 
 /** One cached range: where it is, and its grid. */
 interface CachedRange {
@@ -42,6 +42,65 @@ interface CachedRange {
   result: GridResult;
 }
 
+/** Ranges a cache finds without making up their key. */
+const RECENT_RANGES = 4;
+
+/** The cached ranges of one context. */
+class RangeCache {
+  private readonly ranges = new Map<string, CachedRange>();
+  /**
+   * The ones last found. A formula filled down asks for the same few ranges
+   * in every row, and comparing them takes a fraction of making up a key.
+   */
+  private recent: CachedRange[] = [];
+
+  find({ sheet, top, bottom, left, right }: RefArea & { sheet?: string }): GridResult | null {
+    for (const range of this.recent) {
+      if (
+        range.top === top &&
+        range.bottom === bottom &&
+        range.left === left &&
+        range.right === right &&
+        range.sheet === sheet
+      ) {
+        return range.result;
+      }
+    }
+    const range = this.ranges.get(keyOf(sheet, top, bottom, left, right));
+    if (!range) {
+      return null;
+    }
+    this.recent = [range, ...this.recent.slice(0, RECENT_RANGES - 1)];
+    return range.result;
+  }
+
+  add(range: CachedRange): void {
+    this.ranges.set(keyOf(range.sheet, range.top, range.bottom, range.left, range.right), range);
+  }
+
+  /** Forget the ranges `stale` says it of. */
+  drop(stale: (range: CachedRange) => boolean): void {
+    this.recent = [];
+    for (const [key, range] of this.ranges) {
+      if (stale(range)) {
+        this.ranges.delete(key);
+      }
+    }
+  }
+
+  /** Forget one range, unless another has taken its place. */
+  forget(range: CachedRange): void {
+    const key = keyOf(range.sheet, range.top, range.bottom, range.left, range.right);
+    if (this.ranges.get(key) === range) {
+      this.recent = [];
+      this.ranges.delete(key);
+    }
+  }
+}
+
+const keyOf = (sheet: string | undefined, top: number, bottom: number, left: number, right: number): string =>
+  `${sheet ?? ''}|${top}|${bottom}|${left}|${right}`;
+
 /**
  * Forget the cached range grids of `ctx` that `stale` says no longer hold
  * what their cells evaluate to (`sheet` is the worksheet name as written, or
@@ -52,15 +111,9 @@ export function dropCachedRanges(
   ctx: EvalContext,
   stale: (sheet: string | undefined, top: number, bottom: number, left: number, right: number) => boolean,
 ): void {
-  const cache = rangeGridCaches.get(ctx);
-  if (!cache) {
-    return;
-  }
-  for (const [key, range] of cache) {
-    if (stale(range.sheet, range.top, range.bottom, range.left, range.right)) {
-      cache.delete(key);
-    }
-  }
+  rangeGridCaches
+    .get(ctx)
+    ?.drop(({ sheet, top, bottom, left, right }) => stale(sheet, top, bottom, left, right));
 }
 
 /**
@@ -113,17 +166,12 @@ export function rangeToGrid(range: RefArea & { sheet?: string }, ctx: EvalContex
   if (cellCount > MAX_RANGE_CELLS) {
     return { ok: false, error: errorValue('#VALUE!') };
   }
-  const cacheKey = `${sheet ?? ''}|${top}|${bottom}|${left}|${right}`;
-  let cache = rangeGridCaches.get(ctx);
-  const cached = cache?.get(cacheKey);
+  const ranges = rangeGridCaches.get(ctx) ?? new RangeCache();
+  const cached = ranges.find(range);
   if (cached) {
-    return cached.result;
+    return cached;
   }
-  if (!cache) {
-    cache = new Map();
-    rangeGridCaches.set(ctx, cache);
-  }
-  const ranges = cache;
+  rangeGridCaches.set(ctx, ranges);
   const readCell = cellReaderFor(sheet, ctx);
   const read = (): FormulaValue[][] => {
     const cells: FormulaValue[][] = [];
@@ -145,8 +193,8 @@ export function rangeToGrid(range: RefArea & { sheet?: string }, ctx: EvalContex
       }
       cells.push(row);
     }
-    if (sawTransientCycle && ranges.get(cacheKey) === entry) {
-      ranges.delete(cacheKey);
+    if (sawTransientCycle) {
+      ranges.forget(entry);
     }
     return cells;
   };
@@ -165,6 +213,6 @@ export function rangeToGrid(range: RefArea & { sheet?: string }, ctx: EvalContex
     right,
     result: { ok: true, grid },
   };
-  ranges.set(cacheKey, entry);
+  ranges.add(entry);
   return entry.result;
 }

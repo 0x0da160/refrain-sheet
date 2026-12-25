@@ -294,6 +294,9 @@ export function compileWildcard(source: string): WildcardPattern | null {
 
 /** The literal text a pattern with no active wildcard reduces to. */
 export function unescapeWildcard(source: string): string {
+  if (!source.includes('~')) {
+    return source;
+  }
   let out = '';
   const chars = Array.from(source);
   for (let i = 0; i < chars.length; i++) {

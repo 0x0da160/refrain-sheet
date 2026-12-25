@@ -7,7 +7,7 @@
  * index never drifts from a brute-force scan of the actual cell data.
  */
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { isFormula } from '../../../src/core/formula';
 import { RsfDocument } from '../../../src/core/rsf/document';
 
@@ -72,7 +72,7 @@ describe('formula-cell index consistency', () => {
     expectIndexConsistent(doc);
   });
 
-  it('matches a brute-force scan across random operation sequences', () => {
+  it('matches a brute-force scan across random operation sequences', async () => {
     const cellValue = fc.oneof(
       fc.constant(''),
       fc.constant('text'),
@@ -111,7 +111,7 @@ describe('formula-cell index consistency', () => {
       // Reads at random points exercise lazy index construction mid-sequence.
       fc.record({ kind: fc.constant('read' as const) }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 25 }), (ops) => {
         const doc = RsfDocument.empty('p.rsf', 3, 3);
         for (const o of ops) {
